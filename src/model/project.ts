@@ -1,0 +1,352 @@
+import { createId } from "./ids";
+import { chapterFilename } from "./slug";
+import {
+  CHAPTERS_DIR,
+  DEFAULT_TAG_DEFS,
+  defaultTheme,
+  type Act,
+  type Chapter,
+  type ColorTag,
+  type Project,
+  type Rename,
+  type ThemeSettings,
+} from "./types";
+
+export function manuscriptOrder(project: Project): string[] {
+  const seen = new Set<string>();
+  const order: string[] = [];
+  for (const act of project.acts) {
+    for (const id of act.chapterIds) {
+      if (seen.has(id)) continue;
+      if (!project.chapters.some((chapter) => chapter.id === id)) continue;
+      seen.add(id);
+      order.push(id);
+    }
+  }
+  for (const chapter of project.chapters) {
+    if (!seen.has(chapter.id)) order.push(chapter.id);
+  }
+  return order;
+}
+
+export function chapterById(project: Project, id: string): Chapter | undefined {
+  return project.chapters.find((chapter) => chapter.id === id);
+}
+
+export function withFilenames(project: Project): { project: Project; renames: Rename[] } {
+  const order = manuscriptOrder(project);
+  const byId = new Map(project.chapters.map((chapter) => [chapter.id, { ...chapter, beats: chapter.beats.map((beat) => ({ ...beat })) }]));
+  const used = new Set<string>();
+  const renames: Rename[] = [];
+  order.forEach((id, index) => {
+    const chapter = byId.get(id);
+    if (!chapter) return;
+    let filename = chapterFilename(index + 1, chapter.title);
+    if (used.has(filename)) filename = filename.replace(/\.md$/, `-${chapter.id.slice(-4)}.md`);
+    used.add(filename);
+    if (chapter.filename && chapter.filename !== filename) {
+      renames.push({
+        from: `${CHAPTERS_DIR}/${chapter.filename}`,
+        to: `${CHAPTERS_DIR}/${filename}`,
+      });
+    }
+    chapter.filename = filename;
+  });
+  const chapters = order.map((id) => byId.get(id)).filter((chapter): chapter is Chapter => Boolean(chapter));
+  return { project: { ...project, chapters }, renames };
+}
+
+export function filenameRenames(before: Project, after: Project): Rename[] {
+  const renames: Rename[] = [];
+  for (const chapter of after.chapters) {
+    const previous = before.chapters.find((item) => item.id === chapter.id);
+    if (previous && previous.filename !== chapter.filename) {
+      renames.push({
+        from: `${CHAPTERS_DIR}/${previous.filename}`,
+        to: `${CHAPTERS_DIR}/${chapter.filename}`,
+      });
+    }
+  }
+  return renames;
+}
+
+export function createEmptyProject(title: string): { project: Project; texts: Record<string, string> } {
+  const colorTags: ColorTag[] = DEFAULT_TAG_DEFS.map((tag) => ({ ...tag, id: createId("tag") }));
+  const chapterId = createId("ch");
+  const project: Project = {
+    version: 1,
+    title: title.trim() || "Untitled",
+    chapters: [
+      {
+        id: chapterId,
+        title: "Chapter One",
+        filename: "001-chapter-one.md",
+        colorTagId: null,
+        synopsis: "",
+        beats: [],
+      },
+    ],
+    acts: [{ id: createId("act"), title: "Draft", chapterIds: [chapterId] }],
+    colorTags,
+    boards: [],
+    theme: defaultTheme(),
+  };
+  return { project, texts: { [chapterId]: "" } };
+}
+
+export function projectFromChapters(
+  title: string,
+  imported: { title: string; filename: string; markdown: string }[],
+  theme: ThemeSettings = defaultTheme(),
+): { project: Project; texts: Record<string, string> } {
+  const colorTags: ColorTag[] = DEFAULT_TAG_DEFS.map((tag) => ({ ...tag, id: createId("tag") }));
+  const texts: Record<string, string> = {};
+  const chapters: Chapter[] = imported.map((chapter) => {
+    const id = createId("ch");
+    texts[id] = chapter.markdown;
+    return {
+      id,
+      title: chapter.title,
+      filename: chapter.filename,
+      colorTagId: null,
+      synopsis: "",
+      beats: [],
+    };
+  });
+  const project: Project = {
+    version: 1,
+    title: title.trim() || "Untitled",
+    chapters,
+    acts: [{ id: createId("act"), title: "Imported", chapterIds: chapters.map((chapter) => chapter.id) }],
+    colorTags,
+    boards: [],
+    theme,
+  };
+  return withTexts(withFilenames(project).project, texts);
+}
+
+function withTexts(project: Project, texts: Record<string, string>): { project: Project; texts: Record<string, string> } {
+  return { project, texts };
+}
+
+export function moveChapter(project: Project, chapterId: string, direction: -1 | 1): Project {
+  const acts = project.acts.map((act) => ({ ...act, chapterIds: [...act.chapterIds] }));
+  let actIndex = acts.findIndex((act) => act.chapterIds.includes(chapterId));
+  if (actIndex < 0) return project;
+  const index = acts[actIndex].chapterIds.indexOf(chapterId);
+  const nextIndex = index + direction;
+  if (nextIndex >= 0 && nextIndex < acts[actIndex].chapterIds.length) {
+    const ids = acts[actIndex].chapterIds;
+    [ids[index], ids[nextIndex]] = [ids[nextIndex], ids[index]];
+  } else if (direction < 0 && actIndex > 0) {
+    acts[actIndex].chapterIds.splice(index, 1);
+    actIndex -= 1;
+    acts[actIndex].chapterIds.push(chapterId);
+  } else if (direction > 0 && actIndex < acts.length - 1) {
+    acts[actIndex].chapterIds.splice(index, 1);
+    actIndex += 1;
+    acts[actIndex].chapterIds.unshift(chapterId);
+  } else {
+    return project;
+  }
+  return withFilenames({ ...project, acts }).project;
+}
+
+export function renameChapter(project: Project, chapterId: string, title: string): Project {
+  const chapters = project.chapters.map((chapter) =>
+    chapter.id === chapterId ? { ...chapter, title: title.trim() || chapter.title } : chapter,
+  );
+  return withFilenames({ ...project, chapters }).project;
+}
+
+export function setChapterColor(project: Project, chapterId: string, colorTagId: string | null): Project {
+  return {
+    ...project,
+    chapters: project.chapters.map((chapter) => (chapter.id === chapterId ? { ...chapter, colorTagId } : chapter)),
+  };
+}
+
+export function setSynopsis(project: Project, chapterId: string, synopsis: string): Project {
+  return {
+    ...project,
+    chapters: project.chapters.map((chapter) => (chapter.id === chapterId ? { ...chapter, synopsis } : chapter)),
+  };
+}
+
+export function addBeat(project: Project, chapterId: string): Project {
+  return {
+    ...project,
+    chapters: project.chapters.map((chapter) =>
+      chapter.id === chapterId ? { ...chapter, beats: [...chapter.beats, { id: createId("beat"), text: "" }] } : chapter,
+    ),
+  };
+}
+
+export function updateBeat(project: Project, chapterId: string, beatId: string, text: string): Project {
+  return {
+    ...project,
+    chapters: project.chapters.map((chapter) =>
+      chapter.id === chapterId
+        ? { ...chapter, beats: chapter.beats.map((beat) => (beat.id === beatId ? { ...beat, text } : beat)) }
+        : chapter,
+    ),
+  };
+}
+
+export function removeBeat(project: Project, chapterId: string, beatId: string): Project {
+  return {
+    ...project,
+    chapters: project.chapters.map((chapter) =>
+      chapter.id === chapterId ? { ...chapter, beats: chapter.beats.filter((beat) => beat.id !== beatId) } : chapter,
+    ),
+  };
+}
+
+export function addChapter(project: Project, title?: string): { project: Project; id: string } {
+  const id = createId("ch");
+  const chapter: Chapter = {
+    id,
+    title: title?.trim() || `Chapter ${project.chapters.length + 1}`,
+    filename: "",
+    colorTagId: null,
+    synopsis: "",
+    beats: [],
+  };
+  const acts = project.acts.length
+    ? project.acts.map((act, index) =>
+        index === project.acts.length - 1 ? { ...act, chapterIds: [...act.chapterIds, id] } : act,
+      )
+    : [{ id: createId("act"), title: "Draft", chapterIds: [id] }];
+  return { project: withFilenames({ ...project, chapters: [...project.chapters, chapter], acts }).project, id };
+}
+
+export function removeChapter(project: Project, chapterId: string): Project {
+  return withFilenames({
+    ...project,
+    chapters: project.chapters.filter((chapter) => chapter.id !== chapterId),
+    acts: project.acts.map((act) => ({ ...act, chapterIds: act.chapterIds.filter((id) => id !== chapterId) })),
+  }).project;
+}
+
+export function addAct(project: Project, title: string): Project {
+  const act: Act = { id: createId("act"), title: title.trim() || "New section", chapterIds: [] };
+  return { ...project, acts: [...project.acts, act] };
+}
+
+export function renameAct(project: Project, actId: string, title: string): Project {
+  return {
+    ...project,
+    acts: project.acts.map((act) => (act.id === actId ? { ...act, title: title.trim() || act.title } : act)),
+  };
+}
+
+export function groupByColor(project: Project): Project {
+  const order = manuscriptOrder(project);
+  const buckets = new Map<string, string[]>();
+  const untagged: string[] = [];
+  for (const id of order) {
+    const chapter = chapterById(project, id);
+    if (!chapter?.colorTagId) untagged.push(id);
+    else {
+      const list = buckets.get(chapter.colorTagId) ?? [];
+      list.push(id);
+      buckets.set(chapter.colorTagId, list);
+    }
+  }
+  const acts: Act[] = [];
+  for (const tag of project.colorTags) {
+    const ids = buckets.get(tag.id);
+    if (!ids?.length) continue;
+    acts.push({ id: createId("act"), title: tag.name, chapterIds: ids });
+    buckets.delete(tag.id);
+  }
+  for (const [tagId, ids] of buckets) {
+    const tag = project.colorTags.find((item) => item.id === tagId);
+    acts.push({ id: createId("act"), title: tag?.name ?? "Color", chapterIds: ids });
+  }
+  if (untagged.length) acts.push({ id: createId("act"), title: "Untagged", chapterIds: untagged });
+  if (!acts.length) acts.push({ id: createId("act"), title: "Draft", chapterIds: [] });
+  return withFilenames({ ...project, acts }).project;
+}
+
+export function addColorTag(project: Project, name: string, hex: string): Project {
+  const tag: ColorTag = { id: createId("tag"), name: name.trim() || "New tag", hex: normalizeHex(hex) };
+  return { ...project, colorTags: [...project.colorTags, tag] };
+}
+
+export function updateColorTag(project: Project, tagId: string, patch: { name?: string; hex?: string }): Project {
+  return {
+    ...project,
+    colorTags: project.colorTags.map((tag) =>
+      tag.id === tagId
+        ? {
+            ...tag,
+            name: patch.name !== undefined ? patch.name.trim() || tag.name : tag.name,
+            hex: patch.hex !== undefined ? normalizeHex(patch.hex) : tag.hex,
+          }
+        : tag,
+    ),
+  };
+}
+
+export function removeColorTag(project: Project, tagId: string): Project {
+  return {
+    ...project,
+    colorTags: project.colorTags.filter((tag) => tag.id !== tagId),
+    chapters: project.chapters.map((chapter) =>
+      chapter.colorTagId === tagId ? { ...chapter, colorTagId: null } : chapter,
+    ),
+  };
+}
+
+export function normalizeHex(hex: string): string {
+  const match = /^#?([0-9a-fA-F]{6})$/.exec(hex.trim());
+  return match ? `#${match[1].toLowerCase()}` : "#888888";
+}
+
+export function setTheme(project: Project, theme: ThemeSettings): Project {
+  return { ...project, theme };
+}
+
+export function importIntoProject(
+  project: Project,
+  drafts: { title: string; filename: string; markdown: string }[],
+  texts: Record<string, string>,
+  replace: boolean,
+): { project: Project; texts: Record<string, string> } {
+  if (replace) {
+    const built = projectFromChapters(project.title, drafts, project.theme);
+    return {
+      project: { ...built.project, boards: project.boards, colorTags: project.colorTags },
+      texts: built.texts,
+    };
+  }
+  let next = project;
+  const nextTexts = { ...texts };
+  for (const draft of drafts) {
+    const added = addChapter(next, draft.title);
+    next = added.project;
+    nextTexts[added.id] = draft.markdown;
+  }
+  return { project: next, texts: nextTexts };
+}
+
+export function parseProject(raw: string): Project {
+  const data = JSON.parse(raw) as Project;
+  if (!data || data.version !== 1 || !Array.isArray(data.chapters) || !Array.isArray(data.acts)) {
+    throw new Error("This project.json is not a Writing Studio project.");
+  }
+  return {
+    ...data,
+    title: data.title || "Untitled",
+    colorTags: Array.isArray(data.colorTags) ? data.colorTags : [],
+    boards: Array.isArray(data.boards) ? data.boards : [],
+    theme: data.theme ?? defaultTheme(),
+    chapters: data.chapters.map((chapter) => ({
+      ...chapter,
+      synopsis: chapter.synopsis ?? "",
+      beats: chapter.beats ?? [],
+      colorTagId: chapter.colorTagId ?? null,
+    })),
+  };
+}
