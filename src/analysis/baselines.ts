@@ -3,7 +3,7 @@
 // Two datasets, both built by scripts/baselines/:
 //  * Modern word rates: Google Books Ngram, English Fiction, 2000–2019 (see lexicon.ts).
 //  * Novel-level figures (chapter length, sentence length, dialogue, adverbs...):
-//    public-domain novels from Project Gutenberg, measured with Bookplate's own
+//    public-domain novels from Project Gutenberg, measured with Novel Surgeon's own
 //    statistics code. Older fiction, so treat them as a reference, not a rule.
 
 import crutchNorms from "./data/crutch-norms.json";

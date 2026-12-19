@@ -71,12 +71,14 @@ export type Appearance = {
   migrated: boolean;
 };
 
-const KEY = "bookplate.appearance";
+const KEY = "novel-surgeon.appearance";
+/** Where choices were kept before the app was renamed. */
+const OLD_KEY = "bookplate.appearance";
 const DEFAULTS: Appearance = { desk: "ember", accent: "#c4842d", sidebar: "open", frontOpen: true, minimal: false, minimalKeep: [], minimalFullscreen: true, migrated: false };
 
 function load(): Appearance {
   try {
-    const raw = localStorage.getItem(KEY);
+    const raw = localStorage.getItem(KEY) ?? localStorage.getItem(OLD_KEY);
     if (!raw) return DEFAULTS;
     const parsed = JSON.parse(raw) as Partial<Appearance>;
     return {

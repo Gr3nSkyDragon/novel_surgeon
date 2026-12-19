@@ -1,6 +1,6 @@
 # Drop cap typefaces
 
-These fonts ship with Bookplate for drop caps. Each is free to use, embed and
+These fonts ship with Novel Surgeon for drop caps. Each is free to use, embed and
 redistribute under the license in `licenses/<file>.txt`: the SIL Open Font
 License 1.1 for all but two, which are under the Apache License 2.0
 (Special Elite and Smokum). They come unmodified from Google's font repository,

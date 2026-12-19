@@ -1,3 +1,4 @@
+import { parseScratch } from "./scratch";
 import { parseFront } from "./frontPages";
 import { createId } from "./ids";
 import type { ImportPiece } from "./importPlan";
@@ -484,7 +485,7 @@ export function importPiecesIntoProject(
 export function parseProject(raw: string): Project {
   const data = JSON.parse(raw) as Project;
   if (!data || data.version !== 1 || !Array.isArray(data.chapters) || !Array.isArray(data.acts)) {
-    throw new Error("This project.json is not a Writing Studio project.");
+    throw new Error("This project.json is not a Novel Surgeon project.");
   }
   return {
     ...data,
@@ -503,6 +504,7 @@ export function parseProject(raw: string): Project {
     createdAt: typeof data.createdAt === "number" ? data.createdAt : undefined,
     dismissedCallouts: Array.isArray(data.dismissedCallouts) ? data.dismissedCallouts.filter((key) => typeof key === "string") : [],
     front: parseFront(data.front),
+    scratch: parseScratch(data.scratch),
     analysisGenre: typeof data.analysisGenre === "string" ? data.analysisGenre : undefined,
     cut: Array.isArray(data.cut)
       ? data.cut.filter((id) => typeof id === "string" && data.chapters.some((chapter) => chapter.id === id) && !data.acts.some((act) => act.chapterIds.includes(id)))

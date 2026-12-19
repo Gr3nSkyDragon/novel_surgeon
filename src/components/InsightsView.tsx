@@ -309,7 +309,7 @@ function AboutNumbers() {
         <dd>The Flesch Reading Ease and Flesch–Kincaid Grade formulas (Flesch, 1948; Kincaid et al., 1975), with the labels Flesch published. Syllables are counted by spelling rules, which are close for most words but not exact.</dd>
         <dt>Chapter length flags</dt>
         <dd>
-          A chapter is “short” or “long for this book” when it is more than 40% away from your median chapter, and “very” when it is about a third of that length or over twice it. The cutoffs are a rule of thumb chosen for Bookplate, not
+          A chapter is “short” or “long for this book” when it is more than 40% away from your median chapter, and “very” when it is about a third of that length or over twice it. The cutoffs are a rule of thumb chosen for Novel Surgeon, not
           a publishing standard. Nothing is flagged until the book has {MIN_CHAPTERS} chapters of 300 words or more and {MIN_BOOK_WORDS.toLocaleString()} words in all, and a chapter under {STARTED_WORDS} words counts as not started.
         </dd>
       </dl>

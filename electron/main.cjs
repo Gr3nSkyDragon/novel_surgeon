@@ -1,15 +1,89 @@
-const { app, BrowserWindow } = require("electron");
-const { spawn } = require("node:child_process");
+const { app, BrowserWindow, protocol, session, shell, systemPreferences } = require("electron");
+const { spawn, spawnSync } = require("node:child_process");
+const fs = require("node:fs/promises");
 const http = require("node:http");
 const path = require("node:path");
 
-const port = 1420;
-const url = `http://127.0.0.1:${port}/`;
+/*
+ * Two ways to run:
+ * - npm run desktop: a window onto the development server, started if needed.
+ * - an installed release: the built desk, served to the window by this process
+ *   over app://, so nothing listens on the network.
+ */
+const packaged = app.isPackaged;
 const projectRoot = path.join(__dirname, "..");
+const port = 1420;
+const devUrl = `http://127.0.0.1:${port}/`;
+// The address also names where the desk keeps its settings, so it must never change.
+const releaseUrl = "app://desk/";
+const url = packaged ? releaseUrl : devUrl;
+
+if (packaged) {
+  protocol.registerSchemesAsPrivileged([
+    { scheme: "app", privileges: { standard: true, secure: true, supportFetchAPI: true, stream: true, codeCache: true } },
+  ]);
+  // Two windows on the same book would overwrite each other's work.
+  if (!app.requestSingleInstanceLock()) app.exit(0);
+}
+
+/* ---------- The built desk (releases) ---------- */
+
+const TYPES = {
+  ".html": "text/html; charset=utf-8",
+  ".js": "text/javascript; charset=utf-8",
+  ".mjs": "text/javascript; charset=utf-8",
+  ".css": "text/css; charset=utf-8",
+  ".json": "application/json",
+  ".wasm": "application/wasm",
+  ".ttf": "font/ttf",
+  ".woff2": "font/woff2",
+  ".png": "image/png",
+  ".svg": "image/svg+xml",
+  ".txt": "text/plain; charset=utf-8",
+  ".md": "text/plain; charset=utf-8",
+};
+
+// Dictation runs the speech model on several threads, which is only allowed on
+// a page cut off from other sites (the dev server does the same, see vite.config.ts).
+const ISOLATED = {
+  "Cross-Origin-Opener-Policy": "same-origin",
+  "Cross-Origin-Embedder-Policy": "require-corp",
+};
+
+/** Saves still being written; the window waits for them before it closes. */
+let writing = 0;
+
+function serveDesk() {
+  const { answerLibrary } = require("../dist-electron/library.cjs");
+  const root = path.join(projectRoot, "dist");
+  protocol.handle("app", async (request) => {
+    const { pathname, search } = new URL(request.url);
+    if (pathname.startsWith("/api/library")) {
+      const saving = request.method !== "GET";
+      if (saving) writing += 1;
+      try {
+        const reply = await answerLibrary({ method: request.method, url: pathname + search, body: () => request.text() });
+        return new Response(reply.body, { status: reply.status, headers: reply.headers });
+      } finally {
+        if (saving) writing -= 1;
+      }
+    }
+    const file = path.join(root, decodeURIComponent(pathname === "/" ? "/index.html" : pathname));
+    if (!file.startsWith(root + path.sep)) return new Response("Not found", { status: 404 });
+    try {
+      const body = await fs.readFile(file);
+      return new Response(body, { headers: { "Content-Type": TYPES[path.extname(file).toLowerCase()] ?? "application/octet-stream", ...ISOLATED } });
+    } catch {
+      return new Response("Not found", { status: 404 });
+    }
+  });
+}
+
+/* ---------- The development server ---------- */
 
 function serverIsUp() {
   return new Promise((resolve) => {
-    const request = http.get(url, (response) => {
+    const request = http.get(devUrl, (response) => {
       response.resume();
       resolve(response.statusCode >= 200 && response.statusCode < 500);
     });
@@ -41,7 +115,7 @@ function waitForServer() {
 
 function startVite() {
   const nodeHome = path.dirname(process.execPath);
-  const pathValue = [`C:\\Program Files\\nodejs`, nodeHome, process.env.PATH].filter(Boolean).join(";");
+  const pathValue = [`C:\\Program Files\\nodejs`, nodeHome, process.env.PATH].filter(Boolean).join(path.delimiter);
   return spawn("npm", ["run", "dev", "--", "--host", "127.0.0.1", "--port", String(port), "--strictPort"], {
     cwd: projectRoot,
     shell: true,
@@ -51,17 +125,70 @@ function startVite() {
   });
 }
 
+function stopVite() {
+  if (!vite) return;
+  // npm runs the server through a shell; on Windows, stopping the shell alone would leave the server behind.
+  if (process.platform === "win32") spawnSync("taskkill", ["/pid", String(vite.pid), "/T", "/F"], { windowsHide: true });
+  else vite.kill();
+}
+
+/* ---------- The window ---------- */
+
+/** What the desk may ask for: the microphone (dictation), full screen, the clipboard and folders the writer picks. */
+const ALLOWED = new Set(["fullscreen", "fileSystem", "clipboard-read", "clipboard-sanitized-write"]);
+
+function guardPermissions() {
+  session.defaultSession.setPermissionRequestHandler((contents, permission, answer, details) => {
+    if (!contents.getURL().startsWith(url)) return answer(false);
+    if (permission !== "media") return answer(ALLOWED.has(permission));
+    if (details.mediaTypes?.includes("video")) return answer(false);
+    // macOS asks the writer itself, the first time.
+    if (process.platform === "darwin") {
+      systemPreferences.askForMediaAccess("microphone").then(answer, () => answer(false));
+      return undefined;
+    }
+    return answer(true);
+  });
+}
+
+/**
+ * Hiding the window makes the desk save whatever was typed last (see the
+ * visibility handlers in src/state/studio.tsx and ManuscriptView.tsx), so hide
+ * first and only close once those saves have landed.
+ */
+function closeAfterSaving(window) {
+  let closing = false;
+  window.on("close", (event) => {
+    event.preventDefault();
+    if (closing) return;
+    closing = true;
+    window.hide();
+    const started = Date.now();
+    const tick = () => {
+      const waited = Date.now() - started;
+      if (waited > 8000 || (waited > 1500 && writing === 0)) window.destroy();
+      else setTimeout(tick, 100);
+    };
+    tick();
+  });
+}
+
 let vite;
 
 app.whenReady().then(async () => {
-  if (!(await serverIsUp())) vite = startVite();
-  await waitForServer();
+  guardPermissions();
+  if (packaged) {
+    serveDesk();
+  } else {
+    if (!(await serverIsUp())) vite = startVite();
+    await waitForServer();
+  }
   const window = new BrowserWindow({
     width: 1440,
     height: 960,
     minWidth: 1100,
     minHeight: 720,
-    title: "Bookplate",
+    title: "Novel Surgeon",
     backgroundColor: "#1c1916",
     autoHideMenuBar: true,
     webPreferences: {
@@ -69,10 +196,29 @@ app.whenReady().then(async () => {
       nodeIntegration: false,
     },
   });
+  // Web links open in the writer's browser, never in place of the desk.
+  const openOutside = (target) => {
+    if (/^https?:/.test(target)) void shell.openExternal(target);
+  };
+  window.webContents.setWindowOpenHandler(({ url: target }) => {
+    openOutside(target);
+    return { action: "deny" };
+  });
+  window.webContents.on("will-navigate", (event, target) => {
+    if (target.startsWith(url)) return;
+    event.preventDefault();
+    openOutside(target);
+  });
+  app.on("second-instance", () => {
+    if (window.isDestroyed()) return;
+    if (window.isMinimized()) window.restore();
+    window.focus();
+  });
+  closeAfterSaving(window);
   await window.loadURL(url);
 });
 
 app.on("window-all-closed", () => {
-  if (vite && !vite.killed) vite.kill();
+  stopVite();
   app.quit();
 });

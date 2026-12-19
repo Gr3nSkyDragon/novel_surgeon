@@ -13,8 +13,13 @@ import {
   Position,
   ReactFlow,
   ReactFlowProvider,
+  ViewportPortal,
   getBezierPath,
+  useConnectionStore,
+  useInternalNode,
   useReactFlow,
+  useReactFlowStoreApi,
+  useViewport,
   type Edge,
   type EdgeProps,
   type FinalConnectionState,
@@ -376,6 +381,10 @@ function BoardCanvas({
 }) {
   const actions = useStudioActions();
   const flow = useReactFlow();
+  const { optionsStore, connectionStore } = useReactFlowStoreApi();
+  /** A dot was clicked and its line is still looking for the other end. */
+  const placingLine = useConnectionStore((state) => !!state.connectionClickStartHandle);
+  const dropLine = useCallback(() => optionsStore.getState().updateConnectionClickStart(null), [optionsStore]);
   const wrapper = useRef<HTMLDivElement>(null);
   const fileInput = useRef<HTMLInputElement>(null);
   const pickTarget = useRef<{ nodeId?: string; x?: number; y?: number }>({});
@@ -609,13 +618,17 @@ function BoardCanvas({
         return;
       }
       if (event.key === "Escape") {
+        if (connectionStore.getState().connectionClickStartHandle) {
+          dropLine();
+          return;
+        }
         selectOnly(null);
         setLineId(null);
       }
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [api, selectedIds, lineId, selectOnly]);
+  }, [api, selectedIds, lineId, selectOnly, connectionStore, dropLine]);
 
   const onNodesChange = useCallback<OnNodesChange<BubbleNode>>((changes) => {
     setNodes((current) => changes.applyTo(current));
@@ -624,6 +637,7 @@ function BoardCanvas({
   const onConnectEnd = useCallback(
     (event: MouseEvent | TouchEvent, state: FinalConnectionState) => {
       if (state.isValid || !state.fromNode || state.toNode) return;
+      dropLine();
       const point = "changedTouches" in event ? event.changedTouches[0] : event;
       const position = flow.screenToFlowPosition({ x: point.clientX, y: point.clientY });
       const fromHandle = state.fromHandle?.id ?? "right";
@@ -643,20 +657,22 @@ function BoardCanvas({
         setEditingId(created);
       }
     },
-    [change, flow, selectOnly],
+    [change, dropLine, flow, selectOnly],
   );
 
   const isMood = board.kind === "mood";
   const empty = board.nodes.length === 0;
   const hint = editingId
     ? "Enter to finish · Shift+Enter for a new line · Esc to stop editing"
-    : selectedIds.length === 1
-      ? "Tab adds a connected bubble · Enter edits · Delete removes · drag a dot to connect"
-      : lineId
-        ? "Drag the line to bend it · Delete removes it"
-        : isMood
-          ? "Paste or drop pictures anywhere · double-click to add pictures · drag from a dot to connect"
-          : "Double-click anywhere to add a note · drag from a dot to make a connected bubble";
+    : placingLine
+      ? "Click another bubble to connect it · Esc to cancel"
+      : selectedIds.length === 1
+        ? "Tab adds a connected bubble · Enter edits · Delete removes · click or drag a dot to connect"
+        : lineId
+          ? "Drag the line to bend it · Delete removes it"
+          : isMood
+            ? "Paste or drop pictures anywhere · double-click to add pictures · drag from a dot to connect"
+            : "Double-click anywhere to add a note · drag from a dot to make a connected bubble";
 
   return (
     <BoardContext.Provider value={api}>
@@ -731,9 +747,12 @@ function BoardCanvas({
           nodesConnectable
           connectionMode={ConnectionMode.Loose}
           connectionRadius={36}
+          // A slightly unsteady click on a dot is still a click, not a tiny drag.
+          connectionDragThreshold={4}
           proOptions={{ hideAttribution: true }}
           onConnect={(connection) => {
             if (!connection.source || !connection.target) return;
+            dropLine();
             change(
               (project) =>
                 connectNodes(project, boardRef.current.id, connection.source, connection.target, connection.sourceHandle, connection.targetHandle),
@@ -748,7 +767,16 @@ function BoardCanvas({
             )
           }
           onNodeDoubleClick={(_, node) => api.startEdit(node.id)}
-          onNodeClick={() => setLineId(null)}
+          onNodeClick={(_, node) => {
+            setLineId(null);
+            // With a line in hand, the whole bubble is a target, not just its dots.
+            const from = connectionStore.getState().connectionClickStartHandle;
+            if (!from || from.nodeId === node.id) return;
+            const nodesById = new Map(boardRef.current.nodes.map((item) => [item.id, item]));
+            const [, side] = facingSides(nodesById.get(from.nodeId), nodesById.get(node.id));
+            change((project) => connectNodes(project, boardRef.current.id, from.nodeId, node.id, from.id ?? undefined, side), "new line");
+            dropLine();
+          }}
           onEdgeClick={(_, edge) => api.selectLine(edge.id)}
           onPaneClick={() => {
             setLineId(null);
@@ -756,6 +784,7 @@ function BoardCanvas({
           }}
         >
           <Background variant={BackgroundVariant.Dots} gap={24} size={1.4} />
+          <LineInHand />
           <Controls showInteractive={false} position="bottom-left" />
           {board.nodes.length > 8 && <MiniMap pannable zoomable position="bottom-right" nodeStrokeWidth={2} ariaLabel="Board overview" />}
           <Panel position="top-left" className="board-toolbar">
@@ -827,6 +856,68 @@ function BoardCanvas({
         )}
       </div>
     </BoardContext.Provider>
+  );
+}
+
+/**
+ * The line between a clicked dot and the pointer. React Flow draws one while a
+ * dot is dragged, but shows nothing when the writer clicks a dot and then
+ * clicks where the line should go.
+ */
+function LineInHand() {
+  const from = useConnectionStore((state) => state.connectionClickStartHandle);
+  const dragging = useConnectionStore((state) => state.connection.inProgress);
+  const node = useInternalNode(from?.nodeId ?? "");
+  const { optionsStore } = useReactFlowStoreApi();
+  const { screenToFlowPosition } = useReactFlow();
+  useViewport(); // Keep the loose end under the pointer while the board pans or zooms.
+  const [pointer, setPointer] = useState<{ x: number; y: number; side?: Position } | null>(null);
+
+  useEffect(() => {
+    if (!from) return;
+    const move = (event: PointerEvent) => {
+      const dot = event.target instanceof Element ? event.target.closest<HTMLElement>(".react-flow__handle") : null;
+      if (dot && !(dot.dataset.nodeid === from.nodeId && dot.dataset.handleid === from.id)) {
+        // Over another dot: land on its middle, as the finished line will.
+        const rect = dot.getBoundingClientRect();
+        setPointer({ x: rect.x + rect.width / 2, y: rect.y + rect.height / 2, side: dot.dataset.handlepos as Position });
+      } else {
+        setPointer({ x: event.clientX, y: event.clientY });
+      }
+    };
+    window.addEventListener("pointermove", move);
+    return () => {
+      window.removeEventListener("pointermove", move);
+      setPointer(null);
+    };
+  }, [from]);
+
+  // The bubble it started from was deleted (or undone) meanwhile.
+  const orphaned = !!from && !node;
+  useEffect(() => {
+    if (orphaned) optionsStore.getState().updateConnectionClickStart(null);
+  }, [orphaned, optionsStore]);
+
+  const dot = node?.internals.handleBounds?.source?.find((handle) => handle.id === from?.id);
+  if (!from || !node || !dot || !pointer || dragging) return null;
+  const { x, y } = node.internals.positionAbsolute;
+  const sourceX = x + dot.x + (dot.position === Position.Left ? 0 : dot.position === Position.Right ? dot.width : dot.width / 2);
+  const sourceY = y + dot.y + (dot.position === Position.Top ? 0 : dot.position === Position.Bottom ? dot.height : dot.height / 2);
+  const target = screenToFlowPosition({ x: pointer.x, y: pointer.y }, { snapToGrid: false });
+  const [path] = getBezierPath({
+    sourceX,
+    sourceY,
+    sourcePosition: dot.position,
+    targetX: target.x,
+    targetY: target.y,
+    targetPosition: pointer.side ?? (OPPOSITE[dot.position] as Position),
+  });
+  return (
+    <ViewportPortal>
+      <svg className="line-in-hand" aria-hidden="true">
+        <path d={path} />
+      </svg>
+    </ViewportPortal>
   );
 }
 

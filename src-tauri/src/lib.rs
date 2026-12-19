@@ -26,7 +26,7 @@ fn ensure_allowed(state: &Allowed, root: &str) -> Result<PathBuf, String> {
     let canonical = normalize_root(root)?;
     let allowed = state.0.lock().map_err(|_| "Could not read open folders.")?;
     if !allowed.iter().any(|item| item == &canonical) {
-        return Err("Open the folder from Writing Studio before reading it.".into());
+        return Err("Open the folder from Novel Surgeon before reading it.".into());
     }
     Ok(canonical)
 }
@@ -190,5 +190,5 @@ pub fn run() {
             list_dir
         ])
         .run(tauri::generate_context!())
-        .expect("error while running Writing Studio");
+        .expect("error while running Novel Surgeon");
 }

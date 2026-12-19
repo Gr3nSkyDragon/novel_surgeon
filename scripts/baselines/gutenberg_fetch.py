@@ -77,7 +77,7 @@ def main(catalog: str, out_dir: str) -> None:
             tries += 1
             url = MIRROR.format(id=book["id"])
             try:
-                request = urllib.request.Request(url, headers={"User-Agent": "bookplate-baselines/1.0"})
+                request = urllib.request.Request(url, headers={"User-Agent": "novel-surgeon-baselines/1.0"})
                 with urllib.request.urlopen(request, timeout=60) as response:
                     text = response.read().decode("utf-8", "replace")
             except Exception as error:  # noqa: BLE001 - a missing file just means try the next book

@@ -12,7 +12,7 @@ export type FontChoice = {
   probe: string;
   stack: string;
   kind: "text" | "display";
-  /** Bundled with Bookplate (in public/fonts/dropcaps), so it is always available. */
+  /** Bundled with Novel Surgeon (in public/fonts/dropcaps), so it is always available. */
   file?: string;
   /** For bundled drop cap faces: the genre group it is listed under. */
   genre?: string;
@@ -25,7 +25,7 @@ export type FontChoice = {
  * this one, which holds nothing but a space: it supplies a capital height that
  * is known to be right, and the faces themselves are scaled to match it.
  */
-const DROP_METRICS = "Bookplate Drop Metrics";
+const DROP_METRICS = "Novel Surgeon Drop Metrics";
 const METRICS_FILE = "cinzel.ttf";
 const METRICS_CAP = 0.7;
 
@@ -72,7 +72,7 @@ export function bundledFontCss(base = "/"): string {
 }
 
 function bundled(id: string, name: string, genre: string, fallback: string): FontChoice {
-  const family = `Bookplate ${name}`;
+  const family = `Novel Surgeon ${name}`;
   return { id, name, probe: family, stack: `"${DROP_METRICS}", "${family}", ${fallback}`, kind: "display", file: `${id}.ttf`, genre };
 }
 
@@ -204,7 +204,7 @@ export function registerBundledFonts(base = "/"): void {
   if (fontsRegistered || typeof document === "undefined") return;
   fontsRegistered = true;
   const style = document.createElement("style");
-  style.dataset.bookplateFonts = "";
+  style.dataset.novelSurgeonFonts = "";
   style.textContent = bundledFontCss(base);
   document.head.appendChild(style);
 }
@@ -359,7 +359,7 @@ const installed = new Map<string, boolean>();
 
 /** Whether a font family is installed, by comparing its rendered width with generic fallbacks. */
 export function isFontInstalled(family: string): boolean {
-  if (family.startsWith("Bookplate ")) return true;
+  if (family.startsWith("Novel Surgeon ")) return true;
   const known = installed.get(family);
   if (known !== undefined) return known;
   if (typeof document === "undefined") return true;

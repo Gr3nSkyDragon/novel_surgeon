@@ -396,7 +396,7 @@ function BookSection({ onClose }: { onClose: () => void }) {
   return (
     <div className="settings-stack">
       <BookCoverGroup />
-      <Group title={studio.project?.title ?? "This book"} hint={studio.inMemory ? "This book is only in memory until you save it to your library." : "Saved in your Bookplate folder as you write."}>
+      <Group title={studio.project?.title ?? "This book"} hint={studio.inMemory ? "This book is only in memory until you save it to your library." : "Saved in your Novel Surgeon folder as you write."}>
         <div className="row">
           <button type="button" onClick={() => { onClose(); void studio.closeProject(); }}>
             Close this book

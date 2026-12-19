@@ -1,4 +1,4 @@
-import { Suspense, lazy, memo, useEffect, useMemo, useRef, useState, type CSSProperties, type DragEvent, type ReactNode } from "react";
+import { Suspense, lazy, memo, useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type DragEvent, type ReactNode } from "react";
 import { lengthFlag, lengthNorm, type LengthFlag } from "./analysis/chapterLength";
 import { Home } from "./components/Home";
 import {
@@ -21,16 +21,20 @@ import {
   ShrinkIcon,
   FitIcon,
   SidebarIcon,
+  StickyNoteIcon,
   UndoIcon,
   UploadIcon,
 } from "./components/Icons";
 import { ManuscriptView } from "./components/ManuscriptView";
+import { NotesSidebar } from "./components/NotesSidebar";
 import { SettingsDialog } from "./components/SettingsDialog";
+import { stopDictation } from "./dictation/dictation";
 import { TRIM_SIZES, type PrintLayout, type TrimSize } from "./model/exportPrint";
 import { FRONT_PAGES } from "./model/frontPages";
 import type { ColorTag, Act, Chapter, FrontPageKind, Project } from "./model/types";
 import { cachedWordCount } from "./model/wordcache";
 import { setAppearance, useAppearance, type MinimalPart } from "./state/appearance";
+import { notesPanel, setNotesPanel, useNotesPanel } from "./state/notesPanel";
 import { enterMinimal, exitMinimal, toggleMinimal } from "./state/minimal";
 import { StudioProvider, VIEWS, useStudio, useStudioActions, type View } from "./state/studio";
 import { useDismiss } from "./components/useDismiss";
@@ -62,7 +66,18 @@ function Shell() {
   const appearance = useAppearance();
   const collapsed = appearance.sidebar === "collapsed";
   const [shortcutsOpen, setShortcutsOpen] = useState(false);
-  useShortcuts(() => setShortcutsOpen(true));
+  const { open: notesOpen } = useNotesPanel();
+  const openHelp = useCallback(() => setShortcutsOpen(true), []);
+  useShortcuts(openHelp);
+  const bookOpen = !!studio.project;
+  useEffect(() => {
+    // The next book has other notes.
+    if (!bookOpen) setNotesPanel({ chosen: null, hovered: null, focusId: null });
+  }, [bookOpen]);
+  useEffect(() => {
+    // Closing the notes (or the book) always turns the microphone off.
+    if (!notesOpen || !bookOpen) stopDictation();
+  }, [notesOpen, bookOpen]);
   // Minimal mode belongs to the writing page: leaving it (another view, or the library) ends it.
   const minimal = appearance.minimal && !!studio.project && studio.view === "manuscript";
   useEffect(() => {
@@ -77,7 +92,7 @@ function Shell() {
     );
   }
   return (
-    <div className={appClass(collapsed, minimal, appearance.minimalKeep)}>
+    <div className={appClass(collapsed, minimal, appearance.minimalKeep, notesOpen)}>
       <Sidebar
         collapsed={collapsed}
         title={studio.project.title}
@@ -110,6 +125,7 @@ function Shell() {
           {studio.view === "analysis" && <InsightsView />}
         </Suspense>
       </div>
+      {notesOpen && <NotesSidebar />}
       {studio.importPrompt && <ImportDialog />}
       {studio.printHtml && <PrintDialog html={studio.printHtml} onClose={studio.closePrint} />}
       {shortcutsOpen && <ShortcutsDialog onClose={() => setShortcutsOpen(false)} />}
@@ -119,8 +135,9 @@ function Shell() {
   );
 }
 
-function appClass(collapsed: boolean, minimal: boolean, keep: MinimalPart[]): string {
+function appClass(collapsed: boolean, minimal: boolean, keep: MinimalPart[], notes: boolean): string {
   const names = ["app"];
+  if (notes) names.push("with-notes");
   if (collapsed) names.push("sidebar-collapsed");
   if (minimal) {
     names.push("minimal");
@@ -690,6 +707,7 @@ function shortCount(value: number): string {
 /* ------------------------------------------------------------------ */
 
 function TopBar() {
+  const { open: notesOpen } = useNotesPanel();
   const studio = useStudio();
   const [exportOpen, setExportOpen] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
@@ -739,6 +757,15 @@ function TopBar() {
             </Popover>
           )}
         </div>
+        <button
+          type="button"
+          className={notesOpen ? "ghost notes-toggle on" : "ghost notes-toggle"}
+          aria-pressed={notesOpen}
+          title={notesOpen ? "Hide your notes" : "Show your notes (Ctrl+Shift+L adds one)"}
+          onClick={() => setNotesPanel({ open: !notesOpen })}
+        >
+          <StickyNoteIcon size={17} /> Notes
+        </button>
         <button type="button" className="icon-button" aria-label="Find in book" title="Find in book (Ctrl+F)" onClick={() => studio.openFind()}>
           <SearchIcon />
         </button>
@@ -782,7 +809,7 @@ function SaveIndicator() {
         ? "Retrying save…"
         : "Saved";
   return (
-    <span className={`save-state ${studio.saveState}`} role="status" aria-live="polite" title="Bookplate saves as you type (Ctrl+S saves now)">
+    <span className={`save-state ${studio.saveState}`} role="status" aria-live="polite" title="Novel Surgeon saves as you type (Ctrl+S saves now)">
       {studio.saveState === "saved" && <CheckIcon size={14} />}
       {label}
     </span>
@@ -871,6 +898,13 @@ function useShortcuts(openHelp: () => void) {
         toggleMinimal();
         return;
       }
+      if (mod && event.shiftKey && !event.altKey && ["d", "l"].includes(event.key.toLowerCase())) {
+        event.preventDefault();
+        if (event.repeat || !document.querySelector(".app")) return;
+        const { dictate, add } = notesPanel();
+        setNotesPanel(event.key.toLowerCase() === "d" ? { open: true, dictate: dictate + 1 } : { open: true, add: add + 1 });
+        return;
+      }
       if (event.key === "Escape" && document.querySelector(".app.minimal") && !document.querySelector(".modal-back, .find-bar, .popover-menu, .note-card")) {
         exitMinimal();
         return;
@@ -935,8 +969,10 @@ function ShortcutsDialog({ onClose }: { onClose: () => void }) {
   const rows: [string, string][] = [
     ["Ctrl + 1 … 5", "Switch between Write, Outline, Idea board, Mood board and Insights"],
     ["Ctrl + F", "Find in the whole book; Enter and Shift + Enter step through the matches, Esc closes"],
+    ["Ctrl + Shift + L", "New note, pinned to your cursor"],
+    ["Ctrl + Shift + D", "Dictate a note; press it again to stop"],
     ["Ctrl + Shift + M", "Minimal mode: only the page. Esc leaves it"],
-    ["Ctrl + S", "Save right now (Bookplate also saves as you type)"],
+    ["Ctrl + S", "Save right now (Novel Surgeon also saves as you type)"],
     ["Ctrl + \\", "Hide or show the sidebar"],
     ["Ctrl + Z", "Undo the last change to the outline, boards or chapters"],
     ["Ctrl + B / Ctrl + I", "Bold and italic while writing"],
@@ -1039,7 +1075,7 @@ function PrintDialog({ html, onClose }: { html: string; onClose: () => void }) {
         };
         // Paged.js only applies @page rules (trim size, margins, running heads)
         // from the stylesheets it is handed, so pass the book's CSS directly.
-        const flow = await previewer.preview(content, [{ [`${location.origin}/bookplate-print.css`]: css }], target);
+        const flow = await previewer.preview(content, [{ [`${location.origin}/novel-surgeon-print.css`]: css }], target);
         if (canceled) return;
         setPages(flow.total ?? target.querySelectorAll(".pagedjs_page").length);
         setPageWidth((target.querySelector(".pagedjs_page") as HTMLElement | null)?.offsetWidth ?? 0);

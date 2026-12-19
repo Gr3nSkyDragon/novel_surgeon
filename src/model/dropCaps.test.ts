@@ -23,9 +23,9 @@ describe("drop cap heights", () => {
   });
 
   it("lists the known-good metrics before each bundled face", () => {
-    for (const font of BUNDLED_FONTS) expect(font.stack.startsWith('"Bookplate Drop Metrics", ')).toBe(true);
+    for (const font of BUNDLED_FONTS) expect(font.stack.startsWith('"Novel Surgeon Drop Metrics", ')).toBe(true);
     const css = bundledFontCss("/app/");
-    expect(css).toContain('font-family: "Bookplate Drop Metrics"; src: url("/app/fonts/dropcaps/cinzel.ttf")');
+    expect(css).toContain('font-family: "Novel Surgeon Drop Metrics"; src: url("/app/fonts/dropcaps/cinzel.ttf")');
     expect(css).toContain("unicode-range: U+20;");
   });
 });

@@ -1,6 +1,6 @@
 {
   "identifier": "default",
-  "description": "Writing Studio main window",
+  "description": "Novel Surgeon main window",
   "windows": ["main"],
   "permissions": ["core:default", "dialog:default"]
 }

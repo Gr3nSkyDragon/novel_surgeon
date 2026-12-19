@@ -1,0 +1,32 @@
+# Packages the desk as an installable app: npm run release (see .github/workflows/release.yml).
+appId: com.gr3nskydragon.novelsurgeon
+productName: Novel Surgeon
+copyright: Gr3nSkyDragon
+directories:
+  output: release
+  buildResources: build
+files:
+  - package.json
+  - electron/main.cjs
+  - dist/**
+  - dist-electron/**
+  - "!**/*.map"
+  # Everything the desk uses is already bundled into dist.
+  - "!node_modules"
+npmRebuild: false
+electronLanguages: [en-US, en]
+artifactName: Novel-Surgeon-${version}-${os}-${arch}.${ext}
+win:
+  target: nsis
+nsis:
+  artifactName: Novel-Surgeon-${version}-Windows-Setup.${ext}
+mac:
+  target: dmg
+  artifactName: Novel-Surgeon-${version}-Mac-${arch}.${ext}
+  category: public.app-category.productivity
+  # No paid Apple certificate yet, so sign "ad hoc": Apple silicon will not run an unsigned app at all.
+  identity: "-"
+  hardenedRuntime: false
+  extendInfo:
+    NSMicrophoneUsageDescription: Novel Surgeon listens only while you dictate, and your voice never leaves this computer.
+    NSDocumentsFolderUsageDescription: Your books are kept in a Novel Surgeon folder in Documents.

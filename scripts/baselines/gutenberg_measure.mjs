@@ -1,4 +1,4 @@
-// Measure the Gutenberg novel sample with Bookplate's own statistics code, so
+// Measure the Gutenberg novel sample with Novel Surgeon's own statistics code, so
 // the baselines are counted exactly the way a writer's manuscript is.
 //
 // Usage:
@@ -127,7 +127,7 @@ const result = {
   url: "https://www.gutenberg.org/",
   method:
     "Novels of 40,000+ words, up to 35 per genre, picked at random (fixed seed) from Gutenberg's catalog by subject and downloaded from the PGLAF mirror. " +
-    "Each was measured with Bookplate's own statistics code. Chapters were found from their headings; chapters under " +
+    "Each was measured with Novel Surgeon's own statistics code. Chapters were found from their headings; chapters under " +
     `${MIN_CHAPTER_WORDS} words were dropped as mis-splits, and books with fewer than ${MIN_CHAPTERS} chapters left out of chapter figures. ` +
     "Prose figures are per book (one value per novel), chapter figures pool every chapter in the genre.",
   caveat: "Public-domain fiction is mostly older (largely 1850s–1920s), so modern conventions can differ: today's thrillers, for example, often use shorter chapters.",

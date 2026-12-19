@@ -1,8 +1,6 @@
 import fs from "node:fs";
-import type { IncomingMessage, ServerResponse } from "node:http";
 import os from "node:os";
 import path from "node:path";
-import type { Plugin } from "vite";
 
 type ProjectListing = {
   id: string;
@@ -39,56 +37,53 @@ type BinEntry = {
   file?: string;
 };
 
-export function bookplateLibrary(): Plugin {
-  return {
-    name: "bookplate-library",
-    configureServer(server) {
-      server.middlewares.use((req, res, next) => {
-        if (!req.url?.startsWith("/api/library")) {
-          next();
-          return;
-        }
-        void handleLibrary(req, res).catch((reason: unknown) => {
-          send(res, 500, { error: reason instanceof Error ? reason.message : "The projects folder could not be read." });
-        });
-      });
-    },
-  };
+/** A request for the books folder, from the dev server or the desktop app's window. */
+export type LibraryRequest = {
+  method: string;
+  /** Path and query, starting with /api/library. */
+  url: string;
+  body: () => Promise<string>;
+};
+
+export type LibraryReply = { status: number; headers: Record<string, string>; body: string | Uint8Array };
+
+/** Answer one request. Never throws: problems come back as an error reply. */
+export async function answerLibrary(request: LibraryRequest): Promise<LibraryReply> {
+  try {
+    return await handleLibrary(request);
+  } catch (reason) {
+    return json(500, { error: reason instanceof Error ? reason.message : "The projects folder could not be read." });
+  }
 }
 
-async function handleLibrary(req: IncomingMessage, res: ServerResponse): Promise<void> {
-  const url = new URL(req.url ?? "/", "http://127.0.0.1");
+async function handleLibrary(req: LibraryRequest): Promise<LibraryReply> {
+  const url = new URL(req.url, "http://127.0.0.1");
   const root = libraryRoot();
   fs.mkdirSync(root, { recursive: true });
 
   if (req.method === "GET" && url.pathname === "/api/library") {
-    send(res, 200, { root, projects: listProjects(root) });
-    return;
+    return json(200, { root, projects: listProjects(root) });
   }
 
   if (req.method === "POST" && url.pathname === "/api/library") {
     const body = (await readJson(req)) as { title?: string };
     const created = createProjectFolder(root, body.title ?? "Untitled");
-    send(res, 200, created);
-    return;
+    return json(200, created);
   }
 
   if (url.pathname === "/api/library/bin") {
     if (req.method === "GET") {
-      send(res, 200, { entries: listBin(root) });
-      return;
+      return json(200, { entries: listBin(root) });
     }
     const body = (await readJson(req)) as { action?: string; ids?: string[] };
     const ids = Array.isArray(body.ids) ? body.ids.filter((id) => typeof id === "string") : [];
     if (req.method === "POST" && body.action === "restore") {
       const restored = ids.map((id) => restoreEntry(root, id));
-      send(res, 200, { restored });
-      return;
+      return json(200, { restored });
     }
     if (req.method === "POST" && body.action === "purge") {
       for (const id of ids) fs.rmSync(binEntryFolder(root, id), { recursive: true, force: true });
-      send(res, 200, { ok: true });
-      return;
+      return json(200, { ok: true });
     }
   }
 
@@ -103,14 +98,12 @@ async function handleLibrary(req: IncomingMessage, res: ServerResponse): Promise
     fs.mkdirSync(target, { recursive: true });
     fs.renameSync(folder, path.join(target, "book"));
     fs.writeFileSync(path.join(target, "entry.json"), JSON.stringify(entry, null, 2));
-    send(res, 200, { ok: true, entry });
-    return;
+    return json(200, { ok: true, entry });
   }
 
   const match = /^\/api\/library\/([^/]+)\/(text|bytes|list|rename|file|raw|trash|untrash)$/.exec(url.pathname);
   if (!match) {
-    send(res, 404, { error: "Unknown projects request." });
-    return;
+    return json(404, { error: "Unknown projects request." });
   }
   const projectRoot = projectFolder(root, decodeURIComponent(match[1]));
   const action = match[2];
@@ -118,47 +111,44 @@ async function handleLibrary(req: IncomingMessage, res: ServerResponse): Promise
 
   if (req.method === "GET" && action === "text") {
     const file = safeJoin(projectRoot, rel);
-    send(res, 200, { text: fs.existsSync(file) ? fs.readFileSync(file, "utf8") : null });
-    return;
+    return json(200, { text: fs.existsSync(file) ? fs.readFileSync(file, "utf8") : null });
   }
   if (req.method === "PUT" && action === "text") {
     const body = (await readJson(req)) as { path?: string; contents?: string };
     const file = safeJoin(projectRoot, body.path ?? "");
     fs.mkdirSync(path.dirname(file), { recursive: true });
     fs.writeFileSync(file, body.contents ?? "", "utf8");
-    send(res, 200, { ok: true });
-    return;
+    return json(200, { ok: true });
   }
   if (req.method === "GET" && action === "raw") {
     const file = safeJoin(projectRoot, rel);
     if (!fs.existsSync(file)) {
-      send(res, 404, { error: "That file is not in the project." });
-      return;
+      return json(404, { error: "That file is not in the project." });
     }
-    res.statusCode = 200;
-    res.setHeader("Content-Type", MIME[path.extname(file).toLowerCase()] ?? "application/octet-stream");
-    res.setHeader("Cache-Control", "private, max-age=31536000, immutable");
-    fs.createReadStream(file).pipe(res);
-    return;
+    return {
+      status: 200,
+      headers: {
+        "Content-Type": MIME[path.extname(file).toLowerCase()] ?? "application/octet-stream",
+        "Cache-Control": "private, max-age=31536000, immutable",
+      },
+      body: fs.readFileSync(file),
+    };
   }
   if (req.method === "GET" && action === "bytes") {
     const file = safeJoin(projectRoot, rel);
-    send(res, 200, { bytes: fs.existsSync(file) ? fs.readFileSync(file).toString("base64") : null });
-    return;
+    return json(200, { bytes: fs.existsSync(file) ? fs.readFileSync(file).toString("base64") : null });
   }
   if (req.method === "PUT" && action === "bytes") {
     const body = (await readJson(req)) as { path?: string; contents?: string };
     const file = safeJoin(projectRoot, body.path ?? "");
     fs.mkdirSync(path.dirname(file), { recursive: true });
     fs.writeFileSync(file, Buffer.from(body.contents ?? "", "base64"));
-    send(res, 200, { ok: true });
-    return;
+    return json(200, { ok: true });
   }
   if (req.method === "GET" && action === "list") {
     const dir = safeJoin(projectRoot, rel);
     const names = fs.existsSync(dir) ? fs.readdirSync(dir) : [];
-    send(res, 200, { files: names });
-    return;
+    return json(200, { files: names });
   }
   if (req.method === "POST" && action === "rename") {
     const body = (await readJson(req)) as { from?: string; to?: string };
@@ -166,16 +156,14 @@ async function handleLibrary(req: IncomingMessage, res: ServerResponse): Promise
     const to = safeJoin(projectRoot, body.to ?? "");
     fs.mkdirSync(path.dirname(to), { recursive: true });
     fs.renameSync(from, to);
-    send(res, 200, { ok: true });
-    return;
+    return json(200, { ok: true });
   }
   // A chapter the writer deleted: move its file into the bin instead of erasing it.
   if (req.method === "POST" && action === "trash") {
     const body = (await readJson(req)) as { path?: string; title?: string; chapterId?: string };
     const file = safeJoin(projectRoot, body.path ?? "");
     if (!fs.existsSync(file)) {
-      send(res, 200, { ok: true });
-      return;
+      return json(200, { ok: true });
     }
     const bookId = decodeURIComponent(match[1]);
     const text = fs.readFileSync(file, "utf8");
@@ -194,8 +182,7 @@ async function handleLibrary(req: IncomingMessage, res: ServerResponse): Promise
     fs.mkdirSync(target, { recursive: true });
     fs.renameSync(file, path.join(target, entry.file!));
     fs.writeFileSync(path.join(target, "entry.json"), JSON.stringify(entry, null, 2));
-    send(res, 200, { ok: true });
-    return;
+    return json(200, { ok: true });
   }
   // The writer undid a chapter delete after it was saved: the bin copy is no longer needed.
   if (req.method === "POST" && action === "untrash") {
@@ -206,21 +193,23 @@ async function handleLibrary(req: IncomingMessage, res: ServerResponse): Promise
         fs.rmSync(binEntryFolder(root, entry.id), { recursive: true, force: true });
       }
     }
-    send(res, 200, { ok: true });
-    return;
+    return json(200, { ok: true });
   }
   if (req.method === "DELETE" && action === "file") {
     const file = safeJoin(projectRoot, rel);
     fs.rmSync(file, { force: true });
-    send(res, 200, { ok: true });
-    return;
+    return json(200, { ok: true });
   }
-  send(res, 405, { error: "That projects request is not allowed." });
+  return json(405, { error: "That projects request is not allowed." });
 }
 
 function libraryRoot(): string {
-  // BOOKPLATE_LIBRARY points the desk at another folder (for testing with throwaway books).
-  return process.env.BOOKPLATE_LIBRARY || path.join(documentsDir(), "Bookplate");
+  // NOVEL_SURGEON_LIBRARY points the desk at another folder (for testing with throwaway books).
+  if (process.env.NOVEL_SURGEON_LIBRARY) return process.env.NOVEL_SURGEON_LIBRARY;
+  const root = path.join(documentsDir(), "Novel Surgeon");
+  // The app used to be called Bookplate. Books already in that folder stay where they are.
+  const old = path.join(documentsDir(), "Bookplate");
+  return !fs.existsSync(root) && fs.existsSync(old) ? old : root;
 }
 
 function documentsDir(): string {
@@ -236,7 +225,7 @@ function listProjects(root: string): ProjectListing[] {
   return fs
     .readdirSync(root, { withFileTypes: true })
     .filter((entry) => entry.isDirectory())
-    .map((entry) => {
+    .map((entry): ProjectListing | null => {
       const folder = path.join(root, entry.name);
       const projectFile = path.join(folder, "project.json");
       if (!fs.existsSync(projectFile)) return null;
@@ -401,15 +390,11 @@ function slugFolder(title: string): string {
   return cleaned || "Untitled";
 }
 
-async function readJson(req: IncomingMessage): Promise<unknown> {
-  const chunks: Buffer[] = [];
-  for await (const chunk of req) chunks.push(Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk));
-  const raw = Buffer.concat(chunks).toString("utf8");
+async function readJson(req: LibraryRequest): Promise<unknown> {
+  const raw = await req.body();
   return raw ? JSON.parse(raw) : {};
 }
 
-function send(res: ServerResponse, status: number, body: unknown): void {
-  res.statusCode = status;
-  res.setHeader("Content-Type", "application/json");
-  res.end(JSON.stringify(body));
+function json(status: number, body: unknown): LibraryReply {
+  return { status, headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) };
 }

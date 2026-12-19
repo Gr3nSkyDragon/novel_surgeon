@@ -37,6 +37,6 @@ npx rolldown src/analysis/stats.ts --format esm --file <scratch>/stats.mjs
 node scripts/baselines/gutenberg_measure.mjs <scratch>/stats.mjs <scratch>/texts src/analysis/data/gutenberg-baselines.json
 ```
 
-The novels are measured with Bookplate's own statistics code, so the figures
+The novels are measured with Novel Surgeon's own statistics code, so the figures
 are counted exactly the way a manuscript is. They are mostly 1850s–1920s
 fiction; modern conventions can differ.

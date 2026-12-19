@@ -34,8 +34,8 @@ export function Home() {
     <div className="home">
       <header className="home-head">
         <span className="logo">
-          <span className="logo-mark" aria-hidden="true">B</span>
-          Bookplate
+          <span className="logo-mark" aria-hidden="true">N</span>
+          Novel Surgeon
         </span>
         <div className="home-actions">
           <DeletedButton refreshKey={studio.projects} />
@@ -141,7 +141,7 @@ export function Home() {
       </main>
 
       <footer className="home-foot muted">
-        Books are plain Markdown files in {studio.projectsRoot || "your Bookplate folder"}, so they are always yours.
+        Books are plain Markdown files in {studio.projectsRoot || "your Novel Surgeon folder"}, so they are always yours.
       </footer>
     </div>
   );

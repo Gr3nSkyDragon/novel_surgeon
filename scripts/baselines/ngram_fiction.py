@@ -1,5 +1,5 @@
 """
-Build Bookplate's fiction word-frequency table from Google Books Ngram.
+Build Novel Surgeon's fiction word-frequency table from Google Books Ngram.
 
 Source: Google Books Ngram Viewer dataset, English Fiction, version 3
 (20200217), 1-grams. https://storage.googleapis.com/books/ngrams/books/datasetsv3.html
@@ -44,7 +44,7 @@ def main(out_path: str) -> None:
     total_words = 0
     lines = 0
     started = time.time()
-    request = urllib.request.Request(URL, headers={"User-Agent": "bookplate-baselines/1.0"})
+    request = urllib.request.Request(URL, headers={"User-Agent": "novel-surgeon-baselines/1.0"})
     with urllib.request.urlopen(request) as response:
         with gzip.GzipFile(fileobj=response) as stream:
             for raw in stream:

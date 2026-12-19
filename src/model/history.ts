@@ -41,7 +41,7 @@ export type LogEntry = {
 
 export type WritingHistory = {
   version: 1;
-  /** When the history began: the book's creation, or the first edit Bookplate saw. */
+  /** When the history began: the book's creation, or the first edit Novel Surgeon saw. */
   startedAt: number;
   days: Record<string, DayLog>;
   log: LogEntry[];

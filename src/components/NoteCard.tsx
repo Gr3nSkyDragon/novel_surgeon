@@ -1,0 +1,132 @@
+import { memo, useEffect, useRef, useState } from "react";
+import { NOTE_COLORS } from "../model/scratch";
+import type { ScratchNote } from "../model/types";
+import { setNotesPanel } from "../state/notesPanel";
+import { PinIcon, TrashIcon } from "./Icons";
+import { useDismiss } from "./useDismiss";
+
+export type CardActions = {
+  edit: (id: string, text: string) => void;
+  paint: (id: string, hex: string | undefined) => void;
+  remove: (id: string) => void;
+  togglePin: (note: ScratchNote) => void;
+  visit: (note: ScratchNote) => void;
+  insert: (note: ScratchNote) => void;
+};
+
+export const NoteCard = memo(function NoteCard({
+  note,
+  chosen,
+  focus,
+  place,
+  reachable,
+  canPin,
+  target,
+  actions,
+}: {
+  note: ScratchNote;
+  chosen: boolean;
+  focus: boolean;
+  /** The title of the chapter it is pinned in. */
+  place: string | null;
+  reachable: boolean;
+  canPin: boolean;
+  /** The open chapter's title, for "Put in chapter". */
+  target: string | null;
+  actions: CardActions;
+}) {
+  const field = useRef<HTMLTextAreaElement>(null);
+  const [picking, setPicking] = useState(false);
+  const picker = useRef<HTMLDivElement>(null);
+  useDismiss(picking, () => setPicking(false), picker);
+  useEffect(() => {
+    if (!focus) return;
+    // Beside the page, cards are put in place by hand; scrolling to one would shift the column.
+    field.current?.focus({ preventScroll: !field.current.closest(".notes-all") });
+    setNotesPanel({ focusId: null });
+  }, [focus]);
+  return (
+    <article
+      data-note-card={note.id}
+      className={`book-note${chosen ? " chosen" : ""}`}
+      style={note.color ? { ["--note" as string]: note.color } : undefined}
+      onMouseEnter={() => setNotesPanel({ hovered: note.id })}
+      onMouseLeave={() => setNotesPanel({ hovered: null })}
+    >
+      {place !== null && (
+        <button
+          type="button"
+          className="note-place"
+          disabled={!reachable}
+          onClick={() => actions.visit(note)}
+          title={reachable ? `Go to this place in “${place}”` : "This note's chapter was deleted"}
+        >
+          <PinIcon size={13} />
+          <span>{note.pin?.quote || place}</span>
+        </button>
+      )}
+      <textarea
+        ref={field}
+        aria-label="Note"
+        value={note.text}
+        placeholder="Write or dictate…"
+        onFocus={() => setNotesPanel({ chosen: note.id })}
+        onChange={(event) => actions.edit(note.id, event.target.value)}
+      />
+      <div ref={picker}>
+        <footer>
+          <button type="button" className="icon-button" aria-label="Note color" title="Color" aria-expanded={picking} onClick={() => setPicking((open) => !open)}>
+            <span className="note-color-dot" />
+          </button>
+          {(note.pin || canPin) && (
+            <button
+              type="button"
+              className={note.pin ? "icon-button on" : "icon-button"}
+              aria-pressed={!!note.pin}
+              aria-label={note.pin ? "Unpin from the text" : "Pin to the text"}
+              title={note.pin ? "Unpin from the text" : "Pin to your cursor, or to the text on screen"}
+              onMouseDown={(event) => event.preventDefault()}
+              onClick={() => actions.togglePin(note)}
+            >
+              <PinIcon size={15} />
+            </button>
+          )}
+          <span className="spacer" />
+          <button
+            type="button"
+            className="ghost small"
+            disabled={!target || !note.text.trim()}
+            // Keep the cursor where it is in the chapter.
+            onMouseDown={(event) => event.preventDefault()}
+            onClick={() => actions.insert(note)}
+            title={target ? `Put a copy in “${target}” at your cursor, or at the end if you are not in it` : "Open a chapter first"}
+          >
+            Put in chapter
+          </button>
+          <button type="button" className="icon-button" aria-label="Delete note" title="Delete" onClick={() => actions.remove(note.id)}>
+            <TrashIcon size={15} />
+          </button>
+        </footer>
+        {picking && (
+          <div className="note-colors" role="group" aria-label="Note color">
+            {[{ name: "No color", hex: undefined }, ...NOTE_COLORS].map((choice) => (
+              <button
+                key={choice.name}
+                type="button"
+                className={`note-swatch${note.color === choice.hex ? " on" : ""}`}
+                style={choice.hex ? { background: choice.hex } : undefined}
+                aria-label={choice.name}
+                aria-pressed={note.color === choice.hex}
+                title={choice.name}
+                onClick={() => {
+                  actions.paint(note.id, choice.hex);
+                  setPicking(false);
+                }}
+              />
+            ))}
+          </div>
+        )}
+      </div>
+    </article>
+  );
+});

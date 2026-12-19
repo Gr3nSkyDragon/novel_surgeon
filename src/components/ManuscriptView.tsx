@@ -11,13 +11,16 @@ import { createPortal } from "react-dom";
 import { highlightNeedle } from "../analysis/normalize";
 import { GROUP_COLORS, GROUP_LABELS, explainNote, type Finding } from "../analysis/types";
 import { docToProse, lineBlocks, parseProse, proseToDoc, serializeInlines, type EditorDoc } from "../model/markdown";
+import { locateQuote } from "../model/notePins";
 import { initialOf } from "../model/pageStyle";
 import { isCut, manuscriptOrder } from "../model/project";
 import type { ColorTag } from "../model/types";
 import { cachedWordCount } from "../model/wordcache";
 import { listenCaret, requestCaret, type CaretRequest } from "../state/caret";
+import { lendCaret } from "../state/notePlaces";
 import { spotlightPattern, useStudio, useStudioActions, type Spotlight } from "../state/studio";
 import { ChevronDownIcon, CloseIcon, MoreIcon, PlusIcon, SearchIcon } from "./Icons";
+import { NotePins, pinnedNotes } from "./NotePins";
 import { useDismiss } from "./useDismiss";
 
 /** A line note pinned to a spot in the chapter: its block, and roughly how far into it. */
@@ -110,6 +113,7 @@ export function ManuscriptView() {
   const pattern = useMemo(() => spotlightPattern(studio.spotlight), [studio.spotlight]);
   const matches = useMemo(() => bookMatches(order, studio.texts, pattern), [order, studio.texts, pattern]);
   const [current, setCurrent] = useState<BookMatch | null>(null);
+  const pins = useMemo(() => pinnedNotes(project?.scratch), [project?.scratch]);
   if (!project) return null;
   if (studio.frontPage) {
     return (
@@ -165,6 +169,7 @@ export function ManuscriptView() {
             />
           );
         })}
+        <NotePins notes={pins} />
         {!cutId && <AddChapterButton afterId={order[order.length - 1]} />}
       </article>
     </div>
@@ -379,6 +384,8 @@ function ChapterEditor({
   const onChangeRef = useRef(onChange);
   onChangeRef.current = onChange;
   const editorRef = useRef<Editor | null>(null);
+  /** The writer has put the cursor in this chapter since it opened. */
+  const visited = useRef(false);
   const flush = () => {
     if (pending.current === null) return;
     window.clearTimeout(pending.current);
@@ -402,7 +409,10 @@ function ChapterEditor({
     // The cursor is placed on purpose (see the caret requests below), never at the end by default.
     autofocus: false,
     editorProps: { attributes: { class: "writing-surface", spellcheck: "true", "aria-label": "Chapter text" } },
-    onFocus,
+    onFocus: () => {
+      visited.current = true;
+      onFocus();
+    },
     onBlur: flush,
     onUpdate: () => {
       if (pending.current !== null) window.clearTimeout(pending.current);
@@ -410,7 +420,18 @@ function ChapterEditor({
     },
   });
   editorRef.current = editor;
-  useEffect(() => () => flush(), []);
+  useEffect(() => {
+    // Closing or hiding the window: hand over the last words typed before the
+    // book is saved. Capture runs ahead of the save itself (state/studio.tsx).
+    const onLeave = () => flush();
+    document.addEventListener("visibilitychange", onLeave, true);
+    window.addEventListener("beforeunload", onLeave, true);
+    return () => {
+      document.removeEventListener("visibilitychange", onLeave, true);
+      window.removeEventListener("beforeunload", onLeave, true);
+      flush();
+    };
+  }, []);
 
   // Line notes are pinned by the line and column Blue Pencil reported, not by
   // searching the whole chapter for their words (which lands on the wrong copy).
@@ -463,6 +484,11 @@ function ChapterEditor({
     const stop = listenCaret(chapterId, (request: CaretRequest) => {
       requestAnimationFrame(() => {
         if (editor.isDestroyed) return;
+        if (request.kind === "insert") {
+          insertText(editor, request.text, visited.current);
+          actions.notify(visited.current ? "Added at your cursor" : "Added to the end of the chapter");
+          return;
+        }
         flashTimer = applyCaret(editor, request, spotsRef.current, (id) => {
           focusId.current = id;
           paint(editor);
@@ -473,6 +499,17 @@ function ChapterEditor({
       stop();
       window.clearTimeout(flashTimer);
     };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [editor, chapterId]);
+
+  // New notes are pinned at this chapter's cursor, once the last typed words are in the book.
+  useEffect(() => {
+    if (!editor) return;
+    return lendCaret(() => {
+      if (!visited.current || editor.isDestroyed) return null;
+      flush();
+      return caretPlace(editor, chapterId);
+    });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [editor, chapterId]);
 
@@ -787,6 +824,35 @@ function spotsFor(prose: string, findings: Finding[]): NoteSpot[] {
   return spots;
 }
 
+/** Which of the editor's blocks are saved (empty paragraphs are not), so block numbers match the saved text. */
+function savedBlocks(doc: PmNode): number[] {
+  const saved: number[] = [];
+  doc.forEach((node, _offset, index) => {
+    if (node.type.name === "horizontalRule" || node.textContent.trim()) saved.push(index);
+  });
+  return saved;
+}
+
+/** Where the cursor is, counted the way notes are pinned. */
+function caretPlace(editor: Editor, chapterId: string) {
+  const { doc, selection } = editor.state;
+  const saved = savedBlocks(doc);
+  const texts = saved.map((index) => (blockText(doc, index)?.text ?? "").replaceAll("\n", " "));
+  const child = selection.$from.index(0);
+  // On an empty line: the words before it.
+  const block = Math.max(0, saved.filter((index) => index <= child).length - 1);
+  const { top } = editor.view.coordsAtPos(selection.from);
+  const end = texts[block]?.length ?? 0;
+  const node = saved[block] === child ? blockText(doc, child) : null;
+  if (!node) return { chapterId, texts, block, from: end, to: end, top };
+  const offset = (pos: number) => {
+    let at = 0;
+    while (at < end && node.posAt(at) < pos) at += 1;
+    return at;
+  };
+  return { chapterId, texts, block, from: offset(selection.from), to: offset(selection.to), top };
+}
+
 type TextRange = { from: number; to: number };
 
 /** Text of one top-level block, with a way back from text offsets to document positions. */
@@ -861,7 +927,32 @@ function settleInto(element: HTMLElement, block: ScrollLogicalPosition) {
 }
 
 /** Move the cursor as asked. Returns a timer id for the note flash, if any. */
-function applyCaret(editor: Editor, request: CaretRequest, spots: NoteSpot[], flash: (id: string | null) => void): number {
+/** Put a note in the chapter, at the cursor or after the last line. */
+function insertText(editor: Editor, text: string, atCursor: boolean): void {
+  const content = proseToDoc(text.replace(/\n+/g, "\n\n")).content ?? [];
+  const { doc, selection } = editor.state;
+  const last = doc.lastChild;
+  if (!atCursor) {
+    // An empty last paragraph (a new chapter) is filled rather than skipped.
+    const end = doc.content.size;
+    const spare = last?.type.name === "paragraph" && last.content.size === 0;
+    editor.chain().insertContentAt(spare ? { from: end - last.nodeSize, to: end } : end, content).focus("end").scrollIntoView().run();
+    return;
+  }
+  const only = content.length === 1 && content[0].type === "paragraph" ? content[0].content : null;
+  if (!only) {
+    editor.chain().insertContentAt({ from: selection.from, to: selection.to }, content).focus().scrollIntoView().run();
+    return;
+  }
+  // A single paragraph flows into the sentence around it, with spaces where words would touch.
+  const before = selection.$from.parent.textBetween(0, selection.$from.parentOffset).slice(-1);
+  const after = selection.$to.parent.textBetween(selection.$to.parentOffset, selection.$to.parent.content.size).slice(0, 1);
+  const space = { type: "text", text: " " };
+  const inline = [...(/\S/.test(before) ? [space] : []), ...only, ...(/[\p{L}\p{N}"\u201c]/u.test(after) ? [space] : [])];
+  editor.chain().insertContentAt({ from: selection.from, to: selection.to }, inline).focus().scrollIntoView().run();
+}
+
+function applyCaret(editor: Editor, request: Exclude<CaretRequest, { kind: "insert" }>, spots: NoteSpot[], flash: (id: string | null) => void): number {
   const view = editor.view;
   const section = view.dom.closest(".chapter-block") as HTMLElement | null;
   const focusAt = (pos: number) => {
@@ -884,6 +975,17 @@ function applyCaret(editor: Editor, request: CaretRequest, spots: NoteSpot[], fl
     if (scroller && Math.abs(shift) > 1) scroller.scrollTop += shift;
     const hit = view.posAtCoords({ left: request.x, top: request.y });
     focusAt(hit ? hit.pos : 1);
+    return 0;
+  }
+
+  if (request.kind === "place") {
+    const { doc } = view.state;
+    const block = blockText(doc, savedBlocks(doc)[request.pin.block] ?? 0);
+    const pos = block ? block.posAt(locateQuote(block.text, request.pin)) : 1;
+    focusAt(pos);
+    const { node } = view.domAtPos(view.state.selection.from);
+    const element = node instanceof HTMLElement ? node : node.parentElement;
+    if (element) settleInto(element, "center");
     return 0;
   }
 

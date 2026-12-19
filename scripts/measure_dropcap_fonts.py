@@ -2,7 +2,7 @@
 
 Browsers size a drop cap by the capital height a font *claims* in its OS/2
 table. Several of these fonts claim far too little, so their letters came out
-two to four times too tall. Bookplate scales by these measured heights instead.
+two to four times too tall. Novel Surgeon scales by these measured heights instead.
 
 Reads the glyph boxes straight from the font files (no extra packages) and
 writes src/model/data/dropcap-heights.json, in fractions of the font size.

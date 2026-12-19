@@ -78,7 +78,7 @@ export function HistoryView() {
       {fresh ? (
         <Card title="History starts now" wide>
           <p className="muted">
-            From here on, Bookplate notes when you write and how much: words added and deleted each day and hour, and a fingerprint of the manuscript every few minutes.
+            From here on, Novel Surgeon notes when you write and how much: words added and deleted each day and hour, and a fingerprint of the manuscript every few minutes.
             It never stores your text anywhere new. Write for a while and come back.
           </p>
         </Card>
@@ -93,7 +93,7 @@ export function HistoryView() {
           </Card>
 
           <div className="grid-2">
-            <Card title="Words by month" subtitle="Words added each month (typed or pasted in Bookplate).">
+            <Card title="Words by month" subtitle="Words added each month (typed or pasted in Novel Surgeon).">
               <Columns
                 items={summary.byMonth.map((month) => ({ key: month.key, label: month.label, value: month.added, color: "var(--accent)", detail: `${duration(month.minutes)} writing` }))}
                 format={(value) => `${value.toLocaleString()} words`}
@@ -133,7 +133,7 @@ export function HistoryView() {
 
 function Provenance({ summary, history, chain }: { summary: HistorySummary; history: WritingHistory; chain: number | null }) {
   const slices: Slice[] = [
-    { key: "typed", label: "Typed in Bookplate", value: summary.typed, color: TYPED },
+    { key: "typed", label: "Typed in Novel Surgeon", value: summary.typed, color: TYPED },
     { key: "pasted", label: "Pasted in large blocks", value: summary.pasted, color: PASTED },
     { key: "imported", label: "Brought in with Import", value: summary.imported, color: IMPORTED },
   ];
@@ -171,12 +171,12 @@ function Provenance({ summary, history, chain }: { summary: HistorySummary; hist
           ) : chain === -1 ? (
             <span className="chain-ok">✓ The chain is unbroken.</span>
           ) : (
-            <span className="chain-bad">The chain breaks at entry {chain + 1}: the log was edited outside Bookplate.</span>
+            <span className="chain-bad">The chain breaks at entry {chain + 1}: the log was edited outside Novel Surgeon.</span>
           )}
         </li>
         <li className="muted small">
           Each fingerprint is a SHA-256 hash of the whole manuscript at that moment, linked to the one before it, so entries cannot be changed or reordered without it showing.
-          Bookplate never stores your text in the log. Keep the downloaded log with your drafts: together they show when each version existed. It is strong evidence
+          Novel Surgeon never stores your text in the log. Keep the downloaded log with your drafts: together they show when each version existed. It is strong evidence
           of a gradual writing process, not proof on its own.
         </li>
       </ul>
@@ -300,7 +300,7 @@ function Calendar({ history }: { history: WritingHistory }) {
 function downloadLog(history: WritingHistory, summary: HistorySummary, title: string) {
   const data = {
     about:
-      "Bookplate writing log. 'days' holds words added and deleted per day and hour; 'log' holds SHA-256 fingerprints of the manuscript, each chained to the previous one (hash = SHA-256 of previous hash|time|words|text fingerprint). No prose is stored.",
+      "Novel Surgeon writing log. 'days' holds words added and deleted per day and hour; 'log' holds SHA-256 fingerprints of the manuscript, each chained to the previous one (hash = SHA-256 of previous hash|time|words|text fingerprint). No prose is stored.",
     book: title,
     exportedAt: new Date().toISOString(),
     summary: {

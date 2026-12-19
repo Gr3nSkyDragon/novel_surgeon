@@ -22,6 +22,7 @@ import {
   type ChapterSpot,
   renameChapter,
 } from "../model/project";
+import { moveNotePins } from "../model/notePins";
 import { createSample } from "../model/sample";
 import { ASSETS_DIR, defaultTheme, pageInk, paperColor, type FrontPageKind, type Project } from "../model/types";
 import { createLibraryProject, deleteLibraryProject, libraryStore, listLibrary, restoreFromBin, type LibraryProject } from "../storage/library";
@@ -294,7 +295,7 @@ export function StudioProvider({ children }: { children: ReactNode }) {
         () => (live.current.project ? { project: live.current.project, texts: live.current.texts } : null),
         (state, message) => {
           setSaveState(state);
-          if (state === "error" && message) setError(`Saving paused: ${message}. Bookplate will keep trying.`);
+          if (state === "error" && message) setError(`Saving paused: ${message}. Novel Surgeon will keep trying.`);
           if (state === "saved") setError((current) => (current?.startsWith("Saving paused") ? null : current));
         },
       );
@@ -400,10 +401,16 @@ export function StudioProvider({ children }: { children: ReactNode }) {
       for (const chapter of entry.project.chapters) {
         if (restoredTexts[chapter.id] === undefined) restoredTexts[chapter.id] = entry.texts[chapter.id] ?? "";
       }
+      // The notes come back pinned where they were, so carry them across what was typed since.
+      let scratch = entry.project.scratch;
+      for (const chapter of entry.project.chapters) {
+        scratch = scratch && moveNotePins(scratch, chapter.id, entry.texts[chapter.id] ?? "", restoredTexts[chapter.id] ?? "");
+      }
+      const restored = scratch === entry.project.scratch ? entry.project : { ...entry.project, scratch };
       setUndoStack((stack) => stack.slice(0, -1));
-      setProject(entry.project);
+      setProject(restored);
       setTexts(restoredTexts);
-      live.current = { ...live.current, project: entry.project, texts: restoredTexts };
+      live.current = { ...live.current, project: restored, texts: restoredTexts };
       saver.current?.schedule(150);
       notify(`Undid ${entry.label}`);
     };
@@ -590,7 +597,7 @@ export function StudioProvider({ children }: { children: ReactNode }) {
         try {
           const listing =
             live.current.projects.find((item) => item.id === id) ?? (await listLibrary()).projects.find((item) => item.id === id);
-          if (!listing) throw new Error("That project is no longer in the Bookplate folder.");
+          if (!listing) throw new Error("That project is no longer in the Novel Surgeon folder.");
           const nextStore = libraryStore(listing);
           const loaded = await loadStudio(nextStore);
           adopt(nextStore, loaded.project, loaded.texts, `Welcome back to ${loaded.project.title}`);
@@ -655,7 +662,7 @@ export function StudioProvider({ children }: { children: ReactNode }) {
           );
           // Edits typed while the copy was being written are kept and saved right after.
           const latest = live.current;
-          adopt(nextStore, current.project, current.texts, `Saved to your Bookplate folder as ${createdFolder.title}`, true);
+          adopt(nextStore, current.project, current.texts, `Saved to your Novel Surgeon folder as ${createdFolder.title}`, true);
           if (latest.project && (latest.project !== current.project || latest.texts !== current.texts)) {
             setProject(latest.project);
             setTexts(latest.texts);
@@ -726,10 +733,19 @@ export function StudioProvider({ children }: { children: ReactNode }) {
       },
       updateText: (id, prose) => {
         lastProseAt.current = Date.now();
-        recorder.current?.edit(live.current.texts[id] ?? "", prose);
+        const before = live.current.texts[id] ?? "";
+        recorder.current?.edit(before, prose);
         const nextTexts = { ...live.current.texts, [id]: prose };
         live.current = { ...live.current, texts: nextTexts };
         setTexts(nextTexts);
+        // Notes pinned in this chapter move with their words. Not an undo step of its own.
+        const { project: book } = live.current;
+        const notes = book?.scratch && moveNotePins(book.scratch, id, before, prose);
+        if (book && notes !== book.scratch) {
+          const moved = { ...book, scratch: notes };
+          live.current = { ...live.current, project: moved };
+          setProject(moved);
+        }
         saver.current?.schedule(500);
       },
       changeProject: (recipe, options) => {

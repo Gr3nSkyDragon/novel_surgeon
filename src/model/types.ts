@@ -101,6 +101,21 @@ export type CopyrightPage = {
 
 export type DedicationPage = { hidden?: boolean; text: string };
 
+/** The place in the manuscript a note belongs to (see model/notePins). */
+export type NotePin = {
+  chapterId: string;
+  /** Which paragraph, counting from 0. */
+  block: number;
+  /** Where in the paragraph's plain text, and how much of it. */
+  at: number;
+  length: number;
+  /** The words there, to show in the note and to find the place again. */
+  quote: string;
+};
+
+/** A note in the sidebar, typed or dictated. Never part of the manuscript. */
+export type ScratchNote = { id: string; text: string; createdAt: number; color?: string; pin?: NotePin };
+
 export type Project = {
   version: 1;
   title: string;
@@ -119,6 +134,8 @@ export type Project = {
   front?: { copyright?: CopyrightPage; dedication?: DedicationPage };
   /** When the book was created (milliseconds since the epoch). Older books may not have it. */
   createdAt?: number;
+  /** The notes sidebar, newest note first. */
+  scratch?: ScratchNote[];
   /** Line notes the writer dismissed, by noteKey(). */
   dismissedNotes?: string[];
   /**

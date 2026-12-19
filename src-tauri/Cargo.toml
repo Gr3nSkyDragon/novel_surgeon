@@ -1,12 +1,12 @@
 [package]
-name = "writing-studio"
+name = "novel-surgeon"
 version = "0.1.0"
-description = "A local writing studio for manuscripts, outlines, and boards"
-authors = ["Writing Studio"]
+description = "A local writing desk for manuscripts, outlines, and boards"
+authors = ["Novel Surgeon"]
 edition = "2021"
 
 [lib]
-name = "writing_studio_lib"
+name = "novel_surgeon_lib"
 crate-type = ["staticlib", "cdylib", "rlib"]
 
 [build-dependencies]

@@ -51,6 +51,9 @@ export const LinkIcon = make(<><path d="M10 13a5 5 0 0 0 7.5.5l3-3a5 5 0 0 0-7-7
 export const ShrinkIcon = make(<><path d="M3 8h3a2 2 0 0 0 2-2V3M16 3v3a2 2 0 0 0 2 2h3M21 16h-3a2 2 0 0 0-2 2v3M8 21v-3a2 2 0 0 0-2-2H3" /></>, "ShrinkIcon");
 export const FitIcon = make(<><path d="M8 3H5a2 2 0 0 0-2 2v3M21 8V5a2 2 0 0 0-2-2h-3M3 16v3a2 2 0 0 0 2 2h3M16 21h3a2 2 0 0 0 2-2v-3" /></>, "FitIcon");
 export const NoteIcon = make(<><path d="M5 3h10l4 4v14H5Z" /><path d="M15 3v4h4M9 12h6M9 16h4" /></>, "NoteIcon");
+export const MicIcon = make(<><rect x="9" y="2" width="6" height="12" rx="3" /><path d="M5 11a7 7 0 0 0 14 0M12 18v4M8 22h8" /></>, "MicIcon");
+export const StickyNoteIcon = make(<><path d="M4 6a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v8l-6 6H6a2 2 0 0 1-2-2Z" /><path d="M20 14h-4a2 2 0 0 0-2 2v4M8 9h8M8 13h3" /></>, "StickyNoteIcon");
+export const PinIcon = make(<><path d="M12 16v6" /><path d="M8 3h8M9 3v6l-3 4v3h12v-3l-3-4V3" /></>, "PinIcon");
 export const TopicIcon = make(<><rect x="3" y="8" width="18" height="8" rx="4" /></>, "TopicIcon");
 export const StarIcon = make(<path d="m12 3 2.8 5.7 6.2.9-4.5 4.4 1 6.2L12 17.3 6.5 20.2l1-6.2L3 9.6l6.2-.9Z" />, "StarIcon");
 export const EyeIcon = make(<><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12Z" /><circle cx="12" cy="12" r="3" /></>, "EyeIcon");

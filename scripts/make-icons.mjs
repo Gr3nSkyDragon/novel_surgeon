@@ -73,4 +73,7 @@ const large = png(128, pixel);
 writeFileSync("src-tauri/icons/32x32.png", small);
 writeFileSync("src-tauri/icons/128x128.png", large);
 writeFileSync("src-tauri/icons/icon.ico", ico(large, 128));
+// The desktop releases: electron-builder makes the Windows and Mac icons from this one.
+mkdirSync("build", { recursive: true });
+writeFileSync("build/icon.png", png(1024, pixel));
 console.log("icons written");

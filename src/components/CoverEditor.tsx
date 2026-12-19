@@ -156,7 +156,7 @@ export function CoverEditor({ title, store, onClose, onSaved }: { title: string;
       setPicture(next);
       setCrop(DEFAULT_CROP);
     } catch {
-      setProblem(`Bookplate could not open ${file.name}. Try saving it as a JPEG or PNG first.`);
+      setProblem(`Novel Surgeon could not open ${file.name}. Try saving it as a JPEG or PNG first.`);
     }
   };
 
