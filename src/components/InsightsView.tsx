@@ -1,15 +1,18 @@
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { GENRES, MODERN, NOVELS, genreSummary, novelSpread, quartiles, spreadSentence } from "../analysis/baselines";
-import type { BookStats, ChapterSummary, DistinctiveRow, Example, WordRow } from "../analysis/stats";
+import { MIN_BOOK_WORDS, MIN_CHAPTERS, STARTED_WORDS, lengthFlag, lengthNorm } from "../analysis/chapterLength";
+import type { BookStats, ChapterSummary, DistinctiveRow, EchoRow, Example, WordRow } from "../analysis/stats";
 import { analyzeStats } from "../analysis/statsClient";
-import { GROUP_COLORS, GROUP_LABELS, explainNote, type FindingGroup } from "../analysis/types";
+import { ECHO_WINDOW, GROUP_COLORS, GROUP_LABELS, NAME_ECHO_WINDOW, explainNote, type FindingGroup } from "../analysis/types";
 import { manuscriptOrder } from "../model/project";
 import type { ColorTag, Project } from "../model/types";
 import { useStudio, useStudioActions } from "../state/studio";
 import { BarList, Columns, Donut, Meter, Spark, TooltipLayer, type BarRow, type ColumnBand, type Slice } from "./charts";
+import { Card, Tile } from "./cards";
+import { HistoryView } from "./HistoryView";
 import { CloseIcon, EyeIcon, TableIcon } from "./Icons";
 
-type Tab = "overview" | "words" | "style" | "rhythm" | "structure" | "notes";
+type Tab = "overview" | "words" | "style" | "rhythm" | "structure" | "notes" | "history";
 
 const TABS: { id: Tab; label: string }[] = [
   { id: "overview", label: "Overview" },
@@ -18,6 +21,7 @@ const TABS: { id: Tab; label: string }[] = [
   { id: "rhythm", label: "Rhythm & dialogue" },
   { id: "structure", label: "Structure & tags" },
   { id: "notes", label: "Line notes" },
+  { id: "history", label: "History" },
 ];
 
 const NO_TAG_COLOR = "#8b8f97";
@@ -44,7 +48,7 @@ export function InsightsView() {
   const [scoped, setScoped] = useState<BookStats | null>(null);
   const project = studio.project;
 
-  // A single chapter is analysed on its own channel so it never cancels the book run.
+  // A single chapter is analyzed on its own channel so it never cancels the book run.
   useEffect(() => {
     if (scope === "book" || !project) {
       setScoped(null);
@@ -55,14 +59,14 @@ export function InsightsView() {
       setScope("book");
       return;
     }
-    let cancelled = false;
+    let canceled = false;
     void analyzeStats([{ id: chapter.id, title: chapter.title, prose: studio.texts[chapter.id] ?? "", tagId: chapter.colorTagId }], "scope")
       .then((next) => {
-        if (!cancelled) setScoped(next);
+        if (!canceled) setScoped(next);
       })
       .catch(() => undefined);
     return () => {
-      cancelled = true;
+      canceled = true;
     };
   }, [scope, project, studio.texts]);
 
@@ -91,6 +95,7 @@ export function InsightsView() {
               </button>
             ))}
           </div>
+          {tab !== "history" && (
           <label className="field-inline">
             Looking at
             <select value={scope} onChange={(event) => setScope(event.target.value)}>
@@ -102,10 +107,13 @@ export function InsightsView() {
               ))}
             </select>
           </label>
+          )}
           {(studio.statsBusy || studio.analyzing) && <span className="muted small busy-dot">Updating…</span>}
         </div>
 
-        {tab === "notes" ? (
+        {tab === "history" ? (
+          <HistoryView />
+        ) : tab === "notes" ? (
           <LineNotes scope={scope} />
         ) : !stats ? (
           <div className="insights-loading">
@@ -135,31 +143,6 @@ export function InsightsView() {
 /* ------------------------------------------------------------------ */
 /* Shared bits                                                         */
 /* ------------------------------------------------------------------ */
-
-function Card({ title, subtitle, children, wide, action }: { title: string; subtitle?: ReactNode; children: ReactNode; wide?: boolean; action?: ReactNode }) {
-  return (
-    <section className={wide ? "card wide" : "card"}>
-      <header className="card-head">
-        <div>
-          <h3>{title}</h3>
-          {subtitle && <p className="muted small">{subtitle}</p>}
-        </div>
-        {action}
-      </header>
-      {children}
-    </section>
-  );
-}
-
-function Tile({ label, value, note }: { label: string; value: string; note?: string }) {
-  return (
-    <div className="tile">
-      <span className="tile-label">{label}</span>
-      <strong className="tile-value">{value}</strong>
-      {note && <span className="muted small">{note}</span>}
-    </div>
-  );
-}
 
 function ShowButton({ terms, label, chapterId }: { terms: string[]; label: string; chapterId?: string }) {
   const actions = useStudioActions();
@@ -226,7 +209,9 @@ type Callout = { key: string; text: ReactNode; detail: string; terms?: string[];
 
 function Overview({ stats, project, onTab }: { stats: BookStats; project: Project; onTab: (tab: Tab) => void }) {
   const totals = stats.totals;
-  const callouts = useMemo(() => buildCallouts(stats), [stats]);
+  const actions = useStudioActions();
+  const hidden = project.dismissedCallouts ?? [];
+  const callouts = useMemo(() => buildCallouts(stats, new Set(project.dismissedCallouts ?? [])), [stats, project.dismissedCallouts]);
   return (
     <>
       <div className="tiles">
@@ -247,7 +232,7 @@ function Overview({ stats, project, onTab }: { stats: BookStats; project: Projec
 
       <Card title="Worth a look" subtitle="The patterns that stand out most in this text. Click Show to see every instance highlighted on the page." wide>
         {callouts.length === 0 ? (
-          <p className="muted">Nothing jumps out. Your word choice and rhythm look balanced.</p>
+          <p className="muted">{hidden.length ? "Nothing else jumps out." : "Nothing jumps out. Your word choice and rhythm look balanced."}</p>
         ) : (
           <ul className="callouts">
             {callouts.map((callout) => (
@@ -263,10 +248,27 @@ function Overview({ stats, project, onTab }: { stats: BookStats; project: Projec
                       Details
                     </button>
                   )}
+                  <button
+                    type="button"
+                    className="icon-button small callout-dismiss"
+                    aria-label="Not useful for this book: hide it"
+                    title="Not useful for this book: hide it"
+                    onClick={() => actions.dismissCallout(callout.key)}
+                  >
+                    ✕
+                  </button>
                 </div>
               </li>
             ))}
           </ul>
+        )}
+        {hidden.length > 0 && (
+          <p className="muted small callout-hidden">
+            {hidden.length === 1 ? "1 suggestion hidden for this book" : `${hidden.length} suggestions hidden for this book`} ·{" "}
+            <button type="button" className="link-button" onClick={actions.restoreCallouts}>
+              Bring back
+            </button>
+          </p>
         )}
       </Card>
 
@@ -305,14 +307,17 @@ function AboutNumbers() {
         </dd>
         <dt>Reading ease and grade</dt>
         <dd>The Flesch Reading Ease and Flesch–Kincaid Grade formulas (Flesch, 1948; Kincaid et al., 1975), with the labels Flesch published. Syllables are counted by spelling rules, which are close for most words but not exact.</dd>
-        <dt>Outliers</dt>
-        <dd>A chapter is “short” or “long for this book” when it falls outside the usual box-plot fences: more than 1.5 times the middle-half spread below the lower quartile or above the upper quartile.</dd>
+        <dt>Chapter length flags</dt>
+        <dd>
+          A chapter is “short” or “long for this book” when it is more than 40% away from your median chapter, and “very” when it is about a third of that length or over twice it. The cutoffs are a rule of thumb chosen for Bookplate, not
+          a publishing standard. Nothing is flagged until the book has {MIN_CHAPTERS} chapters of 300 words or more and {MIN_BOOK_WORDS.toLocaleString()} words in all, and a chapter under {STARTED_WORDS} words counts as not started.
+        </dd>
       </dl>
     </Card>
   );
 }
 
-function buildCallouts(stats: BookStats): Callout[] {
+function buildCallouts(stats: BookStats, hidden: Set<string>): Callout[] {
   const list: Callout[] = [];
   for (const row of stats.crutch.filter((item) => item.ratio >= 2 && item.count >= 4).slice(0, 3)) {
     list.push({
@@ -344,7 +349,7 @@ function buildCallouts(stats: BookStats): Callout[] {
   const starter = stats.starters[0];
   if (starter && starter.share >= 12 && stats.totals.sentences >= 20) {
     list.push({
-      key: "starter",
+      key: `starter-${starter.word.toLowerCase()}`,
       text: (
         <>
           {fmt(starter.share, 0)}% of sentences open with <strong>“{starter.word}”</strong>.
@@ -377,7 +382,7 @@ function buildCallouts(stats: BookStats): Callout[] {
   const echo = stats.echoes.top[0];
   if (echo && echo.count >= 4) {
     list.push({
-      key: "echo",
+      key: `echo-${echo.word}`,
       text: (
         <>
           <strong>“{echo.word}”</strong> repeats within a few lines of itself {echo.count} times.
@@ -400,7 +405,7 @@ function buildCallouts(stats: BookStats): Callout[] {
   const phrase = stats.phrases[0];
   if (phrase && phrase.count >= 4) {
     list.push({
-      key: "phrase",
+      key: `phrase-${phrase.phrase}`,
       text: (
         <>
           The phrase <strong>“{phrase.phrase}”</strong> appears {phrase.count} times.
@@ -411,7 +416,7 @@ function buildCallouts(stats: BookStats): Callout[] {
       tab: "style",
     });
   }
-  return list.slice(0, 6);
+  return list.filter((callout) => !hidden.has(callout.key)).slice(0, 6);
 }
 
 /* ------------------------------------------------------------------ */
@@ -603,27 +608,38 @@ function Style({ stats, titles }: { stats: BookStats; titles: string[] }) {
             </table>
           )}
         </Card>
-        <Card title="Echoes" subtitle={`The same word again within about 30 words: ${stats.echoes.count.toLocaleString()} times in all.`}>
-          {stats.echoes.top.length === 0 ? (
-            <p className="muted">No close repeats.</p>
-          ) : (
-            <table className="data-table">
-              <tbody>
-                {stats.echoes.top.map((row) => (
-                  <tr key={row.word}>
-                    <td><strong>{row.word}</strong></td>
-                    <td className="num">{row.count}×</td>
-                    <td className="muted small ellipsis">{row.examples[0]?.text}</td>
-                    <td><ShowButton terms={[row.word]} label={`“${row.word}”`} chapterId={row.examples[0]?.chapterId} /></td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
+        <Card title="Echoes" subtitle={`The same word again within about ${ECHO_WINDOW} words: ${stats.echoes.count.toLocaleString()} times in all. Names are listed separately.`}>
+          {stats.echoes.top.length === 0 ? <p className="muted">No close repeats.</p> : <EchoTable rows={stats.echoes.top} />}
+          {stats.echoes.names.top.length > 0 && (
+            <details className="name-echoes">
+              <summary>
+                Names close together <span className="muted small">{stats.echoes.names.count.toLocaleString()} times</span>
+              </summary>
+              <p className="muted small">Scenes have to repeat names, so one is only counted when it comes back within {NAME_ECHO_WINDOW} words, about a sentence. A “he,” “she” or “they” may do.</p>
+              <EchoTable rows={stats.echoes.names.top} />
+            </details>
           )}
         </Card>
       </div>
       {titles.length > 1 && <PacingTable stats={stats} columns={["adverbsPer1k", "passivePer1k", "crutchPer1k"]} title="Style by chapter" />}
     </>
+  );
+}
+
+function EchoTable({ rows }: { rows: EchoRow[] }) {
+  return (
+    <table className="data-table">
+      <tbody>
+        {rows.map((row) => (
+          <tr key={row.word}>
+            <td><strong>{row.word}</strong></td>
+            <td className="num">{row.count}×</td>
+            <td className="muted small ellipsis">{row.examples[0]?.text}</td>
+            <td><ShowButton terms={[row.word]} label={`“${row.word}”`} chapterId={row.examples[0]?.chapterId} /></td>
+          </tr>
+        ))}
+      </tbody>
+    </table>
   );
 }
 
@@ -726,7 +742,7 @@ function TagBreakdown({ stats, project, compact }: { stats: BookStats; project: 
   if (tagged === 0) {
     return (
       <p className="muted">
-        No chapters are tagged yet. Give chapters a colour tag in the Outline (for a point of view, a timeline or a subplot) and this shows how the words divide between them.
+        No chapters are tagged yet. Give chapters a color tag in the Outline (for a point of view, a timeline or a subplot) and this shows how the words divide between them.
       </p>
     );
   }
@@ -816,31 +832,32 @@ function TagBreakdown({ stats, project, compact }: { stats: BookStats; project: 
   );
 }
 
-type LengthFlag = { id: string; index: number; title: string; words: number; book?: "short" | "long"; genre?: "short" | "long" };
+type LengthRow = { id: string; index: number; title: string; words: number; book?: "short" | "long"; far?: boolean; genre?: "short" | "long" };
 
 /**
- * Words per chapter against two yardsticks: this manuscript's own spread
- * (box-plot fences) and, if picked, the chapter lengths of a genre in the
- * Gutenberg sample.
+ * Words per chapter against two yardsticks: this manuscript's usual chapter
+ * (see analysis/chapterLength) and, if picked, the chapter lengths of a genre
+ * in the Gutenberg sample.
  */
 function ChapterLengths({ stats, project, tagHex }: { stats: BookStats; project: Project; tagHex: (id: string | null) => string }) {
   const actions = useStudioActions();
   const words = stats.chapters.map((chapter) => chapter.words);
-  const own = quartiles(words);
+  const own = quartiles(words.filter((value) => value >= STARTED_WORDS));
   const genreId = project.analysisGenre && genreSummary(project.analysisGenre) ? project.analysisGenre : "";
   const genre = genreSummary(genreId)?.chapterWords ?? null;
   const genreLabel = GENRES.find((item) => item.id === genreId)?.label ?? "";
-  // Box-plot fences only mean something with a handful of chapters.
-  const enough = stats.chapters.length >= 5;
+  // Null while the book is too small to judge; then nothing is flagged.
+  const norm = lengthNorm(words);
 
-  const flags: LengthFlag[] = stats.chapters
+  const flags: LengthRow[] = stats.chapters
     .map((chapter, index) => {
-      const flag: LengthFlag = { id: chapter.id, index, title: chapter.title, words: chapter.words };
-      if (own && enough) {
-        if (chapter.words < own.low) flag.book = "short";
-        else if (chapter.words > own.high) flag.book = "long";
+      const flag: LengthRow = { id: chapter.id, index, title: chapter.title, words: chapter.words };
+      const strays = lengthFlag(chapter.words, norm);
+      if (strays) {
+        flag.book = strays.side;
+        flag.far = strays.far;
       }
-      if (genre) {
+      if (genre && norm && chapter.words >= STARTED_WORDS) {
         if (chapter.words < genre.p10) flag.genre = "short";
         else if (chapter.words > genre.p90) flag.genre = "long";
       }
@@ -849,13 +866,13 @@ function ChapterLengths({ stats, project, tagHex }: { stats: BookStats; project:
     .filter((flag) => flag.book || flag.genre);
 
   const bands: ColumnBand[] = [];
-  if (own && enough) bands.push({ from: own.q1, to: own.q3, label: "Middle half of your chapters", tone: "book" });
+  if (norm) bands.push({ from: norm.low, to: norm.high, label: "Usual for this book", tone: "book" });
   if (genre) bands.push({ from: genre.p25, to: genre.p75, label: `Middle half of ${genreLabel.toLowerCase()} chapters`, tone: "genre" });
 
   return (
     <Card
       title="Chapter lengths"
-      subtitle="Each column is a chapter, coloured by tag; click one to open it. Shaded bands show what is typical for this book and, if you pick one, for a genre."
+      subtitle="Each column is a chapter, colored by tag; click one to open it. Shaded bands show what is typical for this book and, if you pick one, for a genre."
       wide
       action={
         <label className="field-inline small">
@@ -893,8 +910,10 @@ function ChapterLengths({ stats, project, tagHex }: { stats: BookStats; project:
       <div className="length-summary">
         {own && (
           <p>
-            <span className="legend-swatch book" aria-hidden="true" /> <strong>Your chapters</strong> average {fmt(own.mean, 0)} words (median {fmt(own.median, 0)}).
-            {enough ? ` The middle half run ${fmt(own.q1, 0)}–${fmt(own.q3, 0)} words.` : " Add a few more chapters to see which ones stand out."}
+            <span className="legend-swatch book" aria-hidden="true" /> <strong>Your typical chapter</strong> is {fmt(norm?.typical ?? own.median, 0)} words (average {fmt(own.mean, 0)}).
+            {norm
+              ? ` The shaded band is the usual range, ${fmt(norm.low, 0)}–${fmt(norm.high, 0)} words; chapters outside it are flagged${flags.some((flag) => flag.book) ? "." : "; none are right now."}`
+              : ` Chapters are not flagged until the book has ${MIN_CHAPTERS} chapters of 300 words or more and ${MIN_BOOK_WORDS.toLocaleString()} words in all.`}
           </p>
         )}
         {genre && (
@@ -923,7 +942,7 @@ function ChapterLengths({ stats, project, tagHex }: { stats: BookStats; project:
                   </button>
                 </td>
                 <td className="num">{flag.words.toLocaleString()}</td>
-                <td>{flag.book ? <span className={`length-tag ${flag.book}`}>{flag.book === "short" ? "Short" : "Long"} for this book</span> : <span className="muted">Typical</span>}</td>
+                <td>{flag.book ? <span className={`length-tag ${flag.book}`}>{flag.far ? "Very " : ""}{flag.book === "short" ? (flag.far ? "short" : "Short") : flag.far ? "long" : "Long"} for this book</span> : <span className="muted">Typical</span>}</td>
                 {genre && (
                   <td>
                     {flag.genre ? (
@@ -946,7 +965,7 @@ function Structure({ stats, project, book }: { stats: BookStats; project: Projec
   const tagHex = (id: string | null) => project.colorTags.find((tag) => tag.id === id)?.hex ?? NO_TAG_COLOR;
   return (
     <>
-      <Card title="Words by tag" subtitle="Bar chart for exact comparison, pie for the overall split. Colours are your chapter tags." wide>
+      <Card title="Words by tag" subtitle="Bar chart for exact comparison, pie for the overall split. Colors are your chapter tags." wide>
         <TagBreakdown stats={stats} project={project} />
       </Card>
       {book && stats.chapters.length > 1 && (

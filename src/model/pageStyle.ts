@@ -1,3 +1,5 @@
+import heights from "./data/dropcap-heights.json";
+
 /**
  * How a book's pages look on the desk: typeface, spacing, paragraphs,
  * alignment and drop caps. Saved with the book (inside project.theme.page).
@@ -10,7 +12,202 @@ export type FontChoice = {
   probe: string;
   stack: string;
   kind: "text" | "display";
+  /** Bundled with Bookplate (in public/fonts/dropcaps), so it is always available. */
+  file?: string;
+  /** For bundled drop cap faces: the genre group it is listed under. */
+  genre?: string;
 };
+
+/**
+ * Browsers size a drop cap by the capital height its first font claims, and
+ * some display fonts claim a fraction of the truth (Rye: a quarter), which made
+ * their letters shoot far above the page. So every bundled face is listed after
+ * this one, which holds nothing but a space: it supplies a capital height that
+ * is known to be right, and the faces themselves are scaled to match it.
+ */
+const DROP_METRICS = "Bookplate Drop Metrics";
+const METRICS_FILE = "cinzel.ttf";
+const METRICS_CAP = 0.7;
+
+/** How far one letter may rise above, or stop short of, the font's usual capital before it is scaled on its own. */
+const TALLEST = 1.08;
+const SHORTEST = 0.94;
+
+type Heights = Record<string, Record<string, number[]>>;
+
+/**
+ * The scale that makes a bundled font's capitals exactly as tall as the drop
+ * cap should be, plus a scale of their own for letters with a tall flourish
+ * (or short ones), from heights measured by scripts/measure_dropcap_fonts.py.
+ */
+export function dropScales(id: string): { all: number; letters: Record<string, number> } {
+  const measured = (heights as unknown as Heights)[id] ?? {};
+  const tops = Object.entries(measured).filter(([letter]) => /[A-Z]/.test(letter)).map(([, [top]]) => top).sort((a, b) => a - b);
+  if (tops.length === 0) return { all: 1, letters: {} };
+  const usual = (tops[Math.floor((tops.length - 1) / 2)] + tops[Math.floor(tops.length / 2)]) / 2;
+  const letters: Record<string, number> = {};
+  for (const [letter, [top]] of Object.entries(measured)) {
+    const fit = Math.min(TALLEST, Math.max(SHORTEST, top / usual));
+    if (Math.abs(fit - top / usual) > 0.005) letters[letter] = (METRICS_CAP * fit) / top;
+  }
+  return { all: METRICS_CAP / usual, letters };
+}
+
+/** The @font-face rules for the bundled faces. */
+export function bundledFontCss(base = "/"): string {
+  const face = (family: string, file: string, extra: string) =>
+    `@font-face { font-family: "${family}"; src: url("${base}fonts/dropcaps/${file}") format("truetype"); font-display: swap; ${extra} }`;
+  const percent = (scale: number) => `size-adjust: ${Math.round(scale * 10000) / 100}%;`;
+  return [
+    face(DROP_METRICS, METRICS_FILE, "unicode-range: U+20;"),
+    ...BUNDLED_FONTS.flatMap((font) => {
+      const { all, letters } = dropScales(font.id);
+      return [
+        face(font.probe, font.file!, percent(all)),
+        // Later rules win for the letters they cover.
+        ...Object.entries(letters).map(([letter, scale]) => face(font.probe, font.file!, `${percent(scale)} unicode-range: U+${letter.charCodeAt(0).toString(16)};`)),
+      ];
+    }),
+  ].join("\n");
+}
+
+function bundled(id: string, name: string, genre: string, fallback: string): FontChoice {
+  const family = `Bookplate ${name}`;
+  return { id, name, probe: family, stack: `"${DROP_METRICS}", "${family}", ${fallback}`, kind: "display", file: `${id}.ttf`, genre };
+}
+
+/**
+ * Drop cap faces bundled with the app, grouped by genre. All are under the
+ * SIL Open Font License or Apache 2.0 (licenses in public/fonts/dropcaps/licenses),
+ * from Google's font repository; scripts/fetch_dropcap_fonts.sh fetches them.
+ */
+export const GENRE_FONTS: { id: string; label: string; fonts: FontChoice[] }[] = [
+  {
+    id: "fantasy",
+    label: "Fantasy",
+    fonts: [
+      bundled("cinzel-decorative", "Cinzel Decorative", "fantasy", "serif"),
+      bundled("uncial-antiqua", "Uncial Antiqua", "fantasy", "serif"),
+      bundled("medievalsharp", "MedievalSharp", "fantasy", "serif"),
+      bundled("almendra-display", "Almendra Display", "fantasy", "serif"),
+      bundled("macondo-swash-caps", "Macondo Swash Caps", "fantasy", "serif"),
+    ],
+  },
+  {
+    id: "gothic",
+    label: "Blackletter",
+    fonts: [
+      bundled("unifraktur-maguntia", "UnifrakturMaguntia", "gothic", "serif"),
+      bundled("unifraktur-cook", "UnifrakturCook", "gothic", "serif"),
+      bundled("pirata-one", "Pirata One", "gothic", "serif"),
+      bundled("grenze-gotisch", "Grenze Gotisch", "gothic", "serif"),
+    ],
+  },
+  {
+    id: "horror",
+    label: "Horror",
+    fonts: [
+      bundled("creepster", "Creepster", "horror", "fantasy, serif"),
+      bundled("nosifer", "Nosifer", "horror", "fantasy, serif"),
+      bundled("butcherman", "Butcherman", "horror", "fantasy, serif"),
+      bundled("eater", "Eater", "horror", "fantasy, serif"),
+      bundled("jolly-lodger", "Jolly Lodger", "horror", "fantasy, serif"),
+    ],
+  },
+  {
+    id: "scifi",
+    label: "Science fiction",
+    fonts: [
+      bundled("orbitron", "Orbitron", "scifi", "sans-serif"),
+      bundled("audiowide", "Audiowide", "scifi", "sans-serif"),
+      bundled("michroma", "Michroma", "scifi", "sans-serif"),
+      bundled("oxanium", "Oxanium", "scifi", "sans-serif"),
+      bundled("zen-dots", "Zen Dots", "scifi", "sans-serif"),
+    ],
+  },
+  {
+    id: "romance",
+    label: "Romance",
+    fonts: [
+      bundled("great-vibes", "Great Vibes", "romance", "cursive"),
+      bundled("pinyon-script", "Pinyon Script", "romance", "cursive"),
+      bundled("parisienne", "Parisienne", "romance", "cursive"),
+      bundled("alex-brush", "Alex Brush", "romance", "cursive"),
+      bundled("rouge-script", "Rouge Script", "romance", "cursive"),
+    ],
+  },
+  {
+    id: "mystery",
+    label: "Mystery & thriller",
+    fonts: [
+      bundled("special-elite", "Special Elite", "mystery", "serif"),
+      bundled("poiret-one", "Poiret One", "mystery", "serif"),
+      bundled("limelight", "Limelight", "mystery", "serif"),
+      bundled("abril-fatface", "Abril Fatface", "mystery", "serif"),
+      bundled("federo", "Federo", "mystery", "serif"),
+    ],
+  },
+  {
+    id: "historical",
+    label: "Historical",
+    fonts: [
+      bundled("im-fell-english-sc", "IM Fell English", "historical", "serif"),
+      bundled("im-fell-french-canon-sc", "IM Fell French Canon", "historical", "serif"),
+      bundled("playfair-display-sc", "Playfair Display SC", "historical", "serif"),
+      bundled("cinzel", "Cinzel", "historical", "serif"),
+      bundled("sorts-mill-goudy", "Sorts Mill Goudy", "historical", "serif"),
+    ],
+  },
+  {
+    id: "literary",
+    label: "Literary",
+    fonts: [
+      bundled("bodoni-moda", "Bodoni Moda", "literary", "serif"),
+      bundled("dm-serif-display", "DM Serif Display", "literary", "serif"),
+      bundled("libre-caslon-display", "Libre Caslon Display", "literary", "serif"),
+      bundled("gloock", "Gloock", "literary", "serif"),
+      bundled("della-respira", "Della Respira", "literary", "serif"),
+    ],
+  },
+  {
+    id: "western",
+    label: "Western",
+    fonts: [
+      bundled("rye", "Rye", "western", "serif"),
+      bundled("smokum", "Smokum", "western", "serif"),
+      bundled("ewert", "Ewert", "western", "serif"),
+      bundled("sancreek", "Sancreek", "western", "serif"),
+      bundled("holtwood-one-sc", "Holtwood One SC", "western", "serif"),
+    ],
+  },
+  {
+    id: "playful",
+    label: "Playful & retro",
+    fonts: [
+      bundled("henny-penny", "Henny Penny", "playful", "fantasy, serif"),
+      bundled("mystery-quest", "Mystery Quest", "playful", "fantasy, serif"),
+      bundled("fascinate", "Fascinate", "playful", "fantasy, serif"),
+      bundled("monoton", "Monoton", "playful", "fantasy, serif"),
+    ],
+  },
+];
+
+export const BUNDLED_FONTS: FontChoice[] = GENRE_FONTS.flatMap((group) => group.fonts);
+
+let fontsRegistered = false;
+
+/**
+ * Declare the bundled faces once. The browser only downloads one when
+ * something on screen (or in print) actually uses it.
+ */
+export function registerBundledFonts(base = "/"): void {
+  if (fontsRegistered || typeof document === "undefined") return;
+  fontsRegistered = true;
+  const style = document.createElement("style");
+  style.dataset.bookplateFonts = "";
+  style.textContent = bundledFontCss(base);
+  document.head.appendChild(style);
+}
 
 /** Text faces that ship with Windows, macOS or Office, each with sensible fallbacks. */
 export const TEXT_FONTS: FontChoice[] = [
@@ -119,7 +316,7 @@ export function resolvePage(page: Partial<PageStyle> | undefined): PageStyle {
 }
 
 export function fontById(id: string): FontChoice {
-  return [...TEXT_FONTS, ...DISPLAY_FONTS].find((font) => font.id === id) ?? TEXT_FONTS[0];
+  return [...TEXT_FONTS, ...DISPLAY_FONTS, ...BUNDLED_FONTS].find((font) => font.id === id) ?? TEXT_FONTS[0];
 }
 
 /** CSS custom properties and data attributes that make the page look the way the style says. */
@@ -162,6 +359,7 @@ const installed = new Map<string, boolean>();
 
 /** Whether a font family is installed, by comparing its rendered width with generic fallbacks. */
 export function isFontInstalled(family: string): boolean {
+  if (family.startsWith("Bookplate ")) return true;
   const known = installed.get(family);
   if (known !== undefined) return known;
   if (typeof document === "undefined") return true;

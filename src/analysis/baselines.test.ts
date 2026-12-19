@@ -27,11 +27,11 @@ describe("measured baselines", () => {
     expect(GENRES.length).toBeGreaterThan(0);
   });
 
-  it("finds outliers with box-plot fences", () => {
+  it("works out quartiles", () => {
     const result = quartiles([2000, 2100, 2200, 2300, 2400, 2500, 9000])!;
     expect(result.median).toBe(2300);
-    expect(9000).toBeGreaterThan(result.high);
-    expect(2000).toBeGreaterThan(result.low);
+    expect(result.q1).toBe(2150);
+    expect(result.q3).toBe(2450);
   });
 });
 
@@ -51,7 +51,7 @@ describe("find patterns", () => {
     expect("A.B and axb".match(pattern)).toEqual(["A.B"]);
   });
 
-  it("honours match case and whole word", () => {
+  it("honors match case and whole word", () => {
     expect("River river rivers".match(spotlightPattern({ ...base, query: "river", caseSensitive: true })!)).toEqual(["river", "river"]);
     expect("river rivers".match(spotlightPattern({ ...base, query: "river", wholeWord: true })!)).toEqual(["river"]);
   });

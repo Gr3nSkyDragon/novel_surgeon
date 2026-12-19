@@ -96,3 +96,45 @@ function blocksToMarkdown(blocks: Block[]): string {
     .join("\n\n")
     .trim();
 }
+
+/** One file of a multi-file import: a single chapter, or an act whose headings are its chapters. */
+export type ImportPiece =
+  | { kind: "chapter"; source: string; title: string; markdown: string }
+  | { kind: "act"; source: string; title: string; chapters: NumberedDraft[] };
+
+/** "03_the-long-road.docx" -> "03 the long road" */
+export function titleFromFilename(name: string): string {
+  const base = name.replace(/\.[^.]+$/, "").replace(/_+/g, " ").replace(/\s+/g, " ").trim();
+  return base || "Imported";
+}
+
+/** Files in the order a person would expect: "Chapter 2" before "Chapter 10". */
+export function naturalOrder<T extends { name: string }>(files: T[]): T[] {
+  return [...files].sort((left, right) => left.name.localeCompare(right.name, undefined, { numeric: true, sensitivity: "base" }));
+}
+
+/**
+ * How one file of several is brought in. A file with two or more headings at
+ * one level is split at the most frequent such level (chapters outnumber
+ * parts) and becomes an act; anything else is one chapter.
+ */
+export function pieceFromBlocks(name: string, blocks: Block[]): ImportPiece {
+  const counts = new Map<number, number>();
+  for (const block of blocks) if (block.type === "heading") counts.set(block.level, (counts.get(block.level) ?? 0) + 1);
+  const candidates = [...counts.entries()].filter(([, count]) => count >= 2).sort((left, right) => right[1] - left[1] || left[0] - right[0]);
+  if (candidates.length > 0) {
+    const level = candidates[0][0];
+    // A single heading above the chapter level (like "Part One") names the act better than the file does.
+    const above = blocks.filter((block) => block.type === "heading" && block.level < level);
+    const title = above.length === 1 && above[0].type === "heading" ? above[0].text : titleFromFilename(name);
+    return { kind: "act", source: name, title, chapters: splitBlocks(blocks, level) };
+  }
+  const heading = blocks.find((block) => block.type === "heading");
+  const prose = blocks.filter((block) => block !== heading);
+  return {
+    kind: "chapter",
+    source: name,
+    title: heading?.type === "heading" ? heading.text : titleFromFilename(name),
+    markdown: blocksToMarkdown(prose.length ? prose : blocks),
+  };
+}

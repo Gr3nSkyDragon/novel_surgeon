@@ -41,6 +41,36 @@ describe("book statistics", () => {
     expect(stats.dialogue.adverbTags.length).toBe(1);
   });
 
+  it("keeps names out of the word echoes, and flags them only when they crowd", () => {
+    const scene = [
+      "Then Mara crossed the lantern room toward Mara’s own desk while the lantern smoked.",
+      // Roughly twenty words between one Tobias and the next: normal for a scene.
+      "At the far wall Tobias waited. He had been there since the bells rang and the long rain began to fall over the roofs outside, and then Tobias spoke.",
+      "“Hello,” he said. She said, “Hello yourself.”",
+      "They met Sam. Sam nodded.",
+      "The rose bloomed beside another rose, and a rose fell.",
+    ].join("\n\n");
+    const { echoes } = computeBookStats([{ id: "a", title: "One", prose: scene, tagId: null }]);
+    const words = echoes.top.map((row) => row.word);
+    expect(words).toEqual(expect.arrayContaining(["lantern", "rose", "hello"]));
+    expect(words).not.toEqual(expect.arrayContaining(["mara"]));
+    expect(words).not.toContain("mara's");
+    expect(words).not.toContain("tobias");
+    const names = echoes.names.top.map((row) => row.word);
+    expect(names).toContain("Mara");
+    expect(names).toContain("Sam");
+    expect(names).not.toContain("Tobias");
+    expect(names).not.toContain("Hello");
+  });
+
+  it("tells a character named Rose from the verb", () => {
+    const filler = "The sun rose over the hill. Later the smoke rose too, and then the birds rose from the marsh.";
+    const prose = [filler, "He saw Rose. They asked Rose twice. Nobody answered Rose at all.", "Rose waited. Rose left."].join("\n\n");
+    const { echoes } = computeBookStats([{ id: "a", title: "One", prose, tagId: null }]);
+    expect(echoes.top.find((row) => row.word === "rose")?.count).toBe(2);
+    expect(echoes.names.top.find((row) => row.word === "Rose")?.count).toBeGreaterThanOrEqual(3);
+  });
+
   it("estimates syllables", () => {
     expect(syllables("river")).toBe(2);
     expect(syllables("the")).toBe(1);

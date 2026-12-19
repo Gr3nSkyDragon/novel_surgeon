@@ -91,10 +91,10 @@ export function OutlineView() {
                 }}
               />
               <ColorField
-                label={`${tag.name || "Tag"} colour`}
+                label={`${tag.name || "Tag"} color`}
                 value={tag.hex}
                 onChange={(hex) =>
-                  studio.changeProject((current) => updateColorTag(current, tag.id, { hex }), { label: "tag colour", coalesce: `taghex:${tag.id}` })
+                  studio.changeProject((current) => updateColorTag(current, tag.id, { hex }), { label: "tag color", coalesce: `taghex:${tag.id}` })
                 }
               />
               <button type="button" onClick={() => studio.changeProject((current) => removeColorTag(current, tag.id))}>

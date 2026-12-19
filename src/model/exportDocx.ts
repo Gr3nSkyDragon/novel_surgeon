@@ -1,12 +1,27 @@
 import { AlignmentType, Document, HeadingLevel, Packer, Paragraph, TextRun } from "docx";
 import type { BookChapter } from "./book";
+import type { BookPage } from "./frontPages";
 import type { Inline } from "./markdown";
 
-export async function buildDocx(title: string, chapters: BookChapter[]): Promise<Uint8Array> {
+export async function buildDocx(title: string, chapters: BookChapter[], front: BookPage[] = []): Promise<Uint8Array> {
   const children: Paragraph[] = [];
-  for (const chapter of chapters) {
+  front.forEach((page, pageIndex) => {
+    const dedication = page.id === "dedication";
+    page.paragraphs.forEach((text, index) => {
+      children.push(
+        new Paragraph({
+          pageBreakBefore: pageIndex > 0 && index === 0,
+          alignment: dedication ? AlignmentType.CENTER : AlignmentType.LEFT,
+          spacing: { before: dedication && index === 0 ? 2880 : 0, after: 200 },
+          children: text.split("\n").map((line, at) => new TextRun({ text: line, break: at ? 1 : 0, italics: dedication, size: dedication ? undefined : 18 })),
+        }),
+      );
+    });
+  });
+  for (const [chapterIndex, chapter] of chapters.entries()) {
     children.push(
       new Paragraph({
+        pageBreakBefore: front.length > 0 && chapterIndex === 0,
         heading: HeadingLevel.HEADING_1,
         spacing: { before: 360, after: 240 },
         children: [new TextRun(chapter.title)],

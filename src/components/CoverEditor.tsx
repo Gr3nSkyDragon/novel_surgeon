@@ -1,0 +1,393 @@
+import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type PointerEvent as ReactPointerEvent } from "react";
+import { createPortal } from "react-dom";
+import {
+  COVER_FILE,
+  COVER_RATIO,
+  COVER_SETTINGS_FILE,
+  COVER_SOURCE_PREFIX,
+  DEFAULT_CROP,
+  KINDLE,
+  coverAdvice,
+  cropRect,
+  settleCrop,
+  type CoverCrop,
+} from "../model/cover";
+import type { ProjectStore } from "../storage/store";
+import { CloseIcon, ImageIcon } from "./Icons";
+
+type CoverStore = Pick<ProjectStore, "readBytes" | "writeBytes" | "remove">;
+
+type Picture = { url: string; bytes: Uint8Array; mime: string; width: number; height: number; fresh: boolean };
+
+type Settings = { source: string; crop: CoverCrop };
+
+const encoder = new TextEncoder();
+const decoder = new TextDecoder();
+
+/** Read a book's saved cover settings and original picture, if it has them. */
+async function loadSaved(store: CoverStore): Promise<{ picture: Picture; crop: CoverCrop } | null> {
+  const raw = await store.readBytes(COVER_SETTINGS_FILE).catch(() => null);
+  if (!raw) return null;
+  try {
+    const settings = JSON.parse(decoder.decode(raw)) as Settings;
+    const bytes = await store.readBytes(settings.source);
+    if (!bytes) return null;
+    const mime = mimeFor(settings.source);
+    const picture = await decodePicture(bytes, mime, false);
+    return { picture, crop: { ...DEFAULT_CROP, ...settings.crop } };
+  } catch {
+    return null;
+  }
+}
+
+async function decodePicture(bytes: Uint8Array, mime: string, fresh: boolean): Promise<Picture> {
+  const url = URL.createObjectURL(new Blob([bytes as BlobPart], { type: mime }));
+  const size = await new Promise<{ width: number; height: number }>((resolve, reject) => {
+    const image = new Image();
+    image.onload = () => resolve({ width: image.naturalWidth, height: image.naturalHeight });
+    image.onerror = () => reject(new Error("unreadable"));
+    image.src = url;
+  }).catch((reason) => {
+    URL.revokeObjectURL(url);
+    throw reason;
+  });
+  return { url, bytes, mime, fresh, ...size };
+}
+
+function mimeFor(path: string): string {
+  const ext = path.split(".").pop()?.toLowerCase();
+  if (ext === "png") return "image/png";
+  if (ext === "webp") return "image/webp";
+  if (ext === "gif") return "image/gif";
+  return "image/jpeg";
+}
+
+function extensionFor(mime: string): string {
+  if (mime.includes("png")) return "png";
+  if (mime.includes("webp")) return "webp";
+  if (mime.includes("gif")) return "gif";
+  return "jpg";
+}
+
+/** Draw the cover at Kindle's ideal size and return it as JPEG bytes. */
+async function renderCover(picture: Picture, crop: CoverCrop): Promise<Uint8Array> {
+  const image = new Image();
+  image.src = picture.url;
+  await image.decode();
+  const canvas = document.createElement("canvas");
+  canvas.width = KINDLE.width;
+  canvas.height = KINDLE.height;
+  const context = canvas.getContext("2d");
+  if (!context) throw new Error("This computer could not draw the cover.");
+  context.imageSmoothingQuality = "high";
+  context.fillStyle = "#ffffff";
+  context.fillRect(0, 0, canvas.width, canvas.height);
+  const rect = cropRect(picture.width, picture.height, crop);
+  context.drawImage(image, rect.x, rect.y, rect.w, rect.h, 0, 0, canvas.width, canvas.height);
+  const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, "image/jpeg", 0.9));
+  if (!blob) throw new Error("This computer could not save the cover.");
+  return new Uint8Array(await blob.arrayBuffer());
+}
+
+export async function removeCover(store: CoverStore): Promise<void> {
+  const raw = await store.readBytes(COVER_SETTINGS_FILE).catch(() => null);
+  if (raw) {
+    try {
+      await store.remove((JSON.parse(decoder.decode(raw)) as Settings).source);
+    } catch {
+      // A missing original is fine.
+    }
+  }
+  await Promise.all([store.remove(COVER_FILE), store.remove(COVER_SETTINGS_FILE)].map((step) => step.catch(() => undefined)));
+}
+
+/**
+ * Pick a cover picture and crop it to Kindle's shape. Pictures of another
+ * shape can be cropped (drag and zoom) or stretched, with a warning about
+ * what each does to the picture.
+ */
+export function CoverEditor({ title, store, onClose, onSaved }: { title: string; store: CoverStore; onClose: () => void; onSaved: () => void }) {
+  const [picture, setPicture] = useState<Picture | null>(null);
+  const [crop, setCrop] = useState<CoverCrop>(DEFAULT_CROP);
+  const [loading, setLoading] = useState(true);
+  const [busy, setBusy] = useState(false);
+  const [problem, setProblem] = useState<string | null>(null);
+  const [over, setOver] = useState(false);
+
+  useEffect(() => {
+    let live = true;
+    void loadSaved(store).then((saved) => {
+      if (!live) return;
+      if (saved) {
+        setPicture(saved.picture);
+        setCrop(saved.crop);
+      }
+      setLoading(false);
+    });
+    return () => {
+      live = false;
+    };
+  }, [store]);
+
+  useEffect(() => () => {
+    if (picture) URL.revokeObjectURL(picture.url);
+  }, [picture]);
+
+  useEffect(() => {
+    // Capture first and stop there, so a Settings dialog underneath stays open.
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key !== "Escape") return;
+      event.stopImmediatePropagation();
+      onClose();
+    };
+    window.addEventListener("keydown", onKey, true);
+    return () => window.removeEventListener("keydown", onKey, true);
+  }, [onClose]);
+
+  const choose = async (file: File | undefined) => {
+    if (!file) return;
+    setProblem(null);
+    if (!file.type.startsWith("image/")) {
+      setProblem(`${file.name} is not a picture. Choose a JPEG, PNG or WebP image.`);
+      return;
+    }
+    try {
+      const next = await decodePicture(new Uint8Array(await file.arrayBuffer()), file.type, true);
+      setPicture(next);
+      setCrop(DEFAULT_CROP);
+    } catch {
+      setProblem(`Bookplate could not open ${file.name}. Try saving it as a JPEG or PNG first.`);
+    }
+  };
+
+  const save = async () => {
+    if (!picture) return;
+    setBusy(true);
+    setProblem(null);
+    try {
+      const cover = await renderCover(picture, crop);
+      let source = COVER_SOURCE_PREFIX;
+      if (picture.fresh) {
+        await removeCover(store);
+        source = `${COVER_SOURCE_PREFIX}.${extensionFor(picture.mime)}`;
+        await store.writeBytes(source, picture.bytes);
+      } else {
+        const raw = await store.readBytes(COVER_SETTINGS_FILE);
+        source = raw ? (JSON.parse(decoder.decode(raw)) as Settings).source : `${COVER_SOURCE_PREFIX}.${extensionFor(picture.mime)}`;
+      }
+      await store.writeBytes(COVER_FILE, cover);
+      await store.writeBytes(COVER_SETTINGS_FILE, encoder.encode(JSON.stringify({ source, crop } satisfies Settings)));
+      onSaved();
+      onClose();
+    } catch (reason) {
+      setProblem(reason instanceof Error ? reason.message : "The cover could not be saved.");
+      setBusy(false);
+    }
+  };
+
+  // On the page itself, so a dialog it is opened from (Settings) cannot box it in.
+  return createPortal(
+    <div className="modal-back" onMouseDown={(event) => event.target === event.currentTarget && onClose()}>
+      <div className="cover-dialog" role="dialog" aria-modal="true" aria-labelledby="cover-title">
+        <header className="settings-head">
+          <h2 id="cover-title">Cover for “{title}”</h2>
+          <button type="button" className="icon-button" aria-label="Close" onClick={onClose}>
+            <CloseIcon />
+          </button>
+        </header>
+        {loading ? (
+          <p className="muted cover-loading">Opening…</p>
+        ) : !picture ? (
+          <label
+            className={over ? "cover-drop over" : "cover-drop"}
+            onDragOver={(event) => {
+              event.preventDefault();
+              setOver(true);
+            }}
+            onDragLeave={() => setOver(false)}
+            onDrop={(event) => {
+              event.preventDefault();
+              setOver(false);
+              void choose(event.dataTransfer.files[0]);
+            }}
+          >
+            <ImageIcon size={34} />
+            <strong>Choose a picture, or drop one here</strong>
+            <span className="muted">
+              Best at Kindle’s cover size, {KINDLE.width.toLocaleString()} × {KINDLE.height.toLocaleString()} pixels. Other shapes can be cropped to fit.
+            </span>
+            <input type="file" accept="image/*" onChange={(event) => void choose(event.target.files?.[0])} />
+          </label>
+        ) : (
+          <CropPage picture={picture} crop={crop} onCrop={setCrop} onReplace={(file) => void choose(file)} />
+        )}
+        {problem && (
+          <p className="cover-problem" role="alert">
+            {problem}
+          </p>
+        )}
+        <footer className="cover-foot">
+          <button type="button" className="ghost" onClick={onClose}>
+            Cancel
+          </button>
+          <button type="button" className="primary" disabled={!picture || busy} onClick={() => void save()}>
+            {busy ? "Saving…" : "Save cover"}
+          </button>
+        </footer>
+      </div>
+    </div>,
+    document.body,
+  );
+}
+
+function CropPage({ picture, crop, onCrop, onReplace }: { picture: Picture; crop: CoverCrop; onCrop: (crop: CoverCrop) => void; onReplace: (file: File | undefined) => void }) {
+  const frameH = Math.round(Math.min(440, Math.max(260, window.innerHeight - 330)));
+  const frameW = Math.round(frameH * COVER_RATIO);
+  const stageW = frameW + 160;
+  const stageH = frameH + 40;
+  const rect = cropRect(picture.width, picture.height, crop);
+  const stretched = crop.fit === "stretch";
+  const drag = useRef<{ x: number; y: number; crop: CoverCrop } | null>(null);
+  const advice = useMemo(() => coverAdvice(picture.width, picture.height, crop), [picture.width, picture.height, crop]);
+  const shapeMatches = Math.abs(picture.width / picture.height / COVER_RATIO - 1) < 0.03;
+
+  const update = useCallback((next: CoverCrop) => onCrop(settleCrop(picture.width, picture.height, next)), [onCrop, picture.width, picture.height]);
+
+  // Screen pixels per picture pixel, and where the picture sits on the stage.
+  const scaleX = frameW / rect.w;
+  const scaleY = frameH / rect.h;
+  const frameLeft = (stageW - frameW) / 2;
+  const frameTop = (stageH - frameH) / 2;
+  const imageStyle: CSSProperties = {
+    width: picture.width * scaleX,
+    height: picture.height * scaleY,
+    left: frameLeft - rect.x * scaleX,
+    top: frameTop - rect.y * scaleY,
+  };
+
+  const onPointerDown = (event: ReactPointerEvent<HTMLDivElement>) => {
+    if (stretched) return;
+    event.currentTarget.setPointerCapture(event.pointerId);
+    drag.current = { x: event.clientX, y: event.clientY, crop };
+  };
+  const onPointerMove = (event: ReactPointerEvent<HTMLDivElement>) => {
+    const start = drag.current;
+    if (!start) return;
+    const dx = (event.clientX - start.x) / scaleX / picture.width;
+    const dy = (event.clientY - start.y) / scaleY / picture.height;
+    update({ ...start.crop, cx: start.crop.cx - dx, cy: start.crop.cy - dy });
+  };
+  const nudge = (dx: number, dy: number) => update({ ...crop, cx: crop.cx + dx / scaleX / picture.width, cy: crop.cy + dy / scaleY / picture.height });
+
+  return (
+    <div className="crop-page">
+      <div
+        className={stretched ? "crop-stage stretched" : "crop-stage"}
+        style={{ width: stageW, height: stageH }}
+        tabIndex={0}
+        role="application"
+        aria-label="Cover crop. Drag or use the arrow keys to move the picture; scroll or use plus and minus to zoom."
+        onPointerDown={onPointerDown}
+        onPointerMove={onPointerMove}
+        onPointerUp={() => (drag.current = null)}
+        onPointerCancel={() => (drag.current = null)}
+        onWheel={(event) => {
+          if (stretched) return;
+          update({ ...crop, zoom: Math.min(5, Math.max(1, crop.zoom * Math.exp(-event.deltaY * 0.0015))) });
+        }}
+        onKeyDown={(event) => {
+          const step = event.shiftKey ? 40 : 10;
+          if (event.key === "ArrowLeft") nudge(-step, 0);
+          else if (event.key === "ArrowRight") nudge(step, 0);
+          else if (event.key === "ArrowUp") nudge(0, -step);
+          else if (event.key === "ArrowDown") nudge(0, step);
+          else if (event.key === "+" || event.key === "=") update({ ...crop, zoom: Math.min(5, crop.zoom * 1.1) });
+          else if (event.key === "-") update({ ...crop, zoom: Math.max(1, crop.zoom / 1.1) });
+          else return;
+          event.preventDefault();
+        }}
+      >
+        <img src={picture.url} alt="" draggable={false} className="crop-image" style={imageStyle} />
+        <div className="crop-frame" style={{ left: frameLeft, top: frameTop, width: frameW, height: frameH }} aria-hidden="true">
+          <span className="crop-spine" />
+        </div>
+      </div>
+
+      <div className="crop-side">
+        <div className="crop-facts">
+          <span>
+            Your picture <strong>{picture.width.toLocaleString()} × {picture.height.toLocaleString()}</strong>
+          </span>
+          <span>
+            Kindle cover <strong>{KINDLE.width.toLocaleString()} × {KINDLE.height.toLocaleString()}</strong>
+          </span>
+        </div>
+
+        {!shapeMatches && (
+          <div className="setting-line">
+            <span className="setting-label">Fit</span>
+            <div className="segmented" role="radiogroup" aria-label="Fit">
+              {(
+                [
+                  ["crop", "Crop to fit"],
+                  ["stretch", "Stretch to fit"],
+                ] as const
+              ).map(([fit, label]) => (
+                <button key={fit} type="button" role="radio" aria-checked={crop.fit === fit} className={crop.fit === fit ? "on" : ""} onClick={() => update({ ...crop, fit })}>
+                  {label}
+                </button>
+              ))}
+            </div>
+          </div>
+        )}
+
+        {!stretched && (
+          <label className="crop-zoom">
+            <span className="setting-label">Zoom</span>
+            <input type="range" min={1} max={5} step={0.01} value={crop.zoom} onChange={(event) => update({ ...crop, zoom: Number(event.target.value) })} />
+          </label>
+        )}
+
+        <ul className="cover-advice">
+          {advice.map((item) => (
+            <li key={item.text} className={item.tone}>
+              {item.text}
+            </li>
+          ))}
+        </ul>
+
+        <div className="cover-previews" aria-label="How it will look">
+          <CoverThumb picture={picture} crop={crop} width={60} />
+          <CoverThumb picture={picture} crop={crop} width={80} />
+          <span className="muted small">On your shelf</span>
+        </div>
+
+        <div className="row">
+          <label className="ghost small file-button">
+            Choose a different picture
+            <input type="file" accept="image/*" onChange={(event) => onReplace(event.target.files?.[0])} />
+          </label>
+          {!stretched && (crop.zoom !== 1 || crop.cx !== 0.5 || crop.cy !== 0.5) && (
+            <button type="button" className="ghost small" onClick={() => update({ ...DEFAULT_CROP, fit: crop.fit })}>
+              Re-center
+            </button>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+/** A small cover drawn the way it will be saved. */
+function CoverThumb({ picture, crop, width }: { picture: Picture; crop: CoverCrop; width: number }) {
+  const height = width / COVER_RATIO;
+  const rect = cropRect(picture.width, picture.height, crop);
+  const sx = width / rect.w;
+  const sy = height / rect.h;
+  return (
+    <span className="cover cover-thumb" style={{ width, height }} aria-hidden="true">
+      <img src={picture.url} alt="" style={{ position: "absolute", width: picture.width * sx, height: picture.height * sy, left: -rect.x * sx, top: -rect.y * sy, maxWidth: "none" }} />
+      <span className="cover-spine" />
+    </span>
+  );
+}

@@ -1,4 +1,6 @@
+import { parseFront } from "./frontPages";
 import { createId } from "./ids";
+import type { ImportPiece } from "./importPlan";
 import { chapterFilename } from "./slug";
 import {
   CHAPTERS_DIR,
@@ -12,8 +14,18 @@ import {
   type ThemeSettings,
 } from "./types";
 
+/** Chapters in Cut Content, in order (only ones that still exist). */
+export function cutOrder(project: Project): string[] {
+  const ids = new Set(project.chapters.map((chapter) => chapter.id));
+  return [...new Set(project.cut ?? [])].filter((id) => ids.has(id));
+}
+
+export function isCut(project: Project, chapterId: string): boolean {
+  return (project.cut ?? []).includes(chapterId);
+}
+
 export function manuscriptOrder(project: Project): string[] {
-  const seen = new Set<string>();
+  const seen = new Set<string>(project.cut ?? []);
   const order: string[] = [];
   for (const act of project.acts) {
     for (const id of act.chapterIds) {
@@ -38,10 +50,11 @@ export function withFilenames(project: Project): { project: Project; renames: Re
   const byId = new Map(project.chapters.map((chapter) => [chapter.id, { ...chapter, beats: chapter.beats.map((beat) => ({ ...beat })) }]));
   const used = new Set<string>();
   const renames: Rename[] = [];
-  order.forEach((id, index) => {
+  const cut = cutOrder(project);
+  const place = (id: string, base: string) => {
     const chapter = byId.get(id);
     if (!chapter) return;
-    let filename = chapterFilename(index + 1, chapter.title);
+    let filename = base;
     if (used.has(filename)) filename = filename.replace(/\.md$/, `-${chapter.id.slice(-4)}.md`);
     used.add(filename);
     if (chapter.filename && chapter.filename !== filename) {
@@ -51,8 +64,11 @@ export function withFilenames(project: Project): { project: Project; renames: Re
       });
     }
     chapter.filename = filename;
-  });
-  const chapters = order.map((id) => byId.get(id)).filter((chapter): chapter is Chapter => Boolean(chapter));
+  };
+  order.forEach((id, index) => place(id, chapterFilename(index + 1, byId.get(id)?.title ?? "")));
+  // Cut Content lives in its own folder, so it never counts as part of the book on disk either.
+  cut.forEach((id, index) => place(id, `cut/${chapterFilename(index + 1, byId.get(id)?.title ?? "")}`));
+  const chapters = [...order, ...cut].map((id) => byId.get(id)).filter((chapter): chapter is Chapter => Boolean(chapter));
   return { project: { ...project, chapters }, renames };
 }
 
@@ -76,6 +92,7 @@ export function createEmptyProject(title: string): { project: Project; texts: Re
   const project: Project = {
     version: 1,
     title: title.trim() || "Untitled",
+    createdAt: Date.now(),
     chapters: [
       {
         id: chapterId,
@@ -261,9 +278,53 @@ export function addChapter(project: Project, title?: string): { project: Project
   return { project: withFilenames({ ...project, chapters: [...project.chapters, chapter], acts }).project, id };
 }
 
+/** Move a chapter out of the manuscript into Cut Content (at `index`, default the end). */
+export function cutChapter(project: Project, chapterId: string, index?: number): Project {
+  if (!project.chapters.some((chapter) => chapter.id === chapterId)) return project;
+  const cut = cutOrder(project).filter((id) => id !== chapterId);
+  cut.splice(Math.max(0, Math.min(index ?? cut.length, cut.length)), 0, chapterId);
+  return withFilenames({
+    ...project,
+    cut,
+    acts: project.acts.map((act) => ({ ...act, chapterIds: act.chapterIds.filter((id) => id !== chapterId) })),
+  }).project;
+}
+
+/** Put a cut chapter back in the manuscript: into `actId` at `index`, or the end of the last act. */
+export function restoreChapter(project: Project, chapterId: string, actId?: string, index?: number): Project {
+  if (!project.chapters.some((chapter) => chapter.id === chapterId)) return project;
+  const next = { ...project, cut: cutOrder(project).filter((id) => id !== chapterId) };
+  const target = (actId && next.acts.find((act) => act.id === actId)) ?? next.acts[next.acts.length - 1];
+  if (!target) {
+    return withFilenames({ ...next, acts: [{ id: createId("act"), title: "Draft", chapterIds: [chapterId] }] }).project;
+  }
+  return placeChapter(next, chapterId, target.id, index ?? Number.MAX_SAFE_INTEGER);
+}
+
+/** Where a dragged chapter can land: a spot in an act, or a spot in Cut Content. */
+export type ChapterSpot = { kind: "act"; actId: string; index: number } | { kind: "cut"; index: number };
+
+/**
+ * Drop a chapter at a spot, given as "insert before index" in the list it is
+ * dropped on (as the drop line shows it). Handles moves within and between
+ * acts and Cut Content.
+ */
+export function dropChapter(project: Project, chapterId: string, spot: ChapterSpot): Project {
+  const wasCut = isCut(project, chapterId);
+  if (spot.kind === "cut") {
+    const cut = cutOrder(project);
+    const from = cut.indexOf(chapterId);
+    if (from >= 0 && (spot.index === from || spot.index === from + 1)) return project;
+    return cutChapter(project, chapterId, from >= 0 && from < spot.index ? spot.index - 1 : spot.index);
+  }
+  if (wasCut) return restoreChapter(project, chapterId, spot.actId, spot.index);
+  return placeChapterAt(project, chapterId, spot.actId, spot.index);
+}
+
 export function removeChapter(project: Project, chapterId: string): Project {
   return withFilenames({
     ...project,
+    cut: (project.cut ?? []).filter((id) => id !== chapterId),
     chapters: project.chapters.filter((chapter) => chapter.id !== chapterId),
     acts: project.acts.map((act) => ({ ...act, chapterIds: act.chapterIds.filter((id) => id !== chapterId) })),
   }).project;
@@ -385,6 +446,41 @@ export function importIntoProject(
   return { project: next, texts: nextTexts };
 }
 
+/**
+ * Add several imported files in order. Single chapters go to the end of the
+ * act being filled; a file that holds its own chapters becomes a new act. With
+ * `replace`, the book's chapters are replaced (boards, tags and theme stay).
+ */
+export function importPiecesIntoProject(
+  project: Project,
+  pieces: ImportPiece[],
+  texts: Record<string, string>,
+  replace: boolean,
+): { project: Project; texts: Record<string, string>; chapters: number; acts: number } {
+  let next: Project = replace ? { ...project, chapters: [], acts: [], cut: [] } : project;
+  const nextTexts = replace ? {} : { ...texts };
+  let chapters = 0;
+  let acts = 0;
+  for (const piece of pieces) {
+    if (piece.kind === "act") {
+      next = addAct(next, piece.title);
+      acts += 1;
+      for (const draft of piece.chapters) {
+        const added = addChapter(next, draft.title);
+        next = added.project;
+        nextTexts[added.id] = draft.markdown;
+        chapters += 1;
+      }
+    } else {
+      const added = addChapter(next, piece.title);
+      next = added.project;
+      nextTexts[added.id] = piece.markdown;
+      chapters += 1;
+    }
+  }
+  return { project: withFilenames(next).project, texts: nextTexts, chapters, acts };
+}
+
 export function parseProject(raw: string): Project {
   const data = JSON.parse(raw) as Project;
   if (!data || data.version !== 1 || !Array.isArray(data.chapters) || !Array.isArray(data.acts)) {
@@ -404,7 +500,13 @@ export function parseProject(raw: string): Project {
       : [],
     theme: data.theme ?? defaultTheme(),
     dismissedNotes: Array.isArray(data.dismissedNotes) ? data.dismissedNotes.filter((key) => typeof key === "string") : [],
+    createdAt: typeof data.createdAt === "number" ? data.createdAt : undefined,
+    dismissedCallouts: Array.isArray(data.dismissedCallouts) ? data.dismissedCallouts.filter((key) => typeof key === "string") : [],
+    front: parseFront(data.front),
     analysisGenre: typeof data.analysisGenre === "string" ? data.analysisGenre : undefined,
+    cut: Array.isArray(data.cut)
+      ? data.cut.filter((id) => typeof id === "string" && data.chapters.some((chapter) => chapter.id === id) && !data.acts.some((act) => act.chapterIds.includes(id)))
+      : [],
     defaultBoardIds: data.defaultBoardIds ?? {},
     chapters: data.chapters.map((chapter) => ({
       ...chapter,

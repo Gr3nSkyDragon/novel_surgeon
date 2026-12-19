@@ -1,3 +1,4 @@
+import { ECHO_WINDOW, NAME_ECHO_WINDOW } from "./types";
 import {
   BE_FORMS,
   CRUTCH_LABELS,
@@ -94,7 +95,8 @@ export type BookStats = {
   phrases: PhraseRow[];
   starters: { word: string; count: number; share: number }[];
   starterRuns: { word: string; length: number; example: Example }[];
-  echoes: { count: number; top: EchoRow[] };
+  /** Ordinary words repeated close together. Names are kept apart, with a much tighter window. */
+  echoes: { count: number; top: EchoRow[]; names: { count: number; top: EchoRow[] } };
   rhythm: {
     histogram: { label: string; min: number; max: number; count: number }[];
     variety: number;
@@ -137,6 +139,10 @@ type Profile = {
   grams: Map<string, number>;
   gramExamples: Map<string, string>;
   echoes: Map<string, string[]>;
+  /** The same, where the repeat opens a sentence, so its capital does not say whether it is a name. */
+  openingEchoes: Map<string, string[]>;
+  /** Capitalized words repeated very close together; which of them are names is settled for the whole book. */
+  capEchoes: Map<string, string[]>;
   tags: Map<string, number>;
   adverbTags: string[];
   lexicalTokens: string[];
@@ -197,7 +203,17 @@ function bump(map: Map<string, number>, key: string, by = 1): void {
 
 const crutchPhrases = Object.keys(CRUTCH_WORDS).filter((key) => key.includes(" "));
 const crutchSingles = new Set(Object.keys(CRUTCH_WORDS).filter((key) => !key.includes(" ")));
-const ECHO_WINDOW = 30;
+/** "mara's" and "mara" are the same name. */
+function nameKey(word: string): string {
+  return word.replace(/'s$|'$/, "");
+}
+
+/** Note an echo, keeping the first few examples. */
+function addEcho(echoes: Map<string, string[]>, word: string, sentence: string, start: number, length: number): void {
+  const list = echoes.get(word) ?? [];
+  list.push(list.length < 4 ? excerptAround(sentence, start, start + length) : "");
+  echoes.set(word, list);
+}
 
 export function profileChapter(prose: string): Profile {
   const profile: Profile = {
@@ -218,6 +234,8 @@ export function profileChapter(prose: string): Profile {
     grams: new Map(),
     gramExamples: new Map(),
     echoes: new Map(),
+    openingEchoes: new Map(),
+    capEchoes: new Map(),
     tags: new Map(),
     adverbTags: [],
     lexicalTokens: [],
@@ -225,6 +243,7 @@ export function profileChapter(prose: string): Profile {
   const paragraphs = cleanProse(prose);
   profile.paragraphs = paragraphs.length;
   const recent = new Map<string, number>();
+  const recentCaps = new Map<string, number>();
   let position = 0;
 
   for (const paragraph of paragraphs) {
@@ -260,21 +279,26 @@ export function profileChapter(prose: string): Profile {
         profile.syllables += syllables(raw);
         profile.lexicalTokens.push(word);
         bump(profile.counts, word);
-        if (index > 0 && /^\p{Lu}/u.test(raw) && word !== "i" && !word.startsWith("i'")) bump(profile.midCaps, word);
+        const start = token.index ?? 0;
+        const capital = /^\p{Lu}/u.test(raw) && word !== "i" && !word.startsWith("i'");
+        // A capital that no sentence or line of speech required: almost always a name.
+        const named = capital && index > 0 && !/(?:["“'‘(\[]|[—–:…]\s*)$/.test(sentenceText.slice(0, start));
+        if (named) bump(profile.midCaps, word);
         if (/^\p{Ll}/u.test(raw)) bump(profile.lowers, word);
         if (crutchSingles.has(word)) bump(profile.crutch, word);
         if (isAdverb(word)) bump(profile.adverbs, word);
 
         // Echoes: the same content word again within a short window.
-        if (word.length >= 4 && !STOP_WORDS.has(word)) {
+        if (word.length >= 4 && !STOP_WORDS.has(word) && !named) {
           const last = recent.get(word);
-          if (last !== undefined && position - last <= ECHO_WINDOW) {
-            const list = profile.echoes.get(word) ?? [];
-            if (list.length < 4) list.push(excerptAround(sentenceText, token.index ?? 0, (token.index ?? 0) + raw.length));
-            else list.push("");
-            profile.echoes.set(word, list);
-          }
+          if (last !== undefined && position - last <= ECHO_WINDOW) addEcho(capital ? profile.openingEchoes : profile.echoes, word, sentenceText, start, raw.length);
           recent.set(word, position);
+        }
+        const key = nameKey(word);
+        if (capital && key.length >= 2 && !STOP_WORDS.has(key)) {
+          const last = recentCaps.get(key);
+          if (last !== undefined && position - last <= NAME_ECHO_WINDOW) addEcho(profile.capEchoes, key, sentenceText, start, raw.length);
+          recentCaps.set(key, position);
         }
         position += 1;
 
@@ -445,7 +469,7 @@ export function aggregate(chapters: StatsChapterInput[], profiles: Profile[]): B
       return { ...row(word, count), lift: round(perMillion / fiction.perMillion, 0), fictionPerMillion: fiction.perMillion, listed: fiction.listed };
     })
     .filter((item) => item.lift >= 4)
-    // Favour words that are both unusual and frequent, not one-off rarities.
+    // Favor words that are both unusual and frequent, not one-off rarities.
     .sort((left, right) => right.lift * Math.log2(right.count + 1) - left.lift * Math.log2(left.count + 1))
     .slice(0, 20);
 
@@ -543,19 +567,34 @@ export function aggregate(chapters: StatsChapterInput[], profiles: Profile[]): B
   });
   starterRuns.sort((left, right) => right.length - left.length);
 
-  const echoTotals = new Map<string, { count: number; examples: Example[] }>();
-  profiles.forEach((profile, index) => {
-    for (const [word, list] of profile.echoes) {
-      const entry = echoTotals.get(word) ?? { count: 0, examples: [] };
-      entry.count += list.length;
-      for (const text of list) if (text && entry.examples.length < 3) entry.examples.push({ chapterId: chapters[index].id, text });
-      echoTotals.set(word, entry);
-    }
-  });
-  const echoTop = [...echoTotals.entries()]
-    .sort((left, right) => right[1].count - left[1].count)
-    .slice(0, 12)
-    .map(([word, entry]) => ({ word, count: entry.count, examples: entry.examples }));
+  const rankEchoes = (source: (profile: Profile) => Iterable<[string, string[]]>, limit: number) => {
+    const totals = new Map<string, EchoRow>();
+    profiles.forEach((profile, index) => {
+      for (const [word, list] of source(profile)) {
+        const entry = totals.get(word) ?? { word, count: 0, examples: [] };
+        entry.count += list.length;
+        for (const text of list) if (text && entry.examples.length < 3) entry.examples.push({ chapterId: chapters[index].id, text });
+        totals.set(word, entry);
+      }
+    });
+    const rows = [...totals.values()].sort((left, right) => right.count - left.count);
+    return { count: rows.reduce((sum, entry) => sum + entry.count, 0), top: rows.slice(0, limit) };
+  };
+  const anyName = (word: string) => isName(word) || isName(nameKey(word)) || isName(`${nameKey(word)}'s`);
+  // Names that are also words (Rose, Hunter): used as a name at least a few times, so a capital means the name.
+  const doublesAsName = (word: string) => {
+    const caps = midCaps.get(word) ?? 0;
+    return caps >= 3 && caps / (counts.get(word) ?? 1) >= 0.05;
+  };
+  const wordEchoes = rankEchoes(
+    (profile) => [
+      ...[...profile.echoes].filter(([word]) => !anyName(word)),
+      ...[...profile.openingEchoes].filter(([word]) => !anyName(word) && !doublesAsName(word)),
+    ],
+    12,
+  );
+  const nameEchoes = rankEchoes((profile) => [...profile.capEchoes].filter(([word]) => anyName(word) || doublesAsName(word)), 6);
+  nameEchoes.top = nameEchoes.top.map((item) => ({ ...item, word: item.word.charAt(0).toUpperCase() + item.word.slice(1) }));
 
   const lengths = allSentences.map((sentence) => sentence.words);
   const mean = lengths.length ? lengths.reduce((sum, value) => sum + value, 0) / lengths.length : 0;
@@ -645,7 +684,7 @@ export function aggregate(chapters: StatsChapterInput[], profiles: Profile[]): B
     phrases,
     starters,
     starterRuns: starterRuns.slice(0, 6),
-    echoes: { count: [...echoTotals.values()].reduce((sum, entry) => sum + entry.count, 0), top: echoTop },
+    echoes: { ...wordEchoes, names: nameEchoes },
     rhythm: {
       histogram,
       variety: round(mean > 0 ? deviation / mean : 0, 2),

@@ -11,6 +11,7 @@ type ProjectListing = {
   updatedAt?: number;
   words?: number;
   chapters?: number;
+  cover?: number;
 };
 
 const MIME: Record<string, string> = {
@@ -19,6 +20,23 @@ const MIME: Record<string, string> = {
   ".jpeg": "image/jpeg",
   ".webp": "image/webp",
   ".gif": "image/gif",
+};
+
+/** The bin: deleted books and chapters wait here, beside the books, until emptied. */
+const BIN = "Deleted";
+
+type BinEntry = {
+  id: string;
+  kind: "book" | "chapter";
+  title: string;
+  /** For a chapter: the book it came from. */
+  book?: string;
+  bookId?: string;
+  chapterId?: string;
+  deletedAt: number;
+  words: number;
+  /** For a chapter: its file name inside the entry folder. */
+  file?: string;
 };
 
 export function bookplateLibrary(): Plugin {
@@ -55,15 +73,41 @@ async function handleLibrary(req: IncomingMessage, res: ServerResponse): Promise
     return;
   }
 
+  if (url.pathname === "/api/library/bin") {
+    if (req.method === "GET") {
+      send(res, 200, { entries: listBin(root) });
+      return;
+    }
+    const body = (await readJson(req)) as { action?: string; ids?: string[] };
+    const ids = Array.isArray(body.ids) ? body.ids.filter((id) => typeof id === "string") : [];
+    if (req.method === "POST" && body.action === "restore") {
+      const restored = ids.map((id) => restoreEntry(root, id));
+      send(res, 200, { restored });
+      return;
+    }
+    if (req.method === "POST" && body.action === "purge") {
+      for (const id of ids) fs.rmSync(binEntryFolder(root, id), { recursive: true, force: true });
+      send(res, 200, { ok: true });
+      return;
+    }
+  }
+
+  // Deleting a book moves its folder into the bin; only emptying the bin removes it for good.
   const doomed = /^\/api\/library\/([^/]+)$/.exec(url.pathname);
   if (req.method === "DELETE" && doomed) {
-    const folder = projectFolder(root, decodeURIComponent(doomed[1]));
-    fs.rmSync(folder, { recursive: true, force: true });
-    send(res, 200, { ok: true });
+    const id = decodeURIComponent(doomed[1]);
+    const folder = projectFolder(root, id);
+    const summary = projectSummary(folder, path.join(folder, "project.json"));
+    const entry: BinEntry = { id: binId(), kind: "book", title: projectTitle(folder, id), bookId: id, deletedAt: Date.now(), words: summary.words };
+    const target = path.join(root, BIN, entry.id);
+    fs.mkdirSync(target, { recursive: true });
+    fs.renameSync(folder, path.join(target, "book"));
+    fs.writeFileSync(path.join(target, "entry.json"), JSON.stringify(entry, null, 2));
+    send(res, 200, { ok: true, entry });
     return;
   }
 
-  const match = /^\/api\/library\/([^/]+)\/(text|bytes|list|rename|file|raw)$/.exec(url.pathname);
+  const match = /^\/api\/library\/([^/]+)\/(text|bytes|list|rename|file|raw|trash|untrash)$/.exec(url.pathname);
   if (!match) {
     send(res, 404, { error: "Unknown projects request." });
     return;
@@ -125,6 +169,46 @@ async function handleLibrary(req: IncomingMessage, res: ServerResponse): Promise
     send(res, 200, { ok: true });
     return;
   }
+  // A chapter the writer deleted: move its file into the bin instead of erasing it.
+  if (req.method === "POST" && action === "trash") {
+    const body = (await readJson(req)) as { path?: string; title?: string; chapterId?: string };
+    const file = safeJoin(projectRoot, body.path ?? "");
+    if (!fs.existsSync(file)) {
+      send(res, 200, { ok: true });
+      return;
+    }
+    const bookId = decodeURIComponent(match[1]);
+    const text = fs.readFileSync(file, "utf8");
+    const entry: BinEntry = {
+      id: binId(),
+      kind: "chapter",
+      title: body.title?.trim() || path.basename(file, ".md"),
+      book: projectTitle(projectRoot, bookId),
+      bookId,
+      chapterId: body.chapterId,
+      deletedAt: Date.now(),
+      words: countWords(text),
+      file: path.basename(file),
+    };
+    const target = path.join(root, BIN, entry.id);
+    fs.mkdirSync(target, { recursive: true });
+    fs.renameSync(file, path.join(target, entry.file!));
+    fs.writeFileSync(path.join(target, "entry.json"), JSON.stringify(entry, null, 2));
+    send(res, 200, { ok: true });
+    return;
+  }
+  // The writer undid a chapter delete after it was saved: the bin copy is no longer needed.
+  if (req.method === "POST" && action === "untrash") {
+    const body = (await readJson(req)) as { chapterId?: string };
+    const bookId = decodeURIComponent(match[1]);
+    for (const entry of listBin(root)) {
+      if (entry.kind === "chapter" && entry.bookId === bookId && entry.chapterId && entry.chapterId === body.chapterId) {
+        fs.rmSync(binEntryFolder(root, entry.id), { recursive: true, force: true });
+      }
+    }
+    send(res, 200, { ok: true });
+    return;
+  }
   if (req.method === "DELETE" && action === "file") {
     const file = safeJoin(projectRoot, rel);
     fs.rmSync(file, { force: true });
@@ -135,7 +219,8 @@ async function handleLibrary(req: IncomingMessage, res: ServerResponse): Promise
 }
 
 function libraryRoot(): string {
-  return path.join(documentsDir(), "Bookplate");
+  // BOOKPLATE_LIBRARY points the desk at another folder (for testing with throwaway books).
+  return process.env.BOOKPLATE_LIBRARY || path.join(documentsDir(), "Bookplate");
 }
 
 function documentsDir(): string {
@@ -168,7 +253,7 @@ function listProjects(root: string): ProjectListing[] {
     .sort((left, right) => left.title.localeCompare(right.title));
 }
 
-function projectSummary(folder: string, projectFile: string): { updatedAt: number; words: number; chapters: number } {
+function projectSummary(folder: string, projectFile: string): { updatedAt: number; words: number; chapters: number; cover?: number } {
   let updatedAt = fs.statSync(projectFile).mtimeMs;
   let words = 0;
   let chapters = 0;
@@ -185,14 +270,16 @@ function projectSummary(folder: string, projectFile: string): { updatedAt: numbe
       words += matches ? matches.filter((word) => /[A-Za-z0-9\u00C0-\u024F]/.test(word)).length : 0;
     }
   }
-  return { updatedAt: Math.round(updatedAt), words, chapters };
+  const coverFile = path.join(folder, "assets", "cover.jpg");
+  const cover = fs.existsSync(coverFile) ? Math.round(fs.statSync(coverFile).mtimeMs) : undefined;
+  return { updatedAt: Math.round(updatedAt), words, chapters, cover };
 }
 
 function createProjectFolder(root: string, title: string): ProjectListing {
   const base = slugFolder(title);
   let id = base;
   let n = 2;
-  while (fs.existsSync(path.join(root, id))) {
+  while (fs.existsSync(path.join(root, id)) || id.toLowerCase() === BIN.toLowerCase()) {
     id = `${base}-${n}`;
     n += 1;
   }
@@ -202,7 +289,7 @@ function createProjectFolder(root: string, title: string): ProjectListing {
 }
 
 function projectFolder(root: string, id: string): string {
-  if (!id || id !== path.basename(id) || id === "." || id === "..") {
+  if (!id || id !== path.basename(id) || id === "." || id === ".." || id.toLowerCase() === BIN.toLowerCase()) {
     throw new Error("That project name is not allowed.");
   }
   const folder = path.join(root, id);
@@ -221,6 +308,88 @@ function safeJoin(root: string, rel: string): string {
     throw new Error("That path is outside the project.");
   }
   return resolved;
+}
+
+function projectTitle(folder: string, fallback: string): string {
+  try {
+    const parsed = JSON.parse(fs.readFileSync(path.join(folder, "project.json"), "utf8")) as { title?: string };
+    return parsed.title?.trim() || fallback;
+  } catch {
+    return fallback;
+  }
+}
+
+function countWords(raw: string): number {
+  const body = raw.replace(/<!--[\s\S]*?-->/g, " ").replace(/^\s*(\*\s*){3,}\s*$|^\s*-{3,}\s*$/gm, " ");
+  const matches = body.match(/[A-Za-z0-9\u00C0-\u024F'\u2019-]+/g);
+  return matches ? matches.filter((word) => /[A-Za-z0-9\u00C0-\u024F]/.test(word)).length : 0;
+}
+
+function binId(): string {
+  return `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
+}
+
+function binEntryFolder(root: string, id: string): string {
+  if (!/^[a-z0-9-]+$/.test(id)) throw new Error("That deleted item is not valid.");
+  return path.join(root, BIN, id);
+}
+
+function listBin(root: string): BinEntry[] {
+  const bin = path.join(root, BIN);
+  if (!fs.existsSync(bin)) return [];
+  const entries: BinEntry[] = [];
+  for (const name of fs.readdirSync(bin)) {
+    try {
+      const entry = JSON.parse(fs.readFileSync(path.join(bin, name, "entry.json"), "utf8")) as BinEntry;
+      if (entry.id === name) entries.push(entry);
+    } catch {
+      // Not one of ours; leave it alone.
+    }
+  }
+  return entries.sort((left, right) => right.deletedAt - left.deletedAt);
+}
+
+/**
+ * Put a deleted item back. A book returns to the shelf (renamed if its old
+ * name is taken). A chapter goes back into its book's Cut Content, so it never
+ * lands in the middle of the manuscript unannounced.
+ */
+function restoreEntry(root: string, id: string): { id: string; ok: boolean; message?: string } {
+  const folder = binEntryFolder(root, id);
+  const entry = JSON.parse(fs.readFileSync(path.join(folder, "entry.json"), "utf8")) as BinEntry;
+  if (entry.kind === "book") {
+    const base = entry.bookId || slugFolder(entry.title);
+    let target = base;
+    let n = 2;
+    while (fs.existsSync(path.join(root, target)) || target.toLowerCase() === BIN.toLowerCase()) {
+      target = `${base}-${n}`;
+      n += 1;
+    }
+    fs.renameSync(path.join(folder, "book"), path.join(root, target));
+    fs.rmSync(folder, { recursive: true, force: true });
+    return { id, ok: true };
+  }
+  const bookFolder = entry.bookId ? path.join(root, entry.bookId) : "";
+  const projectFile = bookFolder ? path.join(bookFolder, "project.json") : "";
+  if (!projectFile || !fs.existsSync(projectFile)) {
+    return { id, ok: false, message: `“${entry.book ?? "Its book"}” is not on the shelf. Restore the book first.` };
+  }
+  const project = JSON.parse(fs.readFileSync(projectFile, "utf8")) as {
+    chapters: { id: string; title: string; filename: string }[];
+    cut?: string[];
+  };
+  const raw = fs.readFileSync(path.join(folder, entry.file!), "utf8");
+  let chapterId = entry.chapterId || /<!-- studio:id=([^ ]+) -->/.exec(raw)?.[1] || binId();
+  if (project.chapters.some((chapter) => chapter.id === chapterId)) chapterId = `${chapterId}-${binId()}`;
+  const filename = `cut/restored-${binId()}.md`;
+  const body = raw.replace(/^\uFEFF?<!-- studio:id=[^>]*-->\s*/, "");
+  fs.mkdirSync(path.join(bookFolder, "chapters", "cut"), { recursive: true });
+  fs.writeFileSync(path.join(bookFolder, "chapters", filename), `<!-- studio:id=${chapterId} -->\n\n${body}`);
+  project.chapters.push({ id: chapterId, title: entry.title, filename });
+  project.cut = [...(project.cut ?? []), chapterId];
+  fs.writeFileSync(projectFile, `${JSON.stringify(project, null, 2)}\n`);
+  fs.rmSync(folder, { recursive: true, force: true });
+  return { id, ok: true };
 }
 
 function slugFolder(title: string): string {

@@ -81,8 +81,8 @@ export function spreadSentence(spread: Spread | null, unit = "", places = 1): st
   return `In ${spread.n} public-domain novels measured the same way, the middle half sit between ${f(spread.p25)} and ${f(spread.p75)}${unit} (median ${f(spread.median)}${unit}).`;
 }
 
-/** Quartiles and Tukey fences for a list of numbers (the usual box-plot rule for outliers). */
-export function quartiles(values: number[]): { q1: number; median: number; q3: number; low: number; high: number; mean: number } | null {
+/** Quartiles and mean for a list of numbers. */
+export function quartiles(values: number[]): { q1: number; median: number; q3: number; mean: number } | null {
   const sorted = values.filter((value) => Number.isFinite(value)).sort((a, b) => a - b);
   if (sorted.length === 0) return null;
   const at = (p: number) => {
@@ -91,8 +91,5 @@ export function quartiles(values: number[]): { q1: number; median: number; q3: n
     const upper = Math.ceil(position);
     return sorted[lower] + (sorted[upper] - sorted[lower]) * (position - lower);
   };
-  const q1 = at(0.25);
-  const q3 = at(0.75);
-  const spread = q3 - q1;
-  return { q1, median: at(0.5), q3, low: q1 - 1.5 * spread, high: q3 + 1.5 * spread, mean: sorted.reduce((sum, value) => sum + value, 0) / sorted.length };
+  return { q1: at(0.25), median: at(0.5), q3: at(0.75), mean: sorted.reduce((sum, value) => sum + value, 0) / sorted.length };
 }

@@ -3,30 +3,46 @@ import { setTheme } from "../model/project";
 import {
   DEFAULT_PAGE,
   DISPLAY_FONTS,
+  GENRE_FONTS,
   TEXT_FONTS,
   isFontInstalled,
   resolvePage,
   type FontChoice,
   type PageStyle,
 } from "../model/pageStyle";
-import { PAPER_COLORS, type PaperPreset } from "../model/types";
-import { ACCENT_PRESETS, DESK_THEMES, setAppearance, useAppearance, type DeskTheme } from "../state/appearance";
+import { PAPER_COLORS, pageInk, paperColor, type PaperPreset } from "../model/types";
+import { ACCENT_PRESETS, DESK_THEMES, MINIMAL_PARTS, setAppearance, useAppearance, type DeskTheme } from "../state/appearance";
+import { enterMinimal } from "../state/minimal";
+import { COVER_FILE, KINDLE } from "../model/cover";
+import { CoverEditor, removeCover } from "./CoverEditor";
 import { useStudio } from "../state/studio";
 import { ColorField } from "./fields";
 import { CheckIcon, CloseIcon } from "./Icons";
 
-type Section = "desk" | "page" | "dropcap" | "book";
+type Section = "desk" | "minimal" | "page" | "dropcap" | "book";
 
 const SECTIONS: { id: Section; label: string; hint: string; needsBook: boolean }[] = [
+  { id: "minimal", label: "Minimal mode", hint: "Only the page", needsBook: false },
   { id: "desk", label: "Desk", hint: "Theme, accent and sidebar", needsBook: false },
   { id: "page", label: "Page", hint: "Paper, type and paragraphs", needsBook: true },
   { id: "dropcap", label: "Drop cap", hint: "The big first letter", needsBook: true },
   { id: "book", label: "This book", hint: "Close or delete", needsBook: true },
 ];
 
-const PAPER_NAMES: Record<Exclude<PaperPreset, "custom">, string> = { white: "White", cream: "Cream", sepia: "Sepia" };
+const PAPER_NAMES: Record<Exclude<PaperPreset, "custom">, string> = {
+  white: "White",
+  cream: "Cream",
+  sepia: "Sepia",
+  silver: "Silver",
+  gray: "Gray",
+  charcoal: "Charcoal",
+  midnight: "Midnight",
+  espresso: "Espresso",
+  graphite: "Graphite",
+  black: "Black",
+};
 
-let lastSection: Section = "desk";
+let lastSection: Section = "minimal";
 
 export function SettingsDialog({ onClose }: { onClose: () => void }) {
   const studio = useStudio();
@@ -47,7 +63,8 @@ export function SettingsDialog({ onClose }: { onClose: () => void }) {
     return () => window.removeEventListener("keydown", onKey);
   }, [onClose]);
 
-  const sections = SECTIONS.filter((item) => hasBook || !item.needsBook);
+  // With a book open, minimal mode comes first; on the projects page the look of the desk does.
+  const sections = hasBook ? SECTIONS : SECTIONS.filter((item) => !item.needsBook).reverse();
   return (
     <div className="modal-back" onMouseDown={(event) => event.target === event.currentTarget && onClose()}>
       <div ref={dialog} className="settings-dialog" role="dialog" aria-modal="true" aria-labelledby="settings-title">
@@ -68,6 +85,7 @@ export function SettingsDialog({ onClose }: { onClose: () => void }) {
           </nav>
           <div className="settings-content">
             {section === "desk" && <DeskSection />}
+            {section === "minimal" && <MinimalSection onClose={onClose} />}
             {section === "page" && hasBook && <PageSection />}
             {section === "dropcap" && hasBook && <DropCapSection />}
             {section === "book" && hasBook && <BookSection onClose={onClose} />}
@@ -85,7 +103,7 @@ function DeskSection() {
   const custom = !ACCENT_PRESETS.some((preset) => preset.hex.toLowerCase() === appearance.accent.toLowerCase());
   return (
     <div className="settings-stack">
-      <Group title="Theme" hint="The colour of everything around the page. Saved on this computer for every book.">
+      <Group title="Theme" hint="The color of everything around the page. Saved on this computer for every book.">
         {(["dark", "light"] as const).map((mode) => (
           <div key={mode} className="theme-row">
             <span className="theme-mode">{mode === "dark" ? "Dark" : "Light"}</span>
@@ -113,7 +131,7 @@ function DeskSection() {
           ))}
           <span className={custom ? "custom-accent on" : "custom-accent"}>
             <span className="muted small">Custom</span>
-            <ColorField label="Accent colour" value={appearance.accent} onChange={(hex) => setAppearance({ accent: hex })} />
+            <ColorField label="Accent color" value={appearance.accent} onChange={(hex) => setAppearance({ accent: hex })} />
           </span>
         </div>
       </Group>
@@ -165,7 +183,7 @@ function usePage() {
     });
   const setPaper = (paper: PaperPreset, paperHex?: string) =>
     studio.changeProject((project) => setTheme(project, { ...project.theme, paper, paperHex: paperHex ?? project.theme.paperHex }), {
-      label: "paper colour",
+      label: "paper color",
       coalesce: "paper",
     });
   return { theme, page, set, setPaper };
@@ -176,14 +194,14 @@ function PageSection() {
   return (
     <div className="settings-split">
       <div className="settings-stack">
-        <Group title="Paper">
+        <Group title="Paper" hint="How the page looks while you write. Printed and exported books are always dark text on white.">
           <div className="swatches">
             {(Object.keys(PAPER_COLORS) as Exclude<PaperPreset, "custom">[]).map((paper) => (
               <button
                 key={paper}
                 type="button"
                 className={theme.paper === paper ? "paper-swatch on" : "paper-swatch"}
-                style={{ background: PAPER_COLORS[paper] }}
+                style={{ background: PAPER_COLORS[paper], color: pageInk(PAPER_COLORS[paper]).ink }}
                 aria-pressed={theme.paper === paper}
                 onClick={() => setPaper(paper)}
               >
@@ -192,7 +210,7 @@ function PageSection() {
             ))}
             <span className={theme.paper === "custom" ? "custom-accent on" : "custom-accent"}>
               <span className="muted small">Custom</span>
-              <ColorField label="Paper colour" value={theme.paper === "custom" ? theme.paperHex : PAPER_COLORS[theme.paper]} onChange={(hex) => setPaper("custom", hex)} />
+              <ColorField label="Paper color" value={paperColor(theme)} onChange={(hex) => setPaper("custom", hex)} />
             </span>
           </div>
         </Group>
@@ -294,7 +312,7 @@ function DropCapSection() {
               ]}
               onChange={(dropLines) => set({ dropLines })}
             />
-            <FontSelect value={page.dropFont} onChange={(dropFont) => set({ dropFont })} fonts={[...TEXT_FONTS, ...DISPLAY_FONTS]} label="Drop cap typeface" withBody />
+            <DropFontPicker value={page.dropFont} letter={sampleLetter} bold={page.dropBold} onChange={(dropFont) => set({ dropFont })} />
             <Toggle checked={page.dropBold} onChange={(dropBold) => set({ dropBold })} label="Bold" />
           </Group>
           <Group title="Spacing" hint="Room between the big letter and the lines beside it, so the text never hugs it.">
@@ -317,9 +335,9 @@ function DropCapSection() {
             />
             <Choice label="Preview with" value={sampleLetter} options={SAMPLE_LETTERS.map((letter) => [letter, letter] as [string, string])} onChange={setSampleLetter} />
           </Group>
-          <Group title="Colour">
+          <Group title="Color">
             <Choice
-              label="Colour"
+              label="Color"
               value={page.dropColor}
               options={[
                 ["ink", "Same as text"],
@@ -328,7 +346,7 @@ function DropCapSection() {
               ]}
               onChange={(dropColor) => set({ dropColor })}
             />
-            {page.dropColor === "custom" && <ColorField label="Drop cap colour" value={page.dropHex} onChange={(dropHex) => set({ dropHex })} />}
+            {page.dropColor === "custom" && <ColorField label="Drop cap color" value={page.dropHex} onChange={(dropHex) => set({ dropHex })} />}
           </Group>
           <Group title="Opening line">
             <Toggle checked={page.leadIn} onChange={(leadIn) => set({ leadIn })} label="Small capitals for the rest of the first line" hint="A classic touch that eases the eye from the big letter into the text." />
@@ -362,7 +380,7 @@ function PagePreview({ letter = "T" }: { letter?: string }) {
           <p data-initial={letter}>{SAMPLE_OPENINGS[letter] ?? SAMPLE_OPENINGS.T} Mara stood on the bank and watched the water take the last of the light.</p>
           <p>She had come back because the letter said she should. It was very short, and it was really only one line, written in a hand she knew.</p>
           <hr />
-          <p>Morning came grey. The boards of the porch were loud under her feet, and the house smelled of rain.</p>
+          <p>Morning came gray. The boards of the porch were loud under her feet, and the house smelled of rain.</p>
           <p>Somewhere upstairs a door moved on its hinges.</p>
         </div>
       </div>
@@ -377,6 +395,7 @@ function BookSection({ onClose }: { onClose: () => void }) {
   const [confirm, setConfirm] = useState(false);
   return (
     <div className="settings-stack">
+      <BookCoverGroup />
       <Group title={studio.project?.title ?? "This book"} hint={studio.inMemory ? "This book is only in memory until you save it to your library." : "Saved in your Bookplate folder as you write."}>
         <div className="row">
           <button type="button" onClick={() => { onClose(); void studio.closeProject(); }}>
@@ -385,13 +404,13 @@ function BookSection({ onClose }: { onClose: () => void }) {
         </div>
       </Group>
       {studio.libraryId && (
-        <Group title="Delete" hint="Removes the book's folder: chapters, boards and pictures.">
+        <Group title="Delete" hint="Moves the whole book to Deleted on the projects page, where you can restore it until you erase it.">
           {confirm ? (
             <div className="confirm-row">
-              <span>Delete “{studio.project?.title}” and all its files? This cannot be undone.</span>
+              <span>Move “{studio.project?.title}” to Deleted? You can restore it from the projects page.</span>
               <div className="row">
                 <button type="button" className="danger" onClick={() => void studio.deleteProject(studio.libraryId!)}>
-                  Delete the book
+                  Move to Deleted
                 </button>
                 <button type="button" className="ghost" onClick={() => setConfirm(false)}>
                   Keep it
@@ -410,6 +429,115 @@ function BookSection({ onClose }: { onClose: () => void }) {
 }
 
 /* ---------- Small controls ---------- */
+
+/** The open book's cover: a thumbnail, and buttons to add, crop or remove it. */
+function BookCoverGroup() {
+  const studio = useStudio();
+  const store = studio.store;
+  const [version, setVersion] = useState(0);
+  const [url, setUrl] = useState<string | null>(null);
+  const [editing, setEditing] = useState(false);
+  useEffect(() => {
+    if (!store) return;
+    let made: string | null = null;
+    let live = true;
+    void store
+      .readBytes(COVER_FILE)
+      .catch(() => null)
+      .then((bytes) => {
+        if (!live) return;
+        made = bytes ? URL.createObjectURL(new Blob([bytes as BlobPart], { type: "image/jpeg" })) : null;
+        setUrl(made);
+      });
+    return () => {
+      live = false;
+      if (made) URL.revokeObjectURL(made);
+    };
+  }, [store, version]);
+  if (!store || !studio.project) return null;
+  return (
+    <Group title="Cover" hint={`Shown on your bookshelf. Saved at Kindle’s cover size, ${KINDLE.width.toLocaleString()} × ${KINDLE.height.toLocaleString()} pixels.`}>
+      <div className="book-cover-row">
+        <span className={url ? "cover large has-picture" : "cover large cover-empty"} aria-hidden="true">
+          {url ? <img src={url} alt="" /> : <span className="muted small">No cover</span>}
+          <span className="cover-spine" />
+        </span>
+        <div className="settings-controls">
+          <button type="button" onClick={() => setEditing(true)}>
+            {url ? "Change or crop the cover…" : "Add a cover…"}
+          </button>
+          {url && (
+            <button
+              type="button"
+              className="ghost"
+              onClick={() => void removeCover(store).then(() => setVersion((value) => value + 1))}
+            >
+              Remove the cover
+            </button>
+          )}
+        </div>
+      </div>
+      {editing && (
+        <CoverEditor
+          title={studio.project.title}
+          store={store}
+          onClose={() => setEditing(false)}
+          onSaved={() => {
+            setVersion((value) => value + 1);
+            studio.refreshProjects();
+          }}
+        />
+      )}
+    </Group>
+  );
+}
+
+function MinimalSection({ onClose }: { onClose: () => void }) {
+  const studio = useStudio();
+  const appearance = useAppearance();
+  const keep = appearance.minimalKeep;
+  const setKeep = (id: (typeof MINIMAL_PARTS)[number]["id"], on: boolean) =>
+    setAppearance({ minimalKeep: MINIMAL_PARTS.map((part) => part.id).filter((part) => (part === id ? on : keep.includes(part))) });
+  return (
+    <>
+      <p className="muted settings-intro">
+        Minimal mode hides everything but your words and a small button to leave it. Turn it on with the corners button in the top bar or{" "}
+        <kbd>Ctrl</kbd> + <kbd>Shift</kbd> + <kbd>M</kbd>; <kbd>Esc</kbd> leaves it.
+      </p>
+      <Group title="Keep on screen" hint={keep.length === 0 ? "Everything is hidden: the barest page." : `Keeping ${keep.length} of ${MINIMAL_PARTS.length}.`}>
+        {MINIMAL_PARTS.map((part) => (
+          <Toggle key={part.id} checked={keep.includes(part.id)} onChange={(on) => setKeep(part.id, on)} label={part.label} hint={part.hint} />
+        ))}
+        {keep.length > 0 && (
+          <button type="button" className="ghost small align-start" onClick={() => setAppearance({ minimalKeep: [] })}>
+            Hide everything again
+          </button>
+        )}
+      </Group>
+      <Group title="Screen">
+        <Toggle
+          checked={appearance.minimalFullscreen}
+          onChange={(on) => setAppearance({ minimalFullscreen: on })}
+          label="Fill the whole screen"
+          hint="Hides the window’s title bar and your taskbar too. Leaving minimal mode puts the window back."
+        />
+      </Group>
+      {studio.project && (
+        <button
+          type="button"
+          className="primary align-start"
+          onClick={() => {
+            onClose();
+            studio.setView("manuscript");
+            enterMinimal();
+          }}
+        >
+          Try minimal mode now
+        </button>
+      )}
+    </>
+  );
+}
 
 function Group({ title, hint, children }: { title: string; hint?: string; children: ReactNode }) {
   return (
@@ -482,6 +610,58 @@ function Toggle({ checked, onChange, label, hint, disabled }: { checked: boolean
         {hint && <span className="muted small block">{hint}</span>}
       </span>
     </label>
+  );
+}
+
+/**
+ * Drop cap typefaces by genre: pick a genre, then a tile showing your letter
+ * in each face. "Everyday" holds the text faces and decorative ones already on
+ * this computer.
+ */
+function DropFontPicker({ value, letter, bold, onChange }: { value: string; letter: string; bold: boolean; onChange: (id: string) => void }) {
+  const everyday = useMemo(
+    () => [
+      { id: "body", name: "Same as the text", stack: "var(--page-font)" },
+      ...[...TEXT_FONTS, ...DISPLAY_FONTS].filter((font) => isFontInstalled(font.probe)).map((font) => ({ id: font.id, name: font.name, stack: font.stack })),
+    ],
+    [],
+  );
+  const groups = useMemo(() => [{ id: "everyday", label: "Everyday", fonts: everyday }, ...GENRE_FONTS], [everyday]);
+  const [genre, setGenre] = useState(() => groups.find((group) => group.fonts.some((font) => font.id === value))?.id ?? "everyday");
+  const shown = groups.find((group) => group.id === genre) ?? groups[0];
+  const current = groups.flatMap((group) => group.fonts).find((font) => font.id === value);
+  return (
+    <div className="setting-line top">
+      <span className="setting-label">Typeface</span>
+      <div className="dropfont-picker">
+        <div className="genre-chips" role="tablist" aria-label="Typeface genre">
+          {groups.map((group) => (
+            <button key={group.id} type="button" role="tab" aria-selected={genre === group.id} className={genre === group.id ? "on" : ""} onClick={() => setGenre(group.id)}>
+              {group.label}
+            </button>
+          ))}
+        </div>
+        <div className="dropfont-grid" role="radiogroup" aria-label={`${shown.label} typefaces`}>
+          {shown.fonts.map((font) => (
+            <button
+              key={font.id}
+              type="button"
+              role="radio"
+              aria-checked={value === font.id}
+              className={value === font.id ? "dropfont-tile on" : "dropfont-tile"}
+              onClick={() => onChange(font.id)}
+              title={font.name}
+            >
+              <span className="dropfont-letter" style={{ fontFamily: font.stack, fontWeight: bold ? 700 : 400 }}>
+                {letter}
+              </span>
+              <span className="dropfont-name">{font.name}</span>
+            </button>
+          ))}
+        </div>
+        {current && <span className="muted small">Using {current.name}</span>}
+      </div>
+    </div>
   );
 }
 

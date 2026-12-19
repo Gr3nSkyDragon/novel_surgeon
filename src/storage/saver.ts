@@ -38,6 +38,8 @@ export function createSaver(
   let dirty = false;
   let chain: Promise<void> = Promise.resolve();
   let disposed = false;
+  /** Chapters this session moved to the bin, so an undo can take them back out. */
+  const trashed = new Set<string>();
 
   const prime = (snapshot: Snapshot) => {
     saved = snapshot.project;
@@ -57,6 +59,19 @@ export function createSaver(
     onState("saving");
     const { project, texts } = snapshot;
     if (saved) {
+      // Deleted chapters leave first, before any renumbering can reuse their file names.
+      for (const chapter of saved.chapters) {
+        if (!project.chapters.some((item) => item.id === chapter.id)) {
+          const file = `${CHAPTERS_DIR}/${chapter.filename}`;
+          if (store.trash) {
+            await store.trash(file, { title: chapter.title, chapterId: chapter.id });
+            trashed.add(chapter.id);
+          } else {
+            await store.remove(file);
+          }
+          savedFiles.delete(chapter.filename);
+        }
+      }
       const renames = filenameRenames(saved, project);
       if (renames.length) {
         await applyRenames(store, renames);
@@ -68,15 +83,12 @@ export function createSaver(
           if (contents !== undefined) savedFiles.set(to, contents);
         }
       }
-      for (const chapter of saved.chapters) {
-        if (!project.chapters.some((item) => item.id === chapter.id)) {
-          const current = project.chapters.find((item) => item.filename === chapter.filename);
-          if (!current) await store.remove(`${CHAPTERS_DIR}/${chapter.filename}`);
-          savedFiles.delete(chapter.filename);
-        }
-      }
     }
     for (const chapter of project.chapters) {
+      if (trashed.has(chapter.id)) {
+        trashed.delete(chapter.id);
+        await store.untrash?.(chapter.id);
+      }
       const contents = joinChapterFile(chapter.id, texts[chapter.id] ?? "");
       if (savedFiles.get(chapter.filename) === contents) continue;
       await store.writeText(`${CHAPTERS_DIR}/${chapter.filename}`, contents);

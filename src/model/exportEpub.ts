@@ -1,5 +1,6 @@
 import JSZip from "jszip";
 import type { BookChapter } from "./book";
+import type { BookPage } from "./frontPages";
 import { escapeHtml, inlinesToHtml } from "./markdown";
 
 const STYLE = `body { margin: 0; padding: 0; }
@@ -8,6 +9,9 @@ p.chapter-open, p.scene, blockquote p { text-indent: 0; }
 h1 { font-size: 1.4em; font-weight: 600; text-align: center; margin: 2em 0 1.4em; line-height: 1.2; }
 blockquote { margin: 0.6em 1.2em; }
 p.scene { text-align: center; text-indent: 0; margin: 1em 0; }
+div.copyright p { font-size: 0.85em; text-indent: 0; margin: 0 0 0.9em; }
+div.dedication { margin-top: 25%; }
+div.dedication p { font-style: italic; text-align: center; text-indent: 0; margin: 0 0 1em; }
 span.dropcaps {
   float: left;
   font-size: 320%;
@@ -26,7 +30,13 @@ span.dropcaps {
 }
 `;
 
-export async function buildEpub(title: string, chapters: BookChapter[]): Promise<Uint8Array> {
+export type EpubOptions = {
+  /** Copyright page, dedication: placed between the title page and chapter one. */
+  front?: BookPage[];
+  author?: string;
+};
+
+export async function buildEpub(title: string, chapters: BookChapter[], { front = [], author = "" }: EpubOptions = {}): Promise<Uint8Array> {
   const zip = new JSZip();
   zip.file("mimetype", "application/epub+zip", { compression: "STORE" });
   zip.file("META-INF/container.xml", containerXml());
@@ -34,11 +44,15 @@ export async function buildEpub(title: string, chapters: BookChapter[]): Promise
   if (!oebps) throw new Error("Could not build the EPUB.");
   oebps.file("style.css", STYLE);
   oebps.file("title.xhtml", page("title", `<h1>${escapeHtml(title)}</h1>`));
-  oebps.file("nav.xhtml", navDocument(title, chapters));
+  oebps.file("nav.xhtml", navDocument(title, chapters, front));
+  for (const item of front) {
+    const body = item.paragraphs.map((text) => `<p>${escapeHtml(text).replace(/\n/g, "<br/>")}</p>`).join("\n");
+    oebps.file(`${item.id}.xhtml`, page(item.title, `<div class="${item.id}" epub:type="${item.id === "copyright" ? "copyright-page" : "dedication"}">\n${body}\n</div>`));
+  }
   chapters.forEach((chapter, index) => {
     oebps.file(`chapter-${String(index + 1).padStart(3, "0")}.xhtml`, chapterDocument(chapter));
   });
-  oebps.file("content.opf", opf(title, chapters));
+  oebps.file("content.opf", opf(title, chapters, front, author));
   return zip.generateAsync({
     type: "uint8array",
     compression: "DEFLATE",
@@ -72,7 +86,7 @@ ${body}
 `;
 }
 
-function navDocument(title: string, chapters: BookChapter[]): string {
+function navDocument(title: string, chapters: BookChapter[], front: BookPage[]): string {
   const items = chapters
     .map(
       (chapter, index) =>
@@ -83,22 +97,23 @@ function navDocument(title: string, chapters: BookChapter[]): string {
     "Contents",
     `<nav epub:type="toc" id="toc"><h1>Contents</h1><ol>
 <li><a href="title.xhtml">${escapeHtml(title)}</a></li>
-${items}
+${front.map((item) => `<li><a href="${item.id}.xhtml">${escapeHtml(item.title)}</a></li>\n`).join("")}${items}
 </ol></nav>`,
   );
 }
 
-function opf(title: string, chapters: BookChapter[]): string {
+function opf(title: string, chapters: BookChapter[], front: BookPage[], author: string): string {
   const manifest = [
     `<item id="style" href="style.css" media-type="text/css"/>`,
     `<item id="nav" href="nav.xhtml" media-type="application/xhtml+xml" properties="nav"/>`,
     `<item id="title" href="title.xhtml" media-type="application/xhtml+xml"/>`,
+    ...front.map((item) => `<item id="${item.id}" href="${item.id}.xhtml" media-type="application/xhtml+xml"/>`),
     ...chapters.map(
       (_, index) =>
         `<item id="ch${index + 1}" href="chapter-${String(index + 1).padStart(3, "0")}.xhtml" media-type="application/xhtml+xml"/>`,
     ),
   ].join("\n    ");
-  const spine = ["title", ...chapters.map((_, index) => `ch${index + 1}`)]
+  const spine = ["title", ...front.map((item) => item.id), ...chapters.map((_, index) => `ch${index + 1}`)]
     .map((id) => `<itemref idref="${id}"/>`)
     .join("\n    ");
   return `<?xml version="1.0" encoding="utf-8"?>
@@ -106,7 +121,7 @@ function opf(title: string, chapters: BookChapter[]): string {
   <metadata xmlns:dc="http://purl.org/dc/elements/1.1/">
     <dc:identifier id="bookid">urn:uuid:${crypto.randomUUID()}</dc:identifier>
     <dc:title>${escapeHtml(title)}</dc:title>
-    <dc:language>en</dc:language>
+${author ? `    <dc:creator>${escapeHtml(author)}</dc:creator>\n` : ""}    <dc:language>en</dc:language>
     <meta property="dcterms:modified">${new Date().toISOString().replace(/\.\d+Z$/, "Z")}</meta>
   </metadata>
   <manifest>

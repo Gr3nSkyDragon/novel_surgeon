@@ -20,7 +20,7 @@ export const GROUP_LABELS: Record<FindingGroup, string> = {
   narrative: "Narrative",
 };
 
-/** One highlight colour per kind of note, used in the text and in the list. */
+/** One highlight color per kind of note, used in the text and in the list. */
 export const GROUP_COLORS: Record<FindingGroup, string> = {
   repetition: "#e0a43a",
   style: "#4f9bd9",
@@ -59,3 +59,8 @@ export function explainNote(finding: Finding): string | null {
   for (const [pattern, text] of EXPLANATIONS) if (pattern.test(label)) return text;
   return null;
 }
+
+/** How many words apart two uses of an ordinary word still echo. */
+export const ECHO_WINDOW = 30;
+/** A scene has to keep naming the people in it, so a name only echoes when it comes back almost at once. */
+export const NAME_ECHO_WINDOW = 12;

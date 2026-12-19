@@ -1,3 +1,4 @@
+import { FrontPageView } from "./FrontPageView";
 import { Extension } from "@tiptap/core";
 import { Plugin, PluginKey, TextSelection } from "@tiptap/pm/state";
 import type { Node as PmNode } from "@tiptap/pm/model";
@@ -11,12 +12,13 @@ import { highlightNeedle } from "../analysis/normalize";
 import { GROUP_COLORS, GROUP_LABELS, explainNote, type Finding } from "../analysis/types";
 import { docToProse, lineBlocks, parseProse, proseToDoc, serializeInlines, type EditorDoc } from "../model/markdown";
 import { initialOf } from "../model/pageStyle";
-import { manuscriptOrder } from "../model/project";
+import { isCut, manuscriptOrder } from "../model/project";
 import type { ColorTag } from "../model/types";
 import { cachedWordCount } from "../model/wordcache";
 import { listenCaret, requestCaret, type CaretRequest } from "../state/caret";
 import { spotlightPattern, useStudio, useStudioActions, type Spotlight } from "../state/studio";
 import { ChevronDownIcon, CloseIcon, MoreIcon, PlusIcon, SearchIcon } from "./Icons";
+import { useDismiss } from "./useDismiss";
 
 /** A line note pinned to a spot in the chapter: its block, and roughly how far into it. */
 type NoteSpot = { id: string; color: string; block: number; at: number; needle: string; excerpt: string };
@@ -96,6 +98,9 @@ export function ManuscriptView() {
   const studio = useStudio();
   const project = studio.project;
   const order = useMemo(() => (project ? manuscriptOrder(project) : []), [project]);
+  // A chapter from Cut Content opens on a page of its own, apart from the manuscript.
+  const cutId = project && studio.activeChapterId && isCut(project, studio.activeChapterId) ? studio.activeChapterId : null;
+  const shown = useMemo(() => (cutId ? [cutId] : order), [cutId, order]);
   const activeFindings = useMemo(
     () => studio.findings.filter((finding) => finding.chapterId === studio.activeChapterId && studio.groups[finding.group]),
     [studio.findings, studio.activeChapterId, studio.groups],
@@ -106,6 +111,13 @@ export function ManuscriptView() {
   const matches = useMemo(() => bookMatches(order, studio.texts, pattern), [order, studio.texts, pattern]);
   const [current, setCurrent] = useState<BookMatch | null>(null);
   if (!project) return null;
+  if (studio.frontPage) {
+    return (
+      <div className="page-scroll">
+        <FrontPageView key={studio.frontPage} kind={studio.frontPage} backTo={cutId ? (order[0] ?? null) : (studio.activeChapterId ?? order[0] ?? null)} />
+      </div>
+    );
+  }
   return (
     <div className="page-scroll">
       {studio.spotlight && (
@@ -119,8 +131,22 @@ export function ManuscriptView() {
           onCurrent={setCurrent}
         />
       )}
-      <article className="paper">
-        {order.map((id, index) => {
+      {cutId && (
+        <div className="cut-banner" role="note">
+          <div>
+            <strong>Cut Content</strong>
+            <span className="muted">Set aside: not part of your book, its exports, word count or Insights.</span>
+          </div>
+          <button type="button" className="ghost small" onClick={() => studio.restoreChapter(cutId)}>
+            Put back in the manuscript
+          </button>
+          <button type="button" className="ghost small" onClick={() => studio.selectChapter(order[0] ?? cutId, { scroll: true })} disabled={order.length === 0}>
+            Back to the manuscript
+          </button>
+        </div>
+      )}
+      <article className={cutId ? "paper cut-paper" : "paper"}>
+        {shown.map((id, index) => {
           const chapter = chapterById.get(id);
           if (!chapter) return null;
           return (
@@ -128,6 +154,7 @@ export function ManuscriptView() {
               key={id}
               id={id}
               index={index}
+              cut={!!cutId}
               title={chapter.title}
               tag={chapter.colorTagId ? tagById.get(chapter.colorTagId) : undefined}
               prose={studio.texts[id] ?? ""}
@@ -138,7 +165,7 @@ export function ManuscriptView() {
             />
           );
         })}
-        <AddChapterButton afterId={order[order.length - 1]} />
+        {!cutId && <AddChapterButton afterId={order[order.length - 1]} />}
       </article>
     </div>
   );
@@ -165,6 +192,7 @@ function AddChapterButton({ afterId }: { afterId?: string }) {
 const ChapterBlock = memo(function ChapterBlock({
   id,
   index,
+  cut,
   title,
   tag,
   prose,
@@ -175,6 +203,7 @@ const ChapterBlock = memo(function ChapterBlock({
 }: {
   id: string;
   index: number;
+  cut: boolean;
   title: string;
   tag?: ColorTag;
   prose: string;
@@ -186,11 +215,13 @@ const ChapterBlock = memo(function ChapterBlock({
   const actions = useStudioActions();
   const [editingTitle, setEditingTitle] = useState(false);
   const [menu, setMenu] = useState(false);
+  const menuRef = useRef<HTMLSpanElement>(null);
+  useDismiss(menu, () => setMenu(false), menuRef);
   const words = cachedWordCount(prose);
   return (
     <section id={`chapter-${id}`} className={active ? "chapter-block active" : "chapter-block"}>
       <header className="chapter-head">
-        <span className="chapter-number">{index + 1}</span>
+        <span className="chapter-number" title={cut ? "Cut Content" : undefined}>{cut ? "✂" : index + 1}</span>
         {editingTitle ? (
           <input
             className="chapter-title-input"
@@ -217,32 +248,73 @@ const ChapterBlock = memo(function ChapterBlock({
         )}
         {tag && <span className="tag-chip" style={{ background: tag.hex }}>{tag.name}</span>}
         <span className="chapter-meta">{words.toLocaleString()} words</span>
-        <span className="popover-wrap">
+        <span className="popover-wrap" ref={menuRef}>
           <button
             type="button"
             className="icon-button paper-icon"
             aria-label={`More for ${title}`}
+            aria-expanded={menu}
             onClick={() => setMenu((open) => !open)}
-            onBlur={() => window.setTimeout(() => setMenu(false), 150)}
           >
             <MoreIcon size={16} />
           </button>
           {menu && (
             <div className="popover-menu right" role="menu">
-              <button type="button" role="menuitem" onClick={() => setEditingTitle(true)}>
-                Rename
-              </button>
               <button
                 type="button"
                 role="menuitem"
                 onClick={() => {
-                  const added = actions.createChapter(id);
-                  if (added) actions.selectChapter(added, { scroll: true });
+                  setMenu(false);
+                  setEditingTitle(true);
                 }}
               >
-                New chapter after this
+                Rename
               </button>
-              <button type="button" role="menuitem" className="danger-text" onClick={() => actions.deleteChapter(id)}>
+              {cut ? (
+                <button
+                  type="button"
+                  role="menuitem"
+                  onClick={() => {
+                    setMenu(false);
+                    actions.restoreChapter(id);
+                  }}
+                >
+                  Put back in the manuscript
+                </button>
+              ) : (
+                <>
+                  <button
+                    type="button"
+                    role="menuitem"
+                    onClick={() => {
+                      setMenu(false);
+                      const added = actions.createChapter(id);
+                      if (added) actions.selectChapter(added, { scroll: true });
+                    }}
+                  >
+                    New chapter after this
+                  </button>
+                  <button
+                    type="button"
+                    role="menuitem"
+                    onClick={() => {
+                      setMenu(false);
+                      actions.cutChapter(id);
+                    }}
+                  >
+                    Move to Cut Content
+                  </button>
+                </>
+              )}
+              <button
+                type="button"
+                role="menuitem"
+                className="danger-text"
+                onClick={() => {
+                  setMenu(false);
+                  actions.deleteChapter(id);
+                }}
+              >
                 Delete chapter
               </button>
             </div>

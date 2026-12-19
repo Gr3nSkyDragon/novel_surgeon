@@ -1,7 +1,10 @@
-import { useMemo, useState } from "react";
-import type { LibraryProject } from "../storage/library";
+import { useMemo, useRef, useState } from "react";
+import { coverUrl, libraryStore, type LibraryProject } from "../storage/library";
+import { DeletedButton } from "./DeletedBin";
+import { CoverEditor, removeCover } from "./CoverEditor";
+import { useDismiss } from "./useDismiss";
 import { useStudio } from "../state/studio";
-import { ArrowRightIcon, BulbIcon, ChartIcon, FolderIcon, ListIcon, MoreIcon, PenIcon, PlusIcon, SearchIcon, SettingsIcon, SparkIcon, TrashIcon } from "./Icons";
+import { ArrowRightIcon, BulbIcon, ChartIcon, FolderIcon, ImageIcon, ListIcon, MoreIcon, PenIcon, PlusIcon, SearchIcon, SettingsIcon, SparkIcon, TrashIcon } from "./Icons";
 import { SettingsDialog } from "./SettingsDialog";
 
 const COVERS = ["#8a5a3c", "#3d6b7e", "#5b6e45", "#7a4a63", "#4b4f7c", "#86663a", "#3f6f62", "#7c4f3f"];
@@ -34,9 +37,12 @@ export function Home() {
           <span className="logo-mark" aria-hidden="true">B</span>
           Bookplate
         </span>
-        <button type="button" className="ghost small" onClick={() => setAppearanceOpen(true)} title="Theme and accent colour">
-          <SettingsIcon size={16} /> Appearance
-        </button>
+        <div className="home-actions">
+          <DeletedButton refreshKey={studio.projects} />
+          <button type="button" className="ghost small" onClick={() => setAppearanceOpen(true)} title="Theme and accent color">
+            <SettingsIcon size={16} /> Appearance
+          </button>
+        </div>
       </header>
       {appearanceOpen && <SettingsDialog onClose={() => setAppearanceOpen(false)} />}
 
@@ -242,14 +248,18 @@ function BookCard({ book }: { book: LibraryProject }) {
   const studio = useStudio();
   const [menu, setMenu] = useState(false);
   const [confirming, setConfirming] = useState(false);
+  const [coverOpen, setCoverOpen] = useState(false);
+  const menuRef = useRef<HTMLDivElement>(null);
+  useDismiss(menu, () => setMenu(false), menuRef);
+  const store = useMemo(() => libraryStore(book), [book]);
   if (confirming) {
     return (
       <div className="book-card confirm" role="alertdialog" aria-label={`Delete ${book.title}?`}>
         <strong>Delete “{book.title}”?</strong>
-        <span className="muted">The folder and every chapter in it will be removed from this computer.</span>
+        <span className="muted">It moves to Deleted (top right), where you can restore it until you erase it.</span>
         <div className="row">
           <button type="button" className="danger" onClick={() => void studio.deleteProject(book.id)}>
-            Delete book
+            Move to Deleted
           </button>
           <button type="button" className="ghost" autoFocus onClick={() => setConfirming(false)}>
             Keep it
@@ -266,15 +276,8 @@ function BookCard({ book }: { book: LibraryProject }) {
         <span className="muted">{summary(book)}</span>
         {book.updatedAt ? <span className="muted small">Edited {relativeTime(book.updatedAt)}</span> : null}
       </button>
-      <div className="book-menu">
-        <button
-          type="button"
-          className="icon-button"
-          aria-label={`More for ${book.title}`}
-          aria-expanded={menu}
-          onClick={() => setMenu((open) => !open)}
-          onBlur={() => window.setTimeout(() => setMenu(false), 150)}
-        >
+      <div className="book-menu" ref={menuRef}>
+        <button type="button" className="icon-button" aria-label={`More for ${book.title}`} aria-expanded={menu} onClick={() => setMenu((open) => !open)}>
           <MoreIcon />
         </button>
         {menu && (
@@ -282,12 +285,40 @@ function BookCard({ book }: { book: LibraryProject }) {
             <button type="button" role="menuitem" onClick={() => void studio.openLibraryProject(book.id)}>
               Open
             </button>
+            <button
+              type="button"
+              role="menuitem"
+              onClick={() => {
+                setMenu(false);
+                setCoverOpen(true);
+              }}
+            >
+              <ImageIcon size={16} /> {book.cover ? "Change or crop the cover…" : "Add a cover…"}
+            </button>
+            {book.cover ? (
+              <button
+                type="button"
+                role="menuitem"
+                onClick={() => {
+                  setMenu(false);
+                  void removeCover(store).then(() => {
+                    studio.refreshProjects();
+                    studio.notify(`Removed the cover of ${book.title}`);
+                  });
+                }}
+              >
+                Remove the cover
+              </button>
+            ) : null}
             <button type="button" role="menuitem" className="danger-text" onClick={() => setConfirming(true)}>
               <TrashIcon size={16} /> Delete…
             </button>
           </div>
         )}
       </div>
+      {coverOpen && (
+        <CoverEditor title={book.title} store={store} onClose={() => setCoverOpen(false)} onSaved={studio.refreshProjects} />
+      )}
     </div>
   );
 }
@@ -300,10 +331,11 @@ function Cover({ book, size = "small" }: { book: LibraryProject; size?: "small" 
     .slice(0, 2)
     .map((word) => word[0]?.toUpperCase())
     .join("");
+  const picture = coverUrl(book);
   return (
-    <span className={`cover ${size}`} style={{ background: color }} aria-hidden="true">
+    <span className={picture ? `cover ${size} has-picture` : `cover ${size}`} style={{ background: color }} aria-hidden="true">
+      {picture ? <img src={picture} alt="" loading="lazy" draggable={false} /> : <span className="cover-initials">{initials || "B"}</span>}
       <span className="cover-spine" />
-      <span className="cover-initials">{initials || "B"}</span>
     </span>
   );
 }

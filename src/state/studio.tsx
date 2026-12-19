@@ -5,19 +5,26 @@ import { analyzeStats } from "../analysis/statsClient";
 import { noteKey, type Finding, type FindingGroup } from "../analysis/types";
 import { blocksFromFile, type Block } from "../model/blocks";
 import { bookFromProject } from "../model/book";
+import { addFrontPage, bookAuthor, frontPages, hasFrontPage, removeFrontPage } from "../model/frontPages";
 import { buildPrintHtml, type PrintLayout, type TrimSize } from "../model/exportPrint";
-import { previewSplit, splitBlocks, type SplitPreview } from "../model/importPlan";
+import { naturalOrder, pieceFromBlocks, previewSplit, splitBlocks, type ImportPiece, type SplitPreview } from "../model/importPlan";
 import {
   addChapter,
   createEmptyProject,
   importIntoProject,
   manuscriptOrder,
   removeChapter,
+  importPiecesIntoProject,
+  cutChapter,
+  restoreChapter,
+  dropChapter,
+  isCut,
+  type ChapterSpot,
   renameChapter,
 } from "../model/project";
 import { createSample } from "../model/sample";
-import { ASSETS_DIR, defaultTheme, type Project } from "../model/types";
-import { createLibraryProject, deleteLibraryProject, libraryStore, listLibrary, type LibraryProject } from "../storage/library";
+import { ASSETS_DIR, defaultTheme, pageInk, paperColor, type FrontPageKind, type Project } from "../model/types";
+import { createLibraryProject, deleteLibraryProject, libraryStore, listLibrary, restoreFromBin, type LibraryProject } from "../storage/library";
 import { memoryStore } from "../storage/memory";
 import { loadStudio, saveStudio } from "../storage/projectIO";
 import { createSaver, type SaveState, type Saver } from "../storage/saver";
@@ -25,6 +32,8 @@ import { hashBytes, isTauri, type ProjectStore } from "../storage/store";
 import { pageStyleVars, resolvePage } from "../model/pageStyle";
 import { adoptLegacyTheme, currentAppearance } from "./appearance";
 import { requestCaret } from "./caret";
+import { HistoryRecorder } from "./historyRecorder";
+import type { WritingHistory } from "../model/history";
 
 export type View = "manuscript" | "outline" | "brainstorm" | "mood" | "analysis";
 
@@ -84,6 +93,8 @@ type StudioState = {
   texts: Record<string, string>;
   view: View;
   activeChapterId: string | null;
+  /** The copyright or dedication page, when one is open in the writing tab. */
+  frontPage: FrontPageKind | null;
   saveState: SaveState;
   error: string | null;
   toasts: Toast[];
@@ -106,6 +117,8 @@ type StudioState = {
   spotlight: Spotlight;
   assetUrls: Record<string, string>;
   inMemory: boolean;
+  /** Where the open book's files live (for its cover). */
+  store: ProjectStore | null;
   projects: LibraryProject[];
   projectsLoaded: boolean;
   projectsRoot: string;
@@ -119,6 +132,14 @@ type StudioActions = {
   notify: (message: string, options?: Omit<Toast, "id" | "message">) => void;
   dismissToast: (id: number) => void;
   undo: () => void;
+  /**
+   * Ctrl+Z inside the page: when the newest change is an outline-level one
+   * (a rename, a move, a delete) made after the last typing, undo that and
+   * return true; otherwise leave it to the text editor and return false.
+   */
+  undoIfNewer: () => boolean;
+  /** The open book's writing history so far (a copy), or null before it loads. */
+  getHistory: () => WritingHistory | null;
   cancelImport: () => void;
   confirmImport: (level: number) => void;
   closePrint: () => void;
@@ -126,6 +147,10 @@ type StudioActions = {
   selectFinding: (finding: Finding) => void;
   dismissNote: (finding: Finding) => void;
   restoreNotes: () => void;
+  /** Hide one "Worth a look" suggestion for this book (undoable). */
+  dismissCallout: (key: string) => void;
+  /** Bring back every dismissed "Worth a look" suggestion. */
+  restoreCallouts: () => void;
   showNote: (finding: Finding) => void;
   setSpotlight: (spotlight: { label: string; terms: string[] } | null, options?: { chapterId?: string }) => void;
   /** Open (or refocus) the find bar, optionally with a word to look for. */
@@ -141,11 +166,23 @@ type StudioActions = {
   saveNow: () => Promise<void>;
   saveToFolder: () => Promise<void>;
   importFile: (file: File) => Promise<void>;
+  /** Several files at once: each is a chapter, or an act if it holds its own chapter headings. */
+  importFiles: (files: File[]) => Promise<void>;
   updateText: (id: string, prose: string) => void;
   changeProject: (recipe: (project: Project) => Project, options?: ChangeOptions) => void;
   createChapter: (afterId?: string) => string | null;
   renameChapter: (id: string, title: string) => void;
   deleteChapter: (id: string) => void;
+  /** Move a chapter to Cut Content (out of the manuscript, kept in the book). */
+  cutChapter: (id: string) => void;
+  /** Bring a chapter back from Cut Content to the end of the manuscript. */
+  restoreChapter: (id: string) => void;
+  /** Drag and drop: put a chapter at a spot in an act or in Cut Content. */
+  dropChapter: (id: string, spot: ChapterSpot) => void;
+  /** Open the copyright or dedication page, adding it to the book if it is not there yet. */
+  openFrontPage: (kind: FrontPageKind) => void;
+  /** Take a front page out of the book. Its wording is kept for if it comes back. */
+  removeFrontPage: (kind: FrontPageKind) => void;
   exportDocx: () => Promise<void>;
   exportEpub: () => Promise<void>;
   openPrint: (trim: TrimSize, layout?: PrintLayout) => void;
@@ -174,6 +211,7 @@ export function StudioProvider({ children }: { children: ReactNode }) {
   const [texts, setTexts] = useState<Record<string, string>>({});
   const [view, setViewState] = useState<View>("manuscript");
   const [activeChapterId, setActiveChapterId] = useState<string | null>(null);
+  const [frontPage, setFrontPage] = useState<FrontPageKind | null>(null);
   const [saveState, setSaveState] = useState<SaveState>("saved");
   const [error, setError] = useState<string | null>(null);
   const [toasts, setToasts] = useState<Toast[]>([]);
@@ -199,12 +237,20 @@ export function StudioProvider({ children }: { children: ReactNode }) {
   // Everything the stable actions need to read lives in this ref, so the
   // actions object never changes and memoized views do not re-render.
   const live = useRef({ project, texts, store, undoStack, importPrompt, projects, libraryId, view });
+  const lastProseAt = useRef(0);
+  const recorder = useRef<HistoryRecorder | null>(null);
   const savingToFolder = useRef(false);
   live.current = { project, texts, store, undoStack, importPrompt, projects, libraryId, view };
   const saver = useRef<Saver | null>(null);
   const toastSeq = useRef(0);
 
   const actions = useMemo<StudioActions>(() => {
+    // Going to a chapter always leaves the copyright or dedication page.
+    const activate: typeof setActiveChapterId = (id) => {
+      setActiveChapterId(id);
+      setFrontPage(null);
+    };
+
     const notify: StudioActions["notify"] = (message, options = {}) => {
       const id = ++toastSeq.current;
       setToasts((current) => [...current.slice(-2), { id, message, ...options }]);
@@ -227,6 +273,18 @@ export function StudioProvider({ children }: { children: ReactNode }) {
           setProjectsLoaded(true);
           fail(reason, "The projects folder could not be read.");
         });
+    };
+
+    const startHistory = (nextStore: ProjectStore, nextProject: Project) => {
+      void recorder.current?.dispose();
+      recorder.current = new HistoryRecorder(
+        nextStore,
+        () => {
+          const current = live.current;
+          return current.project ? manuscriptOrder(current.project).map((id) => current.texts[id] ?? "").join("\n\n") : "";
+        },
+        nextProject.createdAt ?? Date.now(),
+      );
     };
 
     const startSaver = (nextStore: ProjectStore, nextProject: Project, nextTexts: Record<string, string>) => {
@@ -253,6 +311,8 @@ export function StudioProvider({ children }: { children: ReactNode }) {
       sameBook = false,
     ) => {
       startSaver(nextStore, nextProject, nextTexts);
+      if (sameBook && recorder.current) recorder.current.moveTo(nextStore);
+      else startHistory(nextStore, nextProject);
       setStore(nextStore);
       setLibraryId(null);
       setProject(nextProject);
@@ -263,7 +323,7 @@ export function StudioProvider({ children }: { children: ReactNode }) {
         return;
       }
       setUndoStack([]);
-      setActiveChapterId(manuscriptOrder(nextProject)[0] ?? null);
+      activate(manuscriptOrder(nextProject)[0] ?? null);
       setViewState("manuscript");
       setSaveState("saved");
       setError(null);
@@ -275,6 +335,8 @@ export function StudioProvider({ children }: { children: ReactNode }) {
     };
 
     const reset = () => {
+      void recorder.current?.dispose();
+      recorder.current = null;
       saver.current?.dispose();
       saver.current = null;
       setProject(null);
@@ -282,7 +344,7 @@ export function StudioProvider({ children }: { children: ReactNode }) {
       setLibraryId(null);
       setTexts({});
       setUndoStack([]);
-      setActiveChapterId(null);
+      activate(null);
       setImportPrompt(null);
       setPrintHtml(null);
       setFindings([]);
@@ -351,8 +413,9 @@ export function StudioProvider({ children }: { children: ReactNode }) {
       if (!current.project) return;
       const empty = !Object.values(current.texts).some((text) => text.trim());
       const imported = importIntoProject(current.project, drafts, current.texts, empty);
+      recorder.current?.imported(current.texts, imported.texts);
       commit(imported.project, imported.texts, { label: `import of ${source}` });
-      setActiveChapterId(manuscriptOrder(imported.project)[0] ?? null);
+      activate(manuscriptOrder(imported.project)[0] ?? null);
       setViewState("manuscript");
       notify(`Imported ${drafts.length} chapter${drafts.length === 1 ? "" : "s"} from ${source}`);
     };
@@ -365,11 +428,11 @@ export function StudioProvider({ children }: { children: ReactNode }) {
       try {
         if (kind === "docx") {
           const { buildDocx } = await import("../model/exportDocx");
-          const bytes = await buildDocx(current.project.title, book);
+          const bytes = await buildDocx(current.project.title, book, frontPages(current.project));
           await saveBytes(`${slug}.docx`, bytes, "application/vnd.openxmlformats-officedocument.wordprocessingml.document");
         } else {
           const { buildEpub } = await import("../model/exportEpub");
-          const bytes = await buildEpub(current.project.title, book);
+          const bytes = await buildEpub(current.project.title, book, { front: frontPages(current.project), author: bookAuthor(current.project) });
           await saveBytes(`${slug}.epub`, bytes, "application/epub+zip");
         }
         notify(kind === "docx" ? "Exported a Word file" : "Exported an EPUB for KDP");
@@ -381,7 +444,7 @@ export function StudioProvider({ children }: { children: ReactNode }) {
     return {
       setView: (next) => setViewState(next),
       selectChapter: (id, options) => {
-        setActiveChapterId(id);
+        activate(id);
         if (options?.scroll) {
           if (live.current.view !== "manuscript") setViewState("manuscript");
           // The chapter's editor puts the cursor at its start and scrolls its title to the top.
@@ -392,6 +455,13 @@ export function StudioProvider({ children }: { children: ReactNode }) {
       notify,
       dismissToast: (id) => setToasts((current) => current.filter((toast) => toast.id !== id)),
       undo,
+      getHistory: () => recorder.current?.snapshot() ?? null,
+      undoIfNewer: () => {
+        const top = live.current.undoStack[live.current.undoStack.length - 1];
+        if (!top || top.at <= lastProseAt.current) return false;
+        undo();
+        return true;
+      },
       cancelImport: () => setImportPrompt(null),
       confirmImport: (level) => {
         const prompt = live.current.importPrompt;
@@ -405,7 +475,7 @@ export function StudioProvider({ children }: { children: ReactNode }) {
         setSelectedFindingId(finding.id);
         setSpotlightState(null);
         if (!finding.chapterId) return;
-        setActiveChapterId(finding.chapterId);
+        activate(finding.chapterId);
         setViewState("manuscript");
         requestCaret(finding.chapterId, { kind: "note", finding });
       },
@@ -425,6 +495,21 @@ export function StudioProvider({ children }: { children: ReactNode }) {
         commit({ ...current, dismissedNotes: [] }, undefined, { label: "restoring notes" });
         notify(count === 1 ? "1 dismissed note is back" : `${count} dismissed notes are back`);
       },
+      dismissCallout: (key) => {
+        const current = live.current.project;
+        if (!current) return;
+        const dismissed = current.dismissedCallouts ?? [];
+        if (dismissed.includes(key)) return;
+        commit({ ...current, dismissedCallouts: [...dismissed, key] }, undefined, { label: "dismissing a suggestion" });
+        notify("Suggestion hidden for this book", { action: { label: "Undo", run: undo } });
+      },
+      restoreCallouts: () => {
+        const current = live.current.project;
+        if (!current || !current.dismissedCallouts?.length) return;
+        const count = current.dismissedCallouts.length;
+        commit({ ...current, dismissedCallouts: [] }, undefined, { label: "restoring suggestions" });
+        notify(count === 1 ? "1 hidden suggestion is back" : `${count} hidden suggestions are back`);
+      },
       showNote: (finding) => {
         setSelectedFindingId(finding.id);
         setViewState("analysis");
@@ -436,6 +521,7 @@ export function StudioProvider({ children }: { children: ReactNode }) {
           return;
         }
         setSelectedFindingId(null);
+        setFrontPage(null);
         // The find bar in the manuscript steps to the first match from here.
         setSpotlightState((previous) => ({
           origin: "insight",
@@ -450,6 +536,7 @@ export function StudioProvider({ children }: { children: ReactNode }) {
         setViewState("manuscript");
       },
       openFind: (query) => {
+        setFrontPage(null);
         setSelectedFindingId(null);
         setSpotlightState((previous) => ({
           origin: "find",
@@ -515,9 +602,17 @@ export function StudioProvider({ children }: { children: ReactNode }) {
       deleteProject: async (id) => {
         try {
           if (live.current.libraryId === id) reset();
-          await deleteLibraryProject(id);
+          const title = live.current.projects.find((book) => book.id === id)?.title ?? "Book";
+          const entry = await deleteLibraryProject(id);
           refreshProjects();
-          notify("Book deleted");
+          notify(`Moved “${title}” to Deleted`, entry ? {
+            action: {
+              label: "Undo",
+              run: () => {
+                void restoreFromBin([entry]).then(() => refreshProjects());
+              },
+            },
+          } : undefined);
         } catch (reason) {
           fail(reason, "Could not delete that project.");
         }
@@ -592,7 +687,46 @@ export function StudioProvider({ children }: { children: ReactNode }) {
           fail(reason, `Could not read ${file.name}.`);
         }
       },
+      importFiles: async (files) => {
+        if (files.length === 1) {
+          await actions.importFile(files[0]);
+          return;
+        }
+        if (!live.current.project || files.length === 0) {
+          if (!live.current.project) setError("Open or create a project before importing.");
+          return;
+        }
+        const ordered = naturalOrder(files);
+        const read = await Promise.all(
+          ordered.map(async (file) => {
+            try {
+              return pieceFromBlocks(file.name, await blocksFromFile(file.name, await file.arrayBuffer()));
+            } catch {
+              return file.name;
+            }
+          }),
+        );
+        const pieces = read.filter((item): item is ImportPiece => typeof item !== "string");
+        const failed = read.filter((item): item is string => typeof item === "string");
+        if (failed.length) setError(`Could not read ${failed.join(", ")}. The other files were imported.`);
+        if (pieces.length === 0) return;
+        const current = live.current;
+        if (!current.project) return;
+        const empty = !Object.values(current.texts).some((text) => text.trim());
+        const imported = importPiecesIntoProject(current.project, pieces, current.texts, empty);
+        recorder.current?.imported(live.current.texts, imported.texts);
+        commit(imported.project, imported.texts, { label: `import of ${pieces.length} files` });
+        const firstNew = imported.project.chapters.find((chapter) => !current.project?.chapters.some((item) => item.id === chapter.id));
+        activate(firstNew?.id ?? manuscriptOrder(imported.project)[0] ?? null);
+        setViewState("manuscript");
+        const actNote = imported.acts ? `, ${imported.acts} as new act${imported.acts === 1 ? "" : "s"}` : "";
+        notify(`Imported ${pieces.length} files: ${imported.chapters} chapter${imported.chapters === 1 ? "" : "s"}${actNote}`, {
+          action: { label: "Undo", run: undo },
+        });
+      },
       updateText: (id, prose) => {
+        lastProseAt.current = Date.now();
+        recorder.current?.edit(live.current.texts[id] ?? "", prose);
         const nextTexts = { ...live.current.texts, [id]: prose };
         live.current = { ...live.current, texts: nextTexts };
         setTexts(nextTexts);
@@ -608,7 +742,8 @@ export function StudioProvider({ children }: { children: ReactNode }) {
         if (!current.project) return null;
         const added = addChapter(current.project);
         let next = added.project;
-        if (afterId) {
+        // Next to the open chapter; from Cut Content (which is in no act) it goes at the end instead.
+        if (afterId && next.acts.some((act) => act.chapterIds.includes(afterId))) {
           next = {
             ...next,
             acts: next.acts.map((act) => {
@@ -620,7 +755,7 @@ export function StudioProvider({ children }: { children: ReactNode }) {
           };
         }
         commit(next, { ...current.texts, [added.id]: "" }, { label: "new chapter" });
-        setActiveChapterId(added.id);
+        activate(added.id);
         return added.id;
       },
       renameChapter: (id, title) => {
@@ -636,8 +771,44 @@ export function StudioProvider({ children }: { children: ReactNode }) {
         const nextTexts = { ...current.texts };
         delete nextTexts[id];
         commit(next, nextTexts, { label: `deleting ${title}` });
-        setActiveChapterId((active) => (active === id ? manuscriptOrder(next)[0] ?? null : active));
-        notify(`Deleted ${title}`, { action: { label: "Undo", run: undo } });
+        activate((active) => (active === id ? manuscriptOrder(next)[0] ?? null : active));
+        const binned = live.current.store?.trash ? " (it waits in Deleted on the projects page)" : "";
+        notify(`Deleted ${title}${binned}`, { action: { label: "Undo", run: undo } });
+      },
+      cutChapter: (id) => {
+        const current = live.current.project;
+        if (!current || isCut(current, id)) return;
+        const title = current.chapters.find((chapter) => chapter.id === id)?.title ?? "Chapter";
+        commit(cutChapter(current, id), undefined, { label: `cutting ${title}` });
+        notify(`Moved “${title}” to Cut Content`, { action: { label: "Undo", run: undo } });
+      },
+      restoreChapter: (id) => {
+        const current = live.current.project;
+        if (!current || !isCut(current, id)) return;
+        const title = current.chapters.find((chapter) => chapter.id === id)?.title ?? "Chapter";
+        commit(restoreChapter(current, id), undefined, { label: `restoring ${title}` });
+        notify(`Put “${title}” back at the end of the manuscript`, { action: { label: "Undo", run: undo } });
+      },
+      dropChapter: (id, spot) => {
+        const current = live.current.project;
+        if (!current) return;
+        const next = dropChapter(current, id, spot);
+        if (next !== current) commit(next, undefined, { label: "moving a chapter" });
+      },
+      openFrontPage: (kind) => {
+        const current = live.current.project;
+        if (!current) return;
+        if (!hasFrontPage(current, kind)) commit(addFrontPage(current, kind), undefined, { label: `adding the ${kind} page` });
+        setSpotlightState(null);
+        setViewState("manuscript");
+        setFrontPage(kind);
+      },
+      removeFrontPage: (kind) => {
+        const current = live.current.project;
+        if (!current) return;
+        commit(removeFrontPage(current, kind), undefined, { label: `removing the ${kind} page` });
+        setFrontPage(null);
+        notify(`Removed the ${kind} page. Its wording is kept if you add it again`, { action: { label: "Undo", run: undo } });
       },
       exportDocx: () => downloadBook("docx"),
       exportEpub: () => downloadBook("epub"),
@@ -649,6 +820,7 @@ export function StudioProvider({ children }: { children: ReactNode }) {
             page: resolvePage(current.project.theme.page),
             layout,
             accent: currentAppearance().accent,
+            front: frontPages(current.project),
           }),
         );
       },
@@ -696,10 +868,11 @@ export function StudioProvider({ children }: { children: ReactNode }) {
     const theme = project?.theme ?? defaultTheme();
     const root = document.documentElement;
     root.dataset.paper = theme.paper;
-    const paper = theme.paper === "custom" ? theme.paperHex : paperPreset(theme.paper);
+    const paper = paperColor(theme);
+    const { ink, muted } = pageInk(paper);
     root.style.setProperty("--paper", paper);
-    root.style.setProperty("--ink", ink(paper));
-    root.style.setProperty("--paper-muted", mutedInk(paper));
+    root.style.setProperty("--ink", ink);
+    root.style.setProperty("--paper-muted", muted);
     const { vars, data } = pageStyleVars(resolvePage(theme.page));
     for (const [name, value] of Object.entries(vars)) root.style.setProperty(name, value);
     for (const [name, value] of Object.entries(data)) root.dataset[name] = value;
@@ -729,49 +902,49 @@ export function StudioProvider({ children }: { children: ReactNode }) {
   const wantsFindings = view === "manuscript" || view === "analysis";
   useEffect(() => {
     if (!wantsFindings || analysisInput.length === 0) return;
-    let cancelled = false;
+    let canceled = false;
     const timer = window.setTimeout(() => {
       setAnalyzing(true);
       void analyzeBook(analysisInput)
         .then((next) => {
-          if (cancelled) return;
+          if (canceled) return;
           setFindings(next.findings);
           setAnalysisNote(next.note);
           setAnalysisError(null);
         })
         .catch((reason: unknown) => {
-          if (cancelled) return;
+          if (canceled) return;
           setAnalysisNote(null);
           setAnalysisError(reason instanceof Error ? reason.message : "Blue Pencil could not read this book.");
         })
         .finally(() => {
-          if (!cancelled) setAnalyzing(false);
+          if (!canceled) setAnalyzing(false);
         });
     }, 1100);
     return () => {
-      cancelled = true;
+      canceled = true;
       window.clearTimeout(timer);
     };
   }, [analysisInput, wantsFindings]);
 
   useEffect(() => {
     if (view !== "analysis" || analysisInput.length === 0) return;
-    let cancelled = false;
+    let canceled = false;
     const timer = window.setTimeout(() => {
       setStatsBusy(true);
       void analyzeStats(analysisInput)
         .then((next) => {
-          if (!cancelled) setStats(next);
+          if (!canceled) setStats(next);
         })
         .catch(() => {
-          if (!cancelled) setStats(null);
+          if (!canceled) setStats(null);
         })
         .finally(() => {
-          if (!cancelled) setStatsBusy(false);
+          if (!canceled) setStatsBusy(false);
         });
     }, stats ? 600 : 0);
     return () => {
-      cancelled = true;
+      canceled = true;
       window.clearTimeout(timer);
     };
     // `stats` only picks the delay; it must not retrigger the run.
@@ -791,6 +964,7 @@ export function StudioProvider({ children }: { children: ReactNode }) {
       texts,
       view,
       activeChapterId,
+      frontPage: frontPage && project && hasFrontPage(project, frontPage) ? frontPage : null,
       saveState,
       error,
       toasts,
@@ -811,6 +985,7 @@ export function StudioProvider({ children }: { children: ReactNode }) {
       spotlight,
       assetUrls,
       inMemory: store?.kind === "memory",
+      store,
       projects,
       projectsLoaded,
       projectsRoot,
@@ -821,6 +996,7 @@ export function StudioProvider({ children }: { children: ReactNode }) {
       texts,
       view,
       activeChapterId,
+      frontPage,
       saveState,
       error,
       toasts,
@@ -840,6 +1016,7 @@ export function StudioProvider({ children }: { children: ReactNode }) {
       selectedFindingId,
       spotlight,
       assetUrls,
+      store,
       store,
       projects,
       projectsLoaded,
@@ -948,23 +1125,4 @@ async function refreshAssets(
     }),
   );
   setAssetUrls(urls);
-}
-
-function paperPreset(paper: Project["theme"]["paper"]): string {
-  if (paper === "white") return "#fffcf7";
-  if (paper === "cream") return "#f7f1e3";
-  return "#f4ecd8";
-}
-
-function mutedInk(hex: string): string {
-  return ink(hex) === "#2b2416" ? "#7a6d58" : "#b9ad99";
-}
-
-function ink(hex: string): string {
-  const raw = hex.replace("#", "");
-  const red = Number.parseInt(raw.slice(0, 2), 16);
-  const green = Number.parseInt(raw.slice(2, 4), 16);
-  const blue = Number.parseInt(raw.slice(4, 6), 16);
-  const luminance = (0.2126 * red + 0.7152 * green + 0.0722 * blue) / 255;
-  return luminance > 0.62 ? "#2b2416" : "#f6f1e7";
 }

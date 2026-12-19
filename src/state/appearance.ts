@@ -42,16 +42,37 @@ export const ACCENT_PRESETS: { name: string; hex: string }[] = [
   { name: "Rose", hex: "#b85c6e" },
 ];
 
+/** Things minimal mode can be told to keep on screen. Minimal mode hides all of them by default. */
+export type MinimalPart = "sidebar" | "topbar" | "titles" | "counts" | "save" | "toolbar" | "notes";
+
+export const MINIMAL_PARTS: { id: MinimalPart; label: string; hint: string }[] = [
+  { id: "titles", label: "Chapter titles", hint: "The number and name above each chapter." },
+  { id: "counts", label: "Word counts", hint: "This chapter and the whole book, in a corner." },
+  { id: "save", label: "Save status", hint: "A small “Saved” note in a corner." },
+  { id: "toolbar", label: "Formatting buttons", hint: "Bold, italic and scene break. The keyboard shortcuts work either way." },
+  { id: "notes", label: "Line note highlights", hint: "Colored marks from Insights." },
+  { id: "sidebar", label: "Sidebar", hint: "Your chapter list." },
+  { id: "topbar", label: "Top bar", hint: "Undo, export, find and settings." },
+];
+
 export type Appearance = {
   desk: string;
   accent: string;
   sidebar: "open" | "collapsed";
+  /** The Front Pages section of the sidebar is unfolded. */
+  frontOpen: boolean;
+  /** Minimal mode is on right now. Not remembered between launches. */
+  minimal: boolean;
+  /** What minimal mode keeps; empty is the barest. */
+  minimalKeep: MinimalPart[];
+  /** Minimal mode also fills the whole screen. */
+  minimalFullscreen: boolean;
   /** Set once the old per-book Dark/Light and accent choice has been carried over. */
   migrated: boolean;
 };
 
 const KEY = "bookplate.appearance";
-const DEFAULTS: Appearance = { desk: "ember", accent: "#c4842d", sidebar: "open", migrated: false };
+const DEFAULTS: Appearance = { desk: "ember", accent: "#c4842d", sidebar: "open", frontOpen: true, minimal: false, minimalKeep: [], minimalFullscreen: true, migrated: false };
 
 function load(): Appearance {
   try {
@@ -62,6 +83,10 @@ function load(): Appearance {
       desk: DESK_THEMES.some((theme) => theme.id === parsed.desk) ? parsed.desk! : DEFAULTS.desk,
       accent: typeof parsed.accent === "string" && /^#[0-9a-f]{6}$/i.test(parsed.accent) ? parsed.accent : DEFAULTS.accent,
       sidebar: parsed.sidebar === "collapsed" ? "collapsed" : "open",
+      frontOpen: parsed.frontOpen !== false,
+      minimal: false,
+      minimalKeep: Array.isArray(parsed.minimalKeep) ? MINIMAL_PARTS.map((part) => part.id).filter((id) => parsed.minimalKeep!.includes(id)) : [],
+      minimalFullscreen: parsed.minimalFullscreen !== false,
       migrated: parsed.migrated === true,
     };
   } catch {
@@ -75,7 +100,8 @@ const listeners = new Set<() => void>();
 export function setAppearance(patch: Partial<Appearance>): void {
   current = { ...current, ...patch };
   try {
-    localStorage.setItem(KEY, JSON.stringify(current));
+    const { minimal: _session, ...stored } = current;
+    localStorage.setItem(KEY, JSON.stringify(stored));
   } catch {
     // Private windows can refuse storage; the choice still applies until reload.
   }

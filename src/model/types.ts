@@ -5,7 +5,7 @@ export const ASSETS_DIR = "assets";
 export const BLUEPENCIL_FILE = "bluepencil.toml";
 
 export type ChromeTheme = "dark" | "light";
-export type PaperPreset = "white" | "cream" | "sepia" | "custom";
+export type PaperPreset = "white" | "cream" | "sepia" | "silver" | "gray" | "charcoal" | "midnight" | "espresso" | "graphite" | "black" | "custom";
 export type Accent = "amber" | "blue" | "green" | "rose";
 
 export type ThemeSettings = {
@@ -79,6 +79,28 @@ export type Board = {
   templateFrom?: string;
 };
 
+export type FrontPageKind = "copyright" | "dedication";
+
+export type CopyrightPage = {
+  /** Taken out of the book, wording kept in case it comes back. */
+  hidden?: boolean;
+  author: string;
+  year: string;
+  publisher: string;
+  edition: string;
+  isbn: string;
+  /** Free lines such as "Cover design by ...". */
+  credits: string;
+  /** Include the "work of fiction" paragraph. */
+  fiction: boolean;
+  /** Include the "no AI training" paragraph. */
+  noAI: boolean;
+  /** Set once the writer edits the wording directly; replaces the stock text. */
+  text?: string;
+};
+
+export type DedicationPage = { hidden?: boolean; text: string };
+
 export type Project = {
   version: 1;
   title: string;
@@ -87,8 +109,23 @@ export type Project = {
   colorTags: ColorTag[];
   boards: Board[];
   theme: ThemeSettings;
+  /**
+   * Chapters set aside as "Cut Content", in order. They stay in the project
+   * (saved under chapters/cut/) but are not part of the manuscript: no acts,
+   * exports, word counts or Insights.
+   */
+  cut?: string[];
+  /** Pages before chapter one (see model/frontPages). */
+  front?: { copyright?: CopyrightPage; dedication?: DedicationPage };
+  /** When the book was created (milliseconds since the epoch). Older books may not have it. */
+  createdAt?: number;
   /** Line notes the writer dismissed, by noteKey(). */
   dismissedNotes?: string[];
+  /**
+   * "Worth a look" suggestions the writer dismissed for this book, by key.
+   * Only hidden here: the checks themselves still run for every book.
+   */
+  dismissedCallouts?: string[];
   /** Genre the chapter-length chart compares with (an id from the Gutenberg baselines). */
   analysisGenre?: string;
   defaultBoardIds?: {
@@ -106,6 +143,13 @@ export const PAPER_COLORS: Record<Exclude<PaperPreset, "custom">, string> = {
   white: "#fffcf7",
   cream: "#f7f1e3",
   sepia: "#f4ecd8",
+  silver: "#d2d1ce",
+  gray: "#4a4b4f",
+  charcoal: "#2a2b2e",
+  midnight: "#1a2130",
+  espresso: "#2b211b",
+  graphite: "#161618",
+  black: "#000000",
 };
 
 export const ACCENT_COLORS: Record<Accent, string> = {
@@ -145,7 +189,33 @@ export function defaultTheme(): ThemeSettings {
 
 export function paperColor(theme: ThemeSettings): string {
   if (theme.paper === "custom") return theme.paperHex || PAPER_COLORS.sepia;
-  return PAPER_COLORS[theme.paper];
+  // A paper this version does not know (a book from a newer one) falls back to sepia.
+  return PAPER_COLORS[theme.paper] ?? PAPER_COLORS.sepia;
+}
+
+const DARK_INK = { ink: "#2b2416", muted: "#6f6350" };
+const LIGHT_INK = { ink: "#e6e1d6", muted: "#bdb4a5" };
+
+/** Text colors for a page: whichever ink reads best on it, plus a quieter one for labels. */
+export function pageInk(paper: string): { ink: string; muted: string; dark: boolean } {
+  const dark = contrast(paper, LIGHT_INK.ink) > contrast(paper, DARK_INK.ink);
+  return { ...(dark ? LIGHT_INK : DARK_INK), dark };
+}
+
+/** WCAG contrast ratio between two hex colors (1 to 21). */
+export function contrast(a: string, b: string): number {
+  const [high, low] = [luminance(a), luminance(b)].sort((x, y) => y - x);
+  return (high + 0.05) / (low + 0.05);
+}
+
+function luminance(hex: string): number {
+  const raw = hex.replace("#", "");
+  const full = raw.length === 3 ? [...raw].map((part) => part + part).join("") : raw;
+  const [r, g, b] = [0, 2, 4].map((at) => {
+    const value = Number.parseInt(full.slice(at, at + 2), 16) / 255;
+    return value <= 0.04045 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4;
+  });
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b;
 }
 
 export function inkForPaper(hex: string): string {

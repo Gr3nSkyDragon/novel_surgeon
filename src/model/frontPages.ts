@@ -1,0 +1,119 @@
+import type { CopyrightPage, DedicationPage, FrontPageKind, Project } from "./types";
+
+/**
+ * Pages that belong to the book but not to the story: the copyright page and
+ * the dedication. They are kept in project.json, never counted as chapters,
+ * and reach the exports as plain BookPages. Back matter (say, a glossary built
+ * from a future wiki) can be handed to the exports the same way.
+ */
+export type BookPage = {
+  id: FrontPageKind;
+  title: string;
+  /** Blank lines in the text split paragraphs; single line breaks are kept inside them. */
+  paragraphs: string[];
+};
+
+export const FRONT_PAGES: { id: FrontPageKind; label: string; where: string }[] = [
+  { id: "copyright", label: "Copyright page", where: "Goes on the back of the title page." },
+  { id: "dedication", label: "Dedication", where: "Goes on its own right-hand page, just before the first chapter." },
+];
+
+export function newCopyrightPage(now = new Date()): CopyrightPage {
+  return { author: "", year: String(now.getFullYear()), publisher: "", edition: "", isbn: "", credits: "", fiction: true, noAI: false };
+}
+
+/** The stock wording, filled in from the boxes. Lines with nothing to say are left out. */
+export function stockCopyright(title: string, page: CopyrightPage): string {
+  const author = page.author.trim();
+  const imprint = [
+    page.publisher.trim() && `Published by ${page.publisher.trim()}`,
+    page.edition.trim(),
+    page.isbn.trim() && `ISBN ${page.isbn.trim().replace(/^isbn:?\s*/i, "")}`,
+  ].filter(Boolean);
+  return [
+    title.trim(),
+    ["Copyright ©", page.year.trim(), author].filter(Boolean).join(" "),
+    "All rights reserved. No part of this book may be reproduced, stored, or shared in any form or by any means without written permission from the copyright holder, except for brief quotations in a review.",
+    page.fiction &&
+      "This is a work of fiction. Names, characters, places, and events are products of the author’s imagination or are used fictitiously. Any resemblance to actual events or to actual people, living or dead, is coincidental.",
+    page.noAI && "No part of this book may be used to train artificial intelligence systems without written permission from the copyright holder.",
+    page.credits.trim(),
+    imprint.join("\n"),
+  ]
+    .filter(Boolean)
+    .join("\n\n");
+}
+
+/** What the copyright page says: the writer's own wording if they changed it, otherwise the stock page. */
+export function copyrightText(title: string, page: CopyrightPage): string {
+  return page.text ?? stockCopyright(title, page);
+}
+
+/** Is this page in the book right now? (A removed page keeps its wording, hidden.) */
+export function hasFrontPage(project: Project, kind: FrontPageKind): boolean {
+  const page = project.front?.[kind];
+  return !!page && !page.hidden;
+}
+
+/** Put a page in the book, bringing back its old wording if it was there before. */
+export function addFrontPage(project: Project, kind: FrontPageKind): Project {
+  const front = project.front ?? {};
+  if (kind === "copyright") return { ...project, front: { ...front, copyright: { ...(front.copyright ?? newCopyrightPage()), hidden: undefined } } };
+  return { ...project, front: { ...front, dedication: { ...(front.dedication ?? { text: "" }), hidden: undefined } } };
+}
+
+export function removeFrontPage(project: Project, kind: FrontPageKind): Project {
+  const page = project.front?.[kind];
+  return page ? { ...project, front: { ...project.front, [kind]: { ...page, hidden: true } } } : project;
+}
+
+export function updateFrontPage(project: Project, kind: FrontPageKind, patch: Partial<CopyrightPage> & Partial<DedicationPage>): Project {
+  const page = project.front?.[kind];
+  return page ? { ...project, front: { ...project.front, [kind]: { ...page, ...patch } } } : project;
+}
+
+/** The pages to put before chapter one, in printed order. Empty ones are left out. */
+export function frontPages(project: Project): BookPage[] {
+  const pages: BookPage[] = [];
+  const { copyright, dedication } = project.front ?? {};
+  if (copyright && !copyright.hidden) pages.push({ id: "copyright", title: "Copyright", paragraphs: paragraphs(copyrightText(project.title, copyright)) });
+  if (dedication && !dedication.hidden) pages.push({ id: "dedication", title: "Dedication", paragraphs: paragraphs(dedication.text) });
+  return pages.filter((page) => page.paragraphs.length > 0);
+}
+
+/** The author named on the copyright page, for the e-book's details. */
+export function bookAuthor(project: Project): string {
+  return hasFrontPage(project, "copyright") ? (project.front?.copyright?.author.trim() ?? "") : "";
+}
+
+function paragraphs(text: string): string[] {
+  return text
+    .replace(/\r\n?/g, "\n")
+    .split(/\n\s*\n/)
+    .map((part) => part.trim())
+    .filter(Boolean);
+}
+
+/** Read front pages from project.json, ignoring anything malformed. */
+export function parseFront(value: unknown): Project["front"] {
+  if (!value || typeof value !== "object") return undefined;
+  const { copyright, dedication } = value as Record<string, Record<string, unknown> | undefined>;
+  const text = (item: unknown) => (typeof item === "string" ? item : "");
+  const front: NonNullable<Project["front"]> = {};
+  if (copyright && typeof copyright === "object") {
+    front.copyright = {
+      hidden: copyright.hidden === true || undefined,
+      author: text(copyright.author),
+      year: text(copyright.year),
+      publisher: text(copyright.publisher),
+      edition: text(copyright.edition),
+      isbn: text(copyright.isbn),
+      credits: text(copyright.credits),
+      fiction: copyright.fiction !== false,
+      noAI: copyright.noAI === true,
+      text: typeof copyright.text === "string" ? copyright.text : undefined,
+    };
+  }
+  if (dedication && typeof dedication === "object") front.dedication = { hidden: dedication.hidden === true || undefined, text: text(dedication.text) };
+  return front;
+}

@@ -1,10 +1,12 @@
-import { Suspense, lazy, memo, useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
+import { Suspense, lazy, memo, useEffect, useMemo, useRef, useState, type CSSProperties, type DragEvent, type ReactNode } from "react";
+import { lengthFlag, lengthNorm, type LengthFlag } from "./analysis/chapterLength";
 import { Home } from "./components/Home";
 import {
   BooksIcon,
   BulbIcon,
   ChartIcon,
   CheckIcon,
+  ChevronDownIcon,
   ChevronLeftIcon,
   CloseIcon,
   DownloadIcon,
@@ -16,6 +18,8 @@ import {
   PlusIcon,
   SearchIcon,
   SettingsIcon,
+  ShrinkIcon,
+  FitIcon,
   SidebarIcon,
   UndoIcon,
   UploadIcon,
@@ -23,10 +27,14 @@ import {
 import { ManuscriptView } from "./components/ManuscriptView";
 import { SettingsDialog } from "./components/SettingsDialog";
 import { TRIM_SIZES, type PrintLayout, type TrimSize } from "./model/exportPrint";
-import type { ColorTag, Act, Chapter } from "./model/types";
+import { FRONT_PAGES } from "./model/frontPages";
+import type { ColorTag, Act, Chapter, FrontPageKind, Project } from "./model/types";
 import { cachedWordCount } from "./model/wordcache";
-import { setAppearance, useAppearance } from "./state/appearance";
+import { setAppearance, useAppearance, type MinimalPart } from "./state/appearance";
+import { enterMinimal, exitMinimal, toggleMinimal } from "./state/minimal";
 import { StudioProvider, VIEWS, useStudio, useStudioActions, type View } from "./state/studio";
+import { useDismiss } from "./components/useDismiss";
+import { manuscriptOrder, renameAct, type ChapterSpot } from "./model/project";
 
 // The manuscript is the landing view; everything else loads on first visit.
 const OutlineView = lazy(() => import("./components/OutlineView").then((module) => ({ default: module.OutlineView })));
@@ -55,6 +63,11 @@ function Shell() {
   const collapsed = appearance.sidebar === "collapsed";
   const [shortcutsOpen, setShortcutsOpen] = useState(false);
   useShortcuts(() => setShortcutsOpen(true));
+  // Minimal mode belongs to the writing page: leaving it (another view, or the library) ends it.
+  const minimal = appearance.minimal && !!studio.project && studio.view === "manuscript";
+  useEffect(() => {
+    if (appearance.minimal && (!studio.project || studio.view !== "manuscript")) exitMinimal();
+  }, [appearance.minimal, studio.project, studio.view]);
   if (!studio.project) {
     return (
       <>
@@ -64,17 +77,20 @@ function Shell() {
     );
   }
   return (
-    <div className={collapsed ? "app sidebar-collapsed" : "app"}>
+    <div className={appClass(collapsed, minimal, appearance.minimalKeep)}>
       <Sidebar
         collapsed={collapsed}
         title={studio.project.title}
         acts={studio.project.acts}
+        cut={studio.project.cut}
         chapters={studio.project.chapters}
         colorTags={studio.project.colorTags}
         texts={studio.texts}
         view={studio.view}
         activeChapterId={studio.activeChapterId}
         onShortcuts={() => setShortcutsOpen(true)}
+        front={studio.project.front}
+        frontPage={studio.frontPage}
       />
       <div className="main">
         <TopBar />
@@ -97,8 +113,80 @@ function Shell() {
       {studio.importPrompt && <ImportDialog />}
       {studio.printHtml && <PrintDialog html={studio.printHtml} onClose={studio.closePrint} />}
       {shortcutsOpen && <ShortcutsDialog onClose={() => setShortcutsOpen(false)} />}
+      {minimal && <MinimalChrome keep={appearance.minimalKeep} />}
       <Toasts />
     </div>
+  );
+}
+
+function appClass(collapsed: boolean, minimal: boolean, keep: MinimalPart[]): string {
+  const names = ["app"];
+  if (collapsed) names.push("sidebar-collapsed");
+  if (minimal) {
+    names.push("minimal");
+    for (const part of keep) names.push(`keep-${part}`);
+  }
+  return names.join(" ");
+}
+
+/**
+ * What minimal mode puts on top of the page: the way out (always), plus the
+ * word count and save note if the writer chose to keep them. The way out
+ * fades away while typing and comes back when the mouse moves.
+ */
+function MinimalChrome({ keep }: { keep: MinimalPart[] }) {
+  const studio = useStudio();
+  const [quiet, setQuiet] = useState(false);
+  useEffect(() => {
+    let timer = 0;
+    const hush = (event: KeyboardEvent) => {
+      if (event.ctrlKey || event.metaKey || event.altKey) return;
+      setQuiet(true);
+    };
+    const wake = () => {
+      setQuiet(false);
+      window.clearTimeout(timer);
+    };
+    window.addEventListener("keydown", hush);
+    window.addEventListener("mousemove", wake);
+    // Start visible so the writer sees where the way out is, then settle down.
+    timer = window.setTimeout(() => setQuiet(true), 2500);
+    return () => {
+      window.removeEventListener("keydown", hush);
+      window.removeEventListener("mousemove", wake);
+      window.clearTimeout(timer);
+    };
+  }, []);
+  const showCounts = keep.includes("counts");
+  const showSave = keep.includes("save") && !keep.includes("topbar");
+  const chapterWords = studio.activeChapterId ? cachedWordCount(studio.texts[studio.activeChapterId] ?? "") : 0;
+  const bookWords = useMemo(
+    () => (showCounts && studio.project ? manuscriptOrder(studio.project).reduce((sum, id) => sum + cachedWordCount(studio.texts[id] ?? ""), 0) : 0),
+    [showCounts, studio.project, studio.texts],
+  );
+  return (
+    <>
+      <button
+        type="button"
+        className={quiet ? "minimal-exit quiet" : "minimal-exit"}
+        onClick={exitMinimal}
+        title="Leave minimal mode (Esc or Ctrl+Shift+M)"
+        aria-label="Leave minimal mode"
+      >
+        <ShrinkIcon size={17} />
+        <span>Leave minimal mode</span>
+      </button>
+      {(showCounts || showSave) && (
+        <div className="minimal-status" aria-live="off">
+          {showCounts && (
+            <span>
+              {chapterWords.toLocaleString()} words in this chapter · {bookWords.toLocaleString()} in the book
+            </span>
+          )}
+          {showSave && <SaveIndicator />}
+        </div>
+      )}
+    </>
   );
 }
 
@@ -110,30 +198,143 @@ const Sidebar = memo(function Sidebar({
   collapsed,
   title,
   acts,
+  cut,
   chapters,
   colorTags,
   texts,
   view,
   activeChapterId,
   onShortcuts,
+  front,
+  frontPage,
 }: {
   collapsed: boolean;
   title: string;
   acts: Act[];
+  cut: string[] | undefined;
   chapters: Chapter[];
   colorTags: ColorTag[];
   texts: Record<string, string>;
   view: View;
   activeChapterId: string | null;
   onShortcuts: () => void;
+  front: Project["front"];
+  /** The front page that is open, if any. */
+  frontPage: FrontPageKind | null;
 }) {
   const actions = useStudioActions();
   const [renaming, setRenaming] = useState<string | null>(null);
   const [menuFor, setMenuFor] = useState<string | null>(null);
-  const total = useMemo(() => chapters.reduce((sum, chapter) => sum + cachedWordCount(texts[chapter.id] ?? ""), 0), [chapters, texts]);
+  const [cutOpen, setCutOpen] = useState(true);
+  const [dragId, setDragId] = useState<string | null>(null);
+  const [drop, setDrop] = useState<ChapterSpot | null>(null);
+  const cutIds = useMemo(() => {
+    const ids = new Set(chapters.map((chapter) => chapter.id));
+    return (cut ?? []).filter((id) => ids.has(id));
+  }, [cut, chapters]);
+  const inBook = useMemo(() => chapters.filter((chapter) => !cutIds.includes(chapter.id)), [chapters, cutIds]);
+  const total = useMemo(() => inBook.reduce((sum, chapter) => sum + cachedWordCount(texts[chapter.id] ?? ""), 0), [inBook, texts]);
+  // What a usual chapter is for this book; null (no flags) until there is enough of it.
+  const norm = useMemo(() => lengthNorm(inBook.map((chapter) => cachedWordCount(texts[chapter.id] ?? ""))), [inBook, texts]);
   const byId = useMemo(() => new Map(chapters.map((chapter) => [chapter.id, chapter])), [chapters]);
   const tagById = useMemo(() => new Map(colorTags.map((tag) => [tag.id, tag])), [colorTags]);
-  const showActs = acts.length > 1;
+  // Act names always show, so any act can be renamed (double-click) right here.
+  const showActs = acts.length > 0;
+  const [renamingAct, setRenamingAct] = useState<string | null>(null);
+
+  // Dragging a chapter: a thin line shows where it will land; nothing else changes on screen.
+  const over = (event: DragEvent, spot: ChapterSpot) => {
+    if (!dragId) return;
+    event.preventDefault();
+    event.stopPropagation();
+    event.dataTransfer.dropEffect = "move";
+    setDrop((current) => (current && JSON.stringify(current) === JSON.stringify(spot) ? current : spot));
+  };
+  const land = (event: DragEvent) => {
+    event.preventDefault();
+    event.stopPropagation();
+    if (dragId && drop) actions.dropChapter(dragId, drop);
+    setDragId(null);
+    setDrop(null);
+  };
+  const sameList = (a: ChapterSpot, b: ChapterSpot) => (a.kind === "cut" ? b.kind === "cut" : b.kind === "act" && b.actId === a.actId);
+
+  const row = (id: string, spot: ChapterSpot) => {
+    const chapter = byId.get(id);
+    if (!chapter) return null;
+    const isCutRow = spot.kind === "cut";
+    if (renaming === id) {
+      return (
+        <input
+          key={id}
+          className="chapter-rename"
+          aria-label="Chapter name"
+          defaultValue={chapter.title}
+          autoFocus
+          onFocus={(event) => event.target.select()}
+          onBlur={(event) => {
+            const value = event.target.value.trim();
+            if (value && value !== chapter.title) actions.renameChapter(id, value);
+            setRenaming(null);
+          }}
+          onKeyDown={(event) => {
+            if (event.key === "Enter") event.currentTarget.blur();
+            if (event.key === "Escape") setRenaming(null);
+          }}
+        />
+      );
+    }
+    let mark: "before" | "after" | null = null;
+    if (drop && sameList(drop, spot)) {
+      if (drop.index === spot.index) mark = "before";
+      else if (drop.index === spot.index + 1) mark = "after";
+    }
+    return (
+      <SidebarChapter
+        key={id}
+        id={id}
+        title={chapter.title}
+        tag={chapter.colorTagId ? tagById.get(chapter.colorTagId) : undefined}
+        words={cachedWordCount(texts[id] ?? "")}
+        stray={isCutRow ? null : lengthFlag(cachedWordCount(texts[id] ?? ""), norm)}
+        typical={norm?.typical ?? 0}
+        active={id === activeChapterId && view === "manuscript" && !frontPage}
+        cut={isCutRow}
+        menuOpen={menuFor === id}
+        mark={mark}
+        dragging={dragId === id}
+        onMenu={(open) => setMenuFor(open ? id : null)}
+        onRename={() => {
+          setMenuFor(null);
+          setRenaming(id);
+        }}
+        onDragStart={(event) => {
+          setMenuFor(null);
+          setDragId(id);
+          event.dataTransfer.effectAllowed = "move";
+          event.dataTransfer.setData("text/plain", chapter.title);
+        }}
+        onDragEnd={() => {
+          setDragId(null);
+          setDrop(null);
+        }}
+        onDragOver={(event) => {
+          const rect = event.currentTarget.getBoundingClientRect();
+          const after = event.clientY > rect.top + rect.height / 2;
+          over(event, { ...spot, index: spot.index + (after ? 1 : 0) });
+        }}
+        onDrop={land}
+        onNewAfter={() => {
+          setMenuFor(null);
+          const added = actions.createChapter(id);
+          if (added) {
+            actions.selectChapter(added, { scroll: true });
+            setRenaming(added);
+          }
+        }}
+      />
+    );
+  };
 
   if (collapsed) {
     return (
@@ -191,7 +392,7 @@ const Sidebar = memo(function Sidebar({
       <div className="book-heading">
         <strong title={title}>{title}</strong>
         <span className="muted">
-          {total.toLocaleString()} words · {chapters.length} chapter{chapters.length === 1 ? "" : "s"}
+          {total.toLocaleString()} words · {inBook.length} chapter{inBook.length === 1 ? "" : "s"}
         </span>
       </div>
       <nav className="nav" aria-label="Views">
@@ -232,102 +433,84 @@ const Sidebar = memo(function Sidebar({
           <PlusIcon size={16} />
         </button>
       </div>
-      <div className="chapter-list">
+      <div className="chapter-list" onDragLeave={(event) => {
+        if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setDrop(null);
+      }}>
+        <FrontPagesList front={front} open={view === "manuscript" ? frontPage : null} />
         {acts.map((act) => (
           <div key={act.id} className="chapter-group">
-            {showActs && <div className="act-label">{act.title}</div>}
-            {act.chapterIds.map((id) => {
-              const chapter = byId.get(id);
-              if (!chapter) return null;
-              const tag = chapter.colorTagId ? tagById.get(chapter.colorTagId) : undefined;
-              const active = id === activeChapterId && view === "manuscript";
-              if (renaming === id) {
-                return (
-                  <input
-                    key={id}
-                    className="chapter-rename"
-                    aria-label="Chapter name"
-                    defaultValue={chapter.title}
-                    autoFocus
-                    onFocus={(event) => event.target.select()}
-                    onBlur={(event) => {
-                      const value = event.target.value.trim();
-                      if (value && value !== chapter.title) actions.renameChapter(id, value);
-                      setRenaming(null);
-                    }}
-                    onKeyDown={(event) => {
-                      if (event.key === "Enter") event.currentTarget.blur();
-                      if (event.key === "Escape") setRenaming(null);
-                    }}
-                  />
-                );
-              }
-              return (
-                <div key={id} className={active ? "chapter-link active" : "chapter-link"}>
-                  <button
-                    type="button"
-                    className="chapter-open"
-                    onClick={() => actions.selectChapter(id, { scroll: true })}
-                    onDoubleClick={() => setRenaming(id)}
-                    onContextMenu={(event) => {
-                      event.preventDefault();
-                      setMenuFor(id);
-                    }}
-                    title="Click to open · double-click to rename"
-                  >
-                    <span className="tag-dot" style={{ background: tag?.hex ?? "transparent" }} title={tag?.name ?? "No tag"} />
-                    <span className="chapter-name">{chapter.title || "Untitled chapter"}</span>
-                    <span className="chapter-words">{shortCount(cachedWordCount(texts[id] ?? ""))}</span>
-                  </button>
-                  <button
-                    type="button"
-                    className="icon-button chapter-more"
-                    aria-label={`More for ${chapter.title}`}
-                    onClick={() => setMenuFor(menuFor === id ? null : id)}
-                    onBlur={() => window.setTimeout(() => setMenuFor((current) => (current === id ? null : current)), 150)}
-                  >
-                    <MoreIcon size={16} />
-                  </button>
-                  {menuFor === id && (
-                    <div className="popover-menu chapter-menu" role="menu">
-                      <button type="button" role="menuitem" onClick={() => setRenaming(id)}>
-                        Rename
-                      </button>
-                      <button
-                        type="button"
-                        role="menuitem"
-                        onClick={() => {
-                          const added = actions.createChapter(id);
-                          if (added) {
-                            actions.selectChapter(added, { scroll: true });
-                            setRenaming(added);
-                          }
-                        }}
-                      >
-                        New chapter after this
-                      </button>
-                      <button type="button" role="menuitem" className="danger-text" onClick={() => actions.deleteChapter(id)}>
-                        Delete
-                      </button>
-                    </div>
-                  )}
+            {showActs &&
+              (renamingAct === act.id ? (
+                <input
+                  className="chapter-rename act-rename"
+                  aria-label="Act name"
+                  defaultValue={act.title}
+                  autoFocus
+                  onFocus={(event) => event.target.select()}
+                  onBlur={(event) => {
+                    const value = event.target.value.trim();
+                    if (value && value !== act.title) {
+                      actions.changeProject((current) => renameAct(current, act.id, value), { label: "act rename" });
+                    }
+                    setRenamingAct(null);
+                  }}
+                  onKeyDown={(event) => {
+                    if (event.key === "Enter") event.currentTarget.blur();
+                    if (event.key === "Escape") setRenamingAct(null);
+                  }}
+                />
+              ) : (
+                <div
+                  className={drop?.kind === "act" && drop.actId === act.id && drop.index === 0 && act.chapterIds.length === 0 ? "act-label drop-into" : "act-label"}
+                  onDragOver={(event) => over(event, { kind: "act", actId: act.id, index: 0 })}
+                  onDrop={land}
+                  onDoubleClick={() => setRenamingAct(act.id)}
+                  onContextMenu={(event) => {
+                    event.preventDefault();
+                    setRenamingAct(act.id);
+                  }}
+                  title="Double-click to rename this act"
+                >
+                  {act.title}
                 </div>
-              );
-            })}
+              ))}
+            {act.chapterIds.map((id, index) => row(id, { kind: "act", actId: act.id, index }))}
           </div>
         ))}
+        <div
+          className={["cut-section", dragId && !cutIds.includes(dragId) ? "drag-target" : "", drop?.kind === "cut" ? "drop-active" : ""].filter(Boolean).join(" ")}
+          onDragOver={(event) => over(event, { kind: "cut", index: cutIds.length })}
+          onDrop={land}
+        >
+          <button
+            type="button"
+            className="cut-head"
+            aria-expanded={cutOpen}
+            onClick={() => setCutOpen((open) => !open)}
+            title="Chapters set aside: kept here, but not part of the book"
+          >
+            <ChevronDownIcon size={14} className={cutOpen ? "" : "turned"} />
+            <span>Cut Content</span>
+            {cutIds.length > 0 && <span className="cut-count">{cutIds.length}</span>}
+          </button>
+          {cutOpen && cutIds.map((id, index) => row(id, { kind: "cut", index }))}
+          {(cutOpen || dragId) && (cutIds.length === 0 || dragId) && (
+            <p className="cut-empty">{dragId ? "Drop here to move it to Cut Content." : "Drag a chapter here to set it aside without deleting it."}</p>
+          )}
+        </div>
       </div>
 
       <div className="sidebar-foot">
-        <label className="foot-button" title="Bring in a .docx, .md, .txt or .rtf file">
-          <UploadIcon size={16} /> Import a file
+        <label className="foot-button" title="Bring in .docx, .md, .txt or .rtf files. Pick several at once: each becomes a chapter, or an act if it has its own chapter headings.">
+          <UploadIcon size={16} /> Import files
           <input
             type="file"
+            multiple
             accept=".docx,.md,.markdown,.txt,.rtf"
             onChange={(event) => {
-              const file = event.target.files?.[0];
+              const files = [...(event.target.files ?? [])];
               event.target.value = "";
-              if (file) void actions.importFile(file);
+              if (files.length) void actions.importFiles(files);
             }}
           />
         </label>
@@ -338,6 +521,164 @@ const Sidebar = memo(function Sidebar({
     </aside>
   );
 });
+
+/** One chapter in the sidebar. Drag it anywhere in the list; the ⋯ menu closes when you click elsewhere. */
+function SidebarChapter({
+  id,
+  title,
+  tag,
+  words,
+  stray,
+  typical,
+  active,
+  cut,
+  menuOpen,
+  mark,
+  dragging,
+  onMenu,
+  onRename,
+  onNewAfter,
+  onDragStart,
+  onDragEnd,
+  onDragOver,
+  onDrop,
+}: {
+  id: string;
+  title: string;
+  tag?: ColorTag;
+  words: number;
+  /** Set when the chapter is much shorter or longer than this book's usual chapter. */
+  stray: LengthFlag | null;
+  typical: number;
+  active: boolean;
+  cut: boolean;
+  menuOpen: boolean;
+  mark: "before" | "after" | null;
+  dragging: boolean;
+  onMenu: (open: boolean) => void;
+  onRename: () => void;
+  onNewAfter: () => void;
+  onDragStart: (event: DragEvent) => void;
+  onDragEnd: () => void;
+  onDragOver: (event: DragEvent<HTMLDivElement>) => void;
+  onDrop: (event: DragEvent) => void;
+}) {
+  const actions = useStudioActions();
+  const menuRef = useRef<HTMLSpanElement>(null);
+  useDismiss(menuOpen, () => onMenu(false), menuRef);
+  const classes = ["chapter-link"];
+  if (active) classes.push("active");
+  if (cut) classes.push("is-cut");
+  if (mark) classes.push(`drop-${mark}`);
+  if (dragging) classes.push("dragging");
+  return (
+    <div className={classes.join(" ")} draggable onDragStart={onDragStart} onDragEnd={onDragEnd} onDragOver={onDragOver} onDrop={onDrop}>
+      <button
+        type="button"
+        className="chapter-link-open"
+        onClick={() => actions.selectChapter(id, { scroll: true })}
+        onDoubleClick={onRename}
+        onContextMenu={(event) => {
+          event.preventDefault();
+          onMenu(true);
+        }}
+        title={cut ? "Cut Content: not part of the book. Click to open, drag to move" : "Click to open · double-click to rename · drag to move"}
+      >
+        <span className="tag-dot" style={{ background: tag?.hex ?? "transparent" }} title={tag?.name ?? "No tag"} />
+        <span className="chapter-name">{title || "Untitled chapter"}</span>
+        <span
+          className={stray ? `chapter-words stray ${stray.side}${stray.far ? " far" : ""}` : "chapter-words"}
+          title={stray ? `${words.toLocaleString()} words: ${stray.far ? "very " : ""}${stray.side} for this book, where a typical chapter is about ${typical.toLocaleString()}` : undefined}
+        >
+          {shortCount(words)}
+        </span>
+      </button>
+      <span ref={menuRef} className="chapter-menu-wrap">
+        <button type="button" className="icon-button chapter-more" aria-label={`More for ${title}`} aria-expanded={menuOpen} onClick={() => onMenu(!menuOpen)}>
+          <MoreIcon size={16} />
+        </button>
+        {menuOpen && (
+          <div className="popover-menu chapter-menu" role="menu">
+            <button type="button" role="menuitem" onClick={onRename}>
+              Rename
+            </button>
+            {cut ? (
+              <button
+                type="button"
+                role="menuitem"
+                onClick={() => {
+                  onMenu(false);
+                  actions.restoreChapter(id);
+                }}
+              >
+                Put back in the manuscript
+              </button>
+            ) : (
+              <>
+                <button type="button" role="menuitem" onClick={onNewAfter}>
+                  New chapter after this
+                </button>
+                <button
+                  type="button"
+                  role="menuitem"
+                  onClick={() => {
+                    onMenu(false);
+                    actions.cutChapter(id);
+                  }}
+                >
+                  Move to Cut Content
+                </button>
+              </>
+            )}
+            <button
+              type="button"
+              role="menuitem"
+              className="danger-text"
+              onClick={() => {
+                onMenu(false);
+                actions.deleteChapter(id);
+              }}
+            >
+              Delete
+            </button>
+          </div>
+        )}
+      </span>
+    </div>
+  );
+}
+
+/** Copyright page and dedication, above the chapters. Pages not in the book yet show as "Add ..." rows. */
+function FrontPagesList({ front, open }: { front: Project["front"]; open: FrontPageKind | null }) {
+  const actions = useStudioActions();
+  const { frontOpen } = useAppearance();
+  return (
+    <div className="front-section">
+      <button
+        type="button"
+        className="cut-head"
+        aria-expanded={frontOpen}
+        onClick={() => setAppearance({ frontOpen: !frontOpen })}
+        title="Pages that go before chapter one when you export or print"
+      >
+        <ChevronDownIcon size={14} className={frontOpen ? "" : "turned"} />
+        <span>Front Pages</span>
+      </button>
+      {frontOpen &&
+        FRONT_PAGES.map((page) => {
+          const inBook = !!front?.[page.id] && !front[page.id]?.hidden;
+          return (
+            <div key={page.id} className={open === page.id ? "chapter-link active" : "chapter-link"}>
+              <button type="button" className={inBook ? "chapter-link-open" : "chapter-link-open front-add"} onClick={() => actions.openFrontPage(page.id)}>
+                {inBook ? <span className="tag-dot" /> : <PlusIcon size={12} />}
+                <span className="chapter-name">{inBook ? page.label : `Add ${page.label.toLowerCase()}`}</span>
+              </button>
+            </div>
+          );
+        })}
+    </div>
+  );
+}
 
 function shortCount(value: number): string {
   if (value < 1000) return String(value);
@@ -400,6 +741,18 @@ function TopBar() {
         </div>
         <button type="button" className="icon-button" aria-label="Find in book" title="Find in book (Ctrl+F)" onClick={() => studio.openFind()}>
           <SearchIcon />
+        </button>
+        <button
+          type="button"
+          className="icon-button"
+          aria-label="Minimal mode"
+          title="Minimal mode: only the page (Ctrl+Shift+M)"
+          onClick={() => {
+            studio.setView("manuscript");
+            enterMinimal();
+          }}
+        >
+          <FitIcon />
         </button>
         <div className="popover-wrap">
           <button
@@ -511,6 +864,17 @@ function useShortcuts(openHelp: () => void) {
         actions.setView(VIEWS[Number(event.key) - 1].id);
         return;
       }
+      if (mod && event.shiftKey && !event.altKey && event.key.toLowerCase() === "m") {
+        event.preventDefault();
+        if (!document.querySelector(".app")) return;
+        actions.setView("manuscript");
+        toggleMinimal();
+        return;
+      }
+      if (event.key === "Escape" && document.querySelector(".app.minimal") && !document.querySelector(".modal-back, .find-bar, .popover-menu, .note-card")) {
+        exitMinimal();
+        return;
+      }
       if (mod && event.key === "\\") {
         event.preventDefault();
         setAppearance({ sidebar: appearanceSidebar() === "collapsed" ? "open" : "collapsed" });
@@ -538,8 +902,25 @@ function useShortcuts(openHelp: () => void) {
         openHelp();
       }
     };
+    // Ctrl+Z in the page normally undoes typing, but a rename or move made
+    // after the last typing should come undone first. The capture phase runs
+    // before the text editor sees the key.
+    const onUndoKey = (event: KeyboardEvent) => {
+      const mod = event.ctrlKey || event.metaKey;
+      if (!mod || event.shiftKey || event.key.toLowerCase() !== "z") return;
+      const target = event.target;
+      if (!(target instanceof HTMLElement) || !target.isContentEditable) return;
+      if (actions.undoIfNewer()) {
+        event.preventDefault();
+        event.stopPropagation();
+      }
+    };
     window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
+    window.addEventListener("keydown", onUndoKey, true);
+    return () => {
+      window.removeEventListener("keydown", onKey);
+      window.removeEventListener("keydown", onUndoKey, true);
+    };
   }, [actions, openHelp]);
 }
 
@@ -554,6 +935,7 @@ function ShortcutsDialog({ onClose }: { onClose: () => void }) {
   const rows: [string, string][] = [
     ["Ctrl + 1 … 5", "Switch between Write, Outline, Idea board, Mood board and Insights"],
     ["Ctrl + F", "Find in the whole book; Enter and Shift + Enter step through the matches, Esc closes"],
+    ["Ctrl + Shift + M", "Minimal mode: only the page. Esc leaves it"],
     ["Ctrl + S", "Save right now (Bookplate also saves as you type)"],
     ["Ctrl + \\", "Hide or show the sidebar"],
     ["Ctrl + Z", "Undo the last change to the outline, boards or chapters"],
@@ -629,7 +1011,7 @@ function PrintDialog({ html, onClose }: { html: string; onClose: () => void }) {
   useEffect(() => {
     const host = hostRef.current;
     if (!host) return;
-    let cancelled = false;
+    let canceled = false;
     let destroy = () => {};
     setBusy(true);
     setFailed(false);
@@ -648,26 +1030,30 @@ function PrintDialog({ html, onClose }: { html: string; onClose: () => void }) {
     host.replaceChildren(target);
     void import("pagedjs")
       .then(async ({ Previewer }) => {
-        if (cancelled) return;
+        if (canceled) return;
         const previewer = new Previewer();
-        destroy = () => previewer.polisher.destroy();
+        destroy = () => {
+          // Each page watches its own size; stop that before the pages go, or every one logs an error.
+          for (const page of previewer.chunker?.pages ?? []) page.removeListeners();
+          previewer.polisher.destroy();
+        };
         // Paged.js only applies @page rules (trim size, margins, running heads)
         // from the stylesheets it is handed, so pass the book's CSS directly.
         const flow = await previewer.preview(content, [{ [`${location.origin}/bookplate-print.css`]: css }], target);
-        if (cancelled) return;
+        if (canceled) return;
         setPages(flow.total ?? target.querySelectorAll(".pagedjs_page").length);
         setPageWidth((target.querySelector(".pagedjs_page") as HTMLElement | null)?.offsetWidth ?? 0);
       })
       .catch(() => {
-        if (cancelled) return;
+        if (canceled) return;
         setFailed(true);
         target.replaceChildren(content);
       })
       .finally(() => {
-        if (!cancelled) setBusy(false);
+        if (!canceled) setBusy(false);
       });
     return () => {
-      cancelled = true;
+      canceled = true;
       destroy();
       target.remove();
     };

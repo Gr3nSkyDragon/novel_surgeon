@@ -6,6 +6,13 @@ export type ProjectStore = {
   readBytes(path: string): Promise<Uint8Array | null>;
   writeBytes(path: string, contents: Uint8Array): Promise<void>;
   remove(path: string): Promise<void>;
+  /**
+   * Move a deleted chapter's file into the Deleted bin instead of erasing it.
+   * Stores without a bin (memory, browser) just remove the file.
+   */
+  trash?(path: string, info: { title: string; chapterId: string }): Promise<void>;
+  /** A deleted chapter came back (undo): drop its copy from the bin. */
+  untrash?(chapterId: string): Promise<void>;
   rename(from: string, to: string): Promise<void>;
   list(dir: string): Promise<string[]>;
   /** A URL the page can load the file from directly, when the store can serve one. */

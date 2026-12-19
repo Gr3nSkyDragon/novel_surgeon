@@ -8,7 +8,14 @@ export type LibraryProject = {
   updatedAt?: number;
   words?: number;
   chapters?: number;
+  /** When the book has a cover picture: its save time, so the shelf reloads it after a change. */
+  cover?: number;
 };
+
+/** The shelf picture for a book with a cover. */
+export function coverUrl(project: LibraryProject): string | null {
+  return project.cover ? `/api/library/${encodeURIComponent(project.id)}/raw?path=${encodeURIComponent("assets/cover.jpg")}&v=${project.cover}` : null;
+}
 
 export type LibraryListing = {
   root: string;
@@ -27,8 +34,44 @@ export async function createLibraryProject(title: string): Promise<LibraryProjec
   });
 }
 
-export async function deleteLibraryProject(id: string): Promise<void> {
-  await request(`/api/library/${encodeURIComponent(id)}`, { method: "DELETE" });
+/** Move a book to the Deleted bin. Returns its bin entry id, for Undo. */
+export async function deleteLibraryProject(id: string): Promise<string | null> {
+  const result = await request<{ entry?: { id: string } }>(`/api/library/${encodeURIComponent(id)}`, { method: "DELETE" });
+  return result.entry?.id ?? null;
+}
+
+/** Something in the Deleted bin: a whole book or a single chapter. */
+export type BinEntry = {
+  id: string;
+  kind: "book" | "chapter";
+  title: string;
+  book?: string;
+  bookId?: string;
+  deletedAt: number;
+  words: number;
+};
+
+export async function listBin(): Promise<BinEntry[]> {
+  return (await request<{ entries: BinEntry[] }>("/api/library/bin")).entries;
+}
+
+/** Put items back: books onto the shelf, chapters into their book's Cut Content. */
+export async function restoreFromBin(ids: string[]): Promise<{ id: string; ok: boolean; message?: string }[]> {
+  const result = await request<{ restored: { id: string; ok: boolean; message?: string }[] }>("/api/library/bin", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ action: "restore", ids }),
+  });
+  return result.restored;
+}
+
+/** Permanently erase items from the bin. */
+export async function purgeFromBin(ids: string[]): Promise<void> {
+  await request("/api/library/bin", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ action: "purge", ids }),
+  });
 }
 
 export function libraryStore(project: LibraryProject): ProjectStore {
@@ -60,6 +103,20 @@ export function libraryStore(project: LibraryProject): ProjectStore {
     },
     async remove(file) {
       await request(`${root}/file?path=${encodeURIComponent(file)}`, { method: "DELETE" });
+    },
+    async trash(file, info) {
+      await request(`${root}/trash`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ path: file, ...info }),
+      });
+    },
+    async untrash(chapterId) {
+      await request(`${root}/untrash`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ chapterId }),
+      });
     },
     async rename(from, to) {
       await request(`${root}/rename`, {

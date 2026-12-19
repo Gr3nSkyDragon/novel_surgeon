@@ -909,12 +909,12 @@ function BubbleTools({ node, boardKind }: { node: BoardNode; boardKind: Kind }) 
   const visible = board.soleSelection === node.id;
   return (
     <NodeToolbar isVisible={visible} position={Position.Top} offset={12} className="bubble-tools">
-      <div className="tool-swatches" role="group" aria-label="Colour">
+      <div className="tool-swatches" role="group" aria-label="Color">
         <button
           type="button"
           className={!node.color ? "swatch none on" : "swatch none"}
-          aria-label="No colour"
-          onClick={() => board.commit(node.id, { color: undefined }, "colour")}
+          aria-label="No color"
+          onClick={() => board.commit(node.id, { color: undefined }, "color")}
         />
         {BUBBLE_PALETTE.slice(0, 7).map((color) => (
           <button
@@ -922,16 +922,16 @@ function BubbleTools({ node, boardKind }: { node: BoardNode; boardKind: Kind }) 
             type="button"
             className={node.color === color ? "swatch on" : "swatch"}
             style={{ background: color }}
-            aria-label={`Colour ${color}`}
-            onClick={() => board.commit(node.id, { color }, "colour")}
+            aria-label={`Color ${color}`}
+            onClick={() => board.commit(node.id, { color }, "color")}
           />
         ))}
-        <label className="swatch custom" title="Any colour">
+        <label className="swatch custom" title="Any color">
           <input
             type="color"
-            aria-label="Custom colour"
+            aria-label="Custom color"
             value={node.color && /^#[0-9a-fA-F]{6}$/.test(node.color) ? node.color : "#c4842d"}
-            onChange={(event) => board.commit(node.id, { color: event.target.value }, "colour")}
+            onChange={(event) => board.commit(node.id, { color: event.target.value }, "color")}
           />
         </label>
       </div>

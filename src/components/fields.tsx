@@ -11,8 +11,8 @@ export function parseHex(value: string): string | null {
 }
 
 /**
- * A colour picker plus a hex box. The box keeps whatever is typed and only
- * saves once it reads as a real colour, so typing "#3d7" on the way to
+ * A color picker plus a hex box. The box keeps whatever is typed and only
+ * saves once it reads as a real color, so typing "#3d7" on the way to
  * "#3d7ea6" never jumps around.
  */
 export function ColorField({
