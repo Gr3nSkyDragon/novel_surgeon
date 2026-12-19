@@ -53,6 +53,6 @@ git tag v0.2.0
 git push origin v0.2.0
 ```
 
-GitHub Actions builds the Windows and Mac apps and puts them on a draft release; look it over and publish it. To try a build without releasing, use *Run workflow* on the Actions tab. `npm run release` builds an installer for the computer you are on, in `release/`.
+GitHub Actions builds the Windows and Mac apps and puts them on a draft release; look it over and publish it. Every push to `main` builds them too, without a release: open the run on the Actions tab and download them from *Artifacts*. `npm run release` builds an installer for the computer you are on, in `release/`.
 
 The packaged app is the Electron one. `src-tauri` is an unfinished alternative that cannot list the books folder yet.
