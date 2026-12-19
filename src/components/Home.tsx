@@ -1,7 +1,8 @@
 import { useMemo, useState } from "react";
 import type { LibraryProject } from "../storage/library";
 import { useStudio } from "../state/studio";
-import { ArrowRightIcon, BulbIcon, ChartIcon, FolderIcon, ListIcon, MoreIcon, PenIcon, PlusIcon, SearchIcon, SparkIcon, TrashIcon } from "./Icons";
+import { ArrowRightIcon, BulbIcon, ChartIcon, FolderIcon, ListIcon, MoreIcon, PenIcon, PlusIcon, SearchIcon, SettingsIcon, SparkIcon, TrashIcon } from "./Icons";
+import { SettingsDialog } from "./SettingsDialog";
 
 const COVERS = ["#8a5a3c", "#3d6b7e", "#5b6e45", "#7a4a63", "#4b4f7c", "#86663a", "#3f6f62", "#7c4f3f"];
 
@@ -10,6 +11,7 @@ export function Home() {
   const [query, setQuery] = useState("");
   const [sort, setSort] = useState<"recent" | "title">("recent");
   const [creating, setCreating] = useState(false);
+  const [appearanceOpen, setAppearanceOpen] = useState(false);
 
   const books = useMemo(() => {
     const needle = query.trim().toLowerCase();
@@ -32,7 +34,11 @@ export function Home() {
           <span className="logo-mark" aria-hidden="true">B</span>
           Bookplate
         </span>
+        <button type="button" className="ghost small" onClick={() => setAppearanceOpen(true)} title="Theme and accent colour">
+          <SettingsIcon size={16} /> Appearance
+        </button>
       </header>
+      {appearanceOpen && <SettingsDialog onClose={() => setAppearanceOpen(false)} />}
 
       <main className="home-main">
         <section className="home-hero">

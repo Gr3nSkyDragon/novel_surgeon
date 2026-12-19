@@ -8,7 +8,7 @@ import {
   PLAIN_TAGS,
   SPEECH_VERBS,
   STOP_WORDS,
-  expectedShare,
+  fictionRate,
   type CrutchCategory,
 } from "./lexicon";
 
@@ -36,8 +36,12 @@ export type CrutchRow = WordRow & {
 };
 
 export type DistinctiveRow = WordRow & {
-  /** How many times more often than typical English. */
+  /** How many times more often than in published fiction. */
   lift: number;
+  /** The word's rate per million words in published fiction. */
+  fictionPerMillion: number;
+  /** False when the word is rarer than the whole frequency list: then the lift is a minimum. */
+  listed: boolean;
 };
 
 export type PhraseRow = { phrase: string; count: number; examples: Example[] };
@@ -436,8 +440,9 @@ export function aggregate(chapters: StatsChapterInput[], profiles: Profile[]): B
         count >= minCount && word.length > 3 && !STOP_WORDS.has(word) && !isName(word) && !/\d/.test(word) && !CRUTCH_WORDS[word],
     )
     .map(([word, count]) => {
-      const share = count / Math.max(1, totalWords);
-      return { ...row(word, count), lift: round(share / expectedShare(word), 0) };
+      const perMillion = (count / Math.max(1, totalWords)) * 1e6;
+      const fiction = fictionRate(word);
+      return { ...row(word, count), lift: round(perMillion / fiction.perMillion, 0), fictionPerMillion: fiction.perMillion, listed: fiction.listed };
     })
     .filter((item) => item.lift >= 4)
     // Favour words that are both unusual and frequent, not one-off rarities.

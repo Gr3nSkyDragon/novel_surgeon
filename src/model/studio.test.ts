@@ -305,6 +305,8 @@ describe("markdown and export", () => {
     expect(print).toContain("chapter-open::first-letter");
     expect(print).toContain("size: 6in 9in");
     expect(print).toContain("color: #221c14");
+    expect(print).toContain('data-initial=');
+    expect(print).toContain("initial-letter: 3");
     expect(buildPrintHtml(project.title, book, "letter")).toContain("size: 8.5in 11in");
   });
 

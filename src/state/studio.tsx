@@ -2,10 +2,10 @@ import { createContext, useContext, useEffect, useMemo, useRef, useState, type R
 import { analyzeBook } from "../analysis/client";
 import type { BookStats } from "../analysis/stats";
 import { analyzeStats } from "../analysis/statsClient";
-import type { Finding, FindingGroup } from "../analysis/types";
+import { noteKey, type Finding, type FindingGroup } from "../analysis/types";
 import { blocksFromFile, type Block } from "../model/blocks";
 import { bookFromProject } from "../model/book";
-import { buildPrintHtml, type TrimSize } from "../model/exportPrint";
+import { buildPrintHtml, type PrintLayout, type TrimSize } from "../model/exportPrint";
 import { previewSplit, splitBlocks, type SplitPreview } from "../model/importPlan";
 import {
   addChapter,
@@ -22,6 +22,9 @@ import { memoryStore } from "../storage/memory";
 import { loadStudio, saveStudio } from "../storage/projectIO";
 import { createSaver, type SaveState, type Saver } from "../storage/saver";
 import { hashBytes, isTauri, type ProjectStore } from "../storage/store";
+import { pageStyleVars, resolvePage } from "../model/pageStyle";
+import { adoptLegacyTheme, currentAppearance } from "./appearance";
+import { requestCaret } from "./caret";
 
 export type View = "manuscript" | "outline" | "brainstorm" | "mood" | "analysis";
 
@@ -47,7 +50,25 @@ export type Toast = {
 };
 
 /** Words the manuscript should light up, chosen from the Insights view. */
-export type Spotlight = { label: string; terms: string[] } | null;
+/**
+ * Words lit up in the manuscript, with a bar to step through them: either a
+ * search the writer typed (Ctrl+F) or a word or phrase picked from Insights.
+ */
+export type Spotlight = {
+  origin: "find" | "insight";
+  /** What the bar says is highlighted (Insights only). */
+  label: string;
+  /** Insights: the exact words or phrases. */
+  terms: string[];
+  /** Find: what was typed. */
+  query: string;
+  caseSensitive: boolean;
+  wholeWord: boolean;
+  /** Where stepping should start (Insights' "Show" picks a chapter). */
+  startChapterId: string | null;
+  /** Bumped each time the bar is (re)opened, to refocus it and restart from the top. */
+  serial: number;
+} | null;
 
 type UndoEntry = { project: Project; texts: Record<string, string>; label: string; key?: string; at: number };
 
@@ -70,7 +91,11 @@ type StudioState = {
   undoLabel: string | null;
   importPrompt: ImportPrompt | null;
   printHtml: string | null;
+  /** Line notes, without the ones the writer dismissed. */
   findings: Finding[];
+  dismissedCount: number;
+  /** Set when a note should be shown in Insights → Line notes. */
+  noteFocus: { id: string; at: number } | null;
   analysisError: string | null;
   analysisNote: string | null;
   analyzing: boolean;
@@ -99,7 +124,13 @@ type StudioActions = {
   closePrint: () => void;
   toggleGroup: (group: FindingGroup) => void;
   selectFinding: (finding: Finding) => void;
-  setSpotlight: (spotlight: Spotlight, options?: { chapterId?: string }) => void;
+  dismissNote: (finding: Finding) => void;
+  restoreNotes: () => void;
+  showNote: (finding: Finding) => void;
+  setSpotlight: (spotlight: { label: string; terms: string[] } | null, options?: { chapterId?: string }) => void;
+  /** Open (or refocus) the find bar, optionally with a word to look for. */
+  openFind: (query?: string) => void;
+  updateFind: (patch: Partial<Pick<NonNullable<Spotlight>, "query" | "caseSensitive" | "wholeWord">>) => void;
   openSample: () => void;
   newProject: (title: string) => Promise<void>;
   openProject: () => Promise<void>;
@@ -117,7 +148,7 @@ type StudioActions = {
   deleteChapter: (id: string) => void;
   exportDocx: () => Promise<void>;
   exportEpub: () => Promise<void>;
-  openPrint: (trim: TrimSize) => void;
+  openPrint: (trim: TrimSize, layout?: PrintLayout) => void;
   storeImage: (bytes: Uint8Array, mime: string) => Promise<string | null>;
 };
 
@@ -157,6 +188,7 @@ export function StudioProvider({ children }: { children: ReactNode }) {
   const [statsBusy, setStatsBusy] = useState(false);
   const [groups, setGroups] = useState(DEFAULT_GROUPS);
   const [selectedFindingId, setSelectedFindingId] = useState<string | null>(null);
+  const [noteFocus, setNoteFocus] = useState<{ id: string; at: number } | null>(null);
   const [spotlight, setSpotlightState] = useState<Spotlight>(null);
   const [assetUrls, setAssetUrls] = useState<Record<string, string>>({});
   const [projects, setProjects] = useState<LibraryProject[]>([]);
@@ -352,11 +384,8 @@ export function StudioProvider({ children }: { children: ReactNode }) {
         setActiveChapterId(id);
         if (options?.scroll) {
           if (live.current.view !== "manuscript") setViewState("manuscript");
-          requestAnimationFrame(() =>
-            requestAnimationFrame(() =>
-              document.getElementById(`chapter-${id}`)?.scrollIntoView({ behavior: "smooth", block: "start" }),
-            ),
-          );
+          // The chapter's editor puts the cursor at its start and scrolls its title to the top.
+          requestCaret(id, { kind: "start" });
         }
       },
       dismissError: () => setError(null),
@@ -375,30 +404,66 @@ export function StudioProvider({ children }: { children: ReactNode }) {
       selectFinding: (finding) => {
         setSelectedFindingId(finding.id);
         setSpotlightState(null);
-        if (finding.chapterId) setActiveChapterId(finding.chapterId);
+        if (!finding.chapterId) return;
+        setActiveChapterId(finding.chapterId);
         setViewState("manuscript");
-        if (finding.chapterId) {
-          const id = finding.chapterId;
-          requestAnimationFrame(() =>
-            requestAnimationFrame(() => document.getElementById(`chapter-${id}`)?.scrollIntoView({ block: "start" })),
-          );
-        }
+        requestCaret(finding.chapterId, { kind: "note", finding });
+      },
+      dismissNote: (finding) => {
+        const current = live.current.project;
+        if (!current) return;
+        const key = noteKey(finding);
+        const dismissed = current.dismissedNotes ?? [];
+        if (dismissed.includes(key)) return;
+        commit({ ...current, dismissedNotes: [...dismissed, key] }, undefined, { label: "dismissing a note" });
+        notify("Note dismissed", { action: { label: "Undo", run: undo } });
+      },
+      restoreNotes: () => {
+        const current = live.current.project;
+        if (!current || !current.dismissedNotes?.length) return;
+        const count = current.dismissedNotes.length;
+        commit({ ...current, dismissedNotes: [] }, undefined, { label: "restoring notes" });
+        notify(count === 1 ? "1 dismissed note is back" : `${count} dismissed notes are back`);
+      },
+      showNote: (finding) => {
+        setSelectedFindingId(finding.id);
+        setViewState("analysis");
+        setNoteFocus({ id: finding.id, at: Date.now() });
       },
       setSpotlight: (next, options) => {
-        setSpotlightState(next);
-        if (!next) return;
-        setSelectedFindingId(null);
-        const current = live.current;
-        if (!current.project) return;
-        const target = options?.chapterId ?? firstChapterWith(current.project, current.texts, next.terms);
-        if (target) setActiveChapterId(target);
-        setViewState("manuscript");
-        if (target) {
-          requestAnimationFrame(() =>
-            requestAnimationFrame(() => document.getElementById(`chapter-${target}`)?.scrollIntoView({ block: "start" })),
-          );
+        if (!next) {
+          setSpotlightState(null);
+          return;
         }
+        setSelectedFindingId(null);
+        // The find bar in the manuscript steps to the first match from here.
+        setSpotlightState((previous) => ({
+          origin: "insight",
+          label: next.label,
+          terms: next.terms,
+          query: previous?.query ?? "",
+          caseSensitive: false,
+          wholeWord: true,
+          startChapterId: options?.chapterId ?? null,
+          serial: (previous?.serial ?? 0) + 1,
+        }));
+        setViewState("manuscript");
       },
+      openFind: (query) => {
+        setSelectedFindingId(null);
+        setSpotlightState((previous) => ({
+          origin: "find",
+          label: "",
+          terms: [],
+          query: query ?? (previous?.origin === "find" ? previous.query : ""),
+          caseSensitive: previous?.origin === "find" ? previous.caseSensitive : false,
+          wholeWord: previous?.origin === "find" ? previous.wholeWord : false,
+          startChapterId: null,
+          serial: (previous?.serial ?? 0) + 1,
+        }));
+        setViewState("manuscript");
+      },
+      updateFind: (patch) => setSpotlightState((previous) => (previous ? { ...previous, origin: "find", ...patch } : previous)),
       openSample: () => {
         const sample = createSample();
         const nextStore = memoryStore();
@@ -576,10 +641,16 @@ export function StudioProvider({ children }: { children: ReactNode }) {
       },
       exportDocx: () => downloadBook("docx"),
       exportEpub: () => downloadBook("epub"),
-      openPrint: (trim) => {
+      openPrint: (trim, layout = "book") => {
         const current = live.current;
         if (!current.project) return;
-        setPrintHtml(buildPrintHtml(current.project.title, bookFromProject(current.project, current.texts), trim));
+        setPrintHtml(
+          buildPrintHtml(current.project.title, bookFromProject(current.project, current.texts), trim, {
+            page: resolvePage(current.project.theme.page),
+            layout,
+            accent: currentAppearance().accent,
+          }),
+        );
       },
       storeImage: async (bytes, mime) => {
         const current = live.current;
@@ -614,15 +685,24 @@ export function StudioProvider({ children }: { children: ReactNode }) {
     };
   }, []);
 
+  // The page (paper, type, paragraphs, drop caps) belongs to the book; the desk
+  // itself (theme, accent) is an app-wide choice applied in state/appearance.
+  const hasProject = !!project;
+  useEffect(() => {
+    if (project) adoptLegacyTheme(project.theme.chrome, project.theme.accent);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [hasProject]);
   useEffect(() => {
     const theme = project?.theme ?? defaultTheme();
     const root = document.documentElement;
-    root.dataset.chrome = theme.chrome;
     root.dataset.paper = theme.paper;
-    root.style.setProperty("--accent", accentColor(theme.accent));
     const paper = theme.paper === "custom" ? theme.paperHex : paperPreset(theme.paper);
     root.style.setProperty("--paper", paper);
     root.style.setProperty("--ink", ink(paper));
+    root.style.setProperty("--paper-muted", mutedInk(paper));
+    const { vars, data } = pageStyleVars(resolvePage(theme.page));
+    for (const [name, value] of Object.entries(vars)) root.style.setProperty(name, value);
+    for (const [name, value] of Object.entries(data)) root.dataset[name] = value;
   }, [project?.theme]);
 
   // Analysis only depends on chapter order, titles, tags and prose. A board or
@@ -699,6 +779,12 @@ export function StudioProvider({ children }: { children: ReactNode }) {
   }, [analysisInput, view]);
 
   const top = undoStack[undoStack.length - 1];
+  const dismissedNotes = project?.dismissedNotes;
+  const visibleFindings = useMemo(() => {
+    if (!dismissedNotes?.length) return findings;
+    const dismissed = new Set(dismissedNotes);
+    return findings.filter((finding) => !dismissed.has(noteKey(finding)));
+  }, [findings, dismissedNotes]);
   const state = useMemo<StudioState>(
     () => ({
       project,
@@ -712,7 +798,9 @@ export function StudioProvider({ children }: { children: ReactNode }) {
       undoLabel: top?.label ?? null,
       importPrompt,
       printHtml,
-      findings,
+      findings: visibleFindings,
+      dismissedCount: findings.length - visibleFindings.length,
+      noteFocus,
       analysisError,
       analysisNote,
       analyzing,
@@ -740,7 +828,9 @@ export function StudioProvider({ children }: { children: ReactNode }) {
       top,
       importPrompt,
       printHtml,
+      visibleFindings,
       findings,
+      noteFocus,
       analysisError,
       analysisNote,
       analyzing,
@@ -780,14 +870,19 @@ export function useStudioActions(): StudioActions {
   return actions;
 }
 
-function firstChapterWith(project: Project, texts: Record<string, string>, terms: string[]): string | null {
-  const pattern = termPattern(terms);
-  if (!pattern) return null;
-  for (const id of manuscriptOrder(project)) {
-    pattern.lastIndex = 0;
-    if (pattern.test(texts[id] ?? "")) return id;
+/** The regular expression a spotlight highlights, or null when there is nothing to look for. */
+export function spotlightPattern(spotlight: Spotlight): RegExp | null {
+  if (!spotlight) return null;
+  if (spotlight.origin === "insight") return termPattern(spotlight.terms);
+  const query = spotlight.query;
+  if (!query.trim()) return null;
+  const body = query.replace(/[.*+?^${}()|[\]\\]/g, "\\$&").replace(/'/g, "['\u2019]").replace(/\s+/g, "\\s+");
+  const source = spotlight.wholeWord ? `(?<![\\p{L}\\p{N}'\u2019])(?:${body})(?![\\p{L}\\p{N}])` : body;
+  try {
+    return new RegExp(source, spotlight.caseSensitive ? "gu" : "giu");
+  } catch {
+    return null;
   }
-  return null;
 }
 
 export function termPattern(terms: string[]): RegExp | null {
@@ -855,17 +950,14 @@ async function refreshAssets(
   setAssetUrls(urls);
 }
 
-function accentColor(accent: Project["theme"]["accent"]): string {
-  if (accent === "blue") return "#3d7ea6";
-  if (accent === "green") return "#4f8f6a";
-  if (accent === "rose") return "#b85c6e";
-  return "#c4842d";
-}
-
 function paperPreset(paper: Project["theme"]["paper"]): string {
   if (paper === "white") return "#fffcf7";
   if (paper === "cream") return "#f7f1e3";
   return "#f4ecd8";
+}
+
+function mutedInk(hex: string): string {
+  return ink(hex) === "#2b2416" ? "#7a6d58" : "#b9ad99";
 }
 
 function ink(hex: string): string {

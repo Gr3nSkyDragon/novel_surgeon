@@ -1,4 +1,4 @@
-import { Suspense, lazy, memo, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { Suspense, lazy, memo, useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { Home } from "./components/Home";
 import {
   BooksIcon,
@@ -11,20 +11,21 @@ import {
   ImageIcon,
   KeyboardIcon,
   ListIcon,
-  MoonIcon,
   MoreIcon,
   PenIcon,
   PlusIcon,
+  SearchIcon,
   SettingsIcon,
-  SunIcon,
+  SidebarIcon,
   UndoIcon,
   UploadIcon,
 } from "./components/Icons";
 import { ManuscriptView } from "./components/ManuscriptView";
-import { TRIM_SIZES, type TrimSize } from "./model/exportPrint";
-import { setTheme } from "./model/project";
-import { ACCENT_COLORS, PAPER_COLORS, type Accent, type ColorTag, type Act, type Chapter, type PaperPreset } from "./model/types";
+import { SettingsDialog } from "./components/SettingsDialog";
+import { TRIM_SIZES, type PrintLayout, type TrimSize } from "./model/exportPrint";
+import type { ColorTag, Act, Chapter } from "./model/types";
 import { cachedWordCount } from "./model/wordcache";
+import { setAppearance, useAppearance } from "./state/appearance";
 import { StudioProvider, VIEWS, useStudio, useStudioActions, type View } from "./state/studio";
 
 // The manuscript is the landing view; everything else loads on first visit.
@@ -50,6 +51,8 @@ export function App() {
 
 function Shell() {
   const studio = useStudio();
+  const appearance = useAppearance();
+  const collapsed = appearance.sidebar === "collapsed";
   const [shortcutsOpen, setShortcutsOpen] = useState(false);
   useShortcuts(() => setShortcutsOpen(true));
   if (!studio.project) {
@@ -61,8 +64,9 @@ function Shell() {
     );
   }
   return (
-    <div className="app">
+    <div className={collapsed ? "app sidebar-collapsed" : "app"}>
       <Sidebar
+        collapsed={collapsed}
         title={studio.project.title}
         acts={studio.project.acts}
         chapters={studio.project.chapters}
@@ -103,6 +107,7 @@ function Shell() {
 /* ------------------------------------------------------------------ */
 
 const Sidebar = memo(function Sidebar({
+  collapsed,
   title,
   acts,
   chapters,
@@ -112,6 +117,7 @@ const Sidebar = memo(function Sidebar({
   activeChapterId,
   onShortcuts,
 }: {
+  collapsed: boolean;
   title: string;
   acts: Act[];
   chapters: Chapter[];
@@ -129,11 +135,59 @@ const Sidebar = memo(function Sidebar({
   const tagById = useMemo(() => new Map(colorTags.map((tag) => [tag.id, tag])), [colorTags]);
   const showActs = acts.length > 1;
 
+  if (collapsed) {
+    return (
+      <aside className="sidebar rail" aria-label="Book">
+        <button type="button" className="rail-button" title="Show the sidebar (Ctrl+\\)" aria-label="Show the sidebar" onClick={() => setAppearance({ sidebar: "open" })}>
+          <SidebarIcon />
+        </button>
+        <button type="button" className="rail-button" title="Back to the library" aria-label="Back to the library" onClick={() => void actions.closeProject()}>
+          <BooksIcon />
+        </button>
+        <nav className="rail-nav" aria-label="Views">
+          {VIEWS.map((item, index) => {
+            const Icon = VIEW_ICONS[item.id];
+            return (
+              <button
+                key={item.id}
+                type="button"
+                className={view === item.id ? "rail-button active" : "rail-button"}
+                aria-current={view === item.id ? "page" : undefined}
+                aria-label={item.label}
+                title={`${item.label} (Ctrl+${index + 1})`}
+                onClick={() => actions.setView(item.id)}
+              >
+                <Icon />
+              </button>
+            );
+          })}
+        </nav>
+        <button
+          type="button"
+          className="rail-button"
+          title="New chapter"
+          aria-label="New chapter"
+          onClick={() => {
+            const id = actions.createChapter(activeChapterId ?? undefined);
+            if (id) actions.selectChapter(id, { scroll: true });
+          }}
+        >
+          <PlusIcon />
+        </button>
+      </aside>
+    );
+  }
+
   return (
     <aside className="sidebar" aria-label="Book">
-      <button type="button" className="back-link" onClick={() => void actions.closeProject()}>
-        <ChevronLeftIcon size={16} /> <BooksIcon size={16} /> Library
-      </button>
+      <div className="sidebar-top">
+        <button type="button" className="back-link" onClick={() => void actions.closeProject()}>
+          <ChevronLeftIcon size={16} /> <BooksIcon size={16} /> Library
+        </button>
+        <button type="button" className="icon-button" title="Hide the sidebar (Ctrl+\\)" aria-label="Hide the sidebar" onClick={() => setAppearance({ sidebar: "collapsed" })}>
+          <SidebarIcon size={17} />
+        </button>
+      </div>
       <div className="book-heading">
         <strong title={title}>{title}</strong>
         <span className="muted">
@@ -344,21 +398,21 @@ function TopBar() {
             </Popover>
           )}
         </div>
+        <button type="button" className="icon-button" aria-label="Find in book" title="Find in book (Ctrl+F)" onClick={() => studio.openFind()}>
+          <SearchIcon />
+        </button>
         <div className="popover-wrap">
           <button
             type="button"
             className="icon-button"
-            aria-label="Book settings"
-            aria-expanded={settingsOpen}
+            aria-label="Settings"
+            title="Settings: theme, page and drop caps"
+            aria-haspopup="dialog"
             onClick={() => setSettingsOpen((open) => !open)}
           >
             <SettingsIcon />
           </button>
-          {settingsOpen && (
-            <Popover onClose={() => setSettingsOpen(false)}>
-              <SettingsPanel onClose={() => setSettingsOpen(false)} />
-            </Popover>
-          )}
+          {settingsOpen && <SettingsDialog onClose={() => setSettingsOpen(false)} />}
         </div>
       </div>
     </header>
@@ -405,94 +459,6 @@ function Popover({ children, onClose }: { children: ReactNode; onClose: () => vo
   );
 }
 
-function SettingsPanel({ onClose }: { onClose: () => void }) {
-  const studio = useStudio();
-  const [confirmDelete, setConfirmDelete] = useState(false);
-  const theme = studio.project?.theme;
-  if (!theme) return null;
-  const set = (patch: Partial<typeof theme>) =>
-    studio.changeProject((project) => setTheme(project, { ...project.theme, ...patch }), { label: "theme change", coalesce: "theme" });
-  return (
-    <div className="settings-panel">
-      <h2>Look and feel</h2>
-      <div className="setting">
-        <span>Desk</span>
-        <div className="segmented" role="group" aria-label="Desk">
-          <button type="button" className={theme.chrome === "dark" ? "on" : ""} onClick={() => set({ chrome: "dark" })}>
-            <MoonIcon size={15} /> Dark
-          </button>
-          <button type="button" className={theme.chrome === "light" ? "on" : ""} onClick={() => set({ chrome: "light" })}>
-            <SunIcon size={15} /> Light
-          </button>
-        </div>
-      </div>
-      <div className="setting">
-        <span>Accent</span>
-        <div className="swatches">
-          {(Object.keys(ACCENT_COLORS) as Accent[]).map((accent) => (
-            <button
-              key={accent}
-              type="button"
-              aria-label={`${accent} accent`}
-              aria-pressed={theme.accent === accent}
-              className={theme.accent === accent ? "swatch on" : "swatch"}
-              style={{ background: ACCENT_COLORS[accent] }}
-              onClick={() => set({ accent })}
-            />
-          ))}
-        </div>
-      </div>
-      <div className="setting">
-        <span>Paper</span>
-        <div className="swatches">
-          {(Object.keys(PAPER_COLORS) as Exclude<PaperPreset, "custom">[]).map((paper) => (
-            <button
-              key={paper}
-              type="button"
-              aria-label={`${paper} paper`}
-              aria-pressed={theme.paper === paper}
-              title={paper}
-              className={theme.paper === paper ? "swatch paper on" : "swatch paper"}
-              style={{ background: PAPER_COLORS[paper] }}
-              onClick={() => set({ paper })}
-            />
-          ))}
-          <label className={theme.paper === "custom" ? "swatch paper custom on" : "swatch paper custom"} title="Pick any colour">
-            <input
-              type="color"
-              aria-label="Custom paper colour"
-              value={/^#[0-9a-fA-F]{6}$/.test(theme.paperHex) ? theme.paperHex : "#f4ecd8"}
-              onChange={(event) => set({ paper: "custom", paperHex: event.target.value })}
-            />
-          </label>
-        </div>
-      </div>
-      <hr />
-      <button type="button" className="menu-row" onClick={() => { onClose(); void studio.closeProject(); }}>
-        Close this book
-      </button>
-      {studio.libraryId &&
-        (confirmDelete ? (
-          <div className="confirm-row">
-            <span>Delete “{studio.project?.title}” and all its files?</span>
-            <div className="row">
-              <button type="button" className="danger" onClick={() => void studio.deleteProject(studio.libraryId!)}>
-                Delete
-              </button>
-              <button type="button" className="ghost" onClick={() => setConfirmDelete(false)}>
-                Keep
-              </button>
-            </div>
-          </div>
-        ) : (
-          <button type="button" className="menu-row danger-text" onClick={() => setConfirmDelete(true)}>
-            Delete this book…
-          </button>
-        ))}
-    </div>
-  );
-}
-
 /* ------------------------------------------------------------------ */
 /* Toasts, dialogs, shortcuts                                          */
 /* ------------------------------------------------------------------ */
@@ -531,6 +497,10 @@ function isTyping(target: EventTarget | null): boolean {
   return target.isContentEditable || ["INPUT", "TEXTAREA", "SELECT"].includes(target.tagName);
 }
 
+function appearanceSidebar(): string {
+  return document.querySelector(".app.sidebar-collapsed") ? "collapsed" : "open";
+}
+
 function useShortcuts(openHelp: () => void) {
   const actions = useStudioActions();
   useEffect(() => {
@@ -539,6 +509,18 @@ function useShortcuts(openHelp: () => void) {
       if (mod && !event.shiftKey && !event.altKey && /^[1-5]$/.test(event.key)) {
         event.preventDefault();
         actions.setView(VIEWS[Number(event.key) - 1].id);
+        return;
+      }
+      if (mod && event.key === "\\") {
+        event.preventDefault();
+        setAppearance({ sidebar: appearanceSidebar() === "collapsed" ? "open" : "collapsed" });
+        return;
+      }
+      if (mod && !event.shiftKey && !event.altKey && event.key.toLowerCase() === "f") {
+        event.preventDefault();
+        // Searching for the word under a selection is the common case.
+        const selected = window.getSelection()?.toString().trim() ?? "";
+        actions.openFind(selected && selected.length <= 80 && !selected.includes("\n") ? selected : undefined);
         return;
       }
       if (mod && event.key.toLowerCase() === "s") {
@@ -571,7 +553,9 @@ function ShortcutsDialog({ onClose }: { onClose: () => void }) {
   }, [onClose]);
   const rows: [string, string][] = [
     ["Ctrl + 1 … 5", "Switch between Write, Outline, Idea board, Mood board and Insights"],
+    ["Ctrl + F", "Find in the whole book; Enter and Shift + Enter step through the matches, Esc closes"],
     ["Ctrl + S", "Save right now (Bookplate also saves as you type)"],
+    ["Ctrl + \\", "Hide or show the sidebar"],
     ["Ctrl + Z", "Undo the last change to the outline, boards or chapters"],
     ["Ctrl + B / Ctrl + I", "Bold and italic while writing"],
     ["Double-click", "On a board: add a note. On a bubble: edit it. On a chapter name: rename it"],
@@ -627,42 +611,83 @@ function ImportDialog() {
   );
 }
 
+type PreviewZoom = "fit" | "spread" | 0.5 | 0.75 | 1;
+
 function PrintDialog({ html, onClose }: { html: string; onClose: () => void }) {
-  const [trim, setTrim] = useState<TrimSize>("trade");
   const studio = useStudio();
+  const [trim, setTrim] = useState<TrimSize>("trade");
+  const [layout, setLayout] = useState<PrintLayout>("book");
+  const [zoom, setZoom] = useState<PreviewZoom>("fit");
+  const [margins, setMargins] = useState(false);
   const [busy, setBusy] = useState(true);
+  const [pages, setPages] = useState(0);
+  const [failed, setFailed] = useState(false);
+  const [pageWidth, setPageWidth] = useState(0);
+  const [hostWidth, setHostWidth] = useState(0);
+  const hostRef = useRef<HTMLDivElement>(null);
+
   useEffect(() => {
-    const host = document.getElementById("paged-preview");
+    const host = hostRef.current;
     if (!host) return;
     let cancelled = false;
+    let destroy = () => {};
     setBusy(true);
+    setFailed(false);
     const parsed = new DOMParser().parseFromString(html, "text/html");
+    // Paged.js flows the *children* of what it is given, so hand it a holder
+    // with the .book-print wrapper inside: the wrapper is then carried onto
+    // every page and the print styles (all scoped to .book-print) apply.
     const content = document.createElement("div");
-    content.className = "book-print";
-    content.innerHTML = parsed.querySelector(".book-print")?.innerHTML ?? parsed.body.innerHTML;
-    const style = document.createElement("style");
-    style.textContent = parsed.querySelector("style")?.textContent ?? "";
-    document.head.appendChild(style);
-    host.replaceChildren();
+    const book = parsed.querySelector(".book-print");
+    if (book) content.appendChild(document.importNode(book, true));
+    else content.innerHTML = `<div class="book-print">${parsed.body.innerHTML}</div>`;
+    const css = parsed.querySelector("style")?.textContent ?? "";
+    // Each layout run gets its own box, so a slow earlier run never draws into a newer one.
+    const target = document.createElement("div");
+    target.className = "print-pages";
+    host.replaceChildren(target);
     void import("pagedjs")
       .then(async ({ Previewer }) => {
         if (cancelled) return;
         const previewer = new Previewer();
-        await previewer.preview(content, [], host);
+        destroy = () => previewer.polisher.destroy();
+        // Paged.js only applies @page rules (trim size, margins, running heads)
+        // from the stylesheets it is handed, so pass the book's CSS directly.
+        const flow = await previewer.preview(content, [{ [`${location.origin}/bookplate-print.css`]: css }], target);
+        if (cancelled) return;
+        setPages(flow.total ?? target.querySelectorAll(".pagedjs_page").length);
+        setPageWidth((target.querySelector(".pagedjs_page") as HTMLElement | null)?.offsetWidth ?? 0);
       })
       .catch(() => {
-        if (!cancelled) host.replaceChildren(content);
+        if (cancelled) return;
+        setFailed(true);
+        target.replaceChildren(content);
       })
       .finally(() => {
         if (!cancelled) setBusy(false);
       });
     return () => {
       cancelled = true;
-      style.remove();
+      destroy();
+      target.remove();
     };
   }, [html]);
+
+  useEffect(() => {
+    const host = hostRef.current;
+    if (!host) return;
+    const observer = new ResizeObserver(() => setHostWidth(host.clientWidth));
+    observer.observe(host);
+    return () => observer.disconnect();
+  }, []);
+
+  const rebuild = (nextTrim: TrimSize, nextLayout: PrintLayout) => studio.openPrint(nextTrim, nextLayout);
+  const scale =
+    zoom === "fit" ? (pageWidth ? Math.min(1, (hostWidth - 48) / pageWidth) : 1) : zoom === "spread" ? (pageWidth ? Math.min(1, (hostWidth - 72) / (pageWidth * 2)) : 0.5) : zoom;
+  const trimLabel = TRIM_SIZES.find((item) => item.id === trim)?.label ?? "";
+
   return (
-    <div className="modal-back print-back" role="dialog" aria-modal="true" aria-labelledby="print-title">
+    <div className="modal-back print-back" role="dialog" aria-modal="true" aria-labelledby="print-title" onKeyDown={(event) => event.key === "Escape" && onClose()}>
       <div className="print-panel">
         <div className="toolbar">
           <h2 id="print-title">Print-ready PDF</h2>
@@ -673,7 +698,7 @@ function PrintDialog({ html, onClose }: { html: string; onClose: () => void }) {
               onChange={(event) => {
                 const next = event.target.value as TrimSize;
                 setTrim(next);
-                studio.openPrint(next);
+                rebuild(next, layout);
               }}
             >
               {TRIM_SIZES.map((item) => (
@@ -683,16 +708,61 @@ function PrintDialog({ html, onClose }: { html: string; onClose: () => void }) {
               ))}
             </select>
           </label>
-          {busy && <span className="muted">Laying out pages…</span>}
+          <label className="field-inline" title="Book style indents, justifies and hyphenates, like a printed novel. Your font, indent size and drop cap always carry over.">
+            Layout
+            <select
+              value={layout}
+              onChange={(event) => {
+                const next = event.target.value as PrintLayout;
+                setLayout(next);
+                rebuild(trim, next);
+              }}
+            >
+              <option value="book">Book style</option>
+              <option value="page">Match my page settings</option>
+            </select>
+          </label>
           <span className="spacer" />
-          <button type="button" className="primary" onClick={() => window.print()}>
+          <button type="button" className="primary" onClick={() => window.print()} disabled={busy}>
             Print or save as PDF
           </button>
-          <button type="button" className="ghost" onClick={onClose}>
-            Close
+          <button type="button" className="ghost icon-button" onClick={onClose} aria-label="Close">
+            <CloseIcon />
           </button>
         </div>
-        <div id="paged-preview" className="paged-preview" />
+        <div className="toolbar print-subbar">
+          <span className="muted small" aria-live="polite">
+            {busy ? "Laying out pages…" : failed ? "Couldn't lay out pages, so this is a plain preview." : `${trimLabel} · ${pages} ${pages === 1 ? "page" : "pages"}`}
+          </span>
+          <span className="spacer" />
+          <label className="toggle-line small-toggle">
+            <input type="checkbox" checked={margins} onChange={(event) => setMargins(event.target.checked)} />
+            <span className="switch" aria-hidden="true" />
+            Show margins
+          </label>
+          <div className="segmented" role="group" aria-label="Zoom">
+            {(
+              [
+                ["fit", "Fit"],
+                ["spread", "Spreads"],
+                [0.5, "50%"],
+                [0.75, "75%"],
+                [1, "100%"],
+              ] as [PreviewZoom, string][]
+            ).map(([value, label]) => (
+              <button key={String(value)} type="button" className={zoom === value ? "on" : ""} aria-pressed={zoom === value} onClick={() => setZoom(value)}>
+                {label}
+              </button>
+            ))}
+          </div>
+        </div>
+        <div
+          ref={hostRef}
+          className={`paged-preview${margins ? " show-margins" : ""}${zoom === "spread" ? " spreads" : ""}`}
+          style={{ "--preview-zoom": scale } as CSSProperties}
+          tabIndex={0}
+          aria-label="Page preview"
+        />
       </div>
     </div>
   );

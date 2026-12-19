@@ -1,12 +1,13 @@
 import { useEffect, useMemo, useState, type ReactNode } from "react";
-import type { BookStats, ChapterSummary, Example, WordRow } from "../analysis/stats";
+import { GENRES, MODERN, NOVELS, genreSummary, novelSpread, quartiles, spreadSentence } from "../analysis/baselines";
+import type { BookStats, ChapterSummary, DistinctiveRow, Example, WordRow } from "../analysis/stats";
 import { analyzeStats } from "../analysis/statsClient";
-import { GROUP_LABELS, type FindingGroup } from "../analysis/types";
+import { GROUP_COLORS, GROUP_LABELS, explainNote, type FindingGroup } from "../analysis/types";
 import { manuscriptOrder } from "../model/project";
 import type { ColorTag, Project } from "../model/types";
 import { useStudio, useStudioActions } from "../state/studio";
-import { BarList, Columns, Donut, Meter, Spark, TooltipLayer, type BarRow, type Slice } from "./charts";
-import { EyeIcon, TableIcon } from "./Icons";
+import { BarList, Columns, Donut, Meter, Spark, TooltipLayer, type BarRow, type ColumnBand, type Slice } from "./charts";
+import { CloseIcon, EyeIcon, TableIcon } from "./Icons";
 
 type Tab = "overview" | "words" | "style" | "rhythm" | "structure" | "notes";
 
@@ -32,6 +33,14 @@ export function InsightsView() {
     setTabState(next);
   };
   const [scope, setScope] = useState<string>("book");
+  // Arriving from a highlight's "See it in Line notes": open that tab.
+  useEffect(() => {
+    if (studio.noteFocus) {
+      lastTab = "notes";
+      setTabState("notes");
+      setScope("book");
+    }
+  }, [studio.noteFocus]);
   const [scoped, setScoped] = useState<BookStats | null>(null);
   const project = studio.project;
 
@@ -195,14 +204,19 @@ function fmt(value: number, places = 1): string {
   return value.toLocaleString(undefined, { maximumFractionDigits: places, minimumFractionDigits: 0 });
 }
 
+/** Flesch's own description bands for his Reading Ease score (Flesch, 1948). */
 function easeLabel(ease: number): string {
-  if (ease >= 80) return "Very easy to read";
-  if (ease >= 70) return "Easy, like most commercial fiction";
-  if (ease >= 60) return "Plain and clear";
-  if (ease >= 50) return "A little demanding";
-  if (ease >= 30) return "Demanding, literary";
-  return "Dense and academic";
+  if (ease >= 90) return "Very easy";
+  if (ease >= 80) return "Easy";
+  if (ease >= 70) return "Fairly easy";
+  if (ease >= 60) return "Standard";
+  if (ease >= 50) return "Fairly difficult";
+  if (ease >= 30) return "Difficult";
+  return "Very difficult";
 }
+
+const FICTION_YEARS = `${MODERN.years[0]}–${MODERN.years[1]}`;
+const FICTION_NAME = `published fiction (${FICTION_YEARS})`;
 
 /* ------------------------------------------------------------------ */
 /* Overview                                                            */
@@ -219,9 +233,16 @@ function Overview({ stats, project, onTab }: { stats: BookStats; project: Projec
         <Tile label="Words" value={totals.words.toLocaleString()} note={`about ${totals.readingMinutes.toLocaleString()} min to read`} />
         <Tile label="Unique words" value={totals.uniqueWords.toLocaleString()} note={`variety score ${fmt(totals.lexicalDiversity, 0)} / 100`} />
         <Tile label="Average sentence" value={`${fmt(totals.avgSentence)} words`} note={`${totals.sentences.toLocaleString()} sentences`} />
-        <Tile label="Reading ease" value={fmt(totals.readingEase, 0)} note={`${easeLabel(totals.readingEase)} · grade ${fmt(totals.grade)}`} />
+        <Tile label="Reading ease" value={fmt(totals.readingEase, 0)} note={`Flesch: ${easeLabel(totals.readingEase)} · grade ${fmt(totals.grade)}`} />
         <Tile label="Dialogue" value={`${fmt(totals.dialoguePct, 0)}%`} note="of words are inside quotes" />
         <Tile label="Paragraphs" value={totals.paragraphs.toLocaleString()} note={`${fmt(totals.avgParagraph, 0)} words on average`} />
+        {stats.chapters.length > 1 && (
+          <Tile
+            label="Average chapter"
+            value={`${fmt(totals.words / stats.chapters.length, 0)} words`}
+            note={`median ${fmt(quartiles(stats.chapters.map((chapter) => chapter.words))?.median ?? 0, 0)} · ${stats.chapters.length} chapters`}
+          />
+        )}
       </div>
 
       <Card title="Worth a look" subtitle="The patterns that stand out most in this text. Click Show to see every instance highlighted on the page." wide>
@@ -260,7 +281,34 @@ function Overview({ stats, project, onTab }: { stats: BookStats; project: Projec
           <TagBreakdown stats={stats} project={project} compact />
         </Card>
       </div>
+      <AboutNumbers />
     </>
+  );
+}
+
+/** Where every comparison on these pages comes from. */
+function AboutNumbers() {
+  return (
+    <Card title="About these numbers" subtitle="What is counted in your book, and what it is compared with." wide>
+      <dl className="sources">
+        <dt>Your counts</dt>
+        <dd>Words, sentences, dialogue, adverbs, passives and repeats are counted directly in your text. Passive voice and -ly adverbs are found by pattern, so treat them as likely, not certain.</dd>
+        <dt>Word rates in published fiction</dt>
+        <dd>
+          Every “× its rate in published fiction” figure, crutch-word comparison and unusual-word score compares you with{" "}
+          <a href={MODERN.url} target="_blank" rel="noreferrer">Google Books Ngram</a>, English Fiction corpus: {fmt(MODERN.wordTokens / 1e9, 0)} billion words from novels published {FICTION_YEARS} ({MODERN.license}). Google splits contractions (didn’t → did not), so its rates run about 2% low next to yours.
+        </dd>
+        <dt>Novel ranges</dt>
+        <dd>
+          Chapter lengths, sentence length, dialogue share and the adverb and passive ranges come from {NOVELS.books} public-domain novels from{" "}
+          <a href={NOVELS.url} target="_blank" rel="noreferrer">Project Gutenberg</a>, chosen by genre and measured with this same code. {NOVELS.caveat}
+        </dd>
+        <dt>Reading ease and grade</dt>
+        <dd>The Flesch Reading Ease and Flesch–Kincaid Grade formulas (Flesch, 1948; Kincaid et al., 1975), with the labels Flesch published. Syllables are counted by spelling rules, which are close for most words but not exact.</dd>
+        <dt>Outliers</dt>
+        <dd>A chapter is “short” or “long for this book” when it falls outside the usual box-plot fences: more than 1.5 times the middle-half spread below the lower quartile or above the upper quartile.</dd>
+      </dl>
+    </Card>
   );
 }
 
@@ -271,10 +319,10 @@ function buildCallouts(stats: BookStats): Callout[] {
       key: `crutch-${row.word}`,
       text: (
         <>
-          <strong>“{row.word}”</strong> shows up {row.count} times, about {fmt(row.ratio)}× the usual rate in fiction.
+          <strong>“{row.word}”</strong> shows up {row.count} times, about {fmt(row.ratio)}× its rate in published fiction.
         </>
       ),
-      detail: `${fmt(row.per1k, 2)} per 1,000 words against a typical ${fmt(row.norm, 2)}.`,
+      detail: `${fmt(row.per1k, 2)} per 1,000 words here; novels published ${FICTION_YEARS} average ${fmt(row.norm, 2)} (Google Books Ngram).`,
       terms: [row.word],
       tab: "words",
     });
@@ -285,10 +333,10 @@ function buildCallouts(stats: BookStats): Callout[] {
       key: `unusual-${unusual.word}`,
       text: (
         <>
-          You lean on <strong>“{unusual.word}”</strong>: {unusual.count} uses, far more than everyday English.
+          You lean on <strong>“{unusual.word}”</strong>: {unusual.count} uses, {unusual.listed ? "about" : "at least"} {fmt(unusual.lift, 0)}× its rate in published fiction.
         </>
       ),
-      detail: "Fine if it is a motif or a setting word. Worth a check if it is a habit.",
+      detail: `${fmt((unusual.count / Math.max(1, stats.totals.words)) * 1e6, 0)} per million words here, against ${unusual.listed ? "" : "under "}${fmt(unusual.fictionPerMillion, 1)} in ${FICTION_NAME}. Fine if it is a motif or a setting word; worth a check if it is a habit.`,
       terms: [unusual.word],
       tab: "words",
     });
@@ -306,19 +354,21 @@ function buildCallouts(stats: BookStats): Callout[] {
       tab: "rhythm",
     });
   }
-  if (stats.passive.per1k >= 6) {
+  const passiveSpread = novelSpread("passivePer1k");
+  if (passiveSpread && stats.passive.per1k > passiveSpread.p75 && stats.totals.words >= 1000) {
     list.push({
       key: "passive",
-      text: <>Possible passive voice about {fmt(stats.passive.per1k)} times per 1,000 words.</>,
-      detail: "Passive is sometimes right. When the doer matters, active usually reads stronger.",
+      text: <>Possible passive voice about {fmt(stats.passive.per1k)} times per 1,000 words, more than three in four sampled novels.</>,
+      detail: `${spreadSentence(passiveSpread, " per 1,000")} Passive is sometimes right; when the doer matters, active usually reads stronger.`,
       tab: "style",
     });
   }
-  if (stats.adverbs.per1k >= 12) {
+  const adverbSpread = novelSpread("adverbsPer1k");
+  if (adverbSpread && stats.adverbs.per1k > adverbSpread.p75 && stats.totals.words >= 1000) {
     list.push({
       key: "adverbs",
-      text: <>Adverbs ending in -ly appear {fmt(stats.adverbs.per1k)} times per 1,000 words.</>,
-      detail: "Around 5–8 is common in published fiction. A sharper verb often replaces verb + adverb.",
+      text: <>Adverbs ending in -ly appear {fmt(stats.adverbs.per1k)} times per 1,000 words, more than three in four sampled novels.</>,
+      detail: `${spreadSentence(adverbSpread, " per 1,000")} A sharper verb often replaces verb + adverb.`,
       terms: stats.adverbs.top.slice(0, 8).map((row) => row.word),
       label: "-ly adverbs",
       tab: "style",
@@ -338,11 +388,12 @@ function buildCallouts(stats: BookStats): Callout[] {
       tab: "style",
     });
   }
-  if (stats.rhythm.variety < 0.4 && stats.totals.sentences >= 30) {
+  const varietySpread = novelSpread("sentenceVariety");
+  if (varietySpread && stats.rhythm.variety < varietySpread.p10 && stats.totals.sentences >= 30) {
     list.push({
       key: "variety",
-      text: <>Sentence lengths are quite even (variety {fmt(stats.rhythm.variety, 2)}).</>,
-      detail: "Mixing short and long sentences gives prose its music. Livelier prose usually sits above 0.5.",
+      text: <>Sentence lengths are more even than in nine in ten sampled novels (variety {fmt(stats.rhythm.variety, 2)}).</>,
+      detail: `${spreadSentence(varietySpread, "", 2)} Variety is how much sentence lengths differ from their average; mixing short and long gives prose its music.`,
       tab: "rhythm",
     });
   }
@@ -387,14 +438,22 @@ function WordChoice({ stats, titles }: { stats: BookStats; titles: string[] }) {
         </Card>
         <Card
           title="Frequent unusual words"
-          subtitle="Words you use far more often than everyday English. Often motifs and setting; sometimes habits."
+          subtitle={`Words you use at least 4× as often as ${FICTION_NAME} does (Google Books Ngram). Often motifs and setting; sometimes habits. “≥” means the word is rarer than the 30,000 most common fiction words, so the true figure is higher.`}
         >
-          <WordTable rows={stats.distinctive} titles={titles} extra={(row) => `${fmt((row as WordRow & { lift: number }).lift, 0)}×`} extraLabel="vs. usual" />
+          <WordTable
+            rows={stats.distinctive}
+            titles={titles}
+            extra={(row) => {
+              const item = row as DistinctiveRow;
+              return `${item.listed ? "" : "≥ "}${fmt(item.lift, 0)}×`;
+            }}
+            extraLabel="vs. fiction"
+          />
         </Card>
       </div>
       <Card
         title="Crutch words"
-        subtitle="Words writers lean on without noticing, compared with a rough typical rate for published fiction. The dashed tick is typical; amber means well above it."
+        subtitle={`Words writers lean on without noticing, compared with how often ${FICTION_NAME} uses each one (Google Books Ngram). The dashed tick is that rate; amber marks 1.5× or more.`}
         wide
       >
         {stats.crutch.length === 0 ? (
@@ -407,7 +466,7 @@ function WordChoice({ stats, titles }: { stats: BookStats; titles: string[] }) {
                 <th>Kind</th>
                 <th className="num">Uses</th>
                 <th className="num">Per 1,000</th>
-                <th>Against typical</th>
+                <th>Against fiction</th>
                 {titles.length > 1 && <th>Across chapters</th>}
                 <th />
               </tr>
@@ -421,7 +480,7 @@ function WordChoice({ stats, titles }: { stats: BookStats; titles: string[] }) {
                   <td className="num">{fmt(row.per1k, 2)}</td>
                   <td>
                     <span className="meter-cell">
-                      <Meter value={row.per1k} typical={row.norm} label={`${fmt(row.per1k, 2)} per 1,000, typical ${row.norm}`} />
+                      <Meter value={row.per1k} typical={row.norm} label={`${fmt(row.per1k, 2)} per 1,000; published fiction ${row.norm}`} />
                       <span className={row.ratio >= 1.5 ? "ratio over" : "ratio"}>{fmt(row.ratio)}×</span>
                     </span>
                   </td>
@@ -487,7 +546,11 @@ function WordTable({
 function Style({ stats, titles }: { stats: BookStats; titles: string[] }) {
   return (
     <>
-      <Card title="Habits by kind" subtitle="Each line compares your rate per 1,000 words with a rough typical rate (dashed tick)." wide>
+      <Card
+        title="Habits by kind"
+        subtitle={`Your rate per 1,000 words for each kind of habit word. The dashed tick is the combined rate of the same words in ${FICTION_NAME}, from Google Books Ngram; amber marks 1.5× or more.`}
+        wide
+      >
         <div className="habit-list">
           {stats.crutchByCategory.map((item) => (
             <div key={item.category} className="habit">
@@ -496,7 +559,7 @@ function Style({ stats, titles }: { stats: BookStats; titles: string[] }) {
                 <span className="muted small">{item.tip}</span>
               </div>
               <span className="meter-cell">
-                <Meter value={item.per1k} typical={item.norm} label={`${item.label}: ${fmt(item.per1k, 1)} per 1,000, typical ${item.norm}`} />
+                <Meter value={item.per1k} typical={item.norm} label={`${item.label}: ${fmt(item.per1k, 1)} per 1,000; published fiction ${item.norm}`} />
                 <span className={item.per1k > item.norm * 1.5 ? "ratio over" : "ratio"}>{fmt(item.per1k, 1)}</span>
               </span>
               {item.words.length > 0 ? (
@@ -753,8 +816,133 @@ function TagBreakdown({ stats, project, compact }: { stats: BookStats; project: 
   );
 }
 
-function Structure({ stats, project, book }: { stats: BookStats; project: Project; book: boolean }) {
+type LengthFlag = { id: string; index: number; title: string; words: number; book?: "short" | "long"; genre?: "short" | "long" };
+
+/**
+ * Words per chapter against two yardsticks: this manuscript's own spread
+ * (box-plot fences) and, if picked, the chapter lengths of a genre in the
+ * Gutenberg sample.
+ */
+function ChapterLengths({ stats, project, tagHex }: { stats: BookStats; project: Project; tagHex: (id: string | null) => string }) {
   const actions = useStudioActions();
+  const words = stats.chapters.map((chapter) => chapter.words);
+  const own = quartiles(words);
+  const genreId = project.analysisGenre && genreSummary(project.analysisGenre) ? project.analysisGenre : "";
+  const genre = genreSummary(genreId)?.chapterWords ?? null;
+  const genreLabel = GENRES.find((item) => item.id === genreId)?.label ?? "";
+  // Box-plot fences only mean something with a handful of chapters.
+  const enough = stats.chapters.length >= 5;
+
+  const flags: LengthFlag[] = stats.chapters
+    .map((chapter, index) => {
+      const flag: LengthFlag = { id: chapter.id, index, title: chapter.title, words: chapter.words };
+      if (own && enough) {
+        if (chapter.words < own.low) flag.book = "short";
+        else if (chapter.words > own.high) flag.book = "long";
+      }
+      if (genre) {
+        if (chapter.words < genre.p10) flag.genre = "short";
+        else if (chapter.words > genre.p90) flag.genre = "long";
+      }
+      return flag;
+    })
+    .filter((flag) => flag.book || flag.genre);
+
+  const bands: ColumnBand[] = [];
+  if (own && enough) bands.push({ from: own.q1, to: own.q3, label: "Middle half of your chapters", tone: "book" });
+  if (genre) bands.push({ from: genre.p25, to: genre.p75, label: `Middle half of ${genreLabel.toLowerCase()} chapters`, tone: "genre" });
+
+  return (
+    <Card
+      title="Chapter lengths"
+      subtitle="Each column is a chapter, coloured by tag; click one to open it. Shaded bands show what is typical for this book and, if you pick one, for a genre."
+      wide
+      action={
+        <label className="field-inline small">
+          Compare with
+          <select
+            value={genreId}
+            onChange={(event) => {
+              const value = event.target.value || undefined;
+              actions.changeProject((current) => ({ ...current, analysisGenre: value }), { label: "changing the comparison genre" });
+            }}
+          >
+            <option value="">This book only</option>
+            {GENRES.map((item) => (
+              <option key={item.id} value={item.id}>
+                {item.label} novels
+              </option>
+            ))}
+          </select>
+        </label>
+      }
+    >
+      <Columns
+        caption="Words per chapter"
+        height={210}
+        bands={bands}
+        items={stats.chapters.map((chapter, index) => ({
+          key: chapter.id,
+          label: String(index + 1),
+          value: chapter.words,
+          color: tagHex(chapter.tagId),
+          detail: chapter.title,
+        }))}
+        onSelect={(item) => actions.selectChapter(item.key, { scroll: true })}
+      />
+      <div className="length-summary">
+        {own && (
+          <p>
+            <span className="legend-swatch book" aria-hidden="true" /> <strong>Your chapters</strong> average {fmt(own.mean, 0)} words (median {fmt(own.median, 0)}).
+            {enough ? ` The middle half run ${fmt(own.q1, 0)}–${fmt(own.q3, 0)} words.` : " Add a few more chapters to see which ones stand out."}
+          </p>
+        )}
+        {genre && (
+          <p>
+            <span className="legend-swatch genre" aria-hidden="true" /> <strong>{genreLabel} novels</strong> in the Gutenberg sample: median {fmt(genre.median, 0)} words, middle half {fmt(genre.p25, 0)}–{fmt(genre.p75, 0)} (
+            {genre.n.toLocaleString()} chapters from {genreSummary(genreId)?.booksWithChapters} books). Mostly older fiction, so treat it as a guide.
+          </p>
+        )}
+      </div>
+      {flags.length > 0 && (
+        <table className="data-table length-flags">
+          <thead>
+            <tr>
+              <th>Chapter</th>
+              <th className="num">Words</th>
+              <th>For this book</th>
+              {genre && <th>For {genreLabel.toLowerCase()}</th>}
+            </tr>
+          </thead>
+          <tbody>
+            {flags.map((flag) => (
+              <tr key={flag.id}>
+                <td>
+                  <button type="button" className="link-button" onClick={() => actions.selectChapter(flag.id, { scroll: true })}>
+                    {flag.index + 1}. {flag.title}
+                  </button>
+                </td>
+                <td className="num">{flag.words.toLocaleString()}</td>
+                <td>{flag.book ? <span className={`length-tag ${flag.book}`}>{flag.book === "short" ? "Short" : "Long"} for this book</span> : <span className="muted">Typical</span>}</td>
+                {genre && (
+                  <td>
+                    {flag.genre ? (
+                      <span className={`length-tag ${flag.genre}`}>{flag.genre === "short" ? "Shorter" : "Longer"} than 90% of {genreLabel.toLowerCase()} chapters</span>
+                    ) : (
+                      <span className="muted">Within range</span>
+                    )}
+                  </td>
+                )}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      )}
+    </Card>
+  );
+}
+
+function Structure({ stats, project, book }: { stats: BookStats; project: Project; book: boolean }) {
   const tagHex = (id: string | null) => project.colorTags.find((tag) => tag.id === id)?.hex ?? NO_TAG_COLOR;
   return (
     <>
@@ -763,20 +951,7 @@ function Structure({ stats, project, book }: { stats: BookStats; project: Projec
       </Card>
       {book && stats.chapters.length > 1 && (
         <>
-          <Card title="Words per chapter" subtitle="Coloured by tag. Click a column to open that chapter." wide>
-            <Columns
-              caption="Words per chapter"
-              height={200}
-              items={stats.chapters.map((chapter, index) => ({
-                key: chapter.id,
-                label: String(index + 1),
-                value: chapter.words,
-                color: tagHex(chapter.tagId),
-                detail: chapter.title,
-              }))}
-              onSelect={(item) => actions.selectChapter(item.key, { scroll: true })}
-            />
-          </Card>
+          <ChapterLengths stats={stats} project={project} tagHex={tagHex} />
           <PacingTable stats={stats} columns={["words", "avgSentence", "dialoguePct", "grade"]} title="Pacing by chapter" />
         </>
       )}
@@ -862,9 +1037,30 @@ function LineNotes({ scope }: { scope: string }) {
   const findings = studio.findings.filter((finding) => scope === "book" || finding.chapterId === scope);
   const visible = findings.filter((finding) => studio.groups[finding.group]);
   const countFor = (group: FindingGroup) => findings.filter((finding) => finding.group === group).length;
+  const focus = studio.noteFocus;
+  const [flashId, setFlashId] = useState<string | null>(null);
+
+  // Scroll to the note the writer came from, and flash it.
+  useEffect(() => {
+    if (!focus) return;
+    const timer = window.setTimeout(() => {
+      document.getElementById(`note-${focus.id}`)?.scrollIntoView({ block: "center", behavior: "smooth" });
+      setFlashId(focus.id);
+    }, 60);
+    const clear = window.setTimeout(() => setFlashId(null), 2400);
+    return () => {
+      window.clearTimeout(timer);
+      window.clearTimeout(clear);
+    };
+  }, [focus]);
+
   return (
     <div className="insights-body">
-      <Card title="Line notes from Blue Pencil" subtitle="Sentence-level suggestions. Click one to jump to it in the manuscript." wide>
+      <Card
+        title="Line notes from Blue Pencil"
+        subtitle="Sentence-level suggestions. Click one to jump to the exact spot; dismiss the ones you have dealt with or disagree with."
+        wide
+      >
         <div className="chip-row" role="group" aria-label="Note kinds">
           {GROUPS.map((group) => (
             <button
@@ -872,33 +1068,57 @@ function LineNotes({ scope }: { scope: string }) {
               type="button"
               className={studio.groups[group] ? "chip on" : "chip"}
               aria-pressed={studio.groups[group]}
+              title={studio.groups[group] ? `Hide ${GROUP_LABELS[group].toLowerCase()} notes` : `Show ${GROUP_LABELS[group].toLowerCase()} notes`}
               onClick={() => studio.toggleGroup(group)}
             >
+              <span className="note-dot" style={{ ["--note" as string]: GROUP_COLORS[group] }} aria-hidden="true" />
               {GROUP_LABELS[group]} <span className="count">{countFor(group)}</span>
             </button>
           ))}
+          {studio.dismissedCount > 0 && (
+            <button type="button" className="link-button restore" onClick={studio.restoreNotes}>
+              {studio.dismissedCount} dismissed · Bring back
+            </button>
+          )}
         </div>
         {studio.analysisError && <p className="banner">{studio.analysisError}</p>}
         {studio.analysisNote && <p className="muted small">{studio.analysisNote}</p>}
         {studio.analyzing && findings.length === 0 ? (
           <p className="muted">Reading the book…</p>
         ) : visible.length === 0 ? (
-          <p className="muted">No notes for the kinds that are switched on.</p>
+          <p className="muted">{findings.length === 0 ? "No notes left. Nice work." : "No notes for the kinds that are switched on."}</p>
         ) : (
           <ul className="finding-list">
             {visible.slice(0, 400).map((finding) => (
-              <li key={finding.id}>
-                <button
-                  type="button"
-                  className={finding.id === studio.selectedFindingId ? "finding active" : "finding"}
-                  onClick={() => studio.selectFinding(finding)}
-                >
-                  <span className={`pill ${finding.group}`}>{GROUP_LABELS[finding.group]}</span>
+              <li
+                key={finding.id}
+                id={`note-${finding.id}`}
+                className={[
+                  "finding-row",
+                  finding.id === studio.selectedFindingId ? "active" : "",
+                  finding.id === flashId ? "flash" : "",
+                ].join(" ")}
+                style={{ ["--note" as string]: GROUP_COLORS[finding.group] }}
+              >
+                <button type="button" className="finding" onClick={() => studio.selectFinding(finding)} title="Show this in the text">
+                  <span className="pill">
+                    <span className="note-dot" aria-hidden="true" /> {GROUP_LABELS[finding.group]}
+                  </span>
                   <strong>{finding.message}</strong>
                   {finding.excerpt && <q>{finding.excerpt}</q>}
+                  {explainNote(finding) && <span className="note-why">{explainNote(finding)}</span>}
                   <span className="muted small">
                     {finding.chapterTitle} · line {finding.line}
                   </span>
+                </button>
+                <button
+                  type="button"
+                  className="icon-button dismiss"
+                  aria-label={`Dismiss: ${finding.message}`}
+                  title="Dismiss this note"
+                  onClick={() => studio.dismissNote(finding)}
+                >
+                  <CloseIcon size={14} />
                 </button>
               </li>
             ))}

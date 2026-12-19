@@ -1,5 +1,12 @@
-// Word lists for the prose statistics. Rates are rough per-1,000-word norms for
-// contemporary fiction, meant as a yardstick rather than a rule.
+// Word lists for the prose statistics.
+//
+// Every "typical" rate here is measured, not estimated: word and phrase rates
+// come from Google Books Ngram's English Fiction corpus (books published
+// 2000–2019, CC BY 3.0), built by scripts/baselines/. See data/*.json for the
+// source details stored alongside the numbers.
+
+import crutchNorms from "./data/crutch-norms.json";
+import fictionWords from "./data/fiction-words.json";
 
 /** Function words left out of "most used words" unless the writer asks for them. */
 export const STOP_WORDS = new Set(
@@ -21,55 +28,30 @@ okay yes yeah s t d ll ve re m said says say got get gets go goes went gone come
     .filter(Boolean),
 );
 
+/** Rate per million words in published fiction, for the 30,000 most frequent words. */
+const FICTION_RATES = new Map<string, number>();
+fictionWords.words.split(" ").forEach((word, index) => FICTION_RATES.set(word, fictionWords.rates[index]));
+
+/** The rate of the least frequent listed word: anything unlisted is rarer than this. */
+export const FICTION_FLOOR = fictionWords.rates[fictionWords.rates.length - 1];
+
+/** Where these rates come from, for the "About these numbers" notes. */
+export const FICTION_SOURCE = {
+  name: fictionWords.source,
+  years: fictionWords.years as [number, number],
+  wordTokens: fictionWords.wordTokens,
+  url: fictionWords.url,
+  license: fictionWords.license,
+  listed: FICTION_RATES.size,
+};
+
 /**
- * Roughly the most common English words after the function words above, in
- * frequency order. A word's position gives its expected rate (Zipf), so a word
- * missing from this list that keeps turning up stands out as unusual.
+ * A word's rate per million words in published fiction. Words outside the
+ * list get the list's floor and `listed: false`, meaning "at most this often".
  */
-const COMMON_ORDER = `time people year way day man thing woman life child world school state family student group country problem
-hand part place case week company system program question work government number night point home water room mother area
-money story fact month lot right study book eye job word business issue side kind head house service friend father power
-hour game line end member law car city community name president team minute idea kid body information back parent face
-level office door health person art war history party result change morning reason research girl guy moment air teacher
-force education foot boy age policy process music market sense nation plan college interest death experience effect use
-class control care field development role effort rate heart drug show leader light voice wife police mind price report
-decision son view relationship town road arm difference value building action model season society tax director position
-player record paper space ground form event official matter center couple site project activity star table need court
-oil situation cost industry figure street image phone data picture practice piece land product doctor wall patient worker
-news test movie north love support technology step baby computer type attention film tree source organization hair window
-evidence population truth fire floor rest bed fear sound sister brother daughter husband stone river sea sky sun wind rain
-snow dark darkness shadow hands eyes feet arms fingers lips mouth skin blood bone breath silence smile tears dream memory
-letter church king queen lord god soul spirit horse dog cat bird bread wine glass cup chair kitchen garden field forest
-hill mountain island village castle ship boat bridge gate path stairs corner edge top bottom inside outside front middle
-look looked see saw seen know knew think thought take took want wanted give gave find found tell told ask asked seem
-seemed feel felt try tried leave left call called keep kept begin began help talk turn turned start started show heard
-hear play run ran move moved live lived believe hold held bring brought happen happened write wrote sit sat stand stood
-lose lost pay paid meet met include continue set learn lead understand watch watched follow followed stop stopped create
-speak spoke read allow add spend grow open opened walk walked win offer remember remembered consider appear appeared buy
-wait waited serve die died send sent expect build stay fall fell cut reach kill remain suggest raise pass sell require
-report decide pull pulled return explain hope develop carry break receive agree support hit produce eat cover catch draw
-choose wish drop push pushed close closed reach smiled nodded laughed whispered shook stared waited sighed reached
-good new first long great little own old big high different small large next early young important few public bad able
-late hard best better sure free true whole real full special easy clear recent certain personal open red difficult
-available likely short single medical current wrong private past foreign fine common poor natural significant similar
-hot dead central happy serious ready simple left physical general environmental financial blue democratic dark various
-entire close legal religious cold final main green nice huge popular traditional cultural white black brown grey gray
-quiet soft warm bright deep heavy thin thick empty strange wild slow quick sharp sweet sick tired afraid alive alone
-again away later today tonight yesterday tomorrow soon maybe probably finally suddenly slowly quickly almost already
-two three four five six seven eight nine ten hundred thousand second third`
-  .split(/\s+/)
-  .filter(Boolean);
-
-export const COMMON_RANK = new Map<string, number>();
-COMMON_ORDER.forEach((word, index) => {
-  if (!COMMON_RANK.has(word)) COMMON_RANK.set(word, index + 150);
-});
-
-/** Expected share of all words for a given word, from its Zipf rank. */
-export function expectedShare(word: string): number {
-  const rank = COMMON_RANK.get(word);
-  // Words outside the list are treated as rank ~4000: rare enough that heavy use is notable.
-  return 0.08 / (rank ?? 4000);
+export function fictionRate(word: string): { perMillion: number; listed: boolean } {
+  const rate = FICTION_RATES.get(word);
+  return rate === undefined ? { perMillion: FICTION_FLOOR, listed: false } : { perMillion: rate, listed: true };
 }
 
 export type CrutchCategory = "softener" | "intensifier" | "filter" | "gesture" | "sudden" | "hedge" | "starter";
@@ -105,75 +87,85 @@ export const CRUTCH_LABELS: Record<CrutchCategory, { label: string; tip: string 
   },
 };
 
-/** word (or short phrase) -> category and typical rate per 1,000 words of fiction. */
-export const CRUTCH_WORDS: Record<string, { category: CrutchCategory; norm: number }> = {
-  just: { category: "softener", norm: 1.6 },
-  really: { category: "softener", norm: 0.6 },
-  quite: { category: "softener", norm: 0.3 },
-  rather: { category: "softener", norm: 0.3 },
-  actually: { category: "softener", norm: 0.3 },
-  simply: { category: "softener", norm: 0.15 },
-  basically: { category: "softener", norm: 0.03 },
-  "kind of": { category: "softener", norm: 0.15 },
-  "sort of": { category: "softener", norm: 0.12 },
-  "a bit": { category: "softener", norm: 0.2 },
-  "a little": { category: "softener", norm: 0.35 },
-  very: { category: "intensifier", norm: 0.9 },
-  so: { category: "intensifier", norm: 2.0 },
-  extremely: { category: "intensifier", norm: 0.04 },
-  totally: { category: "intensifier", norm: 0.05 },
-  completely: { category: "intensifier", norm: 0.12 },
-  absolutely: { category: "intensifier", norm: 0.08 },
-  utterly: { category: "intensifier", norm: 0.04 },
-  incredibly: { category: "intensifier", norm: 0.04 },
-  literally: { category: "intensifier", norm: 0.03 },
-  saw: { category: "filter", norm: 0.6 },
-  heard: { category: "filter", norm: 0.4 },
-  felt: { category: "filter", norm: 0.8 },
-  noticed: { category: "filter", norm: 0.1 },
-  realized: { category: "filter", norm: 0.15 },
-  realised: { category: "filter", norm: 0.05 },
-  watched: { category: "filter", norm: 0.25 },
-  wondered: { category: "filter", norm: 0.15 },
-  knew: { category: "filter", norm: 0.6 },
-  decided: { category: "filter", norm: 0.15 },
-  "could see": { category: "filter", norm: 0.12 },
-  "could hear": { category: "filter", norm: 0.06 },
-  "could feel": { category: "filter", norm: 0.06 },
-  nodded: { category: "gesture", norm: 0.15 },
-  shrugged: { category: "gesture", norm: 0.07 },
-  sighed: { category: "gesture", norm: 0.07 },
-  smiled: { category: "gesture", norm: 0.25 },
-  grinned: { category: "gesture", norm: 0.07 },
-  frowned: { category: "gesture", norm: 0.06 },
-  glanced: { category: "gesture", norm: 0.12 },
-  stared: { category: "gesture", norm: 0.15 },
-  gazed: { category: "gesture", norm: 0.05 },
-  blinked: { category: "gesture", norm: 0.05 },
-  swallowed: { category: "gesture", norm: 0.06 },
-  winced: { category: "gesture", norm: 0.03 },
-  smirked: { category: "gesture", norm: 0.02 },
-  "rolled her eyes": { category: "gesture", norm: 0.01 },
-  "rolled his eyes": { category: "gesture", norm: 0.01 },
-  suddenly: { category: "sudden", norm: 0.15 },
-  immediately: { category: "sudden", norm: 0.08 },
-  abruptly: { category: "sudden", norm: 0.03 },
-  instantly: { category: "sudden", norm: 0.04 },
-  "all of a sudden": { category: "sudden", norm: 0.01 },
-  seemed: { category: "hedge", norm: 0.5 },
-  somehow: { category: "hedge", norm: 0.1 },
-  almost: { category: "hedge", norm: 0.3 },
-  nearly: { category: "hedge", norm: 0.15 },
-  slightly: { category: "hedge", norm: 0.1 },
-  somewhat: { category: "hedge", norm: 0.04 },
-  maybe: { category: "hedge", norm: 0.3 },
-  perhaps: { category: "hedge", norm: 0.2 },
-  probably: { category: "hedge", norm: 0.2 },
-  "began to": { category: "starter", norm: 0.15 },
-  "started to": { category: "starter", norm: 0.08 },
-  "managed to": { category: "starter", norm: 0.05 },
-  "tried to": { category: "starter", norm: 0.2 },
+/** word (or short phrase) -> category. */
+const CRUTCH_CATEGORIES: Record<string, CrutchCategory> = {
+  just: "softener",
+  really: "softener",
+  quite: "softener",
+  rather: "softener",
+  actually: "softener",
+  simply: "softener",
+  basically: "softener",
+  "kind of": "softener",
+  "sort of": "softener",
+  "a bit": "softener",
+  "a little": "softener",
+  very: "intensifier",
+  so: "intensifier",
+  extremely: "intensifier",
+  totally: "intensifier",
+  completely: "intensifier",
+  absolutely: "intensifier",
+  utterly: "intensifier",
+  incredibly: "intensifier",
+  literally: "intensifier",
+  saw: "filter",
+  heard: "filter",
+  felt: "filter",
+  noticed: "filter",
+  realized: "filter",
+  realised: "filter",
+  watched: "filter",
+  wondered: "filter",
+  knew: "filter",
+  decided: "filter",
+  "could see": "filter",
+  "could hear": "filter",
+  "could feel": "filter",
+  nodded: "gesture",
+  shrugged: "gesture",
+  sighed: "gesture",
+  smiled: "gesture",
+  grinned: "gesture",
+  frowned: "gesture",
+  glanced: "gesture",
+  stared: "gesture",
+  gazed: "gesture",
+  blinked: "gesture",
+  swallowed: "gesture",
+  winced: "gesture",
+  smirked: "gesture",
+  "rolled her eyes": "gesture",
+  "rolled his eyes": "gesture",
+  suddenly: "sudden",
+  immediately: "sudden",
+  abruptly: "sudden",
+  instantly: "sudden",
+  "all of a sudden": "sudden",
+  seemed: "hedge",
+  somehow: "hedge",
+  almost: "hedge",
+  nearly: "hedge",
+  slightly: "hedge",
+  somewhat: "hedge",
+  maybe: "hedge",
+  perhaps: "hedge",
+  probably: "hedge",
+  "began to": "starter",
+  "started to": "starter",
+  "managed to": "starter",
+  "tried to": "starter",
 };
+
+const CRUTCH_RATES: Record<string, number> = crutchNorms.rates;
+
+/**
+ * word (or short phrase) -> category and its measured rate per 1,000 words in
+ * published fiction (Google Books Ngram, English Fiction, 2000–2019).
+ */
+export const CRUTCH_WORDS: Record<string, { category: CrutchCategory; norm: number }> = Object.fromEntries(
+  Object.entries(CRUTCH_CATEGORIES).map(([word, category]) => [word, { category, norm: CRUTCH_RATES[word] ?? 0 }]),
+);
 
 /** -ly words that are not manner adverbs. */
 export const LY_EXCEPTIONS = new Set(

@@ -90,5 +90,8 @@ export function highlightNeedle(finding: Finding): string {
   }
   const quoted = /[“"]([^”"]{2,40})[”"]/.exec(excerpt);
   if (quoted) return quoted[1];
+  // Echo-style notes name the word in the message: echo: "river" repeated within 5 words.
+  const named = /[“"]([^”"]{2,40})[”"]/.exec(message);
+  if (named && excerpt.toLowerCase().includes(named[1].toLowerCase())) return named[1];
   return excerpt.length <= 48 ? excerpt : "";
 }

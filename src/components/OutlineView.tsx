@@ -22,6 +22,7 @@ import {
 import { cachedWordCount } from "../model/wordcache";
 import { inkForPaper } from "../model/types";
 import { useStudio } from "../state/studio";
+import { ColorField } from "./fields";
 
 type DragItem = { kind: "chapter" | "section"; id: string };
 type DropSpot = { kind: "chapter"; actId: string; index: number } | { kind: "act"; index: number };
@@ -89,19 +90,11 @@ export function OutlineView() {
                   }
                 }}
               />
-              <input
-                aria-label={`${tag.name || "Tag"} color`}
-                type="color"
-                value={/^#[0-9a-fA-F]{6}$/.test(tag.hex) ? tag.hex : "#888888"}
-                onChange={(event) =>
-                  studio.changeProject((current) => updateColorTag(current, tag.id, { hex: event.target.value }), { label: "tag colour", coalesce: `taghex:${tag.id}` })
-                }
-              />
-              <input
-                aria-label={`${tag.name || "Tag"} hex`}
+              <ColorField
+                label={`${tag.name || "Tag"} colour`}
                 value={tag.hex}
-                onChange={(event) =>
-                  studio.changeProject((current) => updateColorTag(current, tag.id, { hex: event.target.value }), { label: "tag colour", coalesce: `taghex:${tag.id}` })
+                onChange={(hex) =>
+                  studio.changeProject((current) => updateColorTag(current, tag.id, { hex }), { label: "tag colour", coalesce: `taghex:${tag.id}` })
                 }
               />
               <button type="button" onClick={() => studio.changeProject((current) => removeColorTag(current, tag.id))}>
@@ -156,11 +149,12 @@ export function OutlineView() {
               }}
               onDragEnd={finishDrag}
             />
-            <input
+            <TitleInput
               className="act-title"
               aria-label="Act name"
               value={act.title}
-              onChange={(event) => studio.changeProject((current) => renameAct(current, act.id, event.target.value), { label: "act rename", coalesce: `act:${act.id}` })}
+              placeholder="Act name"
+              onCommit={(title) => studio.changeProject((current) => renameAct(current, act.id, title), { label: "act rename", coalesce: `act:${act.id}` })}
             />
             <button
               type="button"
@@ -242,11 +236,12 @@ export function OutlineView() {
                   <span className="tag-splash" style={{ background: tag?.hex ?? "transparent", color: tag ? inkForPaper(tag.hex) : "var(--muted)" }}>
                     {tag?.name ?? "No tag"}
                   </span>
-                  <input
+                  <TitleInput
                     aria-label="Chapter title"
                     value={chapter.title}
-                    onChange={(event) =>
-                      studio.changeProject((current) => renameChapter(current, id, event.target.value), { label: "chapter rename", coalesce: `rename:${id}` })
+                    placeholder="Chapter title"
+                    onCommit={(title) =>
+                      studio.changeProject((current) => renameChapter(current, id, title), { label: "chapter rename", coalesce: `rename:${id}` })
                     }
                   />
                   <select
@@ -360,5 +355,48 @@ function DragHandle({
     >
       ⋮⋮
     </span>
+  );
+}
+
+/**
+ * A name box that keeps exactly what is typed (spaces, an empty box) while it
+ * has focus. Each non-empty change is saved straight away; leaving the box
+ * shows the saved name again, so clearing it and walking away keeps the old one.
+ */
+function TitleInput({
+  value,
+  onCommit,
+  className,
+  placeholder,
+  "aria-label": ariaLabel,
+}: {
+  value: string;
+  onCommit: (title: string) => void;
+  className?: string;
+  placeholder?: string;
+  "aria-label": string;
+}) {
+  const [draft, setDraft] = useState<string | null>(null);
+  return (
+    <input
+      className={className}
+      aria-label={ariaLabel}
+      placeholder={placeholder}
+      value={draft ?? value}
+      onFocus={() => setDraft(value)}
+      onChange={(event) => {
+        const next = event.target.value;
+        setDraft(next);
+        if (next.trim() && next.trim() !== value) onCommit(next.trim());
+      }}
+      onBlur={() => setDraft(null)}
+      onKeyDown={(event) => {
+        if (event.key === "Enter") event.currentTarget.blur();
+        if (event.key === "Escape") {
+          setDraft(null);
+          event.currentTarget.blur();
+        }
+      }}
+    />
   );
 }

@@ -1,3 +1,4 @@
+import type { PageStyle } from "./pageStyle";
 export const PROJECT_FILE = "project.json";
 export const CHAPTERS_DIR = "chapters";
 export const ASSETS_DIR = "assets";
@@ -8,10 +9,13 @@ export type PaperPreset = "white" | "cream" | "sepia" | "custom";
 export type Accent = "amber" | "blue" | "green" | "rose";
 
 export type ThemeSettings = {
+  /** Older books kept the desk look here; it now lives in the app (see state/appearance). */
   chrome: ChromeTheme;
   accent: Accent;
   paper: PaperPreset;
   paperHex: string;
+  /** Typeface, spacing, paragraphs and drop caps for this book. */
+  page?: Partial<PageStyle>;
 };
 
 export type Beat = {
@@ -83,6 +87,10 @@ export type Project = {
   colorTags: ColorTag[];
   boards: Board[];
   theme: ThemeSettings;
+  /** Line notes the writer dismissed, by noteKey(). */
+  dismissedNotes?: string[];
+  /** Genre the chapter-length chart compares with (an id from the Gutenberg baselines). */
+  analysisGenre?: string;
   defaultBoardIds?: {
     brainstorm?: string;
     mood?: string;

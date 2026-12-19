@@ -403,6 +403,8 @@ export function parseProject(raw: string): Project {
         }))
       : [],
     theme: data.theme ?? defaultTheme(),
+    dismissedNotes: Array.isArray(data.dismissedNotes) ? data.dismissedNotes.filter((key) => typeof key === "string") : [],
+    analysisGenre: typeof data.analysisGenre === "string" ? data.analysisGenre : undefined,
     defaultBoardIds: data.defaultBoardIds ?? {},
     chapters: data.chapters.map((chapter) => ({
       ...chapter,

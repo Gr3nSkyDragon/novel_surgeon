@@ -1,20 +1,58 @@
 import { Extension } from "@tiptap/core";
-import { Plugin, PluginKey } from "@tiptap/pm/state";
+import { Plugin, PluginKey, TextSelection } from "@tiptap/pm/state";
+import type { Node as PmNode } from "@tiptap/pm/model";
 import { Decoration, DecorationSet } from "@tiptap/pm/view";
 import type { Editor } from "@tiptap/react";
 import { EditorContent, useEditor, useEditorState } from "@tiptap/react";
 import StarterKit from "@tiptap/starter-kit";
 import { memo, useEffect, useMemo, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { highlightNeedle } from "../analysis/normalize";
-import type { Finding } from "../analysis/types";
-import { docToProse, parseProse, proseToDoc, serializeInlines, type EditorDoc } from "../model/markdown";
+import { GROUP_COLORS, GROUP_LABELS, explainNote, type Finding } from "../analysis/types";
+import { docToProse, lineBlocks, parseProse, proseToDoc, serializeInlines, type EditorDoc } from "../model/markdown";
+import { initialOf } from "../model/pageStyle";
 import { manuscriptOrder } from "../model/project";
 import type { ColorTag } from "../model/types";
 import { cachedWordCount } from "../model/wordcache";
-import { termPattern, useStudio, useStudioActions, type Spotlight } from "../state/studio";
-import { CloseIcon, MoreIcon, PlusIcon } from "./Icons";
+import { listenCaret, requestCaret, type CaretRequest } from "../state/caret";
+import { spotlightPattern, useStudio, useStudioActions, type Spotlight } from "../state/studio";
+import { ChevronDownIcon, CloseIcon, MoreIcon, PlusIcon, SearchIcon } from "./Icons";
 
-type HighlightMeta = { excerpts: string[]; pattern: string | null };
+/** A line note pinned to a spot in the chapter: its block, and roughly how far into it. */
+type NoteSpot = { id: string; color: string; block: number; at: number; needle: string; excerpt: string };
+/** One search or spotlight hit: a block of a chapter and a span of its plain text. */
+export type BookMatch = { chapterId: string; block: number; at: number; length: number };
+
+type HighlightMeta = {
+  notes: NoteSpot[];
+  pattern: { source: string; flags: string } | null;
+  focusId: string | null;
+  /** The hit the find bar is on, drawn stronger than the rest. */
+  current: { block: number; at: number; length: number } | null;
+};
+
+const MAX_MATCHES = 5000;
+
+/** Every hit of a pattern in the book, in reading order, measured on the same plain text the editor holds. */
+function bookMatches(order: string[], texts: Record<string, string>, pattern: RegExp | null): BookMatch[] {
+  if (!pattern) return [];
+  const matches: BookMatch[] = [];
+  for (const chapterId of order) {
+    const blocks = parseProse(texts[chapterId] ?? "");
+    for (let block = 0; block < blocks.length; block += 1) {
+      const item = blocks[block];
+      if (item.type === "scene") continue;
+      const text = item.inlines.map((inline) => inline.text).join("");
+      pattern.lastIndex = 0;
+      for (const match of text.matchAll(pattern)) {
+        if (!match[0]) continue;
+        matches.push({ chapterId, block, at: match.index ?? 0, length: match[0].length });
+        if (matches.length >= MAX_MATCHES) return matches;
+      }
+    }
+  }
+  return matches;
+}
 
 const highlightKey = new PluginKey<DecorationSet>("highlights");
 
@@ -22,6 +60,18 @@ const highlights = Extension.create({
   name: "highlights",
   addProseMirrorPlugins() {
     return [
+      // Tag the opening paragraph with its first letter, so drop-cap spacing can
+      // be tuned per letter shape (see OPEN_INITIALS).
+      new Plugin({
+        props: {
+          decorations(state) {
+            const first = state.doc.firstChild;
+            if (!first || first.type.name !== "paragraph") return null;
+            const letter = initialOf(first.textContent);
+            return letter ? DecorationSet.create(state.doc, [Decoration.node(0, first.nodeSize, { "data-initial": letter })]) : null;
+          },
+        },
+      }),
       new Plugin({
         key: highlightKey,
         state: {
@@ -52,10 +102,23 @@ export function ManuscriptView() {
   );
   const chapterById = useMemo(() => new Map(project?.chapters.map((chapter) => [chapter.id, chapter]) ?? []), [project]);
   const tagById = useMemo(() => new Map(project?.colorTags.map((tag) => [tag.id, tag]) ?? []), [project]);
+  const pattern = useMemo(() => spotlightPattern(studio.spotlight), [studio.spotlight]);
+  const matches = useMemo(() => bookMatches(order, studio.texts, pattern), [order, studio.texts, pattern]);
+  const [current, setCurrent] = useState<BookMatch | null>(null);
   if (!project) return null;
   return (
     <div className="page-scroll">
-      {studio.spotlight && <SpotlightBar spotlight={studio.spotlight} order={order} texts={studio.texts} activeId={studio.activeChapterId} />}
+      {studio.spotlight && (
+        <FindBar
+          spotlight={studio.spotlight}
+          matches={matches}
+          order={order}
+          chapterTitle={(id) => chapterById.get(id)?.title ?? ""}
+          activeId={studio.activeChapterId}
+          current={current}
+          onCurrent={setCurrent}
+        />
+      )}
       <article className="paper">
         {order.map((id, index) => {
           const chapter = chapterById.get(id);
@@ -71,6 +134,7 @@ export function ManuscriptView() {
               active={studio.activeChapterId === id}
               findings={studio.activeChapterId === id ? activeFindings : EMPTY}
               spotlight={studio.activeChapterId === id ? studio.spotlight : null}
+              current={studio.spotlight && current?.chapterId === id ? current : null}
             />
           );
         })}
@@ -107,6 +171,7 @@ const ChapterBlock = memo(function ChapterBlock({
   active,
   findings,
   spotlight,
+  current,
 }: {
   id: string;
   index: number;
@@ -116,6 +181,7 @@ const ChapterBlock = memo(function ChapterBlock({
   active: boolean;
   findings: Finding[];
   spotlight: Spotlight;
+  current: BookMatch | null;
 }) {
   const actions = useStudioActions();
   const [editingTitle, setEditingTitle] = useState(false);
@@ -186,14 +252,30 @@ const ChapterBlock = memo(function ChapterBlock({
       {active ? (
         <ChapterEditor
           key={id}
+          chapterId={id}
           prose={prose}
           findings={findings}
           spotlight={spotlight}
+          current={current}
           onChange={(next) => actions.updateText(id, next)}
           onFocus={() => actions.selectChapter(id)}
         />
       ) : (
-        <button type="button" className="prose-button" onClick={() => actions.selectChapter(id)} aria-label={`Edit ${title}`}>
+        <button
+          type="button"
+          className="prose-button"
+          aria-label={`Edit ${title}`}
+          onClick={(event) => {
+            // Keyboard "clicks" have no position: start at the top. A real click
+            // puts the cursor right where it landed.
+            const top = event.currentTarget.getBoundingClientRect().top;
+            requestCaret(
+              id,
+              event.detail === 0 ? { kind: "start" } : { kind: "point", x: event.clientX, y: event.clientY, previewTop: top },
+            );
+            actions.selectChapter(id);
+          }}
+        >
           <ProsePreview prose={prose} />
         </button>
       )}
@@ -202,18 +284,23 @@ const ChapterBlock = memo(function ChapterBlock({
 });
 
 function ChapterEditor({
+  chapterId,
   prose,
   findings,
   spotlight,
+  current,
   onChange,
   onFocus,
 }: {
+  chapterId: string;
   prose: string;
   findings: Finding[];
   spotlight: Spotlight;
+  current: BookMatch | null;
   onChange: (prose: string) => void;
   onFocus: () => void;
 }) {
+  const actions = useStudioActions();
   // Serializing the document on every keystroke is the expensive part of typing,
   // so it waits for a short pause and is flushed on blur or when the editor closes.
   const pending = useRef<number | null>(null);
@@ -240,7 +327,8 @@ function ChapterEditor({
       highlights,
     ],
     content: proseToDoc(prose),
-    autofocus: "end",
+    // The cursor is placed on purpose (see the caret requests below), never at the end by default.
+    autofocus: false,
     editorProps: { attributes: { class: "writing-surface", spellcheck: "true", "aria-label": "Chapter text" } },
     onFocus,
     onBlur: flush,
@@ -252,20 +340,160 @@ function ChapterEditor({
   editorRef.current = editor;
   useEffect(() => () => flush(), []);
 
-  const pattern = useMemo(() => (spotlight ? termPattern(spotlight.terms)?.source ?? null : null), [spotlight]);
+  // Line notes are pinned by the line and column Blue Pencil reported, not by
+  // searching the whole chapter for their words (which lands on the wrong copy).
+  const spots = useMemo(() => spotsFor(prose, findings), [prose, findings]);
+  const spotsRef = useRef(spots);
+  spotsRef.current = spots;
+  const focusId = useRef<string | null>(null);
+  const regex = useMemo(() => spotlightPattern(spotlight), [spotlight]);
+  const pattern = regex ? `${regex.flags}/${regex.source}` : null;
+  const patternRef = useRef(regex);
+  patternRef.current = regex;
+  const currentRef = useRef(current);
+  currentRef.current = current;
+
+  const paint = (instance: Editor) => {
+    if (instance.isDestroyed) return;
+    const live = patternRef.current;
+    const hit = currentRef.current;
+    instance.view.dispatch(
+      instance.state.tr.setMeta(highlightKey, {
+        notes: spotsRef.current,
+        pattern: live ? { source: live.source, flags: live.flags } : null,
+        focusId: focusId.current,
+        current: hit ? { block: hit.block, at: hit.at, length: hit.length } : null,
+      } satisfies HighlightMeta),
+    );
+  };
+
   useEffect(() => {
     if (!editor) return;
-    const excerpts = findings.map((finding) => highlightNeedle(finding)).filter((excerpt) => excerpt.length > 1);
-    editor.view.dispatch(editor.state.tr.setMeta(highlightKey, { excerpts, pattern } satisfies HighlightMeta));
-    if (pattern) {
-      requestAnimationFrame(() => editor.view.dom.querySelector(".spotlight-mark")?.scrollIntoView({ block: "center", behavior: "smooth" }));
-    }
-  }, [editor, findings, pattern]);
+    paint(editor);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [editor, spots, pattern]);
+
+  // The find bar moved to a hit in this chapter: draw it and bring it into view.
+  useEffect(() => {
+    if (!editor || !current) return;
+    paint(editor);
+    requestAnimationFrame(() => {
+      const element = editor.isDestroyed ? null : (editor.view.dom.querySelector(".spotlight-current") as HTMLElement | null);
+      if (element) settleInto(element, "center");
+    });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [editor, current]);
+
+  // Put the cursor where the writer asked to go.
+  useEffect(() => {
+    if (!editor) return;
+    let flashTimer = 0;
+    const stop = listenCaret(chapterId, (request: CaretRequest) => {
+      requestAnimationFrame(() => {
+        if (editor.isDestroyed) return;
+        flashTimer = applyCaret(editor, request, spotsRef.current, (id) => {
+          focusId.current = id;
+          paint(editor);
+        });
+      });
+    });
+    return () => {
+      stop();
+      window.clearTimeout(flashTimer);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [editor, chapterId]);
+
+  // Hovering a highlight explains it.
+  const [tip, setTip] = useState<{ finding: Finding; rect: DOMRect } | null>(null);
+  const hideTimer = useRef(0);
+  const keepTip = () => window.clearTimeout(hideTimer.current);
+  const dropTip = () => {
+    window.clearTimeout(hideTimer.current);
+    hideTimer.current = window.setTimeout(() => setTip(null), 220);
+  };
+  useEffect(() => () => window.clearTimeout(hideTimer.current), []);
+
   if (!editor) return null;
   return (
-    <div className="editor-wrap">
+    <div
+      className="editor-wrap"
+      onMouseOver={(event) => {
+        const mark = (event.target as HTMLElement).closest<HTMLElement>(".finding-mark[data-note]");
+        if (!mark) return;
+        const finding = findings.find((item) => item.id === mark.dataset.note);
+        if (!finding) return;
+        keepTip();
+        if (tip?.finding.id !== finding.id) setTip({ finding, rect: mark.getBoundingClientRect() });
+      }}
+      onMouseOut={(event) => {
+        if ((event.target as HTMLElement).closest(".finding-mark[data-note]")) dropTip();
+      }}
+    >
       <EditorToolbar editor={editor} />
       <EditorContent editor={editor} />
+      {tip &&
+        createPortal(
+          <NoteCard
+            finding={tip.finding}
+            rect={tip.rect}
+            onEnter={keepTip}
+            onLeave={dropTip}
+            onShow={() => {
+              setTip(null);
+              actions.showNote(tip.finding);
+            }}
+            onDismiss={() => {
+              setTip(null);
+              actions.dismissNote(tip.finding);
+            }}
+          />,
+          document.body,
+        )}
+    </div>
+  );
+}
+
+function NoteCard({
+  finding,
+  rect,
+  onEnter,
+  onLeave,
+  onShow,
+  onDismiss,
+}: {
+  finding: Finding;
+  rect: DOMRect;
+  onEnter: () => void;
+  onLeave: () => void;
+  onShow: () => void;
+  onDismiss: () => void;
+}) {
+  const below = rect.bottom + 180 < window.innerHeight;
+  const left = Math.min(Math.max(12, rect.left), window.innerWidth - 332);
+  return (
+    <div
+      className="note-card"
+      role="dialog"
+      aria-label="Line note"
+      style={{ left, ...(below ? { top: rect.bottom + 6 } : { bottom: window.innerHeight - rect.top + 6 }), ["--note" as string]: GROUP_COLORS[finding.group] }}
+      onMouseEnter={onEnter}
+      onMouseLeave={onLeave}
+    >
+      <span className="note-kind">
+        <span className="note-dot" aria-hidden="true" /> {GROUP_LABELS[finding.group]}
+        {finding.label && finding.label.toLowerCase() !== finding.group && <span className="muted"> · {finding.label}</span>}
+      </span>
+      <strong>{finding.message}</strong>
+      {explainNote(finding) && <span className="note-why">{explainNote(finding)}</span>}
+      <span className="row">
+        <button type="button" className="ghost small" onClick={onShow}>
+          See it in Line notes
+        </button>
+        <button type="button" className="ghost small" onClick={onDismiss}>
+          Dismiss
+        </button>
+      </span>
     </div>
   );
 }
@@ -317,103 +545,333 @@ const ProsePreview = memo(function ProsePreview({ prose }: { prose: string }) {
       {blocks.map((block, index) => {
         if (block.type === "scene") return <p key={index} className="scene">⁂</p>;
         if (block.type === "quote") return <blockquote key={index}>{serializeInlines(block.inlines)}</blockquote>;
-        return <p key={index}>{serializeInlines(block.inlines)}</p>;
+        const text = serializeInlines(block.inlines);
+        return (
+          <p key={index} data-initial={index === 0 ? initialOf(text) : undefined}>
+            {text}
+          </p>
+        );
       })}
     </div>
   );
 });
 
-function SpotlightBar({
+function FindBar({
   spotlight,
+  matches,
   order,
-  texts,
+  chapterTitle,
   activeId,
+  current,
+  onCurrent,
 }: {
   spotlight: NonNullable<Spotlight>;
+  matches: BookMatch[];
   order: string[];
-  texts: Record<string, string>;
+  chapterTitle: (id: string) => string;
   activeId: string | null;
+  current: BookMatch | null;
+  onCurrent: (match: BookMatch | null) => void;
 }) {
   const actions = useStudioActions();
-  const counts = useMemo(() => {
-    const pattern = termPattern(spotlight.terms);
-    return order.map((id) => (pattern ? (texts[id] ?? "").match(pattern)?.length ?? 0 : 0));
-  }, [spotlight, order, texts]);
-  const total = counts.reduce((sum, count) => sum + count, 0);
-  const here = activeId ? counts[order.indexOf(activeId)] ?? 0 : 0;
-  const nextIndex = (() => {
-    const start = activeId ? order.indexOf(activeId) : -1;
-    for (let step = 1; step <= order.length; step += 1) {
-      const index = (start + step) % order.length;
-      if (counts[index] > 0) return index;
+  const inputRef = useRef<HTMLInputElement>(null);
+  const matchesRef = useRef(matches);
+  matchesRef.current = matches;
+  const activeRef = useRef(activeId);
+  activeRef.current = activeId;
+  const isFind = spotlight.origin === "find";
+  const index = current ? matches.findIndex((match) => match.chapterId === current.chapterId && match.block === current.block && match.at === current.at) : -1;
+
+  const goTo = (match: BookMatch | undefined) => {
+    if (!match) {
+      onCurrent(null);
+      return;
     }
-    return -1;
-  })();
+    if (match.chapterId !== activeRef.current) actions.selectChapter(match.chapterId);
+    onCurrent(match);
+  };
+
+  const step = (direction: 1 | -1) => {
+    const list = matchesRef.current;
+    if (list.length === 0) return;
+    const from = index >= 0 ? index : direction === 1 ? -1 : 0;
+    goTo(list[(from + direction + list.length) % list.length]);
+  };
+
+  // A new search, or "Show" from Insights: jump to the first hit at or after
+  // the starting chapter (the chosen one, or the chapter being written).
+  const patternKey = `${spotlight.origin}|${spotlight.query}|${spotlight.terms.join("\u0001")}|${spotlight.caseSensitive}|${spotlight.wholeWord}|${spotlight.serial}`;
+  useEffect(() => {
+    const list = matchesRef.current;
+    const startId = spotlight.startChapterId ?? activeRef.current;
+    const startIndex = startId ? order.indexOf(startId) : 0;
+    const first = list.find((match) => order.indexOf(match.chapterId) >= startIndex) ?? list[0];
+    goTo(first);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [patternKey]);
+
+  // Opening the bar (Ctrl+F again included) puts the typing cursor in the box.
+  useEffect(() => {
+    if (!isFind) return;
+    inputRef.current?.focus();
+    inputRef.current?.select();
+  }, [spotlight.serial, isFind]);
+
+  const close = (keepPlace: boolean) => {
+    actions.setSpotlight(null);
+    onCurrent(null);
+    if (keepPlace && current) requestCaret(current.chapterId, { kind: "match", block: current.block, at: current.at, length: current.length });
+  };
+
+  const where = current ? chapterTitle(current.chapterId) : "";
+  const status =
+    matches.length === 0
+      ? isFind && !spotlight.query.trim()
+        ? "Type to search the whole book"
+        : "No matches"
+      : `${index >= 0 ? index + 1 : 0} of ${matches.length >= MAX_MATCHES ? `${MAX_MATCHES}+` : matches.length}${where ? ` · ${where}` : ""}`;
+
   return (
-    <div className="spotlight-bar" role="status">
-      <span className="spotlight-swatch" aria-hidden="true" />
-      <span>
-        Highlighting <strong>{spotlight.label}</strong>: {here} in this chapter, {total} in the book
+    <div className={isFind ? "spotlight-bar find-bar" : "spotlight-bar"} role="search">
+      {isFind ? (
+        <label className="find-field">
+          <SearchIcon size={16} />
+          <input
+            ref={inputRef}
+            type="search"
+            aria-label="Find in book"
+            placeholder="Find in book"
+            value={spotlight.query}
+            onChange={(event) => actions.updateFind({ query: event.target.value })}
+            onKeyDown={(event) => {
+              if (event.key === "Enter") {
+                event.preventDefault();
+                step(event.shiftKey ? -1 : 1);
+              } else if (event.key === "Escape") {
+                event.preventDefault();
+                close(true);
+              }
+            }}
+          />
+        </label>
+      ) : (
+        <>
+          <span className="spotlight-swatch" aria-hidden="true" />
+          <span className="spotlight-label">
+            Highlighting <strong>{spotlight.label}</strong>
+          </span>
+        </>
+      )}
+      {isFind && (
+        <div className="segmented find-options" role="group" aria-label="Search options">
+          <button type="button" className={spotlight.caseSensitive ? "on" : ""} aria-pressed={spotlight.caseSensitive} title="Match case" onClick={() => actions.updateFind({ caseSensitive: !spotlight.caseSensitive })}>
+            Aa
+          </button>
+          <button type="button" className={spotlight.wholeWord ? "on" : ""} aria-pressed={spotlight.wholeWord} title="Whole words only" onClick={() => actions.updateFind({ wholeWord: !spotlight.wholeWord })}>
+            Whole word
+          </button>
+        </div>
+      )}
+      <span className="find-status" aria-live="polite">
+        {status}
       </span>
-      {nextIndex >= 0 && order[nextIndex] !== activeId && (
-        <button type="button" className="ghost small" onClick={() => actions.selectChapter(order[nextIndex], { scroll: true })}>
-          Next chapter with it
+      <div className="find-steps">
+        <button type="button" className="icon-button" aria-label="Previous match (Shift+Enter)" title="Previous (Shift+Enter)" disabled={matches.length === 0} onClick={() => step(-1)}>
+          <ChevronDownIcon size={16} style={{ transform: "rotate(180deg)" }} />
+        </button>
+        <button type="button" className="icon-button" aria-label="Next match (Enter)" title="Next (Enter)" disabled={matches.length === 0} onClick={() => step(1)}>
+          <ChevronDownIcon size={16} />
+        </button>
+      </div>
+      {!isFind && (
+        <button type="button" className="ghost small" onClick={() => actions.setView("analysis")}>
+          Back to Insights
         </button>
       )}
-      <button type="button" className="ghost small" onClick={() => actions.setView("analysis")}>
-        Back to Insights
-      </button>
-      <button type="button" className="icon-button" aria-label="Stop highlighting" onClick={() => actions.setSpotlight(null)}>
+      <button type="button" className="icon-button" aria-label={isFind ? "Close search (Esc)" : "Stop highlighting"} onClick={() => close(true)}>
         <CloseIcon size={14} />
       </button>
     </div>
   );
 }
 
-type DocLike = { descendants: (callback: (node: { isText: boolean; text?: string }, pos: number) => void) => void };
+/** Pin each note to its block and approximate offset using Blue Pencil's line and column. */
+function spotsFor(prose: string, findings: Finding[]): NoteSpot[] {
+  if (findings.length === 0) return [];
+  const lines = lineBlocks(prose);
+  const spots: NoteSpot[] = [];
+  for (const finding of findings) {
+    const place = lines[finding.line - 1];
+    if (!place) continue;
+    spots.push({
+      id: finding.id,
+      color: GROUP_COLORS[finding.group],
+      block: place.block,
+      at: Math.max(0, place.offset + finding.column - 1),
+      needle: highlightNeedle(finding),
+      excerpt: finding.excerpt.trim(),
+    });
+  }
+  return spots;
+}
 
-function decorationsFor(doc: DocLike, meta: HighlightMeta): DecorationSet {
+type TextRange = { from: number; to: number };
+
+/** Text of one top-level block, with a way back from text offsets to document positions. */
+function blockText(doc: PmNode, index: number): { text: string; start: number; posAt: (offset: number) => number } | null {
+  if (index < 0 || index >= doc.childCount) return null;
+  let start = 0;
+  for (let i = 0; i < index; i += 1) start += doc.child(i).nodeSize;
+  const node = doc.child(index);
   const pieces: { from: number; text: string }[] = [];
-  doc.descendants((node, pos) => {
-    if (node.isText && node.text) pieces.push({ from: pos, text: node.text });
+  node.descendants((child, pos) => {
+    if (child.isText && child.text) pieces.push({ from: start + 1 + pos, text: child.text });
+    else if (child.type.name === "hardBreak") pieces.push({ from: start + 1 + pos, text: "\n" });
   });
-  const full = pieces.map((piece) => piece.text).join("");
-  const ranges: { at: number; end: number; className: string }[] = [];
-  for (const excerpt of meta.excerpts) {
-    const at = full.indexOf(excerpt);
-    if (at >= 0) ranges.push({ at, end: at + excerpt.length, className: "finding-mark" });
-  }
-  if (meta.pattern) {
-    const pattern = new RegExp(meta.pattern, "giu");
-    for (const match of full.matchAll(pattern)) {
-      const at = match.index ?? 0;
-      ranges.push({ at, end: at + match[0].length, className: "spotlight-mark" });
-    }
-  }
-  const decorations: Decoration[] = [];
-  for (const range of ranges) {
+  const text = pieces.map((piece) => piece.text).join("");
+  const posAt = (offset: number) => {
     let cursor = 0;
     for (const piece of pieces) {
-      const pieceEnd = cursor + piece.text.length;
-      const start = Math.max(range.at, cursor);
-      const stop = Math.min(range.end, pieceEnd);
-      if (start < stop) {
-        decorations.push(Decoration.inline(piece.from + (start - cursor), piece.from + (stop - cursor), { class: range.className }));
+      if (offset <= cursor + piece.text.length) return piece.from + (offset - cursor);
+      cursor += piece.text.length;
+    }
+    const last = pieces[pieces.length - 1];
+    return last ? last.from + last.text.length : start + 1;
+  };
+  return { text, start, posAt };
+}
+
+/** The occurrence of `needle` in the note's block that sits closest to where Blue Pencil said it was. */
+function rangeFor(doc: PmNode, spot: NoteSpot): TextRange | null {
+  const block = blockText(doc, spot.block);
+  if (!block || !block.text) return null;
+  const lower = block.text.toLowerCase();
+  const nearest = (needle: string) => {
+    if (needle.length < 2) return -1;
+    const target = needle.toLowerCase();
+    let best = -1;
+    for (let at = lower.indexOf(target); at >= 0; at = lower.indexOf(target, at + 1)) {
+      if (best < 0 || Math.abs(at - spot.at) < Math.abs(best - spot.at)) best = at;
+    }
+    return best;
+  };
+  for (const needle of [spot.needle, spot.excerpt]) {
+    const at = nearest(needle);
+    if (at >= 0) return { from: block.posAt(at), to: block.posAt(at + needle.length) };
+  }
+  return null;
+}
+
+/**
+ * Smooth-scroll an element into place, then correct the landing once the
+ * scroll settles. Chapters that swap between editor and preview, and
+ * off-screen chapters measured by placeholder heights, move the layout during
+ * the animation, so the first target is often a little off.
+ */
+function settleInto(element: HTMLElement, block: ScrollLogicalPosition) {
+  const scroller = element.closest(".page-scroll");
+  element.scrollIntoView({ block, behavior: "smooth" });
+  if (!scroller) return;
+  let userMoved = false;
+  const onUser = () => (userMoved = true);
+  const settle = () => {
+    window.clearTimeout(fallback);
+    scroller.removeEventListener("scrollend", settle);
+    scroller.removeEventListener("wheel", onUser);
+    scroller.removeEventListener("pointerdown", onUser);
+    if (!userMoved) element.scrollIntoView({ block, behavior: "instant" });
+  };
+  scroller.addEventListener("wheel", onUser, { passive: true });
+  scroller.addEventListener("pointerdown", onUser);
+  scroller.addEventListener("scrollend", settle);
+  // If nothing needed to scroll there is no scrollend; settle anyway.
+  const fallback = window.setTimeout(settle, 1200);
+}
+
+/** Move the cursor as asked. Returns a timer id for the note flash, if any. */
+function applyCaret(editor: Editor, request: CaretRequest, spots: NoteSpot[], flash: (id: string | null) => void): number {
+  const view = editor.view;
+  const section = view.dom.closest(".chapter-block") as HTMLElement | null;
+  const focusAt = (pos: number) => {
+    const safe = Math.max(1, Math.min(pos, view.state.doc.content.size - 1));
+    view.dispatch(view.state.tr.setSelection(TextSelection.create(view.state.doc, safe)));
+    view.focus();
+  };
+
+  if (request.kind === "start") {
+    focusAt(1);
+    if (section) settleInto(section, "start");
+    return 0;
+  }
+
+  if (request.kind === "point") {
+    // The editor replaced the preview; scroll by however much the text moved so
+    // the spot that was clicked is still under the pointer, then put the cursor there.
+    const scroller = view.dom.closest(".page-scroll");
+    const shift = view.dom.getBoundingClientRect().top - request.previewTop;
+    if (scroller && Math.abs(shift) > 1) scroller.scrollTop += shift;
+    const hit = view.posAtCoords({ left: request.x, top: request.y });
+    focusAt(hit ? hit.pos : 1);
+    return 0;
+  }
+
+  if (request.kind === "match") {
+    // Closing the find bar: leave the cursor on the hit, selected, so typing replaces it.
+    const block = blockText(view.state.doc, request.block);
+    if (!block) return 0;
+    const from = block.posAt(request.at);
+    const to = block.posAt(request.at + request.length);
+    view.dispatch(view.state.tr.setSelection(TextSelection.create(view.state.doc, from, Math.max(from, to))));
+    view.focus();
+    return 0;
+  }
+
+  const spot = spots.find((item) => item.id === request.finding.id);
+  const range = spot ? rangeFor(view.state.doc, spot) : null;
+  const block = spot ? blockText(view.state.doc, spot.block) : null;
+  const pos = range?.from ?? (block ? block.start + 1 : 1);
+  focusAt(pos);
+  flash(request.finding.id);
+  requestAnimationFrame(() => {
+    const target = view.dom.querySelector(".finding-focus") ?? (view.domAtPos(pos).node as HTMLElement | null);
+    const element = target instanceof HTMLElement ? target : target?.parentElement;
+    if (element) settleInto(element, "center");
+  });
+  return window.setTimeout(() => flash(null), 2600);
+}
+
+function decorationsFor(doc: PmNode, meta: HighlightMeta): DecorationSet {
+  const decorations: Decoration[] = [];
+  for (const spot of meta.notes) {
+    const range = rangeFor(doc, spot);
+    if (!range || range.from >= range.to) continue;
+    const focused = spot.id === meta.focusId;
+    decorations.push(
+      Decoration.inline(range.from, range.to, {
+        class: focused ? "finding-mark finding-focus" : "finding-mark",
+        style: `--note: ${spot.color}`,
+        "data-note": spot.id,
+      }),
+    );
+  }
+  if (meta.pattern) {
+    const pattern = new RegExp(meta.pattern.source, meta.pattern.flags.includes("g") ? meta.pattern.flags : `${meta.pattern.flags}g`);
+    const current = meta.current;
+    for (let index = 0; index < doc.childCount; index += 1) {
+      const block = blockText(doc, index);
+      if (!block) continue;
+      for (const match of block.text.matchAll(pattern)) {
+        if (!match[0]) continue;
+        const at = match.index ?? 0;
+        const isCurrent = current !== null && current.block === index && current.at === at;
+        decorations.push(
+          Decoration.inline(block.posAt(at), block.posAt(at + match[0].length), { class: isCurrent ? "spotlight-mark spotlight-current" : "spotlight-mark" }),
+        );
       }
-      cursor = pieceEnd;
-      if (cursor >= range.end) break;
     }
   }
-  decorations.sort((left, right) => left.from - right.from);
-  const kept: Decoration[] = [];
-  let lastEnd = -1;
-  for (const decoration of decorations) {
-    if (decoration.from < lastEnd) continue;
-    kept.push(decoration);
-    lastEnd = decoration.to;
-  }
   try {
-    return DecorationSet.create(doc as never, kept);
+    return DecorationSet.create(doc, decorations);
   } catch {
     return DecorationSet.empty;
   }

@@ -122,6 +122,9 @@ function Bar({
 
 export type ColumnItem = { key: string; label: string; value: number; color?: string; detail?: string };
 
+/** A shaded reference range behind the columns (for example "the middle half of your chapters"). */
+export type ColumnBand = { from: number; to: number; label: string; tone: "book" | "genre" };
+
 /** Vertical columns from one baseline (histograms, words per chapter). */
 export function Columns({
   items,
@@ -130,6 +133,7 @@ export function Columns({
   onSelect,
   labelEvery,
   caption,
+  bands = [],
 }: {
   items: ColumnItem[];
   format?: (value: number) => string;
@@ -137,8 +141,9 @@ export function Columns({
   onSelect?: (item: ColumnItem) => void;
   labelEvery?: number;
   caption?: string;
+  bands?: ColumnBand[];
 }) {
-  const top = Math.max(1, ...items.map((item) => item.value));
+  const top = Math.max(1, ...items.map((item) => item.value), ...bands.map((band) => band.to));
   const maxIndex = items.findIndex((item) => item.value === top);
   const every = labelEvery ?? Math.max(1, Math.ceil(items.length / 14));
   const ticks = niceTicks(top);
@@ -148,6 +153,16 @@ export function Columns({
         {ticks.map((tick) => (
           <div key={tick} className="grid-line" style={{ bottom: `${(tick / ticks[ticks.length - 1]) * 100}%` }}>
             <span>{shortNumber(tick)}</span>
+          </div>
+        ))}
+        {bands.map((band) => (
+          <div
+            key={band.label}
+            className={`column-band ${band.tone}`}
+            style={{ bottom: `${(band.from / ticks[ticks.length - 1]) * 100}%`, height: `${((band.to - band.from) / ticks[ticks.length - 1]) * 100}%` }}
+            title={band.label}
+          >
+            <span>{band.label}</span>
           </div>
         ))}
         <div className="columns-bars">

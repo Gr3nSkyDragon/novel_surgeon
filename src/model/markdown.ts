@@ -111,6 +111,45 @@ export function parseProse(markdown: string): ProseBlock[] {
   return blocks;
 }
 
+/**
+ * Where each line of a chapter's Markdown ends up in the editor: which
+ * top-level block, and how many characters into that block's text the line
+ * starts. Mirrors parseProse exactly. Lines that make no text (blank lines,
+ * scene breaks) map to null.
+ */
+export function lineBlocks(markdown: string): ({ block: number; offset: number } | null)[] {
+  const lines = markdown.replace(/\r\n/g, "\n").split("\n");
+  const out: ({ block: number; offset: number } | null)[] = [];
+  let block = 0;
+  let inParagraph = false;
+  let offset = 0;
+  for (const line of lines) {
+    const trimmed = line.trim();
+    if (!trimmed) {
+      if (inParagraph) block += 1;
+      inParagraph = false;
+      offset = 0;
+      out.push(null);
+      continue;
+    }
+    if (!inParagraph && isSceneMarker(trimmed)) {
+      out.push(null);
+      block += 1;
+      continue;
+    }
+    if (!inParagraph && trimmed.startsWith(">")) {
+      out.push({ block, offset: -(line.length - trimmed.replace(/^>\s?/, "").length) });
+      block += 1;
+      continue;
+    }
+    // Leading spaces are trimmed away, so columns shift by that much.
+    out.push({ block, offset: offset - (line.length - line.trimStart().length) });
+    offset += trimmed.length + 1;
+    inParagraph = true;
+  }
+  return out;
+}
+
 export function serializeProse(blocks: ProseBlock[]): string {
   return blocks
     .map((block) => {
