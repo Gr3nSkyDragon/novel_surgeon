@@ -1,7 +1,7 @@
 import { Document, HeadingLevel, Packer, Paragraph } from "docx";
 import JSZip from "jszip";
 import { describe, expect, it } from "vitest";
-import { boardEdges, moodFromBrainstorm } from "./board";
+import { addLoose, bendLink, boardEdges, boardToOpen, connectNodes, moodFromBrainstorm, removeBoard, removeLink, updateNode } from "./board";
 import { blocksFromHtml, blocksFromPlain, blocksFromRtf } from "./blocks";
 import { bookFromProject } from "./book";
 import { buildDocx } from "./exportDocx";
@@ -10,7 +10,7 @@ import { buildPrintHtml } from "./exportPrint";
 import { previewSplit, splitBlocks } from "./importPlan";
 import { docToProse, joinChapterFile, parseProse, proseToDoc, serializeProse, splitChapterFile } from "./markdown";
 import { assignChapterNumbers, classifyTitle, parseEnglishNumber } from "./numbers";
-import { addChapter, createEmptyProject, filenameRenames, groupByColor, moveChapter, setChapterColor } from "./project";
+import { addAct, addChapter, createEmptyProject, filenameRenames, groupByColor, moveAct, moveChapter, placeAct, placeChapter, setChapterColor } from "./project";
 import { createSample } from "./sample";
 import { upsertBluepencilToml } from "./toml";
 
@@ -93,6 +93,28 @@ describe("import", () => {
     expect(preview.choices.some((choice) => choice.level === 0)).toBe(true);
   });
 
+  it("splits plain chapter titles that were never styled as headings", () => {
+    const blocks = blocksFromHtml(`
+      <p>Prologue</p><p>Before the river.</p>
+      <p><strong>Chapter 1</strong></p><p>The water was cold.</p>
+      <p>Chapter One</p><p>She kept the letter.</p>
+      <p>CHAPTER TWO: The Letter</p><p>He read it twice.</p>
+      <p>Epilogue</p><p>The road home.</p>
+      <p>Chapter one of her life began when the river flooded the town and she left.</p>
+    `);
+    const preview = previewSplit(blocks);
+    expect(preview.auto).toBe(true);
+    expect(preview.choices[0].label).toBe("Chapter titles in the text");
+    expect(splitBlocks(blocks, 1).map((chapter) => chapter.title)).toEqual([
+      "Prologue",
+      "Chapter 1",
+      "Chapter One",
+      "CHAPTER TWO: The Letter",
+      "Epilogue",
+    ]);
+    expect(blocks.some((block) => block.type === "paragraph" && block.markdown.startsWith("Chapter one of her life"))).toBe(true);
+  });
+
   it("reads outline levels from RTF", () => {
     const rtf = String.raw`{\rtf1\ansi\pard\outlinelevel0 Chapter One\par\pard The river was cold.\par\pard\outlinelevel0 Chapter Two\par\pard She left.\par}`;
     const blocks = blocksFromRtf(rtf);
@@ -134,6 +156,24 @@ describe("manuscript order", () => {
     expect(filenameRenames(grouped, undone).length).toBeGreaterThan(0);
     expect(undone.acts).toEqual(project.acts);
   });
+
+  it("can place a chapter in another section and move a section", () => {
+    let { project } = createEmptyProject("Book");
+    project = addChapter(project, "Two").project;
+    project = addAct(project, "Later");
+    const later = project.acts[1];
+    const two = project.chapters.find((chapter) => chapter.title === "Two")!;
+    const placed = placeChapter(project, two.id, later.id, 0);
+    expect(placed.acts[1].chapterIds).toEqual([two.id]);
+    const moved = moveAct(placed, later.id, -1);
+    expect(moved.acts.map((act) => act.title)).toEqual(["Later", "Draft"]);
+    const first = project.chapters.find((chapter) => chapter.title === "Chapter One")!;
+    const down = placeChapter(project, first.id, project.acts[0].id, 1);
+    expect(down.acts[0].chapterIds).toEqual([two.id, first.id]);
+    const withThird = addAct(moved, "Third");
+    const sections = placeAct(withThird, withThird.acts[0].id, 2);
+    expect(sections.acts.map((act) => act.title)).toEqual(["Draft", "Third", "Later"]);
+  });
 });
 
 describe("boards", () => {
@@ -150,6 +190,72 @@ describe("boards", () => {
     expect(boardEdges(copy.nodes)).toHaveLength(2);
     expect(copy.nodes.map((node) => `${node.x},${node.y}`)).toEqual(board.nodes.map((node) => `${node.x},${node.y}`));
   });
+
+  it("can link two major bubbles and add an unconnected bubble", () => {
+    const sample = createSample();
+    const board = sample.project.boards[0];
+    const majors = board.nodes.filter((node) => node.kind === "major");
+    const linked = {
+      ...sample.project,
+      boards: sample.project.boards.map((item) =>
+        item.id === board.id
+          ? {
+              ...item,
+              nodes: item.nodes.map((node) =>
+                node.id === majors[0].id ? { ...node, tagIds: [majors[1].id] } : node,
+              ),
+            }
+          : item,
+      ),
+    };
+    expect(boardEdges(linked.boards[0].nodes).some((edge) => edge.source === majors[1].id && edge.target === majors[0].id)).toBe(true);
+    const loose = addLoose(sample.project, board.id);
+    const added = loose.boards[0].nodes.find((node) => node.kind === "sub" && node.tagIds.length === 0);
+    expect(added).toBeTruthy();
+    expect(boardEdges(loose.boards[0].nodes).some((edge) => edge.target === added?.id)).toBe(false);
+  });
+
+  it("keeps a hand-drawn line between any two bubbles and colors one bubble alone", () => {
+    const sample = createSample();
+    const board = sample.project.boards[0];
+    const loose = addLoose(sample.project, board.id);
+    const subs = loose.boards[0].nodes.filter((node) => node.kind === "sub");
+    const linked = connectNodes(loose, board.id, subs[0].id, subs[1].id, "right", "top");
+    const edge = boardEdges(linked.boards[0].nodes, linked.boards[0].links).find((item) => item.source === subs[0].id && item.target === subs[1].id);
+    expect(edge?.sourceHandle).toBe("right");
+    expect(edge?.targetHandle).toBe("top");
+    const majors = linked.boards[0].nodes.filter((node) => node.kind === "major");
+    const painted = updateNode(linked, board.id, majors[0].id, { color: "#112233" });
+    expect(painted.boards[0].nodes.find((node) => node.id === majors[0].id)?.color).toBe("#112233");
+    expect(painted.boards[0].nodes.find((node) => node.id === majors[1].id)?.color).not.toBe("#112233");
+    const bent = bendLink(linked, board.id, edge!.id, { x: 18, y: -12 });
+    expect(bent.boards[0].links?.find((link) => link.id === edge!.id)?.bend).toEqual({ x: 18, y: -12 });
+    const cleared = removeLink(bent, board.id, edge!.id);
+    expect(cleared.boards[0].links).toHaveLength(0);
+  });
+
+  it("lets a tag line keep a bend and removes that line by dropping the tag", () => {
+    const sample = createSample();
+    const board = sample.project.boards[0];
+    const edge = boardEdges(board.nodes)[0];
+    const bent = bendLink(sample.project, board.id, edge.id, { x: 10, y: 6 });
+    expect(boardEdges(bent.boards[0].nodes, bent.boards[0].links, bent.boards[0].bends).find((item) => item.id === edge.id)?.bend).toEqual({
+      x: 10,
+      y: 6,
+    });
+    const cleared = removeLink(bent, board.id, edge.id);
+    expect(boardEdges(cleared.boards[0].nodes, cleared.boards[0].links, cleared.boards[0].bends).some((item) => item.id === edge.id)).toBe(false);
+  });
+
+  it("opens the default mood board, or a board that has bubbles, and can delete a board", () => {
+    const empty = { id: "empty", name: "Mood board", kind: "mood" as const, nodes: [] };
+    const filled = { id: "filled", name: "People pictures", kind: "mood" as const, nodes: [{ id: "n", kind: "major" as const, label: "Mara", text: "", tagIds: [], x: 0, y: 0 }] };
+    expect(boardToOpen([empty, filled], "mood", undefined, undefined)?.id).toBe("filled");
+    expect(boardToOpen([empty, filled], "mood", "empty", "filled")?.id).toBe("empty");
+    const sample = createSample();
+    const removed = removeBoard(sample.project, sample.project.boards[0].id);
+    expect(removed.boards).toHaveLength(0);
+  });
 });
 
 describe("markdown and export", () => {
@@ -161,7 +267,7 @@ describe("markdown and export", () => {
     expect(splitChapterFile(wrapped)).toEqual({ id: "ch_test", prose: source });
   });
 
-  it("builds a Draft2Digital docx without drop caps and an EPUB with them", async () => {
+  it("builds a docx without drop caps and an EPUB with them", async () => {
     const { project, texts } = createSample();
     const book = bookFromProject(project, texts);
     const docx = await buildDocx(project.title, book);
@@ -185,6 +291,8 @@ describe("markdown and export", () => {
     const print = buildPrintHtml(project.title, book, "trade");
     expect(print).toContain("chapter-open::first-letter");
     expect(print).toContain("size: 6in 9in");
+    expect(print).toContain("color: #221c14");
+    expect(buildPrintHtml(project.title, book, "letter")).toContain("size: 8.5in 11in");
   });
 
   it("keeps a custom Blue Pencil setting when refreshing the file list", () => {

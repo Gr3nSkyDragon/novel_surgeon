@@ -51,6 +51,16 @@ export type BoardNode = {
   x: number;
   y: number;
   image?: string;
+  color?: string;
+};
+
+export type BoardLink = {
+  id: string;
+  source: string;
+  target: string;
+  sourceHandle?: string;
+  targetHandle?: string;
+  bend?: { x: number; y: number };
 };
 
 export type Board = {
@@ -58,6 +68,8 @@ export type Board = {
   name: string;
   kind: "brainstorm" | "mood";
   nodes: BoardNode[];
+  links?: BoardLink[];
+  bends?: Record<string, { x: number; y: number }>;
   templateFrom?: string;
 };
 
@@ -69,6 +81,10 @@ export type Project = {
   colorTags: ColorTag[];
   boards: Board[];
   theme: ThemeSettings;
+  defaultBoardIds?: {
+    brainstorm?: string;
+    mood?: string;
+  };
 };
 
 export type Rename = {

@@ -152,6 +152,33 @@ export function moveChapter(project: Project, chapterId: string, direction: -1 |
   return withFilenames({ ...project, acts }).project;
 }
 
+export function placeChapter(project: Project, chapterId: string, targetActId: string, targetIndex: number): Project {
+  const acts = project.acts.map((act) => ({ ...act, chapterIds: act.chapterIds.filter((id) => id !== chapterId) }));
+  const target = acts.find((act) => act.id === targetActId);
+  if (!target || !project.chapters.some((chapter) => chapter.id === chapterId)) return project;
+  const index = Math.max(0, Math.min(targetIndex, target.chapterIds.length));
+  target.chapterIds.splice(index, 0, chapterId);
+  return withFilenames({ ...project, acts }).project;
+}
+
+export function moveAct(project: Project, actId: string, direction: -1 | 1): Project {
+  const index = project.acts.findIndex((act) => act.id === actId);
+  const nextIndex = index + direction;
+  if (index < 0 || nextIndex < 0 || nextIndex >= project.acts.length) return project;
+  const acts = [...project.acts];
+  [acts[index], acts[nextIndex]] = [acts[nextIndex], acts[index]];
+  return withFilenames({ ...project, acts }).project;
+}
+
+export function placeAct(project: Project, actId: string, targetIndex: number): Project {
+  const index = project.acts.findIndex((act) => act.id === actId);
+  if (index < 0) return project;
+  const acts = project.acts.filter((act) => act.id !== actId);
+  const nextIndex = Math.max(0, Math.min(targetIndex, acts.length));
+  acts.splice(nextIndex, 0, project.acts[index]);
+  return withFilenames({ ...project, acts }).project;
+}
+
 export function renameChapter(project: Project, chapterId: string, title: string): Project {
   const chapters = project.chapters.map((chapter) =>
     chapter.id === chapterId ? { ...chapter, title: title.trim() || chapter.title } : chapter,
@@ -262,7 +289,7 @@ export function groupByColor(project: Project): Project {
   }
   for (const [tagId, ids] of buckets) {
     const tag = project.colorTags.find((item) => item.id === tagId);
-    acts.push({ id: createId("act"), title: tag?.name ?? "Color", chapterIds: ids });
+    acts.push({ id: createId("act"), title: tag?.name ?? "Tag", chapterIds: ids });
   }
   if (untagged.length) acts.push({ id: createId("act"), title: "Untagged", chapterIds: untagged });
   if (!acts.length) acts.push({ id: createId("act"), title: "Draft", chapterIds: [] });
@@ -281,7 +308,7 @@ export function updateColorTag(project: Project, tagId: string, patch: { name?: 
       tag.id === tagId
         ? {
             ...tag,
-            name: patch.name !== undefined ? patch.name.trim() || tag.name : tag.name,
+            name: patch.name !== undefined ? patch.name : tag.name,
             hex: patch.hex !== undefined ? normalizeHex(patch.hex) : tag.hex,
           }
         : tag,
@@ -340,8 +367,16 @@ export function parseProject(raw: string): Project {
     ...data,
     title: data.title || "Untitled",
     colorTags: Array.isArray(data.colorTags) ? data.colorTags : [],
-    boards: Array.isArray(data.boards) ? data.boards : [],
+    boards: Array.isArray(data.boards)
+      ? data.boards.map((board) => ({
+          ...board,
+          links: Array.isArray(board.links) ? board.links : [],
+          bends: board.bends && typeof board.bends === "object" ? board.bends : {},
+          nodes: (board.nodes ?? []).map((node) => ({ ...node, tagIds: node.tagIds ?? [] })),
+        }))
+      : [],
     theme: data.theme ?? defaultTheme(),
+    defaultBoardIds: data.defaultBoardIds ?? {},
     chapters: data.chapters.map((chapter) => ({
       ...chapter,
       synopsis: chapter.synopsis ?? "",

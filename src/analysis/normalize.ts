@@ -81,3 +81,14 @@ function numberFrom(...values: unknown[]): number | undefined {
 function isRecord(value: unknown): value is Record<string, unknown> {
   return Boolean(value) && typeof value === "object" && !Array.isArray(value);
 }
+
+export function highlightNeedle(finding: Finding): string {
+  const message = finding.message.trim();
+  const excerpt = finding.excerpt.trim();
+  if (message && excerpt.toLowerCase().includes(message.toLowerCase()) && message.length <= 40 && message.split(/\s+/).length <= 4) {
+    return message;
+  }
+  const quoted = /[“"]([^”"]{2,40})[”"]/.exec(excerpt);
+  if (quoted) return quoted[1];
+  return excerpt.length <= 48 ? excerpt : "";
+}

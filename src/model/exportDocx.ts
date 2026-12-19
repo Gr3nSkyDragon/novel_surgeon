@@ -36,7 +36,7 @@ export async function buildDocx(title: string, chapters: BookChapter[]): Promise
     title,
     sections: [{ children }],
   });
-  return Packer.toBuffer(document);
+  return new Uint8Array(await Packer.toArrayBuffer(document));
 }
 
 function runsFrom(inlines: Inline[], quote: boolean): TextRun[] {

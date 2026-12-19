@@ -3,6 +3,7 @@ import { AnalysisView } from "./components/AnalysisView";
 import { BoardView } from "./components/BoardView";
 import { ManuscriptView } from "./components/ManuscriptView";
 import { OutlineView } from "./components/OutlineView";
+import { TRIM_SIZES, type TrimSize } from "./model/exportPrint";
 import { setTheme } from "./model/project";
 import { ACCENT_COLORS, type Accent, type ChromeTheme, type PaperPreset } from "./model/types";
 import { StudioProvider, useStudio } from "./state/studio";
@@ -17,6 +18,7 @@ export function App() {
 
 function Shell() {
   const studio = useStudio();
+  const [exportOpen, setExportOpen] = useState(false);
   if (!studio.project) return <Welcome />;
   return (
     <div className="app">
@@ -31,7 +33,7 @@ function Shell() {
               ["manuscript", "Manuscript"],
               ["outline", "Outline"],
               ["brainstorm", "Brainstorm"],
-              ["mood", "Mood"],
+              ["mood", "Mood board"],
               ["analysis", "Analysis"],
             ] as const
           ).map(([id, label]) => (
@@ -53,12 +55,55 @@ function Shell() {
               }}
             />
           </label>
-          <button type="button" onClick={() => void studio.exportDocx()}>DOCX</button>
-          <button type="button" onClick={() => void studio.exportEpub()}>EPUB</button>
-          <button type="button" onClick={() => studio.openPrint("trade")}>PDF</button>
+          <div className="export-wrap">
+            <button type="button" aria-expanded={exportOpen} onClick={() => setExportOpen((open) => !open)}>
+              Export
+            </button>
+            {exportOpen && (
+              <div className="export-menu" role="menu">
+                <button
+                  type="button"
+                  role="menuitem"
+                  onClick={() => {
+                    setExportOpen(false);
+                    void studio.exportDocx();
+                  }}
+                >
+                  DOCX
+                </button>
+                <button
+                  type="button"
+                  role="menuitem"
+                  onClick={() => {
+                    setExportOpen(false);
+                    void studio.exportEpub();
+                  }}
+                >
+                  EPUB for KDP
+                </button>
+                <button
+                  type="button"
+                  role="menuitem"
+                  onClick={() => {
+                    setExportOpen(false);
+                    studio.openPrint("trade");
+                  }}
+                >
+                  Print PDF
+                </button>
+              </div>
+            )}
+          </div>
           <button type="button" disabled={!studio.canUndo} onClick={studio.undo}>Undo order</button>
           {studio.inMemory && (
             <button type="button" onClick={() => void studio.saveToFolder()}>Save to folder</button>
+          )}
+          <button type="button" onClick={studio.closeProject}>Close project</button>
+          {studio.libraryId && (
+            <DeleteProjectButton
+              title={studio.project.title}
+              onDelete={() => void studio.deleteProject(studio.libraryId!)}
+            />
           )}
         </div>
       </header>
@@ -82,19 +127,100 @@ function Shell() {
 
 function Welcome() {
   const studio = useStudio();
+  const [naming, setNaming] = useState(false);
+  const [title, setTitle] = useState("Untitled");
+  const [pendingDelete, setPendingDelete] = useState<string | null>(null);
   return (
     <div className="welcome">
       <div className="welcome-card">
         <p className="eyebrow">Bookplate</p>
         <h1>A desk for the book itself.</h1>
-        <p>Chapters stay as Markdown files in a folder you choose. The outline, colors, boards, and analysis sit beside them.</p>
-        <div className="welcome-actions">
-          <button type="button" onClick={() => void studio.newProject()}>New project folder</button>
-          <button type="button" onClick={() => void studio.openProject()}>Open project folder</button>
-          <button type="button" onClick={studio.openSample}>Try a sample</button>
-        </div>
+        <p>Chapters stay as Markdown files in the Bookplate projects folder. The outline, tags, boards, and analysis sit beside them.</p>
+        {naming ? (
+          <form
+            className="welcome-actions"
+            onSubmit={(event) => {
+              event.preventDefault();
+              void studio.newProject(title);
+            }}
+          >
+            <input
+              aria-label="Project name"
+              value={title}
+              autoFocus
+              onChange={(event) => setTitle(event.target.value)}
+            />
+            <button type="submit">Create</button>
+            <button type="button" onClick={() => setNaming(false)}>Cancel</button>
+          </form>
+        ) : (
+          <div className="welcome-actions">
+            <button type="button" onClick={() => setNaming(true)}>New project</button>
+            <button type="button" onClick={() => void studio.openProject()}>Open another folder</button>
+            <button type="button" onClick={studio.openSample}>Try a sample</button>
+          </div>
+        )}
+        {studio.error && (
+          <div className="banner" role="alert">
+            {studio.error}
+            <button type="button" onClick={studio.dismissError}>Dismiss</button>
+          </div>
+        )}
+        <section className="project-library" aria-label="Projects">
+          <h2>Projects</h2>
+          <p className="muted">{studio.projectsRoot || "Bookplate keeps projects in a folder on this computer."}</p>
+          {studio.projects.length === 0 ? (
+            <p className="muted">No saved projects yet. New project creates one in that folder.</p>
+          ) : (
+            <ul>
+              {studio.projects.map((project) => (
+                <li key={project.id} className="project-row">
+                  <button type="button" onClick={() => void studio.openLibraryProject(project.id)}>
+                    <strong>{project.title}</strong>
+                    <span>{project.id}</span>
+                  </button>
+                  {pendingDelete === project.id ? (
+                    <div className="project-delete">
+                      <span>Delete {project.title}?</span>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          void studio.deleteProject(project.id);
+                          setPendingDelete(null);
+                        }}
+                      >
+                        Delete
+                      </button>
+                      <button type="button" onClick={() => setPendingDelete(null)}>Cancel</button>
+                    </div>
+                  ) : (
+                    <button type="button" onClick={() => setPendingDelete(project.id)}>Delete</button>
+                  )}
+                </li>
+              ))}
+            </ul>
+          )}
+        </section>
       </div>
     </div>
+  );
+}
+
+function DeleteProjectButton({ title, onDelete }: { title: string; onDelete: () => void }) {
+  const [confirming, setConfirming] = useState(false);
+  if (!confirming) {
+    return (
+      <button type="button" onClick={() => setConfirming(true)}>
+        Delete project
+      </button>
+    );
+  }
+  return (
+    <span className="project-delete">
+      <span>Delete {title}?</span>
+      <button type="button" onClick={onDelete}>Delete</button>
+      <button type="button" onClick={() => setConfirming(false)}>Cancel</button>
+    </span>
   );
 }
 
@@ -160,8 +286,8 @@ function ImportDialog() {
   return (
     <div className="modal-back" role="dialog" aria-modal="true" aria-labelledby="import-title">
       <div className="modal">
-        <h2 id="import-title">Which heading should become a chapter?</h2>
-        <p>{prompt.name} has more than one possible split. Pick the level that marks chapters.</p>
+        <h2 id="import-title">How should this file be split?</h2>
+        <p>{prompt.name} can be split more than one way. Pick the lines that should start chapters.</p>
         <div className="choices">
           {prompt.preview.choices.map((choice) => (
             <button key={choice.level} type="button" onClick={() => studio.confirmImport(choice.level)}>
@@ -177,7 +303,7 @@ function ImportDialog() {
 }
 
 function PrintDialog({ html, onClose }: { html: string; onClose: () => void }) {
-  const [trim, setTrim] = useState<"trade" | "digest">("trade");
+  const [trim, setTrim] = useState<TrimSize>("trade");
   const studio = useStudio();
   useEffect(() => {
     const host = document.getElementById("paged-preview");
@@ -185,7 +311,8 @@ function PrintDialog({ html, onClose }: { html: string; onClose: () => void }) {
     let cancelled = false;
     const parsed = new DOMParser().parseFromString(html, "text/html");
     const content = document.createElement("div");
-    content.innerHTML = parsed.body.innerHTML;
+    content.className = "book-print";
+    content.innerHTML = parsed.querySelector(".book-print")?.innerHTML ?? parsed.body.innerHTML;
     const style = document.createElement("style");
     style.textContent = parsed.querySelector("style")?.textContent ?? "";
     document.head.appendChild(style);
@@ -214,13 +341,16 @@ function PrintDialog({ html, onClose }: { html: string; onClose: () => void }) {
             <select
               value={trim}
               onChange={(event) => {
-                const next = event.target.value as "trade" | "digest";
+                const next = event.target.value as TrimSize;
                 setTrim(next);
                 studio.openPrint(next);
               }}
             >
-              <option value="trade">6 × 9 in</option>
-              <option value="digest">5.5 × 8.5 in</option>
+              {TRIM_SIZES.map((item) => (
+                <option key={item.id} value={item.id}>
+                  {item.label}
+                </option>
+              ))}
             </select>
           </label>
           <button type="button" onClick={() => window.print()}>

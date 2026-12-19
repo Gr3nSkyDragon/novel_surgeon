@@ -4,7 +4,9 @@ import { Decoration, DecorationSet } from "@tiptap/pm/view";
 import type { Editor } from "@tiptap/react";
 import { EditorContent, useEditor } from "@tiptap/react";
 import StarterKit from "@tiptap/starter-kit";
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
+import { ContextMenu } from "./ContextMenu";
+import { highlightNeedle } from "../analysis/normalize";
 import type { Finding } from "../analysis/types";
 import { docToProse, parseProse, proseToDoc, serializeInlines, wordCount, type EditorDoc } from "../model/markdown";
 import { manuscriptOrder } from "../model/project";
@@ -41,7 +43,10 @@ export function ManuscriptView() {
   const project = studio.project;
   if (!project) return null;
   const order = manuscriptOrder(project);
-  const activeFindings = studio.findings.filter((finding) => studio.groups[finding.group]);
+  const [menu, setMenu] = useState<{ x: number; y: number; chapterId: string; title: string } | null>(null);
+  const activeFindings = studio.findings.filter(
+    (finding) => finding.chapterId === studio.activeChapterId && studio.groups[finding.group],
+  );
   return (
     <div className="workspace">
       <nav className="navigator" aria-label="Chapters">
@@ -60,8 +65,12 @@ export function ManuscriptView() {
                     studio.selectChapter(id);
                     document.getElementById(`chapter-${id}`)?.scrollIntoView({ behavior: "smooth", block: "start" });
                   }}
+                  onContextMenu={(event) => {
+                    event.preventDefault();
+                    setMenu({ x: event.clientX, y: event.clientY, chapterId: id, title: chapter.title });
+                  }}
                 >
-                  <span className="tag-dot" style={{ background: tag?.hex ?? "transparent" }} />
+                  <span className="tag-splash nav-splash" style={{ background: tag?.hex ?? "transparent" }} title={tag?.name ?? "No tag"} />
                   <span>{chapter.title}</span>
                 </button>
               );
@@ -98,6 +107,21 @@ export function ManuscriptView() {
           })}
         </article>
       </div>
+      {menu && (
+        <ContextMenu
+          x={menu.x}
+          y={menu.y}
+          items={[
+            {
+              label: "Delete chapter",
+              onSelect: () => {
+                if (window.confirm(`Delete ${menu.title}?`)) studio.deleteChapter(menu.chapterId);
+              },
+            },
+          ]}
+          onClose={() => setMenu(null)}
+        />
+      )}
     </div>
   );
 }
@@ -132,7 +156,7 @@ function ChapterEditor({
   });
   useEffect(() => {
     if (!editor) return;
-    const excerpts = findings.map((finding) => finding.excerpt).filter((excerpt) => excerpt.length > 1);
+    const excerpts = findings.map((finding) => highlightNeedle(finding)).filter((excerpt) => excerpt.length > 1);
     editor.view.dispatch(editor.state.tr.setMeta(findingKey, excerpts));
   }, [editor, findings]);
   if (!editor) return null;
@@ -198,5 +222,17 @@ function decorationsFor(doc: { descendants: (callback: (node: { isText: boolean;
       cursor = pieceEnd;
     }
   }
-  return DecorationSet.create(doc as never, decorations);
+  decorations.sort((left, right) => left.from - right.from);
+  const kept: Decoration[] = [];
+  let lastEnd = -1;
+  for (const decoration of decorations) {
+    if (decoration.from < lastEnd) continue;
+    kept.push(decoration);
+    lastEnd = decoration.to;
+  }
+  try {
+    return DecorationSet.create(doc as never, kept);
+  } catch {
+    return DecorationSet.empty;
+  }
 }

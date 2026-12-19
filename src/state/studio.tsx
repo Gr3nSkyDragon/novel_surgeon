@@ -1,5 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { analyzeProse } from "../analysis/client";
+import { analyzeBook } from "../analysis/client";
 import type { Finding, FindingGroup } from "../analysis/types";
 import { blocksFromFile, type Block } from "../model/blocks";
 import { bookFromProject } from "../model/book";
@@ -17,6 +17,7 @@ import {
 } from "../model/project";
 import { createSample } from "../model/sample";
 import { ASSETS_DIR, defaultTheme, type Project } from "../model/types";
+import { createLibraryProject, deleteLibraryProject, libraryStore, listLibrary, type LibraryProject } from "../storage/library";
 import { memoryStore } from "../storage/memory";
 import { loadStudio, saveChapter, saveStudio } from "../storage/projectIO";
 import { hashBytes, isTauri, type ProjectStore } from "../storage/store";
@@ -48,15 +49,25 @@ type StudioValue = {
   closePrint: () => void;
   findings: Finding[];
   analysisError: string | null;
+  analysisNote: string | null;
+  analysisChapterId: string | null;
+  analyzing: boolean;
+  selectAnalysisChapter: (id: string | null) => void;
   groups: Record<FindingGroup, boolean>;
   toggleGroup: (group: FindingGroup) => void;
   selectedFindingId: string | null;
   selectFinding: (finding: Finding) => void;
   assetUrls: Record<string, string>;
   inMemory: boolean;
+  projects: LibraryProject[];
+  projectsRoot: string;
+  libraryId: string | null;
   openSample: () => void;
-  newProject: () => Promise<void>;
+  newProject: (title: string) => Promise<void>;
   openProject: () => Promise<void>;
+  openLibraryProject: (id: string) => Promise<void>;
+  deleteProject: (id: string) => Promise<void>;
+  closeProject: () => void;
   saveToFolder: () => Promise<void>;
   importFile: (file: File) => Promise<void>;
   updateText: (id: string, prose: string) => void;
@@ -101,22 +112,47 @@ export function StudioProvider({ children }: { children: ReactNode }) {
   const [printHtml, setPrintHtml] = useState<string | null>(null);
   const [findings, setFindings] = useState<Finding[]>([]);
   const [analysisError, setAnalysisError] = useState<string | null>(null);
+  const [analysisNote, setAnalysisNote] = useState<string | null>(null);
+  const [analysisChapterId, setAnalysisChapterId] = useState<string | null>(null);
+  const [analyzing, setAnalyzing] = useState(false);
   const [groups, setGroups] = useState(DEFAULT_GROUPS);
   const [selectedFindingId, setSelectedFindingId] = useState<string | null>(null);
   const [assetUrls, setAssetUrls] = useState<Record<string, string>>({});
+  const [projects, setProjects] = useState<LibraryProject[]>([]);
+  const [projectsRoot, setProjectsRoot] = useState("");
+  const [libraryId, setLibraryId] = useState<string | null>(null);
   const snapshot = useRef({ project, texts, store });
   snapshot.current = { project, texts, store };
   holder.current = { project, texts, setStatus, setError };
   const saveTimer = useRef<number | null>(null);
 
+  const refreshProjects = useCallback(() => {
+    void listLibrary()
+      .then((listing) => {
+        setProjects(listing.projects);
+        setProjectsRoot(listing.root);
+      })
+      .catch((reason: unknown) => {
+        setProjects([]);
+        setError(reason instanceof Error ? reason.message : "The projects folder could not be read.");
+      });
+  }, []);
+
+  useEffect(() => {
+    refreshProjects();
+  }, [refreshProjects]);
+
   const adopt = useCallback((nextStore: ProjectStore, nextProject: Project, nextTexts: Record<string, string>, note: string) => {
     setStore(nextStore);
+    setLibraryId(null);
     setProject(nextProject);
     setTexts(nextTexts);
     setUndoStack([]);
     setActiveChapterId(manuscriptOrder(nextProject)[0] ?? null);
     setStatus(note);
     setError(null);
+    setAnalysisChapterId(null);
+    setFindings([]);
     void refreshAssets(nextStore, nextProject, setAssetUrls);
   }, []);
 
@@ -131,21 +167,37 @@ export function StudioProvider({ children }: { children: ReactNode }) {
   }, [project?.theme]);
 
   useEffect(() => {
-    if (!project || !activeChapterId) return;
-    const prose = texts[activeChapterId] ?? "";
+    if (!project) return;
+    const chapters = manuscriptOrder(project).map((id) => ({
+      id,
+      title: project.chapters.find((chapter) => chapter.id === id)?.title ?? "Chapter",
+      prose: texts[id] ?? "",
+    }));
+    let cancelled = false;
     const timer = window.setTimeout(() => {
-      analyzeProse(prose)
+      setAnalyzing(true);
+      void analyzeBook(chapters)
         .then((next) => {
-          setFindings(next);
+          if (cancelled) return;
+          setFindings(next.findings);
+          setAnalysisNote(next.note);
           setAnalysisError(null);
         })
         .catch((reason: unknown) => {
+          if (cancelled) return;
           setFindings([]);
-          setAnalysisError(reason instanceof Error ? reason.message : "Blue Pencil could not read this chapter.");
+          setAnalysisNote(null);
+          setAnalysisError(reason instanceof Error ? reason.message : "Blue Pencil could not read this book.");
+        })
+        .finally(() => {
+          if (!cancelled) setAnalyzing(false);
         });
     }, 700);
-    return () => window.clearTimeout(timer);
-  }, [activeChapterId, project, texts]);
+    return () => {
+      cancelled = true;
+      window.clearTimeout(timer);
+    };
+  }, [project, texts]);
 
   const commit = useCallback((next: Project, nextTexts?: Record<string, string>) => {
     const current = snapshot.current;
@@ -215,15 +267,26 @@ export function StudioProvider({ children }: { children: ReactNode }) {
       closePrint: () => setPrintHtml(null),
       findings,
       analysisError,
+      analysisNote,
+      analysisChapterId,
+      analyzing,
+      selectAnalysisChapter: (id) => {
+        setAnalysisChapterId(id);
+        setSelectedFindingId(null);
+      },
       groups,
       toggleGroup: (group) => setGroups((current) => ({ ...current, [group]: !current[group] })),
       selectedFindingId,
       selectFinding: (finding) => {
         setSelectedFindingId(finding.id);
-        if (activeChapterId) setView("manuscript");
+        if (finding.chapterId) setActiveChapterId(finding.chapterId);
+        setView("manuscript");
       },
       assetUrls,
       inMemory: store?.kind === "memory",
+      projects,
+      projectsRoot,
+      libraryId,
       openSample: () => {
         const sample = createSample();
         const nextStore = memoryStore();
@@ -231,15 +294,73 @@ export function StudioProvider({ children }: { children: ReactNode }) {
           adopt(nextStore, sample.project, sample.texts, "Sample is open in memory");
         });
       },
-      newProject: async () => {
+      newProject: async (title) => {
         try {
-          const opened = await openFolderStore(folderNameFallback("Untitled"));
-          if (!opened) return;
-          const created = createEmptyProject(opened.label);
-          await saveStudio(opened.store, created.project, created.texts);
-          adopt(opened.store, created.project, created.texts, `Created ${opened.label}`);
+          const name = title.trim();
+          if (!name) return;
+          const createdFolder = await createLibraryProject(name);
+          const created = createEmptyProject(name);
+          const nextStore = libraryStore(createdFolder);
+          await saveStudio(nextStore, created.project, created.texts);
+          adopt(nextStore, created.project, created.texts, `Created ${created.project.title}`);
+          setLibraryId(createdFolder.id);
+          refreshProjects();
         } catch (reason) {
           setError(reason instanceof Error ? reason.message : "Could not create a project.");
+        }
+      },
+      closeProject: () => {
+        if (snapshot.current.store?.kind === "memory") {
+          const ok = window.confirm("This book is only in memory. Close it without saving?");
+          if (!ok) return;
+        }
+        if (saveTimer.current) window.clearTimeout(saveTimer.current);
+        setProject(null);
+        setStore(null);
+        setLibraryId(null);
+        setTexts({});
+        setUndoStack([]);
+        setActiveChapterId(null);
+        setImportPrompt(null);
+        setPrintHtml(null);
+        setFindings([]);
+        setAnalysisNote(null);
+        setAnalysisError(null);
+        setAnalysisChapterId(null);
+        setAnalyzing(false);
+        setSelectedFindingId(null);
+        setAssetUrls({});
+        setView("manuscript");
+        setError(null);
+        setStatus("No project open");
+        refreshProjects();
+      },
+      openLibraryProject: async (id) => {
+        try {
+          const listing = projects.find((item) => item.id === id) ?? (await listLibrary()).projects.find((item) => item.id === id);
+          if (!listing) throw new Error("That project is no longer in the Bookplate folder.");
+          const nextStore = libraryStore(listing);
+          const loaded = await loadStudio(nextStore);
+          adopt(nextStore, loaded.project, loaded.texts, `Opened ${loaded.project.title}`);
+          setLibraryId(listing.id);
+        } catch (reason) {
+          setError(reason instanceof Error ? reason.message : "Could not open that project.");
+        }
+      },
+      deleteProject: async (id) => {
+        try {
+          await deleteLibraryProject(id);
+          if (libraryId === id) {
+            if (saveTimer.current) window.clearTimeout(saveTimer.current);
+            setProject(null);
+            setStore(null);
+            setLibraryId(null);
+            setTexts({});
+            setStatus("No project open");
+          }
+          refreshProjects();
+        } catch (reason) {
+          setError(reason instanceof Error ? reason.message : "Could not delete that project.");
         }
       },
       openProject: async () => {
@@ -256,8 +377,8 @@ export function StudioProvider({ children }: { children: ReactNode }) {
         const current = snapshot.current;
         if (!current.store || !current.project) return;
         try {
-          const opened = await openFolderStore(current.project.title);
-          if (!opened) return;
+          const createdFolder = await createLibraryProject(current.project.title);
+          const opened = { store: libraryStore(createdFolder), label: createdFolder.title };
           await saveStudio(opened.store, current.project, current.texts);
           const assets = await current.store.list(ASSETS_DIR);
           for (const name of assets) {
@@ -265,6 +386,8 @@ export function StudioProvider({ children }: { children: ReactNode }) {
             if (bytes) await opened.store.writeBytes(`${ASSETS_DIR}/${name}`, bytes);
           }
           adopt(opened.store, current.project, current.texts, `Saved to ${opened.label}`);
+          setLibraryId(createdFolder.id);
+          refreshProjects();
         } catch (reason) {
           setError(reason instanceof Error ? reason.message : "Could not save the folder.");
         }
@@ -340,13 +463,20 @@ export function StudioProvider({ children }: { children: ReactNode }) {
     printHtml,
     findings,
     analysisError,
+    analysisNote,
+    analysisChapterId,
+    analyzing,
     groups,
     selectedFindingId,
     assetUrls,
     store,
+    projects,
+    projectsRoot,
+    libraryId,
     adopt,
     commit,
     updateText,
+    refreshProjects,
   ]);
 
   return <StudioContext.Provider value={value}>{children}</StudioContext.Provider>;
@@ -367,7 +497,7 @@ async function downloadBook(kind: "docx" | "epub"): Promise<void> {
     if (kind === "docx") {
       const bytes = await buildDocx(current.project.title, book);
       await saveBytes(
-        `${slug}-draft2digital.docx`,
+        `${slug}.docx`,
         bytes,
         "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
       );
@@ -375,7 +505,7 @@ async function downloadBook(kind: "docx" | "epub"): Promise<void> {
       const bytes = await buildEpub(current.project.title, book);
       await saveBytes(`${slug}.epub`, bytes, "application/epub+zip");
     }
-    current.setStatus(kind === "docx" ? "Exported a Draft2Digital Word file" : "Exported a KDP EPUB");
+    current.setStatus(kind === "docx" ? "Exported a Word file" : "Exported a KDP EPUB");
   } catch (reason) {
     current.setError(reason instanceof Error ? reason.message : "Could not export.");
   }
@@ -406,10 +536,6 @@ async function openFolderStore(fallbackLabel: string): Promise<{ store: ProjectS
   const browser = await import("../storage/browser");
   const handle = await browser.pickBrowserFolder();
   return { store: browser.browserFolderStore(handle), label: handle.name || fallbackLabel };
-}
-
-function folderNameFallback(name: string): string {
-  return name;
 }
 
 async function refreshAssets(

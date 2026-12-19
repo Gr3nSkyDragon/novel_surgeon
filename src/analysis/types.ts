@@ -8,6 +8,8 @@ export type Finding = {
   excerpt: string;
   line: number;
   column: number;
+  chapterId?: string;
+  chapterTitle?: string;
 };
 
 export const GROUP_LABELS: Record<FindingGroup, string> = {

@@ -5,6 +5,51 @@ export type Block =
   | { type: "paragraph"; markdown: string }
   | { type: "scene" };
 
+const NUMBER_WORD =
+  "(?:zero|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|thirteen|fourteen|fifteen|sixteen|seventeen|eighteen|nineteen|twenty|thirty|forty|fifty|sixty|seventy|eighty|ninety|hundred|thousand|and)";
+const CHAPTER_LEAD = new RegExp(
+  `^(?:(?:chapter|part|book|section|ch)\\.?\\s+(?:\\d+|[ivxlcdm]+|${NUMBER_WORD}(?:[- ]${NUMBER_WORD})*)|(?:prologue|epilogue|preface|afterword|foreword|introduction))\\b`,
+  "i",
+);
+
+export function chapterBreak(raw: string): { title: string; body: string } | null {
+  const text = raw
+    .replace(/[*_`]/g, "")
+    .replace(/^[“"']|[”"']$/g, "")
+    .replace(/\s+/g, " ")
+    .trim();
+  const match = CHAPTER_LEAD.exec(text);
+  if (!match) return null;
+  const after = text.slice(match[0].length);
+  const separated = after.length === 0 || /^\s*[:.\u2013\u2014\-–—]/.test(after);
+  const rest = after.replace(/^\s*[:.\u2013\u2014\-–—]+\s*/, "").trim();
+  if (!rest) return { title: text, body: "" };
+  if (!separated) {
+    if (rest.split(/\s+/).length <= 6 && !/[.?!]/.test(rest) && text.length <= 80) {
+      return { title: text, body: "" };
+    }
+    return null;
+  }
+  if (rest.length <= 60 && !/[.?!]/.test(rest)) return { title: text, body: "" };
+  return { title: match[0].trim(), body: rest };
+}
+
+function pushProse(blocks: Block[], text: string): void {
+  const trimmed = text.trim();
+  if (!trimmed) return;
+  if (isSceneMarker(trimmed)) {
+    blocks.push({ type: "scene" });
+    return;
+  }
+  const chapter = chapterBreak(trimmed);
+  if (chapter) {
+    blocks.push({ type: "heading", level: 1, text: chapter.title });
+    if (chapter.body) blocks.push({ type: "paragraph", markdown: chapter.body });
+    return;
+  }
+  blocks.push({ type: "paragraph", markdown: trimmed });
+}
+
 export function blocksFromMarkdown(source: string): Block[] {
   const lines = source.replace(/\r\n/g, "\n").split("\n");
   const blocks: Block[] = [];
@@ -12,9 +57,7 @@ export function blocksFromMarkdown(source: string): Block[] {
   const flush = () => {
     const text = paragraph.join(" ").trim();
     paragraph = [];
-    if (!text) return;
-    if (isSceneMarker(text)) blocks.push({ type: "scene" });
-    else blocks.push({ type: "paragraph", markdown: text });
+    pushProse(blocks, text);
   };
   for (const line of lines) {
     const heading = /^(#{1,6})\s+(.+?)\s*#*$/.exec(line.trim());
@@ -27,6 +70,11 @@ export function blocksFromMarkdown(source: string): Block[] {
       flush();
       continue;
     }
+    if (chapterBreak(line.trim()) && paragraph.length === 0) {
+      flush();
+      pushProse(blocks, line.trim());
+      continue;
+    }
     if (isSceneMarker(line.trim()) && paragraph.length === 0) {
       blocks.push({ type: "scene" });
       continue;
@@ -37,10 +85,6 @@ export function blocksFromMarkdown(source: string): Block[] {
   return blocks;
 }
 
-const CHAPTER_LINE =
-  /^(chapter|part|book|section)\s+(\d+|[ivxlcdm]+|[a-z]+(?:[- ][a-z]+)*)\b(.*)$/i;
-const FRONT_LINE = /^(prologue|epilogue|preface|afterword)\b(.*)$/i;
-
 export function blocksFromPlain(source: string): Block[] {
   const lines = source.replace(/\r\n/g, "\n").split("\n");
   const blocks: Block[] = [];
@@ -49,9 +93,7 @@ export function blocksFromPlain(source: string): Block[] {
     const text = paragraph.join(" ").trim();
     paragraph = [];
     if (!text) return;
-    if (isSceneMarker(text)) blocks.push({ type: "scene" });
-    else if (looksLikeHeading(text)) blocks.push({ type: "heading", level: 1, text });
-    else blocks.push({ type: "paragraph", markdown: text });
+    pushProse(blocks, text);
   };
   for (const line of lines) {
     const trimmed = line.trim();
@@ -65,8 +107,8 @@ export function blocksFromPlain(source: string): Block[] {
       flush();
       continue;
     }
-    if ((CHAPTER_LINE.test(trimmed) || FRONT_LINE.test(trimmed)) && trimmed.length < 100 && paragraph.length === 0) {
-      blocks.push({ type: "heading", level: 1, text: trimmed });
+    if (chapterBreak(trimmed) && paragraph.length === 0) {
+      pushProse(blocks, trimmed);
       continue;
     }
     if (isSceneMarker(trimmed) && paragraph.length === 0) {
@@ -79,24 +121,19 @@ export function blocksFromPlain(source: string): Block[] {
   return blocks;
 }
 
-function looksLikeHeading(text: string): boolean {
-  return text.length < 100 && (CHAPTER_LINE.test(text) || FRONT_LINE.test(text));
-}
-
 export function blocksFromHtml(html: string): Block[] {
   const blocks: Block[] = [];
   const pattern = /<(h[1-6]|p|blockquote)\b[^>]*>([\s\S]*?)<\/\1>/gi;
   let match: RegExpExecArray | null;
   while ((match = pattern.exec(html))) {
     const tag = match[1].toLowerCase();
-    const text = htmlInlineToMarkdown(match[2]);
-    if (!text) continue;
+    const pieces = match[2].split(/<br\s*\/?>/i).map(htmlInlineToMarkdown).filter(Boolean);
+    if (pieces.length === 0) continue;
     if (tag.startsWith("h")) {
-      blocks.push({ type: "heading", level: Number(tag[1]), text });
+      blocks.push({ type: "heading", level: Number(tag[1]), text: pieces.join(" ") });
       continue;
     }
-    if (isSceneMarker(text)) blocks.push({ type: "scene" });
-    else blocks.push({ type: "paragraph", markdown: text });
+    for (const text of pieces) pushProse(blocks, text);
   }
   return blocks;
 }
@@ -130,9 +167,7 @@ export function blocksFromRtf(rtf: string): Block[] {
     const text = line.text.trim();
     if (!text) continue;
     if (line.level) blocks.push({ type: "heading", level: line.level, text });
-    else if (isSceneMarker(text)) blocks.push({ type: "scene" });
-    else if (looksLikeHeading(text)) blocks.push({ type: "heading", level: 1, text });
-    else blocks.push({ type: "paragraph", markdown: text });
+    else pushProse(blocks, text);
   }
   return blocks;
 }

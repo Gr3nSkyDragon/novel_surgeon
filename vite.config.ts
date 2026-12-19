@@ -1,8 +1,9 @@
 import { defineConfig } from "vite";
 import react from "@vitejs/plugin-react";
+import { bookplateLibrary } from "./vite.library.ts";
 
 export default defineConfig({
-  plugins: [react()],
+  plugins: [react(), bookplateLibrary()],
   clearScreen: false,
   server: {
     host: "127.0.0.1",

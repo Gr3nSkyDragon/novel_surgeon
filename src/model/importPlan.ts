@@ -1,4 +1,4 @@
-import type { Block } from "./blocks";
+import { chapterBreak, type Block } from "./blocks";
 import { assignChapterNumbers, type NumberedDraft } from "./numbers";
 
 export type SplitChoice = {
@@ -44,9 +44,10 @@ export function previewSplit(blocks: Block[]): SplitPreview {
 }
 
 function choiceFor(level: number, titles: string[]): SplitChoice {
+  const named = titles.length > 0 && titles.every((title) => chapterBreak(title) !== null);
   return {
     level,
-    label: `Heading ${level}`,
+    label: named ? "Chapter titles in the text" : `Heading ${level}`,
     titles,
   };
 }
