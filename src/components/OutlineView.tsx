@@ -7,8 +7,9 @@ import {
   manuscriptOrder,
   moveAct,
   moveChapter,
-  placeAct,
-  placeChapter,
+  placeActAt,
+  placeChapterAt,
+  removeAct,
   removeBeat,
   removeColorTag,
   renameAct,
@@ -23,21 +24,46 @@ import { inkForPaper } from "../model/types";
 import { useStudio } from "../state/studio";
 
 type DragItem = { kind: "chapter" | "section"; id: string };
+type DropSpot = { kind: "chapter"; actId: string; index: number } | { kind: "act"; index: number };
 
 export function OutlineView() {
   const studio = useStudio();
   const project = studio.project;
   const [tagsOpen, setTagsOpen] = useState(false);
   const drag = useRef<DragItem | null>(null);
+  const dropRef = useRef<DropSpot | null>(null);
+  const [drop, setDrop] = useState<DropSpot | null>(null);
+  const [dragging, setDragging] = useState<DragItem | null>(null);
+
+  function showDrop(next: DropSpot) {
+    const current = dropRef.current;
+    if (
+      current &&
+      current.kind === next.kind &&
+      current.index === next.index &&
+      (current.kind === "act" || (next.kind === "chapter" && current.actId === next.actId))
+    ) {
+      return;
+    }
+    dropRef.current = next;
+    setDrop(next);
+  }
+
+  function finishDrag() {
+    drag.current = null;
+    dropRef.current = null;
+    setDragging(null);
+    setDrop(null);
+  }
   if (!project) return null;
   const order = manuscriptOrder(project);
   return (
     <div className="outline">
       <div className="outline-tools">
-        <button type="button" onClick={() => studio.createChapter()}>Add chapter</button>
-        <button type="button" onClick={() => studio.changeProject((current) => addAct(current, "New section"))}>
-          Add section
+        <button type="button" onClick={() => studio.changeProject((current) => addAct(current, "New act"))}>
+          Add act
         </button>
+        <button type="button" onClick={() => studio.createChapter()}>Add chapter</button>
         <button type="button" onClick={() => setTagsOpen((open) => !open)}>
           Edit tags
         </button>
@@ -89,20 +115,33 @@ export function OutlineView() {
         </div>
       )}
       {project.acts.map((act, actIndex) => (
+        <div key={act.id}>
+          {drop?.kind === "act" && drop.index === actIndex && <div className="drop-line" aria-hidden="true" />}
         <section
-          key={act.id}
-          className="act"
-          onDragOver={(event) => event.preventDefault()}
-          onDrop={(event) => {
+          className={dragging?.kind === "section" && dragging.id === act.id ? "act dragging" : "act"}
+          onDragOver={(event) => {
             event.preventDefault();
             const item = drag.current;
             if (!item) return;
-            if (item.kind === "section") {
-              studio.changeProject((current) => placeAct(current, item.id, actIndex));
-            } else {
-              studio.changeProject((current) => placeChapter(current, item.id, act.id, act.chapterIds.length));
+            const rect = event.currentTarget.getBoundingClientRect();
+            const after = event.clientY > rect.top + rect.height / 2;
+            if (item.kind === "section") showDrop({ kind: "act", index: after ? actIndex + 1 : actIndex });
+            else showDrop({ kind: "chapter", actId: act.id, index: act.chapterIds.length });
+          }}
+          onDrop={(event) => {
+            event.preventDefault();
+            const item = drag.current;
+            const spot = dropRef.current;
+            if (!item || !spot) {
+              finishDrag();
+              return;
             }
-            drag.current = null;
+            if (item.kind === "section" && spot.kind === "act") {
+              studio.changeProject((current) => placeActAt(current, item.id, spot.index));
+            } else if (item.kind === "chapter" && spot.kind === "chapter") {
+              studio.changeProject((current) => placeChapterAt(current, item.id, spot.actId, spot.index));
+            }
+            finishDrag();
           }}
         >
           <div className="section-head">
@@ -111,47 +150,95 @@ export function OutlineView() {
               onUp={() => studio.changeProject((current) => moveAct(current, act.id, -1))}
               onDown={() => studio.changeProject((current) => moveAct(current, act.id, 1))}
               onDragStart={() => {
-                drag.current = { kind: "section", id: act.id };
+                const item = { kind: "section" as const, id: act.id };
+                drag.current = item;
+                setDragging(item);
               }}
+              onDragEnd={finishDrag}
             />
             <input
               className="act-title"
-              aria-label="Section name"
+              aria-label="Act name"
               value={act.title}
               onChange={(event) => studio.changeProject((current) => renameAct(current, act.id, event.target.value))}
             />
+            <button
+              type="button"
+              disabled={project.acts.length <= 1}
+              onClick={() => studio.changeProject((current) => removeAct(current, act.id))}
+            >
+              Remove
+            </button>
           </div>
           {act.chapterIds.map((id, chapterIndex) => {
             const chapter = project.chapters.find((item) => item.id === id);
             if (!chapter) return null;
             const tag = project.colorTags.find((item) => item.id === chapter.colorTagId);
             return (
-              <article
-                key={id}
-                className="chapter-card"
-                style={{ borderLeftColor: tag?.hex ?? "var(--line)" }}
-                onDragOver={(event) => event.preventDefault()}
+              <div key={id}>
+                {drop?.kind === "chapter" && drop.actId === act.id && drop.index === chapterIndex && (
+                  <div className="drop-line" aria-hidden="true" />
+                )}
+              <div
+                className={dragging?.kind === "chapter" && dragging.id === id ? "outline-chapter dragging" : "outline-chapter"}
+                onDragOver={(event) => {
+                  event.preventDefault();
+                  event.stopPropagation();
+                  const item = drag.current;
+                  if (!item) return;
+                  if (item.kind === "section") {
+                    const rect = event.currentTarget.closest("section")?.getBoundingClientRect();
+                    const after = rect ? event.clientY > rect.top + rect.height / 2 : false;
+                    showDrop({ kind: "act", index: after ? actIndex + 1 : actIndex });
+                    return;
+                  }
+                  const rect = event.currentTarget.getBoundingClientRect();
+                  const after = event.clientY > rect.top + rect.height / 2;
+                  showDrop({ kind: "chapter", actId: act.id, index: after ? chapterIndex + 1 : chapterIndex });
+                }}
                 onDrop={(event) => {
                   event.preventDefault();
                   event.stopPropagation();
                   const item = drag.current;
-                  if (item?.kind === "chapter") {
-                    studio.changeProject((current) => placeChapter(current, item.id, act.id, chapterIndex));
-                  } else if (item?.kind === "section") {
-                    studio.changeProject((current) => placeAct(current, item.id, actIndex));
+                  const spot = dropRef.current;
+                  if (item?.kind === "chapter" && spot?.kind === "chapter") {
+                    studio.changeProject((current) => placeChapterAt(current, item.id, spot.actId, spot.index));
+                  } else if (item?.kind === "section" && spot?.kind === "act") {
+                    studio.changeProject((current) => placeActAt(current, item.id, spot.index));
                   }
-                  drag.current = null;
+                  finishDrag();
                 }}
               >
-                <div className="chapter-row">
-                  <ReorderButtons
+                <div className="chapter-arrows">
+                  <button
+                    type="button"
+                    aria-label={`Move ${chapter.title} up`}
+                    onClick={() => studio.changeProject((current) => moveChapter(current, id, -1))}
+                  >
+                    ↑
+                  </button>
+                  <DragHandle
                     label={chapter.title}
-                    onUp={() => studio.changeProject((current) => moveChapter(current, id, -1))}
-                    onDown={() => studio.changeProject((current) => moveChapter(current, id, 1))}
                     onDragStart={() => {
-                      drag.current = { kind: "chapter", id };
+                      const item = { kind: "chapter" as const, id };
+                      drag.current = item;
+                      setDragging(item);
                     }}
+                    onDragEnd={finishDrag}
                   />
+                  <button
+                    type="button"
+                    aria-label={`Move ${chapter.title} down`}
+                    onClick={() => studio.changeProject((current) => moveChapter(current, id, 1))}
+                  >
+                    ↓
+                  </button>
+                </div>
+              <article
+                className="chapter-card"
+                style={{ borderLeftColor: tag?.hex ?? "var(--line)" }}
+              >
+                <div className="chapter-row">
                   <span className="tag-splash" style={{ background: tag?.hex ?? "transparent", color: tag ? inkForPaper(tag.hex) : "var(--muted)" }}>
                     {tag?.name ?? "No tag"}
                   </span>
@@ -207,10 +294,17 @@ export function OutlineView() {
                   </button>
                 </div>
               </article>
+              </div>
+              </div>
             );
           })}
+          {drop?.kind === "chapter" && drop.actId === act.id && drop.index === act.chapterIds.length && (
+            <div className="drop-line" aria-hidden="true" />
+          )}
         </section>
+        </div>
       ))}
+      {drop?.kind === "act" && drop.index === project.acts.length && <div className="drop-line" aria-hidden="true" />}
     </div>
   );
 }
@@ -220,34 +314,51 @@ function ReorderButtons({
   onUp,
   onDown,
   onDragStart,
+  onDragEnd,
 }: {
   label: string;
   onUp: () => void;
   onDown: () => void;
   onDragStart: () => void;
+  onDragEnd: () => void;
 }) {
   return (
     <div className="reorder">
       <button type="button" aria-label={`Move ${label} up`} onClick={onUp}>
         ↑
       </button>
-      <span
-        className="drag-handle"
-        role="button"
-        tabIndex={0}
-        aria-label={`Drag ${label}`}
-        draggable
-        onDragStart={(event) => {
-          event.dataTransfer.effectAllowed = "move";
-          event.dataTransfer.setData("text/plain", label);
-          onDragStart();
-        }}
-      >
-        ⋮⋮
-      </span>
+      <DragHandle label={label} onDragStart={onDragStart} onDragEnd={onDragEnd} />
       <button type="button" aria-label={`Move ${label} down`} onClick={onDown}>
         ↓
       </button>
     </div>
+  );
+}
+
+function DragHandle({
+  label,
+  onDragStart,
+  onDragEnd,
+}: {
+  label: string;
+  onDragStart: () => void;
+  onDragEnd: () => void;
+}) {
+  return (
+    <span
+      className="drag-handle"
+      role="button"
+      tabIndex={0}
+      aria-label={`Drag ${label}`}
+      draggable
+      onDragStart={(event) => {
+        event.dataTransfer.effectAllowed = "move";
+        event.dataTransfer.setData("text/plain", label);
+        onDragStart();
+      }}
+      onDragEnd={onDragEnd}
+    >
+      ⋮⋮
+    </span>
   );
 }

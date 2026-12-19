@@ -161,6 +161,14 @@ export function placeChapter(project: Project, chapterId: string, targetActId: s
   return withFilenames({ ...project, acts }).project;
 }
 
+export function placeChapterAt(project: Project, chapterId: string, targetActId: string, insertBefore: number): Project {
+  const source = project.acts.find((act) => act.chapterIds.includes(chapterId));
+  const sourceIndex = source?.chapterIds.indexOf(chapterId) ?? -1;
+  if (source?.id === targetActId && (insertBefore === sourceIndex || insertBefore === sourceIndex + 1)) return project;
+  const index = source?.id === targetActId && sourceIndex >= 0 && sourceIndex < insertBefore ? insertBefore - 1 : insertBefore;
+  return placeChapter(project, chapterId, targetActId, index);
+}
+
 export function moveAct(project: Project, actId: string, direction: -1 | 1): Project {
   const index = project.acts.findIndex((act) => act.id === actId);
   const nextIndex = index + direction;
@@ -177,6 +185,12 @@ export function placeAct(project: Project, actId: string, targetIndex: number): 
   const nextIndex = Math.max(0, Math.min(targetIndex, acts.length));
   acts.splice(nextIndex, 0, project.acts[index]);
   return withFilenames({ ...project, acts }).project;
+}
+
+export function placeActAt(project: Project, actId: string, insertBefore: number): Project {
+  const index = project.acts.findIndex((act) => act.id === actId);
+  if (index < 0 || insertBefore === index || insertBefore === index + 1) return project;
+  return placeAct(project, actId, index < insertBefore ? insertBefore - 1 : insertBefore);
 }
 
 export function renameChapter(project: Project, chapterId: string, title: string): Project {
@@ -256,8 +270,21 @@ export function removeChapter(project: Project, chapterId: string): Project {
 }
 
 export function addAct(project: Project, title: string): Project {
-  const act: Act = { id: createId("act"), title: title.trim() || "New section", chapterIds: [] };
+  const act: Act = { id: createId("act"), title: title.trim() || "New act", chapterIds: [] };
   return { ...project, acts: [...project.acts, act] };
+}
+
+export function removeAct(project: Project, actId: string): Project {
+  if (project.acts.length <= 1) return project;
+  const index = project.acts.findIndex((act) => act.id === actId);
+  if (index < 0) return project;
+  const removed = project.acts[index];
+  const acts = project.acts
+    .filter((act) => act.id !== actId)
+    .map((act) => ({ ...act, chapterIds: [...act.chapterIds] }));
+  const target = acts[index > 0 ? index - 1 : 0];
+  target.chapterIds = index > 0 ? [...target.chapterIds, ...removed.chapterIds] : [...removed.chapterIds, ...target.chapterIds];
+  return withFilenames({ ...project, acts }).project;
 }
 
 export function renameAct(project: Project, actId: string, title: string): Project {

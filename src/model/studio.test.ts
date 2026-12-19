@@ -10,7 +10,7 @@ import { buildPrintHtml } from "./exportPrint";
 import { previewSplit, splitBlocks } from "./importPlan";
 import { docToProse, joinChapterFile, parseProse, proseToDoc, serializeProse, splitChapterFile } from "./markdown";
 import { assignChapterNumbers, classifyTitle, parseEnglishNumber } from "./numbers";
-import { addAct, addChapter, createEmptyProject, filenameRenames, groupByColor, moveAct, moveChapter, placeAct, placeChapter, setChapterColor } from "./project";
+import { addAct, addChapter, createEmptyProject, filenameRenames, groupByColor, moveAct, moveChapter, placeAct, placeActAt, placeChapter, placeChapterAt, removeAct, setChapterColor } from "./project";
 import { createSample } from "./sample";
 import { upsertBluepencilToml } from "./toml";
 
@@ -173,6 +173,19 @@ describe("manuscript order", () => {
     const withThird = addAct(moved, "Third");
     const sections = placeAct(withThird, withThird.acts[0].id, 2);
     expect(sections.acts.map((act) => act.title)).toEqual(["Draft", "Third", "Later"]);
+    const kept = removeAct(placed, placed.acts[0].id);
+    expect(kept.acts).toHaveLength(1);
+    expect(kept.acts[0].chapterIds).toEqual([
+      project.chapters.find((chapter) => chapter.title === "Chapter One")!.id,
+      two.id,
+    ]);
+    expect(removeAct(kept, kept.acts[0].id)).toBe(kept);
+    const beforeSecond = placeChapterAt(project, first.id, project.acts[0].id, 1);
+    expect(beforeSecond.acts[0].chapterIds).toEqual([first.id, two.id]);
+    const ahead = placeChapterAt(project, first.id, project.acts[0].id, 2);
+    expect(ahead.acts[0].chapterIds).toEqual([two.id, first.id]);
+    const actsMoved = placeActAt(withThird, withThird.acts[0].id, 2);
+    expect(actsMoved.acts.map((act) => act.title)).toEqual(["Draft", "Later", "Third"]);
   });
 });
 

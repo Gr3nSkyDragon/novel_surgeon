@@ -128,8 +128,10 @@ textarea { width: 100%; min-height: 4.5rem; resize: vertical; }
   border: 1px solid var(--line);
   border-radius: 12px;
 }
-.act-title { font-size: 1.05rem; font-weight: 650; width: 16rem; }
+.act-title { font-size: 1.05rem; font-weight: 650; }
 .section-head, .chapter-row { display: flex; gap: 0.5rem; align-items: center; }
+.section-head .act-title { flex: 1; }
+.section-head button:last-child { margin-left: auto; }
 .reorder { display: flex; flex-direction: column; gap: 0.15rem; flex: 0 0 auto; }
 .reorder button { border-radius: 6px; padding: 0.15rem 0.4rem; line-height: 1; min-width: 1.7rem; }
 .drag-handle {
@@ -144,7 +146,37 @@ textarea { width: 100%; min-height: 4.5rem; resize: vertical; }
   border-radius: 6px;
   user-select: none;
 }
+.outline-chapter {
+  display: flex;
+  align-items: stretch;
+  gap: 0.4rem;
+  margin: 0.8rem 1rem;
+}
+.outline-chapter .chapter-card { margin: 0; flex: 1; min-width: 0; }
+.chapter-arrows {
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+  flex: 0 0 auto;
+}
+.chapter-arrows button,
+.chapter-arrows .drag-handle {
+  flex: 1;
+  min-width: 2.4rem;
+  min-height: 2.6rem;
+  padding: 0.45rem 0.6rem;
+  border-radius: 10px;
+  font-size: 1.2rem;
+  line-height: 1;
+}
 .chapter-card { border-left-width: 10px; }
+.drop-line {
+  height: 0.35rem;
+  margin: 0.15rem 1rem;
+  border-radius: 999px;
+  background: var(--accent);
+}
+.outline-chapter.dragging, .act.dragging { opacity: 0.45; }
 .chapter-card input[aria-label="Chapter title"] { flex: 1; }
 .beats { display: flex; flex-direction: column; gap: 0.4rem; }
 .tag-row { display: flex; gap: 0.5rem; align-items: center; flex-wrap: wrap; margin: 0.4rem 0; }
