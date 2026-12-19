@@ -1471,3 +1471,100 @@ input[type="color"] { padding: 0.1rem; width: 2.4rem; height: 2rem; }
 .app.minimal.with-notes .minimal-exit { right: calc(var(--notes-width) + 1rem); }
 @media (max-width: 1100px) { .app.with-notes { padding-right: 0; } .notes-sidebar { box-shadow: var(--shadow); } }
 @media print { .notes-sidebar, .note-pins { display: none; } }
+
+/* ------------------------------------------------------------------ */
+/* Reading aloud and MP3s                                               */
+/* ------------------------------------------------------------------ */
+
+::highlight(reading) { background-color: color-mix(in srgb, var(--accent) 34%, transparent); }
+.reader {
+  /* Centered over the page, between the sidebar and the notes. */
+  --left: 260px;
+  --right: 0px;
+  position: fixed;
+  bottom: 1.1rem;
+  left: calc(50% + (var(--left) - var(--right)) / 2);
+  transform: translateX(-50%);
+  z-index: 45;
+  display: flex;
+  align-items: center;
+  gap: 0.7rem;
+  width: min(680px, calc(100vw - var(--left) - var(--right) - 2rem));
+  padding: 0.5rem 0.6rem;
+  background: var(--raised);
+  border: 1px solid var(--line-strong);
+  border-radius: 16px;
+  box-shadow: var(--shadow);
+}
+.app.sidebar-collapsed .reader { --left: 56px; }
+.app.minimal:not(.keep-sidebar) .reader { --left: 0px; }
+.app.with-notes .reader { --right: var(--notes-width); }
+.app:has(.reader) .toasts { bottom: 5.6rem; }
+.app:has(.reader-first) .toasts { bottom: 11rem; }
+/* Narrow windows: the icons speak for themselves. */
+@media (max-width: 1180px) { .top-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); } }
+@media (max-width: 1520px) { .app.with-notes .top-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); } }
+@media (max-width: 900px) { .app .reader { --left: 0px !important; } }
+.reader-keys { display: flex; align-items: center; gap: 0.15rem; }
+.reader-play { display: grid; place-items: center; width: 2.4rem; height: 2.4rem; padding: 0; border: 0; border-radius: 50%; background: var(--accent); color: var(--accent-ink); }
+.reader-play:hover { filter: brightness(1.08); }
+.reader-words { flex: 1; min-width: 0; font-size: 0.9rem; }
+.reader-words progress { display: block; width: 100%; height: 6px; margin-top: 0.3rem; accent-color: var(--accent); }
+.reader-line { display: block; width: 100%; padding: 0.1rem 0.3rem; border: 0; background: transparent; text-align: left; border-radius: 8px; }
+.reader-line > span { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.reader-line > .muted { font-size: 0.78rem; }
+.reader-voice { flex: none; white-space: nowrap; }
+.reader-first { flex: 1; padding: 0.3rem 0.4rem; }
+.reader-first p { margin: 0.25rem 0 0.6rem; line-height: 1.5; }
+.reader-first .row { flex-wrap: wrap; }
+.reader-menu {
+  position: absolute;
+  right: 0;
+  bottom: calc(100% + 0.5rem);
+  width: min(400px, 100%);
+  max-height: min(70vh, 560px);
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 0.9rem;
+  padding: 0.9rem;
+  background: var(--raised);
+  border: 1px solid var(--line-strong);
+  border-radius: 14px;
+  box-shadow: var(--shadow);
+}
+.reader-row { display: flex; align-items: center; gap: 0.5rem; }
+.reader-row .field-inline { flex: 1; min-width: 0; }
+.reader-row select { flex: 1; min-width: 0; }
+.reader-row button { flex: none; white-space: nowrap; }
+.reader-speed input { flex: 1; min-width: 0; accent-color: var(--accent); }
+.reader-speed span { min-width: 2.6rem; text-align: right; font-variant-numeric: tabular-nums; }
+.sayings { display: flex; flex-direction: column; gap: 0.35rem; font-size: 0.9rem; }
+.saying { display: flex; align-items: center; gap: 0.3rem; }
+.saying-words { flex: 1; min-width: 0; padding: 0.2rem 0.3rem; border: 0; background: transparent; text-align: left; overflow-wrap: anywhere; }
+.saying-form { display: flex; align-items: center; gap: 0.35rem; }
+.saying-form input { flex: 1; min-width: 0; }
+.saying-add { align-self: flex-start; }
+.saying-offers { display: flex; flex-wrap: wrap; gap: 0.3rem; align-items: center; }
+.saying-offers > span { flex-basis: 100%; }
+.saying-offers button { padding: 0.15rem 0.55rem; border-radius: 999px; font-size: 0.85rem; }
+
+.audio-modal { width: min(560px, 100%); max-height: calc(100vh - 3rem); overflow-y: auto; display: flex; flex-direction: column; gap: 0.9rem; }
+.audio-modal progress { width: 100%; height: 8px; accent-color: var(--accent); }
+.audio-modal .row { justify-content: flex-end; }
+.audio-modal p { line-height: 1.5; }
+.audio-chapters { margin: 0; padding: 0; border: 0; min-width: 0; }
+.audio-chapters legend { display: flex; align-items: center; gap: 0.4rem; padding: 0 0 0.35rem; font-weight: 650; }
+.audio-chapters legend button { padding: 0.15rem 0.55rem; font-size: 0.84rem; }
+.audio-list { max-height: 13rem; overflow-y: auto; padding: 0.3rem; border: 1px solid var(--line); border-radius: var(--radius); background: var(--panel); }
+.audio-list label { display: flex; align-items: center; gap: 0.6rem; padding: 0.3rem 0.4rem; border-radius: 7px; cursor: pointer; }
+.audio-list label:hover { background: var(--hover); }
+.audio-list label > span:first-of-type { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.audio-list input { accent-color: var(--accent); }
+.audio-opening { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.6rem; }
+.audio-opening > input { flex: 0 1 12rem; min-width: 8rem; }
+@media (max-width: 620px) {
+  .reader { flex-wrap: wrap; }
+  .reader-words { order: 3; flex-basis: 100%; }
+  .reader-voice { margin-left: auto; }
+}

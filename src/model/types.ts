@@ -182,6 +182,8 @@ export type Project = {
   createdAt?: number;
   /** The notes sidebar, newest note first. */
   scratch?: ScratchNote[];
+  /** How names are said when the book is read aloud: the word, and a spelling that sounds right. */
+  sayings?: { word: string; as: string }[];
   /** Line notes the writer dismissed, by noteKey(). */
   dismissedNotes?: string[];
   /**

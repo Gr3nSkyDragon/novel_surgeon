@@ -151,3 +151,24 @@ export function usePageMoves(measure: () => void): void {
   // Any re-render may mean new notes or new words.
   useEffect(() => request.current());
 }
+
+/** Where reading aloud begins: the sentence with the cursor if it is on screen, otherwise the first line on screen. Block -1 is a chapter's title. */
+export function readingPlace(): { chapterId: string; block: number; at: number } | null {
+  const page = pageScroller()?.getBoundingClientRect();
+  if (!page) return null;
+  const caret = readCaret?.();
+  if (caret && caret.top >= page.top && caret.top <= page.bottom) {
+    const { block, at } = makePin(caret.chapterId, caret.texts, caret.block, caret.from);
+    // Right at the start of a chapter, its title comes first.
+    return { chapterId: caret.chapterId, block: block === 0 && caret.from === 0 ? -1 : block, at: block === 0 && caret.from === 0 ? 0 : at };
+  }
+  for (const section of document.querySelectorAll<HTMLElement>(".page-scroll .chapter-block")) {
+    const box = section.getBoundingClientRect();
+    if (box.bottom < page.top + 40) continue;
+    const chapterId = section.id.slice("chapter-".length);
+    if (box.top >= page.top - 10) return { chapterId, block: -1, at: 0 };
+    const block = paragraphs(section).findIndex((element) => element.getBoundingClientRect().bottom > page.top + 12);
+    if (block >= 0) return { chapterId, block, at: 0 };
+  }
+  return null;
+}

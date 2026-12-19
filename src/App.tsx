@@ -18,6 +18,7 @@ import {
   PlusIcon,
   SearchIcon,
   SettingsIcon,
+  SpeakerIcon,
   ShrinkIcon,
   FitIcon,
   SidebarIcon,
@@ -25,6 +26,8 @@ import {
   UndoIcon,
   UploadIcon,
 } from "./components/Icons";
+import { AudiobookDialog } from "./components/AudiobookDialog";
+import { AudiobookButton, ReadAloud, toggleReading, useReadingShortcut } from "./components/ReadAloud";
 import { UpdateButton, Updates } from "./components/Updates";
 import { ManuscriptView } from "./components/ManuscriptView";
 import { NotesSidebar } from "./components/NotesSidebar";
@@ -37,6 +40,8 @@ import type { ColorTag, Act, Chapter, BookPageKind, Project } from "./model/type
 import { cachedWordCount } from "./model/wordcache";
 import { setAppearance, useAppearance, type MinimalPart } from "./state/appearance";
 import { notesPanel, setNotesPanel, useNotesPanel } from "./state/notesPanel";
+import { readFrom, stopReading, useReading } from "./state/readAloud";
+import { stopAudiobook } from "./state/audiobook";
 import { enterMinimal, exitMinimal, toggleMinimal } from "./state/minimal";
 import { PAPERS, type Paper } from "./model/report";
 import { StudioProvider, VIEWS, useStudio, useStudioActions, type PrintJob, type StudioActions, type View } from "./state/studio";
@@ -69,13 +74,20 @@ function Shell() {
   const appearance = useAppearance();
   const collapsed = appearance.sidebar === "collapsed";
   const [shortcutsOpen, setShortcutsOpen] = useState(false);
+  const [audioOpen, setAudioOpen] = useState(false);
+  const openAudio = useCallback(() => setAudioOpen(true), []);
   const { open: notesOpen } = useNotesPanel();
+  useReadingShortcut(studio.activeChapterId);
   const openHelp = useCallback(() => setShortcutsOpen(true), []);
   useShortcuts(openHelp);
   const bookOpen = !!studio.project;
   useEffect(() => {
     // The next book has other notes.
-    if (!bookOpen) setNotesPanel({ chosen: null, hovered: null, focusId: null });
+    if (bookOpen) return;
+    setNotesPanel({ chosen: null, hovered: null, focusId: null });
+    // Its MP3 is for this book; what is finished is kept for next time.
+    setAudioOpen(false);
+    stopAudiobook();
   }, [bookOpen]);
   useEffect(() => {
     // Closing the notes (or the book) always turns the microphone off.
@@ -111,9 +123,10 @@ function Shell() {
         front={studio.project.front}
         back={studio.project.back}
         bookPage={studio.bookPage}
+        onAudio={openAudio}
       />
       <div className="main">
-        <TopBar />
+        <TopBar onAudio={openAudio} />
         {studio.error && (
           <div className="banner" role="alert">
             <span>{studio.error}</span>
@@ -135,6 +148,8 @@ function Shell() {
       {studio.print && <PrintDialog job={studio.print} onClose={studio.closePrint} />}
       {shortcutsOpen && <ShortcutsDialog onClose={() => setShortcutsOpen(false)} />}
       {minimal && <MinimalChrome keep={appearance.minimalKeep} />}
+      <ReadAloud onExport={openAudio} />
+      {audioOpen && <AudiobookDialog onClose={() => setAudioOpen(false)} />}
       <Updates />
       <Toasts />
     </div>
@@ -231,6 +246,7 @@ const Sidebar = memo(function Sidebar({
   front,
   back,
   bookPage,
+  onAudio,
 }: {
   collapsed: boolean;
   title: string;
@@ -246,6 +262,7 @@ const Sidebar = memo(function Sidebar({
   /** The front page that is open, if any. */
   back: Project["back"];
   bookPage: BookPageKind | null;
+  onAudio: () => void;
 }) {
   const actions = useStudioActions();
   const [renaming, setRenaming] = useState<string | null>(null);
@@ -400,6 +417,7 @@ const Sidebar = memo(function Sidebar({
         >
           <PlusIcon />
         </button>
+        <AudiobookButton className="rail-button" compact onOpen={onAudio} />
         <UpdateButton className="rail-button" compact />
       </aside>
     );
@@ -528,6 +546,7 @@ const Sidebar = memo(function Sidebar({
       </div>
 
       <div className="sidebar-foot">
+        <AudiobookButton className="foot-button" onOpen={onAudio} />
         <UpdateButton className="foot-button" />
         <label className="foot-button" title="Bring in .docx, .md, .txt or .rtf files. Pick several at once: each becomes a chapter, or an act if it has its own chapter headings.">
           <UploadIcon size={16} /> Import files
@@ -629,6 +648,17 @@ function SidebarChapter({
           <div className="popover-menu chapter-menu" role="menu">
             <button type="button" role="menuitem" onClick={onRename}>
               Rename
+            </button>
+            <button
+              type="button"
+              role="menuitem"
+              onClick={() => {
+                onMenu(false);
+                actions.setView("manuscript");
+                void readFrom({ chapterId: id, block: -1, at: 0 });
+              }}
+            >
+              Read aloud
             </button>
             {cut ? (
               <button
@@ -732,7 +762,7 @@ const EXPORT_HINTS: Record<View, string> = {
 };
 
 /** What the Export button offers: always the page the writer is looking at. */
-function exportsFor(view: View, actions: StudioActions): { name: string; hint: string; run: () => Promise<void> }[] {
+function exportsFor(view: View, actions: StudioActions, onAudio: () => void): { name: string; hint: string; run: () => Promise<void> }[] {
   switch (view) {
     case "manuscript":
       return [
@@ -740,6 +770,7 @@ function exportsFor(view: View, actions: StudioActions): { name: string; hint: s
         { name: "Word manuscript", hint: "Plain text, no decoration, for editors and agents", run: actions.exportManuscript },
         { name: "EPUB e-book", hint: "Ready for Kindle Direct Publishing", run: actions.exportEpub },
         { name: "Print-ready PDF", hint: "Pick a trim size and preview pages", run: () => actions.openPrint("trade") },
+        { name: "MP3 audiobook", hint: "The whole book or some chapters, read aloud", run: async () => onAudio() },
       ];
     case "outline":
     case "analysis": {
@@ -759,13 +790,14 @@ function exportsFor(view: View, actions: StudioActions): { name: string; hint: s
   }
 }
 
-function TopBar() {
+function TopBar({ onAudio }: { onAudio: () => void }) {
+  const reading = useReading();
   const { open: notesOpen } = useNotesPanel();
   const studio = useStudio();
   const [exportOpen, setExportOpen] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const current = VIEWS.find((item) => item.id === studio.view);
-  const exports = exportsFor(studio.view, studio);
+  const exports = exportsFor(studio.view, studio, onAudio);
   return (
     <header className="topbar">
       <div className="view-title">
@@ -781,7 +813,7 @@ function TopBar() {
           onClick={studio.undo}
           title={studio.undoLabel ? `Undo ${studio.undoLabel} (Ctrl+Z)` : "Nothing to undo"}
         >
-          <UndoIcon size={16} /> Undo
+          <UndoIcon size={16} /> <span className="top-label">Undo</span>
         </button>
         {studio.inMemory && (
           <button type="button" className="primary" onClick={() => void studio.saveToFolder()}>
@@ -805,6 +837,19 @@ function TopBar() {
             </Popover>
           )}
         </div>
+        {studio.view === "manuscript" && (
+          <button
+            type="button"
+            className={reading.open ? "ghost notes-toggle on" : "ghost notes-toggle"}
+            aria-pressed={reading.open}
+            title={reading.open ? "Stop reading aloud" : "Read the book aloud from here (Ctrl+Shift+Space)"}
+            // Holding on to the page's cursor, which is where reading starts.
+            onMouseDown={(event) => event.preventDefault()}
+            onClick={() => (reading.open ? stopReading() : toggleReading(reading, studio.activeChapterId))}
+          >
+            <SpeakerIcon size={17} /> <span className="top-label">Read aloud</span>
+          </button>
+        )}
         <button
           type="button"
           className={notesOpen ? "ghost notes-toggle on" : "ghost notes-toggle"}
@@ -812,7 +857,7 @@ function TopBar() {
           title={notesOpen ? "Hide your notes" : "Show your notes (Ctrl+Shift+L adds one)"}
           onClick={() => setNotesPanel({ open: !notesOpen })}
         >
-          <StickyNoteIcon size={17} /> Notes
+          <StickyNoteIcon size={17} /> <span className="top-label">Notes</span>
         </button>
         <button type="button" className="icon-button" aria-label="Find in book" title="Find in book (Ctrl+F)" onClick={() => studio.openFind()}>
           <SearchIcon />
@@ -1019,6 +1064,7 @@ function ShortcutsDialog({ onClose }: { onClose: () => void }) {
     ["Ctrl + F", "Find in the whole book; Enter and Shift + Enter step through the matches, Esc closes"],
     ["Ctrl + Shift + L", "New note, pinned to your cursor"],
     ["Ctrl + Shift + D", "Dictate a note; press it again to stop"],
+    ["Ctrl + Shift + Space", "Read the book aloud from your cursor; press it again to pause"],
     ["Ctrl + Shift + M", "Minimal mode: only the page. Esc leaves it"],
     ["Ctrl + S", "Save right now (Novel Surgeon also saves as you type)"],
     ["Ctrl + \\", "Hide or show the sidebar"],

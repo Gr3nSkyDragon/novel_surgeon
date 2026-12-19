@@ -1,0 +1,3 @@
+# Read as data by the app: never rewrite their line endings.
+public/voice/*.txt -text
+public/voice/*.bin binary

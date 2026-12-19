@@ -31,7 +31,7 @@ The Export button offers what the page you are on can make:
 
 | Page | Exports |
 |---|---|
-| Write | The novel as a Word document, a plain Word manuscript, an EPUB or a print-ready PDF |
+| Write | The novel as a Word document, a plain Word manuscript, an EPUB, a print-ready PDF or an MP3 audiobook |
 | Outline | The outline as Word or PDF |
 | Idea board, Mood board | The whole board as a PNG picture or a PDF |
 | Insights | A report with every figure, as Word or PDF |
@@ -58,6 +58,14 @@ Spoken commands: "new paragraph", "open quote" and "close quote".
 
 Dictation understands English. It runs OpenAI's Whisper model on your own computer, so audio is never sent anywhere or saved. The model (about 80 MB) is downloaded from Hugging Face the first time.
 
+## Reading aloud and MP3s
+
+*Read aloud* (Ctrl+Shift+Space) reads the book from your cursor, or from the top of the page, and highlights each line as it goes. The bar at the bottom steps between lines and has the voice, the speed, and *How names are said*, where you can spell out an invented name the way it sounds (`KEE-va`).
+
+*Export > MP3 audiobook* reads the whole book, or the chapters you pick, into MP3 files: one for each chapter in a zip, or one for the whole book with chapter marks. It runs in the background while you write. Finished chapters are kept on your computer, so after a stop, or a change to one chapter, only what is missing is read again.
+
+The natural voices are [Kokoro](https://huggingface.co/hexgrad/Kokoro-82M) (Apache 2.0). They run on your own computer, on the graphics card where that is quicker, so the manuscript is never sent anywhere. The model (about 330 MB) is downloaded from Hugging Face the first time. The voices that came with your computer also work for reading aloud, without a download, but cannot make MP3s. What the pronunciation lists and the MP3 encoder are built on is listed in [public/voice](public/voice/README.md).
+
 ## Insights
 
 Insights reads the whole book and shows its word choice, filter words, style, rhythm and structure, next to measured figures from published fiction. *Filter words* lists every "she saw", "he felt" and "seemed" in the narration, in its sentence. Where the figures come from is at the bottom of the page.
@@ -78,8 +86,8 @@ npm run build
 Raise the version in `package.json`, then push a version tag. Installed copies find the release by its number, so it must be higher than the last one:
 
 ```powershell
-git tag v0.3.0
-git push origin v0.3.0
+git tag v0.4.0
+git push origin v0.4.0
 ```
 
 GitHub Actions builds the Windows and Mac apps and publishes a release with them. The tag needs its own push: a plain `git push` leaves it behind. Every push to `main` builds them too, without a release: open the run on the Actions tab and download them from *Artifacts*. `npm run release` builds an installer for the computer you are on, in `release/`.

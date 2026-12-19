@@ -1,7 +1,7 @@
 {
   "name": "novel-surgeon",
   "private": true,
-  "version": "0.2.0",
+  "version": "0.3.0",
   "description": "A local writing desk for novels",
   "author": "Gr3nSkyDragon",
   "repository": {
@@ -45,6 +45,7 @@
     "mammoth": "^1.13.1",
     "pagedjs": "^0.4.3",
     "react": "^19.3.1",
-    "react-dom": "^19.3.1"
+    "react-dom": "^19.3.1",
+    "wasm-media-encoders": "^0.7.0"
   }
 }

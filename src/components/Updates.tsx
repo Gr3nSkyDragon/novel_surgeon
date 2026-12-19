@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { useAudiobook } from "../state/audiobook";
 import { useStudio } from "../state/studio";
 import { outcomeSeen, restartToUpdate, startUpdates, useUpdates } from "../state/updates";
 import { CloseIcon, DownloadIcon } from "./Icons";
@@ -24,6 +25,7 @@ export function Updates() {
   const update = useUpdates();
   const [open, setOpen] = useState(false);
   const [busy, setBusy] = useState(false);
+  const audiobook = useAudiobook();
   const told = useRef<string | null>(null);
 
   useEffect(() => {
@@ -58,6 +60,7 @@ export function Updates() {
 
   if (!open || !update?.latest) return null;
   const ready = update.state === "ready";
+  const recording = audiobook.phase === "working";
   const unsaved = studio.inMemory && !!studio.project;
   const restart = async () => {
     setBusy(true);
@@ -81,6 +84,7 @@ export function Updates() {
         ) : (
           <p>{update.message ?? "This one could not be installed automatically."} You can download it from its page and install it over this one. Your books stay where they are.</p>
         )}
+        {ready && recording && <p>The MP3 being made will stop, but its finished chapters are kept, so it carries on from there next time.</p>}
         {ready && unsaved && <p className="danger-text">The book you have open is only in memory, so a restart would lose it. Use “Save to my library” first if you want to keep it.</p>}
         <div className="row">
           <button type="button" className="ghost" onClick={() => setOpen(false)}>

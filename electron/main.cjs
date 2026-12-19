@@ -1,4 +1,4 @@
-const { app, BrowserWindow, net, protocol, session, shell, systemPreferences } = require("electron");
+const { app, BrowserWindow, net, powerSaveBlocker, protocol, session, shell, systemPreferences } = require("electron");
 const { spawn, spawnSync } = require("node:child_process");
 const fs = require("node:fs/promises");
 const http = require("node:http");
@@ -60,6 +60,17 @@ async function answerUpdates(request, action) {
   return Response.json(updater.status(), { headers: { "Cache-Control": "no-store" } });
 }
 
+/** Reading a whole book into MP3s takes a while: the screen may go dark, but the computer should not fall asleep. */
+let awake = null;
+function keepAwake(on) {
+  if (on && awake === null) awake = powerSaveBlocker.start("prevent-app-suspension");
+  if (!on && awake !== null) {
+    powerSaveBlocker.stop(awake);
+    awake = null;
+  }
+  return new Response(null, { status: 204 });
+}
+
 /* ---------- The built desk (releases) ---------- */
 
 const TYPES = {
@@ -102,6 +113,7 @@ function serveDesk() {
         if (saving) writing -= 1;
       }
     }
+    if (pathname.startsWith("/api/awake/")) return keepAwake(pathname.endsWith("/on"));
     if (pathname.startsWith("/api/updates")) return answerUpdates(request, pathname.slice("/api/updates/".length));
     const file = path.join(root, decodeURIComponent(pathname === "/" ? "/index.html" : pathname));
     if (!file.startsWith(root + path.sep)) return new Response("Not found", { status: 404 });
@@ -230,6 +242,8 @@ app.whenReady().then(async () => {
     webPreferences: {
       contextIsolation: true,
       nodeIntegration: false,
+      // Reading aloud and making MP3s go on at full speed while the window is out of sight.
+      backgroundThrottling: false,
     },
   });
   // Web links open in the writer's browser, never in place of the desk.

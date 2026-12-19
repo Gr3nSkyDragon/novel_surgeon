@@ -1244,13 +1244,17 @@ async function saveBytes(filename: string, bytes: Uint8Array, mime: string): Pro
     await tauri.saveTauriFile(filename, bytes);
     return;
   }
-  const blob = new Blob([bytes.slice()], { type: mime });
+  saveBlob(filename, new Blob([bytes.slice()], { type: mime }));
+}
+
+/** Hand a file to the writer as a download. */
+export function saveBlob(filename: string, blob: Blob): void {
   const url = URL.createObjectURL(blob);
   const anchor = document.createElement("a");
   anchor.href = url;
   anchor.download = filename;
   anchor.click();
-  window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+  window.setTimeout(() => URL.revokeObjectURL(url), 60_000);
 }
 
 async function openFolderStore(fallbackLabel: string): Promise<{ store: ProjectStore; label: string } | null> {

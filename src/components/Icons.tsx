@@ -62,3 +62,8 @@ export const SunIcon = make(<><circle cx="12" cy="12" r="4" /><path d="M12 2v2M1
 export const MoonIcon = make(<path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8Z" />, "MoonIcon");
 export const ArrowRightIcon = make(<><path d="M5 12h14" /><path d="m13 6 6 6-6 6" /></>, "ArrowRightIcon");
 export const SidebarIcon = make(<><rect x="3" y="4" width="18" height="16" rx="2" /><path d="M9 4v16" /></>, "SidebarIcon");
+export const SpeakerIcon = make(<><path d="M4 9.5v5h3.5L12 19V5L7.5 9.5Z" /><path d="M15.5 9a4.2 4.2 0 0 1 0 6M18.3 6.2a8.2 8.2 0 0 1 0 11.6" /></>, "SpeakerIcon");
+export const PlayIcon = make(<path d="M7 4.5v15l12-7.5Z" fill="currentColor" />, "PlayIcon");
+export const PauseIcon = make(<path d="M8 5v14M16 5v14" strokeWidth={3.5} />, "PauseIcon");
+export const LineBackIcon = make(<><path d="M18 5.5v13L8 12Z" fill="currentColor" /><path d="M5.5 5v14" /></>, "LineBackIcon");
+export const LineNextIcon = make(<><path d="M6 5.5v13L16 12Z" fill="currentColor" /><path d="M18.5 5v14" /></>, "LineNextIcon");
