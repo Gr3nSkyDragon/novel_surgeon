@@ -9,10 +9,10 @@ export async function loadStudio(store: ProjectStore): Promise<{ project: Projec
   if (!raw) throw new Error("This folder has no project.json.");
   const project = parseProject(raw);
   const texts: Record<string, string> = {};
-  for (const chapter of project.chapters) {
-    const file = await store.readText(`${CHAPTERS_DIR}/${chapter.filename}`);
-    texts[chapter.id] = splitChapterFile(file ?? "").prose;
-  }
+  const files = await Promise.all(project.chapters.map((chapter) => store.readText(`${CHAPTERS_DIR}/${chapter.filename}`)));
+  project.chapters.forEach((chapter, index) => {
+    texts[chapter.id] = splitChapterFile(files[index] ?? "").prose;
+  });
   return { project, texts };
 }
 

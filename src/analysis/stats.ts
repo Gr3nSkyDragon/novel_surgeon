@@ -1,0 +1,680 @@
+import {
+  BE_FORMS,
+  CRUTCH_LABELS,
+  CRUTCH_WORDS,
+  ED_NOT_PASSIVE,
+  IRREGULAR_PARTICIPLES,
+  LY_EXCEPTIONS,
+  PLAIN_TAGS,
+  SPEECH_VERBS,
+  STOP_WORDS,
+  expectedShare,
+  type CrutchCategory,
+} from "./lexicon";
+
+/* ------------------------------------------------------------------ */
+/* Public shapes (plain data so they cross the worker boundary)        */
+/* ------------------------------------------------------------------ */
+
+export type StatsChapterInput = { id: string; title: string; prose: string; tagId: string | null };
+
+export type Example = { chapterId: string; text: string };
+
+export type WordRow = {
+  word: string;
+  count: number;
+  per1k: number;
+  /** Count in each chapter, in manuscript order. */
+  byChapter: number[];
+};
+
+export type CrutchRow = WordRow & {
+  category: CrutchCategory;
+  norm: number;
+  /** per1k / norm. Above ~1.5 is worth a look. */
+  ratio: number;
+};
+
+export type DistinctiveRow = WordRow & {
+  /** How many times more often than typical English. */
+  lift: number;
+};
+
+export type PhraseRow = { phrase: string; count: number; examples: Example[] };
+
+export type EchoRow = { word: string; count: number; examples: Example[] };
+
+export type ChapterSummary = {
+  id: string;
+  title: string;
+  tagId: string | null;
+  words: number;
+  sentences: number;
+  avgSentence: number;
+  dialoguePct: number;
+  adverbsPer1k: number;
+  passivePer1k: number;
+  crutchPer1k: number;
+  grade: number;
+  readingEase: number;
+};
+
+export type BookStats = {
+  chapters: ChapterSummary[];
+  totals: {
+    words: number;
+    uniqueWords: number;
+    sentences: number;
+    paragraphs: number;
+    characters: number;
+    readingMinutes: number;
+    avgSentence: number;
+    avgWordLength: number;
+    avgParagraph: number;
+    syllablesPerWord: number;
+    readingEase: number;
+    grade: number;
+    lexicalDiversity: number;
+    dialoguePct: number;
+    questions: number;
+    exclamations: number;
+  };
+  topWords: WordRow[];
+  topWordsAll: WordRow[];
+  distinctive: DistinctiveRow[];
+  names: WordRow[];
+  crutch: CrutchRow[];
+  crutchByCategory: { category: CrutchCategory; label: string; tip: string; count: number; per1k: number; norm: number; words: string[] }[];
+  adverbs: { count: number; per1k: number; top: WordRow[] };
+  passive: { count: number; per1k: number; examples: Example[] };
+  phrases: PhraseRow[];
+  starters: { word: string; count: number; share: number }[];
+  starterRuns: { word: string; length: number; example: Example }[];
+  echoes: { count: number; top: EchoRow[] };
+  rhythm: {
+    histogram: { label: string; min: number; max: number; count: number }[];
+    variety: number;
+    shortest: number;
+    longest: number;
+    longSentences: Example[];
+    flatRuns: Example[];
+  };
+  dialogue: {
+    tags: number;
+    plainShare: number;
+    topTags: { word: string; count: number }[];
+    adverbTags: Example[];
+  };
+};
+
+/* ------------------------------------------------------------------ */
+/* Per-chapter profile                                                 */
+/* ------------------------------------------------------------------ */
+
+type Sentence = { text: string; words: number; first: string; firstRaw: string };
+
+type Profile = {
+  words: number;
+  characters: number;
+  syllables: number;
+  paragraphs: number;
+  sentences: Sentence[];
+  questions: number;
+  exclamations: number;
+  dialogueWords: number;
+  counts: Map<string, number>;
+  /** How often a word appeared capitalized away from the start of a sentence. */
+  midCaps: Map<string, number>;
+  /** How often a word appeared in lower case. */
+  lowers: Map<string, number>;
+  crutch: Map<string, number>;
+  adverbs: Map<string, number>;
+  passive: string[];
+  grams: Map<string, number>;
+  gramExamples: Map<string, string>;
+  echoes: Map<string, string[]>;
+  tags: Map<string, number>;
+  adverbTags: string[];
+  lexicalTokens: string[];
+};
+
+const WORD = /[\p{L}\p{N}]+(?:['’][\p{L}]+)*/gu;
+const ABBREVIATIONS = /\b(Mr|Mrs|Ms|Dr|St|Jr|Sr|Prof|Capt|Lt|Col|Gen|Sgt|Mt|vs|etc|e\.g|i\.e)\./g;
+
+function cleanProse(prose: string): string[] {
+  return prose
+    .replace(/\r\n/g, "\n")
+    .split(/\n\s*\n/)
+    .map((paragraph) =>
+      paragraph
+        .split("\n")
+        .map((line) => line.replace(/^\s*>\s?/, ""))
+        .filter((line) => !/^\s*((\*\s*){3,}|(-\s*){3,}|#\s*)\s*$/.test(line))
+        .join(" ")
+        .replace(/[*_`#]/g, "")
+        .replace(/\s+/g, " ")
+        .trim(),
+    )
+    .filter(Boolean);
+}
+
+function splitSentences(paragraph: string): string[] {
+  const guarded = paragraph.replace(ABBREVIATIONS, "$1\u0007");
+  const pieces = guarded.match(/[^.!?…]+(?:[.!?…]+["'”’)\]]*|$)/g) ?? [guarded];
+  return pieces.map((piece) => piece.replace(/\u0007/g, ".").trim()).filter((piece) => /[\p{L}\p{N}]/u.test(piece));
+}
+
+function normalizeWord(word: string): string {
+  return word.toLowerCase().replace(/’/g, "'");
+}
+
+export function syllables(word: string): number {
+  const lower = word.toLowerCase().replace(/[^a-z]/g, "");
+  if (!lower) return 0;
+  if (lower.length <= 3) return 1;
+  const trimmed = lower.replace(/(?:[^laeiouy]es|ed|[^laeiouy]e)$/, "").replace(/^y/, "");
+  const groups = trimmed.match(/[aeiouy]{1,2}/g);
+  return Math.max(1, groups ? groups.length : 1);
+}
+
+function isAdverb(word: string): boolean {
+  return word.length > 4 && word.endsWith("ly") && !LY_EXCEPTIONS.has(word);
+}
+
+function excerptAround(text: string, start: number, end: number, radius = 48): string {
+  const from = Math.max(0, start - radius);
+  const to = Math.min(text.length, end + radius);
+  return `${from > 0 ? "…" : ""}${text.slice(from, to).trim()}${to < text.length ? "…" : ""}`;
+}
+
+function bump(map: Map<string, number>, key: string, by = 1): void {
+  map.set(key, (map.get(key) ?? 0) + by);
+}
+
+const crutchPhrases = Object.keys(CRUTCH_WORDS).filter((key) => key.includes(" "));
+const crutchSingles = new Set(Object.keys(CRUTCH_WORDS).filter((key) => !key.includes(" ")));
+const ECHO_WINDOW = 30;
+
+export function profileChapter(prose: string): Profile {
+  const profile: Profile = {
+    words: 0,
+    characters: 0,
+    syllables: 0,
+    paragraphs: 0,
+    sentences: [],
+    questions: 0,
+    exclamations: 0,
+    dialogueWords: 0,
+    counts: new Map(),
+    midCaps: new Map(),
+    lowers: new Map(),
+    crutch: new Map(),
+    adverbs: new Map(),
+    passive: [],
+    grams: new Map(),
+    gramExamples: new Map(),
+    echoes: new Map(),
+    tags: new Map(),
+    adverbTags: [],
+    lexicalTokens: [],
+  };
+  const paragraphs = cleanProse(prose);
+  profile.paragraphs = paragraphs.length;
+  const recent = new Map<string, number>();
+  let position = 0;
+
+  for (const paragraph of paragraphs) {
+    // Dialogue: words inside quotation marks.
+    for (const quote of paragraph.matchAll(/[“"]([^”"]*)[”"]/g)) {
+      profile.dialogueWords += (quote[1].match(WORD) ?? []).length;
+    }
+    // Dialogue tags just after a closing quote, or just before an opening one.
+    for (const tag of paragraph.matchAll(
+      /[”"][,.!?]?\s+(?:[\p{Lu}][\p{L}'’]*\s+|he\s+|she\s+|they\s+|i\s+|we\s+|you\s+)?([a-z]+)(?:\s+([a-z]+ly))?/giu,
+    )) {
+      const verb = tag[1].toLowerCase();
+      if (!SPEECH_VERBS.has(verb)) continue;
+      bump(profile.tags, verb);
+      const adverb = tag[2]?.toLowerCase();
+      if (adverb && isAdverb(adverb) && profile.adverbTags.length < 12) {
+        profile.adverbTags.push(excerptAround(paragraph, tag.index ?? 0, (tag.index ?? 0) + tag[0].length, 30));
+      }
+    }
+    for (const sentenceText of splitSentences(paragraph)) {
+      const tokens = [...sentenceText.matchAll(WORD)];
+      if (tokens.length === 0) continue;
+      const lowered = tokens.map((token) => normalizeWord(token[0]));
+      profile.sentences.push({ text: sentenceText, words: tokens.length, first: lowered[0], firstRaw: tokens[0][0] });
+      if (/\?["'”’)]*$/.test(sentenceText)) profile.questions += 1;
+      if (/!["'”’)]*$/.test(sentenceText)) profile.exclamations += 1;
+
+      tokens.forEach((token, index) => {
+        const raw = token[0];
+        const word = lowered[index];
+        profile.words += 1;
+        profile.characters += raw.length;
+        profile.syllables += syllables(raw);
+        profile.lexicalTokens.push(word);
+        bump(profile.counts, word);
+        if (index > 0 && /^\p{Lu}/u.test(raw) && word !== "i" && !word.startsWith("i'")) bump(profile.midCaps, word);
+        if (/^\p{Ll}/u.test(raw)) bump(profile.lowers, word);
+        if (crutchSingles.has(word)) bump(profile.crutch, word);
+        if (isAdverb(word)) bump(profile.adverbs, word);
+
+        // Echoes: the same content word again within a short window.
+        if (word.length >= 4 && !STOP_WORDS.has(word)) {
+          const last = recent.get(word);
+          if (last !== undefined && position - last <= ECHO_WINDOW) {
+            const list = profile.echoes.get(word) ?? [];
+            if (list.length < 4) list.push(excerptAround(sentenceText, token.index ?? 0, (token.index ?? 0) + raw.length));
+            else list.push("");
+            profile.echoes.set(word, list);
+          }
+          recent.set(word, position);
+        }
+        position += 1;
+
+        // Passive voice: a form of "to be", maybe an adverb or "not", then a participle.
+        if (BE_FORMS.has(word)) {
+          let look = index + 1;
+          if (lowered[look] === "not" || (lowered[look] && isAdverb(lowered[look]))) look += 1;
+          const next = lowered[look];
+          if (
+            next &&
+            ((next.endsWith("ed") && next.length > 4 && !ED_NOT_PASSIVE.has(next)) || IRREGULAR_PARTICIPLES.has(next)) &&
+            profile.passive.length < 400
+          ) {
+            const end = tokens[look];
+            profile.passive.push(
+              excerptAround(sentenceText, token.index ?? 0, (end.index ?? 0) + end[0].length, 36),
+            );
+          }
+        }
+      });
+
+      // Multi-word crutches.
+      const joined = ` ${lowered.join(" ")} `;
+      for (const phrase of crutchPhrases) {
+        let from = joined.indexOf(` ${phrase} `);
+        while (from >= 0) {
+          bump(profile.crutch, phrase);
+          from = joined.indexOf(` ${phrase} `, from + phrase.length + 1);
+        }
+      }
+
+      // Repeated phrases: 3- and 4-word runs that are not all function words.
+      for (const size of [3, 4]) {
+        for (let index = 0; index + size <= lowered.length; index += 1) {
+          const slice = lowered.slice(index, index + size);
+          const content = slice.filter((word) => !STOP_WORDS.has(word)).length;
+          if (content === 0) continue;
+          const gram = slice.join(" ");
+          bump(profile.grams, gram);
+          if (!profile.gramExamples.has(gram)) {
+            const start = tokens[index].index ?? 0;
+            const last = tokens[index + size - 1];
+            profile.gramExamples.set(gram, excerptAround(sentenceText, start, (last.index ?? 0) + last[0].length, 40));
+          }
+        }
+      }
+    }
+  }
+  return profile;
+}
+
+/* ------------------------------------------------------------------ */
+/* Book aggregation                                                    */
+/* ------------------------------------------------------------------ */
+
+function per1k(count: number, words: number): number {
+  return words > 0 ? (count / words) * 1000 : 0;
+}
+
+function round(value: number, places = 1): number {
+  const factor = 10 ** places;
+  return Math.round(value * factor) / factor;
+}
+
+function readability(words: number, sentences: number, syllableCount: number): { ease: number; grade: number } {
+  if (words === 0 || sentences === 0) return { ease: 0, grade: 0 };
+  const wordsPerSentence = words / sentences;
+  const syllablesPerWord = syllableCount / words;
+  return {
+    ease: 206.835 - 1.015 * wordsPerSentence - 84.6 * syllablesPerWord,
+    grade: 0.39 * wordsPerSentence + 11.8 * syllablesPerWord - 15.59,
+  };
+}
+
+/** Moving-average type/token ratio: lexical variety that does not shrink as the book grows. */
+function mattr(tokens: string[], window = 500): number {
+  if (tokens.length === 0) return 0;
+  if (tokens.length <= window) return new Set(tokens).size / tokens.length;
+  const counts = new Map<string, number>();
+  let unique = 0;
+  for (let index = 0; index < window; index += 1) {
+    const next = (counts.get(tokens[index]) ?? 0) + 1;
+    counts.set(tokens[index], next);
+    if (next === 1) unique += 1;
+  }
+  let total = unique / window;
+  let samples = 1;
+  for (let index = window; index < tokens.length; index += 1) {
+    const out = tokens[index - window];
+    const outCount = (counts.get(out) ?? 0) - 1;
+    counts.set(out, outCount);
+    if (outCount === 0) unique -= 1;
+    const inCount = (counts.get(tokens[index]) ?? 0) + 1;
+    counts.set(tokens[index], inCount);
+    if (inCount === 1) unique += 1;
+    total += unique / window;
+    samples += 1;
+  }
+  return total / samples;
+}
+
+const HISTOGRAM = [
+  { label: "1–5", min: 1, max: 5 },
+  { label: "6–10", min: 6, max: 10 },
+  { label: "11–15", min: 11, max: 15 },
+  { label: "16–20", min: 16, max: 20 },
+  { label: "21–30", min: 21, max: 30 },
+  { label: "31–40", min: 31, max: 40 },
+  { label: "41+", min: 41, max: Number.POSITIVE_INFINITY },
+];
+
+export function aggregate(chapters: StatsChapterInput[], profiles: Profile[]): BookStats {
+  const totalWords = profiles.reduce((sum, profile) => sum + profile.words, 0);
+  const counts = new Map<string, number>();
+  const midCaps = new Map<string, number>();
+  const lowers = new Map<string, number>();
+  const crutch = new Map<string, number>();
+  const adverbs = new Map<string, number>();
+  const grams = new Map<string, number>();
+  const tags = new Map<string, number>();
+  for (const profile of profiles) {
+    for (const [word, count] of profile.counts) bump(counts, word, count);
+    for (const [word, count] of profile.midCaps) bump(midCaps, word, count);
+    for (const [word, count] of profile.lowers) bump(lowers, word, count);
+    for (const [word, count] of profile.crutch) bump(crutch, word, count);
+    for (const [word, count] of profile.adverbs) bump(adverbs, word, count);
+    for (const [gram, count] of profile.grams) bump(grams, gram, count);
+    for (const [tag, count] of profile.tags) bump(tags, tag, count);
+  }
+
+  const byChapter = (word: string, source: (profile: Profile) => Map<string, number> = (profile) => profile.counts) =>
+    profiles.map((profile) => source(profile).get(word) ?? 0);
+  const row = (word: string, count: number, source?: (profile: Profile) => Map<string, number>): WordRow => ({
+    word,
+    count,
+    per1k: round(per1k(count, totalWords), 2),
+    byChapter: byChapter(word, source),
+  });
+
+  // A word is probably a name when it shows up capitalized mid-sentence and almost never in lower case.
+  const isName = (word: string) => {
+    const caps = midCaps.get(word) ?? 0;
+    const total = counts.get(word) ?? 0;
+    const lower = lowers.get(word) ?? 0;
+    return caps >= 1 && total > 0 && lower / total <= 0.1 && !STOP_WORDS.has(word);
+  };
+
+  const sorted = [...counts.entries()].sort((left, right) => right[1] - left[1] || left[0].localeCompare(right[0]));
+  const topWordsAll = sorted.slice(0, 30).map(([word, count]) => row(word, count));
+  const topWords = sorted
+    .filter(([word]) => !STOP_WORDS.has(word) && !/^\d+$/.test(word) && word.length > 1 && !isName(word))
+    .slice(0, 30)
+    .map(([word, count]) => row(word, count));
+  const names = sorted
+    .filter(([word, count]) => isName(word) && count >= 2)
+    .slice(0, 12)
+    .map(([word, count]) => ({ ...row(word, count), word: word.charAt(0).toUpperCase() + word.slice(1) }));
+
+  const minCount = Math.max(3, Math.round(totalWords / 4000));
+  const distinctive = sorted
+    .filter(
+      ([word, count]) =>
+        count >= minCount && word.length > 3 && !STOP_WORDS.has(word) && !isName(word) && !/\d/.test(word) && !CRUTCH_WORDS[word],
+    )
+    .map(([word, count]) => {
+      const share = count / Math.max(1, totalWords);
+      return { ...row(word, count), lift: round(share / expectedShare(word), 0) };
+    })
+    .filter((item) => item.lift >= 4)
+    // Favour words that are both unusual and frequent, not one-off rarities.
+    .sort((left, right) => right.lift * Math.log2(right.count + 1) - left.lift * Math.log2(left.count + 1))
+    .slice(0, 20);
+
+  const crutchRows: CrutchRow[] = [...crutch.entries()]
+    .map(([word, count]) => {
+      const meta = CRUTCH_WORDS[word];
+      const rate = per1k(count, totalWords);
+      return {
+        ...row(word, count, (profile) => profile.crutch),
+        category: meta.category,
+        norm: meta.norm,
+        ratio: round(meta.norm > 0 ? rate / meta.norm : 0, 1),
+      };
+    })
+    .filter((item) => item.count >= 2)
+    .sort((left, right) => right.ratio * Math.sqrt(right.count) - left.ratio * Math.sqrt(left.count))
+    .slice(0, 24);
+
+  const crutchByCategory = (Object.keys(CRUTCH_LABELS) as CrutchCategory[]).map((category) => {
+    const entries = Object.entries(CRUTCH_WORDS).filter(([, meta]) => meta.category === category);
+    const count = entries.reduce((sum, [word]) => sum + (crutch.get(word) ?? 0), 0);
+    const norm = entries.reduce((sum, [, meta]) => sum + meta.norm, 0);
+    return {
+      category,
+      label: CRUTCH_LABELS[category].label,
+      tip: CRUTCH_LABELS[category].tip,
+      count,
+      per1k: round(per1k(count, totalWords), 2),
+      norm: round(norm, 2),
+      words: entries.map(([word]) => word).filter((word) => (crutch.get(word) ?? 0) > 0),
+    };
+  });
+
+  const adverbTotal = [...adverbs.values()].reduce((sum, count) => sum + count, 0);
+  const passiveExamples: Example[] = [];
+  let passiveCount = 0;
+  profiles.forEach((profile, index) => {
+    passiveCount += profile.passive.length;
+    for (const text of profile.passive.slice(0, 3)) {
+      if (passiveExamples.length < 12) passiveExamples.push({ chapterId: chapters[index].id, text });
+    }
+  });
+
+  const phraseMin = Math.max(3, Math.round(totalWords / 20000));
+  const phrases: PhraseRow[] = [...grams.entries()]
+    .filter(([, count]) => count >= phraseMin)
+    .sort((left, right) => right[1] * right[0].split(" ").length - left[1] * left[0].split(" ").length)
+    .filter(([gram], index, list) => !list.slice(0, index).some(([other]) => other.includes(gram)))
+    .slice(0, 15)
+    .map(([phrase, count]) => {
+      const examples: Example[] = [];
+      profiles.forEach((profile, index) => {
+        const text = profile.gramExamples.get(phrase);
+        if (text && examples.length < 3) examples.push({ chapterId: chapters[index].id, text });
+      });
+      return { phrase, count, examples };
+    });
+
+  const allSentences = profiles.flatMap((profile, index) => profile.sentences.map((sentence) => ({ ...sentence, chapterId: chapters[index].id })));
+  const sentenceCount = allSentences.length;
+  const starterCounts = new Map<string, number>();
+  for (const sentence of allSentences) bump(starterCounts, sentence.first);
+  const starters = [...starterCounts.entries()]
+    .sort((left, right) => right[1] - left[1])
+    .slice(0, 10)
+    .map(([word, count]) => ({ word, count, share: round((count / Math.max(1, sentenceCount)) * 100, 1) }));
+
+  const starterRuns: BookStats["starterRuns"] = [];
+  const flatRuns: Example[] = [];
+  profiles.forEach((profile, index) => {
+    const list = profile.sentences;
+    let runStart = 0;
+    for (let at = 1; at <= list.length; at += 1) {
+      if (at < list.length && list[at].first === list[runStart].first) continue;
+      const length = at - runStart;
+      if (length >= 3 && starterRuns.length < 10) {
+        starterRuns.push({
+          word: list[runStart].firstRaw,
+          length,
+          example: { chapterId: chapters[index].id, text: list.slice(runStart, at).map((item) => item.text).join(" ").slice(0, 220) },
+        });
+      }
+      runStart = at;
+    }
+    // Four or more sentences in a row within two words of each other read as monotone.
+    let flatStart = 0;
+    for (let at = 1; at <= list.length; at += 1) {
+      const steady = at < list.length && Math.abs(list[at].words - list[flatStart].words) <= 2 && list[at].words >= 6;
+      if (steady) continue;
+      if (at - flatStart >= 4 && flatRuns.length < 6) {
+        flatRuns.push({ chapterId: chapters[index].id, text: list.slice(flatStart, at).map((item) => item.text).join(" ").slice(0, 240) });
+      }
+      flatStart = at;
+    }
+  });
+  starterRuns.sort((left, right) => right.length - left.length);
+
+  const echoTotals = new Map<string, { count: number; examples: Example[] }>();
+  profiles.forEach((profile, index) => {
+    for (const [word, list] of profile.echoes) {
+      const entry = echoTotals.get(word) ?? { count: 0, examples: [] };
+      entry.count += list.length;
+      for (const text of list) if (text && entry.examples.length < 3) entry.examples.push({ chapterId: chapters[index].id, text });
+      echoTotals.set(word, entry);
+    }
+  });
+  const echoTop = [...echoTotals.entries()]
+    .sort((left, right) => right[1].count - left[1].count)
+    .slice(0, 12)
+    .map(([word, entry]) => ({ word, count: entry.count, examples: entry.examples }));
+
+  const lengths = allSentences.map((sentence) => sentence.words);
+  const mean = lengths.length ? lengths.reduce((sum, value) => sum + value, 0) / lengths.length : 0;
+  const deviation = lengths.length
+    ? Math.sqrt(lengths.reduce((sum, value) => sum + (value - mean) ** 2, 0) / lengths.length)
+    : 0;
+  const histogram = HISTOGRAM.map((bucket) => ({
+    ...bucket,
+    max: Number.isFinite(bucket.max) ? bucket.max : 9999,
+    count: lengths.filter((value) => value >= bucket.min && value <= bucket.max).length,
+  }));
+  const longSentences = [...allSentences]
+    .sort((left, right) => right.words - left.words)
+    .filter((sentence) => sentence.words >= 35)
+    .slice(0, 5)
+    .map((sentence) => ({ chapterId: sentence.chapterId, text: `${sentence.text} (${sentence.words} words)` }));
+
+  const tagTotal = [...tags.values()].reduce((sum, count) => sum + count, 0);
+  const plainTags = [...tags.entries()].filter(([word]) => PLAIN_TAGS.has(word)).reduce((sum, [, count]) => sum + count, 0);
+  const adverbTags: Example[] = [];
+  profiles.forEach((profile, index) => {
+    for (const text of profile.adverbTags) if (adverbTags.length < 8) adverbTags.push({ chapterId: chapters[index].id, text });
+  });
+
+  const syllableTotal = profiles.reduce((sum, profile) => sum + profile.syllables, 0);
+  const characterTotal = profiles.reduce((sum, profile) => sum + profile.characters, 0);
+  const paragraphTotal = profiles.reduce((sum, profile) => sum + profile.paragraphs, 0);
+  const dialogueTotal = profiles.reduce((sum, profile) => sum + profile.dialogueWords, 0);
+  const bookReadability = readability(totalWords, sentenceCount, syllableTotal);
+
+  const summaries: ChapterSummary[] = chapters.map((chapter, index) => {
+    const profile = profiles[index];
+    const chapterReadability = readability(profile.words, profile.sentences.length, profile.syllables);
+    const crutchCount = [...profile.crutch.values()].reduce((sum, count) => sum + count, 0);
+    const adverbCount = [...profile.adverbs.values()].reduce((sum, count) => sum + count, 0);
+    return {
+      id: chapter.id,
+      title: chapter.title,
+      tagId: chapter.tagId,
+      words: profile.words,
+      sentences: profile.sentences.length,
+      avgSentence: round(profile.sentences.length ? profile.words / profile.sentences.length : 0),
+      dialoguePct: round(profile.words ? (profile.dialogueWords / profile.words) * 100 : 0),
+      adverbsPer1k: round(per1k(adverbCount, profile.words)),
+      passivePer1k: round(per1k(profile.passive.length, profile.words)),
+      crutchPer1k: round(per1k(crutchCount, profile.words)),
+      grade: round(Math.max(0, chapterReadability.grade)),
+      readingEase: round(Math.max(0, Math.min(100, chapterReadability.ease))),
+    };
+  });
+
+  return {
+    chapters: summaries,
+    totals: {
+      words: totalWords,
+      uniqueWords: counts.size,
+      sentences: sentenceCount,
+      paragraphs: paragraphTotal,
+      characters: characterTotal,
+      readingMinutes: Math.max(totalWords > 0 ? 1 : 0, Math.round(totalWords / 250)),
+      avgSentence: round(mean),
+      avgWordLength: round(totalWords ? characterTotal / totalWords : 0, 2),
+      avgParagraph: round(paragraphTotal ? totalWords / paragraphTotal : 0),
+      syllablesPerWord: round(totalWords ? syllableTotal / totalWords : 0, 2),
+      readingEase: round(Math.max(0, Math.min(100, bookReadability.ease))),
+      grade: round(Math.max(0, bookReadability.grade)),
+      lexicalDiversity: round(mattr(profiles.flatMap((profile) => profile.lexicalTokens)) * 100),
+      dialoguePct: round(totalWords ? (dialogueTotal / totalWords) * 100 : 0),
+      questions: profiles.reduce((sum, profile) => sum + profile.questions, 0),
+      exclamations: profiles.reduce((sum, profile) => sum + profile.exclamations, 0),
+    },
+    topWords,
+    topWordsAll,
+    distinctive,
+    names,
+    crutch: crutchRows,
+    crutchByCategory,
+    adverbs: {
+      count: adverbTotal,
+      per1k: round(per1k(adverbTotal, totalWords), 1),
+      top: [...adverbs.entries()]
+        .sort((left, right) => right[1] - left[1])
+        .slice(0, 15)
+        .map(([word, count]) => row(word, count, (profile) => profile.adverbs)),
+    },
+    passive: { count: passiveCount, per1k: round(per1k(passiveCount, totalWords), 1), examples: passiveExamples },
+    phrases,
+    starters,
+    starterRuns: starterRuns.slice(0, 6),
+    echoes: { count: [...echoTotals.values()].reduce((sum, entry) => sum + entry.count, 0), top: echoTop },
+    rhythm: {
+      histogram,
+      variety: round(mean > 0 ? deviation / mean : 0, 2),
+      shortest: lengths.length ? Math.min(...lengths) : 0,
+      longest: lengths.length ? Math.max(...lengths) : 0,
+      longSentences,
+      flatRuns,
+    },
+    dialogue: {
+      tags: tagTotal,
+      plainShare: round(tagTotal ? (plainTags / tagTotal) * 100 : 0),
+      topTags: [...tags.entries()]
+        .sort((left, right) => right[1] - left[1])
+        .slice(0, 8)
+        .map(([word, count]) => ({ word, count })),
+      adverbTags,
+    },
+  };
+}
+
+/** Profiles keyed by exact chapter text, so typing in one chapter re-profiles only that one. */
+const profileCache = new Map<string, Profile>();
+
+export function computeBookStats(chapters: StatsChapterInput[]): BookStats {
+  const profiles = chapters.map((chapter) => {
+    const hit = profileCache.get(chapter.prose);
+    if (hit) return hit;
+    const profile = profileChapter(chapter.prose);
+    if (profileCache.size > 300) {
+      const oldest = profileCache.keys().next().value;
+      if (oldest !== undefined) profileCache.delete(oldest);
+    }
+    profileCache.set(chapter.prose, profile);
+    return profile;
+  });
+  return aggregate(chapters, profiles);
+}

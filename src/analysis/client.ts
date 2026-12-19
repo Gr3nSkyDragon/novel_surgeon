@@ -46,13 +46,29 @@ export function analyzeProse(text: string): Promise<AnalysisResult> {
   });
 }
 
+// Results keyed by the chapter's exact text: editing one chapter re-reads only that chapter.
+const cache = new Map<string, AnalysisResult>();
+const CACHE_LIMIT = 400;
+
+async function analyzeCached(text: string): Promise<AnalysisResult> {
+  const hit = cache.get(text);
+  if (hit) return hit;
+  const result = await analyzeProse(text);
+  if (cache.size >= CACHE_LIMIT) {
+    const oldest = cache.keys().next().value;
+    if (oldest !== undefined) cache.delete(oldest);
+  }
+  cache.set(text, result);
+  return result;
+}
+
 export async function analyzeBook(
   chapters: { id: string; title: string; prose: string }[],
 ): Promise<AnalysisResult> {
   const findings: Finding[] = [];
   const notes: string[] = [];
   for (const chapter of chapters) {
-    const result = await analyzeProse(chapter.prose);
+    const result = await analyzeCached(chapter.prose);
     if (result.note) notes.push(`${chapter.title}: ${result.note}`);
     for (const finding of result.findings) {
       findings.push({

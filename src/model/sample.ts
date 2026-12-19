@@ -56,7 +56,9 @@ export function createSample(): { project: Project; texts: Record<string, string
           ? {
               ...board,
               nodes: board.nodes.map((node) =>
-                node.id === sub.id ? { ...node, text: "The letter pulls them back to the same town." } : node,
+                node.id === sub.id
+                  ? { ...node, label: "The letter", text: "It pulls them back to the same town.", x: 220, y: 280 }
+                  : node,
               ),
             }
           : board,

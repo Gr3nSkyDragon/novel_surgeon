@@ -19,7 +19,7 @@ import {
   updateBeat,
   updateColorTag,
 } from "../model/project";
-import { wordCount } from "../model/markdown";
+import { cachedWordCount } from "../model/wordcache";
 import { inkForPaper } from "../model/types";
 import { useStudio } from "../state/studio";
 
@@ -70,7 +70,7 @@ export function OutlineView() {
         <button type="button" onClick={() => studio.changeProject(groupByColor)}>
           Group by tags
         </button>
-        <span>{order.reduce((sum, id) => sum + wordCount(studio.texts[id] ?? ""), 0).toLocaleString()} words</span>
+        <span>{order.reduce((sum, id) => sum + cachedWordCount(studio.texts[id] ?? ""), 0).toLocaleString()} words</span>
       </div>
       {tagsOpen && (
         <div className="tag-manager">
@@ -81,7 +81,7 @@ export function OutlineView() {
                 aria-label={`${tag.name || "Tag"} name`}
                 value={tag.name}
                 onChange={(event) =>
-                  studio.changeProject((current) => updateColorTag(current, tag.id, { name: event.target.value }))
+                  studio.changeProject((current) => updateColorTag(current, tag.id, { name: event.target.value }), { label: "tag rename", coalesce: `tag:${tag.id}` })
                 }
                 onBlur={(event) => {
                   if (!event.target.value.trim()) {
@@ -94,14 +94,14 @@ export function OutlineView() {
                 type="color"
                 value={/^#[0-9a-fA-F]{6}$/.test(tag.hex) ? tag.hex : "#888888"}
                 onChange={(event) =>
-                  studio.changeProject((current) => updateColorTag(current, tag.id, { hex: event.target.value }))
+                  studio.changeProject((current) => updateColorTag(current, tag.id, { hex: event.target.value }), { label: "tag colour", coalesce: `taghex:${tag.id}` })
                 }
               />
               <input
                 aria-label={`${tag.name || "Tag"} hex`}
                 value={tag.hex}
                 onChange={(event) =>
-                  studio.changeProject((current) => updateColorTag(current, tag.id, { hex: event.target.value }))
+                  studio.changeProject((current) => updateColorTag(current, tag.id, { hex: event.target.value }), { label: "tag colour", coalesce: `taghex:${tag.id}` })
                 }
               />
               <button type="button" onClick={() => studio.changeProject((current) => removeColorTag(current, tag.id))}>
@@ -160,7 +160,7 @@ export function OutlineView() {
               className="act-title"
               aria-label="Act name"
               value={act.title}
-              onChange={(event) => studio.changeProject((current) => renameAct(current, act.id, event.target.value))}
+              onChange={(event) => studio.changeProject((current) => renameAct(current, act.id, event.target.value), { label: "act rename", coalesce: `act:${act.id}` })}
             />
             <button
               type="button"
@@ -246,7 +246,7 @@ export function OutlineView() {
                     aria-label="Chapter title"
                     value={chapter.title}
                     onChange={(event) =>
-                      studio.changeProject((current) => renameChapter(current, id, event.target.value))
+                      studio.changeProject((current) => renameChapter(current, id, event.target.value), { label: "chapter rename", coalesce: `rename:${id}` })
                     }
                   />
                   <select
@@ -263,7 +263,7 @@ export function OutlineView() {
                       </option>
                     ))}
                   </select>
-                  <span>{wordCount(studio.texts[id] ?? "").toLocaleString()}</span>
+                  <span>{cachedWordCount(studio.texts[id] ?? "").toLocaleString()}</span>
                   <button type="button" onClick={() => studio.deleteChapter(id)}>
                     Remove
                   </button>
@@ -272,7 +272,7 @@ export function OutlineView() {
                   aria-label="Synopsis"
                   placeholder="Synopsis"
                   value={chapter.synopsis}
-                  onChange={(event) => studio.changeProject((current) => setSynopsis(current, id, event.target.value))}
+                  onChange={(event) => studio.changeProject((current) => setSynopsis(current, id, event.target.value), { label: "synopsis", coalesce: `syn:${id}` })}
                 />
                 <div className="beats">
                   {chapter.beats.map((beat) => (
@@ -281,7 +281,7 @@ export function OutlineView() {
                         aria-label="Beat"
                         value={beat.text}
                         onChange={(event) =>
-                          studio.changeProject((current) => updateBeat(current, id, beat.id, event.target.value))
+                          studio.changeProject((current) => updateBeat(current, id, beat.id, event.target.value), { label: "beat", coalesce: `beat:${beat.id}` })
                         }
                       />
                       <button type="button" onClick={() => studio.changeProject((current) => removeBeat(current, id, beat.id))}>

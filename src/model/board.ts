@@ -171,7 +171,9 @@ export function addImageNode(project: Project, boardId: string, image: string, o
   });
 }
 
-export function updateNode(project: Project, boardId: string, nodeId: string, patch: Partial<Pick<BoardNode, "label" | "text" | "x" | "y" | "image" | "color">>): Project {
+export type NodePatch = Partial<Pick<BoardNode, "label" | "text" | "x" | "y" | "image" | "color" | "kind" | "w" | "h">>;
+
+export function updateNode(project: Project, boardId: string, nodeId: string, patch: NodePatch): Project {
   return updateBoard(project, boardId, (board) => ({
     ...board,
     nodes: board.nodes.map((node) => (node.id === nodeId ? { ...node, ...patch } : node)),
@@ -296,6 +298,91 @@ function remapBends(
     next[key] = bend;
   }
   return next;
+}
+
+export const BUBBLE_PALETTE = BUBBLE_COLORS;
+
+export function addNodeAt(
+  project: Project,
+  boardId: string,
+  spec: { kind: BoardNode["kind"]; x: number; y: number; label?: string; text?: string; image?: string; color?: string },
+): { project: Project; id: string } {
+  const id = createId("node");
+  const next = updateBoard(project, boardId, (board) => {
+    const topics = board.nodes.filter((node) => node.kind === "major").length;
+    const node: BoardNode = {
+      id,
+      kind: spec.kind,
+      label: spec.label ?? "",
+      text: spec.text ?? "",
+      tagIds: [],
+      x: Math.round(spec.x),
+      y: Math.round(spec.y),
+      ...(spec.image ? { image: spec.image } : {}),
+      ...(spec.color ? { color: spec.color } : spec.kind === "major" ? { color: BUBBLE_COLORS[topics % BUBBLE_COLORS.length] } : {}),
+    };
+    return { ...board, nodes: [...board.nodes, node] };
+  });
+  return { project: next, id };
+}
+
+/** Adds a node linked from `fromId`. Without a position it lands to the right of its parent, below any siblings. */
+export function addConnectedNode(
+  project: Project,
+  boardId: string,
+  fromId: string,
+  options: { x?: number; y?: number; sourceHandle?: string; targetHandle?: string; kind?: BoardNode["kind"] } = {},
+): { project: Project; id: string } {
+  const board = project.boards.find((item) => item.id === boardId);
+  const parent = board?.nodes.find((node) => node.id === fromId);
+  if (!board || !parent) return { project, id: "" };
+  const childIds = new Set(
+    boardEdges(board.nodes, board.links, board.bends)
+      .filter((edge) => edge.source === fromId)
+      .map((edge) => edge.target),
+  );
+  const kind = options.kind ?? (board.kind === "mood" ? "image" : "sub");
+  const x = options.x ?? parent.x + 280;
+  const y = options.y ?? parent.y + childIds.size * 110;
+  const added = addNodeAt(project, boardId, { kind, x, y });
+  const linked = updateBoard(added.project, boardId, (current) => ({
+    ...current,
+    links: [
+      ...(current.links ?? []),
+      {
+        id: createId("link"),
+        source: fromId,
+        target: added.id,
+        sourceHandle: options.sourceHandle,
+        targetHandle: options.targetHandle,
+      },
+    ],
+  }));
+  return { project: linked, id: added.id };
+}
+
+export function removeNodes(project: Project, boardId: string, nodeIds: string[]): Project {
+  const doomed = new Set(nodeIds);
+  if (doomed.size === 0) return project;
+  return updateBoard(project, boardId, (board) => ({
+    ...board,
+    nodes: board.nodes
+      .filter((node) => !doomed.has(node.id))
+      .map((node) => (node.tagIds.some((tagId) => doomed.has(tagId)) ? { ...node, tagIds: node.tagIds.filter((tagId) => !doomed.has(tagId)) } : node)),
+    links: (board.links ?? []).filter((link) => !doomed.has(link.source) && !doomed.has(link.target)),
+  }));
+}
+
+export function moveNodes(project: Project, boardId: string, moves: { id: string; x: number; y: number }[]): Project {
+  if (moves.length === 0) return project;
+  const byId = new Map(moves.map((move) => [move.id, move]));
+  return updateBoard(project, boardId, (board) => ({
+    ...board,
+    nodes: board.nodes.map((node) => {
+      const move = byId.get(node.id);
+      return move ? { ...node, x: Math.round(move.x), y: Math.round(move.y) } : node;
+    }),
+  }));
 }
 
 function updateBoard(project: Project, boardId: string, change: (board: Board) => Board): Project {

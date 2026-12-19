@@ -8,6 +8,17 @@ type ProjectListing = {
   id: string;
   title: string;
   folder: string;
+  updatedAt?: number;
+  words?: number;
+  chapters?: number;
+};
+
+const MIME: Record<string, string> = {
+  ".png": "image/png",
+  ".jpg": "image/jpeg",
+  ".jpeg": "image/jpeg",
+  ".webp": "image/webp",
+  ".gif": "image/gif",
 };
 
 export function bookplateLibrary(): Plugin {
@@ -52,7 +63,7 @@ async function handleLibrary(req: IncomingMessage, res: ServerResponse): Promise
     return;
   }
 
-  const match = /^\/api\/library\/([^/]+)\/(text|bytes|list|rename|file)$/.exec(url.pathname);
+  const match = /^\/api\/library\/([^/]+)\/(text|bytes|list|rename|file|raw)$/.exec(url.pathname);
   if (!match) {
     send(res, 404, { error: "Unknown projects request." });
     return;
@@ -72,6 +83,18 @@ async function handleLibrary(req: IncomingMessage, res: ServerResponse): Promise
     fs.mkdirSync(path.dirname(file), { recursive: true });
     fs.writeFileSync(file, body.contents ?? "", "utf8");
     send(res, 200, { ok: true });
+    return;
+  }
+  if (req.method === "GET" && action === "raw") {
+    const file = safeJoin(projectRoot, rel);
+    if (!fs.existsSync(file)) {
+      send(res, 404, { error: "That file is not in the project." });
+      return;
+    }
+    res.statusCode = 200;
+    res.setHeader("Content-Type", MIME[path.extname(file).toLowerCase()] ?? "application/octet-stream");
+    res.setHeader("Cache-Control", "private, max-age=31536000, immutable");
+    fs.createReadStream(file).pipe(res);
     return;
   }
   if (req.method === "GET" && action === "bytes") {
@@ -139,10 +162,30 @@ function listProjects(root: string): ProjectListing[] {
       } catch {
         title = entry.name;
       }
-      return { id: entry.name, title, folder };
+      return { id: entry.name, title, folder, ...projectSummary(folder, projectFile) };
     })
     .filter((entry): entry is ProjectListing => Boolean(entry))
     .sort((left, right) => left.title.localeCompare(right.title));
+}
+
+function projectSummary(folder: string, projectFile: string): { updatedAt: number; words: number; chapters: number } {
+  let updatedAt = fs.statSync(projectFile).mtimeMs;
+  let words = 0;
+  let chapters = 0;
+  const chaptersDir = path.join(folder, "chapters");
+  if (fs.existsSync(chaptersDir)) {
+    for (const name of fs.readdirSync(chaptersDir)) {
+      if (!name.endsWith(".md")) continue;
+      const file = path.join(chaptersDir, name);
+      const stat = fs.statSync(file);
+      updatedAt = Math.max(updatedAt, stat.mtimeMs);
+      chapters += 1;
+      const body = fs.readFileSync(file, "utf8").replace(/<!--[\s\S]*?-->/g, " ").replace(/^\s*(\*\s*){3,}\s*$|^\s*-{3,}\s*$/gm, " ");
+      const matches = body.match(/[A-Za-z0-9\u00C0-\u024F'\u2019-]+/g);
+      words += matches ? matches.filter((word) => /[A-Za-z0-9\u00C0-\u024F]/.test(word)).length : 0;
+    }
+  }
+  return { updatedAt: Math.round(updatedAt), words, chapters };
 }
 
 function createProjectFolder(root: string, title: string): ProjectListing {

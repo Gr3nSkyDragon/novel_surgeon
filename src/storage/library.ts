@@ -4,6 +4,10 @@ export type LibraryProject = {
   id: string;
   title: string;
   folder: string;
+  /** Milliseconds since the epoch of the newest file in the project. */
+  updatedAt?: number;
+  words?: number;
+  chapters?: number;
 };
 
 export type LibraryListing = {
@@ -67,6 +71,9 @@ export function libraryStore(project: LibraryProject): ProjectStore {
     async list(dir) {
       const result = await request<{ files: string[] }>(`${root}/list?dir=${encodeURIComponent(dir)}`);
       return result.files;
+    },
+    urlFor(file) {
+      return `${root}/raw?path=${encodeURIComponent(file)}`;
     },
   };
 }

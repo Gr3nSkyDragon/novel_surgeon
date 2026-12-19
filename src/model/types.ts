@@ -52,6 +52,8 @@ export type BoardNode = {
   y: number;
   image?: string;
   color?: string;
+  w?: number;
+  h?: number;
 };
 
 export type BoardLink = {

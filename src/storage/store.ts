@@ -8,6 +8,8 @@ export type ProjectStore = {
   remove(path: string): Promise<void>;
   rename(from: string, to: string): Promise<void>;
   list(dir: string): Promise<string[]>;
+  /** A URL the page can load the file from directly, when the store can serve one. */
+  urlFor?(path: string): string;
 };
 
 export function isTauri(): boolean {

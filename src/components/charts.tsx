@@ -1,0 +1,327 @@
+import { createContext, useCallback, useContext, useRef, useState, type FocusEvent, type PointerEvent, type ReactNode } from "react";
+
+/* One floating tooltip for every chart on the page. Tooltips only repeat
+   what labels and tables already show, so nothing is hidden behind hover. */
+
+type TipApi = { show: (event: { clientX: number; clientY: number }, content: ReactNode) => void; hide: () => void };
+const TipContext = createContext<TipApi>({ show: () => undefined, hide: () => undefined });
+
+export function TooltipLayer({ children }: { children: ReactNode }) {
+  const [tip, setTip] = useState<{ x: number; y: number; content: ReactNode } | null>(null);
+  const api = useRef<TipApi>({
+    show: (event, content) => setTip({ x: event.clientX, y: event.clientY, content }),
+    hide: () => setTip(null),
+  });
+  return (
+    <TipContext.Provider value={api.current}>
+      {children}
+      {tip && (
+        <div className="chart-tip" role="tooltip" style={{ left: tip.x + 14, top: tip.y + 14 }}>
+          {tip.content}
+        </div>
+      )}
+    </TipContext.Provider>
+  );
+}
+
+function useTip(): TipApi {
+  return useContext(TipContext);
+}
+
+/** Tooltip handlers for a mark: pointer and keyboard focus show the same thing. */
+function useMarkTip(content: () => ReactNode) {
+  const tip = useTip();
+  const onMove = useCallback((event: PointerEvent) => tip.show(event, content()), [tip, content]);
+  const onFocus = useCallback(
+    (event: FocusEvent<HTMLElement | SVGElement>) => {
+      const rect = event.currentTarget.getBoundingClientRect();
+      tip.show({ clientX: rect.right, clientY: rect.top }, content());
+    },
+    [tip, content],
+  );
+  return { onPointerMove: onMove, onPointerLeave: tip.hide, onFocus, onBlur: tip.hide };
+}
+
+/* ------------------------------------------------------------------ */
+
+export type BarRow = { key: string; label: ReactNode; value: number; color?: string; note?: string };
+
+/** Ranked horizontal bars on one baseline: the way to compare parts exactly. */
+export function BarList({
+  rows,
+  format = (value) => value.toLocaleString(),
+  onSelect,
+  max,
+  unit,
+}: {
+  rows: BarRow[];
+  format?: (value: number) => string;
+  onSelect?: (row: BarRow) => void;
+  max?: number;
+  unit?: string;
+}) {
+  const top = max ?? Math.max(1, ...rows.map((row) => row.value));
+  return (
+    <div className="bar-list" role="list">
+      {rows.map((row) => (
+        <Bar key={row.key} row={row} width={(row.value / top) * 100} format={format} onSelect={onSelect} unit={unit} />
+      ))}
+    </div>
+  );
+}
+
+function Bar({
+  row,
+  width,
+  format,
+  onSelect,
+  unit,
+}: {
+  row: BarRow;
+  width: number;
+  format: (value: number) => string;
+  onSelect?: (row: BarRow) => void;
+  unit?: string;
+}) {
+  const handlers = useMarkTip(
+    useCallback(
+      () => (
+        <>
+          <strong>{row.label}</strong>
+          <span>
+            {format(row.value)}
+            {unit ? ` ${unit}` : ""}
+          </span>
+          {row.note && <span className="muted">{row.note}</span>}
+        </>
+      ),
+      [row, format, unit],
+    ),
+  );
+  const content = (
+    <>
+      <span className="bar-label">{row.label}</span>
+      <span className="bar-track">
+        <span className="bar-fill" style={{ width: `${Math.max(width, row.value > 0 ? 1.5 : 0)}%`, background: row.color }} />
+      </span>
+      <span className="bar-value">{format(row.value)}</span>
+    </>
+  );
+  return onSelect ? (
+    <button type="button" role="listitem" className="bar-row" onClick={() => onSelect(row)} {...handlers}>
+      {content}
+    </button>
+  ) : (
+    <div role="listitem" className="bar-row" tabIndex={0} {...handlers}>
+      {content}
+    </div>
+  );
+}
+
+/* ------------------------------------------------------------------ */
+
+export type ColumnItem = { key: string; label: string; value: number; color?: string; detail?: string };
+
+/** Vertical columns from one baseline (histograms, words per chapter). */
+export function Columns({
+  items,
+  format = (value) => value.toLocaleString(),
+  height = 170,
+  onSelect,
+  labelEvery,
+  caption,
+}: {
+  items: ColumnItem[];
+  format?: (value: number) => string;
+  height?: number;
+  onSelect?: (item: ColumnItem) => void;
+  labelEvery?: number;
+  caption?: string;
+}) {
+  const top = Math.max(1, ...items.map((item) => item.value));
+  const maxIndex = items.findIndex((item) => item.value === top);
+  const every = labelEvery ?? Math.max(1, Math.ceil(items.length / 14));
+  const ticks = niceTicks(top);
+  return (
+    <figure className="columns" aria-label={caption}>
+      <div className="columns-plot" style={{ height }}>
+        {ticks.map((tick) => (
+          <div key={tick} className="grid-line" style={{ bottom: `${(tick / ticks[ticks.length - 1]) * 100}%` }}>
+            <span>{shortNumber(tick)}</span>
+          </div>
+        ))}
+        <div className="columns-bars">
+          {items.map((item, index) => (
+            <Column
+              key={item.key}
+              item={item}
+              height={(item.value / ticks[ticks.length - 1]) * 100}
+              showValue={index === maxIndex}
+              format={format}
+              onSelect={onSelect}
+            />
+          ))}
+        </div>
+      </div>
+      <div className="columns-axis">
+        {items.map((item, index) => (
+          <span key={item.key} title={item.label}>
+            {index % every === 0 ? item.label : ""}
+          </span>
+        ))}
+      </div>
+      {caption && <figcaption className="muted small">{caption}</figcaption>}
+    </figure>
+  );
+}
+
+function Column({
+  item,
+  height,
+  showValue,
+  format,
+  onSelect,
+}: {
+  item: ColumnItem;
+  height: number;
+  showValue: boolean;
+  format: (value: number) => string;
+  onSelect?: (item: ColumnItem) => void;
+}) {
+  const handlers = useMarkTip(
+    useCallback(
+      () => (
+        <>
+          <strong>{item.label}</strong>
+          <span>{format(item.value)}</span>
+          {item.detail && <span className="muted">{item.detail}</span>}
+        </>
+      ),
+      [item, format],
+    ),
+  );
+  const inner = (
+    <>
+      {showValue && <span className="column-value">{format(item.value)}</span>}
+      <span className="column-fill" style={{ height: `${height}%`, background: item.color }} />
+    </>
+  );
+  return onSelect ? (
+    <button type="button" className="column" aria-label={`${item.label}: ${format(item.value)}`} onClick={() => onSelect(item)} {...handlers}>
+      {inner}
+    </button>
+  ) : (
+    <div className="column" role="img" aria-label={`${item.label}: ${format(item.value)}`} tabIndex={0} {...handlers}>
+      {inner}
+    </div>
+  );
+}
+
+/* ------------------------------------------------------------------ */
+
+export type Slice = { key: string; label: string; value: number; color: string };
+
+/** Pie (drawn as a donut) for a quick look at how a whole splits. Up to six slices plus Other. */
+export function Donut({ slices, size = 190, centerLabel, centerValue }: { slices: Slice[]; size?: number; centerLabel?: string; centerValue?: string }) {
+  const total = slices.reduce((sum, slice) => sum + slice.value, 0);
+  const radius = size / 2;
+  const inner = radius * 0.58;
+  const gap = slices.filter((slice) => slice.value > 0).length > 1 ? 0.025 : 0;
+  let angle = -Math.PI / 2;
+  return (
+    <svg className="donut" width={size} height={size} viewBox={`0 0 ${size} ${size}`} role="img" aria-label={centerLabel}>
+      {total === 0 && <circle cx={radius} cy={radius} r={(radius + inner) / 2} fill="none" stroke="var(--line)" strokeWidth={radius - inner} />}
+      {slices.map((slice) => {
+        if (slice.value <= 0 || total === 0) return null;
+        const sweep = (slice.value / total) * Math.PI * 2;
+        const start = angle + gap / 2;
+        const end = angle + sweep - gap / 2;
+        angle += sweep;
+        return <DonutSlice key={slice.key} slice={slice} total={total} radius={radius} inner={inner} start={start} end={Math.max(start + 0.001, end)} />;
+      })}
+      {centerValue && (
+        <text x={radius} y={radius - 2} textAnchor="middle" className="donut-value">
+          {centerValue}
+        </text>
+      )}
+      {centerLabel && (
+        <text x={radius} y={radius + 16} textAnchor="middle" className="donut-label">
+          {centerLabel}
+        </text>
+      )}
+    </svg>
+  );
+}
+
+function DonutSlice({ slice, total, radius, inner, start, end }: { slice: Slice; total: number; radius: number; inner: number; start: number; end: number }) {
+  const handlers = useMarkTip(
+    useCallback(
+      () => (
+        <>
+          <strong>{slice.label}</strong>
+          <span>
+            {slice.value.toLocaleString()} words · {Math.round((slice.value / total) * 100)}%
+          </span>
+        </>
+      ),
+      [slice, total],
+    ),
+  );
+  const full = end - start >= Math.PI * 2 - 0.01;
+  const point = (r: number, a: number) => `${radius + r * Math.cos(a)},${radius + r * Math.sin(a)}`;
+  const large = end - start > Math.PI ? 1 : 0;
+  const d = full
+    ? `M${point(radius, 0)} A${radius},${radius} 0 1 1 ${point(radius, Math.PI)} A${radius},${radius} 0 1 1 ${point(radius, 0)} M${point(inner, 0)} A${inner},${inner} 0 1 0 ${point(inner, Math.PI)} A${inner},${inner} 0 1 0 ${point(inner, 0)} Z`
+    : `M${point(radius, start)} A${radius},${radius} 0 ${large} 1 ${point(radius, end)} L${point(inner, end)} A${inner},${inner} 0 ${large} 0 ${point(inner, start)} Z`;
+  return <path d={d} fill={slice.color} fillRule="evenodd" className="donut-slice" tabIndex={0} aria-label={`${slice.label}: ${slice.value} words`} {...handlers} />;
+}
+
+/* ------------------------------------------------------------------ */
+
+/** Tiny per-chapter bars used inside table rows. */
+export function Spark({ values, labels, color }: { values: number[]; labels?: string[]; color?: string }) {
+  const top = Math.max(1, ...values);
+  const tip = useTip();
+  return (
+    <span className="spark" aria-hidden="true">
+      {values.map((value, index) => (
+        <span
+          key={index}
+          className="spark-bar"
+          style={{ height: `${Math.max(value > 0 ? 12 : 0, (value / top) * 100)}%`, background: color }}
+          onPointerMove={(event) => tip.show(event, <><strong>{labels?.[index] ?? `Chapter ${index + 1}`}</strong><span>{value}</span></>)}
+          onPointerLeave={tip.hide}
+        />
+      ))}
+    </span>
+  );
+}
+
+/** A rate against a typical rate: fill to the value, dashed tick at "typical". */
+export function Meter({ value, typical, max, label }: { value: number; typical?: number; max?: number; label?: string }) {
+  const top = max ?? Math.max(value, (typical ?? 0) * 2, 0.0001);
+  const over = typical !== undefined && value > typical * 1.5;
+  return (
+    <span className="meter" role="img" aria-label={label ?? `${value}${typical !== undefined ? ` (typical ${typical})` : ""}`}>
+      <span className={over ? "meter-fill over" : "meter-fill"} style={{ width: `${Math.min(100, (value / top) * 100)}%` }} />
+      {typical !== undefined && <span className="meter-typical" style={{ left: `${Math.min(100, (typical / top) * 100)}%` }} />}
+    </span>
+  );
+}
+
+/* ------------------------------------------------------------------ */
+
+function niceTicks(max: number): number[] {
+  const rough = max / 3;
+  const power = 10 ** Math.floor(Math.log10(rough || 1));
+  const step = [1, 2, 2.5, 5, 10].map((factor) => factor * power).find((candidate) => candidate >= rough) ?? power * 10;
+  const ticks: number[] = [];
+  for (let value = step; value < max + step; value += step) ticks.push(value);
+  return ticks.slice(0, 5);
+}
+
+export function shortNumber(value: number): string {
+  if (value >= 10000) return `${Math.round(value / 1000)}K`;
+  if (value >= 1000) return `${(value / 1000).toFixed(1).replace(/\.0$/, "")}K`;
+  return String(Math.round(value * 10) / 10);
+}
