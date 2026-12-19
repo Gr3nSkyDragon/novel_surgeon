@@ -234,6 +234,8 @@ input[type="color"] { padding: 0.1rem; width: 2.4rem; height: 2rem; }
 .small-toggle { align-items: center; font-size: 0.88rem; }
 /* The scroll area: min-height 0 lets it shrink inside the panel instead of pushing the panel off screen. */
 .paged-preview { flex: 1; min-height: 0; overflow: auto; background: #cfc6b8; color: #221c14; border-radius: 10px; outline: none; }
+/* Pages have a fixed size, so a finished one need not be measured again for each page that follows it. */
+@media screen { .paged-preview .pagedjs_page { contain: layout size; } }
 .paged-preview:focus-visible { box-shadow: inset 0 0 0 2px var(--accent); }
 .print-pages { zoom: var(--preview-zoom, 1); padding: 24px; }
 .paged-preview .pagedjs_pages { display: flex; flex-direction: column; align-items: center; gap: 24px; }
@@ -315,6 +317,11 @@ input[type="color"] { padding: 0.1rem; width: 2.4rem; height: 2rem; }
 .foot-button { display: flex; align-items: center; gap: 0.55rem; padding: 0.42rem 0.55rem; border-radius: 8px; color: var(--muted); font-size: 0.86rem; background: transparent; border: 0; cursor: pointer; }
 .foot-button:hover { background: var(--hover); color: var(--text); }
 .foot-button input { display: none; }
+.update-button, .update-button:hover { color: #7fc48f; font-weight: 600; }
+[data-chrome="light"] .update-button, [data-chrome="light"] .update-button:hover { color: #24713a; }
+.update-modal { max-width: 30rem; }
+.update-modal .row { justify-content: flex-end; }
+.update-modal p { margin: 0.4rem 0 0.8rem; line-height: 1.5; }
 
 .topbar { display: flex; align-items: center; gap: 1rem; padding: 0.65rem 1.2rem; border-bottom: 1px solid var(--line); min-height: 3.6rem; background: var(--bg); }
 .view-title { display: flex; align-items: baseline; gap: 0.7rem; min-width: 0; flex: 1; }
@@ -479,8 +486,29 @@ input[type="color"] { padding: 0.1rem; width: 2.4rem; height: 2rem; }
 .writing-surface p, .prose-preview p, .page-sample p { margin: 0 0 0.95em; }
 .writing-surface blockquote, .prose-preview blockquote { margin: 0 0 0.95em; padding-left: 1rem; border-left: 3px solid color-mix(in srgb, var(--ink) 20%, transparent); font-style: italic; text-align: left; }
 .writing-surface hr, .page-sample hr { border: 0; text-align: center; margin: 1.1em 0; overflow: visible; height: auto; }
-.writing-surface hr::after, .page-sample hr::after { content: "⁂"; color: var(--paper-muted); }
+.writing-surface hr::after, .page-sample hr::after, .scene-mark::after { content: var(--scene-text, "* * *"); color: var(--paper-muted); }
 .scene { text-align: center; color: var(--paper-muted); }
+
+/* Ornaments: the drawing is a mask filled with the chosen color, so it suits
+   any paper. Width is in em of the text and never more than the column; the
+   height follows from the drawing's own shape. */
+.chapter-headpiece, .chapter-tailpiece { display: none; font-size: var(--page-size, 18px); }
+.page-sample:is(.chapter-headpiece, .chapter-tailpiece) { font-size: calc(var(--page-size, 18px) * 0.82); }
+:root[data-headpiece="on"] .chapter-headpiece, :root[data-tailpiece="on"] .chapter-tailpiece { display: block; }
+.chapter-headpiece::after, .chapter-tailpiece::after,
+:root[data-scenepiece="on"] :is(.writing-surface hr, .page-sample hr, .scene-mark)::after {
+  content: "";
+  display: block;
+  margin: 0 auto;
+  max-width: 100%;
+  background: var(--head-fill, var(--ink));
+  mask: var(--head-art) center / 100% 100% no-repeat;
+}
+.chapter-headpiece::after { width: var(--head-width); aspect-ratio: var(--head-ratio); }
+.chapter-tailpiece::after { background: var(--tail-fill, var(--ink)); width: var(--tail-width); aspect-ratio: var(--tail-ratio); mask-image: var(--tail-art); }
+:root[data-scenepiece="on"] :is(.writing-surface hr, .page-sample hr, .scene-mark)::after { background: var(--scene-fill, var(--ink)); width: var(--scene-width); aspect-ratio: var(--scene-ratio); mask-image: var(--scene-art); }
+.chapter-headpiece { margin: 0.4em 0 1em; }
+.chapter-tailpiece { margin: 1.4em 0 0.4em; }
 
 /* Book-style paragraphs: no gap, an indent, and (optionally) the opening
    paragraph of a chapter or scene set flush left. */
@@ -763,6 +791,9 @@ input[type="color"] { padding: 0.1rem; width: 2.4rem; height: 2rem; }
 .examples { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 0.35rem; }
 .examples button { width: 100%; flex-direction: column; align-items: flex-start; text-align: left; gap: 0.15rem; border: 0; background: var(--panel-2); border-radius: 9px; padding: 0.5rem 0.7rem; }
 .examples button:hover { background: var(--raised); }
+.examples mark { background: color-mix(in srgb, var(--accent) 30%, transparent); color: inherit; border-radius: 3px; padding: 0 0.12em; }
+.rewrite { margin: 0.35rem 0 0; font-family: var(--serif); }
+.rewrite .muted { display: inline-block; width: 4.6rem; font: 600 0.78rem var(--sans, inherit); }
 .examples q { font-family: var(--serif); font-size: 0.95rem; quotes: "“" "”"; }
 
 .data-table { width: 100%; border-collapse: collapse; font-size: 0.9rem; }
@@ -1205,6 +1236,24 @@ input[type="color"] { padding: 0.1rem; width: 2.4rem; height: 2rem; }
 /* ---------- Drop cap typeface picker ---------- */
 
 .setting-line.top { align-items: flex-start; }
+.ornament-grid { display: grid; gap: 0.45rem; max-height: 15.5rem; overflow-y: auto; padding: 0.15rem; scrollbar-gutter: stable; }
+.ornament-grid.head { grid-template-columns: repeat(auto-fill, minmax(9.5rem, 1fr)); }
+.ornament-grid.tail { grid-template-columns: repeat(auto-fill, minmax(6rem, 1fr)); }
+.ornament-grid.scene { grid-template-columns: repeat(auto-fill, minmax(6rem, 1fr)); }
+/* Shown on paper white whatever the desk's theme: that is how they print. */
+.ornament-tile { justify-content: center; padding: 0.5rem; height: 3.6rem; background: #fbf9f4; color: #221c14; border: 1px solid var(--line); border-radius: 8px; }
+.ornament-grid.tail .ornament-tile { height: 5rem; }
+.ornament-tile:hover { background: #fff; border-color: var(--line-strong); }
+.ornament-tile.on { outline: 2px solid var(--accent); outline-offset: 1px; border-color: transparent; }
+.ornament-tile img { width: 100%; height: 100%; object-fit: contain; }
+.ornament-plain { font-family: var(--serif); font-size: 0.95rem; }
+.ornament-tile.add, .dropfont-tile.add { gap: 0.35rem; align-items: center; justify-content: center; border-style: dashed; border-color: var(--line-strong); background: transparent; color: var(--text); font-size: 0.82rem; }
+.ornament-tile.add:hover, .dropfont-tile.add:hover { background: var(--hover); border-color: var(--accent); }
+.dropfont-tile.add span { text-align: center; line-height: 1.2; }
+.own-row { display: flex; flex-direction: column; gap: 0.5rem; padding: 0.65rem 0.8rem; border: 1px solid var(--line); border-radius: 10px; }
+.own-name { display: flex; align-items: baseline; gap: 0.6rem; min-width: 0; }
+.own-name strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.own-name button { margin-left: auto; }
 .dropfont-picker { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 0.6rem; }
 .genre-chips { display: flex; flex-wrap: wrap; gap: 0.3rem; }
 .genre-chips button { padding: 0.22rem 0.6rem; border-radius: 999px; font-size: 0.8rem; border: 1px solid var(--line); background: transparent; color: var(--muted); }
@@ -1327,6 +1376,12 @@ input[type="color"] { padding: 0.1rem; width: 2.4rem; height: 2rem; }
 .front-custom { display: flex; align-items: center; justify-content: space-between; gap: 0.8rem; flex-wrap: wrap; font-size: 0.9rem; }
 .front-paper { min-height: 60vh; }
 .front-paper.dedication { padding-top: 22vh; }
+.back-heading { width: 100%; border-color: transparent; background: transparent; text-align: center; font-family: var(--page-font, var(--serif)); font-size: 1.55rem; font-weight: 600; color: var(--ink); margin: 1rem 0 1.6rem; padding: 0.2rem; }
+.back-heading:hover { border-color: color-mix(in srgb, var(--ink) 18%, transparent); }
+.back-heading::placeholder { color: var(--paper-muted); }
+.front-paper.website .front-text, .front-paper.works .front-text { text-align: center; }
+.front-paper.works .front-text { font-style: italic; }
+.back-link-line { text-align: center; margin: 1rem 0 0; color: var(--ink); text-decoration: underline; text-underline-offset: 0.2em; }
 .front-text { display: block; width: 100%; min-height: 8rem; padding: 0; border: 0; background: transparent; color: var(--ink); font-family: var(--page-font, var(--serif)); font-size: 0.95rem; line-height: 1.6; resize: none; overflow: hidden; caret-color: var(--accent); }
 .front-text:focus { border: 0; box-shadow: none; }
 .front-text::placeholder { color: var(--paper-muted); }

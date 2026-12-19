@@ -3,8 +3,7 @@ name: Build
 # - Every pull request: run the checks.
 # - Every push to main, or "Run workflow" on the Actions tab: also build the
 #   Windows and Mac apps, attached to the run.
-# - A version tag (v0.2.0): also put the apps on a draft release, ready to look
-#   over and publish.
+# - A version tag (v0.2.0): also publish a release with the apps on it.
 on:
   push:
     branches: [main]
@@ -42,7 +41,9 @@ jobs:
             files: release/*.exe
           - os: macos-latest
             flags: --mac --arm64 --x64
-            files: release/*.dmg
+            files: |
+              release/*.dmg
+              release/*.zip
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v7
@@ -56,6 +57,8 @@ jobs:
         shell: bash
         run: npm version --no-git-tag-version --allow-same-version "${GITHUB_REF_NAME#v}"
       - run: npm run release -- ${{ matrix.flags }}
+      - name: Try updating an installed copy
+        run: node scripts/try_update.mjs release
       - uses: actions/upload-artifact@v7
         with:
           name: ${{ matrix.os }}
@@ -73,7 +76,10 @@ jobs:
         with:
           path: apps
           merge-multiple: true
-      - name: Draft the release
+      # The app checks its updates against this list.
+      - name: List checksums
+        run: cd apps && sha256sum * > SHA256SUMS && cat SHA256SUMS
+      - name: Publish the release
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
@@ -81,5 +87,7 @@ jobs:
           **Windows:** run the Setup file. Windows may say it does not recognize the app; choose *More info*, then *Run anyway*.
 
           **Mac:** open the .dmg (arm64 for Apple silicon, x64 for Intel) and drag Novel Surgeon to Applications. The first time, macOS will refuse to open it: go to *System Settings > Privacy & Security* and choose *Open Anyway*.
+
+          From 0.2.0 on, the app downloads new versions by itself and offers to restart when they are ready. The .zip files and SHA256SUMS are for that; you do not need them.
           NOTES
-          gh release create "$GITHUB_REF_NAME" apps/* --repo "$GITHUB_REPOSITORY" --draft --generate-notes --notes-file notes.md --title "Novel Surgeon ${GITHUB_REF_NAME#v}"
+          gh release create "$GITHUB_REF_NAME" apps/* --repo "$GITHUB_REPOSITORY" --generate-notes --notes-file notes.md --title "Novel Surgeon ${GITHUB_REF_NAME#v}"

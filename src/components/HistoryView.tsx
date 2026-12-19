@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState, type PointerEvent } from "react";
-import { dayKey, parseDay, summarize, verifyLog, type HistorySummary, type LogEntry, type WritingHistory } from "../model/history";
+import { WEEKDAYS, dayKey, duration, hourName, hourShort, monthName, parseDay, peak, summarize, verifyLog, type HistorySummary, type LogEntry, type WritingHistory } from "../model/history";
 import { useStudio } from "../state/studio";
 import { Card, Tile } from "./cards";
 import { BarList, Columns, Donut, shortNumber, type Slice } from "./charts";
@@ -9,7 +9,6 @@ import { DownloadIcon } from "./Icons";
 const TYPED = "#338ced";
 const PASTED = "#e76624";
 const IMPORTED = "#00a888";
-const WEEKDAYS = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
 
 /**
  * History: when and how this book was written. Shows progress (words over
@@ -324,37 +323,11 @@ function downloadLog(history: WritingHistory, summary: HistorySummary, title: st
   window.setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
-function peak(values: number[]): number {
-  return values.reduce((best, value, index) => (value > values[best] ? index : best), 0);
-}
-
 function niceMax(value: number): number {
   if (value <= 0) return 10;
   const power = 10 ** Math.floor(Math.log10(value));
   for (const step of [1, 2, 2.5, 5, 10]) if (step * power >= value) return step * power;
   return 10 * power;
-}
-
-function hourName(hour: number): string {
-  const date = new Date(2000, 0, 1, hour);
-  const from = date.toLocaleTimeString(undefined, { hour: "numeric" });
-  date.setHours(hour + 1);
-  return `${from}–${date.toLocaleTimeString(undefined, { hour: "numeric" })}`;
-}
-
-function hourShort(hour: number): string {
-  return new Date(2000, 0, 1, hour).toLocaleTimeString(undefined, { hour: "numeric" }).replace(/\s?([AP])M/i, (_, half: string) => half.toLowerCase());
-}
-
-function monthName(key: string): string {
-  return parseDay(`${key}-01`).toLocaleDateString(undefined, { month: "long", year: "numeric" });
-}
-
-function duration(minutes: number): string {
-  if (minutes < 60) return `${minutes} min`;
-  const hours = Math.floor(minutes / 60);
-  const rest = minutes % 60;
-  return rest ? `${hours} h ${rest} min` : `${hours} h`;
 }
 
 function ago(at: number): string {

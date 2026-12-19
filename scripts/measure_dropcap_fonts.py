@@ -5,7 +5,11 @@ table. Several of these fonts claim far too little, so their letters came out
 two to four times too tall. Novel Surgeon scales by these measured heights instead.
 
 Reads the glyph boxes straight from the font files (no extra packages) and
-writes src/model/data/dropcap-heights.json, in fractions of the font size.
+writes src/model/data/dropcap-heights.json, in fractions of the font size:
+above the baseline, below it, and (if any) how far a swash reaches out to the
+left of where the letter begins. Also writes
+the room each font's lines take above and below the baseline (dropcap-lines.json),
+which places the letter in e-books and Word files.
 Run it again after adding a font: python scripts/measure_dropcap_fonts.py
 """
 import json
@@ -46,12 +50,25 @@ def character_map(data, start):
     raise ValueError("no usable character map")
 
 
-def measure(path):
-    data = path.read_bytes()
+def find_tables(data):
     tables = {}
     for index in range(struct.unpack_from(">H", data, 4)[0]):
         tag, _, offset, _ = struct.unpack_from(">4sLLL", data, 12 + index * 16)
         tables[tag.decode()] = offset
+    return tables
+
+
+def line_room(path):
+    data = path.read_bytes()
+    tables = find_tables(data)
+    units = struct.unpack_from(">H", data, tables["head"] + 18)[0]
+    ascent, descent = struct.unpack_from(">hh", data, tables["hhea"] + 4)
+    return [round(ascent / units, 3), round(-descent / units, 3)]
+
+
+def measure(path):
+    data = path.read_bytes()
+    tables = find_tables(data)
     units = struct.unpack_from(">H", data, tables["head"] + 18)[0]
     long_offsets = struct.unpack_from(">h", data, tables["head"] + 50)[0]
     glyph = character_map(data, tables["cmap"])
@@ -66,14 +83,21 @@ def measure(path):
         index = glyph(ord(letter))
         if not index or place(index) == place(index + 1):
             continue
-        low, high = struct.unpack_from(">h2xh", data, tables["glyf"] + place(index) + 4)
+        left, low, _, high = struct.unpack_from(">4h", data, tables["glyf"] + place(index) + 2)
         heights[letter] = [round(high / units, 3), round(max(0, -low) / units, 3)]
+        if left / units < -0.005:
+            heights[letter].append(round(-left / units, 3))
     return heights
 
 
-fonts = {path.stem: measure(path) for path in sorted((ROOT / "public/fonts/dropcaps").glob("*.ttf"))}
-rows = [f'  "{name}": {json.dumps(heights, separators=(",", ":"))}' for name, heights in fonts.items()]
-target = ROOT / "src/model/data/dropcap-heights.json"
-target.parent.mkdir(parents=True, exist_ok=True)
-target.write_text("{\n" + ",\n".join(rows) + "\n}\n", encoding="utf8", newline="\n")
-print(f"Measured {len(fonts)} fonts")
+def save(name, values):
+    rows = [f'  "{font}": {json.dumps(value, separators=(",", ":"))}' for font, value in values.items()]
+    target = ROOT / "src/model/data" / name
+    target.parent.mkdir(parents=True, exist_ok=True)
+    target.write_text("{\n" + ",\n".join(rows) + "\n}\n", encoding="utf8", newline="\n")
+
+
+files = sorted((ROOT / "public/fonts/dropcaps").glob("*.ttf"))
+save("dropcap-heights.json", {path.stem: measure(path) for path in files})
+save("dropcap-lines.json", {path.stem: line_room(path) for path in files})
+print(f"Measured {len(files)} fonts")

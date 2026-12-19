@@ -60,7 +60,7 @@ describe("front pages", () => {
     expect(opf).toContain("<dc:creator>A. Writer &amp; Co</dc:creator>");
     expect(await epub.file("OEBPS/dedication.xhtml")!.async("string")).toContain("who waited.");
 
-    const word = await JSZip.loadAsync(await buildDocx(full.title, book, front));
+    const word = await JSZip.loadAsync(await buildDocx(full.title, book, { front }));
     const xml = await word.file("word/document.xml")!.async("string");
     expect(xml.indexOf("All rights reserved")).toBeLessThan(xml.indexOf("who waited."));
     expect(xml.indexOf("who waited.")).toBeLessThan(xml.indexOf(">The River<"));

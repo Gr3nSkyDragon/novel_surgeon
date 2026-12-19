@@ -1,4 +1,5 @@
 import { parseScratch } from "./scratch";
+import { parseBack } from "./backPages";
 import { parseFront } from "./frontPages";
 import { createId } from "./ids";
 import type { ImportPiece } from "./importPlan";
@@ -504,6 +505,7 @@ export function parseProject(raw: string): Project {
     createdAt: typeof data.createdAt === "number" ? data.createdAt : undefined,
     dismissedCallouts: Array.isArray(data.dismissedCallouts) ? data.dismissedCallouts.filter((key) => typeof key === "string") : [],
     front: parseFront(data.front),
+    back: parseBack(data.back),
     scratch: parseScratch(data.scratch),
     analysisGenre: typeof data.analysisGenre === "string" ? data.analysisGenre : undefined,
     cut: Array.isArray(data.cut)

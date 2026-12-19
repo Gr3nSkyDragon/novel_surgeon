@@ -1,22 +1,25 @@
-import { useEffect, useMemo, useState, type ReactNode } from "react";
-import { GENRES, MODERN, NOVELS, genreSummary, novelSpread, quartiles, spreadSentence } from "../analysis/baselines";
-import { MIN_BOOK_WORDS, MIN_CHAPTERS, STARTED_WORDS, lengthFlag, lengthNorm } from "../analysis/chapterLength";
-import type { BookStats, ChapterSummary, DistinctiveRow, EchoRow, Example, WordRow } from "../analysis/stats";
+import { Fragment, useEffect, useMemo, useState } from "react";
+import { GENRES, genreSummary, novelSpread, quartiles, spreadSentence } from "../analysis/baselines";
+import { MIN_BOOK_WORDS, MIN_CHAPTERS, STARTED_WORDS, lengthNorm, lengthRows } from "../analysis/chapterLength";
+import { FILTER_KINDS, MAX_FILTER_EXAMPLES, type FilterKind } from "../analysis/filters";
+import type { BookStats, DistinctiveRow, EchoRow, Example, WordRow } from "../analysis/stats";
 import { analyzeStats } from "../analysis/statsClient";
+import { ABOUT_NUMBERS, FICTION_NAME, NO_TAG_COLOR, SUMMARY_LABELS, buildCallouts, easeLabel, fmt, tagGroups, type InsightsTab, type SummaryKey } from "../analysis/summary";
 import { ECHO_WINDOW, GROUP_COLORS, GROUP_LABELS, NAME_ECHO_WINDOW, explainNote, type FindingGroup } from "../analysis/types";
 import { manuscriptOrder } from "../model/project";
-import type { ColorTag, Project } from "../model/types";
+import type { Project } from "../model/types";
 import { useStudio, useStudioActions } from "../state/studio";
 import { BarList, Columns, Donut, Meter, Spark, TooltipLayer, type BarRow, type ColumnBand, type Slice } from "./charts";
 import { Card, Tile } from "./cards";
 import { HistoryView } from "./HistoryView";
 import { CloseIcon, EyeIcon, TableIcon } from "./Icons";
 
-type Tab = "overview" | "words" | "style" | "rhythm" | "structure" | "notes" | "history";
+type Tab = InsightsTab;
 
 const TABS: { id: Tab; label: string }[] = [
   { id: "overview", label: "Overview" },
   { id: "words", label: "Word choice" },
+  { id: "filters", label: "Filter words" },
   { id: "style", label: "Style" },
   { id: "rhythm", label: "Rhythm & dialogue" },
   { id: "structure", label: "Structure & tags" },
@@ -24,7 +27,6 @@ const TABS: { id: Tab; label: string }[] = [
   { id: "history", label: "History" },
 ];
 
-const NO_TAG_COLOR = "#8b8f97";
 const GROUPS: FindingGroup[] = ["repetition", "style", "rhythm", "dialogue", "narrative"];
 
 let lastTab: Tab = "overview";
@@ -130,7 +132,8 @@ export function InsightsView() {
           <div className="insights-body">
             {tab === "overview" && <Overview stats={stats} project={project} onTab={setTab} />}
             {tab === "words" && <WordChoice stats={stats} titles={scope === "book" ? titles : [stats.chapters[0]?.title ?? ""]} />}
-            {tab === "style" && <Style stats={stats} titles={scope === "book" ? titles : [stats.chapters[0]?.title ?? ""]} />}
+            {tab === "filters" && <Filters stats={stats} titles={scope === "book" ? titles : [stats.chapters[0]?.title ?? ""]} />}
+            {tab === "style" && <Style stats={stats} titles={scope === "book" ? titles : [stats.chapters[0]?.title ?? ""]} onTab={setTab} />}
             {tab === "rhythm" && <Rhythm stats={stats} />}
             {tab === "structure" && <Structure stats={stats} project={project} book={scope === "book"} />}
           </div>
@@ -183,29 +186,9 @@ function ExampleList({ examples, needle }: { examples: Example[]; needle?: (exam
   );
 }
 
-function fmt(value: number, places = 1): string {
-  return value.toLocaleString(undefined, { maximumFractionDigits: places, minimumFractionDigits: 0 });
-}
-
-/** Flesch's own description bands for his Reading Ease score (Flesch, 1948). */
-function easeLabel(ease: number): string {
-  if (ease >= 90) return "Very easy";
-  if (ease >= 80) return "Easy";
-  if (ease >= 70) return "Fairly easy";
-  if (ease >= 60) return "Standard";
-  if (ease >= 50) return "Fairly difficult";
-  if (ease >= 30) return "Difficult";
-  return "Very difficult";
-}
-
-const FICTION_YEARS = `${MODERN.years[0]}–${MODERN.years[1]}`;
-const FICTION_NAME = `published fiction (${FICTION_YEARS})`;
-
 /* ------------------------------------------------------------------ */
 /* Overview                                                            */
 /* ------------------------------------------------------------------ */
-
-type Callout = { key: string; text: ReactNode; detail: string; terms?: string[]; label?: string; tab?: Tab };
 
 function Overview({ stats, project, onTab }: { stats: BookStats; project: Project; onTab: (tab: Tab) => void }) {
   const totals = stats.totals;
@@ -238,7 +221,7 @@ function Overview({ stats, project, onTab }: { stats: BookStats; project: Projec
             {callouts.map((callout) => (
               <li key={callout.key}>
                 <div>
-                  <p>{callout.text}</p>
+                  <p>{callout.text.split("**").map((part, index) => (index % 2 ? <strong key={index}>{part}</strong> : part))}</p>
                   <p className="muted small">{callout.detail}</p>
                 </div>
                 <div className="row">
@@ -293,130 +276,25 @@ function AboutNumbers() {
   return (
     <Card title="About these numbers" subtitle="What is counted in your book, and what it is compared with." wide>
       <dl className="sources">
-        <dt>Your counts</dt>
-        <dd>Words, sentences, dialogue, adverbs, passives and repeats are counted directly in your text. Passive voice and -ly adverbs are found by pattern, so treat them as likely, not certain.</dd>
-        <dt>Word rates in published fiction</dt>
-        <dd>
-          Every “× its rate in published fiction” figure, crutch-word comparison and unusual-word score compares you with{" "}
-          <a href={MODERN.url} target="_blank" rel="noreferrer">Google Books Ngram</a>, English Fiction corpus: {fmt(MODERN.wordTokens / 1e9, 0)} billion words from novels published {FICTION_YEARS} ({MODERN.license}). Google splits contractions (didn’t → did not), so its rates run about 2% low next to yours.
-        </dd>
-        <dt>Novel ranges</dt>
-        <dd>
-          Chapter lengths, sentence length, dialogue share and the adverb and passive ranges come from {NOVELS.books} public-domain novels from{" "}
-          <a href={NOVELS.url} target="_blank" rel="noreferrer">Project Gutenberg</a>, chosen by genre and measured with this same code. {NOVELS.caveat}
-        </dd>
-        <dt>Reading ease and grade</dt>
-        <dd>The Flesch Reading Ease and Flesch–Kincaid Grade formulas (Flesch, 1948; Kincaid et al., 1975), with the labels Flesch published. Syllables are counted by spelling rules, which are close for most words but not exact.</dd>
-        <dt>Chapter length flags</dt>
-        <dd>
-          A chapter is “short” or “long for this book” when it is more than 40% away from your median chapter, and “very” when it is about a third of that length or over twice it. The cutoffs are a rule of thumb chosen for Novel Surgeon, not
-          a publishing standard. Nothing is flagged until the book has {MIN_CHAPTERS} chapters of 300 words or more and {MIN_BOOK_WORDS.toLocaleString()} words in all, and a chapter under {STARTED_WORDS} words counts as not started.
-        </dd>
+        {ABOUT_NUMBERS.map(({ term, text }) => (
+          <Fragment key={term}>
+            <dt>{term}</dt>
+            <dd>
+              {text.map((part, index) =>
+                typeof part === "string" ? (
+                  part
+                ) : (
+                  <a key={index} href={part.href} target="_blank" rel="noreferrer">
+                    {part.label}
+                  </a>
+                ),
+              )}
+            </dd>
+          </Fragment>
+        ))}
       </dl>
     </Card>
   );
-}
-
-function buildCallouts(stats: BookStats, hidden: Set<string>): Callout[] {
-  const list: Callout[] = [];
-  for (const row of stats.crutch.filter((item) => item.ratio >= 2 && item.count >= 4).slice(0, 3)) {
-    list.push({
-      key: `crutch-${row.word}`,
-      text: (
-        <>
-          <strong>“{row.word}”</strong> shows up {row.count} times, about {fmt(row.ratio)}× its rate in published fiction.
-        </>
-      ),
-      detail: `${fmt(row.per1k, 2)} per 1,000 words here; novels published ${FICTION_YEARS} average ${fmt(row.norm, 2)} (Google Books Ngram).`,
-      terms: [row.word],
-      tab: "words",
-    });
-  }
-  const unusual = stats.distinctive[0];
-  if (unusual && unusual.count >= 5) {
-    list.push({
-      key: `unusual-${unusual.word}`,
-      text: (
-        <>
-          You lean on <strong>“{unusual.word}”</strong>: {unusual.count} uses, {unusual.listed ? "about" : "at least"} {fmt(unusual.lift, 0)}× its rate in published fiction.
-        </>
-      ),
-      detail: `${fmt((unusual.count / Math.max(1, stats.totals.words)) * 1e6, 0)} per million words here, against ${unusual.listed ? "" : "under "}${fmt(unusual.fictionPerMillion, 1)} in ${FICTION_NAME}. Fine if it is a motif or a setting word; worth a check if it is a habit.`,
-      terms: [unusual.word],
-      tab: "words",
-    });
-  }
-  const starter = stats.starters[0];
-  if (starter && starter.share >= 12 && stats.totals.sentences >= 20) {
-    list.push({
-      key: `starter-${starter.word.toLowerCase()}`,
-      text: (
-        <>
-          {fmt(starter.share, 0)}% of sentences open with <strong>“{starter.word}”</strong>.
-        </>
-      ),
-      detail: "Varying how sentences begin keeps paragraphs from sounding like a list.",
-      tab: "rhythm",
-    });
-  }
-  const passiveSpread = novelSpread("passivePer1k");
-  if (passiveSpread && stats.passive.per1k > passiveSpread.p75 && stats.totals.words >= 1000) {
-    list.push({
-      key: "passive",
-      text: <>Possible passive voice about {fmt(stats.passive.per1k)} times per 1,000 words, more than three in four sampled novels.</>,
-      detail: `${spreadSentence(passiveSpread, " per 1,000")} Passive is sometimes right; when the doer matters, active usually reads stronger.`,
-      tab: "style",
-    });
-  }
-  const adverbSpread = novelSpread("adverbsPer1k");
-  if (adverbSpread && stats.adverbs.per1k > adverbSpread.p75 && stats.totals.words >= 1000) {
-    list.push({
-      key: "adverbs",
-      text: <>Adverbs ending in -ly appear {fmt(stats.adverbs.per1k)} times per 1,000 words, more than three in four sampled novels.</>,
-      detail: `${spreadSentence(adverbSpread, " per 1,000")} A sharper verb often replaces verb + adverb.`,
-      terms: stats.adverbs.top.slice(0, 8).map((row) => row.word),
-      label: "-ly adverbs",
-      tab: "style",
-    });
-  }
-  const echo = stats.echoes.top[0];
-  if (echo && echo.count >= 4) {
-    list.push({
-      key: `echo-${echo.word}`,
-      text: (
-        <>
-          <strong>“{echo.word}”</strong> repeats within a few lines of itself {echo.count} times.
-        </>
-      ),
-      detail: "Close repeats (echoes) are the ones readers notice.",
-      terms: [echo.word],
-      tab: "style",
-    });
-  }
-  const varietySpread = novelSpread("sentenceVariety");
-  if (varietySpread && stats.rhythm.variety < varietySpread.p10 && stats.totals.sentences >= 30) {
-    list.push({
-      key: "variety",
-      text: <>Sentence lengths are more even than in nine in ten sampled novels (variety {fmt(stats.rhythm.variety, 2)}).</>,
-      detail: `${spreadSentence(varietySpread, "", 2)} Variety is how much sentence lengths differ from their average; mixing short and long gives prose its music.`,
-      tab: "rhythm",
-    });
-  }
-  const phrase = stats.phrases[0];
-  if (phrase && phrase.count >= 4) {
-    list.push({
-      key: `phrase-${phrase.phrase}`,
-      text: (
-        <>
-          The phrase <strong>“{phrase.phrase}”</strong> appears {phrase.count} times.
-        </>
-      ),
-      detail: "Repeated phrases can be a deliberate refrain or an accidental tic.",
-      terms: [phrase.phrase],
-      tab: "style",
-    });
-  }
-  return list.filter((callout) => !hidden.has(callout.key)).slice(0, 6);
 }
 
 /* ------------------------------------------------------------------ */
@@ -545,10 +423,133 @@ function WordTable({
 }
 
 /* ------------------------------------------------------------------ */
+/* Filter words                                                        */
+/* ------------------------------------------------------------------ */
+
+const FILTER_PAGE = 40;
+
+function Filters({ stats, titles }: { stats: BookStats; titles: string[] }) {
+  const actions = useStudioActions();
+  const { filters } = stats;
+  const [kind, setKind] = useState<FilterKind | "all">("all");
+  const [shown, setShown] = useState(FILTER_PAGE);
+  const spread = novelSpread("filtersPer1k");
+  const titleOf = new Map(stats.chapters.map((chapter) => [chapter.id, chapter.title]));
+  const words = filters.words.filter((row) => kind === "all" || row.kind === kind);
+  const examples = filters.examples.filter((hit) => kind === "all" || hit.kind === kind);
+  const counted = kind === "all" ? filters.count : filters.kinds.find((item) => item.kind === kind)?.count ?? 0;
+  const busiest = [...stats.chapters].sort((left, right) => right.filtersPer1k - left.filtersPer1k)[0];
+  const pick = (next: FilterKind | "all") => {
+    setKind(next);
+    setShown(FILTER_PAGE);
+  };
+  return (
+    <>
+      <Card
+        title="What filter words are"
+        subtitle="“She saw the lamp go out” shows a woman looking at a lamp. “The lamp went out” shows the lamp. Saw, heard, felt, knew and their kin put the character between the reader and the moment. Keep one when the noticing itself is the point."
+        wide
+        action={filters.count > 0 ? <ShowButton terms={filters.words.flatMap((row) => row.phrases)} label="filter words" /> : undefined}
+      >
+        <div className="tiles">
+          <Tile label="Filter words" value={filters.count.toLocaleString()} note="in narration; dialogue is left out" />
+          <Tile label="Per 1,000 words of narration" value={fmt(filters.per1k)} note={spread ? `novels: ${fmt(spread.p25)} to ${fmt(spread.p75)}` : undefined} />
+          <Tile label="Used most" value={filters.words[0] ? `“${filters.words[0].word}”` : "None"} note={filters.words[0] ? filters.words[0].count === 1 ? "once" : `${filters.words[0].count.toLocaleString()} times` : undefined} />
+          {titles.length > 1 && busiest && busiest.filtersPer1k > 0 && <Tile label="Most in" value={busiest.title} note={`${fmt(busiest.filtersPer1k)} per 1,000 words of narration`} />}
+        </div>
+        {spread && <p className="muted small">{spreadSentence(spread, " per 1,000 words of narration")} Those are mostly older books, so treat it as a guide.</p>}
+      </Card>
+      {filters.count > 0 && (
+        <>
+          <div className="chip-row" role="group" aria-label="Kind of filter word">
+            <button type="button" className={kind === "all" ? "chip on" : "chip"} aria-pressed={kind === "all"} onClick={() => pick("all")}>
+              All <span className="count">{filters.count.toLocaleString()}</span>
+            </button>
+            {filters.kinds.map((item) => (
+              <button key={item.kind} type="button" className={kind === item.kind ? "chip on" : "chip"} aria-pressed={kind === item.kind} disabled={item.count === 0} onClick={() => pick(item.kind)}>
+                {FILTER_KINDS[item.kind].label} <span className="count">{item.count.toLocaleString()}</span>
+              </button>
+            ))}
+          </div>
+          {kind !== "all" && (
+            <Card title={FILTER_KINDS[kind].label} subtitle={FILTER_KINDS[kind].tip} wide>
+              <p className="rewrite"><span className="muted">Filtered</span> {FILTER_KINDS[kind].before}</p>
+              <p className="rewrite"><span className="muted">Direct</span> {FILTER_KINDS[kind].after}</p>
+            </Card>
+          )}
+          <Card
+            title="By word"
+            subtitle={`Each verb with all its forms, so “saw” includes sees and could see. The dashed tick is how often ${FICTION_NAME} uses the word (Google Books Ngram, dialogue included); amber marks words used 3 times or more, at 1.5× that rate or higher.`}
+            wide
+          >
+            <table className="data-table">
+              <thead>
+                <tr>
+                  <th>Word</th>
+                  <th>Kind</th>
+                  <th className="num">Uses</th>
+                  <th className="num">Per 1,000</th>
+                  <th>Against fiction</th>
+                  {titles.length > 1 && <th>Across chapters</th>}
+                  <th />
+                </tr>
+              </thead>
+              <tbody>
+                {words.map((row) => (
+                  <tr key={row.word}>
+                    <td><strong>{row.word}</strong></td>
+                    <td className="muted">{FILTER_KINDS[row.kind].label}</td>
+                    <td className="num">{row.count}</td>
+                    <td className="num">{fmt(row.per1k, 2)}</td>
+                    <td>
+                      <span className="meter-cell">
+                        <Meter value={row.per1k} typical={row.norm} label={`${fmt(row.per1k, 2)} per 1,000; published fiction ${row.norm}`} />
+                        <span className={row.ratio >= 1.5 && row.count >= 3 ? "ratio over" : "ratio"}>{fmt(row.ratio)}×</span>
+                      </span>
+                    </td>
+                    {titles.length > 1 && <td><Spark values={row.byChapter} labels={titles} /></td>}
+                    <td><ShowButton terms={row.phrases} label={`“${row.word}” as a filter`} /></td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </Card>
+          <Card title="Every one, in its sentence" subtitle="Click a sentence to go to it." wide>
+            <ul className="examples">
+              {examples.slice(0, shown).map((hit, index) => (
+                <li key={index}>
+                  <button type="button" onClick={() => actions.setSpotlight({ label: `“${hit.text.slice(hit.from, hit.to)}”`, terms: [hit.text.replace(/^…|…$/g, "")] }, { chapterId: hit.chapterId })}>
+                    <q>
+                      {hit.text.slice(0, hit.from)}
+                      <mark>{hit.text.slice(hit.from, hit.to)}</mark>
+                      {hit.text.slice(hit.to)}
+                    </q>
+                    <span className="muted small">{titleOf.get(hit.chapterId)}</span>
+                  </button>
+                </li>
+              ))}
+            </ul>
+            {examples.length > shown && (
+              <button type="button" className="ghost small" onClick={() => setShown(shown + 100)}>
+                Show more ({(examples.length - shown).toLocaleString()} left)
+              </button>
+            )}
+            {counted > examples.length && examples.length <= shown && (
+              <p className="muted small">Very long chapters list their first {MAX_FILTER_EXAMPLES}. Pick a chapter at the top, or use Show, to see the rest.</p>
+            )}
+          </Card>
+          {titles.length > 1 && <PacingTable stats={stats} columns={["filtersPer1k", "dialoguePct"]} title="Filter words by chapter" />}
+        </>
+      )}
+    </>
+  );
+}
+
+/* ------------------------------------------------------------------ */
 /* Style                                                               */
 /* ------------------------------------------------------------------ */
 
-function Style({ stats, titles }: { stats: BookStats; titles: string[] }) {
+function Style({ stats, titles, onTab }: { stats: BookStats; titles: string[]; onTab: (tab: Tab) => void }) {
   return (
     <>
       <Card
@@ -575,6 +576,12 @@ function Style({ stats, titles }: { stats: BookStats; titles: string[] }) {
             </div>
           ))}
         </div>
+        <p className="muted small">
+          Looking for saw, felt, heard and knew?{" "}
+          <button type="button" className="link-button" onClick={() => onTab("filters")}>
+            Filter words have a page of their own
+          </button>
+        </p>
       </Card>
       <div className="grid-2">
         <Card title="Adverbs" subtitle={`${stats.adverbs.count.toLocaleString()} words ending in -ly, ${fmt(stats.adverbs.per1k)} per 1,000 words.`}>
@@ -621,7 +628,7 @@ function Style({ stats, titles }: { stats: BookStats; titles: string[] }) {
           )}
         </Card>
       </div>
-      {titles.length > 1 && <PacingTable stats={stats} columns={["adverbsPer1k", "passivePer1k", "crutchPer1k"]} title="Style by chapter" />}
+      {titles.length > 1 && <PacingTable stats={stats} columns={["adverbsPer1k", "passivePer1k", "filtersPer1k", "crutchPer1k"]} title="Style by chapter" />}
     </>
   );
 }
@@ -721,19 +728,6 @@ function Rhythm({ stats }: { stats: BookStats }) {
 /* Structure & tags                                                    */
 /* ------------------------------------------------------------------ */
 
-function tagGroups(stats: BookStats, project: Project): { tag: ColorTag | null; words: number; chapters: number }[] {
-  const byTag = new Map<string, { tag: ColorTag | null; words: number; chapters: number }>();
-  for (const chapter of stats.chapters) {
-    const tag = project.colorTags.find((item) => item.id === chapter.tagId) ?? null;
-    const key = tag?.id ?? "none";
-    const entry = byTag.get(key) ?? { tag, words: 0, chapters: 0 };
-    entry.words += chapter.words;
-    entry.chapters += 1;
-    byTag.set(key, entry);
-  }
-  return [...byTag.values()].sort((left, right) => right.words - left.words);
-}
-
 function TagBreakdown({ stats, project, compact }: { stats: BookStats; project: Project; compact?: boolean }) {
   const [asTable, setAsTable] = useState(false);
   const groups = useMemo(() => tagGroups(stats, project), [stats, project]);
@@ -832,8 +826,6 @@ function TagBreakdown({ stats, project, compact }: { stats: BookStats; project: 
   );
 }
 
-type LengthRow = { id: string; index: number; title: string; words: number; book?: "short" | "long"; far?: boolean; genre?: "short" | "long" };
-
 /**
  * Words per chapter against two yardsticks: this manuscript's usual chapter
  * (see analysis/chapterLength) and, if picked, the chapter lengths of a genre
@@ -849,21 +841,7 @@ function ChapterLengths({ stats, project, tagHex }: { stats: BookStats; project:
   // Null while the book is too small to judge; then nothing is flagged.
   const norm = lengthNorm(words);
 
-  const flags: LengthRow[] = stats.chapters
-    .map((chapter, index) => {
-      const flag: LengthRow = { id: chapter.id, index, title: chapter.title, words: chapter.words };
-      const strays = lengthFlag(chapter.words, norm);
-      if (strays) {
-        flag.book = strays.side;
-        flag.far = strays.far;
-      }
-      if (genre && norm && chapter.words >= STARTED_WORDS) {
-        if (chapter.words < genre.p10) flag.genre = "short";
-        else if (chapter.words > genre.p90) flag.genre = "long";
-      }
-      return flag;
-    })
-    .filter((flag) => flag.book || flag.genre);
+  const flags = lengthRows(stats.chapters, genre).filter((flag) => flag.book || flag.genre);
 
   const bands: ColumnBand[] = [];
   if (norm) bands.push({ from: norm.low, to: norm.high, label: "Usual for this book", tone: "book" });
@@ -977,19 +955,6 @@ function Structure({ stats, project, book }: { stats: BookStats; project: Projec
     </>
   );
 }
-
-type SummaryKey = keyof Pick<ChapterSummary, "words" | "avgSentence" | "dialoguePct" | "grade" | "adverbsPer1k" | "passivePer1k" | "crutchPer1k" | "readingEase">;
-
-const SUMMARY_LABELS: Record<SummaryKey, string> = {
-  words: "Words",
-  avgSentence: "Avg sentence",
-  dialoguePct: "Dialogue %",
-  grade: "Grade level",
-  adverbsPer1k: "Adverbs / 1k",
-  passivePer1k: "Passive / 1k",
-  crutchPer1k: "Crutch words / 1k",
-  readingEase: "Reading ease",
-};
 
 function PacingTable({ stats, columns, title }: { stats: BookStats; columns: SummaryKey[]; title: string }) {
   const actions = useStudioActions();
@@ -1122,6 +1087,7 @@ function LineNotes({ scope }: { scope: string }) {
                 <button type="button" className="finding" onClick={() => studio.selectFinding(finding)} title="Show this in the text">
                   <span className="pill">
                     <span className="note-dot" aria-hidden="true" /> {GROUP_LABELS[finding.group]}
+                    {finding.label.toLowerCase() === "filter" && " · filter word"}
                   </span>
                   <strong>{finding.message}</strong>
                   {finding.excerpt && <q>{finding.excerpt}</q>}

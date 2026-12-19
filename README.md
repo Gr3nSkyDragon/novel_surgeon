@@ -8,6 +8,8 @@ Windows and Mac installers are on the [Releases page](https://github.com/Gr3nSky
 
 They are not signed with a paid certificate yet, so the first launch needs a nudge. On Windows choose *More info*, then *Run anyway*. On a Mac open *System Settings > Privacy & Security* and choose *Open Anyway*.
 
+New versions download by themselves and wait. A green *Restart to update* appears in the sidebar; nothing is installed, and the app never restarts, until you choose it. Your work is saved first. Turn this off under *Settings > Desk*. Version 0.1.0 does not have this yet, so update that one by hand.
+
 ## Run from source
 
 ```powershell
@@ -23,15 +25,42 @@ New books are created in `Documents\Novel Surgeon`, and the welcome page lists e
 
 The app used to be called Bookplate. If you have a `Documents\Bookplate` folder and no `Documents\Novel Surgeon`, it keeps using the old one. To move over, close the app and rename the folder.
 
+## Exporting
+
+The Export button offers what the page you are on can make:
+
+| Page | Exports |
+|---|---|
+| Write | The novel as a Word document, a plain Word manuscript, an EPUB or a print-ready PDF |
+| Outline | The outline as Word or PDF |
+| Idea board, Mood board | The whole board as a PNG picture or a PDF |
+| Insights | A report with every figure, as Word or PDF |
+
+Fonts, drop caps and ornaments are embedded in the exported files.
+
+## Book design
+
+*Settings > Ornaments* puts a headpiece above each chapter, a tailpiece below it, and a mark at each scene break. All are scaled to fit the text column. *Settings > Drop cap* has typefaces and illustrated alphabets. Where they come from is listed in [public/ornaments](public/ornaments/README.md) and [public/fonts/dropcaps](public/fonts/dropcaps/README.md).
+
+Both have *Add your own*. Ornaments can be any picture: the white around it is trimmed, and it prints in the ornament color or in its own colors. Drop caps can be a font file, or pictures of letters named after their letter (`B.png`); they print in one color. What you add is offered in every book on this computer, and copied into each book that uses it. Only add art you have the right to publish.
+
+Front pages (copyright, dedication) and back pages (about the author, author website, other works) are in the sidebar, around the chapters.
+
 ## Notes and dictation
 
 The Notes button in the top bar opens a sidebar of notes, kept with the book but never part of it. A new note (Ctrl+Shift+L) is pinned to your cursor, or to the words you have selected. While you are on the manuscript, *On this page* shows only the notes for the text on screen, each beside its line, and they come and go as you scroll. Pins stay with their words when you edit around them. *All* lists every note, in a pile for each chapter. Notes can be colored, and each one has a flag in the page's margin.
+
+The Outline, each board and Insights keep notes of their own: open the sidebar there to see them.
 
 Press Dictate (or Ctrl+Shift+D from anywhere in a book) and talk; words appear when you pause. *Put in chapter* copies a note in at your cursor.
 
 Spoken commands: "new paragraph", "open quote" and "close quote".
 
 Dictation understands English. It runs OpenAI's Whisper model on your own computer, so audio is never sent anywhere or saved. The model (about 80 MB) is downloaded from Hugging Face the first time.
+
+## Insights
+
+Insights reads the whole book and shows its word choice, filter words, style, rhythm and structure, next to measured figures from published fiction. *Filter words* lists every "she saw", "he felt" and "seemed" in the narration, in its sentence. Where the figures come from is at the bottom of the page.
 
 ## What a project folder contains
 
@@ -46,13 +75,13 @@ npm run build
 
 ## Making a release
 
-Push a version tag:
+Raise the version in `package.json`, then push a version tag. Installed copies find the release by its number, so it must be higher than the last one:
 
 ```powershell
-git tag v0.2.0
-git push origin v0.2.0
+git tag v0.3.0
+git push origin v0.3.0
 ```
 
-GitHub Actions builds the Windows and Mac apps and puts them on a draft release; look it over and publish it. Every push to `main` builds them too, without a release: open the run on the Actions tab and download them from *Artifacts*. `npm run release` builds an installer for the computer you are on, in `release/`.
+GitHub Actions builds the Windows and Mac apps and publishes a release with them. The tag needs its own push: a plain `git push` leaves it behind. Every push to `main` builds them too, without a release: open the run on the Actions tab and download them from *Artifacts*. `npm run release` builds an installer for the computer you are on, in `release/`.
 
 The packaged app is the Electron one. `src-tauri` is an unfinished alternative that cannot list the books folder yet.

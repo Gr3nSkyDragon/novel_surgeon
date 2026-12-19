@@ -5,27 +5,33 @@ import {
   DISPLAY_FONTS,
   GENRE_FONTS,
   TEXT_FONTS,
+  fontById,
   isFontInstalled,
   resolvePage,
   type FontChoice,
   type PageStyle,
 } from "../model/pageStyle";
-import { PAPER_COLORS, pageInk, paperColor, type PaperPreset } from "../model/types";
+import { DEFAULT_ORNAMENTS, ORNAMENTS, SCENE_TEXT, chosenOrnament, ornamentUrl, ownOrnament, type Ornament, type OrnamentSize, type OrnamentUse } from "../model/ornaments";
+import { PAPER_COLORS, pageInk, paperColor, type PaperPreset, type Project } from "../model/types";
+import { addDropCaps, addPieces, carryOwn, forgetOwn, loadCollection, ownFontList, ownPieces, tintPiece, useOwnArt } from "../state/ownArt";
 import { ACCENT_PRESETS, DESK_THEMES, MINIMAL_PARTS, setAppearance, useAppearance, type DeskTheme } from "../state/appearance";
 import { enterMinimal } from "../state/minimal";
 import { COVER_FILE, KINDLE } from "../model/cover";
 import { CoverEditor, removeCover } from "./CoverEditor";
 import { useStudio } from "../state/studio";
+import { checkForUpdate, setAutoUpdate, useUpdates } from "../state/updates";
+import { UpdateButton } from "./Updates";
 import { ColorField } from "./fields";
-import { CheckIcon, CloseIcon } from "./Icons";
+import { CheckIcon, CloseIcon, PlusIcon } from "./Icons";
 
-type Section = "desk" | "minimal" | "page" | "dropcap" | "book";
+type Section = "desk" | "minimal" | "page" | "dropcap" | "ornaments" | "book";
 
 const SECTIONS: { id: Section; label: string; hint: string; needsBook: boolean }[] = [
   { id: "minimal", label: "Minimal mode", hint: "Only the page", needsBook: false },
   { id: "desk", label: "Desk", hint: "Theme, accent and sidebar", needsBook: false },
   { id: "page", label: "Page", hint: "Paper, type and paragraphs", needsBook: true },
   { id: "dropcap", label: "Drop cap", hint: "The big first letter", needsBook: true },
+  { id: "ornaments", label: "Ornaments", hint: "Chapter art, scene breaks", needsBook: true },
   { id: "book", label: "This book", hint: "Close or delete", needsBook: true },
 ];
 
@@ -88,6 +94,7 @@ export function SettingsDialog({ onClose }: { onClose: () => void }) {
             {section === "minimal" && <MinimalSection onClose={onClose} />}
             {section === "page" && hasBook && <PageSection />}
             {section === "dropcap" && hasBook && <DropCapSection />}
+            {section === "ornaments" && hasBook && <OrnamentSection />}
             {section === "book" && hasBook && <BookSection onClose={onClose} />}
           </div>
         </div>
@@ -143,7 +150,41 @@ function DeskSection() {
           hint={"Ctrl + \\ hides and shows it at any time."}
         />
       </Group>
+      <UpdatesGroup />
     </div>
+  );
+}
+
+/** Only in the installed app: the version, and whether it keeps itself up to date. */
+function UpdatesGroup() {
+  const update = useUpdates();
+  if (!update) return null;
+  const busy = update.state === "checking" || update.state === "downloading";
+  const says = {
+    idle: "",
+    checking: "Looking for a new version…",
+    current: "This is the newest version.",
+    downloading: `Downloading ${update.latest}: ${Math.round(update.progress * 100)}%`,
+    ready: `${update.latest} is ready. It is installed when you choose to restart.`,
+    manual: `${update.latest} is out.`,
+    failed: update.message ?? "",
+  }[update.state];
+  return (
+    <Group title="Updates" hint={`You have version ${update.version}.`}>
+      <Toggle
+        checked={update.auto}
+        onChange={(auto) => void setAutoUpdate(auto)}
+        label="Download new versions by itself"
+        hint="Novel Surgeon never restarts on its own. It asks first, and saves your work before it closes."
+      />
+      <div className="row">
+        <button type="button" disabled={busy} onClick={() => void checkForUpdate()}>
+          Check now
+        </button>
+        <UpdateButton className="ghost" />
+        <span className="muted small" role="status">{says}</span>
+      </div>
+    </Group>
   );
 }
 
@@ -176,11 +217,18 @@ function usePage() {
   const studio = useStudio();
   const theme = studio.project!.theme;
   const page = resolvePage(theme.page);
-  const set = (patch: Partial<PageStyle>) =>
-    studio.changeProject((project) => setTheme(project, { ...project.theme, page: { ...resolvePage(project.theme.page), ...patch } }), {
-      label: "page style",
-      coalesce: "page-style",
-    });
+  const set = (patch: Partial<PageStyle>) => {
+    const styled = (project: Project) => {
+      const next = { ...resolvePage(project.theme.page), ...patch };
+      // Art of the writer's own travels in the book's folder.
+      const carried = carryOwn(project, next);
+      return { project: setTheme(carried.project, { ...project.theme, page: next }), files: carried.files };
+    };
+    for (const { path, bytes } of styled(studio.project!).files) {
+      void studio.store?.writeBytes(path, bytes).catch(() => studio.notify("Your own art could not be copied into this book’s folder."));
+    }
+    studio.changeProject((project) => styled(project).project, { label: "page style", coalesce: "page-style" });
+  };
   const setPaper = (paper: PaperPreset, paperHex?: string) =>
     studio.changeProject((project) => setTheme(project, { ...project.theme, paper, paperHex: paperHex ?? project.theme.paperHex }), {
       label: "paper color",
@@ -358,6 +406,171 @@ function DropCapSection() {
   );
 }
 
+const ORNAMENT_SIZES: [OrnamentSize, string][] = [
+  ["small", "Small"],
+  ["medium", "Medium"],
+  ["large", "Large"],
+  ["huge", "Extra large"],
+];
+
+function OrnamentSection() {
+  const { page, set } = usePage();
+  const none = [{ id: "none", name: "None" }];
+  const typed = Object.entries(SCENE_TEXT).map(([id, mark]) => ({ id, name: mark.name, text: mark.text || "Empty line" }));
+  const anyArt = (["head", "tail", "scene"] as const).some((use) => chosenOrnament(page, use));
+  return (
+    <div className="settings-split">
+      <div className="settings-stack">
+        <Group title="Headpiece" hint="A decoration above every chapter title. Choose one or add your own. It is always scaled to fit the text column, on screen and in every export.">
+          <OrnamentPicker use="head" label="Headpieces" plain={none} value={page.headpiece} onChange={(headpiece) => set({ headpiece })} />
+          {chosenOrnament(page, "head") && <Choice label="Size" value={page.headSize} options={ORNAMENT_SIZES} onChange={(headSize) => set({ headSize })} />}
+        </Group>
+        <Group title="Tailpiece" hint="A decoration under the last line of every chapter.">
+          <OrnamentPicker use="tail" label="Tailpieces" plain={none} value={page.tailpiece} onChange={(tailpiece) => set({ tailpiece })} />
+          {chosenOrnament(page, "tail") && <Choice label="Size" value={page.tailSize} options={ORNAMENT_SIZES} onChange={(tailSize) => set({ tailSize })} />}
+        </Group>
+        <Group title="Scene break" hint="The mark between scenes, also called a dinkus. Your text keeps a plain break, so you can change this at any time.">
+          <OrnamentPicker use="scene" label="Scene breaks" plain={typed} value={page.sceneBreak} onChange={(sceneBreak) => set({ sceneBreak })} />
+          {chosenOrnament(page, "scene") && <Choice label="Size" value={page.sceneSize} options={ORNAMENT_SIZES} onChange={(sceneSize) => set({ sceneSize })} />}
+        </Group>
+        {anyArt && (
+          <Group title="Color">
+            <Choice
+              label="Color"
+              value={page.ornColor}
+              options={[
+                ["ink", "Same as text"],
+                ["accent", "Accent"],
+                ["custom", "Custom"],
+              ]}
+              onChange={(ornColor) => set({ ornColor })}
+            />
+            {page.ornColor === "custom" && <ColorField label="Ornament color" value={page.ornHex} onChange={(ornHex) => set({ ornHex })} />}
+          </Group>
+        )}
+        <button type="button" className="link-button" onClick={() => set(DEFAULT_ORNAMENTS)}>
+          Reset ornaments to defaults
+        </button>
+      </div>
+      <PagePreview short />
+    </div>
+  );
+}
+
+/** Every drawing of one kind, in a scrolling grid, after the plain choices. */
+function OrnamentPicker({ use, label, plain, value, onChange }: { use: OrnamentUse; label: string; plain: { id: string; name: string; text?: string }[]; value: string; onChange: (id: string) => void }) {
+  const studio = useStudio();
+  useOwnArt();
+  useEffect(() => void loadCollection(), []);
+  const pieces = useMemo(() => ORNAMENTS.filter((piece) => piece.use === use), [use]);
+  const mine = ownPieces(studio.project, use);
+  const chosen = mine.find((piece) => piece.id === value);
+  const [busy, setBusy] = useState(false);
+  const add = async (files: File[]) => {
+    setBusy(true);
+    const { ids, notes } = await addPieces(files, use);
+    setBusy(false);
+    if (ids.length) onChange(ids[ids.length - 1]);
+    for (const note of notes.slice(0, 3)) studio.notify(note);
+  };
+  const tile = (id: string, name: string, content: ReactNode) => (
+    <button key={id} type="button" role="radio" aria-checked={value === id} aria-label={name} title={name} className={value === id ? "ornament-tile on" : "ornament-tile"} onClick={() => onChange(id)}>
+      {content}
+    </button>
+  );
+  return (
+    <>
+    <div className={`ornament-grid ${use}`} role="radiogroup" aria-label={label}>
+      {plain.map((item) => tile(item.id, item.name, <span className="ornament-plain">{item.text ?? item.name}</span>))}
+      <AddOwn className="ornament-tile add" accept="image/*,.svg" busy={busy} onFiles={add} title="Add pictures of your own: SVG, PNG, JPEG, WebP or GIF" />
+      {mine.map((piece) => {
+        const art = ownOrnament(piece.id);
+        return art && tile(piece.id, piece.name, <img src={art.mask ?? art.picture} alt="" width={piece.w} height={piece.h} />);
+      })}
+      {pieces.map((piece: Ornament) => tile(piece.id, piece.name, <img src={ornamentUrl(piece.id)} alt="" loading="lazy" width={piece.w} height={piece.h} />))}
+    </div>
+    {chosen && (
+      <OwnRow id={chosen.id} name={chosen.name}>
+        <Toggle
+          checked={chosen.tint}
+          onChange={(tint) => {
+            void tintPiece(chosen.id, tint);
+            studio.changeProject((project) => ({ ...project, own: { ...project.own, pieces: project.own?.pieces?.map((piece) => (piece.id === chosen.id ? { ...piece, tint } : piece)) } }), { label: "ornament color" });
+          }}
+          label="Print in the ornament color"
+          hint="Turn off to keep the picture’s own colors."
+        />
+      </OwnRow>
+    )}
+    </>
+  );
+}
+
+/** A button that opens the file picker and hands over what was chosen. */
+function AddOwn({ accept, busy, onFiles, title, className }: { accept: string; busy: boolean; onFiles: (files: File[]) => void; title: string; className: string }) {
+  const input = useRef<HTMLInputElement>(null);
+  return (
+    <>
+      <button type="button" className={className} disabled={busy} title={title} onClick={() => input.current?.click()}>
+        <PlusIcon /> <span>{busy ? "Adding…" : "Add your own"}</span>
+      </button>
+      <input
+        ref={input}
+        type="file"
+        hidden
+        multiple
+        accept={accept}
+        aria-label={title}
+        onChange={(event) => {
+          const files = [...(event.target.files ?? [])];
+          event.target.value = "";
+          if (files.length) onFiles(files);
+        }}
+      />
+    </>
+  );
+}
+
+/** What can be done with a piece of the writer's own once it is chosen. */
+function OwnRow({ id, name, children }: { id: string; name: string; children?: ReactNode }) {
+  const studio = useStudio();
+  const remove = () => {
+    void forgetOwn(id);
+    studio.changeProject(
+      (project) => {
+        const page = resolvePage(project.theme.page);
+        return {
+          ...setTheme(project, {
+            ...project.theme,
+            page: {
+              ...page,
+              headpiece: page.headpiece === id ? "none" : page.headpiece,
+              tailpiece: page.tailpiece === id ? "none" : page.tailpiece,
+              sceneBreak: page.sceneBreak === id ? DEFAULT_ORNAMENTS.sceneBreak : page.sceneBreak,
+              dropFont: page.dropFont === id ? "body" : page.dropFont,
+            },
+          }),
+          own: { pieces: project.own?.pieces?.filter((piece) => piece.id !== id), fonts: project.own?.fonts?.filter((font) => font.id !== id) },
+        };
+      },
+      { label: "removing your own art" },
+    );
+    studio.notify(`Removed “${name}”. Other books that use it keep their copy.`);
+  };
+  return (
+    <div className="own-row">
+      <div className="own-name">
+        <strong>{name}</strong>
+        <span className="muted small">Added by you</span>
+        <button type="button" className="link-button danger-text" onClick={remove}>
+          Remove
+        </button>
+      </div>
+      {children}
+    </div>
+  );
+}
+
 const SAMPLE_LETTERS = ["B", "T", "O", "W", "A", "H"] as const;
 const SAMPLE_OPENINGS: Record<string, string> = {
   B: "Before the sun was up the river was already cold, and it kept the cold long after.",
@@ -369,20 +582,25 @@ const SAMPLE_OPENINGS: Record<string, string> = {
 };
 
 /** A small page using exactly the same rules as the writing page. */
-function PagePreview({ letter = "T" }: { letter?: string }) {
+function PagePreview({ letter = "T", short }: { letter?: string; /** One line a scene, so a whole chapter fits. */ short?: boolean }) {
   const studio = useStudio();
   return (
     <aside className="page-preview" aria-label="Preview">
       <span className="preview-label">Preview</span>
       <div className="preview-paper">
+        {short && <div className="chapter-headpiece page-sample" aria-hidden="true" />}
         <h3>{studio.project?.chapters[0]?.title || "Chapter One"}</h3>
         <div className="page-sample">
-          <p data-initial={letter}>{SAMPLE_OPENINGS[letter] ?? SAMPLE_OPENINGS.T} Mara stood on the bank and watched the water take the last of the light.</p>
-          <p>She had come back because the letter said she should. It was very short, and it was really only one line, written in a hand she knew.</p>
+          <p data-initial={letter}>
+            {SAMPLE_OPENINGS[letter] ?? SAMPLE_OPENINGS.T}
+            {!short && " Mara stood on the bank and watched the water take the last of the light."}
+          </p>
+          {!short && <p>She had come back because the letter said she should. It was very short, and it was really only one line, written in a hand she knew.</p>}
           <hr />
-          <p>Morning came gray. The boards of the porch were loud under her feet, and the house smelled of rain.</p>
-          <p>Somewhere upstairs a door moved on its hinges.</p>
+          <p>Morning came gray. {!short && "The boards of the porch were loud under her feet, and the house smelled of rain."}</p>
+          {!short && <p>Somewhere upstairs a door moved on its hinges.</p>}
         </div>
+        {short && <div className="chapter-tailpiece page-sample" aria-hidden="true" />}
       </div>
     </aside>
   );
@@ -626,10 +844,34 @@ function DropFontPicker({ value, letter, bold, onChange }: { value: string; lett
     ],
     [],
   );
-  const groups = useMemo(() => [{ id: "everyday", label: "Everyday", fonts: everyday }, ...GENRE_FONTS], [everyday]);
+  const studio = useStudio();
+  const artVersion = useOwnArt();
+  useEffect(() => void loadCollection(), []);
+  const groups = useMemo(
+    () => [
+      { id: "everyday", label: "Everyday", fonts: everyday },
+      { id: "own", label: "Your own", fonts: ownFontList(studio.project).map((font) => fontById(font.id)) },
+      ...GENRE_FONTS,
+    ],
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [everyday, studio.project, artVersion],
+  );
+  const [busy, setBusy] = useState(false);
+  const add = async (files: File[]) => {
+    setBusy(true);
+    try {
+      const { id, note } = await addDropCaps(files);
+      onChange(id);
+      if (note) studio.notify(note);
+    } catch (reason) {
+      studio.notify(reason instanceof Error ? reason.message : "Those drop caps could not be added.");
+    }
+    setBusy(false);
+  };
   const [genre, setGenre] = useState(() => groups.find((group) => group.fonts.some((font) => font.id === value))?.id ?? "everyday");
   const shown = groups.find((group) => group.id === genre) ?? groups[0];
   const current = groups.flatMap((group) => group.fonts).find((font) => font.id === value);
+  const missing = (current as FontChoice | undefined)?.missing;
   return (
     <div className="setting-line top">
       <span className="setting-label">Typeface</span>
@@ -658,11 +900,31 @@ function DropFontPicker({ value, letter, bold, onChange }: { value: string; lett
               <span className="dropfont-name">{font.name}</span>
             </button>
           ))}
+          {shown.id === "own" && <AddOwn className="dropfont-tile add" accept=".ttf,.otf,.woff,.woff2,image/*,.svg" busy={busy} onFiles={(files) => void add(files)} title="Add a font file, or pictures of letters" />}
         </div>
-        {current && <span className="muted small">Using {current.name}</span>}
+        {shown.id === "own" && (
+          <span className="muted small">
+            Add a font file (TTF, OTF, WOFF), or pictures of letters all at once, each named after its letter, such as B.png. They print in one color. Only use art you have the right to publish.
+          </span>
+        )}
+        {current && (
+          <span className="muted small">
+            Using {current.name}
+            {missing &&
+              (missing.length > 13
+                ? `. This alphabet has only ${listLetters([..."ABCDEFGHIJKLMNOPQRSTUVWXYZ"].filter((item) => !missing.includes(item)).join(""), "and")}, so other letters are set in a plain serif.`
+                : `. This alphabet has no ${listLetters(missing)}, so ${missing.length === 1 ? "that letter is" : "those letters are"} set in a plain serif.`)}
+          </span>
+        )}
+        {current && shown.id === "own" && shown.fonts.some((font) => font.id === value) && <OwnRow id={value} name={current.name} />}
       </div>
     </div>
   );
+}
+
+function listLetters(letters: string, joiner = "or"): string {
+  const all = [...letters];
+  return all.length === 1 ? all[0] : `${all.slice(0, -1).join(", ")} ${joiner} ${all[all.length - 1]}`;
 }
 
 function FontSelect({ value, onChange, fonts, label, withBody }: { value: string; onChange: (id: string) => void; fonts: FontChoice[]; label: string; withBody?: boolean }) {

@@ -1,3 +1,4 @@
+import { UpdateButton } from "./Updates";
 import { useMemo, useRef, useState } from "react";
 import { coverUrl, libraryStore, type LibraryProject } from "../storage/library";
 import { DeletedButton } from "./DeletedBin";
@@ -38,6 +39,7 @@ export function Home() {
           Novel Surgeon
         </span>
         <div className="home-actions">
+          <UpdateButton className="ghost small" />
           <DeletedButton refreshKey={studio.projects} />
           <button type="button" className="ghost small" onClick={() => setAppearanceOpen(true)} title="Theme and accent color">
             <SettingsIcon size={16} /> Appearance

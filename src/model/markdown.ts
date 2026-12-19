@@ -178,19 +178,19 @@ export function escapeHtml(text: string): string {
     .replace(/"/g, "&quot;");
 }
 
-export function inlinesToHtml(inlines: Inline[], dropCap: boolean): string {
+/** @param dropCap The class for a span around the first letter or digit, if it should stand out. */
+export function inlinesToHtml(inlines: Inline[], dropCap: string | false = false): string {
   if (!dropCap) return inlines.map(inlineHtml).join("");
   let dropped = false;
   return inlines
     .map((inline) => {
       if (dropped) return inlineHtml(inline);
-      const index = inline.text.search(/[A-Za-z0-9]/);
-      if (index < 0) return inlineHtml(inline);
+      const found = /[\p{L}\p{N}]/u.exec(inline.text);
+      if (!found) return inlineHtml(inline);
       dropped = true;
-      const before = inline.text.slice(0, index);
-      const letter = inline.text[index];
-      const after = inline.text.slice(index + 1);
-      return `${marked(before, inline)}<span class="dropcaps">${marked(letter, inline)}</span>${marked(after, inline)}`;
+      const end = found.index + found[0].length;
+      // A quote mark opening a line of speech stays with the big letter, as it does in print.
+      return `<span class="${dropCap}">${marked(inline.text.slice(0, end), inline)}</span>${marked(inline.text.slice(end), inline)}`;
     })
     .join("");
 }
@@ -200,6 +200,7 @@ function inlineHtml(inline: Inline): string {
 }
 
 function marked(text: string, inline: Inline): string {
+  if (!text) return "";
   const escaped = escapeHtml(text);
   if (inline.bold && inline.italic) return `<strong><em>${escaped}</em></strong>`;
   if (inline.bold) return `<strong>${escaped}</strong>`;

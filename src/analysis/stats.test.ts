@@ -28,7 +28,7 @@ describe("book statistics", () => {
     const just = stats.crutch.find((row) => row.word === "just");
     expect(just?.count).toBe(3);
     expect(just?.byChapter).toEqual([3, 0]);
-    expect(stats.crutch.some((row) => row.word === "felt")).toBe(true);
+    expect(stats.filters.words.find((row) => row.word === "felt")?.count).toBe(3);
     expect(stats.passive.count).toBeGreaterThanOrEqual(1);
     expect(stats.passive.examples[0].text).toMatch(/was taken/);
   });

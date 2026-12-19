@@ -46,3 +46,23 @@ export function lengthFlag(words: number, norm: LengthNorm | null): LengthFlag |
   if (words > norm.high) return { side: "long", far: words > norm.typical * VERY_LONG };
   return null;
 }
+
+export type LengthRow = { id: string; index: number; title: string; words: number; book?: "short" | "long"; far?: boolean; genre?: "short" | "long" };
+
+/** Every chapter's length against the book's own usual chapter and, if given, a genre's. */
+export function lengthRows(chapters: { id: string; title: string; words: number }[], genre: { p10: number; p90: number } | null): LengthRow[] {
+  const norm = lengthNorm(chapters.map((chapter) => chapter.words));
+  return chapters.map((chapter, index) => {
+    const row: LengthRow = { id: chapter.id, index, title: chapter.title, words: chapter.words };
+    const strays = lengthFlag(chapter.words, norm);
+    if (strays) {
+      row.book = strays.side;
+      row.far = strays.far;
+    }
+    if (genre && norm && chapter.words >= STARTED_WORDS) {
+      if (chapter.words < genre.p10) row.genre = "short";
+      else if (chapter.words > genre.p90) row.genre = "long";
+    }
+    return row;
+  });
+}

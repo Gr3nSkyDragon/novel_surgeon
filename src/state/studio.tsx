@@ -1,12 +1,13 @@
 import { createContext, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { analyzeBook } from "../analysis/client";
-import type { BookStats } from "../analysis/stats";
+import type { BookStats, StatsChapterInput } from "../analysis/stats";
 import { analyzeStats } from "../analysis/statsClient";
 import { noteKey, type Finding, type FindingGroup } from "../analysis/types";
 import { blocksFromFile, type Block } from "../model/blocks";
 import { bookFromProject } from "../model/book";
-import { addFrontPage, bookAuthor, frontPages, hasFrontPage, removeFrontPage } from "../model/frontPages";
-import { buildPrintHtml, type PrintLayout, type TrimSize } from "../model/exportPrint";
+import { addBookPage, backPages, bookPageLabel, hasBookPage, removeBookPage } from "../model/backPages";
+import { bookAuthor, frontPages } from "../model/frontPages";
+import { INK, buildPrintHtml, type PrintLayout, type TrimSize } from "../model/exportPrint";
 import { naturalOrder, pieceFromBlocks, previewSplit, splitBlocks, type ImportPiece, type SplitPreview } from "../model/importPlan";
 import {
   addChapter,
@@ -24,17 +25,21 @@ import {
 } from "../model/project";
 import { moveNotePins } from "../model/notePins";
 import { createSample } from "../model/sample";
-import { ASSETS_DIR, defaultTheme, pageInk, paperColor, type FrontPageKind, type Project } from "../model/types";
+import { ASSETS_DIR, defaultTheme, pageInk, paperColor, type BookPageKind, type Project } from "../model/types";
 import { createLibraryProject, deleteLibraryProject, libraryStore, listLibrary, restoreFromBin, type LibraryProject } from "../storage/library";
 import { memoryStore } from "../storage/memory";
 import { loadStudio, saveStudio } from "../storage/projectIO";
 import { createSaver, type SaveState, type Saver } from "../storage/saver";
 import { hashBytes, isTauri, type ProjectStore } from "../storage/store";
-import { pageStyleVars, resolvePage } from "../model/pageStyle";
+import { loadBookArt } from "../model/ornaments";
+import { canvasBytes } from "../model/raster";
+import { holdBook, loadCollection, useOwnArt } from "./ownArt";
+import { dropFontUrl, dropLetter, pageStyleVars, resolvePage, type PageStyle } from "../model/pageStyle";
 import { adoptLegacyTheme, currentAppearance } from "./appearance";
 import { requestCaret } from "./caret";
 import { HistoryRecorder } from "./historyRecorder";
-import type { WritingHistory } from "../model/history";
+import { verifyLog, type WritingHistory } from "../model/history";
+import { reportHtml, usualPaper, type Paper, type Report } from "../model/report";
 
 export type View = "manuscript" | "outline" | "brainstorm" | "mood" | "analysis";
 
@@ -89,20 +94,27 @@ export type ChangeOptions = {
   coalesce?: string;
 };
 
+/** A document in the print preview: the book, or a report about it. */
+export type PrintJob = { kind: "book"; html: string } | { kind: ReportKind; html: string; paper: Paper };
+
+/** The pages of the desk that export as a document of their own. */
+export type ReportKind = "outline" | "insights";
+
 type StudioState = {
   project: Project | null;
   texts: Record<string, string>;
   view: View;
   activeChapterId: string | null;
-  /** The copyright or dedication page, when one is open in the writing tab. */
-  frontPage: FrontPageKind | null;
+  /** The front or back page open in the writing tab, if one is. */
+  bookPage: BookPageKind | null;
   saveState: SaveState;
   error: string | null;
   toasts: Toast[];
   canUndo: boolean;
   undoLabel: string | null;
   importPrompt: ImportPrompt | null;
-  printHtml: string | null;
+  /** What the print preview is showing. */
+  print: PrintJob | null;
   /** Line notes, without the ones the writer dismissed. */
   findings: Finding[];
   dismissedCount: number;
@@ -126,7 +138,7 @@ type StudioState = {
   libraryId: string | null;
 };
 
-type StudioActions = {
+export type StudioActions = {
   setView: (view: View) => void;
   selectChapter: (id: string, options?: { scroll?: boolean }) => void;
   dismissError: () => void;
@@ -165,6 +177,8 @@ type StudioActions = {
   refreshProjects: () => void;
   closeProject: () => Promise<void>;
   saveNow: () => Promise<void>;
+  /** Write everything that is still waiting. False if it could not be saved. */
+  saveAll: () => Promise<boolean>;
   saveToFolder: () => Promise<void>;
   importFile: (file: File) => Promise<void>;
   /** Several files at once: each is a chapter, or an act if it holds its own chapter headings. */
@@ -180,13 +194,20 @@ type StudioActions = {
   restoreChapter: (id: string) => void;
   /** Drag and drop: put a chapter at a spot in an act or in Cut Content. */
   dropChapter: (id: string, spot: ChapterSpot) => void;
-  /** Open the copyright or dedication page, adding it to the book if it is not there yet. */
-  openFrontPage: (kind: FrontPageKind) => void;
-  /** Take a front page out of the book. Its wording is kept for if it comes back. */
-  removeFrontPage: (kind: FrontPageKind) => void;
+  /** Open a front or back page, adding it to the book if it is not there yet. */
+  openBookPage: (kind: BookPageKind) => void;
+  /** Take a front or back page out of the book. Its wording is kept for if it comes back. */
+  removeBookPage: (kind: BookPageKind) => void;
+  /** The book as a Word file, set like the printed one. */
   exportDocx: () => Promise<void>;
+  /** The book as a plain Word manuscript. */
+  exportManuscript: () => Promise<void>;
   exportEpub: () => Promise<void>;
-  openPrint: (trim: TrimSize, layout?: PrintLayout) => void;
+  openPrint: (trim: TrimSize, layout?: PrintLayout) => Promise<void>;
+  /** The outline or the Insights report, as a Word file or in the print preview. */
+  exportReport: (kind: ReportKind, format: "docx" | "pdf", paper?: Paper) => Promise<void>;
+  /** The idea or mood board that is open, whole. */
+  exportBoard: (format: "png" | "pdf") => Promise<void>;
   storeImage: (bytes: Uint8Array, mime: string) => Promise<string | null>;
 };
 
@@ -212,13 +233,13 @@ export function StudioProvider({ children }: { children: ReactNode }) {
   const [texts, setTexts] = useState<Record<string, string>>({});
   const [view, setViewState] = useState<View>("manuscript");
   const [activeChapterId, setActiveChapterId] = useState<string | null>(null);
-  const [frontPage, setFrontPage] = useState<FrontPageKind | null>(null);
+  const [bookPage, setBookPage] = useState<BookPageKind | null>(null);
   const [saveState, setSaveState] = useState<SaveState>("saved");
   const [error, setError] = useState<string | null>(null);
   const [toasts, setToasts] = useState<Toast[]>([]);
   const [undoStack, setUndoStack] = useState<UndoEntry[]>([]);
   const [importPrompt, setImportPrompt] = useState<ImportPrompt | null>(null);
-  const [printHtml, setPrintHtml] = useState<string | null>(null);
+  const [print, setPrint] = useState<PrintJob | null>(null);
   const [findings, setFindings] = useState<Finding[]>([]);
   const [analysisError, setAnalysisError] = useState<string | null>(null);
   const [analysisNote, setAnalysisNote] = useState<string | null>(null);
@@ -246,10 +267,10 @@ export function StudioProvider({ children }: { children: ReactNode }) {
   const toastSeq = useRef(0);
 
   const actions = useMemo<StudioActions>(() => {
-    // Going to a chapter always leaves the copyright or dedication page.
+    // Going to a chapter always leaves the front or back page that was open.
     const activate: typeof setActiveChapterId = (id) => {
       setActiveChapterId(id);
-      setFrontPage(null);
+      setBookPage(null);
     };
 
     const notify: StudioActions["notify"] = (message, options = {}) => {
@@ -347,7 +368,8 @@ export function StudioProvider({ children }: { children: ReactNode }) {
       setUndoStack([]);
       activate(null);
       setImportPrompt(null);
-      setPrintHtml(null);
+      setPrint(null);
+      dropPrintArt();
       setFindings([]);
       setStats(null);
       setAnalysisNote(null);
@@ -427,22 +449,63 @@ export function StudioProvider({ children }: { children: ReactNode }) {
       notify(`Imported ${drafts.length} chapter${drafts.length === 1 ? "" : "s"} from ${source}`);
     };
 
-    const downloadBook = async (kind: "docx" | "epub") => {
+    /** Everything besides the chapters that a finished book needs, gathered from the project and the app's own files. */
+    const dressing = async (current: Project) => {
+      const page = resolvePage(current.theme.page);
+      const accent = currentAppearance().accent;
+      const art = await loadBookArt(page, { ink: INK, accent });
+      return { page, accent, art, front: frontPages(current), back: backPages(current) };
+    };
+
+    /** The drop cap's font, to carry inside a file. Nothing if drop caps are off or use a font of the computer's own. */
+    const loadDropFont = async (page: PageStyle): Promise<Uint8Array | undefined> => {
+      const font = page.dropCap === "off" ? undefined : dropLetter(page, "A").font;
+      if (!font?.file) return undefined;
+      const response = await fetch(dropFontUrl(font));
+      if (!response.ok) throw new Error("The drop cap font could not be loaded.");
+      return new Uint8Array(await response.arrayBuffer());
+    };
+
+    /** Puts a report together. The Insights one reads the book afresh, so it never shows figures from before the last edit. */
+    const makeReport = async (kind: ReportKind): Promise<Report | null> => {
+      const { project: book, texts: prose } = live.current;
+      if (!book) return null;
+      if (kind === "outline") {
+        const { outlineReport } = await import("../model/outlineReport");
+        return outlineReport(book, prose);
+      }
+      const input = statsInput(book, prose);
+      const history = recorder.current?.snapshot() ?? null;
+      const [{ insightsReport }, stats, notes, chain] = await Promise.all([
+        import("../model/insightsReport"),
+        analyzeStats(input, "report"),
+        // The rest of the report is worth having even if the line notes fail.
+        analyzeBook(input).catch((reason: unknown) => ({ findings: [], note: reason instanceof Error ? reason.message : "Blue Pencil could not read this book." })),
+        history ? verifyLog(history.log) : undefined,
+      ]);
+      const dismissed = new Set(book.dismissedNotes ?? []);
+      const findings = notes.findings.filter((finding) => !dismissed.has(noteKey(finding)));
+      return insightsReport({ project: book, stats, findings, findingsNote: notes.note, history, chain });
+    };
+
+    const downloadBook = async (kind: "docx" | "manuscript" | "epub") => {
       const current = live.current;
       if (!current.project) return;
       const book = bookFromProject(current.project, current.texts);
-      const slug = current.project.title.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || "manuscript";
+      const slug = fileName(current.project.title);
       try {
-        if (kind === "docx") {
-          const { buildDocx } = await import("../model/exportDocx");
-          const bytes = await buildDocx(current.project.title, book, frontPages(current.project));
-          await saveBytes(`${slug}.docx`, bytes, "application/vnd.openxmlformats-officedocument.wordprocessingml.document");
-        } else {
+        const { page, accent, art, front, back } = await dressing(current.project);
+        if (kind === "epub") {
           const { buildEpub } = await import("../model/exportEpub");
-          const bytes = await buildEpub(current.project.title, book, { front: frontPages(current.project), author: bookAuthor(current.project) });
+          const bytes = await buildEpub(current.project.title, book, { front, back, author: bookAuthor(current.project), page, accent, art, dropFont: await loadDropFont(page) });
           await saveBytes(`${slug}.epub`, bytes, "application/epub+zip");
+        } else {
+          const { buildDocx } = await import("../model/exportDocx");
+          const design = kind === "docx" ? { page, accent, art, dropFont: await loadDropFont(page) } : undefined;
+          const bytes = await buildDocx(current.project.title, book, { front, back, design });
+          await saveBytes(kind === "docx" ? `${slug}.docx` : `${slug}-manuscript.docx`, bytes, DOCX_TYPE);
         }
-        notify(kind === "docx" ? "Exported a Word file" : "Exported an EPUB for KDP");
+        notify(kind === "epub" ? "Exported an EPUB for KDP" : "Exported a Word file");
       } catch (reason) {
         fail(reason, "Could not export.");
       }
@@ -476,7 +539,10 @@ export function StudioProvider({ children }: { children: ReactNode }) {
         setImportPrompt(null);
         openFromImport(splitBlocks(prompt.blocks, level), prompt.name);
       },
-      closePrint: () => setPrintHtml(null),
+      closePrint: () => {
+        setPrint(null);
+        dropPrintArt();
+      },
       toggleGroup: (group) => setGroups((current) => ({ ...current, [group]: !current[group] })),
       selectFinding: (finding) => {
         setSelectedFindingId(finding.id);
@@ -528,7 +594,7 @@ export function StudioProvider({ children }: { children: ReactNode }) {
           return;
         }
         setSelectedFindingId(null);
-        setFrontPage(null);
+        setBookPage(null);
         // The find bar in the manuscript steps to the first match from here.
         setSpotlightState((previous) => ({
           origin: "insight",
@@ -543,7 +609,7 @@ export function StudioProvider({ children }: { children: ReactNode }) {
         setViewState("manuscript");
       },
       openFind: (query) => {
-        setFrontPage(null);
+        setBookPage(null);
         setSelectedFindingId(null);
         setSpotlightState((previous) => ({
           origin: "find",
@@ -642,6 +708,15 @@ export function StudioProvider({ children }: { children: ReactNode }) {
           notify(live.current.store?.kind === "memory" ? "The sample is in memory. Use Save to folder to keep it." : "Everything is saved");
         } catch (reason) {
           fail(reason, "Could not save the project.");
+        }
+      },
+      saveAll: async () => {
+        try {
+          await saver.current?.flush();
+          return true;
+        } catch (reason) {
+          fail(reason, "Could not save the project.");
+          return false;
         }
       },
       saveToFolder: async () => {
@@ -811,34 +886,70 @@ export function StudioProvider({ children }: { children: ReactNode }) {
         const next = dropChapter(current, id, spot);
         if (next !== current) commit(next, undefined, { label: "moving a chapter" });
       },
-      openFrontPage: (kind) => {
+      openBookPage: (kind) => {
         const current = live.current.project;
         if (!current) return;
-        if (!hasFrontPage(current, kind)) commit(addFrontPage(current, kind), undefined, { label: `adding the ${kind} page` });
+        if (!hasBookPage(current, kind)) commit(addBookPage(current, kind), undefined, { label: `adding the ${bookPageLabel(kind)}` });
         setSpotlightState(null);
         setViewState("manuscript");
-        setFrontPage(kind);
+        setBookPage(kind);
       },
-      removeFrontPage: (kind) => {
+      removeBookPage: (kind) => {
         const current = live.current.project;
         if (!current) return;
-        commit(removeFrontPage(current, kind), undefined, { label: `removing the ${kind} page` });
-        setFrontPage(null);
-        notify(`Removed the ${kind} page. Its wording is kept if you add it again`, { action: { label: "Undo", run: undo } });
+        commit(removeBookPage(current, kind), undefined, { label: `removing the ${bookPageLabel(kind)}` });
+        setBookPage(null);
+        notify(`Removed the ${bookPageLabel(kind)}. Its wording is kept if you add it again`, { action: { label: "Undo", run: undo } });
       },
       exportDocx: () => downloadBook("docx"),
+      exportManuscript: () => downloadBook("manuscript"),
       exportEpub: () => downloadBook("epub"),
-      openPrint: (trim, layout = "book") => {
+      openPrint: async (trim, layout = "book") => {
         const current = live.current;
         if (!current.project) return;
-        setPrintHtml(
-          buildPrintHtml(current.project.title, bookFromProject(current.project, current.texts), trim, {
-            page: resolvePage(current.project.theme.page),
-            layout,
-            accent: currentAppearance().accent,
-            front: frontPages(current.project),
-          }),
-        );
+        try {
+          const { title } = current.project;
+          const book = bookFromProject(current.project, current.texts);
+          const parts = await dressing(current.project);
+          setPrint({ kind: "book", html: buildPrintHtml(title, book, trim, { ...parts, layout, artUrl: printArtUrl }) });
+        } catch (reason) {
+          fail(reason, "Could not lay out the book.");
+        }
+      },
+      exportReport: async (kind, format, paper = usualPaper()) => {
+        if (kind === "insights") notify("Putting the report together…");
+        try {
+          const report = await makeReport(kind);
+          if (!report) return;
+          if (format === "pdf") {
+            setPrint({ kind, paper, html: reportHtml(report, paper) });
+            return;
+          }
+          const { buildReportDocx } = await import("../model/exportReportDocx");
+          await saveBytes(`${fileName(report.title)}-${kind}.docx`, await buildReportDocx(report, paper), DOCX_TYPE);
+          notify(kind === "outline" ? "Exported the outline" : "Exported the Insights report");
+        } catch (reason) {
+          fail(reason, "Could not export.");
+        }
+      },
+      exportBoard: async (format) => {
+        const title = live.current.project?.title;
+        if (!title) return;
+        try {
+          const { boardPdf, drawBoard } = await import("../model/boardPicture");
+          const picture = await drawBoard();
+          if (!picture) {
+            notify("This board is empty, so there is nothing to export yet");
+            return;
+          }
+          const name = document.querySelector<HTMLElement>(".board-canvas")?.dataset.board || "board";
+          const file = `${fileName(title)}-${fileName(name)}`;
+          if (format === "pdf") await saveBytes(`${file}.pdf`, await boardPdf(picture, `${title}: ${name}`), "application/pdf");
+          else await saveBytes(`${file}.png`, await canvasBytes(picture.canvas, "image/png"), "image/png");
+          notify(`Exported ${name}`);
+        } catch (reason) {
+          fail(reason, "Could not export the board.");
+        }
       },
       storeImage: async (bytes, mime) => {
         const current = live.current;
@@ -875,6 +986,7 @@ export function StudioProvider({ children }: { children: ReactNode }) {
 
   // The page (paper, type, paragraphs, drop caps) belongs to the book; the desk
   // itself (theme, accent) is an app-wide choice applied in state/appearance.
+  const ownArt = useOwnArt();
   const hasProject = !!project;
   useEffect(() => {
     if (project) adoptLegacyTheme(project.theme.chrome, project.theme.accent);
@@ -892,7 +1004,18 @@ export function StudioProvider({ children }: { children: ReactNode }) {
     const { vars, data } = pageStyleVars(resolvePage(theme.page));
     for (const [name, value] of Object.entries(vars)) root.style.setProperty(name, value);
     for (const [name, value] of Object.entries(data)) root.dataset[name] = value;
-  }, [project?.theme]);
+  }, [project?.theme, ownArt]);
+
+  // The writer's own ornaments and drop caps: first what this book carries, then the rest of the collection.
+  const own = project?.own;
+  useEffect(() => {
+    const current = live.current;
+    if (!current.project || !current.store) return;
+    void holdBook(current.project, current.store).then((lost) => {
+      if (lost.length) actions.notify(`Your own art is missing from this book’s folder: ${lost.join(", ")}. Add it again to bring it back.`);
+      return loadCollection();
+    });
+  }, [store, own, actions]);
 
   // Analysis only depends on chapter order, titles, tags and prose. A board or
   // synopsis edit leaves this key alone, so nothing is re-read.
@@ -909,10 +1032,7 @@ export function StudioProvider({ children }: { children: ReactNode }) {
   const analysisInput = useMemo(() => {
     const current = live.current.project;
     if (!current || !shapeKey) return [];
-    return manuscriptOrder(current).map((id) => {
-      const chapter = current.chapters.find((item) => item.id === id);
-      return { id, title: chapter?.title ?? "Chapter", prose: texts[id] ?? "", tagId: chapter?.colorTagId ?? null };
-    });
+    return statsInput(current, texts);
   }, [shapeKey, texts]);
 
   const wantsFindings = view === "manuscript" || view === "analysis";
@@ -980,14 +1100,14 @@ export function StudioProvider({ children }: { children: ReactNode }) {
       texts,
       view,
       activeChapterId,
-      frontPage: frontPage && project && hasFrontPage(project, frontPage) ? frontPage : null,
+      bookPage: bookPage && project && hasBookPage(project, bookPage) ? bookPage : null,
       saveState,
       error,
       toasts,
       canUndo: undoStack.length > 0,
       undoLabel: top?.label ?? null,
       importPrompt,
-      printHtml,
+      print,
       findings: visibleFindings,
       dismissedCount: findings.length - visibleFindings.length,
       noteFocus,
@@ -1012,14 +1132,14 @@ export function StudioProvider({ children }: { children: ReactNode }) {
       texts,
       view,
       activeChapterId,
-      frontPage,
+      bookPage,
       saveState,
       error,
       toasts,
       undoStack.length,
       top,
       importPrompt,
-      printHtml,
+      print,
       visibleFindings,
       findings,
       noteFocus,
@@ -1086,6 +1206,36 @@ export function termPattern(terms: string[]): RegExp | null {
     .map((term) => term.replace(/[.*+?^${}()|[\]\\]/g, "\\$&").replace(/'/g, "['\u2019]").replace(/\s+/g, "\\s+"))
     .join("|");
   return new RegExp(`(?<![\\p{L}\\p{N}'\u2019])(?:${body})(?![\\p{L}\\p{N}])`, "giu");
+}
+
+const DOCX_TYPE = "application/vnd.openxmlformats-officedocument.wordprocessingml.document";
+
+/** Addresses of the drawings in the print preview, freed when it closes. The same drawing always gets the same one. */
+const printArt = new Map<string, string>();
+
+function printArtUrl(svg: string): string {
+  const known = printArt.get(svg);
+  if (known) return known;
+  const url = URL.createObjectURL(new Blob([svg], { type: "image/svg+xml" }));
+  printArt.set(svg, url);
+  return url;
+}
+
+function dropPrintArt(): void {
+  for (const url of printArt.values()) URL.revokeObjectURL(url);
+  printArt.clear();
+}
+
+/** What the analysis reads: the manuscript's chapters, in order. */
+function statsInput(project: Project, texts: Record<string, string>): StatsChapterInput[] {
+  return manuscriptOrder(project).map((id) => {
+    const chapter = project.chapters.find((item) => item.id === id);
+    return { id, title: chapter?.title ?? "Chapter", prose: texts[id] ?? "", tagId: chapter?.colorTagId ?? null };
+  });
+}
+
+function fileName(title: string): string {
+  return title.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || "manuscript";
 }
 
 async function saveBytes(filename: string, bytes: Uint8Array, mime: string): Promise<void> {

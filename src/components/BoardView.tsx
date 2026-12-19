@@ -679,6 +679,7 @@ function BoardCanvas({
       <div
         ref={wrapper}
         className={isMood ? "board-canvas mood" : "board-canvas"}
+        data-board={board.name}
         onDoubleClick={(event) => {
           if (!(event.target instanceof Element) || !event.target.closest(".react-flow__pane")) return;
           const position = flow.screenToFlowPosition({ x: event.clientX, y: event.clientY });

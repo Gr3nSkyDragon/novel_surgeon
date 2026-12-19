@@ -1,0 +1,100 @@
+import { FRONT_PAGES, addFrontPage, bookAuthor, hasFrontPage, paragraphs, removeFrontPage, type BookPage } from "./frontPages";
+import type { BackPage, BackPageKind, BookPageKind, Project } from "./types";
+
+/**
+ * Pages after the last chapter. Each one is a heading and some text, kept in
+ * project.json like the front pages. To add another kind (a glossary, say),
+ * give it a name in BackPageKind and a row here; the sidebar, the editor and
+ * every export follow this list.
+ */
+export const BACK_PAGES: { id: BackPageKind; label: string; where: string; placeholder: string }[] = [
+  { id: "about", label: "About the author", where: "A short introduction to you.", placeholder: "Your name lives in…" },
+  { id: "website", label: "Author website", where: "Where readers can find you. The address is a working link in e-books, Word and PDF.", placeholder: "Sign up for news and a free short story at:" },
+  { id: "works", label: "Other works", where: "Your other books, one to a line. Leave a blank line between series.", placeholder: "One title to a line…" },
+];
+
+/** The heading a page has until the writer changes it. */
+export function stockHeading(project: Project, kind: BackPageKind): string {
+  if (kind === "about") return "About the Author";
+  if (kind === "website") return "Visit the Author Online";
+  const author = bookAuthor(project);
+  return author ? `Also by ${author}` : "Also by the Author";
+}
+
+/** A page's name as used mid-sentence: "about the author page", "dedication". */
+export function bookPageLabel(kind: BookPageKind): string {
+  const label = [...FRONT_PAGES, ...BACK_PAGES].find((page) => page.id === kind)?.label.toLowerCase() ?? kind;
+  return isBackPage(kind) ? `${label} page` : label;
+}
+
+export function isBackPage(kind: BookPageKind): kind is BackPageKind {
+  return BACK_PAGES.some((page) => page.id === kind);
+}
+
+/** Is this page, front or back, in the book right now? */
+export function hasBookPage(project: Project, kind: BookPageKind): boolean {
+  if (!isBackPage(kind)) return hasFrontPage(project, kind);
+  const page = project.back?.[kind];
+  return !!page && !page.hidden;
+}
+
+/** Put a page in the book, bringing back its old wording if it was there before. */
+export function addBookPage(project: Project, kind: BookPageKind): Project {
+  if (!isBackPage(kind)) return addFrontPage(project, kind);
+  const page = project.back?.[kind] ?? { text: "" };
+  return { ...project, back: { ...project.back, [kind]: { ...page, hidden: undefined } } };
+}
+
+export function removeBookPage(project: Project, kind: BookPageKind): Project {
+  if (!isBackPage(kind)) return removeFrontPage(project, kind);
+  return updateBackPage(project, kind, { hidden: true });
+}
+
+export function updateBackPage(project: Project, kind: BackPageKind, patch: Partial<BackPage>): Project {
+  const page = project.back?.[kind];
+  return page ? { ...project, back: { ...project.back, [kind]: { ...page, ...patch } } } : project;
+}
+
+/** The pages to put after the last chapter, in printed order. Ones with only a heading are left out. */
+export function backPages(project: Project): BookPage[] {
+  return BACK_PAGES.flatMap(({ id, label }) => {
+    const page = project.back?.[id];
+    if (!page || page.hidden) return [];
+    const link = id === "website" ? webLink(page.url ?? "") : undefined;
+    const text = paragraphs(page.text);
+    if (text.length === 0 && !link) return [];
+    const heading = (page.heading ?? stockHeading(project, id)).trim();
+    return [{ id, title: heading || label, heading: heading || undefined, paragraphs: text, link }];
+  });
+}
+
+/** A typed web address, as shown (no https://) and as followed. Only web addresses become links. */
+export function webLink(typed: string): BookPage["link"] {
+  const address = typed.trim();
+  if (!address || /\s/.test(address)) return undefined;
+  const href = /^https?:\/\//i.test(address) ? address : `https://${address}`;
+  try {
+    const url = new URL(href);
+    if (!url.hostname.includes(".")) return undefined;
+  } catch {
+    return undefined;
+  }
+  return { label: address.replace(/^https?:\/\//i, "").replace(/\/$/, ""), href };
+}
+
+/** Read back pages from project.json, ignoring anything malformed. */
+export function parseBack(value: unknown): Project["back"] {
+  if (!value || typeof value !== "object") return undefined;
+  const back: NonNullable<Project["back"]> = {};
+  for (const { id } of BACK_PAGES) {
+    const page = (value as Record<string, Partial<BackPage> | undefined>)[id];
+    if (!page || typeof page !== "object") continue;
+    back[id] = {
+      hidden: page.hidden === true || undefined,
+      text: typeof page.text === "string" ? page.text : "",
+      ...(typeof page.heading === "string" ? { heading: page.heading } : {}),
+      ...(typeof page.url === "string" ? { url: page.url } : {}),
+    };
+  }
+  return back;
+}

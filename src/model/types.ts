@@ -101,6 +101,48 @@ export type CopyrightPage = {
 
 export type DedicationPage = { hidden?: boolean; text: string };
 
+/** Pages after the last chapter (see model/backPages). */
+export type BackPageKind = "about" | "website" | "works";
+
+export type BackPage = {
+  /** Taken out of the book, wording kept in case it comes back. */
+  hidden?: boolean;
+  /** Set once the writer changes the heading; replaces the stock one. */
+  heading?: string;
+  text: string;
+  /** The web address, on the website page. */
+  url?: string;
+};
+
+/** A headpiece, tailpiece or scene break the writer added. Its picture is in the book's assets folder. */
+export type OwnPiece = {
+  id: string;
+  name: string;
+  use: "head" | "tail" | "scene";
+  w: number;
+  h: number;
+  file: string;
+  /** Printed in the ornament color, like the built-in ones, instead of its own colors. */
+  tint: boolean;
+};
+
+/** Drop cap letters the writer added, made into a font in the book's assets folder. */
+export type OwnFont = {
+  id: string;
+  name: string;
+  file: string;
+  /** Each letter's height above and depth below the baseline, and any reach to the left, in fractions of the font size. */
+  letters: Record<string, number[]>;
+  /** The capitals it has no drawing for. */
+  missing: string;
+};
+
+/** Any page of the book that is not a chapter. */
+export type BookPageKind = FrontPageKind | BackPageKind;
+
+/** The parts of the desk that keep their own notes. Notes without one belong to the manuscript. */
+export type NotePage = "outline" | "brainstorm" | "mood" | "analysis";
+
 /** The place in the manuscript a note belongs to (see model/notePins). */
 export type NotePin = {
   chapterId: string;
@@ -114,7 +156,7 @@ export type NotePin = {
 };
 
 /** A note in the sidebar, typed or dictated. Never part of the manuscript. */
-export type ScratchNote = { id: string; text: string; createdAt: number; color?: string; pin?: NotePin };
+export type ScratchNote = { id: string; text: string; createdAt: number; color?: string; pin?: NotePin; page?: NotePage };
 
 export type Project = {
   version: 1;
@@ -132,6 +174,10 @@ export type Project = {
   cut?: string[];
   /** Pages before chapter one (see model/frontPages). */
   front?: { copyright?: CopyrightPage; dedication?: DedicationPage };
+  /** Pages after the last chapter (see model/backPages). */
+  back?: Partial<Record<BackPageKind, BackPage>>;
+  /** Ornaments and drop caps of the writer's own that this book uses (see state/ownArt). */
+  own?: { pieces?: OwnPiece[]; fonts?: OwnFont[] };
   /** When the book was created (milliseconds since the epoch). Older books may not have it. */
   createdAt?: number;
   /** The notes sidebar, newest note first. */

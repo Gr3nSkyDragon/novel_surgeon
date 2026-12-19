@@ -61,6 +61,8 @@ export type Appearance = {
   sidebar: "open" | "collapsed";
   /** The Front Pages section of the sidebar is unfolded. */
   frontOpen: boolean;
+  /** The Back Pages section is unfolded. */
+  backOpen: boolean;
   /** Minimal mode is on right now. Not remembered between launches. */
   minimal: boolean;
   /** What minimal mode keeps; empty is the barest. */
@@ -74,7 +76,7 @@ export type Appearance = {
 const KEY = "novel-surgeon.appearance";
 /** Where choices were kept before the app was renamed. */
 const OLD_KEY = "bookplate.appearance";
-const DEFAULTS: Appearance = { desk: "ember", accent: "#c4842d", sidebar: "open", frontOpen: true, minimal: false, minimalKeep: [], minimalFullscreen: true, migrated: false };
+const DEFAULTS: Appearance = { desk: "ember", accent: "#c4842d", sidebar: "open", frontOpen: true, backOpen: true, minimal: false, minimalKeep: [], minimalFullscreen: true, migrated: false };
 
 function load(): Appearance {
   try {
@@ -86,6 +88,7 @@ function load(): Appearance {
       accent: typeof parsed.accent === "string" && /^#[0-9a-f]{6}$/i.test(parsed.accent) ? parsed.accent : DEFAULTS.accent,
       sidebar: parsed.sidebar === "collapsed" ? "collapsed" : "open",
       frontOpen: parsed.frontOpen !== false,
+      backOpen: parsed.backOpen !== false,
       minimal: false,
       minimalKeep: Array.isArray(parsed.minimalKeep) ? MINIMAL_PARTS.map((part) => part.id).filter((id) => parsed.minimalKeep!.includes(id)) : [],
       minimalFullscreen: parsed.minimalFullscreen !== false,

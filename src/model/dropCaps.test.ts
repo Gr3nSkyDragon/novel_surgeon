@@ -14,6 +14,10 @@ describe("drop cap heights", () => {
       expect(measured[font.id], `${font.id}: run scripts/measure_dropcap_fonts.py`).toBeDefined();
       const { all, letters } = dropScales(font.id);
       for (const letter of "ABCDEFGHIJKLMNOPQRSTUVWXYZ") {
+        if (font.missing?.includes(letter)) {
+          expect(measured[font.id][letter], `${font.id} ${letter} is drawn after all`).toBeUndefined();
+          continue;
+        }
         const height = measured[font.id][letter][0] * (letters[letter] ?? all);
         // 0.7 is the capital height the browser is told to expect.
         expect(height / 0.7, `${font.id} ${letter}`).toBeGreaterThan(0.93);

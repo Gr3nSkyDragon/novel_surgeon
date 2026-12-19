@@ -25,18 +25,21 @@ import {
   UndoIcon,
   UploadIcon,
 } from "./components/Icons";
+import { UpdateButton, Updates } from "./components/Updates";
 import { ManuscriptView } from "./components/ManuscriptView";
 import { NotesSidebar } from "./components/NotesSidebar";
 import { SettingsDialog } from "./components/SettingsDialog";
 import { stopDictation } from "./dictation/dictation";
 import { TRIM_SIZES, type PrintLayout, type TrimSize } from "./model/exportPrint";
+import { BACK_PAGES } from "./model/backPages";
 import { FRONT_PAGES } from "./model/frontPages";
-import type { ColorTag, Act, Chapter, FrontPageKind, Project } from "./model/types";
+import type { ColorTag, Act, Chapter, BookPageKind, Project } from "./model/types";
 import { cachedWordCount } from "./model/wordcache";
 import { setAppearance, useAppearance, type MinimalPart } from "./state/appearance";
 import { notesPanel, setNotesPanel, useNotesPanel } from "./state/notesPanel";
 import { enterMinimal, exitMinimal, toggleMinimal } from "./state/minimal";
-import { StudioProvider, VIEWS, useStudio, useStudioActions, type View } from "./state/studio";
+import { PAPERS, type Paper } from "./model/report";
+import { StudioProvider, VIEWS, useStudio, useStudioActions, type PrintJob, type StudioActions, type View } from "./state/studio";
 import { useDismiss } from "./components/useDismiss";
 import { manuscriptOrder, renameAct, type ChapterSpot } from "./model/project";
 
@@ -87,6 +90,7 @@ function Shell() {
     return (
       <>
         <Home />
+        <Updates />
         <Toasts />
       </>
     );
@@ -105,7 +109,8 @@ function Shell() {
         activeChapterId={studio.activeChapterId}
         onShortcuts={() => setShortcutsOpen(true)}
         front={studio.project.front}
-        frontPage={studio.frontPage}
+        back={studio.project.back}
+        bookPage={studio.bookPage}
       />
       <div className="main">
         <TopBar />
@@ -127,9 +132,10 @@ function Shell() {
       </div>
       {notesOpen && <NotesSidebar />}
       {studio.importPrompt && <ImportDialog />}
-      {studio.printHtml && <PrintDialog html={studio.printHtml} onClose={studio.closePrint} />}
+      {studio.print && <PrintDialog job={studio.print} onClose={studio.closePrint} />}
       {shortcutsOpen && <ShortcutsDialog onClose={() => setShortcutsOpen(false)} />}
       {minimal && <MinimalChrome keep={appearance.minimalKeep} />}
+      <Updates />
       <Toasts />
     </div>
   );
@@ -223,7 +229,8 @@ const Sidebar = memo(function Sidebar({
   activeChapterId,
   onShortcuts,
   front,
-  frontPage,
+  back,
+  bookPage,
 }: {
   collapsed: boolean;
   title: string;
@@ -237,7 +244,8 @@ const Sidebar = memo(function Sidebar({
   onShortcuts: () => void;
   front: Project["front"];
   /** The front page that is open, if any. */
-  frontPage: FrontPageKind | null;
+  back: Project["back"];
+  bookPage: BookPageKind | null;
 }) {
   const actions = useStudioActions();
   const [renaming, setRenaming] = useState<string | null>(null);
@@ -315,7 +323,7 @@ const Sidebar = memo(function Sidebar({
         words={cachedWordCount(texts[id] ?? "")}
         stray={isCutRow ? null : lengthFlag(cachedWordCount(texts[id] ?? ""), norm)}
         typical={norm?.typical ?? 0}
-        active={id === activeChapterId && view === "manuscript" && !frontPage}
+        active={id === activeChapterId && view === "manuscript" && !bookPage}
         cut={isCutRow}
         menuOpen={menuFor === id}
         mark={mark}
@@ -392,6 +400,7 @@ const Sidebar = memo(function Sidebar({
         >
           <PlusIcon />
         </button>
+        <UpdateButton className="rail-button" compact />
       </aside>
     );
   }
@@ -453,7 +462,7 @@ const Sidebar = memo(function Sidebar({
       <div className="chapter-list" onDragLeave={(event) => {
         if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setDrop(null);
       }}>
-        <FrontPagesList front={front} open={view === "manuscript" ? frontPage : null} />
+        <PagesList kind="front" pages={front} open={view === "manuscript" ? bookPage : null} />
         {acts.map((act) => (
           <div key={act.id} className="chapter-group">
             {showActs &&
@@ -494,6 +503,7 @@ const Sidebar = memo(function Sidebar({
             {act.chapterIds.map((id, index) => row(id, { kind: "act", actId: act.id, index }))}
           </div>
         ))}
+        <PagesList kind="back" pages={back} open={view === "manuscript" ? bookPage : null} />
         <div
           className={["cut-section", dragId && !cutIds.includes(dragId) ? "drag-target" : "", drop?.kind === "cut" ? "drop-active" : ""].filter(Boolean).join(" ")}
           onDragOver={(event) => over(event, { kind: "cut", index: cutIds.length })}
@@ -518,6 +528,7 @@ const Sidebar = memo(function Sidebar({
       </div>
 
       <div className="sidebar-foot">
+        <UpdateButton className="foot-button" />
         <label className="foot-button" title="Bring in .docx, .md, .txt or .rtf files. Pick several at once: each becomes a chapter, or an act if it has its own chapter headings.">
           <UploadIcon size={16} /> Import files
           <input
@@ -665,28 +676,34 @@ function SidebarChapter({
   );
 }
 
-/** Copyright page and dedication, above the chapters. Pages not in the book yet show as "Add ..." rows. */
-function FrontPagesList({ front, open }: { front: Project["front"]; open: FrontPageKind | null }) {
+const PAGE_LISTS = {
+  front: { title: "Front Pages", hint: "Pages that go before chapter one when you export or print", rows: FRONT_PAGES, flag: "frontOpen" },
+  back: { title: "Back Pages", hint: "Pages that go after the last chapter when you export or print", rows: BACK_PAGES, flag: "backOpen" },
+} as const;
+
+/** The pages around the chapters: front pages above them, back pages below. Ones not in the book yet show as "Add ..." rows. */
+function PagesList({ kind, pages, open }: { kind: "front" | "back"; pages: Partial<Record<BookPageKind, { hidden?: boolean }>> | undefined; open: BookPageKind | null }) {
   const actions = useStudioActions();
-  const { frontOpen } = useAppearance();
+  const list = PAGE_LISTS[kind];
+  const unfolded = useAppearance()[list.flag];
   return (
     <div className="front-section">
       <button
         type="button"
         className="cut-head"
-        aria-expanded={frontOpen}
-        onClick={() => setAppearance({ frontOpen: !frontOpen })}
-        title="Pages that go before chapter one when you export or print"
+        aria-expanded={unfolded}
+        onClick={() => setAppearance({ [list.flag]: !unfolded })}
+        title={list.hint}
       >
-        <ChevronDownIcon size={14} className={frontOpen ? "" : "turned"} />
-        <span>Front Pages</span>
+        <ChevronDownIcon size={14} className={unfolded ? "" : "turned"} />
+        <span>{list.title}</span>
       </button>
-      {frontOpen &&
-        FRONT_PAGES.map((page) => {
-          const inBook = !!front?.[page.id] && !front[page.id]?.hidden;
+      {unfolded &&
+        list.rows.map((page) => {
+          const inBook = !!pages?.[page.id] && !pages[page.id]?.hidden;
           return (
             <div key={page.id} className={open === page.id ? "chapter-link active" : "chapter-link"}>
-              <button type="button" className={inBook ? "chapter-link-open" : "chapter-link-open front-add"} onClick={() => actions.openFrontPage(page.id)}>
+              <button type="button" className={inBook ? "chapter-link-open" : "chapter-link-open front-add"} onClick={() => actions.openBookPage(page.id)}>
                 {inBook ? <span className="tag-dot" /> : <PlusIcon size={12} />}
                 <span className="chapter-name">{inBook ? page.label : `Add ${page.label.toLowerCase()}`}</span>
               </button>
@@ -706,12 +723,49 @@ function shortCount(value: number): string {
 /* Top bar                                                             */
 /* ------------------------------------------------------------------ */
 
+const EXPORT_HINTS: Record<View, string> = {
+  manuscript: "Export the book",
+  outline: "Export the outline",
+  brainstorm: "Export this idea board",
+  mood: "Export this mood board",
+  analysis: "Export a full Insights report",
+};
+
+/** What the Export button offers: always the page the writer is looking at. */
+function exportsFor(view: View, actions: StudioActions): { name: string; hint: string; run: () => Promise<void> }[] {
+  switch (view) {
+    case "manuscript":
+      return [
+        { name: "Word document", hint: "Set like the finished book, with its ornaments and drop caps", run: actions.exportDocx },
+        { name: "Word manuscript", hint: "Plain text, no decoration, for editors and agents", run: actions.exportManuscript },
+        { name: "EPUB e-book", hint: "Ready for Kindle Direct Publishing", run: actions.exportEpub },
+        { name: "Print-ready PDF", hint: "Pick a trim size and preview pages", run: () => actions.openPrint("trade") },
+      ];
+    case "outline":
+    case "analysis": {
+      const kind = view === "outline" ? "outline" : "insights";
+      const what = view === "outline" ? "Acts, chapters, synopses and beats" : "Every figure, chart and line note for the whole book";
+      return [
+        { name: "Word document", hint: what, run: () => actions.exportReport(kind, "docx") },
+        { name: "PDF", hint: `${what}, with a preview`, run: () => actions.exportReport(kind, "pdf") },
+      ];
+    }
+    case "brainstorm":
+    case "mood":
+      return [
+        { name: "PNG image", hint: "The whole board, sharp enough to print", run: () => actions.exportBoard("png") },
+        { name: "PDF", hint: "The whole board on one page its own size", run: () => actions.exportBoard("pdf") },
+      ];
+  }
+}
+
 function TopBar() {
   const { open: notesOpen } = useNotesPanel();
   const studio = useStudio();
   const [exportOpen, setExportOpen] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const current = VIEWS.find((item) => item.id === studio.view);
+  const exports = exportsFor(studio.view, studio);
   return (
     <header className="topbar">
       <div className="view-title">
@@ -735,24 +789,18 @@ function TopBar() {
           </button>
         )}
         <div className="popover-wrap">
-          <button type="button" className="ghost" aria-expanded={exportOpen} onClick={() => setExportOpen((open) => !open)}>
+          <button type="button" className="ghost" aria-expanded={exportOpen} title={EXPORT_HINTS[studio.view]} onClick={() => setExportOpen((open) => !open)}>
             <DownloadIcon size={16} /> Export
           </button>
           {exportOpen && (
             <Popover onClose={() => setExportOpen(false)}>
               <div className="popover-menu wide" role="menu">
-                <button type="button" role="menuitem" onClick={() => { setExportOpen(false); void studio.exportDocx(); }}>
-                  <strong>Word document</strong>
-                  <span className="muted">.docx for editors and agents</span>
-                </button>
-                <button type="button" role="menuitem" onClick={() => { setExportOpen(false); void studio.exportEpub(); }}>
-                  <strong>EPUB e-book</strong>
-                  <span className="muted">Ready for Kindle Direct Publishing</span>
-                </button>
-                <button type="button" role="menuitem" onClick={() => { setExportOpen(false); studio.openPrint("trade"); }}>
-                  <strong>Print-ready PDF</strong>
-                  <span className="muted">Pick a trim size and preview pages</span>
-                </button>
+                {exports.map((item) => (
+                  <button key={item.name} type="button" role="menuitem" onClick={() => { setExportOpen(false); void item.run(); }}>
+                    <strong>{item.name}</strong>
+                    <span className="muted">{item.hint}</span>
+                  </button>
+                ))}
               </div>
             </Popover>
           )}
@@ -1031,7 +1079,8 @@ function ImportDialog() {
 
 type PreviewZoom = "fit" | "spread" | 0.5 | 0.75 | 1;
 
-function PrintDialog({ html, onClose }: { html: string; onClose: () => void }) {
+function PrintDialog({ job, onClose }: { job: PrintJob; onClose: () => void }) {
+  const { html } = job;
   const studio = useStudio();
   const [trim, setTrim] = useState<TrimSize>("trade");
   const [layout, setLayout] = useState<PrintLayout>("book");
@@ -1106,13 +1155,26 @@ function PrintDialog({ html, onClose }: { html: string; onClose: () => void }) {
   const rebuild = (nextTrim: TrimSize, nextLayout: PrintLayout) => studio.openPrint(nextTrim, nextLayout);
   const scale =
     zoom === "fit" ? (pageWidth ? Math.min(1, (hostWidth - 48) / pageWidth) : 1) : zoom === "spread" ? (pageWidth ? Math.min(1, (hostWidth - 72) / (pageWidth * 2)) : 0.5) : zoom;
-  const trimLabel = TRIM_SIZES.find((item) => item.id === trim)?.label ?? "";
+  const trimLabel = (job.kind === "book" ? TRIM_SIZES.find((item) => item.id === trim) : PAPERS.find((item) => item.id === job.paper))?.label ?? "";
 
   return (
     <div className="modal-back print-back" role="dialog" aria-modal="true" aria-labelledby="print-title" onKeyDown={(event) => event.key === "Escape" && onClose()}>
       <div className="print-panel">
         <div className="toolbar">
-          <h2 id="print-title">Print-ready PDF</h2>
+          <h2 id="print-title">{job.kind === "book" ? "Print-ready PDF" : job.kind === "outline" ? "Outline" : "Insights report"}</h2>
+          {job.kind !== "book" ? (
+            <label className="field-inline">
+              Paper
+              <select value={job.paper} onChange={(event) => void studio.exportReport(job.kind, "pdf", event.target.value as Paper)}>
+                {PAPERS.map((item) => (
+                  <option key={item.id} value={item.id}>
+                    {item.label}
+                  </option>
+                ))}
+              </select>
+            </label>
+          ) : (
+          <>
           <label className="field-inline">
             Trim size
             <select
@@ -1144,6 +1206,8 @@ function PrintDialog({ html, onClose }: { html: string; onClose: () => void }) {
               <option value="page">Match my page settings</option>
             </select>
           </label>
+          </>
+          )}
           <span className="spacer" />
           <button type="button" className="primary" onClick={() => window.print()} disabled={busy}>
             Print or save as PDF

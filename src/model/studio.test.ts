@@ -298,7 +298,7 @@ describe("markdown and export", () => {
     expect(css).toContain("span.dropcaps");
     expect(css).toContain("amzn-kf8");
     expect(css).toContain("font-size: 1em");
-    expect(chapter).toContain('class="dropcaps"');
+    expect(chapter).toContain('class="dropcaps ');
     expect(chapter).not.toContain("color:");
 
     const print = buildPrintHtml(project.title, book, "trade");

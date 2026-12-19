@@ -314,3 +314,33 @@ function streaks(active: Set<string>, now: number): { longestStreak: number; cur
   }
   return { longestStreak: longest, currentStreak: current };
 }
+
+/* Wording for the figures above */
+
+export const WEEKDAYS = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
+
+export function peak(values: number[]): number {
+  return values.reduce((best, value, index) => (value > values[best] ? index : best), 0);
+}
+
+export function hourName(hour: number): string {
+  const date = new Date(2000, 0, 1, hour);
+  const from = date.toLocaleTimeString(undefined, { hour: "numeric" });
+  date.setHours(hour + 1);
+  return `${from}–${date.toLocaleTimeString(undefined, { hour: "numeric" })}`;
+}
+
+export function hourShort(hour: number): string {
+  return new Date(2000, 0, 1, hour).toLocaleTimeString(undefined, { hour: "numeric" }).replace(/\s?([AP])M/i, (_, half: string) => half.toLowerCase());
+}
+
+export function monthName(key: string): string {
+  return parseDay(`${key}-01`).toLocaleDateString(undefined, { month: "long", year: "numeric" });
+}
+
+export function duration(minutes: number): string {
+  if (minutes < 60) return `${minutes} min`;
+  const hours = Math.floor(minutes / 60);
+  const rest = minutes % 60;
+  return rest ? `${hours} h ${rest} min` : `${hours} h`;
+}

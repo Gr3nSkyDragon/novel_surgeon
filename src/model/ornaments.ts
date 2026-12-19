@@ -1,0 +1,172 @@
+import { colored, svgPng } from "./raster";
+import pieces from "./data/ornaments.json";
+
+/**
+ * Printers' ornaments: a headpiece over each chapter's title, a tailpiece under
+ * its last line, and the mark between scenes. The drawings are single-color
+ * outlines in public/ornaments/pieces, all public domain (see the README there).
+ */
+export type Ornament = {
+  id: string;
+  name: string;
+  use: OrnamentUse;
+  w: number;
+  h: number;
+  /** The writer's own pieces only: the picture, and the same with ink as its shape if it takes the ornament color. */
+  own?: { picture: string; mask?: string };
+};
+export type OrnamentUse = "head" | "tail" | "scene";
+export type OrnamentSize = "small" | "medium" | "large" | "huge";
+
+export type OrnamentStyle = {
+  /** "none" or an ornament's id. */
+  headpiece: string;
+  headSize: OrnamentSize;
+  tailpiece: string;
+  tailSize: OrnamentSize;
+  /** One of the typed marks (SCENE_TEXT) or an ornament's id. */
+  sceneBreak: string;
+  sceneSize: OrnamentSize;
+  ornColor: "ink" | "accent" | "custom";
+  ornHex: string;
+};
+
+export const DEFAULT_ORNAMENTS: OrnamentStyle = {
+  headpiece: "none",
+  headSize: "medium",
+  tailpiece: "none",
+  tailSize: "medium",
+  sceneBreak: "stars",
+  sceneSize: "medium",
+  ornColor: "ink",
+  ornHex: "#8b2e2e",
+};
+
+/** Scene breaks that are typed, not drawn. "space" is an empty line. */
+export const SCENE_TEXT: Record<string, { name: string; text: string }> = {
+  stars: { name: "Three stars", text: "* * *" },
+  asterism: { name: "Asterism", text: "⁂" },
+  space: { name: "Empty line", text: "" },
+};
+
+export const ORNAMENTS = pieces as Ornament[];
+
+const BY_ID = new Map(ORNAMENTS.map((piece) => [piece.id, piece]));
+
+/** Make a piece of the writer's own available everywhere the built-in ones are, or (null) take it away again. */
+export function registerOrnament(id: string, piece: Ornament | null): void {
+  if (piece) BY_ID.set(id, piece);
+  else BY_ID.delete(id);
+}
+
+/** The pictures behind a piece of the writer's own, once it is loaded. */
+export function ownOrnament(id: string): Ornament["own"] {
+  return BY_ID.get(id)?.own;
+}
+
+/** The ornament chosen for one use, or null for none (or for one this version doesn't have). */
+export function chosenOrnament(style: OrnamentStyle, use: OrnamentUse): Ornament | null {
+  return BY_ID.get(use === "head" ? style.headpiece : use === "tail" ? style.tailpiece : style.sceneBreak) ?? null;
+}
+
+/** The typed mark for a scene break, when no drawing is chosen. */
+export function sceneText(style: OrnamentStyle): string {
+  return (SCENE_TEXT[style.sceneBreak] ?? SCENE_TEXT.stars).text;
+}
+
+const SCALE: Record<OrnamentSize, number> = { small: 0.7, medium: 1, large: 1.4, huge: 1.9 };
+
+/**
+ * The widest and tallest an ornament may be, in em of the text. A printed page
+ * is about 30 em wide and 45 tall, so nothing can crowd the words off it.
+ */
+const LIMITS: Record<OrnamentUse, { width: number; height: number }> = {
+  head: { width: 30, height: 15 },
+  tail: { width: 24, height: 13 },
+  scene: { width: 16, height: 3.4 },
+};
+
+/**
+ * How wide to draw an ornament, in em of the text. The drawings come in every
+ * size and shape, so like the drop caps they are never shown at their own size:
+ * wide ones are drawn wide and low, tall ones narrow, so that they all carry
+ * about the same weight. Everything drawn also stays within the text column.
+ */
+export function ornamentWidth(piece: Pick<Ornament, "use" | "w" | "h">, size: OrnamentSize): number {
+  const ratio = piece.w / piece.h;
+  const natural = piece.use === "head" ? Math.min(26, 10 * ratio ** 0.6) : piece.use === "tail" ? 7 * ratio ** 0.55 : Math.min(11, 1.6 * ratio ** 0.7);
+  const { width, height } = LIMITS[piece.use];
+  return Math.round(Math.min(natural * (SCALE[size] ?? 1), width, height * ratio) * 100) / 100;
+}
+
+export function ornamentSize(style: OrnamentStyle, use: OrnamentUse): OrnamentSize {
+  return use === "head" ? style.headSize : use === "tail" ? style.tailSize : style.sceneSize;
+}
+
+/** Where an ornament's drawing is served from. */
+export function ornamentUrl(id: string): string {
+  return `${import.meta.env?.BASE_URL ?? "/"}ornaments/pieces/${id}.svg`;
+}
+
+/** The settings as CSS: each drawing is a mask filled with the chosen color, so it suits any paper. */
+export function ornamentVars(style: OrnamentStyle): { vars: Record<string, string>; data: Record<string, string> } {
+  const vars: Record<string, string> = {
+    "--orn-color": style.ornColor === "accent" ? "var(--accent)" : style.ornColor === "custom" ? style.ornHex : "var(--ink)",
+  };
+  const data: Record<string, string> = {};
+  for (const use of ["head", "tail", "scene"] as const) {
+    const piece = chosenOrnament(style, use);
+    data[`${use}piece`] = piece ? "on" : "off";
+    const own = piece?.own;
+    vars[`--${use}-art`] = !piece || (own && !own.mask) ? "none" : `url("${own?.mask ?? ornamentUrl(piece.id)}")`;
+    vars[`--${use}-fill`] = own && !own.mask ? `url("${own.picture}") center / 100% 100% no-repeat` : "var(--orn-color)";
+    vars[`--${use}-width`] = piece ? `${ornamentWidth(piece, ornamentSize(style, use))}em` : "0";
+    vars[`--${use}-ratio`] = piece ? `${piece.w} / ${piece.h}` : "1";
+  }
+  vars["--scene-text"] = `"${sceneText(style) || "\\00a0"}"`;
+  return { vars, data };
+}
+
+/** One ornament ready to go into a finished book. */
+export type Art = { use: OrnamentUse; w: number; h: number; path: string; color: string; /** A picture to show instead of the path, as a data address. */ picture?: string; /** Width in em. */ em: number };
+export type BookArt = Partial<Record<OrnamentUse, Art>>;
+
+/** Fetch the drawings a book uses, in their printed color. */
+export async function loadBookArt(style: OrnamentStyle, colors: { ink: string; accent: string }, read: (id: string) => Promise<string> = readPiece): Promise<BookArt> {
+  const art: BookArt = {};
+  const color = style.ornColor === "accent" ? colors.accent : style.ornColor === "custom" ? style.ornHex : colors.ink;
+  await Promise.all(
+    (["head", "tail", "scene"] as const).map(async (use) => {
+      const piece = chosenOrnament(style, use);
+      if (!piece) return;
+      const em = ornamentWidth(piece, ornamentSize(style, use));
+      if (piece.own) {
+        const picture = await colored(piece.own.mask ?? piece.own.picture, piece.own.mask ? color : null);
+        art[use] = { use, w: piece.w, h: piece.h, path: "", color, picture, em };
+        return;
+      }
+      const path = / d="([^"]+)"/.exec(await read(piece.id))?.[1];
+      if (!path) throw new Error(`The ornament “${piece.name}” could not be read.`);
+      art[use] = { use, w: piece.w, h: piece.h, path, color, em };
+    }),
+  );
+  return art;
+}
+
+async function readPiece(id: string): Promise<string> {
+  const response = await fetch(ornamentUrl(id));
+  if (!response.ok) throw new Error("An ornament could not be loaded.");
+  return response.text();
+}
+
+export function artSvg(art: Art, width = art.w): string {
+  const open = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${art.w} ${art.h}" width="${width}" height="${(width * art.h) / art.w}">`;
+  if (art.picture) return `${open}<image href="${art.picture}" width="${art.w}" height="${art.h}" preserveAspectRatio="none"/></svg>`;
+  return `${open}<path fill="${art.color}" d="${art.path}"/></svg>`;
+}
+
+/** An ornament as a picture with a clear background, sharp enough for print, for files that can't hold outlines. */
+export async function artPng(art: Art): Promise<Uint8Array> {
+  const width = Math.round(Math.min(2000, Math.max(200, art.em * 64)));
+  return svgPng(artSvg(art, width), width, Math.max(1, Math.round((width * art.h) / art.w)));
+}

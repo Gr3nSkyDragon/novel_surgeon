@@ -1,4 +1,4 @@
-import { FrontPageView } from "./FrontPageView";
+import { BookPageView } from "./BookPageView";
 import { Extension } from "@tiptap/core";
 import { Plugin, PluginKey, TextSelection } from "@tiptap/pm/state";
 import type { Node as PmNode } from "@tiptap/pm/model";
@@ -115,10 +115,10 @@ export function ManuscriptView() {
   const [current, setCurrent] = useState<BookMatch | null>(null);
   const pins = useMemo(() => pinnedNotes(project?.scratch), [project?.scratch]);
   if (!project) return null;
-  if (studio.frontPage) {
+  if (studio.bookPage) {
     return (
       <div className="page-scroll">
-        <FrontPageView key={studio.frontPage} kind={studio.frontPage} backTo={cutId ? (order[0] ?? null) : (studio.activeChapterId ?? order[0] ?? null)} />
+        <BookPageView key={studio.bookPage} kind={studio.bookPage} backTo={cutId ? (order[0] ?? null) : (studio.activeChapterId ?? order[0] ?? null)} />
       </div>
     );
   }
@@ -225,6 +225,7 @@ const ChapterBlock = memo(function ChapterBlock({
   const words = cachedWordCount(prose);
   return (
     <section id={`chapter-${id}`} className={active ? "chapter-block active" : "chapter-block"}>
+      {!cut && <div className="chapter-headpiece" aria-hidden="true" />}
       <header className="chapter-head">
         <span className="chapter-number" title={cut ? "Cut Content" : undefined}>{cut ? "✂" : index + 1}</span>
         {editingTitle ? (
@@ -356,6 +357,7 @@ const ChapterBlock = memo(function ChapterBlock({
           <ProsePreview prose={prose} />
         </button>
       )}
+      {!cut && <div className="chapter-tailpiece" aria-hidden="true" />}
     </section>
   );
 });
@@ -652,7 +654,7 @@ const ProsePreview = memo(function ProsePreview({ prose }: { prose: string }) {
   return (
     <div className="prose-preview">
       {blocks.map((block, index) => {
-        if (block.type === "scene") return <p key={index} className="scene">⁂</p>;
+        if (block.type === "scene") return <p key={index} className="scene scene-mark" />;
         if (block.type === "quote") return <blockquote key={index}>{serializeInlines(block.inlines)}</blockquote>;
         const text = serializeInlines(block.inlines);
         return (

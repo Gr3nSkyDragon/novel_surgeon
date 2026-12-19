@@ -1,4 +1,5 @@
 import { ECHO_WINDOW, NAME_ECHO_WINDOW } from "./types";
+import { FILTER_KINDS, MAX_FILTER_EXAMPLES, isFilter, findFilters, speechSpans, type FilterHit, type FilterKind } from "./filters";
 import {
   BE_FORMS,
   CRUTCH_LABELS,
@@ -36,6 +37,10 @@ export type CrutchRow = WordRow & {
   ratio: number;
 };
 
+export type FilterRow = WordRow & { kind: FilterKind; norm: number; ratio: number; /** The wordings found ("she saw"), to light up in the text. */ phrases: string[] };
+
+export type FilterExample = { chapterId: string; verb: string; kind: FilterKind; text: string; from: number; to: number };
+
 export type DistinctiveRow = WordRow & {
   /** How many times more often than in published fiction. */
   lift: number;
@@ -60,6 +65,8 @@ export type ChapterSummary = {
   adverbsPer1k: number;
   passivePer1k: number;
   crutchPer1k: number;
+  /** Filter words per 1,000 words of narration. */
+  filtersPer1k: number;
   grade: number;
   readingEase: number;
 };
@@ -90,6 +97,16 @@ export type BookStats = {
   names: WordRow[];
   crutch: CrutchRow[];
   crutchByCategory: { category: CrutchCategory; label: string; tip: string; count: number; per1k: number; norm: number; words: string[] }[];
+  /** Filter words in the narration (see analysis/filters). Rates are per 1,000 words of narration. */
+  filters: {
+    count: number;
+    narrationWords: number;
+    per1k: number;
+    words: FilterRow[];
+    kinds: { kind: FilterKind; count: number; per1k: number }[];
+    /** Where each one is, in order. Long books keep the first MAX_FILTER_EXAMPLES of each chapter. */
+    examples: FilterExample[];
+  };
   adverbs: { count: number; per1k: number; top: WordRow[] };
   passive: { count: number; per1k: number; examples: Example[] };
   phrases: PhraseRow[];
@@ -136,6 +153,7 @@ type Profile = {
   crutch: Map<string, number>;
   adverbs: Map<string, number>;
   passive: string[];
+  filters: FilterHit[];
   grams: Map<string, number>;
   gramExamples: Map<string, string>;
   echoes: Map<string, string[]>;
@@ -231,6 +249,7 @@ export function profileChapter(prose: string): Profile {
     crutch: new Map(),
     adverbs: new Map(),
     passive: [],
+    filters: [],
     grams: new Map(),
     gramExamples: new Map(),
     echoes: new Map(),
@@ -251,6 +270,10 @@ export function profileChapter(prose: string): Profile {
     for (const quote of paragraph.matchAll(/[“"]([^”"]*)[”"]/g)) {
       profile.dialogueWords += (quote[1].match(WORD) ?? []).length;
     }
+    const spans = speechSpans(paragraph);
+    profile.filters.push(
+      ...findFilters(paragraph, [...paragraph.matchAll(WORD)].map((token) => ({ raw: token[0], word: normalizeWord(token[0]), at: token.index })), spans),
+    );
     // Dialogue tags just after a closing quote, or just before an opening one.
     for (const tag of paragraph.matchAll(
       /[”"][,.!?]?\s+(?:[\p{Lu}][\p{L}'’]*\s+|he\s+|she\s+|they\s+|i\s+|we\s+|you\s+)?([a-z]+)(?:\s+([a-z]+ly))?/giu,
@@ -400,6 +423,52 @@ function mattr(tokens: string[], window = 500): number {
   return total / samples;
 }
 
+/** How often published fiction uses a filter word, per 1,000 words. It counts dialogue too, so it runs a little high. */
+export function filterNorm(verb: string): number {
+  return fictionRate(verb === "appeared to" ? "appeared" : verb).perMillion / 1000;
+}
+
+/** Words outside quotation marks. */
+function narration(profile: Profile): number {
+  return Math.max(0, profile.words - profile.dialogueWords);
+}
+
+function filterStats(chapters: StatsChapterInput[], profiles: Profile[]): BookStats["filters"] {
+  const narrationWords = profiles.reduce((sum, profile) => sum + narration(profile), 0);
+  const verbs = new Map<string, { kind: FilterKind; byChapter: number[]; phrases: Set<string> }>();
+  const examples: FilterExample[] = [];
+  profiles.forEach((profile, index) => {
+    profile.filters.forEach((hit, at) => {
+      const entry = verbs.get(hit.verb) ?? { kind: hit.kind, byChapter: profiles.map(() => 0), phrases: new Set<string>() };
+      entry.byChapter[index] += 1;
+      entry.phrases.add(hit.phrase.toLowerCase());
+      verbs.set(hit.verb, entry);
+      if (at < MAX_FILTER_EXAMPLES) examples.push({ chapterId: chapters[index].id, verb: hit.verb, kind: hit.kind, text: hit.text, from: hit.from, to: hit.to });
+    });
+  });
+  const total = (byChapter: number[]) => byChapter.reduce((sum, count) => sum + count, 0);
+  const words: FilterRow[] = [...verbs]
+    .map(([word, { kind, byChapter, phrases }]) => {
+      const count = total(byChapter);
+      const rate = per1k(count, narrationWords);
+      const norm = filterNorm(word);
+      return { word, count, per1k: round(rate, 2), byChapter, kind, norm: round(norm, 2), ratio: round(norm > 0 ? rate / norm : 0), phrases: [...phrases].slice(0, 400) };
+    })
+    .sort((left, right) => right.count - left.count || left.word.localeCompare(right.word));
+  const count = words.reduce((sum, row) => sum + row.count, 0);
+  return {
+    count,
+    narrationWords,
+    per1k: round(per1k(count, narrationWords)),
+    words,
+    kinds: (Object.keys(FILTER_KINDS) as FilterKind[]).map((kind) => {
+      const found = words.filter((row) => row.kind === kind).reduce((sum, row) => sum + row.count, 0);
+      return { kind, count: found, per1k: round(per1k(found, narrationWords)) };
+    }),
+    examples,
+  };
+}
+
 const HISTOGRAM = [
   { label: "1–5", min: 1, max: 5 },
   { label: "6–10", min: 6, max: 10 },
@@ -461,7 +530,7 @@ export function aggregate(chapters: StatsChapterInput[], profiles: Profile[]): B
   const distinctive = sorted
     .filter(
       ([word, count]) =>
-        count >= minCount && word.length > 3 && !STOP_WORDS.has(word) && !isName(word) && !/\d/.test(word) && !CRUTCH_WORDS[word],
+        count >= minCount && word.length > 3 && !STOP_WORDS.has(word) && !isName(word) && !/\d/.test(word) && !CRUTCH_WORDS[word] && !isFilter(word),
     )
     .map(([word, count]) => {
       const perMillion = (count / Math.max(1, totalWords)) * 1e6;
@@ -641,6 +710,7 @@ export function aggregate(chapters: StatsChapterInput[], profiles: Profile[]): B
       adverbsPer1k: round(per1k(adverbCount, profile.words)),
       passivePer1k: round(per1k(profile.passive.length, profile.words)),
       crutchPer1k: round(per1k(crutchCount, profile.words)),
+      filtersPer1k: round(per1k(profile.filters.length, narration(profile))),
       grade: round(Math.max(0, chapterReadability.grade)),
       readingEase: round(Math.max(0, Math.min(100, chapterReadability.ease))),
     };
@@ -672,6 +742,7 @@ export function aggregate(chapters: StatsChapterInput[], profiles: Profile[]): B
     names,
     crutch: crutchRows,
     crutchByCategory,
+    filters: filterStats(chapters, profiles),
     adverbs: {
       count: adverbTotal,
       per1k: round(per1k(adverbTotal, totalWords), 1),

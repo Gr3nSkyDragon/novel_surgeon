@@ -2,8 +2,8 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } fr
 import { dictationReady, startDictation, stopDictation, useDictation } from "../dictation/dictation";
 import { stackCards } from "../model/notePins";
 import { manuscriptOrder } from "../model/project";
-import { addScratchNote, dictateIntoNote, groupNotes, removeScratchNote, updateScratchNote } from "../model/scratch";
-import type { NotePin, ScratchNote } from "../model/types";
+import { addScratchNote, dictateIntoNote, groupNotes, notesFor, removeScratchNote, updateScratchNote } from "../model/scratch";
+import type { NotePage, NotePin, ScratchNote } from "../model/types";
 import { requestCaret } from "../state/caret";
 import { currentPlace, pageScroller, pinRange, rangeTop, usePageMoves } from "../state/notePlaces";
 import { notesPanel, setNotesPanel, useNotesPanel } from "../state/notesPanel";
@@ -13,6 +13,13 @@ import { NoteCard, type CardActions } from "./NoteCard";
 import { pinnedNotes } from "./NotePins";
 
 const NONE: ScratchNote[] = [];
+/** What the notes of each page are for, apart from the manuscript's. */
+const PAGE_NOTES: Record<NotePage, { title: string; empty: string }> = {
+  outline: { title: "Outline notes", empty: "Notes about the shape of the story: turns to add, threads to tie up, chapters to move. They stay with the Outline." },
+  brainstorm: { title: "Idea board notes", empty: "Loose thoughts that don’t have a bubble yet. They stay with the Idea board." },
+  mood: { title: "Mood board notes", empty: "Pictures to find, places to look up, words for a feeling. They stay with the Mood board." },
+  analysis: { title: "Insights notes", empty: "What you want to fix or try after reading the numbers. They stay with Insights." },
+};
 /** Shortcuts already acted on. Outside the component, so reopening the sidebar does not repeat them. */
 const carriedOut = { dictate: 0, add: 0 };
 
@@ -27,9 +34,11 @@ export function NotesSidebar() {
   const panel = useNotesPanel();
   const dictation = useDictation();
   const project = studio.project;
-  const onPage = studio.view === "manuscript" && !studio.frontPage;
+  const onPage = studio.view === "manuscript" && !studio.bookPage;
   const follow = onPage && panel.mode === "follow";
-  const notes = project?.scratch ?? NONE;
+  /** Each part of the desk keeps its own notes. The manuscript's are the ones that name no page. */
+  const page = studio.view === "manuscript" ? undefined : studio.view;
+  const notes = useMemo(() => notesFor(project?.scratch ?? NONE, page ?? "manuscript"), [project?.scratch, page]);
   const texts = useRef(studio.texts);
   texts.current = studio.texts;
   const chapterTitles = useMemo(() => new Map(project?.chapters.map((chapter) => [chapter.id, chapter.title]) ?? []), [project?.chapters]);
@@ -50,7 +59,7 @@ export function NotesSidebar() {
     const pin = place();
     actions.changeProject(
       (current) => {
-        const added = addScratchNote(current, "", { pin, color: color.current });
+        const added = addScratchNote(current, "", { pin, page, color: color.current });
         id = added.id;
         return added.project;
       },
@@ -63,13 +72,14 @@ export function NotesSidebar() {
     // Keep adding to the note the writer is on; from the page itself, start one at the cursor.
     const { chosen } = notesPanel();
     const writing = !!document.activeElement?.closest(".writing-surface");
-    let id = chosen && !writing && (!follow || shown.current.includes(chosen)) ? chosen : null;
+    const here = notes.some((note) => note.id === chosen);
+    let id = chosen && here && !writing && (!follow || shown.current.includes(chosen)) ? chosen : null;
     const pin = id ? undefined : place();
     setNotesPanel({ chosen: id });
     void startDictation((text) => {
       actions.changeProject(
         (current) => {
-          const next = dictateIntoNote(current, id, text, { pin, color: color.current });
+          const next = dictateIntoNote(current, id, text, { pin, page, color: color.current });
           id = next.id;
           return next.project;
         },
@@ -151,7 +161,7 @@ export function NotesSidebar() {
   return (
     <aside className="notes-sidebar" aria-label="Notes">
       <header className="notes-head">
-        <h2>Notes</h2>
+        <h2>{page ? PAGE_NOTES[page].title : "Notes"}</h2>
         {onPage && (
           <div className="segmented" role="group" aria-label="Which notes">
             <button type="button" className={follow ? "on" : ""} aria-pressed={follow} onClick={() => setNotesPanel({ mode: "follow" })} title="Notes for the text on screen, as you scroll">
@@ -216,7 +226,7 @@ export function NotesSidebar() {
       {follow ? (
         <FollowingNotes notes={notes} keep={busy || dictation.phase === "finishing" ? panel.chosen : null} shown={shown} show={show} />
       ) : (
-        <AllNotes notes={notes} order={project ? [...manuscriptOrder(project), ...(project.cut ?? [])] : []} cut={project?.cut ?? []} titles={chapterTitles} show={show} />
+        <AllNotes notes={notes} empty={page && PAGE_NOTES[page].empty} order={project ? [...manuscriptOrder(project), ...(project.cut ?? [])] : []} cut={project?.cut ?? []} titles={chapterTitles} show={show} />
       )}
     </aside>
   );
@@ -342,12 +352,15 @@ function FollowingNotes({
 /** Every note: loose ones, then a pile for each chapter in reading order. */
 function AllNotes({
   notes,
+  empty,
   order,
   cut,
   titles,
   show,
 }: {
   notes: ScratchNote[];
+  /** Said when there are none, on the pages where notes have no place in the text. */
+  empty?: string;
   order: string[];
   cut: string[];
   titles: Map<string, string>;
@@ -355,10 +368,10 @@ function AllNotes({
 }) {
   return (
     <div className="notes-all">
-      {notes.length === 0 && <p className="muted notes-empty">A place for ideas, reminders and things to fix later. Notes made while you write are pinned to that spot in the book.</p>}
+      {notes.length === 0 && <p className="muted notes-empty">{empty ?? "A place for ideas, reminders and things to fix later. Notes made while you write are pinned to that spot in the book."}</p>}
       {groupNotes(notes, order).map((group) => (
         <section key={group.chapterId ?? "loose"}>
-          <h3>
+          <h3 hidden={!!empty}>
             {group.chapterId ? titles.get(group.chapterId) || "Untitled chapter" : "Not pinned"}
             {group.chapterId && cut.includes(group.chapterId) && " · Cut Content"}
             <span className="count">{group.notes.length}</span>

@@ -54,7 +54,7 @@ export function fictionRate(word: string): { perMillion: number; listed: boolean
   return rate === undefined ? { perMillion: FICTION_FLOOR, listed: false } : { perMillion: rate, listed: true };
 }
 
-export type CrutchCategory = "softener" | "intensifier" | "filter" | "gesture" | "sudden" | "hedge" | "starter";
+export type CrutchCategory = "softener" | "intensifier" | "gesture" | "sudden" | "hedge" | "starter";
 
 export const CRUTCH_LABELS: Record<CrutchCategory, { label: string; tip: string }> = {
   softener: {
@@ -64,10 +64,6 @@ export const CRUTCH_LABELS: Record<CrutchCategory, { label: string; tip: string 
   intensifier: {
     label: "Intensifiers",
     tip: "Very, so, totally and friends often prop up a weaker word. A stronger verb or noun usually does the job alone.",
-  },
-  filter: {
-    label: "Filter words",
-    tip: "Saw, heard, felt, noticed put a narrator between the reader and the moment. Try showing the thing itself.",
   },
   gesture: {
     label: "Stock gestures",
@@ -79,7 +75,7 @@ export const CRUTCH_LABELS: Record<CrutchCategory, { label: string; tip: string 
   },
   hedge: {
     label: "Hedges",
-    tip: "Seemed, somehow, almost, a little: hedges blur a claim. Keep the ones that are true to the character.",
+    tip: "Somehow, maybe, almost, a little: hedges blur a claim. Keep the ones that are true to the character.",
   },
   starter: {
     label: "Stalling verbs",
@@ -109,19 +105,6 @@ const CRUTCH_CATEGORIES: Record<string, CrutchCategory> = {
   utterly: "intensifier",
   incredibly: "intensifier",
   literally: "intensifier",
-  saw: "filter",
-  heard: "filter",
-  felt: "filter",
-  noticed: "filter",
-  realized: "filter",
-  realised: "filter",
-  watched: "filter",
-  wondered: "filter",
-  knew: "filter",
-  decided: "filter",
-  "could see": "filter",
-  "could hear": "filter",
-  "could feel": "filter",
   nodded: "gesture",
   shrugged: "gesture",
   sighed: "gesture",
@@ -142,7 +125,6 @@ const CRUTCH_CATEGORIES: Record<string, CrutchCategory> = {
   abruptly: "sudden",
   instantly: "sudden",
   "all of a sudden": "sudden",
-  seemed: "hedge",
   somehow: "hedge",
   almost: "hedge",
   nearly: "hedge",

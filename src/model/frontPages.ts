@@ -1,16 +1,19 @@
-import type { CopyrightPage, DedicationPage, FrontPageKind, Project } from "./types";
+import type { BookPageKind, CopyrightPage, DedicationPage, FrontPageKind, Project } from "./types";
 
 /**
  * Pages that belong to the book but not to the story: the copyright page and
  * the dedication. They are kept in project.json, never counted as chapters,
- * and reach the exports as plain BookPages. Back matter (say, a glossary built
- * from a future wiki) can be handed to the exports the same way.
+ * and reach the exports as plain BookPages, as the back pages do (model/backPages).
  */
 export type BookPage = {
-  id: FrontPageKind;
+  id: BookPageKind;
   title: string;
+  /** Printed at the top of the page. Front pages have none. */
+  heading?: string;
   /** Blank lines in the text split paragraphs; single line breaks are kept inside them. */
   paragraphs: string[];
+  /** A web address printed under the text, as a working link in e-books, Word and PDF. */
+  link?: { label: string; href: string };
 };
 
 export const FRONT_PAGES: { id: FrontPageKind; label: string; where: string }[] = [
@@ -86,7 +89,7 @@ export function bookAuthor(project: Project): string {
   return hasFrontPage(project, "copyright") ? (project.front?.copyright?.author.trim() ?? "") : "";
 }
 
-function paragraphs(text: string): string[] {
+export function paragraphs(text: string): string[] {
   return text
     .replace(/\r\n?/g, "\n")
     .split(/\n\s*\n/)

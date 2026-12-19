@@ -1,6 +1,7 @@
 import type { BookChapter } from "./book";
 import type { BookPage } from "./frontPages";
 import { escapeHtml, inlinesToHtml } from "./markdown";
+import { artSvg, sceneText, type BookArt, type OrnamentUse } from "./ornaments";
 import { DEFAULT_PAGE, OPEN_INITIALS, OPEN_INITIAL_SHARE, fontById, initialOf, type PageStyle } from "./pageStyle";
 
 export const TRIM_SIZES = [
@@ -33,13 +34,29 @@ export type PrintOptions = {
   accent?: string;
   /** Copyright page, dedication: printed between the title page and chapter one. */
   front?: BookPage[];
+  /** About the author, website, other works: printed after the last chapter. */
+  back?: BookPage[];
+  /** The ornaments the page style asks for, loaded beforehand. */
+  art?: BookArt;
+  /** Turns a drawing into an address an image can show. One address serves every chapter. */
+  artUrl?: (svg: string) => string;
 };
 
-const INK = "#221c14";
+/** The dark brown-black that books are printed in. */
+export const INK = "#221c14";
 
 export function buildPrintHtml(title: string, chapters: BookChapter[], trim: TrimSize, options: PrintOptions = {}): string {
   const size = trimSize(trim);
   const front = options.front ?? [];
+  const back = options.back ?? [];
+  const art = options.art ?? {};
+  const artUrl = options.artUrl ?? ((svg: string) => `data:image/svg+xml,${encodeURIComponent(svg)}`);
+  const image = (use: OrnamentUse) => {
+    const piece = art[use];
+    return piece ? `<img class="ornament" src="${escapeHtml(artUrl(artSvg(piece)))}" width="${piece.w}" height="${piece.h}" style="width: ${piece.em}em" alt=""/>` : "";
+  };
+  const [head, tail] = (["head", "tail"] as const).map((use) => (art[use] ? `<div class="${use}piece">${image(use)}</div>\n` : ""));
+  const scene = `<p class="scene">${image("scene") || (options.page ? sceneText(options.page) : "* * *") || "&nbsp;"}</p>`;
   const frontHtml = front
     .map((page) => `<section class="front-page ${page.id}">${page.paragraphs.map((text) => `<p>${lines(text)}</p>`).join("\n")}</section>\n`)
     .join("");
@@ -47,8 +64,8 @@ export function buildPrintHtml(title: string, chapters: BookChapter[], trim: Tri
     .map((chapter, index) => {
       const blocks = chapter.blocks
         .map((block, at) => {
-          if (block.type === "scene") return `<p class="scene">* * *</p>`;
-          const html = inlinesToHtml(block.inlines, false);
+          if (block.type === "scene") return scene;
+          const html = inlinesToHtml(block.inlines);
           if (block.type === "quote") return `<blockquote><p>${html}</p></blockquote>`;
           // Marked by class, not by a "p.scene + p" rule: Paged.js rewrites sibling rules into weaker ones that lose.
           if (!block.opening) return chapter.blocks[at - 1]?.type === "scene" ? `<p class="after-scene">${html}</p>` : `<p>${html}</p>`;
@@ -57,9 +74,16 @@ export function buildPrintHtml(title: string, chapters: BookChapter[], trim: Tri
         })
         .join("\n");
       // After front pages, chapter one opens on a right-hand page.
-      return `<article class="chapter${front.length && index === 0 ? " opens-right" : ""}"><h1>${escapeHtml(chapter.title)}</h1>\n${blocks}</article>`;
+      return `<article class="chapter${front.length && index === 0 ? " opens-right" : ""}">${head}<h1${head ? ` class="under-headpiece"` : ""}>${escapeHtml(chapter.title)}</h1>\n${blocks}${tail && `\n${tail}`}</article>`;
     })
     .join("\n");
+  const backHtml = back
+    .map((page, index) => {
+      const heading = page.heading ? `<h2>${escapeHtml(page.heading)}</h2>\n` : "";
+      const link = page.link ? `<p class="book-link"><a href="${escapeHtml(page.link.href)}">${escapeHtml(page.link.label)}</a></p>` : "";
+      return `\n<section class="back-page ${page.id}${index === 0 ? " opens-right" : ""}">${heading}${page.paragraphs.map((text) => `<p>${lines(text)}</p>`).join("\n")}${link}</section>`;
+    })
+    .join("");
   return `<!DOCTYPE html>
 <html lang="en">
 <head>
@@ -72,7 +96,7 @@ ${printCss(size, options)}
 <body>
 <div class="book-print">
 <h1 class="book">${escapeHtml(title)}</h1>
-${frontHtml}${articles}
+${frontHtml}${articles}${backHtml}
 </div>
 </body>
 </html>`;
@@ -83,7 +107,7 @@ function lines(text: string): string {
 }
 
 /** Print line spacing: screen spacing tightened toward book norms (about 1.3–1.5). */
-function printLeading(screen: number): number {
+export function printLeading(screen: number): number {
   return Math.round(Math.min(1.9, Math.max(1.25, 1.4 + (screen - 1.62) * 0.9)) * 100) / 100;
 }
 
@@ -124,6 +148,7 @@ ${page.dropOptical ? `${openLetters} { margin-right: calc(${gap} * ${OPEN_INITIA
 /* Chapter-opening pages carry no running head, as in printed books. */
 @page chapter:first { @top-center { content: none; } }
 @page front { @top-center { content: none; } @bottom-center { content: none; } }
+@page back { @top-center { content: none; } }
 @page :blank { @top-center { content: none; } @bottom-center { content: none; } }
 .book-print { font-family: ${body}; font-size: 11pt; color: ${INK}; background: #fff; }
 .book-print h1.book, h1.book { break-after: page; text-align: center; margin-top: 35vh; font-size: 22pt; font-weight: 600; string-set: running content(); }
@@ -132,6 +157,8 @@ ${page.dropOptical ? `${openLetters} { margin-right: calc(${gap} * ${OPEN_INITIA
 .book-print .front-page, .front-page { break-before: page; page: front; }
 .book-print .front-page.dedication, .front-page.dedication { break-before: right; padding-top: ${Math.round(pageHeight * 0.22 * 100) / 100}in; }
 .book-print .front-page.copyright { padding-top: ${copyrightDrop}in; }
+.book-print .back-page, .back-page { break-before: page; page: back; }
+.book-print .back-page.opens-right, .back-page.opens-right { break-before: right; }
 .book-print h1, article.chapter h1 { string-set: running content(); text-align: center; font-weight: 600; font-size: 16pt; margin: 1.1in 0 0.45in; color: ${INK}; }
 .book-print p { font-size: 1em; line-height: ${printLeading(page.leading)}; margin: 0${indented ? "" : " 0 0.7em"}; text-indent: ${indented ? `${page.indent}em` : "0"}; text-align: ${justify ? "justify" : "left"}; hyphens: ${hyphens}; orphans: 2; widows: 2; color: ${INK}; }
 .book-print p.chapter-open${indented && page.flushOpening ? ", .book-print p.after-scene" : ""} { text-indent: 0; }
@@ -140,7 +167,18 @@ ${dropCap}
 .book-print .front-page p { text-indent: 0; hyphens: manual; }
 .book-print .front-page.copyright p { font-size: 8.5pt; line-height: 1.45; text-align: left; margin: 0 0 0.8em; }
 .book-print .front-page.dedication p { font-style: italic; text-align: center; line-height: 1.6; margin: 0 0 1em; }
+.book-print .back-page h2 { text-align: center; font-weight: 600; font-size: 15pt; line-height: 1.3; margin: 1in 0 0.4in; color: ${INK}; }
+.book-print .back-page p { text-indent: 0; margin: 0 0 0.8em; hyphens: manual; }
+.book-print .back-page.website p, .book-print .back-page.works p { text-align: center; line-height: 1.7; }
+.book-print .back-page.works p { font-style: italic; }
+.book-print .back-page p.book-link { text-align: center; }
+.book-print .back-page a { color: ${INK}; text-decoration: none; }
 .book-print p.scene { text-align: center; text-indent: 0; margin: 0.9em 0; }
+/* Ornaments are sized in em and never wider than the text, so none can reach into the margins or over the words. */
+.book-print img.ornament { display: block; margin: 0 auto; max-width: 100%; height: auto; }
+.book-print .headpiece { margin: 0.5in 0 0; break-after: avoid; }
+.book-print h1.under-headpiece { margin-top: 0.3in; }
+.book-print .tailpiece { margin: 1.6em 0 0; break-inside: avoid; break-before: avoid; }
 .book-print blockquote { margin: 0.7em 1.2em; }
 .book-print blockquote p { text-indent: 0; font-style: italic; text-align: left; }`;
 }

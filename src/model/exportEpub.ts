@@ -1,58 +1,98 @@
 import JSZip from "jszip";
 import type { BookChapter } from "./book";
+import { INK } from "./exportPrint";
 import type { BookPage } from "./frontPages";
 import { escapeHtml, inlinesToHtml } from "./markdown";
+import { artPng, sceneText, type Art, type BookArt, type OrnamentUse } from "./ornaments";
+import { DEFAULT_PAGE, dropLetter, dropSpace, initialOf, type PageStyle } from "./pageStyle";
+
+/** Line height of the body text, in em. The drop cap is measured against it. */
+const LEADING = 1.45;
+/** Where the first line's baseline and capitals fall in an ordinary serif, in em. */
+const BASELINE = 1.065;
+const CAPITAL = 0.68;
 
 const STYLE = `body { margin: 0; padding: 0; }
-p { font-size: 1em; line-height: 1.45; text-indent: 1.2em; margin: 0 0 0.2em; }
+p { font-size: 1em; line-height: ${LEADING}; text-indent: 1.2em; margin: 0 0 0.2em; }
 p.chapter-open, p.scene, blockquote p { text-indent: 0; }
 h1 { font-size: 1.4em; font-weight: 600; text-align: center; margin: 2em 0 1.4em; line-height: 1.2; }
+h1.under-headpiece { margin-top: 0.8em; }
 blockquote { margin: 0.6em 1.2em; }
 p.scene { text-align: center; text-indent: 0; margin: 1em 0; }
+div.headpiece { text-align: center; margin: 1.2em 0 0; page-break-after: avoid; break-after: avoid; }
+div.tailpiece { text-align: center; margin: 1.8em 0 0; page-break-inside: avoid; break-inside: avoid; }
+img.ornament { height: auto; max-width: 100%; }
 div.copyright p { font-size: 0.85em; text-indent: 0; margin: 0 0 0.9em; }
 div.dedication { margin-top: 25%; }
 div.dedication p { font-style: italic; text-align: center; text-indent: 0; margin: 0 0 1em; }
-span.dropcaps {
-  float: left;
-  font-size: 320%;
-  line-height: 0.8;
-  margin: 0.04em 0.08em 0 0;
-  font-weight: 600;
-}
-@media amzn-kf8 {
-  span.dropcaps {
-    font-weight: normal;
-    font-size: 320%;
-    float: left;
-    margin: -0.15em 0.05em 0 0;
-    line-height: 1;
-  }
-}
+div.back-page p { text-indent: 0; margin: 0 0 0.8em; }
+div.website p, div.works p, div.back-page p.book-link { text-align: center; }
+div.works p { font-style: italic; }
 `;
 
 export type EpubOptions = {
   /** Copyright page, dedication: placed between the title page and chapter one. */
   front?: BookPage[];
+  /** About the author, website, other works: placed after the last chapter. */
+  back?: BookPage[];
   author?: string;
+  /** The book's page style: its drop cap and scene breaks carry over. */
+  page?: PageStyle;
+  /** Accent color, for drop caps set to use it. */
+  accent?: string;
+  /** The ornaments the page style asks for, loaded beforehand. */
+  art?: BookArt;
+  /** The drop cap's font file, if its face is one of ours. */
+  dropFont?: Uint8Array;
+  /** Draws an ornament as a PNG. Tests run without a browser and pass their own. */
+  draw?: (art: Art) => Promise<Uint8Array>;
 };
 
-export async function buildEpub(title: string, chapters: BookChapter[], { front = [], author = "" }: EpubOptions = {}): Promise<Uint8Array> {
+type Picture = { file: string; html: string };
+type Parts = { pictures: Partial<Record<OrnamentUse, Picture>>; scene: string; dropCap: boolean };
+
+export async function buildEpub(title: string, chapters: BookChapter[], options: EpubOptions = {}): Promise<Uint8Array> {
+  const { front = [], back = [], author = "", art = {}, dropFont, draw = artPng } = options;
+  const page = options.page ?? { ...DEFAULT_PAGE, dropCap: "drop" as const };
   const zip = new JSZip();
   zip.file("mimetype", "application/epub+zip", { compression: "STORE" });
   zip.file("META-INF/container.xml", containerXml());
   const oebps = zip.folder("OEBPS");
   if (!oebps) throw new Error("Could not build the EPUB.");
-  oebps.file("style.css", STYLE);
-  oebps.file("title.xhtml", page("title", `<h1>${escapeHtml(title)}</h1>`));
-  oebps.file("nav.xhtml", navDocument(title, chapters, front));
+
+  const pictures: Parts["pictures"] = {};
+  for (const piece of Object.values(art)) {
+    const file = `images/${piece.use}piece.png`;
+    oebps.file(file, await draw(piece));
+    // A share of the line, not a fixed size, so no screen is ever too narrow for it.
+    const share = Math.min(100, Math.round((piece.em / 30) * 1000) / 10);
+    pictures[piece.use] = { file, html: `<img class="ornament" src="${file}" alt="" style="width: ${share}%"/>` };
+  }
+  const parts: Parts = { pictures, scene: pictures.scene?.html ?? (escapeHtml(sceneText(page)) || "&#160;"), dropCap: page.dropCap !== "off" };
+  const letters = parts.dropCap ? [...new Set(chapters.map(openingLetter).filter(Boolean))] : [];
+  const embedded = dropFont && letters.length > 0 ? dropFont : undefined;
+  if (embedded) oebps.file("fonts/dropcap.ttf", embedded);
+
+  oebps.file("style.css", STYLE + dropCapCss(page, letters, !!embedded, options.accent));
+  oebps.file("title.xhtml", xhtml("title", `<h1>${escapeHtml(title)}</h1>`));
+  oebps.file("nav.xhtml", navDocument(title, chapters, front, back));
   for (const item of front) {
-    const body = item.paragraphs.map((text) => `<p>${escapeHtml(text).replace(/\n/g, "<br/>")}</p>`).join("\n");
-    oebps.file(`${item.id}.xhtml`, page(item.title, `<div class="${item.id}" epub:type="${item.id === "copyright" ? "copyright-page" : "dedication"}">\n${body}\n</div>`));
+    const body = item.paragraphs.map((text) => `<p>${lines(text)}</p>`).join("\n");
+    oebps.file(`${item.id}.xhtml`, xhtml(item.title, `<div class="${item.id}" epub:type="${item.id === "copyright" ? "copyright-page" : "dedication"}">\n${body}\n</div>`));
   }
   chapters.forEach((chapter, index) => {
-    oebps.file(`chapter-${String(index + 1).padStart(3, "0")}.xhtml`, chapterDocument(chapter));
+    oebps.file(`${chapterFile(index)}.xhtml`, chapterDocument(chapter, parts));
   });
-  oebps.file("content.opf", opf(title, chapters, front, author));
+  for (const item of back) {
+    const body = [
+      item.heading && `<h1>${escapeHtml(item.heading)}</h1>`,
+      ...item.paragraphs.map((text) => `<p>${lines(text)}</p>`),
+      item.link && `<p class="book-link"><a href="${escapeHtml(item.link.href)}">${escapeHtml(item.link.label)}</a></p>`,
+    ].filter(Boolean);
+    oebps.file(`${item.id}.xhtml`, xhtml(item.title, `<div class="back-page ${item.id}">\n${body.join("\n")}\n</div>`));
+  }
+  const images = Object.values(pictures).map((picture) => picture.file);
+  oebps.file("content.opf", opf(title, chapters, front, back, author, images, !!embedded));
   return zip.generateAsync({
     type: "uint8array",
     compression: "DEFLATE",
@@ -60,19 +100,73 @@ export async function buildEpub(title: string, chapters: BookChapter[], { front 
   });
 }
 
-function chapterDocument(chapter: BookChapter): string {
+/** The letter a chapter opens with, or "" if it opens with a quotation or has no text. */
+function openingLetter(chapter: BookChapter): string {
+  const block = chapter.blocks.find((item) => item.type !== "scene" && item.opening);
+  return block?.type === "paragraph" ? initialOf(block.inlines.map((inline) => inline.text).join("")) : "";
+}
+
+function letterClass(letter: string): string {
+  return `initial-${letter.codePointAt(0)!.toString(16)}`;
+}
+
+const round = (value: number) => Math.round(value * 1000) / 1000;
+
+/**
+ * E-readers have no initial-letter, so each opening letter gets a size and a
+ * place worked out from its font: its top level with the capitals of the first
+ * line, its foot on the baseline of the last line it spans.
+ */
+function dropCapCss(page: PageStyle, letters: string[], embedded: boolean, accent = INK): string {
+  if (letters.length === 0) return "";
+  const color = page.dropColor === "accent" ? accent : page.dropColor === "custom" ? page.dropHex : null;
+  const rules = letters.map((letter) => {
+    const { size, ascent, descent, hang, file } = dropLetter(page, letter);
+    const below = (page.dropLines - 1) * LEADING;
+    const em = round((below + CAPITAL) * size);
+    const family = file && embedded ? `"Drop Cap", serif` : "serif";
+    const space = round(dropSpace(page, letter) / em);
+    const selector = `span.${letterClass(letter)}`;
+    if (page.dropCap === "raised") return `${selector} { font-family: ${family}; font-size: ${em}em; line-height: 1; margin: 0 ${space}em 0 ${hang}em; }`;
+    const target = below + BASELINE;
+    const lean = (ascent - descent) * em;
+    // Some readers refuse a line height under 1.2, so the box is that tall, and margins pull the text back around the letter.
+    const top = (height: number) => target - height / 2 - lean / 2;
+    const tall = 1.2 * em;
+    // It must end just short of the last line, or the line after that is pushed aside too.
+    const bottom = page.dropLines * LEADING - 0.1 - top(tall) - tall;
+    return `${selector} { float: left; font-family: ${family}; font-size: ${em}em; line-height: 1.2; margin: ${round(top(tall) / em)}em ${space}em ${round(bottom / em)}em ${hang}em; }
+@media amzn-kf8 { ${selector} { line-height: 1; margin: ${round(top(em) / em)}em ${space}em 0 ${hang}em; } }`;
+  });
+  return `${embedded ? `@font-face { font-family: "Drop Cap"; src: url("fonts/dropcap.ttf"); }\n` : ""}span.dropcaps { font-weight: ${page.dropBold ? "bold" : "normal"}; font-style: normal;${color ? ` color: ${color};` : ""} }
+${rules.join("\n")}
+${page.leadIn ? "p.chapter-open::first-line { font-variant: small-caps; }\n" : ""}`;
+}
+
+function chapterDocument(chapter: BookChapter, { pictures, scene, dropCap }: Parts): string {
+  const letter = dropCap ? openingLetter(chapter) : "";
   const body = chapter.blocks
     .map((block) => {
-      if (block.type === "scene") return `<p class="scene">* * *</p>`;
-      const html = inlinesToHtml(block.inlines, block.opening);
+      if (block.type === "scene") return `<p class="scene">${scene}</p>`;
+      const html = inlinesToHtml(block.inlines, block.opening && letter ? `dropcaps ${letterClass(letter)}` : false);
       if (block.type === "quote") return `<blockquote><p>${html}</p></blockquote>`;
       return `<p${block.opening ? ` class="chapter-open"` : ""}>${html}</p>`;
     })
     .join("\n");
-  return page(chapter.title, `<h1>${escapeHtml(chapter.title)}</h1>\n${body}`);
+  const head = pictures.head ? `<div class="headpiece">${pictures.head.html}</div>\n` : "";
+  const tail = pictures.tail ? `\n<div class="tailpiece">${pictures.tail.html}</div>` : "";
+  return xhtml(chapter.title, `${head}<h1${head ? ` class="under-headpiece"` : ""}>${escapeHtml(chapter.title)}</h1>\n${body}${tail}`);
 }
 
-function page(title: string, body: string): string {
+function lines(text: string): string {
+  return escapeHtml(text).replace(/\n/g, "<br/>");
+}
+
+function chapterFile(index: number): string {
+  return `chapter-${String(index + 1).padStart(3, "0")}`;
+}
+
+function xhtml(title: string, body: string): string {
   return `<?xml version="1.0" encoding="utf-8"?>
 <html xmlns="http://www.w3.org/1999/xhtml" xmlns:epub="http://www.idpf.org/2007/ops" xml:lang="en" lang="en">
 <head>
@@ -86,34 +180,30 @@ ${body}
 `;
 }
 
-function navDocument(title: string, chapters: BookChapter[], front: BookPage[]): string {
-  const items = chapters
-    .map(
-      (chapter, index) =>
-        `<li><a href="chapter-${String(index + 1).padStart(3, "0")}.xhtml">${escapeHtml(chapter.title)}</a></li>`,
-    )
-    .join("\n");
-  return page(
-    "Contents",
-    `<nav epub:type="toc" id="toc"><h1>Contents</h1><ol>
-<li><a href="title.xhtml">${escapeHtml(title)}</a></li>
-${front.map((item) => `<li><a href="${item.id}.xhtml">${escapeHtml(item.title)}</a></li>\n`).join("")}${items}
-</ol></nav>`,
-  );
+function navDocument(title: string, chapters: BookChapter[], front: BookPage[], back: BookPage[]): string {
+  const item = (file: string, name: string) => `<li><a href="${file}.xhtml">${escapeHtml(name)}</a></li>`;
+  const items = [
+    item("title", title),
+    ...front.map((page) => item(page.id, page.title)),
+    ...chapters.map((chapter, index) => item(chapterFile(index), chapter.title)),
+    ...back.map((page) => item(page.id, page.title)),
+  ];
+  return xhtml("Contents", `<nav epub:type="toc" id="toc"><h1>Contents</h1><ol>\n${items.join("\n")}\n</ol></nav>`);
 }
 
-function opf(title: string, chapters: BookChapter[], front: BookPage[], author: string): string {
+function opf(title: string, chapters: BookChapter[], front: BookPage[], back: BookPage[], author: string, images: string[], font: boolean): string {
+  const text = (id: string, file: string) => `<item id="${id}" href="${file}.xhtml" media-type="application/xhtml+xml"/>`;
   const manifest = [
     `<item id="style" href="style.css" media-type="text/css"/>`,
     `<item id="nav" href="nav.xhtml" media-type="application/xhtml+xml" properties="nav"/>`,
-    `<item id="title" href="title.xhtml" media-type="application/xhtml+xml"/>`,
-    ...front.map((item) => `<item id="${item.id}" href="${item.id}.xhtml" media-type="application/xhtml+xml"/>`),
-    ...chapters.map(
-      (_, index) =>
-        `<item id="ch${index + 1}" href="chapter-${String(index + 1).padStart(3, "0")}.xhtml" media-type="application/xhtml+xml"/>`,
-    ),
+    text("title", "title"),
+    ...front.map((item) => text(item.id, item.id)),
+    ...chapters.map((_, index) => text(`ch${index + 1}`, chapterFile(index))),
+    ...back.map((item) => text(item.id, item.id)),
+    ...images.map((file, index) => `<item id="art${index + 1}" href="${file}" media-type="image/png"/>`),
+    ...(font ? [`<item id="dropcap-font" href="fonts/dropcap.ttf" media-type="font/ttf"/>`] : []),
   ].join("\n    ");
-  const spine = ["title", ...front.map((item) => item.id), ...chapters.map((_, index) => `ch${index + 1}`)]
+  const spine = ["title", ...front.map((item) => item.id), ...chapters.map((_, index) => `ch${index + 1}`), ...back.map((item) => item.id)]
     .map((id) => `<itemref idref="${id}"/>`)
     .join("\n    ");
   return `<?xml version="1.0" encoding="utf-8"?>

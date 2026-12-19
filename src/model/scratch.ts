@@ -1,5 +1,5 @@
 import { createId } from "./ids";
-import type { NotePin, Project, ScratchNote } from "./types";
+import type { NotePage, NotePin, Project, ScratchNote } from "./types";
 
 /** The notes sidebar: typed or dictated, kept with the book but never part of it. */
 
@@ -12,7 +12,14 @@ export const NOTE_COLORS: { name: string; hex: string }[] = [
   { name: "Green", hex: "#5a9f62" },
 ];
 
-type NoteExtras = Pick<ScratchNote, "pin" | "color">;
+type NoteExtras = Pick<ScratchNote, "pin" | "color" | "page">;
+
+const NOTE_PAGES: NotePage[] = ["outline", "brainstorm", "mood", "analysis"];
+
+/** The notes that belong to one part of the desk. Every view but the manuscript is named in the note itself. */
+export function notesFor(notes: ScratchNote[], view: NotePage | "manuscript"): ScratchNote[] {
+  return notes.filter((note) => (note.page ?? "manuscript") === view);
+}
 
 export function addScratchNote(project: Project, text = "", extras: NoteExtras = {}, now = Date.now()): { project: Project; id: string } {
   const note: ScratchNote = { id: createId("scratch"), text, createdAt: now, ...extras };
@@ -73,6 +80,7 @@ export function parseScratch(value: unknown): ScratchNote[] {
         createdAt: typeof note.createdAt === "number" ? note.createdAt : 0,
         ...(typeof note.color === "string" && /^#[0-9a-f]{6}$/i.test(note.color) ? { color: note.color } : {}),
         ...(pin ? { pin } : {}),
+        ...(!pin && note.page && NOTE_PAGES.includes(note.page) ? { page: note.page } : {}),
       };
     });
 }

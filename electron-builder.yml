@@ -7,7 +7,7 @@ directories:
   buildResources: build
 files:
   - package.json
-  - electron/main.cjs
+  - electron/*.cjs
   - dist/**
   - dist-electron/**
   - "!**/*.map"
@@ -21,7 +21,8 @@ win:
 nsis:
   artifactName: Novel-Surgeon-${version}-Windows-Setup.${ext}
 mac:
-  target: dmg
+  # The .dmg is for people; the .zip is what the app updates itself from (electron/updates.cjs).
+  target: [dmg, zip]
   artifactName: Novel-Surgeon-${version}-Mac-${arch}.${ext}
   category: public.app-category.productivity
   # No paid Apple certificate yet, so sign "ad hoc": Apple silicon will not run an unsigned app at all.

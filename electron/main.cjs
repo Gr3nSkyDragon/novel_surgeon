@@ -1,8 +1,9 @@
-const { app, BrowserWindow, protocol, session, shell, systemPreferences } = require("electron");
+const { app, BrowserWindow, net, protocol, session, shell, systemPreferences } = require("electron");
 const { spawn, spawnSync } = require("node:child_process");
 const fs = require("node:fs/promises");
 const http = require("node:http");
 const path = require("node:path");
+const { createUpdater, installedAt } = require("./updates.cjs");
 
 /*
  * Two ways to run:
@@ -24,6 +25,39 @@ if (packaged) {
   ]);
   // Two windows on the same book would overwrite each other's work.
   if (!app.requestSingleInstanceLock()) app.exit(0);
+}
+
+/* ---------- Updates (releases) ---------- */
+
+let updater;
+/** Set when the writer chose to restart into a new version. */
+let updating = false;
+
+function keepUpdated() {
+  updater = createUpdater({
+    version: app.getVersion(),
+    // An Intel copy running on Apple silicon moves to the faster build.
+    arch: app.runningUnderARM64Translation ? "arm64" : process.arch,
+    folder: path.join(app.getPath("userData"), "updates"),
+    target: installedAt(process.execPath),
+    fetch: (address, options) => net.fetch(address, options),
+  });
+  updater.start();
+}
+
+/** What the desk asks about updates. */
+async function answerUpdates(request, action) {
+  if (request.method === "POST") {
+    if (action === "check") void updater.check();
+    else if (action === "seen") updater.seen();
+    else if (action === "auto") updater.setAuto((await request.json()).auto === true);
+    else if (action === "restart" && updater.isReady()) {
+      updating = true;
+      // Closes the way the writer would close it: everything typed is saved first.
+      setTimeout(() => BrowserWindow.getAllWindows().forEach((window) => window.close()), 50);
+    } else return new Response("Not found", { status: 404 });
+  }
+  return Response.json(updater.status(), { headers: { "Cache-Control": "no-store" } });
 }
 
 /* ---------- The built desk (releases) ---------- */
@@ -68,6 +102,7 @@ function serveDesk() {
         if (saving) writing -= 1;
       }
     }
+    if (pathname.startsWith("/api/updates")) return answerUpdates(request, pathname.slice("/api/updates/".length));
     const file = path.join(root, decodeURIComponent(pathname === "/" ? "/index.html" : pathname));
     if (!file.startsWith(root + path.sep)) return new Response("Not found", { status: 404 });
     try {
@@ -179,6 +214,7 @@ app.whenReady().then(async () => {
   guardPermissions();
   if (packaged) {
     serveDesk();
+    keepUpdated();
   } else {
     if (!(await serverIsUp())) vite = startVite();
     await waitForServer();
@@ -218,7 +254,9 @@ app.whenReady().then(async () => {
   await window.loadURL(url);
 });
 
-app.on("window-all-closed", () => {
+app.on("window-all-closed", async () => {
   stopVite();
+  // A save that never finished matters more than the update, which can wait.
+  if (updating && writing === 0) await updater.install();
   app.quit();
 });

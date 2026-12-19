@@ -1,8 +1,11 @@
 import heights from "./data/dropcap-heights.json";
+import lineRoom from "./data/dropcap-lines.json";
+import type { OwnFont } from "./types";
+import { DEFAULT_ORNAMENTS, ornamentVars, type OrnamentStyle } from "./ornaments";
 
 /**
  * How a book's pages look on the desk: typeface, spacing, paragraphs,
- * alignment and drop caps. Saved with the book (inside project.theme.page).
+ * alignment, drop caps and ornaments. Saved with the book (inside project.theme.page).
  */
 
 export type FontChoice = {
@@ -12,10 +15,14 @@ export type FontChoice = {
   probe: string;
   stack: string;
   kind: "text" | "display";
-  /** Bundled with Novel Surgeon (in public/fonts/dropcaps), so it is always available. */
+  /** The font file to carry inside exports: one bundled with Novel Surgeon (in public/fonts/dropcaps) or the writer's own. */
   file?: string;
+  /** Where a font of the writer's own is loaded from. */
+  url?: string;
   /** For bundled drop cap faces: the genre group it is listed under. */
   genre?: string;
+  /** Capitals this face has no drawing for; they show in a plain serif instead. */
+  missing?: string;
 };
 
 /**
@@ -34,6 +41,9 @@ const TALLEST = 1.08;
 const SHORTEST = 0.94;
 
 type Heights = Record<string, Record<string, number[]>>;
+/** Measured letters by font: the bundled ones, and the writer's own once they are loaded. */
+const HEIGHTS: Heights = { ...(heights as unknown as Heights) };
+const LINE_ROOM: Record<string, number[]> = { ...(lineRoom as unknown as Record<string, number[]>) };
 
 /**
  * The scale that makes a bundled font's capitals exactly as tall as the drop
@@ -41,7 +51,7 @@ type Heights = Record<string, Record<string, number[]>>;
  * (or short ones), from heights measured by scripts/measure_dropcap_fonts.py.
  */
 export function dropScales(id: string): { all: number; letters: Record<string, number> } {
-  const measured = (heights as unknown as Heights)[id] ?? {};
+  const measured = HEIGHTS[id] ?? {};
   const tops = Object.entries(measured).filter(([letter]) => /[A-Z]/.test(letter)).map(([, [top]]) => top).sort((a, b) => a - b);
   if (tops.length === 0) return { all: 1, letters: {} };
   const usual = (tops[Math.floor((tops.length - 1) / 2)] + tops[Math.floor(tops.length / 2)]) / 2;
@@ -53,22 +63,85 @@ export function dropScales(id: string): { all: number; letters: Record<string, n
   return { all: METRICS_CAP / usual, letters };
 }
 
+/** Where a drop cap font's file is served from. */
+export function dropFontUrl(font: FontChoice): string {
+  return font.url ?? `${import.meta.env?.BASE_URL ?? "/"}fonts/dropcaps/${font.file}`;
+}
+
+/** How tall a plain serif's capitals are, and the room its lines take, when the real font can't be measured. */
+const SERIF = { cap: 0.68, ascent: 0.95, descent: 0.25 };
+
+/**
+ * What an e-book or Word file needs to set one drop cap itself, since neither
+ * has the browser's initial-letter: the font size that makes this letter one
+ * unit tall, where its lines sit around the baseline (in fractions of that
+ * size), how far a swash reaches out to its left, and the font file to carry along, if the letter is in a bundled face.
+ */
+export function dropLetter(page: PageStyle, letter: string): { size: number; ascent: number; descent: number; hang: number; file?: string; font: FontChoice } {
+  const font = fontById(page.dropFont === "body" ? page.font : page.dropFont);
+  const measured = HEIGHTS[font.id]?.[letter];
+  if (!font.file || !measured) return { size: 1 / SERIF.cap, ascent: SERIF.ascent, descent: SERIF.descent, hang: 0, font };
+  const { all, letters } = dropScales(font.id);
+  const [ascent, descent] = LINE_ROOM[font.id];
+  return { size: (letters[letter] ?? all) / METRICS_CAP, ascent, descent, hang: measured[2] ?? 0, file: font.file, font };
+}
+
+/** The room left between a drop cap and the text beside it, in em of the body text. */
+export function dropSpace(page: PageStyle, letter: string): number {
+  return page.dropGap * (page.dropOptical && OPEN_INITIALS.includes(letter) ? OPEN_INITIAL_SHARE : 1);
+}
+
 /** The @font-face rules for the bundled faces. */
 export function bundledFontCss(base = "/"): string {
-  const face = (family: string, file: string, extra: string) =>
-    `@font-face { font-family: "${family}"; src: url("${base}fonts/dropcaps/${file}") format("truetype"); font-display: swap; ${extra} }`;
-  const percent = (scale: number) => `size-adjust: ${Math.round(scale * 10000) / 100}%;`;
   return [
-    face(DROP_METRICS, METRICS_FILE, "unicode-range: U+20;"),
-    ...BUNDLED_FONTS.flatMap((font) => {
-      const { all, letters } = dropScales(font.id);
-      return [
-        face(font.probe, font.file!, percent(all)),
-        // Later rules win for the letters they cover.
-        ...Object.entries(letters).map(([letter, scale]) => face(font.probe, font.file!, `${percent(scale)} unicode-range: U+${letter.charCodeAt(0).toString(16)};`)),
-      ];
-    }),
+    fontFace(DROP_METRICS, `${base}fonts/dropcaps/${METRICS_FILE}`, "unicode-range: U+20;"),
+    ...BUNDLED_FONTS.map((font) => scaledFaces(font, `${base}fonts/dropcaps/${font.file}`)),
   ].join("\n");
+}
+
+function fontFace(family: string, url: string, extra: string): string {
+  return `@font-face { font-family: "${family}"; src: url("${url}") format("truetype"); font-display: swap; ${extra} }`;
+}
+
+function scaledFaces(font: FontChoice, url: string): string {
+  const percent = (scale: number) => `size-adjust: ${Math.round(scale * 10000) / 100}%;`;
+  const { all, letters } = dropScales(font.id);
+  return [
+    fontFace(font.probe, url, percent(all)),
+    // Later rules win for the letters they cover.
+    ...Object.entries(letters).map(([letter, scale]) => fontFace(font.probe, url, `${percent(scale)} unicode-range: U+${letter.charCodeAt(0).toString(16)};`)),
+  ].join("\n");
+}
+
+const OWN_FONTS = new Map<string, FontChoice>();
+
+/** Make drop caps of the writer's own available everywhere the bundled ones are, or (no address) take them away again. */
+export function registerOwnFont(font: OwnFont, url: string | null): void {
+  if (typeof document !== "undefined") document.querySelector(`style[data-own-font="${font.id}"]`)?.remove();
+  if (!url) {
+    OWN_FONTS.delete(font.id);
+    return;
+  }
+  const family = `Novel Surgeon Own ${font.id}`;
+  const choice: FontChoice = { id: font.id, name: font.name, probe: family, stack: `"${DROP_METRICS}", "${family}", serif`, kind: "display", file: font.file, url, missing: font.missing };
+  const sides = Object.values(font.letters);
+  HEIGHTS[font.id] = font.letters;
+  LINE_ROOM[font.id] = [Math.max(0.8, ...sides.map(([top]) => top)), Math.max(0.2, ...sides.map(([, low]) => low))];
+  OWN_FONTS.set(font.id, choice);
+  if (typeof document === "undefined") return;
+  const style = document.createElement("style");
+  style.dataset.ownFont = font.id;
+  style.textContent = scaledFaces(choice, url);
+  document.head.appendChild(style);
+}
+
+export function ownFonts(): FontChoice[] {
+  return [...OWN_FONTS.values()];
+}
+
+/** Alphabets of ornamented initials, made into fonts by scripts/build_ornaments.py. Some have letters nobody has drawn. */
+function initials(id: string, name: string, missing = ""): FontChoice {
+  return { ...bundled(`initials-${id}`, name, "initials", "serif"), missing };
 }
 
 function bundled(id: string, name: string, genre: string, fallback: string): FontChoice {
@@ -190,6 +263,49 @@ export const GENRE_FONTS: { id: string; label: string; fonts: FontChoice[] }[] =
       bundled("monoton", "Monoton", "playful", "fantasy, serif"),
     ],
   },
+  {
+    id: "framed",
+    label: "Illustrated, framed",
+    fonts: [
+      initials("field", "Wildflowers"),
+      initials("gothic", "Gothic"),
+      initials("gothic-1880", "Gothic 1880"),
+      initials("late-gothic", "Late Gothic", "ST"),
+      initials("arabesque", "Arabesque"),
+      initials("arabesque-16th", "Arabesque, 16th c."),
+      initials("leaf", "Leaf"),
+      initials("tendril-1900", "Tendril 1900"),
+      initials("behrens-1908", "Behrens 1908"),
+      initials("nouveau-initials", "Art Nouveau"),
+      initials("fine-1532", "Oronce Fine 1532"),
+      initials("missale-1515", "Missal 1515"),
+      initials("schoeffer-1518", "Schöffer 1518"),
+      initials("renaissance-19th", "Renaissance revival", "FZ"),
+      initials("voskens-1654", "Voskens 1654"),
+      initials("versteegh", "Versteegh"),
+      initials("cross-stitch", "Cross-stitch", "JOUW"),
+    ],
+  },
+  {
+    id: "flourished",
+    label: "Illustrated, open",
+    fonts: [
+      initials("illuminated-1490", "Illuminated 1490"),
+      initials("english-15th", "English, 15th c."),
+      initials("english-decorative", "English decorative"),
+      initials("neogothic", "Neo-Gothic"),
+      initials("walthari", "Walthari"),
+      initials("andrade", "Andrade"),
+      initials("german-baroque", "German baroque", "V"),
+      initials("baroque-1655", "Baroque 1655", "DIOQSUVWXYZ"),
+      initials("baroque-1884", "Baroque 1884", "KMNOPQRTUVWXYZ"),
+      initials("renaissance-alphabet", "Renaissance"),
+      initials("silhouette", "Silhouette 1889"),
+      initials("sugar", "Gingerbread 1890"),
+      initials("tuscan-1845", "Tuscan 1845"),
+      initials("relief", "Relief"),
+    ],
+  },
 ];
 
 export const BUNDLED_FONTS: FontChoice[] = GENRE_FONTS.flatMap((group) => group.fonts);
@@ -262,7 +378,7 @@ export type PageStyle = {
   dropOptical: boolean;
   /** Small capitals for the rest of the opening line. */
   leadIn: boolean;
-};
+} & OrnamentStyle;
 
 export const DEFAULT_PAGE: PageStyle = {
   font: "book",
@@ -283,6 +399,7 @@ export const DEFAULT_PAGE: PageStyle = {
   dropGap: 0.4,
   dropOptical: true,
   leadIn: false,
+  ...DEFAULT_ORNAMENTS,
 };
 
 /** Letters whose right side is open beside the text, so they need less space after them. */
@@ -316,13 +433,14 @@ export function resolvePage(page: Partial<PageStyle> | undefined): PageStyle {
 }
 
 export function fontById(id: string): FontChoice {
-  return [...TEXT_FONTS, ...DISPLAY_FONTS, ...BUNDLED_FONTS].find((font) => font.id === id) ?? TEXT_FONTS[0];
+  return OWN_FONTS.get(id) ?? [...TEXT_FONTS, ...DISPLAY_FONTS, ...BUNDLED_FONTS].find((font) => font.id === id) ?? TEXT_FONTS[0];
 }
 
 /** CSS custom properties and data attributes that make the page look the way the style says. */
 export function pageStyleVars(style: PageStyle): { vars: Record<string, string>; data: Record<string, string> } {
   const body = fontById(style.font).stack;
   const drop = style.dropFont === "body" ? body : fontById(style.dropFont).stack;
+  const ornaments = ornamentVars(style);
   const dropColor = style.dropColor === "accent" ? "var(--accent)" : style.dropColor === "custom" ? style.dropHex : "var(--ink)";
   return {
     vars: {
@@ -338,8 +456,10 @@ export function pageStyleVars(style: PageStyle): { vars: Record<string, string>;
       "--drop-lines": String(style.dropLines),
       "--drop-weight": style.dropBold ? "700" : "400",
       "--drop-gap": `calc(var(--page-size, 18px) * ${style.dropGap})`,
+      ...ornaments.vars,
     },
     data: {
+      ...ornaments.data,
       para: style.paragraphs,
       flushOpening: style.flushOpening ? "on" : "off",
       dropcap: style.dropCap,

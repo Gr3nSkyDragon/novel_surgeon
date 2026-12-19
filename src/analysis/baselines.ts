@@ -66,6 +66,7 @@ export type NovelMetric =
   | "readingEase"
   | "adverbsPer1k"
   | "passivePer1k"
+  | "filtersPer1k"
   | "plainTagShare"
   | "avgParagraph";
 

@@ -99,6 +99,7 @@ for (const book of books) {
       readingEase: stats.totals.readingEase,
       adverbsPer1k: stats.adverbs.per1k,
       passivePer1k: stats.passive.per1k,
+      filtersPer1k: stats.filters.per1k,
       plainTagShare: stats.dialogue.plainShare,
       avgParagraph: stats.totals.avgParagraph,
       ...Object.fromEntries(stats.crutchByCategory.map((item) => [`crutch_${item.category}`, item.per1k])),

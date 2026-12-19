@@ -1,20 +1,13 @@
 import { useEffect, useLayoutEffect, useRef } from "react";
+import { BACK_PAGES, bookPageLabel, isBackPage, stockHeading, updateBackPage, webLink } from "../model/backPages";
 import { FRONT_PAGES, copyrightText, updateFrontPage } from "../model/frontPages";
-import type { CopyrightPage, DedicationPage, FrontPageKind } from "../model/types";
+import type { BackPage, BackPageKind, BookPageKind, CopyrightPage, DedicationPage, FrontPageKind } from "../model/types";
 import { useStudio } from "../state/studio";
 
-/** The copyright or dedication page, open on a sheet of its own in the writing tab. */
-export function FrontPageView({ kind, backTo }: { kind: FrontPageKind; backTo: string | null }) {
+/** A front or back page, open on a sheet of its own in the writing tab. */
+export function BookPageView({ kind, backTo }: { kind: BookPageKind; backTo: string | null }) {
   const studio = useStudio();
-  const project = studio.project;
-  const info = FRONT_PAGES.find((page) => page.id === kind)!;
-  const copyright = project?.front?.copyright;
-  const dedication = project?.front?.dedication;
-  if (!project) return null;
-
-  const update = (patch: Partial<CopyrightPage> & Partial<DedicationPage>, field: string) =>
-    studio.changeProject((current) => updateFrontPage(current, kind, patch), { label: `editing the ${kind} page`, coalesce: `front:${kind}:${field}` });
-
+  const info = [...FRONT_PAGES, ...BACK_PAGES].find((page) => page.id === kind)!;
   return (
     <>
       <div className="cut-banner front-banner" role="note">
@@ -22,7 +15,7 @@ export function FrontPageView({ kind, backTo }: { kind: FrontPageKind; backTo: s
           <strong>{info.label}</strong>
           <span className="muted">{info.where} Included in Print, Word and EPUB; not counted as words or in Insights.</span>
         </div>
-        <button type="button" className="ghost small" onClick={() => studio.removeFrontPage(kind)}>
+        <button type="button" className="ghost small" onClick={() => studio.removeBookPage(kind)}>
           Remove from book
         </button>
         {backTo && (
@@ -31,6 +24,23 @@ export function FrontPageView({ kind, backTo }: { kind: FrontPageKind; backTo: s
           </button>
         )}
       </div>
+      {isBackPage(kind) ? <BackSheet kind={kind} /> : <FrontSheet kind={kind} />}
+    </>
+  );
+}
+
+function FrontSheet({ kind }: { kind: FrontPageKind }) {
+  const studio = useStudio();
+  const project = studio.project;
+  const copyright = project?.front?.copyright;
+  const dedication = project?.front?.dedication;
+  if (!project) return null;
+
+  const update = (patch: Partial<CopyrightPage> & Partial<DedicationPage>, field: string) =>
+    studio.changeProject((current) => updateFrontPage(current, kind, patch), { label: `editing the ${bookPageLabel(kind)}`, coalesce: `front:${kind}:${field}` });
+
+  return (
+    <>
       {kind === "copyright" && copyright && <CopyrightForm page={copyright} update={update} />}
       <article className={`paper front-paper ${kind}`}>
         {kind === "copyright" && copyright && (
@@ -44,6 +54,40 @@ export function FrontPageView({ kind, backTo }: { kind: FrontPageKind; backTo: s
         {kind === "dedication" && dedication && (
           <PageText label="Dedication" value={dedication.text} placeholder="For…" autoFocus onChange={(text) => update({ text }, "text")} />
         )}
+      </article>
+    </>
+  );
+}
+
+/** The heading and text as they will be printed, with a box for the web address on the website page. */
+function BackSheet({ kind }: { kind: BackPageKind }) {
+  const studio = useStudio();
+  const project = studio.project;
+  const page = project?.back?.[kind];
+  if (!project || !page) return null;
+
+  const update = (patch: Partial<BackPage>, field: string) =>
+    studio.changeProject((current) => updateBackPage(current, kind, patch), { label: `editing the ${bookPageLabel(kind)}`, coalesce: `back:${kind}:${field}` });
+  const url = page.url ?? "";
+  const link = webLink(url);
+
+  return (
+    <>
+      {kind === "website" && (
+        <section className="front-form" aria-label="Website details">
+          <div className="front-fields">
+            <label className="front-field">
+              <span>Web address</span>
+              <input type="url" inputMode="url" value={url} placeholder="www.yourname.com" onChange={(event) => update({ url: event.target.value }, "url")} />
+            </label>
+          </div>
+          {url.trim() !== "" && !link && <p className="danger-text small">This does not look like a web address yet, so it will be left out of the book.</p>}
+        </section>
+      )}
+      <article className={`paper front-paper back ${kind}`}>
+        <input className="back-heading" aria-label="Page heading" value={page.heading ?? stockHeading(project, kind)} placeholder="No heading" onChange={(event) => update({ heading: event.target.value }, "heading")} />
+        <PageText label={`${bookPageLabel(kind)} text`} value={page.text} placeholder={BACK_PAGES.find((item) => item.id === kind)!.placeholder} autoFocus={!page.text} onChange={(text) => update({ text }, "text")} />
+        {kind === "website" && link && <p className="back-link-line">{link.label}</p>}
       </article>
     </>
   );
