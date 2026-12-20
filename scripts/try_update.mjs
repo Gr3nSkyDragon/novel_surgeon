@@ -38,8 +38,14 @@ if (process.platform === "win32") {
   rmSync(missing);
   installWindows(file);
   await until("the update put every file back", () => existsSync(missing));
-  await until("the app opened again", () => call("tasklist", "/FI", "IMAGENAME eq Novel Surgeon.exe").includes("Novel Surgeon.exe"));
-  call("taskkill", "/IM", "Novel Surgeon.exe", "/F", "/T");
+  const running = () => call("tasklist", "/FI", "IMAGENAME eq Novel Surgeon.exe").includes("Novel Surgeon.exe");
+  await until("the app opened again", running);
+  try {
+    call("taskkill", "/IM", "Novel Surgeon.exe", "/F", "/T");
+  } catch {
+    // taskkill fails when one of the app's helper processes has already quit on its own.
+  }
+  await until("the app closed", () => !running(), 30);
 } else {
   const target = "/Applications/Novel Surgeon.app";
   const plist = path.join(target, "Contents/Info.plist");
