@@ -4,7 +4,7 @@ import { bookFromProject } from "./book";
 import { buildDocx } from "./exportDocx";
 import { buildEpub } from "./exportEpub";
 import { buildPrintHtml } from "./exportPrint";
-import { addFrontPage, bookAuthor, copyrightText, frontPages, hasFrontPage, removeFrontPage, updateFrontPage } from "./frontPages";
+import { addFrontPage, bookAuthor, contentsActs, copyrightText, frontPages, hasFrontPage, removeFrontPage, updateFrontPage } from "./frontPages";
 import { parseProject } from "./project";
 import { createSample } from "./sample";
 import { PAPER_COLORS, contrast, pageInk } from "./types";
@@ -39,6 +39,27 @@ describe("front pages", () => {
 
   it("leaves an empty dedication out of the book", () => {
     expect(frontPages(addFrontPage(project, "dedication"))).toEqual([]);
+  });
+
+  it("lists the outline as contents sections, act by act", async () => {
+    const withContents = addFrontPage(project, "contents");
+    const acts = contentsActs(withContents);
+    expect(acts.length).toBeGreaterThan(0);
+    expect(acts[0].chapters.length).toBeGreaterThan(0);
+    const page = frontPages(withContents).find((item) => item.id === "contents");
+    expect(page?.heading).toBe("Contents");
+    expect(page?.contents?.acts).toEqual(acts);
+    expect(page?.paragraphs[0]).toBe("Contents");
+    const print = buildPrintHtml(withContents.title, bookFromProject(withContents, texts), "trade", { front: frontPages(withContents) });
+    expect(print).toContain('front-page contents');
+    expect(print).toContain(acts[0].chapters[0].title);
+    expect(print).toContain(`href="#ch-${acts[0].chapters[0].id}"`);
+    expect(print).toContain("toc-pg");
+    if (acts.length > 1) expect(print).toContain("contents-act");
+    const epub = await JSZip.loadAsync(await buildEpub(withContents.title, bookFromProject(withContents, texts), { front: frontPages(withContents) }));
+    const contents = await epub.file("OEBPS/contents.xhtml")!.async("string");
+    expect(contents).toContain("<a href=");
+    expect(contents).toContain(acts[0].chapters[0].title);
   });
 
   it("puts the pages before chapter one in every export", async () => {

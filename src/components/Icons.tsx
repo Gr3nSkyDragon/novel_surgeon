@@ -33,6 +33,7 @@ export const ChartIcon = make(<><path d="M3 3v18h18" /><path d="M7 16v-4M12 16V8
 export const BooksIcon = make(<><path d="M4 19.5V5a2 2 0 0 1 2-2h4v18H6a2 2 0 0 1-2-1.5Z" /><path d="M10 3h4v18h-4" /><path d="m15 4 3.5-1 3 16.5-3.5 1Z" /></>, "BooksIcon");
 export const PlusIcon = make(<path d="M12 5v14M5 12h14" />, "PlusIcon");
 export const UndoIcon = make(<><path d="M9 14 4 9l5-5" /><path d="M4 9h11a5 5 0 0 1 0 10h-3" /></>, "UndoIcon");
+export const RedoIcon = make(<><path d="m15 14 5-5-5-5" /><path d="M20 9H9a5 5 0 0 0 0 10h3" /></>, "RedoIcon");
 export const DownloadIcon = make(<><path d="M12 3v12" /><path d="m7 10 5 5 5-5" /><path d="M5 21h14" /></>, "DownloadIcon");
 export const UploadIcon = make(<><path d="M12 21V9" /><path d="m7 14 5-5 5 5" /><path d="M5 3h14" /></>, "UploadIcon");
 export const SettingsIcon = make(<><circle cx="12" cy="12" r="3" /><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1Z" /></>, "SettingsIcon");
@@ -56,6 +57,8 @@ export const StickyNoteIcon = make(<><path d="M4 6a2 2 0 0 1 2-2h12a2 2 0 0 1 2 
 export const PinIcon = make(<><path d="M12 16v6" /><path d="M8 3h8M9 3v6l-3 4v3h12v-3l-3-4V3" /></>, "PinIcon");
 export const TopicIcon = make(<><rect x="3" y="8" width="18" height="8" rx="4" /></>, "TopicIcon");
 export const StarIcon = make(<path d="m12 3 2.8 5.7 6.2.9-4.5 4.4 1 6.2L12 17.3 6.5 20.2l1-6.2L3 9.6l6.2-.9Z" />, "StarIcon");
+export const FlagIcon = make(<><path d="M5 21V4" /><path d="M5 4h12l-2.2 4.2L17 12.5H5" /></>, "FlagIcon");
+export const InfoIcon = make(<><circle cx="12" cy="12" r="9" /><path d="M12 11v6" /><path d="M12 8h.01" /></>, "InfoIcon");
 export const EyeIcon = make(<><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12Z" /><circle cx="12" cy="12" r="3" /></>, "EyeIcon");
 export const TableIcon = make(<><rect x="3" y="4" width="18" height="16" rx="2" /><path d="M3 10h18M9 4v16" /></>, "TableIcon");
 export const SunIcon = make(<><circle cx="12" cy="12" r="4" /><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4" /></>, "SunIcon");

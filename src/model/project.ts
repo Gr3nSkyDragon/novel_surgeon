@@ -1,6 +1,7 @@
 import { parseScratch } from "./scratch";
 import { parseBack } from "./backPages";
 import { parseFront } from "./frontPages";
+import { parseBookGoals } from "./goals";
 import { createId } from "./ids";
 import type { ImportPiece } from "./importPlan";
 import { chapterFilename } from "./slug";
@@ -505,6 +506,8 @@ export function parseProject(raw: string): Project {
     createdAt: typeof data.createdAt === "number" ? data.createdAt : undefined,
     dismissedCallouts: Array.isArray(data.dismissedCallouts) ? data.dismissedCallouts.filter((key) => typeof key === "string") : [],
     front: parseFront(data.front),
+    goals: parseBookGoals(data.goals),
+    print: data.print?.pageOne === "prologue" ? { pageOne: "prologue" } : data.print?.pageOne === "chapter1" ? { pageOne: "chapter1" } : undefined,
     back: parseBack(data.back),
     scratch: parseScratch(data.scratch),
     sayings: Array.isArray(data.sayings) ? data.sayings.filter((item) => typeof item?.word === "string" && typeof item?.as === "string") : undefined,

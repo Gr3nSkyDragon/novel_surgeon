@@ -7,10 +7,10 @@ import type { BackPage, BackPageKind, BookPageKind, Project } from "./types";
  * give it a name in BackPageKind and a row here; the sidebar, the editor and
  * every export follow this list.
  */
-export const BACK_PAGES: { id: BackPageKind; label: string; where: string; placeholder: string }[] = [
-  { id: "about", label: "About the author", where: "A short introduction to you.", placeholder: "Your name lives in…" },
-  { id: "website", label: "Author website", where: "Where readers can find you. The address is a working link in e-books, Word and PDF.", placeholder: "Sign up for news and a free short story at:" },
-  { id: "works", label: "Other works", where: "Your other books, one to a line. Leave a blank line between series.", placeholder: "One title to a line…" },
+export const BACK_PAGES: { id: BackPageKind; label: string; placeholder: string }[] = [
+  { id: "about", label: "About the author", placeholder: "Your name lives in…" },
+  { id: "website", label: "Author website", placeholder: "Sign up for news and a free short story at:" },
+  { id: "works", label: "Other works", placeholder: "One title to a line…" },
 ];
 
 /** The heading a page has until the writer changes it. */

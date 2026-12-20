@@ -163,7 +163,7 @@ export function ReadAloud({ onExport }: { onExport: () => void }) {
                 <span>{line.text}</span>
               </button>
             ) : (
-              <span className="muted">Press play to read from your cursor, or from the top of the page.</span>
+              <span className="muted">Press play to read from here.</span>
             )}
           </div>
           <button type="button" className="ghost reader-voice" aria-expanded={menu} title="Voice, speed, names and MP3" onClick={() => setMenu(!menu)}>
@@ -202,7 +202,7 @@ function FirstTime() {
     <div className="reader-first">
       <strong>Which voice should read to you?</strong>
       <p className="muted small">
-        The natural voices are free, open-source and run on this computer, so your book never leaves it. They need one download of about 330 MB. Your computer’s own voice is flatter, but ready now.
+        Natural voices need a 330 MB download and stay on this computer. The system voice is ready now.
       </p>
       <div className="row">
         <button type="button" className="primary" onClick={() => chooseVoices(FIRST_VOICE)}>
@@ -345,11 +345,11 @@ export function Sayings({ own, voice, actions, texts, order }: { own: Respelling
         </button>
       )}
       {draft ? (
-        <p className="muted small">Spell it the way it sounds, with hyphens between the beats and the loud one in capitals, like KEE-va.</p>
+        <p className="muted small">Spell it as it sounds, like KEE-va.</p>
       ) : (
         offers.length > 0 && (
           <div className="saying-offers">
-            <span className="muted small">Not in the dictionary, so the voice guesses. Click one to hear it and fix it:</span>
+            <span className="muted small">Not in the dictionary:</span>
             {offers.map((word) => (
               <button
                 key={word}

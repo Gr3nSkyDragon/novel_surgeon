@@ -8,6 +8,7 @@ export type BookBlock =
   | { type: "scene" };
 
 export type BookChapter = {
+  id: string;
   title: string;
   blocks: BookBlock[];
 };
@@ -16,7 +17,7 @@ export function bookFromProject(project: Project, texts: Record<string, string>)
   return manuscriptOrder(project).map((id) => {
     const chapter = project.chapters.find((item) => item.id === id);
     const blocks = markOpening(parseProse(texts[id] ?? ""));
-    return { title: chapter?.title ?? "Chapter", blocks };
+    return { id, title: chapter?.title ?? "Chapter", blocks };
   });
 }
 

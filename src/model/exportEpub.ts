@@ -25,6 +25,9 @@ img.ornament { height: auto; max-width: 100%; }
 div.copyright p { font-size: 0.85em; text-indent: 0; margin: 0 0 0.9em; }
 div.dedication { margin-top: 25%; }
 div.dedication p { font-style: italic; text-align: center; text-indent: 0; margin: 0 0 1em; }
+div.contents p { text-indent: 0; margin: 0 0 0.35em; }
+div.contents p.contents-act { font-weight: 600; margin-top: 0.9em; }
+div.contents a { color: inherit; text-decoration: none; }
 div.back-page p { text-indent: 0; margin: 0 0 0.8em; }
 div.website p, div.works p, div.back-page p.book-link { text-align: center; }
 div.works p { font-style: italic; }
@@ -77,8 +80,19 @@ export async function buildEpub(title: string, chapters: BookChapter[], options:
   oebps.file("title.xhtml", xhtml("title", `<h1>${escapeHtml(title)}</h1>`));
   oebps.file("nav.xhtml", navDocument(title, chapters, front, back));
   for (const item of front) {
-    const body = item.paragraphs.map((text) => `<p>${lines(text)}</p>`).join("\n");
-    oebps.file(`${item.id}.xhtml`, xhtml(item.title, `<div class="${item.id}" epub:type="${item.id === "copyright" ? "copyright-page" : "dedication"}">\n${body}\n</div>`));
+    const body = item.contents
+      ? `<h1>${escapeHtml(item.contents.heading)}</h1>\n${item.contents.acts
+          .map((act) => `${item.contents!.acts.length > 1 ? `<p class="contents-act">${escapeHtml(act.title)}</p>` : ""}${act.chapters
+            .map((chapter) => {
+              const index = chapters.findIndex((item) => item.id === chapter.id);
+              const href = index >= 0 ? `${chapterFile(index)}.xhtml` : "";
+              return href ? `<p><a href="${href}">${escapeHtml(chapter.title)}</a></p>` : `<p>${escapeHtml(chapter.title)}</p>`;
+            })
+            .join("\n")}`)
+          .join("\n")}`
+      : item.paragraphs.map((text) => `<p>${lines(text)}</p>`).join("\n");
+    const kind = item.id === "copyright" ? "copyright-page" : item.id === "contents" ? "toc" : "dedication";
+    oebps.file(`${item.id}.xhtml`, xhtml(item.title, `<div class="${item.id}" epub:type="${kind}">\n${body}\n</div>`));
   }
   chapters.forEach((chapter, index) => {
     oebps.file(`${chapterFile(index)}.xhtml`, chapterDocument(chapter, parts));

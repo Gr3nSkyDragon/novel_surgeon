@@ -84,7 +84,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           cat > notes.md <<'NOTES'
-          **Windows:** run the Setup file. Windows may say it does not recognize the app; choose *More info*, then *Run anyway*.
+          **Windows:** run the Setup file, or open the standalone `.exe` if you do not want to install. Windows may say it does not recognize the app; choose *More info*, then *Run anyway*. The installed copy updates itself; the standalone exe is replaced by downloading the new one.
 
           **Mac:** open the .dmg (arm64 for Apple silicon, x64 for Intel) and drag Novel Surgeon to Applications. The first time, macOS will refuse to open it: go to *System Settings > Privacy & Security* and choose *Open Anyway*.
 

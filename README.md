@@ -4,7 +4,7 @@ A local writing desk for a book stored as a folder of Markdown chapters.
 
 ## Install
 
-Windows and Mac installers are on the [Releases page](https://github.com/Gr3nSkyDragon/novel_surgeon/releases).
+Windows and Mac installers are on the [Releases page](https://github.com/Gr3nSkyDragon/novel_surgeon/releases). Windows also has a standalone `.exe` that runs without installing.
 
 They are not signed with a paid certificate yet, so the first launch needs a nudge. On Windows choose *More info*, then *Run anyway*. On a Mac open *System Settings > Privacy & Security* and choose *Open Anyway*.
 
@@ -27,11 +27,11 @@ The app used to be called Bookplate. If you have a `Documents\Bookplate` folder 
 
 ## Exporting
 
-The Export button offers what the page you are on can make:
+Tools > Export offers what the page you are on can make:
 
 | Page | Exports |
 |---|---|
-| Write | The novel as a Word document, a plain Word manuscript, an EPUB, a print-ready PDF or an MP3 audiobook |
+| Write | The novel as a Word document, a plain Word manuscript, an EPUB, a regular PDF, a paperback PDF for KDP, or an MP3 audiobook |
 | Outline | The outline as Word or PDF |
 | Idea board, Mood board | The whole board as a PNG picture or a PDF |
 | Insights | A report with every figure, as Word or PDF |
@@ -90,6 +90,6 @@ git tag v0.4.0
 git push origin v0.4.0
 ```
 
-GitHub Actions builds the Windows and Mac apps and publishes a release with them. The tag needs its own push: a plain `git push` leaves it behind. Every push to `main` builds them too, without a release: open the run on the Actions tab and download them from *Artifacts*. `npm run release` builds an installer for the computer you are on, in `release/`.
+GitHub Actions builds the Windows and Mac apps and publishes a release with them, including a standalone Windows exe beside the Setup installer. The tag needs its own push: a plain `git push` leaves it behind. Every push to `main` builds them too, without a release: open the run on the Actions tab and download them from *Artifacts*. `npm run release` builds the apps for the computer you are on, in `release/`.
 
 The packaged app is the Electron one. `src-tauri` is an unfinished alternative that cannot list the books folder yet.

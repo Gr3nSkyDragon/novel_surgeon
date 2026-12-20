@@ -84,7 +84,7 @@ export const NoteCard = memo(function NoteCard({
               className={note.pin ? "icon-button on" : "icon-button"}
               aria-pressed={!!note.pin}
               aria-label={note.pin ? "Unpin from the text" : "Pin to the text"}
-              title={note.pin ? "Unpin from the text" : "Pin to your cursor, or to the text on screen"}
+              title={note.pin ? "Unpin from the text" : "Pin to the text"}
               onMouseDown={(event) => event.preventDefault()}
               onClick={() => actions.togglePin(note)}
             >
@@ -99,7 +99,7 @@ export const NoteCard = memo(function NoteCard({
             // Keep the cursor where it is in the chapter.
             onMouseDown={(event) => event.preventDefault()}
             onClick={() => actions.insert(note)}
-            title={target ? `Put a copy in “${target}” at your cursor, or at the end if you are not in it` : "Open a chapter first"}
+            title={target ? `Put a copy in “${target}”` : "Open a chapter first"}
           >
             Put in chapter
           </button>

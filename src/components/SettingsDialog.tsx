@@ -26,13 +26,13 @@ import { CheckIcon, CloseIcon, PlusIcon } from "./Icons";
 
 type Section = "desk" | "minimal" | "page" | "dropcap" | "ornaments" | "book";
 
-const SECTIONS: { id: Section; label: string; hint: string; needsBook: boolean }[] = [
-  { id: "minimal", label: "Minimal mode", hint: "Only the page", needsBook: false },
-  { id: "desk", label: "Desk", hint: "Theme, accent and sidebar", needsBook: false },
-  { id: "page", label: "Page", hint: "Paper, type and paragraphs", needsBook: true },
-  { id: "dropcap", label: "Drop cap", hint: "The big first letter", needsBook: true },
-  { id: "ornaments", label: "Ornaments", hint: "Chapter art, scene breaks", needsBook: true },
-  { id: "book", label: "This book", hint: "Close or delete", needsBook: true },
+const SECTIONS: { id: Section; label: string; needsBook: boolean }[] = [
+  { id: "minimal", label: "Minimal mode", needsBook: false },
+  { id: "desk", label: "Desk", needsBook: false },
+  { id: "page", label: "Page", needsBook: true },
+  { id: "dropcap", label: "Drop cap", needsBook: true },
+  { id: "ornaments", label: "Ornaments", needsBook: true },
+  { id: "book", label: "This book", needsBook: true },
 ];
 
 const PAPER_NAMES: Record<Exclude<PaperPreset, "custom">, string> = {
@@ -85,7 +85,6 @@ export function SettingsDialog({ onClose }: { onClose: () => void }) {
             {sections.map((item) => (
               <button key={item.id} type="button" className={section === item.id ? "on" : ""} aria-current={section === item.id} onClick={() => setSection(item.id)}>
                 <strong>{item.label}</strong>
-                <span>{item.hint}</span>
               </button>
             ))}
           </nav>
@@ -110,7 +109,7 @@ function DeskSection() {
   const custom = !ACCENT_PRESETS.some((preset) => preset.hex.toLowerCase() === appearance.accent.toLowerCase());
   return (
     <div className="settings-stack">
-      <Group title="Theme" hint="The color of everything around the page. Saved on this computer for every book.">
+      <Group title="Theme" hint="Saved on this computer.">
         {(["dark", "light"] as const).map((mode) => (
           <div key={mode} className="theme-row">
             <span className="theme-mode">{mode === "dark" ? "Dark" : "Light"}</span>
@@ -122,7 +121,7 @@ function DeskSection() {
           </div>
         ))}
       </Group>
-      <Group title="Accent" hint="Buttons, highlights and the active tab.">
+      <Group title="Accent">
         <div className="swatches">
           {ACCENT_PRESETS.map((preset) => (
             <button
@@ -147,7 +146,22 @@ function DeskSection() {
           checked={appearance.sidebar === "open"}
           onChange={(open) => setAppearance({ sidebar: open ? "open" : "collapsed" })}
           label="Show the chapter sidebar"
-          hint={"Ctrl + \\ hides and shows it at any time."}
+        />
+      </Group>
+      <Group title="Projects">
+        <Toggle
+          checked={appearance.bookInfo}
+          onChange={(bookInfo) => setAppearance({ bookInfo })}
+          label="Show book details"
+          hint="Word count, chapters, and last edited, on the info icon."
+        />
+      </Group>
+      <Group title="Writing">
+        <Toggle
+          checked={appearance.enterFlow}
+          onChange={(enterFlow) => setAppearance({ enterFlow })}
+          label="Enter, Enter, Enter"
+          hint="Once for a paragraph, twice for a scene break, three times for a new chapter."
         />
       </Group>
       <UpdatesGroup />
@@ -175,7 +189,7 @@ function UpdatesGroup() {
         checked={update.auto}
         onChange={(auto) => void setAutoUpdate(auto)}
         label="Download new versions by itself"
-        hint="Novel Surgeon never restarts on its own. It asks first, and saves your work before it closes."
+        hint="Asks before restarting."
       />
       <div className="row">
         <button type="button" disabled={busy} onClick={() => void checkForUpdate()}>
@@ -242,7 +256,7 @@ function PageSection() {
   return (
     <div className="settings-split">
       <div className="settings-stack">
-        <Group title="Paper" hint="How the page looks while you write. Printed and exported books are always dark text on white.">
+        <Group title="Paper" hint="Writing view only. Exports stay dark on white.">
           <div className="swatches">
             {(Object.keys(PAPER_COLORS) as Exclude<PaperPreset, "custom">[]).map((paper) => (
               <button
@@ -304,7 +318,7 @@ function PageSection() {
                 checked={page.flushOpening}
                 onChange={(flushOpening) => set({ flushOpening })}
                 label="No indent on opening paragraphs"
-                hint="The first paragraph of a chapter or scene starts flush left, as in most printed books."
+                hint="First paragraph of a chapter or scene."
               />
             </>
           )}
@@ -317,7 +331,7 @@ function PageSection() {
             ]}
             onChange={(align) => set({ align })}
           />
-          <Toggle checked={page.hyphenate || page.align === "justify"} disabled={page.align === "justify"} onChange={(hyphenate) => set({ hyphenate })} label="Hyphenate long words" hint={page.align === "justify" ? "Always on with justified text, to avoid gaps." : undefined} />
+          <Toggle checked={page.hyphenate || page.align === "justify"} disabled={page.align === "justify"} onChange={(hyphenate) => set({ hyphenate })} label="Hyphenate long words" hint={page.align === "justify" ? "Always on with justified text." : undefined} />
         </Group>
         <button type="button" className="link-button" onClick={() => set({ ...pick(DEFAULT_PAGE, ["font", "size", "leading", "width", "paragraphs", "indent", "flushOpening", "align", "hyphenate"]) })}>
           Reset page to defaults
@@ -335,7 +349,7 @@ function DropCapSection() {
   return (
     <div className="settings-split">
       <div className="settings-stack">
-        <Group title="Drop cap" hint="An enlarged first letter at the start of every chapter.">
+        <Group title="Drop cap">
           <Choice
             label="Style"
             value={page.dropCap}
@@ -363,7 +377,7 @@ function DropCapSection() {
             <DropFontPicker value={page.dropFont} letter={sampleLetter} bold={page.dropBold} onChange={(dropFont) => set({ dropFont })} />
             <Toggle checked={page.dropBold} onChange={(dropBold) => set({ dropBold })} label="Bold" />
           </Group>
-          <Group title="Spacing" hint="Room between the big letter and the lines beside it, so the text never hugs it.">
+          <Group title="Spacing">
             <Choice
               label="Space after"
               value={page.dropGap}
@@ -379,7 +393,7 @@ function DropCapSection() {
               checked={page.dropOptical}
               onChange={(dropOptical) => set({ dropOptical })}
               label="Optical spacing"
-              hint="Open letters like T, V, W and Y already leave a gap, so they get about a third of the space. Rounded letters like B, D and O get all of it, so every chapter opening looks evenly spaced."
+              hint="Less space after open letters such as T and Y."
             />
             <Choice label="Preview with" value={sampleLetter} options={SAMPLE_LETTERS.map((letter) => [letter, letter] as [string, string])} onChange={setSampleLetter} />
           </Group>
@@ -397,7 +411,7 @@ function DropCapSection() {
             {page.dropColor === "custom" && <ColorField label="Drop cap color" value={page.dropHex} onChange={(dropHex) => set({ dropHex })} />}
           </Group>
           <Group title="Opening line">
-            <Toggle checked={page.leadIn} onChange={(leadIn) => set({ leadIn })} label="Small capitals for the rest of the first line" hint="A classic touch that eases the eye from the big letter into the text." />
+            <Toggle checked={page.leadIn} onChange={(leadIn) => set({ leadIn })} label="Small capitals for the rest of the first line" />
           </Group>
         </fieldset>
       </div>
@@ -416,21 +430,24 @@ const ORNAMENT_SIZES: [OrnamentSize, string][] = [
 function OrnamentSection() {
   const { page, set } = usePage();
   const none = [{ id: "none", name: "None" }];
-  const typed = Object.entries(SCENE_TEXT).map(([id, mark]) => ({ id, name: mark.name, text: mark.text || "Empty line" }));
+  const empty = [{ id: "space", name: "Empty line", text: "Empty line" }];
+  const typed = Object.entries(SCENE_TEXT)
+    .filter(([id]) => id !== "space")
+    .map(([id, mark]) => ({ id, name: mark.name, text: mark.text }));
   const anyArt = (["head", "tail", "scene"] as const).some((use) => chosenOrnament(page, use));
   return (
     <div className="settings-split">
       <div className="settings-stack">
-        <Group title="Headpiece" hint="A decoration above every chapter title. Choose one or add your own. It is always scaled to fit the text column, on screen and in every export.">
+        <Group title="Headpiece" hint="Above every chapter title.">
           <OrnamentPicker use="head" label="Headpieces" plain={none} value={page.headpiece} onChange={(headpiece) => set({ headpiece })} />
           {chosenOrnament(page, "head") && <Choice label="Size" value={page.headSize} options={ORNAMENT_SIZES} onChange={(headSize) => set({ headSize })} />}
         </Group>
-        <Group title="Tailpiece" hint="A decoration under the last line of every chapter.">
+        <Group title="Tailpiece" hint="Under the last line of every chapter.">
           <OrnamentPicker use="tail" label="Tailpieces" plain={none} value={page.tailpiece} onChange={(tailpiece) => set({ tailpiece })} />
           {chosenOrnament(page, "tail") && <Choice label="Size" value={page.tailSize} options={ORNAMENT_SIZES} onChange={(tailSize) => set({ tailSize })} />}
         </Group>
-        <Group title="Scene break" hint="The mark between scenes, also called a dinkus. Your text keeps a plain break, so you can change this at any time.">
-          <OrnamentPicker use="scene" label="Scene breaks" plain={typed} value={page.sceneBreak} onChange={(sceneBreak) => set({ sceneBreak })} />
+        <Group title="Scene break" hint="Between scenes. The manuscript keeps a plain break.">
+          <OrnamentPicker use="scene" label="Scene breaks" plain={empty} marks={typed} value={page.sceneBreak} onChange={(sceneBreak) => set({ sceneBreak })} />
           {chosenOrnament(page, "scene") && <Choice label="Size" value={page.sceneSize} options={ORNAMENT_SIZES} onChange={(sceneSize) => set({ sceneSize })} />}
         </Group>
         {anyArt && (
@@ -457,8 +474,8 @@ function OrnamentSection() {
   );
 }
 
-/** Every drawing of one kind, in a scrolling grid, after the plain choices. */
-function OrnamentPicker({ use, label, plain, value, onChange }: { use: OrnamentUse; label: string; plain: { id: string; name: string; text?: string }[]; value: string; onChange: (id: string) => void }) {
+/** Every drawing of one kind, in a scrolling grid, after Add your own and the plain choice. */
+function OrnamentPicker({ use, label, plain, marks = [], value, onChange }: { use: OrnamentUse; label: string; plain: { id: string; name: string; text?: string }[]; marks?: { id: string; name: string; text?: string }[]; value: string; onChange: (id: string) => void }) {
   const studio = useStudio();
   useOwnArt();
   useEffect(() => void loadCollection(), []);
@@ -481,12 +498,13 @@ function OrnamentPicker({ use, label, plain, value, onChange }: { use: OrnamentU
   return (
     <>
     <div className={`ornament-grid ${use}`} role="radiogroup" aria-label={label}>
-      {plain.map((item) => tile(item.id, item.name, <span className="ornament-plain">{item.text ?? item.name}</span>))}
       <AddOwn className="ornament-tile add" accept="image/*,.svg" busy={busy} onFiles={add} title="Add pictures of your own: SVG, PNG, JPEG, WebP or GIF" />
+      {plain.map((item) => tile(item.id, item.name, <span className="ornament-plain">{item.text ?? item.name}</span>))}
       {mine.map((piece) => {
         const art = ownOrnament(piece.id);
         return art && tile(piece.id, piece.name, <img src={art.mask ?? art.picture} alt="" width={piece.w} height={piece.h} />);
       })}
+      {marks.map((item) => tile(item.id, item.name, <span className="ornament-plain">{item.text ?? item.name}</span>))}
       {pieces.map((piece: Ornament) => tile(piece.id, piece.name, <img src={ornamentUrl(piece.id)} alt="" loading="lazy" width={piece.w} height={piece.h} />))}
     </div>
     {chosen && (
@@ -614,7 +632,7 @@ function BookSection({ onClose }: { onClose: () => void }) {
   return (
     <div className="settings-stack">
       <BookCoverGroup />
-      <Group title={studio.project?.title ?? "This book"} hint={studio.inMemory ? "This book is only in memory until you save it to your library." : "Saved in your Novel Surgeon folder as you write."}>
+      <Group title={studio.project?.title ?? "This book"} hint={studio.inMemory ? "In memory until you save it to your library." : undefined}>
         <div className="row">
           <button type="button" onClick={() => { onClose(); void studio.closeProject(); }}>
             Close this book
@@ -622,10 +640,10 @@ function BookSection({ onClose }: { onClose: () => void }) {
         </div>
       </Group>
       {studio.libraryId && (
-        <Group title="Delete" hint="Moves the whole book to Deleted on the projects page, where you can restore it until you erase it.">
+        <Group title="Delete" hint="Moves it to Deleted.">
           {confirm ? (
             <div className="confirm-row">
-              <span>Move “{studio.project?.title}” to Deleted? You can restore it from the projects page.</span>
+              <span>Move “{studio.project?.title}” to Deleted?</span>
               <div className="row">
                 <button type="button" className="danger" onClick={() => void studio.deleteProject(studio.libraryId!)}>
                   Move to Deleted
@@ -674,7 +692,7 @@ function BookCoverGroup() {
   }, [store, version]);
   if (!store || !studio.project) return null;
   return (
-    <Group title="Cover" hint={`Shown on your bookshelf. Saved at Kindle’s cover size, ${KINDLE.width.toLocaleString()} × ${KINDLE.height.toLocaleString()} pixels.`}>
+    <Group title="Cover" hint={`Kindle size, ${KINDLE.width.toLocaleString()} × ${KINDLE.height.toLocaleString()}.`}>
       <div className="book-cover-row">
         <span className={url ? "cover large has-picture" : "cover large cover-empty"} aria-hidden="true">
           {url ? <img src={url} alt="" /> : <span className="muted small">No cover</span>}
@@ -719,12 +737,11 @@ function MinimalSection({ onClose }: { onClose: () => void }) {
   return (
     <>
       <p className="muted settings-intro">
-        Minimal mode hides everything but your words and a small button to leave it. Turn it on with the corners button in the top bar or{" "}
-        <kbd>Ctrl</kbd> + <kbd>Shift</kbd> + <kbd>M</kbd>; <kbd>Esc</kbd> leaves it.
+        Hides everything but the page. <kbd>Ctrl</kbd> + <kbd>Shift</kbd> + <kbd>M</kbd>, <kbd>Esc</kbd> to leave.
       </p>
-      <Group title="Keep on screen" hint={keep.length === 0 ? "Everything is hidden: the barest page." : `Keeping ${keep.length} of ${MINIMAL_PARTS.length}.`}>
+      <Group title="Keep on screen">
         {MINIMAL_PARTS.map((part) => (
-          <Toggle key={part.id} checked={keep.includes(part.id)} onChange={(on) => setKeep(part.id, on)} label={part.label} hint={part.hint} />
+          <Toggle key={part.id} checked={keep.includes(part.id)} onChange={(on) => setKeep(part.id, on)} label={part.label} />
         ))}
         {keep.length > 0 && (
           <button type="button" className="ghost small align-start" onClick={() => setAppearance({ minimalKeep: [] })}>
@@ -737,7 +754,7 @@ function MinimalSection({ onClose }: { onClose: () => void }) {
           checked={appearance.minimalFullscreen}
           onChange={(on) => setAppearance({ minimalFullscreen: on })}
           label="Fill the whole screen"
-          hint="Hides the window’s title bar and your taskbar too. Leaving minimal mode puts the window back."
+          hint="Hides the title bar and taskbar."
         />
       </Group>
       {studio.project && (
@@ -904,7 +921,7 @@ function DropFontPicker({ value, letter, bold, onChange }: { value: string; lett
         </div>
         {shown.id === "own" && (
           <span className="muted small">
-            Add a font file (TTF, OTF, WOFF), or pictures of letters all at once, each named after its letter, such as B.png. They print in one color. Only use art you have the right to publish.
+            Font file, or letter pictures named B.png. Only add art you can publish.
           </span>
         )}
         {current && (

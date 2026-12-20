@@ -31,6 +31,8 @@ export function OutlineView() {
   const studio = useStudio();
   const project = studio.project;
   const [tagsOpen, setTagsOpen] = useState(false);
+  const [cards, setCards] = useState(() => localStorage.getItem("novel-surgeon.outlineCards") === "on");
+  const [cardFlow, setCardFlow] = useState<"across" | "down">(() => (localStorage.getItem("novel-surgeon.outlineCardFlow") === "down" ? "down" : "across"));
   const drag = useRef<DragItem | null>(null);
   const dropRef = useRef<DropSpot | null>(null);
   const [drop, setDrop] = useState<DropSpot | null>(null);
@@ -71,6 +73,42 @@ export function OutlineView() {
         <button type="button" onClick={() => studio.changeProject(groupByColor)}>
           Group by tags
         </button>
+        <button
+          type="button"
+          className={cards ? "on" : ""}
+          aria-pressed={cards}
+          onClick={() => {
+            const next = !cards;
+            setCards(next);
+            localStorage.setItem("novel-surgeon.outlineCards", next ? "on" : "off");
+          }}
+        >
+          Index cards
+        </button>
+        {cards && (
+          <div className="segmented" role="group" aria-label="Card rows">
+            <button
+              type="button"
+              className={cardFlow === "across" ? "on" : ""}
+              onClick={() => {
+                setCardFlow("across");
+                localStorage.setItem("novel-surgeon.outlineCardFlow", "across");
+              }}
+            >
+              Horizontal rows
+            </button>
+            <button
+              type="button"
+              className={cardFlow === "down" ? "on" : ""}
+              onClick={() => {
+                setCardFlow("down");
+                localStorage.setItem("novel-surgeon.outlineCardFlow", "down");
+              }}
+            >
+              Vertical rows
+            </button>
+          </div>
+        )}
         <span>{order.reduce((sum, id) => sum + cachedWordCount(studio.texts[id] ?? ""), 0).toLocaleString()} words</span>
       </div>
       {tagsOpen && (
@@ -164,10 +202,69 @@ export function OutlineView() {
               Remove
             </button>
           </div>
+          <div className={cards ? `outline-cards ${cardFlow}` : undefined}>
           {act.chapterIds.map((id, chapterIndex) => {
             const chapter = project.chapters.find((item) => item.id === id);
             if (!chapter) return null;
             const tag = project.colorTags.find((item) => item.id === chapter.colorTagId);
+            if (cards) {
+              return (
+                <div key={id}>
+                  {drop?.kind === "chapter" && drop.actId === act.id && drop.index === chapterIndex && (
+                    <div className="drop-line" aria-hidden="true" />
+                  )}
+                  <article
+                    className={dragging?.kind === "chapter" && dragging.id === id ? "index-card dragging" : "index-card"}
+                    style={{ borderTopColor: tag?.hex ?? "var(--line)" }}
+                    draggable
+                    onDragStart={() => {
+                      const item = { kind: "chapter" as const, id };
+                      drag.current = item;
+                      setDragging(item);
+                    }}
+                    onDragEnd={finishDrag}
+                    onDragOver={(event) => {
+                      event.preventDefault();
+                      event.stopPropagation();
+                      const item = drag.current;
+                      if (!item || item.kind !== "chapter") return;
+                      const rect = event.currentTarget.getBoundingClientRect();
+                      const after = cardFlow === "down" ? event.clientY > rect.top + rect.height / 2 : event.clientX > rect.left + rect.width / 2;
+                      showDrop({ kind: "chapter", actId: act.id, index: after ? chapterIndex + 1 : chapterIndex });
+                    }}
+                    onDrop={(event) => {
+                      event.preventDefault();
+                      event.stopPropagation();
+                      const item = drag.current;
+                      const spot = dropRef.current;
+                      if (item?.kind === "chapter" && spot?.kind === "chapter") {
+                        studio.changeProject((current) => placeChapterAt(current, item.id, spot.actId, spot.index));
+                      }
+                      finishDrag();
+                    }}
+                  >
+                    <span className="tag-splash" style={{ background: tag?.hex ?? "transparent", color: tag ? inkForPaper(tag.hex) : "var(--muted)" }}>
+                      {tag?.name ?? "No tag"}
+                    </span>
+                    <TitleInput
+                      aria-label="Chapter title"
+                      value={chapter.title}
+                      placeholder="Chapter title"
+                      onCommit={(title) =>
+                        studio.changeProject((current) => renameChapter(current, id, title), { label: "chapter rename", coalesce: `rename:${id}` })
+                      }
+                    />
+                    <textarea
+                      aria-label="Synopsis"
+                      placeholder="Synopsis"
+                      value={chapter.synopsis}
+                      onChange={(event) => studio.changeProject((current) => setSynopsis(current, id, event.target.value), { label: "synopsis", coalesce: `syn:${id}` })}
+                    />
+                    <span className="muted small">{cachedWordCount(studio.texts[id] ?? "").toLocaleString()} words</span>
+                  </article>
+                </div>
+              );
+            }
             return (
               <div key={id}>
                 {drop?.kind === "chapter" && drop.actId === act.id && drop.index === chapterIndex && (
@@ -293,6 +390,7 @@ export function OutlineView() {
               </div>
             );
           })}
+          </div>
           {drop?.kind === "chapter" && drop.actId === act.id && drop.index === act.chapterIds.length && (
             <div className="drop-line" aria-hidden="true" />
           )}

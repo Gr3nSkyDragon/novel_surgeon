@@ -79,7 +79,7 @@ export type Board = {
   templateFrom?: string;
 };
 
-export type FrontPageKind = "copyright" | "dedication";
+export type FrontPageKind = "copyright" | "dedication" | "contents";
 
 export type CopyrightPage = {
   /** Taken out of the book, wording kept in case it comes back. */
@@ -100,6 +100,9 @@ export type CopyrightPage = {
 };
 
 export type DedicationPage = { hidden?: boolean; text: string };
+
+/** A contents page built from the outline: act titles as sections, then the chapters in each. */
+export type ContentsPage = { hidden?: boolean; heading?: string };
 
 /** Pages after the last chapter (see model/backPages). */
 export type BackPageKind = "about" | "website" | "works";
@@ -173,7 +176,11 @@ export type Project = {
    */
   cut?: string[];
   /** Pages before chapter one (see model/frontPages). */
-  front?: { copyright?: CopyrightPage; dedication?: DedicationPage };
+  front?: { copyright?: CopyrightPage; dedication?: DedicationPage; contents?: ContentsPage };
+  /** Word goals and the daily tally for this book (see model/goals). */
+  goals?: { wordGoal?: number; days?: Record<string, { start: number; end: number }> };
+  /** Printed page numbering. Page 1 starts on chapter 1 unless the writer chooses the prologue. */
+  print?: { pageOne?: "chapter1" | "prologue" };
   /** Pages after the last chapter (see model/backPages). */
   back?: Partial<Record<BackPageKind, BackPage>>;
   /** Ornaments and drop caps of the writer's own that this book uses (see state/ownArt). */

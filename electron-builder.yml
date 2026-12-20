@@ -17,9 +17,14 @@ npmRebuild: false
 electronLanguages: [en-US, en]
 artifactName: Novel-Surgeon-${version}-${os}-${arch}.${ext}
 win:
-  target: nsis
+  # Setup installs the app. Portable is a standalone exe that runs as it is.
+  target:
+    - nsis
+    - portable
 nsis:
   artifactName: Novel-Surgeon-${version}-Windows-Setup.${ext}
+portable:
+  artifactName: Novel-Surgeon-${version}-Windows.${ext}
 mac:
   # The .dmg is for people; the .zip is what the app updates itself from (electron/updates.cjs).
   target: [dmg, zip]

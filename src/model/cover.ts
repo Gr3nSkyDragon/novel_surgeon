@@ -12,6 +12,14 @@ export const COVER_FILE = `${ASSETS_DIR}/cover.jpg`;
 export const COVER_SOURCE_PREFIX = `${ASSETS_DIR}/cover-original`;
 export const COVER_SETTINGS_FILE = `${ASSETS_DIR}/cover.json`;
 
+/** Saved beside the rendered cover in assets/cover.json. */
+export type CoverSettings = {
+  source: string;
+  crop: CoverCrop;
+  /** When true, the projects page leaves the title off the cover picture. */
+  hideShelfTitle?: boolean;
+};
+
 /** How the picture fills the cover. Crop keeps proportions; stretch squeezes it to fit. */
 export type CoverFit = "crop" | "stretch";
 

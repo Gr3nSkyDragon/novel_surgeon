@@ -59,27 +59,27 @@ export type CrutchCategory = "softener" | "intensifier" | "gesture" | "sudden" |
 export const CRUTCH_LABELS: Record<CrutchCategory, { label: string; tip: string }> = {
   softener: {
     label: "Softeners",
-    tip: "Words like just, really and quite soften a sentence. One now and then is voice; many in a row read as hesitation.",
+    tip: "Just, really, and quite.",
   },
   intensifier: {
     label: "Intensifiers",
-    tip: "Very, so, totally and friends often prop up a weaker word. A stronger verb or noun usually does the job alone.",
+    tip: "Very, so, and totally.",
   },
   gesture: {
     label: "Stock gestures",
-    tip: "Nods, shrugs, sighs and smiles are handy beats, but they repeat fast. Vary them or let the dialogue stand.",
+    tip: "Nods, shrugs, sighs, and smiles.",
   },
   sudden: {
     label: "Sudden words",
-    tip: "Suddenly and immediately announce speed instead of creating it. Short sentences often do it better.",
+    tip: "Suddenly and immediately.",
   },
   hedge: {
     label: "Hedges",
-    tip: "Somehow, maybe, almost, a little: hedges blur a claim. Keep the ones that are true to the character.",
+    tip: "Somehow, maybe, almost, a little.",
   },
   starter: {
     label: "Stalling verbs",
-    tip: "Began to and started to delay the action. Often the plain verb is enough: she ran, not she started to run.",
+    tip: "Began to and started to.",
   },
 };
 

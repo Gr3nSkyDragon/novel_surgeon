@@ -10,10 +10,10 @@ export const MAX_FILTER_EXAMPLES = 300;
 export type FilterKind = "sight" | "sound" | "touch" | "thought" | "seeming";
 
 export const FILTER_KINDS: Record<FilterKind, { label: string; tip: string; before: string; after: string }> = {
-  sight: { label: "Seeing", tip: "Describe what is there. The reader already looks through the character’s eyes.", before: "She saw the lamp go out across the river.", after: "Across the river, the lamp went out." },
-  sound: { label: "Hearing", tip: "Let the sound happen on the page.", before: "He heard a board creak overhead.", after: "A board creaked overhead." },
-  touch: { label: "Feeling, smelling, tasting", tip: "Give the sensation itself, or what the body does.", before: "She felt the cold come through her coat.", after: "The cold came through her coat." },
-  thought: { label: "Thinking and knowing", tip: "Close to a character, the thought can stand on its own.", before: "He wondered if she would come back.", after: "Would she come back?" },
+  sight: { label: "Seeing", tip: "Show what is there.", before: "She saw the lamp go out across the river.", after: "Across the river, the lamp went out." },
+  sound: { label: "Hearing", tip: "Let the sound happen.", before: "He heard a board creak overhead.", after: "A board creaked overhead." },
+  touch: { label: "Feeling, smelling, tasting", tip: "Give the sensation itself.", before: "She felt the cold come through her coat.", after: "The cold came through her coat." },
+  thought: { label: "Thinking and knowing", tip: "The thought can stand on its own.", before: "He wondered if she would come back.", after: "Would she come back?" },
   seeming: { label: "Seeming", tip: "Commit to it, unless the doubt is the point.", before: "The house seemed to lean toward the water.", after: "The house leaned toward the water." },
 };
 

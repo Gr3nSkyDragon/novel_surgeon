@@ -45,7 +45,7 @@ export function Updates() {
     }
     if (update?.state === "ready" && update.latest !== told.current) {
       told.current = update.latest;
-      notify(`Novel Surgeon ${update.latest} is ready. Restart whenever it suits you.`, { action: { label: "Restart…", run: openDialog } });
+      notify(`Novel Surgeon ${update.latest} is ready. Restart to update.`, { action: { label: "Restart…", run: openDialog } });
     }
   }, [update, notify]);
 
@@ -80,11 +80,11 @@ export function Updates() {
           </button>
         </div>
         {ready ? (
-          <p>All your work is saved automatically first. Then Novel Surgeon closes, updates and opens again, which takes about a minute.</p>
+          <p>Your work is saved, then the app restarts.</p>
         ) : (
-          <p>{update.message ?? "This one could not be installed automatically."} You can download it from its page and install it over this one. Your books stay where they are.</p>
+          <p>{update.message ?? "This one could not be installed automatically."} Download it and install it over this one.</p>
         )}
-        {ready && recording && <p>The MP3 being made will stop, but its finished chapters are kept, so it carries on from there next time.</p>}
+        {ready && recording && <p>The MP3 will stop. Finished chapters are kept.</p>}
         {ready && unsaved && <p className="danger-text">The book you have open is only in memory, so a restart would lose it. Use “Save to my library” first if you want to keep it.</p>}
         <div className="row">
           <button type="button" className="ghost" onClick={() => setOpen(false)}>

@@ -2,6 +2,7 @@ import type { BookChapter } from "./book";
 import type { BookPage } from "./frontPages";
 import { escapeHtml, inlinesToHtml } from "./markdown";
 import { artSvg, sceneText, type BookArt, type OrnamentUse } from "./ornaments";
+import { chapterAnchor, isPrologueTitle, type PagePlan } from "./pageNumbers";
 import { DEFAULT_PAGE, OPEN_INITIALS, OPEN_INITIAL_SHARE, fontById, initialOf, type PageStyle } from "./pageStyle";
 
 export const TRIM_SIZES = [
@@ -40,6 +41,8 @@ export type PrintOptions = {
   art?: BookArt;
   /** Turns a drawing into an address an image can show. One address serves every chapter. */
   artUrl?: (svg: string) => string;
+  /** Where page 1 starts, and whether the prologue uses roman numerals. */
+  pages?: PagePlan;
 };
 
 /** The dark brown-black that books are printed in. */
@@ -58,7 +61,21 @@ export function buildPrintHtml(title: string, chapters: BookChapter[], trim: Tri
   const [head, tail] = (["head", "tail"] as const).map((use) => (art[use] ? `<div class="${use}piece">${image(use)}</div>\n` : ""));
   const scene = `<p class="scene">${image("scene") || (options.page ? sceneText(options.page) : "* * *") || "&nbsp;"}</p>`;
   const frontHtml = front
-    .map((page) => `<section class="front-page ${page.id}">${page.paragraphs.map((text) => `<p>${lines(text)}</p>`).join("\n")}</section>\n`)
+    .map((page) =>
+      page.contents
+        ? `<section class="front-page contents"><h1>${escapeHtml(page.contents.heading)}</h1>${page.contents.acts
+            .map(
+              (act) =>
+                `${page.contents!.acts.length > 1 ? `<p class="contents-act">${escapeHtml(act.title)}</p>` : ""}${act.chapters
+                  .map((chapter) => {
+                    const href = `#${chapterAnchor(chapter.id)}`;
+                    return `<p class="contents-chapter"><a href="${href}"><span class="toc-t">${escapeHtml(chapter.title)}</span><span class="toc-pg" data-for="${chapterAnchor(chapter.id)}"></span></a></p>`;
+                  })
+                  .join("")}`,
+            )
+            .join("\n")}</section>\n`
+        : `<section class="front-page ${page.id}">${page.paragraphs.map((text) => `<p>${lines(text)}</p>`).join("\n")}</section>\n`,
+    )
     .join("");
   const articles = chapters
     .map((chapter, index) => {
@@ -73,8 +90,11 @@ export function buildPrintHtml(title: string, chapters: BookChapter[], trim: Tri
           return `<p class="chapter-open"${letter ? ` data-initial="${escapeHtml(letter)}"` : ""}>${html}</p>`;
         })
         .join("\n");
+      const prologue = isPrologueTitle(chapter.title);
+      const pageOne = options.pages?.pageOneId ? chapter.id === options.pages.pageOneId : index === 0;
+      const classes = ["chapter", front.length && index === 0 ? "opens-right" : "", prologue ? "prologue" : "", pageOne ? "page-one" : ""].filter(Boolean).join(" ");
       // After front pages, chapter one opens on a right-hand page.
-      return `<article class="chapter${front.length && index === 0 ? " opens-right" : ""}">${head}<h1${head ? ` class="under-headpiece"` : ""}>${escapeHtml(chapter.title)}</h1>\n${blocks}${tail && `\n${tail}`}</article>`;
+      return `<article class="${classes}" id="${chapterAnchor(chapter.id)}" data-chapter="${escapeHtml(chapter.id)}">${head}<h1${head ? ` class="under-headpiece"` : ""}>${escapeHtml(chapter.title)}</h1>\n${blocks}${tail && `\n${tail}`}</article>`;
     })
     .join("\n");
   const backHtml = back
@@ -167,6 +187,14 @@ ${dropCap}
 .book-print .front-page p { text-indent: 0; hyphens: manual; }
 .book-print .front-page.copyright p { font-size: 8.5pt; line-height: 1.45; text-align: left; margin: 0 0 0.8em; }
 .book-print .front-page.dedication p { font-style: italic; text-align: center; line-height: 1.6; margin: 0 0 1em; }
+.book-print .front-page.contents { padding-top: 1.1in; }
+.book-print .front-page.contents h1 { text-align: center; font-size: 16pt; font-weight: 600; margin: 0 0 1.1em; }
+.book-print .front-page.contents p { text-align: left; margin: 0 0 0.35em; }
+.book-print .front-page.contents p.contents-act { font-weight: 600; margin: 0.9em 0 0.35em; }
+.book-print .front-page.contents a { display: flex; justify-content: space-between; gap: 1em; color: inherit; text-decoration: none; }
+.book-print .front-page.contents .toc-pg { flex: none; min-width: 2.2em; text-align: right; font-variant-numeric: lining-nums tabular-nums; }
+${options.pages?.romanPrologue ? `.book-print article.chapter.prologue { page: prologue; }
+@page prologue { @top-center { content: none; } @bottom-center { content: counter(page, lower-roman); font-style: italic; font-size: 9pt; color: ${INK}; } }` : ""}
 .book-print .back-page h2 { text-align: center; font-weight: 600; font-size: 15pt; line-height: 1.3; margin: 1in 0 0.4in; color: ${INK}; }
 .book-print .back-page p { text-indent: 0; margin: 0 0 0.8em; hyphens: manual; }
 .book-print .back-page.website p, .book-print .back-page.works p { text-align: center; line-height: 1.7; }

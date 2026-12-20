@@ -98,12 +98,7 @@ export function BoardView({ kind }: { kind: Kind }) {
       <div className="board-screen">
         <div className="board-welcome">
           {kind === "mood" ? <ImageIcon size={40} /> : <BulbIcon size={40} />}
-          <h2>{kind === "mood" ? "Collect the look of your book" : "Give your ideas some room"}</h2>
-          <p className="muted">
-            {kind === "mood"
-              ? "Drop in pictures of places, faces and light. Arrange them, label them, and connect them to your ideas."
-              : "Put a character, plot thread or theme in the middle, then branch out. Drag bubbles anywhere and draw lines between them."}
-          </p>
+          <h2>{kind === "mood" ? "Mood board" : "Idea board"}</h2>
           <button type="button" className="primary" onClick={createBoard}>
             <PlusIcon size={16} /> {kind === "mood" ? "Start a mood board" : "Start an idea board"}
           </button>
@@ -138,7 +133,7 @@ function FromBrainstorm({ project, onCreated }: { project: Project; onCreated: (
   const sources = project.boards.filter((item) => item.kind === "brainstorm" && item.nodes.length > 0);
   return (
     <div className="from-brainstorm">
-      <span className="muted">or copy the layout of an idea board:</span>
+      <span className="muted">Copy an idea board:</span>
       {sources.map((source) => (
         <button
           key={source.id}
@@ -667,12 +662,10 @@ function BoardCanvas({
     : placingLine
       ? "Click another bubble to connect it · Esc to cancel"
       : selectedIds.length === 1
-        ? "Tab adds a connected bubble · Enter edits · Delete removes · click or drag a dot to connect"
+        ? "Tab adds a connected bubble · Enter edits · Delete removes"
         : lineId
           ? "Drag the line to bend it · Delete removes it"
-          : isMood
-            ? "Paste or drop pictures anywhere · double-click to add pictures · drag from a dot to connect"
-            : "Double-click anywhere to add a note · drag from a dot to make a connected bubble";
+          : "";
 
   return (
     <BoardContext.Provider value={api}>
@@ -812,9 +805,11 @@ function BoardCanvas({
               <FitIcon size={16} /> Fit
             </button>
           </Panel>
-          <Panel position="bottom-center" className="board-hint">
-            {hint}
-          </Panel>
+          {hint ? (
+            <Panel position="bottom-center" className="board-hint">
+              {hint}
+            </Panel>
+          ) : null}
         </ReactFlow>
         {empty && (
           <div className="board-empty">
@@ -822,8 +817,7 @@ function BoardCanvas({
               {isMood ? (
                 <>
                   <ImageIcon size={32} />
-                  <h3>This board is waiting for pictures</h3>
-                  <p className="muted">Paste or drop images anywhere, or choose files from your computer.</p>
+                  <h3>Add pictures</h3>
                   <div className="row">
                     <button type="button" className="primary" onClick={() => api.pickImage({})}>
                       Choose pictures
@@ -839,8 +833,7 @@ function BoardCanvas({
               ) : (
                 <>
                   <BulbIcon size={32} />
-                  <h3>Start with one big idea</h3>
-                  <p className="muted">A character, a place, a question. Then press Tab to branch out from it.</p>
+                  <h3>Add a topic</h3>
                   <div className="row">
                     <button type="button" className="primary" onClick={() => addAt("major", viewportCenter())}>
                       Add a central topic
@@ -849,7 +842,6 @@ function BoardCanvas({
                       Add a note
                     </button>
                   </div>
-                  <p className="muted small">Tip: double-click anywhere on the board to drop a note there.</p>
                 </>
               )}
             </div>

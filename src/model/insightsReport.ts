@@ -112,10 +112,10 @@ function overview(stats: BookStats, project: Project): ReportBlock[] {
         { label: "Questions", value: whole(totals.questions), note: times(totals.exclamations, "exclamation") },
       ],
     },
-    ...heading(2, "Worth a look", "The patterns that stand out most in this text."),
+    ...heading(2, "Worth a look"),
     callouts.length
       ? { type: "list", items: callouts.map((item) => [...emphasis(item.text), ` ${item.detail}`]) }
-      : { type: "text", text: "Nothing jumps out. Your word choice and rhythm look balanced." },
+      : { type: "text", text: "Nothing stands out." },
   ];
 }
 
@@ -127,14 +127,14 @@ function wordChoice(stats: BookStats): ReportBlock[] {
     withPlaces(stats, [WORD, USES, rate], stats.topWords.map((row) => ({ row, cells: [{ text: row.word, bold: true }, whole(row.count), fmt(row.per1k)] }))),
     ...heading(2, "Most used words of all", "Every word counted, including the and and."),
     withPlaces(stats, [WORD, USES, rate], stats.topWordsAll.map((row) => ({ row, cells: [{ text: row.word, bold: true }, whole(row.count), fmt(row.per1k)] }))),
-    ...heading(2, "Frequent unusual words", `Words used at least 4 times as often as in ${FICTION_NAME}. “≥” means the word is rarer than the 30,000 most common fiction words, so the true figure is higher.`),
+    ...heading(2, "Frequent unusual words", `At least 4× as often as in ${FICTION_NAME}.`),
     withPlaces(
       stats,
       [WORD, USES, { label: "Vs. fiction", number: true, width: 0.9 }],
       stats.distinctive.map((row) => ({ row, cells: [{ text: row.word, bold: true }, whole(row.count), `${row.listed ? "" : "≥ "}${whole(row.lift)}×`] })),
-      "Nothing stands out yet. This fills in as the book grows.",
+      "Nothing stands out yet.",
     ),
-    ...heading(2, "Crutch words", `Words writers lean on without noticing, against how often ${FICTION_NAME} uses each one.`),
+    ...heading(2, "Crutch words", `Compared with ${FICTION_NAME}.`),
     withPlaces(
       stats,
       [WORD, { label: "Kind", width: 1.3 }, USES, rate, { label: "Fiction", number: true, width: 0.8 }, { label: "Ratio", number: true, width: 0.7 }],
@@ -144,7 +144,7 @@ function wordChoice(stats: BookStats): ReportBlock[] {
       })),
       "No crutch words turn up more than once.",
     ),
-    ...heading(2, "Names and places", "Capitalized words that look like names, and where they appear."),
+    ...heading(2, "Names and places", "Capitalized names and places."),
     withPlaces(stats, [WORD, USES], stats.names.map((row) => ({ row, cells: [{ text: row.word, bold: true }, whole(row.count)] })), "None found yet."),
   ];
 }
@@ -153,7 +153,7 @@ function filterWords(stats: BookStats): ReportBlock[] {
   const { filters } = stats;
   const spread = novelSpread("filtersPer1k");
   const blocks: ReportBlock[] = [
-    ...heading(1, "Filter words", "Saw, heard, felt, knew and their kin put the character between the reader and the moment. Only narration is counted, so rates are per 1,000 words outside quotation marks."),
+    ...heading(1, "Filter words", "Saw, heard, felt, and knew put the character between the reader and the scene."),
     {
       type: "facts",
       items: [
@@ -165,7 +165,7 @@ function filterWords(stats: BookStats): ReportBlock[] {
   ];
   if (spread) blocks.push({ type: "text", text: spreadSentence(spread, " per 1,000 words of narration"), muted: true });
   blocks.push(
-    ...heading(2, "By word", `Each verb with all its forms, against how often ${FICTION_NAME} uses it, dialogue included.`),
+    ...heading(2, "By word", "Each verb with all its forms."),
     withPlaces(
       stats,
       [WORD, { label: "Kind", width: 1.4 }, USES, { label: "Per 1,000", number: true, width: 0.8 }, { label: "Fiction", number: true, width: 0.8 }, { label: "Ratio", number: true, width: 0.7 }],
@@ -224,17 +224,17 @@ function rhythm(stats: BookStats): ReportBlock[] {
       [{ label: "Words in the sentence" }, { label: "Sentences", number: true }, { label: "Share", number: true }],
       rhythmOf.histogram.map((bucket) => [bucket.label, whole(bucket.count), total ? `${fmt((bucket.count / total) * 100)}%` : "0%"]),
     ),
-    ...heading(2, "How sentences begin", "The most common first words. Above about 12% starts to feel repetitive."),
+    ...heading(2, "How sentences begin", "The most common first words."),
     table([{ label: "First word" }, { label: "Sentences", number: true }, { label: "Share", number: true }], stats.starters.map((row) => [{ text: row.word, bold: true }, whole(row.count), `${fmt(row.share)}%`])),
     ...heading(2, "Same opening, back to back", "Three or more sentences in a row that start with the same word."),
     examples(stats, stats.starterRuns.map((run) => ({ chapterId: run.example.chapterId, text: `${run.length}× ${run.word}: ${run.example.text}` }))),
-    ...heading(2, "Long sentences", "35 words or more. Sometimes a breathless run is exactly right."),
+    ...heading(2, "Long sentences", "35 words or more."),
     examples(stats, rhythmOf.longSentences),
     ...heading(2, "Flat stretches", "Four or more sentences in a row of nearly the same length."),
     examples(stats, rhythmOf.flatRuns),
     ...heading(2, "Speech tags"),
     table([{ label: "Tag" }, { label: "Uses", number: true }], dialogue.topTags.map((row) => [{ text: row.word, bold: true }, whole(row.count)]), "No speech tags found."),
-    ...heading(2, "Tags with adverbs", "“She said quietly.” Often the line itself can carry the tone."),
+    ...heading(2, "Tags with adverbs", "“She said quietly.”"),
     examples(stats, dialogue.adverbTags),
   ];
   return blocks;
@@ -280,7 +280,7 @@ function structure(stats: BookStats, project: Project): ReportBlock[] {
         : `Your typical chapter is ${whole(own.median)} words (average ${whole(own.mean)}). Chapters are not flagged until the book has ${MIN_CHAPTERS} chapters of 300 words or more and ${MIN_BOOK_WORDS.toLocaleString()} words in all.`,
     });
   }
-  if (genre) blocks.push({ type: "text", text: `${genreName[0].toUpperCase()}${genreName.slice(1)} novels in the Gutenberg sample: median ${whole(genre.median)} words a chapter, middle half ${whole(genre.p25)}–${whole(genre.p75)}. Mostly older fiction, so treat it as a guide.` });
+  if (genre) blocks.push({ type: "text", text: `${genreName[0].toUpperCase()}${genreName.slice(1)} novels in the Gutenberg sample: median ${whole(genre.median)} words a chapter, middle half ${whole(genre.p25)}–${whole(genre.p75)}.` });
 
   const lengths = lengthRows(stats.chapters, genre);
   blocks.push(
@@ -314,10 +314,10 @@ function structure(stats: BookStats, project: Project): ReportBlock[] {
 const GROUPS: FindingGroup[] = ["repetition", "style", "rhythm", "dialogue", "narrative"];
 
 function lineNotes({ stats, findings, findingsNote }: InsightsInput): ReportBlock[] {
-  const blocks: ReportBlock[] = [...heading(1, "Line notes", "Sentence-level suggestions from Blue Pencil, without the ones you dismissed.")];
+  const blocks: ReportBlock[] = [...heading(1, "Line notes")];
   if (findingsNote) blocks.push({ type: "text", text: findingsNote });
   if (findings.length === 0) {
-    if (!findingsNote) blocks.push({ type: "text", text: "No notes left. Nice work." });
+    if (!findingsNote) blocks.push({ type: "text", text: "No notes left." });
     return blocks;
   }
   const countIn = (list: Finding[], group: FindingGroup) => whole(list.filter((finding) => finding.group === group).length);
@@ -375,7 +375,7 @@ function history(log: WritingHistory | null, chain: number | undefined, now: Dat
   ] as const;
   const total = arrived.reduce((sum, [, count]) => sum + count, 0);
   blocks.push(
-    ...heading(2, "How the words arrived", "Strong evidence of a gradual writing process, not proof on its own."),
+    ...heading(2, "How the words arrived", "Typed, pasted, or imported."),
     table([{ label: "How", width: 2 }, { label: "Words", number: true }, { label: "Share", number: true }], arrived.map(([name, count]) => [name, whole(count), total ? `${fmt((count / total) * 100)}%` : "0%"])),
     {
       type: "text",

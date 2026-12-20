@@ -11,6 +11,7 @@ import {
   cropRect,
   settleCrop,
   type CoverCrop,
+  type CoverSettings,
 } from "../model/cover";
 import type { ProjectStore } from "../storage/store";
 import { CloseIcon, ImageIcon } from "./Icons";
@@ -19,22 +20,20 @@ type CoverStore = Pick<ProjectStore, "readBytes" | "writeBytes" | "remove">;
 
 type Picture = { url: string; bytes: Uint8Array; mime: string; width: number; height: number; fresh: boolean };
 
-type Settings = { source: string; crop: CoverCrop };
-
 const encoder = new TextEncoder();
 const decoder = new TextDecoder();
 
 /** Read a book's saved cover settings and original picture, if it has them. */
-async function loadSaved(store: CoverStore): Promise<{ picture: Picture; crop: CoverCrop } | null> {
+async function loadSaved(store: CoverStore): Promise<{ picture: Picture; crop: CoverCrop; hideShelfTitle: boolean } | null> {
   const raw = await store.readBytes(COVER_SETTINGS_FILE).catch(() => null);
   if (!raw) return null;
   try {
-    const settings = JSON.parse(decoder.decode(raw)) as Settings;
+    const settings = JSON.parse(decoder.decode(raw)) as CoverSettings;
     const bytes = await store.readBytes(settings.source);
     if (!bytes) return null;
     const mime = mimeFor(settings.source);
     const picture = await decodePicture(bytes, mime, false);
-    return { picture, crop: { ...DEFAULT_CROP, ...settings.crop } };
+    return { picture, crop: { ...DEFAULT_CROP, ...settings.crop }, hideShelfTitle: settings.hideShelfTitle === true };
   } catch {
     return null;
   }
@@ -93,12 +92,23 @@ export async function removeCover(store: CoverStore): Promise<void> {
   const raw = await store.readBytes(COVER_SETTINGS_FILE).catch(() => null);
   if (raw) {
     try {
-      await store.remove((JSON.parse(decoder.decode(raw)) as Settings).source);
+      await store.remove((JSON.parse(decoder.decode(raw)) as CoverSettings).source);
     } catch {
       // A missing original is fine.
     }
   }
   await Promise.all([store.remove(COVER_FILE), store.remove(COVER_SETTINGS_FILE)].map((step) => step.catch(() => undefined)));
+}
+
+/** Turn the overlaid shelf title on or off without reopening the cover editor. */
+export async function setCoverHideShelfTitle(store: CoverStore, hideShelfTitle: boolean): Promise<void> {
+  const raw = await store.readBytes(COVER_SETTINGS_FILE).catch(() => null);
+  if (!raw) return;
+  const settings = JSON.parse(decoder.decode(raw)) as CoverSettings;
+  await store.writeBytes(
+    COVER_SETTINGS_FILE,
+    encoder.encode(JSON.stringify({ ...settings, hideShelfTitle: hideShelfTitle || undefined } satisfies CoverSettings)),
+  );
 }
 
 /**
@@ -113,6 +123,7 @@ export function CoverEditor({ title, store, onClose, onSaved }: { title: string;
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
   const [over, setOver] = useState(false);
+  const [hideShelfTitle, setHideShelfTitle] = useState(false);
 
   useEffect(() => {
     let live = true;
@@ -121,6 +132,7 @@ export function CoverEditor({ title, store, onClose, onSaved }: { title: string;
       if (saved) {
         setPicture(saved.picture);
         setCrop(saved.crop);
+        setHideShelfTitle(saved.hideShelfTitle);
       }
       setLoading(false);
     });
@@ -173,10 +185,13 @@ export function CoverEditor({ title, store, onClose, onSaved }: { title: string;
         await store.writeBytes(source, picture.bytes);
       } else {
         const raw = await store.readBytes(COVER_SETTINGS_FILE);
-        source = raw ? (JSON.parse(decoder.decode(raw)) as Settings).source : `${COVER_SOURCE_PREFIX}.${extensionFor(picture.mime)}`;
+        source = raw ? (JSON.parse(decoder.decode(raw)) as CoverSettings).source : `${COVER_SOURCE_PREFIX}.${extensionFor(picture.mime)}`;
       }
       await store.writeBytes(COVER_FILE, cover);
-      await store.writeBytes(COVER_SETTINGS_FILE, encoder.encode(JSON.stringify({ source, crop } satisfies Settings)));
+      await store.writeBytes(
+        COVER_SETTINGS_FILE,
+        encoder.encode(JSON.stringify({ source, crop, hideShelfTitle: hideShelfTitle || undefined } satisfies CoverSettings)),
+      );
       onSaved();
       onClose();
     } catch (reason) {
@@ -214,7 +229,7 @@ export function CoverEditor({ title, store, onClose, onSaved }: { title: string;
             <ImageIcon size={34} />
             <strong>Choose a picture, or drop one here</strong>
             <span className="muted">
-              Best at Kindle’s cover size, {KINDLE.width.toLocaleString()} × {KINDLE.height.toLocaleString()} pixels. Other shapes can be cropped to fit.
+              Kindle size {KINDLE.width.toLocaleString()} × {KINDLE.height.toLocaleString()}. Other shapes can be cropped.
             </span>
             <input type="file" accept="image/*" onChange={(event) => void choose(event.target.files?.[0])} />
           </label>
@@ -226,6 +241,12 @@ export function CoverEditor({ title, store, onClose, onSaved }: { title: string;
             {problem}
           </p>
         )}
+        {picture ? (
+          <label className="cover-shelf-title muted">
+            <input type="checkbox" checked={!hideShelfTitle} onChange={(event) => setHideShelfTitle(!event.target.checked)} />
+            Show book title on the shelf
+          </label>
+        ) : null}
         <footer className="cover-foot">
           <button type="button" className="ghost" onClick={onClose}>
             Cancel

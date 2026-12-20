@@ -103,7 +103,7 @@ export function AudiobookDialog({ onClose }: { onClose: () => void }) {
                   : `${Math.floor(job.done * 100)}% · ${job.chapter}${job.left === null ? "" : ` · about ${duration(job.left)} to go`}`}
             </p>
             <p className="muted small">
-              You can close this and keep writing. Leave Novel Surgeon open until it is done. Every finished chapter is kept, so if it is interrupted, starting again picks up from there.
+              You can keep writing. Leave the app open. Finished chapters are kept.
             </p>
             <div className="row">
               <button type="button" className="ghost" onClick={stopAudiobook}>
@@ -193,7 +193,7 @@ export function AudiobookDialog({ onClose }: { onClose: () => void }) {
             <p className="muted small">
               {ids.length === 0
                 ? "Pick at least one chapter."
-                : `${seconds < 50 ? "Under a minute" : `About ${duration(seconds)}`} of listening, ${Math.max(1, Math.round((seconds * 8) / 1000))} MB.${already === ids.length ? " All of it is already read, so this only takes a moment." : already ? ` ${already} of ${ids.length} chapters are already read.` : " Making it takes a while: often a fifth to a half of the listening time, depending on this computer."}`}
+                : `${seconds < 50 ? "Under a minute" : `About ${duration(seconds)}`} of listening, ${Math.max(1, Math.round((seconds * 8) / 1000))} MB.${already === ids.length ? " Already read." : already ? ` ${already} of ${ids.length} chapters are already read.` : " Making it takes a while."}`}
               {!voiceReady() && " The voices are downloaded first, about 330 MB, once."}
             </p>
             <div className="row">

@@ -76,10 +76,7 @@ export function HistoryView() {
 
       {fresh ? (
         <Card title="History starts now" wide>
-          <p className="muted">
-            From here on, Novel Surgeon notes when you write and how much: words added and deleted each day and hour, and a fingerprint of the manuscript every few minutes.
-            It never stores your text anywhere new. Write for a while and come back.
-          </p>
+          <p className="muted">History starts after you write for a while.</p>
         </Card>
       ) : (
         <>
@@ -116,7 +113,7 @@ export function HistoryView() {
 
       <Card
         title="How the words arrived"
-        subtitle="A record of the writing process, to help show this book was written here, a few words at a time."
+        subtitle="Typed, pasted, or imported."
         wide
         action={
           <button type="button" className="ghost small" onClick={() => downloadLog(history, summary, title)}>
@@ -174,9 +171,7 @@ function Provenance({ summary, history, chain }: { summary: HistorySummary; hist
           )}
         </li>
         <li className="muted small">
-          Each fingerprint is a SHA-256 hash of the whole manuscript at that moment, linked to the one before it, so entries cannot be changed or reordered without it showing.
-          Novel Surgeon never stores your text in the log. Keep the downloaded log with your drafts: together they show when each version existed. It is strong evidence
-          of a gradual writing process, not proof on its own.
+          Each fingerprint is a SHA-256 hash of the manuscript, chained to the one before it. The log does not store the text.
         </li>
       </ul>
     </div>

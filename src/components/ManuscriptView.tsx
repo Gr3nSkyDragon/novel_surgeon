@@ -10,16 +10,20 @@ import { memo, useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { highlightNeedle } from "../analysis/normalize";
 import { GROUP_COLORS, GROUP_LABELS, explainNote, type Finding } from "../analysis/types";
-import { docToProse, lineBlocks, parseProse, proseToDoc, serializeInlines, type EditorDoc } from "../model/markdown";
+import { docToProse, lineBlocks, parseProse, proseToDoc, serializeInlines, serializeProse, type EditorDoc, type Inline, type ProseBlock } from "../model/markdown";
 import { locateQuote } from "../model/notePins";
 import { initialOf } from "../model/pageStyle";
-import { isCut, manuscriptOrder } from "../model/project";
+import { isCut, manuscriptOrder, setChapterColor } from "../model/project";
 import type { ColorTag } from "../model/types";
 import { cachedWordCount } from "../model/wordcache";
+import { currentAppearance } from "../state/appearance";
 import { listenCaret, requestCaret, type CaretRequest } from "../state/caret";
+import { requestPlaceholder, usePlaceholderTick } from "../state/placeholder";
+import { setNotesPanel } from "../state/notesPanel";
+import { addScratchNote } from "../model/scratch";
 import { lendCaret } from "../state/notePlaces";
 import { spotlightPattern, useStudio, useStudioActions, type Spotlight } from "../state/studio";
-import { ChevronDownIcon, CloseIcon, MoreIcon, PlusIcon, SearchIcon } from "./Icons";
+import { ChevronDownIcon, CloseIcon, FlagIcon, MoreIcon, PlusIcon, SearchIcon } from "./Icons";
 import { NotePins, pinnedNotes } from "./NotePins";
 import { useDismiss } from "./useDismiss";
 
@@ -139,7 +143,7 @@ export function ManuscriptView() {
         <div className="cut-banner" role="note">
           <div>
             <strong>Cut Content</strong>
-            <span className="muted">Set aside: not part of your book, its exports, word count or Insights.</span>
+            <span className="muted">Not part of the book.</span>
           </div>
           <button type="button" className="ghost small" onClick={() => studio.restoreChapter(cutId)}>
             Put back in the manuscript
@@ -161,6 +165,7 @@ export function ManuscriptView() {
               cut={!!cutId}
               title={chapter.title}
               tag={chapter.colorTagId ? tagById.get(chapter.colorTagId) : undefined}
+              tags={project.colorTags}
               prose={studio.texts[id] ?? ""}
               active={studio.activeChapterId === id}
               findings={studio.activeChapterId === id ? activeFindings : EMPTY}
@@ -200,6 +205,7 @@ const ChapterBlock = memo(function ChapterBlock({
   cut,
   title,
   tag,
+  tags,
   prose,
   active,
   findings,
@@ -211,6 +217,7 @@ const ChapterBlock = memo(function ChapterBlock({
   cut: boolean;
   title: string;
   tag?: ColorTag;
+  tags: ColorTag[];
   prose: string;
   active: boolean;
   findings: Finding[];
@@ -252,7 +259,7 @@ const ChapterBlock = memo(function ChapterBlock({
             </button>
           </h2>
         )}
-        {tag && <span className="tag-chip" style={{ background: tag.hex }}>{tag.name}</span>}
+        <ChapterTag chapterId={id} tag={tag} tags={tags} />
         <span className="chapter-meta">{words.toLocaleString()} words</span>
         <span className="popover-wrap" ref={menuRef}>
           <button
@@ -388,10 +395,22 @@ function ChapterEditor({
   const editorRef = useRef<Editor | null>(null);
   /** The writer has put the cursor in this chapter since it opened. */
   const visited = useRef(false);
+  const enterRun = useRef(0);
+  const enterKeys = useRef<(event: KeyboardEvent) => boolean>(() => false);
+  const placeholderTick = usePlaceholderTick();
+  const handledPlaceholder = useRef(placeholderTick);
   const flush = () => {
     if (pending.current === null) return;
     window.clearTimeout(pending.current);
     pending.current = null;
+    const editor = editorRef.current;
+    if (editor && !editor.isDestroyed) onChangeRef.current(docToProse(editor.getJSON() as EditorDoc));
+  };
+  const flushNow = () => {
+    if (pending.current !== null) {
+      window.clearTimeout(pending.current);
+      pending.current = null;
+    }
     const editor = editorRef.current;
     if (editor && !editor.isDestroyed) onChangeRef.current(docToProse(editor.getJSON() as EditorDoc));
   };
@@ -410,7 +429,10 @@ function ChapterEditor({
     content: proseToDoc(prose),
     // The cursor is placed on purpose (see the caret requests below), never at the end by default.
     autofocus: false,
-    editorProps: { attributes: { class: "writing-surface", spellcheck: "true", "aria-label": "Chapter text" } },
+    editorProps: {
+      attributes: { class: "writing-surface", spellcheck: "true", "aria-label": "Chapter text" },
+      handleKeyDown: (_view, event) => enterKeys.current(event),
+    },
     onFocus: () => {
       visited.current = true;
       onFocus();
@@ -422,6 +444,61 @@ function ChapterEditor({
     },
   });
   editorRef.current = editor;
+  enterKeys.current = (event) => {
+    if (!currentAppearance().enterFlow) return false;
+    if (event.key !== "Enter" || event.shiftKey || event.ctrlKey || event.metaKey || event.altKey) {
+      enterRun.current = 0;
+      return false;
+    }
+    const currentEditor = editorRef.current;
+    if (!currentEditor || currentEditor.isDestroyed) return false;
+    const { empty, $from } = currentEditor.state.selection;
+    if (!empty) {
+      enterRun.current = 0;
+      return false;
+    }
+    const emptyPara = $from.parent.type.name === "paragraph" && $from.parent.content.size === 0;
+    if (enterRun.current >= 2 && emptyPara) {
+      enterRun.current = 0;
+      flushNow();
+      const prose = docToProse(currentEditor.getJSON() as EditorDoc);
+      const place = caretPlace(currentEditor, chapterId);
+      const split = splitProseAt(prose, place.block, place.from);
+      const before = split.before.replace(/\n\n---$/, "").trim();
+      actions.splitChapter(chapterId, before, split.after);
+      return true;
+    }
+    if (enterRun.current >= 1 && emptyPara) {
+      enterRun.current = 2;
+      currentEditor.chain().focus().setHorizontalRule().run();
+      return true;
+    }
+    enterRun.current = 1;
+    return false;
+  };
+  useEffect(() => {
+    if (!editor || placeholderTick === 0 || placeholderTick === handledPlaceholder.current) return;
+    handledPlaceholder.current = placeholderTick;
+    if (!editor.isFocused && !visited.current) editor.commands.focus("end");
+    editor.chain().focus().insertContent("[DERF]").run();
+    flushNow();
+    const place = caretPlace(editor, chapterId);
+    const at = Math.max(0, place.from - 6);
+    let id = "";
+    actions.changeProject(
+      (current) => {
+        const added = addScratchNote(current, "", {
+          pin: { chapterId, block: place.block, at, length: 6, quote: "[DERF]" },
+        });
+        id = added.id;
+        return added.project;
+      },
+      { label: "placeholder" },
+    );
+    setNotesPanel({ open: true, chosen: id, focusId: id });
+    // Only the latest Ctrl+Shift+P should insert.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [placeholderTick]);
   useEffect(() => {
     // Closing or hiding the window: hand over the last words typed before the
     // book is saved. Capture runs ahead of the save itself (state/studio.tsx).
@@ -609,6 +686,46 @@ function NoteCard({
   );
 }
 
+function ChapterTag({ chapterId, tag, tags }: { chapterId: string; tag?: ColorTag; tags: ColorTag[] }) {
+  const actions = useStudioActions();
+  const [open, setOpen] = useState(false);
+  const wrap = useRef<HTMLSpanElement>(null);
+  useDismiss(open, () => setOpen(false), wrap);
+  const pick = (tagId: string | null) => {
+    actions.changeProject((project) => setChapterColor(project, chapterId, tagId), { label: "chapter tag" });
+    setOpen(false);
+  };
+  return (
+    <span className="popover-wrap" ref={wrap}>
+      <button
+        type="button"
+        className={tag ? "tag-chip" : "tag-chip none"}
+        style={tag ? { background: tag.hex } : undefined}
+        aria-haspopup="menu"
+        aria-expanded={open}
+        title="Change tag"
+        onClick={() => setOpen((value) => !value)}
+      >
+        {tag?.name ?? "No tag"}
+      </button>
+      {open && (
+        <div className="popover-menu tag-menu" role="menu">
+          <button type="button" role="menuitem" className={!tag ? "on" : ""} onClick={() => pick(null)}>
+            <span className="tag-dot" />
+            No tag
+          </button>
+          {tags.map((item) => (
+            <button key={item.id} type="button" role="menuitem" className={item.id === tag?.id ? "on" : ""} onClick={() => pick(item.id)}>
+              <span className="tag-dot" style={{ background: item.hex }} />
+              {item.name}
+            </button>
+          ))}
+        </div>
+      )}
+    </span>
+  );
+}
+
 function EditorToolbar({ editor }: { editor: Editor }) {
   const state = useEditorState({
     editor,
@@ -618,7 +735,7 @@ function EditorToolbar({ editor }: { editor: Editor }) {
     <div className="editor-toolbar" role="toolbar" aria-label="Formatting">
       <button
         type="button"
-        className={state.bold ? "on" : ""}
+        className={state.bold ? "toolbar-mark on" : "toolbar-mark"}
         aria-pressed={state.bold}
         title="Bold (Ctrl+B)"
         onMouseDown={(event) => event.preventDefault()}
@@ -628,7 +745,7 @@ function EditorToolbar({ editor }: { editor: Editor }) {
       </button>
       <button
         type="button"
-        className={state.italic ? "on" : ""}
+        className={state.italic ? "toolbar-mark on" : "toolbar-mark"}
         aria-pressed={state.italic}
         title="Italic (Ctrl+I)"
         onMouseDown={(event) => event.preventDefault()}
@@ -638,11 +755,26 @@ function EditorToolbar({ editor }: { editor: Editor }) {
       </button>
       <button
         type="button"
+        className="toolbar-icon"
+        aria-label="Insert a scene break"
         title="Insert a scene break"
         onMouseDown={(event) => event.preventDefault()}
         onClick={() => editor.chain().focus().setHorizontalRule().run()}
       >
-        ⁂ Scene break
+        ⁂
+      </button>
+      <button
+        type="button"
+        className="toolbar-icon"
+        aria-label="Insert a [DERF] placeholder"
+        title="Insert a [DERF] placeholder (Ctrl+Shift+P)"
+        onMouseDown={(event) => event.preventDefault()}
+        onClick={() => {
+          editor.commands.focus();
+          requestPlaceholder();
+        }}
+      >
+        <FlagIcon size={16} />
       </button>
     </div>
   );
@@ -650,7 +782,7 @@ function EditorToolbar({ editor }: { editor: Editor }) {
 
 const ProsePreview = memo(function ProsePreview({ prose }: { prose: string }) {
   const blocks = useMemo(() => parseProse(prose), [prose]);
-  if (blocks.length === 0) return <p className="empty-prose">Click here to start writing this chapter.</p>;
+  if (blocks.length === 0) return <p className="empty-prose">Start writing.</p>;
   return (
     <div className="prose-preview">
       {blocks.map((block, index) => {
@@ -836,6 +968,41 @@ function savedBlocks(doc: PmNode): number[] {
 }
 
 /** Where the cursor is, counted the way notes are pinned. */
+function splitProseAt(prose: string, block: number, at: number): { before: string; after: string } {
+  const blocks = parseProse(prose);
+  if (blocks.length === 0) return { before: "", after: "" };
+  const index = Math.max(0, Math.min(block, blocks.length - 1));
+  const current = blocks[index];
+  if (current.type === "scene") {
+    return { before: serializeProse(blocks.slice(0, index + 1)), after: serializeProse(blocks.slice(index + 1)) };
+  }
+  const [left, right] = splitInlines(current.inlines, at);
+  const beforeBlocks: ProseBlock[] = [...blocks.slice(0, index)];
+  if (left.length) beforeBlocks.push({ ...current, inlines: left });
+  const afterBlocks: ProseBlock[] = [];
+  if (right.length) afterBlocks.push({ ...current, inlines: right });
+  afterBlocks.push(...blocks.slice(index + 1));
+  return { before: serializeProse(beforeBlocks), after: serializeProse(afterBlocks) };
+}
+
+function splitInlines(inlines: Inline[], at: number): [Inline[], Inline[]] {
+  const left: Inline[] = [];
+  const right: Inline[] = [];
+  let seen = 0;
+  for (const inline of inlines) {
+    const next = seen + inline.text.length;
+    if (next <= at) left.push(inline);
+    else if (seen >= at) right.push(inline);
+    else {
+      const cut = at - seen;
+      if (cut > 0) left.push({ ...inline, text: inline.text.slice(0, cut) });
+      if (cut < inline.text.length) right.push({ ...inline, text: inline.text.slice(cut) });
+    }
+    seen = next;
+  }
+  return [left, right];
+}
+
 function caretPlace(editor: Editor, chapterId: string) {
   const { doc, selection } = editor.state;
   const saved = savedBlocks(doc);

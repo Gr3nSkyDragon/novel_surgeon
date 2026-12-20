@@ -84,7 +84,7 @@ export function DeletedBin({ onClose, onChanged }: { onClose: () => void; onChan
         <div className="bin-head">
           <div>
             <h2 id="bin-title">Deleted</h2>
-            <p className="muted small">Deleted books and chapters wait here until you erase them. Restored chapters go back into their book's Cut Content.</p>
+            <p className="muted small">Restore or erase deleted books and chapters.</p>
           </div>
           <button type="button" className="icon-button" aria-label="Close" onClick={onClose}>
             <CloseIcon size={18} />
@@ -94,7 +94,7 @@ export function DeletedBin({ onClose, onChanged }: { onClose: () => void; onChan
         {entries === null ? (
           <p className="muted">Loading…</p>
         ) : entries.length === 0 ? (
-          <p className="bin-empty muted">Nothing here. When you delete a book or a chapter, it waits here until you erase it.</p>
+          <p className="bin-empty muted">Nothing deleted.</p>
         ) : (
           <>
             <div className="bin-toolbar">

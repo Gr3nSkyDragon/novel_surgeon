@@ -1,7 +1,11 @@
-import { useEffect, useLayoutEffect, useRef } from "react";
-import { BACK_PAGES, bookPageLabel, isBackPage, stockHeading, updateBackPage, webLink } from "../model/backPages";
-import { FRONT_PAGES, copyrightText, updateFrontPage } from "../model/frontPages";
-import type { BackPage, BackPageKind, BookPageKind, CopyrightPage, DedicationPage, FrontPageKind } from "../model/types";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { BACK_PAGES, backPages, bookPageLabel, isBackPage, stockHeading, updateBackPage, webLink } from "../model/backPages";
+import { bookFromProject } from "../model/book";
+import { buildPrintHtml } from "../model/exportPrint";
+import { FRONT_PAGES, contentsActs, contentsHeading, copyrightText, frontPages, updateFrontPage } from "../model/frontPages";
+import { fillBookPages, pagePlan } from "../model/pageNumbers";
+import { resolvePage } from "../model/pageStyle";
+import type { BackPage, BackPageKind, BookPageKind, ContentsPage, CopyrightPage, DedicationPage, FrontPageKind } from "../model/types";
 import { useStudio } from "../state/studio";
 
 /** A front or back page, open on a sheet of its own in the writing tab. */
@@ -13,7 +17,7 @@ export function BookPageView({ kind, backTo }: { kind: BookPageKind; backTo: str
       <div className="cut-banner front-banner" role="note">
         <div>
           <strong>{info.label}</strong>
-          <span className="muted">{info.where} Included in Print, Word and EPUB; not counted as words or in Insights.</span>
+          <span className="muted">Included in exports.</span>
         </div>
         <button type="button" className="ghost small" onClick={() => studio.removeBookPage(kind)}>
           Remove from book
@@ -34,9 +38,10 @@ function FrontSheet({ kind }: { kind: FrontPageKind }) {
   const project = studio.project;
   const copyright = project?.front?.copyright;
   const dedication = project?.front?.dedication;
+  const contents = project?.front?.contents;
   if (!project) return null;
 
-  const update = (patch: Partial<CopyrightPage> & Partial<DedicationPage>, field: string) =>
+  const update = (patch: Partial<CopyrightPage> & Partial<DedicationPage> & Partial<ContentsPage>, field: string) =>
     studio.changeProject((current) => updateFrontPage(current, kind, patch), { label: `editing the ${bookPageLabel(kind)}`, coalesce: `front:${kind}:${field}` });
 
   return (
@@ -54,8 +59,99 @@ function FrontSheet({ kind }: { kind: FrontPageKind }) {
         {kind === "dedication" && dedication && (
           <PageText label="Dedication" value={dedication.text} placeholder="For…" autoFocus onChange={(text) => update({ text }, "text")} />
         )}
+        {kind === "contents" && contents && <ContentsSheet projectTitle={contentsHeading(project)} onHeading={(heading) => update({ heading }, "heading")} />}
       </article>
     </>
+  );
+}
+
+function ContentsSheet({ projectTitle, onHeading }: { projectTitle: string; onHeading: (heading: string) => void }) {
+  const studio = useStudio();
+  const project = studio.project;
+  const [pages, setPages] = useState<Record<string, string>>({});
+  const acts = project ? contentsActs(project) : [];
+  const plan = project ? pagePlan(project) : null;
+
+  useEffect(() => {
+    if (!project || !plan) return;
+    let canceled = false;
+    const host = document.createElement("div");
+    host.setAttribute("aria-hidden", "true");
+    host.style.cssText = "position:absolute;left:-12000px;top:0;width:8.5in;";
+    document.body.appendChild(host);
+    const html = buildPrintHtml(project.title, bookFromProject(project, studio.texts), "trade", {
+      front: frontPages(project),
+      back: backPages(project),
+      page: resolvePage(project.theme.page),
+      pages: plan,
+    });
+    const parsed = new DOMParser().parseFromString(html, "text/html");
+    const content = document.createElement("div");
+    const book = parsed.querySelector(".book-print");
+    if (book) content.appendChild(document.importNode(book, true));
+    const css = parsed.querySelector("style")?.textContent ?? "";
+    void import("pagedjs")
+      .then(async ({ Previewer }) => {
+        if (canceled) return;
+        const previewer = new Previewer();
+        await previewer.preview(content, [{ [`${location.origin}/novel-surgeon-print.css`]: css }], host);
+        if (canceled) return;
+        fillBookPages(host, plan);
+        const next: Record<string, string> = {};
+        for (const mark of host.querySelectorAll<HTMLElement>(".toc-pg")) {
+          const id = mark.dataset.for?.replace(/^ch-/, "");
+          if (id) next[id] = mark.textContent ?? "";
+        }
+        setPages(next);
+        for (const page of previewer.chunker?.pages ?? []) page.removeListeners();
+        previewer.polisher.destroy();
+      })
+      .catch(() => {
+        if (!canceled) setPages({});
+      });
+    return () => {
+      canceled = true;
+      host.remove();
+    };
+  }, [project, studio.texts, plan?.pageOneId, plan?.romanPrologue]);
+
+  if (!project || !plan) return null;
+
+  return (
+    <div className="contents-sheet">
+      <input className="back-heading" aria-label="Contents heading" value={project.front?.contents?.heading ?? projectTitle} placeholder="Contents" onChange={(event) => onHeading(event.target.value)} />
+      <label className="contents-page-one">
+        Page 1 starts on
+        <select
+          value={project.print?.pageOne ?? "chapter1"}
+          onChange={(event) =>
+            studio.changeProject((current) => ({ ...current, print: { pageOne: event.target.value === "prologue" ? "prologue" : "chapter1" } }), { label: "page numbering" })
+          }
+        >
+          <option value="chapter1">Chapter 1</option>
+          <option value="prologue">The prologue</option>
+        </select>
+      </label>
+      {acts.length === 0 ? (
+        <p className="muted">Add chapters to the outline and they will appear here.</p>
+      ) : (
+        acts.map((act) => (
+          <section key={act.title} className="contents-act-block">
+            {(acts.length > 1 || project.acts.length > 1) && <h3>{act.title}</h3>}
+            <ol>
+              {act.chapters.map((chapter) => (
+                <li key={chapter.id}>
+                  <button type="button" className="contents-link" onClick={() => studio.selectChapter(chapter.id, { scroll: true })}>
+                    <span>{chapter.title}</span>
+                    <span className={plan.romanPrologue && plan.prologueIds.includes(chapter.id) ? "toc-pg roman" : "toc-pg"}>{pages[chapter.id] ?? ""}</span>
+                  </button>
+                </li>
+              ))}
+            </ol>
+          </section>
+        ))
+      )}
+    </div>
   );
 }
 
@@ -128,7 +224,7 @@ function CopyrightForm({ page, update }: { page: CopyrightPage; update: (patch: 
               <input type="checkbox" checked={page.noAI} onChange={(event) => update({ noAI: event.target.checked }, "noAI")} /> “No AI training” paragraph
             </label>
           </div>
-          <p className="muted small">Fill in what you need, or type straight on the page to change the wording. This is common wording, not legal advice.</p>
+          <p className="muted small">Not legal advice.</p>
         </>
       )}
     </section>

@@ -8,8 +8,8 @@ import {
   CheckIcon,
   ChevronDownIcon,
   ChevronLeftIcon,
+  ChevronRightIcon,
   CloseIcon,
-  DownloadIcon,
   ImageIcon,
   KeyboardIcon,
   ListIcon,
@@ -18,12 +18,12 @@ import {
   PlusIcon,
   SearchIcon,
   SettingsIcon,
-  SpeakerIcon,
   ShrinkIcon,
   FitIcon,
   SidebarIcon,
   StickyNoteIcon,
   UndoIcon,
+  RedoIcon,
   UploadIcon,
 } from "./components/Icons";
 import { AudiobookDialog } from "./components/AudiobookDialog";
@@ -32,14 +32,19 @@ import { UpdateButton, Updates } from "./components/Updates";
 import { ManuscriptView } from "./components/ManuscriptView";
 import { NotesSidebar } from "./components/NotesSidebar";
 import { SettingsDialog } from "./components/SettingsDialog";
+import { GoalsDialog } from "./components/GoalsDialog";
 import { stopDictation } from "./dictation/dictation";
 import { TRIM_SIZES, type PrintLayout, type TrimSize } from "./model/exportPrint";
+import { fillBookPages, pagePlan } from "./model/pageNumbers";
+import { bookAuthor } from "./model/frontPages";
+import { KDP_PAPERS, kdpCoverHtml, type KdpPaper } from "./model/kdpCover";
 import { BACK_PAGES } from "./model/backPages";
 import { FRONT_PAGES } from "./model/frontPages";
 import type { ColorTag, Act, Chapter, BookPageKind, Project } from "./model/types";
 import { cachedWordCount } from "./model/wordcache";
 import { setAppearance, useAppearance, type MinimalPart } from "./state/appearance";
 import { notesPanel, setNotesPanel, useNotesPanel } from "./state/notesPanel";
+import { requestPlaceholder } from "./state/placeholder";
 import { readFrom, stopReading, useReading } from "./state/readAloud";
 import { stopAudiobook } from "./state/audiobook";
 import { enterMinimal, exitMinimal, toggleMinimal } from "./state/minimal";
@@ -228,6 +233,39 @@ function MinimalChrome({ keep }: { keep: MinimalPart[] }) {
   );
 }
 
+function BookTitle({ title }: { title: string }) {
+  const actions = useStudioActions();
+  const [editing, setEditing] = useState(false);
+  const [draft, setDraft] = useState(title);
+  if (!editing) {
+    return (
+      <button type="button" className="book-title-button" title="Click to rename this book" onClick={() => { setDraft(title); setEditing(true); }}>
+        {title}
+      </button>
+    );
+  }
+  return (
+    <input
+      className="book-title-input"
+      aria-label="Book title"
+      value={draft}
+      autoFocus
+      onChange={(event) => setDraft(event.target.value)}
+      onBlur={() => {
+        setEditing(false);
+        if (draft.trim() && draft.trim() !== title) void actions.renameProject(draft);
+      }}
+      onKeyDown={(event) => {
+        if (event.key === "Enter") event.currentTarget.blur();
+        if (event.key === "Escape") {
+          setDraft(title);
+          setEditing(false);
+        }
+      }}
+    />
+  );
+}
+
 /* ------------------------------------------------------------------ */
 /* Sidebar                                                             */
 /* ------------------------------------------------------------------ */
@@ -265,9 +303,9 @@ const Sidebar = memo(function Sidebar({
   onAudio: () => void;
 }) {
   const actions = useStudioActions();
+  const { cutOpen } = useAppearance();
   const [renaming, setRenaming] = useState<string | null>(null);
   const [menuFor, setMenuFor] = useState<string | null>(null);
-  const [cutOpen, setCutOpen] = useState(true);
   const [dragId, setDragId] = useState<string | null>(null);
   const [drop, setDrop] = useState<ChapterSpot | null>(null);
   const cutIds = useMemo(() => {
@@ -434,7 +472,7 @@ const Sidebar = memo(function Sidebar({
         </button>
       </div>
       <div className="book-heading">
-        <strong title={title}>{title}</strong>
+        <BookTitle title={title} />
         <span className="muted">
           {total.toLocaleString()} words · {inBook.length} chapter{inBook.length === 1 ? "" : "s"}
         </span>
@@ -448,7 +486,7 @@ const Sidebar = memo(function Sidebar({
               type="button"
               className={view === item.id ? "nav-link active" : "nav-link"}
               aria-current={view === item.id ? "page" : undefined}
-              title={`${item.hint} (Ctrl+${index + 1})`}
+              title={`${item.label} (Ctrl+${index + 1})`}
               onClick={() => actions.setView(item.id)}
             >
               <Icon />
@@ -531,8 +569,8 @@ const Sidebar = memo(function Sidebar({
             type="button"
             className="cut-head"
             aria-expanded={cutOpen}
-            onClick={() => setCutOpen((open) => !open)}
-            title="Chapters set aside: kept here, but not part of the book"
+            onClick={() => setAppearance({ cutOpen: !cutOpen })}
+            title="Chapters set aside"
           >
             <ChevronDownIcon size={14} className={cutOpen ? "" : "turned"} />
             <span>Cut Content</span>
@@ -540,7 +578,7 @@ const Sidebar = memo(function Sidebar({
           </button>
           {cutOpen && cutIds.map((id, index) => row(id, { kind: "cut", index }))}
           {(cutOpen || dragId) && (cutIds.length === 0 || dragId) && (
-            <p className="cut-empty">{dragId ? "Drop here to move it to Cut Content." : "Drag a chapter here to set it aside without deleting it."}</p>
+            <p className="cut-empty">{dragId ? "Drop here to move it to Cut Content." : "Drag a chapter here."}</p>
           )}
         </div>
       </div>
@@ -548,7 +586,7 @@ const Sidebar = memo(function Sidebar({
       <div className="sidebar-foot">
         <AudiobookButton className="foot-button" onOpen={onAudio} />
         <UpdateButton className="foot-button" />
-        <label className="foot-button" title="Bring in .docx, .md, .txt or .rtf files. Pick several at once: each becomes a chapter, or an act if it has its own chapter headings.">
+        <label className="foot-button" title="Import .docx, .md, .txt, or .rtf">
           <UploadIcon size={16} /> Import files
           <input
             type="file"
@@ -629,7 +667,7 @@ function SidebarChapter({
           event.preventDefault();
           onMenu(true);
         }}
-        title={cut ? "Cut Content: not part of the book. Click to open, drag to move" : "Click to open · double-click to rename · drag to move"}
+        title={cut ? "Cut Content" : undefined}
       >
         <span className="tag-dot" style={{ background: tag?.hex ?? "transparent" }} title={tag?.name ?? "No tag"} />
         <span className="chapter-name">{title || "Untitled chapter"}</span>
@@ -707,8 +745,8 @@ function SidebarChapter({
 }
 
 const PAGE_LISTS = {
-  front: { title: "Front Pages", hint: "Pages that go before chapter one when you export or print", rows: FRONT_PAGES, flag: "frontOpen" },
-  back: { title: "Back Pages", hint: "Pages that go after the last chapter when you export or print", rows: BACK_PAGES, flag: "backOpen" },
+  front: { title: "Front Pages", rows: FRONT_PAGES, flag: "frontOpen" },
+  back: { title: "Back Pages", rows: BACK_PAGES, flag: "backOpen" },
 } as const;
 
 /** The pages around the chapters: front pages above them, back pages below. Ones not in the book yet show as "Add ..." rows. */
@@ -723,7 +761,6 @@ function PagesList({ kind, pages, open }: { kind: "front" | "back"; pages: Parti
         className="cut-head"
         aria-expanded={unfolded}
         onClick={() => setAppearance({ [list.flag]: !unfolded })}
-        title={list.hint}
       >
         <ChevronDownIcon size={14} className={unfolded ? "" : "turned"} />
         <span>{list.title}</span>
@@ -753,39 +790,31 @@ function shortCount(value: number): string {
 /* Top bar                                                             */
 /* ------------------------------------------------------------------ */
 
-const EXPORT_HINTS: Record<View, string> = {
-  manuscript: "Export the book",
-  outline: "Export the outline",
-  brainstorm: "Export this idea board",
-  mood: "Export this mood board",
-  analysis: "Export a full Insights report",
-};
-
-/** What the Export button offers: always the page the writer is looking at. */
+/** What Tools > Export offers: always the page the writer is looking at. */
 function exportsFor(view: View, actions: StudioActions, onAudio: () => void): { name: string; hint: string; run: () => Promise<void> }[] {
   switch (view) {
     case "manuscript":
       return [
-        { name: "Word document", hint: "Set like the finished book, with its ornaments and drop caps", run: actions.exportDocx },
-        { name: "Word manuscript", hint: "Plain text, no decoration, for editors and agents", run: actions.exportManuscript },
-        { name: "EPUB e-book", hint: "Ready for Kindle Direct Publishing", run: actions.exportEpub },
-        { name: "Print-ready PDF", hint: "Pick a trim size and preview pages", run: () => actions.openPrint("trade") },
-        { name: "MP3 audiobook", hint: "The whole book or some chapters, read aloud", run: async () => onAudio() },
+        { name: "Word document", hint: "Finished book layout", run: actions.exportDocx },
+        { name: "Word manuscript", hint: "Plain text for editors", run: actions.exportManuscript },
+        { name: "EPUB e-book", hint: "For Kindle Direct Publishing", run: actions.exportEpub },
+        { name: "Regular PDF", hint: "Letter pages", run: () => actions.openPrint("letter", "page", "regular") },
+        { name: "Paperback for KDP", hint: "Trim size, preview, and cover template", run: () => actions.openPrint("trade", "book", "kdp") },
+        { name: "MP3 audiobook", hint: "Whole book or selected chapters", run: async () => onAudio() },
       ];
     case "outline":
     case "analysis": {
       const kind = view === "outline" ? "outline" : "insights";
-      const what = view === "outline" ? "Acts, chapters, synopses and beats" : "Every figure, chart and line note for the whole book";
       return [
-        { name: "Word document", hint: what, run: () => actions.exportReport(kind, "docx") },
-        { name: "PDF", hint: `${what}, with a preview`, run: () => actions.exportReport(kind, "pdf") },
+        { name: "Word document", hint: "", run: () => actions.exportReport(kind, "docx") },
+        { name: "PDF", hint: "With a preview", run: () => actions.exportReport(kind, "pdf") },
       ];
     }
     case "brainstorm":
     case "mood":
       return [
-        { name: "PNG image", hint: "The whole board, sharp enough to print", run: () => actions.exportBoard("png") },
-        { name: "PDF", hint: "The whole board on one page its own size", run: () => actions.exportBoard("pdf") },
+        { name: "PNG image", hint: "Whole board", run: () => actions.exportBoard("png") },
+        { name: "PDF", hint: "Whole board", run: () => actions.exportBoard("pdf") },
       ];
   }
 }
@@ -794,79 +823,51 @@ function TopBar({ onAudio }: { onAudio: () => void }) {
   const reading = useReading();
   const { open: notesOpen } = useNotesPanel();
   const studio = useStudio();
+  const [toolsOpen, setToolsOpen] = useState(false);
   const [exportOpen, setExportOpen] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
+  const [goalsOpen, setGoalsOpen] = useState(false);
+  const closeTools = () => {
+    setToolsOpen(false);
+    setExportOpen(false);
+  };
   const current = VIEWS.find((item) => item.id === studio.view);
   const exports = exportsFor(studio.view, studio, onAudio);
   return (
     <header className="topbar">
       <div className="view-title">
         <h1>{current?.label}</h1>
-        <span className="muted">{current?.hint}</span>
       </div>
       <div className="top-actions">
         <SaveIndicator />
-        <button
-          type="button"
-          className="ghost"
-          disabled={!studio.canUndo}
-          onClick={studio.undo}
-          title={studio.undoLabel ? `Undo ${studio.undoLabel} (Ctrl+Z)` : "Nothing to undo"}
-        >
-          <UndoIcon size={16} /> <span className="top-label">Undo</span>
-        </button>
-        {studio.inMemory && (
-          <button type="button" className="primary" onClick={() => void studio.saveToFolder()}>
-            Save to my library
-          </button>
-        )}
-        <div className="popover-wrap">
-          <button type="button" className="ghost" aria-expanded={exportOpen} title={EXPORT_HINTS[studio.view]} onClick={() => setExportOpen((open) => !open)}>
-            <DownloadIcon size={16} /> Export
-          </button>
-          {exportOpen && (
-            <Popover onClose={() => setExportOpen(false)}>
-              <div className="popover-menu wide" role="menu">
-                {exports.map((item) => (
-                  <button key={item.name} type="button" role="menuitem" onClick={() => { setExportOpen(false); void item.run(); }}>
-                    <strong>{item.name}</strong>
-                    <span className="muted">{item.hint}</span>
-                  </button>
-                ))}
-              </div>
-            </Popover>
-          )}
-        </div>
-        {studio.view === "manuscript" && (
-          <button
-            type="button"
-            className={reading.open ? "ghost notes-toggle on" : "ghost notes-toggle"}
-            aria-pressed={reading.open}
-            title={reading.open ? "Stop reading aloud" : "Read the book aloud from here (Ctrl+Shift+Space)"}
-            // Holding on to the page's cursor, which is where reading starts.
-            onMouseDown={(event) => event.preventDefault()}
-            onClick={() => (reading.open ? stopReading() : toggleReading(reading, studio.activeChapterId))}
-          >
-            <SpeakerIcon size={17} /> <span className="top-label">Read aloud</span>
-          </button>
-        )}
-        <button
-          type="button"
-          className={notesOpen ? "ghost notes-toggle on" : "ghost notes-toggle"}
-          aria-pressed={notesOpen}
-          title={notesOpen ? "Hide your notes" : "Show your notes (Ctrl+Shift+L adds one)"}
-          onClick={() => setNotesPanel({ open: !notesOpen })}
-        >
-          <StickyNoteIcon size={17} /> <span className="top-label">Notes</span>
-        </button>
         <button type="button" className="icon-button" aria-label="Find in book" title="Find in book (Ctrl+F)" onClick={() => studio.openFind()}>
           <SearchIcon />
         </button>
         <button
           type="button"
           className="icon-button"
+          disabled={!studio.canUndo}
+          onClick={studio.undo}
+          aria-label="Undo"
+          title={studio.undoLabel ? `Undo ${studio.undoLabel} (Ctrl+Z)` : "Nothing to undo"}
+        >
+          <UndoIcon size={16} />
+        </button>
+        <button
+          type="button"
+          className="icon-button"
+          disabled={!studio.canRedo}
+          onClick={studio.redo}
+          aria-label="Redo"
+          title={studio.redoLabel ? `Redo ${studio.redoLabel} (Ctrl+Y)` : "Nothing to redo"}
+        >
+          <RedoIcon size={16} />
+        </button>
+        <button
+          type="button"
+          className="icon-button"
           aria-label="Minimal mode"
-          title="Minimal mode: only the page (Ctrl+Shift+M)"
+          title="Minimal mode (Ctrl+Shift+M)"
           onClick={() => {
             studio.setView("manuscript");
             enterMinimal();
@@ -874,12 +875,107 @@ function TopBar({ onAudio }: { onAudio: () => void }) {
         >
           <FitIcon />
         </button>
+        {studio.inMemory && (
+          <button type="button" className="primary" onClick={() => void studio.saveToFolder()}>
+            Save to my library
+          </button>
+        )}
+        <button
+          type="button"
+          className={notesOpen ? "ghost notes-toggle on" : "ghost notes-toggle"}
+          aria-pressed={notesOpen}
+            title={notesOpen ? "Hide notes" : "Notes (Ctrl+Shift+L)"}
+          onClick={() => setNotesPanel({ open: !notesOpen })}
+        >
+          <StickyNoteIcon size={17} /> <span className="top-label">Notes</span>
+        </button>
+        {goalsOpen && <GoalsDialog onClose={() => setGoalsOpen(false)} />}
+        <div className="popover-wrap">
+          <button
+            type="button"
+            className={reading.open || toolsOpen ? "ghost notes-toggle on" : "ghost"}
+            aria-expanded={toolsOpen}
+            aria-haspopup="menu"
+            title="Tools"
+            onClick={() => {
+              setToolsOpen((open) => !open);
+              setExportOpen(false);
+            }}
+          >
+            Tools <ChevronDownIcon size={14} />
+          </button>
+          {toolsOpen && (
+            <Popover onClose={closeTools}>
+              <div className="popover-menu" role="menu">
+                {studio.view === "manuscript" && (
+                  <button
+                    type="button"
+                    role="menuitem"
+                    onMouseEnter={() => setExportOpen(false)}
+                    onMouseDown={(event) => event.preventDefault()}
+                    onClick={() => {
+                      closeTools();
+                      if (reading.open) stopReading();
+                      else toggleReading(reading, studio.activeChapterId);
+                    }}
+                  >
+                    {reading.open ? "Stop reading" : "Read aloud"}
+                  </button>
+                )}
+                <button
+                  type="button"
+                  role="menuitem"
+                  onMouseEnter={() => setExportOpen(false)}
+                  onClick={() => {
+                    closeTools();
+                    setGoalsOpen(true);
+                  }}
+                >
+                  Goals
+                </button>
+                <div
+                  className="tools-export"
+                  onMouseEnter={() => setExportOpen(true)}
+                  onMouseLeave={() => setExportOpen(false)}
+                >
+                  <button
+                    type="button"
+                    role="menuitem"
+                    aria-haspopup="menu"
+                    aria-expanded={exportOpen}
+                    onClick={() => setExportOpen(true)}
+                  >
+                    Export <ChevronRightIcon size={14} />
+                  </button>
+                  {exportOpen && (
+                    <div className="popover-menu wide export-flyout" role="menu">
+                      {exports.map((item) => (
+                        <button
+                          key={item.name}
+                          type="button"
+                          role="menuitem"
+                          onClick={() => {
+                            closeTools();
+                            void item.run();
+                          }}
+                        >
+                          <strong>{item.name}</strong>
+                          {item.hint ? <span className="muted">{item.hint}</span> : null}
+                        </button>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              </div>
+            </Popover>
+          )}
+        </div>
         <div className="popover-wrap">
           <button
             type="button"
             className="icon-button"
             aria-label="Settings"
-            title="Settings: theme, page and drop caps"
+            title="Settings"
             aria-haspopup="dialog"
             onClick={() => setSettingsOpen((open) => !open)}
           >
@@ -902,7 +998,7 @@ function SaveIndicator() {
         ? "Retrying save…"
         : "Saved";
   return (
-    <span className={`save-state ${studio.saveState}`} role="status" aria-live="polite" title="Novel Surgeon saves as you type (Ctrl+S saves now)">
+    <span className={`save-state ${studio.saveState}`} role="status" aria-live="polite" title="Saves as you type">
       {studio.saveState === "saved" && <CheckIcon size={14} />}
       {label}
     </span>
@@ -991,6 +1087,14 @@ function useShortcuts(openHelp: () => void) {
         toggleMinimal();
         return;
       }
+      if (mod && event.shiftKey && !event.altKey && event.key.toLowerCase() === "p") {
+        event.preventDefault();
+        if (event.repeat || !document.querySelector(".app")) return;
+        actions.setView("manuscript");
+        setNotesPanel({ open: true });
+        requestPlaceholder();
+        return;
+      }
       if (mod && event.shiftKey && !event.altKey && ["d", "l"].includes(event.key.toLowerCase())) {
         event.preventDefault();
         if (event.repeat || !document.querySelector(".app")) return;
@@ -1022,6 +1126,11 @@ function useShortcuts(openHelp: () => void) {
       if (mod && !event.shiftKey && event.key.toLowerCase() === "z" && !isTyping(event.target)) {
         event.preventDefault();
         actions.undo();
+        return;
+      }
+      if (mod && !event.altKey && (event.key.toLowerCase() === "y" || (event.shiftKey && event.key.toLowerCase() === "z")) && !isTyping(event.target)) {
+        event.preventDefault();
+        actions.redo();
         return;
       }
       if (event.key === "?" && !isTyping(event.target)) {
@@ -1060,20 +1169,22 @@ function ShortcutsDialog({ onClose }: { onClose: () => void }) {
     return () => window.removeEventListener("keydown", onKey);
   }, [onClose]);
   const rows: [string, string][] = [
-    ["Ctrl + 1 … 5", "Switch between Write, Outline, Idea board, Mood board and Insights"],
-    ["Ctrl + F", "Find in the whole book; Enter and Shift + Enter step through the matches, Esc closes"],
-    ["Ctrl + Shift + L", "New note, pinned to your cursor"],
-    ["Ctrl + Shift + D", "Dictate a note; press it again to stop"],
-    ["Ctrl + Shift + Space", "Read the book aloud from your cursor; press it again to pause"],
-    ["Ctrl + Shift + M", "Minimal mode: only the page. Esc leaves it"],
-    ["Ctrl + S", "Save right now (Novel Surgeon also saves as you type)"],
+    ["Ctrl + 1 … 5", "Switch views"],
+    ["Ctrl + F", "Find in book"],
+    ["Ctrl + Shift + P", "Insert a [DERF] placeholder"],
+    ["Ctrl + Shift + L", "New note"],
+    ["Ctrl + Shift + D", "Dictate a note"],
+    ["Ctrl + Shift + Space", "Read aloud"],
+    ["Ctrl + Shift + M", "Minimal mode"],
+    ["Ctrl + S", "Save now"],
     ["Ctrl + \\", "Hide or show the sidebar"],
-    ["Ctrl + Z", "Undo the last change to the outline, boards or chapters"],
-    ["Ctrl + B / Ctrl + I", "Bold and italic while writing"],
-    ["Double-click", "On a board: add a note. On a bubble: edit it. On a chapter name: rename it"],
-    ["Tab", "On a board: add a bubble connected to the selected one"],
-    ["Enter / F2", "On a board: edit the selected bubble"],
-    ["Delete", "On a board: remove the selected bubble or line (Undo brings it back)"],
+    ["Ctrl + Z", "Undo"],
+    ["Ctrl + Y", "Redo"],
+    ["Ctrl + B / Ctrl + I", "Bold and italic"],
+    ["Double-click", "Add a board note, edit a bubble, rename a chapter"],
+    ["Tab", "Add a connected bubble"],
+    ["Enter / F2", "Edit the selected bubble"],
+    ["Delete", "Remove the selected bubble or line"],
     ["?", "Show this list"],
   ];
   return (
@@ -1106,7 +1217,7 @@ function ImportDialog() {
     <div className="modal-back" role="dialog" aria-modal="true" aria-labelledby="import-title">
       <div className="modal">
         <h2 id="import-title">Where do your chapters start?</h2>
-        <p className="muted">{prompt.name} could be split a few ways. Pick the headings that begin each chapter.</p>
+        <p className="muted">Pick the headings that start each chapter.</p>
         <div className="choices">
           {prompt.preview.choices.map((choice) => (
             <button key={choice.level} type="button" onClick={() => studio.confirmImport(choice.level)}>
@@ -1128,8 +1239,10 @@ type PreviewZoom = "fit" | "spread" | 0.5 | 0.75 | 1;
 function PrintDialog({ job, onClose }: { job: PrintJob; onClose: () => void }) {
   const { html } = job;
   const studio = useStudio();
-  const [trim, setTrim] = useState<TrimSize>("trade");
-  const [layout, setLayout] = useState<PrintLayout>("book");
+  const [trim, setTrim] = useState<TrimSize>(job.kind === "book" && job.mode === "regular" ? "letter" : "trade");
+  const [layout, setLayout] = useState<PrintLayout>(job.kind === "book" && job.mode === "regular" ? "page" : "book");
+  const [paper, setPaper] = useState<KdpPaper>("cream");
+  const [cover, setCover] = useState(false);
   const [zoom, setZoom] = useState<PreviewZoom>("fit");
   const [margins, setMargins] = useState(false);
   const [busy, setBusy] = useState(true);
@@ -1174,6 +1287,7 @@ function PrintDialog({ job, onClose }: { job: PrintJob; onClose: () => void }) {
         if (canceled) return;
         setPages(flow.total ?? target.querySelectorAll(".pagedjs_page").length);
         setPageWidth((target.querySelector(".pagedjs_page") as HTMLElement | null)?.offsetWidth ?? 0);
+        if (studio.project) fillBookPages(target, pagePlan(studio.project));
       })
       .catch(() => {
         if (canceled) return;
@@ -1198,7 +1312,8 @@ function PrintDialog({ job, onClose }: { job: PrintJob; onClose: () => void }) {
     return () => observer.disconnect();
   }, []);
 
-  const rebuild = (nextTrim: TrimSize, nextLayout: PrintLayout) => studio.openPrint(nextTrim, nextLayout);
+  const mode = job.kind === "book" ? job.mode : "kdp";
+  const rebuild = (nextTrim: TrimSize, nextLayout: PrintLayout) => studio.openPrint(nextTrim, nextLayout, mode);
   const scale =
     zoom === "fit" ? (pageWidth ? Math.min(1, (hostWidth - 48) / pageWidth) : 1) : zoom === "spread" ? (pageWidth ? Math.min(1, (hostWidth - 72) / (pageWidth * 2)) : 0.5) : zoom;
   const trimLabel = (job.kind === "book" ? TRIM_SIZES.find((item) => item.id === trim) : PAPERS.find((item) => item.id === job.paper))?.label ?? "";
@@ -1207,7 +1322,7 @@ function PrintDialog({ job, onClose }: { job: PrintJob; onClose: () => void }) {
     <div className="modal-back print-back" role="dialog" aria-modal="true" aria-labelledby="print-title" onKeyDown={(event) => event.key === "Escape" && onClose()}>
       <div className="print-panel">
         <div className="toolbar">
-          <h2 id="print-title">{job.kind === "book" ? "Print-ready PDF" : job.kind === "outline" ? "Outline" : "Insights report"}</h2>
+          <h2 id="print-title">{job.kind === "book" ? (mode === "regular" ? "Regular PDF" : "Paperback for KDP") : job.kind === "outline" ? "Outline" : "Insights report"}</h2>
           {job.kind !== "book" ? (
             <label className="field-inline">
               Paper
@@ -1219,6 +1334,8 @@ function PrintDialog({ job, onClose }: { job: PrintJob; onClose: () => void }) {
                 ))}
               </select>
             </label>
+          ) : mode === "regular" ? (
+            <span className="muted small">Letter pages, matching your page settings</span>
           ) : (
           <>
           <label className="field-inline">
@@ -1238,7 +1355,20 @@ function PrintDialog({ job, onClose }: { job: PrintJob; onClose: () => void }) {
               ))}
             </select>
           </label>
-          <label className="field-inline" title="Book style indents, justifies and hyphenates, like a printed novel. Your font, indent size and drop cap always carry over.">
+          <label className="field-inline">
+            Paper
+            <select value={paper} onChange={(event) => setPaper(event.target.value as KdpPaper)}>
+              {KDP_PAPERS.map((item) => (
+                <option key={item.id} value={item.id}>
+                  {item.label}
+                </option>
+              ))}
+            </select>
+          </label>
+          <button type="button" className={cover ? "ghost on" : "ghost"} disabled={busy || pages < 1} onClick={() => setCover((open) => !open)}>
+            {cover ? "Back to the book" : "KDP cover template"}
+          </button>
+          <label className="field-inline" title="Book style indents, justifies, and hyphenates.">
             Layout
             <select
               value={layout}
@@ -1264,7 +1394,13 @@ function PrintDialog({ job, onClose }: { job: PrintJob; onClose: () => void }) {
         </div>
         <div className="toolbar print-subbar">
           <span className="muted small" aria-live="polite">
-            {busy ? "Laying out pages…" : failed ? "Couldn't lay out pages, so this is a plain preview." : `${trimLabel} · ${pages} ${pages === 1 ? "page" : "pages"}`}
+            {cover
+              ? `KDP wrap for ${pages} ${pages === 1 ? "page" : "pages"}`
+              : busy
+                ? "Laying out pages…"
+                : failed
+                  ? "Couldn't lay out pages, so this is a plain preview."
+                  : `${trimLabel} · ${pages} ${pages === 1 ? "page" : "pages"}`}
           </span>
           <span className="spacer" />
           <label className="toggle-line small-toggle">
@@ -1288,12 +1424,26 @@ function PrintDialog({ job, onClose }: { job: PrintJob; onClose: () => void }) {
             ))}
           </div>
         </div>
+        {cover && mode === "kdp" && (
+          <iframe
+            className="cover-template"
+            title="KDP cover template"
+            srcDoc={kdpCoverHtml({
+              trim,
+              paper,
+              pages,
+              title: studio.project?.title ?? "",
+              author: studio.project ? bookAuthor(studio.project) : "",
+            })}
+          />
+        )}
         <div
           ref={hostRef}
           className={`paged-preview${margins ? " show-margins" : ""}${zoom === "spread" ? " spreads" : ""}`}
           style={{ "--preview-zoom": scale } as CSSProperties}
           tabIndex={0}
           aria-label="Page preview"
+          hidden={cover}
         />
       </div>
     </div>

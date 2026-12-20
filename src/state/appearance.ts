@@ -37,22 +37,28 @@ export const DESK_THEMES: DeskTheme[] = [
 
 export const ACCENT_PRESETS: { name: string; hex: string }[] = [
   { name: "Amber", hex: "#c4842d" },
-  { name: "Blue", hex: "#3d7ea6" },
-  { name: "Green", hex: "#4f8f6a" },
+  { name: "Gold", hex: "#a68532" },
+  { name: "Copper", hex: "#b56a3c" },
   { name: "Rose", hex: "#b85c6e" },
+  { name: "Violet", hex: "#8d74a8" },
+  { name: "Indigo", hex: "#6d7eb0" },
+  { name: "Blue", hex: "#3d7ea6" },
+  { name: "Teal", hex: "#458a84" },
+  { name: "Green", hex: "#4f8f6a" },
+  { name: "Slate", hex: "#73808c" },
 ];
 
 /** Things minimal mode can be told to keep on screen. Minimal mode hides all of them by default. */
 export type MinimalPart = "sidebar" | "topbar" | "titles" | "counts" | "save" | "toolbar" | "notes";
 
-export const MINIMAL_PARTS: { id: MinimalPart; label: string; hint: string }[] = [
-  { id: "titles", label: "Chapter titles", hint: "The number and name above each chapter." },
-  { id: "counts", label: "Word counts", hint: "This chapter and the whole book, in a corner." },
-  { id: "save", label: "Save status", hint: "A small “Saved” note in a corner." },
-  { id: "toolbar", label: "Formatting buttons", hint: "Bold, italic and scene break. The keyboard shortcuts work either way." },
-  { id: "notes", label: "Line note highlights", hint: "Colored marks from Insights." },
-  { id: "sidebar", label: "Sidebar", hint: "Your chapter list." },
-  { id: "topbar", label: "Top bar", hint: "Undo, export, find and settings." },
+export const MINIMAL_PARTS: { id: MinimalPart; label: string }[] = [
+  { id: "titles", label: "Chapter titles" },
+  { id: "counts", label: "Word counts" },
+  { id: "save", label: "Save status" },
+  { id: "toolbar", label: "Formatting buttons" },
+  { id: "notes", label: "Line note highlights" },
+  { id: "sidebar", label: "Sidebar" },
+  { id: "topbar", label: "Top bar" },
 ];
 
 export type Appearance = {
@@ -63,6 +69,10 @@ export type Appearance = {
   frontOpen: boolean;
   /** The Back Pages section is unfolded. */
   backOpen: boolean;
+  /** The Cut Content section is unfolded. */
+  cutOpen: boolean;
+  /** Set once the collapsed-by-default sidebar sections have been applied. */
+  sidebarFold: boolean;
   /** Minimal mode is on right now. Not remembered between launches. */
   minimal: boolean;
   /** What minimal mode keeps; empty is the barest. */
@@ -71,12 +81,16 @@ export type Appearance = {
   minimalFullscreen: boolean;
   /** Set once the old per-book Dark/Light and accent choice has been carried over. */
   migrated: boolean;
+  /** Enter once for a paragraph, twice for a scene break, three times for a new chapter. */
+  enterFlow: boolean;
+  /** Show word count, chapters and last edited on the projects page. */
+  bookInfo: boolean;
 };
 
 const KEY = "novel-surgeon.appearance";
 /** Where choices were kept before the app was renamed. */
 const OLD_KEY = "bookplate.appearance";
-const DEFAULTS: Appearance = { desk: "ember", accent: "#c4842d", sidebar: "open", frontOpen: true, backOpen: true, minimal: false, minimalKeep: [], minimalFullscreen: true, migrated: false };
+const DEFAULTS: Appearance = { desk: "ember", accent: "#c4842d", sidebar: "open", frontOpen: false, backOpen: false, cutOpen: false, sidebarFold: true, minimal: false, minimalKeep: [], minimalFullscreen: true, migrated: false, enterFlow: false, bookInfo: true };
 
 function load(): Appearance {
   try {
@@ -87,12 +101,16 @@ function load(): Appearance {
       desk: DESK_THEMES.some((theme) => theme.id === parsed.desk) ? parsed.desk! : DEFAULTS.desk,
       accent: typeof parsed.accent === "string" && /^#[0-9a-f]{6}$/i.test(parsed.accent) ? parsed.accent : DEFAULTS.accent,
       sidebar: parsed.sidebar === "collapsed" ? "collapsed" : "open",
-      frontOpen: parsed.frontOpen !== false,
-      backOpen: parsed.backOpen !== false,
+      frontOpen: parsed.sidebarFold === true && parsed.frontOpen === true,
+      backOpen: parsed.sidebarFold === true && parsed.backOpen === true,
+      cutOpen: parsed.sidebarFold === true && parsed.cutOpen === true,
+      sidebarFold: true,
       minimal: false,
       minimalKeep: Array.isArray(parsed.minimalKeep) ? MINIMAL_PARTS.map((part) => part.id).filter((id) => parsed.minimalKeep!.includes(id)) : [],
       minimalFullscreen: parsed.minimalFullscreen !== false,
       migrated: parsed.migrated === true,
+      enterFlow: parsed.enterFlow === true,
+      bookInfo: parsed.bookInfo !== false,
     };
   } catch {
     return DEFAULTS;

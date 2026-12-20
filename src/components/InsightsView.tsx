@@ -126,7 +126,7 @@ export function InsightsView() {
         ) : stats.totals.words === 0 ? (
           <div className="empty-state">
             <h2>Nothing to measure yet</h2>
-            <p className="muted">Write a few paragraphs and come back. Insights update by themselves as you go.</p>
+            <p className="muted">Write a few paragraphs first.</p>
           </div>
         ) : (
           <div className="insights-body">
@@ -213,9 +213,9 @@ function Overview({ stats, project, onTab }: { stats: BookStats; project: Projec
         )}
       </div>
 
-      <Card title="Worth a look" subtitle="The patterns that stand out most in this text. Click Show to see every instance highlighted on the page." wide>
+      <Card title="Worth a look" wide>
         {callouts.length === 0 ? (
-          <p className="muted">{hidden.length ? "Nothing else jumps out." : "Nothing jumps out. Your word choice and rhythm look balanced."}</p>
+          <p className="muted">Nothing stands out.</p>
         ) : (
           <ul className="callouts">
             {callouts.map((callout) => (
@@ -262,7 +262,7 @@ function Overview({ stats, project, onTab }: { stats: BookStats; project: Projec
             unit="times"
           />
         </Card>
-        <Card title="Words by tag" subtitle="How your tagged chapters share the book.">
+        <Card title="Words by tag">
           <TagBreakdown stats={stats} project={project} compact />
         </Card>
       </div>
@@ -274,7 +274,7 @@ function Overview({ stats, project, onTab }: { stats: BookStats; project: Projec
 /** Where every comparison on these pages comes from. */
 function AboutNumbers() {
   return (
-    <Card title="About these numbers" subtitle="What is counted in your book, and what it is compared with." wide>
+    <Card title="About these numbers" wide>
       <dl className="sources">
         {ABOUT_NUMBERS.map(({ term, text }) => (
           <Fragment key={term}>
@@ -321,7 +321,7 @@ function WordChoice({ stats, titles }: { stats: BookStats; titles: string[] }) {
         </Card>
         <Card
           title="Frequent unusual words"
-          subtitle={`Words you use at least 4× as often as ${FICTION_NAME} does (Google Books Ngram). Often motifs and setting; sometimes habits. “≥” means the word is rarer than the 30,000 most common fiction words, so the true figure is higher.`}
+          subtitle={`At least 4× as often as in ${FICTION_NAME}.`}
         >
           <WordTable
             rows={stats.distinctive}
@@ -336,7 +336,7 @@ function WordChoice({ stats, titles }: { stats: BookStats; titles: string[] }) {
       </div>
       <Card
         title="Crutch words"
-        subtitle={`Words writers lean on without noticing, compared with how often ${FICTION_NAME} uses each one (Google Books Ngram). The dashed tick is that rate; amber marks 1.5× or more.`}
+        subtitle={`Compared with ${FICTION_NAME}.`}
         wide
       >
         {stats.crutch.length === 0 ? (
@@ -376,7 +376,7 @@ function WordChoice({ stats, titles }: { stats: BookStats; titles: string[] }) {
         )}
       </Card>
       {stats.names.length > 0 && (
-        <Card title="Names and places" subtitle="Capitalized words that look like names, and where they appear. Handy for tracking who is on stage." wide>
+        <Card title="Names and places" subtitle="Capitalized names and places." wide>
           <WordTable rows={stats.names} titles={titles} />
         </Card>
       )}
@@ -395,7 +395,7 @@ function WordTable({
   extra?: (row: WordRow) => string;
   extraLabel?: string;
 }) {
-  if (rows.length === 0) return <p className="muted">Nothing stands out yet. This fills in as the book grows.</p>;
+  if (rows.length === 0) return <p className="muted">Nothing stands out yet.</p>;
   return (
     <table className="data-table">
       <thead>
@@ -447,7 +447,7 @@ function Filters({ stats, titles }: { stats: BookStats; titles: string[] }) {
     <>
       <Card
         title="What filter words are"
-        subtitle="“She saw the lamp go out” shows a woman looking at a lamp. “The lamp went out” shows the lamp. Saw, heard, felt, knew and their kin put the character between the reader and the moment. Keep one when the noticing itself is the point."
+        subtitle="Saw, heard, felt, and knew put the character between the reader and the scene."
         wide
         action={filters.count > 0 ? <ShowButton terms={filters.words.flatMap((row) => row.phrases)} label="filter words" /> : undefined}
       >
@@ -457,7 +457,7 @@ function Filters({ stats, titles }: { stats: BookStats; titles: string[] }) {
           <Tile label="Used most" value={filters.words[0] ? `“${filters.words[0].word}”` : "None"} note={filters.words[0] ? filters.words[0].count === 1 ? "once" : `${filters.words[0].count.toLocaleString()} times` : undefined} />
           {titles.length > 1 && busiest && busiest.filtersPer1k > 0 && <Tile label="Most in" value={busiest.title} note={`${fmt(busiest.filtersPer1k)} per 1,000 words of narration`} />}
         </div>
-        {spread && <p className="muted small">{spreadSentence(spread, " per 1,000 words of narration")} Those are mostly older books, so treat it as a guide.</p>}
+        {spread && <p className="muted small">{spreadSentence(spread, " per 1,000 words of narration")}</p>}
       </Card>
       {filters.count > 0 && (
         <>
@@ -479,7 +479,7 @@ function Filters({ stats, titles }: { stats: BookStats; titles: string[] }) {
           )}
           <Card
             title="By word"
-            subtitle={`Each verb with all its forms, so “saw” includes sees and could see. The dashed tick is how often ${FICTION_NAME} uses the word (Google Books Ngram, dialogue included); amber marks words used 3 times or more, at 1.5× that rate or higher.`}
+            subtitle="Each verb with all its forms."
             wide
           >
             <table className="data-table">
@@ -514,7 +514,7 @@ function Filters({ stats, titles }: { stats: BookStats; titles: string[] }) {
               </tbody>
             </table>
           </Card>
-          <Card title="Every one, in its sentence" subtitle="Click a sentence to go to it." wide>
+          <Card title="Every one, in its sentence" wide>
             <ul className="examples">
               {examples.slice(0, shown).map((hit, index) => (
                 <li key={index}>
@@ -554,7 +554,7 @@ function Style({ stats, titles, onTab }: { stats: BookStats; titles: string[]; o
     <>
       <Card
         title="Habits by kind"
-        subtitle={`Your rate per 1,000 words for each kind of habit word. The dashed tick is the combined rate of the same words in ${FICTION_NAME}, from Google Books Ngram; amber marks 1.5× or more.`}
+        subtitle={`Per 1,000 words, compared with ${FICTION_NAME}.`}
         wide
       >
         <div className="habit-list">
@@ -577,10 +577,11 @@ function Style({ stats, titles, onTab }: { stats: BookStats; titles: string[]; o
           ))}
         </div>
         <p className="muted small">
-          Looking for saw, felt, heard and knew?{" "}
+          Saw, felt, heard, and knew are on{" "}
           <button type="button" className="link-button" onClick={() => onTab("filters")}>
-            Filter words have a page of their own
+            Filter words
           </button>
+          .
         </p>
       </Card>
       <div className="grid-2">
@@ -622,7 +623,7 @@ function Style({ stats, titles, onTab }: { stats: BookStats; titles: string[]; o
               <summary>
                 Names close together <span className="muted small">{stats.echoes.names.count.toLocaleString()} times</span>
               </summary>
-              <p className="muted small">Scenes have to repeat names, so one is only counted when it comes back within {NAME_ECHO_WINDOW} words, about a sentence. A “he,” “she” or “they” may do.</p>
+              <p className="muted small">Counted when a name returns within {NAME_ECHO_WINDOW} words.</p>
               <EchoTable rows={stats.echoes.names.top} />
             </details>
           )}
@@ -682,7 +683,7 @@ function Rhythm({ stats }: { stats: BookStats }) {
             labelEvery={1}
           />
         </Card>
-        <Card title="How sentences begin" subtitle="The most common first words. Above about 12% starts to feel repetitive.">
+        <Card title="How sentences begin" subtitle="The most common first words.">
           <BarList
             rows={stats.starters.slice(0, 8).map((row) => ({ key: row.word, label: row.word, value: row.share, note: `${row.count} sentences` }))}
             format={(value) => `${fmt(value, 1)}%`}
@@ -699,19 +700,19 @@ function Rhythm({ stats }: { stats: BookStats }) {
             />
           )}
         </Card>
-        <Card title="Long sentences" subtitle="35 words or more. Sometimes a breathless run is exactly right.">
+        <Card title="Long sentences" subtitle="35 words or more.">
           <ExampleList examples={rhythm.longSentences} />
         </Card>
       </div>
       <div className="grid-2">
-        <Card title="Speech tags" subtitle={`${fmt(stats.dialogue.plainShare, 0)}% are plain said or asked, which readers barely notice. Fancy tags draw attention to themselves.`}>
+        <Card title="Speech tags" subtitle={`${fmt(stats.dialogue.plainShare, 0)}% are plain said or asked.`}>
           {stats.dialogue.topTags.length === 0 ? (
             <p className="muted">No speech tags found.</p>
           ) : (
             <BarList rows={stats.dialogue.topTags.map((row) => ({ key: row.word, label: row.word, value: row.count }))} unit="times" />
           )}
         </Card>
-        <Card title="Tags with adverbs" subtitle="“She said quietly.” Often the line itself can carry the tone.">
+        <Card title="Tags with adverbs" subtitle="“She said quietly.”">
           <ExampleList examples={stats.dialogue.adverbTags} />
         </Card>
       </div>
@@ -736,7 +737,7 @@ function TagBreakdown({ stats, project, compact }: { stats: BookStats; project: 
   if (tagged === 0) {
     return (
       <p className="muted">
-        No chapters are tagged yet. Give chapters a color tag in the Outline (for a point of view, a timeline or a subplot) and this shows how the words divide between them.
+        Tag chapters in the Outline to see this.
       </p>
     );
   }
@@ -850,7 +851,7 @@ function ChapterLengths({ stats, project, tagHex }: { stats: BookStats; project:
   return (
     <Card
       title="Chapter lengths"
-      subtitle="Each column is a chapter, colored by tag; click one to open it. Shaded bands show what is typical for this book and, if you pick one, for a genre."
+      subtitle="Words per chapter."
       wide
       action={
         <label className="field-inline small">
@@ -897,7 +898,7 @@ function ChapterLengths({ stats, project, tagHex }: { stats: BookStats; project:
         {genre && (
           <p>
             <span className="legend-swatch genre" aria-hidden="true" /> <strong>{genreLabel} novels</strong> in the Gutenberg sample: median {fmt(genre.median, 0)} words, middle half {fmt(genre.p25, 0)}–{fmt(genre.p75, 0)} (
-            {genre.n.toLocaleString()} chapters from {genreSummary(genreId)?.booksWithChapters} books). Mostly older fiction, so treat it as a guide.
+            {genre.n.toLocaleString()} chapters from {genreSummary(genreId)?.booksWithChapters} books).
           </p>
         )}
       </div>
@@ -943,7 +944,7 @@ function Structure({ stats, project, book }: { stats: BookStats; project: Projec
   const tagHex = (id: string | null) => project.colorTags.find((tag) => tag.id === id)?.hex ?? NO_TAG_COLOR;
   return (
     <>
-      <Card title="Words by tag" subtitle="Bar chart for exact comparison, pie for the overall split. Colors are your chapter tags." wide>
+      <Card title="Words by tag" wide>
         <TagBreakdown stats={stats} project={project} />
       </Card>
       {book && stats.chapters.length > 1 && (
@@ -976,7 +977,7 @@ function PacingTable({ stats, columns, title }: { stats: BookStats; columns: Sum
     </th>
   );
   return (
-    <Card title={title} subtitle="Click a heading to sort, or a chapter to open it." wide>
+    <Card title={title} wide>
       <div className="table-scroll">
         <table className="data-table pacing">
           <thead>
@@ -1040,11 +1041,7 @@ function LineNotes({ scope }: { scope: string }) {
 
   return (
     <div className="insights-body">
-      <Card
-        title="Line notes from Blue Pencil"
-        subtitle="Sentence-level suggestions. Click one to jump to the exact spot; dismiss the ones you have dealt with or disagree with."
-        wide
-      >
+      <Card title="Line notes from Blue Pencil" wide>
         <div className="chip-row" role="group" aria-label="Note kinds">
           {GROUPS.map((group) => (
             <button
@@ -1070,7 +1067,7 @@ function LineNotes({ scope }: { scope: string }) {
         {studio.analyzing && findings.length === 0 ? (
           <p className="muted">Reading the book…</p>
         ) : visible.length === 0 ? (
-          <p className="muted">{findings.length === 0 ? "No notes left. Nice work." : "No notes for the kinds that are switched on."}</p>
+          <p className="muted">{findings.length === 0 ? "No notes left." : "No notes for the kinds that are switched on."}</p>
         ) : (
           <ul className="finding-list">
             {visible.slice(0, 400).map((finding) => (

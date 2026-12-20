@@ -15,10 +15,10 @@ import { pinnedNotes } from "./NotePins";
 const NONE: ScratchNote[] = [];
 /** What the notes of each page are for, apart from the manuscript's. */
 const PAGE_NOTES: Record<NotePage, { title: string; empty: string }> = {
-  outline: { title: "Outline notes", empty: "Notes about the shape of the story: turns to add, threads to tie up, chapters to move. They stay with the Outline." },
-  brainstorm: { title: "Idea board notes", empty: "Loose thoughts that don’t have a bubble yet. They stay with the Idea board." },
-  mood: { title: "Mood board notes", empty: "Pictures to find, places to look up, words for a feeling. They stay with the Mood board." },
-  analysis: { title: "Insights notes", empty: "What you want to fix or try after reading the numbers. They stay with Insights." },
+  outline: { title: "Outline notes", empty: "No outline notes yet." },
+  brainstorm: { title: "Idea board notes", empty: "No idea board notes yet." },
+  mood: { title: "Mood board notes", empty: "No mood board notes yet." },
+  analysis: { title: "Insights notes", empty: "No Insights notes yet." },
 };
 /** Shortcuts already acted on. Outside the component, so reopening the sidebar does not repeat them. */
 const carriedOut = { dictate: 0, add: 0 };
@@ -164,10 +164,10 @@ export function NotesSidebar() {
         <h2>{page ? PAGE_NOTES[page].title : "Notes"}</h2>
         {onPage && (
           <div className="segmented" role="group" aria-label="Which notes">
-            <button type="button" className={follow ? "on" : ""} aria-pressed={follow} onClick={() => setNotesPanel({ mode: "follow" })} title="Notes for the text on screen, as you scroll">
+            <button type="button" className={follow ? "on" : ""} aria-pressed={follow} onClick={() => setNotesPanel({ mode: "follow" })} title="Notes for the text on screen">
               On this page
             </button>
-            <button type="button" className={follow ? "" : "on"} aria-pressed={!follow} onClick={() => setNotesPanel({ mode: "all" })} title="Every note, chapter by chapter">
+            <button type="button" className={follow ? "" : "on"} aria-pressed={!follow} onClick={() => setNotesPanel({ mode: "all" })} title="Every note">
               All {notes.length > 0 && <span className="count">{notes.length}</span>}
             </button>
           </div>
@@ -184,7 +184,7 @@ export function NotesSidebar() {
           className="primary"
           onMouseDown={(event) => event.preventDefault()}
           onClick={newNote}
-          title={onPage ? "Pinned to your cursor, or to the text on screen (Ctrl+Shift+L)" : "Ctrl+Shift+L"}
+          title="Ctrl+Shift+L"
         >
           <PlusIcon size={16} /> New note
         </button>
@@ -216,10 +216,10 @@ export function NotesSidebar() {
           )
         ) : dictation.phase === "listening" ? (
           <span className="muted">
-            {dictation.waiting > 0 ? "Writing it down… keep talking." : "Listening. Words appear when you pause."} Say “new paragraph”, “open quote” or “close quote”.
+            {dictation.waiting > 0 ? "Writing it down…" : "Listening. Pause to insert."} Say “new paragraph” or “open quote”.
           </span>
         ) : dictationReady() ? null : (
-          <span className="muted">Dictation understands English and works on this computer, so your voice never leaves it. The first time, it downloads an 80 MB speech model.</span>
+          <span className="muted">English, on this computer. First use downloads an 80 MB model.</span>
         )}
       </div>
 
@@ -331,8 +331,8 @@ function FollowingNotes({
       {visible.length === 0 && (
         <p className="muted notes-empty">
           {pinned.length === 0
-            ? "A new note is pinned to your cursor. It shows here, beside the text, whenever that part of the book is on screen."
-            : "No notes for this part of the book. Scroll to one, or look under All."}
+            ? "New notes pin to your cursor."
+            : "No notes for this part of the book."}
         </p>
       )}
       {visible.map((id) => {
@@ -368,7 +368,7 @@ function AllNotes({
 }) {
   return (
     <div className="notes-all">
-      {notes.length === 0 && <p className="muted notes-empty">{empty ?? "A place for ideas, reminders and things to fix later. Notes made while you write are pinned to that spot in the book."}</p>}
+      {notes.length === 0 && <p className="muted notes-empty">{empty ?? "No notes yet."}</p>}
       {groupNotes(notes, order).map((group) => (
         <section key={group.chapterId ?? "loose"}>
           <h3 hidden={!!empty}>

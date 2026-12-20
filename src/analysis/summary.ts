@@ -2,6 +2,7 @@ import type { ColorTag, Project } from "../model/types";
 import { MODERN, NOVELS, novelSpread, spreadSentence } from "./baselines";
 import { MIN_BOOK_WORDS, MIN_CHAPTERS, STARTED_WORDS } from "./chapterLength";
 import type { BookStats, ChapterSummary } from "./stats";
+import { ECHO_WINDOW } from "./types";
 
 /** What the Insights page and the Insights report both say about a book, so they never disagree. */
 
@@ -45,7 +46,7 @@ export function buildCallouts(stats: BookStats, hidden: Set<string>): Callout[] 
     list.push({
       key: "filters",
       text: `Filter words, led by **“${leading.word}”**, turn up ${fmt(stats.filters.per1k)} times per 1,000 words of narration, more than in three in four sampled novels.`,
-      detail: `${spreadSentence(filterSpread, " per 1,000")} They put the character between the reader and the moment.`,
+      detail: spreadSentence(filterSpread, " per 1,000"),
       terms: stats.filters.words.flatMap((row) => row.phrases),
       label: "filter words",
       tab: "filters",
@@ -56,7 +57,7 @@ export function buildCallouts(stats: BookStats, hidden: Set<string>): Callout[] 
     list.push({
       key: `unusual-${unusual.word}`,
       text: `You lean on **“${unusual.word}”**: ${unusual.count} uses, ${unusual.listed ? "about" : "at least"} ${fmt(unusual.lift, 0)}× its rate in published fiction.`,
-      detail: `${fmt((unusual.count / Math.max(1, stats.totals.words)) * 1e6, 0)} per million words here, against ${unusual.listed ? "" : "under "}${fmt(unusual.fictionPerMillion, 1)} in ${FICTION_NAME}. Fine if it is a motif or a setting word; worth a check if it is a habit.`,
+      detail: `${fmt((unusual.count / Math.max(1, stats.totals.words)) * 1e6, 0)} per million words here, against ${unusual.listed ? "" : "under "}${fmt(unusual.fictionPerMillion, 1)} in ${FICTION_NAME}.`,
       terms: [unusual.word],
       tab: "words",
     });
@@ -66,7 +67,7 @@ export function buildCallouts(stats: BookStats, hidden: Set<string>): Callout[] 
     list.push({
       key: `starter-${starter.word.toLowerCase()}`,
       text: `${fmt(starter.share, 0)}% of sentences open with **“${starter.word}”**.`,
-      detail: "Varying how sentences begin keeps paragraphs from sounding like a list.",
+      detail: `${starter.count} sentences.`,
       tab: "rhythm",
     });
   }
@@ -75,7 +76,7 @@ export function buildCallouts(stats: BookStats, hidden: Set<string>): Callout[] 
     list.push({
       key: "passive",
       text: `Possible passive voice about ${fmt(stats.passive.per1k)} times per 1,000 words, more than three in four sampled novels.`,
-      detail: `${spreadSentence(passiveSpread, " per 1,000")} Passive is sometimes right; when the doer matters, active usually reads stronger.`,
+      detail: spreadSentence(passiveSpread, " per 1,000"),
       tab: "style",
     });
   }
@@ -84,7 +85,7 @@ export function buildCallouts(stats: BookStats, hidden: Set<string>): Callout[] 
     list.push({
       key: "adverbs",
       text: `Adverbs ending in -ly appear ${fmt(stats.adverbs.per1k)} times per 1,000 words, more than three in four sampled novels.`,
-      detail: `${spreadSentence(adverbSpread, " per 1,000")} A sharper verb often replaces verb + adverb.`,
+      detail: spreadSentence(adverbSpread, " per 1,000"),
       terms: stats.adverbs.top.slice(0, 8).map((row) => row.word),
       label: "-ly adverbs",
       tab: "style",
@@ -95,7 +96,7 @@ export function buildCallouts(stats: BookStats, hidden: Set<string>): Callout[] 
     list.push({
       key: `echo-${echo.word}`,
       text: `**“${echo.word}”** repeats within a few lines of itself ${echo.count} times.`,
-      detail: "Close repeats (echoes) are the ones readers notice.",
+      detail: `Within about ${ECHO_WINDOW} words.`,
       terms: [echo.word],
       tab: "style",
     });
@@ -105,7 +106,7 @@ export function buildCallouts(stats: BookStats, hidden: Set<string>): Callout[] 
     list.push({
       key: "variety",
       text: `Sentence lengths are more even than in nine in ten sampled novels (variety ${fmt(stats.rhythm.variety, 2)}).`,
-      detail: `${spreadSentence(varietySpread, "", 2)} Variety is how much sentence lengths differ from their average; mixing short and long gives prose its music.`,
+      detail: spreadSentence(varietySpread, "", 2),
       tab: "rhythm",
     });
   }
@@ -114,7 +115,7 @@ export function buildCallouts(stats: BookStats, hidden: Set<string>): Callout[] 
     list.push({
       key: `phrase-${phrase.phrase}`,
       text: `The phrase **“${phrase.phrase}”** appears ${phrase.count} times.`,
-      detail: "Repeated phrases can be a deliberate refrain or an accidental tic.",
+      detail: `${phrase.count} uses.`,
       terms: [phrase.phrase],
       tab: "style",
     });

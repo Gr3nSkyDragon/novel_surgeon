@@ -10,6 +10,7 @@ type ProjectListing = {
   words?: number;
   chapters?: number;
   cover?: number;
+  hideShelfTitle?: boolean;
 };
 
 const MIME: Record<string, string> = {
@@ -71,6 +72,15 @@ async function handleLibrary(req: LibraryRequest): Promise<LibraryReply> {
     return json(200, created);
   }
 
+  if (url.pathname === "/api/library/shelves") {
+    if (req.method === "GET") return json(200, readShelfState(root));
+    if (req.method === "PUT") {
+      const body = await readJson(req);
+      return json(200, writeShelfState(root, body));
+    }
+    return json(405, { error: "That projects request is not allowed." });
+  }
+
   if (url.pathname === "/api/library/bin") {
     if (req.method === "GET") {
       return json(200, { entries: listBin(root) });
@@ -89,6 +99,18 @@ async function handleLibrary(req: LibraryRequest): Promise<LibraryReply> {
 
   // Deleting a book moves its folder into the bin; only emptying the bin removes it for good.
   const doomed = /^\/api\/library\/([^/]+)$/.exec(url.pathname);
+  if (req.method === "PUT" && doomed) {
+    const id = decodeURIComponent(doomed[1]);
+    const folder = projectFolder(root, id);
+    const projectFile = path.join(folder, "project.json");
+    const body = (await readJson(req)) as { title?: string };
+    const title = body.title?.trim();
+    if (!title) return json(400, { error: "A book needs a title." });
+    const project = JSON.parse(fs.readFileSync(projectFile, "utf8")) as { title?: string };
+    project.title = title;
+    fs.writeFileSync(projectFile, `${JSON.stringify(project, null, 2)}\n`);
+    return json(200, { ok: true, title });
+  }
   if (req.method === "DELETE" && doomed) {
     const id = decodeURIComponent(doomed[1]);
     const folder = projectFolder(root, id);
@@ -242,7 +264,7 @@ function listProjects(root: string): ProjectListing[] {
     .sort((left, right) => left.title.localeCompare(right.title));
 }
 
-function projectSummary(folder: string, projectFile: string): { updatedAt: number; words: number; chapters: number; cover?: number } {
+function projectSummary(folder: string, projectFile: string): { updatedAt: number; words: number; chapters: number; cover?: number; hideShelfTitle?: boolean } {
   let updatedAt = fs.statSync(projectFile).mtimeMs;
   let words = 0;
   let chapters = 0;
@@ -261,7 +283,18 @@ function projectSummary(folder: string, projectFile: string): { updatedAt: numbe
   }
   const coverFile = path.join(folder, "assets", "cover.jpg");
   const cover = fs.existsSync(coverFile) ? Math.round(fs.statSync(coverFile).mtimeMs) : undefined;
-  return { updatedAt: Math.round(updatedAt), words, chapters, cover };
+  const hideShelfTitle = cover ? readHideShelfTitle(path.join(folder, "assets", "cover.json")) : undefined;
+  return { updatedAt: Math.round(updatedAt), words, chapters, cover, hideShelfTitle };
+}
+
+function readHideShelfTitle(file: string): boolean | undefined {
+  if (!fs.existsSync(file)) return undefined;
+  try {
+    const raw = JSON.parse(fs.readFileSync(file, "utf8")) as { hideShelfTitle?: unknown };
+    return raw.hideShelfTitle === true ? true : undefined;
+  } catch {
+    return undefined;
+  }
 }
 
 function createProjectFolder(root: string, title: string): ProjectListing {
@@ -388,6 +421,61 @@ function slugFolder(title: string): string {
     .replace(/\s+/g, " ")
     .slice(0, 80);
   return cleaned || "Untitled";
+}
+
+type Shelf = { id: string; name: string; bookIds: string[] };
+
+function shelvesFile(root: string): string {
+  return path.join(root, "shelves.json");
+}
+
+function readShelfState(root: string): { shelves: Shelf[]; order: string[] } {
+  const file = shelvesFile(root);
+  if (!fs.existsSync(file)) return { shelves: [], order: [] };
+  try {
+    const raw = JSON.parse(fs.readFileSync(file, "utf8"));
+    return { shelves: parseShelves(raw), order: parseOrder(raw) };
+  } catch {
+    return { shelves: [], order: [] };
+  }
+}
+
+function writeShelfState(root: string, value: unknown): { shelves: Shelf[]; order: string[] } {
+  const current = readShelfState(root);
+  const shelves = parseShelves(value);
+  const order = value && typeof value === "object" && "order" in value ? parseOrder(value) : current.order;
+  const next = { shelves, order };
+  fs.writeFileSync(shelvesFile(root), `${JSON.stringify(next, null, 2)}\n`);
+  return next;
+}
+
+function parseOrder(value: unknown): string[] {
+  if (!value || typeof value !== "object") return [];
+  const list = Array.isArray(value) ? value : (value as { order?: unknown }).order;
+  if (!Array.isArray(list)) return [];
+  return list.filter((id): id is string => typeof id === "string" && !!id);
+}
+
+function parseShelves(value: unknown): Shelf[] {
+  if (!value || typeof value !== "object") return [];
+  const list = Array.isArray(value) ? value : (value as { shelves?: unknown }).shelves;
+  if (!Array.isArray(list)) return [];
+  const shelves: Shelf[] = [];
+  const seen = new Set<string>();
+  for (const item of list) {
+    if (!item || typeof item !== "object") continue;
+    const raw = item as { id?: unknown; name?: unknown; bookIds?: unknown };
+    const id = typeof raw.id === "string" && raw.id.trim() ? raw.id.trim() : "";
+    if (!id || seen.has(id)) continue;
+    seen.add(id);
+    const bookIds = Array.isArray(raw.bookIds) ? raw.bookIds.filter((book): book is string => typeof book === "string" && !!book) : [];
+    shelves.push({
+      id,
+      name: typeof raw.name === "string" && raw.name.trim() ? raw.name.trim() : "Shelf",
+      bookIds: [...new Set(bookIds)],
+    });
+  }
+  return shelves;
 }
 
 async function readJson(req: LibraryRequest): Promise<unknown> {

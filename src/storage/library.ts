@@ -10,6 +10,8 @@ export type LibraryProject = {
   chapters?: number;
   /** When the book has a cover picture: its save time, so the shelf reloads it after a change. */
   cover?: number;
+  /** When the book has a cover picture: leave the title off the shelf card. */
+  hideShelfTitle?: boolean;
 };
 
 /** The shelf picture for a book with a cover. */
@@ -24,6 +26,39 @@ export type LibraryListing = {
 
 export async function listLibrary(): Promise<LibraryListing> {
   return request<LibraryListing>("/api/library");
+}
+
+export type LibraryShelf = { id: string; name: string; bookIds: string[] };
+export type LibraryShelfState = { shelves: LibraryShelf[]; order: string[] };
+
+export async function listShelves(): Promise<LibraryShelf[]> {
+  return (await listShelfState()).shelves;
+}
+
+export async function listShelfState(): Promise<LibraryShelfState> {
+  const state = await request<LibraryShelfState>("/api/library/shelves");
+  return { shelves: state.shelves ?? [], order: state.order ?? [] };
+}
+
+export async function saveShelves(shelves: LibraryShelf[]): Promise<LibraryShelf[]> {
+  return (await saveShelfState({ shelves })).shelves;
+}
+
+export async function saveShelfState(state: { shelves: LibraryShelf[]; order?: string[] }): Promise<LibraryShelfState> {
+  const saved = await request<LibraryShelfState>("/api/library/shelves", {
+    method: "PUT",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(state),
+  });
+  return { shelves: saved.shelves ?? [], order: saved.order ?? [] };
+}
+
+export async function renameLibraryProject(id: string, title: string): Promise<void> {
+  await request(`/api/library/${encodeURIComponent(id)}`, {
+    method: "PUT",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ title }),
+  });
 }
 
 export async function createLibraryProject(title: string): Promise<LibraryProject> {
