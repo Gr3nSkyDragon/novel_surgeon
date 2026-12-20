@@ -44,7 +44,7 @@ describe("drop cap letters", () => {
 });
 
 describe("find patterns", () => {
-  const base = { origin: "find" as const, label: "", terms: [], caseSensitive: false, wholeWord: false, startChapterId: null, serial: 1 };
+  const base = { origin: "find" as const, label: "", terms: [], caseSensitive: false, wholeWord: false, replace: false, startChapterId: null, serial: 1 };
 
   it("matches literally, ignoring case by default", () => {
     const pattern = spotlightPattern({ ...base, query: "a.b" })!;

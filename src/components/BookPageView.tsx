@@ -243,5 +243,5 @@ function PageText({ label, value, placeholder, autoFocus, onChange }: { label: s
   useEffect(() => {
     if (autoFocus) box.current?.focus();
   }, [autoFocus]);
-  return <textarea ref={box} className="front-text" aria-label={label} value={value} placeholder={placeholder} rows={1} spellCheck onChange={(event) => onChange(event.target.value)} />;
+  return <textarea ref={box} className="front-text" aria-label={label} value={value} placeholder={placeholder} rows={1} onChange={(event) => onChange(event.target.value)} />;
 }

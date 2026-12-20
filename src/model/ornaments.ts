@@ -22,6 +22,12 @@ export type OrnamentStyle = {
   /** "none" or an ornament's id. */
   headpiece: string;
   headSize: OrnamentSize;
+  /** How chapter titles are lined up, with or without a headpiece. */
+  headAlign: "left" | "center" | "right";
+  /** Where the title goes: above the headpiece, on top of it, or below it. */
+  headPlace: "above" | "on" | "below";
+  /** What is behind a title on a headpiece. "none" leaves the art as it is, for pieces drawn with a space for words. */
+  headBack: "none" | "blur" | "solid";
   tailpiece: string;
   tailSize: OrnamentSize;
   /** One of the typed marks (SCENE_TEXT) or an ornament's id. */
@@ -34,6 +40,9 @@ export type OrnamentStyle = {
 export const DEFAULT_ORNAMENTS: OrnamentStyle = {
   headpiece: "none",
   headSize: "medium",
+  headAlign: "center",
+  headPlace: "below",
+  headBack: "blur",
   tailpiece: "none",
   tailSize: "medium",
   sceneBreak: "stars",
@@ -113,7 +122,7 @@ export function ornamentVars(style: OrnamentStyle): { vars: Record<string, strin
   const vars: Record<string, string> = {
     "--orn-color": style.ornColor === "accent" ? "var(--accent)" : style.ornColor === "custom" ? style.ornHex : "var(--ink)",
   };
-  const data: Record<string, string> = {};
+  const data: Record<string, string> = { headAlign: style.headAlign, headPlace: style.headPlace, headBack: style.headBack };
   for (const use of ["head", "tail", "scene"] as const) {
     const piece = chosenOrnament(style, use);
     data[`${use}piece`] = piece ? "on" : "off";
@@ -128,7 +137,7 @@ export function ornamentVars(style: OrnamentStyle): { vars: Record<string, strin
 }
 
 /** One ornament ready to go into a finished book. */
-export type Art = { use: OrnamentUse; w: number; h: number; path: string; color: string; /** A picture to show instead of the path, as a data address. */ picture?: string; /** Width in em. */ em: number };
+export type Art = { use: OrnamentUse; w: number; h: number; path: string; color: string; /** A picture to show instead of the path, as a data address. */ picture?: string; /** Width in em. */ em: number; /** Ready-made SVG to draw instead of the path or picture. */ marks?: string };
 export type BookArt = Partial<Record<OrnamentUse, Art>>;
 
 /** Fetch the drawings a book uses, in their printed color. */
@@ -159,10 +168,15 @@ async function readPiece(id: string): Promise<string> {
   return response.text();
 }
 
+/** What is inside an ornament's SVG. */
+export function artMarks(art: Art): string {
+  if (art.marks) return art.marks;
+  if (art.picture) return `<image href="${art.picture}" width="${art.w}" height="${art.h}" preserveAspectRatio="none"/>`;
+  return `<path fill="${art.color}" d="${art.path}"/>`;
+}
+
 export function artSvg(art: Art, width = art.w): string {
-  const open = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${art.w} ${art.h}" width="${width}" height="${(width * art.h) / art.w}">`;
-  if (art.picture) return `${open}<image href="${art.picture}" width="${art.w}" height="${art.h}" preserveAspectRatio="none"/></svg>`;
-  return `${open}<path fill="${art.color}" d="${art.path}"/></svg>`;
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${art.w} ${art.h}" width="${width}" height="${(width * art.h) / art.w}">${artMarks(art)}</svg>`;
 }
 
 /** An ornament as a picture with a clear background, sharp enough for print, for files that can't hold outlines. */

@@ -176,3 +176,16 @@ async function request<T>(url: string, init?: RequestInit): Promise<T> {
   if (!response.ok) throw new Error(body.error || "The projects folder could not be read.");
   return body;
 }
+
+/** The writer's mood log, kept beside the books. */
+export async function loadMoodLog(): Promise<unknown> {
+  return request<unknown>("/api/library/mood-log");
+}
+
+export async function saveMoodLog(log: object): Promise<void> {
+  await request("/api/library/mood-log", {
+    method: "PUT",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(log),
+  });
+}

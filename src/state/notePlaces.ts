@@ -1,5 +1,6 @@
 import { useEffect, useRef } from "react";
 import { blockTexts, locateQuote, makePin } from "../model/notePins";
+import { plainText } from "../model/markdown";
 import type { NotePin } from "../model/types";
 
 /**
@@ -15,7 +16,9 @@ export function pageScroller(): HTMLElement | null {
 /** A chapter's paragraphs, numbered as pins number them: empty ones are not saved, so they do not count. */
 function paragraphs(section: Element): Element[] {
   const body = section.querySelector(".writing-surface, .prose-preview");
-  return body ? [...body.children].filter((element) => element.tagName === "HR" || element.textContent?.trim()) : [];
+  // In the editor, a quote holds paragraphs of its own.
+  const blocks = body ? [...body.children].flatMap((element) => (element.tagName === "BLOCKQUOTE" && element.children[0]?.tagName === "P" ? [...element.children] : [element])) : [];
+  return blocks.filter((element) => element.tagName === "HR" || element.textContent?.trim() || element.classList.contains("scene"));
 }
 
 /** The words a pin is on, or null when its chapter is not on screen or close to it. */
@@ -33,9 +36,12 @@ export function pinRange(pin: NotePin): Range | null {
     range.selectNodeContents(section.querySelector(".editor-wrap, .prose-button") ?? section);
     return range;
   }
-  const at = locateQuote(element.textContent ?? "", pin);
-  const start = textSpot(element, at);
-  const end = textSpot(element, at + pin.length);
+  const shown = element.textContent ?? "";
+  // Show Markdown has the marks too, which pins do not count.
+  const { text, sourceAt } = element.closest(".markdown-source") ? plainText(shown) : { text: shown, sourceAt: (offset: number) => offset };
+  const at = locateQuote(text, pin);
+  const start = textSpot(element, sourceAt(at));
+  const end = textSpot(element, sourceAt(at + pin.length));
   if (!start || !end) {
     range.selectNode(element);
     return range;

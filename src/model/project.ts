@@ -1,3 +1,5 @@
+import { nextChapterTitle } from "./chapterNumbers";
+import { parsePassages } from "./passages";
 import { parseScratch } from "./scratch";
 import { parseBack } from "./backPages";
 import { parseFront } from "./frontPages";
@@ -95,6 +97,7 @@ export function createEmptyProject(title: string): { project: Project; texts: Re
   const project: Project = {
     version: 1,
     title: title.trim() || "Untitled",
+    autoNumber: true,
     createdAt: Date.now(),
     chapters: [
       {
@@ -267,7 +270,7 @@ export function addChapter(project: Project, title?: string): { project: Project
   const id = createId("ch");
   const chapter: Chapter = {
     id,
-    title: title?.trim() || `Chapter ${project.chapters.length + 1}`,
+    title: title?.trim() || nextChapterTitle(project),
     filename: "",
     colorTagId: null,
     synopsis: "",
@@ -435,7 +438,7 @@ export function importIntoProject(
   if (replace) {
     const built = projectFromChapters(project.title, drafts, project.theme);
     return {
-      project: { ...built.project, boards: project.boards, colorTags: project.colorTags },
+      project: { ...project, chapters: built.project.chapters, acts: built.project.acts, cut: [] },
       texts: built.texts,
     };
   }
@@ -510,6 +513,9 @@ export function parseProject(raw: string): Project {
     print: data.print?.pageOne === "prologue" ? { pageOne: "prologue" } : data.print?.pageOne === "chapter1" ? { pageOne: "chapter1" } : undefined,
     back: parseBack(data.back),
     scratch: parseScratch(data.scratch),
+    passages: parsePassages(data.passages),
+    pad: typeof data.pad === "string" ? data.pad : undefined,
+    autoNumber: typeof data.autoNumber === "boolean" ? data.autoNumber : undefined,
     sayings: Array.isArray(data.sayings) ? data.sayings.filter((item) => typeof item?.word === "string" && typeof item?.as === "string") : undefined,
     analysisGenre: typeof data.analysisGenre === "string" ? data.analysisGenre : undefined,
     cut: Array.isArray(data.cut)

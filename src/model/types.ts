@@ -161,6 +161,26 @@ export type NotePin = {
 /** A note in the sidebar, typed or dictated. Never part of the manuscript. */
 export type ScratchNote = { id: string; text: string; createdAt: number; color?: string; pin?: NotePin; page?: NotePage };
 
+/** Words cut from a chapter and kept. Never part of the manuscript until they are put back. */
+export type Passage = {
+  id: string;
+  /** Markdown, one block to a paragraph. */
+  text: string;
+  /** Spaces that were cut along with it, before and after. */
+  pad: [string, string];
+  /** Whether it began and ended in the middle of a paragraph. */
+  open: [boolean, boolean];
+  /** A space was put in to keep the sentences on either side apart. */
+  joined: boolean;
+  /** It was the end of its chapter, so it goes after the paragraph it is pinned to. */
+  after?: boolean;
+  createdAt: number;
+  /** The title of its chapter at the time. */
+  from: string;
+  /** Where it goes back. Moves with the text around it, like a note's. */
+  pin: NotePin;
+};
+
 export type Project = {
   version: 1;
   title: string;
@@ -175,6 +195,12 @@ export type Project = {
    * exports, word counts or Insights.
    */
   cut?: string[];
+  /** Passages cut out of chapters, newest first (see model/passages). */
+  passages?: Passage[];
+  /** The scratchpad: loose writing kept with the book, never part of it. */
+  pad?: string;
+  /** Keep "Chapter 12" titles counted in order. Unset until the writer chooses (see model/chapterNumbers). */
+  autoNumber?: boolean;
   /** Pages before chapter one (see model/frontPages). */
   front?: { copyright?: CopyrightPage; dedication?: DedicationPage; contents?: ContentsPage };
   /** Word goals and the daily tally for this book (see model/goals). */

@@ -85,7 +85,7 @@ export function parseScratch(value: unknown): ScratchNote[] {
     });
 }
 
-function parsePin(value: unknown): NotePin | null {
+export function parsePin(value: unknown): NotePin | null {
   const pin = value as Partial<NotePin> | null | undefined;
   if (!pin || typeof pin.chapterId !== "string") return null;
   const count = (number: unknown) => (typeof number === "number" && Number.isFinite(number) ? Math.max(0, Math.floor(number)) : 0);

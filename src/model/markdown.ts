@@ -28,54 +28,146 @@ export function isSceneMarker(text: string): boolean {
   return trimmed === "---" || trimmed === "***" || trimmed === "* * *" || trimmed === "#" || trimmed === "•••";
 }
 
-export function parseInlines(input: string): Inline[] {
-  const inlines: Inline[] = [];
-  let buffer = "";
+/**
+ * A backslash before one of these makes it an ordinary character: how the
+ * writer's own asterisks are saved without turning into italics.
+ */
+const ESCAPED = /\\([\\*>#\u2022-])/;
+const isEscape = (input: string, at: number) => input[at] === "\\" && ESCAPED.test(input.slice(at, at + 2));
+
+/** The characters a writer typed, saved so that they come back as typed. */
+export function escapeText(text: string): string {
+  return text.replace(/\\(?=[\\*>#\u2022-]|$)|\*/g, "\\$&");
+}
+
+/** Markdown with the backslashes of `escapeText` taken out again. */
+export function unescapeText(markdown: string): string {
+  return markdown.replace(new RegExp(ESCAPED, "g"), "$1");
+}
+
+/** Where a closing mark is, passing over escaped characters. */
+function markAt(input: string, mark: string, from: number): number {
+  for (let at = from; at < input.length; at += 1) {
+    if (isEscape(input, at)) at += 1;
+    else if (input.startsWith(mark, at)) return at;
+  }
+  return -1;
+}
+
+/**
+ * A run of text with one style, and where its first character is in the
+ * Markdown. `more` carries on the run before it, past a backslash.
+ */
+type SourceInline = { inline: Inline; from: number; more?: boolean };
+
+function scanInlines(input: string): SourceInline[] {
+  const found: SourceInline[] = [];
+  let plainFrom = 0;
   let index = 0;
-  const push = (extra?: Inline) => {
-    if (buffer) inlines.push({ text: buffer });
-    buffer = "";
-    if (extra?.text) inlines.push(extra);
+  const push = (from: number, to: number, style: Omit<Inline, "text">) => {
+    let start = from;
+    let more = false;
+    for (let at = from; at < to; at += 1) {
+      if (!isEscape(input, at)) continue;
+      if (at > start) {
+        found.push({ inline: { text: input.slice(start, at), ...style }, from: start, more });
+        more = true;
+      }
+      start = at + 1;
+      at += 1;
+    }
+    if (to > start) found.push({ inline: { text: input.slice(start, to), ...style }, from: start, more });
+  };
+  const styled = (mark: string, style: Omit<Inline, "text">): boolean => {
+    const from = index + mark.length;
+    const end = markAt(input, mark, from);
+    // Marks around nothing are just asterisks.
+    if (end <= from) return false;
+    push(plainFrom, index, {});
+    push(from, end, style);
+    index = end + mark.length;
+    plainFrom = index;
+    return true;
   };
   while (index < input.length) {
-    if (input.startsWith("***", index)) {
-      const end = input.indexOf("***", index + 3);
-      if (end !== -1) {
-        push({ text: input.slice(index + 3, end), bold: true, italic: true });
-        index = end + 3;
-        continue;
-      }
+    if (isEscape(input, index)) {
+      index += 2;
+      continue;
     }
-    if (input.startsWith("**", index)) {
-      const end = input.indexOf("**", index + 2);
-      if (end !== -1) {
-        push({ text: input.slice(index + 2, end), bold: true });
-        index = end + 2;
-        continue;
-      }
-    }
-    if (input[index] === "*") {
-      const end = input.indexOf("*", index + 1);
-      if (end !== -1 && end > index + 1) {
-        push({ text: input.slice(index + 1, end), italic: true });
-        index = end + 1;
-        continue;
-      }
-    }
-    buffer += input[index];
+    if (input.startsWith("***", index) && styled("***", { bold: true, italic: true })) continue;
+    if (input.startsWith("**", index) && styled("**", { bold: true })) continue;
+    if (input[index] === "*" && styled("*", { italic: true })) continue;
     index += 1;
   }
-  push();
-  return inlines;
+  push(plainFrom, input.length, {});
+  return found;
+}
+
+export function parseInlines(input: string): Inline[] {
+  const out: Inline[] = [];
+  for (const { inline, more } of scanInlines(input)) {
+    if (more) out[out.length - 1].text += inline.text;
+    else out.push(inline);
+  }
+  return out;
+}
+
+/** The words themselves, without their styles. */
+export function inlinesText(inlines: Inline[]): string {
+  return inlines.map((inline) => inline.text).join("");
+}
+
+/**
+ * One paragraph of Markdown as the reader sees it, with a way back: where each
+ * character of the plain text is in the Markdown.
+ */
+export function plainText(source: string): { text: string; sourceAt: (offset: number) => number } {
+  if (isSceneMarker(source)) return { text: "", sourceAt: () => 0 };
+  const lead = /^\s*(?:>\s?)?/.exec(source)![0].length;
+  const parts = scanInlines(source.slice(lead));
+  return {
+    text: parts.map((part) => part.inline.text).join(""),
+    sourceAt: (offset) => {
+      let left = offset;
+      for (const part of parts) {
+        if (left <= part.inline.text.length) return lead + part.from + left;
+        left -= part.inline.text.length;
+      }
+      return source.length;
+    },
+  };
 }
 
 export function serializeInlines(inlines: Inline[]): string {
+  // Backslashes go in only where the writer's own symbols would be read as marks.
+  const bare = withMarks(inlines, (text) => text);
+  if (!/[*\\]/.test(inlinesText(inlines)) || sameWords(parseInlines(bare), inlines)) return bare;
+  return withMarks(inlines, escapeText);
+}
+
+/** The same words in the same styles, however they are split up. */
+function sameWords(left: Inline[], right: Inline[]): boolean {
+  const runs = (inlines: Inline[]) => {
+    const out: [string, string][] = [];
+    for (const { text, bold, italic } of inlines) {
+      const style = `${bold ? "b" : ""}${italic ? "i" : ""}`;
+      const last = out[out.length - 1];
+      if (last?.[0] === style) last[1] += text;
+      else if (text) out.push([style, text]);
+    }
+    return JSON.stringify(out);
+  };
+  return runs(left) === runs(right);
+}
+
+function withMarks(inlines: Inline[], write: (text: string) => string): string {
   return inlines
     .map((inline) => {
-      if (inline.bold && inline.italic) return `***${inline.text}***`;
-      if (inline.bold) return `**${inline.text}**`;
-      if (inline.italic) return `*${inline.text}*`;
-      return inline.text;
+      const text = write(inline.text);
+      if (inline.bold && inline.italic) return `***${text}***`;
+      if (inline.bold) return `**${text}**`;
+      if (inline.italic) return `*${text}*`;
+      return text;
     })
     .join("");
 }
@@ -150,12 +242,35 @@ export function lineBlocks(markdown: string): ({ block: number; offset: number }
   return out;
 }
 
+/** Where each block of parseProse is in the Markdown it came from. */
+export function blockSpans(markdown: string): { from: number; to: number }[] {
+  const spans: { from: number; to: number }[] = [];
+  let open = false;
+  let at = 0;
+  for (const line of markdown.split("\n")) {
+    const trimmed = line.trim();
+    const from = at + (line.length - line.trimStart().length);
+    const to = from + trimmed.length;
+    at += line.length + 1;
+    if (!trimmed) open = false;
+    else if (open) spans[spans.length - 1].to = to;
+    else {
+      spans.push({ from, to });
+      // A scene break and a quoted line stand on their own.
+      open = !isSceneMarker(trimmed) && !trimmed.startsWith(">");
+    }
+  }
+  return spans;
+}
+
 export function serializeProse(blocks: ProseBlock[]): string {
   return blocks
     .map((block) => {
       if (block.type === "scene") return "---";
       if (block.type === "quote") return `> ${serializeInlines(block.inlines)}`;
-      return serializeInlines(block.inlines);
+      const text = serializeInlines(block.inlines);
+      // A paragraph that only looks like a scene break or a quote.
+      return isSceneMarker(text) || /^\s*>/.test(text) ? `\\${text.trimStart()}` : text;
     })
     .join("\n\n")
     .trim();
@@ -163,7 +278,7 @@ export function serializeProse(blocks: ProseBlock[]): string {
 
 export function wordCount(markdown: string): number {
   const plain = parseProse(markdown)
-    .flatMap((block) => (block.type === "scene" ? [] : [serializeInlines(block.inlines)]))
+    .flatMap((block) => (block.type === "scene" ? [] : [inlinesText(block.inlines)]))
     .join(" ")
     .trim();
   if (!plain) return 0;
@@ -242,8 +357,10 @@ export function docToProse(doc: EditorDoc): string {
       continue;
     }
     if (node.type === "blockquote") {
-      const paragraph = node.content?.find((child) => child.type === "paragraph");
-      blocks.push({ type: "quote", inlines: nodesToInlines(paragraph?.content ?? []) });
+      for (const child of node.content ?? []) {
+        const inlines = nodesToInlines(child.content ?? []);
+        if (inlines.length) blocks.push({ type: "quote", inlines });
+      }
       continue;
     }
     if (node.type === "paragraph") {
@@ -253,6 +370,30 @@ export function docToProse(doc: EditorDoc): string {
     }
   }
   return serializeProse(blocks);
+}
+
+/** The chapter for Show Markdown: every paragraph is the Markdown itself, asterisks and all. */
+export function sourceToDoc(markdown: string): EditorDoc {
+  const content = blockSpans(markdown).map(({ from, to }) => ({
+    type: "paragraph",
+    content: [{ type: "text", text: markdown.slice(from, to).replace(/\s*\n\s*/g, " ") }],
+  }));
+  return { type: "doc", content: content.length ? content : [{ type: "paragraph" }] };
+}
+
+export function docToSource(doc: EditorDoc): string {
+  return (doc.content ?? [])
+    .map((node) => (node.content ?? []).map((part) => (part.type === "hardBreak" ? " " : (part.text ?? ""))).join("").trim())
+    .filter(Boolean)
+    .join("\n\n");
+}
+
+/** A Show Markdown page with its marks and scene breaks read, paragraph for paragraph. */
+export function readSource(doc: EditorDoc): EditorDoc {
+  return {
+    type: "doc",
+    content: (doc.content ?? []).map((node) => proseToDoc(docToSource({ type: "doc", content: [node] })).content[0]),
+  };
 }
 
 function inlinesToNodes(inlines: Inline[]): EditorNode[] {
@@ -268,9 +409,10 @@ function inlinesToNodes(inlines: Inline[]): EditorNode[] {
 
 function nodesToInlines(nodes: EditorNode[]): Inline[] {
   return nodes
-    .filter((node) => node.type === "text" && node.text)
+    .filter((node) => node.type === "hardBreak" || (node.type === "text" && node.text))
     .map((node) => ({
-      text: node.text ?? "",
+      // Chapters are saved one paragraph to a line, so a line break inside one becomes a space.
+      text: node.type === "hardBreak" ? " " : (node.text ?? ""),
       bold: node.marks?.some((mark) => mark.type === "bold") || undefined,
       italic: node.marks?.some((mark) => mark.type === "italic") || undefined,
     }));

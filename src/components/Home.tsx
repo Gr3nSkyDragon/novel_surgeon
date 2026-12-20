@@ -8,7 +8,7 @@ import { DeletedButton } from "./DeletedBin";
 import { CoverEditor, removeCover, setCoverHideShelfTitle } from "./CoverEditor";
 import { useDismiss } from "./useDismiss";
 import { useStudio } from "../state/studio";
-import { ArrowRightIcon, BulbIcon, ChartIcon, FolderIcon, ImageIcon, InfoIcon, ListIcon, PenIcon, PlusIcon, SearchIcon, SettingsIcon, SparkIcon, TrashIcon } from "./Icons";
+import { ArrowRightIcon, BulbIcon, ChartIcon, FolderIcon, ImageIcon, InfoIcon, ListIcon, PenIcon, PlusIcon, SearchIcon, SettingsIcon, SparkIcon, TrashIcon, UploadIcon } from "./Icons";
 import { SettingsDialog } from "./SettingsDialog";
 import { useAppearance } from "../state/appearance";
 
@@ -142,6 +142,18 @@ export function Home() {
         )}
 
         <section className="home-more">
+          <label className="link-button import-project" title="A .novelsurgeon file, or a zipped book folder">
+            <UploadIcon /> Import a project
+            <input
+              type="file"
+              accept=".novelsurgeon,.zip"
+              onChange={(event) => {
+                const file = event.target.files?.[0];
+                event.target.value = "";
+                if (file) void studio.importProject(file);
+              }}
+            />
+          </label>
           <button type="button" className="link-button" onClick={() => void studio.openProject()}>
             <FolderIcon /> Open a book folder
           </button>
@@ -634,6 +646,16 @@ function BookCard({
             }}
           >
             Rename
+          </button>
+          <button
+            type="button"
+            role="menuitem"
+            onClick={() => {
+              setMenu(null);
+              void studio.exportProject(book);
+            }}
+          >
+            Export project
           </button>
           <button type="button" role="menuitem" className="danger-text" onClick={() => { setMenu(null); setConfirming(true); }}>
             <TrashIcon size={16} /> Delete…

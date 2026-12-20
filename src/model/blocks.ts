@@ -1,4 +1,4 @@
-import { isSceneMarker } from "./markdown";
+import { escapeText, isSceneMarker, unescapeText } from "./markdown";
 
 export type Block =
   | { type: "heading"; level: number; text: string }
@@ -14,7 +14,7 @@ const CHAPTER_LEAD = new RegExp(
 
 export function chapterBreak(raw: string): { title: string; body: string } | null {
   const text = raw
-    .replace(/[*_`]/g, "")
+    .replace(/[*_`\\]/g, "")
     .replace(/^[“"']|[”"']$/g, "")
     .replace(/\s+/g, " ")
     .trim();
@@ -130,16 +130,20 @@ export function blocksFromHtml(html: string): Block[] {
     const pieces = match[2].split(/<br\s*\/?>/i).map(htmlInlineToMarkdown).filter(Boolean);
     if (pieces.length === 0) continue;
     if (tag.startsWith("h")) {
-      blocks.push({ type: "heading", level: Number(tag[1]), text: pieces.join(" ") });
+      blocks.push({ type: "heading", level: Number(tag[1]), text: unescapeText(pieces.join(" ")) });
       continue;
     }
-    for (const text of pieces) pushProse(blocks, text);
+    for (const text of pieces) {
+      if (isSceneMarker(unescapeText(text))) blocks.push({ type: "scene" });
+      else pushProse(blocks, text.replace(/^>/, "\\>"));
+    }
   }
   return blocks;
 }
 
 function htmlInlineToMarkdown(inner: string): string {
-  return decodeEntities(inner)
+  // Asterisks typed in Word are the writer's own.
+  return escapeText(decodeEntities(inner))
     .replace(/<br\s*\/?>/gi, " ")
     .replace(/<strong>([\s\S]*?)<\/strong>/gi, "**$1**")
     .replace(/<b>([\s\S]*?)<\/b>/gi, "**$1**")

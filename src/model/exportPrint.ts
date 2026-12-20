@@ -1,7 +1,8 @@
 import type { BookChapter } from "./book";
 import type { BookPage } from "./frontPages";
 import { escapeHtml, inlinesToHtml } from "./markdown";
-import { artSvg, sceneText, type BookArt, type OrnamentUse } from "./ornaments";
+import { HEADING_ROOM, HEADING_SIZE, blurredArt } from "./headings";
+import { DEFAULT_ORNAMENTS, artSvg, sceneText, type Art, type BookArt, type OrnamentUse } from "./ornaments";
 import { chapterAnchor, isPrologueTitle, type PagePlan } from "./pageNumbers";
 import { DEFAULT_PAGE, OPEN_INITIALS, OPEN_INITIAL_SHARE, fontById, initialOf, type PageStyle } from "./pageStyle";
 
@@ -59,6 +60,14 @@ export function buildPrintHtml(title: string, chapters: BookChapter[], trim: Tri
     return piece ? `<img class="ornament" src="${escapeHtml(artUrl(artSvg(piece)))}" width="${piece.w}" height="${piece.h}" style="width: ${piece.em}em" alt=""/>` : "";
   };
   const [head, tail] = (["head", "tail"] as const).map((use) => (art[use] ? `<div class="${use}piece">${image(use)}</div>\n` : ""));
+  const { headPlace } = options.page ?? DEFAULT_ORNAMENTS;
+  const heading = (title: string) => {
+    if (!head) return `<h1>${escapeHtml(title)}</h1>`;
+    if (headPlace === "on") return `<div class="titled-headpiece">${image("head")}<h1><span>${escapeHtml(title)}</span></h1></div>`;
+    if (headPlace === "above") return `<h1 class="over-headpiece">${escapeHtml(title)}</h1>\n${head}`;
+    return `${head}<h1 class="under-headpiece">${escapeHtml(title)}</h1>`;
+  };
+  const blurred = art.head && headPlace === "on" && options.page?.headBack === "blur" ? artUrl(artSvg(blurredArt(art.head))) : "";
   const scene = `<p class="scene">${image("scene") || (options.page ? sceneText(options.page) : "* * *") || "&nbsp;"}</p>`;
   const frontHtml = front
     .map((page) =>
@@ -94,7 +103,7 @@ export function buildPrintHtml(title: string, chapters: BookChapter[], trim: Tri
       const pageOne = options.pages?.pageOneId ? chapter.id === options.pages.pageOneId : index === 0;
       const classes = ["chapter", front.length && index === 0 ? "opens-right" : "", prologue ? "prologue" : "", pageOne ? "page-one" : ""].filter(Boolean).join(" ");
       // After front pages, chapter one opens on a right-hand page.
-      return `<article class="${classes}" id="${chapterAnchor(chapter.id)}" data-chapter="${escapeHtml(chapter.id)}">${head}<h1${head ? ` class="under-headpiece"` : ""}>${escapeHtml(chapter.title)}</h1>\n${blocks}${tail && `\n${tail}`}</article>`;
+      return `<article class="${classes}" id="${chapterAnchor(chapter.id)}" data-chapter="${escapeHtml(chapter.id)}">${heading(chapter.title)}\n${blocks}${tail && `\n${tail}`}</article>`;
     })
     .join("\n");
   const backHtml = back
@@ -110,7 +119,7 @@ export function buildPrintHtml(title: string, chapters: BookChapter[], trim: Tri
 <meta charset="utf-8"/>
 <title>${escapeHtml(title)}</title>
 <style>
-${printCss(size, options)}
+${printCss(size, options)}${art.head && headPlace === "on" ? `\n${titledCss(art.head, size, options.page ?? DEFAULT_PAGE, blurred)}` : ""}
 </style>
 </head>
 <body>
@@ -120,6 +129,23 @@ ${frontHtml}${articles}${backHtml}
 </div>
 </body>
 </html>`;
+}
+
+/** A title on top of its headpiece: both in one box, centered on each other, with the art cleared or blurred behind the words. */
+function titledCss(head: Art, size: string, { headAlign, headBack }: PageStyle, blurred: string): string {
+  // The text column, in em: the page less its margins (see @page below).
+  const column = ((Number.parseFloat(size) - 1.45) * 72) / 11;
+  const wide = Math.min(head.em, column);
+  const room = Math.min(column, Math.max(wide, HEADING_ROOM));
+  const em = (value: number) => `${Math.round((value / HEADING_SIZE) * 1000) / 1000}em`;
+  const inset = 0.6 + (room - wide) / 2;
+  // The blurred copy lies exactly over the sharp one, wherever the words are on it.
+  const x = headAlign === "left" ? em(-inset) : headAlign === "right" ? `calc(100% + ${em(inset)})` : "center";
+  const back = headBack === "none" ? "" : ` background: ${blurred ? `url("${blurred}") ${x} center / ${em(wide)} auto no-repeat, ` : ""}#fff;`;
+  return `.book-print .titled-headpiece { display: grid; align-items: center; width: ${Math.round(room * 1000) / 1000}em; margin: 0.5in auto 0.45in; break-inside: avoid; break-after: avoid; }
+.book-print .titled-headpiece > * { grid-area: 1 / 1; min-width: 0; }
+.book-print .titled-headpiece h1 { position: relative; margin: 0; padding: 0 ${em(0.6)}; line-height: 1.25; }
+.book-print .titled-headpiece h1 span { display: inline-block; padding: ${em(0.35)} ${em(0.7)}; border-radius: ${em(0.35)};${back} }`;
 }
 
 function lines(text: string): string {
@@ -179,7 +205,7 @@ ${page.dropOptical ? `${openLetters} { margin-right: calc(${gap} * ${OPEN_INITIA
 .book-print .front-page.copyright { padding-top: ${copyrightDrop}in; }
 .book-print .back-page, .back-page { break-before: page; page: back; }
 .book-print .back-page.opens-right, .back-page.opens-right { break-before: right; }
-.book-print h1, article.chapter h1 { string-set: running content(); text-align: center; font-weight: 600; font-size: 16pt; margin: 1.1in 0 0.45in; color: ${INK}; }
+.book-print h1, article.chapter h1 { string-set: running content(); text-align: ${page.headAlign}; font-weight: 600; font-size: 16pt; margin: 1.1in 0 0.45in; color: ${INK}; }
 .book-print p { font-size: 1em; line-height: ${printLeading(page.leading)}; margin: 0${indented ? "" : " 0 0.7em"}; text-indent: ${indented ? `${page.indent}em` : "0"}; text-align: ${justify ? "justify" : "left"}; hyphens: ${hyphens}; orphans: 2; widows: 2; color: ${INK}; }
 .book-print p.chapter-open${indented && page.flushOpening ? ", .book-print p.after-scene" : ""} { text-indent: 0; }
 ${page.leadIn ? ".book-print p.chapter-open::first-line { font-variant-caps: small-caps; letter-spacing: 0.03em; }" : ""}
@@ -206,6 +232,8 @@ ${options.pages?.romanPrologue ? `.book-print article.chapter.prologue { page: p
 .book-print img.ornament { display: block; margin: 0 auto; max-width: 100%; height: auto; }
 .book-print .headpiece { margin: 0.5in 0 0; break-after: avoid; }
 .book-print h1.under-headpiece { margin-top: 0.3in; }
+.book-print h1.over-headpiece { margin-top: 0.5in; margin-bottom: 0.3in; break-after: avoid; }
+.book-print h1.over-headpiece + .headpiece { margin: 0 0 0.45in; }
 .book-print .tailpiece { margin: 1.6em 0 0; break-inside: avoid; break-before: avoid; }
 .book-print blockquote { margin: 0.7em 1.2em; }
 .book-print blockquote p { text-indent: 0; font-style: italic; text-align: left; }`;

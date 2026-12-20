@@ -6,16 +6,21 @@ import {
   FrameAnchorType,
   FrameWrap,
   HeadingLevel,
+  HorizontalPositionAlign,
+  HorizontalPositionRelativeFrom,
   ImageRun,
   LineRuleType,
   Packer,
   Paragraph,
   TextRun,
+  TextWrappingType,
+  VerticalPositionRelativeFrom,
   type ParagraphChild,
 } from "docx";
 import type { BookChapter } from "./book";
 import { INK, printLeading } from "./exportPrint";
 import type { BookPage } from "./frontPages";
+import { HEADING_LINE, titledArt } from "./headings";
 import type { Inline } from "./markdown";
 import { artPng, sceneText, type Art, type BookArt } from "./ornaments";
 import { dropLetter, dropSpace, fontById, initialOf, type PageStyle } from "./pageStyle";
@@ -59,7 +64,7 @@ export async function buildDocx(title: string, chapters: BookChapter[], { front 
   const book = design ? await designed(design) : null;
   for (const [index, chapter] of chapters.entries()) {
     const afterFront = front.length > 0 && index === 0;
-    children.push(...(book ? book.chapter(chapter, afterFront || index > 0) : manuscriptChapter(chapter, afterFront)));
+    children.push(...(book ? await book.chapter(chapter, afterFront || index > 0) : manuscriptChapter(chapter, afterFront)));
   }
   for (const page of back) children.push(...backPage(page, !!book));
   const document = new Document({
@@ -109,7 +114,8 @@ function backPage(page: BookPage, centerHeading: boolean): Paragraph[] {
 /** Chapters set like the finished book: the page's typeface and paragraphs, a real Word drop cap, and the ornaments. */
 async function designed({ page, accent, art, dropFont, draw = artPng }: DocxDesign) {
   const drawn: Partial<Record<Art["use"], { art: Art; data: Uint8Array }>> = {};
-  for (const piece of Object.values(art)) drawn[piece.use] = { art: piece, data: await draw(piece) };
+  const onArt = page.headPlace === "on" ? art.head : undefined;
+  for (const piece of Object.values(art)) if (piece !== onArt) drawn[piece.use] = { art: piece, data: await draw(piece) };
   const picture = (use: Art["use"]) => {
     const item = drawn[use];
     if (!item) return null;
@@ -118,6 +124,44 @@ async function designed({ page, accent, art, dropFont, draw = artPng }: DocxDesi
     const height = Math.max(1, Math.round((width * item.art.h) / item.art.w));
     return new ImageRun({ type: "png", data: item.data, transformation: { width, height } });
   };
+  /** How wide the text is, in points: an A4 page, which the library uses unless told otherwise, less an inch each side. */
+  const COLUMN = 9026 / 20;
+  /** Space above a headpiece at the top of its page, in points. */
+  const TOP = 24;
+  /** The title as real text, with the headpiece on the page behind it. */
+  const titled = async (title: string, newPage: boolean): Promise<Paragraph[]> => {
+    const { art: behind, lines: rows, width, height, inset } = titledArt(onArt!, title, page, fontById(page.font).stack, INK, false);
+    const data = await draw(behind);
+    const px = (em: number) => Math.round((em * POINTS * 96) / 72);
+    const line = HEADING_LINE * POINTS;
+    const around = (height * POINTS - rows.length * line) / 2;
+    // Held to the headpiece's width.
+    const side = Math.max(0, Math.round((COLUMN - width * POINTS) / 2 + (page.headAlign === "center" ? 0 : inset * POINTS)) * 20);
+    const picture = new ImageRun({
+      type: "png",
+      data,
+      transformation: { width: px(width), height: px(height) },
+      floating: {
+        horizontalPosition: { relative: HorizontalPositionRelativeFrom.MARGIN, align: HorizontalPositionAlign.CENTER },
+        verticalPosition: { relative: VerticalPositionRelativeFrom.MARGIN, offset: TOP * 12700 },
+        wrap: { type: TextWrappingType.NONE },
+        behindDocument: true,
+        allowOverlap: true,
+      },
+    });
+    return [
+      // An empty line holds the title down: Word ignores space above a paragraph that starts a page.
+      new Paragraph({ pageBreakBefore: newPage, keepNext: true, spacing: { before: 0, after: 0, line: Math.round((TOP + around) * 20), lineRule: LineRuleType.EXACT }, children: [picture] }),
+      new Paragraph({
+        heading: HeadingLevel.HEADING_1,
+        alignment: headingAlign,
+        indent: { left: side, right: side },
+        spacing: { before: 0, after: Math.round((around + 24) * 20), line: Math.round(line * 20), lineRule: LineRuleType.EXACT },
+        children: rows.map((text, at) => new TextRun({ text, break: at ? 1 : 0 })),
+      }),
+    ];
+  };
+  const headingAlign = page.headAlign === "left" ? AlignmentType.LEFT : page.headAlign === "right" ? AlignmentType.RIGHT : AlignmentType.CENTER;
   /** Twips (twentieths of a point) from line to line. */
   const line = Math.round(POINTS * printLeading(page.leading) * 20);
   const indented = page.paragraphs === "indent";
@@ -162,20 +206,26 @@ async function designed({ page, accent, art, dropFont, draw = artPng }: DocxDesi
       children: [bigLetter(letter, shown, `${-Math.round((0.2 * (page.dropLines - 1) * line) / 10) / 2}pt`)],
     });
 
-  const chapter = (item: BookChapter, newPage: boolean): Paragraph[] => {
+  const chapter = async (item: BookChapter, newPage: boolean): Promise<Paragraph[]> => {
     const head = picture("head");
     const tail = picture("tail");
     const out: Paragraph[] = [];
-    if (head) out.push(new Paragraph({ pageBreakBefore: newPage, alignment: AlignmentType.CENTER, keepNext: true, spacing: { before: 480, after: 0 }, children: [head] }));
-    out.push(
-      new Paragraph({
-        pageBreakBefore: newPage && !head,
-        heading: HeadingLevel.HEADING_1,
-        alignment: AlignmentType.CENTER,
-        spacing: { before: head ? 320 : 1200, after: 480 },
-        children: [new TextRun(item.title)],
-      }),
-    );
+    const above = page.headPlace === "above";
+    const art = (first: boolean) => new Paragraph({ pageBreakBefore: newPage && first, alignment: AlignmentType.CENTER, keepNext: first, spacing: { before: first ? 480 : 0, after: first ? 0 : 480 }, children: [head!] });
+    if (onArt) out.push(...(await titled(item.title, newPage)));
+    else {
+      if (head && !above) out.push(art(true));
+      out.push(
+        new Paragraph({
+          pageBreakBefore: newPage && (!head || above),
+          heading: HeadingLevel.HEADING_1,
+          alignment: headingAlign,
+          spacing: { before: !head ? 1200 : above ? 480 : 320, after: head && above ? 320 : 480 },
+          children: [new TextRun(item.title)],
+        }),
+      );
+      if (head && above) out.push(art(false));
+    }
     item.blocks.forEach((block, at) => {
       if (block.type === "scene") {
         out.push(new Paragraph({ alignment: AlignmentType.CENTER, spacing: { before: 200, after: 200 }, children: [picture("scene") ?? new TextRun(sceneText(page))] }));

@@ -1,14 +1,15 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { dictationReady, startDictation, stopDictation, useDictation } from "../dictation/dictation";
+import { startDictation, stopDictation, useDictation } from "../dictation/dictation";
 import { stackCards } from "../model/notePins";
 import { manuscriptOrder } from "../model/project";
 import { addScratchNote, dictateIntoNote, groupNotes, notesFor, removeScratchNote, updateScratchNote } from "../model/scratch";
 import type { NotePage, NotePin, ScratchNote } from "../model/types";
 import { requestCaret } from "../state/caret";
 import { currentPlace, pageScroller, pinRange, rangeTop, usePageMoves } from "../state/notePlaces";
-import { notesPanel, setNotesPanel, useNotesPanel } from "../state/notesPanel";
+import { carriedOut, notesPanel, setNotesPanel, useNotesPanel } from "../state/notesPanel";
 import { useStudio, useStudioActions } from "../state/studio";
-import { CloseIcon, MicIcon, PlusIcon } from "./Icons";
+import { PlusIcon } from "./Icons";
+import { DictateButton, DictationStatus, PanelHead } from "./NotesPanelParts";
 import { NoteCard, type CardActions } from "./NoteCard";
 import { pinnedNotes } from "./NotePins";
 
@@ -20,8 +21,6 @@ const PAGE_NOTES: Record<NotePage, { title: string; empty: string }> = {
   mood: { title: "Mood board notes", empty: "No mood board notes yet." },
   analysis: { title: "Insights notes", empty: "No Insights notes yet." },
 };
-/** Shortcuts already acted on. Outside the component, so reopening the sidebar does not repeat them. */
-const carriedOut = { dictate: 0, add: 0 };
 
 /**
  * Notes beside whatever the writer is doing, typed or dictated. On the
@@ -160,7 +159,8 @@ export function NotesSidebar() {
 
   return (
     <aside className="notes-sidebar" aria-label="Notes">
-      <header className="notes-head">
+      <PanelHead />
+      <div className="notes-which">
         <h2>{page ? PAGE_NOTES[page].title : "Notes"}</h2>
         {onPage && (
           <div className="segmented" role="group" aria-label="Which notes">
@@ -172,10 +172,7 @@ export function NotesSidebar() {
             </button>
           </div>
         )}
-        <button type="button" className="icon-button" aria-label="Close notes" title="Close" onClick={() => setNotesPanel({ open: false })}>
-          <CloseIcon />
-        </button>
-      </header>
+      </div>
 
       <div className="notes-actions">
         {/* Holding on to the page's cursor, which is where the note goes. */}
@@ -188,40 +185,10 @@ export function NotesSidebar() {
         >
           <PlusIcon size={16} /> New note
         </button>
-        <button
-          type="button"
-          className={busy ? "dictate on" : "dictate"}
-          onMouseDown={(event) => event.preventDefault()}
-          onClick={toggle}
-          disabled={dictation.phase === "finishing"}
-          title={busy ? "Stop dictating (Ctrl+Shift+D)" : "Dictate a note (Ctrl+Shift+D)"}
-        >
-          <span className="dictate-level" style={{ transform: `scaleX(${dictation.phase === "listening" ? dictation.level : 0})` }} aria-hidden="true" />
-          <MicIcon size={17} />
-          <span>{busy ? "Stop" : dictation.phase === "finishing" ? "Writing…" : "Dictate"}</span>
-        </button>
+        <DictateButton onToggle={toggle} what="a note" />
       </div>
 
-      <div className="notes-status small" role="status" aria-live="polite">
-        {dictation.error ? (
-          <span className="danger-text">{dictation.error}</span>
-        ) : dictation.phase === "starting" ? (
-          dictation.download === null ? (
-            <span className="muted">Getting ready…</span>
-          ) : (
-            <>
-              <span className="muted">Downloading the speech model, {Math.round(dictation.download * 100)}%. This happens once.</span>
-              <progress value={dictation.download} max={1} aria-label="Speech model download" />
-            </>
-          )
-        ) : dictation.phase === "listening" ? (
-          <span className="muted">
-            {dictation.waiting > 0 ? "Writing it down…" : "Listening. Pause to insert."} Say “new paragraph” or “open quote”.
-          </span>
-        ) : dictationReady() ? null : (
-          <span className="muted">English, on this computer. First use downloads an 80 MB model.</span>
-        )}
-      </div>
+      <DictationStatus />
 
       {follow ? (
         <FollowingNotes notes={notes} keep={busy || dictation.phase === "finishing" ? panel.chosen : null} shown={shown} show={show} />

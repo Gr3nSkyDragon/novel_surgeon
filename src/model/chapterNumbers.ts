@@ -1,0 +1,100 @@
+import { parseEnglishNumber, parseRoman } from "./numbers";
+import { roman } from "./pageNumbers";
+import { manuscriptOrder, withFilenames } from "./project";
+import type { Project } from "./types";
+
+/**
+ * Chapter numbers that keep themselves in order. Only a title that starts with
+ * a number ("Chapter 12", "Chapter Twelve: The Storm", "12") is ever changed,
+ * and only its number: the wording and style around it stay as written.
+ */
+
+const ONES = ["", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten", "eleven", "twelve", "thirteen", "fourteen", "fifteen", "sixteen", "seventeen", "eighteen", "nineteen"];
+const TENS = ["", "", "twenty", "thirty", "forty", "fifty", "sixty", "seventy", "eighty", "ninety"];
+const WORD = `(?:${[...ONES, ...TENS].filter(Boolean).sort((a, b) => b.length - a.length).join("|")}|hundred|and)`;
+const WORDS = new RegExp(`^${WORD}(?:[ -]${WORD})*(?=\\s*(?:$|[:.,\\-\\u2013\\u2014]))`, "i");
+const ROMAN = /^[ivxlcdm]+(?=\s*(?:$|[:.,\-\u2013\u2014]))/i;
+
+/** These sit between or around the chapters, so they do not use up a number. */
+const UNCOUNTED = /^(?:prologue|preface|foreword|introduction|interlude|intermission|epilogue|afterword|part|book|coda|appendix|acknowledge?ments?)\b/i;
+
+type Style = "digit" | "word" | "roman";
+type Numbered = { lead: string; number: string; rest: string; value: number; style: Style };
+
+export function readNumber(title: string): Numbered | null {
+  const bare = /^\s*(\d{1,3})\.?\s*$/.exec(title);
+  if (bare) return { lead: "", number: bare[1], rest: "", value: Number(bare[1]), style: "digit" };
+  const start = /^\s*(?:chapter|ch\.?)\s+/i.exec(title);
+  if (!start) return null;
+  const lead = start[0];
+  const body = title.slice(lead.length);
+  const found = (number: string, value: number | null, style: Style): Numbered | null => (value ? { lead, number, rest: body.slice(number.length), value, style } : null);
+  const digits = /^\d+(?![\p{L}\p{N}])/u.exec(body);
+  if (digits) return found(digits[0], Number(digits[0]), "digit");
+  const words = WORDS.exec(body);
+  if (words) return found(words[0], parseEnglishNumber(words[0]), "word");
+  const numeral = ROMAN.exec(body)?.[0];
+  if (!numeral) return null;
+  const value = parseRoman(numeral);
+  return value && value < 400 && roman(value) === numeral.toLowerCase() ? found(numeral, value, "roman") : null;
+}
+
+function inWords(value: number): string {
+  if (value < 20) return ONES[value];
+  if (value < 100) return TENS[Math.floor(value / 10)] + (value % 10 ? `-${ONES[value % 10]}` : "");
+  const left = value % 100;
+  return `${ONES[Math.floor(value / 100)]} hundred${left ? ` ${inWords(left)}` : ""}`;
+}
+
+/** The number written the way another one is: digits, words or numerals, in the same case. */
+function writeLike(model: Pick<Numbered, "number" | "style">, value: number): string {
+  if (model.style === "digit" || value > 999) return String(value);
+  const text = model.style === "roman" ? roman(value) : inWords(value);
+  if (model.number === model.number.toUpperCase()) return text.toUpperCase();
+  if (model.style === "roman" || model.number === model.number.toLowerCase()) return text;
+  return text.replace(/[a-z]+/g, (word) => word[0].toUpperCase() + word.slice(1));
+}
+
+/** The book with its numbered titles counted afresh. The same object when they were already right. */
+export function numberChapters(project: Project): Project {
+  const titles = new Map(project.chapters.map((chapter) => [chapter.id, chapter.title]));
+  const renamed = new Map<string, string>();
+  let count = 0;
+  for (const id of manuscriptOrder(project)) {
+    const title = titles.get(id) ?? "";
+    if (UNCOUNTED.test(title.trim())) continue;
+    count += 1;
+    const numbered = readNumber(title);
+    if (numbered && numbered.value !== count) renamed.set(id, numbered.lead + writeLike(numbered, count) + numbered.rest);
+  }
+  if (renamed.size === 0) return project;
+  const chapters = project.chapters.map((chapter) => (renamed.has(chapter.id) ? { ...chapter, title: renamed.get(chapter.id)! } : chapter));
+  return withFilenames({ ...project, chapters }).project;
+}
+
+/** Whether chapters are numbered for the writer. Until they choose, only a book already numbered in order is kept that way. */
+export function autoNumbers(project: Project): boolean {
+  return project.autoNumber ?? numberChapters(project) === project;
+}
+
+/** A change to the book, with its numbers kept in order if chapters came, went or moved. */
+export function keepNumbered(before: Project, after: Project): Project {
+  if (!autoNumbers(before) || after.autoNumber === false) return after;
+  return manuscriptOrder(before).join() === manuscriptOrder(after).join() ? after : numberChapters(after);
+}
+
+/** For a whole book just imported: numbers that start over in each part are the writer's own, so they are left alone. */
+export function respectNumbers(project: Project): Project {
+  return project.autoNumber && numberChapters(project) !== project ? { ...project, autoNumber: false } : project;
+}
+
+/** A name for a new chapter, in the style of the book's last numbered one. */
+export function nextChapterTitle(project: Project): string {
+  const titles = new Map(project.chapters.map((chapter) => [chapter.id, chapter.title]));
+  const value = project.chapters.length + 1;
+  for (const id of manuscriptOrder(project).reverse()) {
+    const numbered = readNumber(titles.get(id) ?? "");
+    if (numbered) return numbered.lead + writeLike(numbered, value);
+  }
+  return `Chapter ${value}`;
+}

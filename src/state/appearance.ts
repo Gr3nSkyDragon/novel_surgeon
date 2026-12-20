@@ -1,4 +1,5 @@
 import { useSyncExternalStore } from "react";
+import { settleTyping } from "./caret";
 
 /**
  * How the desk itself looks (theme, accent, sidebar). This is an app-wide
@@ -49,7 +50,7 @@ export const ACCENT_PRESETS: { name: string; hex: string }[] = [
 ];
 
 /** Things minimal mode can be told to keep on screen. Minimal mode hides all of them by default. */
-export type MinimalPart = "sidebar" | "topbar" | "titles" | "counts" | "save" | "toolbar" | "notes";
+export type MinimalPart = "sidebar" | "topbar" | "titles" | "counts" | "save" | "toolbar" | "notes" | "spelling";
 
 export const MINIMAL_PARTS: { id: MinimalPart; label: string }[] = [
   { id: "titles", label: "Chapter titles" },
@@ -57,6 +58,7 @@ export const MINIMAL_PARTS: { id: MinimalPart; label: string }[] = [
   { id: "save", label: "Save status" },
   { id: "toolbar", label: "Formatting buttons" },
   { id: "notes", label: "Line note highlights" },
+  { id: "spelling", label: "Spellcheck" },
   { id: "sidebar", label: "Sidebar" },
   { id: "topbar", label: "Top bar" },
 ];
@@ -83,6 +85,19 @@ export type Appearance = {
   migrated: boolean;
   /** Enter once for a paragraph, twice for a scene break, three times for a new chapter. */
   enterFlow: boolean;
+  /** Curly quotes, em dashes and ellipses as they are typed. */
+  smartPunctuation: boolean;
+  /** Markdown symbols turn into formatting as they are typed or pasted. Off, they are ordinary characters. */
+  markdownMode: boolean;
+  /** Underline misspelled words. Minimal mode has its own choice, in `minimalKeep`. */
+  spellcheck: boolean;
+  /** The page shows the chapter's Markdown instead of bold and italics. */
+  showMarkdown: boolean;
+  /** Keep the line being written at the middle of the page. */
+  typewriter: boolean;
+  /** Ask about the writer's mood the first time a book is opened each day. */
+  moodLog: boolean;
+  tempUnit: "F" | "C";
   /** Show word count, chapters and last edited on the projects page. */
   bookInfo: boolean;
 };
@@ -90,7 +105,7 @@ export type Appearance = {
 const KEY = "novel-surgeon.appearance";
 /** Where choices were kept before the app was renamed. */
 const OLD_KEY = "bookplate.appearance";
-const DEFAULTS: Appearance = { desk: "ember", accent: "#c4842d", sidebar: "open", frontOpen: false, backOpen: false, cutOpen: false, sidebarFold: true, minimal: false, minimalKeep: [], minimalFullscreen: true, migrated: false, enterFlow: false, bookInfo: true };
+const DEFAULTS: Appearance = { desk: "ember", accent: "#c4842d", sidebar: "open", frontOpen: false, backOpen: false, cutOpen: false, sidebarFold: true, minimal: false, minimalKeep: [], minimalFullscreen: true, migrated: false, enterFlow: false, smartPunctuation: false, markdownMode: true, spellcheck: true, showMarkdown: false, typewriter: false, moodLog: false, tempUnit: "F", bookInfo: true };
 
 function load(): Appearance {
   try {
@@ -110,6 +125,13 @@ function load(): Appearance {
       minimalFullscreen: parsed.minimalFullscreen !== false,
       migrated: parsed.migrated === true,
       enterFlow: parsed.enterFlow === true,
+      smartPunctuation: parsed.smartPunctuation === true,
+      markdownMode: parsed.markdownMode !== false,
+      spellcheck: parsed.spellcheck !== false,
+      showMarkdown: parsed.showMarkdown === true,
+      typewriter: parsed.typewriter === true,
+      moodLog: parsed.moodLog === true,
+      tempUnit: parsed.tempUnit === "C" ? "C" : "F",
       bookInfo: parsed.bookInfo !== false,
     };
   } catch {
@@ -130,6 +152,12 @@ export function setAppearance(patch: Partial<Appearance>): void {
   }
   applyAppearance(current);
   for (const listener of listeners) listener();
+}
+
+/** Shows or hides the Markdown itself. The open chapter's editor starts over, so it hands in its last words first. */
+export function setShowMarkdown(showMarkdown: boolean): void {
+  settleTyping();
+  setAppearance({ showMarkdown });
 }
 
 /** The current appearance, outside React. */
@@ -167,6 +195,8 @@ export function applyAppearance(appearance: Appearance = current): void {
   const root = document.documentElement;
   root.dataset.chrome = theme.mode;
   root.dataset.desk = theme.id;
+  // Everything the writer types in takes this from the root.
+  root.spellcheck = appearance.minimal ? appearance.minimalKeep.includes("spelling") : appearance.spellcheck;
   const style = root.style;
   style.setProperty("--bg", theme.colors.bg);
   style.setProperty("--panel", theme.colors.panel);

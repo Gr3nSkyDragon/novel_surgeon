@@ -1,5 +1,6 @@
 import { Suspense, lazy, memo, useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type DragEvent, type ReactNode } from "react";
 import { lengthFlag, lengthNorm, type LengthFlag } from "./analysis/chapterLength";
+import { ChapterTools } from "./components/ChapterTools";
 import { Home } from "./components/Home";
 import {
   BooksIcon,
@@ -16,6 +17,7 @@ import {
   MoreIcon,
   PenIcon,
   PlusIcon,
+  ScissorsIcon,
   SearchIcon,
   SettingsIcon,
   ShrinkIcon,
@@ -30,7 +32,9 @@ import { AudiobookDialog } from "./components/AudiobookDialog";
 import { AudiobookButton, ReadAloud, toggleReading, useReadingShortcut } from "./components/ReadAloud";
 import { UpdateButton, Updates } from "./components/Updates";
 import { ManuscriptView } from "./components/ManuscriptView";
+import { MoodLogDialog, MoodPrompt } from "./components/MoodLog";
 import { NotesSidebar } from "./components/NotesSidebar";
+import { Scratchpad } from "./components/Scratchpad";
 import { SettingsDialog } from "./components/SettingsDialog";
 import { GoalsDialog } from "./components/GoalsDialog";
 import { stopDictation } from "./dictation/dictation";
@@ -40,9 +44,12 @@ import { bookAuthor } from "./model/frontPages";
 import { KDP_PAPERS, kdpCoverHtml, type KdpPaper } from "./model/kdpCover";
 import { BACK_PAGES } from "./model/backPages";
 import { FRONT_PAGES } from "./model/frontPages";
-import type { ColorTag, Act, Chapter, BookPageKind, Project } from "./model/types";
+import { passageTitle } from "./model/passages";
+import type { ColorTag, Act, Chapter, BookPageKind, Passage, Project } from "./model/types";
 import { cachedWordCount } from "./model/wordcache";
-import { setAppearance, useAppearance, type MinimalPart } from "./state/appearance";
+import { currentAppearance, setAppearance, useAppearance, type MinimalPart } from "./state/appearance";
+import { openChapterTool } from "./state/chapterTools";
+import { askMood } from "./state/mood";
 import { notesPanel, setNotesPanel, useNotesPanel } from "./state/notesPanel";
 import { requestPlaceholder } from "./state/placeholder";
 import { readFrom, stopReading, useReading } from "./state/readAloud";
@@ -81,7 +88,7 @@ function Shell() {
   const [shortcutsOpen, setShortcutsOpen] = useState(false);
   const [audioOpen, setAudioOpen] = useState(false);
   const openAudio = useCallback(() => setAudioOpen(true), []);
-  const { open: notesOpen } = useNotesPanel();
+  const { open: notesOpen, tab } = useNotesPanel();
   useReadingShortcut(studio.activeChapterId);
   const openHelp = useCallback(() => setShortcutsOpen(true), []);
   useShortcuts(openHelp);
@@ -97,7 +104,13 @@ function Shell() {
   useEffect(() => {
     // Closing the notes (or the book) always turns the microphone off.
     if (!notesOpen || !bookOpen) stopDictation();
-  }, [notesOpen, bookOpen]);
+    // So does going from the notes to the scratchpad or back: the words were for the other one.
+    return stopDictation;
+  }, [notesOpen, bookOpen, tab]);
+  useEffect(() => {
+    // Read as the book opens, so turning it on in Settings doesn't ask right then.
+    if (bookOpen && currentAppearance().moodLog) void askMood();
+  }, [bookOpen]);
   // Minimal mode belongs to the writing page: leaving it (another view, or the library) ends it.
   const minimal = appearance.minimal && !!studio.project && studio.view === "manuscript";
   useEffect(() => {
@@ -119,6 +132,7 @@ function Shell() {
         title={studio.project.title}
         acts={studio.project.acts}
         cut={studio.project.cut}
+        passages={studio.project.passages}
         chapters={studio.project.chapters}
         colorTags={studio.project.colorTags}
         texts={studio.texts}
@@ -148,7 +162,9 @@ function Shell() {
           {studio.view === "analysis" && <InsightsView />}
         </Suspense>
       </div>
-      {notesOpen && <NotesSidebar />}
+      {notesOpen && (tab === "pad" ? <Scratchpad /> : <NotesSidebar />)}
+      <ChapterTools />
+      <MoodPrompt />
       {studio.importPrompt && <ImportDialog />}
       {studio.print && <PrintDialog job={studio.print} onClose={studio.closePrint} />}
       {shortcutsOpen && <ShortcutsDialog onClose={() => setShortcutsOpen(false)} />}
@@ -200,6 +216,7 @@ function MinimalChrome({ keep }: { keep: MinimalPart[] }) {
       window.clearTimeout(timer);
     };
   }, []);
+  const spelling = keep.includes("spelling");
   const showCounts = keep.includes("counts");
   const showSave = keep.includes("save") && !keep.includes("topbar");
   const chapterWords = studio.activeChapterId ? cachedWordCount(studio.texts[studio.activeChapterId] ?? "") : 0;
@@ -218,6 +235,14 @@ function MinimalChrome({ keep }: { keep: MinimalPart[] }) {
       >
         <ShrinkIcon size={17} />
         <span>Leave minimal mode</span>
+      </button>
+      <button
+        type="button"
+        className={quiet ? "minimal-exit minimal-spelling quiet" : "minimal-exit minimal-spelling"}
+        onMouseDown={(event) => event.preventDefault()}
+        onClick={() => setAppearance({ minimalKeep: spelling ? keep.filter((part) => part !== "spelling") : [...keep, "spelling"] })}
+      >
+        {spelling ? "Spellcheck on" : "Spellcheck off"}
       </button>
       {(showCounts || showSave) && (
         <div className="minimal-status" aria-live="off">
@@ -270,11 +295,14 @@ function BookTitle({ title }: { title: string }) {
 /* Sidebar                                                             */
 /* ------------------------------------------------------------------ */
 
+const NO_PASSAGES: Passage[] = [];
+
 const Sidebar = memo(function Sidebar({
   collapsed,
   title,
   acts,
   cut,
+  passages = NO_PASSAGES,
   chapters,
   colorTags,
   texts,
@@ -290,6 +318,7 @@ const Sidebar = memo(function Sidebar({
   title: string;
   acts: Act[];
   cut: string[] | undefined;
+  passages: Passage[] | undefined;
   chapters: Chapter[];
   colorTags: ColorTag[];
   texts: Record<string, string>;
@@ -570,15 +599,25 @@ const Sidebar = memo(function Sidebar({
             className="cut-head"
             aria-expanded={cutOpen}
             onClick={() => setAppearance({ cutOpen: !cutOpen })}
-            title="Chapters set aside"
+            title="Chapters and passages set aside"
           >
             <ChevronDownIcon size={14} className={cutOpen ? "" : "turned"} />
             <span>Cut Content</span>
-            {cutIds.length > 0 && <span className="cut-count">{cutIds.length}</span>}
+            {cutIds.length + passages.length > 0 && <span className="cut-count">{cutIds.length + passages.length}</span>}
           </button>
           {cutOpen && cutIds.map((id, index) => row(id, { kind: "cut", index }))}
-          {(cutOpen || dragId) && (cutIds.length === 0 || dragId) && (
-            <p className="cut-empty">{dragId ? "Drop here to move it to Cut Content." : "Drag a chapter here."}</p>
+          {cutOpen &&
+            passages.map((passage) => (
+              <div key={passage.id} className="chapter-link is-cut">
+                <button type="button" className="chapter-link-open" title={`A passage from “${passage.from}”`} onClick={() => openChapterTool({ kind: "passage", id: passage.id })}>
+                  <ScissorsIcon size={12} className="passage-icon" />
+                  <span className="chapter-name">{passageTitle(passage)}</span>
+                  <span className="chapter-words">{shortCount(cachedWordCount(passage.text))}</span>
+                </button>
+              </div>
+            ))}
+          {(cutOpen || dragId) && (cutIds.length + passages.length === 0 || dragId) && (
+            <p className="cut-empty">{dragId ? "Drop here to move it to Cut Content." : "Drag a chapter here, or select words in one and press Ctrl+Shift+X."}</p>
           )}
         </div>
       </div>
@@ -714,6 +753,19 @@ function SidebarChapter({
                 <button type="button" role="menuitem" onClick={onNewAfter}>
                   New chapter after this
                 </button>
+                {(["split", "merge"] as const).map((kind) => (
+                  <button
+                    key={kind}
+                    type="button"
+                    role="menuitem"
+                    onClick={() => {
+                      onMenu(false);
+                      openChapterTool({ kind, id });
+                    }}
+                  >
+                    {kind === "split" ? "Split into chapters…" : "Merge chapters…"}
+                  </button>
+                ))}
                 <button
                   type="button"
                   role="menuitem"
@@ -790,30 +842,31 @@ function shortCount(value: number): string {
 /* Top bar                                                             */
 /* ------------------------------------------------------------------ */
 
-/** What Tools > Export offers: always the page the writer is looking at. */
+/** What Tools > Export offers: always the page the writer is looking at. `hint` shows only when the mouse rests on one. */
 function exportsFor(view: View, actions: StudioActions, onAudio: () => void): { name: string; hint: string; run: () => Promise<void> }[] {
   switch (view) {
     case "manuscript":
       return [
-        { name: "Word document", hint: "Finished book layout", run: actions.exportDocx },
-        { name: "Word manuscript", hint: "Plain text for editors", run: actions.exportManuscript },
-        { name: "EPUB e-book", hint: "For Kindle Direct Publishing", run: actions.exportEpub },
+        { name: "Word Document", hint: "Finished book layout", run: actions.exportDocx },
+        { name: "Word Manuscript", hint: "Plain text for editors", run: actions.exportManuscript },
+        { name: "EPUB E-Book", hint: "For Kindle Direct Publishing", run: actions.exportEpub },
         { name: "Regular PDF", hint: "Letter pages", run: () => actions.openPrint("letter", "page", "regular") },
         { name: "Paperback for KDP", hint: "Trim size, preview, and cover template", run: () => actions.openPrint("trade", "book", "kdp") },
-        { name: "MP3 audiobook", hint: "Whole book or selected chapters", run: async () => onAudio() },
+        { name: "MP3 Audiobook", hint: "Whole book or selected chapters", run: async () => onAudio() },
+        { name: "Novel Surgeon Project", hint: "Everything, to open in another copy of the app", run: () => actions.exportProject() },
       ];
     case "outline":
     case "analysis": {
       const kind = view === "outline" ? "outline" : "insights";
       return [
-        { name: "Word document", hint: "", run: () => actions.exportReport(kind, "docx") },
+        { name: "Word Document", hint: "", run: () => actions.exportReport(kind, "docx") },
         { name: "PDF", hint: "With a preview", run: () => actions.exportReport(kind, "pdf") },
       ];
     }
     case "brainstorm":
     case "mood":
       return [
-        { name: "PNG image", hint: "Whole board", run: () => actions.exportBoard("png") },
+        { name: "PNG Image", hint: "Whole board", run: () => actions.exportBoard("png") },
         { name: "PDF", hint: "Whole board", run: () => actions.exportBoard("pdf") },
       ];
   }
@@ -827,6 +880,7 @@ function TopBar({ onAudio }: { onAudio: () => void }) {
   const [exportOpen, setExportOpen] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [goalsOpen, setGoalsOpen] = useState(false);
+  const [moodOpen, setMoodOpen] = useState(false);
   const closeTools = () => {
     setToolsOpen(false);
     setExportOpen(false);
@@ -890,6 +944,7 @@ function TopBar({ onAudio }: { onAudio: () => void }) {
           <StickyNoteIcon size={17} /> <span className="top-label">Notes</span>
         </button>
         {goalsOpen && <GoalsDialog onClose={() => setGoalsOpen(false)} />}
+        {moodOpen && <MoodLogDialog onClose={() => setMoodOpen(false)} />}
         <div className="popover-wrap">
           <button
             type="button"
@@ -907,6 +962,17 @@ function TopBar({ onAudio }: { onAudio: () => void }) {
           {toolsOpen && (
             <Popover onClose={closeTools}>
               <div className="popover-menu" role="menu">
+                <button
+                  type="button"
+                  role="menuitem"
+                  onMouseEnter={() => setExportOpen(false)}
+                  onClick={() => {
+                    closeTools();
+                    setNotesPanel({ open: true, tab: "pad" });
+                  }}
+                >
+                  Scratchpad
+                </button>
                 {studio.view === "manuscript" && (
                   <button
                     type="button"
@@ -919,7 +985,7 @@ function TopBar({ onAudio }: { onAudio: () => void }) {
                       else toggleReading(reading, studio.activeChapterId);
                     }}
                   >
-                    {reading.open ? "Stop reading" : "Read aloud"}
+                    {reading.open ? "Stop Reading" : "Read Aloud"}
                   </button>
                 )}
                 <button
@@ -932,6 +998,17 @@ function TopBar({ onAudio }: { onAudio: () => void }) {
                   }}
                 >
                   Goals
+                </button>
+                <button
+                  type="button"
+                  role="menuitem"
+                  onMouseEnter={() => setExportOpen(false)}
+                  onClick={() => {
+                    closeTools();
+                    setMoodOpen(true);
+                  }}
+                >
+                  Mood Log
                 </button>
                 <div
                   className="tools-export"
@@ -948,19 +1025,19 @@ function TopBar({ onAudio }: { onAudio: () => void }) {
                     Export <ChevronRightIcon size={14} />
                   </button>
                   {exportOpen && (
-                    <div className="popover-menu wide export-flyout" role="menu">
+                    <div className="popover-menu export-flyout" role="menu">
                       {exports.map((item) => (
                         <button
                           key={item.name}
                           type="button"
                           role="menuitem"
+                          title={item.hint || undefined}
                           onClick={() => {
                             closeTools();
                             void item.run();
                           }}
                         >
-                          <strong>{item.name}</strong>
-                          {item.hint ? <span className="muted">{item.hint}</span> : null}
+                          {item.name}
                         </button>
                       ))}
                     </div>
@@ -1091,7 +1168,7 @@ function useShortcuts(openHelp: () => void) {
         event.preventDefault();
         if (event.repeat || !document.querySelector(".app")) return;
         actions.setView("manuscript");
-        setNotesPanel({ open: true });
+        setNotesPanel({ open: true, tab: "notes" });
         requestPlaceholder();
         return;
       }
@@ -1099,7 +1176,15 @@ function useShortcuts(openHelp: () => void) {
         event.preventDefault();
         if (event.repeat || !document.querySelector(".app")) return;
         const { dictate, add } = notesPanel();
-        setNotesPanel(event.key.toLowerCase() === "d" ? { open: true, dictate: dictate + 1 } : { open: true, add: add + 1 });
+        // Dictation goes to whichever of the two is open.
+        setNotesPanel(event.key.toLowerCase() === "d" ? { open: true, dictate: dictate + 1 } : { open: true, tab: "notes", add: add + 1 });
+        return;
+      }
+      if (mod && event.shiftKey && !event.altKey && event.key.toLowerCase() === "k") {
+        event.preventDefault();
+        if (event.repeat || !document.querySelector(".app")) return;
+        const { open, tab } = notesPanel();
+        setNotesPanel({ open: !(open && tab === "pad"), tab: "pad" });
         return;
       }
       if (event.key === "Escape" && document.querySelector(".app.minimal") && !document.querySelector(".modal-back, .find-bar, .popover-menu, .note-card")) {
@@ -1111,11 +1196,12 @@ function useShortcuts(openHelp: () => void) {
         setAppearance({ sidebar: appearanceSidebar() === "collapsed" ? "open" : "collapsed" });
         return;
       }
-      if (mod && !event.shiftKey && !event.altKey && event.key.toLowerCase() === "f") {
+      if (mod && !event.shiftKey && !event.altKey && ["f", "h"].includes(event.key.toLowerCase())) {
         event.preventDefault();
+        const replace = event.key.toLowerCase() === "h" || undefined;
         // Searching for the word under a selection is the common case.
         const selected = window.getSelection()?.toString().trim() ?? "";
-        actions.openFind(selected && selected.length <= 80 && !selected.includes("\n") ? selected : undefined);
+        actions.openFind(selected && selected.length <= 80 && !selected.includes("\n") ? selected : undefined, replace);
         return;
       }
       if (mod && event.key.toLowerCase() === "s") {
@@ -1171,9 +1257,12 @@ function ShortcutsDialog({ onClose }: { onClose: () => void }) {
   const rows: [string, string][] = [
     ["Ctrl + 1 … 5", "Switch views"],
     ["Ctrl + F", "Find in book"],
+    ["Ctrl + H", "Find and replace"],
+    ["Ctrl + Shift + X", "Move the selected words to Cut Content"],
     ["Ctrl + Shift + P", "Insert a [DERF] placeholder"],
     ["Ctrl + Shift + L", "New note"],
-    ["Ctrl + Shift + D", "Dictate a note"],
+    ["Ctrl + Shift + K", "Scratchpad"],
+    ["Ctrl + Shift + D", "Dictate a note, or to the scratchpad"],
     ["Ctrl + Shift + Space", "Read aloud"],
     ["Ctrl + Shift + M", "Minimal mode"],
     ["Ctrl + S", "Save now"],

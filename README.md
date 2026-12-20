@@ -31,16 +31,36 @@ Tools > Export offers what the page you are on can make:
 
 | Page | Exports |
 |---|---|
-| Write | The novel as a Word document, a plain Word manuscript, an EPUB, a regular PDF, a paperback PDF for KDP, or an MP3 audiobook |
+| Write | The novel as a Word document, a plain Word manuscript, an EPUB, a regular PDF, a paperback PDF for KDP, an MP3 audiobook, or the whole project |
 | Outline | The outline as Word or PDF |
 | Idea board, Mood board | The whole board as a PNG picture or a PDF |
 | Insights | A report with every figure, as Word or PDF |
 
 Fonts, drop caps and ornaments are embedded in the exported files.
 
+A project exports as one `.novelsurgeon` file with everything in it: chapters, notes, boards, pictures and writing history. *Import a project* on the welcome page adds it to the library of another copy of the app. It is an ordinary zip of the book's folder, so it can be opened without the app too.
+
+## Writing
+
+- **Chapters** named "Chapter 12" or "Chapter Twelve: The Storm" renumber themselves as chapters are added, moved, merged and split. Other titles are never touched. Turn it off under *Settings > This book*.
+- **Split and merge** are in each chapter's menu. A chapter can be split in several places at once, at its scene breaks, or at headings like "Chapter 2" inside it.
+- **Cut a passage** with the scissors button or Ctrl+Shift+X. It waits under *Cut Content* in the sidebar and can go back where it was, or in at your cursor.
+- **Find and replace** (Ctrl+F, then *Replace*, or Ctrl+H) works across the whole book, and one undo takes back a *Replace all*.
+- **The scratchpad** (Ctrl+Shift+K) is a page for loose writing, typed or dictated, kept with the book and left out of the finished pages.
+
+*Settings > Desk* has the rest, off until you turn them on: **smart punctuation** (curly quotes, dashes and ellipses), **typewriter scrolling**, **Show Markdown**, and a **daily mood log**.
+
+**Markdown mode** is on to begin with: `**bold**`, `*italics*`, `> ` for a quotation and `---` for a scene break turn into the real thing, and Backspace right after brings the symbols back. With it off, they are ordinary characters and stay as typed. **Show Markdown** is separate: the page shows the symbols themselves instead of the formatting. Where your own symbols could be mistaken for Markdown, the chapter file has a backslash before them.
+
+**Spellcheck** can be turned off in the same place. Minimal mode has its own switch, off to begin with: move the mouse while in minimal mode, or look under *Settings > Minimal mode*.
+
+The mood log asks how you are the first time you open a book each day, with the weather and temperature if you like. It is kept on this computer in `mood-log.json` beside your books, not inside any of them. Read or edit it under *Tools > Mood Log*.
+
 ## Book design
 
-*Settings > Ornaments* puts a headpiece above each chapter, a tailpiece below it, and a mark at each scene break. All are scaled to fit the text column. *Settings > Drop cap* has typefaces and illustrated alphabets. Where they come from is listed in [public/ornaments](public/ornaments/README.md) and [public/fonts/dropcaps](public/fonts/dropcaps/README.md).
+*Settings > Ornaments* puts a headpiece at the top of each chapter, a tailpiece below it, and a mark at each scene break. All are scaled to fit the text column. *Settings > Drop cap* has typefaces and illustrated alphabets. Where they come from is listed in [public/ornaments](public/ornaments/README.md) and [public/fonts/dropcaps](public/fonts/dropcaps/README.md).
+
+Chapter titles can be at the left, center or right, and above, on or below the headpiece. A title on the art can have a blurred or solid patch behind it so it stays readable, or nothing, for a headpiece drawn with a space for the title. In an EPUB a title on its art becomes part of the picture, since e-readers cannot place text over one; the words are still there for the contents page and screen readers.
 
 Both have *Add your own*. Ornaments can be any picture: the white around it is trimmed, and it prints in the ornament color or in its own colors. Drop caps can be a font file, or pictures of letters named after their letter (`B.png`); they print in one color. What you add is offered in every book on this computer, and copied into each book that uses it. Only add art you have the right to publish.
 
@@ -60,9 +80,9 @@ Dictation understands English. It runs OpenAI's Whisper model on your own comput
 
 ## Reading aloud and MP3s
 
-*Read aloud* (Ctrl+Shift+Space) reads the book from your cursor, or from the top of the page, and highlights each line as it goes. The bar at the bottom steps between lines and has the voice, the speed, and *How names are said*, where you can spell out an invented name the way it sounds (`KEE-va`).
+*Read Aloud* (Ctrl+Shift+Space) reads the book from your cursor, or from the top of the page, and highlights each line as it goes. The bar at the bottom steps between lines and has the voice, the speed, and *How names are said*, where you can spell out an invented name the way it sounds (`KEE-va`).
 
-*Export > MP3 audiobook* reads the whole book, or the chapters you pick, into MP3 files: one for each chapter in a zip, or one for the whole book with chapter marks. It runs in the background while you write. Finished chapters are kept on your computer, so after a stop, or a change to one chapter, only what is missing is read again.
+*Tools > Export > MP3 Audiobook* reads the whole book, or the chapters you pick, into MP3 files: one for each chapter in a zip, or one for the whole book with chapter marks. It runs in the background while you write. Finished chapters are kept on your computer, so after a stop, or a change to one chapter, only what is missing is read again.
 
 The natural voices are [Kokoro](https://huggingface.co/hexgrad/Kokoro-82M) (Apache 2.0). They run on your own computer, on the graphics card where that is quicker, so the manuscript is never sent anywhere. The model (about 330 MB) is downloaded from Hugging Face the first time. The voices that came with your computer also work for reading aloud, without a download, but cannot make MP3s. What the pronunciation lists and the MP3 encoder are built on is listed in [public/voice](public/voice/README.md).
 
@@ -73,6 +93,39 @@ Insights reads the whole book and shows its word choice, filter words, style, rh
 ## What a project folder contains
 
 `project.json` keeps the order, tags, outline, boards, notes and theme. `chapters/` holds one Markdown file per chapter, with a zero-padded prefix so the files stay in reading order. `bluepencil.toml` points the Blue Pencil CLI at those chapters. Mood-board pictures live in `assets/`.
+
+## Planned later
+
+Not started, and in no particular order. Nothing cloud or account based is planned.
+
+- **A glossary that grows into a wiki**: people, places and things, each with a page, found by name in the manuscript
+- **Writing sprints**: a timer and word count for one sitting
+- **Screenplays**: scene headings, action, dialogue and a screenplay layout
+
+[StoryLine](https://github.com/PixeroJan/obsidian-storyline) by Jan Sandström, a planning plugin for Obsidian, is the repo to borrow from and adapt. It is MIT licensed, so its code can be reused as long as its copyright notice comes along. Nothing has been taken from it yet. What looks most useful:
+
+| For | Look at | How ready |
+|---|---|---|
+| Glossary and wiki | `models/Codex.ts`, `models/Character.ts` | No ties to Obsidian |
+| Suggesting names while typing | `components/InlineSuggest.ts` | No ties to Obsidian |
+| Finding names in the prose | `services/LinkScanner.ts` | Light ties |
+| Renaming someone everywhere | `services/CascadeRenameService.ts` | Light ties |
+| Who knows whom | `components/RelationshipMap.ts`, `components/StoryGraph.ts` | Light ties |
+| Writing sprints | `services/WritingTracker.ts` | No ties to Obsidian |
+| Spotting plot holes | `services/Validator.ts` | No ties to Obsidian |
+| Importing Scrivener projects | `services/ScrivenerImporter.ts` | Would need reworking |
+| Plot grid and timeline | `views/PlotgridView.ts`, `views/TimelineView.ts` | Ideas more than code |
+
+It has nothing for screenplays.
+
+## Credits
+
+- [Blue Pencil](https://github.com/writerslogic/bluepencil) by David Condrey, WritersLogic (Apache 2.0) finds the repetition, filter words and rhythm behind Insights and the line notes.
+- [Kokoro-82M](https://huggingface.co/hexgrad/Kokoro-82M) by hexgrad (Apache 2.0), as converted by [onnx-community](https://huggingface.co/onnx-community/Kokoro-82M-v1.0-ONNX), is the voice of *Read Aloud* and the audiobooks. The pronunciation lists and MP3 encoder are credited in [public/voice](public/voice/README.md).
+- [Whisper](https://github.com/openai/whisper) by OpenAI (MIT) does the dictation.
+- [NEO](https://github.com/hughhowey/neo) by Hugh Howey and [BYOK Studio](https://byok.io/studio) are writing apps that inspired features here. None of their code is used.
+
+The same list is in the app under *Settings > Credits*.
 
 ## Checks
 
@@ -86,8 +139,8 @@ npm run build
 Raise the version in `package.json`, then push a version tag. Installed copies find the release by its number, so it must be higher than the last one:
 
 ```powershell
-git tag v0.4.0
-git push origin v0.4.0
+git tag v0.5.0
+git push origin v0.5.0
 ```
 
 GitHub Actions builds the Windows and Mac apps and publishes a release with them, including a standalone Windows exe beside the Setup installer. The tag needs its own push: a plain `git push` leaves it behind. Every push to `main` builds them too, without a release: open the run on the Actions tab and download them from *Artifacts*. `npm run release` builds the apps for the computer you are on, in `release/`.

@@ -1,3 +1,4 @@
+import { autoNumbers } from "../model/chapterNumbers";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { setTheme } from "../model/project";
 import {
@@ -14,17 +15,18 @@ import {
 import { DEFAULT_ORNAMENTS, ORNAMENTS, SCENE_TEXT, chosenOrnament, ornamentUrl, ownOrnament, type Ornament, type OrnamentSize, type OrnamentUse } from "../model/ornaments";
 import { PAPER_COLORS, pageInk, paperColor, type PaperPreset, type Project } from "../model/types";
 import { addDropCaps, addPieces, carryOwn, forgetOwn, loadCollection, ownFontList, ownPieces, tintPiece, useOwnArt } from "../state/ownArt";
-import { ACCENT_PRESETS, DESK_THEMES, MINIMAL_PARTS, setAppearance, useAppearance, type DeskTheme } from "../state/appearance";
+import { ACCENT_PRESETS, DESK_THEMES, MINIMAL_PARTS, setAppearance, setShowMarkdown, useAppearance, type DeskTheme } from "../state/appearance";
 import { enterMinimal } from "../state/minimal";
 import { COVER_FILE, KINDLE } from "../model/cover";
 import { CoverEditor, removeCover } from "./CoverEditor";
 import { useStudio } from "../state/studio";
 import { checkForUpdate, setAutoUpdate, useUpdates } from "../state/updates";
 import { UpdateButton } from "./Updates";
+import { CREDITS } from "../model/credits";
 import { ColorField } from "./fields";
 import { CheckIcon, CloseIcon, PlusIcon } from "./Icons";
 
-type Section = "desk" | "minimal" | "page" | "dropcap" | "ornaments" | "book";
+type Section = "desk" | "minimal" | "page" | "dropcap" | "ornaments" | "book" | "credits";
 
 const SECTIONS: { id: Section; label: string; needsBook: boolean }[] = [
   { id: "minimal", label: "Minimal mode", needsBook: false },
@@ -33,6 +35,7 @@ const SECTIONS: { id: Section; label: string; needsBook: boolean }[] = [
   { id: "dropcap", label: "Drop cap", needsBook: true },
   { id: "ornaments", label: "Ornaments", needsBook: true },
   { id: "book", label: "This book", needsBook: true },
+  { id: "credits", label: "Credits", needsBook: false },
 ];
 
 const PAPER_NAMES: Record<Exclude<PaperPreset, "custom">, string> = {
@@ -70,7 +73,7 @@ export function SettingsDialog({ onClose }: { onClose: () => void }) {
   }, [onClose]);
 
   // With a book open, minimal mode comes first; on the projects page the look of the desk does.
-  const sections = hasBook ? SECTIONS : SECTIONS.filter((item) => !item.needsBook).reverse();
+  const sections = hasBook ? SECTIONS : (["desk", "minimal", "credits"] as const).map((id) => SECTIONS.find((item) => item.id === id)!);
   return (
     <div className="modal-back" onMouseDown={(event) => event.target === event.currentTarget && onClose()}>
       <div ref={dialog} className="settings-dialog" role="dialog" aria-modal="true" aria-labelledby="settings-title">
@@ -95,6 +98,7 @@ export function SettingsDialog({ onClose }: { onClose: () => void }) {
             {section === "dropcap" && hasBook && <DropCapSection />}
             {section === "ornaments" && hasBook && <OrnamentSection />}
             {section === "book" && hasBook && <BookSection onClose={onClose} />}
+            {section === "credits" && <CreditsSection />}
           </div>
         </div>
       </div>
@@ -162,6 +166,44 @@ function DeskSection() {
           onChange={(enterFlow) => setAppearance({ enterFlow })}
           label="Enter, Enter, Enter"
           hint="Once for a paragraph, twice for a scene break, three times for a new chapter."
+        />
+        <Toggle
+          checked={appearance.smartPunctuation}
+          onChange={(smartPunctuation) => setAppearance({ smartPunctuation })}
+          label="Smart punctuation"
+          hint="Curly quotes, em dashes for --, and ellipses as you type. Backspace takes one back."
+        />
+        <Toggle
+          checked={appearance.typewriter}
+          onChange={(typewriter) => setAppearance({ typewriter })}
+          label="Typewriter scrolling"
+          hint="The line you are writing stays in the middle of the page."
+        />
+        <Toggle
+          checked={appearance.spellcheck}
+          onChange={(spellcheck) => setAppearance({ spellcheck })}
+          label="Spellcheck"
+          hint="Minimal mode has its own switch, under Minimal mode."
+        />
+        <Toggle
+          checked={appearance.markdownMode}
+          onChange={(markdownMode) => setAppearance({ markdownMode })}
+          label="Markdown mode"
+          hint="*word* becomes italic, **word** bold, > a quote and --- a scene break. Off, they are ordinary characters."
+        />
+        <Toggle
+          checked={appearance.showMarkdown}
+          onChange={setShowMarkdown}
+          label="Show Markdown"
+          hint="The page shows the symbols themselves instead of bold, italics and scene breaks."
+        />
+      </Group>
+      <Group title="Daily mood log">
+        <Toggle
+          checked={appearance.moodLog}
+          onChange={(moodLog) => setAppearance({ moodLog })}
+          label="Ask about my mood each day"
+          hint="The first time you open a book that day. Kept on this computer, under Tools > Mood Log."
         />
       </Group>
       <UpdatesGroup />
@@ -438,7 +480,46 @@ function OrnamentSection() {
   return (
     <div className="settings-split">
       <div className="settings-stack">
-        <Group title="Headpiece" hint="Above every chapter title.">
+        <Group title="Chapter titles">
+          <Choice
+            label="Align"
+            value={page.headAlign}
+            options={[
+              ["left", "Left"],
+              ["center", "Center"],
+              ["right", "Right"],
+            ]}
+            onChange={(headAlign) => set({ headAlign })}
+          />
+          {chosenOrnament(page, "head") && (
+            <Choice
+              label="Place"
+              value={page.headPlace}
+              options={[
+                ["above", "Above the art"],
+                ["on", "On the art"],
+                ["below", "Below the art"],
+              ]}
+              onChange={(headPlace) => set({ headPlace })}
+            />
+          )}
+          {chosenOrnament(page, "head") && page.headPlace === "on" && (
+            <>
+              <Choice
+                label="Behind the title"
+                value={page.headBack}
+                options={[
+                  ["blur", "Blurred"],
+                  ["solid", "Solid"],
+                  ["none", "Nothing"],
+                ]}
+                onChange={(headBack) => set({ headBack })}
+              />
+              <p className="muted small">Choose Nothing for a headpiece drawn with a space for the title. The art is left as it is.</p>
+            </>
+          )}
+        </Group>
+        <Group title="Headpiece" hint="Art at the top of every chapter.">
           <OrnamentPicker use="head" label="Headpieces" plain={none} value={page.headpiece} onChange={(headpiece) => set({ headpiece })} />
           {chosenOrnament(page, "head") && <Choice label="Size" value={page.headSize} options={ORNAMENT_SIZES} onChange={(headSize) => set({ headSize })} />}
         </Group>
@@ -606,8 +687,15 @@ function PagePreview({ letter = "T", short }: { letter?: string; /** One line a 
     <aside className="page-preview" aria-label="Preview">
       <span className="preview-label">Preview</span>
       <div className="preview-paper">
-        {short && <div className="chapter-headpiece page-sample" aria-hidden="true" />}
-        <h3>{studio.project?.chapters[0]?.title || "Chapter One"}</h3>
+        <div className={short ? "chapter-top with-art sample-top" : "chapter-top sample-top"}>
+          {short && <div className="chapter-headpiece before" aria-hidden="true" />}
+          <div className="chapter-title">
+            <h3>
+              <span>{studio.project?.chapters[0]?.title || "Chapter One"}</span>
+            </h3>
+          </div>
+          {short && <div className="chapter-headpiece after" aria-hidden="true" />}
+        </div>
         <div className="page-sample">
           <p data-initial={letter}>
             {SAMPLE_OPENINGS[letter] ?? SAMPLE_OPENINGS.T}
@@ -626,12 +714,47 @@ function PagePreview({ letter = "T", short }: { letter?: string; /** One line a 
 
 /* ---------- Book ---------- */
 
+function CreditsSection() {
+  return (
+    <div className="settings-stack">
+      {CREDITS.map((group) => (
+        <Group key={group.title} title={group.title} hint={group.hint}>
+          <ul className="credits">
+            {group.items.map((item) => (
+              <li key={item.name}>
+                <a href={item.href} target="_blank" rel="noreferrer">
+                  {item.name}
+                </a>{" "}
+                by {item.by}
+                <span className="muted small block">
+                  {item.what}
+                  {item.terms && ` ${item.terms}.`}
+                </span>
+              </li>
+            ))}
+          </ul>
+        </Group>
+      ))}
+    </div>
+  );
+}
+
 function BookSection({ onClose }: { onClose: () => void }) {
   const studio = useStudio();
   const [confirm, setConfirm] = useState(false);
   return (
     <div className="settings-stack">
       <BookCoverGroup />
+      {studio.project && (
+        <Group title="Chapters">
+          <Toggle
+            checked={autoNumbers(studio.project)}
+            onChange={studio.setAutoNumber}
+            label="Number chapters automatically"
+            hint="Titles like “Chapter 12” or “Chapter Twelve: The Storm” stay in order as chapters are added, moved, merged and split. Other titles are never changed."
+          />
+        </Group>
+      )}
       <Group title={studio.project?.title ?? "This book"} hint={studio.inMemory ? "In memory until you save it to your library." : undefined}>
         <div className="row">
           <button type="button" onClick={() => { onClose(); void studio.closeProject(); }}>

@@ -81,6 +81,17 @@ async function handleLibrary(req: LibraryRequest): Promise<LibraryReply> {
     return json(405, { error: "That projects request is not allowed." });
   }
 
+  // The writer's mood log sits beside the books, not in any one of them.
+  if (url.pathname === "/api/library/mood-log") {
+    const file = path.join(root, "mood-log.json");
+    if (req.method === "GET") return json(200, fs.existsSync(file) ? JSON.parse(fs.readFileSync(file, "utf8")) : {});
+    if (req.method === "PUT") {
+      fs.writeFileSync(file, `${JSON.stringify(await readJson(req), null, 2)}\n`);
+      return json(200, { ok: true });
+    }
+    return json(405, { error: "That projects request is not allowed." });
+  }
+
   if (url.pathname === "/api/library/bin") {
     if (req.method === "GET") {
       return json(200, { entries: listBin(root) });

@@ -25,13 +25,20 @@ import {
   isCut,
   type ChapterSpot,
   renameChapter,
+  withFilenames,
 } from "../model/project";
-import { moveNotePins } from "../model/notePins";
+import { keepNumbered, numberChapters, respectNumbers } from "../model/chapterNumbers";
+import { bookMatches, matchCase, replaceEdits, type BookMatch } from "../model/find";
+import { cutPassage, returnPassage, type Spot } from "../model/passages";
+import { cutAt, joinProse, mergeProject, splitProject, textsAfterUndo, type SplitPart } from "../model/splitChapter";
+import { applyEdits, carryPins, diffEdit, type WordsChange } from "../model/words";
+import { parseProse } from "../model/markdown";
 import { createSample } from "../model/sample";
 import { ASSETS_DIR, defaultTheme, pageInk, paperColor, type BookPageKind, type Project } from "../model/types";
 import { createLibraryProject, deleteLibraryProject, libraryStore, listLibrary, listShelves, renameLibraryProject, restoreFromBin, saveShelves, type LibraryProject } from "../storage/library";
 import { moveBookToShelf } from "../model/shelves";
 import { memoryStore } from "../storage/memory";
+import { BOOK_FILE_EXTENSION, packBook, unpackBook, writeBook } from "../storage/bookFile";
 import { loadStudio, saveStudio } from "../storage/projectIO";
 import { createSaver, type SaveState, type Saver } from "../storage/saver";
 import { hashBytes, isTauri, type ProjectStore } from "../storage/store";
@@ -41,7 +48,7 @@ import { holdBook, loadCollection, useOwnArt } from "./ownArt";
 import { dropFontUrl, dropLetter, pageStyleVars, resolvePage, type PageStyle } from "../model/pageStyle";
 import { adoptLegacyTheme, currentAppearance } from "./appearance";
 import { deskGoals } from "./deskGoals";
-import { requestCaret } from "./caret";
+import { requestCaret, settleTyping, showRewrite } from "./caret";
 import { HistoryRecorder } from "./historyRecorder";
 import { verifyLog, type WritingHistory } from "../model/history";
 import { reportHtml, usualPaper, type Paper, type Report } from "../model/report";
@@ -84,19 +91,23 @@ export type Spotlight = {
   query: string;
   caseSensitive: boolean;
   wholeWord: boolean;
+  /** The bar also offers to replace what it finds. */
+  replace: boolean;
   /** Where stepping should start (Insights' "Show" picks a chapter). */
   startChapterId: string | null;
   /** Bumped each time the bar is (re)opened, to refocus it and restart from the top. */
   serial: number;
 } | null;
 
-type UndoEntry = { project: Project; texts: Record<string, string>; label: string; key?: string; at: number };
+type UndoEntry = { project: Project; texts: Record<string, string>; label: string; key?: string; at: number; words?: WordsChange };
 
 export type ChangeOptions = {
   /** Shown in the toast after undoing; also used as the default undo label. */
   label?: string;
   /** Rapid edits with the same key (typing in one field) become one undo step. */
   coalesce?: string;
+  /** Set when the change moved or rewrote words, so undoing it keeps what was typed since. */
+  words?: WordsChange;
 };
 
 /** A document in the print preview: the book, or a report about it. */
@@ -175,8 +186,8 @@ export type StudioActions = {
   showNote: (finding: Finding) => void;
   setSpotlight: (spotlight: { label: string; terms: string[] } | null, options?: { chapterId?: string }) => void;
   /** Open (or refocus) the find bar, optionally with a word to look for. */
-  openFind: (query?: string) => void;
-  updateFind: (patch: Partial<Pick<NonNullable<Spotlight>, "query" | "caseSensitive" | "wholeWord">>) => void;
+  openFind: (query?: string, replace?: boolean) => void;
+  updateFind: (patch: Partial<Pick<NonNullable<Spotlight>, "query" | "caseSensitive" | "wholeWord" | "replace">>) => void;
   openSample: () => void;
   newProject: (title: string, shelfId?: string) => Promise<void>;
   renameProject: (title: string, id?: string) => Promise<void>;
@@ -195,8 +206,23 @@ export type StudioActions = {
   updateText: (id: string, prose: string) => void;
   changeProject: (recipe: (project: Project) => Project, options?: ChangeOptions) => void;
   createChapter: (afterId?: string) => string | null;
-  /** Split the open chapter at the caret: the rest becomes the next chapter. */
+  /** Split the open chapter: the rest becomes the next chapter, and the cursor goes on in it. */
   splitChapter: (id: string, before: string, after: string) => string | null;
+  /** Cut a chapter into several, with a new one starting at each of these blocks. */
+  splitChapterAt: (id: string, blocks: number[]) => void;
+  /** Join chapters into the first one, with or without a scene break where they met. */
+  mergeChapters: (ids: string[], scenes: boolean) => void;
+  /** Keep "Chapter 12" titles counted in order, starting now. */
+  setAutoNumber: (on: boolean) => void;
+  /** Put new words in place of these search hits. Returns how many were replaced. */
+  replaceMatches: (matches: BookMatch[], replacement: string, keepCase: boolean) => number;
+  /** Put new words in place of every hit in the manuscript. */
+  replaceAll: (pattern: RegExp, replacement: string, keepCase: boolean) => void;
+  /** Take the words between two places out of a chapter and keep them in Cut Content. */
+  cutPassage: (chapterId: string, from: Spot, to: Spot) => void;
+  /** Put a cut passage back where it came from. */
+  returnPassage: (id: string) => void;
+  deletePassage: (id: string) => void;
   renameChapter: (id: string, title: string) => void;
   deleteChapter: (id: string) => void;
   /** Move a chapter to Cut Content (out of the manuscript, kept in the book). */
@@ -214,6 +240,10 @@ export type StudioActions = {
   /** The book as a plain Word manuscript. */
   exportManuscript: () => Promise<void>;
   exportEpub: () => Promise<void>;
+  /** The whole project in one file, to open in another copy of Novel Surgeon. From the library, name the book. */
+  exportProject: (book?: LibraryProject) => Promise<void>;
+  /** Add an exported project to the library and open it. */
+  importProject: (file: File) => Promise<void>;
   openPrint: (trim: TrimSize, layout?: PrintLayout, mode?: "regular" | "kdp") => Promise<void>;
   /** The outline or the Insights report, as a Word file or in the print preview. */
   exportReport: (kind: ReportKind, format: "docx" | "pdf", paper?: Paper) => Promise<void>;
@@ -270,11 +300,11 @@ export function StudioProvider({ children }: { children: ReactNode }) {
 
   // Everything the stable actions need to read lives in this ref, so the
   // actions object never changes and memoized views do not re-render.
-  const live = useRef({ project, texts, store, undoStack, redoStack, importPrompt, projects, libraryId, view });
+  const live = useRef({ project, texts, store, undoStack, redoStack, importPrompt, projects, libraryId, view, activeChapterId });
   const lastProseAt = useRef(0);
   const recorder = useRef<HistoryRecorder | null>(null);
   const savingToFolder = useRef(false);
-  live.current = { project, texts, store, undoStack, redoStack, importPrompt, projects, libraryId, view };
+  live.current = { project, texts, store, undoStack, redoStack, importPrompt, projects, libraryId, view, activeChapterId };
   const saver = useRef<Saver | null>(null);
   const toastSeq = useRef(0);
 
@@ -401,8 +431,9 @@ export function StudioProvider({ children }: { children: ReactNode }) {
     };
 
     /** Applies a new project (and optionally texts), records undo, and schedules a save. */
-    const commit = (next: Project, nextTexts?: Record<string, string>, options: ChangeOptions = {}) => {
+    const commit = (changed: Project, nextTexts?: Record<string, string>, options: ChangeOptions = {}) => {
       const current = live.current;
+      const next = current.project ? inOrder(current.project, changed) : changed;
       if (!current.store || !current.project || next === current.project) {
         if (nextTexts && current.project) {
           setTexts(nextTexts);
@@ -418,7 +449,7 @@ export function StudioProvider({ children }: { children: ReactNode }) {
         if (options.coalesce && top?.key === options.coalesce && now - top.at < COALESCE_MS) {
           return [...stack.slice(0, -1), { ...top, at: now }];
         }
-        return [...stack, { project: previous, texts: current.texts, label: options.label ?? "change", key: options.coalesce, at: now }].slice(-UNDO_LIMIT);
+        return [...stack, { project: previous, texts: current.texts, label: options.label ?? "change", key: options.coalesce, at: now, words: options.words }].slice(-UNDO_LIMIT);
       });
       setRedoStack([]);
       setProject(next);
@@ -430,41 +461,108 @@ export function StudioProvider({ children }: { children: ReactNode }) {
       saver.current?.schedule();
     };
 
+    /** The open chapter's editor holds its own copy of the words; this hands it new ones. */
+    const showWords = (texts: Record<string, string>) => {
+      const id = live.current.activeChapterId;
+      if (id && id in texts) showRewrite(id, texts[id]);
+    };
+
+    /** Rewrites chapters in place, as one step that can be undone. */
+    const rewrite = (chapters: Record<string, { text: string; back: ReturnType<typeof applyEdits>["back"] }>, label: string, change: (project: Project) => Project = (project) => project) => {
+      const { project: book, texts: prose } = live.current;
+      if (!book) return;
+      let next: Project = { ...book };
+      const nextTexts = { ...prose };
+      const words: WordsChange = { kind: "edits", chapters: {} };
+      for (const [id, { text, back }] of Object.entries(chapters)) {
+        next = carryPins(next, id, prose[id] ?? "", text);
+        nextTexts[id] = text;
+        words.chapters[id] = { after: text, back };
+      }
+      commit(change(next), nextTexts, { label, words });
+      showWords(nextTexts);
+    };
+
+    const replaceMatches: StudioActions["replaceMatches"] = (matches, replacement, keepCase) => {
+      settleTyping();
+      const chapters = Object.fromEntries(
+        [...new Set(matches.map((match) => match.chapterId))].map((id) => {
+          const before = live.current.texts[id] ?? "";
+          const hits = matches.filter((match) => match.chapterId === id);
+          return [id, applyEdits(before, replaceEdits(before, hits, (found) => (keepCase ? matchCase(found, replacement) : replacement)))];
+        }),
+      );
+      if (matches.length) rewrite(chapters, matches.length === 1 ? "replacing a match" : `replacing ${matches.length.toLocaleString()} matches`);
+      return matches.length;
+    };
+
+    /** When undo or redo takes the open chapter away, the one before it opens instead, so there is always somewhere to write. */
+    const stayOpen = (before: Project, after: Project) => {
+      const open = live.current.activeChapterId;
+      const left = manuscriptOrder(after);
+      if (!open || left.includes(open)) return;
+      const was = manuscriptOrder(before);
+      if (!was.includes(open)) return;
+      activate(was.slice(0, was.indexOf(open)).reverse().find((id) => left.includes(id)) ?? left[0] ?? null);
+    };
+
     const undo = () => {
+      settleTyping();
       const current = live.current;
       const entry = current.undoStack[current.undoStack.length - 1];
       if (!entry || !current.project) return;
-      // Prose typed since then stays; only texts of chapters that were removed come back.
-      const restoredTexts = { ...current.texts };
-      for (const chapter of entry.project.chapters) {
-        if (restoredTexts[chapter.id] === undefined) restoredTexts[chapter.id] = entry.texts[chapter.id] ?? "";
-      }
-      // The notes come back pinned where they were, so carry them across what was typed since.
-      let scratch = entry.project.scratch;
-      for (const chapter of entry.project.chapters) {
-        scratch = scratch && moveNotePins(scratch, chapter.id, entry.texts[chapter.id] ?? "", restoredTexts[chapter.id] ?? "");
-      }
-      const restored = scratch === entry.project.scratch ? entry.project : { ...entry.project, scratch };
+      const { project: restored, texts: restoredTexts } = textsAfterUndo(entry, current.texts);
       setUndoStack((stack) => stack.slice(0, -1));
-      setRedoStack((stack) => [...stack, { project: current.project!, texts: current.texts, label: entry.label, at: Date.now() }].slice(-UNDO_LIMIT));
+      setRedoStack((stack) => [...stack, { project: current.project!, texts: current.texts, label: entry.label, at: Date.now(), words: entry.words }].slice(-UNDO_LIMIT));
       setProject(restored);
       setTexts(restoredTexts);
       live.current = { ...live.current, project: restored, texts: restoredTexts };
       saver.current?.schedule(150);
+      if (entry.words?.kind === "split") {
+        const { from, added } = entry.words;
+        if (current.activeChapterId === from || added.includes(current.activeChapterId ?? "")) {
+          activate(from);
+          if (current.view === "manuscript") requestCaret(from, { kind: "resume", block: parseProse(current.texts[from] ?? "").length, prose: restoredTexts[from] });
+        }
+      } else {
+        showWords(restoredTexts);
+        stayOpen(current.project, restored);
+      }
       notify(`Undid ${entry.label}`);
     };
 
     const redo = () => {
+      settleTyping();
       const current = live.current;
       const entry = current.redoStack[current.redoStack.length - 1];
       if (!entry || !current.project) return;
       setRedoStack((stack) => stack.slice(0, -1));
-      setUndoStack((stack) => [...stack, { project: current.project!, texts: current.texts, label: entry.label, at: Date.now() }].slice(-UNDO_LIMIT));
+      setUndoStack((stack) => [...stack, { project: current.project!, texts: current.texts, label: entry.label, at: Date.now(), words: entry.words }].slice(-UNDO_LIMIT));
       setProject(entry.project);
       setTexts(entry.texts);
       live.current = { ...live.current, project: entry.project, texts: entry.texts };
       saver.current?.schedule(150);
+      if (entry.words?.kind === "split" && current.activeChapterId === entry.words.from) {
+        const [next] = entry.words.added;
+        showWords(entry.texts);
+        activate(next);
+        if (current.view === "manuscript") requestCaret(next, { kind: "resume", block: 0 });
+      } else if (entry.words?.kind === "merge" && entry.words.parts.some((part) => part.id === current.activeChapterId)) {
+        showWords(entry.texts);
+        activate(entry.words.into);
+      } else {
+        showWords(entry.texts);
+        stayOpen(current.project, entry.project);
+      }
       notify(`Redid ${entry.label}`);
+    };
+
+    /** Puts the parts of a chapter in chapters of their own, after it. Returns the new ones. */
+    const split = (book: Project, prose: Record<string, string>, id: string, before: string, parts: SplitPart[], label: string): string[] => {
+      const { project: next, change } = splitProject(book, id, before, parts);
+      const added = Object.fromEntries(change.added.map((chapterId, index) => [chapterId, parts[index].prose]));
+      commit(next, { ...prose, [id]: before, ...added }, { label, words: change });
+      return change.added;
     };
 
     const openFromImport = (drafts: ReturnType<typeof splitBlocks>, source: string) => {
@@ -472,6 +570,7 @@ export function StudioProvider({ children }: { children: ReactNode }) {
       if (!current.project) return;
       const empty = !Object.values(current.texts).some((text) => text.trim());
       const imported = importIntoProject(current.project, drafts, current.texts, empty);
+      if (empty) imported.project = respectNumbers(imported.project);
       recorder.current?.imported(current.texts, imported.texts);
       commit(imported.project, imported.texts, { label: `import of ${source}` });
       activate(manuscriptOrder(imported.project)[0] ?? null);
@@ -558,8 +657,9 @@ export function StudioProvider({ children }: { children: ReactNode }) {
       redo,
       getHistory: () => recorder.current?.snapshot() ?? null,
       undoIfNewer: () => {
+        settleTyping();
         const top = live.current.undoStack[live.current.undoStack.length - 1];
-        if (!top || top.at <= lastProseAt.current) return false;
+        if (!top || top.at < lastProseAt.current) return false;
         undo();
         return true;
       },
@@ -634,12 +734,13 @@ export function StudioProvider({ children }: { children: ReactNode }) {
           query: previous?.query ?? "",
           caseSensitive: false,
           wholeWord: true,
+          replace: false,
           startChapterId: options?.chapterId ?? null,
           serial: (previous?.serial ?? 0) + 1,
         }));
         setViewState("manuscript");
       },
-      openFind: (query) => {
+      openFind: (query, replace) => {
         setBookPage(null);
         setSelectedFindingId(null);
         setSpotlightState((previous) => ({
@@ -649,6 +750,7 @@ export function StudioProvider({ children }: { children: ReactNode }) {
           query: query ?? (previous?.origin === "find" ? previous.query : ""),
           caseSensitive: previous?.origin === "find" ? previous.caseSensitive : false,
           wholeWord: previous?.origin === "find" ? previous.wholeWord : false,
+          replace: replace ?? (previous?.origin === "find" && previous.replace),
           startChapterId: null,
           serial: (previous?.serial ?? 0) + 1,
         }));
@@ -846,6 +948,7 @@ export function StudioProvider({ children }: { children: ReactNode }) {
         if (!current.project) return;
         const empty = !Object.values(current.texts).some((text) => text.trim());
         const imported = importPiecesIntoProject(current.project, pieces, current.texts, empty);
+        if (empty) imported.project = respectNumbers(imported.project);
         recorder.current?.imported(live.current.texts, imported.texts);
         commit(imported.project, imported.texts, { label: `import of ${pieces.length} files` });
         const firstNew = imported.project.chapters.find((chapter) => !current.project?.chapters.some((item) => item.id === chapter.id));
@@ -863,11 +966,12 @@ export function StudioProvider({ children }: { children: ReactNode }) {
         const nextTexts = { ...live.current.texts, [id]: prose };
         live.current = { ...live.current, texts: nextTexts };
         setTexts(nextTexts);
+        // New words are a new direction: redoing what came before them would throw them away.
+        if (before !== prose && live.current.redoStack.length) setRedoStack([]);
         // Notes pinned in this chapter move with their words. Not an undo step of its own.
         const { project: book } = live.current;
-        const notes = book?.scratch && moveNotePins(book.scratch, id, before, prose);
-        if (book && notes !== book.scratch) {
-          const moved = { ...book, scratch: notes };
+        const moved = book && carryPins(book, id, before, prose);
+        if (moved && moved !== book) {
           live.current = { ...live.current, project: moved };
           setProject(moved);
         }
@@ -908,24 +1012,93 @@ export function StudioProvider({ children }: { children: ReactNode }) {
         return added.id;
       },
       splitChapter: (id, before, after) => {
-        const current = live.current;
-        if (!current.project) return null;
-        const added = addChapter(current.project);
-        let next = added.project;
-        if (next.acts.some((act) => act.chapterIds.includes(id))) {
-          next = {
-            ...next,
-            acts: next.acts.map((act) => {
-              if (!act.chapterIds.includes(id)) return { ...act, chapterIds: act.chapterIds.filter((chapterId) => chapterId !== added.id) };
-              const ids = act.chapterIds.filter((chapterId) => chapterId !== added.id);
-              ids.splice(ids.indexOf(id) + 1, 0, added.id);
-              return { ...act, chapterIds: ids };
-            }),
-          };
+        // The last words typed go in first, so undoing the split does not undo them.
+        const whole = joinProse(before, after);
+        if (live.current.texts[id] !== whole) actions.updateText(id, whole);
+        const { project: book, texts: prose } = live.current;
+        if (!book) return null;
+        const added = split(book, prose, id, before, [{ prose: after, glue: "" }], "new chapter");
+        activate(added[0]);
+        requestCaret(added[0], { kind: "resume", block: 0 });
+        return added[0];
+      },
+      splitChapterAt: (id, blocks) => {
+        settleTyping();
+        const { project: book, texts: prose } = live.current;
+        if (!book) return;
+        const { before, parts } = cutAt(prose[id] ?? "", blocks);
+        if (parts.length === 0) return;
+        split(book, prose, id, before, parts, "splitting a chapter");
+        showWords(live.current.texts);
+        notify(`Split into ${parts.length + 1} chapters`, { action: { label: "Undo", run: undo } });
+      },
+      mergeChapters: (ids, scenes) => {
+        settleTyping();
+        const { project: book, texts: prose, activeChapterId: open, view: page } = live.current;
+        if (!book || ids.length < 2) return;
+        const { project: next, prose: whole, change } = mergeProject(book, ids, prose, scenes);
+        const nextTexts = { ...prose, [ids[0]]: whole };
+        for (const id of ids.slice(1)) delete nextTexts[id];
+        commit(next, nextTexts, { label: "merging chapters", words: change });
+        if (open && ids.includes(open)) {
+          if (open === ids[0]) showWords(nextTexts);
+          else {
+            activate(ids[0]);
+            const at = change.kind === "merge" ? change.parts.find((part) => part.id === open)!.from : 0;
+            if (page === "manuscript") requestCaret(ids[0], { kind: "resume", block: parseProse(whole.slice(0, at)).length, prose: whole });
+          }
         }
-        commit(next, { ...current.texts, [id]: before, [added.id]: after }, { label: "new chapter" });
-        activate(added.id);
-        return added.id;
+        notify(`Merged ${ids.length} chapters`, { action: { label: "Undo", run: undo } });
+      },
+      setAutoNumber: (on) => {
+        const current = live.current.project;
+        if (!current) return;
+        const next = { ...current, autoNumber: on };
+        commit(on ? numberChapters(next) : next, undefined, { label: "chapter numbering" });
+      },
+      replaceMatches,
+      replaceAll: (pattern, replacement, keepCase) => {
+        settleTyping();
+        const { project: book, texts: prose } = live.current;
+        if (!book) return;
+        const matches = bookMatches(manuscriptOrder(book), prose, pattern);
+        if (matches.length === 0) return;
+        replaceMatches(matches, replacement, keepCase);
+        const chapters = new Set(matches.map((match) => match.chapterId)).size;
+        notify(`Replaced ${matches.length.toLocaleString()} in ${chapters} chapter${chapters === 1 ? "" : "s"}`, { action: { label: "Undo", run: undo } });
+      },
+      cutPassage: (chapterId, from, to) => {
+        settleTyping();
+        const { project: book, texts: prose } = live.current;
+        const before = prose[chapterId] ?? "";
+        const title = book?.chapters.find((chapter) => chapter.id === chapterId)?.title ?? "";
+        const cut = cutPassage(before, chapterId, title, from, to);
+        if (!cut) return;
+        const { text, back } = applyEdits(before, [diffEdit(before, cut.prose)]);
+        rewrite({ [chapterId]: { text, back } }, "cutting a passage", (project) => ({ ...project, passages: [cut.passage, ...(project.passages ?? [])] }));
+        notify("Moved to Cut Content", { action: { label: "Undo", run: undo } });
+      },
+      returnPassage: (id) => {
+        settleTyping();
+        const { project: book, texts: prose } = live.current;
+        const passage = book?.passages?.find((item) => item.id === id);
+        if (!book || !passage) return;
+        const { chapterId } = passage.pin;
+        const before = prose[chapterId];
+        if (before === undefined) return;
+        const back = returnPassage(before, passage);
+        const edits = applyEdits(before, [diffEdit(before, back.prose)]);
+        rewrite({ [chapterId]: edits }, "putting a passage back", (project) => ({ ...project, passages: project.passages?.filter((item) => item.id !== id) }));
+        activate(chapterId);
+        setViewState("manuscript");
+        requestCaret(chapterId, { kind: "place", pin: { chapterId, ...back.spot, length: 0, quote: "" } });
+        notify("Put back where it was", { action: { label: "Undo", run: undo } });
+      },
+      deletePassage: (id) => {
+        const current = live.current.project;
+        if (!current) return;
+        commit({ ...current, passages: current.passages?.filter((item) => item.id !== id) }, undefined, { label: "deleting a passage" });
+        notify("Passage deleted", { action: { label: "Undo", run: undo } });
       },
       renameChapter: (id, title) => {
         const current = live.current.project;
@@ -982,6 +1155,44 @@ export function StudioProvider({ children }: { children: ReactNode }) {
       exportDocx: () => downloadBook("docx"),
       exportManuscript: () => downloadBook("manuscript"),
       exportEpub: () => downloadBook("epub"),
+      exportProject: async (listed) => {
+        try {
+          let { store: from, project: book } = live.current;
+          if (listed) {
+            from = libraryStore(listed);
+            book = (await loadStudio(from)).project;
+          } else {
+            settleTyping();
+            await saver.current?.flush();
+            await recorder.current?.flush();
+            book = live.current.project;
+          }
+          if (!from || !book) return;
+          await saveBytes(`${fileName(book.title)}${BOOK_FILE_EXTENSION}`, await packBook(from, book), "application/octet-stream");
+          notify(`Exported ${book.title}`);
+        } catch (reason) {
+          fail(reason, "Could not export the project.");
+        }
+      },
+      importProject: async (file) => {
+        try {
+          const { project: book, files } = await unpackBook(await file.arrayBuffer());
+          const createdFolder = await createLibraryProject(book.title);
+          const nextStore = libraryStore(createdFolder);
+          try {
+            await writeBook(nextStore, files);
+          } catch (reason) {
+            await deleteLibraryProject(createdFolder.id).catch(() => null);
+            throw reason;
+          }
+          const loaded = await loadStudio(nextStore);
+          adopt(nextStore, loaded.project, loaded.texts, `Imported ${loaded.project.title}`);
+          setLibraryId(createdFolder.id);
+          refreshProjects();
+        } catch (reason) {
+          fail(reason, "Could not import that project.");
+        }
+      },
       openPrint: async (trim, layout = "book", mode = "kdp") => {
         const current = live.current;
         if (!current.project) return;
@@ -1272,7 +1483,16 @@ export function spotlightPattern(spotlight: Spotlight): RegExp | null {
   if (spotlight.origin === "insight") return termPattern(spotlight.terms);
   const query = spotlight.query;
   if (!query.trim()) return null;
-  const body = query.replace(/[.*+?^${}()|[\]\\]/g, "\\$&").replace(/'/g, "['\u2019]").replace(/\s+/g, "\\s+");
+  // However a mark was typed, it finds the straight and the curly ones.
+  const body = query
+    .replace(/\u2026/g, "...")
+    .replace(/\u2014/g, "--")
+    .replace(/[.*+?^${}()|[\]\\]/g, "\\$&")
+    .replace(/['\u2018\u2019]/g, "['\u2018\u2019]")
+    .replace(/["\u201c\u201d]/g, '["\u201c\u201d]')
+    .replace(/\\\.\\\.\\\./g, "(?:\\.\\.\\.|\u2026)")
+    .replace(/--/g, "(?:--|\u2014)")
+    .replace(/\s+/g, "\\s+");
   const source = spotlight.wholeWord ? `(?<![\\p{L}\\p{N}'\u2019])(?:${body})(?![\\p{L}\\p{N}])` : body;
   try {
     return new RegExp(source, spotlight.caseSensitive ? "gu" : "giu");
@@ -1289,6 +1509,13 @@ export function termPattern(terms: string[]): RegExp | null {
     .map((term) => term.replace(/[.*+?^${}()|[\]\\]/g, "\\$&").replace(/'/g, "['\u2019]").replace(/\s+/g, "\\s+"))
     .join("|");
   return new RegExp(`(?<![\\p{L}\\p{N}'\u2019])(?:${body})(?![\\p{L}\\p{N}])`, "giu");
+}
+
+/** A changed book with its chapters' numbers and file names in the order they now come in. */
+function inOrder(before: Project, after: Project): Project {
+  if (before === after || manuscriptOrder(before).join() === manuscriptOrder(after).join()) return after;
+  const numbered = keepNumbered(before, after);
+  return numbered === after ? withFilenames(after).project : numbered;
 }
 
 const DOCX_TYPE = "application/vnd.openxmlformats-officedocument.wordprocessingml.document";

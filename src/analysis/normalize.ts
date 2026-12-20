@@ -1,3 +1,4 @@
+import { unescapeText } from "../model/markdown";
 import type { Finding, FindingGroup } from "./types";
 
 export function normalizeFindings(raw: unknown): Finding[] {
@@ -40,7 +41,7 @@ function asFinding(record: Record<string, unknown>, inherited: FindingGroup): Fi
     group,
     label: stringFrom(record.kind, record.rule, record.category) ?? group,
     message: message || labelFor(group),
-    excerpt: excerpt ?? "",
+    excerpt: unescapeText(excerpt ?? ""),
     line,
     column,
   };

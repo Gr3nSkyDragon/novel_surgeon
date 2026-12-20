@@ -3,8 +3,9 @@ import type { BookChapter } from "./book";
 import { INK } from "./exportPrint";
 import type { BookPage } from "./frontPages";
 import { escapeHtml, inlinesToHtml } from "./markdown";
+import { titledArt } from "./headings";
 import { artPng, sceneText, type Art, type BookArt, type OrnamentUse } from "./ornaments";
-import { DEFAULT_PAGE, dropLetter, dropSpace, initialOf, type PageStyle } from "./pageStyle";
+import { DEFAULT_PAGE, dropLetter, dropSpace, fontById, initialOf, type PageStyle } from "./pageStyle";
 
 /** Line height of the body text, in em. The drop cap is measured against it. */
 const LEADING = 1.45;
@@ -17,6 +18,8 @@ p { font-size: 1em; line-height: ${LEADING}; text-indent: 1.2em; margin: 0 0 0.2
 p.chapter-open, p.scene, blockquote p { text-indent: 0; }
 h1 { font-size: 1.4em; font-weight: 600; text-align: center; margin: 2em 0 1.4em; line-height: 1.2; }
 h1.under-headpiece { margin-top: 0.8em; }
+h1.over-headpiece { margin: 1.2em 0 0.8em; page-break-after: avoid; break-after: avoid; }
+h1.on-headpiece { margin: 0.9em 0 1em; text-align: center; page-break-after: avoid; break-after: avoid; }
 blockquote { margin: 0.6em 1.2em; }
 p.scene { text-align: center; text-indent: 0; margin: 1em 0; }
 div.headpiece { text-align: center; margin: 1.2em 0 0; page-break-after: avoid; break-after: avoid; }
@@ -52,7 +55,7 @@ export type EpubOptions = {
 };
 
 type Picture = { file: string; html: string };
-type Parts = { pictures: Partial<Record<OrnamentUse, Picture>>; scene: string; dropCap: boolean };
+type Parts = { pictures: Partial<Record<OrnamentUse, Picture>>; scene: string; dropCap: boolean; /** Titles drawn onto their headpieces, by chapter. */ titles: Map<string, string>; above: boolean };
 
 export async function buildEpub(title: string, chapters: BookChapter[], options: EpubOptions = {}): Promise<Uint8Array> {
   const { front = [], back = [], author = "", art = {}, dropFont, draw = artPng } = options;
@@ -64,19 +67,31 @@ export async function buildEpub(title: string, chapters: BookChapter[], options:
   if (!oebps) throw new Error("Could not build the EPUB.");
 
   const pictures: Parts["pictures"] = {};
-  for (const piece of Object.values(art)) {
-    const file = `images/${piece.use}piece.png`;
+  const images: string[] = [];
+  const addPicture = async (piece: Art, name: string, alt = ""): Promise<Picture> => {
+    const file = `images/${name}.png`;
+    images.push(file);
     oebps.file(file, await draw(piece));
     // A share of the line, not a fixed size, so no screen is ever too narrow for it.
     const share = Math.min(100, Math.round((piece.em / 30) * 1000) / 10);
-    pictures[piece.use] = { file, html: `<img class="ornament" src="${file}" alt="" style="width: ${share}%"/>` };
+    return { file, html: `<img class="ornament" src="${file}" alt="${escapeHtml(alt)}" style="width: ${share}%"/>` };
+  };
+  // E-readers can't be relied on to lay text over a picture, so a title on its headpiece is drawn into it.
+  const onArt = page.headPlace === "on" ? art.head : undefined;
+  for (const piece of Object.values(art)) if (piece !== onArt) pictures[piece.use] = await addPicture(piece, `${piece.use}piece`);
+  const titles = new Map<string, string>();
+  if (onArt) {
+    for (const [index, chapter] of chapters.entries()) {
+      const { art: drawn } = titledArt(onArt, chapter.title, page, fontById(page.font).stack, INK, true);
+      titles.set(chapter.id, (await addPicture(drawn, `heading-${String(index + 1).padStart(3, "0")}`, chapter.title)).html);
+    }
   }
-  const parts: Parts = { pictures, scene: pictures.scene?.html ?? (escapeHtml(sceneText(page)) || "&#160;"), dropCap: page.dropCap !== "off" };
+  const parts: Parts = { pictures, scene: pictures.scene?.html ?? (escapeHtml(sceneText(page)) || "&#160;"), dropCap: page.dropCap !== "off", titles, above: page.headPlace === "above" };
   const letters = parts.dropCap ? [...new Set(chapters.map(openingLetter).filter(Boolean))] : [];
   const embedded = dropFont && letters.length > 0 ? dropFont : undefined;
   if (embedded) oebps.file("fonts/dropcap.ttf", embedded);
 
-  oebps.file("style.css", STYLE + dropCapCss(page, letters, !!embedded, options.accent));
+  oebps.file("style.css", STYLE + (page.headAlign === "center" ? "" : `h1.chapter-title { text-align: ${page.headAlign}; }\n`) + dropCapCss(page, letters, !!embedded, options.accent));
   oebps.file("title.xhtml", xhtml("title", `<h1>${escapeHtml(title)}</h1>`));
   oebps.file("nav.xhtml", navDocument(title, chapters, front, back));
   for (const item of front) {
@@ -105,7 +120,6 @@ export async function buildEpub(title: string, chapters: BookChapter[], options:
     ].filter(Boolean);
     oebps.file(`${item.id}.xhtml`, xhtml(item.title, `<div class="back-page ${item.id}">\n${body.join("\n")}\n</div>`));
   }
-  const images = Object.values(pictures).map((picture) => picture.file);
   oebps.file("content.opf", opf(title, chapters, front, back, author, images, !!embedded));
   return zip.generateAsync({
     type: "uint8array",
@@ -157,7 +171,7 @@ ${rules.join("\n")}
 ${page.leadIn ? "p.chapter-open::first-line { font-variant: small-caps; }\n" : ""}`;
 }
 
-function chapterDocument(chapter: BookChapter, { pictures, scene, dropCap }: Parts): string {
+function chapterDocument(chapter: BookChapter, { pictures, scene, dropCap, titles, above }: Parts): string {
   const letter = dropCap ? openingLetter(chapter) : "";
   const body = chapter.blocks
     .map((block) => {
@@ -169,7 +183,10 @@ function chapterDocument(chapter: BookChapter, { pictures, scene, dropCap }: Par
     .join("\n");
   const head = pictures.head ? `<div class="headpiece">${pictures.head.html}</div>\n` : "";
   const tail = pictures.tail ? `\n<div class="tailpiece">${pictures.tail.html}</div>` : "";
-  return xhtml(chapter.title, `${head}<h1${head ? ` class="under-headpiece"` : ""}>${escapeHtml(chapter.title)}</h1>\n${body}${tail}`);
+  const title = (extra: string) => `<h1 class="chapter-title${extra}">${escapeHtml(chapter.title)}</h1>\n`;
+  const onArt = titles.get(chapter.id);
+  const heading = onArt ? `<h1 class="on-headpiece">${onArt}</h1>\n` : !head ? title("") : above ? title(" over-headpiece") + head : head + title(" under-headpiece");
+  return xhtml(chapter.title, `${heading}${body}${tail}`);
 }
 
 function lines(text: string): string {

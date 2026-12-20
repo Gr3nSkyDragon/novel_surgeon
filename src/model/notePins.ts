@@ -88,7 +88,7 @@ export function movePin(pin: NotePin, before: string[], after: string[]): NotePi
 }
 
 /** Carry every note pinned to a chapter across an edit. Returns the same array when nothing moved. */
-export function moveNotePins(notes: ScratchNote[], chapterId: string, before: string, after: string): ScratchNote[] {
+export function moveNotePins<T extends Pick<ScratchNote, "pin">>(notes: T[], chapterId: string, before: string, after: string): T[] {
   if (!notes.some((note) => note.pin?.chapterId === chapterId)) return notes;
   const old = blockTexts(before);
   const now = blockTexts(after);

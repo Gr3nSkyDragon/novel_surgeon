@@ -1,0 +1,109 @@
+import { useEffect, useMemo, useRef } from "react";
+import { startDictation, stopDictation, useDictation } from "../dictation/dictation";
+import { wordCount } from "../model/markdown";
+import { joinSpoken } from "../model/scratch";
+import { requestCaret } from "../state/caret";
+import { carriedOut, useNotesPanel } from "../state/notesPanel";
+import { useStudio } from "../state/studio";
+import { DictateButton, DictationStatus, PanelHead } from "./NotesPanelParts";
+
+/** Loose writing kept with the book but never part of it: typed or dictated, and put in a chapter only when asked. */
+export function Scratchpad() {
+  const studio = useStudio();
+  const panel = useNotesPanel();
+  const { phase } = useDictation();
+  const text = studio.project?.pad ?? "";
+  const latest = useRef(text);
+  latest.current = text;
+  const field = useRef<HTMLTextAreaElement>(null);
+  const words = useMemo(() => wordCount(text), [text]);
+  const active = studio.project?.chapters.find((chapter) => chapter.id === studio.activeChapterId);
+
+  const write = (next: string, label: string) => studio.changeProject((project) => ({ ...project, pad: next || undefined }), { label, coalesce: "pad" });
+
+  const dictate = () => {
+    void startDictation((spoken) => {
+      const box = field.current;
+      const now = latest.current;
+      const before = joinSpoken(now.slice(0, box?.selectionStart), spoken);
+      const after = box ? now.slice(box.selectionEnd) : "";
+      const next = before + (/^\S/.test(after) && /\S$/.test(before) ? " " : "") + after;
+      latest.current = next;
+      write(next, "dictation");
+      requestAnimationFrame(() => {
+        box?.setSelectionRange(before.length, before.length);
+        if (box && !after.trim()) box.scrollTop = box.scrollHeight;
+      });
+    });
+  };
+  const busy = phase === "starting" || phase === "listening";
+  const toggle = busy ? stopDictation : dictate;
+  const run = useRef(toggle);
+  run.current = toggle;
+  useEffect(() => {
+    if (panel.dictate === carriedOut.dictate) return;
+    carriedOut.dictate = panel.dictate;
+    run.current();
+  }, [panel.dictate]);
+  useEffect(() => {
+    // Opening it puts the cursor at the end, ready to go on.
+    const box = field.current;
+    box?.focus();
+    box?.setSelectionRange(box.value.length, box.value.length);
+  }, []);
+
+  /** The selected part, or all of it when nothing is selected. */
+  const chosen = () => {
+    const box = field.current;
+    const part = box ? text.slice(box.selectionStart, box.selectionEnd) : "";
+    return part.trim() ? part : text;
+  };
+
+  return (
+    <aside className="notes-sidebar" aria-label="Scratchpad">
+      <PanelHead />
+      <div className="notes-actions">
+        <DictateButton onToggle={toggle} what="to the scratchpad" />
+      </div>
+      <DictationStatus />
+      <textarea
+        ref={field}
+        className="scratchpad"
+        aria-label="Scratchpad"
+        placeholder="Anything you like. None of it goes in the book until you put it there."
+        value={text}
+        onChange={(event) => write(event.target.value, "the scratchpad")}
+      />
+      <footer className="scratchpad-foot">
+        <span className="muted small">
+          {words.toLocaleString()} word{words === 1 ? "" : "s"}
+        </span>
+        <button
+          type="button"
+          className="small"
+          disabled={!text.trim() || !active}
+          title={active ? `The selected words, or all of it, into “${active.title}”` : undefined}
+          onMouseDown={(event) => event.preventDefault()}
+          onClick={() => {
+            const part = chosen().trim();
+            studio.setView("manuscript");
+            studio.selectChapter(active!.id);
+            requestCaret(active!.id, { kind: "insert", text: part });
+          }}
+        >
+          Insert at cursor
+        </button>
+        <button
+          type="button"
+          className="small"
+          disabled={!text.trim()}
+          title="Copy the selected words, or all of it"
+          onMouseDown={(event) => event.preventDefault()}
+          onClick={() => void navigator.clipboard.writeText(chosen()).then(() => studio.notify("Copied"))}
+        >
+          Copy
+        </button>
+      </footer>
+    </aside>
+  );
+}
