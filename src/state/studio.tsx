@@ -1,5 +1,6 @@
 import { createContext, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { analyzeBook } from "../analysis/client";
+import type { OutlinePlan } from "../model/outlinePlan";
 import type { BookStats, StatsChapterInput } from "../analysis/stats";
 import { analyzeStats } from "../analysis/statsClient";
 import { noteKey, type Finding, type FindingGroup } from "../analysis/types";
@@ -235,6 +236,8 @@ export type StudioActions = {
   deletePassage: (id: string) => void;
   renameChapter: (id: string, title: string) => void;
   deleteChapter: (id: string) => void;
+  /** Lay the manuscript out as an outline has it (see model/outlinePlan), as one step that can be undone. */
+  applyOutline: (plan: OutlinePlan) => void;
   /** Move a chapter to Cut Content (out of the manuscript, kept in the book). */
   cutChapter: (id: string) => void;
   /** Bring a chapter back from Cut Content to the end of the manuscript. */
@@ -1199,6 +1202,17 @@ export function StudioProvider({ children }: { children: ReactNode }) {
         activate((active) => (active === id ? manuscriptOrder(next)[0] ?? null : active));
         const binned = live.current.store?.trash ? " (it waits in Deleted on the projects page)" : "";
         notify(`Deleted ${title}${binned}`, { action: { label: "Undo", run: undo } });
+      },
+      applyOutline: (plan) => {
+        settleTyping();
+        const current = live.current.project;
+        if (!current) return;
+        commit(plan.project, plan.texts, { label: "laying out from the outline" });
+        const order = manuscriptOrder(plan.project);
+        activate((active) => (active && order.includes(active) ? active : order[0] ?? null));
+        const { added, chapters } = plan.counts;
+        const cut = plan.cut.length ? `, ${plan.cut.length} moved to Cut Content` : "";
+        notify(`Laid out ${chapters} chapter${chapters === 1 ? "" : "s"} from the outline (${added} new${cut})`, { action: { label: "Undo", run: undo } });
       },
       cutChapter: (id) => {
         const current = live.current.project;

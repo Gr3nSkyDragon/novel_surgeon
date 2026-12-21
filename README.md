@@ -74,6 +74,10 @@ Front pages (copyright, dedication) and back pages (about the author, author web
 
 The Notes button in the top bar opens a sidebar of notes, kept with the book but never part of it. *Tools > Goals* opens the goals window. Turn on **dashboard mode** there, or under *Settings > Desk*, for a small goals box at the top of the notes panel, with today's pace, words left to the daily and book goals, and the last two weeks. Your notes stay below it. A new note (Ctrl+Shift+L) is pinned to your cursor, or to the words you have selected. While you are on the manuscript, *On this page* shows only the notes for the text on screen, each beside its line, and they come and go as you scroll. Pins stay with their words when you edit around them. *All* lists every note, in a pile for each chapter. Notes can be colored, and each one has a flag in the page's margin.
 
+For writers who plan first, *From an outline…* on the Outline page builds the acts and chapters from an outline: pasted, or opened from a Markdown, text or Word file. Acts and chapters can be headings, a nested list, or lines such as "Act One" and "Chapter 3: The Storm"; bullet points under a chapter become its beats and other lines its synopsis. Every chapter starts empty, ready to write.
+
+The same button brings the manuscript in line with an outline that has changed, and *Start from this book's outline* gives the current one to edit. Chapters are matched by title, or by what the title says besides its number, so a chapter keeps its words when the outline moves or renumbers it. Nothing is written over: a chapter with words that the new outline leaves out moves to Cut Content, and the dialog lists every such chapter before anything changes. It can be undone.
+
 The Outline, each board and Insights keep notes of their own: open the sidebar there to see them.
 
 Press Dictate (or Ctrl+Shift+D from anywhere in a book) and talk; words appear when you pause. *Put in chapter* copies a note in at your cursor.

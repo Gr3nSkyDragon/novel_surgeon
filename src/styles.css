@@ -1679,6 +1679,20 @@ input.invalid { border-color: var(--danger); }
 .goals-dash-chart { display: flex; align-items: flex-end; gap: 3px; height: 4.2rem; padding: 0.2rem 0; }
 .goals-dash-chart span { flex: 1; min-width: 0; border-radius: 2px 2px 0 0; background: #3d5a4f; }
 .omnibus-dialog { display: grid; gap: 0.7rem; width: min(460px, 100%); }
+.outline-dialog { display: grid; gap: 0.7rem; width: min(680px, 100%); max-height: calc(100vh - 3rem); overflow: auto; }
+.outline-dialog code { font-size: 0.85em; }
+.outline-dialog-sources { flex-wrap: wrap; }
+.outline-dialog-text { min-height: 11rem; max-height: 40vh; resize: vertical; font-family: ui-monospace, "Cascadia Mono", Consolas, monospace; font-size: 0.85rem; line-height: 1.5; }
+.outline-preview { display: grid; gap: 0.5rem; padding: 0.6rem 0.7rem; border: 1px solid var(--line); border-radius: 10px; background: var(--panel-2); }
+.outline-preview-acts { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.45rem; max-height: 14rem; overflow: auto; }
+.outline-preview-act { font-weight: 600; font-size: 0.9rem; }
+.outline-preview-act em { font-weight: 400; font-style: normal; color: var(--accent); font-size: 0.8rem; margin-left: 0.3rem; }
+.outline-preview-acts ol { list-style: none; margin: 0.2rem 0 0; padding: 0 0 0 0.9rem; display: grid; gap: 0.1rem; }
+.outline-preview-acts ol li { display: flex; justify-content: space-between; gap: 1rem; font-size: 0.85rem; }
+.outline-preview-acts ol li > span:last-child { flex: none; font-size: 0.78rem; }
+.outline-preview-acts ol li.new > span:first-child::before { content: "+ "; color: var(--accent); }
+.outline-warning { padding: 0.55rem 0.7rem; border-radius: 8px; border: 1px solid var(--warn); background: color-mix(in srgb, var(--warn) 14%, var(--panel)); font-size: 0.85rem; line-height: 1.45; }
+.outline-warning ul { margin: 0.35rem 0 0; padding-left: 1.1rem; }
 .omnibus-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.35rem; }
 .omnibus-list li { display: flex; align-items: center; gap: 0.55rem; padding: 0.4rem 0.5rem; border: 1px solid var(--line); border-radius: 8px; background: var(--panel-2); }
 .omnibus-list strong { flex: 1; font-weight: 600; }

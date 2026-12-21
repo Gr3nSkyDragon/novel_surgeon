@@ -23,6 +23,7 @@ import { cachedWordCount } from "../model/wordcache";
 import { inkForPaper } from "../model/types";
 import { useStudio } from "../state/studio";
 import { ColorField } from "./fields";
+import { OutlineDialog } from "./OutlineDialog";
 import { keepSettings } from "../state/keptSettings";
 
 type DragItem = { kind: "chapter" | "section"; id: string };
@@ -32,6 +33,7 @@ export function OutlineView() {
   const studio = useStudio();
   const project = studio.project;
   const [tagsOpen, setTagsOpen] = useState(false);
+  const [fromOutline, setFromOutline] = useState(false);
   const [cards, setCards] = useState(() => localStorage.getItem("novel-surgeon.outlineCards") === "on");
   const [cardFlow, setCardFlow] = useState<"across" | "down">(() => (localStorage.getItem("novel-surgeon.outlineCardFlow") === "down" ? "down" : "across"));
   const drag = useRef<DragItem | null>(null);
@@ -68,6 +70,9 @@ export function OutlineView() {
           Add act
         </button>
         <button type="button" onClick={() => studio.createChapter()}>Add chapter</button>
+        <button type="button" onClick={() => setFromOutline(true)} title="Create acts and chapters from an outline, or update the layout from a changed one">
+          From an outline…
+        </button>
         <button type="button" onClick={() => setTagsOpen((open) => !open)}>
           Edit tags
         </button>
@@ -115,6 +120,7 @@ export function OutlineView() {
         )}
         <span>{order.reduce((sum, id) => sum + cachedWordCount(studio.texts[id] ?? ""), 0).toLocaleString()} words</span>
       </div>
+      {fromOutline && <OutlineDialog onClose={() => setFromOutline(false)} />}
       {tagsOpen && (
         <div className="tag-manager">
           {project.colorTags.map((tag) => (
