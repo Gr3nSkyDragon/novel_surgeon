@@ -1,4 +1,4 @@
-import { escapeText, isSceneMarker, unescapeText } from "./markdown";
+import { inlinesText, inlinesToMarkdown, isSceneMarker, parseInlines, type Inline } from "./markdown";
 
 export type Block =
   | { type: "heading"; level: number; text: string }
@@ -34,6 +34,11 @@ export function chapterBreak(raw: string): { title: string; body: string } | nul
   return { title: match[0].trim(), body: rest };
 }
 
+/** A Markdown heading as a title: the words, without the marks around them. */
+function headingText(markdown: string): string {
+  return inlinesText(parseInlines(markdown.trim())).replace(/\s+/g, " ").trim();
+}
+
 function pushProse(blocks: Block[], text: string): void {
   const trimmed = text.trim();
   if (!trimmed) return;
@@ -63,7 +68,7 @@ export function blocksFromMarkdown(source: string): Block[] {
     const heading = /^(#{1,6})\s+(.+?)\s*#*$/.exec(line.trim());
     if (heading) {
       flush();
-      blocks.push({ type: "heading", level: heading[1].length, text: heading[2].trim() });
+      blocks.push({ type: "heading", level: heading[1].length, text: headingText(heading[2]) });
       continue;
     }
     if (!line.trim()) {
@@ -100,7 +105,7 @@ export function blocksFromPlain(source: string): Block[] {
     const heading = /^(#{1,6})\s+(.+)$/.exec(trimmed);
     if (heading) {
       flush();
-      blocks.push({ type: "heading", level: heading[1].length, text: heading[2].trim() });
+      blocks.push({ type: "heading", level: heading[1].length, text: headingText(heading[2]) });
       continue;
     }
     if (!trimmed) {
@@ -127,31 +132,83 @@ export function blocksFromHtml(html: string): Block[] {
   let match: RegExpExecArray | null;
   while ((match = pattern.exec(html))) {
     const tag = match[1].toLowerCase();
-    const pieces = match[2].split(/<br\s*\/?>/i).map(htmlInlineToMarkdown).filter(Boolean);
+    const pieces = match[2]
+      .split(/<br\s*\/?>/i)
+      .map(htmlInlines)
+      .filter((inlines) => inlines.length > 0);
     if (pieces.length === 0) continue;
     if (tag.startsWith("h")) {
-      blocks.push({ type: "heading", level: Number(tag[1]), text: unescapeText(pieces.join(" ")) });
+      // A title is plain words: a heading Word made bold must not bring its asterisks along.
+      blocks.push({ type: "heading", level: Number(tag[1]), text: pieces.map(inlinesText).join(" ") });
       continue;
     }
-    for (const text of pieces) {
-      if (isSceneMarker(unescapeText(text))) blocks.push({ type: "scene" });
-      else pushProse(blocks, text.replace(/^>/, "\\>"));
+    for (const inlines of pieces) {
+      if (isSceneMarker(inlinesText(inlines))) blocks.push({ type: "scene" });
+      // Asterisks typed in Word are the writer's own, so they are escaped.
+      else pushProse(blocks, inlinesToMarkdown(inlines).replace(/^>/, "\\>"));
     }
   }
   return blocks;
 }
 
-function htmlInlineToMarkdown(inner: string): string {
-  // Asterisks typed in Word are the writer's own.
-  return escapeText(decodeEntities(inner))
-    .replace(/<br\s*\/?>/gi, " ")
-    .replace(/<strong>([\s\S]*?)<\/strong>/gi, "**$1**")
-    .replace(/<b>([\s\S]*?)<\/b>/gi, "**$1**")
-    .replace(/<em>([\s\S]*?)<\/em>/gi, "*$1*")
-    .replace(/<i>([\s\S]*?)<\/i>/gi, "*$1*")
-    .replace(/<[^>]+>/g, "")
-    .replace(/\s+/g, " ")
-    .trim();
+/**
+ * The runs of one line of Word's HTML, with their bold and italic. Styles are
+ * followed through nesting, runs that look the same are joined, empty runs are
+ * dropped and spaces are kept outside the marks, so no stray asterisks are left.
+ */
+function htmlInlines(inner: string): Inline[] {
+  const runs: Inline[] = [];
+  let bold = 0;
+  let italic = 0;
+  const add = (text: string) => {
+    if (!text) return;
+    const style = { bold: bold > 0, italic: italic > 0 };
+    const last = runs[runs.length - 1];
+    if (last && !!last.bold === style.bold && !!last.italic === style.italic) last.text += text;
+    else runs.push({ text, ...(style.bold ? { bold: true } : {}), ...(style.italic ? { italic: true } : {}) });
+  };
+  for (const token of inner.split(/(<[^>]*>)/)) {
+    const tag = /^<(\/?)\s*([a-z0-9]+)/i.exec(token);
+    if (!tag) {
+      add(decodeEntities(token).replace(/\s+/g, " "));
+      continue;
+    }
+    const step = tag[1] ? -1 : token.endsWith("/>") ? 0 : 1;
+    const name = tag[2].toLowerCase();
+    if (name === "strong" || name === "b") bold = Math.max(0, bold + step);
+    else if (name === "em" || name === "i") italic = Math.max(0, italic + step);
+  }
+  // Spaces at the edge of a styled run go outside its marks.
+  const out: Inline[] = [];
+  const push = (inline: Inline) => {
+    if (!inline.text) return;
+    const last = out[out.length - 1];
+    if (last && !!last.bold === !!inline.bold && !!last.italic === !!inline.italic) last.text += inline.text;
+    else out.push({ ...inline });
+  };
+  for (const run of runs) {
+    if (!run.bold && !run.italic) {
+      push(run);
+      continue;
+    }
+    const [, lead, words, trail] = /^(\s*)([\s\S]*?)(\s*)$/.exec(run.text)!;
+    push({ text: lead });
+    push({ ...run, text: words });
+    push({ text: trail });
+  }
+  // Collapse the spaces where runs meet, and trim the line.
+  const joined: Inline[] = [];
+  for (const inline of out) {
+    const before = joined[joined.length - 1]?.text.endsWith(" ") ?? true;
+    const text = before ? inline.text.replace(/^ +/, "") : inline.text;
+    if (text) joined.push({ ...inline, text });
+  }
+  const last = joined[joined.length - 1];
+  if (last) {
+    last.text = last.text.replace(/ +$/, "");
+    if (!last.text) joined.pop();
+  }
+  return joined;
 }
 
 function decodeEntities(value: string): string {

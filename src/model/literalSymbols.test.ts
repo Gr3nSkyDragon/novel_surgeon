@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { blocksFromHtml } from "./blocks";
+import { blocksFromHtml, blocksFromMarkdown } from "./blocks";
 import { replaceEdits } from "./find";
 import { docToProse, parseInlines, parseProse, plainText, proseToDoc, wordCount, type EditorDoc } from "./markdown";
 
@@ -43,5 +43,33 @@ describe("symbols the writer typed", () => {
     const [edit] = replaceEdits("the word", [{ chapterId: "a", block: 0, at: 4, length: 4 }], () => "*star*");
     expect(JSON.stringify(edit)).toContain("\\\\*star\\\\*");
     expect(blocksFromHtml("<p>a *b* <em>c</em></p><p>***</p>")).toEqual([{ type: "paragraph", markdown: "a \\*b\\* *c*" }, { type: "scene" }]);
+  });
+});
+
+describe("bold and italic brought in from Word", () => {
+  it("leaves no asterisks in a chapter title Word made bold", () => {
+    expect(blocksFromHtml("<h1><strong>Chapter One</strong></h1><p>She said <strong>no</strong>.</p>")).toEqual([
+      { type: "heading", level: 1, text: "Chapter One" },
+      { type: "paragraph", markdown: "She said **no**." },
+    ]);
+    expect(blocksFromMarkdown("# **Chapter One**\n\nText")[0]).toEqual({ type: "heading", level: 1, text: "Chapter One" });
+  });
+
+  it("drops empty runs and keeps spaces outside the marks", () => {
+    expect(blocksFromHtml("<p>He was <strong>very</strong><strong> </strong>tired.</p><p><strong></strong>Empty</p><p>Text <em>soft </em>here.</p>")).toEqual([
+      { type: "paragraph", markdown: "He was **very** tired." },
+      { type: "paragraph", markdown: "Empty" },
+      { type: "paragraph", markdown: "Text *soft* here." },
+    ]);
+  });
+
+  it("follows bold inside italic", () => {
+    const [block] = blocksFromHtml("<p><em>a <strong>b</strong></em> c</p>");
+    expect(block.type === "paragraph" && parseInlines(block.markdown)).toEqual([
+      { text: "a", italic: true },
+      { text: " " },
+      { text: "b", bold: true, italic: true },
+      { text: " c" },
+    ]);
   });
 });

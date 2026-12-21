@@ -145,6 +145,11 @@ export function serializeInlines(inlines: Inline[]): string {
   return withMarks(inlines, escapeText);
 }
 
+/** Runs as Markdown with every asterisk and backslash of the writer's escaped, as an import brings them in. */
+export function inlinesToMarkdown(inlines: Inline[]): string {
+  return withMarks(inlines, escapeText);
+}
+
 /** The same words in the same styles, however they are split up. */
 function sameWords(left: Inline[], right: Inline[]): boolean {
   const runs = (inlines: Inline[]) => {

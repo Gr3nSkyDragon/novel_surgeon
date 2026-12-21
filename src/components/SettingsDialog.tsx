@@ -471,6 +471,8 @@ const ORNAMENT_SIZES: [OrnamentSize, string][] = [
 
 function OrnamentSection() {
   const { page, set } = usePage();
+  // A headpiece of the writer's own is known only once it has loaded: until then the title choices below would stay hidden.
+  useOwnArt();
   const none = [{ id: "none", name: "None" }];
   const empty = [{ id: "space", name: "Empty line", text: "Empty line" }];
   const typed = Object.entries(SCENE_TEXT)
