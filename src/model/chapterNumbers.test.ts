@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { autoNumbers, keepNumbered, nextChapterTitle, numberChapters, readNumber } from "./chapterNumbers";
+import { autoNumbers, chapterToPrologue, firstCountedId, keepNumbered, nextChapterTitle, numberChapters, prologueId, prologueToChapter, readNumber } from "./chapterNumbers";
 import { addChapter, createEmptyProject, manuscriptOrder, moveChapter, removeChapter } from "./project";
 import type { Project } from "./types";
 
@@ -36,5 +36,18 @@ describe("chapter numbers", () => {
     expect(autoNumbers({ ...book("Chapter 1", "Chapter 2"), autoNumber: undefined })).toBe(true);
     const moved = moveChapter({ ...project, autoNumber: undefined }, manuscriptOrder(project)[0], 1);
     expect(titles(keepNumbered({ ...project, autoNumber: undefined }, moved))).toEqual(["Chapter 2", "Chapter 1", "Chapter 1"]);
+  });
+
+  it("turns a prologue into chapter 1 and shifts the numbered titles after it", () => {
+    const project = book("Prologue: The River", "Chapter One", "Chapter Two: The Storm", "Epilogue");
+    const id = prologueId(project)!;
+    expect(titles(prologueToChapter(project, id))).toEqual(["Chapter One: The River", "Chapter Two", "Chapter Three: The Storm", "Epilogue"]);
+  });
+
+  it("turns chapter 1 into a prologue and shifts the numbered titles after it", () => {
+    const project = book("Chapter 1: The River", "Chapter 2", "Chapter 3", "Epilogue");
+    const id = firstCountedId(project)!;
+    expect(titles(chapterToPrologue(project, id))).toEqual(["Prologue: The River", "Chapter 1", "Chapter 2", "Epilogue"]);
+    expect(chapterToPrologue(project, manuscriptOrder(project)[1])).toBe(project);
   });
 });

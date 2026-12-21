@@ -1,0 +1,85 @@
+import { respectNumbers } from "./chapterNumbers";
+import { createId } from "./ids";
+import { createEmptyProject, manuscriptOrder, withFilenames } from "./project";
+import type { Act, Beat, Chapter, ColorTag, Project } from "./types";
+
+export type OmnibusBook = {
+  project: Project;
+  texts: Record<string, string>;
+};
+
+/**
+ * Several books bound as one. Each book becomes an act named after it, and
+ * its chapters keep their titles, synopses and wording. Front pages come from
+ * the first book, back pages from the last.
+ */
+export function bundleOmnibus(title: string, books: OmnibusBook[]): { project: Project; texts: Record<string, string> } {
+  if (books.length === 0) return createEmptyProject(title);
+  const first = books[0].project;
+  const last = books[books.length - 1].project;
+  const tags: ColorTag[] = [];
+  const tagByName = new Map<string, string>();
+  const takeTags = (from: ColorTag[]) => {
+    for (const tag of from) {
+      const key = tag.name.trim().toLowerCase();
+      if (tagByName.has(key)) continue;
+      const id = createId("tag");
+      tagByName.set(key, id);
+      tags.push({ ...tag, id });
+    }
+  };
+  for (const book of books) takeTags(book.project.colorTags);
+
+  const chapters: Chapter[] = [];
+  const acts: Act[] = [];
+  const texts: Record<string, string> = {};
+  const sayings: { word: string; as: string }[] = [];
+  const said = new Set<string>();
+
+  for (const book of books) {
+    const chapterIds: string[] = [];
+    const tagMap = new Map(book.project.colorTags.map((tag) => [tag.id, tagByName.get(tag.name.trim().toLowerCase()) ?? null]));
+    for (const id of manuscriptOrder(book.project)) {
+      const source = book.project.chapters.find((chapter) => chapter.id === id);
+      if (!source) continue;
+      const nextId = createId("ch");
+      const beats: Beat[] = source.beats.map((beat) => ({ ...beat, id: createId("beat") }));
+      chapters.push({
+        id: nextId,
+        title: source.title,
+        filename: "",
+        colorTagId: source.colorTagId ? (tagMap.get(source.colorTagId) ?? null) : null,
+        synopsis: source.synopsis,
+        beats,
+      });
+      texts[nextId] = book.texts[id] ?? "";
+      chapterIds.push(nextId);
+    }
+    acts.push({ id: createId("act"), title: book.project.title.trim() || "Untitled", chapterIds });
+    for (const saying of book.project.sayings ?? []) {
+      const key = saying.word.trim().toLowerCase();
+      if (!key || said.has(key)) continue;
+      said.add(key);
+      sayings.push(saying);
+    }
+  }
+
+  let project: Project = {
+    version: 1,
+    title: title.trim() || "Omnibus",
+    autoNumber: true,
+    createdAt: Date.now(),
+    chapters,
+    acts: acts.length ? acts : [{ id: createId("act"), title: "Draft", chapterIds: [] }],
+    colorTags: tags.length ? tags : first.colorTags.map((tag) => ({ ...tag, id: createId("tag") })),
+    boards: [],
+    theme: first.theme,
+    front: first.front,
+    back: last.back,
+    print: first.print,
+    sayings: sayings.length ? sayings : undefined,
+  };
+  // Chapter numbers that start over in each book stay as written.
+  project = respectNumbers(withFilenames(project).project);
+  return { project, texts };
+}

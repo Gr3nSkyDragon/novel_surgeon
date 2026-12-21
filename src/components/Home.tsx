@@ -10,6 +10,7 @@ import { useDismiss } from "./useDismiss";
 import { useStudio } from "../state/studio";
 import { ArrowRightIcon, BulbIcon, ChartIcon, FolderIcon, ImageIcon, InfoIcon, ListIcon, PenIcon, PlusIcon, SearchIcon, SettingsIcon, SparkIcon, TrashIcon, UploadIcon } from "./Icons";
 import { SettingsDialog } from "./SettingsDialog";
+import { OmnibusDialog } from "./OmnibusDialog";
 import { useAppearance } from "../state/appearance";
 
 const COVERS = ["#8a5a3c", "#3d6b7e", "#5b6e45", "#7a4a63", "#4b4f7c", "#86663a", "#3f6f62", "#7c4f3f"];
@@ -295,10 +296,15 @@ function Shelves({
   const loose = unshelvedIds(shelves, books.map((book) => book.id), order)
     .map((id) => byId.get(id))
     .filter((book): book is LibraryProject => !!book);
+  const studio = useStudio();
   const dragBook = useRef<string | null>(null);
   const dragShelf = useRef<string | null>(null);
   const [bookDrop, setBookDrop] = useState<{ shelfId: string; index: number } | null>(null);
   const [shelfDrop, setShelfDrop] = useState<{ id: string; after: boolean } | null>(null);
+  const [shelfMenu, setShelfMenu] = useState<{ x: number; y: number; id: string } | null>(null);
+  const [omnibus, setOmnibus] = useState<{ id: string; name: string; books: LibraryProject[] } | null>(null);
+  const shelfMenuRef = useRef<HTMLDivElement>(null);
+  useDismiss(!!shelfMenu, () => setShelfMenu(null), shelfMenuRef);
   const canDrag = !query.trim();
   const addShelf = () => {
     const name = shelfName.trim() || "New shelf";
@@ -417,9 +423,9 @@ function Shelves({
               onContextMenu={(event) => {
                 if (!row.id) return;
                 event.preventDefault();
-                onShelves(shelves.filter((shelf) => shelf.id !== row.id));
+                setShelfMenu({ x: event.clientX, y: event.clientY, id: row.id });
               }}
-              title={row.id ? "Drag to reorder this shelf. Right-click to remove it." : undefined}
+              title={row.id ? "Drag to reorder this shelf. Right-click for shelf options." : undefined}
             >
               {row.id ? (
                 <input
@@ -474,6 +480,45 @@ function Shelves({
           </div>
         </div>
       ))}
+      {shelfMenu && createPortal(
+        <div ref={shelfMenuRef} className="popover-menu book-menu-float" role="menu" style={{ top: shelfMenu.y, left: shelfMenu.x }}>
+          <button
+            type="button"
+            role="menuitem"
+            disabled={(rows.find((row) => row.id === shelfMenu.id)?.books.length ?? 0) < 2}
+            onClick={() => {
+              const row = rows.find((item) => item.id === shelfMenu.id);
+              setShelfMenu(null);
+              if (row && row.books.length >= 2) setOmnibus({ id: row.id, name: row.name, books: row.books });
+            }}
+          >
+            Make an omnibus…
+          </button>
+          <button
+            type="button"
+            role="menuitem"
+            className="danger-text"
+            onClick={() => {
+              onShelves(shelves.filter((shelf) => shelf.id !== shelfMenu.id));
+              setShelfMenu(null);
+            }}
+          >
+            Remove shelf
+          </button>
+        </div>,
+        document.body,
+      )}
+      {omnibus && (
+        <OmnibusDialog
+          shelfName={omnibus.name}
+          books={omnibus.books}
+          onClose={() => setOmnibus(null)}
+          onBundle={async (title, ordered) => {
+            await studio.bundleShelf(title, ordered.map((book) => book.id), omnibus.id);
+            setOmnibus(null);
+          }}
+        />
+      )}
     </section>
   );
 }

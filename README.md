@@ -21,7 +21,7 @@ That opens Novel Surgeon in its own window. To use a browser instead, run `npm r
 
 ## Where books are kept
 
-New books are created in `Documents\Novel Surgeon`, and the welcome page lists every book there. Deleting a book moves it to a `Deleted` folder until you empty it. `Open a book folder from somewhere else` opens a book stored anywhere.
+New books are created in `Documents\Novel Surgeon`, and the welcome page lists every book there. Books can be grouped onto named shelves. Right-click a shelf to bundle its books into an omnibus, after putting them in the order you want. Deleting a book moves it to a `Deleted` folder until you empty it. `Open a book folder from somewhere else` opens a book stored anywhere.
 
 The app used to be called Bookplate. If you have a `Documents\Bookplate` folder and no `Documents\Novel Surgeon`, it keeps using the old one. To move over, close the app and rename the folder.
 
@@ -31,7 +31,7 @@ Tools > Export offers what the page you are on can make:
 
 | Page | Exports |
 |---|---|
-| Write | The novel as a Word document, a plain Word manuscript, an EPUB, a regular PDF, a paperback PDF for KDP, an MP3 audiobook, or the whole project |
+| Write | The novel as a Word document, a plain Word manuscript, an EPUB, a Markdown file, a regular PDF, a paperback PDF for KDP, an MP3 audiobook, or the whole project |
 | Outline | The outline as Word or PDF |
 | Idea board, Mood board | The whole board as a PNG picture or a PDF |
 | Insights | A report with every figure, as Word or PDF |
@@ -42,11 +42,11 @@ A project exports as one `.novelsurgeon` file with everything in it: chapters, n
 
 ## Writing
 
-- **Chapters** named "Chapter 12" or "Chapter Twelve: The Storm" renumber themselves as chapters are added, moved, merged and split. Other titles are never touched. Turn it off under *Settings > This book*.
+- **Chapters** named "Chapter 12" or "Chapter Twelve: The Storm" renumber themselves as chapters are added, moved, merged and split. Other titles are never touched. Turn it off under *Settings > This book*. A prologue can become Chapter 1, and Chapter 1 can become a prologue, from the chapter menu; the numbered titles after it shift to match.
 - **Split and merge** are in each chapter's menu. A chapter can be split in several places at once, at its scene breaks, or at headings like "Chapter 2" inside it.
 - **Cut a passage** with the scissors button or Ctrl+Shift+X. It waits under *Cut Content* in the sidebar and can go back where it was, or in at your cursor.
 - **Find and replace** (Ctrl+F, then *Replace*, or Ctrl+H) works across the whole book, and one undo takes back a *Replace all*.
-- **The scratchpad** (Ctrl+Shift+K) is a page for loose writing, typed or dictated, kept with the book and left out of the finished pages.
+- **The scratchpad** (Ctrl+Shift+K) is a page for loose writing, typed or dictated, kept with the book and left out of the finished pages. *Make a chapter* turns the selected words, or all of it, into a new chapter.
 
 *Settings > Desk* has the rest, off until you turn them on: **smart punctuation** (curly quotes, dashes and ellipses), **typewriter scrolling**, **Show Markdown**, and a **daily mood log**.
 
@@ -68,7 +68,7 @@ Front pages (copyright, dedication) and back pages (about the author, author web
 
 ## Notes and dictation
 
-The Notes button in the top bar opens a sidebar of notes, kept with the book but never part of it. A new note (Ctrl+Shift+L) is pinned to your cursor, or to the words you have selected. While you are on the manuscript, *On this page* shows only the notes for the text on screen, each beside its line, and they come and go as you scroll. Pins stay with their words when you edit around them. *All* lists every note, in a pile for each chapter. Notes can be colored, and each one has a flag in the page's margin.
+The Notes button in the top bar opens a sidebar of notes, kept with the book but never part of it. The same panel has a **Goals** tab: a dashboard of today's pace, words left to the daily and book goals, and the last two weeks. *Tools > Goals* opens it on the manuscript. A new note (Ctrl+Shift+L) is pinned to your cursor, or to the words you have selected. While you are on the manuscript, *On this page* shows only the notes for the text on screen, each beside its line, and they come and go as you scroll. Pins stay with their words when you edit around them. *All* lists every note, in a pile for each chapter. Notes can be colored, and each one has a flag in the page's margin.
 
 The Outline, each board and Insights keep notes of their own: open the sidebar there to see them.
 

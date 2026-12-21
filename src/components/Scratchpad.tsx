@@ -103,6 +103,28 @@ export function Scratchpad() {
         >
           Copy
         </button>
+        <button
+          type="button"
+          className="small"
+          disabled={!text.trim()}
+          title="Make a chapter from the selected words, or all of it"
+          onMouseDown={(event) => event.preventDefault()}
+          onClick={() => {
+            const box = field.current;
+            const selected = box ? text.slice(box.selectionStart, box.selectionEnd) : "";
+            const useSelection = !!selected.trim();
+            const part = (useSelection ? selected : text).trim();
+            if (!part) return;
+            const id = studio.createChapterFromText(part, studio.activeChapterId ?? undefined);
+            if (!id) return;
+            const next = useSelection && box ? `${text.slice(0, box.selectionStart)}${text.slice(box.selectionEnd)}` : "";
+            write(next.replace(/^\n+|\n+$/g, ""), "making a chapter from the scratchpad");
+            studio.setView("manuscript");
+            studio.selectChapter(id, { scroll: true });
+          }}
+        >
+          Make a chapter
+        </button>
       </footer>
     </aside>
   );

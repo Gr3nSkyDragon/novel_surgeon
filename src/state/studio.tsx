@@ -27,7 +27,8 @@ import {
   renameChapter,
   withFilenames,
 } from "../model/project";
-import { keepNumbered, numberChapters, respectNumbers } from "../model/chapterNumbers";
+import { chapterToPrologue, keepNumbered, numberChapters, prologueToChapter, respectNumbers } from "../model/chapterNumbers";
+import { bundleOmnibus } from "../model/omnibus";
 import { bookMatches, matchCase, replaceEdits, type BookMatch } from "../model/find";
 import { cutPassage, returnPassage, type Spot } from "../model/passages";
 import { cutAt, joinProse, mergeProject, splitProject, textsAfterUndo, type SplitPart } from "../model/splitChapter";
@@ -35,7 +36,7 @@ import { applyEdits, carryPins, diffEdit, type WordsChange } from "../model/word
 import { parseProse } from "../model/markdown";
 import { createSample } from "../model/sample";
 import { ASSETS_DIR, defaultTheme, pageInk, paperColor, type BookPageKind, type Project } from "../model/types";
-import { createLibraryProject, deleteLibraryProject, libraryStore, listLibrary, listShelves, renameLibraryProject, restoreFromBin, saveShelves, type LibraryProject } from "../storage/library";
+import { createLibraryProject, deleteLibraryProject, libraryStore, listLibrary, listShelfState, listShelves, renameLibraryProject, restoreFromBin, saveShelfState, saveShelves, type LibraryProject } from "../storage/library";
 import { moveBookToShelf } from "../model/shelves";
 import { memoryStore } from "../storage/memory";
 import { BOOK_FILE_EXTENSION, packBook, unpackBook, writeBook } from "../storage/bookFile";
@@ -190,6 +191,8 @@ export type StudioActions = {
   updateFind: (patch: Partial<Pick<NonNullable<Spotlight>, "query" | "caseSensitive" | "wholeWord" | "replace">>) => void;
   openSample: () => void;
   newProject: (title: string, shelfId?: string) => Promise<void>;
+  /** Bind these books, in this order, into a new omnibus on the same shelf. */
+  bundleShelf: (title: string, bookIds: string[], shelfId?: string) => Promise<void>;
   renameProject: (title: string, id?: string) => Promise<void>;
   openProject: () => Promise<void>;
   openLibraryProject: (id: string) => Promise<void>;
@@ -206,6 +209,12 @@ export type StudioActions = {
   updateText: (id: string, prose: string) => void;
   changeProject: (recipe: (project: Project) => Project, options?: ChangeOptions) => void;
   createChapter: (afterId?: string) => string | null;
+  /** A new chapter holding this text, after the open one when it is in the manuscript. */
+  createChapterFromText: (text: string, afterId?: string) => string | null;
+  /** Turn a prologue into chapter 1, and recount the numbered titles after it. */
+  makePrologueChapter: (id: string) => void;
+  /** Turn chapter 1 into a prologue, and recount the numbered titles after it. */
+  makeChapterPrologue: (id: string) => void;
   /** Split the open chapter: the rest becomes the next chapter, and the cursor goes on in it. */
   splitChapter: (id: string, before: string, after: string) => string | null;
   /** Cut a chapter into several, with a new one starting at each of these blocks. */
@@ -240,6 +249,8 @@ export type StudioActions = {
   /** The book as a plain Word manuscript. */
   exportManuscript: () => Promise<void>;
   exportEpub: () => Promise<void>;
+  /** The book as one Markdown file. */
+  exportMarkdown: () => Promise<void>;
   /** The whole project in one file, to open in another copy of Novel Surgeon. From the library, name the book. */
   exportProject: (book?: LibraryProject) => Promise<void>;
   /** Add an exported project to the library and open it. */
@@ -617,12 +628,19 @@ export function StudioProvider({ children }: { children: ReactNode }) {
       return insightsReport({ project: book, stats, findings, findingsNote: notes.note, history, chain });
     };
 
-    const downloadBook = async (kind: "docx" | "manuscript" | "epub") => {
+    const downloadBook = async (kind: "docx" | "manuscript" | "epub" | "markdown") => {
       const current = live.current;
       if (!current.project) return;
       const book = bookFromProject(current.project, current.texts);
       const slug = fileName(current.project.title);
       try {
+        if (kind === "markdown") {
+          const { buildMarkdown } = await import("../model/exportMarkdown");
+          const markdown = buildMarkdown(current.project, current.texts);
+          await saveBytes(`${slug}.md`, new TextEncoder().encode(markdown), "text/markdown");
+          notify("Exported a Markdown file");
+          return;
+        }
         const { page, accent, art, front, back } = await dressing(current.project);
         if (kind === "epub") {
           const { buildEpub } = await import("../model/exportEpub");
@@ -780,6 +798,38 @@ export function StudioProvider({ children }: { children: ReactNode }) {
           refreshProjects();
         } catch (reason) {
           fail(reason, "Could not create a project.");
+        }
+      },
+      bundleShelf: async (title, bookIds, shelfId) => {
+        try {
+          const name = title.trim() || "Omnibus";
+          if (bookIds.length < 2) throw new Error("An omnibus needs at least two books.");
+          if (live.current.libraryId && bookIds.includes(live.current.libraryId)) {
+            settleTyping();
+            await saver.current?.flush();
+          }
+          const listing = await listLibrary();
+          const books = [];
+          for (const id of bookIds) {
+            const listed = listing.projects.find((item) => item.id === id);
+            if (!listed) throw new Error("One of those books is no longer in the library.");
+            books.push(await loadStudio(libraryStore(listed)));
+          }
+          const bundled = bundleOmnibus(name, books);
+          const createdFolder = await createLibraryProject(name);
+          const nextStore = libraryStore(createdFolder);
+          await saveStudio(nextStore, bundled.project, bundled.texts);
+          if (shelfId) {
+            const state = await listShelfState();
+            if (state.shelves.some((shelf) => shelf.id === shelfId)) {
+              await saveShelfState({ shelves: moveBookToShelf(state.shelves, createdFolder.id, shelfId), order: state.order });
+            }
+          }
+          adopt(nextStore, bundled.project, bundled.texts, `Created ${bundled.project.title}.`);
+          setLibraryId(createdFolder.id);
+          refreshProjects();
+        } catch (reason) {
+          fail(reason, "Could not make the omnibus.");
         }
       },
       renameProject: async (title, id) => {
@@ -1011,6 +1061,38 @@ export function StudioProvider({ children }: { children: ReactNode }) {
         activate(added.id);
         return added.id;
       },
+      createChapterFromText: (text, afterId) => {
+        const current = live.current;
+        if (!current.project) return null;
+        const added = addChapter(current.project);
+        let next = added.project;
+        if (afterId && next.acts.some((act) => act.chapterIds.includes(afterId))) {
+          next = {
+            ...next,
+            acts: next.acts.map((act) => {
+              if (!act.chapterIds.includes(afterId)) return { ...act, chapterIds: act.chapterIds.filter((id) => id !== added.id) };
+              const ids = act.chapterIds.filter((id) => id !== added.id);
+              ids.splice(ids.indexOf(afterId) + 1, 0, added.id);
+              return { ...act, chapterIds: ids };
+            }),
+          };
+        }
+        commit(next, { ...current.texts, [added.id]: text.trim() }, { label: "new chapter" });
+        activate(added.id);
+        return added.id;
+      },
+      makePrologueChapter: (id) => {
+        const current = live.current.project;
+        if (!current) return;
+        const next = prologueToChapter(current, id);
+        if (next !== current) commit(next, undefined, { label: "making a chapter of the prologue" });
+      },
+      makeChapterPrologue: (id) => {
+        const current = live.current.project;
+        if (!current) return;
+        const next = chapterToPrologue(current, id);
+        if (next !== current) commit(next, undefined, { label: "making a prologue" });
+      },
       splitChapter: (id, before, after) => {
         // The last words typed go in first, so undoing the split does not undo them.
         const whole = joinProse(before, after);
@@ -1155,6 +1237,7 @@ export function StudioProvider({ children }: { children: ReactNode }) {
       exportDocx: () => downloadBook("docx"),
       exportManuscript: () => downloadBook("manuscript"),
       exportEpub: () => downloadBook("epub"),
+      exportMarkdown: () => downloadBook("markdown"),
       exportProject: async (listed) => {
         try {
           let { store: from, project: book } = live.current;

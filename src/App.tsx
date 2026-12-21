@@ -36,6 +36,7 @@ import { MoodLogDialog, MoodPrompt } from "./components/MoodLog";
 import { NotesSidebar } from "./components/NotesSidebar";
 import { Scratchpad } from "./components/Scratchpad";
 import { SettingsDialog } from "./components/SettingsDialog";
+import { GoalsDash } from "./components/GoalsDash";
 import { GoalsDialog } from "./components/GoalsDialog";
 import { stopDictation } from "./dictation/dictation";
 import { TRIM_SIZES, type PrintLayout, type TrimSize } from "./model/exportPrint";
@@ -58,6 +59,7 @@ import { enterMinimal, exitMinimal, toggleMinimal } from "./state/minimal";
 import { PAPERS, type Paper } from "./model/report";
 import { StudioProvider, VIEWS, useStudio, useStudioActions, type PrintJob, type StudioActions, type View } from "./state/studio";
 import { useDismiss } from "./components/useDismiss";
+import { firstCountedId, prologueId } from "./model/chapterNumbers";
 import { manuscriptOrder, renameAct, type ChapterSpot } from "./model/project";
 
 // The manuscript is the landing view; everything else loads on first visit.
@@ -162,7 +164,7 @@ function Shell() {
           {studio.view === "analysis" && <InsightsView />}
         </Suspense>
       </div>
-      {notesOpen && (tab === "pad" ? <Scratchpad /> : <NotesSidebar />)}
+      {notesOpen && (tab === "pad" ? <Scratchpad /> : tab === "goals" ? <GoalsDash /> : <NotesSidebar />)}
       <ChapterTools />
       <MoodPrompt />
       {studio.importPrompt && <ImportDialog />}
@@ -687,9 +689,12 @@ function SidebarChapter({
   onDragOver: (event: DragEvent<HTMLDivElement>) => void;
   onDrop: (event: DragEvent) => void;
 }) {
-  const actions = useStudioActions();
+  const studio = useStudio();
+  const actions = studio;
   const menuRef = useRef<HTMLSpanElement>(null);
   useDismiss(menuOpen, () => onMenu(false), menuRef);
+  const prologue = studio.project ? prologueId(studio.project) : null;
+  const chapterOne = studio.project ? firstCountedId(studio.project) : null;
   const classes = ["chapter-link"];
   if (active) classes.push("active");
   if (cut) classes.push("is-cut");
@@ -753,6 +758,30 @@ function SidebarChapter({
                 <button type="button" role="menuitem" onClick={onNewAfter}>
                   New chapter after this
                 </button>
+                {prologue === id && (
+                  <button
+                    type="button"
+                    role="menuitem"
+                    onClick={() => {
+                      onMenu(false);
+                      actions.makePrologueChapter(id);
+                    }}
+                  >
+                    Make this Chapter 1
+                  </button>
+                )}
+                {chapterOne === id && prologue !== id && (
+                  <button
+                    type="button"
+                    role="menuitem"
+                    onClick={() => {
+                      onMenu(false);
+                      actions.makeChapterPrologue(id);
+                    }}
+                  >
+                    Make this a prologue
+                  </button>
+                )}
                 {(["split", "merge"] as const).map((kind) => (
                   <button
                     key={kind}
@@ -850,6 +879,7 @@ function exportsFor(view: View, actions: StudioActions, onAudio: () => void): { 
         { name: "Word Document", hint: "Finished book layout", run: actions.exportDocx },
         { name: "Word Manuscript", hint: "Plain text for editors", run: actions.exportManuscript },
         { name: "EPUB E-Book", hint: "For Kindle Direct Publishing", run: actions.exportEpub },
+        { name: "Markdown", hint: "The whole book as one .md file", run: actions.exportMarkdown },
         { name: "Regular PDF", hint: "Letter pages", run: () => actions.openPrint("letter", "page", "regular") },
         { name: "Paperback for KDP", hint: "Trim size, preview, and cover template", run: () => actions.openPrint("trade", "book", "kdp") },
         { name: "MP3 Audiobook", hint: "Whole book or selected chapters", run: async () => onAudio() },
@@ -994,7 +1024,10 @@ function TopBar({ onAudio }: { onAudio: () => void }) {
                   onMouseEnter={() => setExportOpen(false)}
                   onClick={() => {
                     closeTools();
-                    setGoalsOpen(true);
+                    if (studio.view === "manuscript") {
+                      const panel = notesPanel();
+                      setNotesPanel({ open: !(panel.open && panel.tab === "goals"), tab: "goals" });
+                    } else setGoalsOpen(true);
                   }}
                 >
                   Goals
@@ -1177,7 +1210,11 @@ function useShortcuts(openHelp: () => void) {
         if (event.repeat || !document.querySelector(".app")) return;
         const { dictate, add } = notesPanel();
         // Dictation goes to whichever of the two is open.
-        setNotesPanel(event.key.toLowerCase() === "d" ? { open: true, dictate: dictate + 1 } : { open: true, tab: "notes", add: add + 1 });
+        setNotesPanel(
+          event.key.toLowerCase() === "d"
+            ? { open: true, dictate: dictate + 1, tab: notesPanel().tab === "goals" ? "notes" : notesPanel().tab }
+            : { open: true, tab: "notes", add: add + 1 },
+        );
         return;
       }
       if (mod && event.shiftKey && !event.altKey && event.key.toLowerCase() === "k") {

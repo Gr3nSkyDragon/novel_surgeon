@@ -98,3 +98,64 @@ export function nextChapterTitle(project: Project): string {
   }
   return `Chapter ${value}`;
 }
+
+const PROLOGUE = /^prologue\b/i;
+
+/** The first chapter whose title is a prologue. */
+export function prologueId(project: Project): string | null {
+  const titles = new Map(project.chapters.map((chapter) => [chapter.id, chapter.title]));
+  return manuscriptOrder(project).find((id) => PROLOGUE.test((titles.get(id) ?? "").trim())) ?? null;
+}
+
+/** The first chapter that uses up a number: chapter 1, once the book is counted. */
+export function firstCountedId(project: Project): string | null {
+  const titles = new Map(project.chapters.map((chapter) => [chapter.id, chapter.title]));
+  return manuscriptOrder(project).find((id) => !UNCOUNTED.test((titles.get(id) ?? "").trim())) ?? null;
+}
+
+function titleLike(project: Project, value: number): string {
+  const titles = new Map(project.chapters.map((chapter) => [chapter.id, chapter.title]));
+  for (const id of manuscriptOrder(project)) {
+    const numbered = readNumber(titles.get(id) ?? "");
+    if (numbered) return numbered.lead + writeLike(numbered, value);
+  }
+  return `Chapter ${value}`;
+}
+
+function withSubtitle(head: string, rest: string): string {
+  const extra = rest.trim();
+  if (!extra) return head;
+  if (/^[:.]/.test(extra)) return `${head}${extra}`;
+  if (/^[-\u2013\u2014]/.test(extra)) return `${head} ${extra}`;
+  return `${head}: ${extra}`;
+}
+
+function renameAndCount(project: Project, chapterId: string, title: string): Project {
+  const chapters = project.chapters.map((chapter) => (chapter.id === chapterId ? { ...chapter, title } : chapter));
+  return withFilenames(numberChapters({ ...project, chapters, autoNumber: true })).project;
+}
+
+/**
+ * Turn a prologue into chapter 1. Numbered titles after it shift up by one,
+ * in the style each is already written in.
+ */
+export function prologueToChapter(project: Project, chapterId: string): Project {
+  const chapter = project.chapters.find((item) => item.id === chapterId);
+  if (!chapter || !PROLOGUE.test(chapter.title.trim())) return project;
+  const rest = chapter.title.trim().replace(PROLOGUE, "");
+  const head = titleLike(project, 1);
+  return renameAndCount(project, chapterId, rest.trim() ? withSubtitle(head, rest) : head);
+}
+
+/**
+ * Turn chapter 1 into a prologue. Numbered titles after it shift down by one.
+ * Only the first counted chapter can become the prologue.
+ */
+export function chapterToPrologue(project: Project, chapterId: string): Project {
+  if (firstCountedId(project) !== chapterId) return project;
+  const chapter = project.chapters.find((item) => item.id === chapterId);
+  if (!chapter) return project;
+  const numbered = readNumber(chapter.title);
+  const rest = numbered ? numbered.rest : chapter.title.trim() && !/^chapter\b/i.test(chapter.title.trim()) ? chapter.title.trim() : "";
+  return renameAndCount(project, chapterId, rest.trim() ? withSubtitle("Prologue", rest) : "Prologue");
+}

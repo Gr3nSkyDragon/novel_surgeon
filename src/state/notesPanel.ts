@@ -3,8 +3,8 @@ import { useSyncExternalStore } from "react";
 /** The notes sidebar: whether it is open, and which note the writer is on. */
 export type NotesPanel = {
   open: boolean;
-  /** The panel holds the notes or the scratchpad. */
-  tab: "notes" | "pad";
+  /** The panel holds the notes, the scratchpad, or the goals dashboard. */
+  tab: "notes" | "pad" | "goals";
   /** follow: only notes for the text on screen, beside it. all: every note, in piles by chapter. */
   mode: "follow" | "all";
   chosen: string | null;

@@ -16,6 +16,7 @@ import { locateQuote } from "../model/notePins";
 import { initialOf } from "../model/pageStyle";
 import { smarten } from "../model/punctuation";
 import { splitDoc } from "../model/splitChapter";
+import { firstCountedId, prologueId } from "../model/chapterNumbers";
 import { isCut, manuscriptOrder, setChapterColor } from "../model/project";
 import type { ColorTag } from "../model/types";
 import { cachedWordCount } from "../model/wordcache";
@@ -216,13 +217,16 @@ const ChapterBlock = memo(function ChapterBlock({
   spotlight: Spotlight;
   current: BookMatch | null;
 }) {
-  const actions = useStudioActions();
+  const studio = useStudio();
+  const actions = studio;
   const [editingTitle, setEditingTitle] = useState(false);
   const [menu, setMenu] = useState(false);
   const menuRef = useRef<HTMLSpanElement>(null);
   useDismiss(menu, () => setMenu(false), menuRef);
   const words = cachedWordCount(prose);
   const { showMarkdown } = useAppearance();
+  const prologue = studio.project ? prologueId(studio.project) : null;
+  const chapterOne = studio.project ? firstCountedId(studio.project) : null;
   return (
     <section id={`chapter-${id}`} className={active ? "chapter-block active" : "chapter-block"}>
       <div className={cut ? "chapter-top" : "chapter-top with-art"}>
@@ -304,6 +308,30 @@ const ChapterBlock = memo(function ChapterBlock({
                   >
                     New chapter after this
                   </button>
+                  {prologue === id && (
+                    <button
+                      type="button"
+                      role="menuitem"
+                      onClick={() => {
+                        setMenu(false);
+                        actions.makePrologueChapter(id);
+                      }}
+                    >
+                      Make this Chapter 1
+                    </button>
+                  )}
+                  {chapterOne === id && prologue !== id && (
+                    <button
+                      type="button"
+                      role="menuitem"
+                      onClick={() => {
+                        setMenu(false);
+                        actions.makeChapterPrologue(id);
+                      }}
+                    >
+                      Make this a prologue
+                    </button>
+                  )}
                   {(["split", "merge"] as const).map((kind) => (
                     <button
                       key={kind}

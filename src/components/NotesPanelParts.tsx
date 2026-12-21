@@ -14,6 +14,9 @@ export function PanelHead() {
         <button type="button" className={tab === "pad" ? "on" : ""} aria-pressed={tab === "pad"} title="Ctrl+Shift+K" onClick={() => setNotesPanel({ tab: "pad" })}>
           Scratchpad
         </button>
+        <button type="button" className={tab === "goals" ? "on" : ""} aria-pressed={tab === "goals"} onClick={() => setNotesPanel({ tab: "goals" })}>
+          Goals
+        </button>
       </div>
       <button type="button" className="icon-button" aria-label="Close the panel" title="Close" onClick={() => setNotesPanel({ open: false })}>
         <CloseIcon />
