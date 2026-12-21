@@ -510,7 +510,7 @@ export function parseProject(raw: string): Project {
     dismissedCallouts: Array.isArray(data.dismissedCallouts) ? data.dismissedCallouts.filter((key) => typeof key === "string") : [],
     front: parseFront(data.front),
     goals: parseBookGoals(data.goals),
-    print: data.print?.pageOne === "prologue" ? { pageOne: "prologue" } : data.print?.pageOne === "chapter1" ? { pageOne: "chapter1" } : undefined,
+    print: parsePrint(data.print),
     back: parseBack(data.back),
     scratch: parseScratch(data.scratch),
     passages: parsePassages(data.passages),
@@ -529,4 +529,12 @@ export function parseProject(raw: string): Project {
       colorTagId: chapter.colorTagId ?? null,
     })),
   };
+}
+
+function parsePrint(raw: unknown): Project["print"] {
+  const data = (raw ?? {}) as { pageOne?: unknown; laterPrologues?: unknown };
+  const print: NonNullable<Project["print"]> = {};
+  if (data.pageOne === "prologue" || data.pageOne === "chapter1") print.pageOne = data.pageOne;
+  if (data.laterPrologues === "pages" || data.laterPrologues === "carry") print.laterPrologues = data.laterPrologues;
+  return Object.keys(print).length ? print : undefined;
 }

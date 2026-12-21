@@ -1,9 +1,10 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { BACK_PAGES, backPages, bookPageLabel, isBackPage, stockHeading, updateBackPage, webLink } from "../model/backPages";
 import { bookFromProject } from "../model/book";
-import { buildPrintHtml } from "../model/exportPrint";
+import { buildPrintHtml, trimSize } from "../model/exportPrint";
+import { chapterPageNumbers } from "../model/fastPages";
 import { FRONT_PAGES, contentsActs, contentsHeading, copyrightText, frontPages, updateFrontPage } from "../model/frontPages";
-import { fillBookPages, pagePlan } from "../model/pageNumbers";
+import { pagePlan } from "../model/pageNumbers";
 import { resolvePage } from "../model/pageStyle";
 import type { BackPage, BackPageKind, BookPageKind, ContentsPage, CopyrightPage, DedicationPage, FrontPageKind } from "../model/types";
 import { useStudio } from "../state/studio";
@@ -74,64 +75,60 @@ function ContentsSheet({ projectTitle, onHeading }: { projectTitle: string; onHe
 
   useEffect(() => {
     if (!project || !plan) return;
-    let canceled = false;
-    const host = document.createElement("div");
-    host.setAttribute("aria-hidden", "true");
-    host.style.cssText = "position:absolute;left:-12000px;top:0;width:8.5in;";
-    document.body.appendChild(host);
-    const html = buildPrintHtml(project.title, bookFromProject(project, studio.texts), "trade", {
-      front: frontPages(project),
-      back: backPages(project),
-      page: resolvePage(project.theme.page),
-      pages: plan,
-    });
-    const parsed = new DOMParser().parseFromString(html, "text/html");
-    const content = document.createElement("div");
-    const book = parsed.querySelector(".book-print");
-    if (book) content.appendChild(document.importNode(book, true));
-    const css = parsed.querySelector("style")?.textContent ?? "";
-    void import("pagedjs")
-      .then(async ({ Previewer }) => {
-        if (canceled) return;
-        const previewer = new Previewer();
-        await previewer.preview(content, [{ [`${location.origin}/novel-surgeon-print.css`]: css }], host);
-        if (canceled) return;
-        fillBookPages(host, plan);
-        const next: Record<string, string> = {};
-        for (const mark of host.querySelectorAll<HTMLElement>(".toc-pg")) {
-          const id = mark.dataset.for?.replace(/^ch-/, "");
-          if (id) next[id] = mark.textContent ?? "";
-        }
-        setPages(next);
-        for (const page of previewer.chunker?.pages ?? []) page.removeListeners();
-        previewer.polisher.destroy();
-      })
-      .catch(() => {
-        if (!canceled) setPages({});
+    // Counted from one layout of the book, not by building every page: a short pause after typing, then well under a second.
+    const timer = window.setTimeout(() => {
+      const html = buildPrintHtml(project.title, bookFromProject(project, studio.texts), "trade", {
+        front: frontPages(project),
+        back: backPages(project),
+        page: resolvePage(project.theme.page),
+        pages: plan,
       });
-    return () => {
-      canceled = true;
-      host.remove();
-    };
-  }, [project, studio.texts, plan?.pageOneId, plan?.romanPrologue]);
+      const numbers = chapterPageNumbers(html, trimSize("trade"), plan);
+      setPages(Object.fromEntries(Object.entries(numbers).map(([id, label]) => [id, label.text])));
+    }, 250);
+    return () => window.clearTimeout(timer);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [project, studio.texts, plan?.pageOneId, plan?.romanPrologue, plan?.laterPrologues]);
 
   if (!project || !plan) return null;
 
   return (
     <div className="contents-sheet">
       <input className="back-heading" aria-label="Contents heading" value={project.front?.contents?.heading ?? projectTitle} placeholder="Contents" onChange={(event) => onHeading(event.target.value)} />
-      <label className="contents-page-one">
-        Page 1 starts on
-        <select
-          value={project.print?.pageOne ?? "chapter1"}
-          onChange={(event) =>
-            studio.changeProject((current) => ({ ...current, print: { pageOne: event.target.value === "prologue" ? "prologue" : "chapter1" } }), { label: "page numbering" })
-          }
-        >
-          <option value="chapter1">Chapter 1</option>
-          <option value="prologue">The prologue</option>
-        </select>
-      </label>
+      <div className="contents-numbering">
+        <label className="contents-page-one">
+          Page 1 starts on
+          <select
+            value={project.print?.pageOne ?? "chapter1"}
+            onChange={(event) => {
+              const pageOne = event.target.value === "prologue" ? "prologue" : "chapter1";
+              studio.changeProject((current) => ({ ...current, print: { ...current.print, pageOne } }), { label: "page numbering" });
+            }}
+          >
+            <option value="prologue">Prologue</option>
+            <option value="chapter1">Chapter 1</option>
+          </select>
+        </label>
+        {plan.romanPrologue && plan.prologueIds.length > 1 && (
+          // An omnibus: each book can bring a prologue of its own.
+          <label className="contents-page-one">
+            Later prologues
+            <select
+              value={plan.laterPrologues}
+              onChange={(event) => {
+                const laterPrologues = event.target.value === "pages" ? "pages" : "carry";
+                studio.changeProject((current) => ({ ...current, print: { ...current.print, laterPrologues } }), { label: "prologue numbering" });
+              }}
+            >
+              <option value="carry">Carry on the roman numerals</option>
+              <option value="pages">Use the book's page numbers</option>
+            </select>
+            <span className="muted small">
+              {plan.laterPrologues === "carry" ? "If the first prologue ends on iv, the next starts on v." : "Each later prologue is numbered like the chapters around it."}
+            </span>
+          </label>
+        )}
+      </div>
       {acts.length === 0 ? (
         <p className="muted">Add chapters to the outline and they will appear here.</p>
       ) : (
@@ -143,7 +140,7 @@ function ContentsSheet({ projectTitle, onHeading }: { projectTitle: string; onHe
                 <li key={chapter.id}>
                   <button type="button" className="contents-link" onClick={() => studio.selectChapter(chapter.id, { scroll: true })}>
                     <span>{chapter.title}</span>
-                    <span className={plan.romanPrologue && plan.prologueIds.includes(chapter.id) ? "toc-pg roman" : "toc-pg"}>{pages[chapter.id] ?? ""}</span>
+                    <span className={plan.romanIds.includes(chapter.id) ? "toc-pg roman" : "toc-pg"}>{pages[chapter.id] ?? ""}</span>
                   </button>
                 </li>
               ))}

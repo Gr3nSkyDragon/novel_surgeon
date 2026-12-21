@@ -13,8 +13,10 @@ export const HEADING_LINE = 20 / 11;
 /** Clear space around the words, and between them and the ends of the headpiece. */
 const PAD = 0.7;
 const INSET = 0.6;
-/** Narrow headpieces still leave the title this much room before it wraps. */
+/** Narrow headpieces still leave the title at least this much room. */
 export const HEADING_ROOM = 14;
+/** How wide a page's text is, in em of the body text, when the reader's page isn't known (an e-reader's). */
+export const TEXT_COLUMN = 30;
 /** How far the art is blurred, and how much of it shows through. */
 const BLUR = 0.45;
 export const BLUR_SHOWS = 0.4;
@@ -43,11 +45,14 @@ export function wrapTitle(title: string, room: number, measure: Measure): string
 /** The headpiece made ready for a title: the picture, the title's lines, and the room they take in em. */
 export type TitledArt = { art: Art; lines: string[]; width: number; height: number; inset: number };
 
-/** @param words Draw the title into the picture too, for readers that can't put text on top of one. */
-export function titledArt(head: Art, title: string, style: OrnamentStyle, font: string, ink: string, words: boolean): TitledArt {
+/**
+ * @param words Draw the title into the picture too, for readers that can't put text on top of one.
+ * @param column How wide the page's text is, in em: a title stays on one line unless it is wider than that, however narrow the art.
+ */
+export function titledArt(head: Art, title: string, style: OrnamentStyle, font: string, ink: string, words: boolean, column = TEXT_COLUMN): TitledArt {
   const measure = measureIn(font);
   const tall = (head.em * head.h) / head.w;
-  const lines = wrapTitle(title, Math.max(HEADING_ROOM, head.em) - 2 * (INSET + PAD), measure);
+  const lines = wrapTitle(title, Math.max(column, head.em) - 2 * (INSET + PAD), measure);
   const across = Math.max(0, ...lines.map(measure)) + 2 * PAD;
   const down = lines.length * HEADING_LINE + PAD;
   const width = Math.max(head.em, HEADING_ROOM, across + 2 * INSET);
@@ -80,6 +85,16 @@ export function titledArt(head: Art, title: string, style: OrnamentStyle, font: 
     svg = text(`fill="#fff" stroke="#fff" stroke-width="${at(0.3)}" stroke-linejoin="round"`) + svg + text(`fill="${ink}"`);
   }
   return { art: { use: "head", w: at(width), h: at(height), path: "", color: head.color, em: width, marks: svg }, lines, width, height, inset: INSET + PAD };
+}
+
+/**
+ * How wide the box for a title on its headpiece is, in em of the body text: as
+ * wide as the art (or the least room a title gets), wider when the title needs
+ * it to stay on one line, and never wider than the page's text.
+ */
+export function titleRoom(head: Art, title: string, font: string, column: number): number {
+  const needed = measureIn(font)(title.trim()) + 2 * (INSET + PAD);
+  return Math.min(column, Math.max(head.em, HEADING_ROOM, needed));
 }
 
 /** The headpiece out of focus, to show through behind a title. */

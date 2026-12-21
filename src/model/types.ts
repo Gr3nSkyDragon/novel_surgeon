@@ -205,8 +205,11 @@ export type Project = {
   front?: { copyright?: CopyrightPage; dedication?: DedicationPage; contents?: ContentsPage };
   /** Word goals and the daily tally for this book (see model/goals). */
   goals?: { wordGoal?: number; days?: Record<string, { start: number; end: number }> };
-  /** Printed page numbering. Page 1 starts on chapter 1 unless the writer chooses the prologue. */
-  print?: { pageOne?: "chapter1" | "prologue" };
+  /**
+   * Printed page numbering. Page 1 starts on chapter 1 unless the writer chooses the prologue.
+   * In an omnibus, later prologues carry on the roman numerals unless set to the book's page numbers.
+   */
+  print?: { pageOne?: "chapter1" | "prologue"; laterPrologues?: "carry" | "pages" };
   /** Pages after the last chapter (see model/backPages). */
   back?: Partial<Record<BackPageKind, BackPage>>;
   /** Ornaments and drop caps of the writer's own that this book uses (see state/ownArt). */

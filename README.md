@@ -44,7 +44,7 @@ A project exports as one `.novelsurgeon` file with everything in it: chapters, n
 
 ## Writing
 
-- **Chapters** named "Chapter 12" or "Chapter Twelve: The Storm" renumber themselves as chapters are added, moved, merged and split. Other titles are never touched. Turn it off under *Settings > This book*. A prologue can become Chapter 1, and Chapter 1 can become a prologue, from the chapter menu; the numbered titles after it shift to match.
+- **Chapters** named "Chapter 12" or "Chapter Twelve: The Storm" renumber themselves as chapters are added, moved, merged and split. Other titles are never touched. Turn it off under *Settings > This book*. A prologue can become Chapter 1, and Chapter 1 can become a prologue, from the chapter menu; the numbered titles after it shift to match. Prologues are recognized however they are told apart: "First Prologue", "Prologue II", "The Ferryman Prologue".
 - **Split and merge** are in each chapter's menu. A chapter can be split in several places at once, at its scene breaks, or at headings like "Chapter 2" inside it.
 - **Cut a passage** with the scissors button or Ctrl+Shift+X. It waits under *Cut Content* in the sidebar and can go back where it was, or in at your cursor.
 - **Find and replace** (Ctrl+F, then *Replace*, or Ctrl+H) works across the whole book, and one undo takes back a *Replace all*.
@@ -62,7 +62,9 @@ The mood log asks how you are the first time you open a book each day, with the 
 
 *Settings > Ornaments* puts a headpiece at the top of each chapter, a tailpiece below it, and a mark at each scene break. All are scaled to fit the text column. *Settings > Drop cap* has typefaces and illustrated alphabets. Where they come from is listed in [public/ornaments](public/ornaments/README.md) and [public/fonts/dropcaps](public/fonts/dropcaps/README.md).
 
-Chapter titles can be at the left, center or right, and above, on or below the headpiece. A title on the art can have a blurred or solid patch behind it so it stays readable, or nothing, for a headpiece drawn with a space for the title. In an EPUB a title on its art becomes part of the picture, since e-readers cannot place text over one; the words are still there for the contents page and screen readers.
+Chapter titles can be at the left, center or right, and above, on or below the headpiece. A title stays on one line unless it is wider than the page. A title on the art can have a blurred or solid patch behind it so it stays readable, or nothing, for a headpiece drawn with a space for the title. In an EPUB a title on its art becomes part of the picture, since e-readers cannot place text over one; the words are still there for the contents page and screen readers.
+
+The contents page shows where each chapter starts as printed, and *Page 1 starts on* picks the prologue or Chapter 1. With Chapter 1, prologues get roman numerals. In an omnibus, each book's prologue carries the numerals on from the last (if the first ends on iv, the next starts on v), or can take the book's own page numbers instead.
 
 Both have *Add your own*. Ornaments can be any picture: the white around it is trimmed, and it prints in the ornament color or in its own colors. Drop caps can be a font file, or pictures of letters named after their letter (`B.png`); they print in one color. What you add is offered in every book on this computer, and copied into each book that uses it. Only add art you have the right to publish.
 

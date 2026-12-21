@@ -668,12 +668,14 @@ input.invalid { border-color: var(--danger); }
 .chapter-headpiece.after { margin: 1em 0 0.4em; }
 
 /* The title on top of its headpiece: the two share a cell, and the chapter's buttons move to a line above. */
-:root[data-headpiece="on"][data-head-place="on"] .chapter-top.with-art { display: grid; grid-template-columns: 1fr auto; align-items: center; row-gap: 0.4rem; }
+/* minmax(0, …): a long title must not stretch the row past the page; it wraps inside it instead. */
+:root[data-headpiece="on"][data-head-place="on"] .chapter-top.with-art { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; row-gap: 0.4rem; }
 :root[data-headpiece="on"][data-head-place="on"] .with-art .chapter-head { display: contents; }
 :root[data-headpiece="on"][data-head-place="on"] .with-art .chapter-number { grid-area: 1 / 1; }
-:root[data-headpiece="on"][data-head-place="on"] .with-art .chapter-tools { grid-area: 1 / 2; }
+:root[data-headpiece="on"][data-head-place="on"] .with-art .chapter-tools { grid-area: 1 / 2; white-space: nowrap; }
 :root[data-headpiece="on"][data-head-place="on"] .with-art .chapter-headpiece.before { grid-area: 2 / 1 / 3 / 3; margin: 0; }
-:root[data-headpiece="on"][data-head-place="on"] .with-art .chapter-title { grid-area: 2 / 1 / 3 / 3; z-index: 1; justify-self: center; width: min(100%, max(14em, var(--head-width))); padding: 0 0.6em; box-sizing: border-box; }
+/* As wide as the title needs to stay on one line, up to the page: it wraps only when it can't fit. */
+:root[data-headpiece="on"][data-head-place="on"] .with-art .chapter-title { grid-area: 2 / 1 / 3 / 3; z-index: 1; justify-self: center; width: max-content; min-width: min(100%, max(14em, var(--head-width))); max-width: 100%; padding: 0 0.6em; box-sizing: border-box; }
 :root[data-headpiece="on"][data-head-place="on"]:not([data-head-back="none"]) .with-art .chapter-title :is(h2 > button, h3 > span) { display: inline-block; padding: 0.15em 0.5em; border-radius: 0.25em; background: var(--paper); }
 :root[data-headpiece="on"][data-head-place="on"][data-head-back="blur"] .with-art .chapter-title :is(h2 > button, h3 > span) { background: color-mix(in srgb, var(--paper) 60%, transparent); backdrop-filter: blur(6px); }
 .chapter-tailpiece { margin: 1.4em 0 0.4em; }
@@ -1570,7 +1572,12 @@ input.invalid { border-color: var(--danger); }
 .contents-act-block h3 { margin: 0 0 0.35rem; font-size: 1.05rem; }
 .contents-act-block ol { margin: 0; padding-left: 1.3rem; }
 .contents-act-block li { margin: 0.15rem 0; }
-.contents-page-one { display: flex; align-items: center; gap: 0.5rem; margin: 0.4rem 0 0.6rem; }
+.contents-numbering { display: grid; gap: 0.4rem; margin: 0.4rem 0 0.8rem; }
+.contents-page-one { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; }
+/* On the paper, in the paper's colors: the desk's dark fields would be a black box here. */
+.contents-page-one select, .contents-page-one option { background: var(--paper); color: var(--ink); }
+.contents-page-one select { border-color: color-mix(in srgb, var(--ink) 25%, transparent); }
+.contents-page-one .muted { color: var(--paper-muted); }
 .contents-link { display: flex; justify-content: space-between; gap: 1rem; width: 100%; padding: 0.15rem 0; border: 0; background: transparent; color: inherit; text-align: left; }
 .contents-link:hover { color: var(--accent); }
 .contents-sheet .toc-pg { min-width: 2.2em; text-align: right; font-variant-numeric: lining-nums tabular-nums; }

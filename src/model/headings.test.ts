@@ -84,11 +84,18 @@ describe("chapter titles", () => {
     for (const svg of solid.drawn) expect(svg).toMatch(/mask(?!.*filter)/);
   });
 
-  it("wrap within the art, however long they are", () => {
+  it("wrap only when they are wider than the page", () => {
     expect(wrapTitle("The Long Way Home", 9, (text) => text.length)).toEqual(["The Long", "Way Home"]);
     const { width, height, lines } = titledArt(head, "Chapter Twenty-One: In Which the River Finally Rises Over Everything", resolvePage({ headPlace: "on" }), "serif", "#000", true);
     expect(lines.length).toBeGreaterThan(1);
     expect(width).toBeGreaterThanOrEqual(head.em);
     expect(height).toBeGreaterThanOrEqual(5);
+  });
+
+  it("keep a title that fits the page on one line, however narrow the art", () => {
+    const narrow = { ...head, em: 8 };
+    const { lines, width } = titledArt(narrow, "Chapter Twelve: The Storm", resolvePage({ headPlace: "on" }), "serif", "#000", true);
+    expect(lines).toEqual(["Chapter Twelve: The Storm"]);
+    expect(width).toBeGreaterThan(narrow.em);
   });
 });

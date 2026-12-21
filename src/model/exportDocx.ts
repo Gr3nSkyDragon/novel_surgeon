@@ -130,7 +130,7 @@ async function designed({ page, accent, art, dropFont, draw = artPng }: DocxDesi
   const TOP = 24;
   /** The title as real text, with the headpiece on the page behind it. */
   const titled = async (title: string, newPage: boolean): Promise<Paragraph[]> => {
-    const { art: behind, lines: rows, width, height, inset } = titledArt(onArt!, title, page, fontById(page.font).stack, INK, false);
+    const { art: behind, lines: rows, width, height, inset } = titledArt(onArt!, title, page, fontById(page.font).stack, INK, false, COLUMN / POINTS);
     const data = await draw(behind);
     const px = (em: number) => Math.round((em * POINTS * 96) / 72);
     const line = HEADING_LINE * POINTS;

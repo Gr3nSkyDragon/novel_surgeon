@@ -1,7 +1,7 @@
 import type { BookChapter } from "./book";
 import type { BookPage } from "./frontPages";
 import { escapeHtml, inlinesToHtml } from "./markdown";
-import { HEADING_ROOM, HEADING_SIZE, blurredArt } from "./headings";
+import { HEADING_SIZE, blurredArt, titleRoom } from "./headings";
 import { DEFAULT_ORNAMENTS, artSvg, sceneText, type Art, type BookArt, type OrnamentUse } from "./ornaments";
 import { chapterAnchor, isPrologueTitle, type PagePlan } from "./pageNumbers";
 import { DEFAULT_PAGE, OPEN_INITIALS, OPEN_INITIAL_SHARE, fontById, initialOf, type PageStyle } from "./pageStyle";
@@ -63,7 +63,13 @@ export function buildPrintHtml(title: string, chapters: BookChapter[], trim: Tri
   const { headPlace } = options.page ?? DEFAULT_ORNAMENTS;
   const heading = (title: string) => {
     if (!head) return `<h1>${escapeHtml(title)}</h1>`;
-    if (headPlace === "on") return `<div class="titled-headpiece">${image("head")}<h1><span>${escapeHtml(title)}</span></h1></div>`;
+    if (headPlace === "on") {
+      // Each title's box is as wide as it needs to stay on one line, up to the width of the page's text.
+      const page = options.page ?? DEFAULT_PAGE;
+      const fit = titledFit(art.head!, title, size, page);
+      const behind = blurred && page.headAlign !== "center" ? ` style="background-position: ${fit.x} center, 0 0"` : "";
+      return `<div class="titled-headpiece" style="width: ${fit.room}em">${image("head")}<h1><span${behind}>${escapeHtml(title)}</span></h1></div>`;
+    }
     if (headPlace === "above") return `<h1 class="over-headpiece">${escapeHtml(title)}</h1>\n${head}`;
     return `${head}<h1 class="under-headpiece">${escapeHtml(title)}</h1>`;
   };
@@ -99,7 +105,8 @@ export function buildPrintHtml(title: string, chapters: BookChapter[], trim: Tri
           return `<p class="chapter-open"${letter ? ` data-initial="${escapeHtml(letter)}"` : ""}>${html}</p>`;
         })
         .join("\n");
-      const prologue = isPrologueTitle(chapter.title);
+      // Only prologues numbered in roman numerals take the prologue's own page style.
+      const prologue = options.pages ? options.pages.romanIds.includes(chapter.id) : isPrologueTitle(chapter.title);
       const pageOne = options.pages?.pageOneId ? chapter.id === options.pages.pageOneId : index === 0;
       const classes = ["chapter", front.length && index === 0 ? "opens-right" : "", prologue ? "prologue" : "", pageOne ? "page-one" : ""].filter(Boolean).join(" ");
       // After front pages, chapter one opens on a right-hand page.
@@ -131,21 +138,35 @@ ${frontHtml}${articles}${backHtml}
 </html>`;
 }
 
-/** A title on top of its headpiece: both in one box, centered on each other, with the art cleared or blurred behind the words. */
-function titledCss(head: Art, size: string, { headAlign, headBack }: PageStyle, blurred: string): string {
-  // The text column, in em: the page less its margins (see @page below).
-  const column = ((Number.parseFloat(size) - 1.45) * 72) / 11;
+/** The text column of a printed page, in em: the page less its margins (see @page below). */
+function textColumn(size: string): number {
+  return ((Number.parseFloat(size) - 1.45) * 72) / 11;
+}
+
+const headingEm = (value: number) => `${Math.round((value / HEADING_SIZE) * 1000) / 1000}em`;
+
+/**
+ * Where one title goes on its headpiece: how wide its box is, in em, and where
+ * the blurred copy of the art lines up behind the words when they are not centered.
+ */
+function titledFit(head: Art, title: string, size: string, page: PageStyle): { room: number; x: string } {
+  const column = textColumn(size);
   const wide = Math.min(head.em, column);
-  const room = Math.min(column, Math.max(wide, HEADING_ROOM));
-  const em = (value: number) => `${Math.round((value / HEADING_SIZE) * 1000) / 1000}em`;
+  const room = Math.round(titleRoom({ ...head, em: wide }, title, fontById(page.font).stack, column) * 1000) / 1000;
   const inset = 0.6 + (room - wide) / 2;
-  // The blurred copy lies exactly over the sharp one, wherever the words are on it.
-  const x = headAlign === "left" ? em(-inset) : headAlign === "right" ? `calc(100% + ${em(inset)})` : "center";
-  const back = headBack === "none" ? "" : ` background: ${blurred ? `url("${blurred}") ${x} center / ${em(wide)} auto no-repeat, ` : ""}#fff;`;
-  return `.book-print .titled-headpiece { display: grid; align-items: center; width: ${Math.round(room * 1000) / 1000}em; margin: 0.5in auto 0.45in; break-inside: avoid; break-after: avoid; }
+  const x = page.headAlign === "left" ? headingEm(-inset) : page.headAlign === "right" ? `calc(100% + ${headingEm(inset)})` : "center";
+  return { room, x };
+}
+
+/** A title on top of its headpiece: both in one box, centered on each other, with the art cleared or blurred behind the words. */
+function titledCss(head: Art, size: string, { headBack }: PageStyle, blurred: string): string {
+  const wide = Math.min(head.em, textColumn(size));
+  // Centered here; a title lined up left or right gets its own place for the blur, beside it.
+  const back = headBack === "none" ? "" : ` background: ${blurred ? `url("${blurred}") center center / ${headingEm(wide)} auto no-repeat, ` : ""}#fff;`;
+  return `.book-print .titled-headpiece { display: grid; align-items: center; max-width: 100%; margin: 0.5in auto 0.45in; break-inside: avoid; break-after: avoid; }
 .book-print .titled-headpiece > * { grid-area: 1 / 1; min-width: 0; }
-.book-print .titled-headpiece h1 { position: relative; margin: 0; padding: 0 ${em(0.6)}; line-height: 1.25; }
-.book-print .titled-headpiece h1 span { display: inline-block; padding: ${em(0.35)} ${em(0.7)}; border-radius: ${em(0.35)};${back} }`;
+.book-print .titled-headpiece h1 { position: relative; margin: 0; padding: 0 ${headingEm(0.6)}; line-height: 1.25; }
+.book-print .titled-headpiece h1 span { display: inline-block; padding: ${headingEm(0.35)} ${headingEm(0.7)}; border-radius: ${headingEm(0.35)};${back} }`;
 }
 
 function lines(text: string): string {

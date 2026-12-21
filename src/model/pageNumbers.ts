@@ -1,17 +1,20 @@
 import { manuscriptOrder } from "./project";
+import { isPrologueTitle } from "./prologue";
 import type { Project } from "./types";
 
-/** Where page 1 of the printed book begins, and how the prologue is numbered. */
+/** Where page 1 of the printed book begins, and how the prologues are numbered. */
 export type PagePlan = {
   pageOneId: string | null;
   prologueIds: string[];
   /** Prologue pages use italic lowercase roman numerals when page 1 is chapter 1. */
   romanPrologue: boolean;
+  /** The prologues numbered in roman numerals: the first, and in an omnibus the later ones too unless they take the book's page numbers. */
+  romanIds: string[];
+  /** carry: later prologues go on from the last roman numeral (iv, then v). pages: they take the book's own page numbers. */
+  laterPrologues: "carry" | "pages";
 };
 
-export function isPrologueTitle(title: string): boolean {
-  return /^(prologue|preface)\b/i.test(title.trim());
-}
+export { isPrologueTitle };
 
 export function pagePlan(project: Project): PagePlan {
   const chapters = manuscriptOrder(project)
@@ -21,11 +24,36 @@ export function pagePlan(project: Project): PagePlan {
   const firstStory = chapters.find((chapter) => !isPrologueTitle(chapter.title)) ?? chapters[0];
   const wantsPrologue = project.print?.pageOne === "prologue";
   const pageOne = wantsPrologue && prologueIds[0] ? chapters.find((chapter) => chapter.id === prologueIds[0]) : firstStory;
+  const romanPrologue = !wantsPrologue && prologueIds.length > 0;
+  const laterPrologues = project.print?.laterPrologues === "pages" ? "pages" : "carry";
   return {
     pageOneId: pageOne?.id ?? null,
     prologueIds,
-    romanPrologue: !wantsPrologue && prologueIds.length > 0,
+    romanPrologue,
+    romanIds: !romanPrologue ? [] : laterPrologues === "carry" ? prologueIds : prologueIds.slice(0, 1),
+    laterPrologues,
   };
+}
+
+/**
+ * The number printed on each page, from the chapter each page belongs to (null
+ * for a blank or front page) and where page 1 is. Roman pages are counted on
+ * their own; when later prologues carry the numerals on, the book's own numbers
+ * skip them, so neither count has a gap.
+ */
+export function pageLabels(chapters: (string | null)[], plan: PagePlan, start: number): { text: string; roman: boolean }[] {
+  const romanIds = new Set(plan.romanIds);
+  let romanCount = 0;
+  let count = 0;
+  return chapters.map((id, index) => {
+    if (id && romanIds.has(id)) {
+      romanCount += 1;
+      return { text: roman(romanCount), roman: true };
+    }
+    if (start < 0 || index < start) return { text: "", roman: false };
+    count += 1;
+    return { text: String(plan.laterPrologues === "carry" ? count : index - start + 1), roman: false };
+  });
 }
 
 export function roman(value: number): string {
@@ -70,31 +98,24 @@ export function fillBookPages(root: ParentNode, plan: PagePlan): void {
     return page ? pages.indexOf(page as HTMLElement) : -1;
   };
   const start = plan.pageOneId ? pageOf(plan.pageOneId) : 0;
-  const prologueStart = plan.prologueIds[0] ? pageOf(plan.prologueIds[0]) : -1;
-  const labelFor = (index: number, chapterId?: string | null) => {
-    if (index < 0) return "";
-    if (plan.romanPrologue && chapterId && plan.prologueIds.includes(chapterId) && prologueStart >= 0) {
-      return roman(index - prologueStart + 1);
-    }
-    if (start >= 0 && index >= start) return String(index - start + 1);
-    return "";
-  };
+  const labels = pageLabels(
+    pages.map((page) => page.querySelector<HTMLElement>("article.chapter[data-chapter]")?.dataset.chapter ?? null),
+    plan,
+    start,
+  );
 
   pages.forEach((page, index) => {
-    const chapter = page.querySelector<HTMLElement>("article.chapter[data-chapter]");
-    const id = chapter?.dataset.chapter ?? null;
-    const text = labelFor(index, id);
     const box = page.querySelector(".pagedjs_margin-bottom-center .pagedjs_margin-content") ?? page.querySelector(".pagedjs_margin-bottom-center");
     if (box) {
-      box.textContent = text;
-      (box as HTMLElement).style.fontStyle = plan.romanPrologue && id && plan.prologueIds.includes(id) ? "italic" : "";
+      box.textContent = labels[index].text;
+      (box as HTMLElement).style.fontStyle = labels[index].roman ? "italic" : "";
     }
   });
 
   for (const mark of root.querySelectorAll<HTMLElement>(".toc-pg")) {
     const id = mark.dataset.for?.replace(/^ch-/, "") ?? "";
-    const index = id ? pageOf(id) : -1;
-    mark.textContent = labelFor(index, id);
-    mark.style.fontStyle = plan.romanPrologue && plan.prologueIds.includes(id) ? "italic" : "";
+    const label = labels[id ? pageOf(id) : -1];
+    mark.textContent = label?.text ?? "";
+    mark.style.fontStyle = label?.roman ? "italic" : "";
   }
 }

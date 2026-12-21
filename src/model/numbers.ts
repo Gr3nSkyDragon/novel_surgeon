@@ -1,3 +1,4 @@
+import { isPrologueTitle } from "./prologue";
 import { chapterFilename } from "./slug";
 
 const ONES: Record<string, number> = {
@@ -80,7 +81,7 @@ export type TitleClass =
 
 export function classifyTitle(title: string): TitleClass {
   const trimmed = title.trim().replace(/[.:]\s*$/, "");
-  if (/^(prologue|preface)\b/i.test(trimmed)) return { kind: "prologue" };
+  if (isPrologueTitle(trimmed)) return { kind: "prologue" };
   if (/^(epilogue|afterword)\b/i.test(trimmed)) return { kind: "epilogue" };
   const stripped = trimmed.replace(/^(chapter|part|book|section)\s+/i, "").trim();
   const head = stripped.split(/[:–—]/)[0]?.trim() ?? stripped;
