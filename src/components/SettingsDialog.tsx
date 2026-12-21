@@ -200,12 +200,6 @@ function DeskSection() {
       </Group>
       <Group title="Notes panel">
         <Toggle
-          checked={appearance.padInSidebar}
-          onChange={(padInSidebar) => setAppearance({ padInSidebar })}
-          label="Scratchpad in the notes panel"
-          hint="Off, the scratchpad opens as a page of its own, like the manuscript. On, it is a tab beside the notes."
-        />
-        <Toggle
           checked={appearance.goalsDash}
           onChange={(goalsDash) => setAppearance({ goalsDash })}
           label="Goals dashboard mode"

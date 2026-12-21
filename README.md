@@ -48,7 +48,7 @@ A project exports as one `.novelsurgeon` file with everything in it: chapters, n
 - **Split and merge** are in each chapter's menu. A chapter can be split in several places at once, at its scene breaks, or at headings like "Chapter 2" inside it.
 - **Cut a passage** with the scissors button or Ctrl+Shift+X. It waits under *Cut Content* in the sidebar and can go back where it was, or in at your cursor.
 - **Find and replace** (Ctrl+F, then *Replace*, or Ctrl+H) works across the whole book, and one undo takes back a *Replace all*.
-- **The scratchpad** (Ctrl+Shift+K, or *Tools > Scratchpad*) is a full page for loose writing, typed or dictated (Ctrl+Shift+D), kept with the book and left out of the finished pages. *Make a chapter* turns the selected words, or all of it, into a new chapter. To keep it as a tab of the notes panel instead, turn on *Settings > Desk > Scratchpad in the notes panel*.
+- **The scratchpad** (Ctrl+Shift+K, or *Tools > Scratchpad*) opens in the notes panel: loose writing, typed or dictated, kept with the book and left out of the finished pages. *Full page* opens it as a sheet of paper like the manuscript, with dictation (Ctrl+Shift+D). *Back to the manuscript* (or Esc, or Ctrl+Shift+K) returns to where you were, and *Back to the panel* puts it beside your writing again. *Make a chapter* turns the selected words, or all of it, into a new chapter.
 
 *Settings > Desk* has the rest, off until you turn them on: **smart punctuation** (curly quotes, dashes and ellipses), **typewriter scrolling**, **Show Markdown**, and a **daily mood log**.
 

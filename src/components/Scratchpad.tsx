@@ -2,40 +2,85 @@ import { useEffect, useMemo, useRef, type RefObject } from "react";
 import { startDictation, stopDictation, useDictation } from "../dictation/dictation";
 import { wordCount } from "../model/markdown";
 import { joinSpoken } from "../model/scratch";
-import { currentAppearance, useAppearance } from "../state/appearance";
+import { useAppearance } from "../state/appearance";
 import { requestCaret } from "../state/caret";
 import { carriedOut, notesPanel, setNotesPanel, useNotesPanel } from "../state/notesPanel";
-import { useStudio, type StudioActions } from "../state/studio";
+import { VIEWS, useStudio, type View } from "../state/studio";
+import { ChevronLeftIcon, FitIcon, ShrinkIcon } from "./Icons";
 import { DictateButton, DictationStatus, PanelHead } from "./NotesPanelParts";
 
-/**
- * Open or close the scratchpad, from Tools or Ctrl+Shift+K: its own page, or
- * the notes panel's tab for writers who chose to keep it there.
- */
-export function toggleScratchpad(actions: Pick<StudioActions, "setView">, view: string): void {
-  if (currentAppearance().padInSidebar) {
-    const { open, tab } = notesPanel();
-    setNotesPanel({ open: !(open && tab === "pad"), tab: "pad" });
+/** Where the full page goes back to: wherever the writer was when they opened it. */
+let cameFrom: View = "manuscript";
+
+/** Ctrl+Shift+K: the scratchpad in the notes panel, or, on its full page, back to where the writer was. */
+export function toggleScratchpad(onPage: boolean): void {
+  if (onPage) {
+    document.querySelector<HTMLButtonElement>(".scratchpad-back")?.click();
     return;
   }
-  actions.setView(view === "scratchpad" ? "manuscript" : "scratchpad");
+  const { open, tab } = notesPanel();
+  setNotesPanel({ open: !(open && tab === "pad"), tab: "pad" });
 }
 
-/** Open the scratchpad wherever the writer keeps it. */
-export function openScratchpad(actions: Pick<StudioActions, "setView">): void {
-  if (currentAppearance().padInSidebar) setNotesPanel({ open: true, tab: "pad" });
-  else actions.setView("scratchpad");
+/** Tools > Scratchpad: open it in the notes panel, unless its full page is already showing. */
+export function openScratchpad(view: View): void {
+  if (view !== "scratchpad") setNotesPanel({ open: true, tab: "pad" });
 }
 
-/** Loose writing kept with the book but never part of it, on a page of its own. */
+/** The ways on and off the full page. */
+function usePadPlaces() {
+  const studio = useStudio();
+  const goBack = () => {
+    const to = cameFrom;
+    studio.setView(to);
+    // Back on the manuscript, the chapter the writer was in is put back on screen.
+    if (to === "manuscript" && studio.activeChapterId) studio.selectChapter(studio.activeChapterId, { scroll: true });
+  };
+  return {
+    fullPage: () => {
+      if (studio.view !== "scratchpad") cameFrom = studio.view;
+      setNotesPanel({ open: false, tab: "notes" });
+      studio.setView("scratchpad");
+    },
+    back: goBack,
+    toPanel: () => {
+      goBack();
+      setNotesPanel({ open: true, tab: "pad" });
+    },
+    backLabel: cameFrom === "manuscript" ? "Back to the manuscript" : `Back to ${VIEWS.find((item) => item.id === cameFrom)?.label ?? "the manuscript"}`,
+  };
+}
+
+/** Loose writing kept with the book but never part of it, as a full page. */
 export function ScratchpadPage() {
   const field = useRef<HTMLTextAreaElement>(null);
   const pad = usePad(field, "padDictate");
+  const places = usePadPlaces();
   const { spellcheck } = useAppearance();
   // Leaving the page turns the microphone off: the words were for the pad.
   useEffect(() => stopDictation, []);
+  const back = useRef(places.back);
+  back.current = places.back;
+  useEffect(() => {
+    // Escape goes back, unless it is closing something open on top.
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key !== "Escape" || event.defaultPrevented || document.querySelector(".modal-back, .popover-menu, .find-bar")) return;
+      event.preventDefault();
+      back.current();
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, []);
   return (
     <div className="page-scroll">
+      <nav className="scratchpad-page-nav" aria-label="Scratchpad">
+        <button type="button" className="ghost scratchpad-back" title={`${places.backLabel} (Esc)`} onClick={places.back}>
+          <ChevronLeftIcon size={16} /> {places.backLabel}
+        </button>
+        <button type="button" className="ghost" title="Put the scratchpad back in the notes panel" onClick={places.toPanel}>
+          <ShrinkIcon size={15} /> Back to the panel
+        </button>
+      </nav>
       <section className="paper scratchpad-page" aria-label="Scratchpad">
         <header className="scratchpad-page-head">
           <div>
@@ -60,15 +105,19 @@ export function ScratchpadPage() {
   );
 }
 
-/** The scratchpad as a tab of the notes panel, for writers who keep it there. */
+/** The scratchpad as a tab of the notes panel, where it opens. */
 export function Scratchpad() {
   const field = useRef<HTMLTextAreaElement>(null);
   const pad = usePad(field, "dictate");
+  const places = usePadPlaces();
   return (
     <aside className="notes-sidebar" aria-label="Scratchpad">
       <PanelHead />
       <div className="notes-actions">
         <DictateButton onToggle={pad.toggle} what="to the scratchpad" />
+        <button type="button" className="pad-full" title="Open the scratchpad as a full page" onMouseDown={(event) => event.preventDefault()} onClick={places.fullPage}>
+          <FitIcon size={16} /> Full page
+        </button>
       </div>
       <DictationStatus />
       <textarea

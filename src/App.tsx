@@ -165,7 +165,7 @@ function Shell() {
           {studio.view === "scratchpad" && <ScratchpadPage />}
         </Suspense>
       </div>
-      {notesOpen && (tab === "pad" && appearance.padInSidebar ? <Scratchpad /> : <NotesSidebar />)}
+      {notesOpen && (tab === "pad" ? <Scratchpad /> : <NotesSidebar />)}
       <ChapterTools />
       <MoodPrompt />
       {studio.importPrompt && <ImportDialog />}
@@ -1002,7 +1002,7 @@ function TopBar({ onAudio }: { onAudio: () => void }) {
                   onMouseEnter={() => setExportOpen(false)}
                   onClick={() => {
                     closeTools();
-                    openScratchpad(studio);
+                    openScratchpad(studio.view);
                   }}
                 >
                   Scratchpad
@@ -1222,7 +1222,7 @@ function useShortcuts(openHelp: () => void) {
       if (mod && event.shiftKey && !event.altKey && event.key.toLowerCase() === "k") {
         event.preventDefault();
         if (event.repeat || !document.querySelector(".app")) return;
-        toggleScratchpad(actions, document.querySelector(".scratchpad-page") ? "scratchpad" : "");
+        toggleScratchpad(!!document.querySelector(".scratchpad-page"));
         return;
       }
       if (event.key === "Escape" && document.querySelector(".app.minimal") && !document.querySelector(".modal-back, .find-bar, .popover-menu, .note-card")) {

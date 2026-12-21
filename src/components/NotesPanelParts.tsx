@@ -1,26 +1,20 @@
 import { dictationReady, useDictation } from "../dictation/dictation";
-import { useAppearance } from "../state/appearance";
 import { setNotesPanel, useNotesPanel } from "../state/notesPanel";
 import { CloseIcon, MicIcon } from "./Icons";
 
-/** What the notes and the scratchpad share, when the scratchpad is kept in the panel: they take turns. */
+/** What the notes and the scratchpad share: they take turns in the same panel. */
 export function PanelHead() {
   const { tab } = useNotesPanel();
-  const { padInSidebar } = useAppearance();
   return (
     <header className="notes-head">
-      {padInSidebar ? (
-        <div className="segmented panel-tabs" role="group" aria-label="Panel">
-          <button type="button" className={tab === "notes" ? "on" : ""} aria-pressed={tab === "notes"} onClick={() => setNotesPanel({ tab: "notes" })}>
-            Notes
-          </button>
-          <button type="button" className={tab === "pad" ? "on" : ""} aria-pressed={tab === "pad"} title="Ctrl+Shift+K" onClick={() => setNotesPanel({ tab: "pad" })}>
-            Scratchpad
-          </button>
-        </div>
-      ) : (
-        <span />
-      )}
+      <div className="segmented panel-tabs" role="group" aria-label="Panel">
+        <button type="button" className={tab === "notes" ? "on" : ""} aria-pressed={tab === "notes"} onClick={() => setNotesPanel({ tab: "notes" })}>
+          Notes
+        </button>
+        <button type="button" className={tab === "pad" ? "on" : ""} aria-pressed={tab === "pad"} title="Ctrl+Shift+K" onClick={() => setNotesPanel({ tab: "pad" })}>
+          Scratchpad
+        </button>
+      </div>
       <button type="button" className="icon-button" aria-label="Close the panel" title="Close" onClick={() => setNotesPanel({ open: false })}>
         <CloseIcon />
       </button>

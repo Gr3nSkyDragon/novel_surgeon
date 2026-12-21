@@ -101,8 +101,6 @@ export type Appearance = {
   tempUnit: "F" | "C";
   /** Show word count, chapters and last edited on the projects page. */
   bookInfo: boolean;
-  /** The scratchpad opens as a tab of the notes panel instead of its own page. */
-  padInSidebar: boolean;
   /** Dashboard mode: a goals box at the top of the notes panel, above the notes. */
   goalsDash: boolean;
 };
@@ -110,7 +108,7 @@ export type Appearance = {
 const KEY = "novel-surgeon.appearance";
 /** Where choices were kept before the app was renamed. */
 const OLD_KEY = "bookplate.appearance";
-const DEFAULTS: Appearance = { desk: "ember", accent: "#c4842d", sidebar: "open", frontOpen: false, backOpen: false, cutOpen: false, sidebarFold: true, minimal: false, minimalKeep: [], minimalFullscreen: true, migrated: false, enterFlow: false, smartPunctuation: false, markdownMode: true, spellcheck: true, showMarkdown: false, typewriter: false, moodLog: false, tempUnit: "F", bookInfo: true, padInSidebar: false, goalsDash: false };
+const DEFAULTS: Appearance = { desk: "ember", accent: "#c4842d", sidebar: "open", frontOpen: false, backOpen: false, cutOpen: false, sidebarFold: true, minimal: false, minimalKeep: [], minimalFullscreen: true, migrated: false, enterFlow: false, smartPunctuation: false, markdownMode: true, spellcheck: true, showMarkdown: false, typewriter: false, moodLog: false, tempUnit: "F", bookInfo: true, goalsDash: false };
 
 function load(): Appearance {
   try {
@@ -138,7 +136,6 @@ function load(): Appearance {
       moodLog: parsed.moodLog === true,
       tempUnit: parsed.tempUnit === "C" ? "C" : "F",
       bookInfo: parsed.bookInfo !== false,
-      padInSidebar: parsed.padInSidebar === true,
       goalsDash: parsed.goalsDash === true,
     };
   } catch {

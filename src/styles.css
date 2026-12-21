@@ -1650,6 +1650,8 @@ input.invalid { border-color: var(--danger); }
 .goals-box .goals-dash-chart { height: 2.4rem; }
 .goals-box > button { justify-self: end; }
 /* The scratchpad's own page: a sheet of paper like the manuscript's. */
+.scratchpad-page-nav { width: min(var(--page-width, 780px), 100%); margin: -0.8rem auto 0.7rem; display: flex; justify-content: space-between; gap: 0.5rem; }
+.scratchpad-page-nav button { display: inline-flex; align-items: center; gap: 0.35rem; }
 .scratchpad-page { display: flex; flex-direction: column; gap: 0.8rem; }
 .scratchpad-page-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 1rem; }
 .scratchpad-page-head h2 { margin: 0 0 0.2rem; font-family: var(--page-font, var(--serif)); font-size: 1.55rem; font-weight: 600; color: var(--ink); }
