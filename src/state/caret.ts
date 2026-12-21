@@ -21,6 +21,8 @@ export type CaretRequest =
   | { kind: "match"; block: number; at: number; length: number }
   /** `markdown` is set for words that came out of the book, whose marks are always formatting. */
   | { kind: "insert"; text: string; markdown?: boolean }
+  /** Words just dictated: they go in at the cursor, and "\n\n" in them starts a new paragraph. */
+  | { kind: "dictate"; text: string }
   | { kind: "place"; pin: NotePin };
 
 const pending = new Map<string, CaretRequest>();

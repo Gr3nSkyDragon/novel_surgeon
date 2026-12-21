@@ -105,12 +105,18 @@ export type Appearance = {
   goalsDash: boolean;
   /** Sprint dashboard mode: the sprint timer and its cards at the top of the notes panel. */
   sprintDash: boolean;
+  /** In the sidebar's chapter list, each chapter's tag as a named bubble that changes it; off, a small colored dot that only shows it. */
+  chapterTagNames: boolean;
+  /** How large the writing page is drawn, 1 being its usual size. */
+  pageZoom: number;
+  /** The same in minimal mode, kept apart so a full-screen page can be larger. */
+  minimalZoom: number;
 };
 
 const KEY = "novel-surgeon.appearance";
 /** Where choices were kept before the app was renamed. */
 const OLD_KEY = "bookplate.appearance";
-const DEFAULTS: Appearance = { desk: "ember", accent: "#c4842d", sidebar: "open", frontOpen: false, backOpen: false, cutOpen: false, sidebarFold: true, minimal: false, minimalKeep: [], minimalFullscreen: true, migrated: false, enterFlow: false, smartPunctuation: false, markdownMode: true, spellcheck: true, showMarkdown: false, typewriter: false, moodLog: false, tempUnit: "F", bookInfo: true, goalsDash: false, sprintDash: false };
+const DEFAULTS: Appearance = { desk: "ember", accent: "#c4842d", sidebar: "open", frontOpen: false, backOpen: false, cutOpen: false, sidebarFold: true, minimal: false, minimalKeep: [], minimalFullscreen: true, migrated: false, enterFlow: false, smartPunctuation: false, markdownMode: true, spellcheck: true, showMarkdown: false, typewriter: false, moodLog: false, tempUnit: "F", bookInfo: true, goalsDash: false, sprintDash: false, chapterTagNames: false, pageZoom: 1, minimalZoom: 1 };
 
 function load(): Appearance {
   try {
@@ -140,6 +146,9 @@ function load(): Appearance {
       bookInfo: parsed.bookInfo !== false,
       goalsDash: parsed.goalsDash === true,
       sprintDash: parsed.sprintDash === true,
+      chapterTagNames: parsed.chapterTagNames === true,
+      pageZoom: zoomOf(parsed.pageZoom),
+      minimalZoom: zoomOf(parsed.minimalZoom),
     };
   } catch {
     return DEFAULTS;
@@ -217,6 +226,14 @@ export function applyAppearance(appearance: Appearance = current): void {
   style.setProperty("--line-strong", theme.colors.lineStrong);
   style.setProperty("--accent", appearance.accent);
   style.setProperty("--accent-ink", readableInk(appearance.accent));
+  style.setProperty("--page-zoom", String(appearance.minimal ? appearance.minimalZoom : appearance.pageZoom));
+}
+
+/** The writing page's zoom levels, smallest to largest. */
+export const PAGE_ZOOMS = [0.5, 0.6, 0.7, 0.8, 0.9, 1, 1.1, 1.2, 1.3, 1.4, 1.5, 1.75, 2, 2.25, 2.5];
+
+function zoomOf(value: unknown): number {
+  return typeof value === "number" && PAGE_ZOOMS.includes(value) ? value : 1;
 }
 
 /** Dark text on light accents, white on dark ones. */

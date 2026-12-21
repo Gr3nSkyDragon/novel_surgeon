@@ -35,6 +35,9 @@ import { UpdateButton, Updates } from "./components/Updates";
 import { ManuscriptView } from "./components/ManuscriptView";
 import { MoodLogDialog, MoodPrompt } from "./components/MoodLog";
 import { NotesSidebar } from "./components/NotesSidebar";
+import { PageDictation } from "./components/PageDictation";
+import { TagPicker } from "./components/TagPicker";
+import { usePageZoom, useWheelZoom, useZoomFlash, zoomPage } from "./components/pageZoom";
 import { SPRINT_EVENT, SprintDialog, SprintKeeper, SprintPill } from "./components/Sprints";
 import { Scratchpad, ScratchpadPage, openScratchpad, toggleScratchpad } from "./components/Scratchpad";
 import { SettingsDialog } from "./components/SettingsDialog";
@@ -51,6 +54,8 @@ import type { ColorTag, Act, Chapter, BookPageKind, Passage, Project } from "./m
 import { cachedWordCount } from "./model/wordcache";
 import { currentAppearance, setAppearance, useAppearance, type MinimalPart } from "./state/appearance";
 import { openChapterTool } from "./state/chapterTools";
+import { keepSettings } from "./state/keptSettings";
+import { pageDictating, stopPageDictation, togglePageDictation, usePageDictation } from "./state/pageDictation";
 import { askMood } from "./state/mood";
 import { notesPanel, setNotesPanel, useNotesPanel } from "./state/notesPanel";
 import { requestPlaceholder } from "./state/placeholder";
@@ -61,7 +66,7 @@ import { PAPERS, type Paper } from "./model/report";
 import { StudioProvider, VIEWS, useStudio, useStudioActions, type PrintJob, type StudioActions, type View } from "./state/studio";
 import { useDismiss } from "./components/useDismiss";
 import { firstCountedId, prologueId } from "./model/chapterNumbers";
-import { manuscriptOrder, renameAct, type ChapterSpot } from "./model/project";
+import { manuscriptOrder, renameAct, setChapterColor, type ChapterSpot } from "./model/project";
 
 // The manuscript is the landing view; everything else loads on first visit.
 const OutlineView = lazy(() => import("./components/OutlineView").then((module) => ({ default: module.OutlineView })));
@@ -96,6 +101,7 @@ function Shell() {
   useReadingShortcut(studio.activeChapterId);
   const openHelp = useCallback(() => setShortcutsOpen(true), []);
   useShortcuts(openHelp);
+  useWheelZoom();
   const bookOpen = !!studio.project;
   useEffect(() => {
     // The next book has other notes.
@@ -171,6 +177,8 @@ function Shell() {
       <ChapterTools />
       <MoodPrompt />
       <SprintKeeper />
+      <PageDictation />
+      <ZoomBadge />
       {studio.importPrompt && <ImportDialog />}
       {studio.print && <PrintDialog job={studio.print} onClose={studio.closePrint} />}
       {shortcutsOpen && <ShortcutsDialog onClose={() => setShortcutsOpen(false)} />}
@@ -662,6 +670,8 @@ function SidebarChapter({
   const actions = studio;
   const menuRef = useRef<HTMLSpanElement>(null);
   useDismiss(menuOpen, () => onMenu(false), menuRef);
+  // Named tag bubbles, which change the tag, or small dots that only show it (Settings > Desk > Sidebar).
+  const { chapterTagNames } = useAppearance();
   const prologue = studio.project ? prologueId(studio.project) : null;
   const chapterOne = studio.project ? firstCountedId(studio.project) : null;
   const classes = ["chapter-link"];
@@ -671,9 +681,18 @@ function SidebarChapter({
   if (dragging) classes.push("dragging");
   return (
     <div className={classes.join(" ")} draggable onDragStart={onDragStart} onDragEnd={onDragEnd} onDragOver={onDragOver} onDrop={onDrop}>
+      {chapterTagNames && studio.project && (
+        <TagPicker
+          variant="chip"
+          tag={tag}
+          tags={studio.project.colorTags}
+          label={title}
+          onPick={(tagId) => actions.changeProject((project) => setChapterColor(project, id, tagId), { label: "chapter tag" })}
+        />
+      )}
       <button
         type="button"
-        className="chapter-link-open"
+        className={chapterTagNames ? "chapter-link-open with-tag" : "chapter-link-open"}
         onClick={() => actions.selectChapter(id, { scroll: true })}
         onDoubleClick={onRename}
         onContextMenu={(event) => {
@@ -682,7 +701,7 @@ function SidebarChapter({
         }}
         title={cut ? "Cut Content" : undefined}
       >
-        <span className="tag-dot" style={{ background: tag?.hex ?? "transparent" }} title={tag?.name ?? "No tag"} />
+        {!chapterTagNames && <span className="tag-dot" style={{ background: tag?.hex ?? "transparent" }} title={tag?.name ?? "No tag"} />}
         <span className="chapter-name">{title || "Untitled chapter"}</span>
         <span
           className={stray ? `chapter-words stray ${stray.side}${stray.far ? " far" : ""}` : "chapter-words"}
@@ -883,6 +902,8 @@ function TopBar({ onAudio }: { onAudio: () => void }) {
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [goalsOpen, setGoalsOpen] = useState(false);
   const [sprintOpen, setSprintOpen] = useState(false);
+  const dictatingPage = usePageDictation();
+  const pageZoom = usePageZoom();
   const [moodOpen, setMoodOpen] = useState(false);
   // The sprint dashboard, the top-bar timer and the sprint messages open the sprint window too.
   useEffect(() => {
@@ -999,6 +1020,38 @@ function TopBar({ onAudio }: { onAudio: () => void }) {
                     {reading.open ? "Stop Reading" : "Read Aloud"}
                   </button>
                 )}
+                {studio.view === "manuscript" && (
+                  <button
+                    type="button"
+                    role="menuitemcheckbox"
+                    aria-checked={dictatingPage}
+                    className="menu-check"
+                    title="Speak, and your words are typed into the chapter at the cursor (Ctrl+Shift+D)"
+                    onMouseEnter={() => setExportOpen(false)}
+                    onMouseDown={(event) => event.preventDefault()}
+                    onClick={() => {
+                      closeTools();
+                      togglePageDictation();
+                    }}
+                  >
+                    <span className="menu-check-mark" aria-hidden="true">{dictatingPage ? "✓" : ""}</span>
+                    Dictate
+                  </button>
+                )}
+                {studio.view === "manuscript" && (
+                  <div className="menu-zoom" role="group" aria-label="Page zoom" onMouseEnter={() => setExportOpen(false)}>
+                    <span>Zoom</span>
+                    <button type="button" className="ghost small" aria-label="Zoom out (Ctrl+-)" title="Zoom out (Ctrl+-)" onClick={() => zoomPage(-1)}>
+                      −
+                    </button>
+                    <button type="button" className="ghost small" aria-label="Usual size (Ctrl+0)" title="Usual size (Ctrl+0)" onClick={() => zoomPage(0)}>
+                      {Math.round(pageZoom * 100)}%
+                    </button>
+                    <button type="button" className="ghost small" aria-label="Zoom in (Ctrl+=)" title="Zoom in (Ctrl+=)" onClick={() => zoomPage(1)}>
+                      +
+                    </button>
+                  </div>
+                )}
                 <button
                   type="button"
                   role="menuitem"
@@ -1111,11 +1164,23 @@ const GARDEN_KEY = "novel-surgeon.ideaGarden";
 /** The views: Write, Outline, the Idea Garden (its boards folded under a caret), Insights. Ctrl+1 to Ctrl+5 still go straight to each. */
 function ViewNav({ view, onView, rail }: { view: View; onView: (view: View) => void; rail?: boolean }) {
   const inGarden = GARDEN.includes(view);
-  const [open, setOpen] = useState(() => localStorage.getItem(GARDEN_KEY) !== "closed");
+  // Folded until the writer opens it; after that it stays as they last left it.
+  const [open, setOpen] = useState(() => {
+    try {
+      return localStorage.getItem(GARDEN_KEY) === "open";
+    } catch {
+      return false;
+    }
+  });
   const [flyout, setFlyout] = useState(false);
   const toggle = () => {
     setOpen(!open);
-    localStorage.setItem(GARDEN_KEY, open ? "closed" : "open");
+    try {
+      localStorage.setItem(GARDEN_KEY, open ? "closed" : "open");
+    } catch {
+      // Storage refused: the choice still holds until the app closes.
+    }
+    keepSettings();
   };
   const number = (id: View) => VIEWS.findIndex((item) => item.id === id) + 1;
   const item = (id: View, nested = false) => {
@@ -1271,6 +1336,18 @@ function appearanceSidebar(): string {
   return document.querySelector(".app.sidebar-collapsed") ? "collapsed" : "open";
 }
 
+/** The writing page's zoom, shown for a moment after it changes. */
+function ZoomBadge() {
+  const shown = useZoomFlash();
+  const zoom = usePageZoom();
+  if (!shown) return null;
+  return (
+    <div className="zoom-badge" role="status">
+      Zoom {Math.round(zoom * 100)}%
+    </div>
+  );
+}
+
 function useShortcuts(openHelp: () => void) {
   const actions = useStudioActions();
   useEffect(() => {
@@ -1279,6 +1356,12 @@ function useShortcuts(openHelp: () => void) {
       if (mod && !event.shiftKey && !event.altKey && /^[1-5]$/.test(event.key)) {
         event.preventDefault();
         actions.setView(VIEWS[Number(event.key) - 1].id);
+        return;
+      }
+      // Ctrl+= and Ctrl+- zoom the writing page; Ctrl+0 puts it back. Elsewhere they keep their usual job.
+      if (mod && !event.altKey && (["=", "+", "-", "_", "0"].includes(event.key) || ["NumpadAdd", "NumpadSubtract", "Numpad0"].includes(event.code))) {
+        const step = event.key === "0" || event.code === "Numpad0" ? 0 : event.key === "-" || event.key === "_" || event.code === "NumpadSubtract" ? -1 : 1;
+        if (zoomPage(step)) event.preventDefault();
         return;
       }
       if (mod && event.shiftKey && !event.altKey && event.key.toLowerCase() === "m") {
@@ -1300,6 +1383,11 @@ function useShortcuts(openHelp: () => void) {
         event.preventDefault();
         if (event.repeat || !document.querySelector(".app")) return;
         const { dictate, add, padDictate } = notesPanel();
+        // Dictating into the chapter: the same keys stop it.
+        if (event.key.toLowerCase() === "d" && pageDictating()) {
+          stopPageDictation();
+          return;
+        }
         // On the scratchpad's own page, dictation goes there.
         if (event.key.toLowerCase() === "d" && document.querySelector(".scratchpad-page")) {
           setNotesPanel({ padDictate: padDictate + 1 });
@@ -1393,6 +1481,8 @@ function ShortcutsDialog({ onClose }: { onClose: () => void }) {
     ["Ctrl + Shift + D", "Dictate a note, or to the scratchpad"],
     ["Ctrl + Shift + Space", "Read aloud"],
     ["Ctrl + Shift + M", "Minimal mode"],
+    ["Ctrl + = / Ctrl + -", "Zoom the writing page in and out (or Ctrl and the mouse wheel)"],
+    ["Ctrl + 0", "Writing page back to its usual size"],
     ["Ctrl + S", "Save now"],
     ["Ctrl + \\", "Hide or show the sidebar"],
     ["Ctrl + Z", "Undo"],

@@ -18,12 +18,14 @@ export function NotePins({ notes }: { notes: ScratchNote[] }) {
   usePageMoves(() => {
     const paper = layer.current?.getBoundingClientRect();
     if (!paper) return;
+    // Inside a zoomed page the flags are placed in the page's own, unzoomed, measure.
+    const zoom = (layer.current as HTMLElement & { currentCSSZoom?: number }).currentCSSZoom || 1;
     const next: Mark[] = [];
     let words: Range | null = null;
     for (const note of notes) {
       const range = note.pin && pinRange(note.pin);
       if (!range) continue;
-      next.push({ id: note.id, top: Math.round(rangeTop(range) - paper.top) });
+      next.push({ id: note.id, top: Math.round((rangeTop(range) - paper.top) / zoom) });
       if (note.id === lit) words = range;
     }
     next.sort((left, right) => left.top - right.top);

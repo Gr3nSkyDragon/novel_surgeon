@@ -56,6 +56,8 @@ A project exports as one `.novelsurgeon` file with everything in it: chapters, n
 
 **Spellcheck** can be turned off in the same place. Minimal mode has its own switch, off to begin with: move the mouse while in minimal mode, or look under *Settings > Minimal mode*.
 
+**Page zoom.** Ctrl+= and Ctrl+- make the writing page larger or smaller, text, margins and width together, from 50% to 250%; Ctrl+0 puts it back. Ctrl and the mouse wheel (or a touchpad pinch) over the page do the same, and *Tools > Zoom* has buttons for it. Minimal mode keeps its own zoom, so a page made large for a full screen is back to its usual size when you leave.
+
 The mood log asks how you are the first time you open a book each day, with the weather and temperature if you like. It is kept on this computer in `mood-log.json` beside your books, not inside any of them. Read or edit it under *Tools > Mood Log*.
 
 **Writing sprints** time one sitting and count the words it adds. Start one from *Tools > Writing Sprint*: choose 5, 10, 15, 30, 45 or 60 minutes, or type your own length, and a word target if you like. The time left shows in the top bar, and a soft chime sounds when it is up. Finished sprints are kept with the book, and the sprint window lists your recent and best ones. Turn on *Sprint dashboard mode* (in Settings, or in the sprint window) to keep the timer and this sprint's words and pace at the top of the notes panel, beside the goals box if *Goals dashboard mode* is on too. Drag a card by its handle, or use the arrow keys on the handle, to put the cards in the order you like.
@@ -82,9 +84,13 @@ For writers who plan first, *From an outline…* on the Outline page builds the 
 
 The same button brings the manuscript in line with an outline that has changed, and *Start from this book's outline* gives the current one to edit. Chapters are matched by title, or by what the title says besides its number, so a chapter keeps its words when the outline moves or renumbers it. Nothing is written over: a chapter with words that the new outline leaves out moves to Cut Content, and the dialog lists every such chapter before anything changes. It can be undone.
 
+On the Outline, click a chapter's tag bubble to see every tag in its own color with its name on it, and pick one. *Edit tags* (also at the foot of those choices) names and colors the tags; it stays at the top of the screen while you scroll, and closes with its × or Done. The chapter list in the sidebar shows each tag as a small colored dot; turn on *Settings > Desk > Tag names in the chapter list* to show named bubbles there instead, which change the tag when clicked.
+
 The Outline, each board and Insights keep notes of their own: open the sidebar there to see them.
 
 Press Dictate (or Ctrl+Shift+D from anywhere in a book) and talk; words appear when you pause. *Put in chapter* copies a note in at your cursor.
+
+To dictate straight into the chapter, turn on *Tools > Dictate* on the writing page. What you say is typed in at your cursor, or at the end of the chapter if you have not clicked in it yet; say "new paragraph" to start one. A bar at the foot of the page shows it is listening; press Stop there, or Ctrl+Shift+D, to finish.
 
 Spoken commands: "new paragraph", "open quote" and "close quote".
 
@@ -100,7 +106,7 @@ The natural voices are [Kokoro](https://huggingface.co/hexgrad/Kokoro-82M) (Apac
 
 ## Insights
 
-Insights reads the whole book and shows its word choice, filter words, style, rhythm and structure, next to measured figures from published fiction. *Filter words* lists every "she saw", "he felt" and "seemed" in the narration, in its sentence. Where the figures come from is at the bottom of the page.
+Insights reads the whole book and shows its word choice, filter words, style, rhythm and structure, next to measured figures from published fiction. *Filter words* lists every "she saw", "he felt" and "seemed" in the narration, in its sentence. *Word choice* also lists your unique words, the ones that show up exactly once in the whole book, often a typo or a spelling that drifted; click one to find it. Where the figures come from is at the bottom of the page.
 
 ## What a project folder contains
 

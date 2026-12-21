@@ -16,6 +16,8 @@ import { guideBeats } from "../model/beats";
 import { locateQuote } from "../model/notePins";
 import { initialOf } from "../model/pageStyle";
 import { smarten } from "../model/punctuation";
+import { joinSpoken } from "../model/scratch";
+import { useSelectScroll } from "./selectScroll";
 import { splitDoc } from "../model/splitChapter";
 import { firstCountedId, prologueId } from "../model/chapterNumbers";
 import { isCut, manuscriptOrder, setChapterColor } from "../model/project";
@@ -112,6 +114,8 @@ export function ManuscriptView() {
   const [current, setCurrent] = useState<BookMatch | null>(null);
   const { typewriter } = useAppearance();
   const pins = useMemo(() => pinnedNotes(project?.scratch), [project?.scratch]);
+  const [page, setPage] = useState<HTMLDivElement | null>(null);
+  useSelectScroll(page);
   if (!project) return null;
   if (studio.bookPage) {
     return (
@@ -121,7 +125,7 @@ export function ManuscriptView() {
     );
   }
   return (
-    <div className={typewriter ? "page-scroll typewriter" : "page-scroll"}>
+    <div ref={setPage} className={typewriter ? "page-scroll typewriter" : "page-scroll"}>
       {studio.spotlight && (
         <FindBar
           spotlight={studio.spotlight}
@@ -661,6 +665,15 @@ function ChapterEditor({
       }
       requestAnimationFrame(() => {
         if (editor.isDestroyed) return;
+        if (request.kind === "dictate") {
+          if (!visited.current) {
+            // Nowhere chosen yet in this chapter: carry on from its end.
+            editor.commands.focus("end");
+            visited.current = true;
+          }
+          dictateInto(editor, request.text);
+          return;
+        }
         if (request.kind === "insert") {
           insertText(editor, request, visited.current);
           actions.notify(visited.current ? "Added at your cursor" : "Added to the end of the chapter");
@@ -1226,30 +1239,82 @@ function rangeFor(doc: PmNode, spot: NoteSpot, blocks?: DocBlock[]): TextRange |
 }
 
 /**
- * Smooth-scroll an element into place, then correct the landing once the
- * scroll settles. Chapters that swap between editor and preview, and
- * off-screen chapters measured by placeholder heights, move the layout during
- * the animation, so the first target is often a little off.
+ * Glide an element into place. Chapters that swap between editor and preview,
+ * and off-screen chapters still at their placeholder heights, move the layout
+ * while the page scrolls, so the target is measured again on every frame and
+ * the glide bends toward where it is now. It eases into its stop, and keeps
+ * following for a moment after, instead of snapping to a corrected spot.
  */
-function settleInto(element: HTMLElement, block: ScrollLogicalPosition) {
-  const scroller = element.closest(".page-scroll");
-  element.scrollIntoView({ block, behavior: "smooth" });
-  if (!scroller) return;
-  let userMoved = false;
-  const onUser = () => (userMoved = true);
-  const settle = () => {
-    window.clearTimeout(fallback);
-    scroller.removeEventListener("scrollend", settle);
-    scroller.removeEventListener("wheel", onUser);
-    scroller.removeEventListener("pointerdown", onUser);
-    if (!userMoved) element.scrollIntoView({ block, behavior: "instant" });
+function settleInto(element: HTMLElement, block: "start" | "center") {
+  const scroller = element.closest<HTMLElement>(".page-scroll");
+  if (!scroller) {
+    element.scrollIntoView({ block, behavior: "smooth" });
+    return;
+  }
+  glides.get(scroller)?.();
+  const padding = parseFloat(getComputedStyle(scroller).scrollPaddingTop) || 0;
+  /** Where the scroller should be for the element to sit in place, as the layout is now. */
+  const goal = () => {
+    const box = element.getBoundingClientRect();
+    const frame = scroller.getBoundingClientRect();
+    const offset = box.top - frame.top + scroller.scrollTop;
+    const want = block === "start" ? offset - padding : offset + box.height / 2 - scroller.clientHeight / 2;
+    return Math.max(0, Math.min(want, scroller.scrollHeight - scroller.clientHeight));
   };
-  scroller.addEventListener("wheel", onUser, { passive: true });
-  scroller.addEventListener("pointerdown", onUser);
-  scroller.addEventListener("scrollend", settle);
-  // If nothing needed to scroll there is no scrollend; settle anyway.
-  const fallback = window.setTimeout(settle, 1200);
+  const from = scroller.scrollTop;
+  const distance = Math.abs(goal() - from);
+  const calm = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  // Longer trips take a little longer, but never drag on.
+  const duration = calm ? 0 : Math.min(900, 280 + Math.sqrt(distance) * 9);
+  /** After arriving, keep following late layout changes, gently, for this long. */
+  const FOLLOW = 700;
+  const began = performance.now();
+  let frame = 0;
+  let last = began;
+  let frames = 0;
+  // A window that is not on screen draws no frames: go straight there instead of not at all.
+  const stalled = window.setTimeout(() => {
+    if (frames > 0) return;
+    scroller.scrollTop = goal();
+    stop();
+  }, 200);
+  const stop = () => {
+    cancelAnimationFrame(frame);
+    window.clearTimeout(stalled);
+    scroller.removeEventListener("wheel", stop);
+    scroller.removeEventListener("pointerdown", stop);
+    scroller.removeEventListener("keydown", stop);
+    glides.delete(scroller);
+  };
+  const step = (now: number) => {
+    frames += 1;
+    const elapsed = now - began;
+    const target = goal();
+    if (elapsed < duration) {
+      // Ease out: quick to leave, soft to land. The path is drawn toward the target as it stands now.
+      const t = elapsed / duration;
+      const eased = 1 - Math.pow(1 - t, 3);
+      scroller.scrollTop = from + (target - from) * eased;
+    } else {
+      // Close what gap is left a share at a time, so a chapter that loads late is a drift, not a jolt.
+      const gap = target - scroller.scrollTop;
+      const share = 1 - Math.pow(0.001, Math.min(64, now - last) / 1000 * 6);
+      scroller.scrollTop = Math.abs(gap) < 0.5 ? target : scroller.scrollTop + gap * share;
+    }
+    last = now;
+    if (elapsed < duration + FOLLOW) frame = requestAnimationFrame(step);
+    else stop();
+  };
+  // The writer taking over the scroll ends the glide at once.
+  scroller.addEventListener("wheel", stop, { passive: true });
+  scroller.addEventListener("pointerdown", stop);
+  scroller.addEventListener("keydown", stop);
+  glides.set(scroller, stop);
+  frame = requestAnimationFrame(step);
 }
+
+/** The glide running in each scroller, so a new one replaces it instead of fighting it. */
+const glides = new WeakMap<HTMLElement, () => void>();
 
 /** How far down the page the next line lands when writing moves on to a new chapter. */
 const RESUME_AT = 0.4;
@@ -1274,6 +1339,27 @@ function resumeWriting(editor: Editor, { block, prose }: Extract<CaretRequest, {
   const { top } = view.coordsAtPos(view.state.selection.from);
   const wanted = page.top + page.height * RESUME_AT;
   if (top > wanted || top < page.top) scroller.scrollTop += top - wanted;
+}
+
+/**
+ * Words just dictated, typed in at the cursor: a space where they would touch
+ * the word before, curly quotes when smart punctuation is on, and a new
+ * paragraph wherever the writer said "new paragraph".
+ */
+function dictateInto(editor: Editor, spoken: string): void {
+  const { smartPunctuation: smart } = currentAppearance();
+  spoken.split(/\n\n+/).forEach((part, index) => {
+    const chain = editor.chain().focus();
+    if (index > 0) chain.splitBlock();
+    chain.run();
+    if (!part.trim()) return;
+    const { $from } = editor.state.selection;
+    const before = $from.parent.textBetween(0, $from.parentOffset, " ", " ");
+    const joined = joinSpoken(before, part);
+    let added = before.trim() && joined.startsWith(before) ? joined.slice(before.length) : part.trimStart();
+    if (smart) added = smarten(before + added).slice(smarten(before).length);
+    if (added) editor.chain().focus().insertContent({ type: "text", text: added }).scrollIntoView().run();
+  });
 }
 
 /** Put a note in the chapter, at the cursor or after the last line. */
@@ -1308,7 +1394,7 @@ function insertText(editor: Editor, { text, markdown }: Extract<CaretRequest, { 
 }
 
 /** Move the cursor as asked. Returns a timer id for the note flash, if any. */
-function applyCaret(editor: Editor, request: Exclude<CaretRequest, { kind: "insert" | "resume" }>, spots: NoteSpot[], flash: (id: string | null) => void): number {
+function applyCaret(editor: Editor, request: Exclude<CaretRequest, { kind: "insert" | "resume" | "dictate" }>, spots: NoteSpot[], flash: (id: string | null) => void): number {
   const view = editor.view;
   const section = view.dom.closest(".chapter-block") as HTMLElement | null;
   const focusAt = (pos: number) => {

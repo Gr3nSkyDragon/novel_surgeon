@@ -30,6 +30,8 @@ export type WordRow = {
   byChapter: number[];
 };
 
+export type UniqueWord = { word: string; chapter: number };
+
 export type CrutchRow = WordRow & {
   category: CrutchCategory;
   norm: number;
@@ -94,6 +96,11 @@ export type BookStats = {
   topWords: WordRow[];
   topWordsAll: WordRow[];
   distinctive: DistinctiveRow[];
+  /**
+   * Words that show up exactly once in the whole book, A to Z, with the
+   * chapter each is in (an index in manuscript order). Numbers are left out.
+   */
+  unique: { words: UniqueWord[]; vocabulary: number };
   names: WordRow[];
   crutch: CrutchRow[];
   crutchByCategory: { category: CrutchCategory; label: string; tip: string; count: number; per1k: number; norm: number; words: string[] }[];
@@ -542,6 +549,14 @@ export function aggregate(chapters: StatsChapterInput[], profiles: Profile[]): B
     .sort((left, right) => right.lift * Math.log2(right.count + 1) - left.lift * Math.log2(left.count + 1))
     .slice(0, 20);
 
+  const unique: UniqueWord[] = sorted
+    .filter(([word, count]) => count === 1 && !/^\d+$/.test(word))
+    .map(([word]) => ({
+      word: isName(word) ? word.charAt(0).toUpperCase() + word.slice(1) : word,
+      chapter: profiles.findIndex((profile) => profile.counts.has(word)),
+    }))
+    .sort((left, right) => left.word.localeCompare(right.word, undefined, { sensitivity: "base" }));
+
   const crutchRows: CrutchRow[] = [...crutch.entries()]
     .map(([word, count]) => {
       const meta = CRUTCH_WORDS[word];
@@ -739,6 +754,7 @@ export function aggregate(chapters: StatsChapterInput[], profiles: Profile[]): B
     topWords,
     topWordsAll,
     distinctive,
+    unique: { words: unique, vocabulary: counts.size },
     names,
     crutch: crutchRows,
     crutchByCategory,

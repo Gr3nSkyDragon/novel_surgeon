@@ -76,4 +76,15 @@ describe("book statistics", () => {
     expect(syllables("the")).toBe(1);
     expect(syllables("wonderful")).toBe(3);
   });
+
+  it("lists the words used exactly once, A to Z, with their chapters", () => {
+    const { unique } = computeBookStats([
+      { id: "a", title: "One", prose: "The fox ran. The fox hid in 1999.", tagId: null },
+      { id: "b", title: "Two", prose: "Zebras saw the fox by Mara.", tagId: null },
+    ]);
+    expect(unique.words.map((item) => item.word)).toEqual(["by", "hid", "in", "Mara", "ran", "saw", "zebras"]);
+    expect(unique.words.find((item) => item.word === "hid")?.chapter).toBe(0);
+    expect(unique.words.find((item) => item.word === "saw")?.chapter).toBe(1);
+    expect(unique.vocabulary).toBeGreaterThan(unique.words.length);
+  });
 });

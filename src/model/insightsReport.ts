@@ -134,6 +134,13 @@ function wordChoice(stats: BookStats): ReportBlock[] {
       stats.distinctive.map((row) => ({ row, cells: [{ text: row.word, bold: true }, whole(row.count), `${row.listed ? "" : "≥ "}${whole(row.lift)}×`] })),
       "Nothing stands out yet.",
     ),
+    ...heading(2, "Unique words", "Words that show up exactly once in the whole book."),
+    stats.unique.words.length
+      ? {
+          type: "text",
+          text: `${whole(stats.unique.words.length)} of the ${whole(stats.unique.vocabulary)} different words: ${stats.unique.words.map((item) => item.word).join(", ")}.`,
+        }
+      : { type: "text", text: "Every word turns up at least twice.", muted: true },
     ...heading(2, "Crutch words", `Compared with ${FICTION_NAME}.`),
     withPlaces(
       stats,

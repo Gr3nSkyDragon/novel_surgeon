@@ -23,6 +23,8 @@ import {
 import { writtenScenes } from "../model/beats";
 import { cachedWordCount } from "../model/wordcache";
 import { inkForPaper } from "../model/types";
+import { CloseIcon } from "./Icons";
+import { TagPicker } from "./TagPicker";
 import { useStudio } from "../state/studio";
 import { useDragScroll } from "./dragScroll";
 import { ColorField } from "./fields";
@@ -97,7 +99,9 @@ export function OutlineView() {
   };
   return (
     <div className="outline" ref={scroller}>
-      <div className="outline-tools" ref={toolbar}>
+      {/* The toolbar and the tag editor stay at the top of the screen while the outline scrolls. */}
+      <div className="outline-top" ref={toolbar}>
+      <div className="outline-tools">
         <button type="button" onClick={() => studio.changeProject((current) => addAct(current, "New act"))}>
           Add act
         </button>
@@ -154,9 +158,14 @@ export function OutlineView() {
         )}
         <span>{order.reduce((sum, id) => sum + cachedWordCount(studio.texts[id] ?? ""), 0).toLocaleString()} words</span>
       </div>
-      {fromOutline && <OutlineDialog onClose={() => setFromOutline(false)} />}
       {tagsOpen && (
-        <div className="tag-manager">
+        <div className="tag-manager" role="region" aria-label="Edit tags">
+          <div className="tag-manager-head">
+            <h3>Tags</h3>
+            <button type="button" className="icon-button" aria-label="Close the tags" title="Close" onClick={() => setTagsOpen(false)}>
+              <CloseIcon />
+            </button>
+          </div>
           {project.colorTags.map((tag) => (
             <div key={tag.id} className="tag-row">
               <span className="tag-splash" style={{ background: tag.hex, color: inkForPaper(tag.hex) }} aria-hidden="true" />
@@ -184,11 +193,18 @@ export function OutlineView() {
               </button>
             </div>
           ))}
-          <button type="button" onClick={() => studio.changeProject((current) => addColorTag(current, "New tag", "#7c6f64"))}>
-            Add a tag
-          </button>
+          <div className="tag-manager-foot">
+            <button type="button" onClick={() => studio.changeProject((current) => addColorTag(current, "New tag", "#7c6f64"))}>
+              Add a tag
+            </button>
+            <button type="button" className="primary" onClick={() => setTagsOpen(false)}>
+              Done
+            </button>
+          </div>
         </div>
       )}
+      </div>
+      {fromOutline && <OutlineDialog onClose={() => setFromOutline(false)} />}
       <div ref={actRow} className={columns ? "outline-acts columns" : "outline-acts"}>
       {project.acts.map((act, actIndex) => (
         <div key={act.id} className="outline-act-slot">
@@ -299,9 +315,13 @@ export function OutlineView() {
                       finishDrag();
                     }}
                   >
-                    <span className="tag-splash" style={{ background: tag?.hex ?? "transparent", color: tag ? inkForPaper(tag.hex) : "var(--muted)" }}>
-                      {tag?.name ?? "No tag"}
-                    </span>
+                    <TagPicker
+                      tag={tag}
+                      tags={project.colorTags}
+                      label={chapter.title}
+                      onPick={(tagId) => studio.changeProject((current) => setChapterColor(current, id, tagId), { label: "chapter tag" })}
+                      onEditTags={() => setTagsOpen(true)}
+                    />
                     <TitleInput
                       aria-label="Chapter title"
                       value={chapter.title}
@@ -387,9 +407,13 @@ export function OutlineView() {
                 style={{ borderLeftColor: tag?.hex ?? "var(--line)" }}
               >
                 <div className="chapter-row">
-                  <span className="tag-splash" style={{ background: tag?.hex ?? "transparent", color: tag ? inkForPaper(tag.hex) : "var(--muted)" }}>
-                    {tag?.name ?? "No tag"}
-                  </span>
+                  <TagPicker
+                    tag={tag}
+                    tags={project.colorTags}
+                    label={chapter.title}
+                    onPick={(tagId) => studio.changeProject((current) => setChapterColor(current, id, tagId), { label: "chapter tag" })}
+                    onEditTags={() => setTagsOpen(true)}
+                  />
                   <TitleInput
                     aria-label="Chapter title"
                     value={chapter.title}
@@ -398,20 +422,6 @@ export function OutlineView() {
                       studio.changeProject((current) => renameChapter(current, id, title), { label: "chapter rename", coalesce: `rename:${id}` })
                     }
                   />
-                  <select
-                    aria-label="Tag"
-                    value={chapter.colorTagId ?? ""}
-                    onChange={(event) =>
-                      studio.changeProject((current) => setChapterColor(current, id, event.target.value || null))
-                    }
-                  >
-                    <option value="">No tag</option>
-                    {project.colorTags.map((item) => (
-                      <option key={item.id} value={item.id}>
-                        {item.name}
-                      </option>
-                    ))}
-                  </select>
                   <span>{cachedWordCount(studio.texts[id] ?? "").toLocaleString()}</span>
                   <button type="button" onClick={() => studio.deleteChapter(id)}>
                     Remove

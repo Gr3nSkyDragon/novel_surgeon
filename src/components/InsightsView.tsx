@@ -334,6 +334,7 @@ function WordChoice({ stats, titles }: { stats: BookStats; titles: string[] }) {
           />
         </Card>
       </div>
+      <UniqueWords stats={stats} />
       <Card
         title="Crutch words"
         subtitle={`Compared with ${FICTION_NAME}.`}
@@ -381,6 +382,81 @@ function WordChoice({ stats, titles }: { stats: BookStats; titles: string[] }) {
         </Card>
       )}
     </>
+  );
+}
+
+/** How many unique words to show before asking: a long book has thousands. */
+const UNIQUE_SHOWN = 300;
+
+/** Words used exactly once: often typos, a spelling that varies, or a word worth a second look. */
+function UniqueWords({ stats }: { stats: BookStats }) {
+  const actions = useStudioActions();
+  const [chapter, setChapter] = useState(-1);
+  const [search, setSearch] = useState("");
+  const [all, setAll] = useState(false);
+  const { words, vocabulary } = stats.unique;
+  const book = stats.chapters.length > 1;
+  const needle = search.trim().toLowerCase();
+  const shown = useMemo(
+    () => words.filter((item) => (chapter < 0 || item.chapter === chapter) && (!needle || item.word.toLowerCase().includes(needle))),
+    [words, chapter, needle],
+  );
+  const share = vocabulary ? Math.round((words.length / vocabulary) * 100) : 0;
+  return (
+    <Card
+      title="Unique words"
+      subtitle={book ? "Words that show up exactly once in the whole book. Click one to find it." : "Words that show up exactly once in this chapter. Click one to find it."}
+      wide
+    >
+      {words.length === 0 ? (
+        <p className="muted">Every word turns up at least twice.</p>
+      ) : (
+        <>
+          <p className="unique-summary">
+            <strong>{words.length.toLocaleString()}</strong> {words.length === 1 ? "word shows" : "words show"} up only once: {share}% of the {vocabulary.toLocaleString()} different words you use.
+          </p>
+          <div className="unique-tools">
+            <input type="search" placeholder="Find a word" aria-label="Find a unique word" value={search} onChange={(event) => setSearch(event.target.value)} />
+            {book && (
+              <select aria-label="Chapter" value={chapter} onChange={(event) => setChapter(Number(event.target.value))}>
+                <option value={-1}>All chapters</option>
+                {stats.chapters.map((item, index) => (
+                  <option key={item.id} value={index}>
+                    {item.title || `Chapter ${index + 1}`}
+                  </option>
+                ))}
+              </select>
+            )}
+            {(needle || chapter >= 0) && <span className="muted small">{shown.length.toLocaleString()} shown</span>}
+          </div>
+          {shown.length === 0 ? (
+            <p className="muted small">No unique words match.</p>
+          ) : (
+            <div className="unique-words">
+              {(all ? shown : shown.slice(0, UNIQUE_SHOWN)).map((item) => {
+                const where = stats.chapters[item.chapter];
+                return (
+                  <button
+                    key={item.word}
+                    type="button"
+                    className="chip"
+                    title={where ? `In “${where.title}”. Click to find it.` : "Click to find it."}
+                    onClick={() => actions.setSpotlight({ label: `“${item.word}”`, terms: [item.word] }, { chapterId: where?.id })}
+                  >
+                    {item.word}
+                  </button>
+                );
+              })}
+              {!all && shown.length > UNIQUE_SHOWN && (
+                <button type="button" className="link-button small" onClick={() => setAll(true)}>
+                  Show all {shown.length.toLocaleString()}
+                </button>
+              )}
+            </div>
+          )}
+        </>
+      )}
+    </Card>
   );
 }
 

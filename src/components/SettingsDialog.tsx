@@ -151,6 +151,12 @@ function DeskSection() {
           onChange={(open) => setAppearance({ sidebar: open ? "open" : "collapsed" })}
           label="Show the chapter sidebar"
         />
+        <Toggle
+          checked={appearance.chapterTagNames}
+          onChange={(chapterTagNames) => setAppearance({ chapterTagNames })}
+          label="Tag names in the chapter list"
+          hint="Each chapter in the sidebar shows its tag as a named bubble; click it to choose another. Off, a small colored dot only shows the tag."
+        />
       </Group>
       <Group title="Projects">
         <Toggle

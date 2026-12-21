@@ -28,6 +28,16 @@ function set(patch: Partial<DictationState>): void {
   for (const listener of listeners) listener();
 }
 
+/** Hear about every change, outside React. Returns a way to stop listening. */
+export function subscribeDictation(listener: () => void): () => void {
+  listeners.add(listener);
+  return () => listeners.delete(listener);
+}
+
+export function dictationPhase(): DictationState["phase"] {
+  return state.phase;
+}
+
 export function useDictation(): DictationState {
   return useSyncExternalStore(
     (listener) => {
