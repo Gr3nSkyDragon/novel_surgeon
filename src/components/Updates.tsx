@@ -24,7 +24,8 @@ export function Updates() {
   const studio = useStudio();
   const update = useUpdates();
   const [open, setOpen] = useState(false);
-  const [busy, setBusy] = useState(false);
+  /** Saving, then restarting once the work is safe. */
+  const [busy, setBusy] = useState<"saving" | "restarting" | null>(null);
   const audiobook = useAudiobook();
   const told = useRef<string | null>(null);
 
@@ -60,13 +61,16 @@ export function Updates() {
 
   if (!open || !update?.latest) return null;
   const ready = update.state === "ready";
+  const windows = navigator.userAgent.includes("Windows");
   const recording = audiobook.phase === "working";
   const unsaved = studio.inMemory && !!studio.project;
   const restart = async () => {
-    setBusy(true);
-    if (await studio.saveAll()) await restartToUpdate();
-    else {
-      setBusy(false);
+    setBusy("saving");
+    if (await studio.saveAll()) {
+      setBusy("restarting");
+      await restartToUpdate();
+    } else {
+      setBusy(null);
       setOpen(false);
     }
   };
@@ -80,7 +84,7 @@ export function Updates() {
           </button>
         </div>
         {ready ? (
-          <p>Your work is saved, then the app restarts.</p>
+          <p>Your work is saved, then the app closes while the update installs and opens again by itself.{windows && " A small window shows the install’s progress; it takes about 10 to 15 seconds."}</p>
         ) : (
           <p>{update.message ?? "This one could not be installed automatically."} Download it and install it over this one.</p>
         )}
@@ -91,8 +95,8 @@ export function Updates() {
             Later
           </button>
           {ready ? (
-            <button type="button" className="primary" disabled={busy} onClick={() => void restart()}>
-              {busy ? "Saving…" : unsaved ? "Restart anyway" : "Restart now"}
+            <button type="button" className="primary" disabled={busy !== null} onClick={() => void restart()}>
+              {busy === "saving" ? "Saving…" : busy === "restarting" ? "Restarting…" : unsaved ? "Restart anyway" : "Restart now"}
             </button>
           ) : (
             <button

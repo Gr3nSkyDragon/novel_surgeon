@@ -8,8 +8,7 @@ import { requestCaret } from "../state/caret";
 import { currentPlace, pageScroller, pinRange, rangeTop, usePageMoves } from "../state/notePlaces";
 import { carriedOut, notesPanel, setNotesPanel, useNotesPanel } from "../state/notesPanel";
 import { useStudio, useStudioActions } from "../state/studio";
-import { useAppearance } from "../state/appearance";
-import { GoalsBox } from "./GoalsDash";
+import { Dashboard } from "./Sprints";
 import { PlusIcon } from "./Icons";
 import { DictateButton, DictationStatus, PanelHead } from "./NotesPanelParts";
 import { NoteCard, type CardActions } from "./NoteCard";
@@ -34,7 +33,6 @@ export function NotesSidebar() {
   const actions = useStudioActions();
   const panel = useNotesPanel();
   const dictation = useDictation();
-  const { goalsDash } = useAppearance();
   const project = studio.project;
   const onPage = studio.view === "manuscript" && !studio.bookPage;
   const follow = onPage && panel.mode === "follow";
@@ -164,7 +162,7 @@ export function NotesSidebar() {
   return (
     <aside className="notes-sidebar" aria-label="Notes">
       <PanelHead />
-      {goalsDash && <GoalsBox />}
+      <Dashboard />
       <div className="notes-which">
         <h2>{page ? PAGE_NOTES[page].title : "Notes"}</h2>
         {onPage && (

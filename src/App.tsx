@@ -27,6 +27,7 @@ import {
   UndoIcon,
   RedoIcon,
   UploadIcon,
+  SproutIcon,
 } from "./components/Icons";
 import { AudiobookDialog } from "./components/AudiobookDialog";
 import { AudiobookButton, ReadAloud, toggleReading, useReadingShortcut } from "./components/ReadAloud";
@@ -34,6 +35,7 @@ import { UpdateButton, Updates } from "./components/Updates";
 import { ManuscriptView } from "./components/ManuscriptView";
 import { MoodLogDialog, MoodPrompt } from "./components/MoodLog";
 import { NotesSidebar } from "./components/NotesSidebar";
+import { SPRINT_EVENT, SprintDialog, SprintKeeper, SprintPill } from "./components/Sprints";
 import { Scratchpad, ScratchpadPage, openScratchpad, toggleScratchpad } from "./components/Scratchpad";
 import { SettingsDialog } from "./components/SettingsDialog";
 import { GoalsDialog } from "./components/GoalsDialog";
@@ -168,6 +170,7 @@ function Shell() {
       {notesOpen && (tab === "pad" ? <Scratchpad /> : <NotesSidebar />)}
       <ChapterTools />
       <MoodPrompt />
+      <SprintKeeper />
       {studio.importPrompt && <ImportDialog />}
       {studio.print && <PrintDialog job={studio.print} onClose={studio.closePrint} />}
       {shortcutsOpen && <ShortcutsDialog onClose={() => setShortcutsOpen(false)} />}
@@ -457,24 +460,7 @@ const Sidebar = memo(function Sidebar({
         <button type="button" className="rail-button" title="Back to the library" aria-label="Back to the library" onClick={() => void actions.closeProject()}>
           <BooksIcon />
         </button>
-        <nav className="rail-nav" aria-label="Views">
-          {VIEWS.map((item, index) => {
-            const Icon = VIEW_ICONS[item.id];
-            return (
-              <button
-                key={item.id}
-                type="button"
-                className={view === item.id ? "rail-button active" : "rail-button"}
-                aria-current={view === item.id ? "page" : undefined}
-                aria-label={item.label}
-                title={`${item.label} (Ctrl+${index + 1})`}
-                onClick={() => actions.setView(item.id)}
-              >
-                <Icon />
-              </button>
-            );
-          })}
-        </nav>
+        <ViewNav rail view={view} onView={actions.setView} />
         <button
           type="button"
           className="rail-button"
@@ -509,25 +495,7 @@ const Sidebar = memo(function Sidebar({
           {total.toLocaleString()} words · {inBook.length} chapter{inBook.length === 1 ? "" : "s"}
         </span>
       </div>
-      <nav className="nav" aria-label="Views">
-        {VIEWS.map((item, index) => {
-          const Icon = VIEW_ICONS[item.id];
-          return (
-            <button
-              key={item.id}
-              type="button"
-              className={view === item.id ? "nav-link active" : "nav-link"}
-              aria-current={view === item.id ? "page" : undefined}
-              title={`${item.label} (Ctrl+${index + 1})`}
-              onClick={() => actions.setView(item.id)}
-            >
-              <Icon />
-              <span>{item.label}</span>
-              <kbd>{index + 1}</kbd>
-            </button>
-          );
-        })}
-      </nav>
+      <ViewNav view={view} onView={actions.setView} />
 
       <div className="chapters-head">
         <span>Chapters</span>
@@ -914,7 +882,14 @@ function TopBar({ onAudio }: { onAudio: () => void }) {
   const [exportOpen, setExportOpen] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [goalsOpen, setGoalsOpen] = useState(false);
+  const [sprintOpen, setSprintOpen] = useState(false);
   const [moodOpen, setMoodOpen] = useState(false);
+  // The sprint dashboard, the top-bar timer and the sprint messages open the sprint window too.
+  useEffect(() => {
+    const sprint = () => setSprintOpen(true);
+    window.addEventListener(SPRINT_EVENT, sprint);
+    return () => window.removeEventListener(SPRINT_EVENT, sprint);
+  }, []);
   const closeTools = () => {
     setToolsOpen(false);
     setExportOpen(false);
@@ -977,7 +952,9 @@ function TopBar({ onAudio }: { onAudio: () => void }) {
         >
           <StickyNoteIcon size={17} /> <span className="top-label">Notes</span>
         </button>
+        <SprintPill />
         {goalsOpen && <GoalsDialog onClose={() => setGoalsOpen(false)} />}
+        {sprintOpen && <SprintDialog onClose={() => setSprintOpen(false)} />}
         {moodOpen && <MoodLogDialog onClose={() => setMoodOpen(false)} />}
         <div className="popover-wrap">
           <button
@@ -1032,6 +1009,17 @@ function TopBar({ onAudio }: { onAudio: () => void }) {
                   }}
                 >
                   Goals
+                </button>
+                <button
+                  type="button"
+                  role="menuitem"
+                  onMouseEnter={() => setExportOpen(false)}
+                  onClick={() => {
+                    closeTools();
+                    setSprintOpen(true);
+                  }}
+                >
+                  Writing Sprint
                 </button>
                 <button
                   type="button"
@@ -1113,6 +1101,108 @@ function SaveIndicator() {
       {studio.saveState === "saved" && <CheckIcon size={14} />}
       {label}
     </span>
+  );
+}
+
+/** The boards for gathering ideas, kept under one heading so more planning pages can join them without crowding the list. */
+const GARDEN: View[] = ["brainstorm", "mood"];
+const GARDEN_KEY = "novel-surgeon.ideaGarden";
+
+/** The views: Write, Outline, the Idea Garden (its boards folded under a caret), Insights. Ctrl+1 to Ctrl+5 still go straight to each. */
+function ViewNav({ view, onView, rail }: { view: View; onView: (view: View) => void; rail?: boolean }) {
+  const inGarden = GARDEN.includes(view);
+  const [open, setOpen] = useState(() => localStorage.getItem(GARDEN_KEY) !== "closed");
+  const [flyout, setFlyout] = useState(false);
+  const toggle = () => {
+    setOpen(!open);
+    localStorage.setItem(GARDEN_KEY, open ? "closed" : "open");
+  };
+  const number = (id: View) => VIEWS.findIndex((item) => item.id === id) + 1;
+  const item = (id: View, nested = false) => {
+    const { label } = VIEWS.find((entry) => entry.id === id)!;
+    const Icon = VIEW_ICONS[id];
+    if (rail) {
+      return (
+        <button
+          key={id}
+          type="button"
+          className={view === id ? "rail-button active" : "rail-button"}
+          aria-current={view === id ? "page" : undefined}
+          aria-label={label}
+          title={`${label} (Ctrl+${number(id)})`}
+          onClick={() => onView(id)}
+        >
+          <Icon />
+        </button>
+      );
+    }
+    return (
+      <button
+        key={id}
+        type="button"
+        className={["nav-link", nested ? "nested" : "", view === id ? "active" : ""].filter(Boolean).join(" ")}
+        aria-current={view === id ? "page" : undefined}
+        title={`${label} (Ctrl+${number(id)})`}
+        onClick={() => onView(id)}
+      >
+        <Icon />
+        <span>{label}</span>
+        <kbd>{number(id)}</kbd>
+      </button>
+    );
+  };
+  const garden = rail ? (
+    <div key="garden" className="popover-wrap">
+      <button
+        type="button"
+        className={inGarden || flyout ? "rail-button active" : "rail-button"}
+        aria-label="Idea Garden"
+        aria-haspopup="menu"
+        aria-expanded={flyout}
+        title="Idea Garden"
+        onClick={() => setFlyout(!flyout)}
+      >
+        <SproutIcon />
+      </button>
+      {flyout && (
+        <Popover onClose={() => setFlyout(false)}>
+          <div className="popover-menu garden-flyout" role="menu" aria-label="Idea Garden">
+            {GARDEN.map((id) => {
+              const Icon = VIEW_ICONS[id];
+              return (
+                <button
+                  key={id}
+                  type="button"
+                  role="menuitem"
+                  className={view === id ? "on" : ""}
+                  onClick={() => {
+                    setFlyout(false);
+                    onView(id);
+                  }}
+                >
+                  <Icon size={16} /> {VIEWS.find((entry) => entry.id === id)!.label}
+                </button>
+              );
+            })}
+          </div>
+        </Popover>
+      )}
+    </div>
+  ) : (
+    <div key="garden" className="nav-group" role="group" aria-label="Idea Garden">
+      <button type="button" className={inGarden && !open ? "nav-link active" : "nav-link"} aria-expanded={open} onClick={toggle}>
+        <SproutIcon />
+        <span>Idea Garden</span>
+        <ChevronRightIcon size={14} className={open ? "nav-caret open" : "nav-caret"} />
+      </button>
+      {open && GARDEN.map((id) => item(id, true))}
+    </div>
+  );
+  const items = VIEWS.flatMap((entry) => (entry.id === GARDEN[0] ? [garden] : GARDEN.includes(entry.id) ? [] : [item(entry.id)]));
+  return (
+    <nav className={rail ? "rail-nav" : "nav"} aria-label="Views">
+      {items}
+    </nav>
   );
 }
 

@@ -1,4 +1,4 @@
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   addAct,
   addBeat,
@@ -16,12 +16,15 @@ import {
   renameChapter,
   setChapterColor,
   setSynopsis,
+  showBeat,
   updateBeat,
   updateColorTag,
 } from "../model/project";
+import { writtenScenes } from "../model/beats";
 import { cachedWordCount } from "../model/wordcache";
 import { inkForPaper } from "../model/types";
 import { useStudio } from "../state/studio";
+import { useDragScroll } from "./dragScroll";
 import { ColorField } from "./fields";
 import { OutlineDialog } from "./OutlineDialog";
 import { keepSettings } from "../state/keptSettings";
@@ -40,6 +43,25 @@ export function OutlineView() {
   const dropRef = useRef<DropSpot | null>(null);
   const [drop, setDrop] = useState<DropSpot | null>(null);
   const [dragging, setDragging] = useState<DragItem | null>(null);
+  const scroller = useRef<HTMLDivElement>(null);
+  const toolbar = useRef<HTMLDivElement>(null);
+  const actRow = useRef<HTMLDivElement>(null);
+  /** Index cards in vertical rows: each act is a column of its cards, and the acts stand side by side. */
+  const columns = cards && cardFlow === "down";
+  useDragScroll(scroller, dragging !== null, { topCover: toolbar });
+  useDragScroll(actRow, dragging !== null && columns, { axis: "x" });
+  /** The act new chapters go into: the last one worked in, so a click or a rename anywhere in an act chooses it. */
+  const [chosenAct, setChosenAct] = useState<string | null>(null);
+  const knownActs = useRef<Set<string> | null>(null);
+  const actIds = project?.acts.map((act) => act.id).join(" ") ?? "";
+
+  // A newly added act is where the next chapters are meant to go.
+  useEffect(() => {
+    const ids = actIds ? actIds.split(" ") : [];
+    const fresh = knownActs.current ? ids.filter((id) => !knownActs.current!.has(id)) : [];
+    if (fresh.length === 1) setChosenAct(fresh[0]);
+    knownActs.current = new Set(ids);
+  }, [actIds]);
 
   function showDrop(next: DropSpot) {
     const current = dropRef.current;
@@ -63,13 +85,25 @@ export function OutlineView() {
   }
   if (!project) return null;
   const order = manuscriptOrder(project);
+  // Until one is chosen, the act of the chapter that is open, or else the last act.
+  const activeAct =
+    project.acts.find((act) => act.id === chosenAct) ??
+    project.acts.find((act) => studio.activeChapterId && act.chapterIds.includes(studio.activeChapterId)) ??
+    project.acts[project.acts.length - 1];
+  const addChapter = () => {
+    const id = studio.createChapter(undefined, activeAct?.id);
+    if (activeAct) setChosenAct(activeAct.id);
+    if (id) requestAnimationFrame(() => document.querySelector(`[data-outline-chapter="${id}"]`)?.scrollIntoView({ block: "nearest", behavior: "smooth" }));
+  };
   return (
-    <div className="outline">
-      <div className="outline-tools">
+    <div className="outline" ref={scroller}>
+      <div className="outline-tools" ref={toolbar}>
         <button type="button" onClick={() => studio.changeProject((current) => addAct(current, "New act"))}>
           Add act
         </button>
-        <button type="button" onClick={() => studio.createChapter()}>Add chapter</button>
+        <button type="button" onClick={addChapter} title={activeAct ? `Add chapter at the end of “${activeAct.title}”` : undefined}>
+          Add chapter
+        </button>
         <button type="button" onClick={() => setFromOutline(true)} title="Create acts and chapters from an outline, or update the layout from a changed one">
           From an outline…
         </button>
@@ -155,17 +189,21 @@ export function OutlineView() {
           </button>
         </div>
       )}
+      <div ref={actRow} className={columns ? "outline-acts columns" : "outline-acts"}>
       {project.acts.map((act, actIndex) => (
-        <div key={act.id}>
+        <div key={act.id} className="outline-act-slot">
           {drop?.kind === "act" && drop.index === actIndex && <div className="drop-line" aria-hidden="true" />}
         <section
-          className={dragging?.kind === "section" && dragging.id === act.id ? "act dragging" : "act"}
+          className={["act", act.id === activeAct?.id ? "active-act" : "", dragging?.kind === "section" && dragging.id === act.id ? "dragging" : ""].filter(Boolean).join(" ")}
+          aria-label={act.title}
+          onPointerDown={() => setChosenAct(act.id)}
+          onFocus={() => setChosenAct(act.id)}
           onDragOver={(event) => {
             event.preventDefault();
             const item = drag.current;
             if (!item) return;
             const rect = event.currentTarget.getBoundingClientRect();
-            const after = event.clientY > rect.top + rect.height / 2;
+            const after = columns ? event.clientX > rect.left + rect.width / 2 : event.clientY > rect.top + rect.height / 2;
             if (item.kind === "section") showDrop({ kind: "act", index: after ? actIndex + 1 : actIndex });
             else showDrop({ kind: "chapter", actId: act.id, index: act.chapterIds.length });
           }}
@@ -204,6 +242,13 @@ export function OutlineView() {
               placeholder="Act name"
               onCommit={(title) => studio.changeProject((current) => renameAct(current, act.id, title), { label: "act rename", coalesce: `act:${act.id}` })}
             />
+            {act.id === activeAct?.id ? (
+              <span className="act-active-badge">New chapters go here</span>
+            ) : (
+              <button type="button" className="ghost small" onClick={() => setChosenAct(act.id)}>
+                Add new chapters here
+              </button>
+            )}
             <button
               type="button"
               disabled={project.acts.length <= 1}
@@ -224,6 +269,7 @@ export function OutlineView() {
                     <div className="drop-line" aria-hidden="true" />
                   )}
                   <article
+                    data-outline-chapter={id}
                     className={dragging?.kind === "chapter" && dragging.id === id ? "index-card dragging" : "index-card"}
                     style={{ borderTopColor: tag?.hex ?? "var(--line)" }}
                     draggable
@@ -281,6 +327,7 @@ export function OutlineView() {
                   <div className="drop-line" aria-hidden="true" />
                 )}
               <div
+                data-outline-chapter={id}
                 className={dragging?.kind === "chapter" && dragging.id === id ? "outline-chapter dragging" : "outline-chapter"}
                 onDragOver={(event) => {
                   event.preventDefault();
@@ -377,20 +424,47 @@ export function OutlineView() {
                   onChange={(event) => studio.changeProject((current) => setSynopsis(current, id, event.target.value), { label: "synopsis", coalesce: `syn:${id}` })}
                 />
                 <div className="beats">
-                  {chapter.beats.map((beat) => (
-                    <div key={beat.id} className="beat-row">
-                      <input
-                        aria-label="Beat"
-                        value={beat.text}
-                        onChange={(event) =>
-                          studio.changeProject((current) => updateBeat(current, id, beat.id, event.target.value), { label: "beat", coalesce: `beat:${beat.id}` })
-                        }
-                      />
-                      <button type="button" onClick={() => studio.changeProject((current) => removeBeat(current, id, beat.id))}>
-                        Delete beat
-                      </button>
-                    </div>
-                  ))}
+                  {chapter.beats.map((beat, scene) => {
+                    const written = writtenScenes(studio.texts[id] ?? "")[scene] === true;
+                    return (
+                      <div key={beat.id} className="beat-scene">
+                        {/* Each beat is a scene of its own, so a scene break comes between them, as in the chapter. */}
+                        {scene > 0 && (
+                          <div className="beat-break" aria-hidden="true">
+                            * * *
+                          </div>
+                        )}
+                        <div className="beat-row">
+                          <input
+                            aria-label={`Beat ${scene + 1}`}
+                            value={beat.text}
+                            onChange={(event) =>
+                              studio.changeProject((current) => updateBeat(current, id, beat.id, event.target.value), { label: "beat", coalesce: `beat:${beat.id}` })
+                            }
+                          />
+                          {written ? (
+                            <span className="beat-written muted small" title={`Scene ${scene + 1} of this chapter has words in it`}>
+                              Written
+                            </span>
+                          ) : (
+                            <label className="beat-show" title={`Show this beat in scene ${scene + 1} of the chapter until you write it`}>
+                              <input
+                                type="checkbox"
+                                checked={beat.show === true}
+                                onChange={(event) =>
+                                  studio.changeProject((current) => showBeat(current, id, beat.id, event.target.checked), { label: event.target.checked ? "showing a beat" : "hiding a beat" })
+                                }
+                              />{" "}
+                              Show in chapter
+                            </label>
+                          )}
+                          <button type="button" onClick={() => studio.changeProject((current) => removeBeat(current, id, beat.id))}>
+                            Delete beat
+                          </button>
+                        </div>
+                      </div>
+                    );
+                  })}
                   <button type="button" onClick={() => studio.changeProject((current) => addBeat(current, id))}>
                     Add beat
                   </button>
@@ -408,6 +482,7 @@ export function OutlineView() {
         </div>
       ))}
       {drop?.kind === "act" && drop.index === project.acts.length && <div className="drop-line" aria-hidden="true" />}
+      </div>
     </div>
   );
 }

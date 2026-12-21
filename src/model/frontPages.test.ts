@@ -4,7 +4,7 @@ import { bookFromProject } from "./book";
 import { buildDocx } from "./exportDocx";
 import { buildEpub } from "./exportEpub";
 import { buildPrintHtml } from "./exportPrint";
-import { addFrontPage, bookAuthor, contentsActs, copyrightText, frontPages, hasFrontPage, removeFrontPage, updateFrontPage } from "./frontPages";
+import { addFrontPage, bookAuthor, contentsActs, copyrightText, frontPages, hasFrontPage, logoInches, removeFrontPage, updateFrontPage } from "./frontPages";
 import { parseProject } from "./project";
 import { createSample } from "./sample";
 import { PAPER_COLORS, contrast, pageInk } from "./types";
@@ -90,6 +90,52 @@ describe("front pages", () => {
 });
 
 describe("page colors", () => {
+  it("keeps a publisher logo through save and load, and never one from outside the book's folder", () => {
+    const logo = { file: "assets/abc123.png", w: 400, h: 200, size: "large" as const, name: "Owl Press" };
+    const saved = parseProject(JSON.stringify(updateFrontPage(withPages(), "copyright", { logo })));
+    expect(saved.front!.copyright!.logo).toEqual(logo);
+    expect(frontPages(saved)[0].logo).toEqual(logo);
+    for (const file of ["../secret.png", "assets/../../x.png", "C:/logo.png", "assets/logo.jpg"]) {
+      const bad = parseProject(JSON.stringify(updateFrontPage(withPages(), "copyright", { logo: { ...logo, file } })));
+      expect(bad.front!.copyright!.logo, file).toBeUndefined();
+    }
+    // A copyright page with only a logo on it still goes in the book.
+    const only = updateFrontPage(withPages(), "copyright", { text: "", logo });
+    expect(frontPages(only)[0]).toMatchObject({ id: "copyright", paragraphs: [], logo });
+  });
+
+  it("sizes a logo to fit its square, keeping its shape", () => {
+    expect(logoInches({ w: 400, h: 200, size: "large" })).toEqual({ width: 1.3, height: 0.65 });
+    expect(logoInches({ w: 100, h: 300, size: "small" })).toEqual({ width: 0.2, height: 0.6 });
+    expect(logoInches({ w: 500, h: 500, size: "medium" })).toEqual({ width: 0.9, height: 0.9 });
+  });
+
+  it("prints the logo under the copyright text in every export", async () => {
+    const bytes = new Uint8Array([137, 80, 78, 71, 13, 10, 26, 10, 1, 2, 3]);
+    const full = updateFrontPage(withPages(), "copyright", { logo: { file: "assets/abc123.png", w: 300, h: 150, size: "medium", name: "Owl Press" } });
+    const book = bookFromProject(full, texts);
+    const front = frontPages(full).map((page) => (page.logo ? { ...page, logo: { ...page.logo, bytes } } : page));
+
+    const print = buildPrintHtml(full.title, book, "trade", { front });
+    const copyright = print.slice(print.indexOf('<section class="front-page copyright"'), print.indexOf("</section>", print.indexOf('<section class="front-page copyright"')));
+    expect(copyright).toContain('style="--logo-room: 0.65in"');
+    expect(copyright.indexOf("Copyright ©")).toBeLessThan(copyright.indexOf('<img class="logo" src="data:image/png;base64,'));
+    expect(copyright).toContain("width: 0.9in; height: 0.45in");
+
+    const epub = await JSZip.loadAsync(await buildEpub(full.title, book, { front }));
+    expect(await epub.file("OEBPS/images/publisher-logo.png")!.async("uint8array")).toEqual(bytes);
+    expect(await epub.file("OEBPS/content.opf")!.async("string")).toContain('href="images/publisher-logo.png" media-type="image/png"');
+    expect(await epub.file("OEBPS/copyright.xhtml")!.async("string")).toContain('<img class="logo" src="images/publisher-logo.png" alt="Owl Press"');
+
+    const word = await JSZip.loadAsync(await buildDocx(full.title, book, { front }));
+    const media = Object.keys(word.files).filter((name) => name.startsWith("word/media/"));
+    expect(media).toHaveLength(1);
+    expect(await word.file(media[0])!.async("uint8array")).toEqual(bytes);
+
+    // Without its picture loaded, an export leaves the logo out rather than failing.
+    expect(buildPrintHtml(full.title, book, "trade", { front: frontPages(full) })).not.toContain('class="logo"');
+  });
+
   it("keeps text readable on every paper, and on any custom one", () => {
     for (const [name, hex] of Object.entries(PAPER_COLORS)) {
       const { ink, muted } = pageInk(hex);

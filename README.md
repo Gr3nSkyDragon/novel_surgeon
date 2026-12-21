@@ -8,7 +8,7 @@ Windows and Mac installers are on the [Releases page](https://github.com/Gr3nSky
 
 They are not signed with a paid certificate yet, so the first launch needs a nudge. On Windows choose *More info*, then *Run anyway*. On a Mac open *System Settings > Privacy & Security* and choose *Open Anyway*.
 
-New versions download by themselves and wait. A green *Restart to update* appears in the sidebar; nothing is installed, and the app never restarts, until you choose it. Your work is saved first. Turn this off under *Settings > Desk*. Version 0.1.0 does not have this yet, so update that one by hand.
+New versions download by themselves and wait. A green *Restart to update* appears in the sidebar; nothing is installed, and the app never restarts, until you choose it. Your work is saved first. On Windows a small window shows the install's progress until the new version opens. Turn this off under *Settings > Desk*. Version 0.1.0 does not have this yet, so update that one by hand.
 
 Desk settings (theme, switches, goals, reading voice) are also copied to `settings.json` in the books folder, so an update or a reinstall that clears the app's own storage puts them back as they were.
 
@@ -58,6 +58,10 @@ A project exports as one `.novelsurgeon` file with everything in it: chapters, n
 
 The mood log asks how you are the first time you open a book each day, with the weather and temperature if you like. It is kept on this computer in `mood-log.json` beside your books, not inside any of them. Read or edit it under *Tools > Mood Log*.
 
+**Writing sprints** time one sitting and count the words it adds. Start one from *Tools > Writing Sprint*: choose 5, 10, 15, 30, 45 or 60 minutes, or type your own length, and a word target if you like. The time left shows in the top bar, and a soft chime sounds when it is up. Finished sprints are kept with the book, and the sprint window lists your recent and best ones. Turn on *Sprint dashboard mode* (in Settings, or in the sprint window) to keep the timer and this sprint's words and pace at the top of the notes panel, beside the goals box if *Goals dashboard mode* is on too. Drag a card by its handle, or use the arrow keys on the handle, to put the cards in the order you like.
+
+The *Idea Garden* in the sidebar holds the Idea board and the Mood board. Click it to fold them away. Ctrl+3 and Ctrl+4 still open each board.
+
 ## Book design
 
 *Settings > Ornaments* puts a headpiece at the top of each chapter, a tailpiece below it, and a mark at each scene break. All are scaled to fit the text column. *Settings > Drop cap* has typefaces and illustrated alphabets. Where they come from is listed in [public/ornaments](public/ornaments/README.md) and [public/fonts/dropcaps](public/fonts/dropcaps/README.md).
@@ -68,7 +72,7 @@ The contents page shows where each chapter starts as printed, and *Page 1 starts
 
 Both have *Add your own*. Ornaments can be any picture: the white around it is trimmed, and it prints in the ornament color or in its own colors. Drop caps can be a font file, or pictures of letters named after their letter (`B.png`); they print in one color. What you add is offered in every book on this computer, and copied into each book that uses it. Only add art you have the right to publish.
 
-Front pages (copyright, dedication) and back pages (about the author, author website, other works) are in the sidebar, around the chapters.
+Front pages (copyright, dedication) and back pages (about the author, author website, other works) are in the sidebar, around the chapters. The copyright page can carry a publisher logo, in small, medium or large, printed under its text in every export.
 
 ## Notes and dictation
 
@@ -107,7 +111,6 @@ Insights reads the whole book and shows its word choice, filter words, style, rh
 Not started, and in no particular order. Nothing cloud or account based is planned.
 
 - **A glossary that grows into a wiki**: people, places and things, each with a page, found by name in the manuscript
-- **Writing sprints**: a timer and word count for one sitting
 - **Screenplays**: scene headings, action, dialogue and a screenplay layout
 
 [StoryLine](https://github.com/PixeroJan/obsidian-storyline) by Jan Sandström, a planning plugin for Obsidian, is the repo to borrow from and adapt. It is MIT licensed, so its code can be reused as long as its copyright notice comes along. Nothing has been taken from it yet. What looks most useful:
@@ -119,7 +122,6 @@ Not started, and in no particular order. Nothing cloud or account based is plann
 | Finding names in the prose | `services/LinkScanner.ts` | Light ties |
 | Renaming someone everywhere | `services/CascadeRenameService.ts` | Light ties |
 | Who knows whom | `components/RelationshipMap.ts`, `components/StoryGraph.ts` | Light ties |
-| Writing sprints | `services/WritingTracker.ts` | No ties to Obsidian |
 | Spotting plot holes | `services/Validator.ts` | No ties to Obsidian |
 | Importing Scrivener projects | `services/ScrivenerImporter.ts` | Would need reworking |
 | Plot grid and timeline | `views/PlotgridView.ts`, `views/TimelineView.ts` | Ideas more than code |

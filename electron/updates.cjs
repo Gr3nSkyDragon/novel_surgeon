@@ -235,9 +235,15 @@ function installedAt(execPath, platform = process.platform) {
   return null;
 }
 
-/** The Setup file updates the app where it is, without questions, and opens it again. */
+/**
+ * The Setup file updates the app where it is, without questions, and opens it
+ * again. It is not run silently (/S) on purpose: then nothing at all is on
+ * screen for the 10 seconds or so it takes, and the app looks like it quit.
+ * Run this way, the one-click installer shows a small "Installing, please
+ * wait" window with a moving progress bar until the new version opens.
+ */
 function installWindows(setup) {
-  leave(setup, ["--updated", "/S", "--force-run"]);
+  leave(setup, ["--updated", "--force-run"]);
 }
 
 /**

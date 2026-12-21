@@ -3,11 +3,13 @@ import { BACK_PAGES, backPages, bookPageLabel, isBackPage, stockHeading, updateB
 import { bookFromProject } from "../model/book";
 import { buildPrintHtml, trimSize } from "../model/exportPrint";
 import { chapterPageNumbers } from "../model/fastPages";
-import { FRONT_PAGES, contentsActs, contentsHeading, copyrightText, frontPages, updateFrontPage } from "../model/frontPages";
+import { FRONT_PAGES, contentsActs, LOGO_SIZES, contentsHeading, copyrightText, frontPages, logoInches, updateFrontPage } from "../model/frontPages";
+import { readLogo } from "../model/ownPieces";
 import { pagePlan } from "../model/pageNumbers";
 import { resolvePage } from "../model/pageStyle";
-import type { BackPage, BackPageKind, BookPageKind, ContentsPage, CopyrightPage, DedicationPage, FrontPageKind } from "../model/types";
-import { useStudio } from "../state/studio";
+import type { BackPage, BackPageKind, BookPageKind, ContentsPage, CopyrightPage, DedicationPage, FrontPageKind, LogoSize, PublisherLogo } from "../model/types";
+import { useStudio, useStudioActions } from "../state/studio";
+import { ImageIcon } from "./Icons";
 
 /** A front or back page, open on a sheet of its own in the writing tab. */
 export function BookPageView({ kind, backTo }: { kind: BookPageKind; backTo: string | null }) {
@@ -53,10 +55,11 @@ function FrontSheet({ kind }: { kind: FrontPageKind }) {
           <PageText
             label="Copyright page text"
             value={copyrightText(project.title, copyright)}
-            placeholder="The copyright page is empty, so it will be left out of the book."
+            placeholder={copyright.logo ? "Only the logo will be on this page." : "The copyright page is empty, so it will be left out of the book."}
             onChange={(text) => update({ text }, "text")}
           />
         )}
+        {kind === "copyright" && copyright?.logo && <LogoOnPage logo={copyright.logo} url={studio.assetUrls[copyright.logo.file]} />}
         {kind === "dedication" && dedication && (
           <PageText label="Dedication" value={dedication.text} placeholder="For…" autoFocus onChange={(text) => update({ text }, "text")} />
         )}
@@ -224,7 +227,80 @@ function CopyrightForm({ page, update }: { page: CopyrightPage; update: (patch: 
           <p className="muted small">Not legal advice.</p>
         </>
       )}
+      <LogoPicker logo={page.logo} update={update} />
     </section>
+  );
+}
+
+/** The logo where it prints, under the text, at about its printed size. */
+function LogoOnPage({ logo, url }: { logo: PublisherLogo; url?: string }) {
+  const { width, height } = logoInches(logo);
+  // The sheet on screen is drawn a little larger than the printed page.
+  const style = { width: `${width * 120}px`, height: `${height * 120}px` };
+  return url ? <img className="front-logo" src={url} alt={`${logo.name} logo`} style={style} /> : <p className="front-logo-missing muted small">The logo’s picture is missing from the book’s folder. Choose it again above.</p>;
+}
+
+/** Choose, resize or take away the publisher's logo. */
+function LogoPicker({ logo, update }: { logo?: PublisherLogo; update: (patch: Partial<CopyrightPage>, field: string) => void }) {
+  const studio = useStudio();
+  const actions = useStudioActions();
+  const input = useRef<HTMLInputElement>(null);
+  const [busy, setBusy] = useState(false);
+  const choose = async (file: File | undefined) => {
+    if (!file) return;
+    setBusy(true);
+    try {
+      const read = await readLogo(file);
+      const path = await actions.storeImage(read.bytes, "image/png");
+      if (!path) throw new Error("Open a book first, so the logo has somewhere to be kept.");
+      update({ logo: { file: path, w: read.w, h: read.h, size: logo?.size ?? "medium", name: read.name } }, "logo");
+      if (read.warning) studio.notify(read.warning);
+    } catch (reason) {
+      studio.notify(reason instanceof Error ? reason.message : `“${file.name}” could not be used as a logo.`);
+    } finally {
+      setBusy(false);
+      if (input.current) input.current.value = "";
+    }
+  };
+  return (
+    <div className="front-logo-row">
+      <input ref={input} type="file" accept="image/png,image/jpeg,image/webp,image/gif,image/svg+xml,.svg" hidden onChange={(event) => void choose(event.target.files?.[0])} />
+      <span className="front-logo-label">Publisher logo</span>
+      {logo ? (
+        <>
+          <span className="front-logo-name" title={logo.name}>
+            {logo.name}
+          </span>
+          <div className="segmented" role="radiogroup" aria-label="Logo size">
+            {LOGO_SIZES.map((size) => (
+              <button
+                key={size.id}
+                type="button"
+                role="radio"
+                aria-checked={logo.size === size.id}
+                className={logo.size === size.id ? "on" : ""}
+                onClick={() => update({ logo: { ...logo, size: size.id as LogoSize } }, "logoSize")}
+              >
+                {size.label}
+              </button>
+            ))}
+          </div>
+          <button type="button" className="ghost small" disabled={busy} onClick={() => input.current?.click()}>
+            {busy ? "Reading…" : "Change…"}
+          </button>
+          <button type="button" className="ghost small" onClick={() => update({ logo: undefined }, "logo")}>
+            Remove
+          </button>
+        </>
+      ) : (
+        <>
+          <button type="button" className="ghost small" disabled={busy} onClick={() => input.current?.click()}>
+            <ImageIcon size={14} /> {busy ? "Reading…" : "Add a logo…"}
+          </button>
+          <span className="muted small">Optional. Printed under the text; a white background is taken away.</span>
+        </>
+      )}
+    </div>
   );
 }
 

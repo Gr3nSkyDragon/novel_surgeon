@@ -19,7 +19,7 @@ import {
 } from "docx";
 import type { BookChapter } from "./book";
 import { INK, printLeading } from "./exportPrint";
-import type { BookPage } from "./frontPages";
+import { logoInches, type BookPage } from "./frontPages";
 import { HEADING_LINE, titledArt } from "./headings";
 import type { Inline } from "./markdown";
 import { artPng, sceneText, type Art, type BookArt } from "./ornaments";
@@ -60,6 +60,17 @@ export async function buildDocx(title: string, chapters: BookChapter[], { front 
         }),
       );
     });
+    if (page.logo?.bytes) {
+      // Word's pictures are measured in pixels, 96 to the inch.
+      const { width, height } = logoInches(page.logo);
+      children.push(
+        new Paragraph({
+          pageBreakBefore: pageIndex > 0 && page.paragraphs.length === 0,
+          spacing: { before: 240, after: 200 },
+          children: [new ImageRun({ type: "png", data: page.logo.bytes, transformation: { width: Math.round(width * 96), height: Math.round(height * 96) }, altText: { name: page.logo.name, description: `${page.logo.name} logo`, title: page.logo.name } })],
+        }),
+      );
+    }
   });
   const book = design ? await designed(design) : null;
   for (const [index, chapter] of chapters.entries()) {

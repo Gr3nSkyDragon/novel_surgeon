@@ -103,12 +103,14 @@ export type Appearance = {
   bookInfo: boolean;
   /** Dashboard mode: a goals box at the top of the notes panel, above the notes. */
   goalsDash: boolean;
+  /** Sprint dashboard mode: the sprint timer and its cards at the top of the notes panel. */
+  sprintDash: boolean;
 };
 
 const KEY = "novel-surgeon.appearance";
 /** Where choices were kept before the app was renamed. */
 const OLD_KEY = "bookplate.appearance";
-const DEFAULTS: Appearance = { desk: "ember", accent: "#c4842d", sidebar: "open", frontOpen: false, backOpen: false, cutOpen: false, sidebarFold: true, minimal: false, minimalKeep: [], minimalFullscreen: true, migrated: false, enterFlow: false, smartPunctuation: false, markdownMode: true, spellcheck: true, showMarkdown: false, typewriter: false, moodLog: false, tempUnit: "F", bookInfo: true, goalsDash: false };
+const DEFAULTS: Appearance = { desk: "ember", accent: "#c4842d", sidebar: "open", frontOpen: false, backOpen: false, cutOpen: false, sidebarFold: true, minimal: false, minimalKeep: [], minimalFullscreen: true, migrated: false, enterFlow: false, smartPunctuation: false, markdownMode: true, spellcheck: true, showMarkdown: false, typewriter: false, moodLog: false, tempUnit: "F", bookInfo: true, goalsDash: false, sprintDash: false };
 
 function load(): Appearance {
   try {
@@ -137,6 +139,7 @@ function load(): Appearance {
       tempUnit: parsed.tempUnit === "C" ? "C" : "F",
       bookInfo: parsed.bookInfo !== false,
       goalsDash: parsed.goalsDash === true,
+      sprintDash: parsed.sprintDash === true,
     };
   } catch {
     return DEFAULTS;

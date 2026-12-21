@@ -1,7 +1,7 @@
 import JSZip from "jszip";
 import type { BookChapter } from "./book";
 import { INK } from "./exportPrint";
-import type { BookPage } from "./frontPages";
+import { logoInches, type BookPage } from "./frontPages";
 import { escapeHtml, inlinesToHtml } from "./markdown";
 import { titledArt } from "./headings";
 import { artPng, sceneText, type Art, type BookArt, type OrnamentUse } from "./ornaments";
@@ -26,6 +26,8 @@ div.headpiece { text-align: center; margin: 1.2em 0 0; page-break-after: avoid; 
 div.tailpiece { text-align: center; margin: 1.8em 0 0; page-break-inside: avoid; break-inside: avoid; }
 img.ornament { height: auto; max-width: 100%; }
 div.copyright p { font-size: 0.85em; text-indent: 0; margin: 0 0 0.9em; }
+div.copyright p.logo { margin: 1.4em 0 0; }
+img.logo { height: auto; max-width: 45%; }
 div.dedication { margin-top: 25%; }
 div.dedication p { font-style: italic; text-align: center; text-indent: 0; margin: 0 0 1em; }
 div.contents p { text-indent: 0; margin: 0 0 0.35em; }
@@ -105,9 +107,20 @@ export async function buildEpub(title: string, chapters: BookChapter[], options:
             })
             .join("\n")}`)
           .join("\n")}`
-      : item.paragraphs.map((text) => `<p>${lines(text)}</p>`).join("\n");
+      : [...item.paragraphs.map((text) => `<p>${lines(text)}</p>`), logoHtml(item)].filter(Boolean).join("\n");
     const kind = item.id === "copyright" ? "copyright-page" : item.id === "contents" ? "toc" : "dedication";
     oebps.file(`${item.id}.xhtml`, xhtml(item.title, `<div class="${item.id}" epub:type="${kind}">\n${body}\n</div>`));
+  }
+  function logoHtml(item: BookPage): string {
+    if (!item.logo?.bytes) return "";
+    const file = "images/publisher-logo.png";
+    if (!images.includes(file)) {
+      images.push(file);
+      oebps!.file(file, item.logo.bytes);
+    }
+    // An em is about a sixth of an inch at a reader's usual size.
+    const width = Math.round(logoInches(item.logo).width * 6 * 10) / 10;
+    return `<p class="logo"><img class="logo" src="${file}" alt="${escapeHtml(item.logo.name)}" style="width: ${width}em"/></p>`;
   }
   chapters.forEach((chapter, index) => {
     oebps.file(`${chapterFile(index)}.xhtml`, chapterDocument(chapter, parts));

@@ -7,7 +7,8 @@ import { noteKey, type Finding, type FindingGroup } from "../analysis/types";
 import { blocksFromFile, type Block } from "../model/blocks";
 import { bookFromProject } from "../model/book";
 import { addBookPage, backPages, bookPageLabel, hasBookPage, removeBookPage } from "../model/backPages";
-import { bookAuthor, frontPages } from "../model/frontPages";
+import { settleBeats } from "../model/beats";
+import { bookAuthor, frontPages, type BookPage } from "../model/frontPages";
 import { noteDay, writingDay } from "../model/goals";
 import { pagePlan } from "../model/pageNumbers";
 import { cachedWordCount } from "../model/wordcache";
@@ -210,7 +211,8 @@ export type StudioActions = {
   importFiles: (files: File[]) => Promise<void>;
   updateText: (id: string, prose: string) => void;
   changeProject: (recipe: (project: Project) => Project, options?: ChangeOptions) => void;
-  createChapter: (afterId?: string) => string | null;
+  /** A new chapter after `afterId`, or at the end of `actId`, or at the end of the book. */
+  createChapter: (afterId?: string, actId?: string) => string | null;
   /** A new chapter holding this text, after the open one when it is in the manuscript. */
   createChapterFromText: (text: string, afterId?: string) => string | null;
   /** Turn a prologue into chapter 1, and recount the numbered titles after it. */
@@ -594,12 +596,24 @@ export function StudioProvider({ children }: { children: ReactNode }) {
     };
 
     /** Everything besides the chapters that a finished book needs, gathered from the project and the app's own files. */
-    const dressing = async (current: Project) => {
+    const dressing = async (current: Project, store: ProjectStore | null) => {
       const page = resolvePage(current.theme.page);
       const accent = currentAppearance().accent;
       const art = await loadBookArt(page, { ink: INK, accent });
-      return { page, accent, art, front: frontPages(current), back: backPages(current), pages: pagePlan(current) };
+      return { page, accent, art, front: await withLogo(frontPages(current), store), back: backPages(current), pages: pagePlan(current) };
     };
+
+    /** The copyright page's logo, read from the book's folder. A logo whose file is gone is left out, and the writer is told. */
+    const withLogo = async (front: BookPage[], store: ProjectStore | null): Promise<BookPage[]> =>
+      Promise.all(
+        front.map(async (item) => {
+          if (!item.logo) return item;
+          const bytes = await store?.readBytes(item.logo.file).catch(() => null);
+          if (bytes) return { ...item, logo: { ...item.logo, bytes } };
+          notify(`The publisher logo “${item.logo.name}” could not be found in the book’s folder, so it was left out. Choose it again on the copyright page.`);
+          return { ...item, logo: undefined };
+        }),
+      );
 
     /** The drop cap's font, to carry inside a file. Nothing if drop caps are off or use a font of the computer's own. */
     const loadDropFont = async (page: PageStyle): Promise<Uint8Array | undefined> => {
@@ -645,7 +659,7 @@ export function StudioProvider({ children }: { children: ReactNode }) {
           notify("Exported a Markdown file");
           return;
         }
-        const { page, accent, art, front, back } = await dressing(current.project);
+        const { page, accent, art, front, back } = await dressing(current.project, current.store);
         if (kind === "epub") {
           const { buildEpub } = await import("../model/exportEpub");
           const bytes = await buildEpub(current.project.title, book, { front, back, author: bookAuthor(current.project), page, accent, art, dropFont: await loadDropFont(page) });
@@ -1029,6 +1043,12 @@ export function StudioProvider({ children }: { children: ReactNode }) {
           live.current = { ...live.current, project: moved };
           setProject(moved);
         }
+        // A beat shown in a scene that now has words was written over: it stops showing, and stays in the outline.
+        const settled = live.current.project && settleBeats(live.current.project, id, before, prose);
+        if (settled && settled !== live.current.project) {
+          live.current = { ...live.current, project: settled };
+          setProject(settled);
+        }
         const latest = live.current.project;
         if (latest) {
           const counted = withDayCount(latest, nextTexts);
@@ -1044,10 +1064,10 @@ export function StudioProvider({ children }: { children: ReactNode }) {
         if (!current) return;
         commit(recipe(current), undefined, options);
       },
-      createChapter: (afterId) => {
+      createChapter: (afterId, actId) => {
         const current = live.current;
         if (!current.project) return null;
-        const added = addChapter(current.project);
+        const added = addChapter(current.project, undefined, actId);
         let next = added.project;
         // Next to the open chapter; from Cut Content (which is in no act) it goes at the end instead.
         if (afterId && next.acts.some((act) => act.chapterIds.includes(afterId))) {
@@ -1297,7 +1317,7 @@ export function StudioProvider({ children }: { children: ReactNode }) {
         try {
           const { title } = current.project;
           const book = bookFromProject(current.project, current.texts);
-          const parts = await dressing(current.project);
+          const parts = await dressing(current.project, current.store);
           const nextTrim = mode === "regular" ? "letter" : trim;
           const nextLayout = mode === "regular" ? "page" : layout;
           setPrint({ kind: "book", mode, html: buildPrintHtml(title, book, nextTrim, { ...parts, layout: nextLayout, artUrl: printArtUrl }) });
@@ -1704,6 +1724,8 @@ async function refreshAssets(
       if (node.image) names.add(node.image);
     }
   }
+  const logo = project.front?.copyright?.logo?.file;
+  if (logo) names.add(logo);
   const urls: Record<string, string> = {};
   if (store.urlFor) {
     for (const path of names) urls[path] = store.urlFor(path);

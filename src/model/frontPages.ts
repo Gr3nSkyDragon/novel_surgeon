@@ -1,4 +1,4 @@
-import type { BookPageKind, ContentsPage, CopyrightPage, DedicationPage, FrontPageKind, Project } from "./types";
+import type { BookPageKind, ContentsPage, CopyrightPage, DedicationPage, FrontPageKind, LogoSize, Project, PublisherLogo } from "./types";
 
 /**
  * Pages that belong to the book but not to the story: the copyright page,
@@ -20,7 +20,26 @@ export type BookPage = {
   link?: { label: string; href: string };
   /** Contents only: acts as sections, then the chapters in each. */
   contents?: { heading: string; acts: ContentsAct[] };
+  /** Copyright only: the publisher's logo, under the text. Exports leave it out until its picture is loaded into `bytes`. */
+  logo?: PublisherLogo & { bytes?: Uint8Array };
 };
+
+/** The square, in inches, a logo of each size fits inside. */
+export const LOGO_INCHES: Record<LogoSize, number> = { small: 0.6, medium: 0.9, large: 1.3 };
+
+export const LOGO_SIZES: { id: LogoSize; label: string }[] = [
+  { id: "small", label: "Small" },
+  { id: "medium", label: "Medium" },
+  { id: "large", label: "Large" },
+];
+
+/** How large a logo prints, in inches: as big as its size allows, keeping its shape. */
+export function logoInches(logo: Pick<PublisherLogo, "w" | "h" | "size">): { width: number; height: number } {
+  const side = LOGO_INCHES[logo.size] ?? LOGO_INCHES.medium;
+  const [w, h] = [Math.max(1, logo.w), Math.max(1, logo.h)];
+  const scale = side / Math.max(w, h);
+  return { width: Math.round(w * scale * 100) / 100, height: Math.round(h * scale * 100) / 100 };
+}
 
 export const FRONT_PAGES: { id: FrontPageKind; label: string }[] = [
   { id: "copyright", label: "Copyright page" },
@@ -116,7 +135,11 @@ export function updateFrontPage(project: Project, kind: FrontPageKind, patch: Pa
 export function frontPages(project: Project): BookPage[] {
   const pages: BookPage[] = [];
   const { copyright, dedication, contents } = project.front ?? {};
-  if (copyright && !copyright.hidden) pages.push({ id: "copyright", title: "Copyright", paragraphs: paragraphs(copyrightText(project.title, copyright)) });
+  if (copyright && !copyright.hidden) {
+    const page: BookPage = { id: "copyright", title: "Copyright", paragraphs: paragraphs(copyrightText(project.title, copyright)) };
+    if (copyright.logo) page.logo = { ...copyright.logo };
+    pages.push(page);
+  }
   if (dedication && !dedication.hidden) pages.push({ id: "dedication", title: "Dedication", paragraphs: paragraphs(dedication.text) });
   if (contents && !contents.hidden) {
     const heading = contentsHeading(project);
@@ -124,7 +147,8 @@ export function frontPages(project: Project): BookPage[] {
     const lines = contentsParagraphs(project);
     if (lines.length) pages.push({ id: "contents", title: heading, heading, paragraphs: lines, contents: { heading, acts } });
   }
-  return pages.filter((page) => page.paragraphs.length > 0);
+  // A copyright page with nothing but a logo still goes in.
+  return pages.filter((page) => page.paragraphs.length > 0 || page.logo);
 }
 
 /** The author named on the copyright page, for the e-book's details. */
@@ -158,11 +182,23 @@ export function parseFront(value: unknown): Project["front"] {
       fiction: copyright.fiction !== false,
       noAI: copyright.noAI === true,
       text: typeof copyright.text === "string" ? copyright.text : undefined,
+      logo: parseLogo(copyright.logo),
     };
+    if (!front.copyright.logo) delete front.copyright.logo;
   }
   if (dedication && typeof dedication === "object") front.dedication = { hidden: dedication.hidden === true || undefined, text: text(dedication.text) };
   if (contents && typeof contents === "object") {
     front.contents = { hidden: contents.hidden === true || undefined, heading: typeof contents.heading === "string" ? contents.heading : undefined };
   }
   return front;
+}
+
+function parseLogo(value: unknown): PublisherLogo | undefined {
+  if (!value || typeof value !== "object") return undefined;
+  const { file, w, h, size, name } = value as Record<string, unknown>;
+  // Only a picture in the book's own assets folder, never a path that climbs out of it.
+  if (typeof file !== "string" || !/^assets\/[\w.-]+\.png$/.test(file)) return undefined;
+  const dots = (item: unknown) => (typeof item === "number" && Number.isFinite(item) && item > 0 ? Math.round(item) : 0);
+  if (!dots(w) || !dots(h)) return undefined;
+  return { file, w: dots(w), h: dots(h), size: size === "small" || size === "large" ? size : "medium", name: typeof name === "string" ? name : "Logo" };
 }

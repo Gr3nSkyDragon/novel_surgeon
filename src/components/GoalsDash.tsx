@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { dayWords, lastWritingDays, writingDay } from "../model/goals";
 import { dayKey } from "../model/history";
 import { manuscriptOrder } from "../model/project";
@@ -11,7 +11,7 @@ import { GoalsDialog } from "./GoalsDialog";
  * Dashboard mode: a small goals box at the top of the notes panel, with the
  * notes still below it. Goals themselves are set in the full Goals window.
  */
-export function GoalsBox() {
+export function GoalsBox({ grip }: { grip?: ReactNode }) {
   const studio = useStudio();
   const desk = useDeskGoals();
   const project = studio.project;
@@ -42,6 +42,7 @@ export function GoalsBox() {
   return (
     <section className="goals-box" aria-label="Goals">
       <div className="goals-box-head">
+        {grip}
         <h3>Goals</h3>
         <span className="muted small">{speed ? `${speed.toLocaleString()} words an hour` : "No pace yet today"}</span>
       </div>

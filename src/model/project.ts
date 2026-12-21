@@ -1,3 +1,4 @@
+import { parseSprints } from "./sprints";
 import { nextChapterTitle } from "./chapterNumbers";
 import { parsePassages } from "./passages";
 import { parseScratch } from "./scratch";
@@ -257,6 +258,17 @@ export function updateBeat(project: Project, chapterId: string, beatId: string, 
   };
 }
 
+export function showBeat(project: Project, chapterId: string, beatId: string, show: boolean): Project {
+  return {
+    ...project,
+    chapters: project.chapters.map((chapter) =>
+      chapter.id === chapterId
+        ? { ...chapter, beats: chapter.beats.map((beat) => (beat.id === beatId ? (show ? { ...beat, show: true } : { id: beat.id, text: beat.text }) : beat)) }
+        : chapter,
+    ),
+  };
+}
+
 export function removeBeat(project: Project, chapterId: string, beatId: string): Project {
   return {
     ...project,
@@ -266,7 +278,8 @@ export function removeBeat(project: Project, chapterId: string, beatId: string):
   };
 }
 
-export function addChapter(project: Project, title?: string): { project: Project; id: string } {
+/** A new chapter at the end of `actId`, or of the last act when that act is not given or not found. */
+export function addChapter(project: Project, title?: string, actId?: string): { project: Project; id: string } {
   const id = createId("ch");
   const chapter: Chapter = {
     id,
@@ -276,10 +289,9 @@ export function addChapter(project: Project, title?: string): { project: Project
     synopsis: "",
     beats: [],
   };
+  const target = project.acts.find((act) => act.id === actId) ?? project.acts[project.acts.length - 1];
   const acts = project.acts.length
-    ? project.acts.map((act, index) =>
-        index === project.acts.length - 1 ? { ...act, chapterIds: [...act.chapterIds, id] } : act,
-      )
+    ? project.acts.map((act) => (act === target ? { ...act, chapterIds: [...act.chapterIds, id] } : act))
     : [{ id: createId("act"), title: "Draft", chapterIds: [id] }];
   return { project: withFilenames({ ...project, chapters: [...project.chapters, chapter], acts }).project, id };
 }
@@ -510,6 +522,7 @@ export function parseProject(raw: string): Project {
     dismissedCallouts: Array.isArray(data.dismissedCallouts) ? data.dismissedCallouts.filter((key) => typeof key === "string") : [],
     front: parseFront(data.front),
     goals: parseBookGoals(data.goals),
+    sprints: parseSprints(data.sprints),
     print: parsePrint(data.print),
     back: parseBack(data.back),
     scratch: parseScratch(data.scratch),
@@ -525,7 +538,11 @@ export function parseProject(raw: string): Project {
     chapters: data.chapters.map((chapter) => ({
       ...chapter,
       synopsis: chapter.synopsis ?? "",
-      beats: chapter.beats ?? [],
+      beats: (Array.isArray(chapter.beats) ? chapter.beats : []).map((beat) => ({
+        id: String(beat.id),
+        text: typeof beat.text === "string" ? beat.text : "",
+        ...(beat.show === true ? { show: true } : {}),
+      })),
       colorTagId: chapter.colorTagId ?? null,
     })),
   };

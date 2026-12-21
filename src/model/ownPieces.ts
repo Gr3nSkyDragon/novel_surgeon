@@ -68,6 +68,31 @@ export async function readPiece(file: File, use: OrnamentUse): Promise<Added<Own
   };
 }
 
+/** Below this many dots across, a logo looks soft at its largest printed size. */
+const SHARP_LOGO = 400;
+
+/** Make a publisher's logo from a picture: trimmed to its ink, with a white page behind it taken away so it suits dark e-readers too. */
+export async function readLogo(file: File): Promise<{ bytes: Uint8Array; w: number; h: number; name: string; warning?: string }> {
+  const { canvas, context, outlines } = await pixelsOf(file, file.name);
+  const image = context.getImageData(0, 0, canvas.width, canvas.height);
+  if (onWhite(image)) liftWhite(image);
+  const box = inkBox(inkOf(image.data, canvas.width, canvas.height), 40);
+  if (!box) throw new Error(`“${file.name}” looks empty.`);
+  const trimmed = document.createElement("canvas");
+  trimmed.width = box.right - box.left;
+  trimmed.height = box.bottom - box.top;
+  trimmed.getContext("2d")!.putImageData(image, -box.left, -box.top);
+  const name = tidyName(file.name);
+  const soft = !outlines && Math.max(trimmed.width, trimmed.height) < SHARP_LOGO;
+  return {
+    bytes: await canvasBytes(trimmed, "image/png"),
+    w: trimmed.width,
+    h: trimmed.height,
+    name,
+    warning: soft ? `“${name}” is only ${Math.max(trimmed.width, trimmed.height)} dots across, so it may look soft in print.` : undefined,
+  };
+}
+
 /** Whether a picture sits on a solid white (or nearly white) background, as scans and most JPEGs do. */
 function onWhite({ data, width, height }: ImageData): boolean {
   let white = 0;

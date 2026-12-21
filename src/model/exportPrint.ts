@@ -1,5 +1,5 @@
 import type { BookChapter } from "./book";
-import type { BookPage } from "./frontPages";
+import { logoInches, type BookPage } from "./frontPages";
 import { escapeHtml, inlinesToHtml } from "./markdown";
 import { HEADING_SIZE, blurredArt, titleRoom } from "./headings";
 import { DEFAULT_ORNAMENTS, artSvg, sceneText, type Art, type BookArt, type OrnamentUse } from "./ornaments";
@@ -89,7 +89,7 @@ export function buildPrintHtml(title: string, chapters: BookChapter[], trim: Tri
                   .join("")}`,
             )
             .join("\n")}</section>\n`
-        : `<section class="front-page ${page.id}">${page.paragraphs.map((text) => `<p>${lines(text)}</p>`).join("\n")}</section>\n`,
+        : `<section class="front-page ${page.id}"${logoRoom(page)}>${page.paragraphs.map((text) => `<p>${lines(text)}</p>`).join("\n")}${logoImage(page)}</section>\n`,
     )
     .join("");
   const articles = chapters
@@ -223,7 +223,10 @@ ${page.dropOptical ? `${openLetters} { margin-right: calc(${gap} * ${OPEN_INITIA
 .book-print article.chapter.opens-right, article.chapter.opens-right { break-before: right; }
 .book-print .front-page, .front-page { break-before: page; page: front; }
 .book-print .front-page.dedication, .front-page.dedication { break-before: right; padding-top: ${Math.round(pageHeight * 0.22 * 100) / 100}in; }
-.book-print .front-page.copyright { padding-top: ${copyrightDrop}in; }
+/* A logo under the text takes its room from the space above, so the page still holds everything. */
+.book-print .front-page.copyright { padding-top: max(0in, calc(${copyrightDrop}in - var(--logo-room, 0in))); }
+.book-print .front-page.copyright p.logo { margin: 1.1em 0 0; line-height: 0; }
+.book-print .front-page.copyright img.logo { display: block; }
 .book-print .back-page, .back-page { break-before: page; page: back; }
 .book-print .back-page.opens-right, .back-page.opens-right { break-before: right; }
 .book-print h1, article.chapter h1 { string-set: running content(); text-align: ${page.headAlign}; font-weight: 600; font-size: 16pt; margin: 1.1in 0 0.45in; color: ${INK}; }
@@ -258,4 +261,23 @@ ${options.pages?.romanPrologue ? `.book-print article.chapter.prologue { page: p
 .book-print .tailpiece { margin: 1.6em 0 0; break-inside: avoid; break-before: avoid; }
 .book-print blockquote { margin: 0.7em 1.2em; }
 .book-print blockquote p { text-indent: 0; font-style: italic; text-align: left; }`;
+}
+
+/** The logo under the copyright text, at its printed size. */
+function logoImage(page: BookPage): string {
+  if (!page.logo?.bytes) return "";
+  const { width, height } = logoInches(page.logo);
+  return `<p class="logo"><img class="logo" src="data:image/png;base64,${base64(page.logo.bytes)}" alt="${escapeHtml(page.logo.name)}" style="width: ${width}in; height: ${height}in"/></p>`;
+}
+
+function logoRoom(page: BookPage): string {
+  if (!page.logo?.bytes) return "";
+  // The logo, and the line of space above it.
+  return ` style="--logo-room: ${Math.round((logoInches(page.logo).height + 0.2) * 100) / 100}in"`;
+}
+
+function base64(bytes: Uint8Array): string {
+  let text = "";
+  for (let at = 0; at < bytes.length; at += 0x8000) text += String.fromCharCode(...bytes.subarray(at, at + 0x8000));
+  return btoa(text);
 }

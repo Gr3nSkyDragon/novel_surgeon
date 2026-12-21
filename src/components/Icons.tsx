@@ -28,6 +28,9 @@ function make(paths: ReactNode, displayName: string) {
 export const PenIcon = make(<><path d="M12 20h9" /><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z" /></>, "PenIcon");
 export const ListIcon = make(<><path d="M8 6h13M8 12h13M8 18h13" /><circle cx="3.5" cy="6" r="1" /><circle cx="3.5" cy="12" r="1" /><circle cx="3.5" cy="18" r="1" /></>, "ListIcon");
 export const BulbIcon = make(<><path d="M9 18h6M10 22h4" /><path d="M12 2a7 7 0 0 0-4 12.7c.6.5 1 1.3 1 2.1V17h6v-.2c0-.8.4-1.6 1-2.1A7 7 0 0 0 12 2Z" /></>, "BulbIcon");
+export const SproutIcon = make(<><path d="M12 21v-9" /><path d="M12 12c0-3.5-2.5-6-7-6 0 3.8 2.6 6 7 6Z" /><path d="M12 14c0-3.3 2.2-5.5 6.5-5.5 0 3.5-2.4 5.5-6.5 5.5Z" /><path d="M8 21h8" /></>, "SproutIcon");
+export const TimerIcon = make(<><circle cx="12" cy="13" r="8" /><path d="M12 9v4l2.5 2.5" /><path d="M10 2h4" /></>, "TimerIcon");
+export const GripIcon = make(<><circle cx="9" cy="6" r="1" /><circle cx="15" cy="6" r="1" /><circle cx="9" cy="12" r="1" /><circle cx="15" cy="12" r="1" /><circle cx="9" cy="18" r="1" /><circle cx="15" cy="18" r="1" /></>, "GripIcon");
 export const ImageIcon = make(<><rect x="3" y="3" width="18" height="18" rx="3" /><circle cx="9" cy="9" r="2" /><path d="m21 15-5-5L5 21" /></>, "ImageIcon");
 export const ChartIcon = make(<><path d="M3 3v18h18" /><path d="M7 16v-4M12 16V8M17 16v-7" /></>, "ChartIcon");
 export const BooksIcon = make(<><path d="M4 19.5V5a2 2 0 0 1 2-2h4v18H6a2 2 0 0 1-2-1.5Z" /><path d="M10 3h4v18h-4" /><path d="m15 4 3.5-1 3 16.5-3.5 1Z" /></>, "BooksIcon");

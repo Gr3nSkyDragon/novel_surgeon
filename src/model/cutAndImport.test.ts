@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { Block } from "./blocks";
 import { naturalOrder, pieceFromBlocks, titleFromFilename } from "./importPlan";
-import { addChapter, createEmptyProject, cutChapter, cutOrder, dropChapter, importPiecesIntoProject, manuscriptOrder, parseProject, restoreChapter } from "./project";
+import { addAct, addChapter, createEmptyProject, cutChapter, cutOrder, dropChapter, importPiecesIntoProject, manuscriptOrder, parseProject, restoreChapter } from "./project";
 import type { Project } from "./types";
 
 function bookWith(titles: string[]): Project {
@@ -34,6 +34,21 @@ describe("Cut Content", () => {
     const restored = restoreChapter(reloaded, reloaded.cut![0]);
     expect(ids(restored)).toEqual(["Two", "Three", "One"]);
     expect(cutTitles(restored)).toEqual([]);
+  });
+});
+
+describe("adding chapters", () => {
+  it("puts a new chapter at the end of the act asked for, not always the last act", () => {
+    let book = addAct(addAct(createEmptyProject("Acts").project, "One"), "Two");
+    const [one, two] = book.acts.map((act) => act.id).slice(-2);
+    const first = addChapter(book, "In one", one);
+    book = first.project;
+    expect(book.acts.find((act) => act.id === one)!.chapterIds).toEqual([first.id]);
+    expect(book.acts[0].chapterIds).not.toContain(first.id);
+    expect(book.acts.find((act) => act.id === two)!.chapterIds).toEqual([]);
+    // No act, or one that is gone: the last act, as before.
+    expect(addChapter(book, "Anywhere").project.acts.at(-1)!.chapterIds).toHaveLength(1);
+    expect(addChapter(book, "Lost", "act-gone").project.acts.at(-1)!.chapterIds).toHaveLength(1);
   });
 });
 

@@ -205,6 +205,12 @@ function DeskSection() {
           label="Goals dashboard mode"
           hint="A goals box at the top of the notes panel, with your notes below it. Tools > Goals always opens the full window."
         />
+        <Toggle
+          checked={appearance.sprintDash}
+          onChange={(sprintDash) => setAppearance({ sprintDash })}
+          label="Sprint dashboard mode"
+          hint="The sprint timer, and this sprint's words and pace, at the top of the notes panel. Drag the cards by their handles to put them in any order. Tools > Writing Sprint always opens the full window."
+        />
       </Group>
       <Group title="Daily mood log">
         <Toggle

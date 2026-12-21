@@ -5,7 +5,7 @@
  */
 
 /** The settings worth keeping. Not what only says a download is done, or what was asked today. */
-export const KEPT_KEYS = ["novel-surgeon.appearance", "novel-surgeon.goals", "novel-surgeon.reading", "novel-surgeon.outlineCards", "novel-surgeon.outlineCardFlow"];
+export const KEPT_KEYS = ["novel-surgeon.appearance", "novel-surgeon.goals", "novel-surgeon.reading", "novel-surgeon.outlineCards", "novel-surgeon.outlineCardFlow", "novel-surgeon.sprints"];
 /** When the settings in this window were last copied out. */
 const STAMP = "novel-surgeon.settings-at";
 const URL = "/api/library/settings";

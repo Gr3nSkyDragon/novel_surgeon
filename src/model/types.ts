@@ -1,3 +1,4 @@
+import type { SprintRecord } from "./sprints";
 import type { PageStyle } from "./pageStyle";
 export const PROJECT_FILE = "project.json";
 export const CHAPTERS_DIR = "chapters";
@@ -21,6 +22,12 @@ export type ThemeSettings = {
 export type Beat = {
   id: string;
   text: string;
+  /**
+   * Show this beat in its scene of the chapter, as a guide, while that scene
+   * has no words yet. Turned off by itself once the writer writes there; the
+   * beat stays in the outline. (Each beat is one scene; see model/beats.)
+   */
+  show?: boolean;
 };
 
 export type Chapter = {
@@ -97,6 +104,21 @@ export type CopyrightPage = {
   noAI: boolean;
   /** Set once the writer edits the wording directly; replaces the stock text. */
   text?: string;
+  /** The publisher's logo, printed under the text. It stays when the wording is changed by hand. */
+  logo?: PublisherLogo;
+};
+
+export type LogoSize = "small" | "medium" | "large";
+
+/** A logo picture kept in the book's assets folder, as a PNG with its white background taken away. */
+export type PublisherLogo = {
+  /** Path inside the book's folder, such as "assets/1a2b….png". */
+  file: string;
+  /** The picture's size in dots, for its shape. */
+  w: number;
+  h: number;
+  size: LogoSize;
+  name: string;
 };
 
 export type DedicationPage = { hidden?: boolean; text: string };
@@ -205,6 +227,8 @@ export type Project = {
   front?: { copyright?: CopyrightPage; dedication?: DedicationPage; contents?: ContentsPage };
   /** Word goals and the daily tally for this book (see model/goals). */
   goals?: { wordGoal?: number; days?: Record<string, { start: number; end: number }> };
+  /** Writing sprints finished in this book, oldest first (see model/sprints). */
+  sprints?: SprintRecord[];
   /**
    * Printed page numbering. Page 1 starts on chapter 1 unless the writer chooses the prologue.
    * In an omnibus, later prologues carry on the roman numerals unless set to the book's page numbers.

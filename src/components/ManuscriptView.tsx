@@ -11,14 +11,15 @@ import { createPortal } from "react-dom";
 import { highlightNeedle } from "../analysis/normalize";
 import { GROUP_COLORS, GROUP_LABELS, explainNote, type Finding } from "../analysis/types";
 import { bookMatches, type BookMatch } from "../model/find";
-import { inlinesText, lineBlocks, parseProse, sourceToDoc, type EditorNode, type Inline } from "../model/markdown";
+import { inlinesText, isSceneMarker, lineBlocks, parseProse, sourceToDoc, type EditorNode, type Inline } from "../model/markdown";
+import { guideBeats } from "../model/beats";
 import { locateQuote } from "../model/notePins";
 import { initialOf } from "../model/pageStyle";
 import { smarten } from "../model/punctuation";
 import { splitDoc } from "../model/splitChapter";
 import { firstCountedId, prologueId } from "../model/chapterNumbers";
 import { isCut, manuscriptOrder, setChapterColor } from "../model/project";
-import type { ColorTag } from "../model/types";
+import type { Beat, ColorTag } from "../model/types";
 import { cachedWordCount } from "../model/wordcache";
 import { currentAppearance, useAppearance } from "../state/appearance";
 import { lendTyping, listenCaret, listenRewrite, requestCaret, type CaretRequest } from "../state/caret";
@@ -29,6 +30,7 @@ import { addScratchNote } from "../model/scratch";
 import { lendCaret } from "../state/notePlaces";
 import { spotlightPattern, useStudio, useStudioActions, type Spotlight } from "../state/studio";
 import { blockText, centerCaret, docBlocks, docFor, editorDoc, editorProse, enterSceneBreak, insertSceneBreak, isSource, markdownKeys, offsetIn, selectedSpots, showProse, smartPunctuation, toggleAsterisks, typedMarkdown, type DocBlock } from "./editorText";
+import { beatGuides, setBeatGuides } from "./beatGuides";
 import { ChevronDownIcon, CloseIcon, FlagIcon, MoreIcon, PlusIcon, ScissorsIcon, SearchIcon } from "./Icons";
 import { NotePins, pinnedNotes } from "./NotePins";
 import { useDismiss } from "./useDismiss";
@@ -86,11 +88,11 @@ const highlights = Extension.create({
 const PLAIN = { heading: false, bulletList: false, orderedList: false, code: false, codeBlock: false, strike: false } as const;
 
 /** Made once: a new list on every render would have each editor set itself up again. */
-const EXTENSIONS = [StarterKit.configure(PLAIN), highlights, smartPunctuation, typedMarkdown];
+const EXTENSIONS = [StarterKit.configure(PLAIN), highlights, beatGuides, smartPunctuation, typedMarkdown];
 /** The editor's own typing rules always convert; `typedMarkdown` can be turned off. */
 const TYPING_RULES = [smartPunctuation, typedMarkdown];
 /** Show Markdown: only paragraphs, with the marks typed in them. */
-const SOURCE_EXTENSIONS = [StarterKit.configure({ ...PLAIN, bold: false, italic: false, blockquote: false, horizontalRule: false }), highlights, smartPunctuation, markdownKeys];
+const SOURCE_EXTENSIONS = [StarterKit.configure({ ...PLAIN, bold: false, italic: false, blockquote: false, horizontalRule: false }), highlights, beatGuides, smartPunctuation, markdownKeys];
 
 export function ManuscriptView() {
   const studio = useStudio();
@@ -160,6 +162,7 @@ export function ManuscriptView() {
               tag={chapter.colorTagId ? tagById.get(chapter.colorTagId) : undefined}
               tags={project.colorTags}
               prose={studio.texts[id] ?? ""}
+              beats={chapter.beats}
               active={studio.activeChapterId === id}
               findings={studio.activeChapterId === id ? activeFindings : EMPTY}
               spotlight={studio.activeChapterId === id ? studio.spotlight : null}
@@ -200,6 +203,7 @@ const ChapterBlock = memo(function ChapterBlock({
   tag,
   tags,
   prose,
+  beats,
   active,
   findings,
   spotlight,
@@ -212,6 +216,8 @@ const ChapterBlock = memo(function ChapterBlock({
   tag?: ColorTag;
   tags: ColorTag[];
   prose: string;
+  /** The chapter's beats from the outline; shown ones are guides in their empty scenes. */
+  beats: Beat[];
   active: boolean;
   findings: Finding[];
   spotlight: Spotlight;
@@ -382,6 +388,7 @@ const ChapterBlock = memo(function ChapterBlock({
           cut={cut}
           source={showMarkdown}
           prose={prose}
+          beats={beats}
           findings={findings}
           spotlight={spotlight}
           current={current}
@@ -404,7 +411,7 @@ const ChapterBlock = memo(function ChapterBlock({
             actions.selectChapter(id);
           }}
         >
-          <ProsePreview prose={prose} source={showMarkdown} />
+          <ProsePreview prose={prose} source={showMarkdown} beats={beats} />
         </button>
       )}
       {!cut && <div className="chapter-tailpiece" aria-hidden="true" />}
@@ -417,6 +424,7 @@ function ChapterEditor({
   cut,
   source,
   prose,
+  beats,
   findings,
   spotlight,
   current,
@@ -428,6 +436,7 @@ function ChapterEditor({
   /** Show Markdown is on. Fixed for as long as this editor lives. */
   source: boolean;
   prose: string;
+  beats: Beat[];
   findings: Finding[];
   spotlight: Spotlight;
   current: BookMatch | null;
@@ -555,6 +564,9 @@ function ChapterEditor({
     return true;
   };
   useEffect(() => lendTyping(() => flush()), []);
+  useEffect(() => {
+    if (editor) setBeatGuides(editor, beats);
+  }, [editor, beats]);
   useEffect(() => {
     if (!editor || placeholderTick === 0 || placeholderTick === handledPlaceholder.current) return;
     handledPlaceholder.current = placeholderTick;
@@ -895,8 +907,10 @@ function styled(inlines: Inline[]) {
   });
 }
 
-const ProsePreview = memo(function ProsePreview({ prose, source }: { prose: string; source: boolean }) {
+const ProsePreview = memo(function ProsePreview({ prose, source, beats }: { prose: string; source: boolean; beats: Beat[] }) {
   const blocks = useMemo(() => parseProse(prose), [prose]);
+  const guides = useMemo(() => guideBeats(beats, prose), [beats, prose]);
+  if (guides.length) return <GuidedPreview prose={prose} source={source} guides={guides} />;
   if (blocks.length === 0) return <p className="empty-prose">Start writing.</p>;
   if (source) {
     return (
@@ -1393,3 +1407,25 @@ function decorationsFor(doc: PmNode, meta: HighlightMeta): DecorationSet {
     return DecorationSet.empty;
   }
 }
+
+/** A chapter that is not open, with its shown beats in the scenes still waiting for words. */
+function GuidedPreview({ prose, source, guides }: { prose: string; source: boolean; guides: { beat: Beat; scene: number }[] }) {
+  // The chapter's own words, scene by scene, so each guide lands in its scene.
+  const scenes: string[] = [""];
+  for (const line of prose.replace(/\r\n/g, "\n").split(/\n\s*\n/)) {
+    if (isSceneMarker(line)) scenes.push("");
+    else scenes[scenes.length - 1] += `${line}\n\n`;
+  }
+  const last = Math.max(scenes.length - 1, ...guides.map((guide) => guide.scene));
+  const parts = [];
+  for (let scene = 0; scene <= last; scene += 1) {
+    if (scene > 0) parts.push(source ? <p key={`b${scene}`}>---</p> : <p key={`b${scene}`} className="scene scene-mark" />);
+    const words = scenes[scene]?.trim();
+    const guide = guides.find((item) => item.scene === scene);
+    if (words) parts.push(<ProsePreview key={`s${scene}`} prose={words} source={source} beats={NO_BEATS} />);
+    else if (guide) parts.push(<p key={`g${scene}`} className="beat-guide beat-guide-text">{guide.beat.text}</p>);
+  }
+  return <div className="prose-preview">{parts}</div>;
+}
+
+const NO_BEATS: Beat[] = [];
