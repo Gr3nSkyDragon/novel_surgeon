@@ -167,6 +167,9 @@ export function Home() {
   );
 }
 
+/** How long a click on a book title waits to see whether a second click makes it a double-click. */
+const DOUBLE_CLICK_MS = 250;
+
 function FirstBook() {
   const studio = useStudio();
   const [title, setTitle] = useState("");
@@ -547,6 +550,9 @@ function BookCard({
   const [coverOpen, setCoverOpen] = useState(false);
   const [renaming, setRenaming] = useState(false);
   const [draft, setDraft] = useState(book.title);
+  /** A click on the title that will open the book, unless a second click makes it a rename. */
+  const opening = useRef<number | undefined>(undefined);
+  useEffect(() => () => window.clearTimeout(opening.current), []);
   const menuRef = useRef<HTMLDivElement>(null);
   useDismiss(!!menu, () => setMenu(null), menuRef);
   const store = useMemo(() => libraryStore(book), [book]);
@@ -624,9 +630,17 @@ function BookCard({
         <button
           type="button"
           className="book-title book-title-rename"
-          title="Click to rename"
+          title="Double-click to rename"
           onClick={(event) => {
             event.stopPropagation();
+            // One click opens the book, as the cover does; it waits a moment in case this is a double-click.
+            window.clearTimeout(opening.current);
+            if (event.detail > 1) return;
+            opening.current = window.setTimeout(() => void studio.openLibraryProject(book.id), DOUBLE_CLICK_MS);
+          }}
+          onDoubleClick={(event) => {
+            event.stopPropagation();
+            window.clearTimeout(opening.current);
             setDraft(book.title);
             setRenaming(true);
           }}
