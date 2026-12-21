@@ -22,7 +22,7 @@ import { INK, printLeading } from "./exportPrint";
 import { logoInches, type BookPage } from "./frontPages";
 import { HEADING_LINE, titledArt } from "./headings";
 import type { Inline } from "./markdown";
-import { artPng, sceneText, type Art, type BookArt } from "./ornaments";
+import { artPng, needsSceneFont, sceneText, type Art, type BookArt } from "./ornaments";
 import { dropLetter, dropSpace, fontById, initialOf, type PageStyle } from "./pageStyle";
 
 export type DocxDesign = {
@@ -31,6 +31,8 @@ export type DocxDesign = {
   art: BookArt;
   /** The drop cap's font file, if its face is one of ours. */
   dropFont?: Uint8Array;
+  /** The scene marks font, for a book whose scene break is one of the typed marks. */
+  sceneFont?: Uint8Array;
   /** Draws an ornament as a PNG. Tests run without a browser and pass their own. */
   draw?: (art: Art) => Promise<Uint8Array>;
 };
@@ -123,7 +125,7 @@ function backPage(page: BookPage, centerHeading: boolean): Paragraph[] {
 }
 
 /** Chapters set like the finished book: the page's typeface and paragraphs, a real Word drop cap, and the ornaments. */
-async function designed({ page, accent, art, dropFont, draw = artPng }: DocxDesign) {
+async function designed({ page, accent, art, dropFont, sceneFont, draw = artPng }: DocxDesign) {
   const drawn: Partial<Record<Art["use"], { art: Art; data: Uint8Array }>> = {};
   const onArt = page.headPlace === "on" ? art.head : undefined;
   for (const piece of Object.values(art)) if (piece !== onArt) drawn[piece.use] = { art: piece, data: await draw(piece) };
@@ -179,6 +181,8 @@ async function designed({ page, accent, art, dropFont, draw = artPng }: DocxDesi
   const after = indented ? 0 : Math.round(POINTS * 0.8 * 20);
   const textFont = fontById(page.font).probe;
   const dropFace = dropFont ? fontName(dropFont) : null;
+  // Word may lack the fleurons and florettes too, so a typed mark is set in a font carried inside the file.
+  const markFace = sceneFont && needsSceneFont(page) ? fontName(sceneFont) : null;
   const dropColor = (page.dropColor === "accent" ? accent : page.dropColor === "custom" ? page.dropHex : INK).slice(1);
 
   const body = (children: ParagraphChild[], flush: boolean, extra: object = {}) =>
@@ -239,7 +243,7 @@ async function designed({ page, accent, art, dropFont, draw = artPng }: DocxDesi
     }
     item.blocks.forEach((block, at) => {
       if (block.type === "scene") {
-        out.push(new Paragraph({ alignment: AlignmentType.CENTER, spacing: { before: 200, after: 200 }, children: [picture("scene") ?? new TextRun(sceneText(page))] }));
+        out.push(new Paragraph({ alignment: AlignmentType.CENTER, spacing: { before: 200, after: 200 }, children: [picture("scene") ?? new TextRun({ text: sceneText(page), ...(markFace ? { font: markFace } : {}) })] }));
         return;
       }
       if (block.type === "quote") {
@@ -270,7 +274,10 @@ async function designed({ page, accent, art, dropFont, draw = artPng }: DocxDesi
           heading1: { run: { font: textFont, size: 32, bold: true, color } },
         },
       },
-      fonts: dropFont && dropFace && page.dropCap !== "off" ? [{ name: dropFace, data: dropFont as unknown as Buffer }] : [],
+      fonts: [
+        ...(dropFont && dropFace && page.dropCap !== "off" ? [{ name: dropFace, data: dropFont as unknown as Buffer }] : []),
+        ...(sceneFont && markFace ? [{ name: markFace, data: sceneFont as unknown as Buffer }] : []),
+      ],
     },
   };
 }

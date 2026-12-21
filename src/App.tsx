@@ -1034,23 +1034,9 @@ function TopBar({ onAudio }: { onAudio: () => void }) {
                       togglePageDictation();
                     }}
                   >
-                    <span className="menu-check-mark" aria-hidden="true">{dictatingPage ? "✓" : ""}</span>
                     Dictate
+                    <span className="menu-check-mark" aria-hidden="true">{dictatingPage ? "✓" : ""}</span>
                   </button>
-                )}
-                {studio.view === "manuscript" && (
-                  <div className="menu-zoom" role="group" aria-label="Page zoom" onMouseEnter={() => setExportOpen(false)}>
-                    <span>Zoom</span>
-                    <button type="button" className="ghost small" aria-label="Zoom out (Ctrl+-)" title="Zoom out (Ctrl+-)" onClick={() => zoomPage(-1)}>
-                      −
-                    </button>
-                    <button type="button" className="ghost small" aria-label="Usual size (Ctrl+0)" title="Usual size (Ctrl+0)" onClick={() => zoomPage(0)}>
-                      {Math.round(pageZoom * 100)}%
-                    </button>
-                    <button type="button" className="ghost small" aria-label="Zoom in (Ctrl+=)" title="Zoom in (Ctrl+=)" onClick={() => zoomPage(1)}>
-                      +
-                    </button>
-                  </div>
                 )}
                 <button
                   type="button"
@@ -1085,6 +1071,20 @@ function TopBar({ onAudio }: { onAudio: () => void }) {
                 >
                   Mood Log
                 </button>
+                {studio.view === "manuscript" && (
+                  <div className="menu-zoom" role="group" aria-label="Page zoom" onMouseEnter={() => setExportOpen(false)}>
+                    <span>Zoom</span>
+                    <button type="button" className="ghost small" aria-label="Zoom out (Ctrl+-)" title="Zoom out (Ctrl+-)" onClick={() => zoomPage(-1)}>
+                      −
+                    </button>
+                    <button type="button" className="ghost small" aria-label="Usual size (Ctrl+0)" title="Usual size (Ctrl+0)" onClick={() => zoomPage(0)}>
+                      {Math.round(pageZoom * 100)}%
+                    </button>
+                    <button type="button" className="ghost small" aria-label="Zoom in (Ctrl+=)" title="Zoom in (Ctrl+=)" onClick={() => zoomPage(1)}>
+                      +
+                    </button>
+                  </div>
+                )}
                 <div
                   className="tools-export"
                   onMouseEnter={() => setExportOpen(true)}

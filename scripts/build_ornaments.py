@@ -1,4 +1,5 @@
-"""Build the bundled ornaments and illustrated initials from the Rapier gallery.
+"""Build the bundled ornaments and illustrated initials from the Rapier gallery,
+and list the ornaments from elsewhere alongside them.
 
 Rapier (https://rapier.website/gallery, https://github.com/jackskip22/rapier)
 dedicates these tracings of old printers' ornament to the public domain (CC0 1.0).
@@ -11,6 +12,7 @@ This script takes the ones picked below from one fixed version of its repository
 
 Usage (needs the fonttools package; build_headpieces.py needs a few more):
   python scripts/build_headpieces.py
+  python scripts/build_commons_ornaments.py
   python scripts/build_ornaments.py
   python scripts/measure_dropcap_fonts.py
 """
@@ -25,6 +27,8 @@ from pathlib import Path
 from fontTools.fontBuilder import FontBuilder
 from fontTools.pens.cu2quPen import Cu2QuPen
 from fontTools.pens.ttGlyphPen import TTGlyphPen
+
+from build_commons_ornaments import PIECES_FROM_COMMONS
 
 ROOT = Path(__file__).resolve().parent.parent
 VERSION = "b8f931b780e2db84b33d655f8c4b2ff672c4f87e"
@@ -102,6 +106,10 @@ DRAWN = [
 
 # Headpieces from elsewhere, written by build_headpieces.py.
 OTHERS = {"printers-workshop": "Printer’s workshop", "muse-and-lamps": "Muse and lamps"}
+
+# Other pieces that are not headpieces, written by build_headpieces.py, and the pieces
+# from Wikimedia Commons, written by build_commons_ornaments.py: (id, name, use).
+OTHERS_BY_USE = [("quill-laurels", "Quill and laurels", "tail")] + [(f"commons-{slug}", name, use) for _, slug, name, use in PIECES_FROM_COMMONS]
 
 # Letter set: the name shown, and its era. Rapier has no drawing yet for some letters of some sets.
 LETTERS = {
@@ -222,6 +230,9 @@ def main():
         for source, name in picks.items():
             item = found[source]
             piece(source, name, use, int(item["w"]), int(item["h"]), checked(item["path"]))
+    for slug, name, use in OTHERS_BY_USE:
+        width, height = re.search(r'width="(\d+)" height="(\d+)"', (PIECES / f"{slug}.svg").read_text(encoding="utf8")).groups()
+        index.append({"id": slug, "name": name, "use": use, "w": int(width), "h": int(height)})
     for stale in {path.stem for path in PIECES.glob("*.svg")} - {row["id"] for row in index}:
         (PIECES / f"{stale}.svg").unlink()
     INDEX.write_text("[\n" + ",\n".join("  " + json.dumps(row, ensure_ascii=False) for row in index) + "\n]\n", encoding="utf8", newline="\n")

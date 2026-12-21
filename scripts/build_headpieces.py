@@ -1,12 +1,14 @@
-"""Build the two headpieces that come from other sites than Rapier.
+"""Build the pieces that come from other sites than Rapier and Wikimedia Commons.
 
 - "Muse and lamps": https://publicdomainvectors.org/en/free-clipart/Vector-clip-art-of-woman-themed-decorative-divider/30131.html
   (dedicated to the public domain)
 - "Printer's workshop": Louis Trinquier (1853-1922), from Nouveau dictionnaire encyclopédique universel
   illustré, Paris, 1885-1891, scanned by https://www.oldbookillustrations.com/illustrations/title-illustration-1/
   (public domain by age). The scan is traced into line art, so it prints sharply and takes any color.
+- "Quill and laurels" (a tailpiece): William Harry Rogers (1825-1873), from Once a Week, vol. 6, London, 1862,
+  scanned by https://www.oldbookillustrations.com/illustrations/quill-pencil/ (public domain by age). Traced the same way.
 
-Writes public/ornaments/pieces/{muse-and-lamps,printers-workshop}.svg. Their names and sizes are
+Writes public/ornaments/pieces/{muse-and-lamps,printers-workshop,quill-laurels}.svg. Their names and sizes are
 listed in build_ornaments.py, which reads the size from the files: run this one first.
 Takes a minute or two. Needs the fonttools, pillow, numpy and potracer packages:
   python scripts/build_headpieces.py
@@ -20,6 +22,7 @@ from pathlib import Path
 PIECES = Path(__file__).resolve().parent.parent / "public/ornaments/pieces"
 DIVIDER = "https://publicdomainvectors.org/download/30131"
 ENGRAVING = "https://www.oldbookillustrations.com/site/assets/high-res/1885-1891/title-illustration-1-rawscan.jpg"
+QUILL = "https://www.oldbookillustrations.com/site/assets/high-res/1862/quill-pencil-rawscan.jpg"
 
 
 def fetch(url):
@@ -87,14 +90,14 @@ def divider():
     outline.save("muse-and-lamps", 2000)
 
 
-def engraving():
+def engraving(url=ENGRAVING, crop=(60, 70, 2445, 1825), name="printers-workshop", width=2400):
     import numpy
     import potrace
     from PIL import Image, ImageFilter
 
-    scan = Image.open(io.BytesIO(fetch(ENGRAVING))).convert("L")
+    scan = Image.open(io.BytesIO(fetch(url))).convert("L")
     # The drawing only: trim the bare paper around it.
-    scan = scan.crop((60, 70, 2445, 1825))
+    scan = scan.crop(crop)
     scan = scan.resize((1800, round(1800 * scan.height / scan.width)), Image.LANCZOS)
     # Compare with the paper's own tone nearby, since the page is darker toward its edges.
     paper = numpy.asarray(scan.filter(ImageFilter.MaxFilter(15)).filter(ImageFilter.GaussianBlur(40)), dtype=float)
@@ -109,13 +112,16 @@ def engraving():
                 outline.line((segment.end_point.x, segment.end_point.y))
             else:
                 outline.curve(*((p.x, p.y) for p in (segment.c1, segment.c2, segment.end_point)))
-    outline.save("printers-workshop", 2400)
+    outline.save(name, width)
 
 
 if __name__ == "__main__":
     PIECES.mkdir(parents=True, exist_ok=True)
-    which = sys.argv[1:] or ["divider", "engraving"]
+    which = sys.argv[1:] or ["divider", "engraving", "quill"]
     if "divider" in which:
         divider()
     if "engraving" in which:
         engraving()
+    if "quill" in which:
+        # The page's text shows through faintly around it; the crop keeps to the drawing.
+        engraving(QUILL, (52, 22, 1352, 842), "quill-laurels", 1600)

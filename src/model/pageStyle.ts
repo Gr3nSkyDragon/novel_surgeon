@@ -1,7 +1,7 @@
 import heights from "./data/dropcap-heights.json";
 import lineRoom from "./data/dropcap-lines.json";
 import type { OwnFont } from "./types";
-import { DEFAULT_ORNAMENTS, ornamentVars, type OrnamentStyle } from "./ornaments";
+import { DEFAULT_ORNAMENTS, SCENE_FONT, SCENE_FONT_RANGE, ornamentVars, type OrnamentStyle } from "./ornaments";
 
 /**
  * How a book's pages look on the desk: typeface, spacing, paragraphs,
@@ -95,6 +95,7 @@ export function dropSpace(page: PageStyle, letter: string): number {
 export function bundledFontCss(base = "/"): string {
   return [
     fontFace(DROP_METRICS, `${base}fonts/dropcaps/${METRICS_FILE}`, "unicode-range: U+20;"),
+    fontFace(SCENE_FONT.family, `${base}fonts/symbols/${SCENE_FONT.file}`, `unicode-range: ${SCENE_FONT_RANGE};`),
     ...BUNDLED_FONTS.map((font) => scaledFaces(font, `${base}fonts/dropcaps/${font.file}`)),
   ].join("\n");
 }

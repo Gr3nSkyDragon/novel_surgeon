@@ -66,7 +66,7 @@ The *Idea Garden* in the sidebar holds the Idea board and the Mood board. Click 
 
 ## Book design
 
-*Settings > Ornaments* puts a headpiece at the top of each chapter, a tailpiece below it, and a mark at each scene break. All are scaled to fit the text column. *Settings > Drop cap* has typefaces and illustrated alphabets. Where they come from is listed in [public/ornaments](public/ornaments/README.md) and [public/fonts/dropcaps](public/fonts/dropcaps/README.md).
+*Settings > Ornaments* puts a headpiece at the top of each chapter, a tailpiece below it, and a mark at each scene break. All are scaled to fit the text column. *Settings > Drop cap* has typefaces and illustrated alphabets. Scene breaks can also be a typed mark, such as a fleuron (❦), a florette (✿) or a fleur-de-lis (⚜), set in a small font that goes into the e-book and Word file with it, so e-readers without those characters still show them. Where they all come from is listed in [public/ornaments](public/ornaments/README.md), [public/fonts/dropcaps](public/fonts/dropcaps/README.md) and [public/fonts/symbols](public/fonts/symbols/README.md).
 
 Chapter titles can be at the left, center or right, and above, on or below the headpiece. A title stays on one line unless it is wider than the page. A title on the art can have a blurred or solid patch behind it so it stays readable, or nothing, for a headpiece drawn with a space for the title. In an EPUB a title on its art becomes part of the picture, since e-readers cannot place text over one; the words are still there for the contents page and screen readers.
 
@@ -84,7 +84,7 @@ For writers who plan first, *From an outline…* on the Outline page builds the 
 
 The same button brings the manuscript in line with an outline that has changed, and *Start from this book's outline* gives the current one to edit. Chapters are matched by title, or by what the title says besides its number, so a chapter keeps its words when the outline moves or renumbers it. Nothing is written over: a chapter with words that the new outline leaves out moves to Cut Content, and the dialog lists every such chapter before anything changes. It can be undone.
 
-On the Outline, click a chapter's tag bubble to see every tag in its own color with its name on it, and pick one. *Edit tags* (also at the foot of those choices) names and colors the tags; it stays at the top of the screen while you scroll, and closes with its × or Done. The chapter list in the sidebar shows each tag as a small colored dot; turn on *Settings > Desk > Tag names in the chapter list* to show named bubbles there instead, which change the tag when clicked.
+On the Outline, click a chapter's tag bubble to see every tag in its own color with its name on it, and pick one. *Edit tags* (also at the foot of those choices) names and colors the tags; it stays at the top of the screen while you scroll, and closes with its × or Done. The chapter list in the sidebar shows each tag as a small colored dot; turn on *Settings > Desk > Tag names in the chapter list* to show named bubbles there instead, which change the tag when clicked. *Group by tags* shows the chapters under their tags instead of their acts, in the book's order; the acts are left as they are, and clicking it again brings them back.
 
 The Outline, each board and Insights keep notes of their own: open the sidebar there to see them.
 

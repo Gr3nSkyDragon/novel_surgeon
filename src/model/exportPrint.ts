@@ -2,7 +2,7 @@ import type { BookChapter } from "./book";
 import { logoInches, type BookPage } from "./frontPages";
 import { escapeHtml, inlinesToHtml } from "./markdown";
 import { HEADING_SIZE, blurredArt, titleRoom } from "./headings";
-import { DEFAULT_ORNAMENTS, artSvg, sceneText, type Art, type BookArt, type OrnamentUse } from "./ornaments";
+import { DEFAULT_ORNAMENTS, SCENE_FONT, artSvg, sceneText, type Art, type BookArt, type OrnamentUse } from "./ornaments";
 import { chapterAnchor, isPrologueTitle, type PagePlan } from "./pageNumbers";
 import { DEFAULT_PAGE, OPEN_INITIALS, OPEN_INITIAL_SHARE, fontById, initialOf, type PageStyle } from "./pageStyle";
 
@@ -251,7 +251,7 @@ ${options.pages?.romanPrologue ? `.book-print article.chapter.prologue { page: p
 .book-print .back-page.works p { font-style: italic; }
 .book-print .back-page p.book-link { text-align: center; }
 .book-print .back-page a { color: ${INK}; text-decoration: none; }
-.book-print p.scene { text-align: center; text-indent: 0; margin: 0.9em 0; }
+.book-print p.scene { text-align: center; text-indent: 0; margin: 0.9em 0; font-family: "${SCENE_FONT.family}", ${body}; }
 /* Ornaments are sized in em and never wider than the text, so none can reach into the margins or over the words. */
 .book-print img.ornament { display: block; margin: 0 auto; max-width: 100%; height: auto; }
 .book-print .headpiece { margin: 0.5in 0 0; break-after: avoid; }

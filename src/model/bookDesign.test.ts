@@ -6,7 +6,7 @@ import { bookFromProject } from "./book";
 import { buildDocx, fontName } from "./exportDocx";
 import { buildEpub } from "./exportEpub";
 import { buildPrintHtml } from "./exportPrint";
-import { ORNAMENTS, artSvg, loadBookArt, ornamentWidth, type Art } from "./ornaments";
+import { ORNAMENTS, SCENE_FONT, SCENE_FONT_RANGE, SCENE_TEXT, artSvg, loadBookArt, ornamentWidth, type Art } from "./ornaments";
 import { BUNDLED_FONTS, dropLetter, resolvePage } from "./pageStyle";
 import { parseProject } from "./project";
 import { createSample } from "./sample";
@@ -20,6 +20,28 @@ const dropFont = new Uint8Array(readFileSync("public/fonts/dropcaps/initials-got
 const PNG = Uint8Array.from(atob("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg=="), (char) => char.charCodeAt(0));
 const draw = (_: Art) => Promise.resolve(PNG);
 const art = () => loadBookArt(page, { ink: "#221c14", accent: "#c4842d" }, piece);
+
+/** The characters a font has a drawing for, from its format 4 character map. */
+function fontCharacters(data: Uint8Array): Set<number> {
+  const view = new DataView(data.buffer, data.byteOffset, data.byteLength);
+  const found = new Set<number>();
+  for (let table = 0; table < view.getUint16(4); table++) {
+    const at = 12 + table * 16;
+    if (String.fromCharCode(...data.subarray(at, at + 4)) !== "cmap") continue;
+    const cmap = view.getUint32(at + 8);
+    for (let sub = 0; sub < view.getUint16(cmap + 2); sub++) {
+      const start = cmap + view.getUint32(cmap + 4 + sub * 8 + 4);
+      if (view.getUint16(start) !== 4) continue;
+      const segments = view.getUint16(start + 6) / 2;
+      for (let seg = 0; seg < segments; seg++) {
+        const last = view.getUint16(start + 14 + seg * 2);
+        const first = view.getUint16(start + 16 + segments * 2 + seg * 2);
+        if (last !== 0xffff) for (let code = first; code <= last; code++) found.add(code);
+      }
+    }
+  }
+  return found;
+}
 
 describe("ornaments", () => {
   it("keeps every drawing within the page, at every size", () => {
@@ -86,6 +108,41 @@ describe("ornaments", () => {
     expect(plainXml).not.toContain("w:dropCap");
     expect(plainXml).not.toContain("<w:drawing>");
     expect(plainXml).toContain("* * *");
+  });
+
+  it("carries the scene marks font for a typed mark, in the e-book and in Word", async () => {
+    const sceneFont = new Uint8Array(readFileSync(`public/fonts/symbols/${SCENE_FONT.file}`));
+    expect(fontName(sceneFont)).toBe(SCENE_FONT.family);
+    const marked = resolvePage({ dropCap: "off", sceneBreak: "fleuron" });
+    const epub = await JSZip.loadAsync(await buildEpub(project.title, book, { page: marked, sceneFont, draw }));
+    expect(await epub.file("OEBPS/content.opf")!.async("string")).toContain(`href="fonts/${SCENE_FONT.file}"`);
+    expect(epub.file(`OEBPS/fonts/${SCENE_FONT.file}`)).not.toBeNull();
+    expect(await epub.file("OEBPS/style.css")!.async("string")).toContain(`p.scene { font-family: "${SCENE_FONT.family}"`);
+    const chapters = await Promise.all(epub.file(/chapter-\d+\.xhtml/).map((file) => file.async("string")));
+    expect(chapters.join()).toContain("❦");
+    const word = await JSZip.loadAsync(await buildDocx(project.title, book, { design: { page: marked, accent: "#c4842d", art: {}, sceneFont, draw } }));
+    expect(await word.file("word/document.xml")!.async("string")).toContain(`w:ascii="${SCENE_FONT.family}"`);
+    expect(await word.file("word/fontTable.xml")!.async("string")).toContain(SCENE_FONT.family);
+    // Three plain stars need no font of their own.
+    const stars = await JSZip.loadAsync(await buildEpub(project.title, book, { page: resolvePage({ sceneBreak: "stars" }), sceneFont, draw }));
+    expect(stars.file(`OEBPS/fonts/${SCENE_FONT.file}`)).toBeNull();
+  });
+
+  it("has every typed scene mark in the scene marks font, and in the range the browser loads it for", () => {
+    const font = fontCharacters(new Uint8Array(readFileSync(`public/fonts/symbols/${SCENE_FONT.file}`)));
+    const range = new Set(
+      SCENE_FONT_RANGE.split(", ").flatMap((part) => {
+        const [from, to = from] = part.slice(2).split("-").map((hex) => parseInt(hex, 16));
+        return Array.from({ length: to - from + 1 }, (_, at) => from + at);
+      }),
+    );
+    for (const [id, { text }] of Object.entries(SCENE_TEXT)) {
+      if (id === "stars") continue;
+      for (const char of text.replace(/ /g, "")) {
+        expect(font.has(char.codePointAt(0)!), `${id} ${char}`).toBe(true);
+        expect(range.has(char.codePointAt(0)!), `${id} ${char}`).toBe(true);
+      }
+    }
   });
 
   it("knows the name and measurements of every bundled font", () => {

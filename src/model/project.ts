@@ -373,33 +373,26 @@ export function renameAct(project: Project, actId: string, title: string): Proje
   };
 }
 
-export function groupByColor(project: Project): Project {
-  const order = manuscriptOrder(project);
-  const buckets = new Map<string, string[]>();
-  const untagged: string[] = [];
-  for (const id of order) {
-    const chapter = chapterById(project, id);
-    if (!chapter?.colorTagId) untagged.push(id);
-    else {
-      const list = buckets.get(chapter.colorTagId) ?? [];
-      list.push(id);
-      buckets.set(chapter.colorTagId, list);
-    }
+/** One group of chapters in the outline's tag view. */
+export type TagGroup = { id: string; title: string; chapterIds: string[]; hex?: string };
+
+/**
+ * The chapters under each tag, in the book's order, with the untagged ones
+ * last. It only reads the book: the acts are left as they are.
+ */
+export function tagGroups(project: Project): TagGroup[] {
+  const known = new Set(project.colorTags.map((tag) => tag.id));
+  const byTag = new Map<string, string[]>();
+  for (const id of manuscriptOrder(project)) {
+    const tagId = chapterById(project, id)?.colorTagId;
+    const key = tagId && known.has(tagId) ? tagId : "";
+    byTag.set(key, [...(byTag.get(key) ?? []), id]);
   }
-  const acts: Act[] = [];
-  for (const tag of project.colorTags) {
-    const ids = buckets.get(tag.id);
-    if (!ids?.length) continue;
-    acts.push({ id: createId("act"), title: tag.name, chapterIds: ids });
-    buckets.delete(tag.id);
-  }
-  for (const [tagId, ids] of buckets) {
-    const tag = project.colorTags.find((item) => item.id === tagId);
-    acts.push({ id: createId("act"), title: tag?.name ?? "Tag", chapterIds: ids });
-  }
-  if (untagged.length) acts.push({ id: createId("act"), title: "Untagged", chapterIds: untagged });
-  if (!acts.length) acts.push({ id: createId("act"), title: "Draft", chapterIds: [] });
-  return withFilenames({ ...project, acts }).project;
+  const groups: TagGroup[] = project.colorTags
+    .filter((tag) => byTag.has(tag.id))
+    .map((tag) => ({ id: `tag:${tag.id}`, title: tag.name, chapterIds: byTag.get(tag.id)!, hex: tag.hex }));
+  if (byTag.has("")) groups.push({ id: "tag:", title: "Untagged", chapterIds: byTag.get("")! });
+  return groups;
 }
 
 export function addColorTag(project: Project, name: string, hex: string): Project {

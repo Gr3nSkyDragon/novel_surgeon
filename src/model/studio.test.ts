@@ -10,7 +10,7 @@ import { buildPrintHtml } from "./exportPrint";
 import { previewSplit, splitBlocks } from "./importPlan";
 import { docToProse, joinChapterFile, parseProse, proseToDoc, serializeProse, splitChapterFile } from "./markdown";
 import { assignChapterNumbers, classifyTitle, parseEnglishNumber } from "./numbers";
-import { addAct, addChapter, createEmptyProject, filenameRenames, groupByColor, moveAct, moveChapter, placeAct, placeActAt, placeChapter, placeChapterAt, removeAct, setChapterColor } from "./project";
+import { addAct, addChapter, createEmptyProject, filenameRenames, moveAct, moveChapter, placeAct, placeActAt, placeChapter, placeChapterAt, removeAct, setChapterColor, tagGroups } from "./project";
 import { createSample } from "./sample";
 import { upsertBluepencilToml } from "./toml";
 
@@ -136,25 +136,23 @@ describe("manuscript order", () => {
     expect(renames.some((rename) => rename.to.endsWith(moved.chapters[0].filename))).toBe(true);
   });
 
-  it("groups colored chapters without changing their relative order", () => {
+  it("groups chapters by tag for the outline without touching the acts", () => {
     let { project } = createEmptyProject("Book");
     const red = project.colorTags.find((tag) => tag.name === "Red")!;
     const yellow = project.colorTags.find((tag) => tag.name === "Gold")!;
-    project = setChapterColor(project, project.chapters[0].id, red.id);
+    project = setChapterColor(project, project.chapters[0].id, yellow.id);
     const second = addChapter(project, "Two");
-    project = setChapterColor(second.project, second.id, yellow.id);
-    const third = addChapter(project, "Three");
-    project = setChapterColor(third.project, third.id, red.id);
+    project = setChapterColor(second.project, second.id, red.id);
+    project = addChapter(project, "Three").project;
     const fourth = addChapter(project, "Four");
     project = setChapterColor(fourth.project, fourth.id, yellow.id);
-    const before = project.chapters.map((chapter) => chapter.id);
-    const grouped = groupByColor(project);
-    expect(grouped.acts.map((act) => act.title)).toEqual(["Red", "Gold"]);
-    expect(grouped.acts[0].chapterIds).toEqual([before[0], before[2]]);
-    expect(grouped.acts[1].chapterIds).toEqual([before[1], before[3]]);
-    const undone = project;
-    expect(filenameRenames(grouped, undone).length).toBeGreaterThan(0);
-    expect(undone.acts).toEqual(project.acts);
+    const ids = project.chapters.map((chapter) => chapter.id);
+    const acts = project.acts;
+    const groups = tagGroups(project);
+    // Tags in their own order, the untagged chapters last, and each group in the book's order.
+    expect(groups.map((group) => group.title)).toEqual(["Red", "Gold", "Untagged"]);
+    expect(groups.map((group) => group.chapterIds)).toEqual([[ids[1]], [ids[0], ids[3]], [ids[2]]]);
+    expect(project.acts).toBe(acts);
   });
 
   it("can place a chapter in another section and move a section", () => {

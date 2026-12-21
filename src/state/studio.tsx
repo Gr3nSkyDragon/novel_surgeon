@@ -45,7 +45,7 @@ import { BOOK_FILE_EXTENSION, packBook, unpackBook, writeBook } from "../storage
 import { loadStudio, saveStudio } from "../storage/projectIO";
 import { createSaver, type SaveState, type Saver } from "../storage/saver";
 import { hashBytes, isTauri, type ProjectStore } from "../storage/store";
-import { loadBookArt } from "../model/ornaments";
+import { loadBookArt, needsSceneFont, sceneFontUrl } from "../model/ornaments";
 import { canvasBytes } from "../model/raster";
 import { holdBook, loadCollection, useOwnArt } from "./ownArt";
 import { dropFontUrl, dropLetter, pageStyleVars, resolvePage, type PageStyle } from "../model/pageStyle";
@@ -624,6 +624,14 @@ export function StudioProvider({ children }: { children: ReactNode }) {
       return new Uint8Array(await response.arrayBuffer());
     };
 
+    /** The scene marks font, when the book's scene break is a typed mark that needs it. */
+    const loadSceneFont = async (page: PageStyle): Promise<Uint8Array | undefined> => {
+      if (!needsSceneFont(page)) return undefined;
+      const response = await fetch(sceneFontUrl());
+      if (!response.ok) throw new Error("The scene break font could not be loaded.");
+      return new Uint8Array(await response.arrayBuffer());
+    };
+
     /** Puts a report together. The Insights one reads the book afresh, so it never shows figures from before the last edit. */
     const makeReport = async (kind: ReportKind): Promise<Report | null> => {
       const { project: book, texts: prose } = live.current;
@@ -662,11 +670,11 @@ export function StudioProvider({ children }: { children: ReactNode }) {
         const { page, accent, art, front, back } = await dressing(current.project, current.store);
         if (kind === "epub") {
           const { buildEpub } = await import("../model/exportEpub");
-          const bytes = await buildEpub(current.project.title, book, { front, back, author: bookAuthor(current.project), page, accent, art, dropFont: await loadDropFont(page) });
+          const bytes = await buildEpub(current.project.title, book, { front, back, author: bookAuthor(current.project), page, accent, art, dropFont: await loadDropFont(page), sceneFont: await loadSceneFont(page) });
           await saveBytes(`${slug}.epub`, bytes, "application/epub+zip");
         } else {
           const { buildDocx } = await import("../model/exportDocx");
-          const design = kind === "docx" ? { page, accent, art, dropFont: await loadDropFont(page) } : undefined;
+          const design = kind === "docx" ? { page, accent, art, dropFont: await loadDropFont(page), sceneFont: await loadSceneFont(page) } : undefined;
           const bytes = await buildDocx(current.project.title, book, { front, back, design });
           await saveBytes(kind === "docx" ? `${slug}.docx` : `${slug}-manuscript.docx`, bytes, DOCX_TYPE);
         }

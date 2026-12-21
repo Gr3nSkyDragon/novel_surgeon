@@ -51,12 +51,50 @@ export const DEFAULT_ORNAMENTS: OrnamentStyle = {
   ornHex: "#8b2e2e",
 };
 
-/** Scene breaks that are typed, not drawn. "space" is an empty line. */
+/**
+ * Scene breaks that are typed, not drawn. "space" is an empty line. All but the
+ * three stars are set in the scene marks font (SCENE_FONT), which goes into the
+ * finished book, since most e-readers have no font with these characters.
+ */
 export const SCENE_TEXT: Record<string, { name: string; text: string }> = {
   stars: { name: "Three stars", text: "* * *" },
   asterism: { name: "Asterism", text: "⁂" },
+  fleuron: { name: "Fleuron", text: "❦" },
+  "fleuron-right": { name: "Leaf, pointing right", text: "❧" },
+  "fleuron-left": { name: "Leaf, pointing left", text: "☙" },
+  "fleuron-pair": { name: "Facing leaves", text: "☙ ❧" },
+  "star-four": { name: "Four-pointed star", text: "✦" },
+  "star-open": { name: "Open star", text: "✧" },
+  "star-three": { name: "Star trio", text: "✦ ✦ ✦" },
+  pinwheel: { name: "Pinwheel star", text: "✵" },
+  propeller: { name: "Teardrop asterisk", text: "❋" },
+  "teardrop-spokes": { name: "Spoked asterisk", text: "✽" },
+  diamond: { name: "Diamond", text: "◆" },
+  "diamond-open": { name: "Open diamond", text: "◇" },
+  "diamond-three": { name: "Diamond trio", text: "◇ ◆ ◇" },
+  "diamond-cross": { name: "Four diamonds", text: "❖" },
+  florette: { name: "Florette", text: "✿" },
+  "florette-open": { name: "Open florette", text: "❀" },
+  "florette-eight": { name: "Eight-petal florette", text: "❁" },
+  fleur: { name: "Fleur-de-lis", text: "⚜" },
   space: { name: "Empty line", text: "" },
 };
+
+/** The font the typed marks are set in: made from Noto fonts by scripts/build_scene_font.py. */
+export const SCENE_FONT = { family: "Novel Surgeon Scene Marks", file: "scene-marks.ttf" };
+
+/** The characters the scene marks font has, as a CSS unicode-range. */
+export const SCENE_FONT_RANGE = "U+2042, U+25C6, U+25C7, U+2619, U+269C, U+2726, U+2727, U+2735, U+273D, U+273F-2741, U+274B, U+2756, U+2766, U+2767";
+
+/** Where the scene marks font is served from. */
+export function sceneFontUrl(): string {
+  return `${import.meta.env?.BASE_URL ?? "/"}fonts/symbols/${SCENE_FONT.file}`;
+}
+
+/** Whether the book's scene break is a typed mark that needs the scene marks font. */
+export function needsSceneFont(style: OrnamentStyle): boolean {
+  return !chosenOrnament(style, "scene") && /[^\x00-\x7f]/.test(sceneText(style));
+}
 
 export const ORNAMENTS = pieces as Ornament[];
 

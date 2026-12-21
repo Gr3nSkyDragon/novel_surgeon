@@ -3,7 +3,6 @@ import {
   addAct,
   addBeat,
   addColorTag,
-  groupByColor,
   manuscriptOrder,
   moveAct,
   moveChapter,
@@ -16,6 +15,8 @@ import {
   renameChapter,
   setChapterColor,
   setSynopsis,
+  tagGroups,
+  type TagGroup,
   showBeat,
   updateBeat,
   updateColorTag,
@@ -40,6 +41,8 @@ export function OutlineView() {
   const [tagsOpen, setTagsOpen] = useState(false);
   const [fromOutline, setFromOutline] = useState(false);
   const [cards, setCards] = useState(() => localStorage.getItem("novel-surgeon.outlineCards") === "on");
+  /** Chapters shown under their tags instead of their acts. Only the view changes: the acts stay as they are. */
+  const [byTags, setByTags] = useState(() => localStorage.getItem("novel-surgeon.outlineByTags") === "on");
   const [cardFlow, setCardFlow] = useState<"across" | "down">(() => (localStorage.getItem("novel-surgeon.outlineCardFlow") === "down" ? "down" : "across"));
   const drag = useRef<DragItem | null>(null);
   const dropRef = useRef<DropSpot | null>(null);
@@ -92,6 +95,7 @@ export function OutlineView() {
     project.acts.find((act) => act.id === chosenAct) ??
     project.acts.find((act) => studio.activeChapterId && act.chapterIds.includes(studio.activeChapterId)) ??
     project.acts[project.acts.length - 1];
+  const groups: TagGroup[] = byTags ? tagGroups(project) : project.acts;
   const addChapter = () => {
     const id = studio.createChapter(undefined, activeAct?.id);
     if (activeAct) setChosenAct(activeAct.id);
@@ -102,7 +106,7 @@ export function OutlineView() {
       {/* The toolbar and the tag editor stay at the top of the screen while the outline scrolls. */}
       <div className="outline-top" ref={toolbar}>
       <div className="outline-tools">
-        <button type="button" onClick={() => studio.changeProject((current) => addAct(current, "New act"))}>
+        <button type="button" disabled={byTags} title={byTags ? "Acts show again once Group by tags is off" : undefined} onClick={() => studio.changeProject((current) => addAct(current, "New act"))}>
           Add act
         </button>
         <button type="button" onClick={addChapter} title={activeAct ? `Add chapter at the end of “${activeAct.title}”` : undefined}>
@@ -114,7 +118,18 @@ export function OutlineView() {
         <button type="button" onClick={() => setTagsOpen((open) => !open)}>
           Edit tags
         </button>
-        <button type="button" onClick={() => studio.changeProject(groupByColor)}>
+        <button
+          type="button"
+          className={byTags ? "on" : ""}
+          aria-pressed={byTags}
+          title={byTags ? "Back to the acts" : "Show the chapters under their tags. Your acts are left as they are."}
+          onClick={() => {
+            const next = !byTags;
+            setByTags(next);
+            localStorage.setItem("novel-surgeon.outlineByTags", next ? "on" : "off");
+            keepSettings();
+          }}
+        >
           Group by tags
         </button>
         <button
@@ -206,15 +221,16 @@ export function OutlineView() {
       </div>
       {fromOutline && <OutlineDialog onClose={() => setFromOutline(false)} />}
       <div ref={actRow} className={columns ? "outline-acts columns" : "outline-acts"}>
-      {project.acts.map((act, actIndex) => (
+      {groups.map((act, actIndex) => (
         <div key={act.id} className="outline-act-slot">
           {drop?.kind === "act" && drop.index === actIndex && <div className="drop-line" aria-hidden="true" />}
         <section
-          className={["act", act.id === activeAct?.id ? "active-act" : "", dragging?.kind === "section" && dragging.id === act.id ? "dragging" : ""].filter(Boolean).join(" ")}
+          className={["act", !byTags && act.id === activeAct?.id ? "active-act" : "", dragging?.kind === "section" && dragging.id === act.id ? "dragging" : ""].filter(Boolean).join(" ")}
           aria-label={act.title}
-          onPointerDown={() => setChosenAct(act.id)}
-          onFocus={() => setChosenAct(act.id)}
+          onPointerDown={byTags ? undefined : () => setChosenAct(act.id)}
+          onFocus={byTags ? undefined : () => setChosenAct(act.id)}
           onDragOver={(event) => {
+            if (byTags) return;
             event.preventDefault();
             const item = drag.current;
             if (!item) return;
@@ -239,40 +255,50 @@ export function OutlineView() {
             finishDrag();
           }}
         >
+          {byTags ? (
+            <div className="section-head tag-group-head">
+              <span className="tag-splash" style={{ background: act.hex ?? "transparent" }} aria-hidden="true" />
+              <h3>{act.title}</h3>
+              <span className="muted small">
+                {act.chapterIds.length} {act.chapterIds.length === 1 ? "chapter" : "chapters"}
+              </span>
+            </div>
+          ) : (
           <div className="section-head">
-            <ReorderButtons
-              label={act.title}
-              onUp={() => studio.changeProject((current) => moveAct(current, act.id, -1))}
-              onDown={() => studio.changeProject((current) => moveAct(current, act.id, 1))}
-              onDragStart={() => {
-                const item = { kind: "section" as const, id: act.id };
-                drag.current = item;
-                setDragging(item);
-              }}
-              onDragEnd={finishDrag}
-            />
-            <TitleInput
-              className="act-title"
-              aria-label="Act name"
-              value={act.title}
-              placeholder="Act name"
-              onCommit={(title) => studio.changeProject((current) => renameAct(current, act.id, title), { label: "act rename", coalesce: `act:${act.id}` })}
-            />
-            {act.id === activeAct?.id ? (
-              <span className="act-active-badge">New chapters go here</span>
-            ) : (
-              <button type="button" className="ghost small" onClick={() => setChosenAct(act.id)}>
-                Add new chapters here
+              <ReorderButtons
+                label={act.title}
+                onUp={() => studio.changeProject((current) => moveAct(current, act.id, -1))}
+                onDown={() => studio.changeProject((current) => moveAct(current, act.id, 1))}
+                onDragStart={() => {
+                  const item = { kind: "section" as const, id: act.id };
+                  drag.current = item;
+                  setDragging(item);
+                }}
+                onDragEnd={finishDrag}
+              />
+              <TitleInput
+                className="act-title"
+                aria-label="Act name"
+                value={act.title}
+                placeholder="Act name"
+                onCommit={(title) => studio.changeProject((current) => renameAct(current, act.id, title), { label: "act rename", coalesce: `act:${act.id}` })}
+              />
+              {act.id === activeAct?.id ? (
+                <span className="act-active-badge">New chapters go here</span>
+              ) : (
+                <button type="button" className="ghost small" onClick={() => setChosenAct(act.id)}>
+                  Add new chapters here
+                </button>
+              )}
+              <button
+                type="button"
+                disabled={project.acts.length <= 1}
+                onClick={() => studio.changeProject((current) => removeAct(current, act.id))}
+              >
+                Remove
               </button>
-            )}
-            <button
-              type="button"
-              disabled={project.acts.length <= 1}
-              onClick={() => studio.changeProject((current) => removeAct(current, act.id))}
-            >
-              Remove
-            </button>
-          </div>
+            </div>
+          )}
           <div className={cards ? `outline-cards ${cardFlow}` : undefined}>
           {act.chapterIds.map((id, chapterIndex) => {
             const chapter = project.chapters.find((item) => item.id === id);
@@ -288,7 +314,7 @@ export function OutlineView() {
                     data-outline-chapter={id}
                     className={dragging?.kind === "chapter" && dragging.id === id ? "index-card dragging" : "index-card"}
                     style={{ borderTopColor: tag?.hex ?? "var(--line)" }}
-                    draggable
+                    draggable={!byTags}
                     onDragStart={() => {
                       const item = { kind: "chapter" as const, id };
                       drag.current = item;
@@ -377,7 +403,8 @@ export function OutlineView() {
                   finishDrag();
                 }}
               >
-                <div className="chapter-arrows">
+                {/* Grouped by tags, the order is the book's own, so there is nothing to move here. */}
+                <div className="chapter-arrows" style={byTags ? { visibility: "hidden" } : undefined}>
                   <button
                     type="button"
                     aria-label={`Move ${chapter.title} up`}
@@ -491,7 +518,7 @@ export function OutlineView() {
         </section>
         </div>
       ))}
-      {drop?.kind === "act" && drop.index === project.acts.length && <div className="drop-line" aria-hidden="true" />}
+      {drop?.kind === "act" && drop.index === groups.length && <div className="drop-line" aria-hidden="true" />}
       </div>
     </div>
   );

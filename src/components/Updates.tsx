@@ -40,13 +40,13 @@ export function Updates() {
   useEffect(() => {
     if (update?.outcome) {
       const { ok, version } = update.outcome;
-      if (ok) notify(`Novel Surgeon was updated to ${version}.`);
-      else notify(`The update to ${version} could not be installed. Nothing was lost.`, { action: { label: "Get it by hand", run: openDialog } });
+      if (ok) notify(`Updated to ${version}.`);
+      else notify(`Couldn’t install ${version}. Nothing was lost.`, { action: { label: "Download", run: openDialog } });
       void outcomeSeen();
     }
     if (update?.state === "ready" && update.latest !== told.current) {
       told.current = update.latest;
-      notify(`Novel Surgeon ${update.latest} is ready. Restart to update.`, { action: { label: "Restart…", run: openDialog } });
+      notify(`Version ${update.latest} is ready.`, { action: { label: "Update", run: openDialog } });
     }
   }, [update, notify]);
 
@@ -61,7 +61,6 @@ export function Updates() {
 
   if (!open || !update?.latest) return null;
   const ready = update.state === "ready";
-  const windows = navigator.userAgent.includes("Windows");
   const recording = audiobook.phase === "working";
   const unsaved = studio.inMemory && !!studio.project;
   const restart = async () => {
@@ -78,18 +77,18 @@ export function Updates() {
     <div className="modal-back" role="dialog" aria-modal="true" aria-labelledby="update-title" onClick={() => setOpen(false)}>
       <div className="modal update-modal" onClick={(event) => event.stopPropagation()}>
         <div className="modal-head">
-          <h2 id="update-title">{ready ? `Restart to update to ${update.latest}?` : `Novel Surgeon ${update.latest} is out`}</h2>
+          <h2 id="update-title">{ready ? `Update to ${update.latest}` : `Version ${update.latest} is available`}</h2>
           <button type="button" className="icon-button" aria-label="Close" onClick={() => setOpen(false)}>
             <CloseIcon />
           </button>
         </div>
         {ready ? (
-          <p>Your work is saved, then the app closes while the update installs and opens again by itself.{windows && " A small window shows the install’s progress; it takes about 10 to 15 seconds."}</p>
+          <p>Your work is saved, and the app restarts.</p>
         ) : (
-          <p>{update.message ?? "This one could not be installed automatically."} Download it and install it over this one.</p>
+          <p>{update.message ?? "It can’t install by itself."} Download it and run the installer.</p>
         )}
-        {ready && recording && <p>The MP3 will stop. Finished chapters are kept.</p>}
-        {ready && unsaved && <p className="danger-text">The book you have open is only in memory, so a restart would lose it. Use “Save to my library” first if you want to keep it.</p>}
+        {ready && recording && <p>The MP3 in progress stops. Finished chapters are kept.</p>}
+        {ready && unsaved && <p className="danger-text">This book is only in memory and will be lost. Save it to your library first.</p>}
         <div className="row">
           <button type="button" className="ghost" onClick={() => setOpen(false)}>
             Later
@@ -107,7 +106,7 @@ export function Updates() {
                 setOpen(false);
               }}
             >
-              Open the download page
+              Download
             </button>
           )}
         </div>

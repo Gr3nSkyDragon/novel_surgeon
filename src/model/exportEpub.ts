@@ -4,7 +4,7 @@ import { INK } from "./exportPrint";
 import { logoInches, type BookPage } from "./frontPages";
 import { escapeHtml, inlinesToHtml } from "./markdown";
 import { titledArt } from "./headings";
-import { artPng, sceneText, type Art, type BookArt, type OrnamentUse } from "./ornaments";
+import { SCENE_FONT, artPng, needsSceneFont, sceneText, type Art, type BookArt, type OrnamentUse } from "./ornaments";
 import { DEFAULT_PAGE, dropLetter, dropSpace, fontById, initialOf, type PageStyle } from "./pageStyle";
 
 /** Line height of the body text, in em. The drop cap is measured against it. */
@@ -52,15 +52,21 @@ export type EpubOptions = {
   art?: BookArt;
   /** The drop cap's font file, if its face is one of ours. */
   dropFont?: Uint8Array;
+  /** The scene marks font, for a book whose scene break is one of the typed marks. */
+  sceneFont?: Uint8Array;
   /** Draws an ornament as a PNG. Tests run without a browser and pass their own. */
   draw?: (art: Art) => Promise<Uint8Array>;
 };
+
+const SCENE_CSS = `@font-face { font-family: "${SCENE_FONT.family}"; src: url("fonts/${SCENE_FONT.file}"); }
+p.scene { font-family: "${SCENE_FONT.family}", serif; }
+`;
 
 type Picture = { file: string; html: string };
 type Parts = { pictures: Partial<Record<OrnamentUse, Picture>>; scene: string; dropCap: boolean; /** Titles drawn onto their headpieces, by chapter. */ titles: Map<string, string>; above: boolean };
 
 export async function buildEpub(title: string, chapters: BookChapter[], options: EpubOptions = {}): Promise<Uint8Array> {
-  const { front = [], back = [], author = "", art = {}, dropFont, draw = artPng } = options;
+  const { front = [], back = [], author = "", art = {}, dropFont, sceneFont, draw = artPng } = options;
   const page = options.page ?? { ...DEFAULT_PAGE, dropCap: "drop" as const };
   const zip = new JSZip();
   zip.file("mimetype", "application/epub+zip", { compression: "STORE" });
@@ -92,8 +98,11 @@ export async function buildEpub(title: string, chapters: BookChapter[], options:
   const letters = parts.dropCap ? [...new Set(chapters.map(openingLetter).filter(Boolean))] : [];
   const embedded = dropFont && letters.length > 0 ? dropFont : undefined;
   if (embedded) oebps.file("fonts/dropcap.ttf", embedded);
+  // Most e-readers have no font with fleurons or florettes, so the mark brings its own.
+  const marks = sceneFont && needsSceneFont(page) && chapters.some((chapter) => chapter.blocks.some((block) => block.type === "scene")) ? sceneFont : undefined;
+  if (marks) oebps.file(`fonts/${SCENE_FONT.file}`, marks);
 
-  oebps.file("style.css", STYLE + (page.headAlign === "center" ? "" : `h1.chapter-title { text-align: ${page.headAlign}; }\n`) + dropCapCss(page, letters, !!embedded, options.accent));
+  oebps.file("style.css", STYLE + (page.headAlign === "center" ? "" : `h1.chapter-title { text-align: ${page.headAlign}; }\n`) + dropCapCss(page, letters, !!embedded, options.accent) + (marks ? SCENE_CSS : ""));
   oebps.file("title.xhtml", xhtml("title", `<h1>${escapeHtml(title)}</h1>`));
   oebps.file("nav.xhtml", navDocument(title, chapters, front, back));
   for (const item of front) {
@@ -133,7 +142,7 @@ export async function buildEpub(title: string, chapters: BookChapter[], options:
     ].filter(Boolean);
     oebps.file(`${item.id}.xhtml`, xhtml(item.title, `<div class="back-page ${item.id}">\n${body.join("\n")}\n</div>`));
   }
-  oebps.file("content.opf", opf(title, chapters, front, back, author, images, !!embedded));
+  oebps.file("content.opf", opf(title, chapters, front, back, author, images, { drop: !!embedded, scene: !!marks }));
   return zip.generateAsync({
     type: "uint8array",
     compression: "DEFLATE",
@@ -235,7 +244,7 @@ function navDocument(title: string, chapters: BookChapter[], front: BookPage[], 
   return xhtml("Contents", `<nav epub:type="toc" id="toc"><h1>Contents</h1><ol>\n${items.join("\n")}\n</ol></nav>`);
 }
 
-function opf(title: string, chapters: BookChapter[], front: BookPage[], back: BookPage[], author: string, images: string[], font: boolean): string {
+function opf(title: string, chapters: BookChapter[], front: BookPage[], back: BookPage[], author: string, images: string[], fonts: { drop: boolean; scene: boolean }): string {
   const text = (id: string, file: string) => `<item id="${id}" href="${file}.xhtml" media-type="application/xhtml+xml"/>`;
   const manifest = [
     `<item id="style" href="style.css" media-type="text/css"/>`,
@@ -245,7 +254,8 @@ function opf(title: string, chapters: BookChapter[], front: BookPage[], back: Bo
     ...chapters.map((_, index) => text(`ch${index + 1}`, chapterFile(index))),
     ...back.map((item) => text(item.id, item.id)),
     ...images.map((file, index) => `<item id="art${index + 1}" href="${file}" media-type="image/png"/>`),
-    ...(font ? [`<item id="dropcap-font" href="fonts/dropcap.ttf" media-type="font/ttf"/>`] : []),
+    ...(fonts.drop ? [`<item id="dropcap-font" href="fonts/dropcap.ttf" media-type="font/ttf"/>`] : []),
+    ...(fonts.scene ? [`<item id="scene-font" href="fonts/${SCENE_FONT.file}" media-type="font/ttf"/>`] : []),
   ].join("\n    ");
   const spine = ["title", ...front.map((item) => item.id), ...chapters.map((_, index) => `ch${index + 1}`), ...back.map((item) => item.id)]
     .map((id) => `<itemref idref="${id}"/>`)
