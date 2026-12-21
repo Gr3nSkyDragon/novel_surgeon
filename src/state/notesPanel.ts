@@ -3,8 +3,8 @@ import { useSyncExternalStore } from "react";
 /** The notes sidebar: whether it is open, and which note the writer is on. */
 export type NotesPanel = {
   open: boolean;
-  /** The panel holds the notes, the scratchpad, or the goals dashboard. */
-  tab: "notes" | "pad" | "goals";
+  /** The panel holds the notes, or the scratchpad when it is kept in the panel. */
+  tab: "notes" | "pad";
   /** follow: only notes for the text on screen, beside it. all: every note, in piles by chapter. */
   mode: "follow" | "all";
   chosen: string | null;
@@ -15,11 +15,13 @@ export type NotesPanel = {
   /** Goes up for each Ctrl+Shift+D and Ctrl+Shift+L, which the sidebar carries out. */
   dictate: number;
   add: number;
+  /** Goes up for each Ctrl+Shift+D on the scratchpad's own page, which the page carries out. */
+  padDictate: number;
 };
 
-let panel: NotesPanel = { open: false, tab: "notes", mode: "follow", chosen: null, hovered: null, focusId: null, dictate: 0, add: 0 };
+let panel: NotesPanel = { open: false, tab: "notes", mode: "follow", chosen: null, hovered: null, focusId: null, dictate: 0, add: 0, padDictate: 0 };
 /** Shortcuts already acted on, so reopening the panel does not repeat them. */
-export const carriedOut = { dictate: 0, add: 0 };
+export const carriedOut = { dictate: 0, add: 0, padDictate: 0 };
 const listeners = new Set<() => void>();
 
 export function setNotesPanel(patch: Partial<NotesPanel>): void {

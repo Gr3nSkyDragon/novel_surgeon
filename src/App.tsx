@@ -34,9 +34,8 @@ import { UpdateButton, Updates } from "./components/Updates";
 import { ManuscriptView } from "./components/ManuscriptView";
 import { MoodLogDialog, MoodPrompt } from "./components/MoodLog";
 import { NotesSidebar } from "./components/NotesSidebar";
-import { Scratchpad } from "./components/Scratchpad";
+import { Scratchpad, ScratchpadPage, openScratchpad, toggleScratchpad } from "./components/Scratchpad";
 import { SettingsDialog } from "./components/SettingsDialog";
-import { GoalsDash } from "./components/GoalsDash";
 import { GoalsDialog } from "./components/GoalsDialog";
 import { stopDictation } from "./dictation/dictation";
 import { TRIM_SIZES, type PrintLayout, type TrimSize } from "./model/exportPrint";
@@ -73,6 +72,7 @@ const VIEW_ICONS: Record<View, typeof PenIcon> = {
   brainstorm: BulbIcon,
   mood: ImageIcon,
   analysis: ChartIcon,
+  scratchpad: StickyNoteIcon,
 };
 
 export function App() {
@@ -162,9 +162,10 @@ function Shell() {
           {studio.view === "brainstorm" && <BoardView key="brainstorm" kind="brainstorm" />}
           {studio.view === "mood" && <BoardView key="mood" kind="mood" />}
           {studio.view === "analysis" && <InsightsView />}
+          {studio.view === "scratchpad" && <ScratchpadPage />}
         </Suspense>
       </div>
-      {notesOpen && (tab === "pad" ? <Scratchpad /> : tab === "goals" ? <GoalsDash /> : <NotesSidebar />)}
+      {notesOpen && (tab === "pad" && appearance.padInSidebar ? <Scratchpad /> : <NotesSidebar />)}
       <ChapterTools />
       <MoodPrompt />
       {studio.importPrompt && <ImportDialog />}
@@ -899,6 +900,9 @@ function exportsFor(view: View, actions: StudioActions, onAudio: () => void): { 
         { name: "PNG Image", hint: "Whole board", run: () => actions.exportBoard("png") },
         { name: "PDF", hint: "Whole board", run: () => actions.exportBoard("pdf") },
       ];
+    case "scratchpad":
+      // Loose writing goes into the book, and out with it, only once it is a chapter.
+      return [{ name: "Novel Surgeon Project", hint: "Everything, scratchpad included", run: () => actions.exportProject() }];
   }
 }
 
@@ -920,7 +924,7 @@ function TopBar({ onAudio }: { onAudio: () => void }) {
   return (
     <header className="topbar">
       <div className="view-title">
-        <h1>{current?.label}</h1>
+        <h1>{current?.label ?? (studio.view === "scratchpad" ? "Scratchpad" : "")}</h1>
       </div>
       <div className="top-actions">
         <SaveIndicator />
@@ -998,7 +1002,7 @@ function TopBar({ onAudio }: { onAudio: () => void }) {
                   onMouseEnter={() => setExportOpen(false)}
                   onClick={() => {
                     closeTools();
-                    setNotesPanel({ open: true, tab: "pad" });
+                    openScratchpad(studio);
                   }}
                 >
                   Scratchpad
@@ -1024,10 +1028,7 @@ function TopBar({ onAudio }: { onAudio: () => void }) {
                   onMouseEnter={() => setExportOpen(false)}
                   onClick={() => {
                     closeTools();
-                    if (studio.view === "manuscript") {
-                      const panel = notesPanel();
-                      setNotesPanel({ open: !(panel.open && panel.tab === "goals"), tab: "goals" });
-                    } else setGoalsOpen(true);
+                    setGoalsOpen(true);
                   }}
                 >
                   Goals
@@ -1208,20 +1209,20 @@ function useShortcuts(openHelp: () => void) {
       if (mod && event.shiftKey && !event.altKey && ["d", "l"].includes(event.key.toLowerCase())) {
         event.preventDefault();
         if (event.repeat || !document.querySelector(".app")) return;
-        const { dictate, add } = notesPanel();
-        // Dictation goes to whichever of the two is open.
-        setNotesPanel(
-          event.key.toLowerCase() === "d"
-            ? { open: true, dictate: dictate + 1, tab: notesPanel().tab === "goals" ? "notes" : notesPanel().tab }
-            : { open: true, tab: "notes", add: add + 1 },
-        );
+        const { dictate, add, padDictate } = notesPanel();
+        // On the scratchpad's own page, dictation goes there.
+        if (event.key.toLowerCase() === "d" && document.querySelector(".scratchpad-page")) {
+          setNotesPanel({ padDictate: padDictate + 1 });
+          return;
+        }
+        // Otherwise to whichever of the two the panel shows.
+        setNotesPanel(event.key.toLowerCase() === "d" ? { open: true, dictate: dictate + 1 } : { open: true, tab: "notes", add: add + 1 });
         return;
       }
       if (mod && event.shiftKey && !event.altKey && event.key.toLowerCase() === "k") {
         event.preventDefault();
         if (event.repeat || !document.querySelector(".app")) return;
-        const { open, tab } = notesPanel();
-        setNotesPanel({ open: !(open && tab === "pad"), tab: "pad" });
+        toggleScratchpad(actions, document.querySelector(".scratchpad-page") ? "scratchpad" : "");
         return;
       }
       if (event.key === "Escape" && document.querySelector(".app.minimal") && !document.querySelector(".modal-back, .find-bar, .popover-menu, .note-card")) {

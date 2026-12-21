@@ -1642,6 +1642,26 @@ input.invalid { border-color: var(--danger); }
 .scratchpad-foot { display: flex; align-items: center; flex-wrap: wrap; gap: 0.4rem; padding-bottom: 0.8rem; }
 .scratchpad-foot > span { flex: 1; }
 .notes-sidebar .segmented button { font-size: 0.82rem; padding: 0.25rem 0.55rem; white-space: nowrap; }
+/* Dashboard mode: goals above the notes, never in their way. */
+.goals-box { flex: none; display: grid; gap: 0.45rem; padding: 0.6rem 0.7rem; border: 1px solid var(--line); border-radius: 10px; background: var(--raised); }
+.goals-box-head { display: flex; align-items: baseline; justify-content: space-between; gap: 0.5rem; }
+.goals-box-head h3 { margin: 0; font-size: 0.92rem; }
+.goals-box .stats-nums .big { font-size: 1.05rem; }
+.goals-box .goals-dash-chart { height: 2.4rem; }
+.goals-box > button { justify-self: end; }
+/* The scratchpad's own page: a sheet of paper like the manuscript's. */
+.scratchpad-page { display: flex; flex-direction: column; gap: 0.8rem; }
+.scratchpad-page-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 1rem; }
+.scratchpad-page-head h2 { margin: 0 0 0.2rem; font-family: var(--page-font, var(--serif)); font-size: 1.55rem; font-weight: 600; color: var(--ink); }
+.scratchpad-page-head p { margin: 0; color: var(--paper-muted); }
+.scratchpad-page .notes-status { color: var(--paper-muted); }
+.scratchpad-page-text { flex: 1; width: 100%; min-height: 60vh; resize: none; border: 0; padding: 0; background: transparent; box-shadow: none; white-space: pre-wrap; field-sizing: content; }
+.scratchpad-page-text::placeholder { color: var(--paper-muted); }
+/* Buttons keep the desk's colors on the paper, as the manuscript's menus do. */
+.scratchpad-page button { color: var(--text); }
+.scratchpad-page-text, .scratchpad-page-text:focus, .scratchpad-page-text:focus-visible { border-color: transparent; border-radius: 0; box-shadow: none; outline: none; }
+.scratchpad-page .scratchpad-foot { padding: 0.6rem 0 0; border-top: 1px solid var(--line); }
+.scratchpad-page .scratchpad-foot > span { color: var(--paper-muted); }
 .goals-dash { display: grid; gap: 0.7rem; overflow: auto; padding-bottom: 0.9rem; }
 .goals-dash-speed { text-align: center; padding: 0.4rem 0 0.2rem; }
 .goals-dash-speed .big { font-size: 2rem; font-weight: 650; letter-spacing: -0.03em; }

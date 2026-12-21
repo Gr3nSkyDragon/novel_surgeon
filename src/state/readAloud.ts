@@ -4,6 +4,7 @@ import type { Respelling } from "../voice/pronounce";
 import { VOICE_RATE } from "../voice/sound";
 import { cancelVoice, say, voiceReady } from "../voice/voice";
 import { FIRST_VOICE, voiceById } from "../voice/voices";
+import { keepSettings } from "./keptSettings";
 
 /**
  * Reads the manuscript aloud, a line at a time, from wherever the writer is.
@@ -68,6 +69,7 @@ export function setReadingTaste(patch: Partial<ReadingTaste>): void {
   } catch {
     // Only means it is not remembered.
   }
+  keepSettings();
   changed();
   const { phase, chapterId, line } = reading;
   if (chapterId && line && (phase === "playing" || phase === "waiting")) void readFrom({ chapterId, block: line.block, at: line.at });

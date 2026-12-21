@@ -23,6 +23,7 @@ import { cachedWordCount } from "../model/wordcache";
 import { inkForPaper } from "../model/types";
 import { useStudio } from "../state/studio";
 import { ColorField } from "./fields";
+import { keepSettings } from "../state/keptSettings";
 
 type DragItem = { kind: "chapter" | "section"; id: string };
 type DropSpot = { kind: "chapter"; actId: string; index: number } | { kind: "act"; index: number };
@@ -81,6 +82,7 @@ export function OutlineView() {
             const next = !cards;
             setCards(next);
             localStorage.setItem("novel-surgeon.outlineCards", next ? "on" : "off");
+            keepSettings();
           }}
         >
           Index cards
@@ -93,6 +95,7 @@ export function OutlineView() {
               onClick={() => {
                 setCardFlow("across");
                 localStorage.setItem("novel-surgeon.outlineCardFlow", "across");
+            keepSettings();
               }}
             >
               Horizontal rows
@@ -103,6 +106,7 @@ export function OutlineView() {
               onClick={() => {
                 setCardFlow("down");
                 localStorage.setItem("novel-surgeon.outlineCardFlow", "down");
+            keepSettings();
               }}
             >
               Vertical rows

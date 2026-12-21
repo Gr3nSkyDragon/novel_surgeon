@@ -1,5 +1,6 @@
 import { useSyncExternalStore } from "react";
 import { settleTyping } from "./caret";
+import { keepSettings } from "./keptSettings";
 
 /**
  * How the desk itself looks (theme, accent, sidebar). This is an app-wide
@@ -100,12 +101,16 @@ export type Appearance = {
   tempUnit: "F" | "C";
   /** Show word count, chapters and last edited on the projects page. */
   bookInfo: boolean;
+  /** The scratchpad opens as a tab of the notes panel instead of its own page. */
+  padInSidebar: boolean;
+  /** Dashboard mode: a goals box at the top of the notes panel, above the notes. */
+  goalsDash: boolean;
 };
 
 const KEY = "novel-surgeon.appearance";
 /** Where choices were kept before the app was renamed. */
 const OLD_KEY = "bookplate.appearance";
-const DEFAULTS: Appearance = { desk: "ember", accent: "#c4842d", sidebar: "open", frontOpen: false, backOpen: false, cutOpen: false, sidebarFold: true, minimal: false, minimalKeep: [], minimalFullscreen: true, migrated: false, enterFlow: false, smartPunctuation: false, markdownMode: true, spellcheck: true, showMarkdown: false, typewriter: false, moodLog: false, tempUnit: "F", bookInfo: true };
+const DEFAULTS: Appearance = { desk: "ember", accent: "#c4842d", sidebar: "open", frontOpen: false, backOpen: false, cutOpen: false, sidebarFold: true, minimal: false, minimalKeep: [], minimalFullscreen: true, migrated: false, enterFlow: false, smartPunctuation: false, markdownMode: true, spellcheck: true, showMarkdown: false, typewriter: false, moodLog: false, tempUnit: "F", bookInfo: true, padInSidebar: false, goalsDash: false };
 
 function load(): Appearance {
   try {
@@ -133,6 +138,8 @@ function load(): Appearance {
       moodLog: parsed.moodLog === true,
       tempUnit: parsed.tempUnit === "C" ? "C" : "F",
       bookInfo: parsed.bookInfo !== false,
+      padInSidebar: parsed.padInSidebar === true,
+      goalsDash: parsed.goalsDash === true,
     };
   } catch {
     return DEFAULTS;
@@ -150,6 +157,7 @@ export function setAppearance(patch: Partial<Appearance>): void {
   } catch {
     // Private windows can refuse storage; the choice still applies until reload.
   }
+  keepSettings();
   applyAppearance(current);
   for (const listener of listeners) listener();
 }

@@ -198,6 +198,20 @@ function DeskSection() {
           hint="The page shows the symbols themselves instead of bold, italics and scene breaks."
         />
       </Group>
+      <Group title="Notes panel">
+        <Toggle
+          checked={appearance.padInSidebar}
+          onChange={(padInSidebar) => setAppearance({ padInSidebar })}
+          label="Scratchpad in the notes panel"
+          hint="Off, the scratchpad opens as a page of its own, like the manuscript. On, it is a tab beside the notes."
+        />
+        <Toggle
+          checked={appearance.goalsDash}
+          onChange={(goalsDash) => setAppearance({ goalsDash })}
+          label="Goals dashboard mode"
+          hint="A goals box at the top of the notes panel, with your notes below it. Tools > Goals always opens the full window."
+        />
+      </Group>
       <Group title="Daily mood log">
         <Toggle
           checked={appearance.moodLog}

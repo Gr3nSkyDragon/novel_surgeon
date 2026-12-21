@@ -54,7 +54,8 @@ import { HistoryRecorder } from "./historyRecorder";
 import { verifyLog, type WritingHistory } from "../model/history";
 import { reportHtml, usualPaper, type Paper, type Report } from "../model/report";
 
-export type View = "manuscript" | "outline" | "brainstorm" | "mood" | "analysis";
+/** The scratchpad has a page of its own, but no place in the list of views. */
+export type View = "manuscript" | "outline" | "brainstorm" | "mood" | "analysis" | "scratchpad";
 
 export const VIEWS: { id: View; label: string }[] = [
   { id: "manuscript", label: "Write" },

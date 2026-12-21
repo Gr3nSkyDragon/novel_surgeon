@@ -1,5 +1,6 @@
 import { useSyncExternalStore } from "react";
 import { DEFAULT_DESK_GOALS, parseDeskGoals, type DeskGoals } from "../model/goals";
+import { keepSettings } from "./keptSettings";
 
 const KEY = "novel-surgeon.goals";
 
@@ -26,6 +27,7 @@ export function setDeskGoals(patch: Partial<DeskGoals>): void {
   } catch {
     // Private windows can refuse storage; the choice still applies until reload.
   }
+  keepSettings();
   for (const listener of listeners) listener();
 }
 

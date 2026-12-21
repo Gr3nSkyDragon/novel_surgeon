@@ -2,6 +2,7 @@ import { useMemo, useState } from "react";
 import { dayWords, hourLabel, lastWritingDays, writingDay } from "../model/goals";
 import { manuscriptOrder } from "../model/project";
 import { cachedWordCount } from "../model/wordcache";
+import { setAppearance, useAppearance } from "../state/appearance";
 import { setDeskGoals, useDeskGoals } from "../state/deskGoals";
 import { useStudio } from "../state/studio";
 import { CloseIcon } from "./Icons";
@@ -11,6 +12,7 @@ const END_HOURS = [0, 1, 2, 3, 4, 5, 6];
 export function GoalsDialog({ onClose }: { onClose: () => void }) {
   const studio = useStudio();
   const desk = useDeskGoals();
+  const { goalsDash } = useAppearance();
   const project = studio.project;
   const bookWords = useMemo(
     () => (project ? manuscriptOrder(project).reduce((sum, id) => sum + cachedWordCount(studio.texts[id] ?? ""), 0) : 0),
@@ -98,6 +100,11 @@ export function GoalsDialog({ onClose }: { onClose: () => void }) {
           </select>
         </label>
         <p className="muted small">Words after midnight count toward yesterday until this hour.</p>
+        <label className="toggle-line small-toggle">
+          <input type="checkbox" checked={goalsDash} onChange={(event) => setAppearance({ goalsDash: event.target.checked })} />
+          <span className="switch" aria-hidden="true" />
+          Dashboard mode: a goals box at the top of the notes panel
+        </label>
       </div>
     </div>
   );

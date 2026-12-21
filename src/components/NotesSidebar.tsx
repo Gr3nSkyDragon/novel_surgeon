@@ -8,6 +8,8 @@ import { requestCaret } from "../state/caret";
 import { currentPlace, pageScroller, pinRange, rangeTop, usePageMoves } from "../state/notePlaces";
 import { carriedOut, notesPanel, setNotesPanel, useNotesPanel } from "../state/notesPanel";
 import { useStudio, useStudioActions } from "../state/studio";
+import { useAppearance } from "../state/appearance";
+import { GoalsBox } from "./GoalsDash";
 import { PlusIcon } from "./Icons";
 import { DictateButton, DictationStatus, PanelHead } from "./NotesPanelParts";
 import { NoteCard, type CardActions } from "./NoteCard";
@@ -32,11 +34,13 @@ export function NotesSidebar() {
   const actions = useStudioActions();
   const panel = useNotesPanel();
   const dictation = useDictation();
+  const { goalsDash } = useAppearance();
   const project = studio.project;
   const onPage = studio.view === "manuscript" && !studio.bookPage;
   const follow = onPage && panel.mode === "follow";
   /** Each part of the desk keeps its own notes. The manuscript's are the ones that name no page. */
-  const page = studio.view === "manuscript" ? undefined : studio.view;
+  // The scratchpad's page has no notes of its own: the manuscript's are shown there.
+  const page = studio.view === "manuscript" || studio.view === "scratchpad" ? undefined : studio.view;
   const notes = useMemo(() => notesFor(project?.scratch ?? NONE, page ?? "manuscript"), [project?.scratch, page]);
   const texts = useRef(studio.texts);
   texts.current = studio.texts;
@@ -160,6 +164,7 @@ export function NotesSidebar() {
   return (
     <aside className="notes-sidebar" aria-label="Notes">
       <PanelHead />
+      {goalsDash && <GoalsBox />}
       <div className="notes-which">
         <h2>{page ? PAGE_NOTES[page].title : "Notes"}</h2>
         {onPage && (

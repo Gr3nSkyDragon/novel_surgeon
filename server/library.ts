@@ -92,6 +92,29 @@ async function handleLibrary(req: LibraryRequest): Promise<LibraryReply> {
     return json(405, { error: "That projects request is not allowed." });
   }
 
+  // A copy of the desk's settings, so an update or a new install that empties the window's storage loses nothing.
+  if (url.pathname === "/api/library/settings") {
+    const file = path.join(root, "settings.json");
+    if (req.method === "GET") {
+      try {
+        return json(200, fs.existsSync(file) ? JSON.parse(fs.readFileSync(file, "utf8")) : {});
+      } catch {
+        // A damaged copy is as good as none: the window's own settings stand.
+        return json(200, {});
+      }
+    }
+    if (req.method === "PUT") {
+      const body = await readJson(req);
+      if (!body || typeof body !== "object" || Array.isArray(body)) return json(400, { error: "Settings must be an object." });
+      // Written whole, then moved into place, so a crash never leaves half a file.
+      const temp = `${file}.tmp`;
+      fs.writeFileSync(temp, `${JSON.stringify(body, null, 2)}\n`);
+      fs.renameSync(temp, file);
+      return json(200, { ok: true });
+    }
+    return json(405, { error: "That projects request is not allowed." });
+  }
+
   if (url.pathname === "/api/library/bin") {
     if (req.method === "GET") {
       return json(200, { entries: listBin(root) });

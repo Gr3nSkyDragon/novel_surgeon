@@ -10,6 +10,8 @@ They are not signed with a paid certificate yet, so the first launch needs a nud
 
 New versions download by themselves and wait. A green *Restart to update* appears in the sidebar; nothing is installed, and the app never restarts, until you choose it. Your work is saved first. Turn this off under *Settings > Desk*. Version 0.1.0 does not have this yet, so update that one by hand.
 
+Desk settings (theme, switches, goals, reading voice) are also copied to `settings.json` in the books folder, so an update or a reinstall that clears the app's own storage puts them back as they were.
+
 ## Run from source
 
 ```powershell
@@ -46,7 +48,7 @@ A project exports as one `.novelsurgeon` file with everything in it: chapters, n
 - **Split and merge** are in each chapter's menu. A chapter can be split in several places at once, at its scene breaks, or at headings like "Chapter 2" inside it.
 - **Cut a passage** with the scissors button or Ctrl+Shift+X. It waits under *Cut Content* in the sidebar and can go back where it was, or in at your cursor.
 - **Find and replace** (Ctrl+F, then *Replace*, or Ctrl+H) works across the whole book, and one undo takes back a *Replace all*.
-- **The scratchpad** (Ctrl+Shift+K) is a page for loose writing, typed or dictated, kept with the book and left out of the finished pages. *Make a chapter* turns the selected words, or all of it, into a new chapter.
+- **The scratchpad** (Ctrl+Shift+K, or *Tools > Scratchpad*) is a full page for loose writing, typed or dictated (Ctrl+Shift+D), kept with the book and left out of the finished pages. *Make a chapter* turns the selected words, or all of it, into a new chapter. To keep it as a tab of the notes panel instead, turn on *Settings > Desk > Scratchpad in the notes panel*.
 
 *Settings > Desk* has the rest, off until you turn them on: **smart punctuation** (curly quotes, dashes and ellipses), **typewriter scrolling**, **Show Markdown**, and a **daily mood log**.
 
@@ -68,7 +70,7 @@ Front pages (copyright, dedication) and back pages (about the author, author web
 
 ## Notes and dictation
 
-The Notes button in the top bar opens a sidebar of notes, kept with the book but never part of it. The same panel has a **Goals** tab: a dashboard of today's pace, words left to the daily and book goals, and the last two weeks. *Tools > Goals* opens it on the manuscript. A new note (Ctrl+Shift+L) is pinned to your cursor, or to the words you have selected. While you are on the manuscript, *On this page* shows only the notes for the text on screen, each beside its line, and they come and go as you scroll. Pins stay with their words when you edit around them. *All* lists every note, in a pile for each chapter. Notes can be colored, and each one has a flag in the page's margin.
+The Notes button in the top bar opens a sidebar of notes, kept with the book but never part of it. *Tools > Goals* opens the goals window. Turn on **dashboard mode** there, or under *Settings > Desk*, for a small goals box at the top of the notes panel, with today's pace, words left to the daily and book goals, and the last two weeks. Your notes stay below it. A new note (Ctrl+Shift+L) is pinned to your cursor, or to the words you have selected. While you are on the manuscript, *On this page* shows only the notes for the text on screen, each beside its line, and they come and go as you scroll. Pins stay with their words when you edit around them. *All* lists every note, in a pile for each chapter. Notes can be colored, and each one has a flag in the page's margin.
 
 The Outline, each board and Insights keep notes of their own: open the sidebar there to see them.
 
