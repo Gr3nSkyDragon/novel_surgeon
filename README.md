@@ -35,7 +35,7 @@ Tools > Export offers what the page you are on can make:
 |---|---|
 | Write | The novel as a Word document, a plain Word manuscript, an EPUB, a Markdown file, a regular PDF, a paperback PDF for KDP, an MP3 audiobook, or the whole project |
 | Outline | The outline as Word or PDF |
-| Idea board, Mood board | The whole board as a PNG picture or a PDF |
+| Brainstorm, Mood board | The whole board as a PNG picture or a PDF |
 | Insights | A report with every figure, as Word or PDF |
 | Plot grid, Timeline | The whole project, which carries them |
 
@@ -79,7 +79,7 @@ The mood log asks how you are the first time you open a book each day, with the 
 
 **Writing sprints** time one sitting and count the words it adds. Start one from *Tools > Writing Sprint*: choose 5, 10, 15, 30, 45 or 60 minutes, or type your own length, and a word target if you like. The time left shows in the top bar, and a soft chime sounds when it is up. Finished sprints are kept with the book, and the sprint window lists your recent and best ones. Turn on *Sprint dashboard mode* (in Settings, or in the sprint window) to keep the timer and this sprint's words and pace at the top of the notes panel, beside the goals box if *Goals dashboard mode* is on too. Drag a card by its handle, or use the arrow keys on the handle, to put the cards in the order you like.
 
-The *Idea Garden* in the sidebar holds the Idea board, the Mood board, the Plot grid and the Timeline. Click it to fold them away. Ctrl+3, Ctrl+4, Ctrl+6 and Ctrl+7 still open each one.
+The *Idea Garden* in the sidebar holds the Brainstorm, the Mood board, the Plot grid and the Timeline. Click it to fold them away. Ctrl+3, Ctrl+4, Ctrl+6 and Ctrl+7 still open each one.
 
 The **Plot grid** has a row for each chapter, under its act, and a column for each plotline: the mystery, the romance, a character's arc. Each cell says what that thread does in that chapter. *One for each tag* makes a plotline for each tag your chapters carry, named and colored like it. Chapters you add, move or cut show up, move or go here on their own, and clicking a chapter opens it in Write.
 

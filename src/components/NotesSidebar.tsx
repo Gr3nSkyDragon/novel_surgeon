@@ -18,7 +18,7 @@ const NONE: ScratchNote[] = [];
 /** What the notes of each page are for, apart from the manuscript's. */
 const PAGE_NOTES: Record<NotePage, { title: string; empty: string }> = {
   outline: { title: "Outline notes", empty: "No outline notes yet." },
-  brainstorm: { title: "Idea board notes", empty: "No idea board notes yet." },
+  brainstorm: { title: "Brainstorm notes", empty: "No brainstorm notes yet." },
   mood: { title: "Mood board notes", empty: "No mood board notes yet." },
   analysis: { title: "Insights notes", empty: "No Insights notes yet." },
   plotgrid: { title: "Plot grid notes", empty: "No plot grid notes yet." },

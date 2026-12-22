@@ -214,7 +214,7 @@ function FirstBook() {
         </li>
         <li>
           <BulbIcon />
-          <strong>Idea board</strong>
+          <strong>Brainstorm</strong>
         </li>
         <li>
           <ChartIcon />

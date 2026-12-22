@@ -64,7 +64,7 @@ export type View = "manuscript" | "outline" | "brainstorm" | "mood" | "analysis"
 export const VIEWS: { id: View; label: string }[] = [
   { id: "manuscript", label: "Write" },
   { id: "outline", label: "Outline" },
-  { id: "brainstorm", label: "Idea board" },
+  { id: "brainstorm", label: "Brainstorm" },
   { id: "mood", label: "Mood board" },
   { id: "analysis", label: "Insights" },
   // After Insights, so Ctrl+1 to Ctrl+5 keep their old views.
