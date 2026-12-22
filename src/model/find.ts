@@ -23,7 +23,7 @@ export function bookMatches(order: string[], texts: Record<string, string>, patt
   return matches;
 }
 
-const plain = (block: ProseBlock) => (block.type === "scene" ? "" : block.inlines.map((inline) => inline.text).join(""));
+export const plain = (block: ProseBlock) => (block.type === "scene" ? "" : block.inlines.map((inline) => inline.text).join(""));
 
 /** "lake" for "river", "Lake" for "River" and "LAKE" for "RIVER". A replacement with capitals of its own is used as typed. */
 export function matchCase(found: string, replacement: string): string {

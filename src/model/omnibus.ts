@@ -1,3 +1,4 @@
+import { bibleSayings } from "./bibleMentions";
 import { respectNumbers } from "./chapterNumbers";
 import { createId } from "./ids";
 import { createEmptyProject, manuscriptOrder, withFilenames } from "./project";
@@ -56,7 +57,7 @@ export function bundleOmnibus(title: string, books: OmnibusBook[]): { project: P
       chapterIds.push(nextId);
     }
     acts.push({ id: createId("act"), title: book.project.title.trim() || "Untitled", chapterIds });
-    for (const saying of book.project.sayings ?? []) {
+    for (const saying of [...(book.project.sayings ?? []), ...bibleSayings(book.project)]) {
       const key = saying.word.trim().toLowerCase();
       if (!key || said.has(key)) continue;
       said.add(key);

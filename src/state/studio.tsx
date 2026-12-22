@@ -107,7 +107,11 @@ export type Spotlight = {
   startChapterId: string | null;
   /** Bumped each time the bar is (re)opened, to refocus it and restart from the top. */
   serial: number;
+  /** Where the bar's back button goes: Insights unless another page lit the words up (the Story Bible, at an entry). */
+  returnTo?: SpotlightReturn;
 } | null;
+
+export type SpotlightReturn = { view: View; label: string; entryId?: string };
 
 type UndoEntry = { project: Project; texts: Record<string, string>; label: string; key?: string; at: number; words?: WordsChange };
 
@@ -206,7 +210,7 @@ export type StudioActions = {
   /** Bring back every dismissed "Worth a look" suggestion. */
   restoreCallouts: () => void;
   showNote: (finding: Finding) => void;
-  setSpotlight: (spotlight: { label: string; terms: string[] } | null, options?: { chapterId?: string }) => void;
+  setSpotlight: (spotlight: { label: string; terms: string[] } | null, options?: { chapterId?: string; returnTo?: SpotlightReturn }) => void;
   /** Open (or refocus) the find bar, optionally with a word to look for. */
   openFind: (query?: string, replace?: boolean) => void;
   updateFind: (patch: Partial<Pick<NonNullable<Spotlight>, "query" | "caseSensitive" | "wholeWord" | "replace">>) => void;
@@ -807,6 +811,7 @@ export function StudioProvider({ children }: { children: ReactNode }) {
           replace: false,
           startChapterId: options?.chapterId ?? null,
           serial: (previous?.serial ?? 0) + 1,
+          returnTo: options?.returnTo,
         }));
         setViewState("manuscript");
       },

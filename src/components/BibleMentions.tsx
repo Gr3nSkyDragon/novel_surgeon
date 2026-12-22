@@ -1,0 +1,160 @@
+import { useEffect, useMemo, useState } from "react";
+import { analyzeStats } from "../analysis/statsClient";
+import { ignoreName, updateEntry, type Entry } from "../model/bible";
+import { bookText, entryMentions, entryNames, mentionContext, namesWithoutEntry, sayingFits, type BookText } from "../model/bibleMentions";
+import { manuscriptOrder } from "../model/project";
+import type { Project } from "../model/types";
+import { useStudio } from "../state/studio";
+import { CloseIcon, PlusIcon } from "./Icons";
+
+type Change = (recipe: (draft: Project) => Project, label: string, coalesce?: string) => void;
+
+/** The manuscript's words, read once per edit to the prose rather than on every change to the Story Bible. */
+export function useBookText(): BookText {
+  const studio = useStudio();
+  const project = studio.project;
+  const order = project ? manuscriptOrder(project).join("|") : "";
+  return useMemo(
+    () => (project ? bookText(project, studio.texts) : []),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [order, studio.texts],
+  );
+}
+
+/** An entry's place in the manuscript: how often and where it is named, its first appearance, and how it is found and said. */
+export function EntryMentions({ entry, project, book, change }: { entry: Entry; project: Project; book: BookText; change: Change }) {
+  const studio = useStudio();
+  const mentions = useMemo(() => entryMentions(book, entry), [book, entry]);
+  const titles = new Map(project.chapters.map((chapter) => [chapter.id, chapter.title]));
+  const set = (patch: Parameters<typeof updateEntry>[2], label: string, coalesce?: string) => change((draft) => updateEntry(draft, entry.id, patch), label, coalesce && `${coalesce}:${entry.id}`);
+  const names = entryNames(entry);
+  const first = mentions.first ? mentionContext(mentions.first) : null;
+  const longName = entry.name.trim().split(/\s+/).length > 1;
+  /** Lights the names up in the manuscript, from a chapter if given, with a way back to this page. */
+  const light = (chapterId?: string) => studio.setSpotlight({ label: entry.name.trim(), terms: names }, { chapterId, returnTo: { view: "bible", label: "the Story Bible", entryId: entry.id } });
+
+  return (
+    <section className="bible-entry-section bible-mentions">
+      <h3>In the manuscript</h3>
+      {!names.length ? (
+        <p className="muted small">Give it a name to find it in the manuscript.</p>
+      ) : mentions.count === 0 ? (
+        <p className="muted small">
+          Not named in the manuscript yet.
+          {longName && !entry.aliases.length && " It is looked for by its whole name; add the short forms the prose uses (a first name, a title) under Other names."}
+        </p>
+      ) : (
+        <>
+          <p className="bible-mentions-sum">
+            Named {mentions.count === 1 ? "once" : mentions.count === 2 ? "twice" : `${mentions.count.toLocaleString()} times`} in {mentions.chapters.length === 1 ? "one chapter" : `${mentions.chapters.length} chapters`}.
+            <button type="button" className="link-button" onClick={() => light()}>
+              Light them up in the manuscript
+            </button>
+          </p>
+          {first && mentions.first && (
+            <p className="bible-first">
+              <span className="muted small">First, in </span>
+              <button type="button" className="link-button" onClick={() => light(mentions.first!.chapterId)}>
+                {titles.get(mentions.first.chapterId) ?? "a chapter"}
+              </button>
+              <span className="bible-first-text">
+                {first.before}
+                <mark>{first.name}</mark>
+                {first.after}
+              </span>
+            </p>
+          )}
+          <div className="bible-chips">
+            {mentions.chapters.map(({ id, count }) => (
+              <button key={id} type="button" className="bible-chip" title="Open the chapter with the name lit up" onClick={() => light(id)}>
+                {titles.get(id) ?? "Chapter"} <span className="muted">{count}</span>
+              </button>
+            ))}
+          </div>
+        </>
+      )}
+      <div className="bible-entry-row bible-finding">
+        <label className="bible-inline grow" title="Spelled the way it sounds, for Read Aloud and audiobooks: “KEER-an”. A name of more than one word takes one part for each word.">
+          <span>How it’s said</span>
+          <input value={entry.say ?? ""} placeholder={longName ? "One part a word: KEER-an HOLT" : "KEER-an"} onChange={(event) => set({ say: event.target.value || undefined }, "how it's said", "say")} />
+        </label>
+        <label className="toggle-line small-toggle" title="Only a capitalized word is the name: “Rose”, not “rose”">
+          <input type="checkbox" checked={!!entry.matchCase} onChange={(event) => set({ matchCase: event.target.checked || undefined }, "matching capitals")} />
+          <span className="switch" aria-hidden="true" />
+          <span>Only with a capital</span>
+        </label>
+      </div>
+      {!sayingFits(entry) && <p className="danger-text small">Read Aloud needs one part for each word of the name, separated by spaces.</p>}
+      <label className="bible-inline">
+        <span>Not in</span>
+        <input
+          key={(entry.exclude ?? []).join("|")}
+          defaultValue={(entry.exclude ?? []).join(", ")}
+          placeholder="Phrases with the name that aren’t it, separated by commas: Saint Street, the Saint’s Day"
+          onBlur={(event) => {
+            const exclude = event.target.value
+              .split(",")
+              .map((phrase) => phrase.trim())
+              .filter(Boolean);
+            set({ exclude: exclude.length ? exclude : undefined }, "phrases that aren't it");
+          }}
+        />
+      </label>
+    </section>
+  );
+}
+
+/**
+ * Names the book uses (found the way Insights finds them) that have no entry:
+ * each one can be added in a click, or set aside for good.
+ */
+export function UnlistedNames({ project, adds, onAdd }: { project: Project; adds: string; onAdd: (name: string) => void }) {
+  const studio = useStudio();
+  const [found, setFound] = useState<string[]>([]);
+  const order = manuscriptOrder(project).join("|");
+  useEffect(() => {
+    let canceled = false;
+    const timer = window.setTimeout(() => {
+      const chapters = manuscriptOrder(project).map((id) => {
+        const chapter = project.chapters.find((item) => item.id === id);
+        return { id, title: chapter?.title ?? "Chapter", prose: studio.texts[id] ?? "", tagId: chapter?.colorTagId ?? null };
+      });
+      analyzeStats(chapters, "bible")
+        .then((stats) => {
+          if (!canceled) setFound(stats.names.map((row) => row.word));
+        })
+        .catch(() => undefined);
+    }, 600);
+    return () => {
+      canceled = true;
+      window.clearTimeout(timer);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [order, studio.texts]);
+
+  const names = namesWithoutEntry(project, found);
+  if (!names.length) return null;
+  return (
+    <div className="bible-unlisted">
+      <h3>Named in the book, no entry yet</h3>
+      <div className="bible-chips">
+        {names.map((name) => (
+          <span key={name} className="bible-chip bible-unlisted-chip">
+            <button type="button" title={`Add ${name} as ${adds}`} onClick={() => onAdd(name)}>
+              <PlusIcon size={12} /> {name}
+            </button>
+            <button
+              type="button"
+              className="bible-unlisted-skip"
+              aria-label={`Not needed: ${name}`}
+              title="Not needed; stop offering it"
+              onClick={() => studio.changeProject((draft) => ignoreName(draft, name), { label: `setting aside “${name}”` })}
+            >
+              <CloseIcon size={11} />
+            </button>
+          </span>
+        ))}
+      </div>
+    </div>
+  );
+}

@@ -30,6 +30,7 @@ import { requestPlaceholder, usePlaceholderTick } from "../state/placeholder";
 import { setNotesPanel } from "../state/notesPanel";
 import { addScratchNote } from "../model/scratch";
 import { lendCaret } from "../state/notePlaces";
+import { requestEntry } from "../state/bibleNav";
 import { spotlightPattern, useStudio, useStudioActions, type Spotlight } from "../state/studio";
 import { blockText, centerCaret, docBlocks, docFor, editorDoc, editorProse, enterSceneBreak, insertSceneBreak, isSource, markdownKeys, offsetIn, selectedSpots, showProse, smartPunctuation, toggleAsterisks, typedMarkdown, type DocBlock } from "./editorText";
 import { beatGuides, setBeatGuides } from "./beatGuides";
@@ -1131,8 +1132,16 @@ function FindBar({
         </button>
       </div>
       {!isFind && (
-        <button type="button" className="ghost small" onClick={() => actions.setView("analysis")}>
-          Back to Insights
+        <button
+          type="button"
+          className="ghost small"
+          onClick={() => {
+            const back = spotlight.returnTo;
+            if (back?.entryId) requestEntry(back.entryId);
+            actions.setView(back?.view ?? "analysis");
+          }}
+        >
+          Back to {spotlight.returnTo?.label ?? "Insights"}
         </button>
       )}
       <button type="button" className="icon-button" aria-label={isFind ? "Close search (Esc)" : "Stop highlighting"} onClick={() => close(true)}>

@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
+import { allSayings } from "../model/bibleMentions";
 import { COVER_FILE, coverInExports } from "../model/cover";
 import { bookAuthor } from "../model/frontPages";
 import { manuscriptOrder } from "../model/project";
@@ -23,6 +24,8 @@ export function AudiobookDialog({ onClose }: { onClose: () => void }) {
   const voice = useVoice();
   const taste = useReadingTaste();
   const own = project?.sayings ?? NONE;
+  // What is read: the Story Bible's sayings for its names, with the writer's own on top.
+  const heard = useMemo(() => allSayings(project) ?? NONE, [project]);
   const order = useMemo(() => (project ? manuscriptOrder(project).filter((id) => /[\p{L}\p{N}]/u.test(texts[id] ?? "")) : []), [project, texts]);
   const titles = useMemo(() => new Map(project?.chapters.map((chapter) => [chapter.id, chapter.title]) ?? []), [project?.chapters]);
   const [chosen, setChosen] = useState<Set<string>>(() => new Set(order));
@@ -49,12 +52,12 @@ export function AudiobookDialog({ onClose }: { onClose: () => void }) {
     chapters: ids.map((id) => ({ id, title: titles.get(id) || "Untitled chapter", prose: texts[id] ?? "" })),
     voice: reader,
     speed: taste.speed,
-    own,
+    own: heard,
     split,
     whole: ids.length === order.length,
     announce: announce && ids[0] === order[0],
   };
-  const same = audio && JSON.stringify([ids, reader, taste.speed, own, audio.announce, audio.author]);
+  const same = audio && JSON.stringify([ids, reader, taste.speed, heard, audio.announce, audio.author]);
   useEffect(() => {
     if (!audio || job.phase === "working") return;
     let live = true;
@@ -168,7 +171,7 @@ export function AudiobookDialog({ onClose }: { onClose: () => void }) {
                 ))}
               </div>
             </fieldset>
-            <VoicePicker value={reader} onChange={(next) => setReadingTaste({ voice: next })} own={own} />
+            <VoicePicker value={reader} onChange={(next) => setReadingTaste({ voice: next })} own={heard} />
             <SpeedSlider value={taste.speed} onChange={(speed) => setReadingTaste({ speed })} />
             <Sayings own={own} voice={reader} actions={studio} texts={texts} order={order} />
             {ids.length > 1 && (

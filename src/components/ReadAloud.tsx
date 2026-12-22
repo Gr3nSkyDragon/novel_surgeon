@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useDictation } from "../dictation/dictation";
+import { allSayings } from "../model/bibleMentions";
 import { manuscriptOrder } from "../model/project";
 import { pageScroller, pinRange, rangeTop, readingPlace, usePageMoves } from "../state/notePlaces";
 import {
@@ -48,14 +49,16 @@ export function ReadAloud({ onExport }: { onExport: () => void }) {
   const dictation = useDictation();
   const { project, texts } = studio;
   const own = project?.sayings ?? NONE;
+  // What is read: the Story Bible's sayings for its names, with the writer's own here on top.
+  const heard = useMemo(() => allSayings(project) ?? NONE, [project]);
   const [menu, setMenu] = useState(false);
   const dock = useRef<HTMLDivElement>(null);
   useDismiss(menu, () => setMenu(false), dock);
 
   const titles = useMemo(() => new Map(project?.chapters.map((chapter) => [chapter.id, chapter.title]) ?? []), [project?.chapters]);
   useEffect(() => {
-    setReadingSource({ order: project ? manuscriptOrder(project) : [], title: (id) => titles.get(id) ?? "", text: (id) => texts[id] ?? "", own });
-  }, [project, titles, texts, own]);
+    setReadingSource({ order: project ? manuscriptOrder(project) : [], title: (id) => titles.get(id) ?? "", text: (id) => texts[id] ?? "", own: heard });
+  }, [project, titles, texts, heard]);
   // Closing the book ends it, and the microphone should not hear it.
   useEffect(() => stopReading, []);
   const dictating = dictation.phase !== "idle";
@@ -176,7 +179,7 @@ export function ReadAloud({ onExport }: { onExport: () => void }) {
       </button>
       {menu && phase !== "choosing" && (
         <div className="reader-menu" role="dialog" aria-label="Reading settings">
-          <VoicePicker value={taste.voice} onChange={(next) => setReadingTaste({ voice: next })} own={own} system />
+          <VoicePicker value={taste.voice} onChange={(next) => setReadingTaste({ voice: next })} own={heard} system />
           <SpeedSlider value={taste.speed} onChange={(speed) => setReadingTaste({ speed })} />
           <Sayings own={own} voice={taste.voice} actions={studio} texts={texts} order={project ? manuscriptOrder(project) : []} />
           <button

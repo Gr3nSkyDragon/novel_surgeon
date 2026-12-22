@@ -2207,3 +2207,18 @@ input.invalid { border-color: var(--danger); }
 .glossary-terms-note { font-family: var(--sans, inherit); margin-top: 1.4rem; text-indent: 0; }
 .glossary-terms-note .link-button { color: var(--accent); padding: 0; text-decoration: underline; }
 .front-paper.glossary .front-text { min-height: 2rem; }
+.bible-list-name { display: flex; align-items: baseline; gap: 0.4rem; }
+.bible-list-count { margin-left: auto; font-size: 0.72rem; font-weight: 500; color: var(--muted); font-variant-numeric: tabular-nums; }
+.bible-mentions-sum { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.6rem; margin: 0 0 0.5rem; }
+.bible-mentions .link-button { color: var(--accent); padding: 0; text-decoration: underline; }
+.bible-first { margin: 0 0 0.6rem; }
+.bible-first-text { display: block; margin-top: 0.25rem; padding: 0.4rem 0.6rem; border-left: 2px solid var(--line-strong); font-family: var(--serif); color: var(--muted); }
+.bible-first-text mark { background: color-mix(in srgb, var(--accent) 25%, transparent); color: var(--text); border-radius: 2px; padding: 0 1px; }
+.bible-finding { margin-top: 0.8rem; }
+.bible-unlisted { margin-top: 1.2rem; padding-top: 0.8rem; border-top: 1px solid var(--line); }
+.bible-unlisted h3 { font-size: 0.72rem; text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted); margin: 0 0 0.5rem; font-weight: 600; }
+.bible-unlisted-chip { display: inline-flex; align-items: center; padding: 0; overflow: hidden; }
+.bible-unlisted-chip > button { border: 0; background: none; padding: 0.2rem 0.45rem; display: inline-flex; align-items: center; gap: 0.25rem; font-size: 0.82rem; }
+.bible-unlisted-chip > button:hover { background: var(--hover, rgba(255,255,255,0.06)); }
+.bible-unlisted-skip { opacity: 0.55; padding: 0.2rem 0.35rem !important; }
+.bible-unlisted-skip:hover { opacity: 1; }

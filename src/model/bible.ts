@@ -95,6 +95,8 @@ export type StoryBible = {
   entries: Entry[];
   /** The book's character sheet. Short when unset. */
   sheet?: Sheet;
+  /** Names found in the manuscript that the writer said need no entry. */
+  ignoredNames?: string[];
 };
 
 /* ---------- Sheets and fields ---------- */
@@ -223,6 +225,16 @@ export function bible(project: Project): StoryBible {
 
 function withBible(project: Project, change: (current: StoryBible) => StoryBible): Project {
   return { ...project, bible: change(bible(project)) };
+}
+
+/** Stops offering a name found in the manuscript as needing an entry, or starts again. */
+export function ignoreName(project: Project, name: string, ignored = true): Project {
+  return withBible(project, (current) => {
+    const rest = (current.ignoredNames ?? []).filter((item) => item.toLowerCase() !== name.toLowerCase());
+    const next = ignored ? [...rest, name] : rest;
+    const { ignoredNames: _, ...others } = current;
+    return next.length ? { ...others, ignoredNames: next } : others;
+  });
 }
 
 export function setOverview(project: Project, key: OverviewKey, value: string): Project {
@@ -507,6 +519,7 @@ export function parseBible(value: unknown, chapterIds: string[]): StoryBible | u
   });
   const entries = (Array.isArray(raw.entries) ? raw.entries : []).map(parseEntry).filter((entry): entry is Entry => !!entry);
   const sheet = raw.sheet === "full" ? ("full" as const) : undefined;
-  if (!Object.keys(overview).length && !themes.length && !entries.length && !sheet) return undefined;
-  return { overview, themes, entries, ...(sheet ? { sheet } : {}) };
+  const ignoredNames = words(raw.ignoredNames).slice(0, 500);
+  if (!Object.keys(overview).length && !themes.length && !entries.length && !sheet && !ignoredNames.length) return undefined;
+  return { overview, themes, entries, ...(sheet ? { sheet } : {}), ...(ignoredNames.length ? { ignoredNames } : {}) };
 }

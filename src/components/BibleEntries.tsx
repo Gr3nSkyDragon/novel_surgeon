@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import {
   addEntry,
   addFields,
@@ -25,6 +25,8 @@ import type { Project } from "../model/types";
 import { useStudio } from "../state/studio";
 import { focusSoon } from "./focusSoon";
 import { ChevronDownIcon, ChevronUpIcon, CloseIcon, PlusIcon, SearchIcon } from "./Icons";
+import { entryMentions, type BookText } from "../model/bibleMentions";
+import { EntryMentions, UnlistedNames, useBookText } from "./BibleMentions";
 import { TemplateMenu } from "./BibleTemplates";
 
 type Group = "characters" | "world";
@@ -50,6 +52,9 @@ export function BibleEntries({ group, initial }: { group: Group; initial?: strin
   const [chosen, setChosen] = useState<string | null>(initial ?? null);
   const [query, setQuery] = useState("");
   const project = studio.project;
+  const book = useBookText();
+  const entries = project?.bible?.entries;
+  const counts = useMemo(() => new Map((entries ?? []).map((entry) => [entry.id, entryMentions(book, entry).count])), [book, entries]);
   if (!project) return null;
   const kinds = kindsOf(group);
   const lists = kinds.map((kind) => ({ kind, entries: entriesOf(project, kind).filter((entry) => matches(entry, query)) }));
@@ -58,16 +63,16 @@ export function BibleEntries({ group, initial }: { group: Group; initial?: strin
   const movedAway = chosen !== null && !current && bible(project).entries.find((entry) => entry.id === chosen);
   const change = (recipe: (draft: Project) => Project, label: string, coalesce?: string) => studio.changeProject(recipe, { label, coalesce });
 
-  const add = (kind: EntryKind) => {
+  const add = (kind: EntryKind, name = "") => {
     let id = "";
     change((draft) => {
-      const added = addEntry(draft, kind);
+      const added = addEntry(draft, kind, name);
       id = added.id;
       return added.project;
     }, `a new ${ENTRY_KINDS.find((item) => item.id === kind)!.label.toLowerCase()}`);
     setQuery("");
     setChosen(id);
-    focusSoon(`[data-entry-name="${id}"]`);
+    focusSoon(name ? `[data-entry-summary="${id}"]` : `[data-entry-name="${id}"]`);
   };
 
   return (
@@ -104,7 +109,14 @@ export function BibleEntries({ group, initial }: { group: Group; initial?: strin
                 <h3>{section.title}</h3>
                 {section.entries.map((entry) => (
                   <button key={entry.id} type="button" className={entry.id === current?.id ? "bible-list-item on" : "bible-list-item"} aria-current={entry.id === current?.id} onClick={() => setChosen(entry.id)}>
-                    <span className="bible-list-name">{entry.name.trim() || "Unnamed"}</span>
+                    <span className="bible-list-name">
+                      {entry.name.trim() || "Unnamed"}
+                      {counts.get(entry.id) ? (
+                        <span className="bible-list-count" title="Times named in the manuscript">
+                          {counts.get(entry.id)}
+                        </span>
+                      ) : null}
+                    </span>
                     {(entry.role || entry.summary) && <span className="bible-list-line">{[entry.role, entry.summary].filter(Boolean).join(" · ")}</span>}
                   </button>
                 ))}
@@ -112,10 +124,11 @@ export function BibleEntries({ group, initial }: { group: Group; initial?: strin
             ));
         })}
         {query && lists.every((list) => !list.entries.length) && <p className="muted bible-hint bible-list-empty">Nothing by that name.</p>}
+        <UnlistedNames project={project} adds={group === "characters" ? "a character" : "a place"} onAdd={(name) => add(group === "characters" ? "character" : "place", name)} />
       </aside>
       <div className="bible-entry-pane">
         {current ? (
-          <EntryPage key={current.id} entry={current} project={project} change={change} onRemoved={() => setChosen(null)} />
+          <EntryPage key={current.id} entry={current} project={project} book={book} change={change} onRemoved={() => setChosen(null)} />
         ) : movedAway ? (
           <p className="muted bible-hint bible-entry-empty">{movedAway.name.trim() || "It"} is now in {movedAway.kind === "character" ? "Characters" : "World"}.</p>
         ) : (
@@ -173,7 +186,7 @@ function BookSheet({ project, onChange }: { project: Project; onChange: (sheet: 
 
 type Change = (recipe: (draft: Project) => Project, label: string, coalesce?: string) => void;
 
-function EntryPage({ entry, project, change, onRemoved }: { entry: Entry; project: Project; change: Change; onRemoved: () => void }) {
+function EntryPage({ entry, project, book, change, onRemoved }: { entry: Entry; project: Project; book: BookText; change: Change; onRemoved: () => void }) {
   const studio = useStudio();
   const isCharacter = entry.kind === "character";
   const sheet = sheetOf(project, entry);
@@ -255,7 +268,7 @@ function EntryPage({ entry, project, change, onRemoved }: { entry: Entry; projec
 
       <label className="bible-field">
         <span>In one line</span>
-        <input value={entry.summary} placeholder={isCharacter ? "Who they are, in a line." : "What it is, in a line. This is its glossary definition."} onChange={(event) => set({ summary: event.target.value }, "the one line", "summary")} />
+        <input data-entry-summary={entry.id} value={entry.summary} placeholder={isCharacter ? "Who they are, in a line." : "What it is, in a line. This is its glossary definition."} onChange={(event) => set({ summary: event.target.value }, "the one line", "summary")} />
       </label>
       <div className="bible-entry-row">
         <label className="bible-inline grow">
@@ -347,6 +360,8 @@ function EntryPage({ entry, project, change, onRemoved }: { entry: Entry; projec
         <h3>Page</h3>
         <textarea className="bible-entry-page" rows={6} value={entry.page} placeholder="Everything else: history, notes, scraps of dialogue, what you might use later." onChange={(event) => set({ page: event.target.value }, "the page", "page")} />
       </section>
+
+      <EntryMentions entry={entry} project={project} book={book} change={change} />
     </article>
   );
 }
