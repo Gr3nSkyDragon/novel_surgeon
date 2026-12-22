@@ -221,9 +221,9 @@ function BibleOverview() {
           </button>
         </div>
         <p className="muted bible-hint">
-          These are the Plot grid’s plotlines.{" "}
+          These are the Plot Grid’s plotlines.{" "}
           <button type="button" className="link-button" onClick={() => studio.setView("plotgrid")}>
-            Open the Plot grid
+            Open the Plot Grid
           </button>{" "}
           to follow each one through the chapters.
         </p>

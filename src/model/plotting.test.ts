@@ -3,6 +3,10 @@ import { addChapter, createEmptyProject, cutChapter, manuscriptOrder, parseProje
 import {
   addEvent,
   addLine,
+  isMoment,
+  lineStops,
+  setMoment,
+  setStop,
   chapterLines,
   chapterPlaces,
   lineCellCount,
@@ -160,5 +164,33 @@ describe("saving", () => {
   it("leaves a book that never used them as it was", () => {
     expect(parseProject(JSON.stringify(book())).plotting).toBeUndefined();
     expect(parseProject(JSON.stringify({ ...book(), plotting: "nonsense" })).plotting).toBeUndefined();
+  });
+});
+
+describe("stops on the Plotlines map", () => {
+  it("puts a chapter on a plotline without words, counts written cells as stops, and takes both off", () => {
+    let project = createEmptyProject("Stops").project;
+    for (const title of ["Two", "Three"]) project = addChapter(project, title).project;
+    const [one, two, three] = project.chapters.map((chapter) => chapter.id);
+    const added = addLine(project, "Mystery");
+    project = added.project;
+    const line = added.id;
+    project = setStop(project, three, line, true);
+    project = setCell(project, one, line, "The body in the weir.");
+    expect(lineStops(project, line)).toEqual([one, three]);
+    expect(chapterLines(project, two)).toEqual([]);
+    project = setMoment(project, two, line, true);
+    expect(lineStops(project, line)).toEqual([one, two, three]);
+    expect(isMoment(plotting(project), two, line)).toBe(true);
+
+    const loaded = parseProject(JSON.stringify(project));
+    expect(lineStops(loaded, line)).toEqual([one, two, three]);
+    expect(isMoment(plotting(loaded), two, line)).toBe(true);
+
+    project = setStop(setStop(project, one, line, false), two, line, false);
+    expect(lineStops(project, line)).toEqual([three]);
+    expect(plotting(project).cells).toEqual({});
+    expect(plotting(project).moments).toBeUndefined();
+    expect(plotting(removeLine(project, line)).stops).toBeUndefined();
   });
 });

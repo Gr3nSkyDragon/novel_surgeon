@@ -11,7 +11,7 @@ const openDialog = () => window.dispatchEvent(new Event(OPEN));
 export function UpdateButton({ className, compact }: { className: string; compact?: boolean }) {
   const update = useUpdates();
   if (!update?.latest || (update.state !== "ready" && update.state !== "manual")) return null;
-  const label = update.state === "ready" ? "Restart to update" : "New version";
+  const label = update.state === "ready" ? "Restart to Update" : "New Version";
   return (
     <button type="button" className={`${className} update-button`} title={`Novel Surgeon ${update.latest} is ${update.state === "ready" ? "ready" : "out"}`} aria-label={compact ? label : undefined} onClick={openDialog}>
       <DownloadIcon size={compact ? 18 : 16} /> {!compact && label}

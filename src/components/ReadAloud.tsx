@@ -376,7 +376,7 @@ export function Sayings({ own, voice, actions, texts, order }: { own: Respelling
 export function AudiobookButton({ className, compact = false, onOpen }: { className: string; compact?: boolean; onOpen: () => void }) {
   const job = useAudiobook();
   if (job.phase === "idle") return null;
-  const text = job.phase === "working" ? `Making MP3, ${Math.floor(job.done * 100)}%` : job.phase === "done" ? "MP3 ready" : "MP3 stopped";
+  const text = job.phase === "working" ? `Making MP3, ${Math.floor(job.done * 100)}%` : job.phase === "done" ? "MP3 Ready" : "MP3 Stopped";
   return (
     <button type="button" className={className} title={text} aria-label={text} onClick={onOpen}>
       <SpeakerIcon size={compact ? 18 : 16} />

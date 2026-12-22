@@ -39,7 +39,7 @@ const OTHER: Plotline = { id: "", name: "No plotline", hex: "#8a8178" };
 /**
  * Idea Garden > Timeline: the chapters in the order things happen in the story,
  * beside the order they are read, with backstory events between them and a lane
- * for each plotline from the plot grid.
+ * for each plotline from the Plot Grid.
  */
 export function TimelineView() {
   const studio = useStudio();
@@ -240,7 +240,7 @@ export function TimelineView() {
               className={byLine && lines.length ? "on" : ""}
               aria-pressed={byLine && !!lines.length}
               disabled={!lines.length}
-              title={lines.length ? "A lane for each plotline, from the plot grid" : "Add plotlines in the plot grid first"}
+              title={lines.length ? "A lane for each plotline, from the Plot Grid" : "Add plotlines in the Plot Grid first"}
               onClick={() => {
                 setByLine(true);
                 remember(LANES_KEY, "lines");

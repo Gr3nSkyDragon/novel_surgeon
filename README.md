@@ -8,7 +8,7 @@ Windows and Mac installers are on the [Releases page](https://github.com/Gr3nSky
 
 They are not signed with a paid certificate yet, so the first launch needs a nudge. On Windows choose *More info*, then *Run anyway*. On a Mac open *System Settings > Privacy & Security* and choose *Open Anyway*.
 
-New versions download by themselves and wait. A green *Restart to update* appears in the sidebar; nothing is installed, and the app never restarts, until you choose it. Your work is saved first. On Windows a small window shows the install's progress until the new version opens. Turn this off under *Settings > Desk*. Version 0.1.0 does not have this yet, so update that one by hand.
+New versions download by themselves and wait. A green *Restart to Update* appears in the sidebar; nothing is installed, and the app never restarts, until you choose it. Your work is saved first. On Windows a small window shows the install's progress until the new version opens. Turn this off under *Settings > Desk*. Version 0.1.0 does not have this yet, so update that one by hand.
 
 Desk settings (theme, switches, goals, reading voice) are also copied to `settings.json` in the books folder, so an update or a reinstall that clears the app's own storage puts them back as they were.
 
@@ -37,7 +37,7 @@ Tools > Export offers what the page you are on can make:
 | Outline | The outline as Word or PDF |
 | Brainstorm, Mood Board | The whole board as a PNG picture or a PDF |
 | Insights | A report with every figure, as Word or PDF |
-| Plot grid, Timeline, Story Graph, Story Bible | The whole project, which carries them |
+| Plot Grid, Plotlines, Timeline, Story Graph, Story Bible | The whole project, which carries them |
 
 Fonts, drop caps and ornaments are embedded in the exported files.
 
@@ -79,11 +79,13 @@ The mood log asks how you are the first time you open a book each day, with the 
 
 **Writing sprints** time one sitting and count the words it adds. Start one from *Tools > Writing Sprint*: choose 5, 10, 15, 30, 45 or 60 minutes, or type your own length, and a word target if you like. The time left shows in the top bar, and a soft chime sounds when it is up. Finished sprints are kept with the book, and the sprint window lists your recent and best ones. Turn on *Sprint dashboard mode* (in Settings, or in the sprint window) to keep the timer and this sprint's words and pace at the top of the notes panel, beside the goals box if *Goals dashboard mode* is on too. Drag a card by its handle, or use the arrow keys on the handle, to put the cards in the order you like.
 
-The *Idea Garden* in the sidebar holds the Brainstorm, the Mood Board, the Plot grid, the Timeline and the Story Graph. Click it to fold them away. Ctrl+3, Ctrl+4, Ctrl+6, Ctrl+7 and Ctrl+9 still open each one.
+The *Idea Garden* in the sidebar holds the Brainstorm, the Mood Board, the Plot Grid, Plotlines, the Timeline and the Story Graph. Click it to fold them away. Ctrl+3, Ctrl+4, Ctrl+6, Ctrl+7 and Ctrl+9 still open each one.
 
-The **Plot grid** has a row for each chapter, under its act, and a column for each plotline: the mystery, the romance, a character's arc. Each cell says what that thread does in that chapter. *One for each tag* makes a plotline for each tag your chapters carry, named and colored like it. Chapters you add, move or cut show up, move or go here on their own, and clicking a chapter opens it in Write.
+The **Plot Grid** has a row for each chapter, under its act, and a column for each plotline: the mystery, the romance, a character's arc. Each cell says what that thread does in that chapter. *One for each tag* makes a plotline for each tag your chapters carry, named and colored like it. Chapters you add, move or cut show up, move or go here on their own, and clicking a chapter opens it in Write.
 
-The **Timeline** puts the chapters in the order things happen in the story, which need not be the order they are read: a flashback can go back to where it belongs. Drag a card, or use its arrows, to move it in time; the manuscript stays as it is. Each chapter has a *When*, in your own words ("Day 3, dawn", "Spring 1888"). A chapter that happens earlier or later than it is read says so. *Add event* puts in something that has no chapter of its own, such as backstory. *By plotline* gives each plotline from the Plot grid a lane of its own, and *Reading order* shows the chapters as they are read.
+**Plotlines** draws the Plot Grid's plotlines as a subway map. Each plotline is a colored line running left to right across the chapters, in reading order and grouped by act, with a stop at each chapter it passes through. A chapter on several plotlines joins their stops with a bar, so you can see where threads meet, run side by side, or go quiet for a stretch. Click an empty place on a line to put that chapter on it. Click a stop to write what the plotline does there (the same words as its Plot Grid cell), mark it a key moment (drawn as a diamond), or take the chapter off the line. A chapter with words in its Plot Grid cell is a stop already. *Show or hide* picks the lines to draw, *Notes under stops* prints each stop's first line beneath it, and dragging the background pans the map. *List* shows each plotline's chapters one under another instead.
+
+The **Timeline** puts the chapters in the order things happen in the story, which need not be the order they are read: a flashback can go back to where it belongs. Drag a card, or use its arrows, to move it in time; the manuscript stays as it is. Each chapter has a *When*, in your own words ("Day 3, dawn", "Spring 1888"). A chapter that happens earlier or later than it is read says so. *Add event* puts in something that has no chapter of its own, such as backstory. *By plotline* gives each plotline from the Plot Grid a lane of its own, and *Reading order* shows the chapters as they are read.
 
 The **Story Graph** (Ctrl+9) draws the rise and fall of the whole novel. Rate how each chapter leaves things, from Terrible (−2) through Bad, Mixed, Good to Amazing (+2), and the line adds them up chapter by chapter. *Ascending* or *Descending* says which way things are heading as the chapter ends, and bends that stretch of the line: a terrible chapter that ends on an upturn dips below where it lands and climbs back. Click a rating again to clear it. Under the graph are where the story ends up and its highest and lowest points; hovering a dot or a row shows which chapter is which.
 
@@ -91,7 +93,7 @@ The **Story Graph** (Ctrl+9) draws the rise and fall of the whole novel. Rate ho
 
 The **Story Bible** (Ctrl+8) sits beside the Outline. It holds what the book is about but isn't an outline. It has four tabs:
 
-- **Overview**: the logline, premise, central conflict, stakes and ending; the themes, each with how it shows and the chapters where it does; the subplots, which are the Plot grid's plotlines with a description; and the tone, point of view and comparable titles.
+- **Overview**: the logline, premise, central conflict, stakes and ending; the themes, each with how it shows and the chapters where it does; the subplots, which are the Plot Grid's plotlines with a description; and the tone, point of view and comparable titles.
 - **Characters**: everyone in the story, grouped main, side and minor. Each has a role, a line saying who they are, other names, and a sheet. The **short** sheet asks what they want, what they need, their flaw and their arc. The **comprehensive** one adds looks, personality, motivation, backstory and relationships. Choose the book's sheet at the top of the list; any character can use the other one. Switching never loses what was written.
 - **World**: places, races, things, groups and terms, each with fields of its own. A race has what they look like, where they live, their ways and beliefs, gifts and limits, lifespan, and how they get on with other peoples.
 - **Glossary**: every entry A to Z with its one line, which is its definition.
@@ -156,7 +158,7 @@ Not started, and in no particular order. Nothing cloud or account based is plann
 
 - **Screenplays**: scene headings, action, dialogue and a screenplay layout
 
-[StoryLine](https://github.com/PixeroJan/obsidian-storyline) by Jan Sandström, a planning plugin for Obsidian, is the repo to borrow from and adapt. It is MIT licensed, so its code can be reused as long as its copyright notice comes along. Its Plotgrid and Timeline views gave the ideas for the Plot grid and Timeline, and its codex the idea for the Story Bible; no code has been taken from it yet. What else looks useful:
+[StoryLine](https://github.com/PixeroJan/obsidian-storyline) by Jan Sandström, a planning plugin for Obsidian, is the repo to borrow from and adapt. It is MIT licensed, so its code can be reused as long as its copyright notice comes along. Its Plotgrid, Storyline and Timeline views gave the ideas for the Plot Grid, Plotlines and Timeline, and its codex the idea for the Story Bible; no code has been taken from it yet. What else looks useful:
 
 | For | Look at | How ready |
 |---|---|---|
@@ -174,7 +176,7 @@ It has nothing for screenplays.
 - [Kokoro-82M](https://huggingface.co/hexgrad/Kokoro-82M) by hexgrad (Apache 2.0), as converted by [onnx-community](https://huggingface.co/onnx-community/Kokoro-82M-v1.0-ONNX), is the voice of *Read Aloud* and the audiobooks. The pronunciation lists and MP3 encoder are credited in [public/voice](public/voice/README.md).
 - [Whisper](https://github.com/openai/whisper) by OpenAI (MIT) does the dictation.
 - [NEO](https://github.com/hughhowey/neo) by Hugh Howey and [BYOK Studio](https://byok.io/studio) are writing apps that inspired features here. None of their code is used.
-- [StoryLine](https://github.com/PixeroJan/obsidian-storyline) by Jan Sandström (MIT), a planning plugin for Obsidian, inspired the Plot grid, the Timeline and the Story Bible. None of its code is used yet.
+- [StoryLine](https://github.com/PixeroJan/obsidian-storyline) by Jan Sandström (MIT), a planning plugin for Obsidian, inspired the Plot Grid, Plotlines, the Timeline and the Story Bible. None of its code is used yet.
 
 The same list is in the app under *Settings > Credits*.
 

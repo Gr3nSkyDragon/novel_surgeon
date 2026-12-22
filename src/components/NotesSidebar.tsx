@@ -21,8 +21,9 @@ const PAGE_NOTES: Record<NotePage, { title: string; empty: string }> = {
   brainstorm: { title: "Brainstorm notes", empty: "No brainstorm notes yet." },
   mood: { title: "Mood Board notes", empty: "No Mood Board notes yet." },
   analysis: { title: "Insights notes", empty: "No Insights notes yet." },
-  plotgrid: { title: "Plot grid notes", empty: "No plot grid notes yet." },
+  plotgrid: { title: "Plot Grid notes", empty: "No Plot Grid notes yet." },
   storygraph: { title: "Story Graph notes", empty: "No Story Graph notes yet." },
+  plotlines: { title: "Plotlines notes", empty: "No Plotlines notes yet." },
   timeline: { title: "Timeline notes", empty: "No timeline notes yet." },
   bible: { title: "Story Bible notes", empty: "No Story Bible notes yet." },
 };

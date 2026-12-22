@@ -23,6 +23,10 @@ export type Plotting = {
   lines: Plotline[];
   /** What happens to a plotline in a chapter, by cellKey(). */
   cells: Record<string, string>;
+  /** Chapters on a plotline with nothing written for it yet (cellKey()s): stops on the Plotlines map. A cell with words is a stop anyway. */
+  stops?: string[];
+  /** Stops that are key moments for their plotline (cellKey()s), drawn as diamonds on the map. */
+  moments?: string[];
   /** When each chapter happens in the story, in the writer's own words ("Day 3, dawn", "Spring 1888"). */
   when: Record<string, string>;
   events: StoryEvent[];
@@ -92,6 +96,7 @@ export function removeLine(project: Project, lineId: string): Project {
     ...current,
     lines: current.lines.filter((line) => line.id !== lineId),
     cells: Object.fromEntries(Object.entries(current.cells).filter(([key]) => !key.endsWith(`|${lineId}`))),
+    ...keyLists(current, (key) => !key.endsWith(`|${lineId}`)),
     events: current.events.map((event) => (event.lineId === lineId ? { ...event, lineId: undefined } : event)),
   }));
 }
@@ -99,6 +104,53 @@ export function removeLine(project: Project, lineId: string): Project {
 /** How many chapters say something for a plotline: what removing it would lose. */
 export function lineCellCount(project: Project, lineId: string): number {
   return Object.entries(plotting(project).cells).filter(([key, text]) => key.endsWith(`|${lineId}`) && text.trim()).length;
+}
+
+/** The stops and key moments that pass a test; lists left empty are dropped. */
+function keyLists(current: Plotting, keep: (key: string) => boolean): Pick<Plotting, "stops" | "moments"> {
+  const stops = (current.stops ?? []).filter(keep);
+  const moments = (current.moments ?? []).filter(keep);
+  return { stops: stops.length ? stops : undefined, moments: moments.length ? moments : undefined };
+}
+
+/* ---------- Stops: which chapters a plotline runs through ---------- */
+
+/** Is the chapter on the plotline: something written for it in the Plot Grid, or put on the line in Plotlines? */
+export function onLine(current: Plotting, chapterId: string, lineId: string): boolean {
+  const key = cellKey(chapterId, lineId);
+  return !!current.cells[key]?.trim() || !!current.stops?.includes(key);
+}
+
+export function isMoment(current: Plotting, chapterId: string, lineId: string): boolean {
+  return !!current.moments?.includes(cellKey(chapterId, lineId));
+}
+
+/** The chapters a plotline runs through, in reading order. */
+export function lineStops(project: Project, lineId: string): string[] {
+  const current = plotting(project);
+  return manuscriptOrder(project).filter((chapterId) => onLine(current, chapterId, lineId));
+}
+
+/** Puts a chapter on a plotline, or takes it off, with what the Plot Grid said for it and its key moment. */
+export function setStop(project: Project, chapterId: string, lineId: string, on: boolean): Project {
+  const key = cellKey(chapterId, lineId);
+  return withPlotting(project, (current) => {
+    if (on) return onLine(current, chapterId, lineId) ? current : { ...current, stops: [...(current.stops ?? []), key] };
+    const cells = { ...current.cells };
+    delete cells[key];
+    return { ...current, cells, ...keyLists(current, (item) => item !== key) };
+  });
+}
+
+/** Marks a stop as a key moment for its plotline (putting the chapter on the line), or unmarks it. */
+export function setMoment(project: Project, chapterId: string, lineId: string, on: boolean): Project {
+  const key = cellKey(chapterId, lineId);
+  const placed = on ? setStop(project, chapterId, lineId, true) : project;
+  return withPlotting(placed, (current) => {
+    const moments = (current.moments ?? []).filter((item) => item !== key);
+    if (on) moments.push(key);
+    return { ...current, moments: moments.length ? moments : undefined };
+  });
 }
 
 /* ---------- Cells ---------- */
@@ -114,8 +166,8 @@ export function setCell(project: Project, chapterId: string, lineId: string, tex
 
 /** The plotlines a chapter has something written for, in column order. */
 export function chapterLines(project: Project, chapterId: string): Plotline[] {
-  const { lines, cells } = plotting(project);
-  return lines.filter((line) => cells[cellKey(chapterId, line.id)]?.trim());
+  const current = plotting(project);
+  return current.lines.filter((line) => onLine(current, chapterId, line.id));
 }
 
 /* ---------- When things happen ---------- */
@@ -223,6 +275,16 @@ export function parsePlotting(value: unknown, chapterIds: string[]): Plotting | 
     return chapters.has(chapter) && lineIds.has(line);
   });
   const when = record(raw.when, (key) => chapters.has(key));
+  const keys = (input: unknown) => {
+    const list = (Array.isArray(input) ? input : []).filter((key): key is string => {
+      if (typeof key !== "string") return false;
+      const [chapter, line] = key.split("|");
+      return chapters.has(chapter) && lineIds.has(line);
+    });
+    return list.length ? [...new Set(list)] : undefined;
+  };
+  const stops = keys(raw.stops);
+  const moments = keys(raw.moments);
   const events = (Array.isArray(raw.events) ? raw.events : []).flatMap((item): StoryEvent[] => {
     const event = item as Record<string, unknown> | null;
     if (!event || typeof event.id !== "string") return [];
@@ -231,5 +293,5 @@ export function parsePlotting(value: unknown, chapterIds: string[]): Plotting | 
   });
   const order = (Array.isArray(raw.order) ? raw.order : []).filter((id): id is string => typeof id === "string");
   if (!lines.length && !events.length && !Object.keys(when).length && !order.length) return undefined;
-  return { lines, cells, when, events, order };
+  return { lines, cells, when, events, order, ...(stops ? { stops } : {}), ...(moments ? { moments } : {}) };
 }

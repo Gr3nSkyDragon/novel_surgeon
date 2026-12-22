@@ -8,6 +8,7 @@ import {
   ChartIcon,
   TableIcon,
   GraphIcon,
+  SubwayIcon,
   TimelineIcon,
   OpenBookIcon,
   CheckIcon,
@@ -81,6 +82,7 @@ import { manuscriptOrder, renameAct, setChapterColor, type ChapterSpot } from ".
 // The manuscript is the landing view; everything else loads on first visit.
 const OutlineView = lazy(() => import("./components/OutlineView").then((module) => ({ default: module.OutlineView })));
 const BoardView = lazy(() => import("./components/BoardView").then((module) => ({ default: module.BoardView })));
+const PlotlinesView = lazy(() => import("./components/PlotlinesView").then((module) => ({ default: module.PlotlinesView })));
 const StoryGraphView = lazy(() => import("./components/StoryGraphView").then((module) => ({ default: module.StoryGraphView })));
 const PlotGridView = lazy(() => import("./components/PlotGridView").then((module) => ({ default: module.PlotGridView })));
 const TimelineView = lazy(() => import("./components/TimelineView").then((module) => ({ default: module.TimelineView })));
@@ -95,6 +97,7 @@ const VIEW_ICONS: Record<View, typeof PenIcon> = {
   analysis: ChartIcon,
   plotgrid: TableIcon,
   storygraph: GraphIcon,
+  plotlines: SubwayIcon,
   timeline: TimelineIcon,
   bible: OpenBookIcon,
   scratchpad: StickyNoteIcon,
@@ -190,6 +193,7 @@ function Shell() {
           {studio.view === "mood" && <BoardView key="mood" kind="mood" />}
           {studio.view === "plotgrid" && <PlotGridView />}
           {studio.view === "storygraph" && <StoryGraphView />}
+          {studio.view === "plotlines" && <PlotlinesView />}
           {studio.view === "timeline" && <TimelineView />}
           {studio.view === "analysis" && <InsightsView />}
           {studio.view === "scratchpad" && <ScratchpadPage />}
@@ -627,7 +631,7 @@ const Sidebar = memo(function Sidebar({
         <AudiobookButton className="foot-button" onOpen={onAudio} />
         <UpdateButton className="foot-button" />
         <label className="foot-button" title="Import .docx, .md, .txt, or .rtf">
-          <UploadIcon size={16} /> Import files
+          <UploadIcon size={16} /> Import Files
           <input
             type="file"
             multiple
@@ -912,6 +916,7 @@ function exportsFor(view: View, actions: StudioActions, onAudio: () => void): { 
     case "plotgrid":
     case "timeline":
     case "storygraph":
+    case "plotlines":
     case "bible":
       // Part of the book's planning: it goes wherever the book goes.
       return [{ name: "Novel Surgeon Project", hint: "Everything, the planning pages included", run: () => actions.exportProject() }];
@@ -1187,7 +1192,7 @@ function SaveIndicator() {
 }
 
 /** The boards for gathering ideas, kept under one heading so more planning pages can join them without crowding the list. */
-const GARDEN: View[] = ["brainstorm", "mood", "plotgrid", "timeline", "storygraph"];
+const GARDEN: View[] = ["brainstorm", "mood", "plotgrid", "plotlines", "timeline", "storygraph"];
 const GARDEN_KEY = "novel-surgeon.ideaGarden";
 /** The sidebar's order, which need not be the Ctrl+number order: the Story Bible sits by the Outline. */
 const NAV_ORDER: View[] = ["manuscript", "outline", "bible", ...GARDEN, "analysis"];
@@ -1225,7 +1230,7 @@ function ViewNav({ view, onView, rail }: { view: View; onView: (view: View) => v
           className={view === id ? "rail-button active" : "rail-button"}
           aria-current={view === id ? "page" : undefined}
           aria-label={label}
-          title={`${label} (Ctrl+${number(id)})`}
+          title={number(id) <= 9 ? `${label} (Ctrl+${number(id)})` : label}
           onClick={() => onView(id)}
         >
           <Icon />
@@ -1238,12 +1243,12 @@ function ViewNav({ view, onView, rail }: { view: View; onView: (view: View) => v
         type="button"
         className={["nav-link", nested ? "nested" : "", view === id ? "active" : ""].filter(Boolean).join(" ")}
         aria-current={view === id ? "page" : undefined}
-        title={`${label} (Ctrl+${number(id)})`}
+        title={number(id) <= 9 ? `${label} (Ctrl+${number(id)})` : label}
         onClick={() => onView(id)}
       >
         <Icon />
         <span>{label}</span>
-        <kbd>{number(id)}</kbd>
+        {number(id) <= 9 && <kbd>{number(id)}</kbd>}
       </button>
     );
   };

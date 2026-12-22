@@ -2263,3 +2263,55 @@ input.invalid { border-color: var(--danger); }
 .story-graph-total { font-weight: 650; }
 .story-graph-total.up { color: #4f9d69; }
 .story-graph-total.down { color: #c0503b; }
+
+/* ---------- Idea Garden: Plotlines (the subway map) ---------- */
+.plotlines-page { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+.plotlines-page .outline-tools > button, .plotlines-page .outline-tools .popover-wrap > button { display: inline-flex; align-items: center; gap: 0.35rem; }
+.plotlines-swatch { display: inline-block; width: 0.75rem; height: 0.75rem; border-radius: 50%; flex: 0 0 auto; }
+.plotlines-filter button { display: flex; align-items: center; gap: 0.5rem; }
+.plotlines-filter .menu-check { margin-left: auto; color: var(--accent); }
+.subway { flex: 1; min-height: 0; overflow: auto; margin: 0 1.2rem 0.8rem; border: 1px solid var(--line); border-radius: 10px; background: var(--panel); cursor: grab; user-select: none; }
+.subway:active { cursor: grabbing; }
+.subway-inner { display: flex; width: max-content; min-width: 100%; }
+.subway-labels { position: sticky; left: 0; z-index: 2; flex: 0 0 auto; background: var(--panel); border-right: 1px solid var(--line); box-shadow: 6px 0 10px -8px rgba(0, 0, 0, 0.5); }
+.subway-label { position: absolute; left: 10px; right: 8px; display: flex; align-items: center; gap: 0.35rem; }
+.subway-label input:not([type=color]) { flex: 1; min-width: 0; border-color: transparent; background: transparent; color: var(--plot); font-weight: 700; padding: 0.2rem 0.3rem; }
+.subway-label input:not([type=color]):hover { border-color: var(--line); }
+.subway-label input:not([type=color]):focus { border-color: var(--plot); background: var(--bg); }
+.subway-count { font-size: 0.72rem; color: var(--muted); font-variant-numeric: tabular-nums; }
+.subway-map { display: block; flex: 0 0 auto; }
+.subway-act { fill: var(--muted); font-size: 13px; font-weight: 700; letter-spacing: 0.08em; }
+.subway-act-divider { stroke: var(--line-strong); stroke-width: 2; stroke-dasharray: 8 6; }
+.subway-chapter { cursor: pointer; }
+.subway-chapter-number { fill: var(--muted); font-size: 11px; font-weight: 600; }
+.subway-chapter-title { fill: var(--text); font-size: 12px; font-weight: 600; }
+.subway-chapter:hover .subway-chapter-title { fill: var(--accent); }
+.subway-when { fill: var(--muted); font-size: 10px; font-style: italic; }
+.subway-rail { stroke: var(--plot); stroke-width: 1.5; stroke-dasharray: 2 6; opacity: 0.35; }
+.subway-line { stroke-width: 8; stroke-linecap: round; opacity: 0.9; }
+.subway-join { opacity: 0.55; }
+.subway-stop, .subway-spot { cursor: pointer; outline: none; }
+.subway-node { fill: var(--panel); stroke-width: 3.5; transition: r 100ms; }
+polygon.subway-node { stroke-width: 2; }
+.subway-node.picked { stroke-width: 5; filter: drop-shadow(0 0 4px var(--accent)); }
+.subway-stop:focus-visible .subway-node, .subway-spot:focus-visible .subway-ghost { filter: drop-shadow(0 0 4px var(--accent)); }
+.subway-ghost { fill: none; stroke-width: 2; stroke-dasharray: 3 3; opacity: 0.7; }
+.subway-note { fill: var(--muted); font-size: 10.5px; pointer-events: none; }
+.subway-card { margin: 0 1.2rem 1rem; padding: 0.7rem 0.9rem; border: 1px solid var(--line); border-left: 4px solid var(--plot); border-radius: 10px; background: var(--panel); }
+.subway-card header { display: flex; align-items: center; gap: 0.45rem; margin-bottom: 0.5rem; }
+.subway-card header .spacer, .subway-card-actions .spacer { flex: 1; }
+.subway-card .link-button { color: var(--accent); padding: 0; text-decoration: underline; }
+.subway-card textarea { width: 100%; font-family: var(--serif); }
+.subway-card-actions { display: flex; align-items: center; gap: 0.6rem; margin-top: 0.5rem; }
+.plotlines-list { flex: 1; overflow: auto; padding: 0 1.2rem 3rem; }
+.plotlines-list-line { margin-bottom: 1.4rem; padding-left: 0.9rem; border-left: 4px solid var(--plot); }
+.plotlines-list-line h3 { display: flex; align-items: center; gap: 0.5rem; margin: 0 0 0.3rem; }
+.plotlines-list-line h3 input { flex: 0 1 22rem; font-weight: 700; color: var(--plot); border-color: transparent; background: transparent; font-size: 1rem; }
+.plotlines-list-line h3 input:focus { border-color: var(--plot); background: var(--bg); }
+.plotlines-list-about { margin: 0 0 0.4rem; }
+.plotlines-list-line ol { list-style: none; margin: 0; padding: 0; }
+.plotlines-list-line li { display: grid; grid-template-columns: 2rem minmax(8rem, 14rem) 1fr; gap: 0.6rem; align-items: baseline; padding: 0.3rem 0; border-top: 1px solid var(--line); }
+.plotlines-list-line li.moment .plotlines-list-title::after { content: " ◆"; color: var(--plot); }
+.plotlines-list-number { color: var(--muted); font-variant-numeric: tabular-nums; text-align: right; }
+.plotlines-list-title { text-align: left; color: var(--text) !important; font-weight: 600; padding: 0; }
+.plotlines-list-note { font-family: var(--serif); white-space: pre-wrap; }

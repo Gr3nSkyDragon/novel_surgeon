@@ -1,13 +1,13 @@
 import type { CSSProperties } from "react";
 import { manuscriptOrder } from "../model/project";
-import { addLine, cellKey, lineCellCount, linesFromTags, moveLine, plotting, removeLine, setCell, updateLine } from "../model/plotting";
+import { addLine, cellKey, lineCellCount, linesFromTags, moveLine, onLine, plotting, removeLine, setCell, updateLine } from "../model/plotting";
 import type { Project } from "../model/types";
 import { useStudio } from "../state/studio";
 import { focusSoon } from "./focusSoon";
 import { ChevronLeftIcon, ChevronRightIcon, CloseIcon, PlusIcon } from "./Icons";
 
 /**
- * Idea Garden > Plot grid: a row for each chapter, under its act, and a column
+ * Idea Garden > Plot Grid: a row for each chapter, under its act, and a column
  * for each plotline, so it shows what every thread is doing in every chapter.
  */
 export function PlotGridView() {
@@ -148,6 +148,7 @@ export function PlotGridView() {
                             <textarea
                               value={value}
                               rows={1}
+                              placeholder={!value && onLine(plotting(project), id, line.id) ? "On this plotline" : undefined}
                               aria-label={`${line.name || "Plotline"} in ${chapter.title || "this chapter"}`}
                               onChange={(event) => change((current) => setCell(current, id, line.id, event.target.value), "a plot grid cell", `cell:${key}`)}
                             />
