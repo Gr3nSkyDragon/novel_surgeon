@@ -45,6 +45,7 @@ import { GoalsDialog } from "./components/GoalsDialog";
 import { stopDictation } from "./dictation/dictation";
 import { SHEET_SIZES, TRIM_GROUPS, TRIM_SIZES, kdpCustomSize, type PrintLayout, type SheetSize, type TrimSize } from "./model/exportPrint";
 import { fillBookPages, pagePlan } from "./model/pageNumbers";
+import { layOutBook } from "./model/bookLayout";
 import { bookAuthor } from "./model/frontPages";
 import { KDP_PAPERS, coverSize, kdpCoverHtml, type KdpPaper } from "./model/kdpCover";
 import { coverInExports } from "./model/cover";
@@ -1608,8 +1609,27 @@ function PrintDialog({ job, onClose }: { job: PrintJob; onClose: () => void }) {
     const target = document.createElement("div");
     target.className = "print-pages";
     host.replaceChildren(target);
-    void import("pagedjs")
-      .then(async ({ Previewer }) => {
+    // The book is cut into pages from one measured column, in a moment; the short reports still go through Paged.js.
+    const laidOut =
+      job.kind === "book"
+        ? layOutBook(html, target).then((count) => {
+            if (canceled) return;
+            setPages(count);
+            setPageWidth((target.querySelector(".pagedjs_page") as HTMLElement | null)?.offsetWidth ?? 0);
+            if (studio.project) fillBookPages(target, pagePlan(studio.project));
+          })
+        : pagedPreview();
+    void laidOut
+      .catch(() => {
+        if (canceled) return;
+        setFailed(true);
+        target.replaceChildren(content);
+      })
+      .finally(() => {
+        if (!canceled) setBusy(false);
+      });
+    function pagedPreview() {
+      return import("pagedjs").then(async ({ Previewer }) => {
         if (canceled) return;
         const previewer = new Previewer();
         destroy = () => {
@@ -1623,16 +1643,8 @@ function PrintDialog({ job, onClose }: { job: PrintJob; onClose: () => void }) {
         if (canceled) return;
         setPages(flow.total ?? target.querySelectorAll(".pagedjs_page").length);
         setPageWidth((target.querySelector(".pagedjs_page") as HTMLElement | null)?.offsetWidth ?? 0);
-        if (studio.project) fillBookPages(target, pagePlan(studio.project));
-      })
-      .catch(() => {
-        if (canceled) return;
-        setFailed(true);
-        target.replaceChildren(content);
-      })
-      .finally(() => {
-        if (!canceled) setBusy(false);
       });
+    }
     return () => {
       canceled = true;
       destroy();

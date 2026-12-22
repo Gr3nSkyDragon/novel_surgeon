@@ -317,7 +317,10 @@ input.invalid { border-color: var(--danger); }
 .export-cover { border-top: 1px solid var(--line); }
 
 @media print {
+  html, body { background: #fff !important; }
   body * { visibility: hidden; }
+  /* The pages print from the sheet's top left corner: no box of the dialog may hold them, or clip them to one screen. */
+  .print-back, .print-panel { position: static !important; overflow: visible !important; height: auto; padding: 0; background: none; animation: none; }
   .print-cover, .print-cover * { visibility: visible; }
   .print-cover { box-shadow: none; margin: 0 !important; break-after: page; }
   .paged-preview, .paged-preview * { visibility: visible; }

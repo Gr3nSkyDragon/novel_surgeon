@@ -20,10 +20,18 @@ export type FlowBlock = {
   line: number;
   /** A heading or headpiece: never the last thing on a page. */
   keepWithNext: boolean;
+  /**
+   * Where its lines meet, from its top: 0, each place between two lines, then its height. Read only for a block
+   * that has to break, so a page always ends between two lines even when one is taller than the rest.
+   */
+  edges?: () => number[];
 };
 
 /** A run of the book that starts a page of its own: the title page, a front or back page, or a chapter. */
 export type FlowSection = { chapter: string | null; startsRight: boolean; blocks: FlowBlock[] };
+
+/** One printed page: the part of its section's column it shows, in pixels from the section's top. A blank page has no section. */
+export type PageSlice = { section: number | null; top: number; bottom: number };
 
 /** Fewest lines of a paragraph left at the foot of a page or carried to the top of the next. */
 const ORPHANS = 2;
@@ -31,20 +39,28 @@ const WIDOWS = 2;
 
 /** The chapter each page of the book belongs to (null for pages that aren't a chapter's), in order. */
 export function paginate(sections: FlowSection[], pageHeight: number): (string | null)[] {
-  const pages: (string | null)[] = [];
-  for (const section of sections) {
+  return pageSlices(sections, pageHeight).map((slice) => (slice.section === null ? null : sections[slice.section].chapter));
+}
+
+/** Cut each section's column into pages, the way a printer would. */
+export function pageSlices(sections: FlowSection[], pageHeight: number): PageSlice[] {
+  const pages: PageSlice[] = [];
+  sections.forEach((section, at) => {
     // Pages are counted from a right-hand first page, so right-hand pages are the even ones.
-    if (section.startsRight && pages.length % 2 === 1) pages.push(null);
-    pages.push(section.chapter);
-    let pageTop = 0;
+    if (section.startsRight && pages.length % 2 === 1) pages.push({ section: null, top: 0, bottom: 0 });
     const { blocks } = section;
+    let pageTop = 0;
+    let page: PageSlice = { section: at, top: 0, bottom: 0 };
+    pages.push(page);
     for (let index = 0; index < blocks.length; index += 1) {
       const block = blocks[index];
       const bottom = block.top + block.height;
       while (bottom > pageTop + pageHeight) {
         const from = Math.max(block.top, pageTop);
         let next: number;
-        if (block.line > 0) {
+        if (block.line > 0 && block.edges) {
+          next = block.top + lineCut(block.edges(), from - block.top, pageTop + pageHeight - block.top, from === pageTop);
+        } else if (block.line > 0) {
           const room = Math.floor((pageTop + pageHeight - from) / block.line + 0.01);
           const left = Math.max(1, Math.round((bottom - from) / block.line));
           let take = Math.min(room, left);
@@ -63,28 +79,58 @@ export function paginate(sections: FlowSection[], pageHeight: number): (string |
           while (lead >= 0 && blocks[lead].keepWithNext && blocks[lead].top > pageTop) lead -= 1;
           if (lead < index - 1) next = blocks[lead + 1].top;
         }
+        page.bottom = next;
         pageTop = next;
-        pages.push(section.chapter);
+        page = { section: at, top: next, bottom: next };
+        pages.push(page);
       }
     }
-  }
+    page.bottom = Math.max(pageTop, ...blocks.map((block) => block.top + block.height));
+  });
   return pages;
 }
 
+/**
+ * Where a paragraph breaks, from its top, given where its lines meet: the
+ * part still to place starts at `from`, and the page ends at `limit`.
+ */
+function lineCut(edges: number[], from: number, limit: number, pageIsEmpty: boolean): number {
+  const lines = edges.length - 1;
+  let first = 0;
+  while (first < lines && edges[first] < from - 0.5) first += 1;
+  let room = 0;
+  while (first + room < lines && edges[first + room + 1] <= limit + 0.5) room += 1;
+  const left = lines - first;
+  let take = Math.min(room, left);
+  if (left - take < WIDOWS) take = left - WIDOWS;
+  if (take < ORPHANS) take = 0;
+  if (take === 0 && pageIsEmpty) take = Math.max(1, room);
+  return edges[first + take];
+}
+
 /** Print sizes are in inches; the column is laid out in CSS pixels. */
-const PX = 96;
-/** The page's margins, in inches (see @page in exportPrint): top and bottom, and the two sides together. */
-const MARGIN_TOP = 0.75;
-const MARGIN_BOTTOM = 0.85;
-const MARGIN_SIDES = 1.45;
+export const PX = 96;
+/** The page's margins, in inches (see @page in exportPrint): the inner one is by the spine. */
+export const MARGINS = { top: 0.75, bottom: 0.85, inner: 0.85, outer: 0.6 };
+const MARGIN_TOP = MARGINS.top;
+const MARGIN_BOTTOM = MARGINS.bottom;
+const MARGIN_SIDES = MARGINS.inner + MARGINS.outer;
+
+/** The book laid out as one column: each part of it, and the elements its blocks were measured from. */
+export type Column = {
+  sections: FlowSection[];
+  pageHeight: number;
+  parts: { element: Element; blocks: Element[] }[];
+};
 
 /**
- * Lay out the book once and read where each block falls. `book` is the
- * `.book-print` element of buildPrintHtml's document, `css` its stylesheet and
- * `size` its trim ("6in 9in"). Runs in a shadow root, so neither the desk's
- * styles nor the book's reach the other.
+ * Lay out the book once as a single column, as wide as a printed page's text.
+ * `book` is the `.book-print` element of buildPrintHtml's document, `css` its
+ * stylesheet and `size` its trim ("6in 9in"). Runs in a shadow root, so neither
+ * the desk's styles nor the book's reach the other. Measure while it is open:
+ * line edges are read from the live layout.
  */
-export function measureBook(book: Element, css: string, size: string): { sections: FlowSection[]; pageHeight: number } {
+export function openColumn(book: Element, css: string, size: string): { measure: () => Column; close: () => void } {
   const [width, height] = size.split(/\s+/).map((part) => Number.parseFloat(part));
   const host = document.createElement("div");
   host.setAttribute("aria-hidden", "true");
@@ -94,8 +140,9 @@ export function measureBook(book: Element, css: string, size: string): { section
   root.innerHTML = `<style>${css}\n.book-print > * { display: flow-root; }\n.book-print h1.book { margin-top: 0; }</style>`;
   root.appendChild(book);
   document.body.appendChild(host);
-  try {
+  const measure = (): Column => {
     const sections: FlowSection[] = [];
+    const parts: Column["parts"] = [];
     for (const part of [...book.children]) {
       const isChapter = part.matches("article.chapter");
       // What the print stylesheet opens on a right-hand page: chapter one after front pages, the dedication, the first back page.
@@ -112,14 +159,37 @@ export function measureBook(book: Element, css: string, size: string): { section
           height: rect.height,
           line,
           keepWithNext: child.matches("h1, h2, .headpiece, .titled-headpiece"),
+          edges: breakable ? lineEdges(child, rect.top, rect.height, line) : undefined,
         };
       });
       sections.push({ chapter: isChapter ? ((part as HTMLElement).dataset.chapter ?? null) : null, startsRight, blocks });
+      parts.push({ element: part, blocks: children });
     }
-    return { sections, pageHeight: (height - MARGIN_TOP - MARGIN_BOTTOM) * PX };
-  } finally {
-    host.remove();
-  }
+    return { sections, parts, pageHeight: (height - MARGIN_TOP - MARGIN_BOTTOM) * PX };
+  };
+  return { measure, close: () => host.remove() };
+}
+
+/** Where the lines of a laid-out paragraph meet, read from its text the first time they are asked for. */
+function lineEdges(element: Element, top: number, height: number, line: number): () => number[] {
+  let edges: number[] | null = null;
+  return () => {
+    if (edges) return edges;
+    const range = document.createRange();
+    range.selectNodeContents(element);
+    // A drop cap is taller than a line, and spans several: the lines are read from the rest of the text.
+    const rects = [...range.getClientRects()].filter((rect) => rect.width > 0 && rect.height > 0 && rect.height < line * 1.6).sort((a, b) => a.top - b.top);
+    const rows: { top: number; bottom: number }[] = [];
+    for (const rect of rects) {
+      const row = rows[rows.length - 1];
+      if (row && rect.top < row.top + line / 2) row.bottom = Math.max(row.bottom, rect.bottom);
+      else rows.push({ top: rect.top, bottom: rect.bottom });
+    }
+    edges = [0];
+    for (let at = 1; at < rows.length; at += 1) edges.push((rows[at - 1].bottom + rows[at].top) / 2 - top);
+    edges.push(height);
+    return edges;
+  };
 }
 
 /**
@@ -132,8 +202,14 @@ export function chapterPageNumbers(html: string, size: string, plan: PagePlan): 
   const book = parsed.querySelector(".book-print");
   if (!book) return {};
   const css = parsed.querySelector("style")?.textContent ?? "";
-  const { sections, pageHeight } = measureBook(document.importNode(book, true), css, size);
-  const pages = paginate(sections, pageHeight);
+  const column = openColumn(document.importNode(book, true), css, size);
+  let pages: (string | null)[];
+  try {
+    const { sections, pageHeight } = column.measure();
+    pages = paginate(sections, pageHeight);
+  } finally {
+    column.close();
+  }
   const start = plan.pageOneId ? pages.indexOf(plan.pageOneId) : 0;
   const labels = pageLabels(pages, plan, start);
   const out: Record<string, { text: string; roman: boolean }> = {};
