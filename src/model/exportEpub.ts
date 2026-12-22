@@ -36,6 +36,7 @@ div.contents a { color: inherit; text-decoration: none; }
 div.back-page p { text-indent: 0; margin: 0 0 0.8em; }
 div.website p, div.works p, div.back-page p.book-link { text-align: center; }
 div.works p { font-style: italic; }
+div.glossary p.term { margin: 0 0 0.6em 1.2em; text-indent: -1.2em; text-align: left; }
 `;
 
 export type EpubOptions = {
@@ -142,6 +143,7 @@ export async function buildEpub(title: string, chapters: BookChapter[], options:
     const body = [
       item.heading && `<h1>${escapeHtml(item.heading)}</h1>`,
       ...item.paragraphs.map((text) => `<p>${lines(text)}</p>`),
+      ...(item.terms ?? []).map(termHtml),
       item.link && `<p class="book-link"><a href="${escapeHtml(item.link.href)}">${escapeHtml(item.link.label)}</a></p>`,
     ].filter(Boolean);
     oebps.file(`${item.id}.xhtml`, xhtml(item.title, `<div class="back-page ${item.id}">\n${body.join("\n")}\n</div>`));
@@ -213,6 +215,11 @@ function chapterDocument(chapter: BookChapter, { pictures, scene, dropCap, title
   const onArt = titles.get(chapter.id);
   const heading = onArt ? `<h1 class="on-headpiece">${onArt}</h1>\n` : !head ? title("") : above ? title(" over-headpiece") + head : head + title(" under-headpiece");
   return xhtml(chapter.title, `${heading}${body}${tail}`);
+}
+
+/** A glossary entry: the name in bold, then its definition. */
+function termHtml({ term, definition }: { term: string; definition: string }): string {
+  return `<p class="term"><b>${escapeHtml(term)}</b>${definition ? ` ${escapeHtml(definition)}` : ""}</p>`;
 }
 
 function lines(text: string): string {

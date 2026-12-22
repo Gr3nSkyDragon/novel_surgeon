@@ -2,9 +2,11 @@ import JSZip from "jszip";
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { addBookPage, backPages, hasBookPage, removeBookPage, updateBackPage, webLink } from "./backPages";
+import { addEntry, bible, updateEntry } from "./bible";
 import { bookFromProject } from "./book";
 import { buildDocx, fontName } from "./exportDocx";
 import { buildEpub } from "./exportEpub";
+import { buildMarkdown } from "./exportMarkdown";
 import { buildPrintHtml } from "./exportPrint";
 import { ORNAMENTS, SCENE_FONT, SCENE_FONT_RANGE, SCENE_TEXT, artSvg, loadBookArt, ornamentWidth, type Art } from "./ornaments";
 import { BUNDLED_FONTS, dropLetter, resolvePage } from "./pageStyle";
@@ -194,6 +196,35 @@ describe("back pages", () => {
     expect(hasBookPage(removed, "about")).toBe(false);
     expect(backPages(addBookPage(removed, "about"))[0].paragraphs).toEqual(["Mara <writes> by a river."]);
     expect(backPages(addBookPage(project, "about"))).toEqual([]);
+  });
+
+  it("prints the Story Bible's chosen entries as a glossary, first of the back pages, in every export", async () => {
+    let next = project;
+    for (const [kind, name] of [["character", "Mara"], ["term", "sluice"], ["place", "Ælfwick"]] as const) next = addEntry(next, kind, name).project;
+    const [mara, sluice, wick] = bible(next).entries;
+    next = updateEntry(next, mara.id, { summary: "Comes home to <sell> the house.", inGlossary: true });
+    next = updateEntry(next, sluice.id, { summary: "A gate that lets water through.", inGlossary: true });
+    next = updateEntry(next, wick.id, { summary: "Not printed." });
+    expect(backPages(next)).toEqual([]);
+    next = addBookPage(addBookPage(next, "about"), "glossary");
+    next = updateBackPage(next, "about", { text: "Mara writes." });
+    expect(backPages(addBookPage(project, "glossary"))).toEqual([]);
+    const back = backPages(next);
+    expect(back.map((item) => item.id)).toEqual(["glossary", "about"]);
+    expect(back[0].terms).toEqual([
+      { term: "Mara", definition: "Comes home to <sell> the house." },
+      { term: "sluice", definition: "A gate that lets water through." },
+    ]);
+
+    const print = buildPrintHtml(project.title, book, "trade", { back });
+    expect(print).toContain('<p class="term"><b>Mara</b>\u2002Comes home to &lt;sell&gt; the house.</p>');
+    const epub = await JSZip.loadAsync(await buildEpub(project.title, book, { back }));
+    expect(await epub.file("OEBPS/glossary.xhtml")!.async("string")).toContain("<b>sluice</b>");
+    const word = await JSZip.loadAsync(await buildDocx(project.title, book, { back }));
+    const xml = await word.file("word/document.xml")!.async("string");
+    expect(xml.indexOf("sluice")).toBeGreaterThan(xml.indexOf("Glossary"));
+    expect(xml.indexOf("sluice")).toBeLessThan(xml.indexOf("About the Author"));
+    expect(buildMarkdown(next, texts)).toContain("## Glossary\n\n**Mara**: Comes home to <sell> the house.\n\n**sluice**: A gate that lets water through.\n\n## About the Author");
   });
 
   it("makes links only from web addresses", () => {

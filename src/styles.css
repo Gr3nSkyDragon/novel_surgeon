@@ -2201,3 +2201,9 @@ input.invalid { border-color: var(--danger); }
 .bible-gloss-print { display: inline-flex; align-items: center; gap: 0.3rem; font-size: 0.82rem; color: var(--muted); white-space: nowrap; cursor: pointer; }
 .bible-gloss-print input { width: auto; accent-color: var(--accent); }
 .bible-gloss.printed .bible-gloss-print { color: var(--accent); }
+.glossary-terms { margin-top: 1rem; font-family: var(--serif); }
+.glossary-terms .term { margin: 0 0 0.55em 1.2em; text-indent: -1.2em; }
+.glossary-terms .term span::before { content: " "; }
+.glossary-terms-note { font-family: var(--sans, inherit); margin-top: 1.4rem; text-indent: 0; }
+.glossary-terms-note .link-button { color: var(--accent); padding: 0; text-decoration: underline; }
+.front-paper.glossary .front-text { min-height: 2rem; }

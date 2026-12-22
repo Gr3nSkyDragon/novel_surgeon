@@ -1,13 +1,15 @@
+import { glossary } from "./bible";
 import { FRONT_PAGES, addFrontPage, bookAuthor, hasFrontPage, paragraphs, removeFrontPage, type BookPage } from "./frontPages";
 import type { BackPage, BackPageKind, BookPageKind, Project } from "./types";
 
 /**
  * Pages after the last chapter. Each one is a heading and some text, kept in
- * project.json like the front pages. To add another kind (a glossary, say),
- * give it a name in BackPageKind and a row here; the sidebar, the editor and
- * every export follow this list.
+ * project.json like the front pages. To add another kind, give it a name in
+ * BackPageKind and a row here; the sidebar, the editor and every export follow
+ * this list. The glossary's entries come from the Story Bible.
  */
 export const BACK_PAGES: { id: BackPageKind; label: string; placeholder: string }[] = [
+  { id: "glossary", label: "Glossary", placeholder: "A line before the list, if you want one. The entries come from the Story Bible." },
   { id: "about", label: "About the author", placeholder: "Your name lives in…" },
   { id: "website", label: "Author website", placeholder: "Sign up for news and a free short story at:" },
   { id: "works", label: "Other works", placeholder: "One title to a line…" },
@@ -15,6 +17,7 @@ export const BACK_PAGES: { id: BackPageKind; label: string; placeholder: string 
 
 /** The heading a page has until the writer changes it. */
 export function stockHeading(project: Project, kind: BackPageKind): string {
+  if (kind === "glossary") return "Glossary";
   if (kind === "about") return "About the Author";
   if (kind === "website") return "Visit the Author Online";
   const author = bookAuthor(project);
@@ -55,16 +58,22 @@ export function updateBackPage(project: Project, kind: BackPageKind, patch: Part
   return page ? { ...project, back: { ...project.back, [kind]: { ...page, ...patch } } } : project;
 }
 
-/** The pages to put after the last chapter, in printed order. Ones with only a heading are left out. */
+/** The glossary's entries as printed: the Story Bible's entries marked for print, A to Z. */
+export function glossaryTerms(project: Project): NonNullable<BookPage["terms"]> {
+  return glossary(project, true).map((entry) => ({ term: entry.name.trim(), definition: entry.summary.trim() }));
+}
+
+/** The pages to put after the last chapter, in printed order. Ones with only a heading are left out, and a glossary with no entries. */
 export function backPages(project: Project): BookPage[] {
   return BACK_PAGES.flatMap(({ id, label }) => {
     const page = project.back?.[id];
     if (!page || page.hidden) return [];
     const link = id === "website" ? webLink(page.url ?? "") : undefined;
     const text = paragraphs(page.text);
-    if (text.length === 0 && !link) return [];
+    const terms = id === "glossary" ? glossaryTerms(project) : undefined;
+    if (terms ? terms.length === 0 : text.length === 0 && !link) return [];
     const heading = (page.heading ?? stockHeading(project, id)).trim();
-    return [{ id, title: heading || label, heading: heading || undefined, paragraphs: text, link }];
+    return [{ id, title: heading || label, heading: heading || undefined, paragraphs: text, link, ...(terms ? { terms } : {}) }];
   });
 }
 

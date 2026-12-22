@@ -26,6 +26,7 @@ export function buildMarkdown(project: Project, texts: Record<string, string>): 
 function pageMarkdown(page: BookPage): string {
   const heading = (page.heading ?? page.title).trim();
   const body = page.paragraphs.map((paragraph) => paragraph.trim()).filter(Boolean);
+  for (const { term, definition } of page.terms ?? []) body.push(definition ? `**${term}**: ${definition}` : `**${term}**`);
   if (page.link) body.push(`[${page.link.label}](${page.link.href})`);
   return body.length ? `## ${heading}\n\n${body.join("\n\n")}` : `## ${heading}`;
 }

@@ -154,7 +154,8 @@ export function buildPrintHtml(title: string, chapters: BookChapter[], trim: Tri
     .map((page, index) => {
       const heading = page.heading ? `<h2>${escapeHtml(page.heading)}</h2>\n` : "";
       const link = page.link ? `<p class="book-link"><a href="${escapeHtml(page.link.href)}">${escapeHtml(page.link.label)}</a></p>` : "";
-      return `\n<section class="back-page ${page.id}${index === 0 ? " opens-right" : ""}">${heading}${page.paragraphs.map((text) => `<p>${lines(text)}</p>`).join("\n")}${link}</section>`;
+      const terms = (page.terms ?? []).map(({ term, definition }) => `<p class="term"><b>${escapeHtml(term)}</b>${definition ? `\u2002${escapeHtml(definition)}` : ""}</p>`).join("\n");
+      return `\n<section class="back-page ${page.id}${index === 0 ? " opens-right" : ""}">${heading}${page.paragraphs.map((text) => `<p>${lines(text)}</p>`).join("\n")}${terms}${link}</section>`;
     })
     .join("");
   return `<!DOCTYPE html>
@@ -286,6 +287,7 @@ ${options.pages?.romanPrologue ? `.book-print article.chapter.prologue { page: p
 .book-print .back-page p { text-indent: 0; margin: 0 0 0.8em; hyphens: manual; }
 .book-print .back-page.website p, .book-print .back-page.works p { text-align: center; line-height: 1.7; }
 .book-print .back-page.works p { font-style: italic; }
+.book-print .back-page p.term { margin: 0 0 0.55em 1.2em; text-indent: -1.2em; text-align: left; break-inside: avoid; }
 .book-print .back-page p.book-link { text-align: center; }
 .book-print .back-page a { color: ${INK}; text-decoration: none; }
 .book-print p.scene { text-align: center; text-indent: 0; margin: 0.9em 0; font-family: "${SCENE_FONT.family}", ${body}; }

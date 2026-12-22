@@ -1,5 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
-import { BACK_PAGES, backPages, bookPageLabel, isBackPage, stockHeading, updateBackPage, webLink } from "../model/backPages";
+import { BACK_PAGES, backPages, bookPageLabel, glossaryTerms, isBackPage, stockHeading, updateBackPage, webLink } from "../model/backPages";
+import { bibleAtTab } from "../state/bibleNav";
 import { bookFromProject } from "../model/book";
 import { buildPrintHtml, trimSize } from "../model/exportPrint";
 import { chapterPageNumbers } from "../model/fastPages";
@@ -184,8 +185,37 @@ function BackSheet({ kind }: { kind: BackPageKind }) {
         <input className="back-heading" aria-label="Page heading" value={page.heading ?? stockHeading(project, kind)} placeholder="No heading" onChange={(event) => update({ heading: event.target.value }, "heading")} />
         <PageText label={`${bookPageLabel(kind)} text`} value={page.text} placeholder={BACK_PAGES.find((item) => item.id === kind)!.placeholder} autoFocus={!page.text} onChange={(text) => update({ text }, "text")} />
         {kind === "website" && link && <p className="back-link-line">{link.label}</p>}
+        {kind === "glossary" && <GlossaryTerms />}
       </article>
     </>
+  );
+}
+
+/** The glossary page's entries, as they will print: chosen in the Story Bible, not typed here. */
+function GlossaryTerms() {
+  const studio = useStudio();
+  const project = studio.project;
+  if (!project) return null;
+  const terms = glossaryTerms(project);
+  const open = () => {
+    bibleAtTab("glossary");
+    studio.setView("bible");
+  };
+  return (
+    <div className="glossary-terms">
+      {terms.map(({ term, definition }) => (
+        <p key={term} className="term">
+          <b>{term}</b>
+          {definition && <span>{definition}</span>}
+        </p>
+      ))}
+      <p className="glossary-terms-note muted small">
+        {terms.length ? `${terms.length} ${terms.length === 1 ? "entry" : "entries"} from the Story Bible. ` : "No entries are marked for print yet, so this page is left out of the book. "}
+        <button type="button" className="link-button" onClick={open}>
+          Choose them in the Story Bible
+        </button>
+      </p>
+    </div>
   );
 }
 

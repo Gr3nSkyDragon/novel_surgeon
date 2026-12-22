@@ -127,6 +127,18 @@ function backPage(page: BookPage, centerHeading: boolean): Paragraph[] {
   const body: ParagraphChild[][] = page.paragraphs.map((text) => lines(text, { italics: page.id === "works" }));
   if (page.link) body.push([new ExternalHyperlink({ link: page.link.href, children: [new TextRun({ text: page.link.label, style: "Hyperlink" })] })]);
   const out = body.map((children, at) => new Paragraph({ pageBreakBefore: at === 0 && !page.heading, alignment, spacing: { after: 160 }, children }));
+  // Glossary entries: the name in bold, its definition after, the lines after the first hung under it.
+  for (const { term, definition } of page.terms ?? []) {
+    out.push(
+      new Paragraph({
+        pageBreakBefore: out.length === 0 && !page.heading,
+        alignment: AlignmentType.LEFT,
+        indent: { left: 360, hanging: 360 },
+        spacing: { after: 120 },
+        children: [new TextRun({ text: term, bold: true }), ...(definition ? [new TextRun({ text: `  ${definition}` })] : [])],
+      }),
+    );
+  }
   if (!page.heading) return out;
   const heading = new Paragraph({
     pageBreakBefore: true,

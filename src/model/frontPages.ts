@@ -16,6 +16,8 @@ export type BookPage = {
   heading?: string;
   /** Blank lines in the text split paragraphs; single line breaks are kept inside them. */
   paragraphs: string[];
+  /** The glossary only: the Story Bible's entries chosen for print, A to Z, after the text. */
+  terms?: { term: string; definition: string }[];
   /** A web address printed under the text, as a working link in e-books, Word and PDF. */
   link?: { label: string; href: string };
   /** Contents only: acts as sections, then the chapters in each. */

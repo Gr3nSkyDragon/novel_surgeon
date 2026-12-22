@@ -132,7 +132,7 @@ export type DedicationPage = { hidden?: boolean; text: string };
 export type ContentsPage = { hidden?: boolean; heading?: string };
 
 /** Pages after the last chapter (see model/backPages). */
-export type BackPageKind = "about" | "website" | "works";
+export type BackPageKind = "glossary" | "about" | "website" | "works";
 
 export type BackPage = {
   /** Taken out of the book, wording kept in case it comes back. */

@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { hasBookPage } from "../model/backPages";
 import { ENTRY_KINDS, glossary, setKindInGlossary, updateEntry, type EntryKind } from "../model/bible";
 import type { Project } from "../model/types";
 import { requestEntry } from "../state/bibleNav";
@@ -69,6 +70,9 @@ export function BibleGlossary() {
           {everything.length} {everything.length === 1 ? "entry" : "entries"} · {printed} in the printed glossary
         </span>
         <span className="spacer" />
+        <button type="button" className="ghost small" title="The glossary page at the back of the book, in every export" onClick={() => studio.openBookPage("glossary")}>
+          {hasBookPage(project, "glossary") ? "Open the glossary page" : "Add a glossary page to the book"}
+        </button>
         <button type="button" className="ghost small" disabled={!everything.length} onClick={() => change((draft) => setKindInGlossary(draft, kind, true), "the printed glossary")}>
           Print {scope}
         </button>
