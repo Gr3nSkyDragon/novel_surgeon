@@ -1,7 +1,7 @@
 {
   "name": "novel-surgeon",
   "private": true,
-  "version": "0.5.5",
+  "version": "0.6.0",
   "description": "A local writing desk for novels",
   "author": "Gr3nSkyDragon",
   "repository": {
