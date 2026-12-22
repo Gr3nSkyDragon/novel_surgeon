@@ -189,13 +189,29 @@ npm test
 npm run build
 ```
 
+## The website
+
+`website/` is the home page: `index.html`, `style.css`, `site.js`, and the pictures. It has no build step, so open `index.html` in a browser to see it. The screenshots use a made-up book.
+
+To host it on Cloudflare Pages, connect this repository with:
+
+| Setting | Value |
+|---|---|
+| Production branch | `main` |
+| Framework preset | None |
+| Build command | *leave empty* |
+| Root directory | `website` |
+| Build output directory | `/` |
+
+Every push to `main` then updates the site. Its download buttons lead to the newest release, so they need no change for a new version.
+
 ## Making a release
 
 Raise the version in `package.json`, then push a version tag. Installed copies find the release by its number, so it must be higher than the last one:
 
 ```powershell
-git tag v0.5.5
-git push origin v0.5.5
+git tag v0.6.0
+git push origin v0.6.0
 ```
 
 GitHub Actions builds the Windows and Mac apps and publishes a release with them, including a standalone Windows exe beside the Setup installer. The tag needs its own push: a plain `git push` leaves it behind. Every push to `main` builds them too, without a release: open the run on the Actions tab and download them from *Artifacts*. `npm run release` builds the apps for the computer you are on, in `release/`.
