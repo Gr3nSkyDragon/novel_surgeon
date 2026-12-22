@@ -83,7 +83,7 @@ export function BoardView({ kind }: { kind: Kind }) {
     studio.changeProject(
       (current) => {
         const count = current.boards.filter((item) => item.kind === kind).length;
-        const name = kind === "mood" ? (count ? `Mood board ${count + 1}` : "Mood board") : count ? `Ideas ${count + 1}` : "Ideas";
+        const name = kind === "mood" ? (count ? `Mood Board ${count + 1}` : "Mood Board") : count ? `Ideas ${count + 1}` : "Ideas";
         const added = addBoard(current, kind, name);
         created = added.id;
         return added.project;
@@ -98,7 +98,7 @@ export function BoardView({ kind }: { kind: Kind }) {
       <div className="board-screen">
         <div className="board-welcome">
           {kind === "mood" ? <ImageIcon size={40} /> : <BulbIcon size={40} />}
-          <h2>{kind === "mood" ? "Mood board" : "Brainstorm"}</h2>
+          <h2>{kind === "mood" ? "Mood Board" : "Brainstorm"}</h2>
           <button type="button" className="primary" onClick={createBoard}>
             <PlusIcon size={16} /> {kind === "mood" ? "Start a mood board" : "Start a brainstorm"}
           </button>
@@ -182,7 +182,7 @@ function BoardTabs({
   const [newMenu, setNewMenu] = useState(false);
   const brainstorms = project.boards.filter((item) => item.kind === "brainstorm" && item.nodes.length > 0);
   return (
-    <div className="board-tabs" role="tablist" aria-label={kind === "mood" ? "Mood boards" : "Brainstorms"}>
+    <div className="board-tabs" role="tablist" aria-label={kind === "mood" ? "Mood Boards" : "Brainstorms"}>
       {boards.map((item) => (
         <div key={item.id} className={item.id === active.id ? "board-tab active" : "board-tab"}>
           {renaming === item.id ? (

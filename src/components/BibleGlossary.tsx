@@ -83,7 +83,7 @@ export function BibleGlossary() {
 
       {!everything.length ? (
         <p className="muted bible-hint">
-          The glossary is every named character, place, thing, group and term, A to Z, with its one line. Add them under Characters and World; each one’s line is its definition here.
+          The glossary is every named character, place, race, thing, group and term, A to Z, with its one line. Add them under Characters and World; each one’s line is its definition here.
         </p>
       ) : !shown.length ? (
         <p className="muted bible-hint">Nothing matches.</p>

@@ -94,7 +94,7 @@ export function BibleEntries({ group, initial }: { group: Group; initial?: strin
         {group === "characters" && <BookSheet project={project} onChange={(sheet) => change((draft) => setBookSheet(draft, sheet), "the book's character sheet")} />}
         {!all.length && (
           <p className="muted bible-hint bible-list-empty">
-            {group === "characters" ? "Everyone in the story, from the hero to the ferryman: who they are, what they want, and how they change." : "The places, things, groups and words of the story’s world."}
+            {group === "characters" ? "Everyone in the story, from the hero to the ferryman: who they are, what they want, and how they change." : "The places, races, things, groups and words of the story’s world."}
           </p>
         )}
         {lists.map(({ kind, entries }) => {
@@ -132,7 +132,7 @@ export function BibleEntries({ group, initial }: { group: Group; initial?: strin
         ) : movedAway ? (
           <p className="muted bible-hint bible-entry-empty">{movedAway.name.trim() || "It"} is now in {movedAway.kind === "character" ? "Characters" : "World"}.</p>
         ) : (
-          <p className="muted bible-hint bible-entry-empty">{all.length ? "Choose one on the left." : group === "characters" ? "Add a character to start." : "Add a place, thing, group or term to start."}</p>
+          <p className="muted bible-hint bible-entry-empty">{all.length ? "Choose one on the left." : group === "characters" ? "Add a character to start." : "Add a place, race, thing, group or term to start."}</p>
         )}
       </div>
     </div>

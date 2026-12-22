@@ -4,6 +4,7 @@ import type { PaperbackCover } from "./paperback";
 import type { SheetSize, TrimSize } from "./exportPrint";
 import type { KdpPaper } from "./kdpCover";
 import type { Plotting } from "./plotting";
+import type { StoryGraph } from "./storyGraph";
 import type { StoryBible } from "./bible";
 export const PROJECT_FILE = "project.json";
 export const CHAPTERS_DIR = "chapters";
@@ -171,7 +172,7 @@ export type OwnFont = {
 export type BookPageKind = FrontPageKind | BackPageKind;
 
 /** The parts of the desk that keep their own notes. Notes without one belong to the manuscript. */
-export type NotePage = "outline" | "brainstorm" | "mood" | "analysis" | "plotgrid" | "timeline" | "bible";
+export type NotePage = "outline" | "brainstorm" | "mood" | "analysis" | "plotgrid" | "timeline" | "storygraph" | "bible";
 
 /** The place in the manuscript a note belongs to (see model/notePins). */
 export type NotePin = {
@@ -268,6 +269,8 @@ export type Project = {
   };
   /** The plot grid and the timeline in the Idea Garden (see model/plotting). */
   plotting?: Plotting;
+  /** Idea Garden > Story Graph: each chapter rated good or bad, and which way it turns. */
+  storyGraph?: StoryGraph;
   /** The Story Bible: overview, themes, characters and the world (see model/bible). */
   bible?: StoryBible;
 };

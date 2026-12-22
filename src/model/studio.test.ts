@@ -259,7 +259,7 @@ describe("boards", () => {
   });
 
   it("opens the default mood board, or a board that has bubbles, and can delete a board", () => {
-    const empty = { id: "empty", name: "Mood board", kind: "mood" as const, nodes: [] };
+    const empty = { id: "empty", name: "Mood Board", kind: "mood" as const, nodes: [] };
     const filled = { id: "filled", name: "People pictures", kind: "mood" as const, nodes: [{ id: "n", kind: "major" as const, label: "Mara", text: "", tagIds: [], x: 0, y: 0 }] };
     expect(boardToOpen([empty, filled], "mood", undefined, undefined)?.id).toBe("filled");
     expect(boardToOpen([empty, filled], "mood", "empty", "filled")?.id).toBe("empty");

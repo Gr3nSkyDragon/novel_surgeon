@@ -2222,3 +2222,44 @@ input.invalid { border-color: var(--danger); }
 .bible-unlisted-chip > button:hover { background: var(--hover, rgba(255,255,255,0.06)); }
 .bible-unlisted-skip { opacity: 0.55; padding: 0.2rem 0.35rem !important; }
 .bible-unlisted-skip:hover { opacity: 1; }
+
+/* ---------- Idea Garden: Story Graph ---------- */
+.story-graph-page { flex: 1; min-height: 0; overflow: auto; padding: 1rem 1.4rem 3rem; }
+.story-graph-page .garden-head h2 { margin: 0 0 0.2rem; font-family: var(--serif); font-size: 1.35rem; }
+.story-graph-page .garden-head p { margin: 0 0 0.9rem; max-width: 52rem; }
+.story-graph-chart { display: block; width: 100%; height: auto; max-height: 360px; background: var(--panel); border: 1px solid var(--line); border-radius: 10px; }
+.story-graph-good { fill: color-mix(in srgb, #4f9d69 7%, transparent); }
+.story-graph-bad { fill: color-mix(in srgb, #c0503b 7%, transparent); }
+.story-graph-grid { stroke: var(--line); stroke-width: 1; }
+.story-graph-zero { stroke: var(--line-strong); stroke-width: 1.5; }
+.story-graph-tick, .story-graph-chapter { fill: var(--muted); font-size: 12px; }
+.story-graph-act-line { stroke: var(--line-strong); stroke-dasharray: 4 4; }
+.story-graph-act-label { fill: var(--muted); font-size: 12px; font-weight: 600; letter-spacing: 0.04em; text-transform: uppercase; }
+.story-graph-hover { fill: color-mix(in srgb, var(--accent) 10%, transparent); }
+.story-graph-line { fill: none; stroke: var(--accent); stroke-width: 2.5; stroke-linejoin: round; stroke-linecap: round; }
+.story-graph-dot { stroke: var(--panel); stroke-width: 2; cursor: pointer; transition: r 120ms; }
+.story-graph-dot.terrible { fill: #c0392b; }
+.story-graph-dot.bad { fill: #e07b53; }
+.story-graph-dot.mixed { fill: #b9a16b; }
+.story-graph-dot.good { fill: #6aa86a; }
+.story-graph-dot.amazing { fill: #2e8b57; }
+.story-graph-dot.unrated { fill: var(--panel); stroke: var(--muted); stroke-width: 1.5; }
+.story-graph-sum { margin: 0.6rem 0 1rem; }
+.story-graph-sum .link-button { color: var(--accent); padding: 0; text-decoration: underline; }
+.story-graph-table { width: 100%; border-collapse: collapse; }
+.story-graph-table th { text-align: left; font-size: 0.72rem; text-transform: uppercase; letter-spacing: 0.05em; color: var(--muted); font-weight: 600; padding: 0.3rem 0.5rem; }
+.story-graph-table td { padding: 0.3rem 0.5rem; border-top: 1px solid var(--line); vertical-align: middle; }
+.story-graph-table .num { text-align: right; width: 2.5rem; font-variant-numeric: tabular-nums; }
+.story-graph-table tr.on td { background: color-mix(in srgb, var(--accent) 7%, transparent); }
+.story-graph-act th { padding-top: 1rem; color: var(--accent); }
+.story-graph-title { border: 0; background: none; padding: 0; text-align: left; font-weight: 600; }
+.story-graph-title:hover { color: var(--accent); background: none; }
+.story-graph-rating button, .story-graph-turn button { font-size: 0.8rem; padding: 0.2rem 0.5rem; white-space: nowrap; }
+.story-graph-rating button.on.terrible { background: #c0392b; color: #fff; }
+.story-graph-rating button.on.bad { background: #e07b53; color: #fff; }
+.story-graph-rating button.on.mixed { background: #b9a16b; color: #fff; }
+.story-graph-rating button.on.good { background: #6aa86a; color: #fff; }
+.story-graph-rating button.on.amazing { background: #2e8b57; color: #fff; }
+.story-graph-total { font-weight: 650; }
+.story-graph-total.up { color: #4f9d69; }
+.story-graph-total.down { color: #c0503b; }

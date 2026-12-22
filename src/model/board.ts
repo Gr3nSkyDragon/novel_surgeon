@@ -89,7 +89,7 @@ export function setDefaultBoard(project: Project, boardId: string): Project {
 }
 
 export function addBoard(project: Project, kind: Board["kind"], name: string): { project: Project; id: string } {
-  const board: Board = { id: createId("board"), name: name.trim() || (kind === "mood" ? "Mood board" : "Brainstorm"), kind, nodes: [], links: [] };
+  const board: Board = { id: createId("board"), name: name.trim() || (kind === "mood" ? "Mood Board" : "Brainstorm"), kind, nodes: [], links: [] };
   return { project: { ...project, boards: [...project.boards, board] }, id: board.id };
 }
 

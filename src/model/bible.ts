@@ -4,7 +4,7 @@ import type { Project } from "./types";
 /*
  * The Story Bible: what a book is, rather than the order it happens in. Its
  * overview (logline, premise, themes, main plot), and one list of entries for
- * its characters, places, things, groups and terms. The glossary is those
+ * its characters, places, races, things, groups and terms. The glossary is those
  * entries' one-line summaries, and can be printed at the back of the book.
  *
  * The ideas (kinds of entry, other names, the character sheet's sections)
@@ -12,11 +12,12 @@ import type { Project } from "./types";
  * the code here is Novel Surgeon's own. See docs/story-bible-plan.md.
  */
 
-export type EntryKind = "character" | "place" | "thing" | "group" | "term";
+export type EntryKind = "character" | "place" | "race" | "thing" | "group" | "term";
 
 export const ENTRY_KINDS: { id: EntryKind; label: string; plural: string }[] = [
   { id: "character", label: "Character", plural: "Characters" },
   { id: "place", label: "Place", plural: "Places" },
+  { id: "race", label: "Race", plural: "Races" },
   { id: "thing", label: "Thing", plural: "Things" },
   { id: "group", label: "Group", plural: "Groups" },
   { id: "term", label: "Term", plural: "Terms" },
@@ -172,6 +173,14 @@ export const KIND_FIELDS: Record<Exclude<EntryKind, "character">, FieldDef[]> = 
     { key: "region", label: "Where it is", placeholder: "Region, city, what is near it." },
     { key: "feel", label: "What it's like", placeholder: "Sights, sounds, smells; the weather; who is there." },
     { key: "history", label: "History", placeholder: "What happened here." },
+  ],
+  race: [
+    { key: "looks", label: "What they look like", placeholder: "Height, build, skin, eyes; how to tell one at a glance." },
+    { key: "homeland", label: "Where they live", placeholder: "Their lands, and where else they are found." },
+    { key: "culture", label: "Ways and beliefs", placeholder: "Customs, faith, language, what they prize and what they fear." },
+    { key: "gifts", label: "Gifts and limits", placeholder: "What they can do that others can't, and what they can't." },
+    { key: "lifespan", label: "Life and lifespan", placeholder: "How long they live, how they grow up, how they die." },
+    { key: "others", label: "With other peoples", placeholder: "Allies, old enemies, what others think of them." },
   ],
   thing: [
     { key: "what", label: "What it does", placeholder: "What it is for, and what it can do." },

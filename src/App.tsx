@@ -7,6 +7,7 @@ import {
   BulbIcon,
   ChartIcon,
   TableIcon,
+  GraphIcon,
   TimelineIcon,
   OpenBookIcon,
   CheckIcon,
@@ -80,6 +81,7 @@ import { manuscriptOrder, renameAct, setChapterColor, type ChapterSpot } from ".
 // The manuscript is the landing view; everything else loads on first visit.
 const OutlineView = lazy(() => import("./components/OutlineView").then((module) => ({ default: module.OutlineView })));
 const BoardView = lazy(() => import("./components/BoardView").then((module) => ({ default: module.BoardView })));
+const StoryGraphView = lazy(() => import("./components/StoryGraphView").then((module) => ({ default: module.StoryGraphView })));
 const PlotGridView = lazy(() => import("./components/PlotGridView").then((module) => ({ default: module.PlotGridView })));
 const TimelineView = lazy(() => import("./components/TimelineView").then((module) => ({ default: module.TimelineView })));
 const StoryBibleView = lazy(() => import("./components/StoryBibleView").then((module) => ({ default: module.StoryBibleView })));
@@ -92,6 +94,7 @@ const VIEW_ICONS: Record<View, typeof PenIcon> = {
   mood: ImageIcon,
   analysis: ChartIcon,
   plotgrid: TableIcon,
+  storygraph: GraphIcon,
   timeline: TimelineIcon,
   bible: OpenBookIcon,
   scratchpad: StickyNoteIcon,
@@ -186,6 +189,7 @@ function Shell() {
           {studio.view === "brainstorm" && <BoardView key="brainstorm" kind="brainstorm" />}
           {studio.view === "mood" && <BoardView key="mood" kind="mood" />}
           {studio.view === "plotgrid" && <PlotGridView />}
+          {studio.view === "storygraph" && <StoryGraphView />}
           {studio.view === "timeline" && <TimelineView />}
           {studio.view === "analysis" && <InsightsView />}
           {studio.view === "scratchpad" && <ScratchpadPage />}
@@ -907,6 +911,7 @@ function exportsFor(view: View, actions: StudioActions, onAudio: () => void): { 
       ];
     case "plotgrid":
     case "timeline":
+    case "storygraph":
     case "bible":
       // Part of the book's planning: it goes wherever the book goes.
       return [{ name: "Novel Surgeon Project", hint: "Everything, the planning pages included", run: () => actions.exportProject() }];
@@ -1182,7 +1187,7 @@ function SaveIndicator() {
 }
 
 /** The boards for gathering ideas, kept under one heading so more planning pages can join them without crowding the list. */
-const GARDEN: View[] = ["brainstorm", "mood", "plotgrid", "timeline"];
+const GARDEN: View[] = ["brainstorm", "mood", "plotgrid", "timeline", "storygraph"];
 const GARDEN_KEY = "novel-surgeon.ideaGarden";
 /** The sidebar's order, which need not be the Ctrl+number order: the Story Bible sits by the Outline. */
 const NAV_ORDER: View[] = ["manuscript", "outline", "bible", ...GARDEN, "analysis"];
@@ -1379,7 +1384,7 @@ function useShortcuts(openHelp: () => void) {
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
       const mod = event.ctrlKey || event.metaKey;
-      if (mod && !event.shiftKey && !event.altKey && /^[1-8]$/.test(event.key)) {
+      if (mod && !event.shiftKey && !event.altKey && /^[1-9]$/.test(event.key)) {
         event.preventDefault();
         actions.setView(VIEWS[Number(event.key) - 1].id);
         return;
@@ -1497,7 +1502,7 @@ function ShortcutsDialog({ onClose }: { onClose: () => void }) {
     return () => window.removeEventListener("keydown", onKey);
   }, [onClose]);
   const rows: [string, string][] = [
-    ["Ctrl + 1 … 8", "Switch views"],
+    ["Ctrl + 1 … 9", "Switch views"],
     ["Ctrl + F", "Find in book"],
     ["Ctrl + H", "Find and replace"],
     ["Ctrl + Shift + X", "Move the selected words to Cut Content"],
