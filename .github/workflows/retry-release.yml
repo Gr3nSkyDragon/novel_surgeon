@@ -1,0 +1,48 @@
+name: Retry release
+
+# GitHub sometimes has no Mac free to build on. The job waits about 15 minutes,
+# gives up, and the release is never published. This starts it again, up to
+# 20 attempts (about 5 hours). Jobs that already finished are kept.
+#
+# Only for version tags, and only when a job never got a machine. If a test or
+# a build step fails, it stays failed: trying again would not fix it.
+on:
+  workflow_run:
+    workflows: [Build]
+    types: [completed]
+
+permissions:
+  actions: write
+
+jobs:
+  retry:
+    if: >-
+      github.event.workflow_run.conclusion == 'failure' &&
+      github.event.workflow_run.event == 'push' &&
+      startsWith(github.event.workflow_run.head_branch, 'v') &&
+      github.event.workflow_run.run_attempt < 20
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/github-script@v8
+        with:
+          script: |
+            const run = context.payload.workflow_run;
+            const { owner, repo } = context.repo;
+            const jobs = await github.paginate(github.rest.actions.listJobsForWorkflowRunAttempt, {
+              owner, repo, run_id: run.id, attempt_number: run.run_attempt, per_page: 100,
+            });
+            const failed = jobs.filter((job) => job.conclusion === "failure" || job.conclusion === "cancelled");
+            const broken = failed.filter((job) => job.conclusion === "failure" && job.steps.length > 0);
+            const neverStarted = failed.filter((job) => job.steps.length === 0);
+            if (broken.length > 0 || neverStarted.length === 0) {
+              core.notice(`${run.head_branch} was not retried: this is a real failure, not a missing machine.`);
+              return;
+            }
+            // Someone may have restarted it by hand in the meantime.
+            const { data: now } = await github.rest.actions.getWorkflowRun({ owner, repo, run_id: run.id });
+            if (now.status !== "completed" || now.run_attempt !== run.run_attempt) {
+              core.notice(`${run.head_branch} is already running again.`);
+              return;
+            }
+            await github.rest.actions.reRunWorkflowFailedJobs({ owner, repo, run_id: run.id });
+            core.notice(`No machine was free for ${run.head_branch}. Started attempt ${run.run_attempt + 1}.`);
