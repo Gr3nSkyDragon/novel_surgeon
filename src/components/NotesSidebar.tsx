@@ -23,6 +23,7 @@ const PAGE_NOTES: Record<NotePage, { title: string; empty: string }> = {
   analysis: { title: "Insights notes", empty: "No Insights notes yet." },
   plotgrid: { title: "Plot grid notes", empty: "No plot grid notes yet." },
   timeline: { title: "Timeline notes", empty: "No timeline notes yet." },
+  bible: { title: "Story Bible notes", empty: "No Story Bible notes yet." },
 };
 
 /**

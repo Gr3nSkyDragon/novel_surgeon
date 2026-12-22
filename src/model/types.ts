@@ -171,7 +171,7 @@ export type OwnFont = {
 export type BookPageKind = FrontPageKind | BackPageKind;
 
 /** The parts of the desk that keep their own notes. Notes without one belong to the manuscript. */
-export type NotePage = "outline" | "brainstorm" | "mood" | "analysis" | "plotgrid" | "timeline";
+export type NotePage = "outline" | "brainstorm" | "mood" | "analysis" | "plotgrid" | "timeline" | "bible";
 
 /** The place in the manuscript a note belongs to (see model/notePins). */
 export type NotePin = {

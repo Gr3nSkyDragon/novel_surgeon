@@ -3,6 +3,7 @@ import { manuscriptOrder } from "../model/project";
 import { addLine, cellKey, lineCellCount, linesFromTags, moveLine, plotting, removeLine, setCell, updateLine } from "../model/plotting";
 import type { Project } from "../model/types";
 import { useStudio } from "../state/studio";
+import { focusSoon } from "./focusSoon";
 import { ChevronLeftIcon, ChevronRightIcon, CloseIcon, PlusIcon } from "./Icons";
 
 /**
@@ -29,7 +30,7 @@ export function PlotGridView() {
       return added.project;
     }, "a plotline");
     // Straight into naming it.
-    requestAnimationFrame(() => document.querySelector<HTMLInputElement>(`[data-line-name="${id}"]`)?.select());
+    focusSoon(`[data-line-name="${id}"]`, { select: true });
   };
   const remove = (lineId: string, name: string) => {
     const filled = lineCellCount(project, lineId);

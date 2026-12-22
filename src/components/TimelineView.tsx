@@ -4,6 +4,7 @@ import { addEvent, chapterLines, chapterPlaces, placeInStory, plotting, removeEv
 import type { Project } from "../model/types";
 import { keepSettings } from "../state/keptSettings";
 import { useStudio } from "../state/studio";
+import { focusSoon } from "./focusSoon";
 import { ChevronLeftIcon, ChevronRightIcon, CloseIcon, PlusIcon } from "./Icons";
 
 const ORDER_KEY = "novel-surgeon.timelineOrder";
@@ -78,11 +79,7 @@ export function TimelineView() {
       setReading(false);
       remember(ORDER_KEY, "story");
     }
-    requestAnimationFrame(() => {
-      const field = document.querySelector<HTMLTextAreaElement>(`[data-event-title="${id}"]`);
-      field?.scrollIntoView({ block: "nearest", inline: "center", behavior: "smooth" });
-      field?.focus();
-    });
+    focusSoon(`[data-event-title="${id}"]`, { scroll: true });
   };
   const drop = (event: DragEvent, column: number) => {
     event.preventDefault();

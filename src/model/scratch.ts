@@ -14,7 +14,7 @@ export const NOTE_COLORS: { name: string; hex: string }[] = [
 
 type NoteExtras = Pick<ScratchNote, "pin" | "color" | "page">;
 
-const NOTE_PAGES: NotePage[] = ["outline", "brainstorm", "mood", "analysis", "plotgrid", "timeline"];
+const NOTE_PAGES: NotePage[] = ["outline", "brainstorm", "mood", "analysis", "plotgrid", "timeline", "bible"];
 
 /** The notes that belong to one part of the desk. Every view but the manuscript is named in the note itself. */
 export function notesFor(notes: ScratchNote[], view: NotePage | "manuscript"): ScratchNote[] {

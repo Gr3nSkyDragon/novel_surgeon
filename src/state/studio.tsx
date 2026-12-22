@@ -59,7 +59,7 @@ import { verifyLog, type WritingHistory } from "../model/history";
 import { reportHtml, usualPaper, type Paper, type Report } from "../model/report";
 
 /** The scratchpad has a page of its own, but no place in the list of views. */
-export type View = "manuscript" | "outline" | "brainstorm" | "mood" | "analysis" | "plotgrid" | "timeline" | "scratchpad";
+export type View = "manuscript" | "outline" | "brainstorm" | "mood" | "analysis" | "plotgrid" | "timeline" | "bible" | "scratchpad";
 
 export const VIEWS: { id: View; label: string }[] = [
   { id: "manuscript", label: "Write" },
@@ -70,6 +70,7 @@ export const VIEWS: { id: View; label: string }[] = [
   // After Insights, so Ctrl+1 to Ctrl+5 keep their old views.
   { id: "plotgrid", label: "Plot grid" },
   { id: "timeline", label: "Timeline" },
+  { id: "bible", label: "Story Bible" },
 ];
 
 type ImportPrompt = {
