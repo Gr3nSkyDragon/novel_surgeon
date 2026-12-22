@@ -1,5 +1,6 @@
 import { parseSprints } from "./sprints";
 import { parsePlotting } from "./plotting";
+import { parseBible } from "./bible";
 import { nextChapterTitle } from "./chapterNumbers";
 import { parsePassages } from "./passages";
 import { parseScratch } from "./scratch";
@@ -535,6 +536,7 @@ export function parseProject(raw: string): Project {
       : [],
     defaultBoardIds: data.defaultBoardIds ?? {},
     plotting: parsePlotting(data.plotting, data.chapters.map((chapter) => chapter.id)),
+    bible: parseBible(data.bible, data.chapters.map((chapter) => chapter.id)),
     chapters: data.chapters.map((chapter) => ({
       ...chapter,
       synopsis: chapter.synopsis ?? "",

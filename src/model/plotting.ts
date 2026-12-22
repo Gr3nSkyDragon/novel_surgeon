@@ -13,7 +13,7 @@ import type { Project } from "./types";
  */
 
 /** A thread of the story that runs through the chapters: a subplot, a character's arc, a mystery. */
-export type Plotline = { id: string; name: string; hex: string };
+export type Plotline = { id: string; name: string; hex: string; /** What the thread is about: shown in the Story Bible's Overview as a subplot. */ note?: string };
 
 /** Something that happens in the story without a chapter of its own, such as backstory. */
 export type StoryEvent = { id: string; title: string; when?: string; note?: string; lineId?: string };
@@ -210,7 +210,8 @@ export function parsePlotting(value: unknown, chapterIds: string[]): Plotting | 
   const lines = (Array.isArray(raw.lines) ? raw.lines : []).flatMap((item): Plotline[] => {
     const line = item as Record<string, unknown> | null;
     if (!line || typeof line.id !== "string") return [];
-    return [{ id: line.id, name: text(line.name, 200) ?? "", hex: typeof line.hex === "string" && /^#[0-9a-f]{6}$/i.test(line.hex) ? line.hex : LINE_COLORS[0] }];
+    const note = text(line.note);
+    return [{ id: line.id, name: text(line.name, 200) ?? "", hex: typeof line.hex === "string" && /^#[0-9a-f]{6}$/i.test(line.hex) ? line.hex : LINE_COLORS[0], ...(note ? { note } : {}) }];
   });
   const lineIds = new Set(lines.map((line) => line.id));
   const record = (input: unknown, keep: (key: string) => boolean): Record<string, string> =>

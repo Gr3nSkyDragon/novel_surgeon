@@ -4,6 +4,7 @@ import type { PaperbackCover } from "./paperback";
 import type { SheetSize, TrimSize } from "./exportPrint";
 import type { KdpPaper } from "./kdpCover";
 import type { Plotting } from "./plotting";
+import type { StoryBible } from "./bible";
 export const PROJECT_FILE = "project.json";
 export const CHAPTERS_DIR = "chapters";
 export const ASSETS_DIR = "assets";
@@ -267,6 +268,8 @@ export type Project = {
   };
   /** The plot grid and the timeline in the Idea Garden (see model/plotting). */
   plotting?: Plotting;
+  /** The Story Bible: overview, themes, characters and the world (see model/bible). */
+  bible?: StoryBible;
 };
 
 export type Rename = {
