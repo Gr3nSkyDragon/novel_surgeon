@@ -191,6 +191,22 @@ export function placeChapter(project: Project, chapterId: string, targetActId: s
   return withFilenames({ ...project, acts }).project;
 }
 
+/**
+ * Moves a chapter to a place in reading order: the place the chapter there now
+ * holds, which shifts one along. It joins that chapter's act, so moving across
+ * an act's edge moves it into the next act or the one before.
+ */
+export function placeInReading(project: Project, chapterId: string, to: number): Project {
+  const order = manuscriptOrder(project);
+  const from = order.indexOf(chapterId);
+  const targetId = order[Math.max(0, Math.min(to, order.length - 1))];
+  if (from < 0 || !targetId || targetId === chapterId) return project;
+  const act = project.acts.find((item) => item.chapterIds.includes(targetId));
+  if (!act) return project;
+  const at = act.chapterIds.filter((id) => id !== chapterId).indexOf(targetId);
+  return placeChapter(project, chapterId, act.id, at + (to > from ? 1 : 0));
+}
+
 export function placeChapterAt(project: Project, chapterId: string, targetActId: string, insertBefore: number): Project {
   const source = project.acts.find((act) => act.chapterIds.includes(chapterId));
   const sourceIndex = source?.chapterIds.indexOf(chapterId) ?? -1;

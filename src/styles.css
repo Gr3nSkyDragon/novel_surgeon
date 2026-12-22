@@ -2072,7 +2072,7 @@ input.invalid { border-color: var(--danger); }
 .timeline-corner { position: sticky; left: 0; z-index: 3; background: var(--bg); }
 .timeline-tick { position: relative; height: 2.4rem; display: flex; align-items: center; justify-content: center; }
 .timeline-tick::before { content: ""; position: absolute; left: 0; right: 0; top: 50%; height: 2px; background: var(--line-strong); }
-.timeline-tick:nth-child(2)::before { left: 50%; }
+.timeline-tick.first::before { left: 50%; }
 .timeline-tick.last::before { right: 50%; }
 .timeline-dot { position: relative; width: 10px; height: 10px; border-radius: 50%; background: var(--accent); box-shadow: 0 0 0 3px var(--bg); }
 .timeline-number { position: absolute; top: 0; font-size: 0.72rem; color: var(--muted); }
@@ -2315,3 +2315,28 @@ polygon.subway-node { stroke-width: 2; }
 .plotlines-list-number { color: var(--muted); font-variant-numeric: tabular-nums; text-align: right; }
 .plotlines-list-title { text-align: left; color: var(--text) !important; font-weight: 600; padding: 0; }
 .plotlines-list-note { font-family: var(--serif); white-space: pre-wrap; }
+.subway-label-inner { display: flex; align-items: center; gap: 0.35rem; width: 100%; }
+.subway-label { border-radius: 8px; }
+.subway-label.selected { outline: 2px dashed var(--danger); outline-offset: 2px; }
+.subway-inner.down { flex-direction: column; }
+.subway-labels.down { top: 0; left: auto; position: sticky; border-right: 0; border-bottom: 1px solid var(--line); box-shadow: 0 6px 10px -8px rgba(0, 0, 0, 0.5); }
+.subway-labels.down .subway-label { right: auto; }
+.subway-line { cursor: context-menu; }
+.subway-line.selected { stroke-dasharray: 12 7; }
+.subway-node.selected { stroke-dasharray: 4 3; }
+.subway-selected-ring { fill: none; stroke: var(--danger); stroke-width: 2; stroke-dasharray: 3 2; pointer-events: none; }
+.plotlines-selection { display: inline-flex; align-items: center; gap: 0.5rem; margin-left: auto; color: var(--text) !important; font-weight: 600; }
+
+/* Timeline, vertical: time runs down the page, a column for each plotline. */
+.timeline.down { grid-template-columns: 3rem repeat(var(--story-lanes), 230px); grid-template-rows: auto; }
+.timeline.down.one-line { grid-template-columns: 3rem 260px; }
+.timeline.down .timeline-tick { height: auto; min-height: 4rem; width: 3rem; }
+.timeline.down .timeline-tick::before { left: 50%; right: auto; top: 0; bottom: 0; width: 2px; height: auto; }
+.timeline.down .timeline-tick.first::before { left: 50%; top: 50%; }
+.timeline.down .timeline-tick.last::before { right: auto; bottom: 50%; }
+.timeline.down .timeline-number { top: auto; left: 0.2rem; }
+.timeline.down .timeline-corner { top: 0; }
+.timeline.down .timeline-lane-name { position: sticky; top: 0; left: auto; z-index: 2; padding: 0.5rem 0.6rem; border-top: 0; border-bottom: 1px solid var(--line); box-shadow: inset 0 3px 0 var(--plot, transparent); }
+.timeline.down .timeline-lane-name.blank { padding: 0; border: 0; box-shadow: none; }
+.timeline.down .timeline-slot { border-top: 0; border-left: 1px solid var(--line); min-height: 0; }
+.story-graph-delta { font-size: 0.72em; opacity: 0.7; font-variant-numeric: tabular-nums; margin-left: 0.15rem; }

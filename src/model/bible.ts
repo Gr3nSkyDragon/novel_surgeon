@@ -3,7 +3,7 @@ import type { Project } from "./types";
 
 /*
  * The Story Bible: what a book is, rather than the order it happens in. Its
- * overview (logline, premise, themes, main plot), and one list of entries for
+ * overview (logline, premise, elevator pitch, themes, main plot), and one list of entries for
  * its characters, places, races, things, groups and terms. The glossary is those
  * entries' one-line summaries, and can be printed at the back of the book.
  *
@@ -80,6 +80,7 @@ export type Theme = {
 export const OVERVIEW_FIELDS = [
   { key: "logline", label: "Logline", placeholder: "The book in one sentence." },
   { key: "premise", label: "Premise", placeholder: "What if… and what it sets in motion." },
+  { key: "pitch", label: "Elevator Pitch", placeholder: "The book as you would tell it to an agent or a friend in thirty seconds: who, what they want, what stands in the way, and why it matters." },
   { key: "conflict", label: "Main plot", placeholder: "The central conflict: who wants what, and what stands in the way." },
   { key: "stakes", label: "Stakes", placeholder: "What is lost if they fail." },
   { key: "ending", label: "Ending", placeholder: "How it ends, and what has changed." },

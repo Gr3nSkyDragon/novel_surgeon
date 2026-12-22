@@ -67,12 +67,10 @@ export const VIEWS: { id: View; label: string }[] = [
   { id: "brainstorm", label: "Brainstorm" },
   { id: "mood", label: "Mood Board" },
   { id: "analysis", label: "Insights" },
-  // After Insights, so Ctrl+1 to Ctrl+5 keep their old views.
   { id: "plotgrid", label: "Plot Grid" },
   { id: "timeline", label: "Timeline" },
   { id: "bible", label: "Story Bible" },
   { id: "storygraph", label: "Story Graph" },
-  // Past Ctrl+9: opened from the Idea Garden.
   { id: "plotlines", label: "Plotlines" },
 ];
 

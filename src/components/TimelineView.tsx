@@ -1,14 +1,15 @@
 import { useState, type CSSProperties, type DragEvent } from "react";
-import { manuscriptOrder } from "../model/project";
+import { manuscriptOrder, placeInReading } from "../model/project";
 import { addEvent, chapterLines, chapterPlaces, placeInStory, plotting, removeEvent, resetStoryOrder, setWhen, storyOrder, updateEvent, type Plotline } from "../model/plotting";
 import type { Project } from "../model/types";
 import { keepSettings } from "../state/keptSettings";
 import { useStudio } from "../state/studio";
 import { focusSoon } from "./focusSoon";
-import { ChevronLeftIcon, ChevronRightIcon, CloseIcon, PlusIcon } from "./Icons";
+import { ChevronDownIcon, ChevronLeftIcon, ChevronRightIcon, ChevronUpIcon, CloseIcon, PlusIcon } from "./Icons";
 
 const ORDER_KEY = "novel-surgeon.timelineOrder";
 const LANES_KEY = "novel-surgeon.timelineLanes";
+const LAYOUT_KEY = "novel-surgeon.timelineLayout";
 
 function remembered(key: string, on: string): boolean {
   try {
@@ -45,6 +46,7 @@ export function TimelineView() {
   const studio = useStudio();
   const [reading, setReading] = useState(() => remembered(ORDER_KEY, "reading"));
   const [byLine, setByLine] = useState(() => remembered(LANES_KEY, "lines"));
+  const [down, setDown] = useState(() => remembered(LAYOUT_KEY, "down"));
   const [dragging, setDragging] = useState<string | null>(null);
   const [over, setOver] = useState<number | null>(null);
   const project = studio.project;
@@ -67,7 +69,9 @@ export function TimelineView() {
     const ids = chapterLines(project, id).map((line) => line.id);
     return ids.length ? ids : [""];
   };
-  const move = (id: string, to: number) => change((current) => placeInStory(current, id, to), "the story order");
+  // In story order a card moves in time; in reading order it moves in the manuscript itself.
+  const move = (id: string, to: number) =>
+    reading ? change((current) => placeInReading(current, id, to), "the chapter order") : change((current) => placeInStory(current, id, to), "the story order");
   const newEvent = (before?: string) => {
     let id = "";
     change((current) => {
@@ -86,14 +90,14 @@ export function TimelineView() {
     const id = event.dataTransfer.getData("text/x-story-item") || dragging;
     setDragging(null);
     setOver(null);
-    if (id && !reading) move(id, column);
+    if (id) move(id, column);
   };
 
+  // Where a cell sits: `step` along time (0 is the plotline names) and `lane` across it (0 is the time line itself).
+  const at = (step: number, lane: number): CSSProperties => (down ? { gridRow: step + 1, gridColumn: lane + 1 } : { gridColumn: step + 1, gridRow: lane + 1 });
   const card = (id: string, column: number) => {
     const event = eventsById.get(id);
-    const canMove = !reading;
-    const drag = canMove
-      ? {
+    const drag = {
           draggable: true,
           onDragStart: (dragEvent: DragEvent) => {
             dragEvent.dataTransfer.setData("text/x-story-item", id);
@@ -104,15 +108,15 @@ export function TimelineView() {
             setDragging(null);
             setOver(null);
           },
-        }
-      : {};
-    const arrows = canMove && (
+        };
+    const where = reading ? "in the book" : "in the story";
+    const arrows = (
       <span className="story-arrows">
-        <button type="button" className="ghost icon-button" disabled={column === 0} aria-label="Earlier in the story" title="Earlier in the story" onClick={() => move(id, column - 1)}>
-          <ChevronLeftIcon size={14} />
+        <button type="button" className="ghost icon-button" disabled={column === 0} aria-label={`Earlier ${where}`} title={`Earlier ${where}`} onClick={() => move(id, column - 1)}>
+          {down ? <ChevronUpIcon size={14} /> : <ChevronLeftIcon size={14} />}
         </button>
-        <button type="button" className="ghost icon-button" disabled={column === items.length - 1} aria-label="Later in the story" title="Later in the story" onClick={() => move(id, column + 1)}>
-          <ChevronRightIcon size={14} />
+        <button type="button" className="ghost icon-button" disabled={column === items.length - 1} aria-label={`Later ${where}`} title={`Later ${where}`} onClick={() => move(id, column + 1)}>
+          {down ? <ChevronDownIcon size={14} /> : <ChevronRightIcon size={14} />}
         </button>
       </span>
     );
@@ -249,6 +253,32 @@ export function TimelineView() {
               By plotline
             </button>
           </div>
+          <div className="segmented" role="group" aria-label="Which way time runs">
+            <button
+              type="button"
+              className={down ? "" : "on"}
+              aria-pressed={!down}
+              title="Time runs left to right"
+              onClick={() => {
+                setDown(false);
+                remember(LAYOUT_KEY, "across");
+              }}
+            >
+              Horizontal
+            </button>
+            <button
+              type="button"
+              className={down ? "on" : ""}
+              aria-pressed={down}
+              title="Time runs top to bottom"
+              onClick={() => {
+                setDown(true);
+                remember(LAYOUT_KEY, "down");
+              }}
+            >
+              Vertical
+            </button>
+          </div>
           <button type="button" onClick={() => newEvent()} title="Something that happens in the story without a chapter of its own, such as backstory">
             <PlusIcon size={15} /> Add event
           </button>
@@ -257,7 +287,7 @@ export function TimelineView() {
               Back to reading order
             </button>
           )}
-          <span>{reading ? (events.length ? "Events show in story order" : "As the chapters are read") : "Drag a card, or use its arrows, to move it in time"}</span>
+          <span>{reading ? `Drag a card, or use its arrows, to move the chapter in the manuscript${events.length ? ". Events show in story order" : ""}` : "Drag a card, or use its arrows, to move it in time"}</span>
         </div>
       </div>
       {!items.length ? (
@@ -267,12 +297,13 @@ export function TimelineView() {
         </div>
       ) : (
         <div className="timeline-scroll">
-          <div className={lanes[0] ? "timeline" : "timeline one-line"} style={{ "--story-columns": items.length } as CSSProperties}>
-            <div className="timeline-corner" />
+          <div className={["timeline", lanes[0] ? "" : "one-line", down ? "down" : ""].filter(Boolean).join(" ")} style={{ "--story-columns": items.length, "--story-lanes": lanes.length } as CSSProperties}>
+            <div className="timeline-corner" style={at(0, 0)} />
             {items.map((id, column) => (
               <div
                 key={id}
-                className={["timeline-tick", column === items.length - 1 ? "last" : "", over === column ? "drop" : ""].filter(Boolean).join(" ")}
+                style={at(column + 1, 0)}
+                className={["timeline-tick", column === 0 ? "first" : "", column === items.length - 1 ? "last" : "", over === column ? "drop" : ""].filter(Boolean).join(" ")}
                 onDragOver={(event) => {
                   if (!dragging) return;
                   event.preventDefault();
@@ -284,17 +315,18 @@ export function TimelineView() {
                 <span className="timeline-number">{column + 1}</span>
               </div>
             ))}
-            {lanes.map((lane) => (
+            {lanes.map((lane, row) => (
               <div key={lane?.id ?? "all"} className="timeline-lane" style={lane ? ({ "--plot": lane.hex } as CSSProperties) : undefined}>
                 {lane && (
-                  <div className="timeline-lane-name" title={lane.name || "Untitled"}>
+                  <div className="timeline-lane-name" style={at(0, row + 1)} title={lane.name || "Untitled"}>
                     {lane.name || "Untitled"}
                   </div>
                 )}
-                {!lane && <div className="timeline-lane-name blank" />}
+                {!lane && <div className="timeline-lane-name blank" style={at(0, row + 1)} />}
                 {items.map((id, column) => (
                   <div
                     key={id}
+                    style={at(column + 1, row + 1)}
                     className={over === column ? "timeline-slot drop" : "timeline-slot"}
                     onDragOver={(event) => {
                       if (!dragging) return;

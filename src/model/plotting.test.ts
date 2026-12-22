@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { addChapter, createEmptyProject, cutChapter, manuscriptOrder, parseProject, setChapterColor } from "./project";
+import { addChapter, createEmptyProject, cutChapter, manuscriptOrder, parseProject, placeInReading, setChapterColor } from "./project";
 import {
   addEvent,
   addLine,
@@ -192,5 +192,22 @@ describe("stops on the Plotlines map", () => {
     expect(plotting(project).cells).toEqual({});
     expect(plotting(project).moments).toBeUndefined();
     expect(plotting(removeLine(project, line)).stops).toBeUndefined();
+  });
+});
+
+describe("moving chapters in reading order", () => {
+  const four = () => {
+    let project = createEmptyProject("Book").project;
+    for (const title of ["A", "B", "C", "D"]) project = addChapter(project, title).project;
+    return project;
+  };
+  const titles = (project: Project) => manuscriptOrder(project).map((id) => project.chapters.find((chapter) => chapter.id === id)!.title);
+  it("takes the place of the chapter there, later or earlier", () => {
+    const project = four();
+    const [, a, , , d] = manuscriptOrder(project);
+    expect(titles(project)).toEqual(["Chapter One", "A", "B", "C", "D"]);
+    expect(titles(placeInReading(project, a, 3))).toEqual(["Chapter One", "B", "C", "A", "D"]);
+    expect(titles(placeInReading(project, d, 0))).toEqual(["D", "Chapter One", "A", "B", "C"]);
+    expect(placeInReading(project, a, 1)).toBe(project);
   });
 });

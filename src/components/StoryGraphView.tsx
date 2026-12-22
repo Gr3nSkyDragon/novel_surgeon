@@ -38,7 +38,7 @@ export function StoryGraphView() {
       <header className="garden-head">
         <h2>Story Graph</h2>
         <p className="muted">
-          Rate how each chapter leaves things, from Terrible to Amazing, and whether they are heading up or down at its end. The line adds them up: the rise and fall of the whole novel.
+          Rate how each chapter leaves things, from Terrible (−2) to Amazing (+2), and whether they are heading up or down at its end. The line adds them up: the rise and fall of the whole novel.
         </p>
       </header>
 
@@ -102,10 +102,10 @@ export function StoryGraphView() {
                               type="button"
                               className={point.rating === rating.value ? `on ${TONE[rating.value]}` : undefined}
                               aria-pressed={point.rating === rating.value}
-                              title={`${rating.value}, ${rating.label}: ${signed(rating.delta)}${point.rating === rating.value ? ". Click again to clear." : ""}`}
+                              title={`${rating.label}: ${signed(rating.delta)} to the total${point.rating === rating.value ? ". Click again to clear." : ""}`}
                               onClick={() => change((current) => setRating(current, id, point.rating === rating.value ? undefined : rating.value), "a chapter's rating")}
                             >
-                              {rating.label}
+                              {rating.label} <span className="story-graph-delta">{signed(rating.delta)}</span>
                             </button>
                           ))}
                         </div>

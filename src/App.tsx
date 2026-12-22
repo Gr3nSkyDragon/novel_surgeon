@@ -1,4 +1,4 @@
-import { Suspense, lazy, memo, useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type DragEvent, type ReactNode } from "react";
+import { Suspense, lazy, memo, useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type DragEvent, type KeyboardEvent as ReactKeyboardEvent, type ReactNode } from "react";
 import { lengthFlag, lengthNorm, type LengthFlag } from "./analysis/chapterLength";
 import { ChapterTools } from "./components/ChapterTools";
 import { Home } from "./components/Home";
@@ -65,6 +65,7 @@ import { cachedWordCount } from "./model/wordcache";
 import { currentAppearance, setAppearance, useAppearance, type MinimalPart } from "./state/appearance";
 import { openChapterTool } from "./state/chapterTools";
 import { keepSettings } from "./state/keptSettings";
+import { focusSoon } from "./components/focusSoon";
 import { pageDictating, stopPageDictation, togglePageDictation, usePageDictation } from "./state/pageDictation";
 import { askMood } from "./state/mood";
 import { canSavePdf, saveHtmlPdf, savePagesPdf } from "./state/pdfSave";
@@ -1192,14 +1193,48 @@ function SaveIndicator() {
 }
 
 /** The boards for gathering ideas, kept under one heading so more planning pages can join them without crowding the list. */
-const GARDEN: View[] = ["brainstorm", "mood", "plotgrid", "plotlines", "timeline", "storygraph"];
+const GARDEN: View[] = ["brainstorm", "plotgrid", "plotlines", "storygraph", "timeline", "mood"];
 const GARDEN_KEY = "novel-surgeon.ideaGarden";
 /** The sidebar's order, which need not be the Ctrl+number order: the Story Bible sits by the Outline. */
 const NAV_ORDER: View[] = ["manuscript", "outline", "bible", ...GARDEN, "analysis"];
+/** The sidebar's top level, in order: Ctrl+1 to Ctrl+5. The Idea Garden's pages are reached from it with the arrow keys. */
+type TopItem = View | "garden";
+const TOP: TopItem[] = ["manuscript", "outline", "bible", "garden", "analysis"];
+/** Ctrl+4 asks the sidebar to take the keyboard to the Idea Garden; canceled when the sidebar is there to do it. */
+const GARDEN_EVENT = "novel-surgeon:idea-garden";
+/** The Idea Garden page opened last, which Ctrl+4 puts the keyboard on. */
+let lastGarden: View = GARDEN[0];
 
-/** The views: Write, Outline, the Idea Garden (its boards folded under a caret), Insights. Ctrl+1 to Ctrl+8 go straight to each. */
+/** The number Ctrl goes with, for a top-level item; none for the Idea Garden's own pages. */
+const shortcutOf = (id: TopItem) => {
+  const at = TOP.indexOf(id);
+  return at < 0 ? null : at + 1;
+};
+
+/** Up and Down move between the sidebar's items, Right opens the Idea Garden, Left goes back up to it. */
+function navKeys(event: ReactKeyboardEvent<HTMLElement>, onOpenGarden: (open: boolean) => void) {
+  const here = document.activeElement as HTMLElement | null;
+  if (!here || !event.currentTarget.contains(here) || here.tagName !== "BUTTON") return;
+  const scope = here.closest(".garden-flyout") ?? event.currentTarget;
+  const buttons = [...scope.querySelectorAll<HTMLButtonElement>("button[data-nav]")];
+  const at = buttons.indexOf(here as HTMLButtonElement);
+  if (at < 0) return;
+  if (event.key === "ArrowDown" || event.key === "ArrowUp") {
+    event.preventDefault();
+    buttons[(at + (event.key === "ArrowDown" ? 1 : -1) + buttons.length) % buttons.length].focus();
+  } else if (event.key === "ArrowRight" && here.dataset.nav === "garden") {
+    event.preventDefault();
+    onOpenGarden(true);
+  } else if (event.key === "ArrowLeft" && here.classList.contains("nested")) {
+    event.preventDefault();
+    event.currentTarget.querySelector<HTMLButtonElement>('button[data-nav="garden"]')?.focus();
+  }
+}
+
+/** The views: Write, Outline, the Story Bible, the Idea Garden (its pages folded under a caret), Insights. Ctrl+1 to Ctrl+5 go to each; the arrow keys go on from there. */
 function ViewNav({ view, onView, rail }: { view: View; onView: (view: View) => void; rail?: boolean }) {
   const inGarden = GARDEN.includes(view);
+  if (inGarden) lastGarden = view;
   // Folded until the writer opens it; after that it stays as they last left it.
   const [open, setOpen] = useState(() => {
     try {
@@ -1209,30 +1244,36 @@ function ViewNav({ view, onView, rail }: { view: View; onView: (view: View) => v
     }
   });
   const [flyout, setFlyout] = useState(false);
-  const toggle = () => {
-    setOpen(!open);
+  const openGarden = (next: boolean) => {
+    if (open === next) return;
+    setOpen(next);
     try {
-      localStorage.setItem(GARDEN_KEY, open ? "closed" : "open");
+      localStorage.setItem(GARDEN_KEY, next ? "open" : "closed");
     } catch {
       // Storage refused: the choice still holds until the app closes.
     }
     keepSettings();
   };
-  const number = (id: View) => VIEWS.findIndex((item) => item.id === id) + 1;
+  // Ctrl+4: open the Idea Garden and put the keyboard on the page last used there.
+  const toggle = () => openGarden(!open);
+  useEffect(() => {
+    const onGarden = (event: Event) => {
+      event.preventDefault();
+      if (rail) setFlyout(true);
+      else openGarden(true);
+      focusSoon(`${rail ? ".garden-flyout " : ".nav "}button[data-nav="${lastGarden}"]`);
+    };
+    window.addEventListener(GARDEN_EVENT, onGarden);
+    return () => window.removeEventListener(GARDEN_EVENT, onGarden);
+  });
   const item = (id: View, nested = false) => {
     const { label } = VIEWS.find((entry) => entry.id === id)!;
     const Icon = VIEW_ICONS[id];
+    const number = shortcutOf(id);
+    const title = number ? `${label} (Ctrl+${number})` : label;
     if (rail) {
       return (
-        <button
-          key={id}
-          type="button"
-          className={view === id ? "rail-button active" : "rail-button"}
-          aria-current={view === id ? "page" : undefined}
-          aria-label={label}
-          title={number(id) <= 9 ? `${label} (Ctrl+${number(id)})` : label}
-          onClick={() => onView(id)}
-        >
+        <button key={id} type="button" data-nav={id} className={view === id ? "rail-button active" : "rail-button"} aria-current={view === id ? "page" : undefined} aria-label={label} title={title} onClick={() => onView(id)}>
           <Icon />
         </button>
       );
@@ -1241,14 +1282,15 @@ function ViewNav({ view, onView, rail }: { view: View; onView: (view: View) => v
       <button
         key={id}
         type="button"
+        data-nav={id}
         className={["nav-link", nested ? "nested" : "", view === id ? "active" : ""].filter(Boolean).join(" ")}
         aria-current={view === id ? "page" : undefined}
-        title={number(id) <= 9 ? `${label} (Ctrl+${number(id)})` : label}
+        title={title}
         onClick={() => onView(id)}
       >
         <Icon />
         <span>{label}</span>
-        {number(id) <= 9 && <kbd>{number(id)}</kbd>}
+        {number && <kbd>{number}</kbd>}
       </button>
     );
   };
@@ -1260,7 +1302,8 @@ function ViewNav({ view, onView, rail }: { view: View; onView: (view: View) => v
         aria-label="Idea Garden"
         aria-haspopup="menu"
         aria-expanded={flyout}
-        title="Idea Garden"
+        data-nav="garden"
+        title="Idea Garden (Ctrl+4)"
         onClick={() => setFlyout(!flyout)}
       >
         <SproutIcon />
@@ -1275,6 +1318,7 @@ function ViewNav({ view, onView, rail }: { view: View; onView: (view: View) => v
                   key={id}
                   type="button"
                   role="menuitem"
+                  data-nav={id}
                   className={view === id ? "on" : ""}
                   onClick={() => {
                     setFlyout(false);
@@ -1291,9 +1335,10 @@ function ViewNav({ view, onView, rail }: { view: View; onView: (view: View) => v
     </div>
   ) : (
     <div key="garden" className="nav-group" role="group" aria-label="Idea Garden">
-      <button type="button" className={inGarden && !open ? "nav-link active" : "nav-link"} aria-expanded={open} onClick={toggle}>
+      <button type="button" data-nav="garden" className={inGarden && !open ? "nav-link active" : "nav-link"} aria-expanded={open} title="Idea Garden (Ctrl+4, then the arrow keys)" onClick={toggle}>
         <SproutIcon />
         <span>Idea Garden</span>
+        <kbd>4</kbd>
         <ChevronRightIcon size={14} className={open ? "nav-caret open" : "nav-caret"} />
       </button>
       {open && GARDEN.map((id) => item(id, true))}
@@ -1301,7 +1346,7 @@ function ViewNav({ view, onView, rail }: { view: View; onView: (view: View) => v
   );
   const items = NAV_ORDER.flatMap((id) => (id === GARDEN[0] ? [garden] : GARDEN.includes(id) ? [] : [item(id)]));
   return (
-    <nav className={rail ? "rail-nav" : "nav"} aria-label="Views">
+    <nav className={rail ? "rail-nav" : "nav"} aria-label="Views" onKeyDown={(event) => navKeys(event, rail ? setFlyout : openGarden)}>
       {items}
     </nav>
   );
@@ -1389,9 +1434,12 @@ function useShortcuts(openHelp: () => void) {
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
       const mod = event.ctrlKey || event.metaKey;
-      if (mod && !event.shiftKey && !event.altKey && /^[1-9]$/.test(event.key)) {
+      if (mod && !event.shiftKey && !event.altKey && /^[1-5]$/.test(event.key)) {
         event.preventDefault();
-        actions.setView(VIEWS[Number(event.key) - 1].id);
+        const top = TOP[Number(event.key) - 1];
+        if (top !== "garden") actions.setView(top);
+        // The sidebar takes the keyboard to the Idea Garden; with no sidebar showing, open its last page.
+        else if (window.dispatchEvent(new Event(GARDEN_EVENT, { cancelable: true }))) actions.setView(lastGarden);
         return;
       }
       // Ctrl+= and Ctrl+- zoom the writing page; Ctrl+0 puts it back. Elsewhere they keep their usual job.
@@ -1507,7 +1555,8 @@ function ShortcutsDialog({ onClose }: { onClose: () => void }) {
     return () => window.removeEventListener("keydown", onKey);
   }, [onClose]);
   const rows: [string, string][] = [
-    ["Ctrl + 1 … 9", "Switch views"],
+    ["Ctrl + 1 … 5", "Write, Outline, Story Bible, Idea Garden, Insights"],
+    ["↑ ↓ then Enter", "In the sidebar: move between pages, and open one (after Ctrl + 4, the Idea Garden's)"],
     ["Ctrl + F", "Find in book"],
     ["Ctrl + H", "Find and replace"],
     ["Ctrl + Shift + X", "Move the selected words to Cut Content"],

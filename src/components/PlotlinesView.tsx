@@ -1,5 +1,5 @@
-import { useRef, useState, type CSSProperties, type PointerEvent as ReactPointerEvent } from "react";
-import { addLine, cellKey, isMoment, lineStops, linesFromTags, onLine, plotting, setCell, setMoment, setStop, updateLine, type Plotline } from "../model/plotting";
+import { useEffect, useRef, useState, type CSSProperties, type MouseEvent as ReactMouseEvent, type PointerEvent as ReactPointerEvent } from "react";
+import { addLine, cellKey, isMoment, lineStops, linesFromTags, onLine, plotting, removeLine, setCell, setMoment, setStop, updateLine, type Plotline } from "../model/plotting";
 import { manuscriptOrder } from "../model/project";
 import type { Project } from "../model/types";
 import { keepSettings } from "../state/keptSettings";
@@ -8,7 +8,10 @@ import { focusSoon } from "./focusSoon";
 import { CloseIcon, PlusIcon } from "./Icons";
 
 type Mode = "map" | "list";
+/** Which way the lines run: left to right, or down the page. */
+type Layout = "across" | "down";
 const MODE_KEY = "novel-surgeon.plotlinesMode";
+const LAYOUT_KEY = "novel-surgeon.plotlinesLayout";
 const HIDDEN_KEY = "novel-surgeon.plotlinesHidden";
 const NOTES_KEY = "novel-surgeon.plotlinesNotes";
 
@@ -42,11 +45,45 @@ type Picked = { chapterId: string; lineId: string };
 export function PlotlinesView() {
   const studio = useStudio();
   const [mode, setModeState] = useState<Mode>(() => (read<string>(MODE_KEY, "map") === "list" ? "list" : "map"));
+  const [layout, setLayoutState] = useState<Layout>(() => (read<string>(LAYOUT_KEY, "across") === "down" ? "down" : "across"));
   const [hidden, setHiddenState] = useState<string[]>(() => read<string[]>(HIDDEN_KEY, []));
   const [notes, setNotesState] = useState<boolean>(() => read<boolean>(NOTES_KEY, true) !== false);
   const [picked, setPicked] = useState<Picked | null>(null);
   const [filterOpen, setFilterOpen] = useState(false);
+  const [selected, setSelected] = useState<string[]>([]);
   const project = studio.project;
+  const remove = () => {
+    if (!project || !selected.length) return;
+    const lineIds = selected.flatMap((item) => (item.startsWith("line:") ? [item.slice(5)] : []));
+    const stops = selected.flatMap((item) => (item.startsWith("stop:") ? [item.slice(5).split("|")] : [])).filter(([, lineId]) => !lineIds.includes(lineId));
+    studio.changeProject(
+      (draft) => {
+        let next = draft;
+        for (const [chapterId, lineId] of stops) next = setStop(next, chapterId, lineId, false);
+        for (const lineId of lineIds) next = removeLine(next, lineId);
+        return next;
+      },
+      { label: "deleting from the plotlines" },
+    );
+    const parts = [lineIds.length ? `${lineIds.length} ${lineIds.length === 1 ? "plotline" : "plotlines"}` : "", stops.length ? `${stops.length} ${stops.length === 1 ? "stop" : "stops"}` : ""].filter(Boolean);
+    studio.notify(`Deleted ${parts.join(" and ")}`, { action: { label: "Undo", run: studio.undo } });
+    setSelected([]);
+    setPicked(null);
+  };
+  // Delete or Backspace deletes what is selected; Escape lets go of it.
+  useEffect(() => {
+    if (!selected.length) return;
+    const onKey = (event: KeyboardEvent) => {
+      const typing = event.target instanceof Element && event.target.closest("input, textarea, select, [contenteditable=true]");
+      if (typing) return;
+      if (event.key === "Delete" || event.key === "Backspace") {
+        event.preventDefault();
+        remove();
+      } else if (event.key === "Escape") setSelected([]);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  });
   if (!project) return null;
   const current = plotting(project);
   const reading = manuscriptOrder(project);
@@ -54,6 +91,10 @@ export function PlotlinesView() {
   const setMode = (next: Mode) => {
     setModeState(next);
     write(MODE_KEY, next);
+  };
+  const setLayout = (next: Layout) => {
+    setLayoutState(next);
+    write(LAYOUT_KEY, next);
   };
   const setHidden = (next: string[]) => {
     setHiddenState(next);
@@ -63,6 +104,7 @@ export function PlotlinesView() {
     setNotesState(next);
     write(NOTES_KEY, next);
   };
+  const toggleSelected = (key: string) => setSelected(selected.includes(key) ? selected.filter((item) => item !== key) : [...selected, key]);
   const shown = current.lines.filter((line) => !hidden.includes(line.id));
   const tagsLeft = linesFromTags(project) !== project;
   const add = () => {
@@ -119,9 +161,19 @@ export function PlotlinesView() {
             </div>
           )}
           {mode === "map" && (
-            <button type="button" className={notes ? "on" : undefined} aria-pressed={notes} title="What each plotline does there, from the Plot Grid, under its stops" onClick={() => setNotes(!notes)}>
-              Notes under stops
+            <button type="button" className={notes ? "on" : undefined} aria-pressed={notes} title="What each plotline does there, from the Plot Grid, beside its stops" onClick={() => setNotes(!notes)}>
+              Notes at stops
             </button>
+          )}
+          {mode === "map" && (
+            <div className="segmented" role="group" aria-label="Which way the lines run">
+              <button type="button" className={layout === "across" ? "on" : ""} aria-pressed={layout === "across"} title="Plotlines run left to right, chapters across the top" onClick={() => setLayout("across")}>
+                Horizontal
+              </button>
+              <button type="button" className={layout === "down" ? "on" : ""} aria-pressed={layout === "down"} title="Plotlines run top to bottom, chapters down the side" onClick={() => setLayout("down")}>
+                Vertical
+              </button>
+            </div>
           )}
           <div className="segmented" role="group" aria-label="View">
             <button type="button" className={mode === "map" ? "on" : ""} aria-pressed={mode === "map"} onClick={() => setMode("map")}>
@@ -131,9 +183,21 @@ export function PlotlinesView() {
               List
             </button>
           </div>
-          <span>
-            {current.lines.length} {current.lines.length === 1 ? "plotline" : "plotlines"} · {reading.length} {reading.length === 1 ? "chapter" : "chapters"}
-          </span>
+          {selected.length > 0 ? (
+            <span className="plotlines-selection">
+              {selected.length} selected
+              <button type="button" className="danger small" onClick={remove} title="Delete or Backspace">
+                Delete
+              </button>
+              <button type="button" className="ghost small" onClick={() => setSelected([])} title="Escape">
+                Cancel
+              </button>
+            </span>
+          ) : (
+            <span title={mode === "map" ? "Right-click a stop, or a plotline's name or line, to select it for deleting" : undefined}>
+              {current.lines.length} {current.lines.length === 1 ? "plotline" : "plotlines"} · {reading.length} {reading.length === 1 ? "chapter" : "chapters"}
+            </span>
+          )}
         </div>
       </div>
 
@@ -158,7 +222,7 @@ export function PlotlinesView() {
         <p className="muted bible-hint">The manuscript has no chapters yet.</p>
       ) : mode === "map" ? (
         <>
-          <SubwayMap project={project} lines={shown} notes={notes} picked={picked} onPick={setPicked} change={change} />
+          <SubwayMap project={project} lines={shown} layout={layout} notes={notes} picked={picked} onPick={setPicked} selected={selected} onSelect={toggleSelected} change={change} />
           {picked && pickedLine && pickedChapter && <StopCard project={project} line={pickedLine} chapterId={pickedChapter.id} onClose={() => setPicked(null)} change={change} />}
         </>
       ) : (
@@ -168,26 +232,39 @@ export function PlotlinesView() {
   );
 }
 
-const COLUMN = 150;
-const LABELS = 170;
-const LANE = 78;
-const TOP = 92;
+/** Spacing along the lines (one step a chapter) and across them (one lane a plotline), and room for the chapter names, by layout. */
+const SIZES = {
+  across: { step: 150, lane: 78, head: 92, labels: 170 },
+  down: { step: 64, lane: 140, head: 200, labels: 52 },
+};
 const NODE = 9;
 
-/** The map: a lane for each plotline, a column for each chapter, and the line drawn from its first stop to its last. */
+/**
+ * The map: a lane for each plotline, a place along it for each chapter, and
+ * the line drawn from its first stop to its last. Horizontal runs the lines
+ * left to right under the chapter names; vertical runs them down the page
+ * beside the chapter names. Everything is placed by how far along the book
+ * and which lane it is, then turned to fit the layout.
+ */
 function SubwayMap({
   project,
   lines,
+  layout,
   notes,
   picked,
   onPick,
+  selected,
+  onSelect,
   change,
 }: {
   project: Project;
   lines: Plotline[];
+  layout: Layout;
   notes: boolean;
   picked: Picked | null;
   onPick: (picked: Picked | null) => void;
+  selected: string[];
+  onSelect: (key: string) => void;
   change: (recipe: (draft: Project) => Project, label: string) => void;
 }) {
   const studio = useStudio();
@@ -198,18 +275,29 @@ function SubwayMap({
   const reading = manuscriptOrder(project);
   const chapters = new Map(project.chapters.map((chapter) => [chapter.id, chapter]));
   const acts = project.acts.map((act) => ({ ...act, chapterIds: act.chapterIds.filter((id) => reading.includes(id)) })).filter((act) => act.chapterIds.length);
-  const column = new Map(reading.map((id, index) => [id, index]));
-  const x = (index: number) => index * COLUMN + COLUMN / 2;
-  const y = (lane: number) => TOP + lane * LANE + 16;
-  const width = reading.length * COLUMN + 30;
-  const height = TOP + lines.length * LANE + 10;
+  const index = new Map(reading.map((id, at) => [id, at]));
+  const down = layout === "down";
+  const size = SIZES[layout];
+  // Along the book, and across the lanes; pt() turns the pair into x and y.
+  const along = (at: number) => (down ? 10 : 0) + at * size.step + size.step / 2;
+  const across = (lane: number) => (down ? size.head + lane * size.lane + size.lane / 2 : size.head + lane * size.lane + 16);
+  const pt = (alongAt: number, acrossAt: number) => (down ? { x: acrossAt, y: alongAt } : { x: alongAt, y: acrossAt });
+  const length = (down ? 20 : 30) + reading.length * size.step;
+  const breadth = down ? size.head + lines.length * size.lane + 10 : size.head + lines.length * size.lane + 10;
+  const width = down ? breadth : length;
+  const height = down ? length : breadth;
   const stops = lines.map((line) => lineStops(project, line.id));
   const title = (id: string) => chapters.get(id)?.title.trim() || "Untitled";
   const clip = (text: string, max = 46) => (text.length > max ? `${text.slice(0, max - 1).trimEnd()}…` : text);
+  const segment = (a1: number, a2: number, c: number) => {
+    const from = pt(a1, c);
+    const to = pt(a2, c);
+    return { x1: from.x, y1: from.y, x2: to.x, y2: to.y };
+  };
 
   // Drag the background to pan, like a map.
-  const down = (event: ReactPointerEvent) => {
-    if (event.button !== 0 || !scroller.current || (event.target as Element).closest("[data-stop], button, input, label, .subway-chapter")) return;
+  const press = (event: ReactPointerEvent) => {
+    if (event.button !== 0 || !scroller.current || (event.target as Element).closest("[data-stop], button, input, label, .subway-chapter, .subway-line")) return;
     drag.current = { x: event.clientX, y: event.clientY, left: scroller.current.scrollLeft, top: scroller.current.scrollTop, moved: false };
   };
   const move = (event: ReactPointerEvent) => {
@@ -222,152 +310,212 @@ function SubwayMap({
     scroller.current.scrollLeft = start.left - dx;
     scroller.current.scrollTop = start.top - dy;
   };
-  const up = () => {
+  const release = () => {
     if (drag.current && !drag.current.moved) onPick(null);
     drag.current = null;
   };
+  const selectOnRightClick = (key: string) => (event: ReactMouseEvent) => {
+    event.preventDefault();
+    onSelect(key);
+  };
 
   return (
-    <div className="subway" ref={scroller} onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerLeave={() => (drag.current = null)}>
-      <div className="subway-inner">
-      <div className="subway-labels" style={{ height, width: LABELS }}>
-        {lines.map((line, lane) => (
-          <div key={line.id} className="subway-label" style={{ top: y(lane) - 14, "--plot": line.hex } as CSSProperties}>
-            <label className="plot-swatch" title="Color">
-              <input type="color" value={line.hex} onChange={(event) => change((draft) => updateLine(draft, line.id, { hex: event.target.value }), "the plotline color")} />
-            </label>
-            <input
-              data-plotline-name={line.id}
-              value={line.name}
-              placeholder="Untitled"
-              aria-label="Plotline name"
-              onChange={(event) => studio.changeProject((draft) => updateLine(draft, line.id, { name: event.target.value }), { label: "the plotline name", coalesce: `line-name:${line.id}` })}
-            />
-            <span className="subway-count">{stops[lane].length}</span>
-          </div>
-        ))}
-      </div>
-      <svg className="subway-map" width={width} height={height} viewBox={`0 0 ${width} ${height}`}>
-        {/* Acts above, with a dashed divider between them. */}
-        {acts.map((act, index) => {
-          const first = column.get(act.chapterIds[0]) ?? 0;
-          const last = column.get(act.chapterIds[act.chapterIds.length - 1]) ?? first;
-          return (
-            <g key={act.id}>
-              {acts.length > 1 && (
-                <text className="subway-act" x={(x(first) + x(last)) / 2} y={18} textAnchor="middle">
-                  {(act.title.trim() || "Untitled act").toUpperCase()}
-                </text>
-              )}
-              {index > 0 && <line className="subway-act-divider" x1={first * COLUMN} x2={first * COLUMN} y1={8} y2={height} />}
-            </g>
-          );
-        })}
-        {/* Chapter heads. */}
-        {reading.map((id, index) => (
-          <g key={id} className="subway-chapter" onClick={() => studio.selectChapter(id, { scroll: true })}>
-            <title>{`${index + 1}. ${title(id)}${chapters.get(id)?.synopsis ? `\n${chapters.get(id)!.synopsis}` : ""}\nClick to open in Write`}</title>
-            <text className="subway-chapter-number" x={x(index)} y={acts.length > 1 ? 44 : 30} textAnchor="middle">
-              {index + 1}
-            </text>
-            <text className="subway-chapter-title" x={x(index)} y={acts.length > 1 ? 62 : 48} textAnchor="middle">
-              {clip(title(id), 22)}
-            </text>
-            {current.when[id] && (
-              <text className="subway-when" x={x(index)} y={acts.length > 1 ? 76 : 62} textAnchor="middle">
-                {clip(current.when[id], 24)}
-              </text>
-            )}
-          </g>
-        ))}
-        {/* Faint rails, where a stop could go. */}
-        {lines.map((line, lane) => (
-          <line key={line.id} className="subway-rail" x1={0} x2={width - 30} y1={y(lane)} y2={y(lane)} style={{ "--plot": line.hex } as CSSProperties} />
-        ))}
-        {/* Each line, from its first stop to its last. */}
-        {lines.map((line, lane) => {
-          const list = stops[lane];
-          if (!list.length) return null;
-          const from = x(column.get(list[0])!) - 22;
-          const to = x(column.get(list[list.length - 1])!) + 22;
-          return <line key={line.id} className="subway-line" x1={from} x2={to} y1={y(lane)} y2={y(lane)} stroke={line.hex} />;
-        })}
-        {/* Where a chapter is on several lines, a bar joins its stops. */}
-        <defs>
-          {reading.map((id) => {
-            const lanes = lines.flatMap((line, lane) => (onLine(current, id, line.id) ? [lane] : []));
-            if (lanes.length < 2) return null;
-            const top = y(lanes[0]);
-            const span = y(lanes[lanes.length - 1]) - top || 1;
+    <div className="subway" ref={scroller} onPointerDown={press} onPointerMove={move} onPointerUp={release} onPointerLeave={() => (drag.current = null)}>
+      <div className={down ? "subway-inner down" : "subway-inner"}>
+        <div className={down ? "subway-labels down" : "subway-labels"} style={down ? { width, height: size.labels } : { width: size.labels, height }}>
+          {lines.map((line, lane) => (
+            <div
+              key={line.id}
+              className={selected.includes(`line:${line.id}`) ? "subway-label selected" : "subway-label"}
+              style={(down ? { left: across(lane) - size.lane / 2 + 6, width: size.lane - 12, top: 12 } : { top: across(lane) - 14 }) as CSSProperties & Record<string, string | number>}
+              onContextMenu={selectOnRightClick(`line:${line.id}`)}
+              title="Right-click to select the plotline for deleting"
+            >
+              <span className="subway-label-inner" style={{ "--plot": line.hex } as CSSProperties}>
+                <label className="plot-swatch" title="Color">
+                  <input type="color" value={line.hex} onChange={(event) => change((draft) => updateLine(draft, line.id, { hex: event.target.value }), "the plotline color")} />
+                </label>
+                <input
+                  data-plotline-name={line.id}
+                  value={line.name}
+                  placeholder="Untitled"
+                  aria-label="Plotline name"
+                  onChange={(event) => studio.changeProject((draft) => updateLine(draft, line.id, { name: event.target.value }), { label: "the plotline name", coalesce: `line-name:${line.id}` })}
+                />
+                <span className="subway-count">{stops[lane].length}</span>
+              </span>
+            </div>
+          ))}
+        </div>
+        <svg className="subway-map" width={width} height={height} viewBox={`0 0 ${width} ${height}`}>
+          {/* Acts, with a dashed divider between them. */}
+          {acts.map((act, at) => {
+            const first = index.get(act.chapterIds[0]) ?? 0;
+            const last = index.get(act.chapterIds[act.chapterIds.length - 1]) ?? first;
+            const edge = along(first) - size.step / 2;
+            const name = (act.title.trim() || "Untitled act").toUpperCase();
             return (
-              <linearGradient key={id} id={`subway-join-${id}`} x1="0" y1="0" x2="0" y2="1">
-                {lanes.map((lane) => (
-                  <stop key={lane} offset={`${(((y(lane) - top) / span) * 100).toFixed(1)}%`} stopColor={lines[lane].hex} />
-                ))}
-              </linearGradient>
+              <g key={act.id}>
+                {acts.length > 1 &&
+                  (down ? (
+                    <text className="subway-act" x={12} y={edge + 14}>
+                      {name}
+                    </text>
+                  ) : (
+                    <text className="subway-act" x={(along(first) + along(last)) / 2} y={18} textAnchor="middle">
+                      {name}
+                    </text>
+                  ))}
+                {at > 0 && (down ? <line className="subway-act-divider" x1={8} x2={width} y1={edge} y2={edge} /> : <line className="subway-act-divider" x1={edge} x2={edge} y1={8} y2={height} />)}
+              </g>
             );
           })}
-        </defs>
-        {reading.map((id) => {
-          const lanes = lines.flatMap((line, lane) => (onLine(current, id, line.id) ? [lane] : []));
-          if (lanes.length < 2) return null;
-          const top = y(lanes[0]) - NODE;
-          const bottom = y(lanes[lanes.length - 1]) + NODE;
-          return <rect key={id} className="subway-join" x={x(column.get(id)!) - 3} y={top} width={6} height={bottom - top} rx={3} fill={`url(#subway-join-${id})`} />;
-        })}
-        {/* Stops, and the empty places a click puts one. */}
-        {lines.map((line, lane) =>
-          reading.map((id, index) => {
-            const on = onLine(current, id, line.id);
-            const cx = x(index);
-            const cy = y(lane);
-            const isPicked = picked?.chapterId === id && picked.lineId === line.id;
-            const isHover = hover?.chapterId === id && hover.lineId === line.id;
-            const note = current.cells[cellKey(id, line.id)]?.trim();
-            const moment = on && isMoment(current, id, line.id);
-            const label = `${line.name.trim() || "Untitled"} in ${title(id)}`;
+          {/* Chapter names: across the top, or down the side. */}
+          {reading.map((id, at) => {
+            const room = acts.length > 1 && !down ? 14 : 0;
+            const actTop = down && acts.length > 1 && acts.some((act) => act.chapterIds[0] === id) ? 10 : 0;
             return (
-              <g
-                key={`${line.id}|${id}`}
-                data-stop
-                className={on ? "subway-stop" : "subway-spot"}
-                role="button"
-                tabIndex={0}
-                aria-label={on ? `${label}: open` : `Put ${title(id)} on ${line.name.trim() || "this plotline"}`}
-                onMouseEnter={() => setHover({ chapterId: id, lineId: line.id })}
-                onMouseLeave={() => setHover(null)}
-                onClick={() => {
-                  if (!on) change((draft) => setStop(draft, id, line.id, true), "a stop on a plotline");
-                  onPick({ chapterId: id, lineId: line.id });
-                }}
-                onKeyDown={(event) => {
-                  if (event.key !== "Enter" && event.key !== " ") return;
-                  event.preventDefault();
-                  if (!on) change((draft) => setStop(draft, id, line.id, true), "a stop on a plotline");
-                  onPick({ chapterId: id, lineId: line.id });
-                }}
-              >
-                <title>{on ? `${label}${moment ? " (key moment)" : ""}${note ? `\n${note}` : ""}\nClick to open` : `Click to put ${title(id)} on ${line.name.trim() || "this plotline"}`}</title>
-                <rect x={cx - COLUMN / 2 + 4} y={cy - 16} width={COLUMN - 8} height={32} fill="transparent" />
-                {on ? (
-                  moment ? (
-                    <polygon className={isPicked ? "subway-node picked" : "subway-node"} points={`${cx},${cy - 12} ${cx + 12},${cy} ${cx},${cy + 12} ${cx - 12},${cy}`} fill={line.hex} stroke={line.hex} />
-                  ) : (
-                    <circle className={isPicked ? "subway-node picked" : "subway-node"} cx={cx} cy={cy} r={isPicked || isHover ? NODE + 2 : NODE} stroke={line.hex} />
-                  )
+              <g key={id} className="subway-chapter" onClick={() => studio.selectChapter(id, { scroll: true })}>
+                <title>{`${at + 1}. ${title(id)}${chapters.get(id)?.synopsis ? `\n${chapters.get(id)!.synopsis}` : ""}\nClick to open in Write`}</title>
+                {down ? (
+                  <>
+                    <text className="subway-chapter-number" x={14} y={along(at) + 4 + actTop} textAnchor="start">
+                      {at + 1}
+                    </text>
+                    <text className="subway-chapter-title" x={38} y={along(at) + 4 + actTop} textAnchor="start">
+                      {clip(title(id), 24)}
+                    </text>
+                    {current.when[id] && (
+                      <text className="subway-when" x={38} y={along(at) + 19 + actTop} textAnchor="start">
+                        {clip(current.when[id], 28)}
+                      </text>
+                    )}
+                  </>
                 ) : (
-                  isHover && <circle className="subway-ghost" cx={cx} cy={cy} r={NODE} stroke={line.hex} />
-                )}
-                {on && notes && note && (
-                  <text className="subway-note" x={cx} y={cy + NODE + 16} textAnchor="middle">
-                    {clip(note.split("\n")[0], 26)}
-                  </text>
+                  <>
+                    <text className="subway-chapter-number" x={along(at)} y={30 + room} textAnchor="middle">
+                      {at + 1}
+                    </text>
+                    <text className="subway-chapter-title" x={along(at)} y={48 + room} textAnchor="middle">
+                      {clip(title(id), 22)}
+                    </text>
+                    {current.when[id] && (
+                      <text className="subway-when" x={along(at)} y={62 + room} textAnchor="middle">
+                        {clip(current.when[id], 24)}
+                      </text>
+                    )}
+                  </>
                 )}
               </g>
             );
-          }),
-        )}
-      </svg>
+          })}
+          {/* Faint rails, where a stop could go. */}
+          {lines.map((line, lane) => (
+            <line key={line.id} className="subway-rail" {...segment(0, length - (down ? 10 : 30), across(lane))} style={{ "--plot": line.hex } as CSSProperties} />
+          ))}
+          {/* Each line, from its first stop to its last. Right-click selects the whole plotline. */}
+          {lines.map((line, lane) => {
+            const list = stops[lane];
+            if (!list.length) return null;
+            return (
+              <line
+                key={line.id}
+                className={selected.includes(`line:${line.id}`) ? "subway-line selected" : "subway-line"}
+                {...segment(along(index.get(list[0])!) - 22, along(index.get(list[list.length - 1])!) + 22, across(lane))}
+                stroke={line.hex}
+                onContextMenu={selectOnRightClick(`line:${line.id}`)}
+              />
+            );
+          })}
+          {/* Where a chapter is on several lines, a bar joins its stops. */}
+          <defs>
+            {reading.map((id) => {
+              const lanes = lines.flatMap((line, lane) => (onLine(current, id, line.id) ? [lane] : []));
+              if (lanes.length < 2) return null;
+              const first = across(lanes[0]);
+              const span = across(lanes[lanes.length - 1]) - first || 1;
+              return (
+                <linearGradient key={id} id={`subway-join-${id}`} x1="0" y1="0" x2={down ? "1" : "0"} y2={down ? "0" : "1"}>
+                  {lanes.map((lane) => (
+                    <stop key={lane} offset={`${(((across(lane) - first) / span) * 100).toFixed(1)}%`} stopColor={lines[lane].hex} />
+                  ))}
+                </linearGradient>
+              );
+            })}
+          </defs>
+          {reading.map((id) => {
+            const lanes = lines.flatMap((line, lane) => (onLine(current, id, line.id) ? [lane] : []));
+            if (lanes.length < 2) return null;
+            const from = across(lanes[0]) - NODE;
+            const to = across(lanes[lanes.length - 1]) + NODE;
+            const mid = along(index.get(id)!);
+            return down ? (
+              <rect key={id} className="subway-join" x={from} y={mid - 3} width={to - from} height={6} rx={3} fill={`url(#subway-join-${id})`} />
+            ) : (
+              <rect key={id} className="subway-join" x={mid - 3} y={from} width={6} height={to - from} rx={3} fill={`url(#subway-join-${id})`} />
+            );
+          })}
+          {/* Stops, and the empty places a click puts one. */}
+          {lines.map((line, lane) =>
+            reading.map((id, at) => {
+              const on = onLine(current, id, line.id);
+              const { x: cx, y: cy } = pt(along(at), across(lane));
+              const isPicked = picked?.chapterId === id && picked.lineId === line.id;
+              const isHover = hover?.chapterId === id && hover.lineId === line.id;
+              const isSelected = on && (selected.includes(`stop:${id}|${line.id}`) || selected.includes(`line:${line.id}`));
+              const note = current.cells[cellKey(id, line.id)]?.trim();
+              const moment = on && isMoment(current, id, line.id);
+              const label = `${line.name.trim() || "Untitled"} in ${title(id)}`;
+              const hitW = down ? size.lane - 8 : size.step - 8;
+              const hitH = down ? size.step - 8 : 32;
+              const nodeClass = ["subway-node", isPicked ? "picked" : "", isSelected ? "selected" : ""].filter(Boolean).join(" ");
+              return (
+                <g
+                  key={`${line.id}|${id}`}
+                  data-stop
+                  className={on ? "subway-stop" : "subway-spot"}
+                  role="button"
+                  tabIndex={0}
+                  aria-label={on ? `${label}: open` : `Put ${title(id)} on ${line.name.trim() || "this plotline"}`}
+                  onMouseEnter={() => setHover({ chapterId: id, lineId: line.id })}
+                  onMouseLeave={() => setHover(null)}
+                  onContextMenu={(event) => {
+                    event.preventDefault();
+                    if (on) onSelect(`stop:${id}|${line.id}`);
+                  }}
+                  onClick={() => {
+                    if (!on) change((draft) => setStop(draft, id, line.id, true), "a stop on a plotline");
+                    onPick({ chapterId: id, lineId: line.id });
+                  }}
+                  onKeyDown={(event) => {
+                    if (event.key !== "Enter" && event.key !== " ") return;
+                    event.preventDefault();
+                    if (!on) change((draft) => setStop(draft, id, line.id, true), "a stop on a plotline");
+                    onPick({ chapterId: id, lineId: line.id });
+                  }}
+                >
+                  <title>{on ? `${label}${moment ? " (key moment)" : ""}${note ? `\n${note}` : ""}\nClick to open; right-click to select for deleting` : `Click to put ${title(id)} on ${line.name.trim() || "this plotline"}`}</title>
+                  <rect x={cx - hitW / 2} y={cy - hitH / 2} width={hitW} height={hitH} fill="transparent" />
+                  {on ? (
+                    moment ? (
+                      <polygon className={nodeClass} points={`${cx},${cy - 12} ${cx + 12},${cy} ${cx},${cy + 12} ${cx - 12},${cy}`} fill={line.hex} stroke={line.hex} />
+                    ) : (
+                      <circle className={nodeClass} cx={cx} cy={cy} r={isPicked || isHover ? NODE + 2 : NODE} stroke={line.hex} />
+                    )
+                  ) : (
+                    isHover && <circle className="subway-ghost" cx={cx} cy={cy} r={NODE} stroke={line.hex} />
+                  )}
+                  {isSelected && <circle className="subway-selected-ring" cx={cx} cy={cy} r={NODE + 6} />}
+                  {on && notes && note && (
+                    <text className="subway-note" x={down ? cx + NODE + 6 : cx} y={down ? cy + 4 : cy + NODE + 16} textAnchor={down ? "start" : "middle"}>
+                      {clip(note.split("\n")[0], down ? 15 : 26)}
+                    </text>
+                  )}
+                </g>
+              );
+            }),
+          )}
+        </svg>
       </div>
     </div>
   );

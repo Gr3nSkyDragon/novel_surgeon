@@ -98,7 +98,7 @@ function Field({ label, value, placeholder, onChange, rows = 2 }: { label: strin
 }
 
 const GROUPS: { title: string; keys: OverviewKey[] }[] = [
-  { title: "The story", keys: ["logline", "premise"] },
+  { title: "The story", keys: ["logline", "premise", "pitch"] },
   { title: "Main plot", keys: ["conflict", "stakes", "ending"] },
   { title: "Style", keys: ["tone", "pov", "comps"] },
 ];
@@ -120,7 +120,7 @@ function BibleOverview() {
         label={def.label}
         value={overview[key] ?? ""}
         placeholder={def.placeholder}
-        rows={key === "logline" ? 1 : 2}
+        rows={key === "logline" ? 1 : key === "pitch" ? 3 : 2}
         onChange={(value) => change((current) => setOverview(current, key, value), def.label.toLowerCase(), `overview:${key}`)}
       />
     );

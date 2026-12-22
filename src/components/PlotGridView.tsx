@@ -1,10 +1,42 @@
-import type { CSSProperties } from "react";
+import type { CSSProperties, KeyboardEvent } from "react";
 import { manuscriptOrder } from "../model/project";
 import { addLine, cellKey, lineCellCount, linesFromTags, moveLine, onLine, plotting, removeLine, setCell, updateLine } from "../model/plotting";
 import type { Project } from "../model/types";
 import { useStudio } from "../state/studio";
 import { focusSoon } from "./focusSoon";
 import { ChevronLeftIcon, ChevronRightIcon, CloseIcon, PlusIcon } from "./Icons";
+
+/**
+ * Moves between cells with the arrow keys, like a spreadsheet, once the caret
+ * is at the edge of a cell's text: Up on its first line, Down on its last,
+ * Left at its start, Right at its end. Up from the first row reaches the
+ * plotline's name, and Down from a name its first cell.
+ */
+function gridKeys(event: KeyboardEvent<HTMLTextAreaElement | HTMLInputElement>, row: number, column: number, lineIds: string[]) {
+  if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
+  const field = event.currentTarget;
+  const { value } = field;
+  const start = field.selectionStart ?? 0;
+  const end = field.selectionEnd ?? 0;
+  const collapsed = start === end;
+  let to: [number, number] | null = null;
+  if (event.key === "ArrowUp" && collapsed && !value.slice(0, start).includes("\n")) to = [row - 1, column];
+  else if (event.key === "ArrowDown" && collapsed && !value.slice(end).includes("\n")) to = [row + 1, column];
+  else if (event.key === "ArrowLeft" && collapsed && start === 0) to = [row, column - 1];
+  else if (event.key === "ArrowRight" && collapsed && end === value.length) to = [row, column + 1];
+  if (!to) return;
+  const [nextRow, nextColumn] = to;
+  const target =
+    nextRow < 0
+      ? document.querySelector<HTMLInputElement>(`[data-line-name="${lineIds[nextColumn]}"]`)
+      : document.querySelector<HTMLTextAreaElement>(`[data-grid-cell="${nextRow}:${nextColumn}"]`);
+  if (!target) return;
+  event.preventDefault();
+  target.focus();
+  // Arriving from the right or below puts the caret at the end; from the left or above, at the start.
+  const at = event.key === "ArrowLeft" || event.key === "ArrowUp" ? target.value.length : 0;
+  target.setSelectionRange(at, at);
+}
 
 /**
  * Idea Garden > Plot Grid: a row for each chapter, under its act, and a column
@@ -89,6 +121,7 @@ export function PlotGridView() {
                         className="plot-line-name"
                         data-line-name={line.id}
                         value={line.name}
+                        onKeyDown={(event) => gridKeys(event, -1, index, lines.map((item) => item.id))}
                         placeholder="Untitled"
                         aria-label="Plotline name"
                         onChange={(event) => change((current) => updateLine(current, line.id, { name: event.target.value }), "the plotline name", `line-name:${line.id}`)}
@@ -140,12 +173,14 @@ export function PlotGridView() {
                           {when[id] && <span className="plot-when">{when[id]}</span>}
                         </span>
                       </th>
-                      {lines.map((line) => {
+                      {lines.map((line, column) => {
                         const key = cellKey(id, line.id);
                         const value = cells[key] ?? "";
                         return (
                           <td key={line.id} className={value ? "plot-cell filled" : "plot-cell"} style={{ "--plot": line.hex } as CSSProperties}>
                             <textarea
+                              data-grid-cell={`${reading.indexOf(id)}:${column}`}
+                              onKeyDown={(event) => gridKeys(event, reading.indexOf(id), column, lines.map((item) => item.id))}
                               value={value}
                               rows={1}
                               placeholder={!value && onLine(plotting(project), id, line.id) ? "On this plotline" : undefined}
