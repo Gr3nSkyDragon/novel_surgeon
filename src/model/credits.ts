@@ -24,6 +24,7 @@ export const CREDITS: { title: string; hint?: string; items: Credit[] }[] = [
     items: [
       { name: "NEO", by: "Hugh Howey", href: "https://github.com/hughhowey/neo", what: "A word processor made for novels." },
       { name: "BYOK Studio", by: "BYOK", href: "https://byok.io/studio", what: "A writing studio for drafting and planning." },
+      { name: "StoryLine", by: "Jan Sandström", href: "https://github.com/PixeroJan/obsidian-storyline", what: "A planning plugin for Obsidian, behind the ideas of the Plot grid and the Timeline." },
     ],
   },
 ];

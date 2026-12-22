@@ -1,0 +1,164 @@
+import { describe, expect, it } from "vitest";
+import { addChapter, createEmptyProject, cutChapter, manuscriptOrder, parseProject, setChapterColor } from "./project";
+import {
+  addEvent,
+  addLine,
+  chapterLines,
+  chapterPlaces,
+  lineCellCount,
+  linesFromTags,
+  moveLine,
+  placeInStory,
+  plotting,
+  removeEvent,
+  removeLine,
+  resetStoryOrder,
+  setCell,
+  setWhen,
+  storyOrder,
+  updateEvent,
+} from "./plotting";
+import type { Project } from "./types";
+
+function book(chapters = 4): Project {
+  let { project } = createEmptyProject("Plots");
+  for (let index = 1; index < chapters; index += 1) project = addChapter(project).project;
+  return project;
+}
+
+describe("plot grid", () => {
+  it("adds plotlines in turn, each with its own color", () => {
+    const first = addLine(book(), "Mystery");
+    const second = addLine(first.project, "Romance");
+    const { lines } = plotting(second.project);
+    expect(lines.map((line) => line.name)).toEqual(["Mystery", "Romance"]);
+    expect(lines[0].hex).not.toBe(lines[1].hex);
+  });
+
+  it("keeps what a chapter says for each plotline, and forgets a cell emptied", () => {
+    const start = book();
+    const [one, two] = manuscriptOrder(start);
+    const { project: lined, id } = addLine(start, "Mystery");
+    let project = setCell(lined, one, id, "The body in the river");
+    project = setCell(project, two, id, "A second letter");
+    expect(chapterLines(project, one).map((line) => line.name)).toEqual(["Mystery"]);
+    expect(lineCellCount(project, id)).toBe(2);
+    project = setCell(project, two, id, "");
+    expect(lineCellCount(project, id)).toBe(1);
+    expect(Object.keys(plotting(project).cells)).toHaveLength(1);
+  });
+
+  it("removes a plotline with its cells, and leaves its events without one", () => {
+    const start = book();
+    const [one] = manuscriptOrder(start);
+    const { project: lined, id } = addLine(start, "Mystery");
+    const { project: withEvent, id: eventId } = addEvent(setCell(lined, one, id, "Clue"), { title: "The theft", lineId: id });
+    const project = removeLine(withEvent, id);
+    expect(plotting(project).lines).toEqual([]);
+    expect(plotting(project).cells).toEqual({});
+    expect(plotting(project).events.find((event) => event.id === eventId)?.lineId).toBeUndefined();
+  });
+
+  it("moves plotlines left and right, and no further than the ends", () => {
+    const first = addLine(book(), "A");
+    const second = addLine(first.project, "B");
+    const moved = moveLine(second.project, second.id, -1);
+    expect(plotting(moved).lines.map((line) => line.name)).toEqual(["B", "A"]);
+    expect(moveLine(moved, second.id, -1)).toEqual(moved);
+  });
+
+  it("makes a plotline for each tag the chapters carry, once", () => {
+    const start = book();
+    expect(linesFromTags(start)).toBe(start);
+    const [one, two, three] = manuscriptOrder(start);
+    const [mystery, romance] = start.colorTags;
+    const tagged = setChapterColor(setChapterColor(setChapterColor(start, one, mystery.id), two, romance.id), three, mystery.id);
+    const project = linesFromTags(tagged);
+    expect(plotting(project).lines.map((line) => [line.name, line.hex])).toEqual([
+      [mystery.name, mystery.hex],
+      [romance.name, romance.hex],
+    ]);
+    expect(linesFromTags(project)).toBe(project);
+  });
+});
+
+describe("timeline", () => {
+  it("reads in story order as in reading order until the writer moves something", () => {
+    const project = book();
+    expect(storyOrder(project)).toEqual(manuscriptOrder(project));
+    for (const place of chapterPlaces(project).values()) expect(place.happens).toBe(place.read);
+  });
+
+  it("moves a chapter earlier in the story without changing the manuscript", () => {
+    const start = book();
+    const reading = manuscriptOrder(start);
+    const project = placeInStory(start, reading[3], 0);
+    expect(storyOrder(project)).toEqual([reading[3], reading[0], reading[1], reading[2]]);
+    expect(manuscriptOrder(project)).toEqual(reading);
+    expect(chapterPlaces(project).get(reading[3])).toEqual({ read: 4, happens: 1 });
+  });
+
+  it("puts a new chapter after the one before it in reading order", () => {
+    const start = book(3);
+    const reading = manuscriptOrder(start);
+    const flashback = placeInStory(start, reading[2], 0);
+    const { project } = addChapter(flashback);
+    const added = manuscriptOrder(project)[3];
+    expect(storyOrder(project)).toEqual([reading[2], added, reading[0], reading[1]]);
+  });
+
+  it("leaves a cut chapter off the timeline", () => {
+    const start = book();
+    const reading = manuscriptOrder(start);
+    const project = cutChapter(start, reading[1]);
+    expect(storyOrder(project)).not.toContain(reading[1]);
+  });
+
+  it("puts backstory first, and keeps events in the order given", () => {
+    const start = book(2);
+    const reading = manuscriptOrder(start);
+    const { project: once, id: war } = addEvent(start, { title: "The war", when: "Twenty years before" });
+    const { project, id: birth } = addEvent(once, { title: "Mara is born" }, reading[0]);
+    expect(storyOrder(project)).toEqual([war, birth, ...reading]);
+    const renamed = updateEvent(project, birth, { title: "Mara is born, in the flood" });
+    expect(plotting(renamed).events.find((event) => event.id === birth)?.title).toBe("Mara is born, in the flood");
+    expect(storyOrder(removeEvent(renamed, war))).toEqual([birth, ...reading]);
+  });
+
+  it("goes back to reading order, keeping the events", () => {
+    const start = book(3);
+    const reading = manuscriptOrder(start);
+    const { project: withEvent, id } = addEvent(placeInStory(start, reading[2], 0), { title: "Before it all" });
+    expect(storyOrder(resetStoryOrder(withEvent))).toEqual([id, ...reading]);
+  });
+
+  it("keeps when each chapter happens, and forgets it when emptied", () => {
+    const start = book(1);
+    const [one] = manuscriptOrder(start);
+    const project = setWhen(start, one, "Day 3, dawn");
+    expect(plotting(project).when[one]).toBe("Day 3, dawn");
+    expect(plotting(setWhen(project, one, "")).when).toEqual({});
+  });
+});
+
+describe("saving", () => {
+  it("comes back the same from project.json, without what no longer belongs", () => {
+    const start = book(2);
+    const [one, two] = manuscriptOrder(start);
+    const { project: lined, id } = addLine(start, "Mystery");
+    let project = setCell(lined, one, id, "Clue");
+    project = setWhen(project, two, "That night");
+    project = addEvent(project, { title: "The war", lineId: id }).project;
+    project = placeInStory(project, two, 0);
+    const back = parseProject(JSON.stringify(project));
+    expect(back.plotting).toEqual(project.plotting);
+
+    const stale = { ...project, plotting: { ...project.plotting!, cells: { ...project.plotting!.cells, [`gone|${id}`]: "Lost", [`${one}|gone`]: "Lost" }, when: { ...project.plotting!.when, gone: "Never" } } };
+    expect(parseProject(JSON.stringify(stale)).plotting).toEqual(project.plotting);
+  });
+
+  it("leaves a book that never used them as it was", () => {
+    expect(parseProject(JSON.stringify(book())).plotting).toBeUndefined();
+    expect(parseProject(JSON.stringify({ ...book(), plotting: "nonsense" })).plotting).toBeUndefined();
+  });
+});

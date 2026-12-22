@@ -1,0 +1,234 @@
+import { createId } from "./ids";
+import { manuscriptOrder } from "./project";
+import type { Project } from "./types";
+
+/*
+ * The plot grid and the timeline, in the Idea Garden. Both work on the book's
+ * own chapters, so neither needs keeping in step with the manuscript: a chapter
+ * added, moved or cut shows up, moves or goes in both at once.
+ *
+ * The ideas (plotlines across the chapters, story order beside reading order)
+ * follow StoryLine's Plotgrid and Timeline views (see the README's credits);
+ * the code here is Novel Surgeon's own.
+ */
+
+/** A thread of the story that runs through the chapters: a subplot, a character's arc, a mystery. */
+export type Plotline = { id: string; name: string; hex: string };
+
+/** Something that happens in the story without a chapter of its own, such as backstory. */
+export type StoryEvent = { id: string; title: string; when?: string; note?: string; lineId?: string };
+
+export type Plotting = {
+  /** The plot grid's columns, left to right. The timeline's lanes follow them. */
+  lines: Plotline[];
+  /** What happens to a plotline in a chapter, by cellKey(). */
+  cells: Record<string, string>;
+  /** When each chapter happens in the story, in the writer's own words ("Day 3, dawn", "Spring 1888"). */
+  when: Record<string, string>;
+  events: StoryEvent[];
+  /**
+   * Chapter and event ids in the order things happen in the story. A chapter
+   * not in it yet keeps its place from reading order (see storyOrder).
+   */
+  order: string[];
+};
+
+/** Colors for new plotlines, in turn. */
+export const LINE_COLORS = ["#c0632b", "#3d7cc9", "#4f9a5a", "#9b59b6", "#c9a227", "#d0487a", "#2a9d8f", "#7a6a58"];
+
+export function emptyPlotting(): Plotting {
+  return { lines: [], cells: {}, when: {}, events: [], order: [] };
+}
+
+export function plotting(project: Project): Plotting {
+  return project.plotting ?? emptyPlotting();
+}
+
+export function cellKey(chapterId: string, lineId: string): string {
+  return `${chapterId}|${lineId}`;
+}
+
+function withPlotting(project: Project, change: (current: Plotting) => Plotting): Project {
+  return { ...project, plotting: change(plotting(project)) };
+}
+
+/* ---------- Plotlines ---------- */
+
+export function addLine(project: Project, name = "New plotline", hex?: string): { project: Project; id: string } {
+  const id = createId("line");
+  const lines = plotting(project).lines;
+  const color = hex ?? LINE_COLORS[lines.length % LINE_COLORS.length];
+  return { project: withPlotting(project, (current) => ({ ...current, lines: [...current.lines, { id, name, hex: color }] })), id };
+}
+
+/** A plotline for each tag the chapters carry that has none yet, named and colored like the tag. Tags no chapter uses are left out. */
+export function linesFromTags(project: Project): Project {
+  const taken = new Set(plotting(project).lines.map((line) => line.name.trim().toLowerCase()));
+  const reading = new Set(manuscriptOrder(project));
+  const used = new Set(project.chapters.filter((chapter) => reading.has(chapter.id)).map((chapter) => chapter.colorTagId));
+  const fresh = project.colorTags.filter((tag) => used.has(tag.id) && tag.name.trim() && !taken.has(tag.name.trim().toLowerCase()));
+  if (!fresh.length) return project;
+  return withPlotting(project, (current) => ({ ...current, lines: [...current.lines, ...fresh.map((tag) => ({ id: createId("line"), name: tag.name.trim(), hex: tag.hex }))] }));
+}
+
+export function updateLine(project: Project, lineId: string, patch: Partial<Omit<Plotline, "id">>): Project {
+  return withPlotting(project, (current) => ({ ...current, lines: current.lines.map((line) => (line.id === lineId ? { ...line, ...patch } : line)) }));
+}
+
+export function moveLine(project: Project, lineId: string, direction: -1 | 1): Project {
+  return withPlotting(project, (current) => {
+    const index = current.lines.findIndex((line) => line.id === lineId);
+    const target = index + direction;
+    if (index < 0 || target < 0 || target >= current.lines.length) return current;
+    const lines = [...current.lines];
+    [lines[index], lines[target]] = [lines[target], lines[index]];
+    return { ...current, lines };
+  });
+}
+
+/** Takes the plotline out, with what its cells said; its events stay, with no plotline. */
+export function removeLine(project: Project, lineId: string): Project {
+  return withPlotting(project, (current) => ({
+    ...current,
+    lines: current.lines.filter((line) => line.id !== lineId),
+    cells: Object.fromEntries(Object.entries(current.cells).filter(([key]) => !key.endsWith(`|${lineId}`))),
+    events: current.events.map((event) => (event.lineId === lineId ? { ...event, lineId: undefined } : event)),
+  }));
+}
+
+/** How many chapters say something for a plotline: what removing it would lose. */
+export function lineCellCount(project: Project, lineId: string): number {
+  return Object.entries(plotting(project).cells).filter(([key, text]) => key.endsWith(`|${lineId}`) && text.trim()).length;
+}
+
+/* ---------- Cells ---------- */
+
+export function setCell(project: Project, chapterId: string, lineId: string, text: string): Project {
+  return withPlotting(project, (current) => {
+    const cells = { ...current.cells };
+    if (text) cells[cellKey(chapterId, lineId)] = text;
+    else delete cells[cellKey(chapterId, lineId)];
+    return { ...current, cells };
+  });
+}
+
+/** The plotlines a chapter has something written for, in column order. */
+export function chapterLines(project: Project, chapterId: string): Plotline[] {
+  const { lines, cells } = plotting(project);
+  return lines.filter((line) => cells[cellKey(chapterId, line.id)]?.trim());
+}
+
+/* ---------- When things happen ---------- */
+
+export function setWhen(project: Project, chapterId: string, when: string): Project {
+  return withPlotting(project, (current) => {
+    const next = { ...current.when };
+    if (when) next[chapterId] = when;
+    else delete next[chapterId];
+    return { ...current, when: next };
+  });
+}
+
+export function addEvent(project: Project, event: Omit<StoryEvent, "id"> = { title: "" }, before?: string): { project: Project; id: string } {
+  const id = createId("event");
+  const order = storyOrder(project);
+  const at = before ? order.indexOf(before) : -1;
+  // Backstory comes first unless the writer says where.
+  order.splice(at >= 0 ? at : 0, 0, id);
+  return { project: withPlotting(project, (current) => ({ ...current, events: [...current.events, { id, ...event }], order })), id };
+}
+
+export function updateEvent(project: Project, eventId: string, patch: Partial<Omit<StoryEvent, "id">>): Project {
+  return withPlotting(project, (current) => ({ ...current, events: current.events.map((event) => (event.id === eventId ? { ...event, ...patch } : event)) }));
+}
+
+export function removeEvent(project: Project, eventId: string): Project {
+  return withPlotting(project, (current) => ({
+    ...current,
+    events: current.events.filter((event) => event.id !== eventId),
+    order: current.order.filter((id) => id !== eventId),
+  }));
+}
+
+/**
+ * Every chapter of the manuscript and every event, in the order they happen in
+ * the story. A chapter the writer has not placed yet goes just after the
+ * chapter before it in reading order, so a new book reads the same both ways.
+ */
+export function storyOrder(project: Project): string[] {
+  const reading = manuscriptOrder(project);
+  const { order, events } = plotting(project);
+  const known = new Set([...reading, ...events.map((event) => event.id)]);
+  const seen = new Set<string>();
+  const result = order.filter((id) => known.has(id) && !seen.has(id) && seen.add(id));
+  reading.forEach((id, index) => {
+    if (seen.has(id)) return;
+    seen.add(id);
+    let after = -1;
+    for (let back = index - 1; back >= 0 && after < 0; back -= 1) after = result.indexOf(reading[back]);
+    if (after >= 0) result.splice(after + 1, 0, id);
+    else {
+      // Before every placed chapter, but after any backstory that leads up to the first of them.
+      const firstChapter = result.findIndex((item) => reading.includes(item));
+      result.splice(firstChapter >= 0 ? firstChapter : result.length, 0, id);
+    }
+  });
+  for (const event of events) if (!seen.has(event.id)) result.push(event.id);
+  return result;
+}
+
+/** Moves a chapter or event to a new place in story order. */
+export function placeInStory(project: Project, id: string, index: number): Project {
+  const order = storyOrder(project);
+  const from = order.indexOf(id);
+  if (from < 0) return project;
+  order.splice(from, 1);
+  order.splice(Math.max(0, Math.min(order.length, index)), 0, id);
+  return withPlotting(project, (current) => ({ ...current, order }));
+}
+
+/** Story order back to reading order; events go back to the start. */
+export function resetStoryOrder(project: Project): Project {
+  return withPlotting(project, (current) => ({ ...current, order: current.events.map((event) => event.id) }));
+}
+
+/** For each chapter, where it is read and where it happens (both counted from 1, among chapters only). */
+export function chapterPlaces(project: Project): Map<string, { read: number; happens: number }> {
+  const reading = manuscriptOrder(project);
+  const inStory = storyOrder(project).filter((id) => reading.includes(id));
+  return new Map(reading.map((id, index) => [id, { read: index + 1, happens: inStory.indexOf(id) + 1 }]));
+}
+
+/* ---------- Reading it back ---------- */
+
+const text = (value: unknown, max = 4000): string | undefined => (typeof value === "string" ? value.slice(0, max) : undefined);
+
+export function parsePlotting(value: unknown, chapterIds: string[]): Plotting | undefined {
+  if (!value || typeof value !== "object") return undefined;
+  const raw = value as Record<string, unknown>;
+  const chapters = new Set(chapterIds);
+  const lines = (Array.isArray(raw.lines) ? raw.lines : []).flatMap((item): Plotline[] => {
+    const line = item as Record<string, unknown> | null;
+    if (!line || typeof line.id !== "string") return [];
+    return [{ id: line.id, name: text(line.name, 200) ?? "", hex: typeof line.hex === "string" && /^#[0-9a-f]{6}$/i.test(line.hex) ? line.hex : LINE_COLORS[0] }];
+  });
+  const lineIds = new Set(lines.map((line) => line.id));
+  const record = (input: unknown, keep: (key: string) => boolean): Record<string, string> =>
+    input && typeof input === "object"
+      ? Object.fromEntries(Object.entries(input as Record<string, unknown>).filter(([key, item]) => typeof item === "string" && item && keep(key)) as [string, string][])
+      : {};
+  const cells = record(raw.cells, (key) => {
+    const [chapter, line] = key.split("|");
+    return chapters.has(chapter) && lineIds.has(line);
+  });
+  const when = record(raw.when, (key) => chapters.has(key));
+  const events = (Array.isArray(raw.events) ? raw.events : []).flatMap((item): StoryEvent[] => {
+    const event = item as Record<string, unknown> | null;
+    if (!event || typeof event.id !== "string") return [];
+    const lineId = typeof event.lineId === "string" && lineIds.has(event.lineId) ? event.lineId : undefined;
+    return [{ id: event.id, title: text(event.title, 400) ?? "", ...(text(event.when, 200) ? { when: text(event.when, 200) } : {}), ...(text(event.note) ? { note: text(event.note) } : {}), ...(lineId ? { lineId } : {}) }];
+  });
+  const order = (Array.isArray(raw.order) ? raw.order : []).filter((id): id is string => typeof id === "string");
+  if (!lines.length && !events.length && !Object.keys(when).length && !order.length) return undefined;
+  return { lines, cells, when, events, order };
+}

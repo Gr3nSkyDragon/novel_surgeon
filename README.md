@@ -37,8 +37,11 @@ Tools > Export offers what the page you are on can make:
 | Outline | The outline as Word or PDF |
 | Idea board, Mood board | The whole board as a PNG picture or a PDF |
 | Insights | A report with every figure, as Word or PDF |
+| Plot grid, Timeline | The whole project, which carries them |
 
 Fonts, drop caps and ornaments are embedded in the exported files.
+
+The PDFs open in a preview with two buttons. *Print* sends the pages to a printer. *Save .pdf* saves them as a PDF file straight away, at the book's page size. In a browser, where the app can't save one itself, *Save .pdf* opens the print window instead: choose *Save as PDF* there. The paperback cover's blank template has the same two buttons.
 
 A book with an ebook cover carries it into the Word files, EPUB, regular PDF and MP3s. *Include the cover* in the Export menu, or in *Settings > This book*, leaves it out.
 
@@ -52,7 +55,7 @@ KDP takes a paperback's cover as a PDF of its own: back, spine and front on one 
 - **My finished cover.** A PDF, which is saved untouched, or a picture. Either is checked against the size this book needs.
 - **Blank template.** A guide to design over in another program.
 
-*Save the cover with the pages* saves it each time the pages are printed. KDP prints nothing on the spine of a book under 79 pages, so there it is left plain.
+*Save the cover with the pages* saves it each time the pages are printed or saved. KDP prints nothing on the spine of a book under 79 pages, so there it is left plain.
 
 A project exports as one `.novelsurgeon` file with everything in it: chapters, notes, boards, pictures and writing history. *Import a project* on the welcome page adds it to the library of another copy of the app. It is an ordinary zip of the book's folder, so it can be opened without the app too.
 
@@ -76,7 +79,11 @@ The mood log asks how you are the first time you open a book each day, with the 
 
 **Writing sprints** time one sitting and count the words it adds. Start one from *Tools > Writing Sprint*: choose 5, 10, 15, 30, 45 or 60 minutes, or type your own length, and a word target if you like. The time left shows in the top bar, and a soft chime sounds when it is up. Finished sprints are kept with the book, and the sprint window lists your recent and best ones. Turn on *Sprint dashboard mode* (in Settings, or in the sprint window) to keep the timer and this sprint's words and pace at the top of the notes panel, beside the goals box if *Goals dashboard mode* is on too. Drag a card by its handle, or use the arrow keys on the handle, to put the cards in the order you like.
 
-The *Idea Garden* in the sidebar holds the Idea board and the Mood board. Click it to fold them away. Ctrl+3 and Ctrl+4 still open each board.
+The *Idea Garden* in the sidebar holds the Idea board, the Mood board, the Plot grid and the Timeline. Click it to fold them away. Ctrl+3, Ctrl+4, Ctrl+6 and Ctrl+7 still open each one.
+
+The **Plot grid** has a row for each chapter, under its act, and a column for each plotline: the mystery, the romance, a character's arc. Each cell says what that thread does in that chapter. *One for each tag* makes a plotline for each tag your chapters carry, named and colored like it. Chapters you add, move or cut show up, move or go here on their own, and clicking a chapter opens it in Write.
+
+The **Timeline** puts the chapters in the order things happen in the story, which need not be the order they are read: a flashback can go back to where it belongs. Drag a card, or use its arrows, to move it in time; the manuscript stays as it is. Each chapter has a *When*, in your own words ("Day 3, dawn", "Spring 1888"). A chapter that happens earlier or later than it is read says so. *Add event* puts in something that has no chapter of its own, such as backstory. *By plotline* gives each plotline from the Plot grid a lane of its own, and *Reading order* shows the chapters as they are read.
 
 ## Book design
 
@@ -133,7 +140,7 @@ Not started, and in no particular order. Nothing cloud or account based is plann
 - **A glossary that grows into a wiki**: people, places and things, each with a page, found by name in the manuscript
 - **Screenplays**: scene headings, action, dialogue and a screenplay layout
 
-[StoryLine](https://github.com/PixeroJan/obsidian-storyline) by Jan Sandström, a planning plugin for Obsidian, is the repo to borrow from and adapt. It is MIT licensed, so its code can be reused as long as its copyright notice comes along. Nothing has been taken from it yet. What looks most useful:
+[StoryLine](https://github.com/PixeroJan/obsidian-storyline) by Jan Sandström, a planning plugin for Obsidian, is the repo to borrow from and adapt. It is MIT licensed, so its code can be reused as long as its copyright notice comes along. Its Plotgrid and Timeline views gave the ideas for the Plot grid and Timeline; no code has been taken from it yet. What else looks useful:
 
 | For | Look at | How ready |
 |---|---|---|
@@ -144,7 +151,6 @@ Not started, and in no particular order. Nothing cloud or account based is plann
 | Who knows whom | `components/RelationshipMap.ts`, `components/StoryGraph.ts` | Light ties |
 | Spotting plot holes | `services/Validator.ts` | No ties to Obsidian |
 | Importing Scrivener projects | `services/ScrivenerImporter.ts` | Would need reworking |
-| Plot grid and timeline | `views/PlotgridView.ts`, `views/TimelineView.ts` | Ideas more than code |
 
 It has nothing for screenplays.
 
@@ -154,6 +160,7 @@ It has nothing for screenplays.
 - [Kokoro-82M](https://huggingface.co/hexgrad/Kokoro-82M) by hexgrad (Apache 2.0), as converted by [onnx-community](https://huggingface.co/onnx-community/Kokoro-82M-v1.0-ONNX), is the voice of *Read Aloud* and the audiobooks. The pronunciation lists and MP3 encoder are credited in [public/voice](public/voice/README.md).
 - [Whisper](https://github.com/openai/whisper) by OpenAI (MIT) does the dictation.
 - [NEO](https://github.com/hughhowey/neo) by Hugh Howey and [BYOK Studio](https://byok.io/studio) are writing apps that inspired features here. None of their code is used.
+- [StoryLine](https://github.com/PixeroJan/obsidian-storyline) by Jan Sandström (MIT), a planning plugin for Obsidian, inspired the Plot grid and the Timeline. None of its code is used yet.
 
 The same list is in the app under *Settings > Credits*.
 

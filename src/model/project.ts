@@ -1,4 +1,5 @@
 import { parseSprints } from "./sprints";
+import { parsePlotting } from "./plotting";
 import { nextChapterTitle } from "./chapterNumbers";
 import { parsePassages } from "./passages";
 import { parseScratch } from "./scratch";
@@ -533,6 +534,7 @@ export function parseProject(raw: string): Project {
       ? data.cut.filter((id) => typeof id === "string" && data.chapters.some((chapter) => chapter.id === id) && !data.acts.some((act) => act.chapterIds.includes(id)))
       : [],
     defaultBoardIds: data.defaultBoardIds ?? {},
+    plotting: parsePlotting(data.plotting, data.chapters.map((chapter) => chapter.id)),
     chapters: data.chapters.map((chapter) => ({
       ...chapter,
       synopsis: chapter.synopsis ?? "",

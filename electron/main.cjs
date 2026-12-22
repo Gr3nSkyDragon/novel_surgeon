@@ -1,4 +1,4 @@
-const { app, BrowserWindow, net, powerSaveBlocker, protocol, session, shell, systemPreferences } = require("electron");
+const { app, BrowserWindow, dialog, ipcMain, net, powerSaveBlocker, protocol, session, shell, systemPreferences } = require("electron");
 const { spawn, spawnSync } = require("node:child_process");
 const fs = require("node:fs/promises");
 const http = require("node:http");
@@ -220,6 +220,42 @@ function closeAfterSaving(window) {
   });
 }
 
+/* ---------- Saving PDFs ---------- */
+
+/** Asks where to save a PDF and writes it there. Null when the writer closes the save window. */
+async function savePdfAs(window, name, bytes) {
+  const base = String(name).replace(/[\\/:*?"<>|]+/g, "-").trim() || "Untitled";
+  const { canceled, filePath } = await dialog.showSaveDialog(window, {
+    defaultPath: path.join(app.getPath("documents"), base.toLowerCase().endsWith(".pdf") ? base : `${base}.pdf`),
+    filters: [{ name: "PDF", extensions: ["pdf"] }],
+  });
+  if (canceled || !filePath) return null;
+  await fs.writeFile(filePath, bytes);
+  return filePath;
+}
+
+/** The same pages the print window would make: the page size, margins and backgrounds come from the book's own print CSS. */
+const PDF_OPTIONS = { printBackground: true, preferCSSPageSize: true, margins: { marginType: "none" } };
+
+function answerPdfs(window) {
+  const ours = (event) => event.sender === window.webContents && event.senderFrame?.url.startsWith(url);
+  ipcMain.handle("pdf:save-window", async (event, name) => {
+    if (!ours(event)) return null;
+    return savePdfAs(window, name, await window.webContents.printToPDF(PDF_OPTIONS));
+  });
+  ipcMain.handle("pdf:save-html", async (event, name, html) => {
+    if (!ours(event)) return null;
+    // Laid out in a window of its own that is never shown, scripts off, then closed.
+    const page = new BrowserWindow({ show: false, webPreferences: { javascript: false, sandbox: true, contextIsolation: true } });
+    try {
+      await page.loadURL(`data:text/html;charset=utf-8,${encodeURIComponent(html)}`);
+      return await savePdfAs(window, name, await page.webContents.printToPDF(PDF_OPTIONS));
+    } finally {
+      page.destroy();
+    }
+  });
+}
+
 let vite;
 
 app.whenReady().then(async () => {
@@ -244,6 +280,7 @@ app.whenReady().then(async () => {
       nodeIntegration: false,
       // Reading aloud and making MP3s go on at full speed while the window is out of sight.
       backgroundThrottling: false,
+      preload: path.join(__dirname, "preload.cjs"),
     },
   });
   // Web links open in the writer's browser, never in place of the desk.
@@ -265,6 +302,7 @@ app.whenReady().then(async () => {
     window.focus();
   });
   closeAfterSaving(window);
+  answerPdfs(window);
   await window.loadURL(url);
 });
 

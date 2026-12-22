@@ -2019,3 +2019,86 @@ input.invalid { border-color: var(--danger); }
   .reader-words { order: 3; flex-basis: 100%; }
   .reader-voice { margin-left: auto; }
 }
+
+/* ------------------------------------------------------------------ */
+/* Idea Garden: plot grid and timeline                                  */
+/* ------------------------------------------------------------------ */
+
+.plot-grid-page, .timeline-page { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+.plot-grid-page .outline-tools > button, .timeline-page .outline-tools > button { display: inline-flex; align-items: center; gap: 0.35rem; }
+.plot-empty { max-width: 560px; margin: 4rem auto; padding: 0 1.5rem; text-align: center; color: var(--muted); line-height: 1.6; }
+.plot-empty h2 { color: var(--text); font-size: 1.2rem; margin: 0 0 0.6rem; }
+.plot-empty-actions { display: flex; gap: 0.6rem; justify-content: center; margin-top: 1.2rem; }
+
+.plot-grid-scroll { flex: 1; overflow: auto; padding: 0 1.2rem 3rem; }
+.plot-grid { border-collapse: separate; border-spacing: 0; table-layout: fixed; width: max(100%, calc(240px + var(--plot-columns) * 230px)); margin-top: 0.8rem; }
+.plot-grid th, .plot-grid td { border-right: 1px solid var(--line); border-bottom: 1px solid var(--line); vertical-align: top; }
+.plot-grid thead th { position: sticky; top: 0; z-index: 3; background: var(--panel); border-top: 1px solid var(--line); }
+.plot-grid thead th:first-child, .plot-grid tbody th.plot-chapter { position: sticky; left: 0; z-index: 2; border-left: 1px solid var(--line); }
+.plot-grid thead th:first-child { z-index: 4; width: 240px; border-top-left-radius: 10px; }
+.plot-grid thead th:last-child { border-top-right-radius: 10px; }
+.plot-corner { text-align: left; padding: 0.6rem 0.8rem; font-size: 0.82rem; font-weight: 600; color: var(--muted); text-transform: uppercase; letter-spacing: 0.04em; vertical-align: bottom !important; }
+.plot-line-head { box-shadow: inset 0 3px 0 var(--plot); padding: 0.45rem 0.35rem 0.4rem 0.5rem; }
+.plot-line-top { display: flex; align-items: center; gap: 0.3rem; }
+.plot-swatch { flex: none; width: 16px; height: 16px; border-radius: 50%; background: var(--plot); cursor: pointer; overflow: hidden; position: relative; box-shadow: inset 0 0 0 1px color-mix(in srgb, #000 15%, transparent); }
+.plot-swatch input { position: absolute; inset: 0; opacity: 0; cursor: pointer; width: 100%; height: 100%; border: 0; padding: 0; }
+.plot-line-name { flex: 1; min-width: 0; border: 1px solid transparent; background: transparent; font-weight: 650; padding: 0.2rem 0.35rem; border-radius: 6px; }
+.plot-line-name:hover { border-color: var(--line); }
+.plot-line-name:focus { border-color: var(--accent); background: var(--bg); outline: none; }
+.plot-line-actions { display: inline-flex; opacity: 0; transition: opacity 120ms; }
+.plot-line-head:hover .plot-line-actions, .plot-line-head:focus-within .plot-line-actions { opacity: 1; }
+.plot-line-actions .icon-button { width: 24px; height: 24px; padding: 0; }
+.plot-act th { position: sticky; left: 0; text-align: left; padding: 0.9rem 0.8rem 0.35rem; background: var(--bg); border-right: 0; border-left: 0; font-size: 0.8rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.05em; color: var(--muted); }
+.plot-act th span { position: sticky; left: 0.8rem; }
+.plot-chapter { background: var(--panel); text-align: left; padding: 0.55rem 0.7rem; font-weight: normal; display: table-cell; }
+.plot-chapter { width: 240px; }
+.plot-chapter > * { vertical-align: top; }
+.plot-chapter-number { display: inline-grid; place-items: center; min-width: 1.5rem; height: 1.5rem; margin-right: 0.5rem; border-radius: 50%; border: 1px solid var(--line); font-size: 0.75rem; color: var(--muted); }
+.plot-chapter-text { display: inline-flex; flex-direction: column; width: calc(100% - 2.1rem); }
+.plot-chapter-title { border: 0; background: none; padding: 0.1rem 0; text-align: left; font-weight: 600; line-height: 1.35; display: inline-flex; align-items: baseline; gap: 0.4rem; }
+.plot-chapter-title:hover { color: var(--accent); background: none; }
+.plot-tag { flex: none; width: 8px; height: 8px; border-radius: 50%; transform: translateY(-1px); }
+.plot-when { font-size: 0.8rem; color: var(--muted); }
+.plot-cell { padding: 0; background: var(--bg); }
+.plot-cell.filled { background: color-mix(in srgb, var(--plot) 9%, var(--bg)); box-shadow: inset 3px 0 0 color-mix(in srgb, var(--plot) 70%, transparent); }
+.plot-cell textarea { display: block; width: 100%; min-height: 3.2rem; field-sizing: content; resize: none; border: 0; background: transparent; padding: 0.55rem 0.7rem; line-height: 1.45; font-size: 0.92rem; border-radius: 0; }
+.plot-cell textarea:focus { outline: 2px solid var(--accent); outline-offset: -2px; background: var(--raised); }
+
+.timeline-scroll { flex: 1; overflow: auto; padding: 0.8rem 1.2rem 3rem; }
+.timeline { display: grid; grid-template-columns: 140px repeat(var(--story-columns), 210px); width: max-content; }
+.timeline-lane { display: contents; }
+.timeline.one-line { grid-template-columns: 0 repeat(var(--story-columns), 210px); }
+.timeline.one-line .timeline-lane-name { padding: 0; }
+.timeline-corner { position: sticky; left: 0; z-index: 3; background: var(--bg); }
+.timeline-tick { position: relative; height: 2.4rem; display: flex; align-items: center; justify-content: center; }
+.timeline-tick::before { content: ""; position: absolute; left: 0; right: 0; top: 50%; height: 2px; background: var(--line-strong); }
+.timeline-tick:nth-child(2)::before { left: 50%; }
+.timeline-tick.last::before { right: 50%; }
+.timeline-dot { position: relative; width: 10px; height: 10px; border-radius: 50%; background: var(--accent); box-shadow: 0 0 0 3px var(--bg); }
+.timeline-number { position: absolute; top: 0; font-size: 0.72rem; color: var(--muted); }
+.timeline-lane-name { position: sticky; left: 0; z-index: 2; background: var(--bg); padding: 0.7rem 0.7rem 0 0; font-size: 0.85rem; font-weight: 650; border-top: 1px solid var(--line); box-shadow: inset 3px 0 0 var(--plot, transparent); padding-left: 0.6rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.timeline-lane-name.blank { border-top: 0; box-shadow: none; }
+.timeline-slot { padding: 0.45rem 0.3rem; border-top: 1px solid var(--line); min-height: 4rem; border-radius: 8px; transition: background 100ms; }
+.timeline-lane-name.blank ~ .timeline-slot { border-top: 0; }
+.timeline-tick.drop, .timeline-slot.drop { background: color-mix(in srgb, var(--accent) 12%, transparent); }
+.story-card { display: flex; flex-direction: column; gap: 0.3rem; padding: 0.5rem 0.55rem 0.55rem; border: 1px solid var(--line); border-radius: 10px; background: var(--panel); box-shadow: var(--shadow-soft), inset 0 3px 0 var(--plot, transparent); cursor: grab; }
+.story-card[draggable="false"], .story-card:not([draggable]) { cursor: default; }
+.story-card.dragging { opacity: 0.4; }
+.story-card.shifted { border-color: color-mix(in srgb, var(--accent) 45%, var(--line)); }
+.story-event { border-style: dashed; background: color-mix(in srgb, var(--panel) 60%, var(--bg)); }
+.story-card-top { display: flex; align-items: center; gap: 0.35rem; min-height: 24px; }
+.story-badge { font-size: 0.72rem; font-weight: 700; color: var(--muted); text-transform: uppercase; letter-spacing: 0.04em; }
+.story-shift { font-size: 0.72rem; font-weight: 650; color: var(--accent); background: var(--accent-soft); border-radius: 999px; padding: 0.05rem 0.45rem; white-space: nowrap; }
+.story-arrows { display: inline-flex; margin-left: auto; opacity: 0; transition: opacity 120ms; }
+.story-card:hover .story-arrows, .story-card:focus-within .story-arrows { opacity: 1; }
+.story-card-top .icon-button { width: 24px; height: 24px; padding: 0; }
+.story-event .story-card-top > .icon-button:last-child { opacity: 0; }
+.story-event:hover .story-card-top > .icon-button:last-child, .story-event:focus-within .story-card-top > .icon-button:last-child { opacity: 1; }
+.story-title { border: 0; background: none; padding: 0; text-align: left; font-weight: 600; line-height: 1.35; }
+.story-title:hover { color: var(--accent); background: none; }
+.story-title-input, .story-when, .story-line-select { width: 100%; border: 1px solid transparent; background: transparent; border-radius: 6px; padding: 0.15rem 0.3rem; margin-left: -0.3rem; }
+.story-title-input { font-weight: 600; resize: none; field-sizing: content; line-height: 1.35; }
+.story-when { font-size: 0.84rem; color: var(--muted); }
+.story-line-select { font-size: 0.82rem; color: var(--muted); }
+.story-title-input:hover, .story-when:hover, .story-line-select:hover { border-color: var(--line); }
+.story-title-input:focus, .story-when:focus { border-color: var(--accent); background: var(--bg); color: var(--text); outline: none; }

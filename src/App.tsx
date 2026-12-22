@@ -6,6 +6,8 @@ import {
   BooksIcon,
   BulbIcon,
   ChartIcon,
+  TableIcon,
+  TimelineIcon,
   CheckIcon,
   ChevronDownIcon,
   ChevronLeftIcon,
@@ -62,6 +64,7 @@ import { openChapterTool } from "./state/chapterTools";
 import { keepSettings } from "./state/keptSettings";
 import { pageDictating, stopPageDictation, togglePageDictation, usePageDictation } from "./state/pageDictation";
 import { askMood } from "./state/mood";
+import { canSavePdf, saveHtmlPdf, savePagesPdf } from "./state/pdfSave";
 import { notesPanel, setNotesPanel, useNotesPanel } from "./state/notesPanel";
 import { requestPlaceholder } from "./state/placeholder";
 import { readFrom, stopReading, useReading } from "./state/readAloud";
@@ -76,6 +79,8 @@ import { manuscriptOrder, renameAct, setChapterColor, type ChapterSpot } from ".
 // The manuscript is the landing view; everything else loads on first visit.
 const OutlineView = lazy(() => import("./components/OutlineView").then((module) => ({ default: module.OutlineView })));
 const BoardView = lazy(() => import("./components/BoardView").then((module) => ({ default: module.BoardView })));
+const PlotGridView = lazy(() => import("./components/PlotGridView").then((module) => ({ default: module.PlotGridView })));
+const TimelineView = lazy(() => import("./components/TimelineView").then((module) => ({ default: module.TimelineView })));
 const InsightsView = lazy(() => import("./components/InsightsView").then((module) => ({ default: module.InsightsView })));
 
 const VIEW_ICONS: Record<View, typeof PenIcon> = {
@@ -84,6 +89,8 @@ const VIEW_ICONS: Record<View, typeof PenIcon> = {
   brainstorm: BulbIcon,
   mood: ImageIcon,
   analysis: ChartIcon,
+  plotgrid: TableIcon,
+  timeline: TimelineIcon,
   scratchpad: StickyNoteIcon,
 };
 
@@ -174,6 +181,8 @@ function Shell() {
           {studio.view === "outline" && <OutlineView />}
           {studio.view === "brainstorm" && <BoardView key="brainstorm" kind="brainstorm" />}
           {studio.view === "mood" && <BoardView key="mood" kind="mood" />}
+          {studio.view === "plotgrid" && <PlotGridView />}
+          {studio.view === "timeline" && <TimelineView />}
           {studio.view === "analysis" && <InsightsView />}
           {studio.view === "scratchpad" && <ScratchpadPage />}
         </Suspense>
@@ -892,6 +901,10 @@ function exportsFor(view: View, actions: StudioActions, onAudio: () => void): { 
         { name: "PNG Image", hint: "Whole board", run: () => actions.exportBoard("png") },
         { name: "PDF", hint: "Whole board", run: () => actions.exportBoard("pdf") },
       ];
+    case "plotgrid":
+    case "timeline":
+      // Part of the book's planning: it goes wherever the book goes.
+      return [{ name: "Novel Surgeon Project", hint: "Everything, the plot grid and timeline included", run: () => actions.exportProject() }];
     case "scratchpad":
       // Loose writing goes into the book, and out with it, only once it is a chapter.
       return [{ name: "Novel Surgeon Project", hint: "Everything, scratchpad included", run: () => actions.exportProject() }];
@@ -1164,10 +1177,10 @@ function SaveIndicator() {
 }
 
 /** The boards for gathering ideas, kept under one heading so more planning pages can join them without crowding the list. */
-const GARDEN: View[] = ["brainstorm", "mood"];
+const GARDEN: View[] = ["brainstorm", "mood", "plotgrid", "timeline"];
 const GARDEN_KEY = "novel-surgeon.ideaGarden";
 
-/** The views: Write, Outline, the Idea Garden (its boards folded under a caret), Insights. Ctrl+1 to Ctrl+5 still go straight to each. */
+/** The views: Write, Outline, the Idea Garden (its boards folded under a caret), Insights. Ctrl+1 to Ctrl+7 go straight to each. */
 function ViewNav({ view, onView, rail }: { view: View; onView: (view: View) => void; rail?: boolean }) {
   const inGarden = GARDEN.includes(view);
   // Folded until the writer opens it; after that it stays as they last left it.
@@ -1359,7 +1372,7 @@ function useShortcuts(openHelp: () => void) {
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
       const mod = event.ctrlKey || event.metaKey;
-      if (mod && !event.shiftKey && !event.altKey && /^[1-5]$/.test(event.key)) {
+      if (mod && !event.shiftKey && !event.altKey && /^[1-7]$/.test(event.key)) {
         event.preventDefault();
         actions.setView(VIEWS[Number(event.key) - 1].id);
         return;
@@ -1477,7 +1490,7 @@ function ShortcutsDialog({ onClose }: { onClose: () => void }) {
     return () => window.removeEventListener("keydown", onKey);
   }, [onClose]);
   const rows: [string, string][] = [
-    ["Ctrl + 1 … 5", "Switch views"],
+    ["Ctrl + 1 … 7", "Switch views"],
     ["Ctrl + F", "Find in book"],
     ["Ctrl + H", "Find and replace"],
     ["Ctrl + Shift + X", "Move the selected words to Cut Content"],
@@ -1561,8 +1574,8 @@ function CoverChoice() {
       title="In the Word files, EPUB, Regular PDF and MP3s. Markdown never has it, and a paperback has a cover of its own."
       onClick={() => changeProject((current) => ({ ...current, coverInExports: on ? false : undefined }), { label: "the cover in exports" })}
     >
-      <span className="menu-check-mark" aria-hidden="true">{on ? "✓" : ""}</span>
       Include the cover
+      <span className="menu-check-mark" aria-hidden="true">{on ? "✓" : ""}</span>
     </button>
   );
 }
@@ -1699,6 +1712,34 @@ function PrintDialog({ job, onClose }: { job: PrintJob; onClose: () => void }) {
     if (saveWrap && measured) window.addEventListener("afterprint", () => void studio.exportPaperbackCover(wrap), { once: true });
     window.print();
   };
+  const bookTitle = project?.title?.trim() || "Untitled";
+  const pdfName =
+    job.kind === "book" ? (mode === "regular" ? bookTitle : `${bookTitle} paperback`) : `${bookTitle} ${job.kind === "outline" ? "outline" : "Insights report"}`;
+  const savePdf = async () => {
+    try {
+      const done = await savePagesPdf(pdfName);
+      if (done === "printed") {
+        // Only the print window can make a PDF here: it saves the cover itself once that closes, as Print does.
+        if (saveWrap && measured) void studio.exportPaperbackCover(wrap);
+        return;
+      }
+      if (done === "canceled") return;
+      studio.notify("Saved the PDF");
+      if (saveWrap && measured) await studio.exportPaperbackCover(wrap);
+    } catch {
+      studio.notify("Could not save the PDF.", { tone: "error" });
+    }
+  };
+  const saveTemplate = async () => {
+    if (!project) return;
+    const html = kdpCoverHtml({ trim, paper, pages, title: project.title ?? "", author: bookAuthor(project) });
+    try {
+      if ((await saveHtmlPdf(`${bookTitle} cover template`, html, template.current)) === "saved") studio.notify("Saved the cover template");
+    } catch {
+      studio.notify("Could not save the cover template.", { tone: "error" });
+    }
+  };
+  const pdfHint = canSavePdf() ? "Save the pages as a PDF file" : "Opens the print window: choose Save as PDF there";
   const scale =
     zoom === "fit" ? (pageWidth ? Math.min(1, (hostWidth - 48) / pageWidth) : 1) : zoom === "spread" ? (pageWidth ? Math.min(1, (hostWidth - 72) / (pageWidth * 2)) : 0.5) : zoom;
   const customSize = job.kind === "book" && mode === "kdp" ? kdpCustomSize(trim) : null;
@@ -1783,16 +1824,26 @@ function PrintDialog({ job, onClose }: { job: PrintJob; onClose: () => void }) {
           )}
           <span className="spacer" />
           {!cover ? (
-            <button type="button" className="primary" onClick={print} disabled={busy}>
-              Print or save as PDF
-            </button>
+            <>
+              <button type="button" className="primary" onClick={print} disabled={busy} title="Print the pages">
+                Print
+              </button>
+              <button type="button" onClick={() => void savePdf()} disabled={busy} title={pdfHint}>
+                Save .pdf
+              </button>
+            </>
           ) : coverTab === "template" ? (
-            <button type="button" className="primary" onClick={() => template.current?.contentWindow?.print()} disabled={!measured}>
-              Print or save the template
-            </button>
+            <>
+              <button type="button" className="primary" onClick={() => template.current?.contentWindow?.print()} disabled={!measured} title="Print the cover template">
+                Print
+              </button>
+              <button type="button" onClick={() => void saveTemplate()} disabled={!measured} title={canSavePdf() ? "Save the cover template as a PDF file" : "Opens the print window: choose Save as PDF there"}>
+                Save .pdf
+              </button>
+            </>
           ) : (
-            <button type="button" className="primary" onClick={() => void studio.exportPaperbackCover(wrap)} disabled={!measured || !wrapReady || project?.paperback?.kind !== coverTab}>
-              Save the cover as PDF
+            <button type="button" className="primary" onClick={() => void studio.exportPaperbackCover(wrap)} disabled={!measured || !wrapReady || project?.paperback?.kind !== coverTab} title="Save the cover as a PDF file">
+              Save .pdf
             </button>
           )}
           <button type="button" className="ghost icon-button" onClick={onClose} aria-label="Close">
