@@ -4,6 +4,9 @@ import { parsePassages } from "./passages";
 import { parseScratch } from "./scratch";
 import { parseBack } from "./backPages";
 import { parseFront } from "./frontPages";
+import { parsePaperback } from "./paperback";
+import { SHEET_SIZES, TRIM_SIZES } from "./exportPrint";
+import { KDP_PAPERS } from "./kdpCover";
 import { parseBookGoals } from "./goals";
 import { createId } from "./ids";
 import type { ImportPiece } from "./importPlan";
@@ -517,6 +520,8 @@ export function parseProject(raw: string): Project {
     goals: parseBookGoals(data.goals),
     sprints: parseSprints(data.sprints),
     print: parsePrint(data.print),
+    coverInExports: data.coverInExports === false ? false : undefined,
+    paperback: parsePaperback(data.paperback),
     back: parseBack(data.back),
     scratch: parseScratch(data.scratch),
     passages: parsePassages(data.passages),
@@ -542,9 +547,15 @@ export function parseProject(raw: string): Project {
 }
 
 function parsePrint(raw: unknown): Project["print"] {
-  const data = (raw ?? {}) as { pageOne?: unknown; laterPrologues?: unknown };
+  const data = (raw ?? {}) as { pageOne?: unknown; laterPrologues?: unknown; trim?: unknown; paper?: unknown; sheet?: unknown };
   const print: NonNullable<Project["print"]> = {};
   if (data.pageOne === "prologue" || data.pageOne === "chapter1") print.pageOne = data.pageOne;
   if (data.laterPrologues === "pages" || data.laterPrologues === "carry") print.laterPrologues = data.laterPrologues;
+  const trim = TRIM_SIZES.find((item) => item.id === data.trim)?.id;
+  const paper = KDP_PAPERS.find((item) => item.id === data.paper)?.id;
+  if (trim) print.trim = trim;
+  if (paper) print.paper = paper;
+  const sheet = SHEET_SIZES.find((item) => item.id === data.sheet)?.id;
+  if (sheet) print.sheet = sheet;
   return Object.keys(print).length ? print : undefined;
 }

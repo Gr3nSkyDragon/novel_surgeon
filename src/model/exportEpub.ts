@@ -54,6 +54,8 @@ export type EpubOptions = {
   dropFont?: Uint8Array;
   /** The scene marks font, for a book whose scene break is one of the typed marks. */
   sceneFont?: Uint8Array;
+  /** The ebook cover, a JPEG at Kindle's size. */
+  cover?: Uint8Array;
   /** Draws an ornament as a PNG. Tests run without a browser and pass their own. */
   draw?: (art: Art) => Promise<Uint8Array>;
 };
@@ -66,7 +68,7 @@ type Picture = { file: string; html: string };
 type Parts = { pictures: Partial<Record<OrnamentUse, Picture>>; scene: string; dropCap: boolean; /** Titles drawn onto their headpieces, by chapter. */ titles: Map<string, string>; above: boolean };
 
 export async function buildEpub(title: string, chapters: BookChapter[], options: EpubOptions = {}): Promise<Uint8Array> {
-  const { front = [], back = [], author = "", art = {}, dropFont, sceneFont, draw = artPng } = options;
+  const { front = [], back = [], author = "", art = {}, dropFont, sceneFont, cover, draw = artPng } = options;
   const page = options.page ?? { ...DEFAULT_PAGE, dropCap: "drop" as const };
   const zip = new JSZip();
   zip.file("mimetype", "application/epub+zip", { compression: "STORE" });
@@ -101,6 +103,8 @@ export async function buildEpub(title: string, chapters: BookChapter[], options:
   // Most e-readers have no font with fleurons or florettes, so the mark brings its own.
   const marks = sceneFont && needsSceneFont(page) && chapters.some((chapter) => chapter.blocks.some((block) => block.type === "scene")) ? sceneFont : undefined;
   if (marks) oebps.file(`fonts/${SCENE_FONT.file}`, marks);
+  // Named in the manifest and given no page of its own: Kindle shows it as the cover, and would show a page of it a second time.
+  if (cover) oebps.file("images/cover.jpg", cover);
 
   oebps.file("style.css", STYLE + (page.headAlign === "center" ? "" : `h1.chapter-title { text-align: ${page.headAlign}; }\n`) + dropCapCss(page, letters, !!embedded, options.accent) + (marks ? SCENE_CSS : ""));
   oebps.file("title.xhtml", xhtml("title", `<h1>${escapeHtml(title)}</h1>`));
@@ -142,7 +146,7 @@ export async function buildEpub(title: string, chapters: BookChapter[], options:
     ].filter(Boolean);
     oebps.file(`${item.id}.xhtml`, xhtml(item.title, `<div class="back-page ${item.id}">\n${body.join("\n")}\n</div>`));
   }
-  oebps.file("content.opf", opf(title, chapters, front, back, author, images, { drop: !!embedded, scene: !!marks }));
+  oebps.file("content.opf", opf(title, chapters, front, back, author, images, { drop: !!embedded, scene: !!marks }, !!cover));
   return zip.generateAsync({
     type: "uint8array",
     compression: "DEFLATE",
@@ -244,7 +248,7 @@ function navDocument(title: string, chapters: BookChapter[], front: BookPage[], 
   return xhtml("Contents", `<nav epub:type="toc" id="toc"><h1>Contents</h1><ol>\n${items.join("\n")}\n</ol></nav>`);
 }
 
-function opf(title: string, chapters: BookChapter[], front: BookPage[], back: BookPage[], author: string, images: string[], fonts: { drop: boolean; scene: boolean }): string {
+function opf(title: string, chapters: BookChapter[], front: BookPage[], back: BookPage[], author: string, images: string[], fonts: { drop: boolean; scene: boolean }, cover: boolean): string {
   const text = (id: string, file: string) => `<item id="${id}" href="${file}.xhtml" media-type="application/xhtml+xml"/>`;
   const manifest = [
     `<item id="style" href="style.css" media-type="text/css"/>`,
@@ -253,6 +257,7 @@ function opf(title: string, chapters: BookChapter[], front: BookPage[], back: Bo
     ...front.map((item) => text(item.id, item.id)),
     ...chapters.map((_, index) => text(`ch${index + 1}`, chapterFile(index))),
     ...back.map((item) => text(item.id, item.id)),
+    ...(cover ? [`<item id="cover-image" href="images/cover.jpg" media-type="image/jpeg" properties="cover-image"/>`] : []),
     ...images.map((file, index) => `<item id="art${index + 1}" href="${file}" media-type="image/png"/>`),
     ...(fonts.drop ? [`<item id="dropcap-font" href="fonts/dropcap.ttf" media-type="font/ttf"/>`] : []),
     ...(fonts.scene ? [`<item id="scene-font" href="fonts/${SCENE_FONT.file}" media-type="font/ttf"/>`] : []),
@@ -266,7 +271,7 @@ function opf(title: string, chapters: BookChapter[], front: BookPage[], back: Bo
     <dc:identifier id="bookid">urn:uuid:${crypto.randomUUID()}</dc:identifier>
     <dc:title>${escapeHtml(title)}</dc:title>
 ${author ? `    <dc:creator>${escapeHtml(author)}</dc:creator>\n` : ""}    <dc:language>en</dc:language>
-    <meta property="dcterms:modified">${new Date().toISOString().replace(/\.\d+Z$/, "Z")}</meta>
+    <meta property="dcterms:modified">${new Date().toISOString().replace(/\.\d+Z$/, "Z")}</meta>${cover ? `\n    <meta name="cover" content="cover-image"/>` : ""}
   </metadata>
   <manifest>
     ${manifest}

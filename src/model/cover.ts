@@ -8,6 +8,11 @@ export const KINDLE = { width: 1600, height: 2560, minWidth: 625, minHeight: 100
 /** Width divided by height of a Kindle cover (0.625). */
 export const COVER_RATIO = KINDLE.width / KINDLE.height;
 
+/** Does the ebook cover go into this book's exports? It does unless the writer turned it off. */
+export function coverInExports(project: { coverInExports?: boolean } | null | undefined): boolean {
+  return project?.coverInExports !== false;
+}
+
 export const COVER_FILE = `${ASSETS_DIR}/cover.jpg`;
 export const COVER_SOURCE_PREFIX = `${ASSETS_DIR}/cover-original`;
 export const COVER_SETTINGS_FILE = `${ASSETS_DIR}/cover.json`;

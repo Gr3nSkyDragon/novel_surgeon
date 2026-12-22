@@ -40,6 +40,20 @@ Tools > Export offers what the page you are on can make:
 
 Fonts, drop caps and ornaments are embedded in the exported files.
 
+A book with an ebook cover carries it into the Word files, EPUB, regular PDF and MP3s. *Include the cover* in the Export menu, or in *Settings > This book*, leaves it out.
+
+The regular PDF comes in Letter, A4, A5 or B5. The paperback has KDP's usual sizes in inches, and the European ones: A4, A5, B5, the A, B and C formats, Royal, and a few more. KDP prints them all, but doesn't list every one; the preview says which to enter there as a custom size.
+
+### The paperback's cover
+
+KDP takes a paperback's cover as a PDF of its own: back, spine and front on one sheet. *Tools > Export > Paperback for KDP > Cover* measures it from the trim size, the paper and the number of pages, and offers:
+
+- **From the ebook cover.** The ebook cover becomes the front, with a solid color for the spine and back. The title and author on the spine are rotated or horizontal, each with a font and color of its own. The back can have words, with or without a shaded background. A publisher logo from the copyright page can go on the back, in any corner, and at the foot of the spine. Everything keeps clear of KDP's barcode.
+- **My finished cover.** A PDF, which is saved untouched, or a picture. Either is checked against the size this book needs.
+- **Blank template.** A guide to design over in another program.
+
+*Save the cover with the pages* saves it each time the pages are printed. KDP prints nothing on the spine of a book under 79 pages, so there it is left plain.
+
 A project exports as one `.novelsurgeon` file with everything in it: chapters, notes, boards, pictures and writing history. *Import a project* on the welcome page adds it to the library of another copy of the app. It is an ordinary zip of the book's folder, so it can be opened without the app too.
 
 ## Writing
@@ -66,7 +80,7 @@ The *Idea Garden* in the sidebar holds the Idea board and the Mood board. Click 
 
 ## Book design
 
-*Settings > Ornaments* puts a headpiece at the top of each chapter, a tailpiece below it, and a mark at each scene break. All are scaled to fit the text column. *Settings > Drop cap* has typefaces and illustrated alphabets. Scene breaks can also be a typed mark, such as a fleuron (❦), a florette (✿) or a fleur-de-lis (⚜), set in a small font that goes into the e-book and Word file with it, so e-readers without those characters still show them. Where they all come from is listed in [public/ornaments](public/ornaments/README.md), [public/fonts/dropcaps](public/fonts/dropcaps/README.md) and [public/fonts/symbols](public/fonts/symbols/README.md).
+*Settings > Ornaments* puts a headpiece at the top of each chapter, a tailpiece below it, and a mark at each scene break. All are scaled to fit the text column. Right-click one to move it to another group, such as a headpiece you would rather use as a tailpiece. *Settings > Drop cap* has typefaces and illustrated alphabets. Scene breaks can also be a typed mark, such as a fleuron (❦), a florette (✿) or a fleur-de-lis (⚜), set in a small font that goes into the e-book and Word file with it, so e-readers without those characters still show them. Where they all come from is listed in [public/ornaments](public/ornaments/README.md), [public/fonts/dropcaps](public/fonts/dropcaps/README.md) and [public/fonts/symbols](public/fonts/symbols/README.md).
 
 Chapter titles can be at the left, center or right, and above, on or below the headpiece. A title stays on one line unless it is wider than the page. A title on the art can have a blurred or solid patch behind it so it stays readable, or nothing, for a headpiece drawn with a space for the title. In an EPUB a title on its art becomes part of the picture, since e-readers cannot place text over one; the words are still there for the contents page and screen readers.
 
@@ -155,8 +169,8 @@ npm run build
 Raise the version in `package.json`, then push a version tag. Installed copies find the release by its number, so it must be higher than the last one:
 
 ```powershell
-git tag v0.5.4
-git push origin v0.5.4
+git tag v0.5.5
+git push origin v0.5.5
 ```
 
 GitHub Actions builds the Windows and Mac apps and publishes a release with them, including a standalone Windows exe beside the Setup installer. The tag needs its own push: a plain `git push` leaves it behind. Every push to `main` builds them too, without a release: open the run on the Actions tab and download them from *Artifacts*. `npm run release` builds the apps for the computer you are on, in `release/`.

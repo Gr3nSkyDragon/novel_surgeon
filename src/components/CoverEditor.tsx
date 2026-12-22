@@ -13,60 +13,14 @@ import {
   type CoverCrop,
   type CoverSettings,
 } from "../model/cover";
+import { coverChanged, decodePicture, extensionFor, loadSavedCover, type Picture } from "../state/coverPicture";
 import type { ProjectStore } from "../storage/store";
 import { CloseIcon, ImageIcon } from "./Icons";
 
 type CoverStore = Pick<ProjectStore, "readBytes" | "writeBytes" | "remove">;
 
-type Picture = { url: string; bytes: Uint8Array; mime: string; width: number; height: number; fresh: boolean };
-
 const encoder = new TextEncoder();
 const decoder = new TextDecoder();
-
-/** Read a book's saved cover settings and original picture, if it has them. */
-async function loadSaved(store: CoverStore): Promise<{ picture: Picture; crop: CoverCrop; hideShelfTitle: boolean } | null> {
-  const raw = await store.readBytes(COVER_SETTINGS_FILE).catch(() => null);
-  if (!raw) return null;
-  try {
-    const settings = JSON.parse(decoder.decode(raw)) as CoverSettings;
-    const bytes = await store.readBytes(settings.source);
-    if (!bytes) return null;
-    const mime = mimeFor(settings.source);
-    const picture = await decodePicture(bytes, mime, false);
-    return { picture, crop: { ...DEFAULT_CROP, ...settings.crop }, hideShelfTitle: settings.hideShelfTitle === true };
-  } catch {
-    return null;
-  }
-}
-
-async function decodePicture(bytes: Uint8Array, mime: string, fresh: boolean): Promise<Picture> {
-  const url = URL.createObjectURL(new Blob([bytes as BlobPart], { type: mime }));
-  const size = await new Promise<{ width: number; height: number }>((resolve, reject) => {
-    const image = new Image();
-    image.onload = () => resolve({ width: image.naturalWidth, height: image.naturalHeight });
-    image.onerror = () => reject(new Error("unreadable"));
-    image.src = url;
-  }).catch((reason) => {
-    URL.revokeObjectURL(url);
-    throw reason;
-  });
-  return { url, bytes, mime, fresh, ...size };
-}
-
-function mimeFor(path: string): string {
-  const ext = path.split(".").pop()?.toLowerCase();
-  if (ext === "png") return "image/png";
-  if (ext === "webp") return "image/webp";
-  if (ext === "gif") return "image/gif";
-  return "image/jpeg";
-}
-
-function extensionFor(mime: string): string {
-  if (mime.includes("png")) return "png";
-  if (mime.includes("webp")) return "webp";
-  if (mime.includes("gif")) return "gif";
-  return "jpg";
-}
 
 /** Draw the cover at Kindle's ideal size and return it as JPEG bytes. */
 async function renderCover(picture: Picture, crop: CoverCrop): Promise<Uint8Array> {
@@ -98,6 +52,7 @@ export async function removeCover(store: CoverStore): Promise<void> {
     }
   }
   await Promise.all([store.remove(COVER_FILE), store.remove(COVER_SETTINGS_FILE)].map((step) => step.catch(() => undefined)));
+  coverChanged();
 }
 
 /** Turn the overlaid shelf title on or off without reopening the cover editor. */
@@ -127,7 +82,7 @@ export function CoverEditor({ title, store, onClose, onSaved }: { title: string;
 
   useEffect(() => {
     let live = true;
-    void loadSaved(store).then((saved) => {
+    void loadSavedCover(store).then((saved) => {
       if (!live) return;
       if (saved) {
         setPicture(saved.picture);
@@ -192,6 +147,7 @@ export function CoverEditor({ title, store, onClose, onSaved }: { title: string;
         COVER_SETTINGS_FILE,
         encoder.encode(JSON.stringify({ source, crop, hideShelfTitle: hideShelfTitle || undefined } satisfies CoverSettings)),
       );
+      coverChanged();
       onSaved();
       onClose();
     } catch (reason) {

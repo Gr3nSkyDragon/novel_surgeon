@@ -1,6 +1,7 @@
 import { useSyncExternalStore } from "react";
 import { settleTyping } from "./caret";
 import { keepSettings } from "./keptSettings";
+import { parseMoves, type OrnamentMoves } from "../model/ornaments";
 
 /**
  * How the desk itself looks (theme, accent, sidebar). This is an app-wide
@@ -111,12 +112,14 @@ export type Appearance = {
   pageZoom: number;
   /** The same in minimal mode, kept apart so a full-screen page can be larger. */
   minimalZoom: number;
+  /** Ornaments moved to another group in Settings, such as a headpiece listed with the tailpieces. */
+  ornamentMoves: OrnamentMoves;
 };
 
 const KEY = "novel-surgeon.appearance";
 /** Where choices were kept before the app was renamed. */
 const OLD_KEY = "bookplate.appearance";
-const DEFAULTS: Appearance = { desk: "ember", accent: "#c4842d", sidebar: "open", frontOpen: false, backOpen: false, cutOpen: false, sidebarFold: true, minimal: false, minimalKeep: [], minimalFullscreen: true, migrated: false, enterFlow: false, smartPunctuation: false, markdownMode: true, spellcheck: true, showMarkdown: false, typewriter: false, moodLog: false, tempUnit: "F", bookInfo: true, goalsDash: false, sprintDash: false, chapterTagNames: false, pageZoom: 1, minimalZoom: 1 };
+const DEFAULTS: Appearance = { desk: "ember", accent: "#c4842d", sidebar: "open", frontOpen: false, backOpen: false, cutOpen: false, sidebarFold: true, minimal: false, minimalKeep: [], minimalFullscreen: true, migrated: false, enterFlow: false, smartPunctuation: false, markdownMode: true, spellcheck: true, showMarkdown: false, typewriter: false, moodLog: false, tempUnit: "F", bookInfo: true, goalsDash: false, sprintDash: false, chapterTagNames: false, pageZoom: 1, minimalZoom: 1, ornamentMoves: {} };
 
 function load(): Appearance {
   try {
@@ -149,6 +152,7 @@ function load(): Appearance {
       chapterTagNames: parsed.chapterTagNames === true,
       pageZoom: zoomOf(parsed.pageZoom),
       minimalZoom: zoomOf(parsed.minimalZoom),
+      ornamentMoves: parseMoves(parsed.ornamentMoves),
     };
   } catch {
     return DEFAULTS;
