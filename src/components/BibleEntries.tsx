@@ -41,9 +41,6 @@ function matches(entry: Entry, query: string): boolean {
   return [entry.name, entry.summary, entry.role ?? "", ...entry.aliases].some((text) => text.toLowerCase().includes(needle));
 }
 
-/** Opens an entry's page from elsewhere in the app (the glossary, a name in the manuscript). */
-export const OPEN_ENTRY_EVENT = "novel-surgeon:open-entry";
-
 /**
  * The Story Bible's Characters and World tabs: a list on the left, and the
  * page of the entry chosen on the right.

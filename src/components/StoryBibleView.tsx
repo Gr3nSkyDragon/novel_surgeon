@@ -1,8 +1,9 @@
-import { lazy, Suspense, useState, type CSSProperties } from "react";
+import { lazy, Suspense, useEffect, useState, type CSSProperties } from "react";
 import { addTheme, bible, OVERVIEW_FIELDS, removeTheme, setOverview, toggleThemeChapter, updateTheme, type OverviewKey } from "../model/bible";
 import { addLine, plotting, updateLine } from "../model/plotting";
 import { manuscriptOrder } from "../model/project";
 import type { Project } from "../model/types";
+import { onEntryRequest, takeEntry } from "../state/bibleNav";
 import { keepSettings } from "../state/keptSettings";
 import { useStudio } from "../state/studio";
 import { focusSoon } from "./focusSoon";
@@ -22,9 +23,6 @@ const TABS: { id: BibleTab; label: string }[] = [
 
 export const BIBLE_TAB_KEY = "novel-surgeon.bibleTab";
 
-/** Opening the Story Bible at a tab, from elsewhere in the app. */
-export const BIBLE_TAB_EVENT = "novel-surgeon:bible-tab";
-
 function rememberedTab(): BibleTab {
   try {
     const saved = localStorage.getItem(BIBLE_TAB_KEY);
@@ -40,7 +38,9 @@ function rememberedTab(): BibleTab {
  * See docs/story-bible-plan.md.
  */
 export function StoryBibleView() {
+  const studio = useStudio();
   const [tab, setTabState] = useState<BibleTab>(rememberedTab);
+  const [opened, setOpened] = useState<{ id: string; at: number } | null>(null);
   const setTab = (next: BibleTab) => {
     setTabState(next);
     try {
@@ -50,6 +50,21 @@ export function StoryBibleView() {
     }
     keepSettings();
   };
+  const open = (id: string) => {
+    const entry = studio.project?.bible?.entries.find((item) => item.id === id);
+    if (!entry) return;
+    setTab(entry.kind === "character" ? "characters" : "world");
+    setOpened({ id, at: Date.now() });
+  };
+  // An entry asked for from elsewhere (the glossary, a name in the manuscript), now or before the page opened.
+  useEffect(() => {
+    const id = takeEntry();
+    if (id) open(id);
+    return onEntryRequest(() => {
+      const next = takeEntry();
+      if (next) open(next);
+    });
+  });
   return (
     <div className="bible-page">
       <div className="outline-top">
@@ -64,8 +79,8 @@ export function StoryBibleView() {
       <div className="bible-scroll">
         <Suspense fallback={<div className="view-loading">Opening…</div>}>
           {tab === "overview" && <BibleOverview />}
-          {tab === "characters" && <BibleEntries key="characters" group="characters" />}
-          {tab === "world" && <BibleEntries key="world" group="world" />}
+          {tab === "characters" && <BibleEntries key={`characters:${opened?.at ?? 0}`} group="characters" initial={opened?.id} />}
+          {tab === "world" && <BibleEntries key={`world:${opened?.at ?? 0}`} group="world" initial={opened?.id} />}
           {tab === "glossary" && <BibleGlossary />}
         </Suspense>
       </div>
