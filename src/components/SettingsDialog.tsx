@@ -1,5 +1,6 @@
 import { autoNumbers } from "../model/chapterNumbers";
-import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { createPortal } from "react-dom";
 import { setTheme } from "../model/project";
 import {
   DEFAULT_PAGE,
@@ -12,12 +13,13 @@ import {
   type FontChoice,
   type PageStyle,
 } from "../model/pageStyle";
-import { DEFAULT_ORNAMENTS, ORNAMENTS, SCENE_TEXT, chosenOrnament, ornamentUrl, ownOrnament, type Ornament, type OrnamentSize, type OrnamentUse } from "../model/ornaments";
+import { DEFAULT_ORNAMENTS, ORNAMENTS, SCENE_TEXT, chosenOrnament, groupOf, moveOrnament, ornamentUrl, ownOrnament, type Ornament, type OrnamentSize, type OrnamentUse } from "../model/ornaments";
 import { PAPER_COLORS, pageInk, paperColor, type PaperPreset, type Project } from "../model/types";
 import { addDropCaps, addPieces, carryOwn, forgetOwn, loadCollection, ownFontList, ownPieces, tintPiece, useOwnArt } from "../state/ownArt";
 import { ACCENT_PRESETS, DESK_THEMES, MINIMAL_PARTS, setAppearance, setShowMarkdown, useAppearance, type DeskTheme } from "../state/appearance";
 import { enterMinimal } from "../state/minimal";
-import { COVER_FILE, KINDLE } from "../model/cover";
+import { COVER_FILE, KINDLE, coverInExports } from "../model/cover";
+import { Choice, Group, Slider, Toggle } from "./controls";
 import { CoverEditor, removeCover } from "./CoverEditor";
 import { useStudio } from "../state/studio";
 import { checkForUpdate, setAutoUpdate, useUpdates } from "../state/updates";
@@ -25,6 +27,7 @@ import { UpdateButton } from "./Updates";
 import { CREDITS } from "../model/credits";
 import { ColorField } from "./fields";
 import { CheckIcon, CloseIcon, PlusIcon } from "./Icons";
+import { useDismiss } from "./useDismiss";
 
 type Section = "desk" | "minimal" | "page" | "dropcap" | "ornaments" | "book" | "credits";
 
@@ -502,6 +505,7 @@ function OrnamentSection() {
   return (
     <div className="settings-split">
       <div className="settings-stack">
+        <p className="muted small">Right-click any ornament to make it a headpiece, tailpiece or scene break instead.</p>
         <Group title="Chapter titles">
           <Choice
             label="Align"
@@ -582,8 +586,11 @@ function OrnamentPicker({ use, label, plain, marks = [], value, onChange }: { us
   const studio = useStudio();
   useOwnArt();
   useEffect(() => void loadCollection(), []);
-  const pieces = useMemo(() => ORNAMENTS.filter((piece) => piece.use === use), [use]);
-  const mine = ownPieces(studio.project, use);
+  const { ornamentMoves } = useAppearance();
+  // The one in use stays listed here even after it is moved, so the book never changes behind the writer's back.
+  const pieces = useMemo(() => ORNAMENTS.filter((piece) => groupOf(piece, ornamentMoves) === use || piece.id === value), [use, ornamentMoves, value]);
+  const mine = ownPieces(studio.project, use, ornamentMoves, value);
+  const [menu, setMenu] = useState<{ piece: Pick<Ornament, "id" | "name" | "use">; x: number; y: number } | null>(null);
   const chosen = mine.find((piece) => piece.id === value);
   const [busy, setBusy] = useState(false);
   const add = async (files: File[]) => {
@@ -593,8 +600,24 @@ function OrnamentPicker({ use, label, plain, marks = [], value, onChange }: { us
     if (ids.length) onChange(ids[ids.length - 1]);
     for (const note of notes.slice(0, 3)) studio.notify(note);
   };
-  const tile = (id: string, name: string, content: ReactNode) => (
-    <button key={id} type="button" role="radio" aria-checked={value === id} aria-label={name} title={name} className={value === id ? "ornament-tile on" : "ornament-tile"} onClick={() => onChange(id)}>
+  const tile = (id: string, name: string, content: ReactNode, piece?: Pick<Ornament, "id" | "name" | "use">) => (
+    <button
+      key={id}
+      type="button"
+      role="radio"
+      aria-checked={value === id}
+      aria-label={name}
+      title={name}
+      className={value === id ? "ornament-tile on" : "ornament-tile"}
+      onClick={() => onChange(id)}
+      onContextMenu={(event) => {
+        if (!piece) return;
+        event.preventDefault();
+        // The menu key gives no place for the pointer, so the menu opens on the tile.
+        const box = event.currentTarget.getBoundingClientRect();
+        setMenu({ piece, x: event.clientX || box.left + 12, y: event.clientY || box.bottom - 8 });
+      }}
+    >
       {content}
     </button>
   );
@@ -605,11 +628,23 @@ function OrnamentPicker({ use, label, plain, marks = [], value, onChange }: { us
       {plain.map((item) => tile(item.id, item.name, <span className="ornament-plain">{item.text ?? item.name}</span>))}
       {mine.map((piece) => {
         const art = ownOrnament(piece.id);
-        return art && tile(piece.id, piece.name, <img src={art.mask ?? art.picture} alt="" width={piece.w} height={piece.h} />);
+        return art && tile(piece.id, piece.name, <img src={art.mask ?? art.picture} alt="" width={piece.w} height={piece.h} />, piece);
       })}
       {marks.map((item) => tile(item.id, item.name, <span className="ornament-plain">{item.text ?? item.name}</span>))}
-      {pieces.map((piece: Ornament) => tile(piece.id, piece.name, <img src={ornamentUrl(piece.id)} alt="" loading="lazy" width={piece.w} height={piece.h} />))}
+      {pieces.map((piece: Ornament) => tile(piece.id, piece.name, <img src={ornamentUrl(piece.id)} alt="" loading="lazy" width={piece.w} height={piece.h} />, piece))}
     </div>
+    {menu && (
+      <OrnamentMenu
+        at={menu}
+        group={groupOf(menu.piece, ornamentMoves)}
+        onClose={() => setMenu(null)}
+        onMove={(next) => {
+          setAppearance({ ornamentMoves: moveOrnament(ornamentMoves, menu.piece, next) });
+          setMenu(null);
+          studio.notify(`“${menu.piece.name}” is now with the ${GROUP_NAMES[next].list}`);
+        }}
+      />
+    )}
     {chosen && (
       <OwnRow id={chosen.id} name={chosen.name}>
         <Toggle
@@ -624,6 +659,70 @@ function OrnamentPicker({ use, label, plain, marks = [], value, onChange }: { us
       </OwnRow>
     )}
     </>
+  );
+}
+
+const GROUP_NAMES: Record<OrnamentUse, { one: string; list: string }> = {
+  head: { one: "headpiece", list: "headpieces" },
+  tail: { one: "tailpiece", list: "tailpieces" },
+  scene: { one: "scene break", list: "scene breaks" },
+};
+
+/** Right-click on an ornament: which group it belongs to. */
+function OrnamentMenu({ at, group, onMove, onClose }: { at: { piece: { name: string }; x: number; y: number }; group: OrnamentUse; onMove: (use: OrnamentUse) => void; onClose: () => void }) {
+  const box = useRef<HTMLDivElement>(null);
+  const close = useRef(onClose);
+  close.current = onClose;
+  const [place, setPlace] = useState<{ left: number; top: number } | null>(null);
+  useDismiss(true, onClose, box);
+  useLayoutEffect(() => {
+    const size = box.current!.getBoundingClientRect();
+    setPlace({ left: Math.max(8, Math.min(at.x, window.innerWidth - size.width - 8)), top: Math.max(8, Math.min(at.y, window.innerHeight - size.height - 8)) });
+  }, [at.x, at.y]);
+  useEffect(() => {
+    const before = document.activeElement;
+    // Escape closes the menu and leaves Settings open.
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key !== "Escape") return;
+      event.stopImmediatePropagation();
+      close.current();
+    };
+    const onScroll = () => close.current();
+    window.addEventListener("keydown", onKey, true);
+    document.addEventListener("scroll", onScroll, true);
+    return () => {
+      window.removeEventListener("keydown", onKey, true);
+      document.removeEventListener("scroll", onScroll, true);
+      if (before instanceof HTMLElement && before.isConnected) before.focus({ preventScroll: true });
+    };
+  }, []);
+  useEffect(() => {
+    if (place) box.current?.querySelector<HTMLElement>("[aria-checked=false]")?.focus({ preventScroll: true });
+  }, [place]);
+  return createPortal(
+    <div
+      ref={box}
+      className="popover-menu ornament-menu"
+      role="menu"
+      aria-label={`Move ${at.piece.name}`}
+      style={place ?? { left: at.x, top: at.y, visibility: "hidden" }}
+      onKeyDown={(event) => {
+        if (event.key !== "ArrowDown" && event.key !== "ArrowUp") return;
+        const items = [...box.current!.querySelectorAll<HTMLElement>("button")];
+        const step = event.key === "ArrowDown" ? 1 : -1;
+        items[(items.indexOf(document.activeElement as HTMLElement) + step + items.length) % items.length]?.focus();
+        event.preventDefault();
+      }}
+    >
+      <span className="ornament-menu-name muted small">{at.piece.name}</span>
+      {(["head", "tail", "scene"] as const).map((use) => (
+        <button key={use} type="button" role="menuitemradio" aria-checked={group === use} className="menu-check" onClick={() => (group === use ? onClose() : onMove(use))}>
+          <span className="menu-check-mark" aria-hidden="true">{group === use ? "✓" : ""}</span>
+          Set as {GROUP_NAMES[use].one}
+        </button>
+      ))}
+    </div>,
+    document.body,
   );
 }
 
@@ -766,7 +865,7 @@ function BookSection({ onClose }: { onClose: () => void }) {
   const [confirm, setConfirm] = useState(false);
   return (
     <div className="settings-stack">
-      <BookCoverGroup />
+      <BookCoverGroup onClose={onClose} />
       {studio.project && (
         <Group title="Chapters">
           <Toggle
@@ -812,7 +911,7 @@ function BookSection({ onClose }: { onClose: () => void }) {
 /* ---------- Small controls ---------- */
 
 /** The open book's cover: a thumbnail, and buttons to add, crop or remove it. */
-function BookCoverGroup() {
+function BookCoverGroup({ onClose }: { onClose: () => void }) {
   const studio = useStudio();
   const store = studio.store;
   const [version, setVersion] = useState(0);
@@ -856,8 +955,25 @@ function BookCoverGroup() {
               Remove the cover
             </button>
           )}
+          <button
+            type="button"
+            onClick={() => {
+              onClose();
+              void studio.openPrint(undefined, "book", "kdp", true);
+            }}
+          >
+            Paperback cover…
+          </button>
         </div>
       </div>
+      {url && (
+        <Toggle
+          checked={coverInExports(studio.project)}
+          onChange={(on) => studio.changeProject((current) => ({ ...current, coverInExports: on ? undefined : false }), { label: "the cover in exports" })}
+          label="Include the cover in exports"
+          hint="Word, EPUB, Regular PDF and MP3."
+        />
+      )}
       {editing && (
         <CoverEditor
           title={studio.project.title}
@@ -916,80 +1032,6 @@ function MinimalSection({ onClose }: { onClose: () => void }) {
         </button>
       )}
     </>
-  );
-}
-
-function Group({ title, hint, children }: { title: string; hint?: string; children: ReactNode }) {
-  return (
-    <section className="settings-group">
-      <h3>{title}</h3>
-      {hint && <p className="muted small">{hint}</p>}
-      <div className="settings-controls">{children}</div>
-    </section>
-  );
-}
-
-function Choice<T extends string | number>({
-  label,
-  value,
-  options,
-  onChange,
-}: {
-  label: string;
-  value: T;
-  options: [T, string][];
-  onChange: (value: T) => void;
-}) {
-  return (
-    <div className="setting-line">
-      <span className="setting-label">{label}</span>
-      <div className="segmented" role="radiogroup" aria-label={label}>
-        {options.map(([option, text]) => (
-          <button key={String(option)} type="button" role="radio" aria-checked={value === option} className={value === option ? "on" : ""} onClick={() => onChange(option)}>
-            {text}
-          </button>
-        ))}
-      </div>
-    </div>
-  );
-}
-
-function Slider({
-  label,
-  value,
-  min,
-  max,
-  step,
-  format,
-  onChange,
-}: {
-  label: string;
-  value: number;
-  min: number;
-  max: number;
-  step: number;
-  format: (value: number) => string;
-  onChange: (value: number) => void;
-}) {
-  return (
-    <label className="setting-line">
-      <span className="setting-label">{label}</span>
-      <input type="range" min={min} max={max} step={step} value={value} onChange={(event) => onChange(Number(event.target.value))} />
-      <span className="setting-value">{format(value)}</span>
-    </label>
-  );
-}
-
-function Toggle({ checked, onChange, label, hint, disabled }: { checked: boolean; onChange: (value: boolean) => void; label: string; hint?: string; disabled?: boolean }) {
-  return (
-    <label className={disabled ? "toggle-line disabled" : "toggle-line"}>
-      <input type="checkbox" checked={checked} disabled={disabled} onChange={(event) => onChange(event.target.checked)} />
-      <span className="switch" aria-hidden="true" />
-      <span>
-        {label}
-        {hint && <span className="muted small block">{hint}</span>}
-      </span>
-    </label>
   );
 }
 

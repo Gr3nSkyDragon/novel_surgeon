@@ -1,9 +1,10 @@
 import { useEffect, useMemo, useState } from "react";
-import { COVER_FILE } from "../model/cover";
+import { COVER_FILE, coverInExports } from "../model/cover";
 import { bookAuthor } from "../model/frontPages";
 import { manuscriptOrder } from "../model/project";
 import { LETTERS_PER_SECOND, closeAudiobook, keptChapters, makeAudiobook, stopAudiobook, useAudiobook, type AudioOrder } from "../state/audiobook";
 import { SYSTEM, setReadingTaste, stopReading, useReadingTaste } from "../state/readAloud";
+import { useHasCover } from "../state/coverPicture";
 import { saveBlob, useStudio } from "../state/studio";
 import type { Respelling } from "../voice/pronounce";
 import { useVoice, voiceReady } from "../voice/voice";
@@ -18,6 +19,7 @@ export function AudiobookDialog({ onClose }: { onClose: () => void }) {
   const studio = useStudio();
   const { project, texts, store, notify } = studio;
   const job = useAudiobook();
+  const hasCover = useHasCover(store);
   const voice = useVoice();
   const taste = useReadingTaste();
   const own = project?.sayings ?? NONE;
@@ -74,7 +76,7 @@ export function AudiobookDialog({ onClose }: { onClose: () => void }) {
   const start = async () => {
     // Both would want the voice at once.
     stopReading();
-    const cover = await store?.readBytes(COVER_FILE).catch(() => null);
+    const cover = coverInExports(project) ? await store?.readBytes(COVER_FILE).catch(() => null) : null;
     const file = await makeAudiobook({ ...audio, cover: cover ? { bytes: cover, mime: "image/jpeg" } : null });
     if (file) {
       saveBlob(file.name, file.blob);
@@ -190,6 +192,20 @@ export function AudiobookDialog({ onClose }: { onClose: () => void }) {
               </label>
               <input aria-label="Author" placeholder="Author" value={author} onChange={(event) => setAuthor(event.target.value)} />
             </div>
+            {hasCover && (
+              <label className="toggle-line small-toggle">
+                <input
+                  type="checkbox"
+                  checked={coverInExports(project)}
+                  onChange={(event) => {
+                    const on = event.target.checked;
+                    studio.changeProject((current) => ({ ...current, coverInExports: on ? undefined : false }), { label: "the cover in exports" });
+                  }}
+                />
+                <span className="switch" aria-hidden="true" />
+                Include the cover
+              </label>
+            )}
             <p className="muted small">
               {ids.length === 0
                 ? "Pick at least one chapter."

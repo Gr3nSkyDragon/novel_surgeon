@@ -6,12 +6,11 @@ import { DEFAULT_ORNAMENTS, artSvg, sceneText, type Art, type BookArt, type Orna
 import { chapterAnchor, isPrologueTitle, type PagePlan } from "./pageNumbers";
 import { DEFAULT_PAGE, OPEN_INITIALS, OPEN_INITIAL_SHARE, fontById, initialOf, type PageStyle } from "./pageStyle";
 
-export const TRIM_SIZES = [
+const INCH_SIZES = [
   { id: "pocket", label: "5 × 8 in", size: "5in 8in" },
   { id: "short-digest", label: "5.25 × 8 in", size: "5.25in 8in" },
   { id: "digest", label: "5.5 × 8.5 in", size: "5.5in 8.5in" },
   { id: "trade", label: "6 × 9 in", size: "6in 9in" },
-  { id: "royal", label: "6.14 × 9.21 in", size: "6.14in 9.21in" },
   { id: "small-letter", label: "7 × 10 in", size: "7in 10in" },
   { id: "crown", label: "7.5 × 9.25 in", size: "7.5in 9.25in" },
   { id: "large", label: "8 × 10 in", size: "8in 10in" },
@@ -19,7 +18,45 @@ export const TRIM_SIZES = [
   { id: "letter", label: "8.5 × 11 in", size: "8.5in 11in" },
 ] as const;
 
+/** European sizes. Kept in inches like the rest, since everything is measured in them; where KDP lists a size, these are its figures. */
+const METRIC_SIZES = [
+  { id: "a-format", label: "A-format · 110 × 178 mm", size: "4.33in 7.01in" },
+  { id: "b-format", label: "B-format · 129 × 198 mm", size: "5.06in 7.81in" },
+  { id: "c-format", label: "C-format · 135 × 216 mm", size: "5.31in 8.5in" },
+  { id: "a5", label: "A5 · 148 × 210 mm", size: "5.83in 8.27in" },
+  { id: "royal", label: "Royal · 156 × 234 mm", size: "6.14in 9.21in" },
+  { id: "pinched-crown", label: "170 × 244 mm", size: "6.69in 9.61in" },
+  { id: "b5", label: "B5 · 176 × 250 mm", size: "6.93in 9.84in" },
+  { id: "crown-quarto", label: "189 × 246 mm", size: "7.44in 9.69in" },
+  { id: "metric-square", label: "210 × 210 mm", size: "8.25in 8.25in" },
+  { id: "a4", label: "A4 · 210 × 297 mm", size: "8.27in 11.69in" },
+] as const;
+
+export const TRIM_SIZES = [...INCH_SIZES, ...METRIC_SIZES];
+export const TRIM_GROUPS = [
+  { label: "Inches", sizes: INCH_SIZES },
+  { label: "European", sizes: METRIC_SIZES },
+];
+
 export type TrimSize = (typeof TRIM_SIZES)[number]["id"];
+
+/** Sizes KDP prints but doesn't list: the writer has to type them in there as a custom size. */
+const UNLISTED: TrimSize[] = ["a-format", "c-format", "a5", "b5"];
+
+/** What to type into KDP's custom size for this trim, or null when KDP lists it. */
+export function kdpCustomSize(trim: TrimSize): string | null {
+  return UNLISTED.includes(trim) ? `${trimSize(trim).replace(/in/g, "").replace(" ", " × ")} in` : null;
+}
+
+/** The pages a Regular PDF can have. */
+export const SHEET_SIZES = [
+  { id: "letter", label: "Letter · 8.5 × 11 in" },
+  { id: "a4", label: "A4 · 210 × 297 mm" },
+  { id: "a5", label: "A5 · 148 × 210 mm" },
+  { id: "b5", label: "B5 · 176 × 250 mm" },
+] as const;
+
+export type SheetSize = (typeof SHEET_SIZES)[number]["id"];
 
 export function trimSize(trim: TrimSize): string {
   return TRIM_SIZES.find((item) => item.id === trim)?.size ?? "6in 9in";

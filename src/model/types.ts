@@ -1,5 +1,8 @@
 import type { SprintRecord } from "./sprints";
 import type { PageStyle } from "./pageStyle";
+import type { PaperbackCover } from "./paperback";
+import type { SheetSize, TrimSize } from "./exportPrint";
+import type { KdpPaper } from "./kdpCover";
 export const PROJECT_FILE = "project.json";
 export const CHAPTERS_DIR = "chapters";
 export const ASSETS_DIR = "assets";
@@ -233,7 +236,11 @@ export type Project = {
    * Printed page numbering. Page 1 starts on chapter 1 unless the writer chooses the prologue.
    * In an omnibus, later prologues carry on the roman numerals unless set to the book's page numbers.
    */
-  print?: { pageOne?: "chapter1" | "prologue"; laterPrologues?: "carry" | "pages" };
+  print?: { pageOne?: "chapter1" | "prologue"; laterPrologues?: "carry" | "pages"; /** The paperback's size and paper, which its spine is measured from. */ trim?: TrimSize; paper?: KdpPaper; /** The page size of the Regular PDF; Letter when not set. */ sheet?: SheetSize };
+  /** Off, the ebook cover is left out of the Word, EPUB, PDF and MP3 exports. */
+  coverInExports?: boolean;
+  /** The paperback's whole cover: back, spine and front (see model/paperback). */
+  paperback?: PaperbackCover;
   /** Pages after the last chapter (see model/backPages). */
   back?: Partial<Record<BackPageKind, BackPage>>;
   /** Ornaments and drop caps of the writer's own that this book uses (see state/ownArt). */

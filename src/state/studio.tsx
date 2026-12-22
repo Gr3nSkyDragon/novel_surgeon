@@ -9,6 +9,8 @@ import { bookFromProject } from "../model/book";
 import { addBookPage, backPages, bookPageLabel, hasBookPage, removeBookPage } from "../model/backPages";
 import { settleBeats } from "../model/beats";
 import { bookAuthor, frontPages, type BookPage } from "../model/frontPages";
+import { COVER_FILE, coverInExports } from "../model/cover";
+import type { CoverSize } from "../model/kdpCover";
 import { noteDay, writingDay } from "../model/goals";
 import { pagePlan } from "../model/pageNumbers";
 import { cachedWordCount } from "../model/wordcache";
@@ -115,7 +117,19 @@ export type ChangeOptions = {
 };
 
 /** A document in the print preview: the book, or a report about it. */
-export type PrintJob = { kind: "book"; html: string; mode: "regular" | "kdp" } | { kind: ReportKind; html: string; paper: Paper };
+export type PrintJob =
+  | {
+      kind: "book";
+      html: string;
+      mode: "regular" | "kdp";
+      trim: TrimSize;
+      layout: PrintLayout;
+      /** Open on the paperback's cover rather than its pages. */
+      onCover?: boolean;
+      /** The ebook cover, for the front of a Regular PDF. */
+      cover?: Uint8Array;
+    }
+  | { kind: ReportKind; html: string; paper: Paper };
 
 /** The pages of the desk that export as a document of their own. */
 export type ReportKind = "outline" | "insights";
@@ -261,7 +275,10 @@ export type StudioActions = {
   exportProject: (book?: LibraryProject) => Promise<void>;
   /** Add an exported project to the library and open it. */
   importProject: (file: File) => Promise<void>;
-  openPrint: (trim: TrimSize, layout?: PrintLayout, mode?: "regular" | "kdp") => Promise<void>;
+  /** Without a size, the one this book last used for this kind of PDF. */
+  openPrint: (trim?: TrimSize, layout?: PrintLayout, mode?: "regular" | "kdp", onCover?: boolean) => Promise<void>;
+  /** Save the paperback's cover as the separate PDF that KDP asks for. */
+  exportPaperbackCover: (size: CoverSize) => Promise<void>;
   /** The outline or the Insights report, as a Word file or in the print preview. */
   exportReport: (kind: ReportKind, format: "docx" | "pdf", paper?: Paper) => Promise<void>;
   /** The idea or mood board that is open, whole. */
@@ -603,6 +620,10 @@ export function StudioProvider({ children }: { children: ReactNode }) {
       return { page, accent, art, front: await withLogo(frontPages(current), store), back: backPages(current), pages: pagePlan(current) };
     };
 
+    /** The ebook cover, if the book has one and the writer hasn't left it out of exports. */
+    const exportCover = async (current: Project, store: ProjectStore | null): Promise<Uint8Array | undefined> =>
+      coverInExports(current) ? ((await store?.readBytes(COVER_FILE).catch(() => null)) ?? undefined) : undefined;
+
     /** The copyright page's logo, read from the book's folder. A logo whose file is gone is left out, and the writer is told. */
     const withLogo = async (front: BookPage[], store: ProjectStore | null): Promise<BookPage[]> =>
       Promise.all(
@@ -660,14 +681,15 @@ export function StudioProvider({ children }: { children: ReactNode }) {
           return;
         }
         const { page, accent, art, front, back } = await dressing(current.project, current.store);
+        const cover = await exportCover(current.project, current.store);
         if (kind === "epub") {
           const { buildEpub } = await import("../model/exportEpub");
-          const bytes = await buildEpub(current.project.title, book, { front, back, author: bookAuthor(current.project), page, accent, art, dropFont: await loadDropFont(page) });
+          const bytes = await buildEpub(current.project.title, book, { front, back, author: bookAuthor(current.project), page, accent, art, dropFont: await loadDropFont(page), cover });
           await saveBytes(`${slug}.epub`, bytes, "application/epub+zip");
         } else {
           const { buildDocx } = await import("../model/exportDocx");
           const design = kind === "docx" ? { page, accent, art, dropFont: await loadDropFont(page) } : undefined;
-          const bytes = await buildDocx(current.project.title, book, { front, back, design });
+          const bytes = await buildDocx(current.project.title, book, { front, back, design, cover });
           await saveBytes(kind === "docx" ? `${slug}.docx` : `${slug}-manuscript.docx`, bytes, DOCX_TYPE);
         }
         notify(kind === "epub" ? "Exported an EPUB for KDP" : "Exported a Word file");
@@ -1311,18 +1333,31 @@ export function StudioProvider({ children }: { children: ReactNode }) {
           fail(reason, "Could not import that project.");
         }
       },
-      openPrint: async (trim, layout = "book", mode = "kdp") => {
+      openPrint: async (trim, layout = "book", mode = "kdp", onCover = false) => {
         const current = live.current;
         if (!current.project) return;
         try {
           const { title } = current.project;
           const book = bookFromProject(current.project, current.texts);
           const parts = await dressing(current.project, current.store);
-          const nextTrim = mode === "regular" ? "letter" : trim;
+          const nextTrim = trim ?? (mode === "regular" ? (current.project.print?.sheet ?? "letter") : (current.project.print?.trim ?? "trade"));
           const nextLayout = mode === "regular" ? "page" : layout;
-          setPrint({ kind: "book", mode, html: buildPrintHtml(title, book, nextTrim, { ...parts, layout: nextLayout, artUrl: printArtUrl }) });
+          // Read whether or not it is wanted, since the preview can turn it on and off.
+          const cover = mode === "regular" ? ((await current.store?.readBytes(COVER_FILE).catch(() => null)) ?? undefined) : undefined;
+          setPrint({ kind: "book", mode, trim: nextTrim, layout: nextLayout, onCover, cover, html: buildPrintHtml(title, book, nextTrim, { ...parts, layout: nextLayout, artUrl: printArtUrl }) });
         } catch (reason) {
           fail(reason, "Could not lay out the book.");
+        }
+      },
+      exportPaperbackCover: async (size) => {
+        const { project: book, store } = live.current;
+        if (!book || !store) return;
+        try {
+          const { paperbackPdf } = await import("./paperbackArt");
+          await saveBytes(`${fileName(book.title)}-paperback-cover.pdf`, await paperbackPdf(book, store, size), "application/pdf");
+          notify("Saved the paperback cover");
+        } catch (reason) {
+          fail(reason, "Could not save the paperback cover.");
         }
       },
       exportReport: async (kind, format, paper = usualPaper()) => {

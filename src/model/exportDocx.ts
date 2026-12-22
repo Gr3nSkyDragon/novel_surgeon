@@ -18,6 +18,7 @@ import {
   type ParagraphChild,
 } from "docx";
 import type { BookChapter } from "./book";
+import { COVER_RATIO } from "./cover";
 import { INK, printLeading } from "./exportPrint";
 import { logoInches, type BookPage } from "./frontPages";
 import { HEADING_LINE, titledArt } from "./headings";
@@ -40,13 +41,15 @@ export type DocxOptions = {
   back?: BookPage[];
   /** Set the file like the finished book. Without it, the file is a plain manuscript for editors and agents. */
   design?: DocxDesign;
+  /** The ebook cover, a JPEG at Kindle's size, set on a page of its own at the front. */
+  cover?: Uint8Array;
 };
 
 /** Body text size of a designed book, in points, and the height of an ordinary serif's capitals at that size. */
 const POINTS = 11;
 const CAPITAL = 0.68 * POINTS;
 
-export async function buildDocx(title: string, chapters: BookChapter[], { front = [], back = [], design }: DocxOptions = {}): Promise<Uint8Array> {
+export async function buildDocx(title: string, chapters: BookChapter[], { front = [], back = [], design, cover }: DocxOptions = {}): Promise<Uint8Array> {
   const children: Paragraph[] = [];
   front.forEach((page, pageIndex) => {
     const dedication = page.id === "dedication";
@@ -81,9 +84,20 @@ export async function buildDocx(title: string, chapters: BookChapter[], { front 
   const document = new Document({
     title,
     ...(book?.document ?? {}),
-    sections: [{ children }],
+    sections: [...(cover ? [coverSection(cover, title)] : []), { children }],
   });
   return new Uint8Array(await Packer.toArrayBuffer(document));
+}
+
+/** The cover on a page of its own, whose narrow margins leave the rest of the book's alone. */
+function coverSection(cover: Uint8Array, title: string) {
+  // Word's pictures are measured in pixels, 96 to the inch. This is the tallest that sits on an A4 or letter page.
+  const height = 940;
+  const picture = new ImageRun({ type: "jpg", data: cover, transformation: { width: Math.round(height * COVER_RATIO), height }, altText: { name: "Cover", description: `Cover of ${title}`, title: "Cover" } });
+  return {
+    properties: { page: { margin: { top: 720, bottom: 720, left: 720, right: 720 } } },
+    children: [new Paragraph({ alignment: AlignmentType.CENTER, spacing: { before: 0, after: 0 }, children: [picture] })],
+  };
 }
 
 function manuscriptChapter(chapter: BookChapter, newPage: boolean): Paragraph[] {

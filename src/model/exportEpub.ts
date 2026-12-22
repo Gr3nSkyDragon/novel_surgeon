@@ -52,6 +52,8 @@ export type EpubOptions = {
   art?: BookArt;
   /** The drop cap's font file, if its face is one of ours. */
   dropFont?: Uint8Array;
+  /** The ebook cover, a JPEG at Kindle's size. */
+  cover?: Uint8Array;
   /** Draws an ornament as a PNG. Tests run without a browser and pass their own. */
   draw?: (art: Art) => Promise<Uint8Array>;
 };
@@ -60,7 +62,7 @@ type Picture = { file: string; html: string };
 type Parts = { pictures: Partial<Record<OrnamentUse, Picture>>; scene: string; dropCap: boolean; /** Titles drawn onto their headpieces, by chapter. */ titles: Map<string, string>; above: boolean };
 
 export async function buildEpub(title: string, chapters: BookChapter[], options: EpubOptions = {}): Promise<Uint8Array> {
-  const { front = [], back = [], author = "", art = {}, dropFont, draw = artPng } = options;
+  const { front = [], back = [], author = "", art = {}, dropFont, cover, draw = artPng } = options;
   const page = options.page ?? { ...DEFAULT_PAGE, dropCap: "drop" as const };
   const zip = new JSZip();
   zip.file("mimetype", "application/epub+zip", { compression: "STORE" });
@@ -92,6 +94,8 @@ export async function buildEpub(title: string, chapters: BookChapter[], options:
   const letters = parts.dropCap ? [...new Set(chapters.map(openingLetter).filter(Boolean))] : [];
   const embedded = dropFont && letters.length > 0 ? dropFont : undefined;
   if (embedded) oebps.file("fonts/dropcap.ttf", embedded);
+  // Named in the manifest and given no page of its own: Kindle shows it as the cover, and would show a page of it a second time.
+  if (cover) oebps.file("images/cover.jpg", cover);
 
   oebps.file("style.css", STYLE + (page.headAlign === "center" ? "" : `h1.chapter-title { text-align: ${page.headAlign}; }\n`) + dropCapCss(page, letters, !!embedded, options.accent));
   oebps.file("title.xhtml", xhtml("title", `<h1>${escapeHtml(title)}</h1>`));
@@ -133,7 +137,7 @@ export async function buildEpub(title: string, chapters: BookChapter[], options:
     ].filter(Boolean);
     oebps.file(`${item.id}.xhtml`, xhtml(item.title, `<div class="back-page ${item.id}">\n${body.join("\n")}\n</div>`));
   }
-  oebps.file("content.opf", opf(title, chapters, front, back, author, images, !!embedded));
+  oebps.file("content.opf", opf(title, chapters, front, back, author, images, !!embedded, !!cover));
   return zip.generateAsync({
     type: "uint8array",
     compression: "DEFLATE",
@@ -235,7 +239,7 @@ function navDocument(title: string, chapters: BookChapter[], front: BookPage[], 
   return xhtml("Contents", `<nav epub:type="toc" id="toc"><h1>Contents</h1><ol>\n${items.join("\n")}\n</ol></nav>`);
 }
 
-function opf(title: string, chapters: BookChapter[], front: BookPage[], back: BookPage[], author: string, images: string[], font: boolean): string {
+function opf(title: string, chapters: BookChapter[], front: BookPage[], back: BookPage[], author: string, images: string[], font: boolean, cover: boolean): string {
   const text = (id: string, file: string) => `<item id="${id}" href="${file}.xhtml" media-type="application/xhtml+xml"/>`;
   const manifest = [
     `<item id="style" href="style.css" media-type="text/css"/>`,
@@ -244,6 +248,7 @@ function opf(title: string, chapters: BookChapter[], front: BookPage[], back: Bo
     ...front.map((item) => text(item.id, item.id)),
     ...chapters.map((_, index) => text(`ch${index + 1}`, chapterFile(index))),
     ...back.map((item) => text(item.id, item.id)),
+    ...(cover ? [`<item id="cover-image" href="images/cover.jpg" media-type="image/jpeg" properties="cover-image"/>`] : []),
     ...images.map((file, index) => `<item id="art${index + 1}" href="${file}" media-type="image/png"/>`),
     ...(font ? [`<item id="dropcap-font" href="fonts/dropcap.ttf" media-type="font/ttf"/>`] : []),
   ].join("\n    ");
@@ -256,7 +261,7 @@ function opf(title: string, chapters: BookChapter[], front: BookPage[], back: Bo
     <dc:identifier id="bookid">urn:uuid:${crypto.randomUUID()}</dc:identifier>
     <dc:title>${escapeHtml(title)}</dc:title>
 ${author ? `    <dc:creator>${escapeHtml(author)}</dc:creator>\n` : ""}    <dc:language>en</dc:language>
-    <meta property="dcterms:modified">${new Date().toISOString().replace(/\.\d+Z$/, "Z")}</meta>
+    <meta property="dcterms:modified">${new Date().toISOString().replace(/\.\d+Z$/, "Z")}</meta>${cover ? `\n    <meta name="cover" content="cover-image"/>` : ""}
   </metadata>
   <manifest>
     ${manifest}

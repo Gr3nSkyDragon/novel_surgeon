@@ -43,10 +43,14 @@ import { Scratchpad, ScratchpadPage, openScratchpad, toggleScratchpad } from "./
 import { SettingsDialog } from "./components/SettingsDialog";
 import { GoalsDialog } from "./components/GoalsDialog";
 import { stopDictation } from "./dictation/dictation";
-import { TRIM_SIZES, type PrintLayout, type TrimSize } from "./model/exportPrint";
+import { SHEET_SIZES, TRIM_GROUPS, TRIM_SIZES, kdpCustomSize, type PrintLayout, type SheetSize, type TrimSize } from "./model/exportPrint";
 import { fillBookPages, pagePlan } from "./model/pageNumbers";
 import { bookAuthor } from "./model/frontPages";
-import { KDP_PAPERS, kdpCoverHtml, type KdpPaper } from "./model/kdpCover";
+import { KDP_PAPERS, coverSize, kdpCoverHtml, type KdpPaper } from "./model/kdpCover";
+import { coverInExports } from "./model/cover";
+import { hasPaperback } from "./model/paperback";
+import { MadeCover, ReadyCoverPage } from "./components/PaperbackCover";
+import { useHasCover } from "./state/coverPicture";
 import { BACK_PAGES } from "./model/backPages";
 import { FRONT_PAGES } from "./model/frontPages";
 import { passageTitle } from "./model/passages";
@@ -868,8 +872,8 @@ function exportsFor(view: View, actions: StudioActions, onAudio: () => void): { 
         { name: "Word Manuscript", hint: "Plain text for editors", run: actions.exportManuscript },
         { name: "EPUB E-Book", hint: "For Kindle Direct Publishing", run: actions.exportEpub },
         { name: "Markdown", hint: "The whole book as one .md file", run: actions.exportMarkdown },
-        { name: "Regular PDF", hint: "Letter pages", run: () => actions.openPrint("letter", "page", "regular") },
-        { name: "Paperback for KDP", hint: "Trim size, preview, and cover template", run: () => actions.openPrint("trade", "book", "kdp") },
+        { name: "Regular PDF", hint: "Letter, A4, A5 or B5 pages", run: () => actions.openPrint(undefined, "page", "regular") },
+        { name: "Paperback for KDP", hint: "Trim size, preview, and the cover", run: () => actions.openPrint(undefined, "book", "kdp") },
         { name: "MP3 Audiobook", hint: "Whole book or selected chapters", run: async () => onAudio() },
         { name: "Novel Surgeon Project", hint: "Everything, to open in another copy of the app", run: () => actions.exportProject() },
       ];
@@ -1115,6 +1119,7 @@ function TopBar({ onAudio }: { onAudio: () => void }) {
                           {item.name}
                         </button>
                       ))}
+                      {studio.view === "manuscript" && <CoverChoice />}
                     </div>
                   )}
                 </div>
@@ -1541,15 +1546,39 @@ function ImportDialog() {
   );
 }
 
+/** In the Export menu, when the book has an ebook cover: whether it goes along. */
+function CoverChoice() {
+  const { project, store, changeProject } = useStudio();
+  if (!useHasCover(store) || !project) return null;
+  const on = coverInExports(project);
+  return (
+    <button
+      type="button"
+      role="menuitemcheckbox"
+      aria-checked={on}
+      className="menu-check export-cover"
+      title="In the Word files, EPUB, Regular PDF and MP3s. Markdown never has it, and a paperback has a cover of its own."
+      onClick={() => changeProject((current) => ({ ...current, coverInExports: on ? false : undefined }), { label: "the cover in exports" })}
+    >
+      <span className="menu-check-mark" aria-hidden="true">{on ? "✓" : ""}</span>
+      Include the cover
+    </button>
+  );
+}
+
 type PreviewZoom = "fit" | "spread" | 0.5 | 0.75 | 1;
 
 function PrintDialog({ job, onClose }: { job: PrintJob; onClose: () => void }) {
   const { html } = job;
   const studio = useStudio();
-  const [trim, setTrim] = useState<TrimSize>(job.kind === "book" && job.mode === "regular" ? "letter" : "trade");
-  const [layout, setLayout] = useState<PrintLayout>(job.kind === "book" && job.mode === "regular" ? "page" : "book");
-  const [paper, setPaper] = useState<KdpPaper>("cream");
-  const [cover, setCover] = useState(false);
+  const project = studio.project;
+  const mode = job.kind === "book" ? job.mode : "kdp";
+  const trim: TrimSize = job.kind === "book" ? job.trim : "letter";
+  const layout: PrintLayout = job.kind === "book" ? job.layout : "book";
+  const paper: KdpPaper = project?.print?.paper ?? "cream";
+  const [cover, setCover] = useState(job.kind === "book" && !!job.onCover);
+  const [coverTab, setCoverTab] = useState<"made" | "ready" | "template">(project?.paperback?.kind ?? "made");
+  const template = useRef<HTMLIFrameElement>(null);
   const [zoom, setZoom] = useState<PreviewZoom>("fit");
   const [margins, setMargins] = useState(false);
   const [busy, setBusy] = useState(true);
@@ -1619,10 +1648,48 @@ function PrintDialog({ job, onClose }: { job: PrintJob; onClose: () => void }) {
     return () => observer.disconnect();
   }, []);
 
-  const mode = job.kind === "book" ? job.mode : "kdp";
+  const setPrint = (patch: NonNullable<Project["print"]>, label: string) => studio.changeProject((current) => ({ ...current, print: { ...current.print, ...patch } }), { label });
   const rebuild = (nextTrim: TrimSize, nextLayout: PrintLayout) => studio.openPrint(nextTrim, nextLayout, mode);
+
+  // The ebook cover goes in front once the pages are laid out, so it takes no page number and shifts no page from left to right.
+  const ebookCover = job.kind === "book" ? job.cover : undefined;
+  const withCover = !!ebookCover && coverInExports(project);
+  useEffect(() => {
+    const sheets = hostRef.current?.querySelector(".pagedjs_pages");
+    if (busy || !withCover || !ebookCover || !sheets) return;
+    const url = URL.createObjectURL(new Blob([ebookCover as BlobPart], { type: "image/jpeg" }));
+    const page = document.createElement("div");
+    page.className = "print-cover";
+    const picture = document.createElement("img");
+    picture.src = url;
+    picture.alt = "Cover";
+    page.appendChild(picture);
+    sheets.prepend(page);
+    return () => {
+      page.remove();
+      URL.revokeObjectURL(url);
+    };
+  }, [busy, html, withCover, ebookCover]);
+
+  const hasEbookCover = useHasCover(studio.store);
+  const wrap = useMemo(() => coverSize(trim, paper, pages), [trim, paper, pages]);
+  const wrapReady = job.kind === "book" && mode === "kdp" && hasPaperback(project?.paperback, !!hasEbookCover);
+  const saveWrap = wrapReady && !project?.paperback?.skip;
+  const measured = !busy && !failed && pages > 0;
+  const openTab = (tab: typeof coverTab) => {
+    setCoverTab(tab);
+    // What is being looked at is what gets exported, once there is something to export.
+    const next = project?.paperback;
+    if (next && tab !== "template" && next.kind !== tab && (tab === "made" || next.ready)) studio.changeProject((current) => (current.paperback ? { ...current, paperback: { ...current.paperback, kind: tab } } : current), { label: "the paperback cover" });
+  };
+  const print = () => {
+    // KDP takes the cover as a file of its own, so it is saved beside the pages.
+    if (saveWrap && measured) window.addEventListener("afterprint", () => void studio.exportPaperbackCover(wrap), { once: true });
+    window.print();
+  };
   const scale =
     zoom === "fit" ? (pageWidth ? Math.min(1, (hostWidth - 48) / pageWidth) : 1) : zoom === "spread" ? (pageWidth ? Math.min(1, (hostWidth - 72) / (pageWidth * 2)) : 0.5) : zoom;
+  const customSize = job.kind === "book" && mode === "kdp" ? kdpCustomSize(trim) : null;
   const trimLabel = (job.kind === "book" ? TRIM_SIZES.find((item) => item.id === trim) : PAPERS.find((item) => item.id === job.paper))?.label ?? "";
 
   return (
@@ -1642,7 +1709,23 @@ function PrintDialog({ job, onClose }: { job: PrintJob; onClose: () => void }) {
               </select>
             </label>
           ) : mode === "regular" ? (
-            <span className="muted small">Letter pages, matching your page settings</span>
+            <label className="field-inline" title="The pages match your page settings.">
+              Page size
+              <select
+                value={trim}
+                onChange={(event) => {
+                  const next = event.target.value as SheetSize;
+                  setPrint({ sheet: next }, "the page size");
+                  rebuild(next, layout);
+                }}
+              >
+                {SHEET_SIZES.map((item) => (
+                  <option key={item.id} value={item.id}>
+                    {item.label}
+                  </option>
+                ))}
+              </select>
+            </label>
           ) : (
           <>
           <label className="field-inline">
@@ -1651,20 +1734,24 @@ function PrintDialog({ job, onClose }: { job: PrintJob; onClose: () => void }) {
               value={trim}
               onChange={(event) => {
                 const next = event.target.value as TrimSize;
-                setTrim(next);
+                setPrint({ trim: next }, "the trim size");
                 rebuild(next, layout);
               }}
             >
-              {TRIM_SIZES.map((item) => (
-                <option key={item.id} value={item.id}>
-                  {item.label}
-                </option>
+              {TRIM_GROUPS.map((group) => (
+                <optgroup key={group.label} label={group.label}>
+                  {group.sizes.map((item) => (
+                    <option key={item.id} value={item.id}>
+                      {item.label}
+                    </option>
+                  ))}
+                </optgroup>
               ))}
             </select>
           </label>
           <label className="field-inline">
             Paper
-            <select value={paper} onChange={(event) => setPaper(event.target.value as KdpPaper)}>
+            <select value={paper} onChange={(event) => setPrint({ paper: event.target.value as KdpPaper }, "the paper")}>
               {KDP_PAPERS.map((item) => (
                 <option key={item.id} value={item.id}>
                   {item.label}
@@ -1672,44 +1759,105 @@ function PrintDialog({ job, onClose }: { job: PrintJob; onClose: () => void }) {
               ))}
             </select>
           </label>
-          <button type="button" className={cover ? "ghost on" : "ghost"} disabled={busy || pages < 1} onClick={() => setCover((open) => !open)}>
-            {cover ? "Back to the book" : "KDP cover template"}
-          </button>
-          <label className="field-inline" title="Book style indents, justifies, and hyphenates.">
-            Layout
-            <select
-              value={layout}
-              onChange={(event) => {
-                const next = event.target.value as PrintLayout;
-                setLayout(next);
-                rebuild(trim, next);
-              }}
-            >
-              <option value="book">Book style</option>
-              <option value="page">Match my page settings</option>
-            </select>
-          </label>
+          <div className="segmented" role="group" aria-label="Show">
+            <button type="button" className={cover ? "" : "on"} aria-pressed={!cover} onClick={() => setCover(false)}>
+              Pages
+            </button>
+            <button type="button" className={cover ? "on" : ""} aria-pressed={cover} onClick={() => setCover(true)}>
+              Cover
+            </button>
+          </div>
           </>
           )}
           <span className="spacer" />
-          <button type="button" className="primary" onClick={() => window.print()} disabled={busy}>
-            Print or save as PDF
-          </button>
+          {!cover ? (
+            <button type="button" className="primary" onClick={print} disabled={busy}>
+              Print or save as PDF
+            </button>
+          ) : coverTab === "template" ? (
+            <button type="button" className="primary" onClick={() => template.current?.contentWindow?.print()} disabled={!measured}>
+              Print or save the template
+            </button>
+          ) : (
+            <button type="button" className="primary" onClick={() => void studio.exportPaperbackCover(wrap)} disabled={!measured || !wrapReady || project?.paperback?.kind !== coverTab}>
+              Save the cover as PDF
+            </button>
+          )}
           <button type="button" className="ghost icon-button" onClick={onClose} aria-label="Close">
             <CloseIcon />
           </button>
         </div>
         <div className="toolbar print-subbar">
           <span className="muted small" aria-live="polite">
-            {cover
-              ? `KDP wrap for ${pages} ${pages === 1 ? "page" : "pages"}`
-              : busy
-                ? "Laying out pages…"
-                : failed
-                  ? "Couldn't lay out pages, so this is a plain preview."
-                  : `${trimLabel} · ${pages} ${pages === 1 ? "page" : "pages"}`}
+            {busy
+              ? "Laying out pages…"
+              : failed
+                ? "Couldn't lay out pages, so this is a plain preview."
+                : cover
+                  ? `${wrap.width.toFixed(3)} × ${wrap.height.toFixed(3)} in · ${wrap.spine.toFixed(3)} in spine for ${pages} ${pages === 1 ? "page" : "pages"}`
+                  : `${trimLabel} · ${pages} ${pages === 1 ? "page" : "pages"}${withCover ? " and the cover" : ""}${customSize ? ` · on KDP, a custom size of ${customSize}` : ""}`}
           </span>
+          {cover && (
+            <div className="segmented" role="group" aria-label="Which cover">
+              {(
+                [
+                  ["made", "From the ebook cover"],
+                  ["ready", "My finished cover"],
+                  ["template", "Blank template"],
+                ] as const
+              ).map(([tab, label]) => (
+                <button key={tab} type="button" className={coverTab === tab ? "on" : ""} aria-pressed={coverTab === tab} onClick={() => openTab(tab)}>
+                  {label}
+                </button>
+              ))}
+            </div>
+          )}
           <span className="spacer" />
+          {!cover && ebookCover && (
+            <label className="toggle-line small-toggle">
+              <input
+                type="checkbox"
+                checked={withCover}
+                onChange={(event) => {
+                  const on = event.target.checked;
+                  studio.changeProject((current) => ({ ...current, coverInExports: on ? undefined : false }), { label: "the cover in exports" });
+                }}
+              />
+              <span className="switch" aria-hidden="true" />
+              Include the cover
+            </label>
+          )}
+          {wrapReady && (
+            <label className="toggle-line small-toggle" title="KDP asks for the cover as a PDF of its own, so it is saved after the pages.">
+              <input
+                type="checkbox"
+                checked={saveWrap}
+                onChange={(event) => {
+                  const skip = !event.target.checked;
+                  studio.changeProject((current) => (current.paperback ? { ...current, paperback: { ...current.paperback, skip: skip || undefined } } : current), { label: "the paperback cover" });
+                }}
+              />
+              <span className="switch" aria-hidden="true" />
+              Save the cover with the pages
+            </label>
+          )}
+          {!cover && (
+          <>
+          {mode === "kdp" && job.kind === "book" && (
+            <label className="field-inline" title="Book style indents, justifies, and hyphenates.">
+              Layout
+              <select
+                value={layout}
+                onChange={(event) => {
+                  const next = event.target.value as PrintLayout;
+                  rebuild(trim, next);
+                }}
+              >
+                <option value="book">Book style</option>
+                <option value="page">Match my page settings</option>
+              </select>
+            </label>
+          )}
           <label className="toggle-line small-toggle">
             <input type="checkbox" checked={margins} onChange={(event) => setMargins(event.target.checked)} />
             <span className="switch" aria-hidden="true" />
@@ -1730,9 +1878,15 @@ function PrintDialog({ job, onClose }: { job: PrintJob; onClose: () => void }) {
               </button>
             ))}
           </div>
+          </>
+          )}
         </div>
-        {cover && mode === "kdp" && (
+        {cover && !measured && <p className="muted wrap-empty">{busy ? "Counting the pages, which set how thick the spine is…" : "The pages couldn’t be counted, so the spine can’t be measured."}</p>}
+        {cover && measured && coverTab === "made" && <MadeCover size={wrap} />}
+        {cover && measured && coverTab === "ready" && <ReadyCoverPage size={wrap} />}
+        {cover && measured && coverTab === "template" && (
           <iframe
+            ref={template}
             className="cover-template"
             title="KDP cover template"
             srcDoc={kdpCoverHtml({
@@ -1746,11 +1900,11 @@ function PrintDialog({ job, onClose }: { job: PrintJob; onClose: () => void }) {
         )}
         <div
           ref={hostRef}
-          className={`paged-preview${margins ? " show-margins" : ""}${zoom === "spread" ? " spreads" : ""}`}
+          className={`paged-preview${cover ? " is-behind" : ""}${margins ? " show-margins" : ""}${zoom === "spread" ? " spreads" : ""}`}
           style={{ "--preview-zoom": scale } as CSSProperties}
           tabIndex={0}
           aria-label="Page preview"
-          hidden={cover}
+          aria-hidden={cover}
         />
       </div>
     </div>

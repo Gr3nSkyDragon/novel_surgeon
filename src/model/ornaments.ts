@@ -78,6 +78,26 @@ export function chosenOrnament(style: OrnamentStyle, use: OrnamentUse): Ornament
   return BY_ID.get(use === "head" ? style.headpiece : use === "tail" ? style.tailpiece : style.sceneBreak) ?? null;
 }
 
+/** Pieces the writer has moved to another group, by id. */
+export type OrnamentMoves = Record<string, OrnamentUse>;
+
+/** The group a piece is listed under: the one the writer moved it to, or the one it was made for. */
+export function groupOf(piece: Pick<Ornament, "id" | "use">, moves: OrnamentMoves): OrnamentUse {
+  return moves[piece.id] ?? piece.use;
+}
+
+/** The moves with one more piece moved. A piece put back where it began needs no entry. */
+export function moveOrnament(moves: OrnamentMoves, piece: Pick<Ornament, "id" | "use">, use: OrnamentUse): OrnamentMoves {
+  const { [piece.id]: _before, ...rest } = moves;
+  return use === piece.use ? rest : { ...rest, [piece.id]: use };
+}
+
+/** Read saved moves, ignoring anything malformed. */
+export function parseMoves(value: unknown): OrnamentMoves {
+  if (!value || typeof value !== "object" || Array.isArray(value)) return {};
+  return Object.fromEntries(Object.entries(value).filter((entry): entry is [string, OrnamentUse] => entry[1] === "head" || entry[1] === "tail" || entry[1] === "scene"));
+}
+
 /** The typed mark for a scene break, when no drawing is chosen. */
 export function sceneText(style: OrnamentStyle): string {
   return (SCENE_TEXT[style.sceneBreak] ?? SCENE_TEXT.stars).text;
@@ -100,11 +120,12 @@ const LIMITS: Record<OrnamentUse, { width: number; height: number }> = {
  * size and shape, so like the drop caps they are never shown at their own size:
  * wide ones are drawn wide and low, tall ones narrow, so that they all carry
  * about the same weight. Everything drawn also stays within the text column.
+ * `use` is where it is being put, which need not be what it was drawn for.
  */
-export function ornamentWidth(piece: Pick<Ornament, "use" | "w" | "h">, size: OrnamentSize): number {
+export function ornamentWidth(piece: Pick<Ornament, "use" | "w" | "h">, size: OrnamentSize, use: OrnamentUse = piece.use): number {
   const ratio = piece.w / piece.h;
-  const natural = piece.use === "head" ? Math.min(26, 10 * ratio ** 0.6) : piece.use === "tail" ? 7 * ratio ** 0.55 : Math.min(11, 1.6 * ratio ** 0.7);
-  const { width, height } = LIMITS[piece.use];
+  const natural = use === "head" ? Math.min(26, 10 * ratio ** 0.6) : use === "tail" ? 7 * ratio ** 0.55 : Math.min(11, 1.6 * ratio ** 0.7);
+  const { width, height } = LIMITS[use];
   return Math.round(Math.min(natural * (SCALE[size] ?? 1), width, height * ratio) * 100) / 100;
 }
 
@@ -129,7 +150,7 @@ export function ornamentVars(style: OrnamentStyle): { vars: Record<string, strin
     const own = piece?.own;
     vars[`--${use}-art`] = !piece || (own && !own.mask) ? "none" : `url("${own?.mask ?? ornamentUrl(piece.id)}")`;
     vars[`--${use}-fill`] = own && !own.mask ? `url("${own.picture}") center / 100% 100% no-repeat` : "var(--orn-color)";
-    vars[`--${use}-width`] = piece ? `${ornamentWidth(piece, ornamentSize(style, use))}em` : "0";
+    vars[`--${use}-width`] = piece ? `${ornamentWidth(piece, ornamentSize(style, use), use)}em` : "0";
     vars[`--${use}-ratio`] = piece ? `${piece.w} / ${piece.h}` : "1";
   }
   vars["--scene-text"] = `"${sceneText(style) || "\\00a0"}"`;
@@ -148,7 +169,7 @@ export async function loadBookArt(style: OrnamentStyle, colors: { ink: string; a
     (["head", "tail", "scene"] as const).map(async (use) => {
       const piece = chosenOrnament(style, use);
       if (!piece) return;
-      const em = ornamentWidth(piece, ornamentSize(style, use));
+      const em = ornamentWidth(piece, ornamentSize(style, use), use);
       if (piece.own) {
         const picture = await colored(piece.own.mask ?? piece.own.picture, piece.own.mask ? color : null);
         art[use] = { use, w: piece.w, h: piece.h, path: "", color, picture, em };

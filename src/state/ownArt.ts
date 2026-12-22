@@ -1,5 +1,5 @@
 import { useSyncExternalStore } from "react";
-import { registerOrnament } from "../model/ornaments";
+import { groupOf, registerOrnament, type OrnamentMoves } from "../model/ornaments";
 import { registerOwnFont, type PageStyle } from "../model/pageStyle";
 import { maskOf, readDropCaps, readPiece } from "../model/ownPieces";
 import type { OrnamentUse } from "../model/ornaments";
@@ -38,9 +38,9 @@ export function useOwnArt(): number {
   );
 }
 
-/** Own pieces to choose from: the collection, and any others this book brought along. */
-export function ownPieces(project: Project | null | undefined, use: OrnamentUse): OwnPiece[] {
-  return offered(project).flatMap((item) => (item.piece?.use === use ? [item.piece] : []));
+/** Own pieces to choose from: the collection, and any others this book brought along. The chosen one is always among them, whatever group it was moved to. */
+export function ownPieces(project: Project | null | undefined, use: OrnamentUse, moves: OrnamentMoves, chosen: string): OwnPiece[] {
+  return offered(project).flatMap((item) => (item.piece && (item.piece.id === chosen || groupOf(item.piece, moves) === use) ? [item.piece] : []));
 }
 
 export function ownFontList(project: Project | null | undefined): OwnFont[] {
