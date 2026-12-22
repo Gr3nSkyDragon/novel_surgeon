@@ -37,7 +37,7 @@ Tools > Export offers what the page you are on can make:
 | Outline | The outline as Word or PDF |
 | Brainstorm, Mood board | The whole board as a PNG picture or a PDF |
 | Insights | A report with every figure, as Word or PDF |
-| Plot grid, Timeline | The whole project, which carries them |
+| Plot grid, Timeline, Story Bible | The whole project, which carries them |
 
 Fonts, drop caps and ornaments are embedded in the exported files.
 
@@ -84,6 +84,21 @@ The *Idea Garden* in the sidebar holds the Brainstorm, the Mood board, the Plot 
 The **Plot grid** has a row for each chapter, under its act, and a column for each plotline: the mystery, the romance, a character's arc. Each cell says what that thread does in that chapter. *One for each tag* makes a plotline for each tag your chapters carry, named and colored like it. Chapters you add, move or cut show up, move or go here on their own, and clicking a chapter opens it in Write.
 
 The **Timeline** puts the chapters in the order things happen in the story, which need not be the order they are read: a flashback can go back to where it belongs. Drag a card, or use its arrows, to move it in time; the manuscript stays as it is. Each chapter has a *When*, in your own words ("Day 3, dawn", "Spring 1888"). A chapter that happens earlier or later than it is read says so. *Add event* puts in something that has no chapter of its own, such as backstory. *By plotline* gives each plotline from the Plot grid a lane of its own, and *Reading order* shows the chapters as they are read.
+
+## The Story Bible
+
+The **Story Bible** (Ctrl+8) sits beside the Outline. It holds what the book is about but isn't an outline. It has four tabs:
+
+- **Overview**: the logline, premise, central conflict, stakes and ending; the themes, each with how it shows and the chapters where it does; the subplots, which are the Plot grid's plotlines with a description; and the tone, point of view and comparable titles.
+- **Characters**: everyone in the story, grouped main, side and minor. Each has a role, a line saying who they are, other names, and a sheet. The **short** sheet asks what they want, what they need, their flaw and their arc. The **comprehensive** one adds looks, personality, motivation, backstory and relationships. Choose the book's sheet at the top of the list; any character can use the other one. Switching never loses what was written.
+- **World**: places, things, groups and terms, each with fields of its own.
+- **Glossary**: every entry A to Z with its one line, which is its definition.
+
+Any entry can have fields of its own, renamed and moved as you like. *Add fields from a template* adds a set: Want and need, Looks, Voice and speech, Backstory, Arc, or your own. *Import from a file* reads a character sheet in Markdown, text or Word, whose headings (or lines) become the fields. *Keep these fields as a template* saves an entry's own fields. Your templates are kept on this computer and offered in every book.
+
+Each entry's page shows where it is **named in the manuscript**: how often, in which chapters, and its first appearance. *Light them up in the manuscript* highlights every mention, and the bar's back button returns to the entry. Names are found as whole words, by the name and its other names. *Only with a capital* tells Rose from rose, and *Not in* leaves out phrases that aren't the name ("Saint Street" for a character called Saint). *How it's said* tells Read Aloud and the audiobooks how to say an invented name. Under the list, *Named in the book, no entry yet* offers the names Insights finds that have no entry. Click one to add it, or the cross to stop offering it.
+
+**The printed glossary.** Switch on *In the printed glossary* for the entries that should be in it (or use *Print everything* on the Glossary tab). Then add the *Glossary* back page. It prints those entries A to Z, each name in bold with its one line, after the last chapter, in the Word files, EPUB, PDFs and Markdown. A glossary page with no entries is left out.
 
 ## Book design
 
@@ -137,16 +152,13 @@ Insights reads the whole book and shows its word choice, filter words, style, rh
 
 Not started, and in no particular order. Nothing cloud or account based is planned.
 
-- **A glossary that grows into a wiki**: people, places and things, each with a page, found by name in the manuscript
 - **Screenplays**: scene headings, action, dialogue and a screenplay layout
 
-[StoryLine](https://github.com/PixeroJan/obsidian-storyline) by Jan Sandström, a planning plugin for Obsidian, is the repo to borrow from and adapt. It is MIT licensed, so its code can be reused as long as its copyright notice comes along. Its Plotgrid and Timeline views gave the ideas for the Plot grid and Timeline; no code has been taken from it yet. What else looks useful:
+[StoryLine](https://github.com/PixeroJan/obsidian-storyline) by Jan Sandström, a planning plugin for Obsidian, is the repo to borrow from and adapt. It is MIT licensed, so its code can be reused as long as its copyright notice comes along. Its Plotgrid and Timeline views gave the ideas for the Plot grid and Timeline, and its codex the idea for the Story Bible; no code has been taken from it yet. What else looks useful:
 
 | For | Look at | How ready |
 |---|---|---|
-| Glossary and wiki | `models/Codex.ts`, `models/Character.ts` | No ties to Obsidian |
 | Suggesting names while typing | `components/InlineSuggest.ts` | No ties to Obsidian |
-| Finding names in the prose | `services/LinkScanner.ts` | Light ties |
 | Renaming someone everywhere | `services/CascadeRenameService.ts` | Light ties |
 | Who knows whom | `components/RelationshipMap.ts`, `components/StoryGraph.ts` | Light ties |
 | Spotting plot holes | `services/Validator.ts` | No ties to Obsidian |
@@ -160,7 +172,7 @@ It has nothing for screenplays.
 - [Kokoro-82M](https://huggingface.co/hexgrad/Kokoro-82M) by hexgrad (Apache 2.0), as converted by [onnx-community](https://huggingface.co/onnx-community/Kokoro-82M-v1.0-ONNX), is the voice of *Read Aloud* and the audiobooks. The pronunciation lists and MP3 encoder are credited in [public/voice](public/voice/README.md).
 - [Whisper](https://github.com/openai/whisper) by OpenAI (MIT) does the dictation.
 - [NEO](https://github.com/hughhowey/neo) by Hugh Howey and [BYOK Studio](https://byok.io/studio) are writing apps that inspired features here. None of their code is used.
-- [StoryLine](https://github.com/PixeroJan/obsidian-storyline) by Jan Sandström (MIT), a planning plugin for Obsidian, inspired the Plot grid and the Timeline. None of its code is used yet.
+- [StoryLine](https://github.com/PixeroJan/obsidian-storyline) by Jan Sandström (MIT), a planning plugin for Obsidian, inspired the Plot grid, the Timeline and the Story Bible. None of its code is used yet.
 
 The same list is in the app under *Settings > Credits*.
 

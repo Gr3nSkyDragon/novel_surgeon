@@ -74,6 +74,8 @@ Kept in the book's `project.json` with the rest of its planning. If pages grow l
 
 ## Order of work
 
+All seven steps are built, one commit each.
+
 1. **Model**: entries, Overview fields, plotline descriptions, templates; parsing and tests.
 2. **The page and Overview**: sidebar entry, tabs, Overview fields, plotline descriptions shared with the Plot grid.
 3. **Characters and World**: cards, entry pages, short and comprehensive sheets, the book's default.
@@ -93,6 +95,8 @@ Later, each its own piece of work: rename a name everywhere (with a preview, and
 
 ## Still to decide
 
-- Should you be able to add kinds of your own (Creatures, Spells…), or are the five enough to start?
-- Should the comprehensive sheet's sections be editable, or fixed?
-- Should a printed glossary group entries by kind, or run A to Z only?
+For now, the five kinds are fixed, the comprehensive sheet's sections are fixed (fields of an entry's own can be added to any sheet), and the printed glossary runs A to Z. Still open:
+
+- Should you be able to add kinds of your own (Creatures, Spells…)?
+- Should the comprehensive sheet's sections be editable?
+- Should a printed glossary be able to group entries by kind?
