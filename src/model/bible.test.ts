@@ -21,6 +21,7 @@ import {
   setOverview,
   setValue,
   sheetOf,
+  templateFromText,
   toggleThemeChapter,
   updateEntry,
   updateTheme,
@@ -185,6 +186,11 @@ describe("templates from a file", () => {
   it("takes each line when there are no headings, without bullets, numbers or repeats", () => {
     const text = "- Want:\r\n2. Need\n\n* want\n  • Lie they believe  \n";
     expect(fieldsFromText(text)).toEqual(["Want", "Need", "Lie they believe"]);
+  });
+
+  it("names a template after its title heading, or else its file", () => {
+    expect(templateFromText("# Villain sheet\n## Wound\n## Lie\n", "x.md")).toEqual({ name: "Villain sheet", fields: ["Wound", "Lie"] });
+    expect(templateFromText("Wound\nLie\n", "my_villain-sheet.txt")).toEqual({ name: "my villain sheet", fields: ["Wound", "Lie"] });
   });
 
   it("stops at sixty fields", () => {

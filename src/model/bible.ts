@@ -436,6 +436,16 @@ export function fieldsFromText(text: string): string[] {
   return fields;
 }
 
+/** A template from a file: named after its title heading when it has one, else after the file. */
+export function templateFromText(text: string, fileName: string): Omit<FieldTemplate, "id"> {
+  const lines = text.replace(/\r\n?/g, "\n").split("\n");
+  const first = lines.find((line) => line.trim()) ?? "";
+  const headings = lines.filter((line) => /^\s{0,3}#{1,6}\s/.test(line)).length;
+  const title = headings > 1 ? /^\s{0,3}#\s+(.+?)\s*#*\s*$/.exec(first)?.[1] : undefined;
+  const name = (title ?? fileName.replace(/\.[^.]+$/, "").replace(/[-_]+/g, " ")).trim().slice(0, 120) || "Template";
+  return { name, fields: fieldsFromText(text) };
+}
+
 export function parseTemplates(value: unknown): FieldTemplate[] {
   if (!Array.isArray(value)) return [];
   return value.flatMap((item): FieldTemplate[] => {
