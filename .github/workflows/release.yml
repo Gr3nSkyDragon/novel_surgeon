@@ -2,11 +2,13 @@ name: Build
 
 # - Every pull request: run the checks.
 # - Every push to main, or "Run workflow" on the Actions tab: also build the
-#   Windows and Mac apps, attached to the run.
+#   Windows and Mac apps, attached to the run. A push that only changes the
+#   website is skipped; Cloudflare publishes that.
 # - A version tag (v0.2.0): also publish a release with the apps on it.
 on:
   push:
     branches: [main]
+    paths-ignore: ["website/**"]
     tags: ["v*"]
   pull_request:
   workflow_dispatch:
