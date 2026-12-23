@@ -40,7 +40,7 @@ export function Scanner({ onPaired }: { onPaired: () => void }) {
         };
         look();
       } catch (reason) {
-        if (!gone) setProblem((reason as Error).name === "NotAllowedError" ? "The app isn't allowed to use the camera. Allow it in the phone's settings, under Apps." : "The camera could not be opened.");
+        if (!gone) setProblem((reason as Error).name === "NotAllowedError" ? "Allow the camera for Apprentice in the phone's settings." : "Couldn't open the camera.");
       }
     })();
     return () => {
@@ -54,7 +54,7 @@ export function Scanner({ onPaired }: { onPaired: () => void }) {
   return (
     <>
       <video ref={video} className="scanner" aria-label="Camera" muted playsInline />
-      <p>{other ? "That is a different code. " : ""}On the desktop, choose Tools, then Apprentice, and point the camera at the code. You only do this once.</p>
+      <p>{other ? "Wrong code. " : ""}Scan the code in Tools, Apprentice on the desktop.</p>
     </>
   );
 }

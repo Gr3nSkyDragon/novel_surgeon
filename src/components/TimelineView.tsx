@@ -279,11 +279,11 @@ export function TimelineView() {
               Vertical
             </button>
           </div>
-          <button type="button" onClick={() => newEvent()} title="Something that happens in the story without a chapter of its own, such as backstory">
+          <button type="button" onClick={() => newEvent()} title="A story event without a chapter, such as backstory">
             <PlusIcon size={15} /> Add event
           </button>
           {!reading && reordered && (
-            <button type="button" onClick={() => change(resetStoryOrder, "the story order")} title="Put the chapters back in reading order. Events stay, at the start.">
+            <button type="button" onClick={() => change(resetStoryOrder, "the story order")} title="Put chapters back in reading order. Events go to the start.">
               Back to reading order
             </button>
           )}
@@ -293,7 +293,7 @@ export function TimelineView() {
       {!items.length ? (
         <div className="plot-empty">
           <h2>No chapters yet</h2>
-          <p>Chapters show here once the book has some. Events can go in now.</p>
+          <p>No chapters yet. You can add events now.</p>
         </div>
       ) : (
         <div className="timeline-scroll">

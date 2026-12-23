@@ -144,7 +144,7 @@ export function ReadAloud({ onExport }: { onExport: () => void }) {
               <span className="danger-text" role="alert">{reading.error}</span>
             ) : phase === "waiting" && voice.phase === "starting" ? (
               voice.download === null || voice.download >= 1 ? (
-                <span className="muted">{voice.download ? "Setting up the voice for this computer…" : "Warming up the voice…"}</span>
+                <span className="muted">{voice.download ? "Setting up the voice…" : "Warming up the voice…"}</span>
               ) : (
                 <>
                   <span className="muted">Downloading the voices, {Math.floor(voice.download * 100)}%. This happens once.</span>
@@ -205,7 +205,7 @@ function FirstTime() {
     <div className="reader-first">
       <strong>Which voice should read to you?</strong>
       <p className="muted small">
-        Natural voices need a 330 MB download and stay on this computer. The system voice is ready now.
+        Natural voices need a 330 MB download. The system voice is ready now.
       </p>
       <div className="row">
         <button type="button" className="primary" onClick={() => chooseVoices(FIRST_VOICE)}>
@@ -348,7 +348,7 @@ export function Sayings({ own, voice, actions, texts, order }: { own: Respelling
         </button>
       )}
       {draft ? (
-        <p className="muted small">Spell it as it sounds, like KEE-va, or in IPA, like /ˈkiːvə/.</p>
+        <p className="muted small">As it sounds, KEE-va, or in IPA, /ˈkiːvə/.</p>
       ) : (
         offers.length > 0 && (
           <div className="saying-offers">

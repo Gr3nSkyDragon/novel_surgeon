@@ -1,15 +1,17 @@
+import { emptyBible } from "../../../src/model/bible";
 import { boardEdges, nodeSize, removeLink } from "../../../src/model/board";
 import { createId } from "../../../src/model/ids";
 import { outlineOf, parseOutline, type Outline } from "../../../src/model/outlinePlan";
 import { PAD, joinOutline, marksOf, outlineMarks, type PageFile } from "../../../src/model/phone";
+import { BIBLE } from "../../../src/model/phoneBible";
 import type { Board, BoardNode, PhoneMarks, Project, ScratchNote } from "../../../src/model/types";
-import type { BoardDoc, Doc, NotesDoc, OutlineDoc, ScratchDoc, WriteDoc } from "../store";
+import type { BibleDoc, BoardDoc, Doc, NotesDoc, OutlineDoc, ScratchDoc, WriteDoc } from "../store";
 import type { Book } from "./book";
 import { MAX_SCALE, MIN_SCALE, PICTURE_WIDTH, type Canvas, type Idea } from "./board";
 import { settle, toMarkdown, type Point } from "./outline";
 
 /**
- * Notes, boards, scratchpad and outline between the phone's own pages and the
+ * Notes, boards, scratchpad, outline and Story Bible between the phone's own pages and the
  * desktop's book. A page opened from a desktop book keeps that book's version
  * beside it, and goes back as changes to that, so what the phone does not show
  * (a picture's shape, a bent line, a note's color or place) is still there.
@@ -153,6 +155,7 @@ export function pageFile(doc: PageDoc, name: string): Partial<PageFile> {
   if (doc.mode === "notes") return { ...file, notes: notesFrom(doc) };
   if (doc.mode === "scratch") return { ...file, pads: [home ? { id: PAD, text: doc.text, was: home.pad } : { id: doc.id, title: doc.title.trim(), text: doc.text }] };
   if (doc.mode === "board") return { ...file, boards: [boardFrom(doc.canvas, doc.id, name, home?.board)] };
+  if (doc.mode === "bible") return { ...file, bible: doc.bible };
   if (home?.outline) return { ...file, outline: { outline: outlineFrom(doc.points, home.outline), was: outlineMarks(home.outline) } };
   return { ...file, outline: { outline: parseOutline(toMarkdown(doc.points)), was: {} } };
 }
@@ -166,6 +169,7 @@ export function foldIn<T extends Book>(book: T, docs: Doc[]): T {
     if (!belongs(doc, book.project)) continue;
     if (doc.mode === "notes") project = { ...project, scratch: notesFrom(doc) };
     if (doc.mode === "scratch") project = { ...project, pad: doc.text };
+    if (doc.mode === "bible") project = { ...project, bible: doc.bible };
     if (doc.mode === "board" && doc.home?.board) {
       const { id } = doc.home.board;
       const board = boardFrom(doc.canvas, id, doc.title.trim() || doc.home.board.name, doc.home.board);
@@ -217,5 +221,8 @@ export function spreadOut(book: Book, desk: Book, docs: Doc[]): PageDoc[] {
   const changed = now && JSON.stringify(now) !== JSON.stringify(outlineFrom(pointsOf(was), was));
   const points = pointsOf(changed ? joinOutline(desk.project, { outline: now, was: outlineMarks(was) }) : outline);
   out.push({ ...(oldOutline ?? start("outline")), mode: "outline", points, home: { ...from, base: {}, outline } });
+
+  const oldBible = mine.find((doc): doc is BibleDoc => doc.mode === "bible");
+  out.push({ ...(oldBible ?? start("bible")), mode: "bible", bible: project.bible ?? emptyBible(), home: { ...from, base: only(...Object.keys(base).filter((id) => id === BIBLE || id.startsWith(`${BIBLE}:`))) } });
   return out;
 }

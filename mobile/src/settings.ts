@@ -2,6 +2,8 @@ import { useSyncExternalStore } from "react";
 import { ACCENT_PRESETS, DESK_THEMES, parseCustomDesk } from "../../src/model/deskThemes";
 import type { DeskLook } from "../../src/model/link";
 import { FONTS } from "./look";
+import type { Mode } from "./store";
+import { readHidden, readTabs } from "./tabs";
 
 /** Choices about the app itself, kept on this phone. */
 export type Settings = {
@@ -11,6 +13,11 @@ export type Settings = {
   enters: boolean;
   /** Dictated words show as they are said, not only at each pause. */
   liveWords: boolean;
+  /** Every mode, in the order its tab goes, and the ones that have none. */
+  tabs: Mode[];
+  hidden: Mode[];
+  /** Tabs as icons, with a name on the open one, or as names alone. */
+  tabStyle: "icons" | "text";
   /** "desk" follows the desktop. */
   theme: string;
   accent: string;
@@ -32,6 +39,9 @@ export function readSettings(found: Partial<Settings>): Settings {
     addRow: found.addRow === true,
     enters: found.enters !== false,
     liveWords: found.liveWords !== false,
+    tabs: readTabs(found.tabs),
+    hidden: readHidden(found.hidden),
+    tabStyle: found.tabStyle === "text" ? "text" : "icons",
     theme: isTheme(found.theme) ? found.theme : "desk",
     accent: isColor(found.accent) ? found.accent : "desk",
     page: found.page === "white" || found.page === "dark" ? found.page : "paper",

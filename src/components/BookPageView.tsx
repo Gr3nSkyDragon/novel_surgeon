@@ -56,7 +56,7 @@ function FrontSheet({ kind }: { kind: FrontPageKind }) {
           <PageText
             label="Copyright page text"
             value={copyrightText(project.title, copyright)}
-            placeholder={copyright.logo ? "Only the logo will be on this page." : "The copyright page is empty, so it will be left out of the book."}
+            placeholder={copyright.logo ? "Only the logo will be on this page." : "The copyright page is empty and will be left out."}
             onChange={(text) => update({ text }, "text")}
           />
         )}
@@ -178,7 +178,7 @@ function BackSheet({ kind }: { kind: BackPageKind }) {
               <input type="url" inputMode="url" value={url} placeholder="www.yourname.com" onChange={(event) => update({ url: event.target.value }, "url")} />
             </label>
           </div>
-          {url.trim() !== "" && !link && <p className="danger-text small">This does not look like a web address yet, so it will be left out of the book.</p>}
+          {url.trim() !== "" && !link && <p className="danger-text small">Not a web address yet. It will be left out.</p>}
         </section>
       )}
       <article className={`paper front-paper back ${kind}`}>
@@ -210,7 +210,7 @@ function GlossaryTerms() {
         </p>
       ))}
       <p className="glossary-terms-note muted small">
-        {terms.length ? `${terms.length} ${terms.length === 1 ? "entry" : "entries"} from the Story Bible. ` : "No entries are marked for print yet, so this page is left out of the book. "}
+        {terms.length ? `${terms.length} ${terms.length === 1 ? "entry" : "entries"} from the Story Bible. ` : "No entries are marked for print, so this page is left out. "}
         <button type="button" className="link-button" onClick={open}>
           Choose them in the Story Bible
         </button>
@@ -231,7 +231,7 @@ function CopyrightForm({ page, update }: { page: CopyrightPage; update: (patch: 
     <section className="front-form" aria-label="Copyright details">
       {custom ? (
         <div className="front-custom">
-          <span>You changed the wording on the page, so the stock text is off.</span>
+          <span>Off, because you changed the wording.</span>
           <button type="button" className="ghost small" onClick={() => update({ text: undefined }, "stock")}>
             Go back to the stock page
           </button>
@@ -267,7 +267,7 @@ function LogoOnPage({ logo, url }: { logo: PublisherLogo; url?: string }) {
   const { width, height } = logoInches(logo);
   // The sheet on screen is drawn a little larger than the printed page.
   const style = { width: `${width * 120}px`, height: `${height * 120}px` };
-  return url ? <img className="front-logo" src={url} alt={`${logo.name} logo`} style={style} /> : <p className="front-logo-missing muted small">The logo’s picture is missing from the book’s folder. Choose it again above.</p>;
+  return url ? <img className="front-logo" src={url} alt={`${logo.name} logo`} style={style} /> : <p className="front-logo-missing muted small">The logo’s file is missing. Choose it again above.</p>;
 }
 
 /** Choose, resize or take away the publisher's logo. */
@@ -282,7 +282,7 @@ function LogoPicker({ logo, update }: { logo?: PublisherLogo; update: (patch: Pa
     try {
       const read = await readLogo(file);
       const path = await actions.storeImage(read.bytes, "image/png");
-      if (!path) throw new Error("Open a book first, so the logo has somewhere to be kept.");
+      if (!path) throw new Error("Open a book first.");
       update({ logo: { file: path, w: read.w, h: read.h, size: logo?.size ?? "medium", name: read.name } }, "logo");
       if (read.warning) studio.notify(read.warning);
     } catch (reason) {
@@ -327,7 +327,7 @@ function LogoPicker({ logo, update }: { logo?: PublisherLogo; update: (patch: Pa
           <button type="button" className="ghost small" disabled={busy} onClick={() => input.current?.click()}>
             <ImageIcon size={14} /> {busy ? "Reading…" : "Add a logo"}
           </button>
-          <span className="muted small">Optional. Printed under the text; a white background is taken away.</span>
+          <span className="muted small">Optional. Printed under the text, without its white background.</span>
         </>
       )}
     </div>

@@ -46,7 +46,7 @@ export async function readMoods(): Promise<MoodLog | null> {
     set({ log, error: null });
     return log;
   } catch {
-    set({ error: "The mood log could not be read." });
+    set({ error: "Couldn't read the mood log." });
     return null;
   }
 }
@@ -91,7 +91,7 @@ export async function setMood(day: string, entry: MoodEntry | null): Promise<boo
     set({ log: next, error: null });
     return true;
   } catch {
-    set({ error: "The mood log could not be saved." });
+    set({ error: "Couldn't save the mood log." });
     return false;
   }
 }

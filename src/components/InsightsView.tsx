@@ -405,7 +405,7 @@ function UniqueWords({ stats }: { stats: BookStats }) {
   return (
     <Card
       title="Unique words"
-      subtitle={book ? "Words that show up exactly once in the whole book. Click one to find it." : "Words that show up exactly once in this chapter. Click one to find it."}
+      subtitle={book ? "Words used once in the book. Click one to find it." : "Words used once in this chapter. Click one to find it."}
       wide
     >
       {words.length === 0 ? (
@@ -523,7 +523,7 @@ function Filters({ stats, titles }: { stats: BookStats; titles: string[] }) {
     <>
       <Card
         title="What filter words are"
-        subtitle="Saw, heard, felt, and knew put the character between the reader and the scene."
+        subtitle="Saw, heard, felt, and knew can distance the reader."
         wide
         action={filters.count > 0 ? <ShowButton terms={filters.words.flatMap((row) => row.phrases)} label="filter words" /> : undefined}
       >
@@ -747,7 +747,7 @@ function Rhythm({ stats }: { stats: BookStats }) {
         <Tile label="Dialogue" value={`${fmt(stats.totals.dialoguePct, 0)}%`} note={`${stats.dialogue.tags.toLocaleString()} speech tags found`} />
       </div>
       <div className="grid-2">
-        <Card title="Sentence lengths" subtitle="How many sentences fall in each length band, in words.">
+        <Card title="Sentence lengths" subtitle="Sentences by length, in words.">
           <Columns
             caption="Sentences by length in words"
             items={rhythm.histogram.map((bucket) => ({
@@ -767,7 +767,7 @@ function Rhythm({ stats }: { stats: BookStats }) {
         </Card>
       </div>
       <div className="grid-2">
-        <Card title="Same opening, back to back" subtitle="Three or more sentences in a row that start with the same word.">
+        <Card title="Same opening, back to back" subtitle="Three or more in a row with the same first word.">
           {stats.starterRuns.length === 0 ? (
             <p className="muted">None found.</p>
           ) : (
@@ -793,7 +793,7 @@ function Rhythm({ stats }: { stats: BookStats }) {
         </Card>
       </div>
       {rhythm.flatRuns.length > 0 && (
-        <Card title="Flat stretches" subtitle="Four or more sentences in a row of nearly the same length." wide>
+        <Card title="Flat stretches" subtitle="Four or more in a row of nearly the same length." wide>
           <ExampleList examples={rhythm.flatRuns} />
         </Card>
       )}
@@ -1143,7 +1143,7 @@ function LineNotes({ scope }: { scope: string }) {
         {studio.analyzing && findings.length === 0 ? (
           <p className="muted">Reading the book…</p>
         ) : visible.length === 0 ? (
-          <p className="muted">{findings.length === 0 ? "No notes left." : "No notes for the kinds that are switched on."}</p>
+          <p className="muted">{findings.length === 0 ? "No notes left." : "No notes of the kinds shown."}</p>
         ) : (
           <ul className="finding-list">
             {visible.slice(0, 400).map((finding) => (

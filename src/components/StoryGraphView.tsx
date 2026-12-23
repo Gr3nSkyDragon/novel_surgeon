@@ -38,7 +38,7 @@ export function StoryGraphView() {
       <header className="garden-head">
         <h2>Story Graph</h2>
         <p className="muted">
-          Rate how each chapter leaves things, from Terrible (−2) to Amazing (+2), and whether they are heading up or down at its end. The line adds them up: the rise and fall of the whole novel.
+          Rate how each chapter ends, from Terrible (−2) to Amazing (+2), and whether things are looking up or down. The line adds them up.
         </p>
       </header>
 

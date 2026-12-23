@@ -52,7 +52,7 @@ function MergeDialog({ id }: { id: string }) {
   return (
     <Dialog title="Merge chapters" className="stack-dialog" onClose={close}>
       {order.length < 2 ? (
-        <p className="muted">There is only one chapter in the manuscript.</p>
+        <p className="muted">There is only one chapter.</p>
       ) : (
         <>
           {pick("From", first, order.slice(0, -1), (value) => {
@@ -116,10 +116,10 @@ function SplitDialog({ id }: { id: string }) {
   return (
     <Dialog title={`Split “${studio.project!.chapters.find((chapter) => chapter.id === id)?.title ?? ""}”`} className="stack-dialog split-dialog" onClose={close}>
       {places.length === 0 ? (
-        <p className="muted">This chapter needs at least two paragraphs before it can be split.</p>
+        <p className="muted">A chapter needs two paragraphs to split.</p>
       ) : (
         <>
-          <p className="muted">Click between paragraphs to start a new chapter there.</p>
+          <p className="muted">Click between paragraphs to split there.</p>
           <div className="row">
             {scenes.length > 0 && (
               <button type="button" className="small" onClick={() => setCuts(new Set([...chosen, ...scenes]))}>
@@ -222,7 +222,7 @@ function PassageDialog({ passage }: { passage: Passage }) {
         <button
           type="button"
           disabled={!active}
-          title={active ? `Into “${active.title}”. It stays in Cut Content too.` : undefined}
+          title={active ? `Into “${active.title}”. Cut Content keeps a copy.` : undefined}
           onClick={() => {
             close();
             studio.setView("manuscript");

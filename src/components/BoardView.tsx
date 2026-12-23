@@ -616,11 +616,11 @@ function BoardCanvas({ board, assetUrls }: { board: Board; assetUrls: Record<str
 
   const empty = board.nodes.length === 0;
   const hint = editingId
-    ? "Enter to finish · Shift+Enter for a new line · Esc to stop editing"
+    ? "Enter to finish · Shift+Enter for a new line"
     : placingLine
       ? "Click another bubble to connect it · Esc to cancel"
       : selectedIds.length === 1
-        ? "Tab adds a connected bubble · Enter edits · Alt+drag moves it alone · Ctrl+click selects more"
+        ? "Tab adds · Enter edits · Alt+drag moves it alone · Ctrl+click selects more"
         : lineId
           ? "Drag the line to bend it · Delete removes it"
           : "";
@@ -786,7 +786,7 @@ function BoardCanvas({ board, assetUrls }: { board: Board; assetUrls: Record<str
           <Controls showInteractive={false} position="bottom-left" />
           {board.nodes.length > 8 && <MiniMap pannable zoomable position="bottom-right" nodeStrokeWidth={2} ariaLabel="Board overview" />}
           <Panel position="top-left" className="board-toolbar">
-            <button type="button" onClick={() => addAt("major", viewportCenter())} title="A big bubble for a character, plot or theme">
+            <button type="button" onClick={() => addAt("major", viewportCenter())} title="A big bubble for a character, plot, or theme">
               <TopicIcon size={16} /> Topic
             </button>
             <button type="button" onClick={() => addAt("sub", viewportCenter())} title="A card with a title and a note">
@@ -811,7 +811,7 @@ function BoardCanvas({ board, assetUrls }: { board: Board; assetUrls: Record<str
             <div className="board-empty-card">
               <BulbIcon size={32} />
               <h3>Add an idea</h3>
-              <p className="muted small">Double-click anywhere for a note, or start with one of these.</p>
+              <p className="muted small">Double-click anywhere, or start with one of these.</p>
               <div className="row">
                 <button type="button" className="primary" onClick={() => addAt("major", viewportCenter())}>
                   Add a topic
@@ -1009,7 +1009,7 @@ function SeveralTools({ board, ids, onColor, onLine, onGroup, onTidy }: { board:
           <LinkIcon size={15} /> {linesBetween(board, ids[0], ids[1]).length ? "Disconnect" : "Connect"}
         </button>
       )}
-      <button type="button" onClick={group ? () => ungroup(group.id) : onGroup} title={group ? "The bubbles stay" : "Draw an outline around these, with a name"}>
+      <button type="button" onClick={group ? () => ungroup(group.id) : onGroup} title={group ? "The bubbles stay" : "Group these under a name"}>
         {group ? "Ungroup" : "Group"}
       </button>
       <button type="button" onClick={onTidy} title="Move these apart until none overlap">
@@ -1249,7 +1249,7 @@ function GroupOutline({ data }: NodeProps<Node<{ group: BoardGroup }>>) {
             if (event.key === "Enter" || event.key === "Escape") event.currentTarget.blur();
           }}
         />
-        <button type="button" className="group-select" title="Select everything in this group, to move it together" onClick={() => board.selectGroup(group.id)}>
+        <button type="button" className="group-select" title="Select the whole group" onClick={() => board.selectGroup(group.id)}>
           Select
         </button>
         <button type="button" className="icon-button" aria-label={`Ungroup ${group.name || "these"}`} title="Ungroup. The bubbles stay." onClick={() => board.ungroup(group.id)}>

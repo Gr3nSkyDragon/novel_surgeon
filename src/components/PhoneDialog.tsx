@@ -64,7 +64,7 @@ function Waiting({ onClose }: { onClose: () => void }) {
         tell(`Sent “${book.name}” to the phone.`);
         return { reply: { type: "book", name: book.name }, file: book.bytes };
       }
-      if (message.type !== "send") return { reply: { type: "done", ok: false, said: "The desktop didn't understand that. Update both apps." } };
+      if (message.type !== "send") return { reply: { type: "done", ok: false, said: "Update both apps, then try again." } };
       const came = new File([file], message.name);
       if (!/\.novelsurgeon$/i.test(message.name)) {
         await latest.current.importFiles([came]);
@@ -81,10 +81,10 @@ function Waiting({ onClose }: { onClose: () => void }) {
         came = await unseal(key, "phone", mine, sealed);
       } catch {
         // Not from a phone that has this code: it gets nothing back.
-        tell("Something tried to connect without this code. If it was your phone, scan the code again.");
+        tell("Something tried to connect without this code. If it was your phone, scan again.");
         return new Uint8Array();
       }
-      const { reply, file } = await act(came.message, came.file).catch(() => ({ reply: { type: "done", ok: false, said: "The desktop could not take that in." } as Message, file: undefined }));
+      const { reply, file } = await act(came.message, came.file).catch(() => ({ reply: { type: "done", ok: false, said: "Couldn't import that." } as Message, file: undefined }));
       const { desk: chosen, customDesk, accent } = currentAppearance();
       const custom = chosen === CUSTOM_DESK ? customDesk : undefined;
       const theme = custom ? (customTheme(custom).mode === "light" ? "daylight" : "ember") : chosen;
@@ -110,18 +110,18 @@ function Waiting({ onClose }: { onClose: () => void }) {
   return (
     <Dialog title="Novel Surgeon Apprentice" className="phone-dialog" onClose={onClose}>
       {!link ? (
-        <p>Pairing with the Apprentice phone app works in the installed Novel Surgeon. Here, share files from the phone and choose Import Files.</p>
+        <p>Pairing needs the installed app. Here, share files from the phone and choose Import Files.</p>
       ) : problem ? (
         <p className="danger-text">{problem}</p>
       ) : (
         <>
-          <p>In Apprentice on your phone, tap the desktop button at the top, choose to send or import over Wi-Fi, and scan this code. You only need to scan it once. After that, just open this window first.</p>
+          <p>In Apprentice, tap the desktop button, choose to send or receive over Wi-Fi, and scan this code.</p>
           {code && <div className="phone-code" role="img" aria-label="Pairing code for Apprentice" data-code={code} dangerouslySetInnerHTML={{ __html: renderSVG(code, { border: 2 }) }} />}
-          <p className="muted small">Keep this window open while you send or import. Both need the same Wi-Fi. If your computer asks whether to allow Novel Surgeon on private networks, say yes.</p>
+          <p className="muted small">Keep this window open, with both on the same Wi-Fi. If asked, allow Novel Surgeon on private networks.</p>
           <ul className="phone-news" aria-live="polite">
             {news.length ? news.map((item, index) => <li key={news.length - index}>{item}</li>) : <li className="muted">Waiting for the phone…</li>}
           </ul>
-          <button type="button" className="ghost" onClick={() => (setCode(""), setKey(savedKey(true)))} title="Phones that scanned the old code will have to scan this one">
+          <button type="button" className="ghost" onClick={() => (setCode(""), setKey(savedKey(true)))} title="Paired phones must scan again">
             Make a new code
           </button>
         </>

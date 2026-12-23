@@ -1,0 +1,161 @@
+name: Apprentice
+
+# Builds the phone app for Android and iPhone, attached to the run. It is apart
+# from Build, so trouble here never holds up a desktop release. A version tag
+# also puts the Android app on the release that Build makes. A branch named
+# apprentice/anything tries the builds out.
+# mobile/README.md says how each file is installed.
+on:
+  push:
+    branches: [main, "apprentice/**"]
+    tags: ["v*"]
+    paths: ["mobile/**", "src/**", ".github/workflows/apprentice.yml"]
+  pull_request:
+    paths: ["mobile/**", "src/**", ".github/workflows/apprentice.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: apprentice-${{ github.ref }}
+  cancel-in-progress: true
+
+defaults:
+  run:
+    working-directory: mobile
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: "**/package-lock.json"
+      # The code shared with the desktop finds its types in the main folder.
+      - run: npm ci --ignore-scripts
+        working-directory: .
+      - run: npm ci
+      - run: npm test
+      - run: npm run build
+      - uses: actions/upload-artifact@v7
+        with:
+          name: pages
+          path: mobile/dist
+          retention-days: 1
+
+  android:
+    needs: check
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: mobile/package-lock.json
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: 21
+          cache: gradle
+      - run: npm ci
+      - uses: actions/download-artifact@v8
+        with:
+          name: pages
+          path: mobile/dist
+      - run: npx cap sync android
+      - uses: actions/cache@v5
+        with:
+          path: mobile/node_modules/.cache/speech
+          key: speech-${{ hashFiles('mobile/scripts/fetch-speech.sh') }}
+      - run: npm run speech
+      # An app only updates one signed with the same key, so a release has to have it.
+      - name: Take out the key
+        env:
+          KEYSTORE: ${{ secrets.ANDROID_KEYSTORE }}
+        run: |
+          if [ -n "$KEYSTORE" ]; then
+            printf %s "$KEYSTORE" | base64 --decode > "$RUNNER_TEMP/apprentice.p12"
+            echo "APPRENTICE_KEY=$RUNNER_TEMP/apprentice.p12" >> "$GITHUB_ENV"
+          elif [ "$GITHUB_REF_TYPE" = tag ]; then
+            echo "::error::Save the ANDROID_KEYSTORE and ANDROID_KEYSTORE_PASSWORD secrets, then run this again."
+            exit 1
+          else
+            echo "::notice::No ANDROID_KEYSTORE secret, so this is only a test copy."
+          fi
+      - run: ./gradlew assembleRelease --console=plain
+        working-directory: mobile/android
+        env:
+          APPRENTICE_KEY_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+      - run: cp android/app/build/outputs/apk/release/app-release.apk "Novel.Surgeon.Apprentice-$(node -p "require('./package.json').version").apk"
+      - uses: actions/upload-artifact@v7
+        with:
+          name: Apprentice-Android
+          path: mobile/*.apk
+          if-no-files-found: error
+
+  # Build makes the release, in about ten minutes, so this waits for it.
+  publish:
+    needs: android
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    defaults:
+      run:
+        working-directory: .
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: Apprentice-Android
+          path: app
+      - run: |
+          for _ in $(seq 60); do
+            if gh release view "$GITHUB_REF_NAME" > /dev/null 2>&1; then
+              gh release upload "$GITHUB_REF_NAME" app/*.apk --clobber
+              exit 0
+            fi
+            sleep 60
+          done
+          echo "::error::There is no $GITHUB_REF_NAME release yet. Run this job again once there is."
+          exit 1
+
+  ios:
+    needs: check
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: mobile/package-lock.json
+      - run: npm ci
+      - uses: actions/download-artifact@v8
+        with:
+          name: pages
+          path: mobile/dist
+      - run: npx cap sync ios
+      - name: Build without signing
+        working-directory: mobile/ios/App
+        run: |
+          xcodebuild -project App.xcodeproj -scheme App -configuration Release \
+            -destination "generic/platform=iOS" -derivedDataPath ../build \
+            CODE_SIGNING_ALLOWED=NO build
+      - name: Pack it as an .ipa
+        run: |
+          mkdir -p Payload
+          cp -R ios/build/Build/Products/Release-iphoneos/App.app Payload/
+          zip -qry "Apprentice-$(node -p "require('./package.json').version")-unsigned.ipa" Payload
+      - uses: actions/upload-artifact@v7
+        with:
+          name: Apprentice-iPhone-unsigned
+          path: mobile/Apprentice-*.ipa
+          if-no-files-found: error

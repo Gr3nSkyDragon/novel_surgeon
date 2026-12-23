@@ -26,7 +26,7 @@ export function OmnibusDialog({
   };
   return (
     <Dialog title="Make an omnibus" className="omnibus-dialog" onClose={onClose}>
-      <p className="muted small">Each book becomes a part of the new volume, in this order. The books on the shelf stay as they are.</p>
+      <p className="muted small">Each book becomes a part, in this order. The originals stay as they are.</p>
       <label className="front-field">
         <span>Title</span>
         <input value={title} onChange={(event) => setTitle(event.target.value)} />

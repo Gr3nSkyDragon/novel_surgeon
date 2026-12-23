@@ -75,7 +75,7 @@ export function OutlineDialog({ from, onClose }: { from?: Outline; onClose: () =
         onChange={(event) => setSource(event.target.value)}
       />
       {problem && <p className="danger-text small">{problem}</p>}
-      {source.trim() && !plan && <p className="muted small">No chapters found yet. Give each chapter its own heading, list item or line.</p>}
+      {source.trim() && !plan && <p className="muted small">No chapters found. Give each its own heading, list item, or line.</p>}
       {plan && (
         <div className="outline-preview" aria-live="polite">
           <p className="small">
@@ -128,7 +128,7 @@ export function OutlineDialog({ from, onClose }: { from?: Outline; onClose: () =
               {plan.dropped.map((item) => `“${item.title}”`).join(", ")}.
             </p>
           )}
-          {plan.hasWriting && <p className="muted small">Your writing is not changed: chapters the outline still names keep their words wherever they move. You can undo this.</p>}
+          {plan.hasWriting && <p className="muted small">Your writing isn’t changed, and you can undo this.</p>}
         </div>
       )}
       <div className="row">

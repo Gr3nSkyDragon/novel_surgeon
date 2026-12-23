@@ -22,6 +22,11 @@ const PATHS = {
   spread: "M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h6v6h-6z",
   fit: "M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5",
   book: "M12 7c-2-1.7-5-2-8-2v13c3 0 6 .3 8 2 2-1.7 5-2 8-2V5c-3 0-6 .3-8 2zM12 7v13",
+  note: "M5 5h14v9l-5 5H5zM19 14h-5v5",
+  chapter: "M6 3.500h12v17H6zM9 8h6M9 12h6M9 16h3",
+  outline: "M4 6h.01M8 6h12M8 12h.01M12 12h8M8 18h.01M12 18h8",
+  ideas: "M4 4h7v6H4zM13 14h7v6h-7zM7.500 10v7H13",
+  bible: "M6 20.500V5a2 2 0 0 1 2-2h10v14H8a1.800 1.800 0 0 0 0 3.500h10V17M11 3v7l2-1.500 2 1.500V3",
   gear: "M4 7h9M17 7h3M4 17h3M11 17h9M15 4.8a2.2 2.2 0 1 0 0 4.4 2.2 2.2 0 0 0 0-4.4zM9 14.8a2.2 2.2 0 1 0 0 4.4 2.2 2.2 0 0 0 0-4.4z",
   mic: "M12 15a3.5 3.5 0 0 0 3.5-3.5v-5a3.5 3.5 0 0 0-7 0v5A3.5 3.5 0 0 0 12 15zM5.5 11.5a6.5 6.5 0 0 0 13 0M12 18v3",
   stop: "M7 7h10v10H7z",
@@ -29,7 +34,9 @@ const PATHS = {
   pause: "M8 5v14M16 5v14",
 } as const;
 
-export function Icon({ name }: { name: keyof typeof PATHS }) {
+export type IconName = keyof typeof PATHS;
+
+export function Icon({ name }: { name: IconName }) {
   return (
     <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
       <path d={PATHS[name]} />

@@ -80,7 +80,7 @@ export type Theme = {
 export const OVERVIEW_FIELDS = [
   { key: "logline", label: "Logline", placeholder: "The book in one sentence." },
   { key: "premise", label: "Premise", placeholder: "What if… and what it sets in motion." },
-  { key: "pitch", label: "Elevator Pitch", placeholder: "The book as you would tell it to an agent or a friend in thirty seconds: who, what they want, what stands in the way, and why it matters." },
+  { key: "pitch", label: "Elevator Pitch", placeholder: "The book in thirty seconds: who, what they want, what stands in the way, and why it matters." },
   { key: "conflict", label: "Main plot", placeholder: "The central conflict: who wants what, and what stands in the way." },
   { key: "stakes", label: "Stakes", placeholder: "What is lost if they fail." },
   { key: "ending", label: "Ending", placeholder: "How it ends, and what has changed." },
@@ -172,13 +172,13 @@ export const FULL_SHEET: FieldSection[] = [
 export const KIND_FIELDS: Record<Exclude<EntryKind, "character">, FieldDef[]> = {
   place: [
     { key: "region", label: "Where it is", placeholder: "Region, city, what is near it." },
-    { key: "feel", label: "What it's like", placeholder: "Sights, sounds, smells; the weather; who is there." },
+    { key: "feel", label: "What it's like", placeholder: "Sights, sounds, smells, weather, and who is there." },
     { key: "history", label: "History", placeholder: "What happened here." },
   ],
   race: [
     { key: "looks", label: "What they look like", placeholder: "Height, build, skin, eyes; how to tell one at a glance." },
     { key: "homeland", label: "Where they live", placeholder: "Their lands, and where else they are found." },
-    { key: "culture", label: "Ways and beliefs", placeholder: "Customs, faith, language, what they prize and what they fear." },
+    { key: "culture", label: "Ways and beliefs", placeholder: "Customs, faith, language, and what they prize or fear." },
     { key: "gifts", label: "Gifts and limits", placeholder: "What they can do that others can't, and what they can't." },
     { key: "lifespan", label: "Life and lifespan", placeholder: "How long they live, how they grow up, how they die." },
     { key: "others", label: "With other peoples", placeholder: "Allies, old enemies, what others think of them." },

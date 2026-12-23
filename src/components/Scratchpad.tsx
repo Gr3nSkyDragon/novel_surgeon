@@ -86,7 +86,7 @@ export function ScratchpadPage() {
         <header className="scratchpad-page-head">
           <div>
             <h2>Scratchpad</h2>
-            <p className="muted small">Kept with the book, and never part of it until you put it there.</p>
+            <p className="muted small">Saved with the book, but not part of it.</p>
           </div>
           <DictateButton onToggle={pad.toggle} what="to the scratchpad" />
         </header>
@@ -125,7 +125,7 @@ export function Scratchpad() {
         ref={field}
         className="scratchpad"
         aria-label="Scratchpad"
-        placeholder="Anything you like. None of it goes in the book until you put it there."
+        placeholder="Anything you like. It stays out of the book."
         value={pad.live.value}
         onChange={(event) => pad.live.onChange(event.target.value)}
       />
@@ -226,7 +226,7 @@ function PadFoot({ pad, field }: { pad: Pad; field: RefObject<HTMLTextAreaElemen
         type="button"
         className="small"
         disabled={!text.trim()}
-        title="Copy the selected words, or all of it"
+        title="Copy the selection, or all of it"
         onMouseDown={(event) => event.preventDefault()}
         onClick={() => void navigator.clipboard.writeText(chosen()).then(() => studio.notify("Copied"))}
       >
@@ -236,7 +236,7 @@ function PadFoot({ pad, field }: { pad: Pad; field: RefObject<HTMLTextAreaElemen
         type="button"
         className="small"
         disabled={!text.trim()}
-        title="Make a chapter from the selected words, or all of it"
+        title="Make a chapter from the selection, or all of it"
         onMouseDown={(event) => event.preventDefault()}
         onClick={() => {
           const box = field.current;

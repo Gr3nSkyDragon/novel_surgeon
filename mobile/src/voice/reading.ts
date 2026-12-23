@@ -76,7 +76,7 @@ async function speak(line: Line, signal: AbortSignal): Promise<void> {
     const usual = usable.find(({ lang }) => lang === navigator.language) ?? usable.find(({ lang }) => spoken(lang) === spoken(navigator.language));
     const wanted = usable.find(({ id }) => id === taste.voice) ?? usual;
     const voice = localVoices().find((item) => item.voiceURI === wanted?.id);
-    if (!voice) throw new Error("This browser has no voice of its own. Try the Android app.");
+    if (!voice) throw new Error("This browser has no voice. Try the phone app.");
     await new Promise<void>((done, fail) => {
       const words = new SpeechSynthesisUtterance(line.text);
       words.voice = voice;

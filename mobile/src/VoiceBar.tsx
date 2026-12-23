@@ -11,13 +11,6 @@ import { startDictation, stopDictation, useDictation } from "./voice/dictation";
 export type Voice = RefObject<{ hear: (text: string) => void; start?: () => void; keep?: (recording: Recording) => void; end?: () => void } | null>;
 
 const KEEP = "novel-surgeon-mobile.keepRecordings";
-const HINTS: Record<Mode, string> = {
-  scratch: "Goes in at the cursor",
-  notes: "",
-  write: "Goes in at the cursor",
-  outline: "Say “next point”, “go deeper” or “go back up”",
-  board: "Each pause starts a new idea",
-};
 
 export function VoiceBar({ mode, voice }: { mode: Mode; voice: Voice }) {
   const { source, phase, level, seconds, error } = useDictation();
@@ -53,7 +46,7 @@ export function VoiceBar({ mode, voice }: { mode: Mode; voice: Voice }) {
         const recording = { id: createId("recording"), seconds: sound.seconds, createdAt: Date.now() };
         flushSync(() => current.keep!(recording));
         voice.current?.end?.();
-        saveAudio(recording.id, sound.audio).catch(() => setProblem("The words are saved, but the recording could not be."));
+        saveAudio(recording.id, sound.audio).catch(() => setProblem("Words saved. The recording wasn't."));
       },
     });
   };
@@ -75,11 +68,11 @@ export function VoiceBar({ mode, voice }: { mode: Mode; voice: Voice }) {
             Keep recording
           </label>
         ) : (
-          source !== "none" && <span className="hint">{HINTS[mode]}</span>
+          mode === "board" && source !== "none" && <span className="hint">Pause for a new idea</span>
         )}
       </div>
       {source === "none" ? (
-        <p className="hint">This browser can't dictate. Use the Android app, or your keyboard's microphone.</p>
+        <p className="hint">No dictation here. Use the phone app or your keyboard's microphone.</p>
       ) : (
         <button type="button" className="mic" aria-label={busy ? "Stop dictating" : "Dictate"} aria-pressed={busy} disabled={source === null || phase === "finishing"} style={{ "--level": level } as React.CSSProperties} onClick={busy ? () => void stopDictation() : start}>
           <Icon name={busy ? "stop" : "mic"} />

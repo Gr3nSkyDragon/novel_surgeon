@@ -94,7 +94,7 @@ export function BibleEntries({ group, initial }: { group: Group; initial?: strin
         {group === "characters" && <BookSheet project={project} onChange={(sheet) => change((draft) => setBookSheet(draft, sheet), "the book's character sheet")} />}
         {!all.length && (
           <p className="muted bible-hint bible-list-empty">
-            {group === "characters" ? "Everyone in the story, from the hero to the ferryman: who they are, what they want, and how they change." : "The places, races, things, groups and words of the story’s world."}
+            {group === "characters" ? "Everyone in the story: who they are, what they want, and how they change." : "The story’s places, races, things, groups, and terms."}
           </p>
         )}
         {lists.map(({ kind, entries }) => {
@@ -132,7 +132,7 @@ export function BibleEntries({ group, initial }: { group: Group; initial?: strin
         ) : movedAway ? (
           <p className="muted bible-hint bible-entry-empty">{movedAway.name.trim() || "It"} is now in {movedAway.kind === "character" ? "Characters" : "World"}.</p>
         ) : (
-          <p className="muted bible-hint bible-entry-empty">{all.length ? "Choose one on the left." : group === "characters" ? "Add a character to start." : "Add a place, race, thing, group or term to start."}</p>
+          <p className="muted bible-hint bible-entry-empty">{all.length ? "Choose one on the left." : group === "characters" ? "Add a character to start." : "Add a place, race, thing, group, or term."}</p>
         )}
       </div>
     </div>
@@ -170,7 +170,7 @@ function AddWorldMenu({ onAdd }: { onAdd: (kind: EntryKind) => void }) {
 function BookSheet({ project, onChange }: { project: Project; onChange: (sheet: Sheet) => void }) {
   const sheet = bible(project).sheet ?? "short";
   return (
-    <div className="bible-book-sheet" title="The sheet characters use unless one is set to its own">
+    <div className="bible-book-sheet" title="The default character sheet">
       <span className="muted small">Sheet</span>
       <div className="segmented" role="group" aria-label="The book's character sheet">
         <button type="button" className={sheet === "short" ? "on" : ""} aria-pressed={sheet === "short"} onClick={() => onChange("short")}>
@@ -251,7 +251,7 @@ function EntryPage({ entry, project, book, change, onRemoved }: { entry: Entry; 
               </button>
             ))}
           </div>
-          <div className="segmented" role="group" aria-label="Sheet" title={entry.sheet ? "This character's own sheet" : "The book's sheet; choose one to give this character its own"}>
+          <div className="segmented" role="group" aria-label="Sheet" title={entry.sheet ? "This character's own sheet" : "The book's sheet. Choose another for this character"}>
             {(["short", "full"] as const).map((item) => (
               <button key={item} type="button" className={sheet === item ? "on" : ""} aria-pressed={sheet === item} onClick={() => set({ sheet: item }, "the sheet")}>
                 {item === "short" ? "Short" : "Comprehensive"}
@@ -268,7 +268,7 @@ function EntryPage({ entry, project, book, change, onRemoved }: { entry: Entry; 
 
       <label className="bible-field">
         <span>In one line</span>
-        <input data-entry-summary={entry.id} value={entry.summary} placeholder={isCharacter ? "Who they are, in a line." : "What it is, in a line. This is its glossary definition."} onChange={(event) => set({ summary: event.target.value }, "the one line", "summary")} />
+        <input data-entry-summary={entry.id} value={entry.summary} placeholder={isCharacter ? "Who they are, in a line." : "What it is, in a line. Used in the glossary."} onChange={(event) => set({ summary: event.target.value }, "the one line", "summary")} />
       </label>
       <div className="bible-entry-row">
         <label className="bible-inline grow">
@@ -276,7 +276,7 @@ function EntryPage({ entry, project, book, change, onRemoved }: { entry: Entry; 
           <input
             key={entry.aliases.join("|")}
             defaultValue={entry.aliases.join(", ")}
-            placeholder="Nicknames, titles, other spellings, separated by commas"
+            placeholder="Nicknames, titles, and spellings, separated by commas"
             onBlur={(event) =>
               set(
                 {
@@ -290,7 +290,7 @@ function EntryPage({ entry, project, book, change, onRemoved }: { entry: Entry; 
             }
           />
         </label>
-        <label className="toggle-line small-toggle" title="Put its one line in the glossary printed at the back of the book">
+        <label className="toggle-line small-toggle" title="Print it in the book's glossary">
           <input type="checkbox" checked={!!entry.inGlossary} onChange={(event) => set({ inGlossary: event.target.checked || undefined }, "the printed glossary")} />
           <span className="switch" aria-hidden="true" />
           <span>In the printed glossary</span>
@@ -358,7 +358,7 @@ function EntryPage({ entry, project, book, change, onRemoved }: { entry: Entry; 
 
       <section className="bible-entry-section">
         <h3>Page</h3>
-        <textarea className="bible-entry-page" rows={6} value={entry.page} placeholder="Everything else: history, notes, scraps of dialogue, what you might use later." onChange={(event) => set({ page: event.target.value }, "the page", "page")} />
+        <textarea className="bible-entry-page" rows={6} value={entry.page} placeholder="Anything else: history, notes, scraps of dialogue." onChange={(event) => set({ page: event.target.value }, "the page", "page")} />
       </section>
 
       <EntryMentions entry={entry} project={project} book={book} change={change} />

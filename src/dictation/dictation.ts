@@ -115,7 +115,7 @@ function loadModel(): Promise<void> {
         stopped(
           dictationReady()
             ? `The speech model could not start (${reply.message}).`
-            : "The speech model could not be downloaded. Check your internet connection and try again.",
+            : "Couldn't download the speech model. Check your internet connection.",
         );
       } else {
         const wanted = asked.get(reply.id);
@@ -170,7 +170,7 @@ export async function startDictation(onText: (text: string) => void, target: Dic
           set({ waiting });
           if (state.phase === "finishing" && waiting === 0) end(state.error);
         },
-        failed: () => session?.phrases === phrases && set({ error: "Some words could not be written down." }),
+        failed: () => session?.phrases === phrases && set({ error: "Some words were missed." }),
       },
       currentAppearance().liveWords,
     );
@@ -217,9 +217,9 @@ async function openMicrophone(): Promise<MediaStream> {
     return await navigator.mediaDevices.getUserMedia({ audio: { channelCount: 1, echoCancellation: true, noiseSuppression: true, autoGainControl: true } });
   } catch (reason) {
     const name = reason instanceof DOMException ? reason.name : "";
-    if (name === "NotFoundError") throw new Error("No microphone was found. Plug one in and try again.");
-    if (name === "NotAllowedError") throw new Error("Novel Surgeon is not allowed to use the microphone. Allow it in your system's privacy settings and try again.");
-    throw new Error("The microphone could not be opened. Another app may be using it.");
+    if (name === "NotFoundError") throw new Error("No microphone found.");
+    if (name === "NotAllowedError") throw new Error("Allow the microphone for Novel Surgeon in your system's privacy settings.");
+    throw new Error("Couldn't open the microphone. Another app may be using it.");
   }
 }
 

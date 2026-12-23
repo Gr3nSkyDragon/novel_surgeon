@@ -21,7 +21,7 @@ const LONGEST = 1600;
 /** Takes a photo or picture in, no larger than a board needs. `tall` is its height for a width of 1. */
 export async function keepPicture(file: Blob): Promise<{ picture: string; tall: number }> {
   const found = await createImageBitmap(file).catch(() => {
-    throw new Error("That picture could not be read. Try another one.");
+    throw new Error("Couldn't read that picture. Try another.");
   });
   const shrink = Math.min(1, LONGEST / Math.max(found.width, found.height));
   const canvas = document.createElement("canvas");
@@ -34,11 +34,11 @@ export async function keepPicture(file: Blob): Promise<{ picture: string; tall: 
   pen.drawImage(found, 0, 0, canvas.width, canvas.height);
   found.close();
   const small = await new Promise<Blob | null>((done) => canvas.toBlob(done, "image/jpeg", 0.85));
-  if (!small) throw new Error("That picture could not be read. Try another one.");
+  if (!small) throw new Error("Couldn't read that picture. Try another.");
   const picture = `assets/${await hashBytes(new Uint8Array(await small.arrayBuffer()))}.jpg`;
   await navigator.storage?.persist?.().catch(() => false);
   await run("readwrite", (store) => store.put(small, picture)).catch(() => {
-    throw new Error("There isn't room on this phone for that picture.");
+    throw new Error("Not enough room on this phone for that picture.");
   });
   return { picture, tall: Math.round((canvas.height / canvas.width) * 1000) / 1000 };
 }

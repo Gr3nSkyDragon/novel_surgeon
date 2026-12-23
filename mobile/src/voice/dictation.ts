@@ -10,7 +10,7 @@ import { mendParagraphs } from "./mend";
 import { toBase64, toPcm, toWav } from "./wav";
 
 /**
- * Speech to text. In the Android app the speech model runs on the phone and
+ * Speech to text. In the phone app the speech model runs on the phone and
  * nothing leaves it. The browser preview has no model, so it borrows the
  * preview page's own dictation where there is one.
  */
@@ -117,7 +117,7 @@ export async function startDictation(options: { onText: (text: string) => void; 
         mine.waiting = count;
         if (count === 0 && state.phase === "finishing") finish(mine);
       },
-      failed: () => set({ error: "Some words could not be written down." }),
+      failed: () => set({ error: "Some words were missed." }),
     },
     currentSettings().liveWords,
     mendParagraphs,
@@ -144,12 +144,12 @@ export async function startDictation(options: { onText: (text: string) => void; 
       await open();
       if (session === mine) set({ phase: "listening" });
       await Speech.prepare().catch(() => {
-        throw new Error("The speech model could not start.");
+        throw new Error("Dictation couldn't start.");
       });
     } else {
       // Asked for first, straight from the tap, as the page requires.
       const started = page!.start();
-      if (options.sound) open().catch(() => ((mine.sound = null), set({ error: "This preview can't record sound here, so only the words are kept." })));
+      if (options.sound) open().catch(() => ((mine.sound = null), set({ error: "Can't record sound here. Only the words are kept." })));
       await started;
       if (session === mine) set({ phase: "listening" });
     }

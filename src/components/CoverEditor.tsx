@@ -31,14 +31,14 @@ async function renderCover(picture: Picture, crop: CoverCrop): Promise<Uint8Arra
   canvas.width = KINDLE.width;
   canvas.height = KINDLE.height;
   const context = canvas.getContext("2d");
-  if (!context) throw new Error("This computer could not draw the cover.");
+  if (!context) throw new Error("Couldn’t draw the cover.");
   context.imageSmoothingQuality = "high";
   context.fillStyle = "#ffffff";
   context.fillRect(0, 0, canvas.width, canvas.height);
   const rect = cropRect(picture.width, picture.height, crop);
   context.drawImage(image, rect.x, rect.y, rect.w, rect.h, 0, 0, canvas.width, canvas.height);
   const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, "image/jpeg", 0.9));
-  if (!blob) throw new Error("This computer could not save the cover.");
+  if (!blob) throw new Error("Couldn’t save the cover.");
   return new Uint8Array(await blob.arrayBuffer());
 }
 

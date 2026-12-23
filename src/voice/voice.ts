@@ -73,7 +73,7 @@ export function loadVoice(): Promise<void> {
       rest(new Error(message));
       reject(new Error(message));
     };
-    created.addEventListener("error", () => failed("The voice stopped unexpectedly. Please try again."));
+    created.addEventListener("error", () => failed("The voice stopped. Try again."));
     created.addEventListener("message", ({ data: reply }: MessageEvent<VoiceReply>) => {
       if (reply.type === "progress") set({ download: reply.done });
       else if (reply.type === "ready") {
@@ -85,7 +85,7 @@ export function loadVoice(): Promise<void> {
         set({ phase: "ready", download: null, engine: reply.engine });
         resolve();
       } else if (reply.type === "failed") {
-        failed(known ? `The voice could not start (${reply.message}).` : `The voice could not be downloaded. Check your internet connection and try again; it carries on where it stopped. (${reply.message})`);
+        failed(known ? `The voice could not start (${reply.message}).` : `Couldn't download the voice. Check your internet connection and try again. (${reply.message})`);
       } else if (reply.type !== "unsure") {
         const job = sent.get(reply.id);
         sent.delete(reply.id);

@@ -108,7 +108,7 @@ export function AudiobookDialog({ onClose }: { onClose: () => void }) {
                   : `${Math.floor(job.done * 100)}% · ${job.chapter}${job.left === null ? "" : ` · about ${duration(job.left)} to go`}`}
             </p>
             <p className="muted small">
-              You can keep writing. Leave the app open. Finished chapters are kept.
+              Keep writing, but leave the app open. Finished chapters are kept.
             </p>
             <div className="row">
               <button type="button" className="ghost" onClick={stopAudiobook}>
@@ -181,7 +181,7 @@ export function AudiobookDialog({ onClose }: { onClose: () => void }) {
                   <button type="button" className={split === "chapters" ? "on" : ""} aria-pressed={split === "chapters"} title="In one zip file, numbered in order" onClick={() => setSplit("chapters")}>
                     One for each chapter
                   </button>
-                  <button type="button" className={split === "book" ? "on" : ""} aria-pressed={split === "book"} title="With chapter marks, which audiobook players show" onClick={() => setSplit("book")}>
+                  <button type="button" className={split === "book" ? "on" : ""} aria-pressed={split === "book"} title="With chapter marks" onClick={() => setSplit("book")}>
                     One for the whole book
                   </button>
                 </div>
@@ -213,7 +213,7 @@ export function AudiobookDialog({ onClose }: { onClose: () => void }) {
               {ids.length === 0
                 ? "Pick at least one chapter."
                 : `${seconds < 50 ? "Under a minute" : `About ${duration(seconds)}`} of listening, ${Math.max(1, Math.round((seconds * 8) / 1000))} MB.${already === ids.length ? " Already read." : already ? ` ${already} of ${ids.length} chapters are already read.` : " Making it takes a while."}`}
-              {!voiceReady() && " The voices are downloaded first, about 330 MB, once."}
+              {!voiceReady() && " Downloads the voices first (330 MB, once)."}
             </p>
             <div className="row">
               <button type="button" className="ghost" onClick={onClose}>

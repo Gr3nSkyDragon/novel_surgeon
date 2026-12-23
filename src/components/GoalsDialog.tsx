@@ -99,7 +99,7 @@ export function GoalsDialog({ onClose }: { onClose: () => void }) {
             ))}
           </select>
         </label>
-        <p className="muted small">Words after midnight count toward yesterday until this hour.</p>
+        <p className="muted small">Until this hour, words count toward yesterday.</p>
         <label className="toggle-line small-toggle">
           <input type="checkbox" checked={goalsDash} onChange={(event) => setAppearance({ goalsDash: event.target.checked })} />
           <span className="switch" aria-hidden="true" />

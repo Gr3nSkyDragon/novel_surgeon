@@ -1,11 +1,14 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { joinSpoken } from "../../src/model/scratch";
+import { BibleScreen } from "./BibleScreen";
 import { BoardScreen } from "./BoardScreen";
 import { Icon } from "./Icon";
 import { NotesScreen } from "./NotesScreen";
 import { OutlineScreen } from "./OutlineScreen";
 import { DeskSheet } from "./DeskSheet";
 import { SettingsSheet } from "./SettingsSheet";
+import { setSettings, useSettings } from "./settings";
+import { tabOf } from "./tabs";
 import { belongs } from "./model/pages";
 import { docName, isBlank, useStore, type Doc, type Mode, type ScratchDoc } from "./store";
 import { WriteScreen } from "./WriteScreen";
@@ -16,13 +19,7 @@ import { sweepAudio } from "./voice/audioStore";
 import { stopDictation, usePartial } from "./voice/dictation";
 import { useLiveText } from "../../src/dictation/liveText";
 
-const MODES: { id: Mode; name: string; page: string }[] = [
-  { id: "scratch", name: "Scratchpad", page: "page" },
-  { id: "notes", name: "Notes", page: "notebook" },
-  { id: "write", name: "Write", page: "book" },
-  { id: "outline", name: "Outline", page: "outline" },
-  { id: "board", name: "Board", page: "board" },
-];
+const listed = new Intl.ListFormat("en-US");
 
 export function App() {
   const store = useStore();
@@ -31,22 +28,40 @@ export function App() {
   const [gone, setGone] = useState<Doc | null>(null);
   const [reader, setReader] = useState(false);
   const [news, setNews] = useState("");
+  /** Hidden tabs that the book just received has work in. */
+  const [unseen, setUnseen] = useState<Mode[]>([]);
+  const { tabs, hidden, tabStyle } = useSettings();
+  const shown = tabs.filter((id) => !hidden.includes(id));
   const [opening, setOpening] = useState(false);
   const voice: Voice = useRef(null);
   /** Words still being written down belong to the page they were said on, so it stays until they are. */
   const leave = (act: () => void) => void stopDictation().then(act);
+  const tell = (said: string, inHidden: Mode[] = []) => (setNews(said), setUnseen(inHidden));
   const openBook = (find: () => Promise<File>) => {
     setOpening(true);
-    setNews("");
+    tell("");
     void stopDictation()
       .then(find)
       .then(store.openBook)
-      .then((said) => (setSheet(null), setNews(said || (mode === "write" ? "" : "The book is in Write, and its other pages are in their own tabs."))))
-      .catch((reason) => setNews(reason instanceof Error ? reason.message : "That book could not be opened."))
+      .then(({ said, modes }) => {
+        setSheet(null);
+        tell(said || (mode === "write" || hidden.includes("write") ? "" : "The book is in Write."), modes.filter((id) => hidden.includes(id)));
+      })
+      .catch((reason) => tell(reason instanceof Error ? reason.message : "Couldn't open that book."))
       .finally(() => setOpening(false));
   };
   const closeReader = useCallback(() => setReader(false), []);
-  const page = MODES.find((item) => item.id === mode)!.page;
+  const { page } = tabOf(mode);
+
+  useEffect(() => {
+    document.querySelector("header nav [aria-current]")?.scrollIntoView({ block: "nearest", inline: "nearest" });
+  }, [mode, tabStyle]);
+
+  // A hidden tab can't stay open.
+  const stray = !shown.includes(mode);
+  useEffect(() => {
+    if (stray) leave(() => store.setMode(shown[0]));
+  }, [stray]);
 
   useEffect(() => {
     if (!gone) return;
@@ -64,15 +79,18 @@ export function App() {
   return (
     <div className="app">
       <header>
-        <nav aria-label="Mode">
-          {MODES.map((item) => (
-            <button key={item.id} type="button" aria-current={item.id === mode ? "page" : undefined} onClick={() => leave(() => store.setMode(item.id))}>
-              {item.name}
-            </button>
-          ))}
-        </nav>
-        <div className={mode === "write" ? "bar writes" : "bar"}>
-          <button type="button" className="icon" aria-label={`All ${page}s`} onClick={() => (setNews(""), setSheet("pages"))}>
+        {shown.length > 1 && (
+          <nav aria-label="Mode" className={tabStyle}>
+            {shown.map(tabOf).map(({ id, name, icon }) => (
+              <button key={id} type="button" aria-label={name} aria-current={id === mode ? "page" : undefined} onClick={() => leave(() => store.setMode(id))}>
+                {tabStyle === "icons" && <Icon name={icon} />}
+                {(tabStyle === "text" || id === mode) && <span>{name}</span>}
+              </button>
+            ))}
+          </nav>
+        )}
+        <div className="bar">
+          <button type="button" className="icon" aria-label={`All ${page}s`} onClick={() => (tell(""), setSheet("pages"))}>
             <Icon name="pages" />
           </button>
           <input id="title" aria-label="Title" placeholder={`Untitled ${page}`} value={doc.title} autoComplete="off" onChange={(event) => change({ ...doc, title: event.target.value }, "title")} />
@@ -84,15 +102,14 @@ export function App() {
           <button type="button" className="icon" aria-label="Undo" disabled={!store.canUndo} onPointerDown={(event) => event.preventDefault()} onClick={() => store.undo(doc.id)}>
             <Icon name="undo" />
           </button>
-          <button type="button" className="icon to-desk" aria-label="Desktop: send or import" onClick={() => (setNews(""), setSheet("desk"))}>
+          <button type="button" className="icon" aria-label="Desktop: send or receive" onClick={() => (tell(""), setSheet("desk"))}>
             <Icon name="desk" />
-            <span>Desktop</span>
           </button>
           <button type="button" className="icon" aria-label={`New ${page}`} onClick={() => leave(() => store.addDoc(mode))}>
             <Icon name="plus" />
           </button>
         </div>
-        {!store.saved && <p className="warning" role="alert">This phone isn't letting the app save. Copy anything you want to keep.</p>}
+        {!store.saved && <p className="warning" role="alert">Can't save on this phone. Copy anything you want to keep.</p>}
       </header>
 
       {doc.mode === "scratch" && <Scratch key={doc.id} doc={doc} change={change} voice={voice} />}
@@ -100,6 +117,7 @@ export function App() {
       {doc.mode === "write" && <WriteScreen key={doc.id} doc={doc} change={change} turn={store.turn} undo={() => store.undo(doc.id)} voice={voice} leave={leave} reader={reader} closeReader={closeReader} />}
       {doc.mode === "outline" && <OutlineScreen key={doc.id} doc={doc} change={change} voice={voice} />}
       {doc.mode === "board" && <BoardScreen key={doc.id} doc={doc} bookId={store.docs.find((item) => item.mode === "write" && belongs(doc, item.project))?.id} change={change} voice={voice} />}
+      {doc.mode === "bible" && <BibleScreen key={doc.id} doc={doc} change={change} voice={voice} />}
       <VoiceBar mode={mode} voice={voice} />
 
       {sheet === "pages" && (
@@ -120,8 +138,8 @@ export function App() {
                 </li>
               ))}
           </ul>
-          <button type="button" className="to-settings" onClick={() => (setNews(""), setSheet("desk"))}>
-            <Icon name="desk" /> Send or import
+          <button type="button" className="to-settings" onClick={() => (tell(""), setSheet("desk"))}>
+            <Icon name="desk" /> Send or receive
           </button>
           <button type="button" className="to-settings" onClick={() => setSheet("settings")}>
             <Icon name="gear" /> Settings
@@ -130,10 +148,15 @@ export function App() {
       )}
       {sheet === "desk" && <DeskSheet doc={doc} docs={store.docs} onImport={openBook} importing={opening} problem={news} onClose={() => setSheet(null)} />}
       {sheet === "settings" && <SettingsSheet onClose={() => setSheet(null)} />}
-      {news && !sheet && (
+      {(news || unseen.length > 0) && !sheet && (
         <div className="toast" role="status">
-          <p>{news}</p>
-          <button type="button" onClick={() => setNews("")}>
+          <p>{[news, unseen.length > 0 && `There's also work in ${listed.format(unseen.map((id) => tabOf(id).name))}.`].filter(Boolean).join(" ")}</p>
+          {unseen.length > 0 && (
+            <button type="button" onClick={() => (setSettings({ hidden: hidden.filter((id) => !unseen.includes(id)) }), tell(""))}>
+              {unseen.length > 1 ? "Show tabs" : "Show tab"}
+            </button>
+          )}
+          <button type="button" onClick={() => tell("")}>
             OK
           </button>
         </div>

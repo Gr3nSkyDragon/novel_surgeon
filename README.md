@@ -153,11 +153,11 @@ Apprentice is a lite studio for the phone, made for capturing notes and ideas wh
 Work from Novel Surgeon Apprentice, the phone app, comes into the open book, either as a file through *Import Files* or straight over your home network:
 
 1. Open *Tools > Apprentice* here. On the phone, tap the desktop button at the top.
-2. Choose *Send over Wi-Fi*, or *Import over Wi-Fi* to get the open book. The first time, the phone asks to scan the code in the window.
+2. Choose *Send over Wi-Fi*, or *Receive over Wi-Fi* to get the open book. The first time, the phone asks to scan the code in the window.
 
 The phone also picks up this app's theme and accent color, unless it has its own set. Its source, and how to build it, are in [mobile](mobile/README.md).
 
-Only what changed on the phone comes in, and nothing is deleted. A chapter changed in both places keeps this version, with the phone's put in *Cut Content*; notes and boards changed in both places keep both. Sending something again updates it. Pictures added to a board on the phone come with it. An outline opens for you to look over first. Undo takes any of it back.
+Only what changed on the phone comes in, and nothing is deleted. A chapter changed in both places keeps this version, with the phone's put in *Cut Content*; notes, boards, and Story Bible fields changed in both places keep both. Sending something again updates it. Pictures added to a board on the phone come with it. An outline opens for you to look over first. Undo takes any of it back.
 
 The app listens only while that window is open, only to its own network, and everything sent is encrypted with the key in the code.
 

@@ -51,7 +51,7 @@ export function NotesScreen({ doc, change, voice }: { doc: NotesDoc; change: (do
       <button type="button" className="add" onClick={write}>
         <Icon name="plus" /> Write a note
       </button>
-      {notes.length === 0 && !coming && <p className="none">Tap the microphone to say a note, or write one.</p>}
+      {notes.length === 0 && !coming && <p className="none">Say a note, or write one.</p>}
       <ul ref={list}>
         {coming && (
           <li className="hearing">
@@ -115,7 +115,7 @@ function NoteText({ note, live, onFocus, onBlur, onWrite }: { note: Note; live: 
     field.current!.style.height = "0";
     field.current!.style.height = `${field.current!.scrollHeight}px`;
   }, [value]);
-  return <textarea ref={field} id={note.id} rows={1} aria-label="Note" placeholder={note.recordings.length ? "No words were heard in this one" : "Write or dictate"} autoCapitalize="sentences" value={value} onFocus={onFocus} onBlur={onBlur} onChange={(event) => edit(event.target.value)} />;
+  return <textarea ref={field} id={note.id} rows={1} aria-label="Note" placeholder={note.recordings.length ? "No words heard" : "Write or dictate"} autoCapitalize="sentences" value={value} onFocus={onFocus} onBlur={onBlur} onChange={(event) => edit(event.target.value)} />;
 }
 
 /** Only one recording plays at a time. */
@@ -151,7 +151,7 @@ function Player({ recording, onRemove }: { recording: Recording; onRemove: () =>
       playing = audio.current;
       await audio.current.play();
     } catch {
-      setProblem("This recording could not be played.");
+      setProblem("Couldn't play this recording.");
     }
   };
   const share = async () => {

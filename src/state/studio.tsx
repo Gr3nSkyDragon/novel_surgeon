@@ -654,7 +654,7 @@ export function StudioProvider({ children }: { children: ReactNode }) {
           if (!item.logo) return item;
           const bytes = await store?.readBytes(item.logo.file).catch(() => null);
           if (bytes) return { ...item, logo: { ...item.logo, bytes } };
-          notify(`The publisher logo “${item.logo.name}” could not be found in the book’s folder, so it was left out. Choose it again on the copyright page.`);
+          notify(`The publisher logo “${item.logo.name}” is missing and was left out. Choose it again on the copyright page.`);
           return { ...item, logo: undefined };
         }),
       );
@@ -1048,7 +1048,7 @@ export function StudioProvider({ children }: { children: ReactNode }) {
       },
       importFile: async (file) => {
         if (!live.current.project) {
-          setError("Open or create a project before importing.");
+          setError("Open or create a book first.");
           return;
         }
         try {
@@ -1066,7 +1066,7 @@ export function StudioProvider({ children }: { children: ReactNode }) {
       importFiles: async (files) => {
         const home = files.filter((file) => file.name.toLowerCase().endsWith(BOOK_FILE_EXTENSION));
         if (home.length) {
-          if (home.length < files.length) setError("Import files from the phone on their own, without other files.");
+          if (home.length < files.length) setError("Import phone files separately from other files.");
           else for (const file of home) await actions.importFromPhone(file);
           return;
         }
@@ -1075,7 +1075,7 @@ export function StudioProvider({ children }: { children: ReactNode }) {
           return;
         }
         if (!live.current.project || files.length === 0) {
-          if (!live.current.project) setError("Open or create a project before importing.");
+          if (!live.current.project) setError("Open or create a book first.");
           return;
         }
         const ordered = naturalOrder(files);
@@ -1415,7 +1415,7 @@ export function StudioProvider({ children }: { children: ReactNode }) {
               setViewState("outline");
             }
             const report = { updated: [], added: [], both: [], kept: [], also: news };
-            const said = pages.outline ? "The outline is open on the desktop, ready to look over." : homecomingText(report);
+            const said = pages.outline ? "The outline is ready to review on the desktop." : homecomingText(report);
             if (!pages.outline) notify(said, news.length ? { action: { label: "Undo", run: undo } } : {});
             return { ok: true, said };
           }
@@ -1427,7 +1427,7 @@ export function StudioProvider({ children }: { children: ReactNode }) {
           const current = live.current;
           if (!current.project || !sameBook(current.project, theirs)) {
             setError(`“${theirs.title}” is a different book from this one. To open it, use Import a project on the projects page.`);
-            return { ok: false, said: `“${theirs.title}” isn't the book that is open on the desktop. Open it there and try again, or share the book file and use Import a project.` };
+            return { ok: false, said: `“${theirs.title}” isn't the book that is open on the desktop. Open it there, or share the file and use Import a project.` };
           }
           const { project: next, texts: nextTexts, report } = bringHome({ project: current.project, texts: current.texts }, { project: theirs, texts: words });
           const news = report.updated.length + report.added.length + report.both.length + report.also.length > 0;

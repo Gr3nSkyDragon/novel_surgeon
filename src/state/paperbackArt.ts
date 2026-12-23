@@ -147,7 +147,7 @@ export function drawPaperback(canvas: HTMLCanvasElement, size: CoverSize, cover:
   canvas.width = Math.round(size.width * dpi);
   canvas.height = Math.round(size.height * dpi);
   const context = canvas.getContext("2d");
-  if (!context) throw new Error("This computer could not draw the cover.");
+  if (!context) throw new Error("Couldn’t draw the cover.");
   context.imageSmoothingQuality = "high";
   const picture = (image: HTMLImageElement, to: Box, from: Box = { x: 0, y: 0, w: image.naturalWidth, h: image.naturalHeight }) =>
     context.drawImage(image, from.x, from.y, from.w, from.h, to.x * dpi, to.y * dpi, to.w * dpi, to.h * dpi);
@@ -214,11 +214,11 @@ export async function paperbackPdf(project: Project, store: Reads, size: CoverSi
   if (!cover) throw new Error("This book has no paperback cover yet.");
   if (cover.kind === "ready" && cover.ready?.file.endsWith(".pdf")) {
     const bytes = await store.readBytes(cover.ready.file).catch(() => null);
-    if (!bytes) throw new Error(`The paperback cover “${cover.ready.name}” could not be found in the book’s folder. Choose it again.`);
+    if (!bytes) throw new Error(`The paperback cover “${cover.ready.name}” is missing. Choose it again.`);
     return bytes;
   }
   const [art] = await Promise.all([loadPaperbackArt(project, store, cover), loadCoverFonts(cover)]);
-  if (cover.kind === "ready" && !art.ready) throw new Error(`The paperback cover “${cover.ready?.name ?? ""}” could not be found in the book’s folder. Choose it again.`);
+  if (cover.kind === "ready" && !art.ready) throw new Error(`The paperback cover “${cover.ready?.name ?? ""}” is missing. Choose it again.`);
   if (cover.kind === "made" && !art.front) throw new Error("This book has no ebook cover to make a paperback cover from.");
   const canvas = document.createElement("canvas");
   drawPaperback(canvas, size, cover, art, planPaperback(project, cover, art, size), PRINT_DPI);

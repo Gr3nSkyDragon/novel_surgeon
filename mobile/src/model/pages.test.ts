@@ -143,7 +143,7 @@ describe("a desktop book's pages", () => {
     const desk = await deskFile();
     const book = await readBook(desk.file);
     const pages = spreadOut(book, book, []);
-    expect(pages.map((page) => page.mode)).toEqual(["notes", "scratch", "board", "outline"]);
+    expect(pages.map((page) => page.mode)).toEqual(["notes", "scratch", "board", "outline", "bible"]);
     for (const page of pages.filter((item) => item.mode !== "outline")) {
       const file = readPages(writePages(pageFile(page, page.title)))!;
       expect(takePages(desk.project, file, file.base).news).toEqual([]);
@@ -186,7 +186,7 @@ describe("a desktop book's pages", () => {
     const newer = await readBook((await deskFile((project) => ({ ...project, chapters: book.project.chapters, acts: book.project.acts, pad: "a\nb\ndesk" }))).file);
     const caught = catchUp(foldIn({ ...book }, mine), newer).book;
     const after = spreadOut(caught, newer, mine) as [NotesDoc, ScratchDoc, BoardDoc, OutlineDoc];
-    expect(after.map((page) => page.id)).toEqual(mine.map((page) => page.id));
+    expect(after.map((page) => page.id).slice(0, 4)).toEqual(mine.map((page) => page.id));
     expect(after[0].notes.map((note) => [note.text, note.recordings.length])).toEqual([["From the bus", 1], ["Ask about the bells", 0]]);
     expect(after[1].text.split("\n").filter(Boolean)).toEqual(["a", "b", "desk", "c"]);
     expect(after[2].canvas.ideas[0].text).toBe("Mara Vey");

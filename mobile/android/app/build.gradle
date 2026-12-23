@@ -13,8 +13,8 @@ android {
     defaultConfig {
         applicationId "com.gr3nskydragon.novelsurgeon.mobile"
         minSdkVersion rootProject.ext.minSdkVersion
-        versionCode 11
-        versionName "0.0.11"
+        versionCode 12
+        versionName "0.0.12"
         // The speech engine is large, and phones sold since about 2017 are all this kind.
         ndk { abiFilters "arm64-v8a" }
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
@@ -24,10 +24,24 @@ android {
             ignoreAssetsPattern = '!.svn:!.git:!.ds_store:!*.scc:.*:!CVS:!thumbs.db:!picasa.ini:!*~'
         }
     }
+    signingConfigs {
+        release {
+            // The app's own key, from the build machine. Without it, a copy signed with this computer's test key.
+            def key = System.getenv("APPRENTICE_KEY")
+            if (key) {
+                storeFile file(key)
+                storePassword System.getenv("APPRENTICE_KEY_PASSWORD")
+                keyAlias "apprentice"
+                keyPassword System.getenv("APPRENTICE_KEY_PASSWORD")
+            } else {
+                initWith signingConfigs.debug
+            }
+        }
+    }
     buildTypes {
         release {
-            minifyEnabled true
-            proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
+            signingConfig signingConfigs.release
+            minifyEnabled false
         }
     }
 }

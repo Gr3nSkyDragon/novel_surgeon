@@ -50,7 +50,7 @@ export function EntryMentions({ entry, project, book, change }: { entry: Entry; 
       ) : mentions.count === 0 ? (
         <p className="muted small">
           Not named in the manuscript yet.
-          {longName && !entry.aliases.length && " It is looked for by its whole name; add the short forms the prose uses (a first name, a title) under Other names."}
+          {longName && !entry.aliases.length && " Only the whole name is searched. Add short forms under Other names."}
         </p>
       ) : (
         <>
@@ -75,7 +75,7 @@ export function EntryMentions({ entry, project, book, change }: { entry: Entry; 
           )}
           <div className="bible-chips">
             {mentions.chapters.map(({ id, count }) => (
-              <button key={id} type="button" className="bible-chip" title="Open the chapter with the name lit up" onClick={() => light(id)}>
+              <button key={id} type="button" className="bible-chip" title="Open the chapter at this name" onClick={() => light(id)}>
                 {titles.get(id) ?? "Chapter"} <span className="muted">{count}</span>
               </button>
             ))}
@@ -83,7 +83,7 @@ export function EntryMentions({ entry, project, book, change }: { entry: Entry; 
         </>
       )}
       <div className="bible-entry-row bible-finding">
-        <label className="bible-inline grow" title="For Read Aloud and audiobooks. Spelled the way it sounds, “KEER-an”, or in IPA, “/ˈkɪərən/”. A name of more than one word takes one part for each word.">
+        <label className="bible-inline grow" title="For Read Aloud and audiobooks. As it sounds, “KEER-an”, or in IPA, “/ˈkɪərən/”. One part for each word.">
           <span>How it’s said</span>
           <input ref={sayField} value={entry.say ?? ""} placeholder={longName ? "KEER-an HOLT or /ˈkɪərən hoʊlt/" : "KEER-an or /ˈkɪərən/"} onChange={(event) => say(event.target.value)} />
         </label>
@@ -99,13 +99,13 @@ export function EntryMentions({ entry, project, book, change }: { entry: Entry; 
           <span>Only with a capital</span>
         </label>
       </div>
-      {!sayingFits(entry) && <p className="danger-text small">Read Aloud needs one part for each word of the name, separated by spaces.</p>}
+      {!sayingFits(entry) && <p className="danger-text small">Give one part for each word, separated by spaces.</p>}
       <label className="bible-inline">
         <span>Not in</span>
         <input
           key={(entry.exclude ?? []).join("|")}
           defaultValue={(entry.exclude ?? []).join(", ")}
-          placeholder="Phrases with the name that aren’t it, separated by commas: Saint Street, the Saint’s Day"
+          placeholder="Phrases to skip, separated by commas: Saint Street, the Saint’s Day"
           onBlur={(event) => {
             const exclude = event.target.value
               .split(",")

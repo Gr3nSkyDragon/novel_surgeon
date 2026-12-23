@@ -172,7 +172,7 @@ function playSystem(line: Line, signal: AbortSignal): Promise<void> {
     const voice = speechSynthesis.getVoices().find((item) => SYSTEM + item.voiceURI === taste.voice);
     if (voice) words.voice = voice;
     words.rate = taste.speed;
-    const silent = () => fail(new Error("This computer's voice did not answer. Try another one."));
+    const silent = () => fail(new Error("That voice didn't answer. Try another."));
     let timer = 0;
     let started = false;
     words.onstart = () => (started = true);
@@ -201,7 +201,7 @@ export async function readFrom(spot: Spot): Promise<void> {
   let here = lineAt(spot);
   if (!here) {
     run = null;
-    set({ open: true, phase: "idle", line: null, error: "There is nothing to read here yet." });
+    set({ open: true, phase: "idle", line: null, error: "Nothing to read here yet." });
     return;
   }
   if (!taste.voice.startsWith(SYSTEM) && !voiceReady()) {

@@ -72,7 +72,7 @@ export function TemplateMenu({ entry, change }: { entry: Entry; project: Project
               <button type="button" role="menuitem" title={template.fields.join(", ")} onClick={() => use(template)}>
                 {template.name}
               </button>
-              <button type="button" className="ghost icon-button" aria-label={`Forget ${template.name}`} title="Forget this template (fields already added stay)" onClick={() => forgetTemplate(template.id)}>
+              <button type="button" className="ghost icon-button" aria-label={`Forget ${template.name}`} title="Forget this template. Added fields stay" onClick={() => forgetTemplate(template.id)}>
                 <CloseIcon size={12} />
               </button>
             </div>
@@ -81,7 +81,7 @@ export function TemplateMenu({ entry, change }: { entry: Entry; project: Project
           <button
             type="button"
             role="menuitem"
-            title="A character sheet in Markdown, text or Word: its headings, or else its lines, become fields"
+            title="A Markdown, text, or Word sheet. Its headings or lines become fields"
             onClick={() => {
               setOpen(false);
               picker.current?.click();
@@ -90,7 +90,7 @@ export function TemplateMenu({ entry, change }: { entry: Entry; project: Project
             Import from a file
           </button>
           {entry.extra.length > 0 && (
-            <button type="button" role="menuitem" title="Offer this entry's own fields as a template in every book" onClick={keepOwn}>
+            <button type="button" role="menuitem" title="Reuse these fields in every book" onClick={keepOwn}>
               Keep these fields as a template
             </button>
           )}

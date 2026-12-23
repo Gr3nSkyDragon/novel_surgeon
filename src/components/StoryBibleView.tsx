@@ -160,7 +160,7 @@ function BibleOverview() {
             <PlusIcon size={14} /> Add theme
           </button>
         </div>
-        {!themes.length && <p className="muted bible-hint">What the book is about underneath the plot, each said as a statement: “Grief can’t be outrun.”</p>}
+        {!themes.length && <p className="muted bible-hint">What the book is really about, as a statement: “Grief can’t be outrun.”</p>}
         {themes.map((theme) => (
           <div key={theme.id} className="bible-card">
             <div className="bible-card-head">

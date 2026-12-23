@@ -161,7 +161,7 @@ export function DeletedBin({ onClose, onChanged }: { onClose: () => void; onChan
               {confirmItems.length === 1 ? `Permanently delete “${confirmItems[0].title}”?` : `Permanently delete ${confirmItems.length} items?`}
             </strong>
             <p id="bin-confirm-text">
-              This is permanent. {confirmItems.length === 1 ? "It" : "They"} will be erased from this computer and cannot be restored or undone.
+              This is permanent. {confirmItems.length === 1 ? "It" : "They"} can’t be restored.
             </p>
             {confirmItems.length > 1 && (
               <ul className="bin-confirm-list">

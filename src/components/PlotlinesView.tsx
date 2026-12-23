@@ -127,7 +127,7 @@ export function PlotlinesView() {
           <button type="button" onClick={add}>
             <PlusIcon size={15} /> Add plotline
           </button>
-          <button type="button" disabled={!tagsLeft} onClick={() => change(linesFromTags, "plotlines from tags")} title={tagsLeft ? "A plotline for each chapter tag, named and colored like it" : "Every tag already has a plotline"}>
+          <button type="button" disabled={!tagsLeft} onClick={() => change(linesFromTags, "plotlines from tags")} title={tagsLeft ? "A plotline for each chapter tag" : "Every tag already has a plotline"}>
             One for each tag
           </button>
           {mode === "map" && current.lines.length > 0 && (
@@ -161,7 +161,7 @@ export function PlotlinesView() {
             </div>
           )}
           {mode === "map" && (
-            <button type="button" className={notes ? "on" : undefined} aria-pressed={notes} title="What each plotline does there, from the Plot Grid, beside its stops" onClick={() => setNotes(!notes)}>
+            <button type="button" className={notes ? "on" : undefined} aria-pressed={notes} title="Show Plot Grid notes beside the stops" onClick={() => setNotes(!notes)}>
               Notes at stops
             </button>
           )}
@@ -194,7 +194,7 @@ export function PlotlinesView() {
               </button>
             </span>
           ) : (
-            <span title={mode === "map" ? "Right-click a stop, or a plotline's name or line, to select it for deleting" : undefined}>
+            <span title={mode === "map" ? "Right-click a stop or plotline to select it for deleting" : undefined}>
               {current.lines.length} {current.lines.length === 1 ? "plotline" : "plotlines"} · {reading.length} {reading.length === 1 ? "chapter" : "chapters"}
             </span>
           )}
@@ -204,8 +204,7 @@ export function PlotlinesView() {
       {!current.lines.length ? (
         <div className="plot-empty">
           <p>
-            A plotline is a thread through the book: the mystery, the romance, a character’s arc. Here each one runs like a subway line across the chapters, with a stop wherever a chapter takes it further, so you can see where
-            threads meet and where one goes quiet. They are the same plotlines as the Plot Grid and the Story Bible’s subplots.
+            Each plotline runs like a subway line, with a stop at every chapter that moves it. See where threads meet and where one goes quiet. Shared with the Plot Grid and the Story Bible.
           </p>
           <div className="plot-empty-actions">
             <button type="button" className="primary" onClick={add}>
@@ -549,11 +548,11 @@ function StopCard({ project, line, chapterId, onClose, change }: { project: Proj
             data-stop-note={key}
             rows={3}
             value={current.cells[key] ?? ""}
-            placeholder="What this plotline does here. It is the Plot Grid’s cell for this chapter."
+            placeholder="What this plotline does here. Shared with the Plot Grid."
             onChange={(event) => change((draft) => setCell(setStop(draft, chapterId, line.id, true), chapterId, line.id, event.target.value), "a plot grid cell", `cell:${key}`)}
           />
           <div className="subway-card-actions">
-            <label className="toggle-line small-toggle" title="Drawn as a diamond: a turning point for this plotline">
+            <label className="toggle-line small-toggle" title="A turning point, drawn as a diamond">
               <input type="checkbox" checked={moment} onChange={(event) => change((draft) => setMoment(draft, chapterId, line.id, event.target.checked), "a key moment")} />
               <span className="switch" aria-hidden="true" />
               <span>Key moment</span>
@@ -601,7 +600,7 @@ function PlotlineList({ project, change }: { project: Project; change: (recipe: 
             </h3>
             {line.note && <p className="muted small plotlines-list-about">{line.note}</p>}
             {!list.length ? (
-              <p className="muted small">No chapters on it yet. Click a place on the subway map, or write in its Plot Grid column.</p>
+              <p className="muted small">No chapters yet. Click the map, or write in the Plot Grid.</p>
             ) : (
               <ol>
                 {list.map((id) => (

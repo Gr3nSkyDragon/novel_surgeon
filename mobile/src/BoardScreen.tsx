@@ -509,14 +509,12 @@ export function BoardScreen({ doc, bookId, change, voice }: { doc: BoardDoc; /**
 
       {canvas.ideas.length === 0 && !coming && (
         <div className="empty">
-          <p>Tap anywhere to put an idea there.</p>
+          <p>Tap anywhere to add an idea.</p>
           <ul>
-            <li>Drag an idea and what it's linked to comes along. Hold first to move it alone.</li>
-            <li>Tap an idea, then drag from its round link button to another idea to connect them.</li>
-            <li>Enter starts a new row in an idea. Tap Done, or anywhere else, when you've finished it.</li>
-            <li>Add a photo to an idea, or on its own, with the picture button.</li>
-            <li>Hold on empty space, then circle ideas to group them.</li>
-            <li>Pinch an idea to resize it, or the board to zoom.</li>
+            <li>Drag moves an idea and its links. Hold first to move it alone.</li>
+            <li>Tap an idea, then drag its link button to another to connect.</li>
+            <li>Hold on empty space, then circle ideas to group.</li>
+            <li>Pinch an idea to resize, or the board to zoom.</li>
           </ul>
         </div>
       )}
@@ -527,7 +525,7 @@ export function BoardScreen({ doc, bookId, change, voice }: { doc: BoardDoc; /**
         <div className="dock">
           {joining ? (
             <div className="panel linking">
-              <p role="status">Tap ideas to connect or disconnect them, or an empty spot for a new one.</p>
+              <p role="status">Tap ideas to connect or disconnect, or a space to add one.</p>
               <button type="button" onClick={() => setLinking(null)}>Done</button>
             </div>
           ) : selected.length === 0 ? (
@@ -573,7 +571,7 @@ export function BoardScreen({ doc, bookId, change, voice }: { doc: BoardDoc; /**
       {editing && (
         // A tap here must not take the cursor before the idea is known.
         <div className="dock" onMouseDown={(event) => event.preventDefault()}>
-          <button type="button" className="icon round" aria-label="Put a picture in this idea" onClick={() => pick(editing)}><Icon name="picture" /></button>
+          <button type="button" className="icon round" aria-label="Add a picture" onClick={() => pick(editing)}><Icon name="picture" /></button>
           <button type="button" className="done" onClick={finish}>Done</button>
         </div>
       )}

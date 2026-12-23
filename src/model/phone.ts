@@ -1,7 +1,9 @@
 import { parseProse, serializeProse } from "./markdown";
+import { parseBible, type StoryBible } from "./bible";
 import { parseBoards } from "./board";
 import { outlineOf, type Outline, type OutlineChapter } from "./outlinePlan";
 import { withFilenames } from "./project";
+import { BIBLE, bibleMarks, takeBible } from "./phoneBible";
 import { parseScratch } from "./scratch";
 import { createId } from "./ids";
 import type { Board, Chapter, PhoneMark, PhoneMarks, Project, ScratchNote } from "./types";
@@ -45,6 +47,7 @@ export function marksOf({ project, texts }: Copy): PhoneMarks {
   return {
     ...Object.fromEntries(project.chapters.map((chapter) => [chapter.id, { text: printOf(texts[chapter.id] ?? ""), title: chapter.title }])),
     ...pageMarks({ notes: project.scratch ?? [], boards: project.boards, pads: [{ id: PAD, text: project.pad ?? "" }] }),
+    ...bibleMarks(project.bible, hash),
   };
 }
 
@@ -116,7 +119,7 @@ export function bringHome(desk: Copy, phone: Copy): Copy & { report: Homecoming 
   }
   for (const id of Object.keys(base)) if (!order.includes(id) && find(id)) report.kept.push(find(id)!.title);
   const home = withFilenames({ ...project, phone: { brought } }).project;
-  const pages = takePages(home, { notes: phone.project.scratch ?? [], boards: phone.project.boards, pads: phone.project.pad ? [{ id: PAD, text: phone.project.pad }] : [] }, base);
+  const pages = takePages(home, { notes: phone.project.scratch ?? [], boards: phone.project.boards, pads: phone.project.pad ? [{ id: PAD, text: phone.project.pad }] : [], bible: base[BIBLE] && phone.project.bible }, base);
   return { project: pages.project, texts, report: { ...report, also: pages.news } };
 }
 
@@ -153,7 +156,7 @@ const sentence = (parts: string[]) => parts.join(", ").replace(/^./, (letter) =>
 /** The desktop's one scratchpad, among the phone's many pages. */
 export const PAD = "pad";
 export type PadPage = { id: string; title?: string; text: string; /** As it was when the phone opened it. */ was?: string };
-export type Pages = { notes: ScratchNote[]; boards: Board[]; pads: PadPage[] };
+export type Pages = { notes: ScratchNote[]; boards: Board[]; pads: PadPage[]; bible?: StoryBible };
 
 /** The same whatever order an item's parts were written in, and whether an empty one was written at all. */
 function plain(value: unknown): string {
@@ -166,7 +169,7 @@ const boardPrint = ({ id: _, ...board }: Board) => hash(plain(board));
 const wordPrint = (text: string) => hash(text.trim());
 const notePrint = ({ text, color }: ScratchNote) => (color ? hash(`${text.trim()}\n${color}`) : wordPrint(text));
 
-export function pageMarks({ notes, boards, pads }: Pages): PhoneMarks {
+export function pageMarks({ notes, boards, pads }: Omit<Pages, "bible">): PhoneMarks {
   return {
     ...Object.fromEntries(notes.map((note) => [note.id, { text: notePrint(note), title: "" }])),
     ...Object.fromEntries(boards.map((board) => [board.id, { text: boardPrint(board), title: board.name }])),
@@ -279,9 +282,12 @@ export function takePages(book: Project, pages: Pages, base: PhoneMarks): { proj
   }
   if (padded) news.push("scratchpad updated");
 
+  const story = pages.bible && takeBible(book.bible, pages.bible, base, brought, hash);
+  if (story) news.push(...story.news);
+
   const scratch = notes.added.length ? [...notes.added, ...notes.list] : notes.list;
   return {
-    project: { ...book, ...(book.scratch || scratch.length ? { scratch } : {}), boards: [...boards.list, ...boards.added], ...(padded ? { pad } : {}), phone: { ...book.phone, brought } },
+    project: { ...book, ...(book.scratch || scratch.length ? { scratch } : {}), boards: [...boards.list, ...boards.added], ...(padded ? { pad } : {}), ...(story?.news.length ? { bible: story.bible } : {}), phone: { ...book.phone, brought } },
     news,
   };
 }
@@ -361,6 +367,7 @@ export function readPages(text: string): PageFile | null {
       .filter((board) => words(board.id) && words(board.name) && (board.kind === "brainstorm" || board.kind === "mood"))
       .map((board) => ({ ...board, nodes: board.nodes.filter((node) => words(node.id) && words(node.label) && words(node.text) && spot(node.x) && spot(node.y)) })),
     pictures: Object.fromEntries(Object.entries(raw.pictures ?? {}).filter(([path, data]) => PICTURE_PATH.test(path) && words(data))),
+    bible: parseBible(raw.bible, list(raw.book?.chapters).filter(words)),
     pads: list(raw.pads).filter((pad) => words(pad.id) && words(pad.text)),
     outline: raw.outline && {
       was: Object.fromEntries(Object.entries(raw.outline.was ?? {}).filter(([, mark]) => words(mark))),

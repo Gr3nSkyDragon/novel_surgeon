@@ -1,0 +1,180 @@
+import type { Entry, OverviewKey, StoryBible, Theme } from "./bible";
+import type { PhoneMarks } from "./types";
+
+/**
+ * The Story Bible coming home from the phone, one field at a time: a new flaw
+ * written on the phone and a new age written here both stay. A field changed
+ * in both places keeps both versions, and nothing here is ever deleted.
+ */
+type Fields = Record<string, string>;
+type Item = { id: string; fields: Fields };
+
+/** Marks this book's Story Bible as one the phone has seen. Books opened by older phone apps have no such mark. */
+export const BIBLE = "bible";
+const OVERVIEW = "o";
+const mark = (id: string, field?: string) => `${BIBLE}:${id}${field === undefined ? "" : `:${field}`}`;
+
+const list = (words: string[] | undefined) => (words ?? []).map((word) => word.trim()).filter(Boolean).join(", ");
+const filled = (fields: Record<string, string | undefined>): Fields => Object.fromEntries(Object.entries(fields).filter((pair): pair is [string, string] => !!pair[1]?.trim()));
+
+function entryFields(entry: Entry): Fields {
+  return filled({
+    kind: entry.kind,
+    name: entry.name,
+    aliases: list(entry.aliases),
+    summary: entry.summary,
+    page: entry.page,
+    role: entry.role,
+    tier: entry.tier,
+    sheet: entry.sheet,
+    say: entry.say,
+    inGlossary: entry.inGlossary ? "yes" : "",
+    matchCase: entry.matchCase ? "yes" : "",
+    exclude: list(entry.exclude),
+    ...Object.fromEntries(Object.entries(entry.values).map(([key, value]) => [`v.${key}`, value])),
+    ...Object.fromEntries(entry.extra.flatMap((field) => [[`l.${field.id}`, field.label], [`x.${field.id}`, field.value]])),
+  });
+}
+
+function withField(entry: Entry, key: string, value: string): Entry {
+  const [part, name] = [key.slice(0, 2), key.slice(2)];
+  if (part === "v.") {
+    const { [name]: _, ...values } = entry.values;
+    return { ...entry, values: value ? { ...values, [name]: value } : values };
+  }
+  if (part === "l." || part === "x.") {
+    // A field keeps its name: one with words in it and no name could not be told apart.
+    if (part === "l." && !value) return entry;
+    const patch = part === "l." ? { label: value } : { value };
+    const extra = entry.extra.some((field) => field.id === name) ? entry.extra.map((field) => (field.id === name ? { ...field, ...patch } : field)) : [...entry.extra, { id: name, label: "", value: "", ...patch }];
+    return { ...entry, extra };
+  }
+  if (key === "aliases" || key === "exclude") return { ...entry, [key]: value.split(",").map((word) => word.trim()).filter(Boolean) };
+  if (key === "name" || key === "summary" || key === "page") return { ...entry, [key]: value };
+  const { [key as keyof Entry]: _, ...rest } = entry;
+  if (!value) return key === "kind" ? entry : (rest as Entry);
+  return { ...rest, [key]: key === "inGlossary" || key === "matchCase" ? true : value } as Entry;
+}
+
+const themeFields = (theme: Theme): Fields => filled({ statement: theme.statement, shows: theme.shows });
+const items = (bible: StoryBible | undefined): { overview: Item; entries: Item[]; themes: Item[] } => ({
+  overview: { id: OVERVIEW, fields: filled({ ...bible?.overview }) },
+  entries: (bible?.entries ?? []).map((entry) => ({ id: entry.id, fields: entryFields(entry) })),
+  themes: (bible?.themes ?? []).map((theme) => ({ id: theme.id, fields: themeFields(theme) })),
+});
+const whole = (fields: Fields) => JSON.stringify(Object.entries(fields).sort(([a], [b]) => (a < b ? -1 : 1)));
+
+export type Print = (words: string) => string;
+
+export function bibleMarks(bible: StoryBible | undefined, print: Print): PhoneMarks {
+  const { overview, entries, themes } = items(bible);
+  const marks: PhoneMarks = { [BIBLE]: { text: "1", title: "" } };
+  for (const item of [overview, ...entries, ...themes]) {
+    marks[mark(item.id)] = { text: print(whole(item.fields)), title: "" };
+    for (const [field, value] of Object.entries(item.fields)) marks[mark(item.id, field)] = { text: print(value.trim()), title: "" };
+  }
+  return marks;
+}
+
+/** Choices, not words: when both places changed one, the one here stands. */
+const CHOICES = ["kind", "tier", "sheet", "inGlossary", "matchCase"];
+const FROM = "From the phone";
+
+/** `brought` is added to: it remembers what the phone has sent, so that the same file twice changes nothing. */
+export function takeBible(here: StoryBible | undefined, theirs: StoryBible, base: PhoneMarks, brought: PhoneMarks, print: Print): { bible: StoryBible; news: string[] } {
+  let bible: StoryBible = here ?? { overview: {}, themes: [], entries: [] };
+  const mine = items(bible);
+  const phone = items(theirs);
+  const blank = print("");
+  const count = { added: 0, updated: 0, both: 0 };
+  const seen = (item: Item) => {
+    for (const [field, value] of Object.entries(item.fields)) brought[mark(item.id, field)] = { text: print(value.trim()), title: "" };
+    brought[mark(item.id)] = { text: print(whole(item.fields)), title: "" };
+  };
+
+  /** Brings one item's changed fields in through `write`. `aside` keeps the phone's version of a short field, such as a name. */
+  const merge = (now: Item, old: Item, write: (field: string, value: string) => void, aside: (field: string, value: string) => void) => {
+    let [updated, both] = [false, false];
+    for (const field of new Set([...Object.keys(old.fields), ...Object.keys(now.fields)])) {
+      const [value, ours] = [now.fields[field] ?? "", old.fields[field] ?? ""];
+      const id = mark(now.id, field);
+      const [next, held] = [print(value.trim()), print(ours.trim())];
+      const [was, had] = [base[id]?.text ?? blank, brought[id]];
+      if (next === was || next === had?.text) continue;
+      brought[id] = { text: next, title: "" };
+      if (next === held) continue;
+      if (held === was || held === had?.text) {
+        write(field, value);
+        updated = true;
+        continue;
+      }
+      if (!value.trim() || CHOICES.includes(field) || field.startsWith("l.")) continue;
+      both = true;
+      if (field === "aliases" || field === "exclude") write(field, [...new Set([...ours.split(", "), ...value.split(", ")])].filter(Boolean).join(", "));
+      else if (["name", "role", "say"].includes(field)) aside(field, value);
+      else {
+        const line = `${FROM}: ${value.trim()}`;
+        const last = had?.words && `${FROM}: ${had.words}`;
+        write(field, last && ours.includes(last) ? ours.replace(last, () => line) : [ours.trimEnd(), line].filter(Boolean).join("\n\n"));
+        brought[id] = { text: next, title: "", words: value.trim() };
+      }
+    }
+    if (both) count.both += 1;
+    else if (updated) count.updated += 1;
+  };
+
+  let overview: Record<string, string> = { ...bible.overview };
+  let overviewChanged = false;
+  const before = { ...count };
+  merge(phone.overview, mine.overview, (field, value) => {
+    overview = { ...overview, [field]: value };
+    if (!value) delete overview[field];
+    overviewChanged = true;
+  }, () => {});
+  bible = { ...bible, overview: overview as Partial<Record<OverviewKey, string>> };
+  Object.assign(count, before);
+
+  /** Deleted here, with nothing new written in it on the phone since. */
+  const gone = (item: Item) => [base[mark(item.id)]?.text, brought[mark(item.id)]?.text].includes(print(whole(item.fields)));
+  for (const entry of theirs.entries) {
+    const now = phone.entries.find((item) => item.id === entry.id)!;
+    const old = mine.entries.find((item) => item.id === entry.id);
+    if (!old) {
+      if (gone(now) || !Object.keys(now.fields).some((field) => !CHOICES.includes(field))) continue;
+      bible = { ...bible, entries: [...bible.entries, entry] };
+      count.added += 1;
+      seen(now);
+      continue;
+    }
+    let next = bible.entries.find((item) => item.id === entry.id)!;
+    const asides: string[] = [];
+    merge(now, old, (field, value) => (next = withField(next, field, value)), (field, value) => asides.push(`${FROM}, ${{ name: "name", role: "role", say: "how it's said" }[field]}: ${value.trim()}`));
+    if (asides.length) next = { ...next, page: [next.page.trimEnd(), ...asides].filter(Boolean).join("\n\n") };
+    bible = { ...bible, entries: bible.entries.map((item) => (item.id === entry.id ? next : item)) };
+  }
+  let themesChanged = false;
+  const entryCount = { ...count };
+  for (const theme of theirs.themes) {
+    const now = phone.themes.find((item) => item.id === theme.id)!;
+    const old = mine.themes.find((item) => item.id === theme.id);
+    if (!old) {
+      if (gone(now) || !Object.keys(now.fields).length) continue;
+      bible = { ...bible, themes: [...bible.themes, theme] };
+      themesChanged = true;
+      seen(now);
+      continue;
+    }
+    merge(now, old, (field, value) => {
+      bible = { ...bible, themes: bible.themes.map((item) => (item.id === theme.id ? { ...item, [field]: value } : item)) };
+      themesChanged = true;
+    }, () => {});
+  }
+
+  const news: string[] = [];
+  const many = (number: number) => `${number} Story Bible ${number === 1 ? "entry" : "entries"}`;
+  if (entryCount.added) news.push(`${many(entryCount.added)} added`);
+  if (entryCount.updated) news.push(`${many(entryCount.updated)} updated`);
+  if (entryCount.both) news.push(`${many(entryCount.both)} changed in both places, so both versions are kept`);
+  if (overviewChanged || themesChanged) news.push(`Story Bible ${[overviewChanged && "overview", themesChanged && "themes"].filter(Boolean).join(" and ")} updated`);
+  return { bible: news.length ? bible : here ?? bible, news };
+}

@@ -36,8 +36,8 @@ self.onmessage = (event: MessageEvent<{ id: number; text: string }>) => {
       }
       const notes: string[] = [];
       if (chunks.length > 1) notes.push("This chapter is long, so it was read in sections.");
-      if (truncated) notes.push("Some later notes were left out of a section.");
-      if (failed) notes.push("Part of this chapter could not be read.");
+      if (truncated) notes.push("Some notes were left out.");
+      if (failed) notes.push("Part of this chapter couldn't be read.");
       self.postMessage({ id, findings, note: notes.join(" ") || null });
     })
     .catch((error: unknown) => {

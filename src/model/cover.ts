@@ -60,12 +60,12 @@ export function coverAdvice(width: number, height: number, crop: CoverCrop): Cov
   const off = ratio / COVER_RATIO;
   const shapeName = describeShape(ratio);
   if (Math.abs(off - 1) < 0.03) {
-    advice.push({ tone: "good", text: "Kindle cover shape. It fits without cutting anything off." });
+    advice.push({ tone: "good", text: "Kindle cover shape. Nothing is cut off." });
   } else if (crop.fit === "stretch") {
     const squeeze = off > 1 ? `squeezed to ${Math.round((1 / off) * 100)}% of its width` : `squeezed to ${Math.round(off * 100)}% of its height`;
     advice.push({
       tone: "warn",
-      text: `This picture is ${shapeName}. Stretched to a Kindle cover it is ${squeeze}, so faces, lettering and circles will look distorted. Cropping keeps it in proportion.`,
+      text: `This picture is ${shapeName}. Stretched to a Kindle cover it is ${squeeze}, so it will look distorted. Cropping keeps it in proportion.`,
     });
   } else {
     const rect = cropRect(width, height, { ...crop, zoom: 1 });
@@ -87,7 +87,7 @@ export function coverAdvice(width: number, height: number, crop: CoverCrop): Cov
   } else if (usedW < KINDLE.width * 0.98) {
     advice.push({
       tone: "note",
-      text: `The part used is ${Math.round(usedW)} × ${Math.round(usedH)} pixels, under Kindle's ideal ${KINDLE.width.toLocaleString()} × ${KINDLE.height.toLocaleString()}. Fine here; it may look soft on sharp screens.`,
+      text: `The part used is ${Math.round(usedW)} × ${Math.round(usedH)} pixels, under Kindle's ideal ${KINDLE.width.toLocaleString()} × ${KINDLE.height.toLocaleString()}. It may look soft on sharp screens.`,
     });
   }
   return advice;

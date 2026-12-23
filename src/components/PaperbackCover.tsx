@@ -37,7 +37,7 @@ export function MadeCover({ size }: { size: CoverSize }) {
       <div className="wrap-empty">
         <ImageIcon size={34} />
         <strong>{has ? "Make a paperback cover from your ebook cover" : "This book has no ebook cover yet"}</strong>
-        <span className="muted">{has ? "It becomes the front. You choose the color of the spine and back, and what they say." : "Add one, and it becomes the front of the paperback."}</span>
+        <span className="muted">{has ? "It becomes the front. You design the spine and back." : "Add one to use as the front."}</span>
         <button type="button" className="primary" onClick={() => (has ? void start().catch(fail) : setPicking(true))}>
           {has ? "Make the cover" : "Add an ebook cover"}
         </button>
@@ -50,7 +50,7 @@ export function MadeCover({ size }: { size: CoverSize }) {
 
 function usePaperbackStudio() {
   const studio = useStudio();
-  return { ...studio, fail: () => studio.notify("The paperback cover could not be made. Try choosing the ebook cover again.") };
+  return { ...studio, fail: () => studio.notify("Couldn’t make the paperback cover. Choose the ebook cover again.") };
 }
 
 /** Loads the pictures and fonts, and keeps the last good ones on screen while new ones arrive. */
@@ -135,9 +135,9 @@ function madeNotes(plan: PaperbackPlan, cover: Cover, size: CoverSize): CoverNot
       });
     }
   }
-  if (plan.back?.overflow) notes.push({ tone: "warn", text: "The words on the back don’t fit in the space above the barcode. Make them shorter or smaller." });
+  if (plan.back?.overflow) notes.push({ tone: "warn", text: "The back text doesn’t fit above the barcode. Make it shorter or smaller." });
   if (plan.spine.note) notes.push({ tone: size.pages < 79 ? "note" : "warn", text: plan.spine.note });
-  if (cover.back.shade && cover.back.shadeStrength > 0.6 && cover.back.color === cover.back.shadeColor) notes.push({ tone: "warn", text: "The words on the back are the same color as the shading behind them." });
+  if (cover.back.shade && cover.back.shadeStrength > 0.6 && cover.back.color === cover.back.shadeColor) notes.push({ tone: "warn", text: "The back text is the same color as its shading." });
   return notes;
 }
 
@@ -172,7 +172,7 @@ function Designer({ project, store, cover, size }: { project: Project; store: Pr
       {art && plan ? <Sheet project={project} cover={made} size={size} art={art} plan={plan} guides={guides} /> : <div className="wrap-stage" />}
       <div className="wrap-side">
         {plan && <Notes notes={madeNotes(plan, cover, size)} />}
-        <Toggle checked={guides} onChange={setGuides} label="Show the trim, folds and barcode" hint="On screen only. KDP prints its barcode in the marked box." />
+        <Toggle checked={guides} onChange={setGuides} label="Show the trim, folds and barcode" hint="On screen only. KDP prints the barcode." />
 
         <Group title="Front and color">
           <Choice
@@ -221,7 +221,7 @@ function Designer({ project, store, cover, size }: { project: Project; store: Pr
             className="wrap-text"
             rows={6}
             aria-label="Words on the back"
-            placeholder="What the book is about, praise, a line about you… Optional."
+            placeholder="Blurb, praise, or a line about you. Optional."
             value={back.text}
             onChange={(event) => setBack({ text: event.target.value }, "back-text")}
           />
@@ -265,7 +265,7 @@ function Designer({ project, store, cover, size }: { project: Project; store: Pr
           )}
         </Group>
 
-        <Group title="Publisher logo" hint={logo ? undefined : "Add a logo to the copyright page, and it can go on the back and spine too."}>
+        <Group title="Publisher logo" hint={logo ? undefined : "Add a logo to the copyright page to use it here."}>
           {logo && (
             <>
               <Toggle checked={cover.logo.back} onChange={(on) => setLogo({ back: on })} label="On the back" />
@@ -500,7 +500,7 @@ function PdfPreview({ store, file, name }: { store: ProjectStore; file: string; 
       {viewer && url ? (
         <iframe className="wrap-pdf" title={name} src={`${url}#toolbar=0&navpanes=0&view=Fit`} />
       ) : (
-        <p className="muted">{missing ? "This file could not be found in the book’s folder. Choose it again." : "Your PDF is saved exactly as it is."}</p>
+        <p className="muted">{missing ? "The file is missing. Choose it again." : "Your PDF is saved unchanged."}</p>
       )}
     </div>
   );

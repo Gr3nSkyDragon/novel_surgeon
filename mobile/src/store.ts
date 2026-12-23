@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { createId } from "../../src/model/ids";
 import { emptyCanvas, type Canvas } from "./model/board";
+import { emptyBible, type StoryBible } from "../../src/model/bible";
 import { homecomingText } from "../../src/model/phone";
 import { catchUp, isSameBook, newBook, readBook, type Book } from "./model/book";
 import type { Note } from "./model/notes";
@@ -8,8 +9,8 @@ import { newPoint, type Point } from "./model/outline";
 import { foldIn, spreadOut, type Home } from "./model/pages";
 import { keepOrigin } from "./origins";
 
-/** The five modes. Each has its own pages, and nothing passes between them. A desktop book brings its own pages for each. */
-export type Mode = "scratch" | "notes" | "write" | "outline" | "board";
+/** The six modes. Each has its own pages, and nothing passes between them. A desktop book brings its own pages for each. */
+export type Mode = "scratch" | "notes" | "write" | "outline" | "board" | "bible";
 type Base = { id: string; title: string; updatedAt: number };
 type Page = Base & { home?: Home };
 export type ScratchDoc = Page & { mode: "scratch"; text: string };
@@ -17,7 +18,8 @@ export type NotesDoc = Page & { mode: "notes"; notes: Note[] };
 export type WriteDoc = Base & Book & { mode: "write" };
 export type OutlineDoc = Page & { mode: "outline"; points: Point[] };
 export type BoardDoc = Page & { mode: "board"; canvas: Canvas };
-export type Doc = ScratchDoc | NotesDoc | WriteDoc | OutlineDoc | BoardDoc;
+export type BibleDoc = Page & { mode: "bible"; bible: StoryBible };
+export type Doc = ScratchDoc | NotesDoc | WriteDoc | OutlineDoc | BoardDoc | BibleDoc;
 
 type Saved = { version: 1; mode: Mode; open: Record<Mode, string>; docs: Doc[] };
 
@@ -31,6 +33,7 @@ export function newDoc(mode: Mode): Doc {
   if (mode === "notes") return { ...base, mode, notes: [] };
   if (mode === "write") return { ...base, mode, ...newBook() };
   if (mode === "outline") return { ...base, mode, points: [newPoint()] };
+  if (mode === "bible") return { ...base, mode, bible: emptyBible() };
   return { ...base, mode, canvas: emptyCanvas() };
 }
 
@@ -40,8 +43,12 @@ export function isBlank(doc: Doc): boolean {
   if (doc.mode === "notes") return doc.notes.length === 0;
   if (doc.mode === "write") return doc.project.chapters.length === 1 && !doc.texts[doc.at]?.trim();
   if (doc.mode === "outline") return doc.points.every((point) => !point.text.trim());
+  if (doc.mode === "bible") return !doc.bible.entries.length && !doc.bible.themes.length && !Object.values(doc.bible.overview).some((text) => text?.trim());
   return doc.canvas.ideas.length === 0;
 }
+
+/** Whether anything is written on it, whatever its title or book. */
+export const hasWork = (doc: Doc): boolean => !isBlank(doc.mode === "write" ? { ...doc, title: "" } : { ...doc, title: "", home: undefined });
 
 /** What a page is called in the list: its title, or its first words. */
 export function docName(doc: Doc): string {
@@ -53,10 +60,11 @@ function firstWords(doc: Doc): string | undefined {
   if (doc.mode === "notes") return doc.notes.find((note) => note.text.trim())?.text;
   if (doc.mode === "write") return Object.values(doc.texts).find((text) => text.trim())?.replace(/[*\\]/g, "");
   if (doc.mode === "outline") return doc.points.find((point) => point.text.trim())?.text;
+  if (doc.mode === "bible") return doc.bible.overview.logline ?? doc.bible.entries.find((entry) => entry.name.trim())?.name;
   return doc.canvas.ideas.find((idea) => idea.text.trim())?.text;
 }
 
-const MODES: Mode[] = ["scratch", "notes", "write", "outline", "board"];
+const MODES: Mode[] = ["scratch", "notes", "write", "outline", "board", "bible"];
 
 function load(): Saved {
   let saved: Partial<Saved> = {};
@@ -143,9 +151,9 @@ export function useStore() {
     [apply],
   );
 
-  /** Opens a desktop book, or brings the copy already here up to date. Says what happened, if that is not plain to see. */
+  /** Opens a desktop book, or brings the copy already here up to date. Says what happened, if that is not plain to see, and which modes it has work in. */
   const openBook = useCallback(
-    async (file: File): Promise<string> => {
+    async (file: File): Promise<{ said: string; modes: Mode[] }> => {
       const book = await readBook(file);
       const title = book.project.title;
       const here = latest.current.docs.find((item): item is WriteDoc => item.mode === "write" && isSameBook(item, book));
@@ -154,7 +162,7 @@ export function useStore() {
       const pages = spreadOut(doc, book, latest.current.docs);
       const fresh = new Set([doc, ...pages].map((item) => item.id));
       const docs = [doc, ...pages, ...latest.current.docs.filter((item) => !fresh.has(item.id))];
-      if (JSON.stringify(docs).length > ROOM) throw new Error("There isn't room on this phone for that book. Delete a book you have finished with here, then try again.");
+      if (JSON.stringify(docs).length > ROOM) throw new Error("Not enough room on this phone. Delete a book here, then try again.");
       await keepOrigin(doc.id, file);
       for (const item of [doc, ...pages]) {
         if (latest.current.docs.some((old) => old.id === item.id)) change(item);
@@ -167,9 +175,11 @@ export function useStore() {
         if (!now || isBlank(now)) open[page.mode] = page.id;
       }
       apply({ ...latest.current, open });
-      if (!caught) return "";
+      const modes = MODES.filter((mode) => [doc, ...pages].some((item) => item.mode === mode && hasWork(item)));
+      if (!caught) return { said: "", modes };
       const { updated, added, both, also } = caught.report;
-      return updated.length + added.length + both.length + also.length ? `Up to date with the desktop. From this phone: ${homecomingText(caught.report)}` : "Up to date with the desktop.";
+      const said = updated.length + added.length + both.length + also.length ? `Up to date with the desktop. From this phone: ${homecomingText(caught.report)}` : "Up to date with the desktop.";
+      return { said, modes };
     },
     [apply, change],
   );

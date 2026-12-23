@@ -34,15 +34,12 @@ describe("dictated outlines", () => {
   };
   const blank = () => [{ id: "a", text: "", depth: 0 }];
 
-  it("follows spoken commands", () => {
-    expect(talk(blank(), "The Crossing.", "Go deeper.", "The Ferry.", "Subpoint.", "Mara pays.", "Next point.", "The bell.", "Go back up.", "The Storm.", "Go to the top.", "The Island.")).toEqual([
-      "0 The Crossing", "1 The Ferry", "2 Mara pays", "2 The bell", "1 The Storm", "0 The Island",
-    ]);
-    expect(talk(blank(), "One", "top level", "Two")).toEqual(["0 One", "0 Two"]);
+  it("writes down everything said, with no commands of its own", () => {
+    expect(talk(blank(), "The Crossing.", "Next point.", "Go deeper")).toEqual(["0 The Crossing Next point Go deeper"]);
   });
 
-  it("only takes a whole phrase as a command", () => {
-    expect(talk(blank(), "The next point is weak.")).toEqual(["0 The next point is weak"]);
+  it("starts the next point at a new paragraph", () => {
+    expect(talk(blank(), "One.\n\nTwo.")).toEqual(["0 One", "0 Two"]);
   });
 });
 

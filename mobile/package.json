@@ -1,20 +1,22 @@
 {
   "name": "novel-surgeon-mobile",
   "private": true,
-  "version": "0.0.11",
-  "description": "Pocket companion to Novel Surgeon: scratchpad, notes, writing, outline and brainstorm",
+  "version": "0.0.12",
+  "description": "Pocket companion to Novel Surgeon: scratchpad, notes, writing, outline, board, and Story Bible",
   "type": "module",
   "scripts": {
     "dev": "vite --host",
     "build": "tsc --noEmit && vite build",
     "test": "vitest run",
     "android": "npm run build && cap sync android",
+    "ios": "npm run build && cap sync ios",
     "speech": "bash scripts/fetch-speech.sh"
   },
   "dependencies": {
     "@capacitor/android": "^9.2.1",
     "@capacitor/core": "^9.2.1",
     "@capacitor/filesystem": "^9.0.0",
+    "@capacitor/ios": "^9.2.1",
     "@capacitor/share": "^9.0.3",
     "@tiptap/core": "^3.35.3",
     "@tiptap/pm": "^3.35.3",

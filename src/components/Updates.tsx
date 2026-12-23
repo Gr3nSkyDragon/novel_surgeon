@@ -87,8 +87,8 @@ export function Updates() {
         ) : (
           <p>{update.message ?? "It can’t install by itself."} Download it and run the installer.</p>
         )}
-        {ready && recording && <p>The MP3 in progress stops. Finished chapters are kept.</p>}
-        {ready && unsaved && <p className="danger-text">This book is only in memory and will be lost. Save it to your library first.</p>}
+        {ready && recording && <p>Stops the MP3 in progress. Finished chapters are kept.</p>}
+        {ready && unsaved && <p className="danger-text">This book isn’t saved and will be lost. Save it to your library first.</p>}
         <div className="row">
           <button type="button" className="ghost" onClick={() => setOpen(false)}>
             Later

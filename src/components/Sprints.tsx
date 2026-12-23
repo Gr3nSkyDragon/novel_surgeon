@@ -288,7 +288,7 @@ export function SprintDialog({ onClose }: { onClose: () => void }) {
             </div>
             {running.target > 0 && <Bar value={written} max={running.target} label="Words toward the target" />}
             <Controls running={running} />
-            <p className="muted small">The timer keeps going if you close this window. The time left shows at the top of the screen.</p>
+            <p className="muted small">Closing this window doesn’t stop the timer.</p>
           </>
         ) : (
           <>
@@ -511,7 +511,7 @@ export function Dashboard() {
       {dragging && dropBefore === null && <div className="drop-line dash-drop" aria-hidden="true" />}
       {moved && shown.length > 1 && (
         <button type="button" className="link-button small dash-reset" onClick={() => setDeskSprints({ layout: DEFAULT_LAYOUT })}>
-          Put the cards back in their first order
+          Reset the card order
         </button>
       )}
     </div>
@@ -596,7 +596,7 @@ function BestSprints({ records }: { records: SprintRecord[] }) {
         {summary.bestWords.toLocaleString()}
         <span className="lbl">most words</span>
       </div>
-      <div className="dash-number" title="Words a minute in your fastest sprint of five minutes or more">
+      <div className="dash-number" title="Your fastest sprint of five minutes or more">
         {summary.bestPace || "—"}
         <span className="lbl">best pace, 5+ minutes</span>
       </div>

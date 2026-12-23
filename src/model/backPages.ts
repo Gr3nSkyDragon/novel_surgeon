@@ -9,7 +9,7 @@ import type { BackPage, BackPageKind, BookPageKind, Project } from "./types";
  * this list. The glossary's entries come from the Story Bible.
  */
 export const BACK_PAGES: { id: BackPageKind; label: string; placeholder: string }[] = [
-  { id: "glossary", label: "Glossary", placeholder: "A line before the list, if you want one. The entries come from the Story Bible." },
+  { id: "glossary", label: "Glossary", placeholder: "An optional line before the list." },
   { id: "about", label: "About the author", placeholder: "Your name lives in…" },
   { id: "website", label: "Author website", placeholder: "Sign up for news and a free short story at:" },
   { id: "works", label: "Other works", placeholder: "One title to a line…" },

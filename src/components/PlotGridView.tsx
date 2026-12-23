@@ -77,7 +77,7 @@ export function PlotGridView() {
           <button type="button" onClick={add}>
             <PlusIcon size={15} /> Add plotline
           </button>
-          <button type="button" disabled={!tagsLeft} onClick={() => change(linesFromTags, "plotlines from tags")} title={tagsLeft ? "A plotline for each chapter tag, named and colored like it" : "Every tag already has a plotline"}>
+          <button type="button" disabled={!tagsLeft} onClick={() => change(linesFromTags, "plotlines from tags")} title={tagsLeft ? "A plotline for each chapter tag" : "Every tag already has a plotline"}>
             One for each tag
           </button>
           <span>
@@ -89,8 +89,7 @@ export function PlotGridView() {
         <div className="plot-empty">
           <h2>What is each thread doing in each chapter?</h2>
           <p>
-            Add a plotline for each thread of the story: the mystery, the romance, a character’s arc. Every chapter gets a row, under its act, and each cell says what that
-            thread does there. Chapters you add, move or cut change here too.
+            Add a plotline for each thread: the mystery, the romance, a character’s arc. Each cell says what it does in that chapter.
           </p>
           <div className="plot-empty-actions">
             <button type="button" className="primary" onClick={add}>

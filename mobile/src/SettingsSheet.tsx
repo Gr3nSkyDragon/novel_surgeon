@@ -1,6 +1,7 @@
 import { ACCENT_PRESETS, DESK_THEMES, customTheme, deskTheme } from "../../src/model/deskThemes";
 import { Sheet } from "./App";
 import { FONTS, PAGES } from "./look";
+import { TabsSetting } from "./TabsSetting";
 import { setSettings, useSettings, type Settings } from "./settings";
 
 export function SettingsSheet({ onClose }: { onClose: () => void }) {
@@ -9,6 +10,20 @@ export function SettingsSheet({ onClose }: { onClose: () => void }) {
   const accents = [{ name: "Match desktop", hex: "desk" }, ...ACCENT_PRESETS];
   return (
     <Sheet title="Settings" onClose={onClose}>
+      <Switch label="Show words as you speak" hint="When off, words appear when you pause" on={now.liveWords} onSet={(liveWords) => setSettings({ liveWords })} />
+      <Switch label="Enter, Enter, Enter in Write" hint="Paragraph, scene break, new chapter" on={now.enters} onSet={(enters) => setSettings({ enters })} />
+      <Switch label="Add row in Outline" hint="Pick the level of each new point" on={now.addRow} onSet={(addRow) => setSettings({ addRow })} />
+      <TabsSetting />
+      <div className="themes pages-of" role="group" aria-label="Page color">
+        <h3>Page color</h3>
+        {(Object.keys(PAGES) as Settings["page"][]).map((page) => (
+          <button key={page} type="button" aria-pressed={now.page === page} style={{ background: PAGES[page].page, color: PAGES[page].ink, borderColor: PAGES[page].faint }} onClick={() => setSettings({ page })}>
+            {page[0].toUpperCase() + page.slice(1)}
+          </button>
+        ))}
+      </div>
+      <FontPick id="app-font" label="App font" value={now.appFont} onPick={(appFont) => setSettings({ appFont })} />
+      <FontPick id="text-font" label="Writing font" value={now.textFont} onPick={(textFont) => setSettings({ textFont })} />
       <div className="themes" role="group" aria-label="Theme">
         <h3>Theme</h3>
         {themes.map(({ id, name, colors }) => (
@@ -26,20 +41,6 @@ export function SettingsSheet({ onClose }: { onClose: () => void }) {
           </button>
         ))}
       </div>
-      <p className="hint">The desktop's colors come over each time you send or import over Wi-Fi.</p>
-      <div className="themes pages-of" role="group" aria-label="Page color">
-        <h3>Page color</h3>
-        {(Object.keys(PAGES) as Settings["page"][]).map((page) => (
-          <button key={page} type="button" aria-pressed={now.page === page} style={{ background: PAGES[page].page, color: PAGES[page].ink, borderColor: PAGES[page].faint }} onClick={() => setSettings({ page })}>
-            {page[0].toUpperCase() + page.slice(1)}
-          </button>
-        ))}
-      </div>
-      <FontPick id="app-font" label="App font" value={now.appFont} onPick={(appFont) => setSettings({ appFont })} />
-      <FontPick id="text-font" label="Writing font" value={now.textFont} onPick={(textFont) => setSettings({ textFont })} />
-      <Switch label="Show words as you speak" hint="They may change a little until you pause. Off, each phrase appears when you pause" on={now.liveWords} onSet={(liveWords) => setSettings({ liveWords })} />
-      <Switch label="Enter, Enter, Enter in Write" hint="Once for a paragraph, twice for a scene break, three times for a new chapter" on={now.enters} onSet={(enters) => setSettings({ enters })} />
-      <Switch label="Add row in Outline" hint="Under each point, shows every level a new one can go to" on={now.addRow} onSet={(addRow) => setSettings({ addRow })} />
     </Sheet>
   );
 }

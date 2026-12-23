@@ -80,23 +80,23 @@ export function HistoryView() {
         </Card>
       ) : (
         <>
-          <Card title="Your book over time" subtitle="Words in the manuscript (not counting Cut Content), from the writing log." wide>
+          <Card title="Your book over time" subtitle="Words in the manuscript, without Cut Content." wide>
             <GrowthChart log={history.log} />
           </Card>
 
-          <Card title="Writing calendar" subtitle="Each square is a day; darker means more words added." wide>
+          <Card title="Writing calendar" subtitle="Darker days have more words added." wide>
             <Calendar history={history} />
           </Card>
 
           <div className="grid-2">
-            <Card title="Words by month" subtitle="Words added each month (typed or pasted in Novel Surgeon).">
+            <Card title="Words by month" subtitle="Words typed or pasted each month.">
               <Columns
                 items={summary.byMonth.map((month) => ({ key: month.key, label: month.label, value: month.added, color: "var(--accent)", detail: `${duration(month.minutes)} writing` }))}
                 format={(value) => `${value.toLocaleString()} words`}
                 caption={summary.bestMonth ? `Most productive: ${monthName(summary.bestMonth.key)}` : undefined}
               />
             </Card>
-            <Card title="When you write" subtitle="Words added by hour of the day, all days together.">
+            <Card title="When you write" subtitle="Words added by hour of the day.">
               <Columns
                 items={summary.byHour.map((value, hour) => ({ key: String(hour), label: hourShort(hour), value, color: "var(--accent)", detail: hourName(hour) }))}
                 format={(value) => `${value.toLocaleString()} words`}
@@ -161,7 +161,7 @@ function Provenance({ summary, history, chain }: { summary: HistorySummary; hist
           <strong>Writing log:</strong> {history.log.length.toLocaleString()} fingerprint{history.log.length === 1 ? "" : "s"} of the manuscript
           {first && last ? `, ${new Date(first.t).toLocaleDateString()} to ${new Date(last.t).toLocaleDateString()}` : ""}.{" "}
           {history.log.length === 0 ? (
-            <span className="muted">The first one is taken a few seconds after you start writing.</span>
+            <span className="muted">The first comes a few seconds after you start writing.</span>
           ) : chain === null ? (
             <span className="muted">Checking…</span>
           ) : chain === -1 ? (
@@ -171,7 +171,7 @@ function Provenance({ summary, history, chain }: { summary: HistorySummary; hist
           )}
         </li>
         <li className="muted small">
-          Each fingerprint is a SHA-256 hash of the manuscript, chained to the one before it. The log does not store the text.
+          Each is a SHA-256 hash of the manuscript, chained to the last. No text is stored.
         </li>
       </ul>
     </div>
@@ -185,7 +185,7 @@ function Provenance({ summary, history, chain }: { summary: HistorySummary; hist
 function GrowthChart({ log }: { log: LogEntry[] }) {
   const [hover, setHover] = useState<number | null>(null);
   if (log.length < 2) {
-    return <p className="muted">The line appears once the log has two entries (a few minutes of writing apart).</p>;
+    return <p className="muted">Appears after a few minutes of writing.</p>;
   }
   const width = 720;
   const height = 200;

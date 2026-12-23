@@ -39,18 +39,18 @@ export function noteKey(finding: Finding): string {
 }
 
 const EXPLANATIONS: [RegExp, string][] = [
-  [/filter/, "A filter word (saw, felt, watched, knew) puts the character between the reader and the moment. Try showing the thing itself."],
-  [/echo|repeat/, "The same word comes back within a few words. Readers notice the repeat; a synonym or a recast sentence usually reads better."],
-  [/intensif|very|really/, "An intensifier often weakens what it means to strengthen. A more exact word usually does the job alone."],
-  [/hedge|qualif|a little|somewhat|rather/, "A hedge softens the statement. Fine in a character's voice; elsewhere it can make the prose sound unsure."],
-  [/adverb/, "An adverb doing a verb's work. A stronger verb often says it in one word."],
-  [/passive/, "Passive voice hides who did it. Make the doer the subject if it matters who acted."],
-  [/clich/, "A familiar phrase. Readers skim over it; something fresher will stick."],
-  [/starter|opening|begin/, "Several sentences start the same way. Vary the openings to keep the rhythm moving."],
-  [/long.?sentence|rhythm|monoton/, "The rhythm flattens here. Vary sentence length so the important lines land."],
+  [/filter/, "A filter word puts the character between the reader and the moment. Try showing the thing itself."],
+  [/echo|repeat/, "The same word returns within a few words. Try a synonym, or recast the sentence."],
+  [/intensif|very|really/, "Intensifiers often weaken. Try one exact word."],
+  [/hedge|qualif|a little|somewhat|rather/, "A hedge can sound unsure, unless it's a character's voice."],
+  [/adverb/, "An adverb doing a verb's work. Try a stronger verb."],
+  [/passive/, "Passive voice hides who did it. Name the doer if it matters."],
+  [/clich/, "A familiar phrase. Try something fresher."],
+  [/starter|opening|begin/, "Several sentences start the same way. Vary the openings."],
+  [/long.?sentence|rhythm|monoton/, "These sentences are close in length. Vary the rhythm."],
   [/dialog|tag|speaker/, "A dialogue tag drawing attention to itself. \"Said\" or an action beat is usually invisible in the best way."],
   [/tense|pov|person|narrat/, "The narration may shift tense or point of view here."],
-  [/wordy|nominal/, "A wordy construction. It can probably say the same thing in fewer words."],
+  [/wordy|nominal/, "Wordy. Try fewer words."],
 ];
 
 /** A plain-English line for notes whose message is only the flagged word. */

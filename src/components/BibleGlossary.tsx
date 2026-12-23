@@ -70,7 +70,7 @@ export function BibleGlossary() {
           {everything.length} {everything.length === 1 ? "entry" : "entries"} · {printed} in the printed glossary
         </span>
         <span className="spacer" />
-        <button type="button" className="ghost small" title="The glossary page at the back of the book, in every export" onClick={() => studio.openBookPage("glossary")}>
+        <button type="button" className="ghost small" title="The glossary page at the back of the book" onClick={() => studio.openBookPage("glossary")}>
           {hasBookPage(project, "glossary") ? "Open the glossary page" : "Add a glossary page to the book"}
         </button>
         <button type="button" className="ghost small" disabled={!everything.length} onClick={() => change((draft) => setKindInGlossary(draft, kind, true), "the printed glossary")}>
@@ -83,7 +83,7 @@ export function BibleGlossary() {
 
       {!everything.length ? (
         <p className="muted bible-hint">
-          The glossary is every named character, place, race, thing, group and term, A to Z, with its one line. Add them under Characters and World; each one’s line is its definition here.
+          Everything you name under Characters and World appears here, A to Z. Its one line is its definition.
         </p>
       ) : !shown.length ? (
         <p className="muted bible-hint">Nothing matches.</p>
@@ -104,11 +104,11 @@ export function BibleGlossary() {
                   <dd>
                     <input
                       value={entry.summary}
-                      placeholder="No line yet: what it is, in a line"
+                      placeholder="What it is, in a line"
                       aria-label={`${entry.name}, in one line`}
                       onChange={(event) => change((draft) => updateEntry(draft, entry.id, { summary: event.target.value }), "the one line", `summary:${entry.id}`)}
                     />
-                    <label className="bible-gloss-print" title="In the glossary printed at the back of the book">
+                    <label className="bible-gloss-print" title="Printed in the book's glossary">
                       <input type="checkbox" checked={!!entry.inGlossary} onChange={(event) => change((draft) => updateEntry(draft, entry.id, { inGlossary: event.target.checked || undefined }), "the printed glossary")} />
                       Print
                     </label>

@@ -442,7 +442,7 @@ export function readyNotes(ready: ReadyCover, size: CoverSize): CoverNote[] {
     if (!ready.w || !ready.h) return [{ tone: "note", text: `This PDF doesn’t say its size where it can be read. For this book it should be ${needed}.` }];
     // KDP allows a sixteenth of an inch either way.
     const fits = Math.abs(ready.w - size.width) <= 0.0625 && Math.abs(ready.h - size.height) <= 0.0625;
-    return [fits ? { tone: "good", text: `The right size for this book: ${needed}.` } : { tone: "warn", text: `This PDF is ${inches(ready.w)} × ${inches(ready.h)} in, but this book needs ${needed}. KDP will probably turn it down.` }];
+    return [fits ? { tone: "good", text: `The right size for this book: ${needed}.` } : { tone: "warn", text: `This PDF is ${inches(ready.w)} × ${inches(ready.h)} in, but this book needs ${needed}. KDP may reject it.` }];
   }
   const notes: CoverNote[] = [];
   const off = ready.w / ready.h / (size.width / size.height);

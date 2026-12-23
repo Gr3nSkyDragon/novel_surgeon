@@ -54,7 +54,7 @@ function VoiceSheet({ onClose }: { onClose: () => void }) {
           </li>
         ))}
       </ul>
-      <p className="hint">These are the voices already on this device, so your writing isn't sent anywhere. On Android, more can be added in the phone's text-to-speech settings.</p>
+      <p className="hint">Add voices in the phone's text-to-speech settings.</p>
     </Sheet>
   );
 }

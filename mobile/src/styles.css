@@ -20,8 +20,14 @@ li { list-style: none; }
 
 .app { height: 100%; display: flex; flex-direction: column; padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left); }
 header { background: var(--panel); border-bottom: 1px solid var(--line); z-index: 2; }
-header nav { display: flex; padding: 6px 2px 0; }
-header nav button { flex: 1 0 auto; min-height: 44px; padding: 0 3px; font-size: var(--tab); color: var(--muted); border-bottom: 2px solid transparent; }
+header nav { display: flex; padding: 6px 4px 0; }
+header nav button { flex: 1 0 40px; min-height: 44px; padding: 0; display: flex; align-items: center; justify-content: center; gap: 5px; font-size: var(--tab); color: var(--muted); border-bottom: 2px solid transparent; }
+header nav button[aria-current] { flex: 2 1 auto; padding: 0 4px; }
+/* Names that don't all fit slide sideways. */
+header nav.text { overflow-x: auto; scrollbar-width: none; padding: 6px 2px 0; }
+header nav.text button { flex: 1 0 auto; padding: 0 3px; }
+header nav svg { flex: none; }
+header nav span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 header nav button[aria-current] { color: var(--text); font-weight: 650; border-color: var(--accent); }
 .bar { display: flex; align-items: center; padding: 2px 6px; }
 .bar input { flex: 1; min-height: 44px; border: 0; background: none; padding: 0 6px; text-overflow: ellipsis; outline-offset: -4px; }
@@ -142,7 +148,7 @@ h2 { font-size: 20px; }
 .notes li.dragged { position: relative; z-index: 2; box-shadow: var(--shadow); }
 .notes ul:has(.dragged) li:not(.dragged) { transition: transform 140ms; }
 .foot .grip { touch-action: none; cursor: grab; }
-.foot .grip path { stroke-width: 3.4; }
+.foot .grip path, .tabs-setting .grip path { stroke-width: 3.4; }
 .foot time { flex: 1; }
 .paint i, .note-colors i { display: block; width: 22px; height: 22px; border-radius: 50%; border: 2px solid var(--paper-muted); }
 .paint i { background: var(--note, transparent); }
@@ -248,9 +254,7 @@ h3 { grid-column: 1 / -1; margin: 6px 0 0; font-size: 16px; }
 .setting select { flex: 1; min-width: 0; min-height: 46px; padding: 0 10px; font: inherit; color: var(--text); background: var(--raised); border: 1px solid var(--line-strong); border-radius: 10px; }
 .setting span:first-child:not(:only-child) { min-width: 7em; }
 .switch, .setting, .scrim .hint { flex: none; }
-.to-desk { width: auto; padding: 0 8px; display: flex; gap: 6px; font-size: 14px; }
 /* Write has one more button up here than the other tabs. */
-@media (max-width: 399px) { .writes .to-desk { width: 44px; padding: 0; justify-content: center; } .writes .to-desk span { display: none; } }
 .actions .pick { flex: 1 1 140px; background: var(--raised); color: var(--text); font-weight: 400; }
 .way { display: flex; flex-direction: column; gap: 10px; flex: none; }
 .way + .way { border-top: 1px solid var(--line-strong); padding-top: 12px; }
@@ -262,3 +266,39 @@ h3 { grid-column: 1 / -1; margin: 6px 0 0; font-size: 16px; }
 .unpicture { width: 100%; min-height: 44px; font-size: 15px; border-radius: 10px; }
 .unpicture:active { background: var(--raised); }
 .dock .done { min-height: 50px; padding: 0 22px; border-radius: 25px; background: var(--accent); color: var(--accent-ink); font-weight: 650; box-shadow: var(--shadow); }
+
+
+.bible { background: var(--paper); color: var(--ink); overflow-y: auto; overscroll-behavior: contain; padding: 12px max(16px, calc(50% - 340px)) 30vh; }
+.bible ::placeholder { color: var(--paper-muted); }
+.bible .choice { background: var(--tint); grid-template-columns: none; grid-auto-flow: column; grid-auto-columns: minmax(max-content, 1fr); }
+.bible .choice button { padding: 0 4px; font-size: var(--tab); }
+.bible .choice [aria-pressed="true"] { background: var(--ink); color: var(--paper); }
+.bible h3 { margin: 22px 0 2px; font-size: 14px; color: var(--paper-muted); }
+.fill { display: block; padding-top: 14px; }
+.fill > span, .fill-label { display: block; font-size: 14px; font-weight: 650; color: var(--soft); }
+.fill textarea { display: block; width: 100%; min-height: 44px; resize: none; overflow: hidden; border: 0; border-bottom: 1px solid var(--edge); border-radius: 0; outline: 0; background: none; padding: 8px 0; font: 17px/1.5 var(--serif); caret-color: var(--paper-accent); }
+.fill textarea:focus { border-color: var(--paper-accent); box-shadow: 0 1px 0 var(--paper-accent); }
+.fill.big textarea { font: 650 24px/1.3 var(--serif); }
+.fill select, .new-field input { width: 100%; min-height: 46px; margin-top: 6px; padding: 0 10px; font: inherit; color: var(--ink); background: var(--tint); border: 1px solid var(--edge); border-radius: 10px; }
+.entries li button { width: 100%; min-height: 56px; padding: 8px 2px; text-align: left; border-bottom: 1px solid var(--edge); font: 17px/1.35 var(--serif); }
+.entries small { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--paper-muted); font: 14px/1.4 var(--ui); }
+.entries .hearing { padding: 14px 2px; font: 17px/1.35 var(--serif); opacity: 0.6; }
+.bible .add { margin-top: 14px; color: var(--soft); border-color: var(--edge); }
+.adds { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; }
+.adds button { min-height: 44px; padding: 0 14px; border-radius: 10px; background: var(--tint); }
+.entry-head { display: flex; align-items: center; justify-content: space-between; margin: -4px -8px 0; }
+.entry-head button { min-height: 44px; }
+.entry-head .back { display: flex; align-items: center; gap: 6px; padding: 0 8px; }
+.bible .icon:active { background: var(--tint); }
+.theme { display: flex; align-items: flex-end; }
+.theme .fill { flex: 1; }
+.new-field { display: flex; align-items: flex-end; gap: 8px; margin-top: 18px; }
+.new-field button { min-height: 46px; padding: 0 16px; border-radius: 10px; background: var(--tint); }
+.tabs-setting { flex: none; }
+.tabs-setting li { display: flex; align-items: center; background: var(--panel-2); }
+.tabs-setting .dragging li:not(.held) { transition: transform 0.15s; }
+.tabs-setting .held { position: relative; z-index: 1; border-radius: 10px; background: var(--raised); box-shadow: var(--shadow); }
+.tabs-setting .grip { touch-action: none; margin-left: -10px; color: var(--muted); }
+.tabs-setting .switch { flex: 1; min-height: 48px; gap: 12px; }
+.tabs-setting .switch span { flex: 1; }
+@media (prefers-reduced-motion: reduce) { .tabs-setting .dragging li:not(.held) { transition: none; } }

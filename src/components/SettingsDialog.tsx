@@ -163,7 +163,7 @@ function DeskSection() {
           checked={appearance.chapterTagNames}
           onChange={(chapterTagNames) => setAppearance({ chapterTagNames })}
           label="Tag names in the chapter list"
-          hint="Each chapter in the sidebar shows its tag as a named bubble; click it to choose another. Off, a small colored dot only shows the tag."
+          hint="Show tag names in the sidebar. When off, a colored dot."
         />
       </Group>
       <Group title="Projects">
@@ -171,7 +171,7 @@ function DeskSection() {
           checked={appearance.bookInfo}
           onChange={(bookInfo) => setAppearance({ bookInfo })}
           label="Show book details"
-          hint="Word count, chapters, and last edited, on the info icon."
+          hint="Word count, chapters, and last edited."
         />
       </Group>
       <Group title="Writing">
@@ -179,43 +179,43 @@ function DeskSection() {
           checked={appearance.enterFlow}
           onChange={(enterFlow) => setAppearance({ enterFlow })}
           label="Enter, Enter, Enter"
-          hint="Once for a paragraph, twice for a scene break, three times for a new chapter."
+          hint="Paragraph, scene break, new chapter."
         />
         <Toggle
           checked={appearance.smartPunctuation}
           onChange={(smartPunctuation) => setAppearance({ smartPunctuation })}
           label="Smart punctuation"
-          hint="Curly quotes, em dashes for --, and ellipses as you type. Backspace takes one back."
+          hint="Curly quotes, em dashes, and ellipses. Backspace undoes one."
         />
         <Toggle
           checked={appearance.typewriter}
           onChange={(typewriter) => setAppearance({ typewriter })}
           label="Typewriter scrolling"
-          hint="The line you are writing stays in the middle of the page."
+          hint="Keeps your line in the middle of the page."
         />
         <Toggle
           checked={appearance.spellcheck}
           onChange={(spellcheck) => setAppearance({ spellcheck })}
           label="Spellcheck"
-          hint="Minimal mode has its own switch, under Minimal mode."
+          hint="Minimal mode has its own switch."
         />
         <Toggle
           checked={appearance.markdownMode}
           onChange={(markdownMode) => setAppearance({ markdownMode })}
           label="Markdown mode"
-          hint="*word* becomes italic, **word** bold, > a quote and --- a scene break. Off, they are ordinary characters."
+          hint="*italic*, **bold**, > quote, and --- scene break."
         />
         <Toggle
           checked={appearance.showMarkdown}
           onChange={setShowMarkdown}
           label="Show Markdown"
-          hint="The page shows the symbols themselves instead of bold, italics and scene breaks."
+          hint="Shows the symbols instead of the formatting."
         />
         <Toggle
           checked={appearance.vimKeys}
           onChange={(vimKeys) => setAppearance({ vimKeys })}
           label="Vim keys"
-          hint="Esc to move around the page by keyboard, i to write. The keys are listed under Shortcuts."
+          hint="Esc to move, i to write. See Shortcuts."
         />
       </Group>
       <Group title="Dictation">
@@ -223,7 +223,7 @@ function DeskSection() {
           checked={appearance.liveWords}
           onChange={(liveWords) => setAppearance({ liveWords })}
           label="Show words as you speak"
-          hint="They may change a little until you pause. Off, each phrase appears when you pause."
+          hint="When off, words appear when you pause."
         />
       </Group>
       <Group title="Notes panel">
@@ -231,13 +231,13 @@ function DeskSection() {
           checked={appearance.goalsDash}
           onChange={(goalsDash) => setAppearance({ goalsDash })}
           label="Goals dashboard mode"
-          hint="A goals box at the top of the notes panel, with your notes below it. Tools > Goals always opens the full window."
+          hint="At the top of the notes panel."
         />
         <Toggle
           checked={appearance.sprintDash}
           onChange={(sprintDash) => setAppearance({ sprintDash })}
           label="Sprint dashboard mode"
-          hint="The sprint timer, and this sprint's words and pace, at the top of the notes panel. Drag the cards by their handles to put them in any order. Tools > Sprints always opens the full window."
+          hint="At the top of the notes panel. Drag the cards to reorder."
         />
       </Group>
       <Group title="Daily mood log">
@@ -245,7 +245,7 @@ function DeskSection() {
           checked={appearance.moodLog}
           onChange={(moodLog) => setAppearance({ moodLog })}
           label="Ask about my mood each day"
-          hint="The first time you open a book that day. Kept on this computer, under Tools > Mood Log."
+          hint="Once a day, when you open a book. See Tools > Mood Log."
         />
       </Group>
       <UpdatesGroup />
@@ -289,7 +289,7 @@ function CustomColors() {
       </label>
       {faint && (
         <p className="muted small" role="status">
-          The text may be hard to read on these colors.
+          Text may be hard to read.
         </p>
       )}
     </div>
@@ -366,7 +366,7 @@ function usePage() {
       return { project: setTheme(carried.project, { ...project.theme, page: next }), files: carried.files };
     };
     for (const { path, bytes } of styled(studio.project!).files) {
-      void studio.store?.writeBytes(path, bytes).catch(() => studio.notify("Your own art could not be copied into this book’s folder."));
+      void studio.store?.writeBytes(path, bytes).catch(() => studio.notify("Couldn’t copy your art into this book’s folder."));
     }
     studio.changeProject((project) => styled(project).project, { label: "page style", coalesce: "page-style" });
   };
@@ -567,7 +567,7 @@ function OrnamentSection() {
   return (
     <div className="settings-split">
       <div className="settings-stack">
-        <p className="muted small">Right-click any ornament to make it a headpiece, tailpiece or scene break instead.</p>
+        <p className="muted small">Right-click an ornament to change its use.</p>
         <Group title="Chapter titles">
           <Choice
             label="Align"
@@ -603,7 +603,7 @@ function OrnamentSection() {
                 ]}
                 onChange={(headBack) => set({ headBack })}
               />
-              <p className="muted small">Choose Nothing for a headpiece drawn with a space for the title. The art is left as it is.</p>
+              <p className="muted small">Choose Nothing if the art already has a space for the title.</p>
             </>
           )}
         </Group>
@@ -686,7 +686,7 @@ function OrnamentPicker({ use, label, plain, marks = [], value, onChange }: { us
   return (
     <>
     <div className={`ornament-grid ${use}`} role="radiogroup" aria-label={label}>
-      <AddOwn className="ornament-tile add" accept="image/*,.svg" busy={busy} onFiles={add} title="Add pictures of your own: SVG, PNG, JPEG, WebP or GIF" />
+      <AddOwn className="ornament-tile add" accept="image/*,.svg" busy={busy} onFiles={add} title="Add your own: SVG, PNG, JPEG, WebP, or GIF" />
       {plain.map((item) => tile(item.id, item.name, <span className="ornament-plain">{item.text ?? item.name}</span>))}
       {mine.map((piece) => {
         const art = ownOrnament(piece.id);
@@ -934,11 +934,11 @@ function BookSection({ onClose }: { onClose: () => void }) {
             checked={autoNumbers(studio.project)}
             onChange={studio.setAutoNumber}
             label="Number chapters automatically"
-            hint="Titles like “Chapter 12” or “Chapter Twelve: The Storm” stay in order as chapters are added, moved, merged and split. Other titles are never changed."
+            hint="Keeps titles like “Chapter 12” in order. Other titles don’t change."
           />
         </Group>
       )}
-      <Group title={studio.project?.title ?? "This book"} hint={studio.inMemory ? "In memory until you save it to your library." : undefined}>
+      <Group title={studio.project?.title ?? "This book"} hint={studio.inMemory ? "Not saved to your library yet." : undefined}>
         <div className="row">
           <button type="button" onClick={() => { onClose(); void studio.closeProject(); }}>
             Close this book
@@ -1130,7 +1130,7 @@ function DropFontPicker({ value, letter, bold, onChange }: { value: string; lett
       onChange(id);
       if (note) studio.notify(note);
     } catch (reason) {
-      studio.notify(reason instanceof Error ? reason.message : "Those drop caps could not be added.");
+      studio.notify(reason instanceof Error ? reason.message : "Couldn’t add those drop caps.");
     }
     setBusy(false);
   };

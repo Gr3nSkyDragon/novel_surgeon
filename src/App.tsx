@@ -652,7 +652,7 @@ const Sidebar = memo(function Sidebar({
               </div>
             ))}
           {(cutOpen || dragId) && (cutIds.length + passages.length === 0 || dragId) && (
-            <p className="cut-empty">{dragId ? "Drop here to move it to Cut Content." : "Drag a chapter here, or select words in one and press Ctrl+Shift+X."}</p>
+            <p className="cut-empty">{dragId ? "Drop here to move it to Cut Content." : "Drag a chapter here, or select words and press Ctrl+Shift+X."}</p>
           )}
         </div>
       </div>
@@ -660,7 +660,7 @@ const Sidebar = memo(function Sidebar({
       <div className="sidebar-foot">
         <AudiobookButton className="foot-button" onOpen={onAudio} />
         <UpdateButton className="foot-button" />
-        <label className="foot-button" title="Import .docx, .md, .txt, or .rtf, or work from Novel Surgeon Apprentice">
+        <label className="foot-button" title="Import .docx, .md, .txt, .rtf, or Apprentice files">
           <UploadIcon size={16} /> Import Files
           <input
             type="file"
@@ -833,7 +833,7 @@ function SidebarChapter({
                   <button
                     type="button"
                     role="menuitem"
-                    title="This chapter and the rest of its act move into a new one"
+                    title="Starts a new act at this chapter"
                     onClick={() => {
                       onMenu(false);
                       onNewAct();
@@ -981,7 +981,7 @@ function exportsFor(view: View, actions: StudioActions, onAudio: () => void, cha
           },
         },
         { name: "MP3 Audiobook", hint: "Whole book or selected chapters", run: async () => onAudio() },
-        { name: "Novel Surgeon Project", hint: "Everything, to open in another copy of the app", run: () => actions.exportProject() },
+        { name: "Novel Surgeon Project", hint: "Everything, for another copy of the app", run: () => actions.exportProject() },
       ];
     case "outline":
     case "analysis": {
@@ -1143,7 +1143,7 @@ function TopBar({ onAudio }: { onAudio: () => void }) {
                     role="menuitemcheckbox"
                     aria-checked={dictatingPage}
                     className="menu-check"
-                    title="Speak, and your words are typed into the chapter at the cursor (Ctrl+Shift+D)"
+                    title="Type by speaking (Ctrl+Shift+D)"
                     onMouseEnter={() => setExportOpen(false)}
                     onMouseDown={(event) => event.preventDefault()}
                     onClick={() => {
@@ -1283,7 +1283,7 @@ function VimBadge() {
 
 function SaveIndicator() {
   const studio = useStudio();
-  if (studio.inMemory) return <span className="save-state warn" title="This sample is not saved to disk">In memory only</span>;
+  if (studio.inMemory) return <span className="save-state warn" title="The sample isn't saved">In memory only</span>;
   const label =
     studio.saveState === "saving" || studio.saveState === "pending"
       ? "Saving…"
@@ -1777,7 +1777,7 @@ function CoverChoice() {
       role="menuitemcheckbox"
       aria-checked={on}
       className="menu-check export-cover"
-      title="In the Word files, EPUB, Regular PDF and MP3s. Markdown never has it, and a paperback has a cover of its own."
+      title="For Word, EPUB, Regular PDF, and MP3."
       onClick={() => changeProject((current) => ({ ...current, coverInExports: on ? false : undefined }), { label: "the cover in exports" })}
     >
       Include the cover
@@ -2062,7 +2062,7 @@ function PrintDialog({ job, onClose }: { job: PrintJob; onClose: () => void }) {
             {busy
               ? "Laying out pages…"
               : failed
-                ? "Couldn't lay out pages, so this is a plain preview."
+                ? "Couldn't lay out pages. This is a plain preview."
                 : cover
                   ? `${wrap.width.toFixed(3)} × ${wrap.height.toFixed(3)} in · ${wrap.spine.toFixed(3)} in spine for ${pages} ${pages === 1 ? "page" : "pages"}`
                   : `${trimLabel} · ${pages} ${pages === 1 ? "page" : "pages"}${withCover ? " and the cover" : ""}${customSize ? ` · on KDP, a custom size of ${customSize}` : ""}`}
@@ -2098,7 +2098,7 @@ function PrintDialog({ job, onClose }: { job: PrintJob; onClose: () => void }) {
             </label>
           )}
           {wrapReady && (
-            <label className="toggle-line small-toggle" title="KDP asks for the cover as a PDF of its own, so it is saved after the pages.">
+            <label className="toggle-line small-toggle" title="KDP wants the cover as its own PDF. It saves after the pages.">
               <input
                 type="checkbox"
                 checked={saveWrap}
@@ -2151,7 +2151,7 @@ function PrintDialog({ job, onClose }: { job: PrintJob; onClose: () => void }) {
           </>
           )}
         </div>
-        {cover && !measured && <p className="muted wrap-empty">{busy ? "Counting the pages, which set how thick the spine is…" : "The pages couldn’t be counted, so the spine can’t be measured."}</p>}
+        {cover && !measured && <p className="muted wrap-empty">{busy ? "Counting pages for the spine…" : "Couldn’t count the pages to measure the spine."}</p>}
         {cover && measured && coverTab === "made" && <MadeCover size={wrap} />}
         {cover && measured && coverTab === "ready" && <ReadyCoverPage size={wrap} />}
         {cover && measured && coverTab === "template" && (

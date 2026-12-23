@@ -108,13 +108,13 @@ export function OutlineView() {
       {/* The toolbar and the tag editor stay at the top of the screen while the outline scrolls. */}
       <div className="outline-top" ref={toolbar}>
       <div className="outline-tools">
-        <button type="button" disabled={byTags} title={byTags ? "Acts show again once Group by tags is off" : undefined} onClick={() => studio.changeProject((current) => addAct(current, "New act"))}>
+        <button type="button" disabled={byTags} title={byTags ? "Turn off Group by tags to show acts" : undefined} onClick={() => studio.changeProject((current) => addAct(current, "New act"))}>
           Add act
         </button>
         <button type="button" onClick={addChapter} title={activeAct ? `Add chapter at the end of “${activeAct.title}”` : undefined}>
           Add chapter
         </button>
-        <button type="button" onClick={() => setFromOutline(true)} title="Create acts and chapters from an outline, or update the layout from a changed one">
+        <button type="button" onClick={() => setFromOutline(true)} title="Create or update acts and chapters from an outline">
           From an outline
         </button>
         <button type="button" onClick={() => setTagsOpen((open) => !open)}>
@@ -124,7 +124,7 @@ export function OutlineView() {
           type="button"
           className={byTags ? "on" : ""}
           aria-pressed={byTags}
-          title={byTags ? "Back to the acts" : "Show the chapters under their tags. Your acts are left as they are."}
+          title={byTags ? "Back to the acts" : "Show chapters by tag. Your acts don’t change."}
           onClick={() => {
             const next = !byTags;
             setByTags(next);

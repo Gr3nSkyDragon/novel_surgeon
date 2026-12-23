@@ -61,7 +61,7 @@ export function DictationStatus() {
       ) : dictation.phase === "listening" ? (
         <span className="muted">{liveWords ? "Listening." : dictation.waiting > 0 ? "Writing it down…" : "Listening. Pause to insert."} Say “new paragraph” or “open quote”.</span>
       ) : dictationReady() ? null : (
-        <span className="muted">English, on this computer. First use downloads an 80 MB model.</span>
+        <span className="muted">English only. First use downloads 80 MB.</span>
       )}
     </div>
   );
