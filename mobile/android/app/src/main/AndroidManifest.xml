@@ -36,6 +36,13 @@
         </provider>
     </application>
 
+    <!-- Without this, Android hides the phone's voices from the app. -->
+    <queries>
+        <intent>
+            <action android:name="android.intent.action.TTS_SERVICE" />
+        </intent>
+    </queries>
+
     <!-- Permissions -->
 
     <uses-permission android:name="android.permission.INTERNET" />

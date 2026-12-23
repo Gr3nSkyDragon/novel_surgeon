@@ -1,8 +1,8 @@
 {
   "name": "novel-surgeon-mobile",
   "private": true,
-  "version": "0.0.2",
-  "description": "Pocket companion to Novel Surgeon: scratchpad, outline and brainstorm",
+  "version": "0.0.3",
+  "description": "Pocket companion to Novel Surgeon: scratchpad, notes, writing, outline and brainstorm",
   "type": "module",
   "scripts": {
     "dev": "vite --host",
@@ -16,6 +16,11 @@
     "@capacitor/core": "^9.2.1",
     "@capacitor/filesystem": "^9.0.0",
     "@capacitor/share": "^9.0.3",
+    "@tiptap/core": "^3.35.3",
+    "@tiptap/pm": "^3.35.3",
+    "@tiptap/react": "^3.35.3",
+    "@tiptap/starter-kit": "^3.35.3",
+    "jszip": "^3.10.2",
     "react": "^19.3.1",
     "react-dom": "^19.3.1"
   },

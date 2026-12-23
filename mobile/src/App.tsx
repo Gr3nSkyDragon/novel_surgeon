@@ -6,6 +6,7 @@ import { NotesScreen } from "./NotesScreen";
 import { OutlineScreen } from "./OutlineScreen";
 import { SendSheet } from "./SendSheet";
 import { docName, isBlank, useStore, type Doc, type Mode, type ScratchDoc } from "./store";
+import { WriteScreen } from "./WriteScreen";
 import { VoiceBar, type Voice } from "./VoiceBar";
 import { sweepAudio } from "./voice/audioStore";
 import { stopDictation } from "./voice/dictation";
@@ -13,6 +14,7 @@ import { stopDictation } from "./voice/dictation";
 const MODES: { id: Mode; name: string; page: string }[] = [
   { id: "scratch", name: "Scratchpad", page: "page" },
   { id: "notes", name: "Notes", page: "notebook" },
+  { id: "write", name: "Write", page: "book" },
   { id: "outline", name: "Outline", page: "outline" },
   { id: "board", name: "Brainstorm", page: "board" },
 ];
@@ -70,6 +72,7 @@ export function App() {
 
       {doc.mode === "scratch" && <Scratch key={doc.id} doc={doc} change={change} voice={voice} />}
       {doc.mode === "notes" && <NotesScreen key={doc.id} doc={doc} change={change} voice={voice} />}
+      {doc.mode === "write" && <WriteScreen key={doc.id} doc={doc} change={change} turn={store.turn} undo={() => store.undo(doc.id)} voice={voice} leave={leave} />}
       {doc.mode === "outline" && <OutlineScreen key={doc.id} doc={doc} change={change} voice={voice} />}
       {doc.mode === "board" && <BoardScreen key={doc.id} doc={doc} change={change} voice={voice} />}
       <VoiceBar mode={mode} voice={voice} />

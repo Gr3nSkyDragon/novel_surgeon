@@ -14,6 +14,7 @@ const KEEP = "novel-surgeon-mobile.keepRecordings";
 const HINTS: Record<Mode, string> = {
   scratch: "Goes in at the cursor",
   notes: "",
+  write: "Goes in at the cursor",
   outline: "Say “next point”, “go deeper” or “go back up”",
   board: "Each pause starts a new idea",
 };

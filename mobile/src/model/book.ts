@@ -1,0 +1,65 @@
+import { keepNumbered } from "../../../src/model/chapterNumbers";
+import { buildMarkdown } from "../../../src/model/exportMarkdown";
+import { addChapter, createEmptyProject, manuscriptOrder, moveChapter, placeChapterAt, removeChapter, withFilenames } from "../../../src/model/project";
+import type { Chapter, Project } from "../../../src/model/types";
+import { packBook } from "../../../src/storage/bookFile";
+import { memoryStore } from "../../../src/storage/memory";
+import { saveStudio } from "../../../src/storage/projectIO";
+
+/**
+ * A book on the phone is the desktop's own project, with each chapter's
+ * Markdown beside it, so the desktop opens it as it is. `at` is the open chapter.
+ */
+export type Book = { project: Project; texts: Record<string, string>; at: string };
+
+export function newBook(): Book {
+  const { project, texts } = createEmptyProject("");
+  return { project, texts, at: project.chapters[0].id };
+}
+
+export function chapters(book: Book): Chapter[] {
+  const byId = new Map(book.project.chapters.map((chapter) => [chapter.id, chapter]));
+  return manuscriptOrder(book.project).flatMap((id) => byId.get(id) ?? []);
+}
+
+/** A new chapter after the open one, opened. */
+export function addAfter<T extends Book>(book: T): T {
+  const act = book.project.acts.find((item) => item.chapterIds.includes(book.at));
+  const added = addChapter(book.project, undefined, act?.id);
+  const placed = act ? placeChapterAt(added.project, added.id, act.id, act.chapterIds.indexOf(book.at) + 1) : added.project;
+  return { ...book, project: keepNumbered(book.project, placed), texts: { ...book.texts, [added.id]: "" }, at: added.id };
+}
+
+/** Without that chapter. A book keeps at least one. */
+export function dropChapter<T extends Book>(book: T, id: string): T {
+  const order = manuscriptOrder(book.project);
+  if (order.length < 2) return book;
+  const { [id]: _, ...texts } = book.texts;
+  const at = book.at === id ? order[order.indexOf(id) + 1] ?? order[order.length - 2] : book.at;
+  return { ...book, project: keepNumbered(book.project, removeChapter(book.project, id)), texts, at };
+}
+
+export function shiftChapter<T extends Book>(book: T, id: string, by: -1 | 1): T {
+  return { ...book, project: keepNumbered(book.project, moveChapter(book.project, id, by)) };
+}
+
+/** As typed, one letter at a time: spaces and all, and empty on the way to something new. */
+export function titleChapter<T extends Book>(book: T, id: string, title: string): T {
+  const chapters = book.project.chapters.map((chapter) => (chapter.id === id ? { ...chapter, title } : chapter));
+  return { ...book, project: withFilenames({ ...book.project, chapters }).project };
+}
+
+/** One chapter, or the whole book, as the desktop's Import Files reads it. */
+export function bookMarkdown(book: Book, title: string, id?: string): string {
+  const only = id ? book.project.chapters.find((chapter) => chapter.id === id) : undefined;
+  if (only) return `# ${only.title.trim() || "Untitled chapter"}\n\n${(book.texts[only.id] ?? "").trim()}\n`;
+  return buildMarkdown({ ...book.project, title }, book.texts);
+}
+
+/** The whole book as a file the desktop opens with Import a project. */
+export async function bookFile(book: Book, title: string): Promise<Uint8Array<ArrayBuffer>> {
+  const store = memoryStore();
+  const project = { ...book.project, title };
+  await saveStudio(store, project, book.texts);
+  return new Uint8Array(await packBook(store, project));
+}

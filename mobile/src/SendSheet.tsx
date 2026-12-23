@@ -3,8 +3,10 @@ import { Directory, Encoding, Filesystem } from "@capacitor/filesystem";
 import { Share } from "@capacitor/share";
 import { useState } from "react";
 import { Sheet } from "./App";
+import { bookFile, bookMarkdown } from "./model/book";
 import { settle, toMarkdown, toNumbered } from "./model/outline";
-import { docName, type NotesDoc, type OutlineDoc, type ScratchDoc } from "./store";
+import { docName, type NotesDoc, type OutlineDoc, type ScratchDoc, type WriteDoc } from "./store";
+import { toBase64 } from "./voice/wav";
 
 /** What each level turns into in the desktop's "From an outline…". */
 function landing(doc: OutlineDoc): string {
@@ -15,9 +17,17 @@ function landing(doc: OutlineDoc): string {
   return deepest > 2 ? `${base} Anything deeper also becomes a beat, so it loses its extra nesting.` : base;
 }
 
-export function SendSheet({ doc, onClose }: { doc: ScratchDoc | NotesDoc | OutlineDoc; onClose: () => void }) {
+function wordsOf(doc: ScratchDoc | NotesDoc | WriteDoc | OutlineDoc, whole: boolean): string {
+  if (doc.mode === "outline") return toMarkdown(doc.points);
+  if (doc.mode === "notes") return doc.notes.map((note) => note.text.trim()).filter(Boolean).join("\n\n");
+  if (doc.mode === "write") return bookMarkdown(doc, doc.title.trim() || "Untitled", whole ? undefined : doc.at);
+  return doc.text;
+}
+
+export function SendSheet({ doc, onClose }: { doc: ScratchDoc | NotesDoc | WriteDoc | OutlineDoc; onClose: () => void }) {
   const [said, setSaid] = useState("");
-  const markdown = doc.mode === "outline" ? toMarkdown(doc.points) : doc.mode === "notes" ? doc.notes.map((note) => note.text.trim()).filter(Boolean).join("\n\n") : doc.text;
+  const [whole, setWhole] = useState(false);
+  const markdown = wordsOf(doc, whole);
   const native = Capacitor.isNativePlatform();
 
   const copy = async (text: string) => {
@@ -28,15 +38,41 @@ export function SendSheet({ doc, onClose }: { doc: ScratchDoc | NotesDoc | Outli
       setSaid("Couldn't copy. Select the text above instead.");
     }
   };
-  const share = async () => {
+  const share = async (book = false) => {
     try {
-      const name = docName(doc).replace(/[^\p{L}\p{N} _-]/gu, "").trim() || "Untitled";
-      const file = await Filesystem.writeFile({ path: `${name}.md`, data: markdown, directory: Directory.Cache, encoding: Encoding.UTF8 });
-      await Share.share({ title: docName(doc), files: [file.uri] });
+      const chapter = doc.mode === "write" && !whole && !book ? doc.project.chapters.find((item) => item.id === doc.at)?.title : "";
+      const title = chapter || (doc.mode === "write" ? doc.title.trim() || "Untitled" : docName(doc));
+      const name = title.replace(/[^\p{L}\p{N} _-]/gu, "").trim() || "Untitled";
+      const file =
+        book && doc.mode === "write"
+          ? await Filesystem.writeFile({ path: `${name}.novelsurgeon`, data: await toBase64(new Blob([await bookFile(doc, title)])), directory: Directory.Cache })
+          : await Filesystem.writeFile({ path: `${name}.md`, data: markdown, directory: Directory.Cache, encoding: Encoding.UTF8 });
+      await Share.share({ title, files: [file.uri] });
     } catch (error) {
       if (!/cancel/i.test(String(error))) setSaid("Couldn't open sharing. Copy it instead.");
     }
   };
+
+  if (doc.mode === "write") {
+    return (
+      <Sheet title="Send to desktop" onClose={onClose}>
+        <div className="choice" role="group" aria-label="What to send">
+          <button type="button" aria-pressed={!whole} onClick={() => setWhole(false)}>This chapter</button>
+          <button type="button" aria-pressed={whole} onClick={() => setWhole(true)}>Whole book</button>
+        </div>
+        <pre tabIndex={0}>{markdown}</pre>
+        <p>To add {whole ? "these chapters" : "this chapter"} to a book you already have, share the text file, then open that book on the desktop and choose Import Files. Sending again adds another copy.</p>
+        {whole && <p>To start a new book on the desktop, share the book file, then choose Import a project on the projects page.</p>}
+        <div className="actions">
+          {native && <button type="button" className="primary" onClick={() => share()}>Share text file</button>}
+          {native && whole && <button type="button" onClick={() => share(true)}>Share book file</button>}
+          <button type="button" className={native ? "" : "primary"} onClick={() => copy(markdown)}>Copy text</button>
+        </div>
+        {!native && <p className="hint">Sharing files works in the Android app.</p>}
+        <p role="status">{said}</p>
+      </Sheet>
+    );
+  }
 
   return (
     <Sheet title="Send to desktop" onClose={onClose}>
@@ -44,7 +80,7 @@ export function SendSheet({ doc, onClose }: { doc: ScratchDoc | NotesDoc | Outli
       <pre tabIndex={0}>{doc.mode === "outline" ? toNumbered(doc.points) : markdown}</pre>
       <div className="actions">
         {native && (
-          <button type="button" className="primary" onClick={share}>
+          <button type="button" className="primary" onClick={() => share()}>
             Share file
           </button>
         )}

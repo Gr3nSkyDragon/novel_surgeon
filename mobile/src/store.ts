@@ -1,17 +1,19 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { createId } from "../../src/model/ids";
 import { emptyCanvas, type Canvas } from "./model/board";
+import { newBook, type Book } from "./model/book";
 import type { Note } from "./model/notes";
 import { newPoint, type Point } from "./model/outline";
 
-/** The four modes. Each has its own pages, and nothing passes between them. */
-export type Mode = "scratch" | "notes" | "outline" | "board";
+/** The five modes. Each has its own pages, and nothing passes between them. */
+export type Mode = "scratch" | "notes" | "write" | "outline" | "board";
 type Base = { id: string; title: string; updatedAt: number };
 export type ScratchDoc = Base & { mode: "scratch"; text: string };
 export type NotesDoc = Base & { mode: "notes"; notes: Note[] };
+export type WriteDoc = Base & Book & { mode: "write" };
 export type OutlineDoc = Base & { mode: "outline"; points: Point[] };
 export type BoardDoc = Base & { mode: "board"; canvas: Canvas };
-export type Doc = ScratchDoc | NotesDoc | OutlineDoc | BoardDoc;
+export type Doc = ScratchDoc | NotesDoc | WriteDoc | OutlineDoc | BoardDoc;
 
 type Saved = { version: 1; mode: Mode; open: Record<Mode, string>; docs: Doc[] };
 
@@ -21,6 +23,7 @@ export function newDoc(mode: Mode): Doc {
   const base = { id: createId(mode), title: "", updatedAt: Date.now() };
   if (mode === "scratch") return { ...base, mode, text: "" };
   if (mode === "notes") return { ...base, mode, notes: [] };
+  if (mode === "write") return { ...base, mode, ...newBook() };
   if (mode === "outline") return { ...base, mode, points: [newPoint()] };
   return { ...base, mode, canvas: emptyCanvas() };
 }
@@ -29,17 +32,25 @@ export function isBlank(doc: Doc): boolean {
   if (doc.title.trim()) return false;
   if (doc.mode === "scratch") return !doc.text.trim();
   if (doc.mode === "notes") return doc.notes.length === 0;
+  if (doc.mode === "write") return doc.project.chapters.length === 1 && !doc.texts[doc.at]?.trim();
   if (doc.mode === "outline") return doc.points.every((point) => !point.text.trim());
   return doc.canvas.ideas.length === 0;
 }
 
 /** What a page is called in the list: its title, or its first words. */
 export function docName(doc: Doc): string {
-  const first = doc.mode === "scratch" ? doc.text : doc.mode === "notes" ? doc.notes.find((note) => note.text.trim())?.text : doc.mode === "outline" ? doc.points.find((point) => point.text.trim())?.text : doc.canvas.ideas[0]?.text;
-  return doc.title.trim() || first?.trim().split("\n")[0].slice(0, 60) || "Untitled";
+  return doc.title.trim() || firstWords(doc)?.trim().split("\n")[0].slice(0, 60) || "Untitled";
 }
 
-const MODES: Mode[] = ["scratch", "notes", "outline", "board"];
+function firstWords(doc: Doc): string | undefined {
+  if (doc.mode === "scratch") return doc.text;
+  if (doc.mode === "notes") return doc.notes.find((note) => note.text.trim())?.text;
+  if (doc.mode === "write") return Object.values(doc.texts).find((text) => text.trim())?.replace(/[*\\]/g, "");
+  if (doc.mode === "outline") return doc.points.find((point) => point.text.trim())?.text;
+  return doc.canvas.ideas[0]?.text;
+}
+
+const MODES: Mode[] = ["scratch", "notes", "write", "outline", "board"];
 
 function load(): Saved {
   let saved: Partial<Saved> = {};
@@ -60,7 +71,8 @@ function load(): Saved {
   return { version: 1, mode: saved.mode ?? "scratch", open, docs };
 }
 
-type Past = { docs: Doc[]; key: string; at: number };
+/** What a page was before each step. A step ends at a pause, or after a few seconds of steady typing. */
+type Past = { docs: Doc[]; key: string; at: number; began: number };
 
 export function useStore() {
   const [state, setState] = useState(load);
@@ -102,21 +114,24 @@ export function useStore() {
     (doc: Doc, key = "") => {
       const before = latest.current.docs.find((item) => item.id === doc.id);
       if (!before || before === doc) return;
-      const history = past.current.get(doc.id) ?? { docs: [], key: "", at: 0 };
+      const history = past.current.get(doc.id) ?? { docs: [], key: "", at: 0, began: 0 };
       const now = Date.now();
-      if (!key || key !== history.key || now - history.at > 1500) history.docs = [...history.docs.slice(-99), before];
-      past.current.set(doc.id, { ...history, key, at: now });
+      const same = key && key === history.key && now - history.at < 1500 && now - history.began < 5000;
+      past.current.set(doc.id, { docs: same ? history.docs : [...history.docs.slice(-199), before], key, at: now, began: same ? history.began : now });
       apply({ ...latest.current, docs: latest.current.docs.map((item) => (item.id === doc.id ? { ...doc, updatedAt: now } : item)) });
     },
     [apply],
   );
+
+  /** Look at another part of a page. Nothing is written, so there is nothing to undo. */
+  const turn = useCallback((doc: Doc) => apply({ ...latest.current, docs: latest.current.docs.map((item) => (item.id === doc.id ? doc : item)) }), [apply]);
 
   const undo = useCallback(
     (id: string) => {
       const history = past.current.get(id);
       const before = history?.docs.at(-1);
       if (!history || !before) return;
-      past.current.set(id, { docs: history.docs.slice(0, -1), key: "", at: 0 });
+      past.current.set(id, { docs: history.docs.slice(0, -1), key: "", at: 0, began: 0 });
       apply({ ...latest.current, docs: latest.current.docs.map((item) => (item.id === id ? before : item)) });
     },
     [apply],
@@ -146,5 +161,5 @@ export function useStore() {
   const restoreDoc = useCallback((doc: Doc) => apply({ ...latest.current, docs: [doc, ...latest.current.docs], open: { ...latest.current.open, [doc.mode]: doc.id } }), [apply]);
 
   const doc = state.docs.find((item) => item.id === state.open[state.mode]) ?? state.docs.find((item) => item.mode === state.mode)!;
-  return { ...state, doc, saved, canUndo: (past.current.get(doc.id)?.docs.length ?? 0) > 0, change, undo, setMode, openDoc, addDoc, removeDoc, restoreDoc };
+  return { ...state, doc, saved, canUndo: (past.current.get(doc.id)?.docs.length ?? 0) > 0, change, turn, undo, setMode, openDoc, addDoc, removeDoc, restoreDoc };
 }
