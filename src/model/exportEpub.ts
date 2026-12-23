@@ -1,5 +1,5 @@
 import JSZip from "jszip";
-import type { BookChapter } from "./book";
+import { verseClass, type BookChapter } from "./book";
 import { INK } from "./exportPrint";
 import { logoInches, type BookPage } from "./frontPages";
 import { escapeHtml, inlinesToHtml } from "./markdown";
@@ -21,6 +21,9 @@ h1.under-headpiece { margin-top: 0.8em; }
 h1.over-headpiece { margin: 1.2em 0 0.8em; page-break-after: avoid; break-after: avoid; }
 h1.on-headpiece { margin: 0.9em 0 1em; text-align: center; page-break-after: avoid; break-after: avoid; }
 blockquote { margin: 0.6em 1.2em; }
+p.verse { margin: 0 1.5em 0 3em; text-indent: -1em; text-align: left; hyphens: manual; }
+p.verse.start { margin-top: 0.8em; }
+p.verse.end { margin-bottom: 0.8em; }
 p.scene { text-align: center; text-indent: 0; margin: 1em 0; }
 div.headpiece { text-align: center; margin: 1.2em 0 0; page-break-after: avoid; break-after: avoid; }
 div.tailpiece { text-align: center; margin: 1.8em 0 0; page-break-inside: avoid; break-inside: avoid; }
@@ -206,6 +209,7 @@ function chapterDocument(chapter: BookChapter, { pictures, scene, dropCap, title
       if (block.type === "scene") return `<p class="scene">${scene}</p>`;
       const html = inlinesToHtml(block.inlines, block.opening && letter ? `dropcaps ${letterClass(letter)}` : false);
       if (block.type === "quote") return `<blockquote><p>${html}</p></blockquote>`;
+      if (block.type === "verse") return `<p class="${verseClass(block)}">${html}</p>`;
       return `<p${block.opening ? ` class="chapter-open"` : ""}>${html}</p>`;
     })
     .join("\n");

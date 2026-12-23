@@ -75,6 +75,11 @@ export function blocksFromMarkdown(source: string): Block[] {
       flush();
       continue;
     }
+    // A line of poetry stands on its own.
+    if (line.trim().startsWith("|") && paragraph.length === 0) {
+      blocks.push({ type: "paragraph", markdown: line.trim() });
+      continue;
+    }
     if (chapterBreak(line.trim()) && paragraph.length === 0) {
       flush();
       pushProse(blocks, line.trim());
@@ -145,7 +150,7 @@ export function blocksFromHtml(html: string): Block[] {
     for (const inlines of pieces) {
       if (isSceneMarker(inlinesText(inlines))) blocks.push({ type: "scene" });
       // Asterisks typed in Word are the writer's own, so they are escaped.
-      else pushProse(blocks, inlinesToMarkdown(inlines).replace(/^>/, "\\>"));
+      else pushProse(blocks, inlinesToMarkdown(inlines).replace(/^[>|]/, "\\$&"));
     }
   }
   return blocks;

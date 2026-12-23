@@ -1680,6 +1680,7 @@ function ShortcutsDialog({ onClose }: { onClose: () => void }) {
     ["Ctrl + Z", "Undo"],
     ["Ctrl + Y", "Redo"],
     ["Ctrl + B / Ctrl + I", "Bold and italic"],
+    ["Ctrl + Shift + Enter", "A line of poetry"],
     ["Double-click", "Add a board note, edit a bubble, rename a chapter"],
     ["Tab", "Add a connected bubble"],
     ["Enter / F2", "Edit the selected bubble"],

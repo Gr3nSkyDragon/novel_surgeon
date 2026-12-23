@@ -114,8 +114,8 @@ function manuscriptChapter(chapter: BookChapter, newPage: boolean): Paragraph[] 
       block.type === "scene"
         ? new Paragraph({ alignment: AlignmentType.CENTER, spacing: { before: 200, after: 200 }, children: [new TextRun("* * *")] })
         : new Paragraph({
-            indent: block.type === "quote" ? { left: 720 } : { firstLine: 720 },
-            spacing: { after: 120 },
+            indent: block.type === "verse" ? { left: 1080, right: 720, hanging: 360 } : block.type === "quote" ? { left: 720 } : { firstLine: 720 },
+            spacing: { after: block.type === "verse" && !block.end ? 0 : 120 },
             children: runsFrom(block.inlines, block.type === "quote"),
           }),
     ),
@@ -274,6 +274,11 @@ async function designed({ page, accent, art, dropFont, sceneFont, draw = artPng 
       }
       if (block.type === "quote") {
         out.push(body(runsFrom(block.inlines, true), true, { indent: { left: 480, right: 480 } }));
+        return;
+      }
+      if (block.type === "verse") {
+        const gap = Math.round(line * 0.6);
+        out.push(body(runsFrom(block.inlines, false), true, { alignment: AlignmentType.LEFT, indent: { left: 960, right: 480, hanging: 240 }, spacing: { line, lineRule: LineRuleType.EXACT, before: block.start ? gap : 0, after: block.end ? (item.blocks[at + 1]?.type === "verse" ? 0 : gap) : 0 } }));
         return;
       }
       const letter = block.opening && page.dropCap !== "off" ? initialOf(block.inlines.map((inline) => inline.text).join("")) : "";

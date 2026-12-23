@@ -1,5 +1,6 @@
 import { Capacitor, SystemBars } from "@capacitor/core";
 import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { stanzaEnds, verseClass, verseInlines } from "../../src/model/book";
 import { parseProse, wordCount, type Inline } from "../../src/model/markdown";
 import { Sheet } from "./App";
 import { Icon } from "./Icon";
@@ -287,6 +288,7 @@ const Pages = memo(function Pages({ chapter, hidden, lit }: { chapter: Shown; hi
       <h2 data-block={-1}>{lit?.block === -1 ? <span className="read">{chapter.title}</span> : chapter.title}</h2>
       {blocks.map((block, at) => {
         if (block.type === "scene") return <p key={at} data-block={at} className="scene-break">* * *</p>;
+        if (block.type === "verse") return <p key={at} data-block={at} className={verseClass(stanzaEnds(blocks, at))}><Words inlines={verseInlines(block.inlines)} lit={lit?.block === at ? lit : null} /></p>;
         const text = <Words inlines={block.inlines} lit={lit?.block === at ? lit : null} />;
         return block.type === "quote" ? <blockquote key={at} data-block={at}>{text}</blockquote> : <p key={at} data-block={at}>{text}</p>;
       })}

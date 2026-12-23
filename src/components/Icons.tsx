@@ -62,6 +62,7 @@ export const StickyNoteIcon = make(<><path d="M4 6a2 2 0 0 1 2-2h12a2 2 0 0 1 2 
 export const PinIcon = make(<><path d="M12 16v6" /><path d="M8 3h8M9 3v6l-3 4v3h12v-3l-3-4V3" /></>, "PinIcon");
 export const TopicIcon = make(<><rect x="3" y="8" width="18" height="8" rx="4" /></>, "TopicIcon");
 export const StarIcon = make(<path d="m12 3 2.8 5.7 6.2.9-4.5 4.4 1 6.2L12 17.3 6.5 20.2l1-6.2L3 9.6l6.2-.9Z" />, "StarIcon");
+export const PoetryIcon = make(<path d="M8 5h9M8 9h12M8 15h11M8 19h7M4 5v14" />, "PoetryIcon");
 export const FlagIcon = make(<><path d="M5 21V4" /><path d="M5 4h12l-2.2 4.2L17 12.5H5" /></>, "FlagIcon");
 export const InfoIcon = make(<><circle cx="12" cy="12" r="9" /><path d="M12 11v6" /><path d="M12 8h.01" /></>, "InfoIcon");
 export const EyeIcon = make(<><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12Z" /><circle cx="12" cy="12" r="3" /></>, "EyeIcon");
