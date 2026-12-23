@@ -1,5 +1,3 @@
-mod link;
-
 use base64::Engine;
 use serde::Serialize;
 use std::fs;
@@ -179,7 +177,6 @@ pub fn run() {
     tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
         .manage(Allowed(Mutex::new(Vec::new())))
-        .manage(link::Link::default())
         .invoke_handler(tauri::generate_handler![
             pick_directory,
             pick_save_file,
@@ -190,10 +187,7 @@ pub fn run() {
             write_bytes_absolute,
             remove_path,
             rename_path,
-            list_dir,
-            link::phone_listen,
-            link::phone_answer,
-            link::phone_stop
+            list_dir
         ])
         .run(tauri::generate_context!())
         .expect("error while running Novel Surgeon");

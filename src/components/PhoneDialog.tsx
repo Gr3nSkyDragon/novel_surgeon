@@ -1,8 +1,8 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { renderSVG } from "uqr";
 import { LINK_PORT, newKey, pairingText, seal, unseal, type Message } from "../model/link";
+import { phoneLink } from "../state/phoneLink";
 import { useStudio } from "../state/studio";
-import { base64ToBytes, bytesToBase64, isTauri } from "../storage/store";
 import { Dialog } from "./Dialog";
 
 let open = false;
@@ -48,68 +48,63 @@ function Waiting({ onClose }: { onClose: () => void }) {
   const [code, setCode] = useState("");
   const [problem, setProblem] = useState("");
   const [news, setNews] = useState<string[]>([]);
-  const app = isTauri();
+  const link = phoneLink();
 
   useEffect(() => {
-    if (!app) return;
+    if (!link) return;
     let live = true;
-    let stop = () => {};
-    void (async () => {
-      const [{ invoke }, { listen }] = await Promise.all([import("@tauri-apps/api/core"), import("@tauri-apps/api/event")]);
-      let hello = crypto.getRandomValues(new Uint8Array(16));
-      const act = async (message: Message, file: Uint8Array<ArrayBuffer>): Promise<{ reply: Message; file?: Uint8Array }> => {
-        if (message.type === "fetch") {
-          const book = await latest.current.bookForPhone();
-          if (!book) return { reply: { type: "done", ok: false, said: "Open a book on the desktop first." } };
-          setNews((list) => [`Sent “${book.name}” to the phone.`, ...list]);
-          return { reply: { type: "book", name: book.name }, file: book.bytes };
-        }
-        if (message.type !== "send") return { reply: { type: "done", ok: false, said: "The desktop didn't understand that. Update both apps." } };
-        const came = new File([file], message.name);
-        if (!/\.novelsurgeon$/i.test(message.name)) {
-          await latest.current.importFiles([came]);
-          setNews((list) => ["A chapter came in.", ...list]);
-          return { reply: { type: "done", ok: true, said: "The desktop has it." } };
-        }
-        const { ok, said } = await latest.current.importFromPhone(came);
-        setNews((list) => [said, ...list]);
-        return { reply: { type: "done", ok, said } };
-      };
-      const off = await listen<string>("phone-message", async ({ payload }) => {
-        const [mine, next] = [hello, crypto.getRandomValues(new Uint8Array(16))];
-        hello = next;
-        let data = new Uint8Array();
-        try {
-          const { message, file } = await unseal(key, "phone", mine, base64ToBytes(payload));
-          const { reply, file: back } = await act(message, file);
-          data = await seal(key, "desk", mine, reply, back);
-        } catch {
-          // Not from a phone that has this code: it gets nothing back.
-          if (live) setNews((list) => ["Something tried to connect without this code. If it was your phone, scan the code again.", ...list]);
-        }
-        await invoke("phone_answer", { data: bytesToBase64(data), hello: bytesToBase64(next) });
-      });
-      stop = () => {
-        off();
-        void invoke("phone_stop");
-      };
-      if (!live) return stop();
-      try {
-        const at = await invoke<{ port: number; hosts: string[] }>("phone_listen", { port: LINK_PORT, hello: bytesToBase64(hello) });
-        if (live) setCode(pairingText({ key, ...at }));
-      } catch (reason) {
-        if (live) setProblem(String(reason));
+    let hello = crypto.getRandomValues(new Uint8Array(16));
+    const tell = (said: string) => live && setNews((list) => [said, ...list]);
+    const act = async (message: Message, file: Uint8Array<ArrayBuffer>): Promise<{ reply: Message; file?: Uint8Array }> => {
+      if (message.type === "fetch") {
+        const book = await latest.current.bookForPhone();
+        if (!book) return { reply: { type: "done", ok: false, said: "Open a book on the desktop first." } };
+        tell(`Sent “${book.name}” to the phone.`);
+        return { reply: { type: "book", name: book.name }, file: book.bytes };
       }
-    })();
+      if (message.type !== "send") return { reply: { type: "done", ok: false, said: "The desktop didn't understand that. Update both apps." } };
+      const came = new File([file], message.name);
+      if (!/\.novelsurgeon$/i.test(message.name)) {
+        await latest.current.importFiles([came]);
+        tell("A chapter came in.");
+        return { reply: { type: "done", ok: true, said: "The desktop has it." } };
+      }
+      const { ok, said } = await latest.current.importFromPhone(came);
+      tell(said);
+      return { reply: { type: "done", ok, said } };
+    };
+    const answer = async (sealed: Uint8Array, mine: Uint8Array): Promise<Uint8Array> => {
+      let came;
+      try {
+        came = await unseal(key, "phone", mine, sealed);
+      } catch {
+        // Not from a phone that has this code: it gets nothing back.
+        tell("Something tried to connect without this code. If it was your phone, scan the code again.");
+        return new Uint8Array();
+      }
+      const { reply, file } = await act(came.message, came.file).catch(() => ({ reply: { type: "done", ok: false, said: "The desktop could not take that in." } as Message, file: undefined }));
+      return seal(key, "desk", mine, reply, file);
+    };
+    const off = link.onMessage(async (sealed) => {
+      const [mine, next] = [hello, crypto.getRandomValues(new Uint8Array(16))];
+      hello = next;
+      await link.answer(await answer(new Uint8Array(sealed), mine).catch(() => new Uint8Array()), next);
+    });
+    void link.listen(LINK_PORT, hello).then((at) => {
+      if (!live) return;
+      if ("problem" in at) setProblem(at.problem);
+      else setCode(pairingText({ key, ...at }));
+    });
     return () => {
       live = false;
-      stop();
+      off();
+      void link.stop();
     };
-  }, [app, key]);
+  }, [link, key]);
 
   return (
     <Dialog title="Phone" className="phone-dialog" onClose={onClose}>
-      {!app ? (
+      {!link ? (
         <p>This works in the installed Novel Surgeon app. Here, share files from the phone and choose Import Files.</p>
       ) : problem ? (
         <p className="danger-text">{problem}</p>
