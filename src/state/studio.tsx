@@ -36,7 +36,7 @@ import { bundleOmnibus } from "../model/omnibus";
 import { bookMatches, matchCase, replaceEdits, type BookMatch } from "../model/find";
 import { cutPassage, returnPassage, type Spot } from "../model/passages";
 import { cutAt, joinProse, mergeProject, splitProject, textsAfterUndo, type SplitPart } from "../model/splitChapter";
-import { bringHome, homecomingText, joinOutline, readPages, sameBook, takePages } from "../model/phone";
+import { PICTURE_PATH, bringHome, homecomingText, joinOutline, readPages, sameBook, takePages } from "../model/phone";
 import { setPhoneOutline } from "./phoneOutline";
 import { applyEdits, carryPins, diffEdit, type WordsChange } from "../model/words";
 import { parseProse } from "../model/markdown";
@@ -48,7 +48,7 @@ import { memoryStore } from "../storage/memory";
 import { BOOK_FILE_EXTENSION, packBook, unpackBook, writeBook } from "../storage/bookFile";
 import { loadStudio, saveStudio } from "../storage/projectIO";
 import { createSaver, type SaveState, type Saver } from "../storage/saver";
-import { hashBytes, isTauri, type ProjectStore } from "../storage/store";
+import { base64ToBytes, hashBytes, isTauri, type ProjectStore } from "../storage/store";
 import { loadBookArt, needsSceneFont, sceneFontUrl } from "../model/ornaments";
 import { canvasBytes } from "../model/raster";
 import { holdBook, loadCollection, useOwnArt } from "./ownArt";
@@ -1352,6 +1352,17 @@ export function StudioProvider({ children }: { children: ReactNode }) {
         return from && book ? { name: book.title, bytes: await packBook(from, book) } : null;
       },
       importFromPhone: async (file) => {
+        /** Board pictures this book does not have yet. Their names come from their contents, so one that does not match is left out. */
+        const bringPictures = async (pictures: { path: string; bytes: Uint8Array }[]) => {
+          const into = live.current.store;
+          if (!into) return;
+          for (const { path, bytes } of pictures) {
+            if (!PICTURE_PATH.test(path) || path.slice(ASSETS_DIR.length + 1).split(".")[0] !== (await hashBytes(bytes))) continue;
+            if (!(await into.readBytes(path))) await into.writeBytes(path, bytes);
+            const url = into.urlFor?.(path) ?? URL.createObjectURL(new Blob([bytes.slice()], { type: `image/${path.split(".")[1].replace("jpg", "jpeg")}` }));
+            setAssetUrls((urls) => (urls[path] ? urls : { ...urls, [path]: url }));
+          }
+        };
         try {
           const bytes = await file.arrayBuffer();
           const pages = new Uint8Array(bytes)[0] === 123 ? readPages(new TextDecoder().decode(bytes)) : null;
@@ -1365,6 +1376,7 @@ export function StudioProvider({ children }: { children: ReactNode }) {
             if (!current) return refuse("Open a book on the desktop first.");
             if (pages.book && !pages.book.chapters.some((id) => current.chapters.some((chapter) => chapter.id === id))) return refuse(`These pages belong to “${pages.book.title}”. Open that book on the desktop, then try again.`);
             const { project: next, news } = takePages(current, pages, pages.base);
+            await bringPictures(Object.entries(pages.pictures ?? {}).map(([path, data]) => ({ path, bytes: base64ToBytes(data) })));
             if (news.length) commit(next, undefined, { label: "bringing in work from the phone" });
             if (pages.outline) {
               setPhoneOutline(joinOutline(next, pages.outline));
@@ -1388,6 +1400,8 @@ export function StudioProvider({ children }: { children: ReactNode }) {
           const { project: next, texts: nextTexts, report } = bringHome({ project: current.project, texts: current.texts }, { project: theirs, texts: words });
           const news = report.updated.length + report.added.length + report.both.length + report.also.length > 0;
           if (news) {
+            const shown = new Set(next.boards.flatMap((board) => board.nodes.map((node) => node.image)));
+            await bringPictures(files.filter((item) => shown.has(item.path)));
             recorder.current?.imported(current.texts, nextTexts);
             commit(next, nextTexts, { label: "bringing in work from the phone" });
             showWords(nextTexts);

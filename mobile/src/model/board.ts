@@ -1,7 +1,7 @@
 import { createId } from "../../../src/model/ids";
 
 /** A brainstorm: ideas stay exactly where they are put. x and y are an idea's center. */
-export type Idea = { id: string; text: string; x: number; y: number; scale: number; color: string; /** A picture from the desktop, by its file in the book, and how wide it is. */ picture?: string; wide?: number };
+export type Idea = { id: string; text: string; x: number; y: number; scale: number; color: string; /** A picture from the desktop, by its file in the book, and how wide it is. */ picture?: string; wide?: number; /** Its height for a width of 1, for one added here. */ tall?: number };
 export type Link = { id: string; a: string; b: string };
 export type Group = { id: string; name: string; color: string; ideaIds: string[] };
 export type Canvas = { ideas: Idea[]; links: Link[]; groups: Group[] };
@@ -95,6 +95,12 @@ export function spreadOut(ideas: Idea[], size: (id: string) => { w: number; h: n
   }
   return new Map(spots.map((spot) => [spot.id, { x: Math.round(spot.x), y: Math.round(spot.y) }]));
 }
+
+/** How wide a picture starts out. */
+export const PICTURE_WIDTH = 150;
+/** Puts a picture in an idea, in place of any it had. */
+export const withPicture = (canvas: Canvas, id: string, picture: string, tall: number): Canvas => patchIdeas(canvas, [id], (idea) => ({ picture, tall, wide: idea.wide || PICTURE_WIDTH }));
+export const withoutPicture = (canvas: Canvas, id: string): Canvas => patchIdeas(canvas, [id], () => ({ picture: undefined, tall: undefined, wide: undefined }));
 
 /** The nearest clear spot to `near`, looking outward in rings, for an idea that was spoken rather than placed. */
 export function clearSpot(ideas: Idea[], near: Spot, size: (id: string) => { w: number; h: number }): Spot {

@@ -330,7 +330,11 @@ export type PageFile = Pages & {
   book?: { title: string; chapters: string[] };
   base: PhoneMarks;
   outline?: PhoneOutline;
+  /** Pictures added to these boards on the phone, by their file in the book, in base64. */
+  pictures?: Record<string, string>;
 };
+/** A picture's file: its name is made from what is in it, so the same picture is never stored twice. */
+export const PICTURE_PATH = /^assets\/[0-9a-f]{24}\.(?:jpg|png|webp|gif)$/;
 
 export const writePages = (file: Partial<PageFile>): string => JSON.stringify({ notes: [], boards: [], pads: [], base: {}, ...file, kind: "novel-surgeon-pages" });
 
@@ -355,6 +359,7 @@ export function readPages(text: string): PageFile | null {
     boards: parseBoards(raw.boards)
       .filter((board) => words(board.id) && words(board.name) && (board.kind === "brainstorm" || board.kind === "mood"))
       .map((board) => ({ ...board, nodes: board.nodes.filter((node) => words(node.id) && words(node.label) && words(node.text) && spot(node.x) && spot(node.y)) })),
+    pictures: Object.fromEntries(Object.entries(raw.pictures ?? {}).filter(([path, data]) => PICTURE_PATH.test(path) && words(data))),
     pads: list(raw.pads).filter((pad) => words(pad.id) && words(pad.text)),
     outline: raw.outline && {
       was: Object.fromEntries(Object.entries(raw.outline.was ?? {}).filter(([, mark]) => words(mark))),

@@ -11,6 +11,7 @@ import { docName, isBlank, useStore, type Doc, type Mode, type ScratchDoc } from
 import { WriteScreen } from "./WriteScreen";
 import { VoiceBar, type Voice } from "./VoiceBar";
 import { sweepOrigins } from "./origins";
+import { sweepPictures } from "./pictures";
 import { sweepAudio } from "./voice/audioStore";
 import { stopDictation } from "./voice/dictation";
 
@@ -19,7 +20,7 @@ const MODES: { id: Mode; name: string; page: string }[] = [
   { id: "notes", name: "Notes", page: "notebook" },
   { id: "write", name: "Write", page: "book" },
   { id: "outline", name: "Outline", page: "outline" },
-  { id: "board", name: "Brainstorm", page: "board" },
+  { id: "board", name: "Board", page: "board" },
 ];
 
 export function App() {
@@ -55,6 +56,7 @@ export function App() {
   useEffect(() => {
     const kept = store.docs.flatMap((item) => (item.mode === "notes" ? item.notes.flatMap((note) => note.recordings.map((recording) => recording.id)) : []));
     void sweepAudio(new Set(kept)).catch(() => {});
+    void sweepPictures(store.docs).catch(() => {});
     void sweepOrigins(new Set(store.docs.map((item) => item.id))).catch(() => {});
   }, []);
 

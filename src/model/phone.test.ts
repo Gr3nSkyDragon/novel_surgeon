@@ -196,3 +196,9 @@ describe("an outline from the phone", () => {
     expect(withIds(parseOutline(text), from)[0].chapters.map((chapter) => chapter.id)).toEqual(from[0].chapters.map((chapter) => chapter.id));
   });
 });
+
+it("takes only real picture names along with a board", () => {
+  const good = "assets/0123456789abcdef01234567.jpg";
+  const file = readPages(writePages({ pictures: { [good]: "AAAA", "assets/../project.toml": "AAAA", "assets/cover.jpg": "AAAA", "assets/0123456789abcdef01234567.svg": "AAAA" } }));
+  expect(file?.pictures).toEqual({ [good]: "AAAA" });
+});

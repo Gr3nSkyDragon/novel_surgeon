@@ -6,7 +6,8 @@ import type { Board, Project } from "../../../src/model/types";
 import { packBook, unpackBook, writeBook } from "../../../src/storage/bookFile";
 import { memoryStore } from "../../../src/storage/memory";
 import { loadStudio, saveStudio } from "../../../src/storage/projectIO";
-import { addIdea, emptyCanvas, patchIdeas, removeIdeas, toggleLink } from "./board";
+import { parseBoards } from "../../../src/model/board";
+import { addIdea, emptyCanvas, patchIdeas, removeIdeas, toggleLink, withPicture, withoutPicture } from "./board";
 import { bookFile, catchUp, readBook } from "./book";
 import type { BoardDoc, NotesDoc, OutlineDoc, ScratchDoc } from "../store";
 import { boardFrom, canvasOf, foldIn, pageFile, spreadOut } from "./pages";
@@ -200,4 +201,23 @@ describe("a desktop book's pages", () => {
     const plan = planFromOutline(project, {}, joinOutline(project, outline!));
     expect(plan.project.chapters.at(-1)).toMatchObject({ title: "The Ferry", beats: [{ text: "She pays" }] });
   });
+});
+
+test("a picture added on the phone becomes a picture on the desktop, and keeps its links", () => {
+  const picture = "assets/0123456789abcdef01234567.jpg";
+  const made = addIdea(emptyCanvas(), { x: 100, y: 200 }, "#3d7ea6");
+  const board = boardFrom(withPicture(patchIdeas(made.canvas, [made.id], () => ({ text: "The harbor" })), made.id, picture, 1.5), "b", "Places");
+  expect(board.nodes[0]).toMatchObject({ kind: "image", image: picture, text: "The harbor", label: "", w: 210, h: 335, x: 35, y: 113 });
+  // Opened here again, it looks the same.
+  expect(canvasOf(board).ideas[0]).toMatchObject({ picture, text: "The harbor", wide: 150, x: 100, scale: 1 });
+  expect(boardFrom(canvasOf(board), "b", "Places", board)).toEqual({ ...board, links: [] });
+
+  // Onto a topic from the desktop that other bubbles hang from, and off again.
+  const desk = parseBoards([{ id: "d", name: "D", kind: "brainstorm", nodes: [{ id: "t", kind: "major", label: "Mara", text: "", x: 0, y: 0, tagIds: [] }, { id: "n", kind: "sub", label: "", text: "Pays twice", x: 300, y: 0, tagIds: ["t"] }] }] as never)[0];
+  const with1 = boardFrom(withPicture(canvasOf(desk), "t", picture, 1), "d", "D", desk);
+  expect(with1.nodes[0]).toMatchObject({ kind: "image", image: picture, text: "Mara" });
+  expect(canvasOf(with1).links).toHaveLength(1);
+  const without = boardFrom(withoutPicture(canvasOf(with1), "t"), "d", "D", with1);
+  expect(without.nodes[0]).toMatchObject({ kind: "sub", text: "Mara" });
+  expect(without.nodes[0].image).toBeUndefined();
 });
