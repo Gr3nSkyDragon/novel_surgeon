@@ -1,0 +1,397 @@
+import { Extension } from "@tiptap/core";
+import type { Node as PmNode } from "@tiptap/pm/model";
+import { Plugin, PluginKey } from "@tiptap/pm/state";
+import { Decoration, DecorationSet } from "@tiptap/pm/view";
+import type { Editor } from "@tiptap/react";
+import { EditorContent, useEditor, useEditorState } from "@tiptap/react";
+import StarterKit from "@tiptap/starter-kit";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { docToProse, proseToDoc, wordCount, type EditorDoc } from "../../src/model/markdown";
+import { splitDoc } from "../../src/model/splitChapter";
+import { joinSpoken } from "../../src/model/scratch";
+import { Sheet } from "./App";
+import { Icon } from "./Icon";
+import { addAfter, chapters, dropChapter, setAside, shiftChapter, splitAfter, titleChapter } from "./model/book";
+import { ReadBar } from "./ReadBar";
+import { ReaderScreen } from "./ReaderScreen";
+import type { Bookmark } from "./readerTaste";
+import { currentSettings } from "./settings";
+import type { WriteDoc } from "./store";
+import type { Voice } from "./VoiceBar";
+import { useDictation } from "./voice/dictation";
+import { canRead, pauseReading, readFrom, setReadingSource, stopReading, useReading } from "./voice/reading";
+
+/** Lights up the line being read aloud. */
+const reading = new PluginKey<DecorationSet>("reading");
+const readingLight = Extension.create({
+  name: "readingLight",
+  addProseMirrorPlugins: () => [
+    new Plugin({
+      key: reading,
+      state: {
+        init: () => DecorationSet.empty,
+        apply: (tr, old) => (tr.getMeta(reading) as DecorationSet | undefined) ?? old.map(tr.mapping, tr.doc),
+      },
+      props: { decorations: (state) => reading.getState(state) },
+    }),
+  ],
+});
+
+/** What a chapter can hold is what the desktop saves: paragraphs, bold, italics, quotes and scene breaks. The app does its own undo. */
+const EXTENSIONS = [
+  StarterKit.configure({ heading: false, bulletList: false, orderedList: false, listItem: false, listKeymap: false, code: false, codeBlock: false, strike: false, link: false, underline: false, undoRedo: false }),
+  readingLight,
+];
+
+/** Where the cursor was in each chapter, while the app is open. */
+const places = new Map<string, number>();
+
+type Props = { doc: WriteDoc; change: (doc: WriteDoc, key?: string) => void; turn: (doc: WriteDoc) => void; undo: () => void; voice: Voice; leave: (act: () => void) => void; reader: boolean; closeReader: () => void };
+
+export function WriteScreen({ doc, change, turn, undo, voice, leave, reader, closeReader }: Props) {
+  const [listing, setListing] = useState(false);
+  const [gone, setGone] = useState<{ title: string; from: WriteDoc; project: WriteDoc["project"]; texts: WriteDoc["texts"] } | null>(null);
+  const latest = useRef(doc);
+  latest.current = doc;
+  const list = chapters(doc);
+  const aside = setAside(doc);
+  const index = list.findIndex((chapter) => chapter.id === doc.at);
+  const open = list[index] ?? aside.find((chapter) => chapter.id === doc.at) ?? list[0];
+  const next = index < 0 ? list[0] : list[index + 1];
+  const prose = doc.texts[open.id] ?? "";
+  const { chapterId: reads } = useReading();
+  const dictating = useDictation().phase !== "idle";
+  // A chapter picked by hand ends the reading; one it reads on into opens by itself.
+  const go = (at: string) => leave(() => (stopReading(), turn({ ...latest.current, at })));
+  useLayoutEffect(() => {
+    setReadingSource({ order: list.map((chapter) => chapter.id), title: (id) => latest.current.project.chapters.find((chapter) => chapter.id === id)?.title ?? "", text: (id) => latest.current.texts[id] ?? "" });
+  });
+  useEffect(() => stopReading, []);
+  useEffect(() => {
+    if (reads && !reader && reads !== latest.current.at) turn({ ...latest.current, at: reads });
+  }, [reads, reader, turn]);
+  useEffect(() => {
+    if (dictating) pauseReading();
+  }, [dictating]);
+  const add = () => leave(() => (stopReading(), change(addAfter(latest.current))));
+  const drop = (id: string, title: string) =>
+    leave(() => {
+      stopReading();
+      const from = latest.current;
+      const after = dropChapter(from, id);
+      change(after);
+      setGone({ title, from, project: after.project, texts: after.texts });
+    });
+
+  const entry = (chapter: (typeof list)[number]) => (
+    <button type="button" onClick={() => (setListing(false), go(chapter.id))}>
+      {chapter.title || "Untitled chapter"}
+      <small>{wordCount(doc.texts[chapter.id] ?? "").toLocaleString()} words</small>
+    </button>
+  );
+
+  useEffect(() => {
+    if (!gone) return;
+    const timer = setTimeout(() => setGone(null), 6000);
+    return () => clearTimeout(timer);
+  }, [gone]);
+
+  const { project, texts } = doc;
+  const book = useMemo(() => chapters({ project, texts, at: "" }).map(({ id, title }) => ({ id, title, prose: texts[id] ?? "" })), [project, texts]);
+  /** A place to open the chapter at, from the reader. */
+  const [start, setStart] = useState<Bookmark | null>(null);
+  const shut = useCallback(() => (stopReading(), setStart(null), closeReader()), [closeReader]);
+  if (reader) {
+    const edit = (place: Bookmark) => (stopReading(), setStart(place), turn({ ...latest.current, at: place.chapterId }), closeReader());
+    return (
+      <main className="write">
+        <ReaderScreen bookId={doc.id} title={doc.title} chapters={book} writing={open.id} onClose={shut} onEdit={edit} />
+      </main>
+    );
+  }
+
+  return (
+    <main className="write">
+      <Chapter
+        start={start?.chapterId === open.id ? start : null}
+        key={open.id}
+        id={open.id}
+        title={open.title}
+        prose={prose}
+        onTitle={(title) => change(titleChapter(latest.current, open.id, title), `title ${open.id}`)}
+        onProse={(text, spoken) => change({ ...latest.current, texts: { ...latest.current.texts, [open.id]: text } }, spoken ? "" : `text ${open.id}`)}
+        undo={undo}
+        // Cut Content has no next chapter to go on to.
+        onSplit={index < 0 ? undefined : (before, after) => leave(() => {
+          stopReading();
+          const split = splitAfter(latest.current, before, after);
+          // The writing goes on at the top of the new chapter.
+          places.set(split.at, 1);
+          change(split);
+        })}
+        onRead={(block, at) => leave(() => readFrom({ chapterId: open.id, block, at }))}
+        voice={voice}
+        after={
+          <button type="button" className="onward" onClick={() => (next ? go(next.id) : add())}>
+            <Icon name={next ? "next" : "plus"} />
+            {next ? next.title || "Untitled chapter" : "New chapter"}
+          </button>
+        }
+        chapterButton={
+          <button type="button" className="which" aria-label={index < 0 ? "Chapters. One from Cut Content open" : `Chapters. Chapter ${index + 1} of ${list.length} open`} onClick={() => setListing(true)}>
+            <Icon name="pages" />
+            {index < 0 ? "Cut" : `${index + 1}/${list.length}`}
+          </button>
+        }
+      />
+      {listing && (
+        <Sheet title="Chapters" onClose={() => setListing(false)}>
+          <ul className="pages chapters">
+            {list.map((chapter, at) => (
+              <li key={chapter.id} className={chapter.id === doc.at ? "current" : ""}>
+                {entry(chapter)}
+                <button type="button" className="icon" aria-label={`Move ${chapter.title} up`} disabled={at === 0} onClick={() => change(shiftChapter(doc, chapter.id, -1))}>
+                  <Icon name="up" />
+                </button>
+                <button type="button" className="icon" aria-label={`Move ${chapter.title} down`} disabled={at === list.length - 1} onClick={() => change(shiftChapter(doc, chapter.id, 1))}>
+                  <Icon name="down" />
+                </button>
+                <button type="button" className="icon" aria-label={`Delete ${chapter.title}`} disabled={list.length < 2} onClick={() => drop(chapter.id, chapter.title || "Untitled chapter")}>
+                  <Icon name="trash" />
+                </button>
+              </li>
+            ))}
+            {aside.length > 0 && <li className="aside">Cut Content</li>}
+            {aside.map((chapter) => (
+              <li key={chapter.id} className={chapter.id === doc.at ? "current" : ""}>
+                {entry(chapter)}
+              </li>
+            ))}
+          </ul>
+          <div className="actions">
+            <button type="button" className="primary" onClick={() => (setListing(false), add())}>
+              New chapter after this one
+            </button>
+          </div>
+        </Sheet>
+      )}
+      {/* Putting the book back as it was is only safe until something else changes. */}
+      {gone && gone.project === doc.project && gone.texts === doc.texts && (
+        <div className="toast" role="status">
+          <span>Deleted {gone.title}</span>
+          <button type="button" onClick={() => (change({ ...gone.from, title: doc.title }), setGone(null))}>
+            Undo
+          </button>
+        </div>
+      )}
+    </main>
+  );
+}
+
+type ChapterProps = { start: Bookmark | null; id: string; title: string; prose: string; onTitle: (title: string) => void; onProse: (prose: string, spoken: boolean) => void; undo: () => void; onSplit?: (before: string, after: string) => void; onRead: (block: number, at: number) => void; voice: Voice; after: React.ReactNode; chapterButton: React.ReactNode };
+
+function Chapter({ start, id, title, prose, onTitle, onProse, undo, onSplit, onRead, voice, after, chapterButton }: ChapterProps) {
+  const live = useRef({ onProse, undo, onSplit });
+  live.current = { onProse, undo, onSplit };
+  /** How many times Enter has just been pressed in a row, and the page as the last press left it: anything typed since starts the count again. */
+  const enters = useRef<{ count: number; doc: PmNode | null; at: number }>({ count: 0, doc: null, at: 0 });
+  /** Enter, Enter, Enter, as on the desktop: a paragraph, a scene break, a new chapter. True when it did the work itself. */
+  const enter = (page: Editor, event: KeyboardEvent): boolean => {
+    if (!currentSettings().enters || event.isComposing || event.shiftKey || event.ctrlKey || event.metaKey || event.altKey) return false;
+    // Holding the key down must not run off making chapters.
+    if (event.repeat) return true;
+    const { state, view } = page;
+    const { $from, empty } = state.selection;
+    if (state.doc.childCount === 1 && state.doc.content.size === 2) return true;
+    const run = enters.current;
+    const again = run.count > 0 && run.doc === state.doc && run.at === state.selection.from && empty && $from.depth === 1 && $from.parentOffset === 0;
+    if (!again) {
+      enters.current = { count: 1, doc: null, at: 0 };
+      return false;
+    }
+    if (run.count === 1) {
+      enters.current = { count: 2, doc: null, at: 0 };
+      // Put in above this line, so the cursor stays where it is.
+      view.dispatch(state.tr.insert($from.before(1), state.schema.nodes.horizontalRule.create()).setMeta("step", true).scrollIntoView());
+      return true;
+    }
+    enters.current = { count: 0, doc: null, at: 0 };
+    if (!live.current.onSplit) return false;
+    const { before, after: rest } = splitDoc(page.getJSON() as EditorDoc, $from.index(0));
+    live.current.onSplit(before, rest);
+    return true;
+  };
+  /** The chapter as this editor last had it. Anything else came from outside, as undo does. */
+  const written = useRef(prose);
+  const tidy = useRef(docToProse(proseToDoc(prose)));
+  const page = useRef<Editor | null>(null);
+  const editor = useEditor({
+    extensions: EXTENSIONS,
+    content: proseToDoc(prose),
+    editorProps: {
+      attributes: { "aria-label": "Chapter text", role: "textbox", "aria-multiline": "true", autocapitalize: "sentences", spellcheck: "true" },
+      scrollMargin: { top: 24, bottom: 90, left: 0, right: 0 },
+      scrollThreshold: { top: 24, bottom: 90, left: 0, right: 0 },
+      handleKeyDown: (_, event) => {
+        // Phone keyboards that do not say which key it was still end up here as Enter.
+        if (event.key === "Enter") return enter(page.current!, event);
+        if (!(event.ctrlKey || event.metaKey) || event.key.toLowerCase() !== "z") return false;
+        event.preventDefault();
+        live.current.undo();
+        return true;
+      },
+    },
+    onUpdate: ({ editor: page, transaction }) => {
+      const now = docToProse(page.getJSON() as EditorDoc);
+      // The editor tidies a chapter as it opens it. That is not writing.
+      if (now === written.current || now === tidy.current) return;
+      written.current = tidy.current = now;
+      live.current.onProse(written.current, !!transaction.getMeta("step"));
+    },
+    onTransaction: ({ editor: now, transaction }) => {
+      const run = enters.current;
+      if (transaction.docChanged && run.count && !run.doc) enters.current = { count: run.count, doc: now.state.doc, at: now.state.selection.from };
+    },
+    onSelectionUpdate: ({ editor: page }) => void places.set(id, page.state.selection.head),
+  });
+
+  page.current = editor;
+
+  const { phase, chapterId, line } = useReading();
+  const read = phase !== "idle" && chapterId === id ? line : null;
+
+  // Opens where the writing left off, unless it is being read to.
+  useLayoutEffect(() => {
+    if (read) return;
+    const from = start && blocks(editor.state.doc)[start.block];
+    const place = from ? from.pos + 1 + start.at : start ? 1 : places.get(id);
+    editor.commands.focus(place === undefined ? "end" : Math.min(place, editor.state.doc.content.size), { scrollIntoView: true });
+    // The keyboard covers half the page as it opens, so the line being written has to be found again.
+    const seen = () => editor.isFocused && editor.commands.scrollIntoView();
+    window.addEventListener("resize", seen);
+    return () => window.removeEventListener("resize", seen);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [editor, id]);
+
+  useEffect(() => light(editor, read), [editor, read]);
+
+  const readAloud = () => {
+    const { block, at } = placeOf(editor);
+    // The keyboard would cover what is being read.
+    editor.commands.blur();
+    onRead(block, at);
+  };
+
+  useLayoutEffect(() => {
+    if (prose === written.current) return;
+    show(editor, prose);
+    written.current = prose;
+    tidy.current = docToProse(proseToDoc(prose));
+  }, [editor, prose]);
+
+  useLayoutEffect(() => {
+    voice.current = { hear: (text) => hear(editor, text) };
+  });
+
+  return (
+    <>
+      <div className="sheet-of-paper">
+        <input id="chapter-title" aria-label="Chapter title" placeholder="Untitled chapter" autoComplete="off" value={title} onChange={(event) => onTitle(event.target.value)} onKeyDown={(event) => event.key === "Enter" && editor.commands.focus("start")} />
+        <EditorContent editor={editor} className={prose ? "prose" : "prose bare"} />
+        {after}
+      </div>
+      {phase === "idle" ? <Tools editor={editor} words={wordCount(prose)} onRead={readAloud} chapterButton={chapterButton} /> : <ReadBar />}
+    </>
+  );
+}
+
+function Tools({ editor, words, onRead, chapterButton }: { editor: Editor; words: number; onRead: () => void; chapterButton: React.ReactNode }) {
+  const { bold, italic } = useEditorState({ editor, selector: ({ editor: page }) => ({ bold: page.isActive("bold"), italic: page.isActive("italic") }) });
+  return (
+    // A tap here must not take the cursor, and the keyboard with it, off the page.
+    <div className="writing-tools" role="toolbar" aria-label="Writing" onMouseDown={(event) => event.preventDefault()}>
+      {chapterButton}
+      <button type="button" className="icon" aria-label="Bold" aria-pressed={bold} onClick={() => editor.chain().focus().toggleBold().run()}>
+        <b>B</b>
+      </button>
+      <button type="button" className="icon" aria-label="Italic" aria-pressed={italic} onClick={() => editor.chain().focus().toggleItalic().run()}>
+        <i>I</i>
+      </button>
+      <button type="button" className="scene" aria-label="Scene break" onClick={() => editor.chain().focus().setHorizontalRule().run()}>
+        * * *
+      </button>
+      <span>{words.toLocaleString()} {words === 1 ? "word" : "words"}</span>
+      {canRead && (
+        <button type="button" className="icon" aria-label="Read aloud" disabled={!words} onClick={onRead}>
+          <Icon name="speaker" />
+        </button>
+      )}
+    </div>
+  );
+}
+
+/** The paragraphs and scene breaks as the reader counts them: empty paragraphs are left out. */
+function blocks(doc: PmNode): { node: PmNode; pos: number }[] {
+  const found: { node: PmNode; pos: number }[] = [];
+  doc.descendants((node, pos) => {
+    if (node.type.name === "horizontalRule" || (node.isTextblock && node.textContent.trim())) found.push({ node, pos });
+    return !node.isTextblock;
+  });
+  return found;
+}
+
+/** Where the cursor is, as the reader counts. */
+function placeOf(editor: Editor): { block: number; at: number } {
+  const { doc, selection } = editor.state;
+  const all = blocks(doc);
+  const block = all.findIndex(({ node, pos }) => pos + node.nodeSize > selection.from);
+  if (block < 0) return { block: all.length, at: 0 };
+  return { block, at: Math.max(0, selection.from - all[block].pos - 1) };
+}
+
+function light(editor: Editor, line: { block: number; at: number; length: number } | null): void {
+  const { doc, tr } = editor.state;
+  const found = line && line.block >= 0 ? blocks(doc)[line.block] : undefined;
+  const from = found ? found.pos + 1 + line!.at : 0;
+  const to = found ? Math.min(from + line!.length, found.pos + found.node.nodeSize - 1) : 0;
+  editor.view.dispatch(tr.setMeta(reading, to > from ? DecorationSet.create(doc, [Decoration.inline(from, to, { class: "read" })]) : DecorationSet.empty).setMeta("addToHistory", false));
+  if (!line) return;
+  const page = editor.view.dom.closest(".sheet-of-paper")!;
+  const lit = page.querySelector(".read") ?? page.firstElementChild!;
+  const [spot, box] = [lit.getBoundingClientRect(), page.getBoundingClientRect()];
+  // The page moves on only once the line is getting low, or is out of sight.
+  if (spot.top < box.top + 10 || spot.bottom > box.top + box.height * 0.75) page.scrollBy({ top: spot.top - box.top - box.height * 0.25, behavior: "smooth" });
+}
+
+/** Puts a chapter changed elsewhere on the page, touching only what differs, so the cursor stays near. */
+function show(editor: Editor, prose: string): void {
+  const { state, schema, view } = editor;
+  const next = schema.nodeFromJSON(proseToDoc(prose));
+  const from = state.doc.content.findDiffStart(next.content);
+  const end = state.doc.content.findDiffEnd(next.content);
+  if (from === null || !end) return;
+  const overlap = Math.max(0, from - Math.min(end.a, end.b));
+  let tr = state.tr;
+  try {
+    tr.replace(from, end.a + overlap, next.slice(from, end.b + overlap));
+  } catch {
+    tr = state.tr;
+  }
+  if (!tr.doc.eq(next)) tr = state.tr.replaceWith(0, state.doc.content.size, next.content);
+  view.dispatch(tr.setMeta("preventUpdate", true).scrollIntoView());
+}
+
+/** Spoken words go in at the cursor, in place of anything selected. */
+function hear(editor: Editor, text: string): void {
+  const tr = editor.state.tr.deleteSelection();
+  text.split(/\n+/).forEach((part, index) => {
+    if (index) tr.split(tr.selection.from);
+    if (!part) return;
+    const { $from } = tr.selection;
+    const before = $from.parent.textBetween(0, $from.parentOffset);
+    const after = $from.parent.textBetween($from.parentOffset, $from.parent.content.size);
+    tr.insertText((before.trim() ? joinSpoken(before, part).slice(before.length) : part.trimStart()) + (/^[\p{L}\p{N}]/u.test(after) ? " " : ""));
+  });
+  // Each phrase is a step of its own to undo.
+  editor.view.dispatch(tr.setMeta("step", true).scrollIntoView());
+}

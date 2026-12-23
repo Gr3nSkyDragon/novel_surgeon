@@ -142,8 +142,10 @@ Dictation understands English. It runs OpenAI's Whisper model on your own comput
 
 Work from Novel Surgeon Apprentice, the phone app, comes into the open book, either as a file through *Import Files* or straight over your home network:
 
-1. Open *Tools > Apprentice* and scan the code with it. A phone only needs to scan it once.
-2. From then on, open that window and tap *Send now* on the phone. The phone can also ask for the open book.
+1. Open *Tools > Apprentice* here. On the phone, tap the desktop button at the top.
+2. Choose *Send over Wi-Fi*, or *Import over Wi-Fi* to get the open book. The first time, the phone asks to scan the code in the window.
+
+The phone also picks up this app's theme and accent color, unless it has its own set. Its source, and how to build it, are in [mobile](mobile/README.md).
 
 Only what changed on the phone comes in, and nothing is deleted. A chapter changed in both places keeps this version, with the phone's put in *Cut Content*; notes and boards changed in both places keep both. Sending something again updates it. An outline opens for you to look over first. Undo takes any of it back.
 
@@ -221,8 +223,8 @@ Every push to `main` then updates the site. Its download buttons lead to the new
 Raise the version in `package.json`, then push a version tag. Installed copies find the release by its number, so it must be higher than the last one:
 
 ```powershell
-git tag v0.6.0
-git push origin v0.6.0
+git tag v0.7.0
+git push origin v0.7.0
 ```
 
 GitHub Actions builds the Windows and Mac apps and publishes a release with them, including a standalone Windows exe beside the Setup installer. If GitHub has no Mac free to build on, the release starts again by itself, up to 20 attempts over about 5 hours; a failed test or build is not retried. The tag needs its own push: a plain `git push` leaves it behind. Every push to `main` builds them too, without a release: open the run on the Actions tab and download them from *Artifacts*. `npm run release` builds the apps for the computer you are on, in `release/`.

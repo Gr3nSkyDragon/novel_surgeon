@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { renderSVG } from "uqr";
 import { LINK_PORT, newKey, pairingText, seal, unseal, type Message } from "../model/link";
+import { currentAppearance } from "../state/appearance";
 import { phoneLink } from "../state/phoneLink";
 import { useStudio } from "../state/studio";
 import { Dialog } from "./Dialog";
@@ -83,7 +84,8 @@ function Waiting({ onClose }: { onClose: () => void }) {
         return new Uint8Array();
       }
       const { reply, file } = await act(came.message, came.file).catch(() => ({ reply: { type: "done", ok: false, said: "The desktop could not take that in." } as Message, file: undefined }));
-      return seal(key, "desk", mine, reply, file);
+      const { desk: theme, accent } = currentAppearance();
+      return seal(key, "desk", mine, reply.type === "done" || reply.type === "book" ? { ...reply, desk: { theme, accent } } : reply, file);
     };
     const off = link.onMessage(async (sealed) => {
       const [mine, next] = [hello, crypto.getRandomValues(new Uint8Array(16))];
@@ -110,9 +112,9 @@ function Waiting({ onClose }: { onClose: () => void }) {
         <p className="danger-text">{problem}</p>
       ) : (
         <>
-          <p>In Apprentice on your phone, tap Send, then Pair with desktop, and scan this code. You only need to scan it once. After that, open this window and tap Send now on the phone.</p>
+          <p>In Apprentice on your phone, tap the desktop button at the top, choose to send or import over Wi-Fi, and scan this code. You only need to scan it once. After that, just open this window first.</p>
           {code && <div className="phone-code" role="img" aria-label="Pairing code for Apprentice" data-code={code} dangerouslySetInnerHTML={{ __html: renderSVG(code, { border: 2 }) }} />}
-          <p className="muted small">Keep this window open while you send. Both need the same Wi-Fi. If your computer asks whether to allow Novel Surgeon on private networks, say yes.</p>
+          <p className="muted small">Keep this window open while you send or import. Both need the same Wi-Fi. If your computer asks whether to allow Novel Surgeon on private networks, say yes.</p>
           <ul className="phone-news" aria-live="polite">
             {news.length ? news.map((item, index) => <li key={news.length - index}>{item}</li>) : <li className="muted">Waiting for the phone…</li>}
           </ul>

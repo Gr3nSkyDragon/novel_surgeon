@@ -1,0 +1,60 @@
+import { useSyncExternalStore } from "react";
+import { ACCENT_PRESETS, DESK_THEMES } from "../../src/model/deskThemes";
+import type { DeskLook } from "../../src/model/link";
+import { FONTS } from "./look";
+
+/** Choices about the app itself, kept on this phone. */
+export type Settings = {
+  /** The outline's row of places a new point can go. */
+  addRow: boolean;
+  /** In Write, Enter twice for a scene break and three times for a new chapter. */
+  enters: boolean;
+  /** "desk" follows the desktop. */
+  theme: string;
+  accent: string;
+  page: "paper" | "white" | "dark";
+  appFont: string;
+  textFont: string;
+  /** The desktop's own colors, as it last sent them. */
+  desk: DeskLook;
+};
+
+const KEY = "novel-surgeon-mobile.settings";
+const isTheme = (id: unknown): id is string => DESK_THEMES.some((theme) => theme.id === id);
+const isColor = (hex: unknown): hex is string => typeof hex === "string" && /^#[0-9a-f]{6}$/i.test(hex);
+const isFont = (id: unknown): id is string => FONTS.some((font) => font.id === id);
+
+/** Anything missing or unknown gets the usual choice. */
+export function readSettings(found: Partial<Settings>): Settings {
+  return {
+    addRow: found.addRow === true,
+    enters: found.enters !== false,
+    theme: isTheme(found.theme) ? found.theme : "desk",
+    accent: isColor(found.accent) ? found.accent : "desk",
+    page: found.page === "white" || found.page === "dark" ? found.page : "paper",
+    appFont: isFont(found.appFont) ? found.appFont : "system",
+    textFont: isFont(found.textFont) ? found.textFont : "serif",
+    desk: { theme: isTheme(found.desk?.theme) ? found.desk.theme : DESK_THEMES[0].id, accent: isColor(found.desk?.accent) ? found.desk.accent : ACCENT_PRESETS[0].hex },
+  };
+}
+
+let settings = readSettings({});
+try {
+  settings = readSettings((JSON.parse(localStorage.getItem(KEY) ?? "{}") ?? {}) as Partial<Settings>);
+} catch {
+  // The usual ones will do.
+}
+const watchers = new Set<() => void>();
+export const watchSettings = (hear: () => void) => (watchers.add(hear), () => void watchers.delete(hear));
+
+export const currentSettings = (): Settings => settings;
+export const useSettings = (): Settings => useSyncExternalStore(watchSettings, currentSettings);
+export function setSettings(patch: Partial<Settings>): void {
+  settings = readSettings({ ...settings, ...patch });
+  try {
+    localStorage.setItem(KEY, JSON.stringify(settings));
+  } catch {
+    // Only means it is not remembered.
+  }
+  watchers.forEach((hear) => hear());
+}

@@ -1,0 +1,377 @@
+import { Capacitor, SystemBars } from "@capacitor/core";
+import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { parseProse, wordCount, type Inline } from "../../src/model/markdown";
+import { Sheet } from "./App";
+import { Icon } from "./Icon";
+import { ReadBar } from "./ReadBar";
+import { bookmark, keepBookmark, SIZES, setReaderTaste, useReaderTaste, type Bookmark } from "./readerTaste";
+import { canRead, readFrom, stopReading, useReading } from "./voice/reading";
+
+/**
+ * The book as an ebook: pages to turn, and nothing to edit. The open chapter
+ * and its neighbors are each laid out in screen-wide columns, side by side on
+ * one long strip that slides under the screen. Where the reader is, is kept as
+ * a place in the text, so it holds when the pages change size.
+ */
+type Shown = { id: string; title: string; prose: string };
+type Props = { bookId: string; title: string; chapters: Shown[]; writing: string; onClose: () => void; onEdit: (place: Bookmark) => void };
+
+const TOP = { block: -1, at: 0 };
+/** Space beside the text. */
+const MARGIN = 26;
+/** The screen stays lit this long after a page is turned. */
+const AWAKE = 5 * 60_000;
+
+export function ReaderScreen({ bookId, title, chapters, writing, onClose, onEdit }: Props) {
+  const taste = useReaderTaste();
+  const { phase, chapterId: readId, line } = useReading();
+  const [place, setPlace] = useState<Bookmark>(() => {
+    const kept = bookmark(bookId);
+    return kept && chapters.some(({ id }) => id === kept.chapterId) ? kept : { chapterId: chapters[0].id, ...TOP };
+  });
+  const [page, setPage] = useState({ at: 0, of: 1 });
+  const [bars, setBars] = useState(true);
+  const [sheet, setSheet] = useState<"contents" | "look" | null>(null);
+  const view = useRef<HTMLDivElement>(null);
+  const strip = useRef<HTMLDivElement>(null);
+  /** Where the open chapter starts on the strip, and which of its pages is showing. */
+  const spot = useRef({ start: 0, page: 0, width: 0 });
+
+  const index = Math.max(0, chapters.findIndex(({ id }) => id === place.chapterId));
+  const open = chapters[index];
+  const near = chapters.slice(Math.max(0, index - 1), index + 2);
+  const live = useRef({ index, chapters, place });
+  live.current = { index, chapters, place };
+
+  const element = (id: string) => strip.current!.querySelector<HTMLElement>(`[data-chapter="${CSS.escape(id)}"]`);
+  const pagesIn = (chapter: HTMLElement) => Math.max(1, Math.round((chapter.scrollWidth + MARGIN * 2) / spot.current.width));
+
+  const slide = useCallback((smooth: boolean, by = 0) => {
+    const { start, page: at, width } = spot.current;
+    strip.current!.style.transition = smooth ? "" : "none";
+    strip.current!.style.transform = `translateX(${by - start - at * width}px)`;
+  }, []);
+
+  /** Sets the chapters out beside the open one, which stays where it is. */
+  const lay = useCallback(() => {
+    const { index: here, chapters: all } = live.current;
+    const width = Math.floor(view.current!.clientWidth);
+    spot.current.width = width;
+    const middle = element(all[here].id)!;
+    const [before, after] = [all[here - 1] && element(all[here - 1].id), all[here + 1] && element(all[here + 1].id)];
+    for (const chapter of [before, middle, after]) if (chapter) chapter.style.width = chapter.style.columnWidth = `${width - MARGIN * 2}px`;
+    const { start } = spot.current;
+    middle.style.left = `${start + MARGIN}px`;
+    if (before) before.style.left = `${start - pagesIn(before) * width + MARGIN}px`;
+    if (after) after.style.left = `${start + pagesIn(middle) * width + MARGIN}px`;
+    return middle;
+  }, []);
+
+  const count = useCallback((middle: HTMLElement) => {
+    const of = pagesIn(middle);
+    spot.current.page = Math.min(spot.current.page, of - 1);
+    setPage((old) => (old.at === spot.current.page && old.of === of ? old : { at: spot.current.page, of }));
+  }, []);
+
+  // New sizes, or other words: find the same place on the new pages.
+  const refit = useCallback(() => {
+    const middle = lay();
+    spot.current.page = pageOf(middle, live.current.place, spot.current.width);
+    count(middle);
+    slide(false);
+  }, [lay, count, slide]);
+  useLayoutEffect(() => {
+    refit();
+    const watcher = new ResizeObserver(refit);
+    watcher.observe(view.current!);
+    return () => watcher.disconnect();
+  }, [refit, chapters, taste.size, taste.font]);
+
+  // Another chapter is open: its neighbors join the strip.
+  const opened = useRef(open.id);
+  const jumped = useRef(false);
+  useLayoutEffect(() => {
+    if (opened.current === open.id) return;
+    opened.current = open.id;
+    if (jumped.current) {
+      jumped.current = false;
+      spot.current.start = 0;
+      refit();
+    } else count(lay());
+  }, [open.id, lay, count, refit]);
+
+  useEffect(() => keepBookmark(bookId, place), [bookId, place]);
+
+  /** Moves to a page of the open chapter, or on into the one beside it. */
+  const turn = useCallback(
+    (by: -1 | 0 | 1) => {
+      const { index: here, chapters: all } = live.current;
+      const middle = element(all[here].id)!;
+      const { width } = spot.current;
+      const next = spot.current.page + by;
+      const beside = next < 0 ? all[here - 1] : next >= pagesIn(middle) ? all[here + 1] : undefined;
+      if (beside) {
+        const chapter = element(beside.id);
+        if (!chapter) return;
+        spot.current = { start: parseFloat(chapter.style.left) - MARGIN, page: next < 0 ? pagesIn(chapter) - 1 : 0, width };
+        slide(true);
+        setPlace({ chapterId: beside.id, ...firstOn(chapter, spot.current.page, width) });
+      } else {
+        spot.current.page = Math.min(Math.max(next, 0), pagesIn(middle) - 1);
+        slide(true);
+        if (by) setPlace({ chapterId: all[here].id, ...firstOn(middle, spot.current.page, width) });
+      }
+    },
+    [slide],
+  );
+  // The place gives the page number, as pages turn within a chapter.
+  useLayoutEffect(() => count(element(open.id)!), [place, open.id, count]);
+
+  /** Straight to a place, with no sliding. */
+  const jump = (to: Bookmark) => {
+    live.current = { ...live.current, place: to };
+    setPlace(to);
+    if (to.chapterId === opened.current) refit();
+    else jumped.current = true;
+  };
+
+  // The pages keep up with the voice, without turning back to the start of a line that began on the last one.
+  const lineAt = line && `${readId} ${line.block} ${line.at}`;
+  useEffect(() => {
+    if (!line || !readId) return;
+    if (readId !== live.current.place.chapterId) return jump({ chapterId: readId, block: line.block, at: line.at });
+    const chapter = element(readId)!;
+    const { width, page: now } = spot.current;
+    const from = pageOf(chapter, line, width);
+    if (now >= from && now <= pageOf(chapter, { block: line.block, at: line.at + line.length - 1 }, width)) return;
+    spot.current.page = from;
+    slide(true);
+    setPlace({ chapterId: readId, block: line.block, at: line.at });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [lineAt]);
+
+  useEffect(() => {
+    if (!Capacitor.isNativePlatform()) return;
+    void SystemBars.hide().catch(() => {});
+    return () => void SystemBars.show().catch(() => {});
+  }, []);
+  useAwake(place);
+
+  useEffect(() => {
+    const key = (event: KeyboardEvent) => {
+      if (document.querySelector(".scrim")) return;
+      if (event.key === "Escape") onClose();
+      else if (event.target instanceof HTMLButtonElement && (event.key === " " || event.key === "Enter")) return;
+      else if (["ArrowRight", "PageDown", " "].includes(event.key)) turn(1);
+      else if (["ArrowLeft", "PageUp"].includes(event.key)) turn(-1);
+      else return;
+      event.preventDefault();
+    };
+    window.addEventListener("keydown", key);
+    return () => window.removeEventListener("keydown", key);
+  }, [onClose, turn]);
+
+  /* ---------- Touch ---------- */
+
+  const held = useRef<{ id: number; x: number; y: number; at: number; moved: boolean } | null>(null);
+  const press = (event: React.PointerEvent) => {
+    if (held.current || event.button) return;
+    held.current = { id: event.pointerId, x: event.clientX, y: event.clientY, at: event.timeStamp, moved: false };
+    event.currentTarget.setPointerCapture(event.pointerId);
+  };
+  const drag = (event: React.PointerEvent) => {
+    const start = held.current;
+    if (start?.id !== event.pointerId) return;
+    const by = event.clientX - start.x;
+    if (!start.moved && Math.abs(by) < 10) return;
+    start.moved = true;
+    // The ends of the book give a little, and no more.
+    const end = by > 0 ? index === 0 && page.at === 0 : index === chapters.length - 1 && page.at === page.of - 1;
+    slide(false, end ? by / 5 : by);
+  };
+  const release = (event: React.PointerEvent) => {
+    const start = held.current;
+    if (start?.id !== event.pointerId) return;
+    held.current = null;
+    if (event.type === "pointercancel") return turn(0);
+    const by = event.clientX - start.x;
+    if (start.moved) {
+      const fast = Math.abs(by) / Math.max(1, event.timeStamp - start.at) > 0.35;
+      return turn(Math.abs(by) > spot.current.width / 4 || (fast && Math.abs(by) > 24) ? (by < 0 ? 1 : -1) : 0);
+    }
+    if (Math.abs(event.clientY - start.y) > 16) return;
+    const box = view.current!.getBoundingClientRect();
+    const across = (event.clientX - box.left) / box.width;
+    if (bars) setBars(false);
+    else if (across < 0.3) turn(-1);
+    else if (across > 0.7) turn(1);
+    else setBars(true);
+  };
+
+  const words = useMemo(() => chapters.map(({ prose }) => wordCount(prose)), [chapters]);
+  const total = words.reduce((sum, some) => sum + some, 0);
+  const last = index === chapters.length - 1 && page.at === page.of - 1;
+  const read = words.slice(0, index).reduce((sum, some) => sum + some, 0) + (words[index] * page.at) / page.of;
+  const percent = last ? 100 : Math.min(99, Math.floor((read / Math.max(1, total)) * 100));
+  const left = page.of - page.at - 1;
+
+  return (
+    <div className={`reader ${taste.look} ${taste.font}`} style={{ "--size": `${taste.size}px` } as React.CSSProperties} role="region" aria-label={`Reading ${title || "Untitled book"}`}>
+      <div className="leaf" ref={view} onPointerDown={press} onPointerMove={drag} onPointerUp={release} onPointerCancel={release}>
+        <div className="strip" ref={strip}>
+          {near.map((chapter) => (
+            <Pages key={chapter.id} chapter={chapter} hidden={chapter.id !== open.id} lit={phase !== "idle" && readId === chapter.id ? line : null} />
+          ))}
+        </div>
+      </div>
+      <p className="where">
+        <span>{last ? "End of the book" : left ? `${left} ${left === 1 ? "page" : "pages"} left in chapter` : "Last page of chapter"}</span>
+        <span>{percent}%</span>
+      </p>
+      {bars && (
+        <div className="reader-bar" role="toolbar" aria-label="Reader">
+          <button type="button" className="icon" aria-label="Back to writing" onClick={onClose}><Icon name="back" /></button>
+          <button type="button" className="contents" aria-label="Contents" onClick={() => setSheet("contents")}><Icon name="pages" /><span>{open.title || "Untitled chapter"}</span></button>
+          {canRead && phase === "idle" && (
+            <button type="button" className="icon" aria-label="Read aloud" disabled={!total} onClick={() => (setBars(false), readFrom(place))}><Icon name="speaker" /></button>
+          )}
+          <button type="button" className="icon" aria-label="Edit here" onClick={() => onEdit(place)}><Icon name="edit" /></button>
+          <button type="button" className="icon" aria-label="Text and page color" onClick={() => setSheet("look")}>Aa</button>
+        </div>
+      )}
+      {phase !== "idle" && <ReadBar />}
+      {sheet === "contents" && (
+        <Sheet title="Contents" onClose={() => setSheet(null)}>
+          <ul className="pages">
+            {chapters.map((chapter, at) => (
+              <li key={chapter.id} className={chapter.id === open.id ? "current" : ""}>
+                <button type="button" onClick={() => (stopReading(), setSheet(null), jump({ chapterId: chapter.id, ...TOP }))}>
+                  {chapter.title || "Untitled chapter"}
+                  <small>{words[at].toLocaleString()} words{chapter.id === writing ? " · open in Write" : ""}</small>
+                </button>
+              </li>
+            ))}
+          </ul>
+        </Sheet>
+      )}
+      {sheet === "look" && (
+        <Sheet title="Text and page color" onClose={() => setSheet(null)}>
+          <label className="setting">
+            Text size
+            <input type="range" min={SIZES.min} max={SIZES.max} step={1} value={taste.size} onChange={(event) => setReaderTaste({ size: Number(event.target.value) })} />
+            <output>{taste.size}</output>
+          </label>
+          <Choice label="Font" value={taste.font} options={{ serif: "Serif", sans: "Sans" }} onPick={(font) => setReaderTaste({ font })} />
+          <Choice label="Page color" value={taste.look} options={{ paper: "Paper", white: "White", dark: "Dark" }} onPick={(look) => setReaderTaste({ look })} />
+        </Sheet>
+      )}
+    </div>
+  );
+}
+
+function Choice<T extends string>({ label, value, options, onPick }: { label: string; value: T; options: Record<T, string>; onPick: (value: T) => void }) {
+  return (
+    <div className="choice" role="group" aria-label={label} style={{ gridAutoFlow: "column", gridTemplateColumns: "none", gridAutoColumns: "1fr" }}>
+      {(Object.keys(options) as T[]).map((option) => (
+        <button key={option} type="button" aria-pressed={option === value} onClick={() => onPick(option)}>{options[option]}</button>
+      ))}
+    </div>
+  );
+}
+
+/** One chapter's pages. */
+const Pages = memo(function Pages({ chapter, hidden, lit }: { chapter: Shown; hidden: boolean; lit: { block: number; at: number; length: number } | null }) {
+  const blocks = useMemo(() => parseProse(chapter.prose), [chapter.prose]);
+  return (
+    <article data-chapter={chapter.id} aria-hidden={hidden}>
+      <h2 data-block={-1}>{lit?.block === -1 ? <span className="read">{chapter.title}</span> : chapter.title}</h2>
+      {blocks.map((block, at) => {
+        if (block.type === "scene") return <p key={at} data-block={at} className="scene-break">* * *</p>;
+        const text = <Words inlines={block.inlines} lit={lit?.block === at ? lit : null} />;
+        return block.type === "quote" ? <blockquote key={at} data-block={at}>{text}</blockquote> : <p key={at} data-block={at}>{text}</p>;
+      })}
+    </article>
+  );
+});
+
+function Words({ inlines, lit }: { inlines: Inline[]; lit: { at: number; length: number } | null }) {
+  let start = 0;
+  return inlines.map(({ text, bold, italic }, key) => {
+    const from = lit ? Math.min(Math.max(lit.at - start, 0), text.length) : 0;
+    const to = lit ? Math.min(Math.max(lit.at + lit.length - start, 0), text.length) : 0;
+    start += text.length;
+    let words: React.ReactNode = to > from ? <>{text.slice(0, from)}<span className="read">{text.slice(from, to)}</span>{text.slice(to)}</> : text;
+    if (italic) words = <em>{words}</em>;
+    return bold ? <strong key={key}>{words}</strong> : <span key={key}>{words}</span>;
+  });
+}
+
+/* ---------- Places and pages ---------- */
+
+/** The box of one letter. */
+function letter(block: Element, at: number): DOMRect {
+  const walk = document.createTreeWalker(block, NodeFilter.SHOW_TEXT);
+  let left = at;
+  let node = walk.nextNode() as Text | null;
+  for (let next = node; next; next = walk.nextNode() as Text | null) {
+    node = next;
+    if (left < next.length) break;
+    left -= next.length;
+  }
+  if (!node?.length) return block.getBoundingClientRect();
+  const range = document.createRange();
+  const from = Math.min(Math.max(left, 0), node.length - 1);
+  range.setStart(node, from);
+  range.setEnd(node, from + 1);
+  // A space at the end of a line can have no box.
+  return range.getClientRects()[0] ?? block.getClientRects()[0] ?? block.getBoundingClientRect();
+}
+
+const pageAt = (chapter: Element, box: DOMRect, width: number) => Math.max(0, Math.floor((box.left - chapter.getBoundingClientRect().left + MARGIN) / width));
+
+function pageOf(chapter: Element, { block, at }: { block: number; at: number }, width: number): number {
+  const found = chapter.querySelector(`[data-block="${block}"]`);
+  return found ? pageAt(chapter, letter(found, at), width) : 0;
+}
+
+/** The first place on a page. */
+function firstOn(chapter: Element, page: number, width: number): { block: number; at: number } {
+  if (!page) return TOP;
+  const blocks = [...chapter.children];
+  const least = (size: number, reached: (at: number) => boolean) => {
+    let [low, high] = [0, size];
+    while (low < high) {
+      const middle = (low + high) >> 1;
+      if (reached(middle)) high = middle;
+      else low = middle + 1;
+    }
+    return low;
+  };
+  const ends = (block: Element) => pageAt(chapter, letter(block, Math.max(0, block.textContent!.length - 1)), width);
+  const at = least(blocks.length, (item) => ends(blocks[item]) >= page);
+  if (at === blocks.length) return TOP;
+  return { block: at - 1, at: least(blocks[at].textContent!.length, (item) => pageAt(chapter, letter(blocks[at], item), width) >= page) };
+}
+
+/** Reading has long stretches with no touching, so the screen is kept lit for a while after each page. */
+function useAwake(turned: unknown): void {
+  useEffect(() => {
+    let lock: WakeLockSentinel | null = null;
+    let over = false;
+    const hold = async () => {
+      if (over || document.visibilityState !== "visible") return;
+      const held = (await navigator.wakeLock?.request("screen").catch(() => null)) ?? null;
+      if (over) void held?.release();
+      else lock = held;
+    };
+    const drop = () => ((over = true), void lock?.release());
+    void hold();
+    document.addEventListener("visibilitychange", hold);
+    const timer = setTimeout(drop, AWAKE);
+    return () => {
+      clearTimeout(timer);
+      document.removeEventListener("visibilitychange", hold);
+      drop();
+    };
+  }, [turned]);
+}

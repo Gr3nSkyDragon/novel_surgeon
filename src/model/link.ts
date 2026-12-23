@@ -10,9 +10,10 @@ export type Message =
   /** From the phone: take this file in, or let me have the open book. */
   | { type: "send"; name: string }
   | { type: "fetch" }
-  /** From the desktop: what came of it, or the book. */
-  | { type: "done"; ok: boolean; said: string }
-  | { type: "book"; name: string };
+  /** From the desktop: what came of it, or the book. Either brings the desk's colors, for the phone to match. */
+  | { type: "done"; ok: boolean; said: string; desk?: DeskLook }
+  | { type: "book"; name: string; desk?: DeskLook };
+export type DeskLook = { theme: string; accent: string };
 
 export const LINK_PORT = 47821;
 const MARK = "NOVELSURGEON1";
