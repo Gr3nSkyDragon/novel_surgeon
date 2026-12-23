@@ -5,13 +5,15 @@ import { Decoration, DecorationSet } from "@tiptap/pm/view";
 import type { Editor } from "@tiptap/react";
 import { EditorContent, useEditor, useEditorState } from "@tiptap/react";
 import StarterKit from "@tiptap/starter-kit";
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { docToProse, proseToDoc, wordCount, type EditorDoc } from "../../src/model/markdown";
 import { joinSpoken } from "../../src/model/scratch";
 import { Sheet } from "./App";
 import { Icon } from "./Icon";
 import { addAfter, chapters, dropChapter, setAside, shiftChapter, titleChapter } from "./model/book";
 import { ReadBar } from "./ReadBar";
+import { ReaderScreen } from "./ReaderScreen";
+import type { Bookmark } from "./readerTaste";
 import type { WriteDoc } from "./store";
 import type { Voice } from "./VoiceBar";
 import { useDictation } from "./voice/dictation";
@@ -42,9 +44,9 @@ const EXTENSIONS = [
 /** Where the cursor was in each chapter, while the app is open. */
 const places = new Map<string, number>();
 
-type Props = { doc: WriteDoc; change: (doc: WriteDoc, key?: string) => void; turn: (doc: WriteDoc) => void; undo: () => void; voice: Voice; leave: (act: () => void) => void };
+type Props = { doc: WriteDoc; change: (doc: WriteDoc, key?: string) => void; turn: (doc: WriteDoc) => void; undo: () => void; voice: Voice; leave: (act: () => void) => void; reader: boolean; closeReader: () => void };
 
-export function WriteScreen({ doc, change, turn, undo, voice, leave }: Props) {
+export function WriteScreen({ doc, change, turn, undo, voice, leave, reader, closeReader }: Props) {
   const [listing, setListing] = useState(false);
   const [gone, setGone] = useState<{ title: string; from: WriteDoc; project: WriteDoc["project"]; texts: WriteDoc["texts"] } | null>(null);
   const latest = useRef(doc);
@@ -64,8 +66,8 @@ export function WriteScreen({ doc, change, turn, undo, voice, leave }: Props) {
   });
   useEffect(() => stopReading, []);
   useEffect(() => {
-    if (reads && reads !== latest.current.at) turn({ ...latest.current, at: reads });
-  }, [reads, turn]);
+    if (reads && !reader && reads !== latest.current.at) turn({ ...latest.current, at: reads });
+  }, [reads, reader, turn]);
   useEffect(() => {
     if (dictating) pauseReading();
   }, [dictating]);
@@ -92,9 +94,24 @@ export function WriteScreen({ doc, change, turn, undo, voice, leave }: Props) {
     return () => clearTimeout(timer);
   }, [gone]);
 
+  const { project, texts } = doc;
+  const book = useMemo(() => chapters({ project, texts, at: "" }).map(({ id, title }) => ({ id, title, prose: texts[id] ?? "" })), [project, texts]);
+  /** A place to open the chapter at, from the reader. */
+  const [start, setStart] = useState<Bookmark | null>(null);
+  const shut = useCallback(() => (stopReading(), setStart(null), closeReader()), [closeReader]);
+  if (reader) {
+    const edit = (place: Bookmark) => (stopReading(), setStart(place), turn({ ...latest.current, at: place.chapterId }), closeReader());
+    return (
+      <main className="write">
+        <ReaderScreen bookId={doc.id} title={doc.title} chapters={book} writing={open.id} onClose={shut} onEdit={edit} />
+      </main>
+    );
+  }
+
   return (
     <main className="write">
       <Chapter
+        start={start?.chapterId === open.id ? start : null}
         key={open.id}
         id={open.id}
         title={open.title}
@@ -161,9 +178,9 @@ export function WriteScreen({ doc, change, turn, undo, voice, leave }: Props) {
   );
 }
 
-type ChapterProps = { id: string; title: string; prose: string; onTitle: (title: string) => void; onProse: (prose: string, spoken: boolean) => void; undo: () => void; onRead: (block: number, at: number) => void; voice: Voice; after: React.ReactNode; chapterButton: React.ReactNode };
+type ChapterProps = { start: Bookmark | null; id: string; title: string; prose: string; onTitle: (title: string) => void; onProse: (prose: string, spoken: boolean) => void; undo: () => void; onRead: (block: number, at: number) => void; voice: Voice; after: React.ReactNode; chapterButton: React.ReactNode };
 
-function Chapter({ id, title, prose, onTitle, onProse, undo, onRead, voice, after, chapterButton }: ChapterProps) {
+function Chapter({ start, id, title, prose, onTitle, onProse, undo, onRead, voice, after, chapterButton }: ChapterProps) {
   const live = useRef({ onProse, undo });
   live.current = { onProse, undo };
   /** The chapter as this editor last had it. Anything else came from outside, as undo does. */
@@ -199,7 +216,8 @@ function Chapter({ id, title, prose, onTitle, onProse, undo, onRead, voice, afte
   // Opens where the writing left off, unless it is being read to.
   useLayoutEffect(() => {
     if (read) return;
-    const place = places.get(id);
+    const from = start && blocks(editor.state.doc)[start.block];
+    const place = from ? from.pos + 1 + start.at : start ? 1 : places.get(id);
     editor.commands.focus(place === undefined ? "end" : Math.min(place, editor.state.doc.content.size), { scrollIntoView: true });
     // The keyboard covers half the page as it opens, so the line being written has to be found again.
     const seen = () => editor.isFocused && editor.commands.scrollIntoView();

@@ -185,3 +185,32 @@ h2 { font-size: 20px; }
 .scanner { width: 100%; aspect-ratio: 1; object-fit: cover; border-radius: 12px; background: #000; }
 .link { text-decoration: underline; padding: 8px; }
 .synopsis { padding: 0 8px 8px 38px; font-size: 14px; color: var(--paper-muted); }
+
+/* The reader covers the whole app. Pages are columns, side by side. */
+.reader { position: fixed; inset: 0; z-index: 4; display: flex; flex-direction: column; background: var(--page); color: var(--words); padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left); --page: #f4ecd8; --words: #2b2416; --faint: #6f6350; --edge: #d9caa5; --face: var(--serif); }
+.reader.white { --page: #fff; --words: #1b1b1b; --faint: #666; --edge: #ddd; }
+.reader.dark { --page: #171513; --words: #d8d0c3; --faint: #a39888; --edge: #352f29; }
+.reader.sans { --face: system-ui, -apple-system, Roboto, "Segoe UI", sans-serif; }
+.leaf { flex: 1; min-height: 0; width: 100%; max-width: 680px; margin: 0 auto; position: relative; overflow: hidden; overflow: clip; touch-action: none; user-select: none; -webkit-user-select: none; }
+.strip { position: absolute; inset: 0; transition: transform 0.24s ease-out; will-change: transform; }
+.strip article { position: absolute; top: 60px; bottom: 10px; column-gap: 52px; column-fill: auto; font: var(--size) / 1.6 var(--face); overflow-wrap: break-word; }
+.strip h2 { font: 650 1.35em / 1.3 var(--face); margin: 0 0 1.4em; padding-top: 1.2em; break-after: avoid; }
+.strip p, .strip blockquote { margin: 0; orphans: 2; widows: 2; }
+.strip p + p { text-indent: 1.4em; }
+.strip .scene-break, .strip .scene-break + p { text-indent: 0; }
+.strip .scene-break { margin: 1em 0; text-align: center; letter-spacing: 0.3em; color: var(--faint); }
+.strip blockquote { padding-left: 14px; border-left: 3px solid var(--edge); }
+.strip blockquote + blockquote { padding-top: 0.6em; }
+.reader.dark .read { background: #5a4218; color: #fff3dc; }
+.where { width: 100%; max-width: 680px; margin: 0 auto; padding: 6px 26px 12px; display: flex; justify-content: space-between; font-size: 14px; color: var(--faint); font-variant-numeric: tabular-nums; }
+.reader-bar { position: absolute; top: env(safe-area-inset-top); left: 0; right: 0; display: flex; align-items: center; padding: 4px 6px; background: var(--page); border-bottom: 1px solid var(--edge); }
+.reader-bar .contents { flex: 1; min-height: 44px; display: flex; align-items: center; gap: 8px; padding: 0 6px; }
+.contents svg { flex: none; }
+.contents span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.reader-bar .icon:active { background: var(--edge); }
+.reader .scrim .icon:active { background: var(--raised); }
+.reader .writing-tools { color: #2b2416; }
+.reader.dark .writing-tools { background: #282420; color: var(--words); }
+.reader.dark .writing-tools .play { background: var(--words); color: var(--page); }
+.reader.dark .writing-tools > p { color: var(--danger); }
+@media (prefers-reduced-motion: reduce) { .strip { transition: none; } }

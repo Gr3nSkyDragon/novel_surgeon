@@ -29,6 +29,7 @@ export function App() {
   const { doc, mode, change } = store;
   const [sheet, setSheet] = useState<"pages" | "send" | "scan" | null>(null);
   const [gone, setGone] = useState<Doc | null>(null);
+  const [reader, setReader] = useState(false);
   const [news, setNews] = useState("");
   const [opening, setOpening] = useState(false);
   const voice: Voice = useRef(null);
@@ -45,6 +46,7 @@ export function App() {
       .finally(() => setOpening(false));
   };
   const fetchBook = () => (setSheet("pages"), openBook(bookFromDesk));
+  const closeReader = useCallback(() => setReader(false), []);
   const page = MODES.find((item) => item.id === mode)!.page;
 
   useEffect(() => {
@@ -74,6 +76,11 @@ export function App() {
             <Icon name="pages" />
           </button>
           <input id="title" aria-label="Title" placeholder={`Untitled ${page}`} value={doc.title} autoComplete="off" onChange={(event) => change({ ...doc, title: event.target.value }, "title")} />
+          {doc.mode === "write" && (
+            <button type="button" className="icon" aria-label="Read as a book" disabled={isBlank(doc)} onClick={() => leave(() => setReader(true))}>
+              <Icon name="book" />
+            </button>
+          )}
           <button type="button" className="icon" aria-label="Undo" disabled={!store.canUndo} onPointerDown={(event) => event.preventDefault()} onClick={() => store.undo(doc.id)}>
             <Icon name="undo" />
           </button>
@@ -89,7 +96,7 @@ export function App() {
 
       {doc.mode === "scratch" && <Scratch key={doc.id} doc={doc} change={change} voice={voice} />}
       {doc.mode === "notes" && <NotesScreen key={doc.id} doc={doc} change={change} voice={voice} />}
-      {doc.mode === "write" && <WriteScreen key={doc.id} doc={doc} change={change} turn={store.turn} undo={() => store.undo(doc.id)} voice={voice} leave={leave} />}
+      {doc.mode === "write" && <WriteScreen key={doc.id} doc={doc} change={change} turn={store.turn} undo={() => store.undo(doc.id)} voice={voice} leave={leave} reader={reader} closeReader={closeReader} />}
       {doc.mode === "outline" && <OutlineScreen key={doc.id} doc={doc} change={change} voice={voice} />}
       {doc.mode === "board" && <BoardScreen key={doc.id} doc={doc} bookId={store.docs.find((item) => item.mode === "write" && belongs(doc, item.project))?.id} change={change} voice={voice} />}
       <VoiceBar mode={mode} voice={voice} />
@@ -169,7 +176,7 @@ export function Sheet({ title, onClose, children }: { title: string; onClose: ()
   const close = useRef<HTMLButtonElement>(null);
   useEffect(() => {
     close.current?.focus();
-    const key = (event: KeyboardEvent) => event.key === "Escape" && onClose();
+    const key = (event: KeyboardEvent) => event.key === "Escape" && (event.preventDefault(), onClose());
     window.addEventListener("keydown", key);
     return () => window.removeEventListener("keydown", key);
   }, [onClose]);
