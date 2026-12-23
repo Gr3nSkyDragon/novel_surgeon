@@ -1,10 +1,11 @@
-import { useCallback, useLayoutEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import { Icon } from "./Icon";
 import {
   COLORS, MAX_SCALE, MIN_SCALE, addIdea, clearSpot, connected, groupIdeas, insideLoop, linkBetween, patchIdeas, removeIdeas, spreadOut, toggleLink,
   type Canvas, type Idea, type Spot,
 } from "./model/board";
+import { picturesFrom } from "./origins";
 import type { BoardDoc, Doc } from "./store";
 import type { Voice } from "./VoiceBar";
 
@@ -31,8 +32,20 @@ type Gesture =
 const views = new Map<string, View>();
 const clamp = (value: number, low: number, high: number) => Math.min(high, Math.max(low, value));
 
-export function BoardScreen({ doc, change, voice }: { doc: BoardDoc; change: (doc: Doc, key?: string) => void; voice: Voice }) {
+export function BoardScreen({ doc, bookId, change, voice }: { doc: BoardDoc; /** The desktop book this came with, if it did. */ bookId?: string; change: (doc: Doc, key?: string) => void; voice: Voice }) {
   const { canvas } = doc;
+  const [pictures, setPictures] = useState<Record<string, string>>({});
+  useEffect(() => {
+    const paths = (doc.home?.board?.nodes ?? []).flatMap((node) => node.image ?? []);
+    if (!bookId || !paths.length) return;
+    let made: Record<string, string> = {};
+    let gone = false;
+    const drop = () => Object.values(made).forEach((address) => URL.revokeObjectURL(address));
+    void picturesFrom(bookId, paths)
+      .then((found) => ((made = found), gone ? drop() : setPictures(found)))
+      .catch(() => {});
+    return () => ((gone = true), drop());
+  }, [bookId, doc.home]);
   const [view, setView] = useState<View>(() => views.get(doc.id) ?? { x: 0, y: 0, zoom: 1 });
   const [selected, setSelected] = useState<string[]>([]);
   const [groupId, setGroupId] = useState<string | null>(null);
@@ -102,7 +115,7 @@ export function BoardScreen({ doc, change, voice }: { doc: BoardDoc; change: (do
     if (home.current) setView(home.current);
     home.current = null;
     const idea = live.current.canvas.ideas.find((item) => item.id === id);
-    if (idea && !idea.text.trim()) {
+    if (idea && !idea.text.trim() && idea.picture === undefined) {
       put(removeIdeas(live.current.canvas, [id]), `text:${id}`);
       setSelected([]);
     }
@@ -355,14 +368,15 @@ export function BoardScreen({ doc, change, voice }: { doc: BoardDoc; change: (do
             <div
               key={idea.id}
               data-idea={idea.id}
-              className={["idea", selected.includes(idea.id) && "chosen", lifted === idea.id && "lifted", drag?.ids.includes(idea.id) && "moving", drag?.target === idea.id && "target"].filter(Boolean).join(" ")}
-              style={{ left: idea.x, top: idea.y, "--scale": idea.scale, "--color": idea.color } as React.CSSProperties}
+              className={["idea", selected.includes(idea.id) && "chosen", lifted === idea.id && "lifted", drag?.ids.includes(idea.id) && "moving", drag?.target === idea.id && "target", idea.picture !== undefined && "pictured"].filter(Boolean).join(" ")}
+              style={{ left: idea.x, top: idea.y, "--scale": idea.scale, "--color": idea.color, "--wide": `${idea.wide ?? 0}px` } as React.CSSProperties}
             >
+              {idea.picture && pictures[idea.picture] && <img src={pictures[idea.picture]} alt="" draggable={false} />}
               {editing === idea.id ? (
                 <Writer idea={idea} onWrite={(text) => put(patchIdeas(canvas, [idea.id], () => ({ text })), `text:${idea.id}`)} onDone={finish} />
               ) : (
                 <button type="button" onClick={(event) => event.detail === 0 && write(idea.id)}>
-                  {idea.text}
+                  {idea.text || (idea.picture !== undefined && !pictures[idea.picture] ? "Picture" : "")}
                 </button>
               )}
             </div>
@@ -454,7 +468,7 @@ function Writer({ idea, onWrite, onDone }: { idea: Idea; onWrite: (text: string)
         // Enter finishes the idea. Phone keyboards show it only as a line break.
         const { value, selectionStart } = event.target;
         if (value[selectionStart - 1] === "\n" && value.length === idea.text.length + 1) event.target.blur();
-        else onWrite(value.replace(/\s*\n\s*/g, " "));
+        else onWrite(value.split("\n").length > idea.text.split("\n").length ? value.replace(/\s*\n\s*/g, " ") : value);
       }}
       onBlur={onDone}
     />

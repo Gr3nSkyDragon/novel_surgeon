@@ -5,16 +5,18 @@ import { homecomingText } from "../../src/model/phone";
 import { catchUp, isSameBook, newBook, readBook, type Book } from "./model/book";
 import type { Note } from "./model/notes";
 import { newPoint, type Point } from "./model/outline";
+import { foldIn, spreadOut, type Home } from "./model/pages";
 import { keepOrigin } from "./origins";
 
-/** The five modes. Each has its own pages, and nothing passes between them. */
+/** The five modes. Each has its own pages, and nothing passes between them. A desktop book brings its own pages for each. */
 export type Mode = "scratch" | "notes" | "write" | "outline" | "board";
 type Base = { id: string; title: string; updatedAt: number };
-export type ScratchDoc = Base & { mode: "scratch"; text: string };
-export type NotesDoc = Base & { mode: "notes"; notes: Note[] };
+type Page = Base & { home?: Home };
+export type ScratchDoc = Page & { mode: "scratch"; text: string };
+export type NotesDoc = Page & { mode: "notes"; notes: Note[] };
 export type WriteDoc = Base & Book & { mode: "write" };
-export type OutlineDoc = Base & { mode: "outline"; points: Point[] };
-export type BoardDoc = Base & { mode: "board"; canvas: Canvas };
+export type OutlineDoc = Page & { mode: "outline"; points: Point[] };
+export type BoardDoc = Page & { mode: "board"; canvas: Canvas };
 export type Doc = ScratchDoc | NotesDoc | WriteDoc | OutlineDoc | BoardDoc;
 
 type Saved = { version: 1; mode: Mode; open: Record<Mode, string>; docs: Doc[] };
@@ -33,7 +35,7 @@ export function newDoc(mode: Mode): Doc {
 }
 
 export function isBlank(doc: Doc): boolean {
-  if (doc.title.trim()) return false;
+  if (doc.title.trim() || (doc.mode !== "write" && doc.home)) return false;
   if (doc.mode === "scratch") return !doc.text.trim();
   if (doc.mode === "notes") return doc.notes.length === 0;
   if (doc.mode === "write") return doc.project.chapters.length === 1 && !doc.texts[doc.at]?.trim();
@@ -51,7 +53,7 @@ function firstWords(doc: Doc): string | undefined {
   if (doc.mode === "notes") return doc.notes.find((note) => note.text.trim())?.text;
   if (doc.mode === "write") return Object.values(doc.texts).find((text) => text.trim())?.replace(/[*\\]/g, "");
   if (doc.mode === "outline") return doc.points.find((point) => point.text.trim())?.text;
-  return doc.canvas.ideas[0]?.text;
+  return doc.canvas.ideas.find((idea) => idea.text.trim())?.text;
 }
 
 const MODES: Mode[] = ["scratch", "notes", "write", "outline", "board"];
@@ -147,17 +149,27 @@ export function useStore() {
       const book = await readBook(file);
       const title = book.project.title;
       const here = latest.current.docs.find((item): item is WriteDoc => item.mode === "write" && isSameBook(item, book));
-      const caught = here && catchUp(here, book);
+      const caught = here && catchUp(foldIn(here, latest.current.docs), book);
       const doc: WriteDoc = caught ? { ...caught.book, title } : { ...(newDoc("write") as WriteDoc), ...book, title };
-      const docs = [doc, ...latest.current.docs.filter((item) => item.id !== doc.id)];
+      const pages = spreadOut(doc, book, latest.current.docs);
+      const fresh = new Set([doc, ...pages].map((item) => item.id));
+      const docs = [doc, ...pages, ...latest.current.docs.filter((item) => !fresh.has(item.id))];
       if (JSON.stringify(docs).length > ROOM) throw new Error("There isn't room on this phone for that book. Delete a book you have finished with here, then try again.");
       await keepOrigin(doc.id, file);
-      if (here) change(doc);
-      else apply({ ...latest.current, docs: [doc, ...latest.current.docs] });
-      apply({ ...latest.current, open: { ...latest.current.open, write: doc.id } });
+      for (const item of [doc, ...pages]) {
+        if (latest.current.docs.some((old) => old.id === item.id)) change(item);
+        else apply({ ...latest.current, docs: [item, ...latest.current.docs] });
+      }
+      // Its pages are ready in the other tabs, except where something is already open.
+      const open = { ...latest.current.open, write: doc.id };
+      for (const page of pages) {
+        const now = latest.current.docs.find((item) => item.id === open[page.mode]);
+        if (!now || isBlank(now)) open[page.mode] = page.id;
+      }
+      apply({ ...latest.current, open });
       if (!caught) return "";
-      const { updated, added, both } = caught.report;
-      return updated.length + added.length + both.length ? `Up to date with the desktop. From this phone: ${homecomingText(caught.report)}` : "Up to date with the desktop.";
+      const { updated, added, both, also } = caught.report;
+      return updated.length + added.length + both.length + also.length ? `Up to date with the desktop. From this phone: ${homecomingText(caught.report)}` : "Up to date with the desktop.";
     },
     [apply, change],
   );

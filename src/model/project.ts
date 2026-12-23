@@ -1,3 +1,4 @@
+import { parseBoards } from "./board";
 import { parsePhone } from "./phone";
 import { parseSprints } from "./sprints";
 import { parsePlotting } from "./plotting";
@@ -524,14 +525,7 @@ export function parseProject(raw: string): Project {
     ...data,
     title: data.title || "Untitled",
     colorTags: Array.isArray(data.colorTags) ? data.colorTags : [],
-    boards: Array.isArray(data.boards)
-      ? data.boards.map((board) => ({
-          ...board,
-          links: Array.isArray(board.links) ? board.links : [],
-          bends: board.bends && typeof board.bends === "object" ? board.bends : {},
-          nodes: (board.nodes ?? []).map((node) => ({ ...node, tagIds: node.tagIds ?? [] })),
-        }))
-      : [],
+    boards: parseBoards(data.boards),
     theme: data.theme ?? defaultTheme(),
     dismissedNotes: Array.isArray(data.dismissedNotes) ? data.dismissedNotes.filter((key) => typeof key === "string") : [],
     createdAt: typeof data.createdAt === "number" ? data.createdAt : undefined,

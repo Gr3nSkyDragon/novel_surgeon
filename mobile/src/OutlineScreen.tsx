@@ -89,6 +89,7 @@ export function OutlineScreen({ doc, change, voice }: { doc: OutlineDoc; change:
                 }}
               />
             </div>
+            {point.note && <p className="synopsis">{point.note}</p>}
             {point.id === active && (
               <Tools
                 points={points}

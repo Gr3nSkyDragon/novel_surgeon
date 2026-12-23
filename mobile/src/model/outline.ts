@@ -5,7 +5,7 @@ import { createId } from "../../../src/model/ids";
  * Depth 0 is the top level, and a point is never more than one level deeper
  * than the point above it.
  */
-export type Point = { id: string; text: string; depth: number };
+export type Point = { id: string; text: string; depth: number; /** A desktop chapter's synopsis, to read. */ note?: string };
 
 /**
  * A point that Enter has just made and that has not been written in yet.

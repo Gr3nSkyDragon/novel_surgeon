@@ -71,7 +71,12 @@ export type BoardNode = {
   color?: string;
   w?: number;
   h?: number;
+  /** Drawn larger or smaller than usual, to show what matters. */
+  scale?: number;
 };
+
+/** Bubbles held together under a name, with an outline drawn around them. */
+export type BoardGroup = { id: string; name: string; color: string; nodeIds: string[] };
 
 export type BoardLink = {
   id: string;
@@ -89,6 +94,7 @@ export type Board = {
   nodes: BoardNode[];
   links?: BoardLink[];
   bends?: Record<string, { x: number; y: number }>;
+  groups?: BoardGroup[];
   templateFrom?: string;
 };
 
@@ -282,7 +288,12 @@ export type Project = {
 };
 
 /** A fingerprint of a chapter's words, and its title. */
-export type PhoneMark = { text: string; title: string };
+export type PhoneMark = {
+  text: string;
+  title: string;
+  /** A scratchpad page as it was put in, to find it again when a later version comes. */
+  words?: string;
+};
 export type PhoneMarks = Record<string, PhoneMark>;
 
 export type Rename = {

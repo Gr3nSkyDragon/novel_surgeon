@@ -11,7 +11,30 @@ import { loadStudio, saveStudio } from "../../../src/storage/projectIO";
  * A book on the phone is the desktop's own project, with each chapter's
  * Markdown beside it, so the desktop opens it as it is. `at` is the open chapter.
  */
-export type Book = { project: Project; texts: Record<string, string>; at: string };
+export type Book = {
+  project: Project;
+  texts: Record<string, string>;
+  at: string;
+  /** How a desktop book is dressed, exactly as it came (see LOOK). */
+  look?: string;
+};
+
+/**
+ * Everything about how a book looks: page style, drop caps and ornaments, the
+ * writer's own art and fonts, front and back pages, covers and printing. The
+ * phone shows none of it, so it is remembered here when the book is opened and
+ * put back, untouched, whenever the book leaves. The picture and font files
+ * themselves are in the file the book was opened from (see origins).
+ */
+const LOOK = ["theme", "own", "front", "back", "print", "coverInExports", "paperback", "colorTags"] as const satisfies readonly (keyof Project)[];
+export const lookOf = (project: Project): string => JSON.stringify(Object.fromEntries(LOOK.map((part) => [part, project[part]])));
+
+export function dressed(project: Project, look: string | undefined): Project {
+  if (!look) return project;
+  const bare = { ...project } as Partial<Project>;
+  for (const part of LOOK) delete bare[part];
+  return { ...bare, ...JSON.parse(look) } as Project;
+}
 
 export function newBook(): Book {
   const { project, texts } = createEmptyProject("");
@@ -70,8 +93,13 @@ export function bookMarkdown(book: Book, title: string, id?: string): string {
  */
 export async function bookFile(book: Book, title: string, origin?: Blob | null): Promise<Uint8Array<ArrayBuffer>> {
   const store = memoryStore();
-  if (origin) await writeBook(store, (await unpackBook(await origin.arrayBuffer())).files);
-  const project: Project = { ...book.project, title, phone: { base: book.project.phone?.base, brought: marksOf(book) } };
+  let { look } = book;
+  if (origin) {
+    const came = await unpackBook(await origin.arrayBuffer());
+    look ??= lookOf(came.project);
+    await writeBook(store, came.files);
+  }
+  const project: Project = { ...dressed(book.project, look), title, phone: { base: book.project.phone?.base, brought: marksOf(book) } };
   await saveStudio(store, project, book.texts);
   return new Uint8Array(await packBook(store, project));
 }
@@ -81,7 +109,7 @@ export async function readBook(file: Blob): Promise<Book> {
   const store = memoryStore();
   await writeBook(store, (await unpackBook(await file.arrayBuffer())).files);
   const { project, texts } = await loadStudio(store);
-  const book: Book = { project: { ...project, phone: { base: marksOf({ project, texts }), brought: project.phone?.brought } }, texts, at: manuscriptOrder(project)[0] ?? "" };
+  const book: Book = { project: { ...project, phone: { base: marksOf({ project, texts }), brought: project.phone?.brought } }, texts, at: manuscriptOrder(project)[0] ?? "", look: lookOf(project) };
   return book.at ? book : addAfter(book);
 }
 
@@ -91,5 +119,5 @@ export const isSameBook = (left: Book, right: Book) => sameBook(left.project, ri
 export function catchUp<T extends Book>(here: T, desk: Book): { book: T; report: Homecoming } {
   const { project, texts, report } = bringHome(desk, here);
   const at = project.chapters.some((chapter) => chapter.id === here.at) ? here.at : desk.at;
-  return { book: { ...here, project: keepNumbered(desk.project, { ...project, phone: desk.project.phone }), texts, at }, report };
+  return { book: { ...here, look: desk.look, project: keepNumbered(desk.project, { ...project, phone: desk.project.phone }), texts, at }, report };
 }

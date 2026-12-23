@@ -12,6 +12,25 @@ export type BoardEdge = {
   bend?: { x: number; y: number };
 };
 
+export function parseBoards(value: unknown): Board[] {
+  if (!Array.isArray(value)) return [];
+  return (value as Board[]).map((board) => ({
+    ...board,
+    links: Array.isArray(board.links) ? board.links : [],
+    bends: board.bends && typeof board.bends === "object" ? board.bends : {},
+    nodes: (board.nodes ?? []).map((node) => ({ ...node, tagIds: node.tagIds ?? [] })),
+    ...(board.groups ? { groups: Array.isArray(board.groups) ? board.groups.filter((group) => group && Array.isArray(group.nodeIds)) : [] } : {}),
+  }));
+}
+
+/** Roughly how big a bubble is drawn, before the page has measured it. */
+export function nodeSize(node: BoardNode): [number, number] {
+  const scale = node.scale ?? 1;
+  if (node.kind === "image") return [node.w ?? 200, node.h ?? 170];
+  if (node.kind === "major") return [scale * Math.max(140, Math.min(280, 40 + node.label.length * 10)), scale * 52];
+  return [scale * 220, scale * 90];
+}
+
 export function boardEdges(
   nodes: BoardNode[],
   links: BoardLink[] = [],
@@ -171,7 +190,7 @@ export function addImageNode(project: Project, boardId: string, image: string, o
   });
 }
 
-export type NodePatch = Partial<Pick<BoardNode, "label" | "text" | "x" | "y" | "image" | "color" | "kind" | "w" | "h">>;
+export type NodePatch = Partial<Pick<BoardNode, "label" | "text" | "x" | "y" | "image" | "color" | "kind" | "w" | "h" | "scale">>;
 
 export function updateNode(project: Project, boardId: string, nodeId: string, patch: NodePatch): Project {
   return updateBoard(project, boardId, (board) => ({
@@ -194,6 +213,7 @@ export function removeNode(project: Project, boardId: string, nodeId: string): P
       .filter((node) => node.id !== nodeId)
       .map((node) => ({ ...node, tagIds: node.tagIds.filter((tagId) => tagId !== nodeId) })),
     links: (board.links ?? []).filter((link) => link.source !== nodeId && link.target !== nodeId),
+    ...withoutNodes(board, new Set([nodeId])),
   }));
 }
 
@@ -279,6 +299,7 @@ export function moodFromBrainstorm(project: Project, boardId: string): { project
       bend: link.bend,
     })),
     bends: remapBends(source.bends, idMap),
+    ...(source.groups ? { groups: source.groups.map((group) => ({ ...group, id: createId("group"), nodeIds: group.nodeIds.map((id) => idMap.get(id) ?? id) })) } : {}),
   };
   return { project: { ...project, boards: [...project.boards, mood] }, id: mood.id };
 }
@@ -370,7 +391,23 @@ export function removeNodes(project: Project, boardId: string, nodeIds: string[]
       .filter((node) => !doomed.has(node.id))
       .map((node) => (node.tagIds.some((tagId) => doomed.has(tagId)) ? { ...node, tagIds: node.tagIds.filter((tagId) => !doomed.has(tagId)) } : node)),
     links: (board.links ?? []).filter((link) => !doomed.has(link.source) && !doomed.has(link.target)),
+    ...withoutNodes(board, doomed),
   }));
+}
+
+/** The board's groups once some bubbles are gone. A group with none left goes too. */
+function withoutNodes(board: Board, gone: Set<string>): Pick<Board, "groups"> {
+  if (!board.groups) return {};
+  return { groups: board.groups.map((group) => ({ ...group, nodeIds: group.nodeIds.filter((id) => !gone.has(id)) })).filter((group) => group.nodeIds.length > 0) };
+}
+
+export function renameGroup(project: Project, boardId: string, groupId: string, name: string): Project {
+  return updateBoard(project, boardId, (board) => ({ ...board, groups: board.groups?.map((group) => (group.id === groupId ? { ...group, name } : group)) }));
+}
+
+/** Takes the outline away. The bubbles stay. */
+export function ungroup(project: Project, boardId: string, groupId: string): Project {
+  return updateBoard(project, boardId, (board) => ({ ...board, groups: board.groups?.filter((group) => group.id !== groupId) }));
 }
 
 export function moveNodes(project: Project, boardId: string, moves: { id: string; x: number; y: number }[]): Project {

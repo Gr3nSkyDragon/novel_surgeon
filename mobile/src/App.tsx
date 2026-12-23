@@ -1,10 +1,14 @@
+import { Capacitor } from "@capacitor/core";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { joinSpoken } from "../../src/model/scratch";
 import { BoardScreen } from "./BoardScreen";
 import { Icon } from "./Icon";
 import { NotesScreen } from "./NotesScreen";
 import { OutlineScreen } from "./OutlineScreen";
+import { bookFromDesk, pairedDesk } from "./desk";
+import { Scanner } from "./Scanner";
 import { SendSheet } from "./SendSheet";
+import { belongs } from "./model/pages";
 import { docName, isBlank, useStore, type Doc, type Mode, type ScratchDoc } from "./store";
 import { WriteScreen } from "./WriteScreen";
 import { VoiceBar, type Voice } from "./VoiceBar";
@@ -23,13 +27,24 @@ const MODES: { id: Mode; name: string; page: string }[] = [
 export function App() {
   const store = useStore();
   const { doc, mode, change } = store;
-  const [sheet, setSheet] = useState<"pages" | "send" | null>(null);
+  const [sheet, setSheet] = useState<"pages" | "send" | "scan" | null>(null);
   const [gone, setGone] = useState<Doc | null>(null);
   const [news, setNews] = useState("");
   const [opening, setOpening] = useState(false);
   const voice: Voice = useRef(null);
   /** Words still being written down belong to the page they were said on, so it stays until they are. */
   const leave = (act: () => void) => void stopDictation().then(act);
+  const openBook = (find: () => Promise<File>) => {
+    setOpening(true);
+    setNews("");
+    void stopDictation()
+      .then(find)
+      .then(store.openBook)
+      .then((said) => (setSheet(null), setNews(said)))
+      .catch((reason) => setNews(reason instanceof Error ? reason.message : "That book could not be opened."))
+      .finally(() => setOpening(false));
+  };
+  const fetchBook = () => (setSheet("pages"), openBook(bookFromDesk));
   const page = MODES.find((item) => item.id === mode)!.page;
 
   useEffect(() => {
@@ -62,11 +77,9 @@ export function App() {
           <button type="button" className="icon" aria-label="Undo" disabled={!store.canUndo} onPointerDown={(event) => event.preventDefault()} onClick={() => store.undo(doc.id)}>
             <Icon name="undo" />
           </button>
-          {mode !== "board" && (
-            <button type="button" className="icon" aria-label="Send to desktop" disabled={isBlank(doc)} onClick={() => setSheet("send")}>
-              <Icon name="send" />
-            </button>
-          )}
+          <button type="button" className="icon" aria-label="Send to desktop" disabled={isBlank(doc)} onClick={() => setSheet("send")}>
+            <Icon name="send" />
+          </button>
           <button type="button" className="icon" aria-label={`New ${page}`} onClick={() => leave(() => store.addDoc(mode))}>
             <Icon name="plus" />
           </button>
@@ -78,7 +91,7 @@ export function App() {
       {doc.mode === "notes" && <NotesScreen key={doc.id} doc={doc} change={change} voice={voice} />}
       {doc.mode === "write" && <WriteScreen key={doc.id} doc={doc} change={change} turn={store.turn} undo={() => store.undo(doc.id)} voice={voice} leave={leave} />}
       {doc.mode === "outline" && <OutlineScreen key={doc.id} doc={doc} change={change} voice={voice} />}
-      {doc.mode === "board" && <BoardScreen key={doc.id} doc={doc} change={change} voice={voice} />}
+      {doc.mode === "board" && <BoardScreen key={doc.id} doc={doc} bookId={store.docs.find((item) => item.mode === "write" && belongs(doc, item.project))?.id} change={change} voice={voice} />}
       <VoiceBar mode={mode} voice={voice} />
 
       {sheet === "pages" && (
@@ -91,7 +104,7 @@ export function App() {
                 <li key={item.id} className={item.id === doc.id ? "current" : ""}>
                   <button type="button" onClick={() => leave(() => (store.openDoc(item), setSheet(null)))}>
                     {docName(item)}
-                    <small>{new Date(item.updatedAt).toLocaleString(undefined, { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" })}</small>
+                    <small>{item.mode !== "write" && item.home && item.home.title !== docName(item) ? `${item.home.title} · ` : ""}{new Date(item.updatedAt).toLocaleString(undefined, { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" })}</small>
                   </button>
                   <button type="button" className="icon" aria-label={`Delete ${docName(item)}`} onClick={() => leave(() => (store.removeDoc(item), setGone(isBlank(item) ? null : item)))}>
                     <Icon name="trash" />
@@ -101,32 +114,37 @@ export function App() {
           </ul>
           {mode === "write" && (
             <>
+              {Capacitor.isNativePlatform() && (
+                <div className="actions">
+                  <button type="button" disabled={opening} onClick={() => (pairedDesk() ? fetchBook() : (setNews(""), setSheet("scan")))}>
+                    Get the desktop's open book
+                  </button>
+                </div>
+              )}
               <label className={opening ? "pick busy" : "pick"}>
-                {opening ? "Opening…" : "Open a desktop book"}
+                {opening ? "Opening…" : "Open a desktop book file"}
                 <input
                   type="file"
                   disabled={opening}
                   onChange={(event) => {
                     const file = event.target.files?.[0];
                     event.target.value = "";
-                    if (!file) return;
-                    setOpening(true);
-                    setNews("");
-                    void stopDictation()
-                      .then(() => store.openBook(file))
-                      .then((said) => (setSheet(null), setNews(said)))
-                      .catch((reason) => setNews(reason instanceof Error ? reason.message : "That book could not be opened."))
-                      .finally(() => setOpening(false));
+                    if (file) openBook(async () => file);
                   }}
                 />
               </label>
-              <p className="hint">On the desktop, use Tools, Export, Novel Surgeon Project, and send that file to this phone. Opening a newer copy of a book keeps what you wrote here.</p>
+              <p className="hint">The book's notes, scratchpad, outline and boards open in the other tabs. Opening a newer copy keeps what you wrote here. To get a file, use Tools, Export, Novel Surgeon Project on the desktop.</p>
               {news && <p role="alert">{news}</p>}
             </>
           )}
         </Sheet>
       )}
-      {sheet === "send" && doc.mode !== "board" && <SendSheet doc={doc} onClose={() => setSheet(null)} />}
+      {sheet === "send" && <SendSheet doc={doc} docs={store.docs} onClose={() => setSheet(null)} />}
+      {sheet === "scan" && (
+        <Sheet title="Pair with desktop" onClose={() => setSheet("pages")}>
+          <Scanner onPaired={fetchBook} />
+        </Sheet>
+      )}
       {news && !sheet && (
         <div className="toast" role="status">
           <p>{news}</p>

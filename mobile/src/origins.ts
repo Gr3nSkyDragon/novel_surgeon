@@ -13,7 +13,22 @@ function run<T>(mode: IDBTransactionMode, act: (store: IDBObjectStore) => IDBReq
   });
 }
 
-export const keepOrigin = (id: string, file: Blob) => run("readwrite", (store) => store.put(file, id));
+/** Asks the phone never to clear these to make room: the book's pictures are in no other place here. */
+export async function keepOrigin(id: string, file: Blob): Promise<void> {
+  await navigator.storage?.persist?.().catch(() => false);
+  await run("readwrite", (store) => store.put(file, id));
+}
+/** Pictures out of a book's file, as addresses the page can show. */
+export async function picturesFrom(id: string, paths: string[]): Promise<Record<string, string>> {
+  const origin = await originOf(id);
+  if (!origin) return {};
+  const { default: JSZip } = await import("jszip");
+  const zip = await JSZip.loadAsync(await origin.arrayBuffer());
+  const found = await Promise.all(paths.map(async (path) => [path, await zip.file(path)?.async("blob")] as const));
+  const kind = (path: string) => `image/${path.endsWith(".svg") ? "svg+xml" : path.split(".").pop()!.replace("jpg", "jpeg")}`;
+  return Object.fromEntries(found.flatMap(([path, blob]) => (blob ? [[path, URL.createObjectURL(new Blob([blob], { type: kind(path) }))]] : [])));
+}
+
 export const originOf = (id: string) => run<Blob | undefined>("readonly", (store) => store.get(id));
 
 /** Clears files whose book is gone. Run at launch, when nothing can be undone back into place. */

@@ -36,7 +36,8 @@ import { bundleOmnibus } from "../model/omnibus";
 import { bookMatches, matchCase, replaceEdits, type BookMatch } from "../model/find";
 import { cutPassage, returnPassage, type Spot } from "../model/passages";
 import { cutAt, joinProse, mergeProject, splitProject, textsAfterUndo, type SplitPart } from "../model/splitChapter";
-import { bringHome, homecomingText, sameBook } from "../model/phone";
+import { bringHome, homecomingText, joinOutline, readPages, sameBook, takePages } from "../model/phone";
+import { setPhoneOutline } from "./phoneOutline";
 import { applyEdits, carryPins, diffEdit, type WordsChange } from "../model/words";
 import { parseProse } from "../model/markdown";
 import { createSample } from "../model/sample";
@@ -233,8 +234,8 @@ export type StudioActions = {
   importFile: (file: File) => Promise<void>;
   /** Several files at once: each is a chapter, or an act if it holds its own chapter headings. */
   importFiles: (files: File[]) => Promise<void>;
-  /** Bring the phone's changes into the open book, from the book file the phone app shares. */
-  importFromPhone: (file: File) => Promise<void>;
+  /** Bring the phone's work into the open book, from a file the phone app shares: the whole book, or pages of notes, boards or outline. */
+  importFromPhone: (file: File) => Promise<{ ok: boolean; said: string }>;
   updateText: (id: string, prose: string) => void;
   changeProject: (recipe: (project: Project) => Project, options?: ChangeOptions) => void;
   /** A new chapter after `afterId`, or at the end of `actId`, or at the end of the book. */
@@ -285,6 +286,8 @@ export type StudioActions = {
   exportMarkdown: () => Promise<void>;
   /** The whole project in one file, to open in another copy of Novel Surgeon. From the library, name the book. */
   exportProject: (book?: LibraryProject) => Promise<void>;
+  /** The open book as a file, for the phone app to fetch. */
+  bookForPhone: () => Promise<{ name: string; bytes: Uint8Array } | null>;
   /** Add an exported project to the library and open it. */
   importProject: (file: File) => Promise<void>;
   /** Without a size, the one this book last used for this kind of PDF. */
@@ -1033,10 +1036,10 @@ export function StudioProvider({ children }: { children: ReactNode }) {
         }
       },
       importFiles: async (files) => {
-        const home = files.find((file) => file.name.toLowerCase().endsWith(BOOK_FILE_EXTENSION));
-        if (home) {
-          if (files.length > 1) setError("Import a book file on its own, without other files.");
-          else await actions.importFromPhone(home);
+        const home = files.filter((file) => file.name.toLowerCase().endsWith(BOOK_FILE_EXTENSION));
+        if (home.length) {
+          if (home.length < files.length) setError("Import files from the phone on their own, without other files.");
+          else for (const file of home) await actions.importFromPhone(file);
           return;
         }
         if (files.length === 1) {
@@ -1341,9 +1344,38 @@ export function StudioProvider({ children }: { children: ReactNode }) {
           fail(reason, "Could not export the project.");
         }
       },
+      bookForPhone: async () => {
+        settleTyping();
+        await saver.current?.flush();
+        await recorder.current?.flush();
+        const { store: from, project: book } = live.current;
+        return from && book ? { name: book.title, bytes: await packBook(from, book) } : null;
+      },
       importFromPhone: async (file) => {
         try {
-          const { project: theirs, files } = await unpackBook(await file.arrayBuffer());
+          const bytes = await file.arrayBuffer();
+          const pages = new Uint8Array(bytes)[0] === 123 ? readPages(new TextDecoder().decode(bytes)) : null;
+          if (pages) {
+            settleTyping();
+            const current = live.current.project;
+            const refuse = (said: string) => {
+              setError(said);
+              return { ok: false, said };
+            };
+            if (!current) return refuse("Open a book on the desktop first.");
+            if (pages.book && !pages.book.chapters.some((id) => current.chapters.some((chapter) => chapter.id === id))) return refuse(`These pages belong to “${pages.book.title}”. Open that book on the desktop, then try again.`);
+            const { project: next, news } = takePages(current, pages, pages.base);
+            if (news.length) commit(next, undefined, { label: "bringing in work from the phone" });
+            if (pages.outline) {
+              setPhoneOutline(joinOutline(next, pages.outline));
+              setViewState("outline");
+            }
+            const report = { updated: [], added: [], both: [], kept: [], also: news };
+            const said = pages.outline ? "The outline is open on the desktop, ready to look over." : homecomingText(report);
+            if (!pages.outline) notify(said, news.length ? { action: { label: "Undo", run: undo } } : {});
+            return { ok: true, said };
+          }
+          const { project: theirs, files } = await unpackBook(bytes);
           const away = memoryStore();
           await writeBook(away, files);
           const { texts: words } = await loadStudio(away);
@@ -1351,18 +1383,20 @@ export function StudioProvider({ children }: { children: ReactNode }) {
           const current = live.current;
           if (!current.project || !sameBook(current.project, theirs)) {
             setError(`“${theirs.title}” is a different book from this one. To open it, use Import a project on the projects page.`);
-            return;
+            return { ok: false, said: `“${theirs.title}” isn't the book that is open on the desktop. Open it there and try again, or share the book file and use Import a project.` };
           }
           const { project: next, texts: nextTexts, report } = bringHome({ project: current.project, texts: current.texts }, { project: theirs, texts: words });
-          const news = report.updated.length + report.added.length + report.both.length > 0;
+          const news = report.updated.length + report.added.length + report.both.length + report.also.length > 0;
           if (news) {
             recorder.current?.imported(current.texts, nextTexts);
             commit(next, nextTexts, { label: "bringing in work from the phone" });
             showWords(nextTexts);
           }
           notify(homecomingText(report), news ? { action: { label: "Undo", run: undo } } : {});
+          return { ok: true, said: homecomingText(report) };
         } catch (reason) {
           fail(reason, `Could not read ${file.name}.`);
+          return { ok: false, said: "The desktop could not read that." };
         }
       },
       importProject: async (file) => {

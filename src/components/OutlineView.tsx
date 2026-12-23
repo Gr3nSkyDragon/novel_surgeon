@@ -30,6 +30,7 @@ import { useStudio } from "../state/studio";
 import { useDragScroll } from "./dragScroll";
 import { ColorField } from "./fields";
 import { OutlineDialog } from "./OutlineDialog";
+import { phoneOutlineCount, setPhoneOutline, usePhoneOutline } from "../state/phoneOutline";
 import { keepSettings } from "../state/keptSettings";
 
 type DragItem = { kind: "chapter" | "section"; id: string };
@@ -40,6 +41,7 @@ export function OutlineView() {
   const project = studio.project;
   const [tagsOpen, setTagsOpen] = useState(false);
   const [fromOutline, setFromOutline] = useState(false);
+  const fromPhone = usePhoneOutline();
   const [cards, setCards] = useState(() => localStorage.getItem("novel-surgeon.outlineCards") === "on");
   /** Chapters shown under their tags instead of their acts. Only the view changes: the acts stay as they are. */
   const [byTags, setByTags] = useState(() => localStorage.getItem("novel-surgeon.outlineByTags") === "on");
@@ -220,6 +222,7 @@ export function OutlineView() {
       )}
       </div>
       {fromOutline && <OutlineDialog onClose={() => setFromOutline(false)} />}
+      {fromPhone && <OutlineDialog key={phoneOutlineCount()} from={fromPhone} onClose={() => setPhoneOutline(null)} />}
       <div ref={actRow} className={columns ? "outline-acts columns" : "outline-acts"}>
       {groups.map((act, actIndex) => (
         <div key={act.id} className="outline-act-slot">

@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { bringHome, homecomingText, marksOf, sameBook, type Copy } from "./phone";
+import { bringHome, homecomingText, joinOutline, marksOf, outlineMarks, pageMarks, readPages, sameBook, takePages, writePages, type Copy } from "./phone";
+import { outlineOf, outlineText, parseOutline, planFromOutline, withIds } from "./outlinePlan";
+import type { Board, Project } from "./types";
 import { addChapter, createEmptyProject, manuscriptOrder, parseProject, removeChapter } from "./project";
 
 /** A desktop book of three chapters, and the same one as the phone opens it. */
@@ -93,5 +95,104 @@ describe("work coming home from the phone", () => {
 
   it("knows a different book", () => {
     expect(sameBook(pair().desk.project, pair().phone.project)).toBe(false);
+  });
+});
+
+const board = (id: string, name: string, x = 0): Board => ({ id, name, kind: "brainstorm", nodes: [{ id: `${id}-n`, kind: "major", label: "Mara", text: "", tagIds: [], x, y: 0 }], links: [], bends: {} });
+const note = (id: string, text: string) => ({ id, text, createdAt: 1 });
+
+describe("pages sent from the phone", () => {
+  const send = (book: Project, pages: Parameters<typeof writePages>[0]) => {
+    const file = readPages(writePages(pages))!;
+    return takePages(book, file, file.base);
+  };
+  const blank = () => createEmptyProject("The Crossing").project;
+
+  it("adds a page once, updates it when it is sent again, and leaves it alone when nothing changed", () => {
+    const page = (text: string, x: number) => ({ notes: [note("n", text)], boards: [board("b", "Ideas", x)], pads: [{ id: "p", title: "Bells", text }] });
+    let { project, news } = send(blank(), page("One.", 0));
+    expect(news).toHaveLength(3);
+    expect(project.pad).toBe("Bells\nOne.");
+    project = parseProject(JSON.stringify({ ...project, pad: `Mine.\n\n${project.pad}\n\nAlso mine.` }));
+    expect(send(project, page("One.", 0)).news).toEqual([]);
+    ({ project } = send(project, page("Two.", 50)));
+    expect(project.pad).toBe("Mine.\n\nBells\nTwo.\n\nAlso mine.");
+    expect(project.scratch!.map((item) => item.text)).toEqual(["Two."]);
+    expect(project.boards.filter((item) => item.id === "b").map((item) => item.nodes[0].x)).toEqual([50]);
+  });
+
+  it("keeps both when the desktop has changed it too, and does not bring back what was deleted", () => {
+    let { project } = send(blank(), { notes: [note("n", "One."), note("gone", "Old.")], boards: [board("b", "Ideas")] });
+    project = { ...project, scratch: [note("n", "Desk.")], boards: [board("b", "Ideas", 99)] };
+    ({ project } = send(project, { notes: [note("n", "Phone."), note("gone", "Old.")], boards: [board("b", "Ideas", 5)] }));
+    expect(project.scratch!.map((item) => item.text)).toEqual(["Desk.", "Phone."]);
+    expect(project.boards.map((item) => [item.name, item.nodes[0].x])).toEqual([["Ideas", 99], ["Ideas (from phone)", 5]]);
+    // A later version goes to the same second copy.
+    ({ project } = send(project, { boards: [board("b", "Ideas", 6)] }));
+    expect(project.boards.map((item) => item.nodes[0].x)).toEqual([99, 6]);
+  });
+
+  it("puts a scratchpad opened from the desktop back, adding only new lines if both changed", () => {
+    const book = { ...blank(), pad: "a\nb" };
+    const base = pageMarks({ notes: [], boards: [], pads: [{ id: "pad", text: "a\nb" }] });
+    const sent = { base, pads: [{ id: "pad", text: "a\nb\nphone", was: "a\nb" }] };
+    expect(send(book, sent).project.pad).toBe("a\nb\nphone");
+    expect(send({ ...book, pad: "a\ndesk" }, sent).project.pad).toBe("a\ndesk\n\nphone");
+  });
+
+  it("brings notes and boards home with the book, and leaves the desktop's own look alone", () => {
+    const { desk, phone } = pair();
+    const dressed: Copy = { ...desk, project: { ...desk.project, scratch: [note("n", "One.")], boards: [board("b", "Ideas")], theme: { ...desk.project.theme, page: { font: "garamond" } as never }, own: { pieces: [] } } };
+    const away: Copy = { ...phone, project: { ...dressed.project, phone: { base: marksOf(dressed) }, scratch: [note("n", "Two.")], boards: [board("b", "Ideas", 9)], theme: desk.project.theme, own: undefined } };
+    const home = bringHome(dressed, away);
+    expect(home.report.also).toEqual(["1 note updated", "board “Ideas” updated"]);
+    expect(home.project.theme).toEqual(dressed.project.theme);
+    expect(home.project.own).toEqual(dressed.project.own);
+  });
+
+  it("does not take a whole book or something else for pages", () => {
+    expect(readPages("PK")).toBeNull();
+    expect(readPages("{}")).toBeNull();
+    expect(readPages("{broken")).toBeNull();
+  });
+});
+
+describe("an outline from the phone", () => {
+  const book = () => {
+    const { desk, ids } = pair();
+    const project = { ...desk.project, chapters: desk.project.chapters.map((chapter, at) => ({ ...chapter, synopsis: `About ${at}`, beats: [{ id: `beat${at}`, text: `beat ${at}` }] })) };
+    return { project, texts: desk.texts, ids };
+  };
+
+  it("keeps a renamed and moved chapter's words, and its synopsis", () => {
+    const { project, texts, ids } = book();
+    const outline = outlineOf(project);
+    const was = outlineMarks(outline);
+    const [one, two, three] = outline[0].chapters;
+    const sent = [{ ...outline[0], chapters: [three, { ...one, title: "The Ferry", synopsis: "" }, two] }];
+    const plan = planFromOutline(project, texts, joinOutline(project, { outline: sent, was }));
+    expect(plan.cut).toEqual([]);
+    expect(manuscriptOrder(plan.project)).toEqual([ids[2], ids[0], ids[1]]);
+    expect(plan.project.chapters.find((chapter) => chapter.id === ids[0])).toMatchObject({ title: "The Ferry", synopsis: "About 0" });
+    expect(plan.texts[ids[0]]).toBe("Words 0.");
+  });
+
+  it("keeps beats and chapters the desktop has added since", () => {
+    const { project, ids } = book();
+    const outline = outlineOf(project);
+    const was = outlineMarks(outline);
+    const added = addChapter(project, "Later");
+    const now = { ...added.project, chapters: added.project.chapters.map((chapter) => (chapter.id === ids[0] ? { ...chapter, beats: [...chapter.beats, { id: "x", text: "desk beat" }] } : chapter)) };
+    const sent = [{ ...outline[0], chapters: outline[0].chapters.map((chapter) => (chapter.id === ids[0] ? { ...chapter, beats: [...chapter.beats, "phone beat"] } : chapter)) }];
+    const joined = joinOutline(now, { outline: sent, was });
+    expect(joined[0].chapters.map((chapter) => chapter.title)).toEqual(["Chapter One", "Chapter Two", "Chapter Three", "Later"]);
+    expect(joined[0].chapters[0].beats).toEqual(["beat 0", "phone beat", "desk beat"]);
+  });
+
+  it("finds its chapters again after its text is edited", () => {
+    const { project } = book();
+    const from = outlineOf(project);
+    const text = outlineText(from).replace("# Draft", "# Act One").replace("About 1", "Changed");
+    expect(withIds(parseOutline(text), from)[0].chapters.map((chapter) => chapter.id)).toEqual(from[0].chapters.map((chapter) => chapter.id));
   });
 });

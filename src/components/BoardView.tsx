@@ -40,15 +40,18 @@ import {
   connectNodes,
   moodFromBrainstorm,
   moveNodes,
+  nodeSize,
   removeBoard,
   removeLink,
   removeNodes,
   renameBoard,
+  renameGroup,
   setDefaultBoard,
+  ungroup,
   updateNode,
   type NodePatch,
 } from "../model/board";
-import { inkForPaper, type Board, type BoardNode, type Project } from "../model/types";
+import { inkForPaper, type Board, type BoardGroup, type BoardNode, type Project } from "../model/types";
 import { useStudio, useStudioActions } from "../state/studio";
 import { BulbIcon, CloseIcon, FitIcon, ImageIcon, LinkIcon, MoreIcon, NoteIcon, PlusIcon, StarIcon, TopicIcon, TrashIcon } from "./Icons";
 
@@ -347,6 +350,8 @@ type BoardApi = {
   pickImage: (target: { nodeId?: string; x?: number; y?: number }) => void;
   previewBend: (linkId: string, bend: { x: number; y: number } | null) => void;
   commitBend: (linkId: string, bend: { x: number; y: number }) => void;
+  renameGroup: (id: string, name: string) => void;
+  ungroup: (id: string) => void;
   selectLine: (linkId: string | null) => void;
   removeLine: (linkId: string) => void;
   soleSelection: string | null;
@@ -360,7 +365,7 @@ const useBoard = () => {
   return api;
 };
 
-const NODE_TYPES = { major: memo(TopicNode), sub: memo(NoteNode), image: memo(PictureNode) } as unknown as NodeTypes;
+const NODE_TYPES = { major: memo(TopicNode), sub: memo(NoteNode), image: memo(PictureNode), group: memo(GroupOutline) } as unknown as NodeTypes;
 const EDGE_TYPES = { bend: BendableEdge };
 
 function BoardCanvas({
@@ -452,6 +457,27 @@ function BoardCanvas({
       };
     });
   }, [board.nodes, board.links, board.bends, lineId, bendPreview]);
+
+  /** Each group's outline, drawn behind its bubbles and following them as they move. */
+  const outlined = useMemo<BubbleNode[]>(() => {
+    if (!board.groups?.length) return nodes;
+    const outlines = board.groups.flatMap((group) => {
+      const boxes = nodes
+        .filter((node) => group.nodeIds.includes(node.id))
+        .map(({ data, position, measured }) => {
+          const [w, h] = nodeSize(data.node);
+          return { x: position.x, y: position.y, right: position.x + (measured?.width ?? w), bottom: position.y + (measured?.height ?? h) };
+        });
+      if (!boxes.length) return [];
+      const x = Math.min(...boxes.map((box) => box.x)) - 22;
+      const y = Math.min(...boxes.map((box) => box.y)) - 46;
+      const width = Math.max(...boxes.map((box) => box.right)) + 22 - x;
+      const height = Math.max(...boxes.map((box) => box.bottom)) + 22 - y;
+      const id = `outline-${group.id}`;
+      return [{ id, type: "group", position: { x, y }, width, height, measured: { width, height }, zIndex: -1, draggable: false, selectable: false, focusable: false, connectable: false, data: { group } } as unknown as BubbleNode];
+    });
+    return [...outlines, ...nodes];
+  }, [board.groups, nodes]);
 
   const selectedIds = useMemo(() => nodes.filter((node) => node.selected).map((node) => node.id), [nodes]);
 
@@ -580,6 +606,8 @@ function BoardCanvas({
         setLineId(id);
         if (id) selectOnly(null);
       },
+      renameGroup: (id, name) => change((project) => renameGroup(project, boardRef.current.id, id, name), "group name"),
+      ungroup: (id) => change((project) => ungroup(project, boardRef.current.id, id), "ungrouping"),
       removeLine: (id) => {
         change((project) => removeLink(project, boardRef.current.id, id), "deleting a line");
         setLineId(null);
@@ -725,7 +753,7 @@ function BoardCanvas({
           }}
         />
         <ReactFlow<BubbleNode, Edge<BendData>>
-          nodes={nodes}
+          nodes={outlined}
           edges={edges}
           nodeTypes={NODE_TYPES}
           edgeTypes={EDGE_TYPES}
@@ -760,8 +788,9 @@ function BoardCanvas({
               dragged.length > 1 ? "moving bubbles" : "moving a bubble",
             )
           }
-          onNodeDoubleClick={(_, node) => api.startEdit(node.id)}
+          onNodeDoubleClick={(_, node) => node.type !== "group" && api.startEdit(node.id)}
           onNodeClick={(_, node) => {
+            if (node.type === "group") return;
             setLineId(null);
             // With a line in hand, the whole bubble is a target, not just its dots.
             const from = connectionStore.getState().connectionClickStartHandle;
@@ -946,12 +975,6 @@ function FromBrainstormInline({ brainstorms, onCreated }: { brainstorms: Board[]
 
 const OPPOSITE: Record<string, string> = { left: "right", right: "left", top: "bottom", bottom: "top" };
 
-function nodeSize(node: BoardNode): [number, number] {
-  if (node.kind === "image") return [node.w ?? 200, node.h ?? 170];
-  if (node.kind === "major") return [Math.max(140, Math.min(280, 40 + node.label.length * 10)), 52];
-  return [220, 90];
-}
-
 function facingSides(source?: BoardNode, target?: BoardNode): [string, string] {
   if (!source || !target) return ["right", "left"];
   const [sw, sh] = nodeSize(source);
@@ -986,6 +1009,11 @@ function Dots() {
 function bubbleStyle(color: string | undefined): { background?: string; color?: string; borderColor?: string } {
   if (!color) return {};
   return { background: color, color: inkForPaper(color), borderColor: color };
+}
+
+function resized(node: BoardNode, by: number): number | undefined {
+  const scale = Math.min(3, Math.max(0.6, Math.round(((node.scale ?? 1) + by) * 10) / 10));
+  return scale === 1 ? undefined : scale;
 }
 
 function BubbleTools({ node, boardKind }: { node: BoardNode; boardKind: Kind }) {
@@ -1035,6 +1063,16 @@ function BubbleTools({ node, boardKind }: { node: BoardNode; boardKind: Kind }) 
           {node.kind === "major" ? <NoteIcon size={15} /> : <TopicIcon size={15} />}
           {node.kind === "major" ? "Make note" : "Make topic"}
         </button>
+      )}
+      {node.kind !== "image" && (
+        <>
+          <button type="button" aria-label="Smaller" title="Smaller" disabled={(node.scale ?? 1) <= 0.6} onClick={() => board.commit(node.id, { scale: resized(node, -0.2) }, "bubble size")}>
+            A−
+          </button>
+          <button type="button" aria-label="Larger" title="Larger" disabled={(node.scale ?? 1) >= 3} onClick={() => board.commit(node.id, { scale: resized(node, 0.2) }, "bubble size")}>
+            A+
+          </button>
+        </>
       )}
       {(node.kind === "image" || boardKind === "mood") && (
         <button type="button" onClick={() => board.pickImage({ nodeId: node.id })}>
@@ -1168,7 +1206,7 @@ function InlineEditor({ node, fields }: { node: BoardNode; fields: ("label" | "t
 function TopicNode({ data, selected }: NodeProps<BubbleNode>) {
   const { node, editing, boardKind } = data;
   return (
-    <div className={`bubble topic${selected ? " selected" : ""}`} style={bubbleStyle(node.color)}>
+    <div className={`bubble topic${selected ? " selected" : ""}`} style={{ ...bubbleStyle(node.color), zoom: node.scale }}>
       <Dots />
       <BubbleTools node={node} boardKind={boardKind} />
       {editing ? <InlineEditor node={node} fields={["label"]} /> : <span className="topic-label">{node.label || <em className="placeholder">New topic</em>}</span>}
@@ -1179,7 +1217,7 @@ function TopicNode({ data, selected }: NodeProps<BubbleNode>) {
 function NoteNode({ data, selected }: NodeProps<BubbleNode>) {
   const { node, editing, boardKind } = data;
   return (
-    <div className={`bubble note${selected ? " selected" : ""}`} style={bubbleStyle(node.color)}>
+    <div className={`bubble note${selected ? " selected" : ""}`} style={{ ...bubbleStyle(node.color), zoom: node.scale }}>
       <Dots />
       <BubbleTools node={node} boardKind={boardKind} />
       {editing ? (
@@ -1190,6 +1228,33 @@ function NoteNode({ data, selected }: NodeProps<BubbleNode>) {
           {node.text ? <p>{node.text}</p> : !node.label && <p className="placeholder">Double-click to write</p>}
         </>
       )}
+    </div>
+  );
+}
+
+function GroupOutline({ data }: NodeProps<Node<{ group: BoardGroup }>>) {
+  const board = useBoard();
+  const { group } = data;
+  return (
+    <div className="board-group" style={{ borderColor: group.color }}>
+      <span className="board-group-name nodrag nopan">
+        <input
+          key={group.name}
+          aria-label="Group name"
+          defaultValue={group.name}
+          placeholder="Name this group"
+          size={Math.max(8, group.name.length)}
+          onBlur={(event) => event.target.value.trim() !== group.name && board.renameGroup(group.id, event.target.value.trim())}
+          onKeyDown={(event) => {
+            event.stopPropagation();
+            if (event.key === "Escape") event.currentTarget.value = group.name;
+            if (event.key === "Enter" || event.key === "Escape") event.currentTarget.blur();
+          }}
+        />
+        <button type="button" className="icon-button" aria-label={`Ungroup ${group.name || "these"}`} title="Ungroup. The bubbles stay." onClick={() => board.ungroup(group.id)}>
+          <CloseIcon size={13} />
+        </button>
+      </span>
     </div>
   );
 }

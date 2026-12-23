@@ -1,7 +1,7 @@
 {
   "name": "novel-surgeon-mobile",
   "private": true,
-  "version": "0.0.4",
+  "version": "0.0.5",
   "description": "Pocket companion to Novel Surgeon: scratchpad, notes, writing, outline and brainstorm",
   "type": "module",
   "scripts": {
@@ -20,6 +20,7 @@
     "@tiptap/pm": "^3.35.3",
     "@tiptap/react": "^3.35.3",
     "@tiptap/starter-kit": "^3.35.3",
+    "jsqr": "^1.4.0",
     "jszip": "^3.10.2",
     "react": "^19.3.1",
     "react-dom": "^19.3.1"

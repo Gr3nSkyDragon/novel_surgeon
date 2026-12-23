@@ -1,7 +1,10 @@
 import { parseProse, serializeProse } from "./markdown";
+import { parseBoards } from "./board";
+import { outlineOf, type Outline, type OutlineChapter } from "./outlinePlan";
 import { withFilenames } from "./project";
+import { parseScratch } from "./scratch";
 import { createId } from "./ids";
-import type { Chapter, PhoneMark, PhoneMarks, Project } from "./types";
+import type { Board, Chapter, PhoneMark, PhoneMarks, Project, ScratchNote } from "./types";
 import { carryPins } from "./words";
 
 /**
@@ -19,11 +22,14 @@ export type Homecoming = {
   both: string[];
   /** Deleted on the phone, still here. */
   kept: string[];
+  /** What came in besides chapters, each said in a few words. */
+  also: string[];
 };
 
 /** A chapter's words as a short fingerprint. How the Markdown happens to be spaced makes no difference. */
-function printOf(text: string): string {
-  const words = serializeProse(parseProse(text));
+const printOf = (text: string) => hash(serializeProse(parseProse(text)));
+
+export function hash(words: string): string {
   let [a, b] = [0xdeadbeef, 0x41c6ce57];
   for (let at = 0; at < words.length; at += 1) {
     const code = words.charCodeAt(at);
@@ -36,7 +42,10 @@ function printOf(text: string): string {
 }
 
 export function marksOf({ project, texts }: Copy): PhoneMarks {
-  return Object.fromEntries(project.chapters.map((chapter) => [chapter.id, { text: printOf(texts[chapter.id] ?? ""), title: chapter.title }]));
+  return {
+    ...Object.fromEntries(project.chapters.map((chapter) => [chapter.id, { text: printOf(texts[chapter.id] ?? ""), title: chapter.title }])),
+    ...pageMarks({ notes: project.scratch ?? [], boards: project.boards, pads: [{ id: PAD, text: project.pad ?? "" }] }),
+  };
 }
 
 /** Whether these are two copies of one book: they have a chapter in common. */
@@ -49,7 +58,7 @@ export function sameBook(left: Project, right: Project): boolean {
 export function bringHome(desk: Copy, phone: Copy): Copy & { report: Homecoming } {
   const base = phone.project.phone?.base ?? {};
   const brought: PhoneMarks = { ...desk.project.phone?.brought };
-  const report: Homecoming = { updated: [], added: [], both: [], kept: [] };
+  const report: Homecoming = { updated: [], added: [], both: [], kept: [], also: [] };
   const texts = { ...desk.texts };
   let project = desk.project;
   const find = (id: string) => project.chapters.find((chapter) => chapter.id === id);
@@ -106,7 +115,9 @@ export function bringHome(desk: Copy, phone: Copy): Copy & { report: Homecoming 
     if (!cut) before = id;
   }
   for (const id of Object.keys(base)) if (!order.includes(id) && find(id)) report.kept.push(find(id)!.title);
-  return { project: withFilenames({ ...project, phone: { brought } }).project, texts, report };
+  const home = withFilenames({ ...project, phone: { brought } }).project;
+  const pages = takePages(home, { notes: phone.project.scratch ?? [], boards: phone.project.boards, pads: phone.project.pad ? [{ id: PAD, text: phone.project.pad }] : [] }, base);
+  return { project: pages.project, texts, report: { ...report, also: pages.news } };
 }
 
 /** A chapter put in after another one, wherever that is, or at the front of the book. */
@@ -125,15 +136,235 @@ function insert(project: Project, chapter: Chapter, after: string | undefined, c
 }
 
 /** What happened, in a sentence or two. */
-export function homecomingText({ updated, added, both, kept }: Homecoming): string {
+export function homecomingText({ updated, added, both, kept, also }: Homecoming): string {
   const count = (list: string[]) => `${list.length} chapter${list.length === 1 ? "" : "s"}`;
   const parts: string[] = [];
   if (updated.length) parts.push(`${count(updated)} updated`);
   if (added.length) parts.push(`${count(added)} added`);
   if (both.length) parts.push(`${count(both)} changed in both places, so the phone's version is in Cut Content as “${both[0]} (from phone)”${both.length > 1 ? " and so on" : ""}`);
+  parts.push(...also);
   if (!parts.length) parts.push("Nothing new from the phone");
-  const said = `${parts.join(", ")}.`;
+  const said = `${sentence(parts)}.`;
   return kept.length ? `${said} ${count(kept)} deleted on the phone ${kept.length === 1 ? "is" : "are"} still here.` : said;
+}
+
+const sentence = (parts: string[]) => parts.join(", ").replace(/^./, (letter) => letter.toUpperCase());
+
+/** The desktop's one scratchpad, among the phone's many pages. */
+export const PAD = "pad";
+export type PadPage = { id: string; title?: string; text: string; /** As it was when the phone opened it. */ was?: string };
+export type Pages = { notes: ScratchNote[]; boards: Board[]; pads: PadPage[] };
+
+/** The same whatever order an item's parts were written in, and whether an empty one was written at all. */
+function plain(value: unknown): string {
+  return JSON.stringify(value, (_, part) => {
+    if (!part || typeof part !== "object" || Array.isArray(part)) return part;
+    return Object.fromEntries(Object.entries(part).filter(([, item]) => item !== undefined && !(item && typeof item === "object" && Object.keys(item).length === 0)).sort(([a], [b]) => (a < b ? -1 : 1)));
+  });
+}
+const boardPrint = ({ id: _, ...board }: Board) => hash(plain(board));
+const wordPrint = (text: string) => hash(text.trim());
+
+export function pageMarks({ notes, boards, pads }: Pages): PhoneMarks {
+  return {
+    ...Object.fromEntries(notes.map((note) => [note.id, { text: wordPrint(note.text), title: "" }])),
+    ...Object.fromEntries(boards.map((board) => [board.id, { text: boardPrint(board), title: board.name }])),
+    ...Object.fromEntries(pads.map((pad) => [pad.id, { text: wordPrint(pad.text), title: "" }])),
+  };
+}
+
+/**
+ * What to do with one page from the phone, by the same rule as a chapter.
+ * `now` is the phone's version and `mine` the one here, if there is one; `was`
+ * is how the phone first had it, and `had` the last version it sent.
+ */
+function judge(now: string, mine: string | undefined, was?: string, had?: string): "skip" | "same" | "add" | "update" | "both" {
+  if (mine === undefined) return now === was || now === had ? "skip" : "add";
+  if (now === mine) return "same";
+  // Nothing says who changed it, so the one here stands.
+  if (now === was || now === had || (!was && !had)) return "skip";
+  return mine === was || mine === had ? "update" : "both";
+}
+
+/** Notes, boards and scratchpad pages brought into a book. Sending a page again updates it, and nothing written here is lost. */
+export function takePages(book: Project, pages: Pages, base: PhoneMarks): { project: Project; news: string[] } {
+  const brought: PhoneMarks = { ...book.phone?.brought };
+  const count = (many: number, thing: string) => `${many} ${thing}${many === 1 ? "" : "s"}`;
+  const news: string[] = [];
+
+  /** Notes and boards alike: put each one in its place in the list, or beside the one here if both changed. */
+  function take<T extends { id: string }>(here: T[], theirs: T[], print: (item: T) => string, merge: (mine: T, item: T) => T, second: (item: T) => T, title: (item: T) => string) {
+    let list = [...here];
+    const [added, updated, both]: T[][] = [[], [], []];
+    for (const item of theirs) {
+      const now = print(item);
+      const mine = list.find((one) => one.id === item.id);
+      const verdict = judge(now, mine && print(mine), base[item.id]?.text, brought[item.id]?.text);
+      if (verdict === "skip") continue;
+      if (verdict === "add") added.push(item);
+      if (verdict === "update") {
+        list = list.map((one) => (one === mine ? merge(mine, item) : one));
+        updated.push(item);
+      }
+      if (verdict === "both") {
+        const twin = second(item);
+        const old = list.find((one) => one.id === twin.id);
+        const free = old && print(old) === brought[twin.id]?.text;
+        const copy = old && !free ? { ...twin, id: createId("copy") } : twin;
+        if (free) list = list.map((one) => (one === old ? copy : one));
+        else list = [...list, copy];
+        brought[copy.id] = { text: print(copy), title: "" };
+        both.push(item);
+      }
+      brought[item.id] = { text: now, title: title(item) };
+    }
+    return { list, added, updated, both };
+  }
+
+  const notes = take(
+    book.scratch ?? [],
+    pages.notes.filter((note) => note.text.trim()),
+    (note) => wordPrint(note.text),
+    (mine, note) => ({ ...mine, text: note.text }),
+    (note) => ({ id: `${note.id}-phone`, text: note.text, createdAt: note.createdAt, ...(note.page ? { page: note.page } : {}) }),
+    () => "",
+  );
+  if (notes.added.length) news.push(`${count(notes.added.length, "note")} added`);
+  if (notes.updated.length) news.push(`${count(notes.updated.length, "note")} updated`);
+  if (notes.both.length) news.push(`${count(notes.both.length, "note")} changed in both places, so both versions are kept`);
+
+  const boards = take(
+    book.boards,
+    pages.boards,
+    boardPrint,
+    (_, board) => board,
+    (board) => ({ ...board, id: `${board.id}-phone`, name: `${board.name} (from phone)` }),
+    (board) => board.name,
+  );
+  const named = (list: Board[]) => list.map((board) => `“${board.name}”`).join(" and ");
+  if (boards.added.length) news.push(`board ${named(boards.added)} added`);
+  if (boards.updated.length) news.push(`board ${named(boards.updated)} updated`);
+  if (boards.both.length) news.push(`board ${named(boards.both)} changed in both places, so the phone's version is beside it`);
+
+  // Pages go into the one scratchpad, each where it already is, or at the end.
+  let pad = book.pad ?? "";
+  let padded = false;
+  const put = (text: string) => {
+    if (!text.trim()) return;
+    pad = [pad.trimEnd(), text.trim()].filter(Boolean).join("\n\n");
+    padded = true;
+  };
+  const newLines = (text: string, before: string) => {
+    const seen = new Set(`${pad}\n${before}`.split("\n").map((line) => line.trim()));
+    return text.split("\n").filter((line) => line.trim() && !seen.has(line.trim())).join("\n");
+  };
+  for (const page of pages.pads) {
+    const now = wordPrint(page.text);
+    const had = brought[page.id];
+    if (page.id === PAD) {
+      const verdict = judge(now, wordPrint(pad), base[PAD]?.text, had?.text);
+      if (verdict === "skip") continue;
+      if (verdict === "update") [pad, padded] = [page.text, true];
+      if (verdict === "both") put(newLines(page.text, page.was ?? ""));
+      brought[PAD] = { text: now, title: "" };
+      continue;
+    }
+    if (!page.text.trim() || now === had?.text) continue;
+    const title = page.title?.trim();
+    const words = [title && !page.text.trim().startsWith(title) ? title : "", page.text.trim()].filter(Boolean).join("\n");
+    if (had?.words && pad.includes(had.words)) [pad, padded] = [pad.replace(had.words, () => words), true];
+    else put(had?.words ? newLines(words, had.words) : words);
+    brought[page.id] = { text: now, title: title ?? "", words };
+  }
+  if (padded) news.push("scratchpad updated");
+
+  const scratch = notes.added.length ? [...notes.added, ...notes.list] : notes.list;
+  return {
+    project: { ...book, ...(book.scratch || scratch.length ? { scratch } : {}), boards: [...boards.list, ...boards.added], ...(padded ? { pad } : {}), phone: { ...book.phone, brought } },
+    news,
+  };
+}
+
+/**
+ * An outline from the phone. `was` is each chapter as the phone first had it,
+ * so that what has changed here since is not undone.
+ */
+export type PhoneOutline = { outline: Outline; was: Record<string, string> };
+const chapterPrint = (chapter: OutlineChapter) => hash(plain([chapter.title.trim(), chapter.beats]));
+export const outlineMarks = (outline: Outline): Record<string, string> => Object.fromEntries(outline.flatMap((act) => act.chapters).flatMap((chapter) => (chapter.id ? [[chapter.id, chapterPrint(chapter)]] : [])));
+
+/** The phone's outline with the desktop's own changes since put into it: chapters added here, and beats and titles written here. */
+export function joinOutline(project: Project, { outline, was }: PhoneOutline): Outline {
+  const desk = outlineOf(project);
+  const here = new Map(desk.flatMap((act) => act.chapters).map((chapter) => [chapter.id!, chapter]));
+  const named = new Set(outline.flatMap((act) => act.chapters).map((chapter) => chapter.id));
+  const joined = outline.map((act) => ({
+    ...act,
+    chapters: act.chapters.flatMap((chapter): OutlineChapter[] => {
+      const mine = chapter.id ? here.get(chapter.id) : undefined;
+      const before = chapter.id ? was[chapter.id] : undefined;
+      if (!mine) return before && before === chapterPrint(chapter) ? [] : [{ ...chapter, id: undefined }];
+      if (before === chapterPrint(chapter)) return [mine];
+      if (before === chapterPrint(mine)) return [{ ...chapter, synopsis: mine.synopsis }];
+      return [{ ...chapter, synopsis: mine.synopsis, beats: [...chapter.beats, ...mine.beats.filter((beat) => !chapter.beats.includes(beat))] }];
+    }),
+  }));
+  if (!Object.keys(was).length) return joined;
+  // Chapters the phone has never seen go in after the one they follow here.
+  let before: string | undefined;
+  for (const chapter of desk.flatMap((act) => act.chapters)) {
+    if (!named.has(chapter.id) && !was[chapter.id!]) {
+      const home = joined.find((act) => act.chapters.some((item) => item.id === before)) ?? joined[0];
+      if (home) home.chapters.splice(before ? home.chapters.findIndex((item) => item.id === before) + 1 : 0, 0, chapter);
+      else joined.push({ title: null, chapters: [chapter] });
+    }
+    if (joined.some((act) => act.chapters.some((item) => item.id === chapter.id))) before = chapter.id;
+  }
+  return joined;
+}
+
+/** Pages sent on their own, without a book: what the phone app shares from every tab but Write. */
+export type PageFile = Pages & {
+  kind: "novel-surgeon-pages";
+  /** The desktop book these were opened from, if they were. */
+  book?: { title: string; chapters: string[] };
+  base: PhoneMarks;
+  outline?: PhoneOutline;
+};
+
+export const writePages = (file: Partial<PageFile>): string => JSON.stringify({ notes: [], boards: [], pads: [], base: {}, ...file, kind: "novel-surgeon-pages" });
+
+/** Null when the file is something else, such as a whole book. */
+export function readPages(text: string): PageFile | null {
+  if (!text.startsWith("{")) return null;
+  let raw: Partial<PageFile>;
+  try {
+    raw = JSON.parse(text);
+  } catch {
+    return null;
+  }
+  if (raw.kind !== "novel-surgeon-pages") return null;
+  const words = (value: unknown): value is string => typeof value === "string";
+  const list = <T,>(value: T[] | undefined): T[] => (Array.isArray(value) ? value.filter(Boolean) : []);
+  const spot = (value: unknown) => typeof value === "number" && Number.isFinite(value);
+  return {
+    kind: "novel-surgeon-pages",
+    book: raw.book && words(raw.book.title) ? { title: raw.book.title, chapters: list(raw.book.chapters).filter(words) } : undefined,
+    base: parsePhone({ base: raw.base })?.base ?? {},
+    notes: parseScratch(raw.notes),
+    boards: parseBoards(raw.boards)
+      .filter((board) => words(board.id) && words(board.name) && (board.kind === "brainstorm" || board.kind === "mood"))
+      .map((board) => ({ ...board, nodes: board.nodes.filter((node) => words(node.id) && words(node.label) && words(node.text) && spot(node.x) && spot(node.y)) })),
+    pads: list(raw.pads).filter((pad) => words(pad.id) && words(pad.text)),
+    outline: raw.outline && {
+      was: Object.fromEntries(Object.entries(raw.outline.was ?? {}).filter(([, mark]) => words(mark))),
+      outline: list(raw.outline.outline).map((act) => ({
+        id: words(act.id) ? act.id : undefined,
+        title: words(act.title) ? act.title : null,
+        chapters: list(act.chapters).map((chapter) => ({ id: words(chapter.id) ? chapter.id : undefined, title: String(chapter.title ?? ""), synopsis: String(chapter.synopsis ?? ""), beats: list(chapter.beats).filter(words) })),
+      })),
+    },
+  };
 }
 
 export function parsePhone(raw: unknown): Project["phone"] {

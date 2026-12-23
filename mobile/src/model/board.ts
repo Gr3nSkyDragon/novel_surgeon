@@ -1,7 +1,7 @@
 import { createId } from "../../../src/model/ids";
 
 /** A brainstorm: ideas stay exactly where they are put. x and y are an idea's center. */
-export type Idea = { id: string; text: string; x: number; y: number; scale: number; color: string };
+export type Idea = { id: string; text: string; x: number; y: number; scale: number; color: string; /** A picture from the desktop, by its file in the book, and how wide it is. */ picture?: string; wide?: number };
 export type Link = { id: string; a: string; b: string };
 export type Group = { id: string; name: string; color: string; ideaIds: string[] };
 export type Canvas = { ideas: Idea[]; links: Link[]; groups: Group[] };
