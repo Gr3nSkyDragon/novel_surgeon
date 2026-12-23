@@ -60,7 +60,7 @@ export async function startPageDictation(): Promise<void> {
     await idle();
   }
   set(true);
-  await startDictation(heard);
+  await startDictation(heard, "page");
   if (dictationPhase() === "idle") set(false);
 }
 

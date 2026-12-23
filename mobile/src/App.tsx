@@ -13,7 +13,8 @@ import { VoiceBar, type Voice } from "./VoiceBar";
 import { sweepOrigins } from "./origins";
 import { sweepPictures } from "./pictures";
 import { sweepAudio } from "./voice/audioStore";
-import { stopDictation } from "./voice/dictation";
+import { stopDictation, usePartial } from "./voice/dictation";
+import { useLiveText } from "../../src/dictation/liveText";
 
 const MODES: { id: Mode; name: string; page: string }[] = [
   { id: "scratch", name: "Scratchpad", page: "page" },
@@ -174,6 +175,7 @@ export function Sheet({ title, onClose, children }: { title: string; onClose: ()
 
 function Scratch({ doc, change, voice }: { doc: ScratchDoc; change: (doc: Doc, key?: string) => void; voice: Voice }) {
   const pad = useRef<HTMLTextAreaElement>(null);
+  const live = useLiveText(pad, doc.text, usePartial(), (text) => change({ ...doc, text }, "text"));
   /** Where the cursor goes after words are put in by voice. */
   const caret = useRef<number | null>(null);
   useLayoutEffect(() => {
@@ -182,8 +184,8 @@ function Scratch({ doc, change, voice }: { doc: ScratchDoc; change: (doc: Doc, k
     voice.current = {
       hear: (text) => {
         const field = pad.current!;
-        const before = joinSpoken(doc.text.slice(0, field.selectionStart), text);
-        const after = doc.text.slice(field.selectionEnd);
+        const before = joinSpoken(doc.text.slice(0, live.spot().from), text);
+        const after = doc.text.slice(live.spot().to);
         caret.current = before.length;
         change({ ...doc, text: before + (after && !/^\s/.test(after) && !/\s$/.test(before) ? " " : "") + after });
         if (!after) field.scrollTop = field.scrollHeight;
@@ -199,7 +201,7 @@ function Scratch({ doc, change, voice }: { doc: ScratchDoc; change: (doc: Doc, k
   }, []);
   return (
     <main className="scratch">
-      <textarea id="pad" ref={start} aria-label="Scratchpad" placeholder="Get it down. Sort it out later." autoCapitalize="sentences" value={doc.text} onChange={(event) => change({ ...doc, text: event.target.value }, "text")} />
+      <textarea id="pad" ref={start} aria-label="Scratchpad" placeholder="Get it down. Sort it out later." autoCapitalize="sentences" value={live.value} onChange={(event) => live.onChange(event.target.value)} />
     </main>
   );
 }

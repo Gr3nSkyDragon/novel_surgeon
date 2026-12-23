@@ -5,7 +5,7 @@ export default defineConfig({
   base: "./",
   plugins: [react()],
   // The desktop code shared with this app finds its packages here.
-  resolve: { dedupe: ["jszip"] },
+  resolve: { dedupe: ["jszip", "react"] },
   build: { target: "es2022", modulePreload: false },
   test: { environment: "node", include: ["src/**/*.test.ts"] },
 });

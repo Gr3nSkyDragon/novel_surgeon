@@ -20,7 +20,7 @@ const HINTS: Record<Mode, string> = {
 };
 
 export function VoiceBar({ mode, voice }: { mode: Mode; voice: Voice }) {
-  const { source, phase, level, seconds, partial, error } = useDictation();
+  const { source, phase, level, seconds, error } = useDictation();
   const [keep, setKeep] = useState(() => {
     try {
       return localStorage.getItem(KEEP) === "on";
@@ -46,7 +46,7 @@ export function VoiceBar({ mode, voice }: { mode: Mode; voice: Voice }) {
     void startDictation({
       // On the phone the choice can still change while talking, so the sound is held until the end.
       sound: mode === "notes" && (source === "phone" || keep),
-      onText: (text) => flushSync(() => voice.current?.hear(text)),
+      onText: (text) => voice.current?.hear(text),
       onEnd: (sound) => {
         const { current } = voice;
         if (!sound || !keeping.current || !current?.keep) return current?.end?.();
@@ -90,7 +90,7 @@ export function VoiceBar({ mode, voice }: { mode: Mode; voice: Voice }) {
         {phase === "listening" && (source === "page" && !seconds ? "Listening" : <span aria-hidden="true">{clock(seconds)}</span>)}
         {phase === "finishing" && "Writing it down…"}
       </div>
-      {(partial || problem || error) && <p className={partial ? "partial" : "partial bad"}>{partial || problem || error}</p>}
+      {(problem || error) && <p className="problem">{problem || error}</p>}
     </footer>
   );
 }

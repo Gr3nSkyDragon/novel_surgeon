@@ -9,6 +9,8 @@ import {
 import { picturesFrom } from "./origins";
 import { keepPicture, ownPictures } from "./pictures";
 import type { BoardDoc, Doc } from "./store";
+import { typedAround, withLive } from "../../src/dictation/liveText";
+import { usePartial } from "./voice/dictation";
 import type { Voice } from "./VoiceBar";
 
 type View = { x: number; y: number; zoom: number };
@@ -94,17 +96,20 @@ export function BoardScreen({ doc, bookId, change, voice }: { doc: BoardDoc; /**
     if (!same) setSizes(found);
   });
 
+  /** A clear place near the middle of the screen. */
+  const nextSpot = (from: typeof canvas): Spot => {
+    const rect = box.current!.getBoundingClientRect();
+    return clearSpot(from.ideas, toWorld({ x: rect.width / 2, y: rect.height * 0.42 }), (id) => sizes.get(id) ?? { w: WIDTH, h: 60 });
+  };
   useLayoutEffect(() => {
     voice.current = {
       hear: (text) => {
         // Into the idea being written, or a new one for each thing said.
-        const parts = text.split(/\n+/).map((part) => part.trim().replace(/(?<!\.)\.$/, "")).filter(Boolean);
+        const parts = text.split(/\n+/).map((part) => part.trim().replace(/(?<!\.)[.,]$/, "")).filter(Boolean);
         if (editing) return put(patchIdeas(canvas, [editing], (idea) => ({ text: [idea.text.trimEnd(), ...parts].filter(Boolean).join(" ") })));
-        const rect = box.current!.getBoundingClientRect();
         let next = canvas;
         for (const part of parts) {
-          const near = toWorld({ x: rect.width / 2, y: rect.height * 0.42 });
-          const added = addIdea(next, clearSpot(next.ideas, near, (id) => sizes.get(id) ?? { w: WIDTH, h: 60 }), next.ideas.at(-1)?.color ?? COLORS[0]);
+          const added = addIdea(next, (next === canvas && landing.current) || nextSpot(next), next.ideas.at(-1)?.color ?? COLORS[0]);
           next = patchIdeas(added.canvas, [added.id], () => ({ text: part }));
         }
         put(next);
@@ -405,6 +410,12 @@ export function BoardScreen({ doc, bookId, change, voice }: { doc: BoardDoc; /**
     setView({ zoom, x: rect.width / 2 - (area.x + area.w / 2) * zoom, y: (rect.height - 60) / 2 - (area.y + area.h / 2) * zoom });
   };
 
+  // Where the idea being said will land, held still while it is said.
+  const partial = usePartial();
+  const landing = useRef<Spot | null>(null);
+  if (!partial || editing) landing.current = null;
+  else landing.current ??= nextSpot(canvas);
+  const coming = landing.current;
   const shown = canvas.ideas.map((idea) => {
     const moved = drag?.ids.includes(idea.id) ? { ...idea, x: idea.x + drag.dx, y: idea.y + drag.dy } : idea;
     return sizing?.id === idea.id ? { ...moved, scale: sizing.scale } : moved;
@@ -465,7 +476,7 @@ export function BoardScreen({ doc, bookId, change, voice }: { doc: BoardDoc; /**
             >
               {idea.picture && pictures[idea.picture] && <img src={pictures[idea.picture]} alt="" draggable={false} style={idea.tall ? { aspectRatio: `1 / ${idea.tall}` } : undefined} onLoad={() => remeasure((count) => count + 1)} />}
               {editing === idea.id ? (
-                <Writer idea={idea} onWrite={(text) => put(patchIdeas(canvas, [idea.id], () => ({ text })), `text:${idea.id}`)} onDone={finish} />
+                <Writer idea={idea} live={partial} onWrite={(text) => put(patchIdeas(canvas, [idea.id], () => ({ text })), `text:${idea.id}`)} onDone={finish} />
               ) : (
                 <button type="button" onClick={(event) => event.detail === 0 && write(idea.id)}>
                   {idea.text || (idea.picture !== undefined && !pictures[idea.picture] ? "Picture" : "")}
@@ -473,6 +484,11 @@ export function BoardScreen({ doc, bookId, change, voice }: { doc: BoardDoc; /**
               )}
             </div>
           ))}
+          {coming && (
+            <div className="idea coming" style={{ left: coming.x, top: coming.y, "--scale": 1, "--color": canvas.ideas.at(-1)?.color ?? COLORS[0] } as React.CSSProperties}>
+              <p>{partial.trim()}</p>
+            </div>
+          )}
           {one && !joining && !wire && (
             <button type="button" className="wire" data-wire={one.id} aria-label="Connect to another idea" style={{ left: one.x, top: one.y + (sizes.get(one.id)?.h ?? 50) / 2 + 2 / view.zoom }} onClick={(event) => event.detail === 0 && setLinking(one.id)}>
               <i><Icon name="link" /></i>
@@ -486,7 +502,7 @@ export function BoardScreen({ doc, bookId, change, voice }: { doc: BoardDoc; /**
         )}
       </div>
 
-      {canvas.ideas.length === 0 && (
+      {canvas.ideas.length === 0 && !coming && (
         <div className="empty">
           <p>Tap anywhere to put an idea there.</p>
           <ul>
@@ -587,10 +603,11 @@ function bounds(ideas: Idea[], sizes: Map<string, Size>) {
   return { x, y, w: Math.max(...edges.map(({ idea, size }) => idea.x + size.w / 2)) - x, h: Math.max(...edges.map(({ idea, size }) => idea.y + size.h / 2)) - y };
 }
 
-function Writer({ idea, onWrite, onDone }: { idea: Idea; onWrite: (text: string) => void; onDone: () => void }) {
+function Writer({ idea, live, onWrite, onDone }: { idea: Idea; live: string; onWrite: (text: string) => void; onDone: () => void }) {
+  const shown = live ? withLive(idea.text, live) : null;
   return (
     <>
-    <div className="typed" aria-hidden="true">{idea.text || "Type or dictate"}{"\u200b"}</div>
+    <div className="typed" aria-hidden="true">{(shown?.value ?? idea.text) || "Type or dictate"}{"\u200b"}</div>
     <textarea
       id="idea-text"
       rows={1}
@@ -598,10 +615,15 @@ function Writer({ idea, onWrite, onDone }: { idea: Idea; onWrite: (text: string)
       placeholder="Type or dictate"
       autoCapitalize="sentences"
       enterKeyHint="done"
-      value={idea.text}
+      value={shown?.value ?? idea.text}
       onChange={(event) => {
         // Enter finishes the idea. Phone keyboards show it only as a line break.
         const { value, selectionStart } = event.target;
+        if (shown) {
+          const text = typedAround(shown, value)?.text;
+          if (text !== undefined && !text.includes("\n")) onWrite(text);
+          return;
+        }
         if (value[selectionStart - 1] === "\n" && value.length === idea.text.length + 1) event.target.blur();
         else onWrite(value.split("\n").length > idea.text.split("\n").length ? value.replace(/\s*\n\s*/g, " ") : value);
       }}

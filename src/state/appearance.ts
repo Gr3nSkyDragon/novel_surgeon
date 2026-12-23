@@ -47,6 +47,8 @@ export type Appearance = {
   migrated: boolean;
   /** Enter once for a paragraph, twice for a scene break, three times for a new chapter. */
   enterFlow: boolean;
+  /** Dictated words show as they are said, not only at each pause. */
+  liveWords: boolean;
   /** Curly quotes, em dashes and ellipses as they are typed. */
   smartPunctuation: boolean;
   /** Markdown symbols turn into formatting as they are typed or pasted. Off, they are ordinary characters. */
@@ -79,7 +81,7 @@ export type Appearance = {
 const KEY = "novel-surgeon.appearance";
 /** Where choices were kept before the app was renamed. */
 const OLD_KEY = "bookplate.appearance";
-const DEFAULTS: Appearance = { desk: "ember", accent: "#c4842d", sidebar: "open", frontOpen: false, backOpen: false, cutOpen: false, sidebarFold: true, minimal: false, minimalKeep: [], minimalFullscreen: true, migrated: false, enterFlow: false, smartPunctuation: false, markdownMode: true, spellcheck: true, showMarkdown: false, typewriter: false, moodLog: false, tempUnit: "F", bookInfo: true, goalsDash: false, sprintDash: false, chapterTagNames: false, pageZoom: 1, minimalZoom: 1, ornamentMoves: {} };
+const DEFAULTS: Appearance = { desk: "ember", accent: "#c4842d", sidebar: "open", frontOpen: false, backOpen: false, cutOpen: false, sidebarFold: true, minimal: false, minimalKeep: [], minimalFullscreen: true, migrated: false, enterFlow: false, liveWords: true, smartPunctuation: false, markdownMode: true, spellcheck: true, showMarkdown: false, typewriter: false, moodLog: false, tempUnit: "F", bookInfo: true, goalsDash: false, sprintDash: false, chapterTagNames: false, pageZoom: 1, minimalZoom: 1, ornamentMoves: {} };
 
 function load(): Appearance {
   try {
@@ -99,6 +101,7 @@ function load(): Appearance {
       minimalFullscreen: parsed.minimalFullscreen !== false,
       migrated: parsed.migrated === true,
       enterFlow: parsed.enterFlow === true,
+      liveWords: parsed.liveWords !== false,
       smartPunctuation: parsed.smartPunctuation === true,
       markdownMode: parsed.markdownMode !== false,
       spellcheck: parsed.spellcheck !== false,

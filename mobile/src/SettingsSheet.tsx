@@ -37,6 +37,7 @@ export function SettingsSheet({ onClose }: { onClose: () => void }) {
       </div>
       <FontPick id="app-font" label="App font" value={now.appFont} onPick={(appFont) => setSettings({ appFont })} />
       <FontPick id="text-font" label="Writing font" value={now.textFont} onPick={(textFont) => setSettings({ textFont })} />
+      <Switch label="Show words as you speak" hint="They may change a little until you pause. Off, each phrase appears when you pause" on={now.liveWords} onSet={(liveWords) => setSettings({ liveWords })} />
       <Switch label="Enter, Enter, Enter in Write" hint="Once for a paragraph, twice for a scene break, three times for a new chapter" on={now.enters} onSet={(enters) => setSettings({ enters })} />
       <Switch label="Add row in Outline" hint="Under each point, shows every level a new one can go to" on={now.addRow} onSet={(addRow) => setSettings({ addRow })} />
     </Sheet>

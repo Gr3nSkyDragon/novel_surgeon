@@ -1,8 +1,10 @@
 import { useSyncExternalStore } from "react";
-import { FRAME, SAMPLE_RATE, Segmenter, loudness } from "./segmenter";
-import { speechToText } from "./speech";
+import { currentAppearance } from "../state/appearance";
+import { Phrases } from "./phrases";
+import { FRAME, SAMPLE_RATE, loudness } from "./segmenter";
 import type { DictationReply, DictationRequest } from "./worker";
 
+export type DictationTarget = "page" | "pad" | "note";
 export type DictationState = {
   /** starting: asking for the microphone and getting the model ready. finishing: mic off, last words on their way. */
   phase: "idle" | "starting" | "listening" | "finishing";
@@ -12,6 +14,10 @@ export type DictationState = {
   level: number;
   /** Phrases heard but not written down yet. */
   waiting: number;
+  /** The words being said right now, as far as they can be told. They may still change. */
+  live: string;
+  /** Where the words are going. */
+  target: DictationTarget | null;
   error: string | null;
 };
 
@@ -19,7 +25,7 @@ const READY_KEY = "novel-surgeon.dictation-ready";
 /** The model uses a few hundred megabytes of memory; let it go after a while unused. */
 const REST_AFTER = 3 * 60 * 1000;
 
-const IDLE: DictationState = { phase: "idle", download: null, level: 0, waiting: 0, error: null };
+const IDLE: DictationState = { phase: "idle", download: null, level: 0, waiting: 0, live: "", target: null, error: null };
 let state = IDLE;
 const listeners = new Set<() => void>();
 
@@ -36,6 +42,15 @@ export function subscribeDictation(listener: () => void): () => void {
 
 export function dictationPhase(): DictationState["phase"] {
   return state.phase;
+}
+
+/** The words being said right now, if they are going to `target`. */
+export function liveWords(target: DictationTarget): string {
+  return state.target === target ? state.live : "";
+}
+
+export function useLiveWords(target: DictationTarget): string {
+  return useSyncExternalStore(subscribeDictation, () => liveWords(target));
 }
 
 export function useDictation(): DictationState {
@@ -57,7 +72,7 @@ export function dictationReady(): boolean {
   }
 }
 
-type Session = { onText: (text: string) => void; stopMic: () => void; segmenter: Segmenter };
+type Session = { stopMic: () => void; phrases: Phrases };
 
 let session: Session | null = null;
 /** Goes up whenever dictation starts or stops, so a slow start knows it was called off. */
@@ -66,6 +81,8 @@ let worker: Worker | null = null;
 let ready: Promise<void> | null = null;
 let restTimer = 0;
 let phraseId = 0;
+/** Phrases the worker is writing down. */
+const asked = new Map<number, { resolve: (text: string) => void; reject: (reason: Error) => void }>();
 
 function send(message: DictationRequest, transfer: Transferable[] = []): void {
   worker?.postMessage(message, transfer);
@@ -101,10 +118,10 @@ function loadModel(): Promise<void> {
             : "The speech model could not be downloaded. Check your internet connection and try again.",
         );
       } else {
-        const text = speechToText(reply.text);
-        if (text) session?.onText(text);
-        set({ waiting: Math.max(0, state.waiting - 1), ...(reply.error ? { error: "Some words could not be written down." } : {}) });
-        if (state.phase === "finishing" && state.waiting === 0) end(state.error);
+        const wanted = asked.get(reply.id);
+        asked.delete(reply.id);
+        if (reply.error) wanted?.reject(new Error(reply.error));
+        else wanted?.resolve(reply.text);
       }
     });
   });
@@ -117,6 +134,7 @@ function rest(): void {
   worker?.terminate();
   worker = null;
   ready = null;
+  asked.clear();
 }
 
 function end(error: string | null = null): void {
@@ -129,7 +147,7 @@ function end(error: string | null = null): void {
 }
 
 /** Start listening; each phrase is handed to onText as soon as it is written down. */
-export async function startDictation(onText: (text: string) => void): Promise<void> {
+export async function startDictation(onText: (text: string) => void, target: DictationTarget): Promise<void> {
   if (state.phase !== "idle") return;
   const mine = ++turn;
   window.clearTimeout(restTimer);
@@ -142,21 +160,34 @@ export async function startDictation(onText: (text: string) => void): Promise<vo
     if (turn !== mine) return stopMic();
     await loadModel();
     if (turn !== mine) return stopMic();
-    const segmenter = new Segmenter();
+    const phrases = new Phrases(
+      write,
+      {
+        live: (live) => session?.phrases === phrases && set({ live }),
+        text: (text) => session?.phrases === phrases && onText(text),
+        waiting: (waiting) => {
+          if (session?.phrases !== phrases) return;
+          set({ waiting });
+          if (state.phase === "finishing" && waiting === 0) end(state.error);
+        },
+        failed: () => session?.phrases === phrases && set({ error: "Some words could not be written down." }),
+      },
+      currentAppearance().liveWords,
+    );
     const stopFrames = await readFrames(stream, (frame) => {
-      if (session?.segmenter !== segmenter) return;
+      if (session?.phrases !== phrases) return;
       set({ level: Math.min(1, loudness(frame) * 8) });
-      hear(segmenter.push(frame));
+      phrases.hear(frame);
     });
     stopMic = () => {
       stopFrames();
       stream.getTracks().forEach((track) => track.stop());
     };
     if (turn !== mine) return stopMic();
-    session = { onText, stopMic, segmenter };
+    session = { stopMic, phrases };
     // Unplugging the microphone ends dictation like pressing Stop.
     stream.getAudioTracks()[0]?.addEventListener("ended", stopDictation);
-    set({ phase: "listening", download: null });
+    set({ phase: "listening", download: null, target });
   } catch (reason) {
     stopMic();
     if (turn === mine) end(reason instanceof Error ? reason.message : "Dictation could not start.");
@@ -168,15 +199,16 @@ export function stopDictation(): void {
   if (state.phase === "starting") return end();
   if (state.phase !== "listening" || !session) return;
   session.stopMic();
-  hear(session.segmenter.flush());
+  session.phrases.end();
   if (state.waiting === 0) end(state.error);
   else set({ phase: "finishing", level: 0 });
 }
 
-function hear(phrase: Float32Array | null): void {
-  if (!phrase) return;
-  set({ waiting: state.waiting + 1 });
-  send({ type: "phrase", id: ++phraseId, samples: phrase }, [phrase.buffer]);
+function write(sound: Float32Array): Promise<string> {
+  return new Promise((resolve, reject) => {
+    asked.set(++phraseId, { resolve, reject });
+    send({ type: "phrase", id: phraseId, samples: sound }, [sound.buffer]);
+  });
 }
 
 async function openMicrophone(): Promise<MediaStream> {

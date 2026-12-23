@@ -1,4 +1,5 @@
 import { memo, useEffect, useRef, useState } from "react";
+import { typedAround, withLive } from "../dictation/liveText";
 import { NOTE_COLORS } from "../model/scratch";
 import type { ScratchNote } from "../model/types";
 import { setNotesPanel } from "../state/notesPanel";
@@ -22,6 +23,7 @@ export const NoteCard = memo(function NoteCard({
   reachable,
   canPin,
   target,
+  live,
   actions,
 }: {
   note: ScratchNote;
@@ -33,8 +35,11 @@ export const NoteCard = memo(function NoteCard({
   canPin: boolean;
   /** The open chapter's title, for "Put in chapter". */
   target: string | null;
+  /** Words being said into it right now. */
+  live: string;
   actions: CardActions;
 }) {
+  const shown = live ? withLive(note.text, live) : null;
   const field = useRef<HTMLTextAreaElement>(null);
   const [picking, setPicking] = useState(false);
   const picker = useRef<HTMLDivElement>(null);
@@ -68,10 +73,13 @@ export const NoteCard = memo(function NoteCard({
       <textarea
         ref={field}
         aria-label="Note"
-        value={note.text}
+        value={shown?.value ?? note.text}
         placeholder="Write or dictate…"
         onFocus={() => setNotesPanel({ chosen: note.id })}
-        onChange={(event) => actions.edit(note.id, event.target.value)}
+        onChange={(event) => {
+          const text = shown ? typedAround(shown, event.target.value)?.text : event.target.value;
+          if (text !== undefined) actions.edit(note.id, text);
+        }}
       />
       <div ref={picker}>
         <footer>

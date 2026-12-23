@@ -127,8 +127,10 @@ h2 { font-size: 20px; }
 .voice input:checked::after, .switch input:checked::after { left: 19px; }
 .mic { width: 54px; height: 54px; border-radius: 50%; display: grid; place-items: center; background: var(--accent); color: var(--accent-ink); }
 .live .mic { background: #d9573f; color: #fff; box-shadow: 0 0 0 calc(var(--level, 0) * 12px) rgb(217 87 63 / 0.35); }
-.partial { grid-column: 1 / -1; padding: 6px 0 2px; font-size: 15px; color: var(--muted); }
-.partial.bad { color: var(--danger); }
+.problem { grid-column: 1 / -1; padding: 6px 0 2px; font-size: 15px; color: var(--danger); }
+.live-words { opacity: 0.6; white-space: pre-wrap; }
+.idea.coming { pointer-events: none; opacity: 0.75; }
+.idea.coming p { padding: 0.55em 0.75em; text-align: center; white-space: pre-wrap; }
 
 .notes { overflow-y: auto; overscroll-behavior: contain; padding: 12px max(12px, calc(50% - 320px)) 30vh; }
 .add { width: 100%; min-height: 48px; display: flex; align-items: center; gap: 10px; padding: 0 12px; border: 1px dashed var(--line-strong); border-radius: 12px; color: var(--muted); }
@@ -155,7 +157,7 @@ h2 { font-size: 20px; }
 .prose hr { border: 0; height: 24px; margin: 14px 0; text-align: center; }
 .prose hr::after { content: "* * *"; color: var(--paper-muted); letter-spacing: 0.3em; }
 .prose hr.ProseMirror-selectednode { background: var(--tint); border-radius: 8px; }
-.bare .tiptap > p:only-child::before { content: "Start the chapter."; float: left; height: 0; pointer-events: none; color: var(--paper-muted); }
+.bare .tiptap > p:only-child:not(:has(.live-words))::before { content: "Start the chapter."; float: left; height: 0; pointer-events: none; color: var(--paper-muted); }
 .onward { width: 100%; min-height: 52px; margin-top: 22px; display: flex; align-items: center; gap: 10px; padding: 0 4px; border-top: 1px solid var(--edge); color: var(--soft); font-size: 16px; text-align: left; }
 .writing-tools { display: flex; align-items: center; gap: 2px; padding: 0 8px; background: var(--tint); }
 .writing-tools button { min-height: 44px; border-radius: 10px; }

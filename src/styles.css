@@ -660,6 +660,7 @@ input.invalid { border-color: var(--danger); }
 .menu-check-mark { margin-left: auto; width: 1rem; display: inline-flex; justify-content: center; color: var(--accent); font-weight: 700; }
 /* Tools > Dictate: the bar at the foot of the writing page while it listens. */
 .page-dictation { position: fixed; left: 50%; bottom: 1.2rem; transform: translateX(-50%); z-index: 40; display: flex; align-items: center; gap: 0.7rem; max-width: min(640px, calc(100vw - 2rem)); padding: 0.45rem 0.6rem 0.45rem 0.45rem; background: var(--raised); border: 1px solid var(--line); border-radius: 14px; box-shadow: var(--shadow); }
+.live-words { opacity: 0.6; white-space: pre-wrap; }
 .page-dictation .notes-status { margin: 0; }
 /* Page zoom (Ctrl+= and Ctrl+-): the whole writing page grows, text, margins and width together. */
 .page-scroll > .paper:not(.scratchpad-page) { zoom: var(--page-zoom, 1); }

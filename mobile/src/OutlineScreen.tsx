@@ -4,6 +4,8 @@ import { Icon } from "./Icon";
 import { addPoint, choices, numbering, pasteLines, pendingAt, pressBackspace, pressEnter, pressTo, removeBranch, reorder, shift, speakInto, type Pending, type Point, type Step } from "./model/outline";
 import { useSettings } from "./settings";
 import type { Doc, OutlineDoc } from "./store";
+import { typedAround, withLive } from "../../src/dictation/liveText";
+import { usePartial } from "./voice/dictation";
 import type { Voice } from "./VoiceBar";
 
 export function OutlineScreen({ doc, change, voice }: { doc: OutlineDoc; change: (doc: Doc, key?: string) => void; voice: Voice }) {
@@ -67,6 +69,8 @@ export function OutlineScreen({ doc, change, voice }: { doc: OutlineDoc; change:
     }
   };
 
+  const partial = usePartial();
+  const speaking = points.find((point) => point.id === active) ?? points.at(-1)!;
   const marks = numbering(points);
   return (
     <main className="outline">
@@ -79,10 +83,12 @@ export function OutlineScreen({ doc, change, voice }: { doc: OutlineDoc; change:
               </span>
               <Field
                 point={point}
+                live={point === speaking ? partial : ""}
                 label={`Point ${marks.get(point.id)!.path}`}
                 placeholder={points.length === 1 ? "Your first point" : ""}
                 onFocus={() => setActive(point.id)}
                 onWrite={(box) => write(point.id, box)}
+                onType={(text) => change({ ...doc, points: points.map((item) => (item === point ? { ...item, text } : item)) }, `text:${point.id}`)}
                 onBackspace={() => {
                   const step = pressBackspace(points, point.id, pending.current);
                   take(step, "enter");
@@ -119,13 +125,15 @@ export function OutlineScreen({ doc, change, voice }: { doc: OutlineDoc; change:
   );
 }
 
-function Field({ point, label, placeholder, onFocus, onWrite, onBackspace }: { point: Point; label: string; placeholder: string; onFocus: () => void; onWrite: (box: HTMLTextAreaElement) => void; onBackspace: () => boolean }) {
+function Field({ point, live, label, placeholder, onFocus, onWrite, onType, onBackspace }: { point: Point; /** Words being said into it right now. */ live: string; onType: (text: string) => void; label: string; placeholder: string; onFocus: () => void; onWrite: (box: HTMLTextAreaElement) => void; onBackspace: () => boolean }) {
   const box = useRef<HTMLTextAreaElement>(null);
+  const shown = live ? withLive(point.text, live) : null;
+  const value = shown?.value ?? point.text;
   useLayoutEffect(() => {
     const field = box.current!;
     field.style.height = "0";
     field.style.height = `${field.scrollHeight}px`;
-  }, [point.text, point.depth]);
+  }, [value, point.depth]);
   return (
     <textarea
       ref={box}
@@ -136,9 +144,13 @@ function Field({ point, label, placeholder, onFocus, onWrite, onBackspace }: { p
       placeholder={placeholder}
       autoCapitalize="sentences"
       enterKeyHint="enter"
-      value={point.text}
+      value={value}
       onFocus={onFocus}
-      onChange={(event) => onWrite(event.target)}
+      onChange={(event) => {
+        if (!shown) return onWrite(event.target);
+        const text = typedAround(shown, event.target.value)?.text;
+        if (text !== undefined && !text.includes("\n")) onType(text);
+      }}
       onKeyDown={(event) => {
         const { selectionStart, selectionEnd } = event.currentTarget;
         if (event.key === "Backspace" && !event.nativeEvent.isComposing && selectionStart === 0 && selectionEnd === 0 && onBackspace()) event.preventDefault();
