@@ -1,12 +1,18 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { joinSpoken } from "../../src/model/scratch";
 import { BoardScreen } from "./BoardScreen";
 import { Icon } from "./Icon";
+import { NotesScreen } from "./NotesScreen";
 import { OutlineScreen } from "./OutlineScreen";
 import { SendSheet } from "./SendSheet";
 import { docName, isBlank, useStore, type Doc, type Mode, type ScratchDoc } from "./store";
+import { VoiceBar, type Voice } from "./VoiceBar";
+import { sweepAudio } from "./voice/audioStore";
+import { stopDictation } from "./voice/dictation";
 
 const MODES: { id: Mode; name: string; page: string }[] = [
   { id: "scratch", name: "Scratchpad", page: "page" },
+  { id: "notes", name: "Notes", page: "notebook" },
   { id: "outline", name: "Outline", page: "outline" },
   { id: "board", name: "Brainstorm", page: "board" },
 ];
@@ -16,6 +22,9 @@ export function App() {
   const { doc, mode, change } = store;
   const [sheet, setSheet] = useState<"pages" | "send" | null>(null);
   const [gone, setGone] = useState<Doc | null>(null);
+  const voice: Voice = useRef(null);
+  /** Words still being written down belong to the page they were said on, so it stays until they are. */
+  const leave = (act: () => void) => void stopDictation().then(act);
   const page = MODES.find((item) => item.id === mode)!.page;
 
   useEffect(() => {
@@ -24,12 +33,17 @@ export function App() {
     return () => clearTimeout(timer);
   }, [gone]);
 
+  useEffect(() => {
+    const kept = store.docs.flatMap((item) => (item.mode === "notes" ? item.notes.flatMap((note) => note.recordings.map((recording) => recording.id)) : []));
+    void sweepAudio(new Set(kept)).catch(() => {});
+  }, []);
+
   return (
     <div className="app">
       <header>
         <nav aria-label="Mode">
           {MODES.map((item) => (
-            <button key={item.id} type="button" aria-current={item.id === mode ? "page" : undefined} onClick={() => store.setMode(item.id)}>
+            <button key={item.id} type="button" aria-current={item.id === mode ? "page" : undefined} onClick={() => leave(() => store.setMode(item.id))}>
               {item.name}
             </button>
           ))}
@@ -47,16 +61,18 @@ export function App() {
               <Icon name="send" />
             </button>
           )}
-          <button type="button" className="icon" aria-label={`New ${page}`} onClick={() => store.addDoc(mode)}>
+          <button type="button" className="icon" aria-label={`New ${page}`} onClick={() => leave(() => store.addDoc(mode))}>
             <Icon name="plus" />
           </button>
         </div>
         {!store.saved && <p className="warning" role="alert">This phone isn't letting the app save. Copy anything you want to keep.</p>}
       </header>
 
-      {doc.mode === "scratch" && <Scratch key={doc.id} doc={doc} change={change} />}
-      {doc.mode === "outline" && <OutlineScreen key={doc.id} doc={doc} change={change} />}
-      {doc.mode === "board" && <BoardScreen key={doc.id} doc={doc} change={change} />}
+      {doc.mode === "scratch" && <Scratch key={doc.id} doc={doc} change={change} voice={voice} />}
+      {doc.mode === "notes" && <NotesScreen key={doc.id} doc={doc} change={change} voice={voice} />}
+      {doc.mode === "outline" && <OutlineScreen key={doc.id} doc={doc} change={change} voice={voice} />}
+      {doc.mode === "board" && <BoardScreen key={doc.id} doc={doc} change={change} voice={voice} />}
+      <VoiceBar mode={mode} voice={voice} />
 
       {sheet === "pages" && (
         <Sheet title={`Your ${page}s`} onClose={() => setSheet(null)}>
@@ -66,11 +82,11 @@ export function App() {
               .sort((a, b) => b.updatedAt - a.updatedAt)
               .map((item) => (
                 <li key={item.id} className={item.id === doc.id ? "current" : ""}>
-                  <button type="button" onClick={() => (store.openDoc(item), setSheet(null))}>
+                  <button type="button" onClick={() => leave(() => (store.openDoc(item), setSheet(null)))}>
                     {docName(item)}
                     <small>{new Date(item.updatedAt).toLocaleString(undefined, { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" })}</small>
                   </button>
-                  <button type="button" className="icon" aria-label={`Delete ${docName(item)}`} onClick={() => (store.removeDoc(item), setGone(isBlank(item) ? null : item))}>
+                  <button type="button" className="icon" aria-label={`Delete ${docName(item)}`} onClick={() => leave(() => (store.removeDoc(item), setGone(isBlank(item) ? null : item)))}>
                     <Icon name="trash" />
                   </button>
                 </li>
@@ -114,9 +130,27 @@ export function Sheet({ title, onClose, children }: { title: string; onClose: ()
   );
 }
 
-function Scratch({ doc, change }: { doc: ScratchDoc; change: (doc: Doc, key?: string) => void }) {
+function Scratch({ doc, change, voice }: { doc: ScratchDoc; change: (doc: Doc, key?: string) => void; voice: Voice }) {
+  const pad = useRef<HTMLTextAreaElement>(null);
+  /** Where the cursor goes after words are put in by voice. */
+  const caret = useRef<number | null>(null);
+  useLayoutEffect(() => {
+    if (caret.current !== null) pad.current?.setSelectionRange(caret.current, caret.current);
+    caret.current = null;
+    voice.current = {
+      hear: (text) => {
+        const field = pad.current!;
+        const before = joinSpoken(doc.text.slice(0, field.selectionStart), text);
+        const after = doc.text.slice(field.selectionEnd);
+        caret.current = before.length;
+        change({ ...doc, text: before + (after && !/^\s/.test(after) && !/\s$/.test(before) ? " " : "") + after });
+        if (!after) field.scrollTop = field.scrollHeight;
+      },
+    };
+  });
   // Opens with the cursor at the end, ready to write.
   const start = useCallback((field: HTMLTextAreaElement | null) => {
+    pad.current = field;
     field?.focus({ preventScroll: true });
     field?.setSelectionRange(field.value.length, field.value.length);
     if (field) field.scrollTop = field.scrollHeight;

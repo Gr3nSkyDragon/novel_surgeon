@@ -2,10 +2,11 @@ import { useCallback, useLayoutEffect, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import { Icon } from "./Icon";
 import {
-  COLORS, MAX_SCALE, MIN_SCALE, addIdea, connected, groupIdeas, insideLoop, linkBetween, patchIdeas, removeIdeas, spreadOut, toggleLink,
+  COLORS, MAX_SCALE, MIN_SCALE, addIdea, clearSpot, connected, groupIdeas, insideLoop, linkBetween, patchIdeas, removeIdeas, spreadOut, toggleLink,
   type Canvas, type Idea, type Spot,
 } from "./model/board";
 import type { BoardDoc, Doc } from "./store";
+import type { Voice } from "./VoiceBar";
 
 type View = { x: number; y: number; zoom: number };
 type Size = { w: number; h: number };
@@ -30,7 +31,7 @@ type Gesture =
 const views = new Map<string, View>();
 const clamp = (value: number, low: number, high: number) => Math.min(high, Math.max(low, value));
 
-export function BoardScreen({ doc, change }: { doc: BoardDoc; change: (doc: Doc, key?: string) => void }) {
+export function BoardScreen({ doc, change, voice }: { doc: BoardDoc; change: (doc: Doc, key?: string) => void; voice: Voice }) {
   const { canvas } = doc;
   const [view, setView] = useState<View>(() => views.get(doc.id) ?? { x: 0, y: 0, zoom: 1 });
   const [selected, setSelected] = useState<string[]>([]);
@@ -59,6 +60,24 @@ export function BoardScreen({ doc, change }: { doc: BoardDoc; change: (doc: Doc,
     for (const item of world.current!.querySelectorAll<HTMLElement>("[data-idea]")) found.set(item.dataset.idea!, { w: item.offsetWidth, h: item.offsetHeight });
     const same = found.size === sizes.size && [...found].every(([id, size]) => sizes.get(id)?.w === size.w && sizes.get(id)?.h === size.h);
     if (!same) setSizes(found);
+  });
+
+  useLayoutEffect(() => {
+    voice.current = {
+      hear: (text) => {
+        // Into the idea being written, or a new one for each thing said.
+        const parts = text.split(/\n+/).map((part) => part.trim().replace(/(?<!\.)\.$/, "")).filter(Boolean);
+        if (editing) return put(patchIdeas(canvas, [editing], (idea) => ({ text: [idea.text.trimEnd(), ...parts].filter(Boolean).join(" ") })));
+        const rect = box.current!.getBoundingClientRect();
+        let next = canvas;
+        for (const part of parts) {
+          const near = toWorld({ x: rect.width / 2, y: rect.height * 0.42 });
+          const added = addIdea(next, clearSpot(next.ideas, near, (id) => sizes.get(id) ?? { w: WIDTH, h: 60 }), next.ideas.at(-1)?.color ?? COLORS[0]);
+          next = patchIdeas(added.canvas, [added.id], () => ({ text: part }));
+        }
+        put(next);
+      },
+    };
   });
 
   const local = (event: { clientX: number; clientY: number }): Spot => {

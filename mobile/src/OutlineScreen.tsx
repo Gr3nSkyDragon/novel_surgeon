@@ -1,10 +1,11 @@
 import { useLayoutEffect, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import { Icon } from "./Icon";
-import { choices, numbering, pasteLines, pendingAt, pressBackspace, pressEnter, pressTo, removeBranch, reorder, shift, type Pending, type Point, type Step } from "./model/outline";
+import { choices, numbering, pasteLines, pendingAt, pressBackspace, pressEnter, pressTo, removeBranch, reorder, shift, speakInto, type Pending, type Point, type Step } from "./model/outline";
 import type { Doc, OutlineDoc } from "./store";
+import type { Voice } from "./VoiceBar";
 
-export function OutlineScreen({ doc, change }: { doc: OutlineDoc; change: (doc: Doc, key?: string) => void }) {
+export function OutlineScreen({ doc, change, voice }: { doc: OutlineDoc; change: (doc: Doc, key?: string) => void; voice: Voice }) {
   const { points } = doc;
   const [active, setActive] = useState<string | null>(null);
   const pending = useRef<Pending | null>(null);
@@ -32,6 +33,20 @@ export function OutlineScreen({ doc, change }: { doc: OutlineDoc; change: (doc: 
     });
     focus(step.focus, step.caret);
   };
+  useLayoutEffect(() => {
+    voice.current = {
+      hear: (text) => {
+        const at = points.find((point) => point.id === active) ?? points.at(-1)!;
+        const step = speakInto(points, at.id, text, pending.current);
+        // Keep the keyboard as it was: up if they were typing, away if not.
+        if (list.current?.contains(document.activeElement)) return take(step);
+        pending.current = step.pending;
+        change({ ...doc, points: step.points });
+        setActive(step.focus);
+        requestAnimationFrame(() => field(step.focus)?.closest("li")?.scrollIntoView({ block: "nearest" }));
+      },
+    };
+  });
   const edit = (next: Point[], id: string) => {
     const caret = field(id)?.selectionStart;
     flushSync(() => change({ ...doc, points: next }));

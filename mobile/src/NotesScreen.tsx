@@ -1,0 +1,149 @@
+import { Capacitor } from "@capacitor/core";
+import { Directory, Filesystem } from "@capacitor/filesystem";
+import { Share } from "@capacitor/share";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { flushSync } from "react-dom";
+import { Icon } from "./Icon";
+import { addNote, clock, dropEmpty, keepRecording, patchNote, speakIntoNote, type Note, type Recording } from "./model/notes";
+import type { Doc, NotesDoc } from "./store";
+import type { Voice } from "./VoiceBar";
+import { readAudio } from "./voice/audioStore";
+import { toBase64 } from "./voice/wav";
+
+export function NotesScreen({ doc, change, voice }: { doc: NotesDoc; change: (doc: Doc, key?: string) => void; voice: Voice }) {
+  const { notes } = doc;
+  const [active, setActive] = useState<string | null>(null);
+  /** The note being dictated into, once there is one. */
+  const [spoken, setSpoken] = useState<string | null>(null);
+  const put = (next: Note[], key = "") => change({ ...doc, notes: next }, key);
+
+  useLayoutEffect(() => {
+    voice.current = {
+      start: () => setSpoken(active),
+      hear: (text) => {
+        const said = speakIntoNote(notes, spoken, text);
+        put(said.notes);
+        setSpoken(said.id);
+      },
+      keep: (recording) => put(keepRecording(notes, spoken, recording)),
+      end: () => setSpoken(null),
+    };
+  });
+
+  const write = () => {
+    const added = addNote(notes);
+    flushSync(() => put(added.notes, `text:${added.id}`));
+    document.getElementById(added.id)?.focus();
+  };
+
+  return (
+    <main className="notes">
+      <button type="button" className="add" onClick={write}>
+        <Icon name="plus" /> Write a note
+      </button>
+      {notes.length === 0 && <p className="none">Tap the microphone to say a note, or write one.</p>}
+      <ul>
+        {notes.map((note) => (
+          <li key={note.id} className={note.id === spoken ? "hearing" : ""}>
+            <NoteText
+              note={note}
+              onFocus={() => setActive(note.id)}
+              onBlur={() => {
+                setActive(null);
+                const kept = dropEmpty(notes, note.id);
+                if (kept.length < notes.length && note.id !== spoken) put(kept, `text:${note.id}`);
+              }}
+              onWrite={(text) => put(patchNote(notes, note.id, () => ({ text })), `text:${note.id}`)}
+            />
+            {note.recordings.map((recording) => (
+              <Player key={recording.id} recording={recording} onRemove={() => put(patchNote(notes, note.id, (now) => ({ recordings: now.recordings.filter((item) => item !== recording) })))} />
+            ))}
+            <div className="foot">
+              <time dateTime={new Date(note.createdAt).toISOString()}>{new Date(note.createdAt).toLocaleString(undefined, { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" })}</time>
+              <button type="button" className="icon" aria-label="Delete note" onClick={() => put(notes.filter((item) => item.id !== note.id))}>
+                <Icon name="trash" />
+              </button>
+            </div>
+          </li>
+        ))}
+      </ul>
+    </main>
+  );
+}
+
+function NoteText({ note, onFocus, onBlur, onWrite }: { note: Note; onFocus: () => void; onBlur: () => void; onWrite: (text: string) => void }) {
+  const field = useRef<HTMLTextAreaElement>(null);
+  useLayoutEffect(() => {
+    field.current!.style.height = "0";
+    field.current!.style.height = `${field.current!.scrollHeight}px`;
+  }, [note.text]);
+  return <textarea ref={field} id={note.id} rows={1} aria-label="Note" placeholder={note.recordings.length ? "No words were heard in this one" : "Write or dictate"} autoCapitalize="sentences" value={note.text} onFocus={onFocus} onBlur={onBlur} onChange={(event) => onWrite(event.target.value)} />;
+}
+
+/** Only one recording plays at a time. */
+let playing: HTMLAudioElement | null = null;
+
+function Player({ recording, onRemove }: { recording: Recording; onRemove: () => void }) {
+  const audio = useRef<HTMLAudioElement | null>(null);
+  const [on, setOn] = useState(false);
+  const [at, setAt] = useState(0);
+  const [problem, setProblem] = useState("");
+  useEffect(
+    () => () => {
+      audio.current?.pause();
+      if (audio.current) URL.revokeObjectURL(audio.current.src);
+    },
+    [],
+  );
+
+  const toggle = async () => {
+    if (on) return audio.current?.pause();
+    try {
+      if (!audio.current) {
+        const sound = await readAudio(recording.id);
+        if (!sound) return setProblem("This recording is missing.");
+        const made = new Audio(URL.createObjectURL(sound));
+        made.onplay = () => setOn(true);
+        made.onpause = () => setOn(false);
+        made.ontimeupdate = () => setAt(made.currentTime);
+        made.onended = () => ((made.currentTime = 0), setAt(0));
+        audio.current = made;
+      }
+      if (playing !== audio.current) playing?.pause();
+      playing = audio.current;
+      await audio.current.play();
+    } catch {
+      setProblem("This recording could not be played.");
+    }
+  };
+  const share = async () => {
+    try {
+      const sound = await readAudio(recording.id);
+      if (!sound) return setProblem("This recording is missing.");
+      const stamp = new Date(recording.createdAt);
+      const two = (value: number) => String(value).padStart(2, "0");
+      const name = `Voice note ${stamp.getFullYear()}-${two(stamp.getMonth() + 1)}-${two(stamp.getDate())} ${two(stamp.getHours())}.${two(stamp.getMinutes())}.wav`;
+      const file = await Filesystem.writeFile({ path: name, data: await toBase64(sound), directory: Directory.Cache });
+      await Share.share({ title: name, files: [file.uri] });
+    } catch (error) {
+      if (!/cancel/i.test(String(error))) setProblem("Couldn't open sharing.");
+    }
+  };
+
+  return (
+    <div className="player">
+      <button type="button" className="icon" aria-label={on ? "Pause recording" : "Play recording"} onClick={() => void toggle()}>
+        <Icon name={on ? "pause" : "play"} />
+      </button>
+      <input type="range" aria-label="Place in the recording" min={0} max={recording.seconds} step={0.1} value={Math.min(at, recording.seconds)} disabled={!audio.current}
+        onChange={(event) => {
+          if (audio.current) audio.current.currentTime = Number(event.target.value);
+          setAt(Number(event.target.value));
+        }} />
+      <span>{clock(on || at ? at : recording.seconds)}</span>
+      {Capacitor.isNativePlatform() && <button type="button" className="icon" aria-label="Share recording" onClick={() => void share()}><Icon name="send" /></button>}
+      <button type="button" className="icon" aria-label="Delete recording, keep the words" onClick={onRemove}><Icon name="close" /></button>
+      {problem && <p role="alert">{problem}</p>}
+    </div>
+  );
+}

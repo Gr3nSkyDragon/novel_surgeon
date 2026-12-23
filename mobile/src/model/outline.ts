@@ -222,3 +222,48 @@ export function toNumbered(points: Point[]): string {
   const marks = numbering(kept);
   return kept.map((point) => `${"    ".repeat(point.depth)}${marks.get(point.id)!.mark}. ${point.text.trim()}`).join("\n");
 }
+
+/**
+ * "Next point", "go deeper" and "go back up" are the ones offered: the speech
+ * model hears them reliably. The rest are other ways to say it, and what the
+ * model tends to hear instead.
+ */
+const COMMANDS: [RegExp, number][] = [
+  [/^(?:(?:a|the) )?(?:next|new|you|x) ?point$/, 1],
+  [/^(?:go deeper|(?:sub|so|some)[ -]?points?|sub[ -]?level)$/, 2],
+  [/^(?:go (?:back )?up|(?:up|of) (?:a|one) level|upper level|a pi?o?level)$/, 3],
+  [/^(?:go (?:back )?)?up two levels$/, 4],
+  [/^(?:go (?:back )?to the top|top level)$/, Infinity],
+];
+
+/** A phrase that is nothing but a command, as the number of Enter presses it stands for. */
+export function spokenPresses(phrase: string): number | null {
+  const bare = phrase.toLowerCase().replace(/[^a-z -]/g, "").trim();
+  return COMMANDS.find(([words]) => words.test(bare))?.[1] ?? null;
+}
+
+/** Dictation at a point: a command moves to a new one, and anything else is written on the end. */
+export function speakInto(points: Point[], id: string, phrase: string, pending: Pending | null): Step {
+  const at = (from: Point[], wanted: string) => from.find((point) => point.id === wanted)!;
+  const presses = spokenPresses(phrase);
+  if (presses !== null) {
+    const { text, depth } = at(points, id);
+    const now = pendingAt(points, id, pending);
+    const base = now ? { points, pending: now } : pressEnter(points, id, text, "", null);
+    if (!base.pending) return { points, focus: id, caret: 0, pending };
+    const from = now ? at(points, now.originId).depth : depth;
+    // From the top itself, the top is simply the same level.
+    const top = from === 0 ? 1 : from + 2;
+    return pressTo(base.points, base.pending, presses === Infinity ? top : presses);
+  }
+  let step: Step = { points, focus: id, caret: 0, pending };
+  phrase.split(/\n+/).forEach((part, index) => {
+    if (index > 0) step = pressEnter(step.points, step.focus, at(step.points, step.focus).text, "", step.pending);
+    // Points are headings, not sentences: no full stop on the end.
+    const said = part.trim().replace(/(?<!\.)\.$/, "");
+    if (!said) return;
+    const text = [at(step.points, step.focus).text.trimEnd(), said].filter(Boolean).join(" ");
+    step = { points: step.points.map((point) => (point.id === step.focus ? { ...point, text } : point)), focus: step.focus, caret: text.length, pending: null };
+  });
+  return step;
+}

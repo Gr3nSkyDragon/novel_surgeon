@@ -1,15 +1,17 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { createId } from "../../src/model/ids";
 import { emptyCanvas, type Canvas } from "./model/board";
+import type { Note } from "./model/notes";
 import { newPoint, type Point } from "./model/outline";
 
-/** The three modes. Each has its own pages, and nothing passes between them. */
-export type Mode = "scratch" | "outline" | "board";
+/** The four modes. Each has its own pages, and nothing passes between them. */
+export type Mode = "scratch" | "notes" | "outline" | "board";
 type Base = { id: string; title: string; updatedAt: number };
 export type ScratchDoc = Base & { mode: "scratch"; text: string };
+export type NotesDoc = Base & { mode: "notes"; notes: Note[] };
 export type OutlineDoc = Base & { mode: "outline"; points: Point[] };
 export type BoardDoc = Base & { mode: "board"; canvas: Canvas };
-export type Doc = ScratchDoc | OutlineDoc | BoardDoc;
+export type Doc = ScratchDoc | NotesDoc | OutlineDoc | BoardDoc;
 
 type Saved = { version: 1; mode: Mode; open: Record<Mode, string>; docs: Doc[] };
 
@@ -18,6 +20,7 @@ const KEY = "novel-surgeon-mobile.v1";
 export function newDoc(mode: Mode): Doc {
   const base = { id: createId(mode), title: "", updatedAt: Date.now() };
   if (mode === "scratch") return { ...base, mode, text: "" };
+  if (mode === "notes") return { ...base, mode, notes: [] };
   if (mode === "outline") return { ...base, mode, points: [newPoint()] };
   return { ...base, mode, canvas: emptyCanvas() };
 }
@@ -25,25 +28,36 @@ export function newDoc(mode: Mode): Doc {
 export function isBlank(doc: Doc): boolean {
   if (doc.title.trim()) return false;
   if (doc.mode === "scratch") return !doc.text.trim();
+  if (doc.mode === "notes") return doc.notes.length === 0;
   if (doc.mode === "outline") return doc.points.every((point) => !point.text.trim());
   return doc.canvas.ideas.length === 0;
 }
 
 /** What a page is called in the list: its title, or its first words. */
 export function docName(doc: Doc): string {
-  const first = doc.mode === "scratch" ? doc.text : doc.mode === "outline" ? doc.points.find((point) => point.text.trim())?.text : doc.canvas.ideas[0]?.text;
+  const first = doc.mode === "scratch" ? doc.text : doc.mode === "notes" ? doc.notes.find((note) => note.text.trim())?.text : doc.mode === "outline" ? doc.points.find((point) => point.text.trim())?.text : doc.canvas.ideas[0]?.text;
   return doc.title.trim() || first?.trim().split("\n")[0].slice(0, 60) || "Untitled";
 }
 
+const MODES: Mode[] = ["scratch", "notes", "outline", "board"];
+
 function load(): Saved {
+  let saved: Partial<Saved> = {};
   try {
-    const saved = JSON.parse(localStorage.getItem(KEY) ?? "null") as Saved | null;
-    if (saved?.version === 1 && saved.docs.length) return saved;
+    const found = JSON.parse(localStorage.getItem(KEY) ?? "null") as Saved | null;
+    if (found?.version === 1 && Array.isArray(found.docs)) saved = found;
   } catch {
     // Unreadable or blocked storage: start fresh.
   }
-  const docs = [newDoc("scratch"), newDoc("outline"), newDoc("board")];
-  return { version: 1, mode: "scratch", open: { scratch: docs[0].id, outline: docs[1].id, board: docs[2].id }, docs };
+  // A mode that has no page yet, as in work saved before it existed, gets a blank one.
+  const docs = [...(saved.docs ?? [])];
+  const open = { ...saved.open } as Record<Mode, string>;
+  for (const mode of MODES) {
+    let doc = docs.find((item) => item.id === open[mode]) ?? docs.find((item) => item.mode === mode);
+    if (!doc) docs.push((doc = newDoc(mode)));
+    open[mode] = doc.id;
+  }
+  return { version: 1, mode: saved.mode ?? "scratch", open, docs };
 }
 
 type Past = { docs: Doc[]; key: string; at: number };

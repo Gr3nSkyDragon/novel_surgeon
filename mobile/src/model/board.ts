@@ -95,3 +95,16 @@ export function spreadOut(ideas: Idea[], size: (id: string) => { w: number; h: n
   }
   return new Map(spots.map((spot) => [spot.id, { x: Math.round(spot.x), y: Math.round(spot.y) }]));
 }
+
+/** The nearest clear spot to `near`, looking outward in rings, for an idea that was spoken rather than placed. */
+export function clearSpot(ideas: Idea[], near: Spot, size: (id: string) => { w: number; h: number }): Spot {
+  const clear = (spot: Spot) => ideas.every((idea) => Math.abs(idea.x - spot.x) > size(idea.id).w / 2 + 92 || Math.abs(idea.y - spot.y) > size(idea.id).h / 2 + 34);
+  for (let ring = 0; ring < 40; ring += 1) {
+    for (let step = 0; step < Math.max(1, ring * 6); step += 1) {
+      const turn = (step / Math.max(1, ring * 6)) * Math.PI * 2;
+      const spot = { x: Math.round(near.x + Math.cos(turn) * ring * 50), y: Math.round(near.y + Math.sin(turn) * ring * 50) };
+      if (clear(spot)) return spot;
+    }
+  }
+  return near;
+}

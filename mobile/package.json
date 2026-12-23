@@ -1,14 +1,15 @@
 {
   "name": "novel-surgeon-mobile",
   "private": true,
-  "version": "0.0.1",
+  "version": "0.0.2",
   "description": "Pocket companion to Novel Surgeon: scratchpad, outline and brainstorm",
   "type": "module",
   "scripts": {
     "dev": "vite --host",
     "build": "tsc --noEmit && vite build",
     "test": "vitest run",
-    "android": "npm run build && cap sync android"
+    "android": "npm run build && cap sync android",
+    "speech": "bash scripts/fetch-speech.sh"
   },
   "dependencies": {
     "@capacitor/android": "^9.2.1",
