@@ -1,11 +1,13 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { flushSync } from "react-dom";
+import { Sheet } from "./App";
 import { Icon } from "./Icon";
 import {
-  COLORS, MAX_SCALE, MIN_SCALE, addIdea, clearSpot, connected, groupIdeas, insideLoop, linkBetween, patchIdeas, removeIdeas, spreadOut, toggleLink,
+  COLORS, MAX_SCALE, MIN_SCALE, addIdea, clearSpot, connected, groupIdeas, insideLoop, linkBetween, patchIdeas, removeIdeas, spreadOut, toggleLink, withPicture, withoutPicture,
   type Canvas, type Idea, type Spot,
 } from "./model/board";
 import { picturesFrom } from "./origins";
+import { keepPicture, ownPictures } from "./pictures";
 import type { BoardDoc, Doc } from "./store";
 import type { Voice } from "./VoiceBar";
 
@@ -37,17 +39,28 @@ const clamp = (value: number, low: number, high: number) => Math.min(high, Math.
 export function BoardScreen({ doc, bookId, change, voice }: { doc: BoardDoc; /** The desktop book this came with, if it did. */ bookId?: string; change: (doc: Doc, key?: string) => void; voice: Voice }) {
   const { canvas } = doc;
   const [pictures, setPictures] = useState<Record<string, string>>({});
+  const wanted = [...new Set(canvas.ideas.flatMap((idea) => idea.picture || []))].sort().join("\n");
   useEffect(() => {
-    const paths = (doc.home?.board?.nodes ?? []).flatMap((node) => node.image ?? []);
-    if (!bookId || !paths.length) return;
+    if (!wanted) return;
+    const paths = wanted.split("\n");
     let made: Record<string, string> = {};
     let gone = false;
     const drop = () => Object.values(made).forEach((address) => URL.revokeObjectURL(address));
-    void picturesFrom(bookId, paths)
+    // Added on this phone, or else in the desktop book this board came with.
+    void ownPictures(paths)
+      .then(async (own) => {
+        const here = Object.fromEntries(own.map(({ path, blob }) => [path, URL.createObjectURL(blob)]));
+        const rest = paths.filter((path) => !here[path]);
+        return { ...here, ...(bookId && rest.length ? await picturesFrom(bookId, rest) : {}) };
+      })
       .then((found) => ((made = found), gone ? drop() : setPictures(found)))
       .catch(() => {});
     return () => ((gone = true), drop());
-  }, [bookId, doc.home]);
+  }, [bookId, wanted]);
+  /** The idea a picture is being picked for. One with no words yet may be gone by then, so where it was is kept too. */
+  const [picking, setPicking] = useState<{ id: string; spot: Spot; color: string; joined: string[] } | null>(null);
+  const [trouble, setTrouble] = useState("");
+  const [, remeasure] = useState(0);
   const [view, setView] = useState<View>(() => views.get(doc.id) ?? { x: 0, y: 0, zoom: 1 });
   const [selected, setSelected] = useState<string[]>([]);
   const [groupId, setGroupId] = useState<string | null>(null);
@@ -158,6 +171,41 @@ export function BoardScreen({ doc, bookId, change, voice }: { doc: BoardDoc; /**
     flushSync(() => (setLinking(null), put(from ? toggleLink(added.canvas, from, added.id) : added.canvas, `text:${added.id}`)));
     write(added.id);
   };
+
+  const pick = (id: string | undefined) => {
+    const board = live.current.canvas;
+    const idea = board.ideas.find((item) => item.id === id);
+    const rect = box.current!.getBoundingClientRect();
+    const middle = toWorld({ x: rect.width / 2, y: rect.height * 0.42 });
+    setTrouble("");
+    setPicking(
+      idea
+        ? { id: idea.id, spot: { x: idea.x, y: idea.y }, color: idea.color, joined: board.links.flatMap((link) => (link.a === id ? link.b : link.b === id ? link.a : [])) }
+        : { id: "", spot: clearSpot(board.ideas, middle, (other) => sizes.get(other) ?? { w: WIDTH, h: 60 }), color: board.ideas.at(-1)?.color ?? COLORS[0], joined: [] },
+    );
+    (document.activeElement as HTMLElement | null)?.blur();
+  };
+  const take = async (file: File | undefined) => {
+    if (!file || !picking) return;
+    setTrouble("");
+    try {
+      const { picture, tall } = await keepPicture(file);
+      let next = live.current.canvas;
+      let { id } = picking;
+      if (!next.ideas.some((idea) => idea.id === id)) {
+        const added = addIdea(next, picking.spot, picking.color);
+        ({ canvas: next, id } = added);
+        for (const other of picking.joined) if (next.ideas.some((idea) => idea.id === other)) next = toggleLink(next, id, other);
+      }
+      put(withPicture(next, id, picture, tall));
+      setGroupId(null);
+      setSelected([id]);
+      setPicking(null);
+    } catch (reason) {
+      setTrouble((reason as Error).message);
+    }
+  };
+  const pickingFor = picking && canvas.ideas.find((idea) => idea.id === picking.id);
 
   const buzz = () => navigator.vibrate?.(12);
 
@@ -415,7 +463,7 @@ export function BoardScreen({ doc, bookId, change, voice }: { doc: BoardDoc; /**
               className={["idea", selected.includes(idea.id) && "chosen", lifted === idea.id && "lifted", drag?.ids.includes(idea.id) && "moving", (drag?.target === idea.id || wire?.over === idea.id || linking === idea.id) && "target", /\S{25}/.test(idea.text) && "endless", idea.picture !== undefined && "pictured"].filter(Boolean).join(" ")}
               style={{ left: idea.x, top: idea.y, "--scale": idea.scale, "--color": idea.color, "--wide": `${idea.wide ?? 0}px` } as React.CSSProperties}
             >
-              {idea.picture && pictures[idea.picture] && <img src={pictures[idea.picture]} alt="" draggable={false} />}
+              {idea.picture && pictures[idea.picture] && <img src={pictures[idea.picture]} alt="" draggable={false} style={idea.tall ? { aspectRatio: `1 / ${idea.tall}` } : undefined} onLoad={() => remeasure((count) => count + 1)} />}
               {editing === idea.id ? (
                 <Writer idea={idea} onWrite={(text) => put(patchIdeas(canvas, [idea.id], () => ({ text })), `text:${idea.id}`)} onDone={finish} />
               ) : (
@@ -444,6 +492,7 @@ export function BoardScreen({ doc, bookId, change, voice }: { doc: BoardDoc; /**
           <ul>
             <li>Drag an idea and what it's linked to comes along. Hold first to move it alone.</li>
             <li>Tap an idea, then drag from its round link button to another idea to connect them.</li>
+            <li>Add a photo to an idea, or on its own, with the picture button.</li>
             <li>Hold on empty space, then circle ideas to group them.</li>
             <li>Pinch an idea to resize it, or the board to zoom.</li>
           </ul>
@@ -460,7 +509,10 @@ export function BoardScreen({ doc, bookId, change, voice }: { doc: BoardDoc; /**
               <button type="button" onClick={() => setLinking(null)}>Done</button>
             </div>
           ) : selected.length === 0 ? (
-            <button type="button" className="icon round" aria-label="Show the whole board" onClick={fit}><Icon name="fit" /></button>
+            <>
+              <button type="button" className="icon round" aria-label="Add a picture" onClick={() => pick(undefined)}><Icon name="picture" /></button>
+              <button type="button" className="icon round" aria-label="Show the whole board" onClick={fit}><Icon name="fit" /></button>
+            </>
           ) : (
             <div className="panel">
               {group && <input id="group-name" aria-label="Group name" placeholder="Name this group" autoComplete="off" value={group.name} onChange={(event) => put({ ...canvas, groups: canvas.groups.map((item) => (item.id === group.id ? { ...item, name: event.target.value } : item)) }, `group:${group.id}`)} />}
@@ -473,6 +525,7 @@ export function BoardScreen({ doc, bookId, change, voice }: { doc: BoardDoc; /**
               <div className="does">
                 {selected.length === 1 && !group && <button type="button" onClick={() => write(selected[0])}><Icon name="edit" />Write</button>}
                 {selected.length === 1 && !group && <button type="button" onClick={() => setLinking(selected[0])}><Icon name="link" />Connect</button>}
+                {selected.length === 1 && !group && <button type="button" onClick={() => pick(selected[0])}><Icon name="picture" />Picture</button>}
                 {selected.length === 2 && !group && <button type="button" onClick={() => put(toggleLink(canvas, selected[0], selected[1]))}><Icon name="link" />{linkBetween(canvas, selected[0], selected[1]) ? "Disconnect" : "Connect"}</button>}
                 {selected.length > 1 && !group && (
                   <button type="button" onClick={() => {
@@ -494,7 +547,36 @@ export function BoardScreen({ doc, bookId, change, voice }: { doc: BoardDoc; /**
           )}
         </div>
       )}
+      {editing && (
+        // A tap here must not take the cursor before the idea is known.
+        <div className="dock" onMouseDown={(event) => event.preventDefault()}>
+          <button type="button" className="icon round" aria-label="Put a picture in this idea" onClick={() => pick(editing)}><Icon name="picture" /></button>
+        </div>
+      )}
+      {picking && (
+        <Sheet title="Picture" onClose={() => setPicking(null)}>
+          <div className="actions">
+            <PictureButton label="Take a picture" icon="camera" capture onPick={take} />
+            <PictureButton label="Choose a picture" icon="picture" onPick={take} />
+            {pickingFor?.picture !== undefined && <button type="button" onClick={() => (put(pickingFor.text.trim() ? withoutPicture(canvas, picking.id) : removeIdeas(canvas, [picking.id])), setPicking(null), setSelected([]))}>Remove picture</button>}
+          </div>
+          {trouble && <p role="alert">{trouble}</p>}
+        </Sheet>
+      )}
     </main>
+  );
+}
+
+function PictureButton({ label, icon, capture, onPick }: { label: string; icon: "camera" | "picture"; capture?: boolean; onPick: (file: File | undefined) => void }) {
+  return (
+    <label className="pick from">
+      <span><Icon name={icon} /> {label}</span>
+      <input type="file" accept="image/*" capture={capture ? "environment" : undefined} aria-label={label} onChange={(event) => {
+        const file = event.target.files?.[0];
+        event.target.value = "";
+        onPick(file);
+      }} />
+    </label>
   );
 }
 

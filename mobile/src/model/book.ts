@@ -96,10 +96,10 @@ export function bookMarkdown(book: Book, title: string, id?: string): string {
 
 /**
  * The whole book as a file for the desktop. `origin` is the file it was opened
- * from, whose pictures and writing history go back as they came. The marks let
+ * from, whose pictures and writing history go back as they came; `pictures` are those added here. The marks let
  * the desktop tell what changed here (see the desktop's model/phone).
  */
-export async function bookFile(book: Book, title: string, origin?: Blob | null): Promise<Uint8Array<ArrayBuffer>> {
+export async function bookFile(book: Book, title: string, origin?: Blob | null, pictures: { path: string; bytes: Uint8Array }[] = []): Promise<Uint8Array<ArrayBuffer>> {
   const store = memoryStore();
   let { look } = book;
   if (origin) {
@@ -107,6 +107,7 @@ export async function bookFile(book: Book, title: string, origin?: Blob | null):
     look ??= lookOf(came.project);
     await writeBook(store, came.files);
   }
+  for (const { path, bytes } of pictures) await store.writeBytes(path, bytes);
   const project: Project = { ...dressed(book.project, look), title, phone: { base: book.project.phone?.base, brought: marksOf(book) } };
   await saveStudio(store, project, book.texts);
   return new Uint8Array(await packBook(store, project));

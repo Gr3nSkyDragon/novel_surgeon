@@ -147,7 +147,7 @@ Work from Novel Surgeon Apprentice, the phone app, comes into the open book, eit
 
 The phone also picks up this app's theme and accent color, unless it has its own set. Its source, and how to build it, are in [mobile](mobile/README.md).
 
-Only what changed on the phone comes in, and nothing is deleted. A chapter changed in both places keeps this version, with the phone's put in *Cut Content*; notes and boards changed in both places keep both. Sending something again updates it. An outline opens for you to look over first. Undo takes any of it back.
+Only what changed on the phone comes in, and nothing is deleted. A chapter changed in both places keeps this version, with the phone's put in *Cut Content*; notes and boards changed in both places keep both. Sending something again updates it. Pictures added to a board on the phone come with it. An outline opens for you to look over first. Undo takes any of it back.
 
 The app listens only while that window is open, only to its own network, and everything sent is encrypted with the key in the code.
 

@@ -15,6 +15,8 @@ const PATHS = {
   back: "M19 12H5M11 6l-6 6 6 6",
   speaker: "M4 9.5h3.5L12 5.5v13l-4.5-4H4zM15.5 9a4.5 4.5 0 0 1 0 6M18 6.5a8 8 0 0 1 0 11",
   edit: "M4 20l1-4L16 5l3 3L8 19l-4 1z",
+  picture: "M4 5h16v14H4zM4 16l5-5 4 4 2-2 5 5M15.500 8.500h.01",
+  camera: "M4 8h4l1.500-2.500h5L16 8h4v11H4zM12 10a3.300 3.300 0 1 0 0 6.600 3.300 3.300 0 0 0 0-6.600z",
   group: "M4 8V4h4M16 4h4v4M20 16v4h-4M8 20H4v-4M9 9h6v6H9z",
   spread: "M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h6v6h-6z",
   fit: "M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5",

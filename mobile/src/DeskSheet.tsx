@@ -8,6 +8,7 @@ import { bookFromDesk, pairedDesk, sendToDesk, unpair } from "./desk";
 import { bookFile, bookMarkdown } from "./model/book";
 import { foldIn, pageFile } from "./model/pages";
 import { originOf } from "./origins";
+import { pictureBytes, pictureText } from "./pictures";
 import { settle, toMarkdown, toNumbered } from "./model/outline";
 import { Scanner } from "./Scanner";
 import { docName, isBlank, type Doc, type OutlineDoc } from "./store";
@@ -38,7 +39,7 @@ function arrives(doc: Doc, whole: boolean): string {
       : "It comes in as a new chapter each time. To update the same chapter instead, send the whole book.";
   if (doc.mode === "outline") return `The desktop shows what will change before it lays anything out. ${landing(doc)}`;
   const again = "Sending it again updates it.";
-  if (doc.mode === "board") return `It goes into the open book's ${doc.home?.board?.kind === "mood" ? "mood boards" : "brainstorms"}, laid out as it is here. ${again}`;
+  if (doc.mode === "board") return `It goes into the open book's ${doc.home?.board?.kind === "mood" ? "Mood Board" : "Brainstorm"}, laid out as it is here, with its pictures. ${again}`;
   if (doc.mode === "notes") return `These go into the open book's notes. ${again} Recordings stay on this phone; share one from its own note.`;
   return `This goes into the open book's scratchpad. ${again}`;
 }
@@ -62,10 +63,15 @@ export function DeskSheet({ doc, docs, onImport, importing, problem, onClose }: 
     const chapter = doc.mode === "write" && !whole ? doc.project.chapters.find((item) => item.id === doc.at)?.title : "";
     const title = chapter || (doc.mode === "write" ? doc.title.trim() || "Untitled" : docName(doc));
     const name = title.replace(/[^\p{L}\p{N} _-]/gu, "").trim() || "Untitled";
-    if (doc.mode !== "write") return { title, name: `${name}.novelsurgeon`, bytes: new TextEncoder().encode(writePages(pageFile(doc, doc.title.trim() || doc.home?.board?.name || title))) };
+    if (doc.mode !== "write") {
+      const file = pageFile(doc, doc.title.trim() || doc.home?.board?.name || title);
+      const pictures = doc.mode === "board" ? { pictures: await pictureText(doc.canvas.ideas.flatMap((idea) => idea.picture ?? [])) } : {};
+      return { title, name: `${name}.novelsurgeon`, bytes: new TextEncoder().encode(writePages({ ...file, ...pictures })) };
+    }
     if (!whole) return { title, name: `${name}.md`, bytes: new TextEncoder().encode(markdown) };
     const origin = await originOf(doc.id);
-    return { title, name: `${name}.novelsurgeon`, bytes: await bookFile(foldIn(doc, docs), title, origin), missing: !!doc.look && !origin };
+    const book = foldIn(doc, docs);
+    return { title, name: `${name}.novelsurgeon`, bytes: await bookFile(book, title, origin, await pictureBytes(book.project.boards.flatMap((board) => board.nodes.flatMap((node) => node.image ?? [])))), missing: !!doc.look && !origin };
   };
   const run = async (act: () => Promise<string>) => {
     setBusy(true);

@@ -5,7 +5,7 @@ import { PAD, joinOutline, marksOf, outlineMarks, type PageFile } from "../../..
 import type { Board, BoardNode, PhoneMarks, Project, ScratchNote } from "../../../src/model/types";
 import type { BoardDoc, Doc, NotesDoc, OutlineDoc, ScratchDoc, WriteDoc } from "../store";
 import type { Book } from "./book";
-import { MAX_SCALE, MIN_SCALE, type Canvas, type Idea } from "./board";
+import { MAX_SCALE, MIN_SCALE, PICTURE_WIDTH, type Canvas, type Idea } from "./board";
 import { settle, toMarkdown, type Point } from "./outline";
 
 /**
@@ -33,6 +33,14 @@ function ideaOf(node: BoardNode): Idea {
     color: node.color ?? NO_COLOR,
     ...(node.kind === "image" || node.image ? { picture: node.image ?? "", wide: whole((node.kind === "image" ? w : 200) / SPREAD) } : {}),
   };
+}
+
+/** A picture's bubble on the desktop, just big enough for all of the picture and a line of caption. */
+function pictured(node: BoardNode, idea: Idea): BoardNode {
+  const w = whole((idea.wide ?? PICTURE_WIDTH) * idea.scale * SPREAD);
+  const h = whole((w - 12) * (idea.tall ?? 0.75) + 12 + (idea.text.trim() ? 26 : 0));
+  const { scale: _, ...rest } = node;
+  return { ...rest, kind: "image", image: idea.picture, label: "", text: idea.text, w, h, x: whole(idea.x * SPREAD - w / 2), y: whole(idea.y * SPREAD - h / 2) };
 }
 
 const pair = (a: string, b: string) => [a, b].sort().join(" ");
@@ -64,17 +72,23 @@ export function boardFrom(canvas: Canvas, id: string, name: string, was?: Board)
       // A few words make a topic; more than that reads better as a note.
       const short = idea.text.length <= 40;
       const made: BoardNode = { id: idea.id, kind: short ? "major" : "sub", label: short ? idea.text : "", text: short ? "" : idea.text, tagIds: [], x: 0, y: 0, color: idea.color, ...(idea.scale === 1 ? {} : { scale: idea.scale }) };
+      if (idea.picture) return pictured(made, idea);
       const [w, h] = nodeSize(made);
       return { ...made, x: whole(idea.x * SPREAD - w / 2), y: whole(idea.y * SPREAD - h / 2) };
     }
     const before = ideaOf(node);
-    const next = { ...node };
+    if (idea.picture && idea.picture !== before.picture) return pictured({ ...node, color: idea.color === before.color ? node.color : idea.color }, idea);
+    let next = { ...node };
+    if (idea.picture === undefined && before.picture !== undefined) {
+      const { image: _, w: _w, h: _h, ...plain } = node;
+      next = { ...plain, kind: node.kind === "major" ? "major" : "sub" };
+    }
     if (idea.x !== before.x) next.x = whole(node.x + (idea.x - before.x) * SPREAD);
     if (idea.y !== before.y) next.y = whole(node.y + (idea.y - before.y) * SPREAD);
     if (idea.color !== before.color) next.color = idea.color;
     if (idea.text !== before.text) Object.assign(next, rewrite(node, idea.text));
     if (idea.scale !== before.scale) {
-      if (node.kind === "image") [next.w, next.h] = nodeSize(node).map((side) => whole(side * idea.scale));
+      if (next.kind === "image") [next.w, next.h] = nodeSize(node).map((side) => whole(side * idea.scale));
       else next.scale = idea.scale;
     }
     return next;
