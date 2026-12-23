@@ -87,7 +87,14 @@ jobs:
           else
             echo "::notice::No ANDROID_KEYSTORE secret, so this is only a test copy."
           fi
-      - run: ./gradlew assembleRelease --console=plain
+      - name: Build
+        run: |
+          ./gradlew assembleRelease --console=plain 2>&1 | tee build.log && exit 0
+          grep -E "error:|^e: |^ERROR|FAILED" build.log | head -20 > why.txt
+          sed -n "/What went wrong/,/^\* Try/p" build.log | head -40 >> why.txt
+          echo "::error::$(awk '{ gsub(/%/, "%25"); printf "%s%%0A", $0 }' why.txt)"
+          exit 1
+        shell: bash
         working-directory: mobile/android
         env:
           APPRENTICE_KEY_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
@@ -148,7 +155,11 @@ jobs:
         run: |
           xcodebuild -project App.xcodeproj -scheme App -configuration Release \
             -destination "generic/platform=iOS" -derivedDataPath ../build \
-            CODE_SIGNING_ALLOWED=NO build
+            CODE_SIGNING_ALLOWED=NO build 2>&1 | tee build.log && exit 0
+          grep -E "error:" build.log | sort -u | head -20 > why.txt || tail -20 build.log > why.txt
+          echo "::error::$(awk '{ gsub(/%/, "%25"); printf "%s%%0A", $0 }' why.txt)"
+          exit 1
+        shell: bash
       - name: Pack it as an .ipa
         run: |
           mkdir -p Payload
