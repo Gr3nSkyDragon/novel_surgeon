@@ -1,6 +1,7 @@
 import { CUSTOM_DESK, customTheme } from "../model/deskThemes";
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { renderSVG } from "uqr";
+import { createMeeting, isMeeting } from "../model/meet";
 import { LINK_PORT, newKey, pairingText, seal, unseal, type Message } from "../model/link";
 import { currentAppearance } from "../state/appearance";
 import { phoneLink } from "../state/phoneLink";
@@ -50,6 +51,8 @@ function Waiting({ onClose }: { onClose: () => void }) {
   const [code, setCode] = useState("");
   const [problem, setProblem] = useState("");
   const [news, setNews] = useState<string[]>([]);
+  /** A phone that wants to pair, with the number it should be showing. */
+  const [asking, setAsking] = useState<{ number: string; answer: (yes: boolean) => void } | null>(null);
   const link = phoneLink();
 
   useEffect(() => {
@@ -81,7 +84,7 @@ function Waiting({ onClose }: { onClose: () => void }) {
         came = await unseal(key, "phone", mine, sealed);
       } catch {
         // Not from a phone that has this code: it gets nothing back.
-        tell("Something tried to connect without this code. If it was your phone, scan again.");
+        tell("Something tried to connect without being paired. If it was your phone, tap Forget this desktop on it and pair again.");
         return new Uint8Array();
       }
       const { reply, file } = await act(came.message, came.file).catch(() => ({ reply: { type: "done", ok: false, said: "Couldn't import that." } as Message, file: undefined }));
@@ -90,19 +93,42 @@ function Waiting({ onClose }: { onClose: () => void }) {
       const theme = custom ? (customTheme(custom).mode === "light" ? "daylight" : "ember") : chosen;
       return seal(key, "desk", mine, reply.type === "done" || reply.type === "book" ? { ...reply, desk: { theme, accent, ...(custom ? { custom } : {}) } } : reply, file);
     };
+    let decide = (_yes: boolean) => {};
+    let at: { port: number; hosts: string[]; name?: string } | null = null;
+    const approve = (number: string) =>
+      new Promise<boolean>((resolve) => {
+        if (!live) return resolve(false);
+        // The phone waits a minute and a half at most.
+        const late = window.setTimeout(() => decide(false), 80_000);
+        decide = (yes) => {
+          clearTimeout(late);
+          decide = () => {};
+          setAsking(null);
+          if (yes) tell("Phone paired.");
+          resolve(yes);
+        };
+        setAsking({ number, answer: (yes) => decide(yes) });
+      });
+    let meeting: ReturnType<typeof createMeeting> | null = null;
+    const offGone = link.onGone(() => decide(false));
     const off = link.onMessage(async (sealed) => {
       const [mine, next] = [hello, crypto.getRandomValues(new Uint8Array(16))];
       hello = next;
-      await link.answer(await answer(new Uint8Array(sealed), mine).catch(() => new Uint8Array()), next);
+      await link.answer(await (meeting && isMeeting(new Uint8Array(sealed)) ? meeting : answer)(new Uint8Array(sealed), mine).catch(() => new Uint8Array()), next);
     });
-    void link.listen(LINK_PORT, hello).then((at) => {
+    void link.listen(LINK_PORT, hello).then((found) => {
       if (!live) return;
-      if ("problem" in at) setProblem(at.problem);
-      else setCode(pairingText({ key, ...at }));
+      if ("problem" in found) return setProblem(found.problem);
+      at = found;
+      const pairing = pairingText({ key, ...at });
+      meeting = createMeeting({ name: at.name || "Desktop", approve, code: () => pairing });
+      setCode(pairing);
     });
     return () => {
       live = false;
+      decide(false);
       off();
+      offGone();
       void link.stop();
     };
   }, [link, key]);
@@ -115,14 +141,28 @@ function Waiting({ onClose }: { onClose: () => void }) {
         <p className="danger-text">{problem}</p>
       ) : (
         <>
-          <p>In Apprentice, tap the desktop button, choose to send or receive over Wi-Fi, and scan this code.</p>
-          {code && <div className="phone-code" role="img" aria-label="Pairing code for Apprentice" data-code={code} dangerouslySetInnerHTML={{ __html: renderSVG(code, { border: 2 }) }} />}
+          {asking ? (
+            <div className="phone-asking" role="alertdialog" aria-label="A phone wants to pair">
+              <p>A phone wants to pair. Allow it if it shows this number:</p>
+              <strong>{asking.number}</strong>
+              <div className="dialog-actions">
+                <button type="button" onClick={() => asking.answer(false)}>Don't allow</button>
+                <button type="button" className="primary" onClick={() => asking.answer(true)}>Allow</button>
+              </div>
+            </div>
+          ) : (
+            <p>In Apprentice, tap the desktop button, then send or receive over Wi-Fi. Your phone finds this computer by itself.</p>
+          )}
+          <details>
+            <summary>Phone can't find it? Scan a code</summary>
+            {code && <div className="phone-code" role="img" aria-label="Pairing code for Apprentice" data-code={code} dangerouslySetInnerHTML={{ __html: renderSVG(code, { border: 2 }) }} />}
+          </details>
           <p className="muted small">Keep this window open. The computer can use Wi-Fi or a cable, on the same home network as the phone. If the phone can't find it, allow Novel Surgeon through this computer's firewall.</p>
           <ul className="phone-news" aria-live="polite">
             {news.length ? news.map((item, index) => <li key={news.length - index}>{item}</li>) : <li className="muted">Waiting for the phone…</li>}
           </ul>
-          <button type="button" className="ghost" onClick={() => (setCode(""), setKey(savedKey(true)))} title="Paired phones must scan again">
-            Make a new code
+          <button type="button" className="ghost" onClick={() => (setCode(""), setKey(savedKey(true)))} title="Each phone has to pair again">
+            Forget paired phones
           </button>
         </>
       )}

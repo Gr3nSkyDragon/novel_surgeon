@@ -11,7 +11,7 @@ import { foldIn, pageFile } from "./model/pages";
 import { originOf } from "./origins";
 import { pictureBytes, pictureText } from "./pictures";
 import { settle, toMarkdown, toNumbered } from "./model/outline";
-import { Scanner } from "./Scanner";
+import { Pair } from "./Pair";
 import { docName, isBlank, type Doc, type OutlineDoc } from "./store";
 import { toBase64 } from "./voice/wav";
 
@@ -50,7 +50,7 @@ export function DeskSheet({ doc, docs, onImport, importing, problem, onClose }: 
   const [wrong, setWrong] = useState(false);
   const [busy, setBusy] = useState(false);
   const [whole, setWhole] = useState(doc.mode === "write" && !!doc.look);
-  /** What to go on with once the desktop's code is scanned. */
+  /** What to go on with once paired with the desktop. */
   const [scanning, setScanning] = useState<"send" | "import" | null>(null);
   const [paired, setPaired] = useState(() => !!pairedDesk());
   const markdown = wordsOf(doc, whole);
@@ -109,8 +109,8 @@ export function DeskSheet({ doc, docs, onImport, importing, problem, onClose }: 
 
   if (scanning) {
     return (
-      <Sheet title="Connect to your desktop" onClose={() => setScanning(null)}>
-        <Scanner onPaired={() => (setPaired(true), setScanning(null), scanning === "send" ? void send() : fetch())} />
+      <Sheet title="Pair with your desktop" onClose={() => setScanning(null)}>
+        <Pair onPaired={() => (setPaired(true), setScanning(null), scanning === "send" ? void send() : fetch())} />
       </Sheet>
     );
   }

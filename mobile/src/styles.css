@@ -204,6 +204,7 @@ h2 { font-size: 20px; }
 .pick input { position: absolute; inset: 0; width: 100%; opacity: 0; cursor: pointer; }
 .pick:focus-within { outline: 2px solid var(--text); outline-offset: 2px; }
 .toast p { flex: 1; padding: 8px 0; }
+.pair-number { display: block; margin: 12px 0; text-align: center; font-size: 40px; letter-spacing: 0.06em; font-variant-numeric: tabular-nums; }
 .scanner { width: 100%; aspect-ratio: 1; object-fit: cover; border-radius: 12px; background: #000; }
 .link { text-decoration: underline; padding: 8px; }
 .synopsis { padding: 0 8px 8px 38px; font-size: 14px; color: var(--paper-muted); }

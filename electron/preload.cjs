@@ -19,5 +19,10 @@ contextBridge.exposeInMainWorld("novelSurgeonDesk", {
       ipcRenderer.on("phone:message", pass);
       return () => ipcRenderer.off("phone:message", pass);
     },
+    onGone: (hear) => {
+      const pass = () => hear();
+      ipcRenderer.on("phone:gone", pass);
+      return () => ipcRenderer.off("phone:gone", pass);
+    },
   },
 });

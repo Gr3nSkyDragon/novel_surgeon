@@ -23,19 +23,54 @@ public class DesktopPlugin extends Plugin {
     static final String NETWORK = "network";
 
     private final ExecutorService line = Executors.newSingleThreadExecutor();
-    private Wire wire;
+    /** Closed from another thread when the person gives up waiting. */
+    private volatile Wire wire;
 
     @PluginMethod
     public void reach(PluginCall call) {
+        withLeave(call);
+    }
+
+    /** Computers on this network that are waiting for a phone. */
+    @PluginMethod
+    public void find(PluginCall call) {
+        withLeave(call);
+    }
+
+    /** Gives up on an answer that is still being waited for. */
+    @PluginMethod
+    public void hangUp(PluginCall call) {
+        Wire open = wire;
+        if (open != null) open.close();
+        call.resolve();
+    }
+
+    private void withLeave(PluginCall call) {
         // Without leave, Android 17 drops the connection in silence, as if the desktop weren't there.
         if (Build.VERSION.SDK_INT >= 37 && getPermissionState(NETWORK) != PermissionState.GRANTED) requestPermissionForAlias(NETWORK, call, "asked");
-        else connect(call);
+        else go(call);
     }
 
     @PermissionCallback
     private void asked(PluginCall call) {
-        if (getPermissionState(NETWORK) == PermissionState.GRANTED) connect(call);
+        if (getPermissionState(NETWORK) == PermissionState.GRANTED) go(call);
         else call.reject("The app may not use the home network.", "DENIED");
+    }
+
+    private void go(PluginCall call) {
+        if (call.getMethodName().equals("find")) search(call);
+        else connect(call);
+    }
+
+    private void search(PluginCall call) {
+        int port = call.getInt("port", 0);
+        line.execute(() -> {
+            try {
+                call.resolve(new JSObject().put("hosts", new JSArray(Finder.find(Finder.here(), port))));
+            } catch (Exception error) {
+                call.reject("Could not look around the network.", "SILENT", error);
+            }
+        });
     }
 
     private void connect(PluginCall call) {

@@ -1,8 +1,8 @@
 import type { CustomDesk } from "./deskThemes";
 
 /**
- * What the phone and the desktop say to each other over the home network. The
- * QR code holds a key only these two have, and everything is locked with it, so
+ * What the phone and the desktop say to each other over the home network. They
+ * share a key, from meeting (meet.ts) or from the QR code, that only they have, and everything is locked with it, so
  * whatever carries the bytes cannot read or change them. The desktop opens each
  * conversation with a fresh greeting that every message is tied to: one that
  * is recorded and played back later opens nothing.
@@ -14,7 +14,9 @@ export type Message =
   | { type: "fetch" }
   /** From the desktop: what came of it, or the book. Either brings the desk's colors, for the phone to match. */
   | { type: "done"; ok: boolean; said: string; desk?: DeskLook }
-  | { type: "book"; name: string; desk?: DeskLook };
+  | { type: "book"; name: string; desk?: DeskLook }
+  /** From the desktop, to a phone it has just met (see meet.ts): what the QR code says. */
+  | { type: "paired"; code: string };
 /** With a scheme of the writer's own, `theme` is the nearest built-in one, for a phone that doesn't know `custom` yet. */
 export type DeskLook = { theme: string; accent: string; custom?: CustomDesk };
 
@@ -31,8 +33,8 @@ export function readPairing(text: string): Pairing | null {
   return list.length && Number(port) > 0 && Number(port) < 65536 ? { key, port: Number(port), hosts: list } : null;
 }
 
-const toText = (bytes: Uint8Array) => btoa(String.fromCharCode(...bytes)).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
-const fromText = (text: string) => Uint8Array.from(atob(text.replace(/-/g, "+").replace(/_/g, "/")), (char) => char.charCodeAt(0));
+export const toText = (bytes: Uint8Array) => btoa(String.fromCharCode(...bytes)).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+export const fromText = (text: string) => Uint8Array.from(atob(text.replace(/-/g, "+").replace(/_/g, "/")), (char) => char.charCodeAt(0));
 const keyOf = (key: string) => crypto.subtle.importKey("raw", fromText(key), "AES-GCM", false, ["encrypt", "decrypt"]);
 const tie = (from: "phone" | "desk", hello: Uint8Array) => new Uint8Array([...new TextEncoder().encode(`${MARK} ${from} `), ...hello]);
 
