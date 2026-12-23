@@ -35,7 +35,7 @@ npm run ios        # on a Mac: the same for ios/, to open in Xcode
 
 ## Builds on GitHub
 
-The *Apprentice* workflow (`.github/workflows/apprentice.yml`) tests the app and builds it for both phones, attached to the run under *Artifacts*.
+The *Apprentice* workflow (`.github/workflows/apprentice.yml`) tests the app on every push. For a version tag, or when started by hand on the Actions tab, it also builds the app for both phones, attached to the run under *Artifacts*.
 
 - **Android:** a version tag also puts the `.apk` on the release. Releases are signed with the app's own key, saved as the repository secrets `ANDROID_KEYSTORE` (the PKCS #12 file in base64, alias `apprentice`) and `ANDROID_KEYSTORE_PASSWORD`. **Keep a backup of both.** Android only updates an app signed with the same key; without it, people would have to uninstall the app, which deletes their writing.
 - **iPhone:** an unsigned `.ipa`. It has to be signed with an Apple Developer account before a phone will take it.
