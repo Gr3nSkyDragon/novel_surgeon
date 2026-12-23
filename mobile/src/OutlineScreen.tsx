@@ -1,0 +1,191 @@
+import { useLayoutEffect, useRef, useState } from "react";
+import { flushSync } from "react-dom";
+import { Icon } from "./Icon";
+import { choices, numbering, pasteLines, pendingAt, pressBackspace, pressEnter, pressTo, removeBranch, reorder, shift, type Pending, type Point, type Step } from "./model/outline";
+import type { Doc, OutlineDoc } from "./store";
+
+export function OutlineScreen({ doc, change }: { doc: OutlineDoc; change: (doc: Doc, key?: string) => void }) {
+  const { points } = doc;
+  const [active, setActive] = useState<string | null>(null);
+  const pending = useRef<Pending | null>(null);
+  const list = useRef<HTMLOListElement>(null);
+  const field = (id: string) => list.current?.querySelector<HTMLTextAreaElement>(`[data-id="${id}"]`);
+
+  const focus = (id: string, caret?: number) => {
+    const box = field(id);
+    box?.focus({ preventScroll: true });
+    if (box && caret !== undefined) box.setSelectionRange(caret, caret);
+    box?.closest("li")?.scrollIntoView({ block: "nearest" });
+  };
+  useLayoutEffect(() => {
+    // A blank outline opens ready to write.
+    if (points.length === 1 && !points[0].text) focus(points[0].id);
+  }, []);
+
+  /** Shows the change at once and keeps the keyboard up by moving the cursor in the same moment. */
+  const take = (step: Step | null, key = "") => {
+    if (!step) return;
+    pending.current = step.pending;
+    flushSync(() => {
+      change({ ...doc, points: step.points }, key);
+      setActive(step.focus);
+    });
+    focus(step.focus, step.caret);
+  };
+  const edit = (next: Point[], id: string) => {
+    const caret = field(id)?.selectionStart;
+    flushSync(() => change({ ...doc, points: next }));
+    focus(id, caret);
+  };
+
+  // Phone keyboards don't reliably say which key was pressed, so Enter is
+  // recognized by the line break it leaves in the text.
+  const write = (id: string, box: HTMLTextAreaElement) => {
+    const { value, selectionStart: caret } = box;
+    const breaks = value.split("\n").length - 1;
+    if (breaks === 1 && value[caret - 1] === "\n") take(pressEnter(points, id, value.slice(0, caret - 1), value.slice(caret), pending.current), "enter");
+    else if (breaks > 0) take(pasteLines(points, id, value));
+    else {
+      pending.current = null;
+      change({ ...doc, points: points.map((point) => (point.id === id ? { ...point, text: value } : point)) }, `text:${id}`);
+    }
+  };
+
+  const marks = numbering(points);
+  return (
+    <main className="outline">
+      <ol ref={list}>
+        {points.map((point) => (
+          <li key={point.id} style={{ "--depth": point.depth } as React.CSSProperties} className={`${point.depth === 0 ? "top" : ""} ${point.id === active ? "active" : ""}`}>
+            <div className="point">
+              <span className="mark" aria-hidden="true">
+                {marks.get(point.id)!.mark}.
+              </span>
+              <Field
+                point={point}
+                label={`Point ${marks.get(point.id)!.path}`}
+                placeholder={points.length === 1 ? "Your first point" : ""}
+                onFocus={() => setActive(point.id)}
+                onWrite={(box) => write(point.id, box)}
+                onBackspace={() => {
+                  const step = pressBackspace(points, point.id, pending.current);
+                  take(step, "enter");
+                  return step !== null;
+                }}
+              />
+            </div>
+            {point.id === active && (
+              <Tools
+                points={points}
+                point={point}
+                pending={pending.current}
+                onPlace={(presses) => {
+                  const now = pendingAt(points, point.id, pending.current);
+                  const base = now ? { points, pending: now } : pressEnter(points, point.id, point.text, "", null);
+                  if (base.pending) take(pressTo(base.points, base.pending, presses));
+                }}
+                onIndent={(by) => ((pending.current = null), edit(shift(points, point.id, by), point.id))}
+                onMove={(by) => ((pending.current = null), edit(reorder(points, point.id, by), point.id))}
+                onRemove={() => {
+                  const at = points.findIndex((item) => item.id === point.id);
+                  const next = removeBranch(points, point.id);
+                  const near = next[Math.max(0, Math.min(at - 1, next.length - 1))];
+                  take({ points: next, focus: near.id, caret: near.text.length, pending: null });
+                }}
+              />
+            )}
+          </li>
+        ))}
+      </ol>
+      {points.length < 4 && (
+        <table className="keys">
+          <caption>Press Enter</caption>
+          <tbody>
+            <tr><th scope="row">Once</th><td>Same level</td></tr>
+            <tr><th scope="row">Twice</th><td>Sub level</td></tr>
+            <tr><th scope="row">3 times</th><td>Up one level</td></tr>
+            <tr><th scope="row">4 or more</th><td>Up one more each time</td></tr>
+          </tbody>
+        </table>
+      )}
+    </main>
+  );
+}
+
+function Field({ point, label, placeholder, onFocus, onWrite, onBackspace }: { point: Point; label: string; placeholder: string; onFocus: () => void; onWrite: (box: HTMLTextAreaElement) => void; onBackspace: () => boolean }) {
+  const box = useRef<HTMLTextAreaElement>(null);
+  useLayoutEffect(() => {
+    const field = box.current!;
+    field.style.height = "0";
+    field.style.height = `${field.scrollHeight}px`;
+  }, [point.text, point.depth]);
+  return (
+    <textarea
+      ref={box}
+      id={point.id}
+      data-id={point.id}
+      rows={1}
+      aria-label={label}
+      placeholder={placeholder}
+      autoCapitalize="sentences"
+      enterKeyHint="enter"
+      value={point.text}
+      onFocus={onFocus}
+      onChange={(event) => onWrite(event.target)}
+      onKeyDown={(event) => {
+        const { selectionStart, selectionEnd } = event.currentTarget;
+        if (event.key === "Backspace" && !event.nativeEvent.isComposing && selectionStart === 0 && selectionEnd === 0 && onBackspace()) event.preventDefault();
+      }}
+    />
+  );
+}
+
+type ToolProps = {
+  points: Point[];
+  point: Point;
+  pending: Pending | null;
+  onPlace: (presses: number) => void;
+  onIndent: (by: 1 | -1) => void;
+  onMove: (by: 1 | -1) => void;
+  onRemove: () => void;
+};
+
+/** Under the point being written: where the next one can go, and ways to move this one. */
+function Tools({ points, point, pending, onPlace, onIndent, onMove, onRemove }: ToolProps) {
+  const current = pendingAt(points, point.id, pending);
+  const places = choices(points, point.id, pending);
+  // Pressing a tool must not take the cursor away, or the keyboard closes.
+  const hold = (event: React.PointerEvent | React.MouseEvent) => event.preventDefault();
+  return (
+    <div className="tools" onPointerDown={hold} onMouseDown={hold}>
+      {places.length > 0 && (
+        <div className="levels" role="group" aria-label={current ? "Move this new point to" : "Add a point at"}>
+          <span>{current ? "Move to" : "Add"}</span>
+          {places.map(({ presses, path }) => (
+            <button key={presses} type="button" aria-pressed={current ? depthMatches(current, presses, places, point, points) : undefined} onClick={() => onPlace(presses)}>
+              {path}
+            </button>
+          ))}
+        </div>
+      )}
+      {!current && point.text.trim() && (
+        <div className="moves" role="group" aria-label="This point">
+          <button type="button" className="icon" aria-label="Move out a level" disabled={shift(points, point.id, -1) === points} onClick={() => onIndent(-1)}><Icon name="out" /></button>
+          <button type="button" className="icon" aria-label="Move in a level" disabled={shift(points, point.id, 1) === points} onClick={() => onIndent(1)}><Icon name="in" /></button>
+          <button type="button" className="icon" aria-label="Move up" disabled={reorder(points, point.id, -1) === points} onClick={() => onMove(-1)}><Icon name="up" /></button>
+          <button type="button" className="icon" aria-label="Move down" disabled={reorder(points, point.id, 1) === points} onClick={() => onMove(1)}><Icon name="down" /></button>
+          <button type="button" className="icon" aria-label="Delete this point and its sub-points" onClick={onRemove}><Icon name="trash" /></button>
+        </div>
+      )}
+    </div>
+  );
+}
+
+/** Extra presses at the top all mean the same place. */
+function depthMatches(current: Pending, presses: number, places: { presses: number }[], point: Point, points: Point[]): boolean {
+  if (current.presses === presses) return true;
+  const most = Math.max(...places.map((place) => place.presses));
+  const origin = points.find((item) => item.id === current.originId)!;
+  if (origin.depth === 0) return current.presses > 2 && presses === 1;
+  return point.depth === 0 && current.presses > most && presses === most;
+}

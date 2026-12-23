@@ -1,0 +1,136 @@
+import { useCallback, useEffect, useRef, useState } from "react";
+import { createId } from "../../src/model/ids";
+import { emptyCanvas, type Canvas } from "./model/board";
+import { newPoint, type Point } from "./model/outline";
+
+/** The three modes. Each has its own pages, and nothing passes between them. */
+export type Mode = "scratch" | "outline" | "board";
+type Base = { id: string; title: string; updatedAt: number };
+export type ScratchDoc = Base & { mode: "scratch"; text: string };
+export type OutlineDoc = Base & { mode: "outline"; points: Point[] };
+export type BoardDoc = Base & { mode: "board"; canvas: Canvas };
+export type Doc = ScratchDoc | OutlineDoc | BoardDoc;
+
+type Saved = { version: 1; mode: Mode; open: Record<Mode, string>; docs: Doc[] };
+
+const KEY = "novel-surgeon-mobile.v1";
+
+export function newDoc(mode: Mode): Doc {
+  const base = { id: createId(mode), title: "", updatedAt: Date.now() };
+  if (mode === "scratch") return { ...base, mode, text: "" };
+  if (mode === "outline") return { ...base, mode, points: [newPoint()] };
+  return { ...base, mode, canvas: emptyCanvas() };
+}
+
+export function isBlank(doc: Doc): boolean {
+  if (doc.title.trim()) return false;
+  if (doc.mode === "scratch") return !doc.text.trim();
+  if (doc.mode === "outline") return doc.points.every((point) => !point.text.trim());
+  return doc.canvas.ideas.length === 0;
+}
+
+/** What a page is called in the list: its title, or its first words. */
+export function docName(doc: Doc): string {
+  const first = doc.mode === "scratch" ? doc.text : doc.mode === "outline" ? doc.points.find((point) => point.text.trim())?.text : doc.canvas.ideas[0]?.text;
+  return doc.title.trim() || first?.trim().split("\n")[0].slice(0, 60) || "Untitled";
+}
+
+function load(): Saved {
+  try {
+    const saved = JSON.parse(localStorage.getItem(KEY) ?? "null") as Saved | null;
+    if (saved?.version === 1 && saved.docs.length) return saved;
+  } catch {
+    // Unreadable or blocked storage: start fresh.
+  }
+  const docs = [newDoc("scratch"), newDoc("outline"), newDoc("board")];
+  return { version: 1, mode: "scratch", open: { scratch: docs[0].id, outline: docs[1].id, board: docs[2].id }, docs };
+}
+
+type Past = { docs: Doc[]; key: string; at: number };
+
+export function useStore() {
+  const [state, setState] = useState(load);
+  const [saved, setSaved] = useState(true);
+  const latest = useRef(state);
+  latest.current = state;
+  const past = useRef(new Map<string, Past>());
+
+  const save = useCallback(() => {
+    try {
+      localStorage.setItem(KEY, JSON.stringify(latest.current));
+      setSaved(true);
+    } catch {
+      setSaved(false);
+    }
+  }, []);
+  useEffect(() => {
+    const timer = setTimeout(save, 250);
+    return () => clearTimeout(timer);
+  }, [state, save]);
+  useEffect(() => {
+    // Android can close the app the moment it leaves the screen.
+    const hide = () => document.visibilityState === "hidden" && save();
+    document.addEventListener("visibilitychange", hide);
+    window.addEventListener("pagehide", save);
+    return () => {
+      document.removeEventListener("visibilitychange", hide);
+      window.removeEventListener("pagehide", save);
+    };
+  }, [save]);
+
+  const apply = useCallback((next: Saved) => {
+    latest.current = next;
+    setState(next);
+  }, []);
+
+  /** Change a page. Edits with the same key, close together, are one step to undo. */
+  const change = useCallback(
+    (doc: Doc, key = "") => {
+      const before = latest.current.docs.find((item) => item.id === doc.id);
+      if (!before || before === doc) return;
+      const history = past.current.get(doc.id) ?? { docs: [], key: "", at: 0 };
+      const now = Date.now();
+      if (!key || key !== history.key || now - history.at > 1500) history.docs = [...history.docs.slice(-99), before];
+      past.current.set(doc.id, { ...history, key, at: now });
+      apply({ ...latest.current, docs: latest.current.docs.map((item) => (item.id === doc.id ? { ...doc, updatedAt: now } : item)) });
+    },
+    [apply],
+  );
+
+  const undo = useCallback(
+    (id: string) => {
+      const history = past.current.get(id);
+      const before = history?.docs.at(-1);
+      if (!history || !before) return;
+      past.current.set(id, { docs: history.docs.slice(0, -1), key: "", at: 0 });
+      apply({ ...latest.current, docs: latest.current.docs.map((item) => (item.id === id ? before : item)) });
+    },
+    [apply],
+  );
+
+  const setMode = useCallback((mode: Mode) => apply({ ...latest.current, mode }), [apply]);
+  const openDoc = useCallback((doc: Doc) => apply({ ...latest.current, open: { ...latest.current.open, [doc.mode]: doc.id } }), [apply]);
+  /** A fresh page, reusing one that is still blank. */
+  const addDoc = useCallback(
+    (mode: Mode) => {
+      const now = latest.current;
+      const doc = now.docs.find((item) => item.mode === mode && isBlank(item)) ?? newDoc(mode);
+      apply({ ...now, docs: now.docs.includes(doc) ? now.docs : [doc, ...now.docs], open: { ...now.open, [mode]: doc.id } });
+    },
+    [apply],
+  );
+  const removeDoc = useCallback(
+    (doc: Doc) => {
+      const now = latest.current;
+      let docs = now.docs.filter((item) => item.id !== doc.id);
+      let next = docs.find((item) => item.id === now.open[doc.mode]) ?? docs.find((item) => item.mode === doc.mode);
+      if (!next) docs = [(next = newDoc(doc.mode)), ...docs];
+      apply({ ...now, docs, open: { ...now.open, [doc.mode]: next.id } });
+    },
+    [apply],
+  );
+  const restoreDoc = useCallback((doc: Doc) => apply({ ...latest.current, docs: [doc, ...latest.current.docs], open: { ...latest.current.open, [doc.mode]: doc.id } }), [apply]);
+
+  const doc = state.docs.find((item) => item.id === state.open[state.mode]) ?? state.docs.find((item) => item.mode === state.mode)!;
+  return { ...state, doc, saved, canUndo: (past.current.get(doc.id)?.docs.length ?? 0) > 0, change, undo, setMode, openDoc, addDoc, removeDoc, restoreDoc };
+}

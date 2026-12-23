@@ -1,0 +1,24 @@
+const PATHS = {
+  pages: "M5 6h14M5 12h14M5 18h9",
+  plus: "M12 5v14M5 12h14",
+  undo: "M9 7 4 12l5 5M4 12h10a6 6 0 0 1 6 6",
+  send: "M12 15V4M7 9l5-5 5 5M5 15v4h14v-4",
+  close: "M6 6l12 12M18 6 6 18",
+  trash: "M5 7h14M10 7V4h4v3M7 7l1 13h8l1-13",
+  out: "M20 6H10M20 18H10M20 12h-9M7 9l-3 3 3 3",
+  in: "M20 6H10M20 18H10M20 12h-9M4 9l3 3-3 3",
+  up: "M12 19V5M6 11l6-6 6 6",
+  down: "M12 5v14M6 13l6 6 6-6",
+  edit: "M4 20l1-4L16 5l3 3L8 19l-4 1z",
+  group: "M4 8V4h4M16 4h4v4M20 16v4h-4M8 20H4v-4M9 9h6v6H9z",
+  spread: "M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h6v6h-6z",
+  fit: "M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5",
+} as const;
+
+export function Icon({ name }: { name: keyof typeof PATHS }) {
+  return (
+    <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <path d={PATHS[name]} />
+    </svg>
+  );
+}
