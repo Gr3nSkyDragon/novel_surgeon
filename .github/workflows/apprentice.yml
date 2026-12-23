@@ -86,6 +86,10 @@ jobs:
             exit 1
           else
             echo "::notice::No ANDROID_KEYSTORE secret, so this is only a test copy."
+            # Gradle only makes its test key for debug builds.
+            mkdir -p ~/.android
+            [ -f ~/.android/debug.keystore ] || keytool -genkeypair -keystore ~/.android/debug.keystore -storepass android -keypass android \
+              -alias androiddebugkey -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=Android Debug"
           fi
       - name: Build
         run: |

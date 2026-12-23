@@ -24,23 +24,21 @@ android {
             ignoreAssetsPattern = '!.svn:!.git:!.ds_store:!*.scc:.*:!CVS:!thumbs.db:!picasa.ini:!*~'
         }
     }
+    // The app's own key, from the build machine. Without it, a copy is signed with a test key.
+    def key = System.getenv("APPRENTICE_KEY")
     signingConfigs {
         release {
-            // The app's own key, from the build machine. Without it, a copy signed with this computer's test key.
-            def key = System.getenv("APPRENTICE_KEY")
             if (key) {
                 storeFile file(key)
                 storePassword System.getenv("APPRENTICE_KEY_PASSWORD")
                 keyAlias "apprentice"
                 keyPassword System.getenv("APPRENTICE_KEY_PASSWORD")
-            } else {
-                initWith signingConfigs.debug
             }
         }
     }
     buildTypes {
         release {
-            signingConfig signingConfigs.release
+            signingConfig key ? signingConfigs.release : signingConfigs.debug
             minifyEnabled false
         }
     }
