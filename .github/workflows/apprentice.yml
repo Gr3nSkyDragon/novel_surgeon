@@ -11,7 +11,12 @@ on:
     paths: ["mobile/**", "src/**", ".github/workflows/apprentice.yml"]
   pull_request:
     paths: ["mobile/**", "src/**", ".github/workflows/apprentice.yml"]
+  # By hand: give a tag to put the Android app on a release that is already out.
   workflow_dispatch:
+    inputs:
+      release:
+        description: "Add the Android app to this release (such as v0.7.1)"
+        required: false
 
 permissions:
   contents: read
@@ -76,11 +81,17 @@ jobs:
       - name: Take out the key
         env:
           KEYSTORE: ${{ secrets.ANDROID_KEYSTORE }}
+          PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          RELEASE: ${{ inputs.release }}
         run: |
           if [ -n "$KEYSTORE" ]; then
             printf %s "$KEYSTORE" | base64 --decode > "$RUNNER_TEMP/apprentice.p12"
+            if ! keytool -list -keystore "$RUNNER_TEMP/apprentice.p12" -storepass:env PASSWORD -alias apprentice > /dev/null; then
+              echo "::error::The saved key and password don't match. Save both secrets again."
+              exit 1
+            fi
             echo "APPRENTICE_KEY=$RUNNER_TEMP/apprentice.p12" >> "$GITHUB_ENV"
-          elif [ "$GITHUB_REF_TYPE" = tag ]; then
+          elif [ "$GITHUB_REF_TYPE" = tag ] || [ -n "$RELEASE" ]; then
             echo "::error::Save the ANDROID_KEYSTORE and ANDROID_KEYSTORE_PASSWORD secrets, then run this again."
             exit 1
           else
@@ -92,7 +103,12 @@ jobs:
           fi
       - name: Build
         run: |
-          ./gradlew assembleRelease --console=plain 2>&1 | tee build.log && exit 0
+          # Its downloads sometimes fail, so those get another try.
+          for wait in 20 60 0; do
+            ./gradlew assembleRelease --console=plain 2>&1 | tee build.log && exit 0
+            grep -q "Could not resolve\|Could not GET\|Could not download" build.log || break
+            sleep "$wait"
+          done
           grep -E "error:|^e: |^ERROR|FAILED" build.log | head -20 > why.txt
           sed -n "/What went wrong/,/^\* Try/p" build.log | head -40 >> why.txt
           echo "::error::$(awk '{ gsub(/%/, "%25"); printf "%s%%0A", $0 }' why.txt)"
@@ -111,7 +127,7 @@ jobs:
   # Build makes the release, in about ten minutes, so this waits for it.
   publish:
     needs: android
-    if: startsWith(github.ref, 'refs/tags/v')
+    if: startsWith(github.ref, 'refs/tags/v') || inputs.release
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -121,6 +137,7 @@ jobs:
     env:
       GH_TOKEN: ${{ github.token }}
       GH_REPO: ${{ github.repository }}
+      TAG: ${{ inputs.release || github.ref_name }}
     steps:
       - uses: actions/download-artifact@v8
         with:
@@ -128,13 +145,13 @@ jobs:
           path: app
       - run: |
           for _ in $(seq 60); do
-            if gh release view "$GITHUB_REF_NAME" > /dev/null 2>&1; then
-              gh release upload "$GITHUB_REF_NAME" app/*.apk --clobber
+            if gh release view "$TAG" > /dev/null 2>&1; then
+              gh release upload "$TAG" app/*.apk --clobber
               exit 0
             fi
             sleep 60
           done
-          echo "::error::There is no $GITHUB_REF_NAME release yet. Run this job again once there is."
+          echo "::error::There is no $TAG release yet. Run this job again once there is."
           exit 1
 
   ios:
