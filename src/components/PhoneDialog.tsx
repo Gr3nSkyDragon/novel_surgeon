@@ -11,7 +11,7 @@ const show = (next: boolean) => {
   open = next;
   for (const listener of listeners) listener();
 };
-/** Tools > Phone. */
+/** Tools > Apprentice: the line to Novel Surgeon Apprentice, the phone app. */
 export const openPhone = () => show(true);
 
 export function PhoneDialog() {
@@ -103,15 +103,15 @@ function Waiting({ onClose }: { onClose: () => void }) {
   }, [link, key]);
 
   return (
-    <Dialog title="Phone" className="phone-dialog" onClose={onClose}>
+    <Dialog title="Novel Surgeon Apprentice" className="phone-dialog" onClose={onClose}>
       {!link ? (
-        <p>This works in the installed Novel Surgeon app. Here, share files from the phone and choose Import Files.</p>
+        <p>Pairing with the Apprentice phone app works in the installed Novel Surgeon. Here, share files from the phone and choose Import Files.</p>
       ) : problem ? (
         <p className="danger-text">{problem}</p>
       ) : (
         <>
-          <p>In the phone app, tap Send, then Pair with desktop, and scan this code. You only need to scan it once. After that, open this window and tap Send now on the phone.</p>
-          {code && <div className="phone-code" role="img" aria-label="Pairing code for the phone app" data-code={code} dangerouslySetInnerHTML={{ __html: renderSVG(code, { border: 2 }) }} />}
+          <p>In Apprentice on your phone, tap Send, then Pair with desktop, and scan this code. You only need to scan it once. After that, open this window and tap Send now on the phone.</p>
+          {code && <div className="phone-code" role="img" aria-label="Pairing code for Apprentice" data-code={code} dangerouslySetInnerHTML={{ __html: renderSVG(code, { border: 2 }) }} />}
           <p className="muted small">Keep this window open while you send. Both need the same Wi-Fi. If your computer asks whether to allow Novel Surgeon on private networks, say yes.</p>
           <ul className="phone-news" aria-live="polite">
             {news.length ? news.map((item, index) => <li key={news.length - index}>{item}</li>) : <li className="muted">Waiting for the phone…</li>}

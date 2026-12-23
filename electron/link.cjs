@@ -4,7 +4,7 @@ const os = require("node:os");
 /*
  * Carries bytes between the phone app and the window that is waiting for it.
  * The page locks them (see src/model/link.ts); nothing here can read them.
- * Nothing listens until Tools > Phone is open, and it stops when that closes.
+ * Nothing listens until Tools > Apprentice is open, and it stops when that closes.
  *
  * Each conversation: a 16-byte greeting to the phone, one message from it, one
  * answer back. A message is its length in four bytes, then itself.

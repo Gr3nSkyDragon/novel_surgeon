@@ -8,6 +8,7 @@ import { OutlineScreen } from "./OutlineScreen";
 import { bookFromDesk, pairedDesk } from "./desk";
 import { Scanner } from "./Scanner";
 import { SendSheet } from "./SendSheet";
+import { setSettings, useSettings } from "./settings";
 import { belongs } from "./model/pages";
 import { docName, isBlank, useStore, type Doc, type Mode, type ScratchDoc } from "./store";
 import { WriteScreen } from "./WriteScreen";
@@ -27,7 +28,7 @@ const MODES: { id: Mode; name: string; page: string }[] = [
 export function App() {
   const store = useStore();
   const { doc, mode, change } = store;
-  const [sheet, setSheet] = useState<"pages" | "send" | "scan" | null>(null);
+  const [sheet, setSheet] = useState<"pages" | "send" | "scan" | "settings" | null>(null);
   const [gone, setGone] = useState<Doc | null>(null);
   const [reader, setReader] = useState(false);
   const [news, setNews] = useState("");
@@ -144,9 +145,13 @@ export function App() {
               {news && <p role="alert">{news}</p>}
             </>
           )}
+          <button type="button" className="to-settings" onClick={() => setSheet("settings")}>
+            <Icon name="gear" /> Settings
+          </button>
         </Sheet>
       )}
       {sheet === "send" && <SendSheet doc={doc} docs={store.docs} onClose={() => setSheet(null)} />}
+      {sheet === "settings" && <SettingsSheet onClose={() => setSheet(null)} />}
       {sheet === "scan" && (
         <Sheet title="Pair with desktop" onClose={() => setSheet("pages")}>
           <Scanner onPaired={fetchBook} />
@@ -169,6 +174,21 @@ export function App() {
         </div>
       )}
     </div>
+  );
+}
+
+function SettingsSheet({ onClose }: { onClose: () => void }) {
+  const { addRow } = useSettings();
+  return (
+    <Sheet title="Settings" onClose={onClose}>
+      <label className="switch">
+        <span>
+          Add row in Outline
+          <small>Under each point, shows every level a new one can go to</small>
+        </span>
+        <input type="checkbox" role="switch" checked={addRow} onChange={(event) => setSettings({ addRow: event.target.checked })} />
+      </label>
+    </Sheet>
   );
 }
 

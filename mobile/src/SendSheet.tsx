@@ -121,7 +121,7 @@ export function SendSheet({ doc, docs, onClose }: { doc: Doc; docs: Doc[]; onClo
       <p role={wrong ? "alert" : "status"}>{said}</p>
       {native ? (
         <p className="hint">
-          {paired ? "Send now needs Tools, Phone open on the desktop. " : ""}
+          {paired ? "Send now needs Tools, Apprentice open on the desktop. " : ""}
           {"For a file, open the book on the desktop and choose Import Files."}
           {doc.mode === "write" && whole && !doc.look && " If the desktop doesn't have this book yet, share the file and choose Import a project on the projects page."}
           {paired && <button type="button" className="link" onClick={() => (unpair(), setPaired(false))}>Unpair</button>}

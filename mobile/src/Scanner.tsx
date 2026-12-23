@@ -54,7 +54,7 @@ export function Scanner({ onPaired }: { onPaired: () => void }) {
   return (
     <>
       <video ref={video} className="scanner" aria-label="Camera" muted playsInline />
-      <p>{other ? "That is a different code. " : ""}On the desktop, choose Tools, then Phone, and point the camera at the code.</p>
+      <p>{other ? "That is a different code. " : ""}On the desktop, choose Tools, then Apprentice, and point the camera at the code.</p>
     </>
   );
 }

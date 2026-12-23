@@ -633,7 +633,7 @@ const Sidebar = memo(function Sidebar({
       <div className="sidebar-foot">
         <AudiobookButton className="foot-button" onOpen={onAudio} />
         <UpdateButton className="foot-button" />
-        <label className="foot-button" title="Import .docx, .md, .txt, or .rtf, or work from the phone app">
+        <label className="foot-button" title="Import .docx, .md, .txt, or .rtf, or work from Novel Surgeon Apprentice">
           <UploadIcon size={16} /> Import Files
           <input
             type="file"
@@ -1050,7 +1050,7 @@ function TopBar({ onAudio }: { onAudio: () => void }) {
                     openPhone();
                   }}
                 >
-                  Phone…
+                  Apprentice…
                 </button>
                 {studio.view === "manuscript" && (
                   <button

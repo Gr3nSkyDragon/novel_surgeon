@@ -31,7 +31,7 @@ async function talk(message: Message, file?: Uint8Array): Promise<{ message: Mes
   const desk = pairedDesk();
   if (!desk) throw new Error("Scan the desktop's code first.");
   const { hello } = await Desktop.reach({ hosts: desk.hosts, port: desk.port }).catch(() => {
-    throw new Error("Can't find the desktop. Open Tools, Phone there, and check that both are on the same Wi-Fi. If that doesn't help, scan the code again.");
+    throw new Error("Can't find the desktop. Open Tools, Apprentice there, and check that both are on the same Wi-Fi. If that doesn't help, scan the code again.");
   });
   const greeting = base64ToBytes(hello);
   const { data } = await Desktop.exchange({ data: bytesToBase64(await seal(desk.key, "phone", greeting, message, file)) }).catch(() => {

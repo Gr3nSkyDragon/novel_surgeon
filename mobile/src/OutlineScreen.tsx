@@ -1,7 +1,8 @@
 import { useLayoutEffect, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import { Icon } from "./Icon";
-import { choices, numbering, pasteLines, pendingAt, pressBackspace, pressEnter, pressTo, removeBranch, reorder, shift, speakInto, type Pending, type Point, type Step } from "./model/outline";
+import { addPoint, choices, numbering, pasteLines, pendingAt, pressBackspace, pressEnter, pressTo, removeBranch, reorder, shift, speakInto, type Pending, type Point, type Step } from "./model/outline";
+import { useSettings } from "./settings";
 import type { Doc, OutlineDoc } from "./store";
 import type { Voice } from "./VoiceBar";
 
@@ -95,6 +96,7 @@ export function OutlineScreen({ doc, change, voice }: { doc: OutlineDoc; change:
                 points={points}
                 point={point}
                 pending={pending.current}
+                onAdd={() => take(addPoint(points, point.id))}
                 onPlace={(presses) => {
                   const now = pendingAt(points, point.id, pending.current);
                   const base = now ? { points, pending: now } : pressEnter(points, point.id, point.text, "", null);
@@ -113,17 +115,6 @@ export function OutlineScreen({ doc, change, voice }: { doc: OutlineDoc; change:
           </li>
         ))}
       </ol>
-      {points.length < 4 && (
-        <table className="keys">
-          <caption>Press Enter</caption>
-          <tbody>
-            <tr><th scope="row">Once</th><td>Same level</td></tr>
-            <tr><th scope="row">Twice</th><td>Sub level</td></tr>
-            <tr><th scope="row">3 times</th><td>Up one level</td></tr>
-            <tr><th scope="row">4 or more</th><td>Up one more each time</td></tr>
-          </tbody>
-        </table>
-      )}
     </main>
   );
 }
@@ -160,16 +151,18 @@ type ToolProps = {
   points: Point[];
   point: Point;
   pending: Pending | null;
+  onAdd: () => void;
   onPlace: (presses: number) => void;
   onIndent: (by: 1 | -1) => void;
   onMove: (by: 1 | -1) => void;
   onRemove: () => void;
 };
 
-/** Under the point being written: where the next one can go, and ways to move this one. */
-function Tools({ points, point, pending, onPlace, onIndent, onMove, onRemove }: ToolProps) {
+/** Under the point being written, blank or not: a new one, and ways to move this one. */
+function Tools({ points, point, pending, onAdd, onPlace, onIndent, onMove, onRemove }: ToolProps) {
+  const { addRow } = useSettings();
   const current = pendingAt(points, point.id, pending);
-  const places = choices(points, point.id, pending);
+  const places = addRow ? choices(points, point.id, pending) : [];
   // Pressing a tool must not take the cursor away, or the keyboard closes.
   const hold = (event: React.PointerEvent | React.MouseEvent) => event.preventDefault();
   return (
@@ -184,15 +177,14 @@ function Tools({ points, point, pending, onPlace, onIndent, onMove, onRemove }: 
           ))}
         </div>
       )}
-      {!current && point.text.trim() && (
-        <div className="moves" role="group" aria-label="This point">
-          <button type="button" className="icon" aria-label="Move out a level" disabled={shift(points, point.id, -1) === points} onClick={() => onIndent(-1)}><Icon name="out" /></button>
-          <button type="button" className="icon" aria-label="Move in a level" disabled={shift(points, point.id, 1) === points} onClick={() => onIndent(1)}><Icon name="in" /></button>
-          <button type="button" className="icon" aria-label="Move up" disabled={reorder(points, point.id, -1) === points} onClick={() => onMove(-1)}><Icon name="up" /></button>
-          <button type="button" className="icon" aria-label="Move down" disabled={reorder(points, point.id, 1) === points} onClick={() => onMove(1)}><Icon name="down" /></button>
-          <button type="button" className="icon" aria-label="Delete this point and its sub-points" onClick={onRemove}><Icon name="trash" /></button>
-        </div>
-      )}
+      <div className="moves" role="group" aria-label="This point">
+        <button type="button" className="icon" aria-label="Add a point" onClick={onAdd}><Icon name="plus" /></button>
+        <button type="button" className="icon" aria-label="Move out a level" disabled={shift(points, point.id, -1) === points} onClick={() => onIndent(-1)}><Icon name="out" /></button>
+        <button type="button" className="icon" aria-label="Move in a level" disabled={shift(points, point.id, 1) === points} onClick={() => onIndent(1)}><Icon name="in" /></button>
+        <button type="button" className="icon" aria-label="Move up" disabled={reorder(points, point.id, -1) === points} onClick={() => onMove(-1)}><Icon name="up" /></button>
+        <button type="button" className="icon" aria-label="Move down" disabled={reorder(points, point.id, 1) === points} onClick={() => onMove(1)}><Icon name="down" /></button>
+        <button type="button" className="icon" aria-label="Delete this point and its sub-points" onClick={onRemove}><Icon name="trash" /></button>
+      </div>
     </div>
   );
 }

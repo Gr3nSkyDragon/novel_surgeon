@@ -11,7 +11,7 @@ const { createUpdater, installedAt } = require("./updates.cjs");
  * - npm run desktop: a window onto the development server, started if needed.
  * - an installed release: the built desk, served to the window by this process
  *   over app://, so nothing listens on the network. The one exception is the
- *   line to the phone app, while Tools > Phone is open (see link.cjs).
+ *   line to the phone app, while Tools > Apprentice is open (see link.cjs).
  */
 const packaged = app.isPackaged;
 const projectRoot = path.join(__dirname, "..");

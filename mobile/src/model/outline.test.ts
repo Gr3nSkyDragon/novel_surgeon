@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { parseOutline } from "../../../src/model/outlinePlan";
-import { choices, mark, newPoint, numbering, pressBackspace, pressEnter, reorder, settle, shift, toMarkdown, toNumbered, type Point, type Step } from "./outline";
+import { addPoint, choices, mark, newPoint, numbering, pressBackspace, pressEnter, reorder, settle, shift, toMarkdown, toNumbered, type Point, type Step } from "./outline";
 
 const make = (...rows: [number, string][]): Point[] => rows.map(([depth, text]) => ({ id: text, text, depth }));
 const show = (points: Point[]) => points.map((point) => `${numbering(points).get(point.id)!.path} ${point.text}`.trim());
@@ -89,6 +89,29 @@ describe("the outline", () => {
     expect(show(reorder(points, "C", -1))).toEqual(["1 C", "1.a D", "2 A", "2.a B"]);
     expect(show(shift(points, "C", 1))).toEqual(["1 A", "1.a B", "1.b C", "1.b.i D"]);
     expect(shift(points, "B", 1)).toBe(points);
+  });
+
+  it("moves a first or last point on into the parent beside it", () => {
+    const points = make([0, "A"], [1, "B"], [2, "deep"], [0, "C"], [1, "D"], [2, "E"]);
+    const up = reorder(points, "D", -1);
+    expect(show(up)).toEqual(["1 A", "1.a B", "1.a.i deep", "1.b D", "1.b.i E", "2 C"]);
+    expect(reorder(up, "D", 1)).toEqual(points);
+    expect(show(reorder(points, "B", 1))).toEqual(["1 A", "2 C", "2.a B", "2.a.i deep", "2.b D", "2.b.i E"]);
+    expect(show(reorder(points, "E", -1))).toEqual(["1 A", "1.a B", "1.a.i deep", "1.a.ii E", "2 C", "2.a D"]);
+    expect(reorder(points, "B", -1)).toBe(points);
+    expect(reorder(points, "D", 1)).toBe(points);
+    for (const { id } of points) for (const by of [1, -1] as const) expect(settle(reorder(points, id, by))).toEqual(reorder(points, id, by));
+  });
+
+  it("adds and moves blank points like any other", () => {
+    let points = make([0, "A"], [1, "B"], [2, "C"]);
+    const added = addPoint(points, "B");
+    expect(show(added.points)).toEqual(["1 A", "1.a B", "1.a.i C", "1.b"]);
+    points = addPoint(added.points, added.focus).points;
+    expect(show(points)).toEqual(["1 A", "1.a B", "1.a.i C", "1.b", "1.c"]);
+    expect(show(reorder(points, added.focus, -1))).toEqual(["1 A", "1.a", "1.b B", "1.b.i C", "1.c"]);
+    expect(show(shift(points, added.focus, -1))).toEqual(["1 A", "1.a B", "1.a.i C", "2", "2.a"]);
+    expect(show(shift(points, added.focus, 1))).toEqual(["1 A", "1.a B", "1.a.i C", "1.a.ii", "1.b"]);
   });
 
   it("counts past z and closes gaps", () => {

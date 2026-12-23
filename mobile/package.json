@@ -1,7 +1,7 @@
 {
   "name": "novel-surgeon-mobile",
   "private": true,
-  "version": "0.0.6",
+  "version": "0.0.7",
   "description": "Pocket companion to Novel Surgeon: scratchpad, notes, writing, outline and brainstorm",
   "type": "module",
   "scripts": {

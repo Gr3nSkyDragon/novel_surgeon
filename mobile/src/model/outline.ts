@@ -93,6 +93,13 @@ export function pressEnter(points: Point[], id: string, before: string, after: s
   };
 }
 
+/** A blank point after this one and its branch, on the same level, whatever is written in this one. */
+export function addPoint(points: Point[], id: string): Step {
+  const origin = points.find((point) => point.id === id)!;
+  const point = newPoint("", origin.depth);
+  return { points: place(points, id, point, origin.depth), focus: point.id, caret: 0, pending: { id: point.id, originId: id, presses: 1, text: "" } };
+}
+
 /** Backspace at the start of a point: takes back one press of Enter, or joins it to the point above. */
 export function pressBackspace(points: Point[], id: string, pending: Pending | null): Step | null {
   const current = pendingAt(points, id, pending);
@@ -127,20 +134,31 @@ export function shift(points: Point[], id: string, by: 1 | -1): Point[] {
   return points.map((item, at) => (at >= index && at < end ? { ...item, depth: item.depth + by } : item));
 }
 
-/** Move a point and its branch past its neighbor on the same level. */
+/**
+ * Move a point and its branch past its neighbor on the same level. The first
+ * under its parent goes to the end of the parent before, and the last to the
+ * start of the one after.
+ */
 export function reorder(points: Point[], id: string, by: 1 | -1): Point[] {
   const index = points.findIndex((point) => point.id === id);
   const { depth } = points[index];
   const end = branchEnd(points, index);
   const branch = points.slice(index, end);
   if (by === 1) {
-    if (end >= points.length || points[end].depth !== depth) return points;
-    const next = branchEnd(points, end);
+    const sibling = points[end]?.depth === depth;
+    const parent = sibling ? -1 : points.findIndex((point, at) => at >= end && point.depth === depth - 1);
+    if (!sibling && parent < 0) return points;
+    const next = sibling ? branchEnd(points, end) : parent + 1;
     return [...points.slice(0, index), ...points.slice(end, next), ...branch, ...points.slice(next)];
   }
   let above = index - 1;
   while (above >= 0 && points[above].depth > depth) above -= 1;
-  if (above < 0 || points[above].depth !== depth) return points;
+  if (above < 0) return points;
+  if (points[above].depth !== depth) {
+    const parent = points.findLastIndex((point, at) => at < above && point.depth === depth - 1);
+    if (parent < 0) return points;
+    above = branchEnd(points, parent);
+  }
   return [...points.slice(0, above), ...branch, ...points.slice(above, index), ...points.slice(end)];
 }
 

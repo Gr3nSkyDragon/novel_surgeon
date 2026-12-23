@@ -25,7 +25,7 @@ export async function listen(onFrame: (frame: Float32Array) => void, onLost: () 
     stream = await navigator.mediaDevices.getUserMedia({ audio: { channelCount: 1, echoCancellation: false, noiseSuppression: true, autoGainControl: true } });
   } catch (reason) {
     const name = reason instanceof DOMException ? reason.name : "";
-    if (name === "NotAllowedError") throw new Error("The microphone isn't allowed. Turn it on for Novel Surgeon in your phone's app settings.");
+    if (name === "NotAllowedError") throw new Error("The microphone isn't allowed. Turn it on for Apprentice in your phone's app settings.");
     throw new Error("The microphone could not be opened. Another app may be using it.");
   }
   const quit = () => stream.getTracks().forEach((track) => track.stop());
