@@ -1,7 +1,7 @@
 {
   "name": "novel-surgeon-mobile",
   "private": true,
-  "version": "0.0.7",
+  "version": "0.0.8",
   "description": "Pocket companion to Novel Surgeon: scratchpad, notes, writing, outline and brainstorm",
   "type": "module",
   "scripts": {
@@ -27,6 +27,11 @@
   },
   "devDependencies": {
     "@capacitor/cli": "^9.2.1",
+    "@fontsource/atkinson-hyperlegible": "^5.3.1",
+    "@fontsource/courier-prime": "^5.3.1",
+    "@fontsource/eb-garamond": "^5.3.1",
+    "@fontsource/literata": "^5.3.1",
+    "@fontsource/opendyslexic": "^5.3.1",
     "@types/react": "^19.3.4",
     "@types/react-dom": "^19.3.0",
     "@vitejs/plugin-react": "^6.4.0",

@@ -23,6 +23,8 @@ type Gesture =
   | { kind: "pan"; from: Spot; view: View }
   | { kind: "drag"; from: Spot; lead: string; ids: string[]; over: string | null; timer: number }
   | { kind: "loop"; spots: Spot[] }
+  /** Drawing a line out of an idea by its handle. */
+  | { kind: "wire"; from: string; start: Spot; moved: boolean }
   | { kind: "zoom"; gap: number; mid: Spot; view: View }
   | { kind: "resize"; id: string; gap: number; scale: number }
   /** A finger left over from a pinch: does nothing until it lifts. */
@@ -54,15 +56,19 @@ export function BoardScreen({ doc, bookId, change, voice }: { doc: BoardDoc; /**
   const [loop, setLoop] = useState<Spot[] | null>(null);
   const [lifted, setLifted] = useState<string | null>(null);
   const [sizing, setSizing] = useState<{ id: string; scale: number } | null>(null);
+  /** The line being drawn, and what it would join. */
+  const [wire, setWire] = useState<{ from: string; to: Spot; over: string | null } | null>(null);
+  /** Connecting by tapping: every idea tapped is joined to this one, or parted from it. */
+  const [linking, setLinking] = useState<string | null>(null);
   const [sizes, setSizes] = useState(new Map<string, Size>());
   const box = useRef<HTMLDivElement>(null);
   const world = useRef<HTMLDivElement>(null);
   const fingers = useRef(new Map<number, Spot>());
   const gesture = useRef<Gesture | null>(null);
-  const live = useRef({ canvas, view, selected, editing, drag, loop, sizing });
+  const live = useRef({ canvas, view, selected, editing, drag, loop, sizing, wire, linking });
   /** Where the board was before it slid an idea clear of the keyboard. */
   const home = useRef<View | null>(null);
-  live.current = { canvas, view, selected, editing, drag, loop, sizing };
+  live.current = { canvas, view, selected, editing, drag, loop, sizing, wire, linking };
   views.set(doc.id, view);
 
   const put = useCallback((next: Canvas, key = "") => change({ ...doc, canvas: next }, key), [change, doc]);
@@ -144,11 +150,12 @@ export function BoardScreen({ doc, bookId, change, voice }: { doc: BoardDoc; /**
     field?.setSelectionRange(field.value.length, field.value.length);
   };
 
-  const create = (spot: Spot) => {
+  /** A new idea there, already joined to `from` if there is one. */
+  const create = (spot: Spot, from?: string) => {
     const at = toWorld(spot);
     // Carries on in the color of the last idea.
     const added = addIdea(live.current.canvas, { x: Math.round(at.x), y: Math.round(at.y) }, live.current.canvas.ideas.at(-1)?.color ?? COLORS[0]);
-    flushSync(() => put(added.canvas, `text:${added.id}`));
+    flushSync(() => (setLinking(null), put(from ? toggleLink(added.canvas, from, added.id) : added.canvas, `text:${added.id}`)));
     write(added.id);
   };
 
@@ -164,6 +171,7 @@ export function BoardScreen({ doc, bookId, change, voice }: { doc: BoardDoc; /**
 
     if (fingers.current.size === 2) {
       setDrag(null);
+      setWire(null);
       setLoop(null);
       setLifted(null);
       const [a, b] = [...fingers.current.values()];
@@ -178,6 +186,11 @@ export function BoardScreen({ doc, bookId, change, voice }: { doc: BoardDoc; /**
       return;
     }
     if (fingers.current.size > 2) return;
+    const handle = (event.target as HTMLElement).closest<HTMLElement>("[data-wire]")?.dataset.wire;
+    if (handle) {
+      gesture.current = { kind: "wire", from: handle, start: at, moved: false };
+      return;
+    }
     const target = ideaAt(at);
     const group = target ? null : ((event.target as HTMLElement).closest<HTMLElement>("[data-group]")?.dataset.group ?? null);
     const press: Gesture = { kind: "press", from: at, target, group, held: false, timer: 0 };
@@ -231,6 +244,13 @@ export function BoardScreen({ doc, bookId, change, voice }: { doc: BoardDoc; /**
       }
     }
     const act = gesture.current!;
+    if (act.kind === "wire") {
+      act.moved ||= Math.hypot(at.x - act.start.x, at.y - act.start.y) >= SLOP;
+      if (!act.moved) return;
+      const over = ideaAt(at, [act.from]);
+      if (over && over !== live.current.wire?.over) buzz();
+      setWire({ from: act.from, to: toWorld(at), over });
+    }
     if (act.kind === "pan") setView({ ...act.view, x: act.view.x + at.x - act.from.x, y: act.view.y + at.y - act.from.y });
     if (act.kind === "loop") {
       act.spots.push(at);
@@ -275,6 +295,14 @@ export function BoardScreen({ doc, bookId, change, voice }: { doc: BoardDoc; /**
       if (!last || cancelled) return;
       if (last.target) put(toggleLink(board, now.lead, last.target));
       else put(patchIdeas(board, now.ids, (idea) => ({ x: Math.round(idea.x + last.dx), y: Math.round(idea.y + last.dy) })));
+    } else if (now.kind === "wire") {
+      const last = live.current.wire;
+      setWire(null);
+      if (cancelled) return;
+      if (!now.moved) setLinking(now.from);
+      else if (last?.over) put(toggleLink(board, now.from, last.over));
+      // Let go on empty space: a new idea there, joined on. Right beside the idea it came from is a change of mind.
+      else if (last && ideaAt(local(event)) !== now.from) create(local(event), now.from);
     } else if (now.kind === "loop") {
       setLoop(null);
       if (cancelled) return;
@@ -282,7 +310,15 @@ export function BoardScreen({ doc, bookId, change, voice }: { doc: BoardDoc; /**
       setGroupId(null);
       setSelected(board.ideas.filter((idea) => insideLoop(around, idea)).map((idea) => idea.id));
     } else if (now.kind === "press" && !cancelled) {
-      if (now.group) {
+      const joining = live.current.linking;
+      if (joining && board.ideas.some((idea) => idea.id === joining)) {
+        if (!now.target) create(now.from, joining);
+        else if (now.target === joining) setLinking(null);
+        else {
+          buzz();
+          put(toggleLink(board, joining, now.target));
+        }
+      } else if (now.group) {
         finish();
         setGroupId(now.group);
         setSelected(board.groups.find((group) => group.id === now.group)?.ideaIds ?? []);
@@ -330,6 +366,9 @@ export function BoardScreen({ doc, bookId, change, voice }: { doc: BoardDoc; /**
   const group = canvas.groups.find((item) => item.id === groupId);
   const parting = !!(drag?.target && lead && linkBetween(canvas, lead, drag.target));
   const far = view.zoom < 0.6;
+  const one = selected.length === 1 && !group && !editing && !drag && !loop && !sizing ? byId.get(selected[0]) : undefined;
+  const joining = linking ? byId.get(linking) : undefined;
+  const wired = wire && byId.get(wire.from);
 
   return (
     <main className="board">
@@ -364,11 +403,16 @@ export function BoardScreen({ doc, bookId, change, voice }: { doc: BoardDoc; /**
               return a && b && <line key={link.id} x1={a.x} y1={a.y} x2={b.x} y2={b.y} stroke={a.color} />;
             })}
           </svg>
+          {wired && wire && (
+            <svg className="wires" width="1" height="1" aria-hidden="true">
+              <line x1={wired.x} y1={wired.y} x2={wire.over ? byId.get(wire.over)!.x : wire.to.x} y2={wire.over ? byId.get(wire.over)!.y : wire.to.y} />
+            </svg>
+          )}
           {shown.map((idea) => (
             <div
               key={idea.id}
               data-idea={idea.id}
-              className={["idea", selected.includes(idea.id) && "chosen", lifted === idea.id && "lifted", drag?.ids.includes(idea.id) && "moving", drag?.target === idea.id && "target", idea.picture !== undefined && "pictured"].filter(Boolean).join(" ")}
+              className={["idea", selected.includes(idea.id) && "chosen", lifted === idea.id && "lifted", drag?.ids.includes(idea.id) && "moving", (drag?.target === idea.id || wire?.over === idea.id || linking === idea.id) && "target", /\S{25}/.test(idea.text) && "endless", idea.picture !== undefined && "pictured"].filter(Boolean).join(" ")}
               style={{ left: idea.x, top: idea.y, "--scale": idea.scale, "--color": idea.color, "--wide": `${idea.wide ?? 0}px` } as React.CSSProperties}
             >
               {idea.picture && pictures[idea.picture] && <img src={pictures[idea.picture]} alt="" draggable={false} />}
@@ -381,6 +425,11 @@ export function BoardScreen({ doc, bookId, change, voice }: { doc: BoardDoc; /**
               )}
             </div>
           ))}
+          {one && !joining && !wire && (
+            <button type="button" className="wire" data-wire={one.id} aria-label="Connect to another idea" style={{ left: one.x, top: one.y + (sizes.get(one.id)?.h ?? 50) / 2 + 2 / view.zoom }} onClick={(event) => event.detail === 0 && setLinking(one.id)}>
+              <i><Icon name="link" /></i>
+            </button>
+          )}
         </div>
         {loop && (
           <svg className="loop" aria-hidden="true">
@@ -394,17 +443,23 @@ export function BoardScreen({ doc, bookId, change, voice }: { doc: BoardDoc; /**
           <p>Tap anywhere to put an idea there.</p>
           <ul>
             <li>Drag an idea and what it's linked to comes along. Hold first to move it alone.</li>
-            <li>Rest one idea on another to link them.</li>
+            <li>Tap an idea, then drag from its round link button to another idea to connect them.</li>
             <li>Hold on empty space, then circle ideas to group them.</li>
             <li>Pinch an idea to resize it, or the board to zoom.</li>
           </ul>
         </div>
       )}
-      {drag?.target && <p className="says" role="status">{parting ? "Let go to unlink" : "Let go to link"}</p>}
+      {drag?.target && <p className="says" role="status">{parting ? "Let go to disconnect" : "Let go to connect"}</p>}
+      {wire && <p className="says" role="status">{!wire.over ? "Let go to add a connected idea" : linkBetween(canvas, wire.from, wire.over) ? "Let go to disconnect" : "Let go to connect"}</p>}
 
-      {!drag && !loop && !editing && (
+      {!drag && !loop && !editing && !wire && (
         <div className="dock">
-          {selected.length === 0 ? (
+          {joining ? (
+            <div className="panel linking">
+              <p role="status">Tap ideas to connect or disconnect them, or an empty spot for a new one.</p>
+              <button type="button" onClick={() => setLinking(null)}>Done</button>
+            </div>
+          ) : selected.length === 0 ? (
             <button type="button" className="icon round" aria-label="Show the whole board" onClick={fit}><Icon name="fit" /></button>
           ) : (
             <div className="panel">
@@ -417,6 +472,8 @@ export function BoardScreen({ doc, bookId, change, voice }: { doc: BoardDoc; /**
               </div>
               <div className="does">
                 {selected.length === 1 && !group && <button type="button" onClick={() => write(selected[0])}><Icon name="edit" />Write</button>}
+                {selected.length === 1 && !group && <button type="button" onClick={() => setLinking(selected[0])}><Icon name="link" />Connect</button>}
+                {selected.length === 2 && !group && <button type="button" onClick={() => put(toggleLink(canvas, selected[0], selected[1]))}><Icon name="link" />{linkBetween(canvas, selected[0], selected[1]) ? "Disconnect" : "Connect"}</button>}
                 {selected.length > 1 && !group && (
                   <button type="button" onClick={() => {
                     const made = groupIdeas(canvas, selected, canvas.ideas.find((idea) => idea.id === selected[0])!.color);
@@ -449,14 +506,10 @@ function bounds(ideas: Idea[], sizes: Map<string, Size>) {
 }
 
 function Writer({ idea, onWrite, onDone }: { idea: Idea; onWrite: (text: string) => void; onDone: () => void }) {
-  const field = useRef<HTMLTextAreaElement>(null);
-  useLayoutEffect(() => {
-    field.current!.style.height = "0";
-    field.current!.style.height = `${field.current!.scrollHeight}px`;
-  }, [idea.text]);
   return (
+    <>
+    <div className="typed" aria-hidden="true">{idea.text || "Type or dictate"}{"\u200b"}</div>
     <textarea
-      ref={field}
       id="idea-text"
       rows={1}
       aria-label="Idea"
@@ -472,5 +525,6 @@ function Writer({ idea, onWrite, onDone }: { idea: Idea; onWrite: (text: string)
       }}
       onBlur={onDone}
     />
+    </>
   );
 }

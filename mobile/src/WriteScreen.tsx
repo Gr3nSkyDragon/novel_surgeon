@@ -7,13 +7,15 @@ import { EditorContent, useEditor, useEditorState } from "@tiptap/react";
 import StarterKit from "@tiptap/starter-kit";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { docToProse, proseToDoc, wordCount, type EditorDoc } from "../../src/model/markdown";
+import { splitDoc } from "../../src/model/splitChapter";
 import { joinSpoken } from "../../src/model/scratch";
 import { Sheet } from "./App";
 import { Icon } from "./Icon";
-import { addAfter, chapters, dropChapter, setAside, shiftChapter, titleChapter } from "./model/book";
+import { addAfter, chapters, dropChapter, setAside, shiftChapter, splitAfter, titleChapter } from "./model/book";
 import { ReadBar } from "./ReadBar";
 import { ReaderScreen } from "./ReaderScreen";
 import type { Bookmark } from "./readerTaste";
+import { currentSettings } from "./settings";
 import type { WriteDoc } from "./store";
 import type { Voice } from "./VoiceBar";
 import { useDictation } from "./voice/dictation";
@@ -119,6 +121,14 @@ export function WriteScreen({ doc, change, turn, undo, voice, leave, reader, clo
         onTitle={(title) => change(titleChapter(latest.current, open.id, title), `title ${open.id}`)}
         onProse={(text, spoken) => change({ ...latest.current, texts: { ...latest.current.texts, [open.id]: text } }, spoken ? "" : `text ${open.id}`)}
         undo={undo}
+        // Cut Content has no next chapter to go on to.
+        onSplit={index < 0 ? undefined : (before, after) => leave(() => {
+          stopReading();
+          const split = splitAfter(latest.current, before, after);
+          // The writing goes on at the top of the new chapter.
+          places.set(split.at, 1);
+          change(split);
+        })}
         onRead={(block, at) => leave(() => readFrom({ chapterId: open.id, block, at }))}
         voice={voice}
         after={
@@ -178,14 +188,43 @@ export function WriteScreen({ doc, change, turn, undo, voice, leave, reader, clo
   );
 }
 
-type ChapterProps = { start: Bookmark | null; id: string; title: string; prose: string; onTitle: (title: string) => void; onProse: (prose: string, spoken: boolean) => void; undo: () => void; onRead: (block: number, at: number) => void; voice: Voice; after: React.ReactNode; chapterButton: React.ReactNode };
+type ChapterProps = { start: Bookmark | null; id: string; title: string; prose: string; onTitle: (title: string) => void; onProse: (prose: string, spoken: boolean) => void; undo: () => void; onSplit?: (before: string, after: string) => void; onRead: (block: number, at: number) => void; voice: Voice; after: React.ReactNode; chapterButton: React.ReactNode };
 
-function Chapter({ start, id, title, prose, onTitle, onProse, undo, onRead, voice, after, chapterButton }: ChapterProps) {
-  const live = useRef({ onProse, undo });
-  live.current = { onProse, undo };
+function Chapter({ start, id, title, prose, onTitle, onProse, undo, onSplit, onRead, voice, after, chapterButton }: ChapterProps) {
+  const live = useRef({ onProse, undo, onSplit });
+  live.current = { onProse, undo, onSplit };
+  /** How many times Enter has just been pressed in a row, and the page as the last press left it: anything typed since starts the count again. */
+  const enters = useRef<{ count: number; doc: PmNode | null; at: number }>({ count: 0, doc: null, at: 0 });
+  /** Enter, Enter, Enter, as on the desktop: a paragraph, a scene break, a new chapter. True when it did the work itself. */
+  const enter = (page: Editor, event: KeyboardEvent): boolean => {
+    if (!currentSettings().enters || event.isComposing || event.shiftKey || event.ctrlKey || event.metaKey || event.altKey) return false;
+    // Holding the key down must not run off making chapters.
+    if (event.repeat) return true;
+    const { state, view } = page;
+    const { $from, empty } = state.selection;
+    if (state.doc.childCount === 1 && state.doc.content.size === 2) return true;
+    const run = enters.current;
+    const again = run.count > 0 && run.doc === state.doc && run.at === state.selection.from && empty && $from.depth === 1 && $from.parentOffset === 0;
+    if (!again) {
+      enters.current = { count: 1, doc: null, at: 0 };
+      return false;
+    }
+    if (run.count === 1) {
+      enters.current = { count: 2, doc: null, at: 0 };
+      // Put in above this line, so the cursor stays where it is.
+      view.dispatch(state.tr.insert($from.before(1), state.schema.nodes.horizontalRule.create()).setMeta("step", true).scrollIntoView());
+      return true;
+    }
+    enters.current = { count: 0, doc: null, at: 0 };
+    if (!live.current.onSplit) return false;
+    const { before, after: rest } = splitDoc(page.getJSON() as EditorDoc, $from.index(0));
+    live.current.onSplit(before, rest);
+    return true;
+  };
   /** The chapter as this editor last had it. Anything else came from outside, as undo does. */
   const written = useRef(prose);
   const tidy = useRef(docToProse(proseToDoc(prose)));
+  const page = useRef<Editor | null>(null);
   const editor = useEditor({
     extensions: EXTENSIONS,
     content: proseToDoc(prose),
@@ -194,6 +233,8 @@ function Chapter({ start, id, title, prose, onTitle, onProse, undo, onRead, voic
       scrollMargin: { top: 24, bottom: 90, left: 0, right: 0 },
       scrollThreshold: { top: 24, bottom: 90, left: 0, right: 0 },
       handleKeyDown: (_, event) => {
+        // Phone keyboards that do not say which key it was still end up here as Enter.
+        if (event.key === "Enter") return enter(page.current!, event);
         if (!(event.ctrlKey || event.metaKey) || event.key.toLowerCase() !== "z") return false;
         event.preventDefault();
         live.current.undo();
@@ -205,10 +246,16 @@ function Chapter({ start, id, title, prose, onTitle, onProse, undo, onRead, voic
       // The editor tidies a chapter as it opens it. That is not writing.
       if (now === written.current || now === tidy.current) return;
       written.current = tidy.current = now;
-      live.current.onProse(written.current, !!transaction.getMeta("spoken"));
+      live.current.onProse(written.current, !!transaction.getMeta("step"));
+    },
+    onTransaction: ({ editor: now, transaction }) => {
+      const run = enters.current;
+      if (transaction.docChanged && run.count && !run.doc) enters.current = { count: run.count, doc: now.state.doc, at: now.state.selection.from };
     },
     onSelectionUpdate: ({ editor: page }) => void places.set(id, page.state.selection.head),
   });
+
+  page.current = editor;
 
   const { phase, chapterId, line } = useReading();
   const read = phase !== "idle" && chapterId === id ? line : null;
@@ -346,5 +393,5 @@ function hear(editor: Editor, text: string): void {
     tr.insertText((before.trim() ? joinSpoken(before, part).slice(before.length) : part.trimStart()) + (/^[\p{L}\p{N}]/u.test(after) ? " " : ""));
   });
   // Each phrase is a step of its own to undo.
-  editor.view.dispatch(tr.setMeta("spoken", true).scrollIntoView());
+  editor.view.dispatch(tr.setMeta("step", true).scrollIntoView());
 }

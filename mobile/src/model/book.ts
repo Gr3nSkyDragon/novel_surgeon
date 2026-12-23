@@ -1,5 +1,6 @@
 import { bringHome, marksOf, sameBook, type Homecoming } from "../../../src/model/phone";
 import { keepNumbered } from "../../../src/model/chapterNumbers";
+import { splitProject } from "../../../src/model/splitChapter";
 import { buildMarkdown } from "../../../src/model/exportMarkdown";
 import { addChapter, createEmptyProject, manuscriptOrder, moveChapter, placeChapterAt, removeChapter, withFilenames } from "../../../src/model/project";
 import type { Chapter, Project } from "../../../src/model/types";
@@ -57,6 +58,13 @@ export function addAfter<T extends Book>(book: T): T {
   const added = addChapter(book.project, undefined, act?.id);
   const placed = act ? placeChapterAt(added.project, added.id, act.id, act.chapterIds.indexOf(book.at) + 1) : added.project;
   return { ...book, project: keepNumbered(book.project, placed), texts: { ...book.texts, [added.id]: "" }, at: added.id };
+}
+
+/** The open chapter's words from some point on become the next chapter, opened. */
+export function splitAfter<T extends Book>(book: T, before: string, after: string): T {
+  const { project, change } = splitProject(book.project, book.at, before, [{ prose: after, glue: "" }]);
+  const id = change.added[0];
+  return { ...book, project: keepNumbered(book.project, project), texts: { ...book.texts, [book.at]: before, [id]: after }, at: id };
 }
 
 /** Without that chapter. A book keeps at least one. */

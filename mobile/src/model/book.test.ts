@@ -5,7 +5,7 @@ import { memoryStore } from "../../../src/storage/memory";
 import { packBook, unpackBook, writeBook } from "../../../src/storage/bookFile";
 import { loadStudio, saveStudio } from "../../../src/storage/projectIO";
 import { bringHome } from "../../../src/model/phone";
-import { addAfter, bookFile, bookMarkdown, chapters, dropChapter, catchUp, newBook, readBook, setAside, shiftChapter, titleChapter } from "./book";
+import { addAfter, splitAfter, bookFile, bookMarkdown, chapters, dropChapter, catchUp, newBook, readBook, setAside, shiftChapter, titleChapter } from "./book";
 
 const titles = (book: ReturnType<typeof newBook>) => chapters(book).map((chapter) => chapter.title);
 
@@ -138,4 +138,16 @@ test("a newer desktop copy that already has the phone's work is not a conflict",
   const { book, report } = catchUp(phone, await readBook(new Blob([new Uint8Array(await packBook(store, home.project))])));
   expect(book.texts[one.id]).toBe("Phone one, polished.");
   expect(report.both).toEqual([]);
+});
+
+test("splits the open chapter in two, keeping every word, its place and the numbering", () => {
+  const one = addAfter({ ...newBook() });
+  const [first, second] = chapters(one);
+  const book = { ...one, at: first.id, texts: { ...one.texts, [first.id]: "One.\n\nTwo." } };
+  const split = splitAfter(book, "One.", "Two.");
+  const list = chapters(split);
+  expect(list.map((chapter) => split.texts[chapter.id])).toEqual(["One.", "Two.", ""]);
+  expect(list[1].id).toBe(split.at);
+  expect(list[2].id).toBe(second.id);
+  expect(new Set(list.map((chapter) => chapter.title)).size).toBe(3);
 });

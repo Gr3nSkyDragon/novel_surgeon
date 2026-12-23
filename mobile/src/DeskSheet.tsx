@@ -4,13 +4,13 @@ import { Share } from "@capacitor/share";
 import { useState } from "react";
 import { writePages } from "../../src/model/phone";
 import { Sheet } from "./App";
-import { pairedDesk, sendToDesk, unpair } from "./desk";
+import { bookFromDesk, pairedDesk, sendToDesk, unpair } from "./desk";
 import { bookFile, bookMarkdown } from "./model/book";
 import { foldIn, pageFile } from "./model/pages";
 import { originOf } from "./origins";
 import { settle, toMarkdown, toNumbered } from "./model/outline";
 import { Scanner } from "./Scanner";
-import { docName, type Doc, type OutlineDoc } from "./store";
+import { docName, isBlank, type Doc, type OutlineDoc } from "./store";
 import { toBase64 } from "./voice/wav";
 
 /** What each level turns into on the desktop. */
@@ -43,12 +43,16 @@ function arrives(doc: Doc, whole: boolean): string {
   return `This goes into the open book's scratchpad. ${again}`;
 }
 
-export function SendSheet({ doc, docs, onClose }: { doc: Doc; docs: Doc[]; onClose: () => void }) {
+type Props = { doc: Doc; docs: Doc[]; onImport: (find: () => Promise<File>) => void; importing: boolean; /** What went wrong with the last import. */ problem: string; onClose: () => void };
+
+/** Everything that goes to the desktop or comes from it. Both ways have the same two routes, called the same. */
+export function DeskSheet({ doc, docs, onImport, importing, problem, onClose }: Props) {
   const [said, setSaid] = useState("");
   const [wrong, setWrong] = useState(false);
   const [busy, setBusy] = useState(false);
   const [whole, setWhole] = useState(doc.mode === "write" && !!doc.look);
-  const [scanning, setScanning] = useState(false);
+  /** What to go on with once the desktop's code is scanned. */
+  const [scanning, setScanning] = useState<"send" | "import" | null>(null);
   const [paired, setPaired] = useState(() => !!pairedDesk());
   const markdown = wordsOf(doc, whole);
   const native = Capacitor.isNativePlatform();
@@ -95,40 +99,67 @@ export function SendSheet({ doc, docs, onClose }: { doc: Doc; docs: Doc[]; onClo
     }
   };
 
+  const fetch = () => onImport(bookFromDesk);
+  const working = busy || importing;
+  const route = (way: "send" | "import") => (paired ? (way === "send" ? send() : fetch()) : setScanning(way));
+
   if (scanning) {
     return (
-      <Sheet title="Pair with desktop" onClose={() => setScanning(false)}>
-        <Scanner onPaired={() => (setPaired(true), setScanning(false), tell("Paired. You can send now."))} />
+      <Sheet title="Connect to your desktop" onClose={() => setScanning(null)}>
+        <Scanner onPaired={() => (setPaired(true), setScanning(null), scanning === "send" ? void send() : fetch())} />
       </Sheet>
     );
   }
   return (
-    <Sheet title="Send to desktop" onClose={onClose}>
-      {doc.mode === "write" && (
-        <div className="choice" role="group" aria-label="What to send">
-          <button type="button" aria-pressed={!whole} onClick={() => setWhole(false)}>This chapter</button>
-          <button type="button" aria-pressed={whole} onClick={() => setWhole(true)}>Whole book</button>
+    <Sheet title="Desktop" onClose={onClose}>
+      {!isBlank(doc) && (
+        <section className="way" aria-labelledby="send-way">
+          <h3 id="send-way">Send to desktop</h3>
+          {doc.mode === "write" && (
+            <div className="choice" role="group" aria-label="What to send">
+              <button type="button" aria-pressed={!whole} onClick={() => setWhole(false)}>This chapter</button>
+              <button type="button" aria-pressed={whole} onClick={() => setWhole(true)}>Whole book</button>
+            </div>
+          )}
+          {doc.mode !== "board" && <pre tabIndex={0}>{doc.mode === "outline" ? toNumbered(doc.points) : markdown.length > 5000 ? `${markdown.slice(0, 5000)}…` : markdown}</pre>}
+          <p className="hint">{arrives(doc, whole)}</p>
+          <div className="actions">
+            {native && <button type="button" className="primary" disabled={working} onClick={() => route("send")}>{busy ? "Working…" : "Send over Wi-Fi"}</button>}
+            {native && <button type="button" disabled={working} onClick={share}>Send as a file</button>}
+            {markdown && <button type="button" className={native ? "" : "primary"} onClick={() => copy(markdown)}>Copy text</button>}
+            {doc.mode === "outline" && <button type="button" onClick={() => copy(toNumbered(doc.points))}>Copy with numbers</button>}
+          </div>
+          <p role={wrong ? "alert" : "status"}>{said}</p>
+        </section>
+      )}
+      <section className="way" aria-labelledby="import-way">
+        <h3 id="import-way">Import from desktop</h3>
+        <p className="hint">Brings in a book, with its notes, scratchpad, outline and boards in the other tabs. If it's already here, what you wrote here is kept.</p>
+        <div className="actions">
+          {native && <button type="button" className="primary" disabled={working} onClick={() => route("import")}>{importing ? "Working…" : "Import over Wi-Fi"}</button>}
+          <label className={working ? "pick busy" : "pick"}>
+            {importing && !native ? "Working…" : "Import from a file"}
+            <input
+              type="file"
+              aria-label="Import from a file"
+              disabled={working}
+              onChange={(event) => {
+                const file = event.target.files?.[0];
+                event.target.value = "";
+                if (file) onImport(async () => file);
+              }}
+            />
+          </label>
         </div>
-      )}
-      {doc.mode !== "board" && <pre tabIndex={0}>{doc.mode === "outline" ? toNumbered(doc.points) : markdown.length > 5000 ? `${markdown.slice(0, 5000)}…` : markdown}</pre>}
-      <p>{arrives(doc, whole)}</p>
-      <div className="actions">
-        {native && (paired ? <button type="button" className="primary" disabled={busy} onClick={send}>{busy ? "Working…" : "Send now"}</button> : <button type="button" className="primary" onClick={() => setScanning(true)}>Pair with desktop</button>)}
-        {native && <button type="button" disabled={busy} onClick={share}>Share as a file</button>}
-        {markdown && <button type="button" className={native ? "" : "primary"} onClick={() => copy(markdown)}>Copy text</button>}
-        {doc.mode === "outline" && <button type="button" onClick={() => copy(toNumbered(doc.points))}>Copy with numbers</button>}
-      </div>
-      <p role={wrong ? "alert" : "status"}>{said}</p>
-      {native ? (
-        <p className="hint">
-          {paired ? "Send now needs Tools, Apprentice open on the desktop. " : ""}
-          {"For a file, open the book on the desktop and choose Import Files."}
-          {doc.mode === "write" && whole && !doc.look && " If the desktop doesn't have this book yet, share the file and choose Import a project on the projects page."}
-          {paired && <button type="button" className="link" onClick={() => (unpair(), setPaired(false))}>Unpair</button>}
-        </p>
-      ) : (
-        <p className="hint">Sending and sharing files work in the Android app.</p>
-      )}
+        {problem && <p role="alert">{problem}</p>}
+      </section>
+      <p className="hint">
+        {native ? "Wi-Fi: first open Tools, Apprentice on the desktop. It imports the book that is open there. " : "Wi-Fi and sending files work in the Android app. "}
+        {"Files: the desktop makes one with Tools, Export, Novel Surgeon Project"}
+        {native ? ", and takes one from the phone with Import Files." : "."}
+        {native && doc.mode === "write" && whole && !doc.look && " If the desktop doesn't have this book yet, choose Import a project on its projects page instead."}
+        {native && paired && <button type="button" className="link" onClick={() => (unpair(), setPaired(false))}>Forget this desktop</button>}
+      </p>
     </Sheet>
   );
 }
