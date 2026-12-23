@@ -1,6 +1,6 @@
 # Novel Surgeon Apprentice
 
-A pocket companion to the desktop app, for getting ideas down while they are fresh. An early prototype.
+A pocket companion to the desktop app, for getting ideas down while they are fresh.
 
 - **Scratchpad** opens first, with the cursor ready.
 - **Notes** are short and quick, typed or dictated. The dots at the foot of a note drag it up or down, and the circle gives it a color, which goes to the desktop with it. The order stays on the phone. *Keep recording* saves the sound with a dictated note, to play back or share. Off, the sound is never saved.

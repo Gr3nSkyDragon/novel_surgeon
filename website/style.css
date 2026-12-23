@@ -111,6 +111,8 @@ h1 { max-width: 940px; font-size: clamp(40px, 5.2vw, 70px); line-height: 1.08; l
 .enlarge { display: flex; justify-content: flex-end; margin-bottom: 8px; }
 .enlarge button { min-height: 44px; padding: 0 12px; border: 0; background: transparent; color: var(--link); font: 500 14px var(--sans); }
 
+.feature-text .button { align-self: flex-start; justify-self: start; }
+
 /* Apothecary drawers */
 .cabinet, .chest { box-sizing: border-box; display: grid; gap: 4px; padding: 4px; border-radius: 3px; background: #170f09; }
 .cabinet { width: 100%; max-width: 420px; grid-template-columns: repeat(2, minmax(0, 1fr)); }
