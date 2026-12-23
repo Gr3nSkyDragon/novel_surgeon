@@ -12,9 +12,10 @@ import { cachedWordCount } from "./wordcache";
  * to Cut Content instead of away.
  */
 
-export type OutlineChapter = { title: string; synopsis: string; beats: string[] };
+/** `id` is the manuscript's own, where the outline came from it: the chapter is then found whatever it is called now. */
+export type OutlineChapter = { id?: string; title: string; synopsis: string; beats: string[] };
 /** An act of the outline. `title` is null when the outline has no acts, only chapters. */
-export type OutlineAct = { title: string | null; chapters: OutlineChapter[] };
+export type OutlineAct = { id?: string; title: string | null; chapters: OutlineChapter[] };
 export type Outline = OutlineAct[];
 
 type Line =
@@ -283,6 +284,13 @@ export function planFromOutline(project: Project, texts: Record<string, string>,
   const wanted = outline.flatMap((act) => act.chapters);
   const matched = new Map<OutlineChapter, Chapter>();
   const taken = new Set<string>();
+  for (const item of wanted) {
+    const found = item.id && !taken.has(item.id) && existing.find((chapter) => chapter.id === item.id);
+    if (found) {
+      matched.set(item, found);
+      taken.add(found.id);
+    }
+  }
   for (const pick of [(title: string) => key(title), subtitleKey]) {
     for (const item of wanted) {
       if (matched.has(item)) continue;
@@ -305,7 +313,7 @@ export function planFromOutline(project: Project, texts: Record<string, string>,
   const acts: Act[] = outline.map((item, index) => {
     let act: Act | undefined;
     if (item.title === null) act = index === 0 ? actsLeft[0] : undefined;
-    else act = actsLeft.find((candidate) => key(candidate.title) === key(item.title!));
+    else act = actsLeft.find((candidate) => candidate.id === item.id) ?? actsLeft.find((candidate) => key(candidate.title) === key(item.title!) && !outline.some((other) => other.id === candidate.id));
     if (act) actsLeft.splice(actsLeft.indexOf(act), 1);
     const id = act?.id ?? createId("act");
     const title = item.title ?? act?.title ?? "Draft";
@@ -382,21 +390,43 @@ export function planFromOutline(project: Project, texts: Record<string, string>,
   };
 }
 
-/** The manuscript's layout as an outline to edit: acts and chapters as headings, the synopsis, then the beats. Reads back with parseOutline. */
-export function outlineMarkdown(project: Project): string {
+/** The manuscript's layout as an outline, each part carrying its id. */
+export function outlineOf(project: Project): Outline {
   const byId = new Map(project.chapters.map((chapter) => [chapter.id, chapter]));
   const cut = new Set(project.cut ?? []);
-  return project.acts
+  return project.acts.map((act) => ({
+    id: act.id,
+    title: act.title,
+    chapters: act.chapterIds
+      .flatMap((id) => (cut.has(id) ? [] : byId.get(id) ?? []))
+      .map(({ id, title, synopsis, beats }) => ({ id, title, synopsis, beats: beats.map((beat) => beat.text.trim()).filter(Boolean) })),
+  }));
+}
+
+/** An outline to read and edit: acts and chapters as headings, the synopsis, then the beats. Reads back with parseOutline. */
+export function outlineText(outline: Outline): string {
+  return outline
     .map((act) => {
-      const chapters = act.chapterIds.flatMap((id) => (cut.has(id) ? [] : byId.get(id) ?? []));
-      const body = chapters.map((chapter) => {
+      const body = act.chapters.map((chapter) => {
         const parts = [`## ${chapter.title || "Untitled chapter"}`];
         if (chapter.synopsis.trim()) parts.push(chapter.synopsis.trim());
-        const beats = chapter.beats.map((beat) => beat.text.trim()).filter(Boolean);
-        if (beats.length) parts.push(beats.map((beat) => `- ${beat}`).join("\n"));
+        if (chapter.beats.length) parts.push(chapter.beats.map((beat) => `- ${beat}`).join("\n"));
         return parts.join("\n\n");
       });
-      return [`# ${act.title || "Untitled act"}`, ...body].join("\n\n");
+      return [...(act.title === null ? [] : [`# ${act.title || "Untitled act"}`]), ...body].join("\n\n");
     })
     .join("\n\n") + "\n";
+}
+
+export const outlineMarkdown = (project: Project): string => outlineText(outlineOf(project));
+
+/** An outline read back from edited text, with the ids it had before wherever a title is still there. */
+export function withIds(outline: Outline, from: Outline): Outline {
+  const acts = from.filter((act) => act.id);
+  const chapters = from.flatMap((act) => act.chapters).filter((chapter) => chapter.id);
+  const claim = <T extends { id?: string; title: string | null }>(list: T[], title: string | null) => {
+    const at = list.findIndex((item) => key(item.title ?? "") === key(title ?? ""));
+    return at < 0 ? {} : { id: list.splice(at, 1)[0].id };
+  };
+  return outline.map((act) => ({ ...act, ...claim(acts, act.title), chapters: act.chapters.map((chapter) => ({ ...chapter, ...claim(chapters, chapter.title) })) }));
 }

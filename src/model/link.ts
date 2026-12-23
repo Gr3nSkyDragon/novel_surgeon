@@ -1,0 +1,55 @@
+/**
+ * What the phone and the desktop say to each other over the home network. The
+ * QR code holds a key only these two have, and everything is locked with it, so
+ * whatever carries the bytes cannot read or change them. The desktop opens each
+ * conversation with a fresh greeting that every message is tied to: one that
+ * is recorded and played back later opens nothing.
+ */
+export type Pairing = { key: string; port: number; hosts: string[] };
+export type Message =
+  /** From the phone: take this file in, or let me have the open book. */
+  | { type: "send"; name: string }
+  | { type: "fetch" }
+  /** From the desktop: what came of it, or the book. */
+  | { type: "done"; ok: boolean; said: string }
+  | { type: "book"; name: string };
+
+export const LINK_PORT = 47821;
+const MARK = "NOVELSURGEON1";
+
+export const newKey = (): string => toText(crypto.getRandomValues(new Uint8Array(32)));
+export const pairingText = ({ key, port, hosts }: Pairing): string => [MARK, key, port, hosts.join(",")].join("/");
+
+export function readPairing(text: string): Pairing | null {
+  const [mark, key, port, hosts, ...rest] = text.trim().split("/");
+  if (mark !== MARK || rest.length || !/^[\w-]{43}$/.test(key ?? "") || !/^\d{1,5}$/.test(port ?? "") || !hosts) return null;
+  const list = hosts.split(",").filter((host) => /^\d{1,3}(\.\d{1,3}){3}$/.test(host));
+  return list.length && Number(port) > 0 && Number(port) < 65536 ? { key, port: Number(port), hosts: list } : null;
+}
+
+const toText = (bytes: Uint8Array) => btoa(String.fromCharCode(...bytes)).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+const fromText = (text: string) => Uint8Array.from(atob(text.replace(/-/g, "+").replace(/_/g, "/")), (char) => char.charCodeAt(0));
+const keyOf = (key: string) => crypto.subtle.importKey("raw", fromText(key), "AES-GCM", false, ["encrypt", "decrypt"]);
+const tie = (from: "phone" | "desk", hello: Uint8Array) => new Uint8Array([...new TextEncoder().encode(`${MARK} ${from} `), ...hello]);
+
+/** A locked message: twelve bytes picked at random, then the message and its file. */
+export async function seal(key: string, from: "phone" | "desk", hello: Uint8Array, message: Message, file: Uint8Array = new Uint8Array()): Promise<Uint8Array<ArrayBuffer>> {
+  const head = new TextEncoder().encode(JSON.stringify(message));
+  const open = new Uint8Array(4 + head.length + file.length);
+  new DataView(open.buffer).setUint32(0, head.length);
+  open.set(head, 4);
+  open.set(file, 4 + head.length);
+  const iv = crypto.getRandomValues(new Uint8Array(12));
+  const locked = new Uint8Array(await crypto.subtle.encrypt({ name: "AES-GCM", iv, additionalData: tie(from, hello) }, await keyOf(key), open));
+  const out = new Uint8Array(12 + locked.length);
+  out.set(iv);
+  out.set(locked, 12);
+  return out;
+}
+
+/** Throws when it was not locked with this key, for this conversation, by the other side. */
+export async function unseal(key: string, from: "phone" | "desk", hello: Uint8Array, sealed: Uint8Array): Promise<{ message: Message; file: Uint8Array<ArrayBuffer> }> {
+  const open = new Uint8Array(await crypto.subtle.decrypt({ name: "AES-GCM", iv: sealed.slice(0, 12), additionalData: tie(from, hello) }, await keyOf(key), sealed.slice(12)));
+  const size = new DataView(open.buffer).getUint32(0);
+  return { message: JSON.parse(new TextDecoder().decode(open.slice(4, 4 + size))) as Message, file: open.slice(4 + size) };
+}

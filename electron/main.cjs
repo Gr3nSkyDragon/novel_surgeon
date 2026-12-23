@@ -3,13 +3,15 @@ const { spawn, spawnSync } = require("node:child_process");
 const fs = require("node:fs/promises");
 const http = require("node:http");
 const path = require("node:path");
+const { createLink } = require("./link.cjs");
 const { createUpdater, installedAt } = require("./updates.cjs");
 
 /*
  * Two ways to run:
  * - npm run desktop: a window onto the development server, started if needed.
  * - an installed release: the built desk, served to the window by this process
- *   over app://, so nothing listens on the network.
+ *   over app://, so nothing listens on the network. The one exception is the
+ *   line to the phone app, while Tools > Apprentice is open (see link.cjs).
  */
 const packaged = app.isPackaged;
 const projectRoot = path.join(__dirname, "..");
@@ -256,6 +258,26 @@ function answerPdfs(window) {
   });
 }
 
+/* ---------- The phone ---------- */
+
+function answerPhones(window) {
+  const ours = (event) => event.sender === window.webContents && event.senderFrame?.url.startsWith(url);
+  const link = createLink({ passOn: (message) => !window.isDestroyed() && window.webContents.send("phone:message", message) });
+  ipcMain.handle("phone:listen", async (event, port, hello) => {
+    if (!ours(event)) return null;
+    try {
+      return await link.listen(port, hello);
+    } catch (reason) {
+      return { problem: reason.message };
+    }
+  });
+  ipcMain.handle("phone:answer", (event, data, hello) => void (ours(event) && link.answer(data, hello)));
+  ipcMain.handle("phone:stop", async (event) => void (ours(event) && (await link.stop())));
+  // A page that is gone cannot answer.
+  window.webContents.on("did-navigate", () => void link.stop());
+  window.on("closed", () => void link.stop());
+}
+
 let vite;
 
 app.whenReady().then(async () => {
@@ -303,6 +325,7 @@ app.whenReady().then(async () => {
   });
   closeAfterSaving(window);
   answerPdfs(window);
+  answerPhones(window);
   await window.loadURL(url);
 });
 

@@ -1,5 +1,5 @@
 import { useMemo, useRef, useState } from "react";
-import { outlineMarkdown, outlineSourceFromHtml, parseOutline, planFromOutline } from "../model/outlinePlan";
+import { outlineMarkdown, outlineSourceFromHtml, outlineText, parseOutline, planFromOutline, withIds, type Outline } from "../model/outlinePlan";
 import { useStudio } from "../state/studio";
 import { Dialog } from "./Dialog";
 
@@ -20,24 +20,25 @@ async function readOutlineFile(file: File): Promise<string> {
  * changed one. Shows everything that will happen first; the writing is never
  * changed, and chapters with words the outline leaves out go to Cut Content.
  */
-export function OutlineDialog({ onClose }: { onClose: () => void }) {
+/** @param from An outline that has come from the phone, to look over and lay out. */
+export function OutlineDialog({ from, onClose }: { from?: Outline; onClose: () => void }) {
   const studio = useStudio();
   const project = studio.project;
-  const [source, setSource] = useState("");
+  const [source, setSource] = useState(() => (from ? outlineText(from) : ""));
   const [problem, setProblem] = useState<string | null>(null);
   const picker = useRef<HTMLInputElement>(null);
   const plan = useMemo(() => {
     if (!project || !source.trim()) return null;
-    const outline = parseOutline(source, project.title);
+    const outline = !from ? parseOutline(source, project.title) : source === outlineText(from) ? from : withIds(parseOutline(source, project.title), from);
     if (!outline.some((act) => act.chapters.length)) return null;
     return planFromOutline(project, studio.texts, outline);
-  }, [project, studio.texts, source]);
+  }, [project, studio.texts, source, from]);
   if (!project) return null;
 
   const cutWords = plan?.cut.reduce((sum, item) => sum + item.words, 0) ?? 0;
   const action = !plan ? "Lay out the manuscript" : !plan.hasWriting ? `Create ${count(plan.counts.chapters, "chapter")}` : plan.cut.length ? `Update, and move ${plan.cut.length} to Cut Content` : "Update the manuscript";
   return (
-    <Dialog title="Manuscript from an outline" className="outline-dialog" onClose={onClose}>
+    <Dialog title={from ? "Outline from the phone" : "Manuscript from an outline"} className="outline-dialog" onClose={onClose}>
       <p className="muted small">
         Acts and chapters as headings (<code>#</code> and <code>##</code>), a nested list, or lines such as “Act One” and “Chapter 3: The Storm”. Bullet points under a chapter
         are its beats; other lines are its synopsis.

@@ -1,3 +1,5 @@
+import { parseBoards } from "./board";
+import { parsePhone } from "./phone";
 import { parseSprints } from "./sprints";
 import { parsePlotting } from "./plotting";
 import { parseStoryGraph } from "./storyGraph";
@@ -523,14 +525,7 @@ export function parseProject(raw: string): Project {
     ...data,
     title: data.title || "Untitled",
     colorTags: Array.isArray(data.colorTags) ? data.colorTags : [],
-    boards: Array.isArray(data.boards)
-      ? data.boards.map((board) => ({
-          ...board,
-          links: Array.isArray(board.links) ? board.links : [],
-          bends: board.bends && typeof board.bends === "object" ? board.bends : {},
-          nodes: (board.nodes ?? []).map((node) => ({ ...node, tagIds: node.tagIds ?? [] })),
-        }))
-      : [],
+    boards: parseBoards(data.boards),
     theme: data.theme ?? defaultTheme(),
     dismissedNotes: Array.isArray(data.dismissedNotes) ? data.dismissedNotes.filter((key) => typeof key === "string") : [],
     createdAt: typeof data.createdAt === "number" ? data.createdAt : undefined,
@@ -547,6 +542,7 @@ export function parseProject(raw: string): Project {
     pad: typeof data.pad === "string" ? data.pad : undefined,
     autoNumber: typeof data.autoNumber === "boolean" ? data.autoNumber : undefined,
     sayings: Array.isArray(data.sayings) ? data.sayings.filter((item) => typeof item?.word === "string" && typeof item?.as === "string") : undefined,
+    phone: parsePhone(data.phone),
     analysisGenre: typeof data.analysisGenre === "string" ? data.analysisGenre : undefined,
     cut: Array.isArray(data.cut)
       ? data.cut.filter((id) => typeof id === "string" && data.chapters.some((chapter) => chapter.id === id) && !data.acts.some((act) => act.chapterIds.includes(id)))
