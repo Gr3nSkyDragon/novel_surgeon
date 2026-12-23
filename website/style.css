@@ -46,6 +46,8 @@ small { font-size: 14px; }
 .frame p { margin-top: 20px; color: var(--soft); }
 .shot { height: auto; aspect-ratio: 16 / 10; object-position: top; background: #2a2521; }
 .shot.wide { aspect-ratio: 16 / 9; }
+.shot.phone { width: min(340px, 100%); aspect-ratio: 39 / 80; margin: 0 auto; border: 1px solid var(--line); border-radius: 18px; }
+.shot.phone + p { max-width: 460px; margin-inline: auto; text-align: center; }
 
 /* Top bar */
 .top-bar { border-bottom: 1px solid var(--line); }
@@ -136,6 +138,8 @@ h1 { max-width: 940px; font-size: clamp(40px, 5.2vw, 70px); line-height: 1.08; l
 .switch.paper button[aria-pressed="true"] { border-color: var(--wood); background: var(--wood); color: var(--paper); }
 
 /* Instruments */
+.apprentice { border-top: 1px solid var(--line); }
+
 .instruments { border-top: 1px solid var(--line); background: var(--shelf); }
 .instruments-head { position: relative; overflow: hidden; }
 .instruments-head img { position: absolute; inset: 0; height: 100%; object-position: 50% 40%; opacity: 0.5; filter: sepia(0.35); }

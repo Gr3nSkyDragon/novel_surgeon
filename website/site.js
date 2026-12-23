@@ -16,6 +16,8 @@ document.addEventListener("click", (event) => {
       const on = f === feature && big;
       const button = f.querySelector("[data-enlarge]");
       f.classList.toggle("big", on);
+      // The phone screenshots have no Enlarge button.
+      if (!button) continue;
       button.textContent = on ? "Make Smaller" : "Enlarge";
       button.setAttribute("aria-label", on ? "Make the screenshot smaller" : "Enlarge the screenshot");
     }
