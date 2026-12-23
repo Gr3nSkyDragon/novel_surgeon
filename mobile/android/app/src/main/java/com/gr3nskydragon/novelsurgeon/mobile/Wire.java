@@ -18,6 +18,7 @@ final class Wire implements AutoCloseable {
 
     /** Tries each of the desktop's addresses, since a computer often has several and only one is on this Wi-Fi. */
     static Wire reach(String[] hosts, int port) throws IOException {
+        IOException told = null;
         IOException last = new IOException("no address");
         for (String host : hosts) {
             Socket socket = new Socket();
@@ -26,10 +27,12 @@ final class Wire implements AutoCloseable {
                 return new Wire(socket);
             } catch (IOException error) {
                 last = error;
+                if (String.valueOf(error.getMessage()).contains("ECONNREFUSED")) told = error;
                 socket.close();
             }
         }
-        throw last;
+        // A refusal says more than another address that never answered.
+        throw told != null ? told : last;
     }
 
     private Wire(Socket socket) throws IOException {

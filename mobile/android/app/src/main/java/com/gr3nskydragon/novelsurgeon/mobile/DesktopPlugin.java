@@ -1,24 +1,44 @@
 package com.gr3nskydragon.novelsurgeon.mobile;
 
+import android.Manifest;
+import android.os.Build;
 import android.util.Base64;
 import com.getcapacitor.JSArray;
 import com.getcapacitor.JSObject;
 import com.getcapacitor.Plugin;
+import com.getcapacitor.PermissionState;
 import com.getcapacitor.PluginCall;
 import com.getcapacitor.PluginMethod;
 import com.getcapacitor.annotation.CapacitorPlugin;
+import com.getcapacitor.annotation.Permission;
+import com.getcapacitor.annotation.PermissionCallback;
+import java.net.ConnectException;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
 /** Talks to the desktop app over the home network (see src/desk.ts). */
-@CapacitorPlugin(name = "Desktop")
+@CapacitorPlugin(name = "Desktop", permissions = @Permission(alias = DesktopPlugin.NETWORK, strings = { Manifest.permission.ACCESS_LOCAL_NETWORK }))
 public class DesktopPlugin extends Plugin {
+
+    static final String NETWORK = "network";
 
     private final ExecutorService line = Executors.newSingleThreadExecutor();
     private Wire wire;
 
     @PluginMethod
     public void reach(PluginCall call) {
+        // Without leave, Android 17 drops the connection in silence, as if the desktop weren't there.
+        if (Build.VERSION.SDK_INT >= 37 && getPermissionState(NETWORK) != PermissionState.GRANTED) requestPermissionForAlias(NETWORK, call, "asked");
+        else connect(call);
+    }
+
+    @PermissionCallback
+    private void asked(PluginCall call) {
+        if (getPermissionState(NETWORK) == PermissionState.GRANTED) connect(call);
+        else call.reject("The app may not use the home network.", "DENIED");
+    }
+
+    private void connect(PluginCall call) {
         JSArray hosts = call.getArray("hosts");
         int port = call.getInt("port", 0);
         line.execute(() -> {
@@ -27,7 +47,8 @@ public class DesktopPlugin extends Plugin {
                 wire = Wire.reach(hosts.<String>toList().toArray(new String[0]), port);
                 call.resolve(new JSObject().put("hello", Base64.encodeToString(wire.hello, Base64.NO_WRAP)));
             } catch (Exception error) {
-                call.reject("The desktop could not be reached.", error);
+                // Refused: the computer is there, but its window is closed.
+                call.reject("The desktop could not be reached.", error instanceof ConnectException && String.valueOf(error.getMessage()).contains("ECONNREFUSED") ? "CLOSED" : "SILENT", error);
             }
         });
     }

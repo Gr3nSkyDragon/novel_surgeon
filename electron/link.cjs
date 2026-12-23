@@ -92,7 +92,7 @@ function createLink({ passOn, addresses = homeAddresses }) {
     await stop();
     if (hello?.length !== HELLO) throw new Error("That greeting was not valid.");
     const hosts = addresses();
-    if (!hosts.length) throw new Error("This computer isn't on a home network. Connect it to the same Wi-Fi as the phone.");
+    if (!hosts.length) throw new Error("This computer isn't on a home network. Connect it to the same network as the phone, by Wi-Fi or cable.");
     const line = { hello: Buffer.from(hello), phones: new Set(), answer: null, server: null };
     let turn = Promise.resolve();
     line.server = net.createServer((phone) => {

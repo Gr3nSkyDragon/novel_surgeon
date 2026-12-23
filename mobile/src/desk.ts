@@ -28,11 +28,18 @@ export function pairWith(code: string): boolean {
 
 export const unpair = () => localStorage.removeItem(KEY);
 
+/** Why the desktop could not be reached, as far as the phone can tell. */
+export function unreached(code?: string): string {
+  if (code === "DENIED") return "Apprentice needs permission to reach your desktop. Allow Nearby devices for it in the phone's settings, then try again.";
+  if (code === "CLOSED") return "Found the computer, but it isn't waiting. Open Tools > Apprentice there, then try again.";
+  return "The desktop didn't answer. Open Tools > Apprentice there, on the same home network. If it is open, allow Novel Surgeon through the computer's firewall, or forget this desktop and scan again.";
+}
+
 async function talk(message: Message, file?: Uint8Array): Promise<{ message: Message; file: Uint8Array<ArrayBuffer> }> {
   const desk = pairedDesk();
   if (!desk) throw new Error("Scan the desktop's code first.");
-  const { hello } = await Desktop.reach({ hosts: desk.hosts, port: desk.port }).catch(() => {
-    throw new Error("Can't find the desktop. Open Tools > Apprentice there, on the same Wi-Fi. If that fails, forget this desktop and scan again.");
+  const { hello } = await Desktop.reach({ hosts: desk.hosts, port: desk.port }).catch((reason: { code?: string }) => {
+    throw new Error(unreached(reason.code));
   });
   const greeting = base64ToBytes(hello);
   const { data } = await Desktop.exchange({ data: bytesToBase64(await seal(desk.key, "phone", greeting, message, file)) }).catch(() => {

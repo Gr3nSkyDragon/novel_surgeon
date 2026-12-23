@@ -117,7 +117,7 @@ function Waiting({ onClose }: { onClose: () => void }) {
         <>
           <p>In Apprentice, tap the desktop button, choose to send or receive over Wi-Fi, and scan this code.</p>
           {code && <div className="phone-code" role="img" aria-label="Pairing code for Apprentice" data-code={code} dangerouslySetInnerHTML={{ __html: renderSVG(code, { border: 2 }) }} />}
-          <p className="muted small">Keep this window open, with both on the same Wi-Fi. If asked, allow Novel Surgeon on private networks.</p>
+          <p className="muted small">Keep this window open. The computer can use Wi-Fi or a cable, on the same home network as the phone. If the phone can't find it, allow Novel Surgeon through this computer's firewall.</p>
           <ul className="phone-news" aria-live="polite">
             {news.length ? news.map((item, index) => <li key={news.length - index}>{item}</li>) : <li className="muted">Waiting for the phone…</li>}
           </ul>
