@@ -1,7 +1,10 @@
 import { Capacitor, registerPlugin } from "@capacitor/core";
 import { useSyncExternalStore } from "react";
-import { FRAME, SAMPLE_RATE, Segmenter, loudness } from "../../../src/dictation/segmenter";
+import { flushSync } from "react-dom";
+import { Phrases } from "../../../src/dictation/phrases";
+import { FRAME, SAMPLE_RATE, loudness } from "../../../src/dictation/segmenter";
 import { speechToText } from "../../../src/dictation/speech";
+import { currentSettings } from "../settings";
 import { listen } from "./capture";
 import { mendParagraphs } from "./mend";
 import { toBase64, toPcm, toWav } from "./wav";
@@ -35,16 +38,16 @@ export type DictationState = {
   phase: "idle" | "starting" | "listening" | "finishing";
   level: number;
   seconds: number;
+  /** The words being said right now. They may still change. */
   partial: string;
   error: string | null;
 };
-type Session = { onText: (text: string) => void; onEnd: (sound: Sound | null) => void; segmenter: Segmenter; sound: Int16Array<ArrayBuffer>[] | null; quit: () => void; waiting: number; done: () => void; ended: Promise<void> };
+type Session = { onText: (text: string) => void; onEnd: (sound: Sound | null) => void; phrases: Phrases; sound: Int16Array<ArrayBuffer>[] | null; quit: () => void; waiting: number; done: () => void; ended: Promise<void> };
 
 const native = Capacitor.isNativePlatform();
 let state: DictationState = { source: native ? "phone" : null, phase: "idle", level: 0, seconds: 0, partial: "", error: null };
 let session: Session | null = null;
 let page: PageDictation | null = null;
-let queue: Promise<unknown> = Promise.resolve();
 const watchers = new Set<() => void>();
 
 function set(patch: Partial<DictationState>): void {
@@ -57,16 +60,20 @@ export const useDictation = () =>
     () => state,
   );
 
+/** The words being said right now. Kept apart, so a page isn't redrawn with every flicker of the microphone. */
+export const usePartial = () =>
+  useSyncExternalStore(
+    (watch) => (watchers.add(watch), () => watchers.delete(watch)),
+    () => state.partial,
+  );
+
 if (!native) {
   void (window.claude?.use("dictation") ?? Promise.resolve(null))
     .catch(() => null)
     .then((found) => {
       page = found as PageDictation | null;
-      page?.onPartial(({ text }) => session && set({ partial: text }));
-      page?.onFinal(({ text }) => {
-        set({ partial: "" });
-        say(session, text);
-      });
+      page?.onPartial(({ text }) => session && currentSettings().liveWords && set({ partial: speechToText(mendParagraphs(text)) }));
+      page?.onFinal(({ text }) => say(session, speechToText(mendParagraphs(text))));
       page?.onState(({ state: now }) => {
         if (now === "listening" && session && state.phase === "starting") set({ phase: "listening" });
         if (now === "idle" && session && state.phase !== "starting") finish(session);
@@ -75,9 +82,12 @@ if (!native) {
     });
 }
 
-function say(to: Session | null, heard: string): void {
-  const text = speechToText(mendParagraphs(heard));
-  if (text) to?.onText(text);
+/** The finished words take the place of the ones showing, in one go. */
+function say(to: Session | null, text: string): void {
+  flushSync(() => {
+    if (text) to?.onText(text);
+    set({ partial: "" });
+  });
 }
 
 function finish(ending: Session, error: string | null = state.error): void {
@@ -90,20 +100,6 @@ function finish(ending: Session, error: string | null = state.error): void {
   ending.done();
 }
 
-/** Write down one phrase, after any before it. */
-function transcribe(phrase: Float32Array | null, from: Session): void {
-  if (!phrase) return;
-  from.waiting += 1;
-  queue = queue
-    .then(async () => Speech.transcribe({ pcm: await toBase64(new Blob([toPcm(phrase)])) }))
-    .then(({ text }) => say(from, text))
-    .catch(() => set({ error: "Some words could not be written down." }))
-    .then(() => {
-      from.waiting -= 1;
-      if (from.waiting === 0 && state.phase === "finishing") finish(from);
-    });
-}
-
 /**
  * Start listening. Each phrase goes to onText as soon as it is written down.
  * With `sound`, onEnd is also given everything the microphone heard.
@@ -112,7 +108,21 @@ export async function startDictation(options: { onText: (text: string) => void; 
   if (state.phase !== "idle" || session) return;
   let done = () => {};
   const ended = new Promise<void>((resolve) => (done = resolve));
-  const mine: Session = { onText: options.onText, onEnd: options.onEnd, segmenter: new Segmenter(), sound: options.sound ? [] : null, quit: () => {}, waiting: 0, done, ended };
+  const phrases = new Phrases(
+    async (sound) => (await Speech.transcribe({ pcm: await toBase64(new Blob([toPcm(sound)])) })).text,
+    {
+      live: (partial) => session === mine && partial !== state.partial && set({ partial }),
+      text: (text) => say(mine, text),
+      waiting: (count) => {
+        mine.waiting = count;
+        if (count === 0 && state.phase === "finishing") finish(mine);
+      },
+      failed: () => set({ error: "Some words could not be written down." }),
+    },
+    currentSettings().liveWords,
+    mendParagraphs,
+  );
+  const mine: Session = { onText: options.onText, onEnd: options.onEnd, phrases, sound: options.sound ? [] : null, quit: () => {}, waiting: 0, done, ended };
   session = mine;
   set({ phase: "starting", error: null, seconds: 0, partial: "" });
   let frames = 0;
@@ -121,7 +131,7 @@ export async function startDictation(options: { onText: (text: string) => void; 
     frames += 1;
     mine.sound?.push(toPcm(frame));
     set({ level: Math.min(1, loudness(frame) * 8), seconds: (frames * FRAME) / SAMPLE_RATE });
-    if (native) transcribe(mine.segmenter.push(frame), mine);
+    if (native) phrases.hear(frame);
   };
   const open = async () => {
     const quit = await listen(onFrame, () => void stopDictation());
@@ -157,7 +167,7 @@ export async function stopDictation(): Promise<void> {
     set({ phase: "finishing", level: 0 });
     ending.quit();
     if (native) {
-      transcribe(ending.segmenter.flush(), ending);
+      ending.phrases.end();
       if (ending.waiting === 0) finish(ending);
     } else {
       await page!.stop().catch(() => {});

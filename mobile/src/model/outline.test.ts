@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { parseOutline } from "../../../src/model/outlinePlan";
-import { addPoint, choices, mark, newPoint, numbering, pressBackspace, pressEnter, reorder, settle, shift, toMarkdown, toNumbered, type Point, type Step } from "./outline";
+import { addPoint, choices, mark, newPoint, numbering, pressBackspace, pressEnter, reorder, settle, shift, spokenPresses, toMarkdown, toNumbered, type Point, type Step } from "./outline";
 
 const make = (...rows: [number, string][]): Point[] => rows.map(([depth, text]) => ({ id: text, text, depth }));
 const show = (points: Point[]) => points.map((point) => `${numbering(points).get(point.id)!.path} ${point.text}`.trim());
@@ -127,4 +127,9 @@ describe("the outline", () => {
     ]);
     expect(toNumbered(points).split("\n")[2]).toBe("        i. Mara pays twice");
   });
+});
+
+it("the ways the speech model mishears \"next point\" still make one", () => {
+  for (const heard of ["Next point.", "X point,", "A X to point.", "A x'd point"]) expect(spokenPresses(heard)).toBe(1);
+  expect(spokenPresses("Next, the point of it")).toBeNull();
 });

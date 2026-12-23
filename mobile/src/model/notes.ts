@@ -4,7 +4,7 @@ import { joinSpoken } from "../../../src/model/scratch";
 /** The sound a note was dictated from. The audio itself is in the phone's audio store under this id. */
 export type Recording = { id: string; seconds: number; createdAt: number };
 /** Like the desktop's sidebar notes, with any recordings the writer chose to keep. Newest first. */
-export type Note = { id: string; text: string; createdAt: number; recordings: Recording[] };
+export type Note = { id: string; text: string; createdAt: number; recordings: Recording[]; color?: string };
 
 export function addNote(notes: Note[], text = "", now = Date.now()): { notes: Note[]; id: string } {
   const note: Note = { id: createId("note"), text, createdAt: now, recordings: [] };
@@ -23,6 +23,15 @@ export function speakIntoNote(notes: Note[], id: string | null, spoken: string):
 export function keepRecording(notes: Note[], id: string | null, recording: Recording): Note[] {
   const at = id && notes.some((note) => note.id === id) ? { notes, id } : addNote(notes);
   return patchNote(at.notes, at.id, (note) => ({ recordings: [...note.recordings, recording] }));
+}
+
+/** Puts a note just above another, or at the end. */
+export function moveNote(notes: Note[], id: string, above: string | null): Note[] {
+  const note = notes.find((item) => item.id === id);
+  if (!note || id === above) return notes;
+  const rest = notes.filter((item) => item !== note);
+  const at = above === null ? rest.length : rest.findIndex((item) => item.id === above);
+  return at < 0 ? notes : [...rest.slice(0, at), note, ...rest.slice(at)];
 }
 
 /** An empty note with nothing recorded is not worth keeping. */

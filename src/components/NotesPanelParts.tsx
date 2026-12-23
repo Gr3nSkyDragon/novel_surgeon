@@ -1,4 +1,5 @@
 import { dictationReady, useDictation } from "../dictation/dictation";
+import { useAppearance } from "../state/appearance";
 import { setNotesPanel, useNotesPanel } from "../state/notesPanel";
 import { CloseIcon, MicIcon } from "./Icons";
 
@@ -43,6 +44,7 @@ export function DictateButton({ onToggle, what }: { onToggle: () => void; what: 
 
 export function DictationStatus() {
   const dictation = useDictation();
+  const { liveWords } = useAppearance();
   return (
     <div className="notes-status small" role="status" aria-live="polite">
       {dictation.error ? (
@@ -57,7 +59,7 @@ export function DictationStatus() {
           </>
         )
       ) : dictation.phase === "listening" ? (
-        <span className="muted">{dictation.waiting > 0 ? "Writing it down…" : "Listening. Pause to insert."} Say “new paragraph” or “open quote”.</span>
+        <span className="muted">{liveWords ? "Listening." : dictation.waiting > 0 ? "Writing it down…" : "Listening. Pause to insert."} Say “new paragraph” or “open quote”.</span>
       ) : dictationReady() ? null : (
         <span className="muted">English, on this computer. First use downloads an 80 MB model.</span>
       )}

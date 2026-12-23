@@ -247,7 +247,7 @@ export function toNumbered(points: Point[]): string {
  * model tends to hear instead.
  */
 const COMMANDS: [RegExp, number][] = [
-  [/^(?:(?:a|the) )?(?:next|new|you|x) ?point$/, 1],
+  [/^(?:(?:a|the) )?(?:next|new|you|x(?:d| to)?) ?point$/, 1],
   [/^(?:go deeper|(?:sub|so|some)[ -]?points?|sub[ -]?level)$/, 2],
   [/^(?:go (?:back )?up|(?:up|of) (?:a|one) level|upper level|a pi?o?level)$/, 3],
   [/^(?:go (?:back )?)?up two levels$/, 4],
@@ -278,7 +278,7 @@ export function speakInto(points: Point[], id: string, phrase: string, pending: 
   phrase.split(/\n+/).forEach((part, index) => {
     if (index > 0) step = pressEnter(step.points, step.focus, at(step.points, step.focus).text, "", step.pending);
     // Points are headings, not sentences: no full stop on the end.
-    const said = part.trim().replace(/(?<!\.)\.$/, "");
+    const said = part.trim().replace(/(?<!\.)[.,]$/, "");
     if (!said) return;
     const text = [at(step.points, step.focus).text.trimEnd(), said].filter(Boolean).join(" ");
     step = { points: step.points.map((point) => (point.id === step.focus ? { ...point, text } : point)), focus: step.focus, caret: text.length, pending: null };

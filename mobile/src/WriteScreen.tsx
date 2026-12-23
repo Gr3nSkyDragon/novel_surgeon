@@ -18,7 +18,7 @@ import type { Bookmark } from "./readerTaste";
 import { currentSettings } from "./settings";
 import type { WriteDoc } from "./store";
 import type { Voice } from "./VoiceBar";
-import { useDictation } from "./voice/dictation";
+import { useDictation, usePartial } from "./voice/dictation";
 import { canRead, pauseReading, readFrom, setReadingSource, stopReading, useReading } from "./voice/reading";
 
 /** Lights up the line being read aloud. */
@@ -37,10 +37,35 @@ const readingLight = Extension.create({
   ],
 });
 
+/** Words being dictated right now, shown at the cursor before they are part of the chapter. */
+const saying = new PluginKey<string>("saying");
+const sayingShown = Extension.create({
+  name: "saying",
+  addProseMirrorPlugins: () => [
+    new Plugin<string>({
+      key: saying,
+      state: { init: () => "", apply: (tr, old) => (tr.getMeta(saying) as string | undefined) ?? old },
+      props: {
+        decorations: (state) => {
+          const text = saying.getState(state);
+          if (!text) return null;
+          const { $from } = state.selection;
+          const before = $from.parent.textBetween(0, $from.parentOffset);
+          const words = document.createElement("span");
+          words.className = "live-words";
+          words.textContent = before.trim() && !text.startsWith("\n") ? joinSpoken(before, text).slice(before.length) : text;
+          return DecorationSet.create(state.doc, [Decoration.widget($from.pos, words, { side: -1, key: `saying:${text}` })]);
+        },
+      },
+    }),
+  ],
+});
+
 /** What a chapter can hold is what the desktop saves: paragraphs, bold, italics, quotes and scene breaks. The app does its own undo. */
 const EXTENSIONS = [
   StarterKit.configure({ heading: false, bulletList: false, orderedList: false, listItem: false, listKeymap: false, code: false, codeBlock: false, strike: false, link: false, underline: false, undoRedo: false }),
   readingLight,
+  sayingShown,
 ];
 
 /** Where the cursor was in each chapter, while the app is open. */
@@ -292,6 +317,12 @@ function Chapter({ start, id, title, prose, onTitle, onProse, undo, onSplit, onR
   useLayoutEffect(() => {
     voice.current = { hear: (text) => hear(editor, text) };
   });
+  const partial = usePartial();
+  useLayoutEffect(() => {
+    if ((saying.getState(editor.state) ?? "") === partial) return;
+    editor.view.dispatch(editor.state.tr.setMeta(saying, partial).setMeta("addToHistory", false));
+    if (partial) editor.view.dom.querySelector(".live-words")?.scrollIntoView({ block: "nearest" });
+  }, [editor, partial]);
 
   return (
     <>

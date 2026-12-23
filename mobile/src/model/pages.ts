@@ -57,11 +57,14 @@ export function canvasOf(board: Board): Canvas {
 }
 
 /** New words for a bubble that may have a title and a note: whichever half is still as it was stays in its place. */
-function rewrite(node: BoardNode, text: string): Pick<BoardNode, "label" | "text"> {
-  if (node.kind === "major") return { label: text.replace(/\s*\n\s*/g, " "), text: "" };
+function rewrite(node: BoardNode, text: string): Partial<BoardNode> {
+  const [first, ...rows] = text.split("\n");
+  const titled = { label: first.trim(), text: rows.join("\n").trim() };
+  // A topic is one line, so more rows than that make it a card, with the first as its title.
+  if (node.kind === "major") return titled.text ? { ...titled, kind: "sub" } : { label: text.trim(), text: "" };
   if (node.label && node.text && text.startsWith(node.label)) return { label: node.label, text: text.slice(node.label.length).trim() };
-  if (node.label && node.text && text.endsWith(node.text)) return { label: text.slice(0, -node.text.length).trim(), text: node.text };
-  return node.text || node.kind === "image" ? { label: "", text } : { label: text, text: "" };
+  if (node.label && node.text && text.endsWith(node.text)) return { label: text.slice(0, -node.text.length).trim().replace(/\s*\n\s*/g, " "), text: node.text };
+  return node.text || node.kind === "image" ? { label: "", text } : titled;
 }
 
 export function boardFrom(canvas: Canvas, id: string, name: string, was?: Board): Board {
@@ -70,7 +73,7 @@ export function boardFrom(canvas: Canvas, id: string, name: string, was?: Board)
     const node = old.get(idea.id);
     if (!node) {
       // A few words make a topic; more than that reads better as a note.
-      const short = idea.text.length <= 40;
+      const short = idea.text.length <= 40 && !idea.text.includes("\n");
       const made: BoardNode = { id: idea.id, kind: short ? "major" : "sub", label: short ? idea.text : "", text: short ? "" : idea.text, tagIds: [], x: 0, y: 0, color: idea.color, ...(idea.scale === 1 ? {} : { scale: idea.scale }) };
       if (idea.picture) return pictured(made, idea);
       const [w, h] = nodeSize(made);
@@ -138,7 +141,10 @@ export function outlineFrom(points: Point[], was: Outline): Outline {
 }
 
 const notesFrom = (doc: NotesDoc): ScratchNote[] =>
-  doc.notes.filter((note) => note.text.trim()).map((note) => ({ id: note.id, createdAt: note.createdAt, ...doc.home?.notes?.find((old) => old.id === note.id), text: note.text }));
+  doc.notes.filter((note) => note.text.trim()).map(({ id, createdAt, text, color }) => {
+    const { color: _, ...old } = doc.home?.notes?.find((note) => note.id === id) ?? { id, createdAt };
+    return { ...old, text, ...(color ? { color } : {}) };
+  });
 
 /** A page as the file the desktop takes in. */
 export function pageFile(doc: PageDoc, name: string): Partial<PageFile> {
@@ -187,10 +193,12 @@ export function spreadOut(book: Book, desk: Book, docs: Doc[]): PageDoc[] {
   const oldNotes = mine.find((doc): doc is NotesDoc => doc.mode === "notes");
   if (notes.length || oldNotes) {
     const kept = new Map(oldNotes?.notes.map((note) => [note.id, note]));
-    const list = notes.map(({ id, text, createdAt }) => ({ id, text, createdAt, recordings: kept.get(id)?.recordings ?? [] }));
+    const list = notes.map(({ id, text, createdAt, color }) => ({ id, text, createdAt, recordings: kept.get(id)?.recordings ?? [], ...(color ? { color } : {}) }));
     // A recording is only here, so it stays whatever became of its words.
     const spoken = (oldNotes?.notes ?? []).filter((note) => note.recordings.length && !notes.some((item) => item.id === note.id));
-    out.push({ ...(oldNotes ?? start("notes")), mode: "notes", notes: [...spoken, ...list], home: { ...from, base: only(...(desk.project.scratch ?? []).map((note) => note.id)), notes: desk.project.scratch ?? [] } });
+    // In the order they were put in here, with new ones on top.
+    const place = (id: string) => oldNotes?.notes.findIndex((note) => note.id === id) ?? -1;
+    out.push({ ...(oldNotes ?? start("notes")), mode: "notes", notes: [...spoken, ...list].sort((a, b) => place(a.id) - place(b.id)), home: { ...from, base: only(...(desk.project.scratch ?? []).map((note) => note.id)), notes: desk.project.scratch ?? [] } });
   }
   const oldPad = mine.find((doc): doc is ScratchDoc => doc.mode === "scratch");
   if (project.pad?.trim() || oldPad) out.push({ ...(oldPad ?? start("scratch")), mode: "scratch", text: project.pad ?? "", home: { ...from, base: only(PAD), pad: desk.project.pad ?? "" } });

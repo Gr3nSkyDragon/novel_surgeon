@@ -25,8 +25,9 @@ type Frame = { samples: Float32Array; level: number };
 export class Segmenter {
   private lead: Frame[] = [];
   private phrase: Frame[] = [];
-  private quiet = 0;
-  private voiced = 0;
+  /** Frames of silence since the last word, and of speech in this phrase. */
+  quiet = 0;
+  voiced = 0;
   private floor = QUIETEST / 3;
 
   push(samples: Float32Array): Float32Array | null {
@@ -56,6 +57,15 @@ export class Segmenter {
     if (this.quiet >= PAUSE) return this.flush();
     if (this.phrase.length >= MAX_PHRASE) return this.splitAtQuietest();
     return null;
+  }
+
+  get frames(): number {
+    return this.phrase.length;
+  }
+
+  /** The phrase being said, up to now, once there is enough of it to be words. */
+  soFar(): Float32Array | null {
+    return this.voiced >= MIN_VOICED ? join(this.phrase) : null;
   }
 
   /** Whatever is being said right now, when the speaker stops dictating. */

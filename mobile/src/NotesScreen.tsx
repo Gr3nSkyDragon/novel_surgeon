@@ -4,8 +4,12 @@ import { Share } from "@capacitor/share";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import { Icon } from "./Icon";
-import { addNote, clock, dropEmpty, keepRecording, patchNote, speakIntoNote, type Note, type Recording } from "./model/notes";
+import { addNote, clock, dropEmpty, keepRecording, moveNote, patchNote, speakIntoNote, type Note, type Recording } from "./model/notes";
+import { NOTE_COLORS } from "../../src/model/scratch";
+import { useReorder } from "./reorder";
 import type { Doc, NotesDoc } from "./store";
+import { typedAround, withLive } from "../../src/dictation/liveText";
+import { usePartial } from "./voice/dictation";
 import type { Voice } from "./VoiceBar";
 import { readAudio } from "./voice/audioStore";
 import { toBase64 } from "./voice/wav";
@@ -15,6 +19,12 @@ export function NotesScreen({ doc, change, voice }: { doc: NotesDoc; change: (do
   const [active, setActive] = useState<string | null>(null);
   /** The note being dictated into, once there is one. */
   const [spoken, setSpoken] = useState<string | null>(null);
+  /** The note whose colors are open. */
+  const [painting, setPainting] = useState<string | null>(null);
+  const { list, dragging, handle } = useReorder(notes.map((note) => note.id), (id, above) => put(moveNote(notes, id, above)));
+  const partial = usePartial();
+  /** The first words of a new note, before there is one to put them in. */
+  const coming = !!partial && !notes.some((note) => note.id === spoken);
   const put = (next: Note[], key = "") => change({ ...doc, notes: next }, key);
 
   useLayoutEffect(() => {
@@ -41,12 +51,18 @@ export function NotesScreen({ doc, change, voice }: { doc: NotesDoc; change: (do
       <button type="button" className="add" onClick={write}>
         <Icon name="plus" /> Write a note
       </button>
-      {notes.length === 0 && <p className="none">Tap the microphone to say a note, or write one.</p>}
-      <ul>
+      {notes.length === 0 && !coming && <p className="none">Tap the microphone to say a note, or write one.</p>}
+      <ul ref={list}>
+        {coming && (
+          <li className="hearing">
+            <NoteText note={{ id: "coming", text: "", createdAt: 0, recordings: [] }} live={partial} onFocus={() => {}} onBlur={() => {}} onWrite={() => {}} />
+          </li>
+        )}
         {notes.map((note) => (
-          <li key={note.id} className={note.id === spoken ? "hearing" : ""}>
+          <li key={note.id} data-item={note.id} className={[note.id === spoken && "hearing", note.color && "colored", note.id === dragging && "dragged"].filter(Boolean).join(" ")} style={note.color ? ({ "--note": note.color } as React.CSSProperties) : undefined}>
             <NoteText
               note={note}
+              live={note.id === spoken ? partial : ""}
               onFocus={() => setActive(note.id)}
               onBlur={() => {
                 setActive(null);
@@ -58,8 +74,24 @@ export function NotesScreen({ doc, change, voice }: { doc: NotesDoc; change: (do
             {note.recordings.map((recording) => (
               <Player key={recording.id} recording={recording} onRemove={() => put(patchNote(notes, note.id, (now) => ({ recordings: now.recordings.filter((item) => item !== recording) })))} />
             ))}
-            <div className="foot">
+            {painting === note.id && (
+              <div className="note-colors" role="group" aria-label="Note color" onMouseDown={(event) => event.preventDefault()}>
+                {[{ name: "No color", hex: undefined }, ...NOTE_COLORS].map(({ name, hex }) => (
+                  <button key={name} type="button" aria-label={name} aria-pressed={note.color === hex} onClick={() => (put(patchNote(notes, note.id, () => ({ color: hex }))), setPainting(null))}>
+                    <i style={{ background: hex }} />
+                  </button>
+                ))}
+              </div>
+            )}
+            {/* A tap here must not take the cursor away, or a note still empty would go with it. */}
+            <div className="foot" onMouseDown={(event) => event.preventDefault()}>
+              <button type="button" className="icon grip" aria-label="Move note" title="Drag to move" {...handle(note.id)}>
+                <Icon name="grip" />
+              </button>
               <time dateTime={new Date(note.createdAt).toISOString()}>{new Date(note.createdAt).toLocaleString(undefined, { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" })}</time>
+              <button type="button" className="icon paint" aria-label="Note color" aria-expanded={painting === note.id} onClick={() => setPainting(painting === note.id ? null : note.id)}>
+                <i />
+              </button>
               <button type="button" className="icon" aria-label="Delete note" onClick={() => put(notes.filter((item) => item.id !== note.id))}>
                 <Icon name="trash" />
               </button>
@@ -71,13 +103,19 @@ export function NotesScreen({ doc, change, voice }: { doc: NotesDoc; change: (do
   );
 }
 
-function NoteText({ note, onFocus, onBlur, onWrite }: { note: Note; onFocus: () => void; onBlur: () => void; onWrite: (text: string) => void }) {
+function NoteText({ note, live, onFocus, onBlur, onWrite }: { note: Note; live: string; onFocus: () => void; onBlur: () => void; onWrite: (text: string) => void }) {
   const field = useRef<HTMLTextAreaElement>(null);
+  const shown = live ? withLive(note.text, live) : null;
+  const value = shown?.value ?? note.text;
+  const edit = (next: string) => {
+    const text = shown ? typedAround(shown, next)?.text : next;
+    if (text !== undefined) onWrite(text);
+  };
   useLayoutEffect(() => {
     field.current!.style.height = "0";
     field.current!.style.height = `${field.current!.scrollHeight}px`;
-  }, [note.text]);
-  return <textarea ref={field} id={note.id} rows={1} aria-label="Note" placeholder={note.recordings.length ? "No words were heard in this one" : "Write or dictate"} autoCapitalize="sentences" value={note.text} onFocus={onFocus} onBlur={onBlur} onChange={(event) => onWrite(event.target.value)} />;
+  }, [value]);
+  return <textarea ref={field} id={note.id} rows={1} aria-label="Note" placeholder={note.recordings.length ? "No words were heard in this one" : "Write or dictate"} autoCapitalize="sentences" value={value} onFocus={onFocus} onBlur={onBlur} onChange={(event) => edit(event.target.value)} />;
 }
 
 /** Only one recording plays at a time. */

@@ -2,6 +2,7 @@ import { BookPageView } from "./BookPageView";
 import { Extension } from "@tiptap/core";
 import { Plugin, PluginKey, TextSelection } from "@tiptap/pm/state";
 import type { Node as PmNode } from "@tiptap/pm/model";
+import { liveWords, subscribeDictation } from "../dictation/dictation";
 import { Decoration, DecorationSet, type EditorView } from "@tiptap/pm/view";
 import type { Editor } from "@tiptap/react";
 import { EditorContent, useEditor, useEditorState } from "@tiptap/react";
@@ -88,14 +89,41 @@ const highlights = Extension.create({
   },
 });
 
+const liveKey = new PluginKey<string>("liveWords");
+
+/** Words being dictated right now, shown at the cursor before they are part of the page. */
+const liveWordsShown = Extension.create({
+  name: "liveWords",
+  addProseMirrorPlugins: () => [
+    new Plugin<string>({
+      key: liveKey,
+      state: { init: () => "", apply: (transaction, old) => (transaction.getMeta(liveKey) as string | undefined) ?? old },
+      props: {
+        decorations(state) {
+          const live = liveKey.getState(state);
+          if (!live) return null;
+          const { $from } = state.selection;
+          const before = $from.parent.textBetween(0, $from.parentOffset, " ", " ");
+          const joined = joinSpoken(before, live);
+          const text = before.trim() && joined.startsWith(before) ? joined.slice(before.length) : live.replace(/^ +/, "");
+          const words = document.createElement("span");
+          words.className = "live-words";
+          words.textContent = currentAppearance().smartPunctuation ? smarten(before + text).slice(smarten(before).length) : text;
+          return DecorationSet.create(state.doc, [Decoration.widget($from.pos, words, { side: -1, key: `live:${text}` })]);
+        },
+      },
+    }),
+  ],
+});
+
 const PLAIN = { heading: false, bulletList: false, orderedList: false, code: false, codeBlock: false, strike: false } as const;
 
 /** Made once: a new list on every render would have each editor set itself up again. */
-const EXTENSIONS = [StarterKit.configure(PLAIN), highlights, beatGuides, smartPunctuation, typedMarkdown];
+const EXTENSIONS = [StarterKit.configure(PLAIN), highlights, liveWordsShown, beatGuides, smartPunctuation, typedMarkdown];
 /** The editor's own typing rules always convert; `typedMarkdown` can be turned off. */
 const TYPING_RULES = [smartPunctuation, typedMarkdown];
 /** Show Markdown: only paragraphs, with the marks typed in them. */
-const SOURCE_EXTENSIONS = [StarterKit.configure({ ...PLAIN, bold: false, italic: false, blockquote: false, horizontalRule: false }), highlights, beatGuides, smartPunctuation, markdownKeys];
+const SOURCE_EXTENSIONS = [StarterKit.configure({ ...PLAIN, bold: false, italic: false, blockquote: false, horizontalRule: false }), highlights, liveWordsShown, beatGuides, smartPunctuation, markdownKeys];
 
 export function ManuscriptView() {
   const studio = useStudio();
@@ -651,6 +679,34 @@ function ChapterEditor({
     });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [editor, current]);
+
+  // Words show at the cursor while they are being said.
+  useEffect(() => {
+    if (!editor) return;
+    let shown = "";
+    const show = (live: string) => {
+      if (editor.isDestroyed || live === shown) return;
+      shown = live;
+      if (live && !visited.current) {
+        editor.commands.focus("end");
+        visited.current = true;
+      }
+      editor.view.dispatch(editor.state.tr.setMeta(liveKey, live));
+      const words = live && editor.view.dom.querySelector(".live-words");
+      if (words) words.scrollIntoView({ block: "nearest" });
+    };
+    const stop = subscribeDictation(() => {
+      const live = liveWords("page");
+      if (live === shown) return;
+      // Taken away in the same frame that the finished words go in.
+      if (live) show(live);
+      else requestAnimationFrame(() => show(liveWords("page")));
+    });
+    return () => {
+      stop();
+      show("");
+    };
+  }, [editor, chapterId]);
 
   // Put the cursor where the writer asked to go.
   useEffect(() => {

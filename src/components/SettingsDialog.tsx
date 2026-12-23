@@ -183,6 +183,12 @@ function DeskSection() {
           hint="Curly quotes, em dashes for --, and ellipses as you type. Backspace takes one back."
         />
         <Toggle
+          checked={appearance.liveWords}
+          onChange={(liveWords) => setAppearance({ liveWords })}
+          label="Show dictated words as you speak"
+          hint="They may change a little until you pause. Off, each phrase appears when you pause."
+        />
+        <Toggle
           checked={appearance.typewriter}
           onChange={(typewriter) => setAppearance({ typewriter })}
           label="Typewriter scrolling"

@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, type RefObject } from "react";
-import { startDictation, stopDictation, useDictation } from "../dictation/dictation";
+import { startDictation, stopDictation, useDictation, useLiveWords } from "../dictation/dictation";
+import { useLiveText } from "../dictation/liveText";
 import { wordCount } from "../model/markdown";
 import { joinSpoken } from "../model/scratch";
 import { useAppearance } from "../state/appearance";
@@ -96,8 +97,8 @@ export function ScratchpadPage() {
           aria-label="Scratchpad"
           placeholder="Anything you like."
           spellCheck={spellcheck}
-          value={pad.text}
-          onChange={(event) => pad.write(event.target.value, "the scratchpad")}
+          value={pad.live.value}
+          onChange={(event) => pad.live.onChange(event.target.value)}
         />
         <PadFoot pad={pad} field={field} />
       </section>
@@ -125,8 +126,8 @@ export function Scratchpad() {
         className="scratchpad"
         aria-label="Scratchpad"
         placeholder="Anything you like. None of it goes in the book until you put it there."
-        value={pad.text}
-        onChange={(event) => pad.write(event.target.value, "the scratchpad")}
+        value={pad.live.value}
+        onChange={(event) => pad.live.onChange(event.target.value)}
       />
       <PadFoot pad={pad} field={field} />
     </aside>
@@ -146,12 +147,20 @@ function usePad(field: RefObject<HTMLTextAreaElement | null>, shortcut: "dictate
 
   const write = (next: string, label: string) => studio.changeProject((project) => ({ ...project, pad: next || undefined }), { label, coalesce: "pad" });
 
+  const live = useLiveText(field, text, useLiveWords("pad"), (next) => {
+    latest.current = next;
+    write(next, "the scratchpad");
+  });
+  const place = useRef(live.spot);
+  place.current = live.spot;
+
   const dictate = () => {
     void startDictation((spoken) => {
       const box = field.current;
       const now = latest.current;
-      const before = joinSpoken(now.slice(0, box?.selectionStart), spoken);
-      const after = box ? now.slice(box.selectionEnd) : "";
+      const { from, to } = place.current();
+      const before = joinSpoken(now.slice(0, from), spoken);
+      const after = now.slice(to);
       const next = before + (/^\S/.test(after) && /\S$/.test(before) ? " " : "") + after;
       latest.current = next;
       write(next, "dictation");
@@ -159,7 +168,7 @@ function usePad(field: RefObject<HTMLTextAreaElement | null>, shortcut: "dictate
         box?.setSelectionRange(before.length, before.length);
         if (box && !after.trim()) box.scrollTop = box.scrollHeight;
       });
-    });
+    }, "pad");
   };
   const busy = phase === "starting" || phase === "listening";
   const toggle = busy ? stopDictation : dictate;
@@ -177,7 +186,7 @@ function usePad(field: RefObject<HTMLTextAreaElement | null>, shortcut: "dictate
     box?.focus();
     box?.setSelectionRange(box.value.length, box.value.length);
   }, [field]);
-  return { text, write, toggle };
+  return { text, live, write, toggle };
 }
 
 function PadFoot({ pad, field }: { pad: Pad; field: RefObject<HTMLTextAreaElement | null> }) {

@@ -130,7 +130,7 @@ On the Outline, click a chapter's tag bubble to see every tag in its own color w
 
 The Outline, each board and Insights keep notes of their own: open the sidebar there to see them.
 
-Press Dictate (or Ctrl+Shift+D from anywhere in a book) and talk; words appear when you pause. *Put in chapter* copies a note in at your cursor.
+Press Dictate (or Ctrl+Shift+D from anywhere in a book) and talk; your words show as you say them and settle when you pause. *Settings > Desk > Show dictated words as you speak* turns that off, so each phrase appears at the pause instead. *Put in chapter* copies a note in at your cursor.
 
 To dictate straight into the chapter, turn on *Tools > Dictate* on the writing page. What you say is typed in at your cursor, or at the end of the chapter if you have not clicked in it yet; say "new paragraph" to start one. A bar at the foot of the page shows it is listening; press Stop there, or Ctrl+Shift+D, to finish.
 

@@ -9,6 +9,8 @@ export type Settings = {
   addRow: boolean;
   /** In Write, Enter twice for a scene break and three times for a new chapter. */
   enters: boolean;
+  /** Dictated words show as they are said, not only at each pause. */
+  liveWords: boolean;
   /** "desk" follows the desktop. */
   theme: string;
   accent: string;
@@ -29,6 +31,7 @@ export function readSettings(found: Partial<Settings>): Settings {
   return {
     addRow: found.addRow === true,
     enters: found.enters !== false,
+    liveWords: found.liveWords !== false,
     theme: isTheme(found.theme) ? found.theme : "desk",
     accent: isColor(found.accent) ? found.accent : "desk",
     page: found.page === "white" || found.page === "dark" ? found.page : "paper",

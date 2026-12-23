@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { startDictation, stopDictation, useDictation } from "../dictation/dictation";
+import { startDictation, stopDictation, useDictation, useLiveWords } from "../dictation/dictation";
 import { stackCards } from "../model/notePins";
 import { manuscriptOrder } from "../model/project";
 import { addScratchNote, dictateIntoNote, groupNotes, notesFor, removeScratchNote, updateScratchNote } from "../model/scratch";
@@ -33,6 +33,8 @@ const PAGE_NOTES: Record<NotePage, { title: string; empty: string }> = {
  * manuscript a new note is pinned to the place it is about, and shows up
  * whenever that place is on screen.
  */
+type Into = { id: string | null; pin: NotePin | undefined; page: ScratchNote["page"]; made: boolean };
+
 export function NotesSidebar() {
   const studio = useStudio();
   const actions = useStudioActions();
@@ -45,6 +47,8 @@ export function NotesSidebar() {
   // The scratchpad's page has no notes of its own: the manuscript's are shown there.
   const page = studio.view === "manuscript" || studio.view === "scratchpad" ? undefined : studio.view;
   const notes = useMemo(() => notesFor(project?.scratch ?? NONE, page ?? "manuscript"), [project?.scratch, page]);
+  const notesRef = useRef(notes);
+  notesRef.current = notes;
   const texts = useRef(studio.texts);
   texts.current = studio.texts;
   const chapterTitles = useMemo(() => new Map(project?.chapters.map((chapter) => [chapter.id, chapter.title]) ?? []), [project?.chapters]);
@@ -74,15 +78,44 @@ export function NotesSidebar() {
     setNotesPanel({ chosen: id, focusId: id });
   };
 
+  /** The note being dictated into. There is none until something is said. */
+  const into = useRef<Into | null>(null);
+  const live = useLiveWords("note");
+  useEffect(() => {
+    const now = into.current;
+    if (!live || !now || (now.id && notesRef.current.some((note) => note.id === now.id))) return;
+    // The first words need a note to show in.
+    actions.changeProject(
+      (current) => {
+        const added = addScratchNote(current, "", { pin: now.pin, page: now.page, color: color.current });
+        now.id = added.id;
+        return added.project;
+      },
+      { label: "dictation" },
+    );
+    now.made = true;
+    setNotesPanel({ chosen: now.id });
+  }, [live, actions]);
+  useEffect(() => {
+    const now = into.current;
+    if (dictation.phase !== "idle" || !now) return;
+    into.current = null;
+    // It turned out to be a cough.
+    if (now.made && notesRef.current.find((note) => note.id === now.id)?.text === "") actions.changeProject((current) => removeScratchNote(current, now.id!), { label: "dictation" });
+  }, [dictation.phase, actions]);
+
   const dictate = () => {
     // Keep adding to the note the writer is on; from the page itself, start one at the cursor.
     const { chosen } = notesPanel();
     const writing = !!document.activeElement?.closest(".writing-surface");
     const here = notes.some((note) => note.id === chosen);
-    let id = chosen && here && !writing && (!follow || shown.current.includes(chosen)) ? chosen : null;
+    const id = chosen && here && !writing && (!follow || shown.current.includes(chosen)) ? chosen : null;
     const pin = id ? undefined : place();
     setNotesPanel({ chosen: id });
+    const now: Into = { id, pin, page, made: false };
+    into.current = now;
     void startDictation((text) => {
+      let { id } = now;
       actions.changeProject(
         (current) => {
           const next = dictateIntoNote(current, id, text, { pin, page, color: color.current });
@@ -91,8 +124,9 @@ export function NotesSidebar() {
         },
         { label: "dictation" },
       );
+      now.id = id;
       setNotesPanel({ chosen: id });
-    });
+    }, "note");
   };
 
   const busy = dictation.phase === "starting" || dictation.phase === "listening";
@@ -160,6 +194,7 @@ export function NotesSidebar() {
       reachable={!!note.pin && chapterTitles.has(note.pin.chapterId)}
       canPin={onPage}
       target={activeId ? (chapterTitles.get(activeId) ?? null) : null}
+      live={note.id === into.current?.id ? live : ""}
       actions={card}
     />
   );
