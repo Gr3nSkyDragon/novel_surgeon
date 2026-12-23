@@ -8,6 +8,7 @@ import { SendSheet } from "./SendSheet";
 import { docName, isBlank, useStore, type Doc, type Mode, type ScratchDoc } from "./store";
 import { WriteScreen } from "./WriteScreen";
 import { VoiceBar, type Voice } from "./VoiceBar";
+import { sweepOrigins } from "./origins";
 import { sweepAudio } from "./voice/audioStore";
 import { stopDictation } from "./voice/dictation";
 
@@ -24,6 +25,8 @@ export function App() {
   const { doc, mode, change } = store;
   const [sheet, setSheet] = useState<"pages" | "send" | null>(null);
   const [gone, setGone] = useState<Doc | null>(null);
+  const [news, setNews] = useState("");
+  const [opening, setOpening] = useState(false);
   const voice: Voice = useRef(null);
   /** Words still being written down belong to the page they were said on, so it stays until they are. */
   const leave = (act: () => void) => void stopDictation().then(act);
@@ -38,6 +41,7 @@ export function App() {
   useEffect(() => {
     const kept = store.docs.flatMap((item) => (item.mode === "notes" ? item.notes.flatMap((note) => note.recordings.map((recording) => recording.id)) : []));
     void sweepAudio(new Set(kept)).catch(() => {});
+    void sweepOrigins(new Set(store.docs.map((item) => item.id))).catch(() => {});
   }, []);
 
   return (
@@ -51,7 +55,7 @@ export function App() {
           ))}
         </nav>
         <div className="bar">
-          <button type="button" className="icon" aria-label={`All ${page}s`} onClick={() => setSheet("pages")}>
+          <button type="button" className="icon" aria-label={`All ${page}s`} onClick={() => (setNews(""), setSheet("pages"))}>
             <Icon name="pages" />
           </button>
           <input id="title" aria-label="Title" placeholder={`Untitled ${page}`} value={doc.title} autoComplete="off" onChange={(event) => change({ ...doc, title: event.target.value }, "title")} />
@@ -95,9 +99,42 @@ export function App() {
                 </li>
               ))}
           </ul>
+          {mode === "write" && (
+            <>
+              <label className={opening ? "pick busy" : "pick"}>
+                {opening ? "Opening…" : "Open a desktop book"}
+                <input
+                  type="file"
+                  disabled={opening}
+                  onChange={(event) => {
+                    const file = event.target.files?.[0];
+                    event.target.value = "";
+                    if (!file) return;
+                    setOpening(true);
+                    setNews("");
+                    void stopDictation()
+                      .then(() => store.openBook(file))
+                      .then((said) => (setSheet(null), setNews(said)))
+                      .catch((reason) => setNews(reason instanceof Error ? reason.message : "That book could not be opened."))
+                      .finally(() => setOpening(false));
+                  }}
+                />
+              </label>
+              <p className="hint">On the desktop, use Tools, Export, Novel Surgeon Project, and send that file to this phone. Opening a newer copy of a book keeps what you wrote here.</p>
+              {news && <p role="alert">{news}</p>}
+            </>
+          )}
         </Sheet>
       )}
       {sheet === "send" && doc.mode !== "board" && <SendSheet doc={doc} onClose={() => setSheet(null)} />}
+      {news && !sheet && (
+        <div className="toast" role="status">
+          <p>{news}</p>
+          <button type="button" onClick={() => setNews("")}>
+            OK
+          </button>
+        </div>
+      )}
       {gone && (
         <div className="toast" role="status">
           <span>Deleted {docName(gone)}</span>

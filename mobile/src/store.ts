@@ -1,9 +1,11 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { createId } from "../../src/model/ids";
 import { emptyCanvas, type Canvas } from "./model/board";
-import { newBook, type Book } from "./model/book";
+import { homecomingText } from "../../src/model/phone";
+import { catchUp, isSameBook, newBook, readBook, type Book } from "./model/book";
 import type { Note } from "./model/notes";
 import { newPoint, type Point } from "./model/outline";
+import { keepOrigin } from "./origins";
 
 /** The five modes. Each has its own pages, and nothing passes between them. */
 export type Mode = "scratch" | "notes" | "write" | "outline" | "board";
@@ -18,6 +20,8 @@ export type Doc = ScratchDoc | NotesDoc | WriteDoc | OutlineDoc | BoardDoc;
 type Saved = { version: 1; mode: Mode; open: Record<Mode, string>; docs: Doc[] };
 
 const KEY = "novel-surgeon-mobile.v1";
+/** Phones give the app about 5 million characters. Some are left for writing in. */
+const ROOM = 4_500_000;
 
 export function newDoc(mode: Mode): Doc {
   const base = { id: createId(mode), title: "", updatedAt: Date.now() };
@@ -137,6 +141,27 @@ export function useStore() {
     [apply],
   );
 
+  /** Opens a desktop book, or brings the copy already here up to date. Says what happened, if that is not plain to see. */
+  const openBook = useCallback(
+    async (file: File): Promise<string> => {
+      const book = await readBook(file);
+      const title = book.project.title;
+      const here = latest.current.docs.find((item): item is WriteDoc => item.mode === "write" && isSameBook(item, book));
+      const caught = here && catchUp(here, book);
+      const doc: WriteDoc = caught ? { ...caught.book, title } : { ...(newDoc("write") as WriteDoc), ...book, title };
+      const docs = [doc, ...latest.current.docs.filter((item) => item.id !== doc.id)];
+      if (JSON.stringify(docs).length > ROOM) throw new Error("There isn't room on this phone for that book. Delete a book you have finished with here, then try again.");
+      await keepOrigin(doc.id, file);
+      if (here) change(doc);
+      else apply({ ...latest.current, docs: [doc, ...latest.current.docs] });
+      apply({ ...latest.current, open: { ...latest.current.open, write: doc.id } });
+      if (!caught) return "";
+      const { updated, added, both } = caught.report;
+      return updated.length + added.length + both.length ? `Up to date with the desktop. From this phone: ${homecomingText(caught.report)}` : "Up to date with the desktop.";
+    },
+    [apply, change],
+  );
+
   const setMode = useCallback((mode: Mode) => apply({ ...latest.current, mode }), [apply]);
   const openDoc = useCallback((doc: Doc) => apply({ ...latest.current, open: { ...latest.current.open, [doc.mode]: doc.id } }), [apply]);
   /** A fresh page, reusing one that is still blank. */
@@ -161,5 +186,5 @@ export function useStore() {
   const restoreDoc = useCallback((doc: Doc) => apply({ ...latest.current, docs: [doc, ...latest.current.docs], open: { ...latest.current.open, [doc.mode]: doc.id } }), [apply]);
 
   const doc = state.docs.find((item) => item.id === state.open[state.mode]) ?? state.docs.find((item) => item.mode === state.mode)!;
-  return { ...state, doc, saved, canUndo: (past.current.get(doc.id)?.docs.length ?? 0) > 0, change, turn, undo, setMode, openDoc, addDoc, removeDoc, restoreDoc };
+  return { ...state, doc, saved, canUndo: (past.current.get(doc.id)?.docs.length ?? 0) > 0, change, turn, undo, openBook, setMode, openDoc, addDoc, removeDoc, restoreDoc };
 }

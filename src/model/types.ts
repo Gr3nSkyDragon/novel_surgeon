@@ -273,7 +273,17 @@ export type Project = {
   storyGraph?: StoryGraph;
   /** The Story Bible: overview, themes, characters and the world (see model/bible). */
   bible?: StoryBible;
+  /**
+   * For books that travel to the phone app (see model/phone): each chapter as
+   * it was when the phone opened it, and as the phone last had it when its
+   * work was brought in.
+   */
+  phone?: { base?: PhoneMarks; brought?: PhoneMarks };
 };
+
+/** A fingerprint of a chapter's words, and its title. */
+export type PhoneMark = { text: string; title: string };
+export type PhoneMarks = Record<string, PhoneMark>;
 
 export type Rename = {
   from: string;

@@ -1,10 +1,11 @@
+import { bringHome, marksOf, sameBook, type Homecoming } from "../../../src/model/phone";
 import { keepNumbered } from "../../../src/model/chapterNumbers";
 import { buildMarkdown } from "../../../src/model/exportMarkdown";
 import { addChapter, createEmptyProject, manuscriptOrder, moveChapter, placeChapterAt, removeChapter, withFilenames } from "../../../src/model/project";
 import type { Chapter, Project } from "../../../src/model/types";
-import { packBook } from "../../../src/storage/bookFile";
+import { packBook, unpackBook, writeBook } from "../../../src/storage/bookFile";
 import { memoryStore } from "../../../src/storage/memory";
-import { saveStudio } from "../../../src/storage/projectIO";
+import { loadStudio, saveStudio } from "../../../src/storage/projectIO";
 
 /**
  * A book on the phone is the desktop's own project, with each chapter's
@@ -22,6 +23,11 @@ export function chapters(book: Book): Chapter[] {
   return manuscriptOrder(book.project).flatMap((id) => byId.get(id) ?? []);
 }
 
+/** Chapters set aside on the desktop, or put there when both places changed one. They can be read and worked on, but are not in the book. */
+export function setAside(book: Book): Chapter[] {
+  return (book.project.cut ?? []).flatMap((id) => book.project.chapters.find((chapter) => chapter.id === id) ?? []);
+}
+
 /** A new chapter after the open one, opened. */
 export function addAfter<T extends Book>(book: T): T {
   const act = book.project.acts.find((item) => item.chapterIds.includes(book.at));
@@ -33,9 +39,10 @@ export function addAfter<T extends Book>(book: T): T {
 /** Without that chapter. A book keeps at least one. */
 export function dropChapter<T extends Book>(book: T, id: string): T {
   const order = manuscriptOrder(book.project);
-  if (order.length < 2) return book;
+  const last = order.length < 2 && order[0] === id;
+  if (last) return book;
   const { [id]: _, ...texts } = book.texts;
-  const at = book.at === id ? order[order.indexOf(id) + 1] ?? order[order.length - 2] : book.at;
+  const at = book.at === id ? order[order.indexOf(id) + 1] ?? order.findLast((item) => item !== id)! : book.at;
   return { ...book, project: keepNumbered(book.project, removeChapter(book.project, id)), texts, at };
 }
 
@@ -56,10 +63,33 @@ export function bookMarkdown(book: Book, title: string, id?: string): string {
   return buildMarkdown({ ...book.project, title }, book.texts);
 }
 
-/** The whole book as a file the desktop opens with Import a project. */
-export async function bookFile(book: Book, title: string): Promise<Uint8Array<ArrayBuffer>> {
+/**
+ * The whole book as a file for the desktop. `origin` is the file it was opened
+ * from, whose pictures and writing history go back as they came. The marks let
+ * the desktop tell what changed here (see the desktop's model/phone).
+ */
+export async function bookFile(book: Book, title: string, origin?: Blob | null): Promise<Uint8Array<ArrayBuffer>> {
   const store = memoryStore();
-  const project = { ...book.project, title };
+  if (origin) await writeBook(store, (await unpackBook(await origin.arrayBuffer())).files);
+  const project: Project = { ...book.project, title, phone: { base: book.project.phone?.base, brought: marksOf(book) } };
   await saveStudio(store, project, book.texts);
   return new Uint8Array(await packBook(store, project));
+}
+
+/** A desktop's book file, as the phone keeps it. */
+export async function readBook(file: Blob): Promise<Book> {
+  const store = memoryStore();
+  await writeBook(store, (await unpackBook(await file.arrayBuffer())).files);
+  const { project, texts } = await loadStudio(store);
+  const book: Book = { project: { ...project, phone: { base: marksOf({ project, texts }), brought: project.phone?.brought } }, texts, at: manuscriptOrder(project)[0] ?? "" };
+  return book.at ? book : addAfter(book);
+}
+
+export const isSameBook = (left: Book, right: Book) => sameBook(left.project, right.project);
+
+/** A newer copy from the desktop, with the work done here since brought into it. */
+export function catchUp<T extends Book>(here: T, desk: Book): { book: T; report: Homecoming } {
+  const { project, texts, report } = bringHome(desk, here);
+  const at = project.chapters.some((chapter) => chapter.id === here.at) ? here.at : desk.at;
+  return { book: { ...here, project: keepNumbered(desk.project, { ...project, phone: desk.project.phone }), texts, at }, report };
 }

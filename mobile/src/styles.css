@@ -170,3 +170,10 @@ h2 { font-size: 20px; }
 .setting { display: flex; align-items: center; gap: 12px; min-height: 44px; }
 .setting input { flex: 1; accent-color: var(--accent); }
 .setting output { min-width: 3ch; font-variant-numeric: tabular-nums; }
+
+.pages .aside { padding: 18px 4px 6px; color: var(--muted); font-size: 14px; font-weight: 650; }
+.pick { position: relative; min-height: 48px; display: grid; place-items: center; flex: none; border-radius: 12px; background: var(--accent); color: var(--accent-ink); font-weight: 650; }
+.pick.busy { opacity: 0.5; }
+.pick input { position: absolute; inset: 0; width: 100%; opacity: 0; cursor: pointer; }
+.pick:focus-within { outline: 2px solid var(--text); outline-offset: 2px; }
+.toast p { flex: 1; padding: 8px 0; }

@@ -631,12 +631,12 @@ const Sidebar = memo(function Sidebar({
       <div className="sidebar-foot">
         <AudiobookButton className="foot-button" onOpen={onAudio} />
         <UpdateButton className="foot-button" />
-        <label className="foot-button" title="Import .docx, .md, .txt, or .rtf">
+        <label className="foot-button" title="Import .docx, .md, .txt, or .rtf, or this book back from the phone app">
           <UploadIcon size={16} /> Import Files
           <input
             type="file"
             multiple
-            accept=".docx,.md,.markdown,.txt,.rtf"
+            accept=".docx,.md,.markdown,.txt,.rtf,.novelsurgeon"
             onChange={(event) => {
               const files = [...(event.target.files ?? [])];
               event.target.value = "";

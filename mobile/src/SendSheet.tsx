@@ -4,6 +4,7 @@ import { Share } from "@capacitor/share";
 import { useState } from "react";
 import { Sheet } from "./App";
 import { bookFile, bookMarkdown } from "./model/book";
+import { originOf } from "./origins";
 import { settle, toMarkdown, toNumbered } from "./model/outline";
 import { docName, type NotesDoc, type OutlineDoc, type ScratchDoc, type WriteDoc } from "./store";
 import { toBase64 } from "./voice/wav";
@@ -45,7 +46,7 @@ export function SendSheet({ doc, onClose }: { doc: ScratchDoc | NotesDoc | Write
       const name = title.replace(/[^\p{L}\p{N} _-]/gu, "").trim() || "Untitled";
       const file =
         book && doc.mode === "write"
-          ? await Filesystem.writeFile({ path: `${name}.novelsurgeon`, data: await toBase64(new Blob([await bookFile(doc, title)])), directory: Directory.Cache })
+          ? await Filesystem.writeFile({ path: `${name}.novelsurgeon`, data: await toBase64(new Blob([await bookFile(doc, title, await originOf(doc.id))])), directory: Directory.Cache })
           : await Filesystem.writeFile({ path: `${name}.md`, data: markdown, directory: Directory.Cache, encoding: Encoding.UTF8 });
       await Share.share({ title, files: [file.uri] });
     } catch (error) {
@@ -60,12 +61,15 @@ export function SendSheet({ doc, onClose }: { doc: ScratchDoc | NotesDoc | Write
           <button type="button" aria-pressed={!whole} onClick={() => setWhole(false)}>This chapter</button>
           <button type="button" aria-pressed={whole} onClick={() => setWhole(true)}>Whole book</button>
         </div>
-        <pre tabIndex={0}>{markdown}</pre>
-        <p>To add {whole ? "these chapters" : "this chapter"} to a book you already have, share the text file, then open that book on the desktop and choose Import Files. Sending again adds another copy.</p>
-        {whole && <p>To start a new book on the desktop, share the book file, then choose Import a project on the projects page.</p>}
+        <pre tabIndex={0}>{markdown.length > 5000 ? `${markdown.slice(0, 5000)}…` : markdown}</pre>
+        {whole ? (
+          <p>Share the book file, then on the desktop open the same book, choose Import Files and pick it. Only what you changed here comes in, and nothing there is overwritten. If the desktop doesn't have this book yet, choose Import a project on the projects page. If Import Files won't take the file, update the desktop app first.</p>
+        ) : (
+          <p>Share the text file, then open a book on the desktop and choose Import Files. It comes in as a new chapter each time. To update the same chapter instead, send the whole book.</p>
+        )}
         <div className="actions">
-          {native && <button type="button" className="primary" onClick={() => share()}>Share text file</button>}
-          {native && whole && <button type="button" onClick={() => share(true)}>Share book file</button>}
+          {native && whole && <button type="button" className="primary" onClick={() => share(true)}>Share book file</button>}
+          {native && <button type="button" className={whole ? "" : "primary"} onClick={() => share()}>Share text file</button>}
           <button type="button" className={native ? "" : "primary"} onClick={() => copy(markdown)}>Copy text</button>
         </div>
         {!native && <p className="hint">Sharing files works in the Android app.</p>}

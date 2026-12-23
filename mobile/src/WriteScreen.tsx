@@ -10,7 +10,7 @@ import { docToProse, proseToDoc, wordCount, type EditorDoc } from "../../src/mod
 import { joinSpoken } from "../../src/model/scratch";
 import { Sheet } from "./App";
 import { Icon } from "./Icon";
-import { addAfter, chapters, dropChapter, shiftChapter, titleChapter } from "./model/book";
+import { addAfter, chapters, dropChapter, setAside, shiftChapter, titleChapter } from "./model/book";
 import { ReadBar } from "./ReadBar";
 import type { WriteDoc } from "./store";
 import type { Voice } from "./VoiceBar";
@@ -50,10 +50,11 @@ export function WriteScreen({ doc, change, turn, undo, voice, leave }: Props) {
   const latest = useRef(doc);
   latest.current = doc;
   const list = chapters(doc);
+  const aside = setAside(doc);
   const index = list.findIndex((chapter) => chapter.id === doc.at);
-  const open = list[index];
-  const next = list[index + 1];
-  const prose = doc.texts[doc.at] ?? "";
+  const open = list[index] ?? aside.find((chapter) => chapter.id === doc.at) ?? list[0];
+  const next = index < 0 ? list[0] : list[index + 1];
+  const prose = doc.texts[open.id] ?? "";
   const { chapterId: reads } = useReading();
   const dictating = useDictation().phase !== "idle";
   // A chapter picked by hand ends the reading; one it reads on into opens by itself.
@@ -77,6 +78,13 @@ export function WriteScreen({ doc, change, turn, undo, voice, leave }: Props) {
       change(after);
       setGone({ title, from, project: after.project, texts: after.texts });
     });
+
+  const entry = (chapter: (typeof list)[number]) => (
+    <button type="button" onClick={() => (setListing(false), go(chapter.id))}>
+      {chapter.title || "Untitled chapter"}
+      <small>{wordCount(doc.texts[chapter.id] ?? "").toLocaleString()} words</small>
+    </button>
+  );
 
   useEffect(() => {
     if (!gone) return;
@@ -103,9 +111,9 @@ export function WriteScreen({ doc, change, turn, undo, voice, leave }: Props) {
           </button>
         }
         chapterButton={
-          <button type="button" className="which" aria-label={`Chapters. Chapter ${index + 1} of ${list.length} open`} onClick={() => setListing(true)}>
+          <button type="button" className="which" aria-label={index < 0 ? "Chapters. One from Cut Content open" : `Chapters. Chapter ${index + 1} of ${list.length} open`} onClick={() => setListing(true)}>
             <Icon name="pages" />
-            {index + 1}/{list.length}
+            {index < 0 ? "Cut" : `${index + 1}/${list.length}`}
           </button>
         }
       />
@@ -114,10 +122,7 @@ export function WriteScreen({ doc, change, turn, undo, voice, leave }: Props) {
           <ul className="pages chapters">
             {list.map((chapter, at) => (
               <li key={chapter.id} className={chapter.id === doc.at ? "current" : ""}>
-                <button type="button" onClick={() => (setListing(false), go(chapter.id))}>
-                  {chapter.title || "Untitled chapter"}
-                  <small>{wordCount(doc.texts[chapter.id] ?? "").toLocaleString()} words</small>
-                </button>
+                {entry(chapter)}
                 <button type="button" className="icon" aria-label={`Move ${chapter.title} up`} disabled={at === 0} onClick={() => change(shiftChapter(doc, chapter.id, -1))}>
                   <Icon name="up" />
                 </button>
@@ -127,6 +132,12 @@ export function WriteScreen({ doc, change, turn, undo, voice, leave }: Props) {
                 <button type="button" className="icon" aria-label={`Delete ${chapter.title}`} disabled={list.length < 2} onClick={() => drop(chapter.id, chapter.title || "Untitled chapter")}>
                   <Icon name="trash" />
                 </button>
+              </li>
+            ))}
+            {aside.length > 0 && <li className="aside">Cut Content</li>}
+            {aside.map((chapter) => (
+              <li key={chapter.id} className={chapter.id === doc.at ? "current" : ""}>
+                {entry(chapter)}
               </li>
             ))}
           </ul>
@@ -157,6 +168,7 @@ function Chapter({ id, title, prose, onTitle, onProse, undo, onRead, voice, afte
   live.current = { onProse, undo };
   /** The chapter as this editor last had it. Anything else came from outside, as undo does. */
   const written = useRef(prose);
+  const tidy = useRef(docToProse(proseToDoc(prose)));
   const editor = useEditor({
     extensions: EXTENSIONS,
     content: proseToDoc(prose),
@@ -172,7 +184,10 @@ function Chapter({ id, title, prose, onTitle, onProse, undo, onRead, voice, afte
       },
     },
     onUpdate: ({ editor: page, transaction }) => {
-      written.current = docToProse(page.getJSON() as EditorDoc);
+      const now = docToProse(page.getJSON() as EditorDoc);
+      // The editor tidies a chapter as it opens it. That is not writing.
+      if (now === written.current || now === tidy.current) return;
+      written.current = tidy.current = now;
       live.current.onProse(written.current, !!transaction.getMeta("spoken"));
     },
     onSelectionUpdate: ({ editor: page }) => void places.set(id, page.state.selection.head),
@@ -203,8 +218,10 @@ function Chapter({ id, title, prose, onTitle, onProse, undo, onRead, voice, afte
   };
 
   useLayoutEffect(() => {
-    if (prose !== written.current) show(editor, prose);
+    if (prose === written.current) return;
+    show(editor, prose);
     written.current = prose;
+    tidy.current = docToProse(proseToDoc(prose));
   }, [editor, prose]);
 
   useLayoutEffect(() => {

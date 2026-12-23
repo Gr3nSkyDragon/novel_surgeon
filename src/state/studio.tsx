@@ -36,6 +36,7 @@ import { bundleOmnibus } from "../model/omnibus";
 import { bookMatches, matchCase, replaceEdits, type BookMatch } from "../model/find";
 import { cutPassage, returnPassage, type Spot } from "../model/passages";
 import { cutAt, joinProse, mergeProject, splitProject, textsAfterUndo, type SplitPart } from "../model/splitChapter";
+import { bringHome, homecomingText, sameBook } from "../model/phone";
 import { applyEdits, carryPins, diffEdit, type WordsChange } from "../model/words";
 import { parseProse } from "../model/markdown";
 import { createSample } from "../model/sample";
@@ -232,6 +233,8 @@ export type StudioActions = {
   importFile: (file: File) => Promise<void>;
   /** Several files at once: each is a chapter, or an act if it holds its own chapter headings. */
   importFiles: (files: File[]) => Promise<void>;
+  /** Bring the phone's changes into the open book, from the book file the phone app shares. */
+  importFromPhone: (file: File) => Promise<void>;
   updateText: (id: string, prose: string) => void;
   changeProject: (recipe: (project: Project) => Project, options?: ChangeOptions) => void;
   /** A new chapter after `afterId`, or at the end of `actId`, or at the end of the book. */
@@ -1030,6 +1033,12 @@ export function StudioProvider({ children }: { children: ReactNode }) {
         }
       },
       importFiles: async (files) => {
+        const home = files.find((file) => file.name.toLowerCase().endsWith(BOOK_FILE_EXTENSION));
+        if (home) {
+          if (files.length > 1) setError("Import a book file on its own, without other files.");
+          else await actions.importFromPhone(home);
+          return;
+        }
         if (files.length === 1) {
           await actions.importFile(files[0]);
           return;
@@ -1330,6 +1339,30 @@ export function StudioProvider({ children }: { children: ReactNode }) {
           notify(`Exported ${book.title}`);
         } catch (reason) {
           fail(reason, "Could not export the project.");
+        }
+      },
+      importFromPhone: async (file) => {
+        try {
+          const { project: theirs, files } = await unpackBook(await file.arrayBuffer());
+          const away = memoryStore();
+          await writeBook(away, files);
+          const { texts: words } = await loadStudio(away);
+          settleTyping();
+          const current = live.current;
+          if (!current.project || !sameBook(current.project, theirs)) {
+            setError(`“${theirs.title}” is a different book from this one. To open it, use Import a project on the projects page.`);
+            return;
+          }
+          const { project: next, texts: nextTexts, report } = bringHome({ project: current.project, texts: current.texts }, { project: theirs, texts: words });
+          const news = report.updated.length + report.added.length + report.both.length > 0;
+          if (news) {
+            recorder.current?.imported(current.texts, nextTexts);
+            commit(next, nextTexts, { label: "bringing in work from the phone" });
+            showWords(nextTexts);
+          }
+          notify(homecomingText(report), news ? { action: { label: "Undo", run: undo } } : {});
+        } catch (reason) {
+          fail(reason, `Could not read ${file.name}.`);
         }
       },
       importProject: async (file) => {
