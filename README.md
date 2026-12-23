@@ -138,11 +138,11 @@ Spoken commands: "new paragraph", "open quote" and "close quote".
 
 Dictation understands English. It runs OpenAI's Whisper model on your own computer, so audio is never sent anywhere or saved. The model (about 80 MB) is downloaded from Hugging Face the first time.
 
-## The phone app
+## The phone app, Apprentice
 
-Work from the Novel Surgeon phone app comes into the open book, either as a file through *Import Files* or straight over your home network:
+Work from Novel Surgeon Apprentice, the phone app, comes into the open book, either as a file through *Import Files* or straight over your home network:
 
-1. Open *Tools > Phone* and scan the code with the phone app. A phone only needs to scan it once.
+1. Open *Tools > Apprentice* and scan the code with it. A phone only needs to scan it once.
 2. From then on, open that window and tap *Send now* on the phone. The phone can also ask for the open book.
 
 Only what changed on the phone comes in, and nothing is deleted. A chapter changed in both places keeps this version, with the phone's put in *Cut Content*; notes and boards changed in both places keep both. Sending something again updates it. An outline opens for you to look over first. Undo takes any of it back.
