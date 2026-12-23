@@ -985,6 +985,12 @@ input.invalid { border-color: var(--danger); }
 .bubble.note { background: var(--paper); color: var(--ink); border-radius: 14px; padding: 0.7rem 0.9rem; width: 220px; }
 .bubble.note strong { display: block; font-size: 0.95rem; }
 .bubble.note p { margin: 0.25rem 0 0; font-size: 0.86rem; line-height: 1.4; white-space: pre-wrap; }
+.board-canvas .react-flow__node-group { padding: 0; border: 0; background: none; box-shadow: none; pointer-events: none; cursor: default; }
+.board-group { width: 100%; height: 100%; border: 2px dashed; border-radius: 22px; }
+.board-group-name { position: absolute; top: 8px; left: 14px; display: flex; align-items: center; pointer-events: auto; }
+.board-group-name input { border: 0; background: transparent; color: var(--text); font-weight: 650; padding: 0.1rem 0.25rem; min-height: 0; }
+.board-group-name button { opacity: 0; }
+.board-group-name:hover button, .board-group-name button:focus-visible { opacity: 1; }
 .bubble .placeholder { opacity: 0.55; font-style: italic; font-weight: 500; }
 .bubble.picture { background: var(--paper); color: var(--ink); border-radius: 14px; padding: 6px; width: 100%; height: 100%; display: flex; flex-direction: column; min-width: 0; }
 .picture-frame { flex: 1; min-height: 0; border-radius: 9px; overflow: hidden; background: color-mix(in srgb, var(--ink) 8%, transparent); }
@@ -2340,3 +2346,9 @@ polygon.subway-node { stroke-width: 2; }
 .timeline.down .timeline-lane-name.blank { padding: 0; border: 0; box-shadow: none; }
 .timeline.down .timeline-slot { border-top: 0; border-left: 1px solid var(--line); min-height: 0; }
 .story-graph-delta { font-size: 0.72em; opacity: 0.7; font-variant-numeric: tabular-nums; margin-left: 0.15rem; }
+
+.phone-dialog { max-width: 460px; }
+.phone-code { width: 260px; margin: 0.75rem auto; border-radius: 10px; overflow: hidden; background: #fff; }
+.phone-code svg { display: block; width: 100%; height: auto; }
+.phone-news { list-style: none; margin: 0.75rem 0; padding: 0; max-height: 9rem; overflow: auto; }
+.phone-news li { padding: 0.35rem 0; border-top: 1px solid var(--line); }

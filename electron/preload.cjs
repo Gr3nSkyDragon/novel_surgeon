@@ -1,7 +1,7 @@
 const { contextBridge, ipcRenderer } = require("electron");
 
 /*
- * The little the desk may ask of the app around it. Each call answers with
+ * The little the desk may ask of the app around it. Saving a PDF answers with
  * where the file went, or null when the writer closed the save window.
  */
 contextBridge.exposeInMainWorld("novelSurgeonDesk", {
@@ -9,4 +9,15 @@ contextBridge.exposeInMainWorld("novelSurgeonDesk", {
   savePdf: (name) => ipcRenderer.invoke("pdf:save-window", String(name)),
   /** A page of its own (such as the KDP cover template), saved to a PDF file. */
   savePdfFromHtml: (name, html) => ipcRenderer.invoke("pdf:save-html", String(name), String(html)),
+  /** The line to the phone app, open only while Tools > Phone is (see link.cjs). */
+  phone: {
+    listen: (port, hello) => ipcRenderer.invoke("phone:listen", port, hello),
+    answer: (data, hello) => ipcRenderer.invoke("phone:answer", data, hello),
+    stop: () => ipcRenderer.invoke("phone:stop"),
+    onMessage: (hear) => {
+      const pass = (_event, message) => hear(message);
+      ipcRenderer.on("phone:message", pass);
+      return () => ipcRenderer.off("phone:message", pass);
+    },
+  },
 });

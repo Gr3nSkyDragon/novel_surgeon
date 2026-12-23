@@ -44,6 +44,7 @@ import { PageDictation } from "./components/PageDictation";
 import { TagPicker } from "./components/TagPicker";
 import { usePageZoom, useWheelZoom, useZoomFlash, zoomPage } from "./components/pageZoom";
 import { SPRINT_EVENT, SprintDialog, SprintKeeper, SprintPill } from "./components/Sprints";
+import { PhoneDialog, openPhone } from "./components/PhoneDialog";
 import { Scratchpad, ScratchpadPage, openScratchpad, toggleScratchpad } from "./components/Scratchpad";
 import { SettingsDialog } from "./components/SettingsDialog";
 import { GoalsDialog } from "./components/GoalsDialog";
@@ -201,6 +202,7 @@ function Shell() {
         </Suspense>
       </div>
       {notesOpen && (tab === "pad" ? <Scratchpad /> : <NotesSidebar />)}
+      <PhoneDialog />
       <ChapterTools />
       <MoodPrompt />
       <SprintKeeper />
@@ -631,12 +633,12 @@ const Sidebar = memo(function Sidebar({
       <div className="sidebar-foot">
         <AudiobookButton className="foot-button" onOpen={onAudio} />
         <UpdateButton className="foot-button" />
-        <label className="foot-button" title="Import .docx, .md, .txt, or .rtf">
+        <label className="foot-button" title="Import .docx, .md, .txt, or .rtf, or work from the phone app">
           <UploadIcon size={16} /> Import Files
           <input
             type="file"
             multiple
-            accept=".docx,.md,.markdown,.txt,.rtf"
+            accept=".docx,.md,.markdown,.txt,.rtf,.novelsurgeon"
             onChange={(event) => {
               const files = [...(event.target.files ?? [])];
               event.target.value = "";
@@ -1038,6 +1040,17 @@ function TopBar({ onAudio }: { onAudio: () => void }) {
                   }}
                 >
                   Scratchpad
+                </button>
+                <button
+                  type="button"
+                  role="menuitem"
+                  onMouseEnter={() => setExportOpen(false)}
+                  onClick={() => {
+                    closeTools();
+                    openPhone();
+                  }}
+                >
+                  Phone…
                 </button>
                 {studio.view === "manuscript" && (
                   <button
