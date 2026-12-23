@@ -4,7 +4,7 @@ A local writing desk for a book stored as a folder of Markdown chapters.
 
 ## Install
 
-Windows and Mac installers are on the [Releases page](https://github.com/Gr3nSkyDragon/novel_surgeon/releases). Windows also has a standalone `.exe` that runs without installing. The `.apk` there is Apprentice, for Android 8 or newer.
+Windows and Mac installers are on the [Releases page](https://github.com/Gr3nSkyDragon/novel_surgeon/releases). Windows also has a standalone `.exe` that runs without installing. The `.apk` there is Apprentice, for Android 8 or newer. On an iPhone, add `https://novelsurgeon.com/altstore.json` as a source in [AltStore](https://altstore.io).
 
 They are not signed with a paid certificate yet, so the first launch needs a nudge. On Windows choose *More info*, then *Run anyway*. On a Mac open *System Settings > Privacy & Security* and choose *Open Anyway*.
 

@@ -92,6 +92,8 @@ jobs:
 
           **Android:** *Novel Surgeon Apprentice*, the phone app, is the `.apk`. It is added a few minutes after the rest. Open it on the phone, and allow your browser to install apps if asked. To update, install the new one over the old one.
 
+          **iPhone:** Apprentice installs through [AltStore](https://altstore.io). Add the source `https://novelsurgeon.com/altstore.json` there. It can appear later than the rest.
+
           From 0.2.0 on, the desktop app downloads new versions by itself and offers to restart when they are ready. The .zip files and SHA256SUMS are for that; you do not need them.
           NOTES
           gh release create "$GITHUB_REF_NAME" apps/* --repo "$GITHUB_REPOSITORY" --generate-notes --notes-file notes.md --title "Novel Surgeon ${GITHUB_REF_NAME#v}"

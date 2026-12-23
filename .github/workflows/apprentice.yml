@@ -2,7 +2,7 @@ name: Apprentice
 
 # Tests the phone app on every push. "Run workflow" on the Actions tab also
 # builds it for Android and iPhone, attached to the run, and a version tag puts
-# the Android app on the release that Build makes. It is apart from Build, so
+# both on the release that Build makes. It is apart from Build, so
 # trouble here never holds up a desktop release.
 # mobile/README.md says how each file is installed.
 on:
@@ -12,11 +12,11 @@ on:
     paths: ["mobile/**", "src/**", ".github/workflows/apprentice.yml"]
   pull_request:
     paths: ["mobile/**", "src/**", ".github/workflows/apprentice.yml"]
-  # By hand: give a tag to put the Android app on a release that is already out.
+  # By hand: give a tag to put the apps on a release that is already out.
   workflow_dispatch:
     inputs:
       release:
-        description: "Add the Android app to this release (such as v0.7.1)"
+        description: "Add the phone apps to this release (such as v0.7.1)"
         required: false
 
 permissions:
@@ -187,9 +187,41 @@ jobs:
         run: |
           mkdir -p Payload
           cp -R ios/build/Build/Products/Release-iphoneos/App.app Payload/
-          zip -qry "Apprentice-$(node -p "require('./package.json').version")-unsigned.ipa" Payload
+          zip -qry "Novel.Surgeon.Apprentice-$(node -p "require('./package.json').version").ipa" Payload
       - uses: actions/upload-artifact@v7
         with:
-          name: Apprentice-iPhone-unsigned
-          path: mobile/Apprentice-*.ipa
+          name: Apprentice-iPhone
+          path: mobile/Novel.Surgeon.Apprentice-*.ipa
           if-no-files-found: error
+
+  # AltStore signs the app for each person, so it goes out unsigned.
+  publish-iphone:
+    needs: ios
+    if: startsWith(github.ref, 'refs/tags/v') || inputs.release
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    defaults:
+      run:
+        working-directory: .
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      TAG: ${{ inputs.release || github.ref_name }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with:
+          name: Apprentice-iPhone
+          path: app
+      - run: python3 mobile/scripts/altstore.py app/*.ipa "$TAG" app/altstore.json && cat app/altstore.json
+      - run: |
+          for _ in $(seq 60); do
+            if gh release view "$TAG" > /dev/null 2>&1; then
+              gh release upload "$TAG" app/*.ipa app/altstore.json --clobber
+              exit 0
+            fi
+            sleep 60
+          done
+          echo "::error::There is no $TAG release yet. Run this job again once there is."
+          exit 1

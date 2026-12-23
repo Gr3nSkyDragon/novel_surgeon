@@ -38,4 +38,4 @@ npm run ios        # on a Mac: the same for ios/, to open in Xcode
 The *Apprentice* workflow (`.github/workflows/apprentice.yml`) tests the app on every push. For a version tag, or when started by hand on the Actions tab, it also builds the app for both phones, attached to the run under *Artifacts*.
 
 - **Android:** a version tag also puts the `.apk` on the release. Releases are signed with the app's own key, saved as the repository secrets `ANDROID_KEYSTORE` (the PKCS #12 file in base64, alias `apprentice`) and `ANDROID_KEYSTORE_PASSWORD`. **Keep a backup of both.** Android only updates an app signed with the same key; without it, people would have to uninstall the app, which deletes their writing.
-- **iPhone:** an unsigned `.ipa`. It has to be signed with an Apple Developer account before a phone will take it.
+- **iPhone:** an unsigned `.ipa`, which AltStore signs with each person's own Apple account. A version tag puts it on the release with `altstore.json`, made by `scripts/altstore.py`. `novelsurgeon.com/altstore.json` leads to the newest release's copy (`website/_redirects`).

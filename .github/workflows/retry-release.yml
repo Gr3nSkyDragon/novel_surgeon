@@ -4,11 +4,11 @@ name: Retry release
 # gives up, and the release is never published. This starts it again, up to
 # 20 attempts (about 5 hours). Jobs that already finished are kept.
 #
-# Only for version tags, and only when a job never got a machine. If a test or
+# Only for version tags and builds started by hand, and only when a job never got a machine. If a test or
 # a build step fails, it stays failed: trying again would not fix it.
 on:
   workflow_run:
-    workflows: [Build]
+    workflows: [Build, Apprentice]
     types: [completed]
 
 permissions:
@@ -18,8 +18,9 @@ jobs:
   retry:
     if: >-
       github.event.workflow_run.conclusion == 'failure' &&
-      github.event.workflow_run.event == 'push' &&
-      startsWith(github.event.workflow_run.head_branch, 'v') &&
+      (github.event.workflow_run.event == 'workflow_dispatch' ||
+      (github.event.workflow_run.event == 'push' &&
+      startsWith(github.event.workflow_run.head_branch, 'v'))) &&
       github.event.workflow_run.run_attempt < 20
     runs-on: ubuntu-latest
     steps:
