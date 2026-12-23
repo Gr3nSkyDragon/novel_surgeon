@@ -1,5 +1,6 @@
 import { createId } from "./ids";
-import type { Board, BoardLink, BoardNode, Project } from "./types";
+import { spreadOut } from "./spread";
+import type { Board, BoardGroup, BoardLink, BoardNode, Project } from "./types";
 
 const BUBBLE_COLORS = ["#c4842d", "#3d7ea6", "#4f8f6a", "#b85c6e", "#7c3aed", "#0f766e", "#ca8a04", "#475569"];
 
@@ -27,8 +28,9 @@ export function parseBoards(value: unknown): Board[] {
 export function nodeSize(node: BoardNode): [number, number] {
   const scale = node.scale ?? 1;
   if (node.kind === "image") return [node.w ?? 200, node.h ?? 170];
-  if (node.kind === "major") return [scale * Math.max(140, Math.min(280, 40 + node.label.length * 10)), scale * 52];
-  return [scale * 220, scale * 90];
+  const picture = node.image ? 150 : 0;
+  if (node.kind === "major") return [scale * (picture ? 220 : Math.max(140, Math.min(280, 40 + node.label.length * 10))), scale * (52 + picture)];
+  return [scale * 220, scale * (90 + picture)];
 }
 
 export function boardEdges(
@@ -68,18 +70,16 @@ export function boardEdges(
   return edges;
 }
 
-export function boardToOpen(
-  boards: Board[],
-  kind: Board["kind"],
-  defaultId: string | undefined,
-  lastId: string | undefined,
-): Board | undefined {
-  const list = boards.filter((board) => board.kind === kind);
+/** The one the writer starts on. Older books had one for each of two kinds of board. */
+export const defaultBoardId = (project: Pick<Project, "defaultBoardIds">): string | undefined => project.defaultBoardIds?.brainstorm ?? project.defaultBoardIds?.mood;
+
+/** The board last looked at, or the one the writer starts on, or one with something on it. */
+export function boardToOpen(boards: Board[], lastId: string | undefined, defaultId: string | undefined): Board | undefined {
   return (
-    list.find((board) => board.id === defaultId) ??
-    list.find((board) => board.id === lastId) ??
-    list.find((board) => board.nodes.length > 0) ??
-    list[0]
+    boards.find((board) => board.id === lastId) ??
+    boards.find((board) => board.id === defaultId) ??
+    boards.find((board) => board.nodes.length > 0) ??
+    boards[0]
   );
 }
 
@@ -103,12 +103,12 @@ export function setDefaultBoard(project: Project, boardId: string): Project {
   if (!board) return project;
   return {
     ...project,
-    defaultBoardIds: { ...project.defaultBoardIds, [board.kind]: boardId },
+    defaultBoardIds: { brainstorm: boardId },
   };
 }
 
-export function addBoard(project: Project, kind: Board["kind"], name: string): { project: Project; id: string } {
-  const board: Board = { id: createId("board"), name: name.trim() || (kind === "mood" ? "Mood Board" : "Brainstorm"), kind, nodes: [], links: [] };
+export function addBoard(project: Project, name: string): { project: Project; id: string } {
+  const board: Board = { id: createId("board"), name: name.trim() || "Ideas", kind: "brainstorm", nodes: [], links: [] };
   return { project: { ...project, boards: [...project.boards, board] }, id: board.id };
 }
 
@@ -140,7 +140,7 @@ export function addLoose(project: Project, boardId: string): Project {
     const count = board.nodes.length;
     const node: BoardNode = {
       id: createId("node"),
-      kind: board.kind === "mood" ? "image" : "sub",
+      kind: "sub",
       label: "",
       text: "",
       tagIds: [],
@@ -156,7 +156,7 @@ export function addSub(project: Project, boardId: string, majorId: string): Proj
     const spot = positionNear(board.nodes, majorId);
     const node: BoardNode = {
       id: createId("node"),
-      kind: board.kind === "mood" ? "image" : "sub",
+      kind: "sub",
       label: "",
       text: "",
       tagIds: [majorId],
@@ -167,27 +167,27 @@ export function addSub(project: Project, boardId: string, majorId: string): Proj
   });
 }
 
-export function addImageNode(project: Project, boardId: string, image: string, ontoId?: string): Project {
-  return updateBoard(project, boardId, (board) => {
-    if (ontoId) {
-      return {
-        ...board,
-        nodes: board.nodes.map((node) => (node.id === ontoId ? { ...node, image, kind: node.kind === "major" ? "major" : "image" } : node)),
-      };
-    }
-    const spot = { x: 120 + board.nodes.length * 24, y: 120 + board.nodes.length * 24 };
-    const node: BoardNode = {
-      id: createId("node"),
-      kind: "image",
-      label: "",
-      text: "",
-      tagIds: [],
-      x: spot.x,
-      y: spot.y,
-      image,
-    };
-    return { ...board, nodes: [...board.nodes, node] };
-  });
+/** Puts a picture in an idea, in place of any it had. One with no words of its own becomes the picture. */
+export function putPicture(project: Project, boardId: string, nodeId: string, image: string): Project {
+  return updateBoard(project, boardId, (board) => ({
+    ...board,
+    nodes: board.nodes.map((node) => {
+      if (node.id !== nodeId) return node;
+      return { ...node, image, kind: node.kind === "sub" && !node.label.trim() && !node.text.trim() ? "image" : node.kind };
+    }),
+  }));
+}
+
+/** Takes the picture out of an idea. The idea stays, with its words. */
+export function takePicture(project: Project, boardId: string, nodeId: string): Project {
+  return updateBoard(project, boardId, (board) => ({
+    ...board,
+    nodes: board.nodes.map((node) => {
+      if (node.id !== nodeId) return node;
+      const { image: _, w: _w, h: _h, ...plain } = node;
+      return { ...plain, kind: node.kind === "major" ? "major" : "sub" };
+    }),
+  }));
 }
 
 export type NodePatch = Partial<Pick<BoardNode, "label" | "text" | "x" | "y" | "image" | "color" | "kind" | "w" | "h" | "scale">>;
@@ -275,33 +275,26 @@ export function removeLink(project: Project, boardId: string, linkId: string): P
   });
 }
 
-export function moodFromBrainstorm(project: Project, boardId: string): { project: Project; id: string } {
-  const source = project.boards.find((board) => board.id === boardId && board.kind === "brainstorm");
+/** A second board just like this one, right after it. */
+export function duplicateBoard(project: Project, boardId: string): { project: Project; id: string } {
+  const at = project.boards.findIndex((board) => board.id === boardId);
+  const source = project.boards[at];
   if (!source) return { project, id: "" };
   const idMap = new Map(source.nodes.map((node) => [node.id, createId("node")]));
-  const mood: Board = {
+  const renamed = (id: string) => idMap.get(id) ?? id;
+  const copy: Board = {
+    ...source,
     id: createId("board"),
-    name: `${source.name} pictures`,
-    kind: "mood",
-    templateFrom: source.id,
-    nodes: source.nodes.map((node) => ({
-      ...node,
-      id: idMap.get(node.id) ?? createId("node"),
-      kind: node.kind === "major" ? "major" : "image",
-      tagIds: node.tagIds.map((tagId) => idMap.get(tagId) ?? tagId),
-    })),
-    links: (source.links ?? []).map((link) => ({
-      id: createId("link"),
-      source: idMap.get(link.source) ?? link.source,
-      target: idMap.get(link.target) ?? link.target,
-      sourceHandle: link.sourceHandle,
-      targetHandle: link.targetHandle,
-      bend: link.bend,
-    })),
+    name: `${source.name} copy`,
+    nodes: source.nodes.map((node) => ({ ...node, id: renamed(node.id), tagIds: node.tagIds.map(renamed) })),
+    links: (source.links ?? []).map((link) => {
+      const bend = link.bend ?? source.bends?.[link.id];
+      return { ...link, id: createId("link"), source: renamed(link.source), target: renamed(link.target), ...(bend ? { bend } : {}) };
+    }),
     bends: remapBends(source.bends, idMap),
-    ...(source.groups ? { groups: source.groups.map((group) => ({ ...group, id: createId("group"), nodeIds: group.nodeIds.map((id) => idMap.get(id) ?? id) })) } : {}),
+    ...(source.groups ? { groups: source.groups.map((group) => ({ ...group, id: createId("group"), nodeIds: group.nodeIds.map(renamed) })) } : {}),
   };
-  return { project: { ...project, boards: [...project.boards, mood] }, id: mood.id };
+  return { project: { ...project, boards: [...project.boards.slice(0, at + 1), copy, ...project.boards.slice(at + 1)] }, id: copy.id };
 }
 
 function remapBends(
@@ -362,7 +355,7 @@ export function addConnectedNode(
       .filter((edge) => edge.source === fromId)
       .map((edge) => edge.target),
   );
-  const kind = options.kind ?? (board.kind === "mood" ? "image" : "sub");
+  const kind = options.kind ?? "sub";
   const x = options.x ?? parent.x + 280;
   const y = options.y ?? parent.y + childIds.size * 110;
   const added = addNodeAt(project, boardId, { kind, x, y });
@@ -403,6 +396,64 @@ function withoutNodes(board: Board, gone: Set<string>): Pick<Board, "groups"> {
 
 export function renameGroup(project: Project, boardId: string, groupId: string, name: string): Project {
   return updateBoard(project, boardId, (board) => ({ ...board, groups: board.groups?.map((group) => (group.id === groupId ? { ...group, name } : group)) }));
+}
+
+export function colorGroup(project: Project, boardId: string, groupId: string, color: string): Project {
+  return updateBoard(project, boardId, (board) => ({ ...board, groups: board.groups?.map((group) => (group.id === groupId ? { ...group, color } : group)) }));
+}
+
+/** Holds bubbles together under a name. Each is in one group at a time: a new group takes it from its old one. */
+export function groupNodes(project: Project, boardId: string, nodeIds: string[]): { project: Project; id: string } {
+  const id = createId("group");
+  const taken = new Set(nodeIds);
+  const next = updateBoard(project, boardId, (board) => {
+    const color = board.nodes.find((node) => taken.has(node.id) && node.color)?.color ?? BUBBLE_COLORS[(board.groups?.length ?? 0) % BUBBLE_COLORS.length];
+    return { ...board, groups: [...(withoutNodes(board, taken).groups ?? []), { id, name: "", color, nodeIds }] };
+  });
+  return { project: next, id };
+}
+
+/** The group holding exactly these bubbles, if there is one. */
+export const groupOf = (board: Board, nodeIds: string[]): BoardGroup | undefined =>
+  board.groups?.find((group) => group.nodeIds.length === nodeIds.length && group.nodeIds.every((id) => nodeIds.includes(id)));
+
+/** A bubble and everything joined to it, however many lines away. */
+export function connectedTo(board: Board, nodeId: string): string[] {
+  const edges = boardEdges(board.nodes, board.links, board.bends);
+  const found = new Set([nodeId]);
+  for (const at of found) {
+    for (const edge of edges) {
+      if (edge.source === at) found.add(edge.target);
+      if (edge.target === at) found.add(edge.source);
+    }
+  }
+  return [...found];
+}
+
+export const linesBetween = (board: Board, a: string, b: string): BoardEdge[] =>
+  boardEdges(board.nodes, board.links, board.bends).filter((edge) => (edge.source === a && edge.target === b) || (edge.source === b && edge.target === a));
+
+/** Join two bubbles, or part them if they are joined already. */
+export function toggleLine(project: Project, boardId: string, a: string, b: string): Project {
+  const board = project.boards.find((item) => item.id === boardId);
+  if (!board) return project;
+  const lines = linesBetween(board, a, b);
+  if (!lines.length) return connectNodes(project, boardId, a, b);
+  return lines.reduce((current, line) => removeLink(current, boardId, line.id), project);
+}
+
+export function paintNodes(project: Project, boardId: string, nodeIds: string[], color: string | undefined): Project {
+  const wanted = new Set(nodeIds);
+  return updateBoard(project, boardId, (board) => ({ ...board, nodes: board.nodes.map((node) => (wanted.has(node.id) ? { ...node, color } : node)) }));
+}
+
+/** Nudges bubbles apart until none overlap. `size` is how big each is drawn. */
+export function tidyNodes(project: Project, boardId: string, nodeIds: string[], size: (node: BoardNode) => [number, number] = nodeSize): Project {
+  const chosen = project.boards.find((board) => board.id === boardId)?.nodes.filter((node) => nodeIds.includes(node.id)) ?? [];
+  const sizes = new Map(chosen.map((node) => [node.id, size(node)]));
+  const middles = chosen.map((node) => ({ id: node.id, x: node.x + sizes.get(node.id)![0] / 2, y: node.y + sizes.get(node.id)![1] / 2 }));
+  const spots = spreadOut(middles, (id) => ({ w: sizes.get(id)![0], h: sizes.get(id)![1] }), 20);
+  return moveNodes(project, boardId, chosen.map(({ id }) => ({ id, x: spots.get(id)!.x - sizes.get(id)![0] / 2, y: spots.get(id)!.y - sizes.get(id)![1] / 2 })));
 }
 
 /** Takes the outline away. The bubbles stay. */

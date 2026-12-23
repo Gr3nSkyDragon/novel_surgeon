@@ -29,7 +29,7 @@ import {
   type NodeTypes,
 } from "@xyflow/react";
 import "@xyflow/react/dist/style.css";
-import { createContext, memo, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
+import { createContext, memo, useCallback, useContext, useEffect, useMemo, useRef, useState, useLayoutEffect, type ReactNode } from "react";
 import {
   BUBBLE_PALETTE,
   addBoard,
@@ -37,57 +37,63 @@ import {
   addNodeAt,
   bendLink,
   boardEdges,
+  boardToOpen,
+  colorGroup,
   connectNodes,
-  moodFromBrainstorm,
+  connectedTo,
+  defaultBoardId,
+  duplicateBoard,
+  groupNodes,
+  groupOf,
+  linesBetween,
   moveNodes,
   nodeSize,
+  paintNodes,
+  putPicture,
   removeBoard,
   removeLink,
   removeNodes,
   renameBoard,
   renameGroup,
   setDefaultBoard,
+  takePicture,
+  tidyNodes,
+  toggleLine,
   ungroup,
   updateNode,
   type NodePatch,
 } from "../model/board";
 import { inkForPaper, type Board, type BoardGroup, type BoardNode, type Project } from "../model/types";
 import { useStudio, useStudioActions } from "../state/studio";
+import { focusSoon } from "./focusSoon";
 import { BulbIcon, CloseIcon, FitIcon, ImageIcon, LinkIcon, MoreIcon, NoteIcon, PlusIcon, StarIcon, TopicIcon, TrashIcon } from "./Icons";
 
-type Kind = Board["kind"];
-
-/** Remembers the last board opened per kind for the whole session. */
-const lastBoard: Partial<Record<Kind, string>> = {};
+/** Remembers the last board opened for the whole session. */
+let lastBoard: string | undefined;
 
 /* ------------------------------------------------------------------ */
 /* Screen: board tabs + canvas                                         */
 /* ------------------------------------------------------------------ */
 
-export function BoardView({ kind }: { kind: Kind }) {
+export function BoardView() {
   const studio = useStudio();
   const project = studio.project;
-  const boards = useMemo(() => project?.boards.filter((board) => board.kind === kind) ?? [], [project, kind]);
-  const [boardId, setBoardIdState] = useState(() => lastBoard[kind] ?? "");
+  const [boardId, setBoardIdState] = useState(lastBoard);
   const setBoardId = (id: string) => {
-    lastBoard[kind] = id;
+    lastBoard = id;
     setBoardIdState(id);
   };
   if (!project) return null;
-  const defaultId = project.defaultBoardIds?.[kind];
-  const board =
-    boards.find((item) => item.id === boardId) ??
-    boards.find((item) => item.id === defaultId) ??
-    boards.find((item) => item.nodes.length > 0) ??
-    boards[0];
+  const { boards } = project;
+  const defaultId = defaultBoardId(project);
+  const board = boardToOpen(boards, boardId, defaultId);
 
   const createBoard = () => {
     let created = "";
     studio.changeProject(
       (current) => {
-        const count = current.boards.filter((item) => item.kind === kind).length;
-        const name = kind === "mood" ? (count ? `Mood Board ${count + 1}` : "Mood Board") : count ? `Ideas ${count + 1}` : "Ideas";
-        const added = addBoard(current, kind, name);
+        const count = current.boards.length;
+        const added = addBoard(current, count ? `Ideas ${count + 1}` : "Ideas");
         created = added.id;
         return added.project;
       },
@@ -100,14 +106,11 @@ export function BoardView({ kind }: { kind: Kind }) {
     return (
       <div className="board-screen">
         <div className="board-welcome">
-          {kind === "mood" ? <ImageIcon size={40} /> : <BulbIcon size={40} />}
-          <h2>{kind === "mood" ? "Mood Board" : "Brainstorm"}</h2>
+          <BulbIcon size={40} />
+          <h2>Board</h2>
           <button type="button" className="primary" onClick={createBoard}>
-            <PlusIcon size={16} /> {kind === "mood" ? "Start a mood board" : "Start a brainstorm"}
+            <PlusIcon size={16} /> Start a board
           </button>
-          {kind === "mood" && project.boards.some((item) => item.kind === "brainstorm" && item.nodes.length > 0) && (
-            <FromBrainstorm project={project} onCreated={setBoardId} />
-          )}
         </div>
       </div>
     );
@@ -115,77 +118,33 @@ export function BoardView({ kind }: { kind: Kind }) {
 
   return (
     <div className="board-screen">
-      <BoardTabs
-        kind={kind}
-        boards={boards}
-        active={board}
-        defaultId={defaultId}
-        project={project}
-        onSelect={setBoardId}
-        onCreate={createBoard}
-      />
+      <BoardTabs boards={boards} active={board} defaultId={defaultId} onSelect={setBoardId} onCreate={createBoard} />
       <ReactFlowProvider>
-        <BoardCanvas key={board.id} board={board} assetUrls={studio.assetUrls} brainstorms={project.boards.filter((item) => item.kind === "brainstorm" && item.nodes.length > 0)} onBoardCreated={setBoardId} />
+        <BoardCanvas key={board.id} board={board} assetUrls={studio.assetUrls} />
       </ReactFlowProvider>
     </div>
   );
 }
 
-function FromBrainstorm({ project, onCreated }: { project: Project; onCreated: (id: string) => void }) {
-  const actions = useStudioActions();
-  const sources = project.boards.filter((item) => item.kind === "brainstorm" && item.nodes.length > 0);
-  return (
-    <div className="from-brainstorm">
-      <span className="muted">Copy a brainstorm:</span>
-      {sources.map((source) => (
-        <button
-          key={source.id}
-          type="button"
-          className="chip"
-          onClick={() => {
-            let created = "";
-            actions.changeProject(
-              (current) => {
-                const result = moodFromBrainstorm(current, source.id);
-                created = result.id;
-                return result.project;
-              },
-              { label: "new mood board" },
-            );
-            if (created) onCreated(created);
-          }}
-        >
-          {source.name}
-        </button>
-      ))}
-    </div>
-  );
-}
-
 function BoardTabs({
-  kind,
   boards,
   active,
   defaultId,
-  project,
   onSelect,
   onCreate,
 }: {
-  kind: Kind;
   boards: Board[];
   active: Board;
   defaultId?: string;
-  project: Project;
   onSelect: (id: string) => void;
   onCreate: () => void;
 }) {
   const actions = useStudioActions();
   const [renaming, setRenaming] = useState<string | null>(null);
-  const [menuFor, setMenuFor] = useState<string | null>(null);
-  const [newMenu, setNewMenu] = useState(false);
-  const brainstorms = project.boards.filter((item) => item.kind === "brainstorm" && item.nodes.length > 0);
+  /** The open menu, and where its button is: it floats, since the row of tabs scrolls and would cut it off. */
+  const [menuFor, setMenuFor] = useState<{ id: string; left: number; top: number } | null>(null);
   return (
-    <div className="board-tabs" role="tablist" aria-label={kind === "mood" ? "Mood Boards" : "Brainstorms"}>
+    <div className="board-tabs" role="tablist" aria-label="Boards">
       {boards.map((item) => (
         <div key={item.id} className={item.id === active.id ? "board-tab active" : "board-tab"}>
           {renaming === item.id ? (
@@ -225,13 +184,16 @@ function BoardTabs({
               type="button"
               className="icon-button tab-more"
               aria-label={`More for ${item.name}`}
-              onClick={() => setMenuFor(menuFor === item.id ? null : item.id)}
-              onBlur={() => window.setTimeout(() => setMenuFor((current) => (current === item.id ? null : current)), 150)}
+              onClick={(event) => {
+                const { left, bottom } = event.currentTarget.getBoundingClientRect();
+                setMenuFor(menuFor?.id === item.id ? null : { id: item.id, left: Math.min(left, window.innerWidth - 220), top: bottom + 6 });
+              }}
+              onBlur={() => window.setTimeout(() => setMenuFor((current) => (current?.id === item.id ? null : current)), 150)}
             >
               <MoreIcon size={15} />
             </button>
-            {menuFor === item.id && (
-              <div className="popover-menu" role="menu">
+            {menuFor?.id === item.id && (
+              <div className="popover-menu board-tab-menu" role="menu" style={{ left: menuFor.left, top: menuFor.top }}>
                 <button type="button" role="menuitem" onClick={() => setRenaming(item.id)}>
                   Rename
                 </button>
@@ -242,30 +204,24 @@ function BoardTabs({
                 >
                   {defaultId === item.id ? "Opens first ✓" : "Open this board first"}
                 </button>
-                {kind === "brainstorm" && (
-                  <button
-                    type="button"
-                    role="menuitem"
-                    onClick={() => {
-                      let created = "";
-                      actions.changeProject(
-                        (current) => {
-                          const result = moodFromBrainstorm(current, item.id);
-                          created = result.id;
-                          return result.project;
-                        },
-                        { label: "new mood board" },
-                      );
-                      if (created) {
-                        lastBoard.mood = created;
-                        actions.setView("mood");
-                        actions.notify(`Made a mood board from ${item.name}. Paste pictures onto the bubbles.`);
-                      }
-                    }}
-                  >
-                    Make a mood board from this
-                  </button>
-                )}
+                <button
+                  type="button"
+                  role="menuitem"
+                  onClick={() => {
+                    let created = "";
+                    actions.changeProject(
+                      (current) => {
+                        const result = duplicateBoard(current, item.id);
+                        created = result.id;
+                        return result.project;
+                      },
+                      { label: "duplicating a board" },
+                    );
+                    if (created) onSelect(created);
+                  }}
+                >
+                  Duplicate board
+                </button>
                 <button
                   type="button"
                   role="menuitem"
@@ -282,46 +238,9 @@ function BoardTabs({
           </span>
         </div>
       ))}
-      <span className="popover-wrap">
-        <button
-          type="button"
-          className="board-tab-add"
-          aria-label="New board"
-          title="New board"
-          onClick={() => (kind === "mood" && brainstorms.length > 0 ? setNewMenu((open) => !open) : onCreate())}
-          onBlur={() => window.setTimeout(() => setNewMenu(false), 150)}
-        >
-          <PlusIcon size={16} /> New board
-        </button>
-        {newMenu && (
-          <div className="popover-menu" role="menu">
-            <button type="button" role="menuitem" onClick={onCreate}>
-              Empty mood board
-            </button>
-            {brainstorms.map((source) => (
-              <button
-                key={source.id}
-                type="button"
-                role="menuitem"
-                onClick={() => {
-                  let created = "";
-                  actions.changeProject(
-                    (current) => {
-                      const result = moodFromBrainstorm(current, source.id);
-                      created = result.id;
-                      return result.project;
-                    },
-                    { label: "new mood board" },
-                  );
-                  if (created) onSelect(created);
-                }}
-              >
-                Copy layout of “{source.name}”
-              </button>
-            ))}
-          </div>
-        )}
-      </span>
+      <button type="button" className="board-tab-add" aria-label="New board" title="New board" onClick={onCreate}>
+        <PlusIcon size={16} /> New board
+      </button>
     </div>
   );
 }
@@ -334,7 +253,6 @@ type BubbleData = {
   node: BoardNode;
   imageUrl?: string;
   editing: boolean;
-  boardKind: Kind;
 };
 
 type BubbleNode = Node<BubbleData>;
@@ -348,10 +266,13 @@ type BoardApi = {
   addConnected: (id: string) => void;
   remove: (ids: string[]) => void;
   pickImage: (target: { nodeId?: string; x?: number; y?: number }) => void;
+  removePicture: (id: string) => void;
   previewBend: (linkId: string, bend: { x: number; y: number } | null) => void;
   commitBend: (linkId: string, bend: { x: number; y: number }) => void;
   renameGroup: (id: string, name: string) => void;
   ungroup: (id: string) => void;
+  colorGroup: (id: string, color: string) => void;
+  selectGroup: (id: string) => void;
   selectLine: (linkId: string | null) => void;
   removeLine: (linkId: string) => void;
   soleSelection: string | null;
@@ -368,17 +289,7 @@ const useBoard = () => {
 const NODE_TYPES = { major: memo(TopicNode), sub: memo(NoteNode), image: memo(PictureNode), group: memo(GroupOutline) } as unknown as NodeTypes;
 const EDGE_TYPES = { bend: BendableEdge };
 
-function BoardCanvas({
-  board,
-  assetUrls,
-  brainstorms,
-  onBoardCreated,
-}: {
-  board: Board;
-  assetUrls: Record<string, string>;
-  brainstorms: Board[];
-  onBoardCreated: (id: string) => void;
-}) {
+function BoardCanvas({ board, assetUrls }: { board: Board; assetUrls: Record<string, string> }) {
   const actions = useStudioActions();
   const flow = useReactFlow();
   const { optionsStore, connectionStore } = useReactFlowStoreApi();
@@ -416,7 +327,6 @@ function BoardCanvas({
           prior.data.node === source &&
           prior.data.imageUrl === url &&
           prior.data.editing === editing &&
-          prior.data.boardKind === board.kind &&
           prior.selected === selected
         ) {
           return prior;
@@ -431,11 +341,11 @@ function BoardCanvas({
             ? { width: source.w ?? 200, height: source.h ?? 170 }
             : // A first guess at the size so a new bubble shows at once; React Flow measures the real one.
               { initialWidth: nodeSize(source)[0], initialHeight: nodeSize(source)[1] }),
-          data: { node: source, imageUrl: url, editing, boardKind: board.kind },
+          data: { node: source, imageUrl: url, editing },
         };
       });
     });
-  }, [board.nodes, board.kind, assetUrls, editingId]);
+  }, [board.nodes, assetUrls, editingId]);
 
   const edges = useMemo<Edge<BendData>[]>(() => {
     const byId = new Map(board.nodes.map((node) => [node.id, node]));
@@ -551,7 +461,7 @@ function BoardCanvas({
         const path = await actions.storeImage(new Uint8Array(await file.arrayBuffer()), file.type || "image/png");
         if (!path) continue;
         if (ontoId && index === 0) {
-          change((project) => updateNode(project, boardRef.current.id, ontoId, { image: path }), "picture");
+          change((project) => putPicture(project, boardRef.current.id, ontoId, path), "picture");
         } else {
           addAt("image", { x: origin.x + index * 36, y: origin.y + index * 36 }, { image: path });
         }
@@ -597,6 +507,7 @@ function BoardCanvas({
         pickTarget.current = target;
         fileInput.current?.click();
       },
+      removePicture: (id) => change((project) => takePicture(project, boardRef.current.id, id), "removing a picture"),
       previewBend: (id, bend) => setBendPreview(bend ? { id, bend } : null),
       commitBend: (id, bend) => {
         setBendPreview(null);
@@ -608,6 +519,13 @@ function BoardCanvas({
       },
       renameGroup: (id, name) => change((project) => renameGroup(project, boardRef.current.id, id, name), "group name"),
       ungroup: (id) => change((project) => ungroup(project, boardRef.current.id, id), "ungrouping"),
+      colorGroup: (id, color) => change((project) => colorGroup(project, boardRef.current.id, id, color), "group color", `group:${id}`),
+      selectGroup: (id) => {
+        const members = new Set(boardRef.current.groups?.find((group) => group.id === id)?.nodeIds);
+        setLineId(null);
+        setEditingId(null);
+        setNodes((current) => current.map((node) => (node.selected === members.has(node.id) ? node : { ...node, selected: members.has(node.id) })));
+      },
       removeLine: (id) => {
         change((project) => removeLink(project, boardRef.current.id, id), "deleting a line");
         setLineId(null);
@@ -683,14 +601,26 @@ function BoardCanvas({
     [change, dropLine, flow, selectOnly],
   );
 
-  const isMood = board.kind === "mood";
+  /** What a dragged bubble brings along, as on the phone: everything it is joined to. */
+  const followers = useRef<{ id: string; x: number; y: number }[]>([]);
+  /** Where the followers belong, now that the bubble they follow has moved. */
+  const followed = (lead: BubbleNode) => {
+    const from = followers.current.length ? boardRef.current.nodes.find((node) => node.id === lead.id) : undefined;
+    return from ? followers.current.map((node) => ({ id: node.id, x: node.x + lead.position.x - from.x, y: node.y + lead.position.y - from.y })) : [];
+  };
+  const dropped = (moved: BubbleNode[], along: { id: string; x: number; y: number }[] = []) => {
+    followers.current = [];
+    const moves = [...moved.map((node) => ({ id: node.id, x: node.position.x, y: node.position.y })), ...along];
+    change((project) => moveNodes(project, boardRef.current.id, moves), moves.length > 1 ? "moving bubbles" : "moving a bubble");
+  };
+
   const empty = board.nodes.length === 0;
   const hint = editingId
     ? "Enter to finish · Shift+Enter for a new line · Esc to stop editing"
     : placingLine
       ? "Click another bubble to connect it · Esc to cancel"
       : selectedIds.length === 1
-        ? "Tab adds a connected bubble · Enter edits · Delete removes"
+        ? "Tab adds a connected bubble · Enter edits · Alt+drag moves it alone · Ctrl+click selects more"
         : lineId
           ? "Drag the line to bend it · Delete removes it"
           : "";
@@ -699,13 +629,12 @@ function BoardCanvas({
     <BoardContext.Provider value={api}>
       <div
         ref={wrapper}
-        className={isMood ? "board-canvas mood" : "board-canvas"}
+        className="board-canvas"
         data-board={board.name}
         onDoubleClick={(event) => {
           if (!(event.target instanceof Element) || !event.target.closest(".react-flow__pane")) return;
           const position = flow.screenToFlowPosition({ x: event.clientX, y: event.clientY });
-          if (isMood) api.pickImage({ x: position.x - 100, y: position.y - 85 });
-          else addAt("sub", { x: position.x - 80, y: position.y - 30 });
+          addAt("sub", { x: position.x - 80, y: position.y - 30 });
         }}
         onPaste={(event) => {
           const target = event.target as HTMLElement;
@@ -713,8 +642,7 @@ function BoardCanvas({
           const files = [...event.clipboardData.files];
           if (files.some((file) => file.type.startsWith("image/"))) {
             event.preventDefault();
-            const sole = selectedIds.length === 1 ? board.nodes.find((node) => node.id === selectedIds[0]) : undefined;
-            void addImages(files, undefined, sole && (sole.kind === "image" || isMood) ? sole.id : undefined);
+            void addImages(files, undefined, selectedIds.length === 1 ? selectedIds[0] : undefined);
             return;
           }
           const text = event.clipboardData.getData("text/plain").trim();
@@ -735,7 +663,7 @@ function BoardCanvas({
           event.preventDefault();
           const position = flow.screenToFlowPosition({ x: event.clientX, y: event.clientY });
           const onto = (event.target as Element).closest?.(".react-flow__node")?.getAttribute("data-id") ?? undefined;
-          void addImages(files, { x: position.x - 100, y: position.y - 85 }, onto ?? undefined);
+          void addImages(files, { x: position.x - 100, y: position.y - 85 }, board.nodes.some((node) => node.id === onto) ? onto : undefined);
         }}
       >
         <input
@@ -782,12 +710,31 @@ function BoardCanvas({
             );
           }}
           onConnectEnd={onConnectEnd}
-          onNodeDragStop={(_, __, dragged) =>
-            change(
-              (project) => moveNodes(project, boardRef.current.id, dragged.map((node) => ({ id: node.id, x: node.position.x, y: node.position.y }))),
-              dragged.length > 1 ? "moving bubbles" : "moving a bubble",
-            )
-          }
+          onNodeDragStart={(event, node, dragged) => {
+            // Several chosen move by themselves, and so does one dragged with Alt.
+            const along = dragged.length > 1 || event.altKey ? [] : connectedTo(boardRef.current, node.id).filter((id) => id !== node.id);
+            followers.current = boardRef.current.nodes.filter((item) => along.includes(item.id));
+          }}
+          onNodeDrag={(_, node) => {
+            const spots = new Map(followed(node).map((spot) => [spot.id, spot]));
+            if (!spots.size) return;
+            setNodes((current) =>
+              current.map((item) => {
+                const spot = spots.get(item.id);
+                return spot ? { ...item, position: { x: spot.x, y: spot.y } } : item;
+              }),
+            );
+          }}
+          onNodeDragStop={(_, node, dragged) => dropped(dragged, followed(node))}
+          onSelectionDragStop={(_, dragged) => dropped(dragged)}
+          onNodeContextMenu={(event, node) => {
+            event.preventDefault();
+            if (node.type === "group") return;
+            setLineId(null);
+            // One of several already chosen keeps them all, with their shared menu.
+            setNodes((current) => (current.some((item) => item.id === node.id && item.selected) ? current : current.map((item) => (item.selected === (item.id === node.id) ? item : { ...item, selected: item.id === node.id }))));
+          }}
+          onSelectionContextMenu={(event) => event.preventDefault()}
           onNodeDoubleClick={(_, node) => node.type !== "group" && api.startEdit(node.id)}
           onNodeClick={(_, node) => {
             if (node.type === "group") return;
@@ -808,27 +755,46 @@ function BoardCanvas({
         >
           <Background variant={BackgroundVariant.Dots} gap={24} size={1.4} />
           <LineInHand />
+          {selectedIds.length > 1 && !editingId && (
+            <SeveralTools
+              board={board}
+              ids={selectedIds}
+              onColor={(color) => change((project) => paintNodes(project, boardRef.current.id, selectedIds, color), "color", "paint")}
+              onLine={() => change((project) => toggleLine(project, boardRef.current.id, selectedIds[0], selectedIds[1]), "a line")}
+              onGroup={() => {
+                let created = "";
+                change((project) => {
+                  const result = groupNodes(project, boardRef.current.id, selectedIds);
+                  created = result.id;
+                  return result.project;
+                }, "grouping");
+                focusSoon(`[data-group-name="${created}"]`);
+              }}
+              onTidy={() =>
+                change(
+                  (project) =>
+                    tidyNodes(project, boardRef.current.id, selectedIds, (node) => {
+                      const drawn = flow.getInternalNode(node.id)?.measured;
+                      const [w, h] = nodeSize(node);
+                      return [drawn?.width ?? w, drawn?.height ?? h];
+                    }),
+                  "tidying bubbles",
+                )
+              }
+            />
+          )}
           <Controls showInteractive={false} position="bottom-left" />
           {board.nodes.length > 8 && <MiniMap pannable zoomable position="bottom-right" nodeStrokeWidth={2} ariaLabel="Board overview" />}
           <Panel position="top-left" className="board-toolbar">
-            {!isMood && (
-              <button type="button" onClick={() => addAt("major", viewportCenter())} title="A big bubble for a character, plot or theme">
-                <TopicIcon size={16} /> Topic
-              </button>
-            )}
+            <button type="button" onClick={() => addAt("major", viewportCenter())} title="A big bubble for a character, plot or theme">
+              <TopicIcon size={16} /> Topic
+            </button>
             <button type="button" onClick={() => addAt("sub", viewportCenter())} title="A card with a title and a note">
               <NoteIcon size={16} /> Note
             </button>
-            {isMood && (
-              <button type="button" onClick={() => api.pickImage({})} title="Add one or more pictures">
-                <ImageIcon size={16} /> Pictures
-              </button>
-            )}
-            {isMood && (
-              <button type="button" onClick={() => addAt("major", viewportCenter())} title="A big label to group pictures">
-                <TopicIcon size={16} /> Label
-              </button>
-            )}
+            <button type="button" onClick={() => api.pickImage({})} title="Add one or more pictures">
+              <ImageIcon size={16} /> Pictures
+            </button>
             <span className="divider" />
             <button type="button" onClick={() => void flow.fitView({ padding: 0.25, duration: 300, maxZoom: 1.1 })} title="Show the whole board">
               <FitIcon size={16} /> Fit
@@ -843,36 +809,20 @@ function BoardCanvas({
         {empty && (
           <div className="board-empty">
             <div className="board-empty-card">
-              {isMood ? (
-                <>
-                  <ImageIcon size={32} />
-                  <h3>Add pictures</h3>
-                  <div className="row">
-                    <button type="button" className="primary" onClick={() => api.pickImage({})}>
-                      Choose pictures
-                    </button>
-                    <button type="button" className="ghost" onClick={() => addAt("major", viewportCenter())}>
-                      Add a label
-                    </button>
-                  </div>
-                  {brainstorms.length > 0 && (
-                    <FromBrainstormInline brainstorms={brainstorms} onCreated={onBoardCreated} />
-                  )}
-                </>
-              ) : (
-                <>
-                  <BulbIcon size={32} />
-                  <h3>Add a topic</h3>
-                  <div className="row">
-                    <button type="button" className="primary" onClick={() => addAt("major", viewportCenter())}>
-                      Add a central topic
-                    </button>
-                    <button type="button" className="ghost" onClick={() => addAt("sub", viewportCenter())}>
-                      Add a note
-                    </button>
-                  </div>
-                </>
-              )}
+              <BulbIcon size={32} />
+              <h3>Add an idea</h3>
+              <p className="muted small">Double-click anywhere for a note, or start with one of these.</p>
+              <div className="row">
+                <button type="button" className="primary" onClick={() => addAt("major", viewportCenter())}>
+                  Add a topic
+                </button>
+                <button type="button" className="ghost" onClick={() => addAt("sub", viewportCenter())}>
+                  Add a note
+                </button>
+                <button type="button" className="ghost" onClick={() => api.pickImage({})}>
+                  Choose pictures
+                </button>
+              </div>
             </div>
           </div>
         )}
@@ -943,36 +893,6 @@ function LineInHand() {
   );
 }
 
-function FromBrainstormInline({ brainstorms, onCreated }: { brainstorms: Board[]; onCreated: (id: string) => void }) {
-  const actions = useStudioActions();
-  return (
-    <div className="from-brainstorm">
-      <span className="muted small">Or copy the layout of:</span>
-      {brainstorms.map((source) => (
-        <button
-          key={source.id}
-          type="button"
-          className="chip"
-          onClick={() => {
-            let created = "";
-            actions.changeProject(
-              (current) => {
-                const result = moodFromBrainstorm(current, source.id);
-                created = result.id;
-                return result.project;
-              },
-              { label: "new mood board" },
-            );
-            if (created) onCreated(created);
-          }}
-        >
-          {source.name}
-        </button>
-      ))}
-    </div>
-  );
-}
-
 const OPPOSITE: Record<string, string> = { left: "right", right: "left", top: "bottom", bottom: "top" };
 
 function facingSides(source?: BoardNode, target?: BoardNode): [string, string] {
@@ -1016,37 +936,100 @@ function resized(node: BoardNode, by: number): number | undefined {
   return scale === 1 ? undefined : scale;
 }
 
-function BubbleTools({ node, boardKind }: { node: BoardNode; boardKind: Kind }) {
+/** The board's colors, no color, and any color at all. */
+function Swatches({ color, onColor }: { /** Null when several bubbles differ. */ color: string | undefined | null; onColor: (color: string | undefined) => void }) {
+  // Folded to the color in use until it is clicked, so the menu stays short.
+  const [open, setOpen] = useState(false);
+  const pick = (next: string | undefined) => {
+    onColor(next);
+    setOpen(false);
+  };
+  const button = (
+    <button type="button" className="tool-color" aria-expanded={open} title="Change the color" onClick={() => setOpen(!open)}>
+      <span className={color ? "swatch" : "swatch none"} style={color ? { background: color } : undefined} aria-hidden="true" /> Color
+    </button>
+  );
+  if (!open) return button;
+  return (
+    <>
+    {button}
+    <div className="tool-swatches" role="group" aria-label="Color">
+      <button type="button" className={color === undefined ? "swatch none on" : "swatch none"} aria-label="No color" autoFocus onClick={() => pick(undefined)} />
+      {BUBBLE_PALETTE.slice(0, 7).map((item) => (
+        <button key={item} type="button" className={color === item ? "swatch on" : "swatch"} style={{ background: item }} aria-label={`Color ${item}`} onClick={() => pick(item)} />
+      ))}
+      <label className="swatch custom" title="Any color">
+        <input type="color" aria-label="Custom color" value={hexOr(color)} onChange={(event) => onColor(event.target.value)} />
+      </label>
+    </div>
+    </>
+  );
+}
+
+const hexOr = (color: string | undefined | null) => (color && /^#[0-9a-fA-F]{6}$/.test(color) ? color : "#c4842d");
+
+/** The menu over a bubble, nudged sideways where it would run off the edge of the board. */
+function ToolMenu({ children }: { children: ReactNode }) {
+  const box = useRef<HTMLDivElement>(null);
+  const [nudge, setNudge] = useState(0);
+  // Drawn again each time the board moves, and measured each time.
+  useViewport();
+  useLayoutEffect(() => {
+    const frame = requestAnimationFrame(() => {
+      const menu = box.current?.getBoundingClientRect();
+      const board = box.current?.closest(".board-canvas")?.getBoundingClientRect();
+      if (!menu || !board) return;
+      const [left, right] = [menu.left - nudge, menu.right - nudge];
+      const next = left < board.left + 8 ? board.left + 8 - left : right > board.right - 8 ? Math.max(board.left + 8 - left, board.right - 8 - right) : 0;
+      if (Math.abs(next - nudge) > 1) setNudge(next);
+    });
+    return () => cancelAnimationFrame(frame);
+  });
+  return (
+    <div ref={box} className="bubble-tools" style={nudge ? { transform: `translateX(${nudge}px)` } : undefined}>
+      {children}
+    </div>
+  );
+}
+
+/** What can be done with several bubbles at once. */
+function SeveralTools({ board, ids, onColor, onLine, onGroup, onTidy }: { board: Board; ids: string[]; onColor: (color: string | undefined) => void; onLine: () => void; onGroup: () => void; onTidy: () => void }) {
+  const { remove, ungroup } = useBoard();
+  const colors = new Set(board.nodes.filter((node) => ids.includes(node.id)).map((node) => node.color));
+  const group = groupOf(board, ids);
+  const { zoom } = useViewport();
+  // Clear of the group's name, which sits above its bubbles.
+  return (
+    <NodeToolbar nodeId={ids} isVisible position={Position.Top} offset={group ? 12 + 46 * zoom : 12}>
+      <ToolMenu>
+      <Swatches color={colors.size === 1 ? [...colors][0] : null} onColor={onColor} />
+      <span className="divider" />
+      {ids.length === 2 && (
+        <button type="button" onClick={onLine}>
+          <LinkIcon size={15} /> {linesBetween(board, ids[0], ids[1]).length ? "Disconnect" : "Connect"}
+        </button>
+      )}
+      <button type="button" onClick={group ? () => ungroup(group.id) : onGroup} title={group ? "The bubbles stay" : "Draw an outline around these, with a name"}>
+        {group ? "Ungroup" : "Group"}
+      </button>
+      <button type="button" onClick={onTidy} title="Move these apart until none overlap">
+        Tidy
+      </button>
+      <button type="button" className="danger-text" aria-label={`Delete ${ids.length} bubbles`} title="Delete (Del)" onClick={() => remove(ids)}>
+        <TrashIcon size={15} />
+      </button>
+      </ToolMenu>
+    </NodeToolbar>
+  );
+}
+
+function BubbleTools({ node }: { node: BoardNode }) {
   const board = useBoard();
   const visible = board.soleSelection === node.id;
   return (
-    <NodeToolbar isVisible={visible} position={Position.Top} offset={12} className="bubble-tools">
-      <div className="tool-swatches" role="group" aria-label="Color">
-        <button
-          type="button"
-          className={!node.color ? "swatch none on" : "swatch none"}
-          aria-label="No color"
-          onClick={() => board.commit(node.id, { color: undefined }, "color")}
-        />
-        {BUBBLE_PALETTE.slice(0, 7).map((color) => (
-          <button
-            key={color}
-            type="button"
-            className={node.color === color ? "swatch on" : "swatch"}
-            style={{ background: color }}
-            aria-label={`Color ${color}`}
-            onClick={() => board.commit(node.id, { color }, "color")}
-          />
-        ))}
-        <label className="swatch custom" title="Any color">
-          <input
-            type="color"
-            aria-label="Custom color"
-            value={node.color && /^#[0-9a-fA-F]{6}$/.test(node.color) ? node.color : "#c4842d"}
-            onChange={(event) => board.commit(node.id, { color: event.target.value }, "color")}
-          />
-        </label>
-      </div>
+    <NodeToolbar isVisible={visible} position={Position.Top} offset={12}>
+      <ToolMenu>
+      <Swatches color={node.color} onColor={(color) => board.commit(node.id, { color }, "color")} />
       <span className="divider" />
       <button type="button" onClick={() => board.startEdit(node.id)} title="Edit (Enter)">
         Edit
@@ -1074,14 +1057,18 @@ function BubbleTools({ node, boardKind }: { node: BoardNode; boardKind: Kind }) 
           </button>
         </>
       )}
-      {(node.kind === "image" || boardKind === "mood") && (
-        <button type="button" onClick={() => board.pickImage({ nodeId: node.id })}>
-          <ImageIcon size={15} /> {node.image ? "Replace" : "Picture"}
+      <button type="button" onClick={() => board.pickImage({ nodeId: node.id })} title={node.image ? "Choose another picture" : "Put a picture in this"}>
+        <ImageIcon size={15} /> {node.image ? "Replace" : "Picture"}
+      </button>
+      {node.image && (
+        <button type="button" onClick={() => board.removePicture(node.id)}>
+          Remove picture
         </button>
       )}
       <button type="button" className="danger-text" onClick={() => board.remove([node.id])} title="Delete (Del)">
         <TrashIcon size={15} />
       </button>
+      </ToolMenu>
     </NodeToolbar>
   );
 }
@@ -1204,32 +1191,39 @@ function InlineEditor({ node, fields }: { node: BoardNode; fields: ("label" | "t
 }
 
 function TopicNode({ data, selected }: NodeProps<BubbleNode>) {
-  const { node, editing, boardKind } = data;
+  const { node, editing, imageUrl } = data;
   return (
-    <div className={`bubble topic${selected ? " selected" : ""}`} style={{ ...bubbleStyle(node.color), zoom: node.scale }}>
+    <div className={`bubble topic${node.image ? " pictured" : ""}${selected ? " selected" : ""}`} style={{ ...bubbleStyle(node.color), zoom: node.scale }}>
       <Dots />
-      <BubbleTools node={node} boardKind={boardKind} />
-      {editing ? <InlineEditor node={node} fields={["label"]} /> : <span className="topic-label">{node.label || <em className="placeholder">New topic</em>}</span>}
+      <BubbleTools node={node} />
+      <InnerPicture node={node} url={imageUrl} />
+      {editing ? <InlineEditor node={node} fields={["label"]} /> : (node.label || !node.image) && <span className="topic-label">{node.label || <em className="placeholder">New topic</em>}</span>}
     </div>
   );
 }
 
 function NoteNode({ data, selected }: NodeProps<BubbleNode>) {
-  const { node, editing, boardKind } = data;
+  const { node, editing, imageUrl } = data;
   return (
     <div className={`bubble note${selected ? " selected" : ""}`} style={{ ...bubbleStyle(node.color), zoom: node.scale }}>
       <Dots />
-      <BubbleTools node={node} boardKind={boardKind} />
+      <BubbleTools node={node} />
+      <InnerPicture node={node} url={imageUrl} />
       {editing ? (
         <InlineEditor node={node} fields={["label", "text"]} />
       ) : (
         <>
-          {node.label ? <strong>{node.label}</strong> : !node.text && <strong className="placeholder">Untitled note</strong>}
-          {node.text ? <p>{node.text}</p> : !node.label && <p className="placeholder">Double-click to write</p>}
+          {node.label ? <strong>{node.label}</strong> : !node.text && !node.image && <strong className="placeholder">Untitled note</strong>}
+          {node.text ? <p>{node.text}</p> : !node.label && !node.image && <p className="placeholder">Double-click to write</p>}
         </>
       )}
     </div>
   );
+}
+
+/** The picture in a topic or a note, above its words. */
+function InnerPicture({ node, url }: { node: BoardNode; url?: string }) {
+  return node.image && url ? <img className="inner-picture" src={url} alt={node.label || node.text || "Picture"} draggable={false} decoding="async" /> : null;
 }
 
 function GroupOutline({ data }: NodeProps<Node<{ group: BoardGroup }>>) {
@@ -1238,7 +1232,11 @@ function GroupOutline({ data }: NodeProps<Node<{ group: BoardGroup }>>) {
   return (
     <div className="board-group" style={{ borderColor: group.color }}>
       <span className="board-group-name nodrag nopan">
+        <label className="group-color" title="Group color" style={{ background: group.color }}>
+          <input type="color" aria-label="Group color" value={hexOr(group.color)} onChange={(event) => board.colorGroup(group.id, event.target.value)} />
+        </label>
         <input
+          data-group-name={group.id}
           key={group.name}
           aria-label="Group name"
           defaultValue={group.name}
@@ -1251,6 +1249,9 @@ function GroupOutline({ data }: NodeProps<Node<{ group: BoardGroup }>>) {
             if (event.key === "Enter" || event.key === "Escape") event.currentTarget.blur();
           }}
         />
+        <button type="button" className="group-select" title="Select everything in this group, to move it together" onClick={() => board.selectGroup(group.id)}>
+          Select
+        </button>
         <button type="button" className="icon-button" aria-label={`Ungroup ${group.name || "these"}`} title="Ungroup. The bubbles stay." onClick={() => board.ungroup(group.id)}>
           <CloseIcon size={13} />
         </button>
@@ -1261,7 +1262,7 @@ function GroupOutline({ data }: NodeProps<Node<{ group: BoardGroup }>>) {
 
 function PictureNode({ data, selected }: NodeProps<BubbleNode>) {
   const board = useBoard();
-  const { node, editing, imageUrl, boardKind } = data;
+  const { node, editing, imageUrl } = data;
   return (
     <div className={`bubble picture${selected ? " selected" : ""}`} style={node.color ? { borderColor: node.color } : undefined}>
       <NodeResizer
@@ -1275,10 +1276,10 @@ function PictureNode({ data, selected }: NodeProps<BubbleNode>) {
         }
       />
       <Dots />
-      <BubbleTools node={node} boardKind={boardKind} />
+      <BubbleTools node={node} />
       <div className="picture-frame">
         {imageUrl ? (
-          <img src={imageUrl} alt={node.text || node.label || "Mood picture"} draggable={false} loading="lazy" decoding="async" />
+          <img src={imageUrl} alt={node.text || node.label || "Picture"} draggable={false} loading="lazy" decoding="async" />
         ) : (
           <button type="button" className="picture-empty nodrag" onClick={() => board.pickImage({ nodeId: node.id })}>
             <ImageIcon size={22} />
@@ -1287,9 +1288,12 @@ function PictureNode({ data, selected }: NodeProps<BubbleNode>) {
         )}
       </div>
       {editing ? (
-        <InlineEditor node={node} fields={["text"]} />
+        <InlineEditor node={node} fields={node.label ? ["label", "text"] : ["text"]} />
       ) : (
-        (node.text || node.label) && <p className="caption">{node.text || node.label}</p>
+        <>
+          {node.label && <strong className="caption">{node.label}</strong>}
+          {node.text && <p className="caption">{node.text}</p>}
+        </>
       )}
     </div>
   );

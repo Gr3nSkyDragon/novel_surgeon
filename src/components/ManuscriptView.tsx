@@ -38,6 +38,8 @@ import { beatGuides, setBeatGuides } from "./beatGuides";
 import { ChevronDownIcon, CloseIcon, FlagIcon, MoreIcon, PlusIcon, ScissorsIcon, SearchIcon } from "./Icons";
 import { NotePins, pinnedNotes } from "./NotePins";
 import { useDismiss } from "./useDismiss";
+import { vimCursor, vimKey } from "./vimKeys";
+import { findAgain, lendFinder, vimMode } from "../state/vim";
 
 /** A line note pinned to a spot in the chapter: its block, and roughly how far into it. */
 type NoteSpot = { id: string; color: string; block: number; at: number; needle: string; excerpt: string };
@@ -119,14 +121,15 @@ const liveWordsShown = Extension.create({
 const PLAIN = { heading: false, bulletList: false, orderedList: false, code: false, codeBlock: false, strike: false } as const;
 
 /** Made once: a new list on every render would have each editor set itself up again. */
-const EXTENSIONS = [StarterKit.configure(PLAIN), highlights, liveWordsShown, beatGuides, smartPunctuation, typedMarkdown];
+const EXTENSIONS = [StarterKit.configure(PLAIN), vimCursor, highlights, liveWordsShown, beatGuides, smartPunctuation, typedMarkdown];
 /** The editor's own typing rules always convert; `typedMarkdown` can be turned off. */
 const TYPING_RULES = [smartPunctuation, typedMarkdown];
 /** Show Markdown: only paragraphs, with the marks typed in them. */
-const SOURCE_EXTENSIONS = [StarterKit.configure({ ...PLAIN, bold: false, italic: false, blockquote: false, horizontalRule: false }), highlights, liveWordsShown, beatGuides, smartPunctuation, markdownKeys];
+const SOURCE_EXTENSIONS = [StarterKit.configure({ ...PLAIN, bold: false, italic: false, blockquote: false, horizontalRule: false }), vimCursor, highlights, liveWordsShown, beatGuides, smartPunctuation, markdownKeys];
 
 export function ManuscriptView() {
   const studio = useStudio();
+  const actions = useStudioActions();
   const project = studio.project;
   const order = useMemo(() => (project ? manuscriptOrder(project) : []), [project]);
   // A chapter from Cut Content opens on a page of its own, apart from the manuscript.
@@ -141,6 +144,23 @@ export function ManuscriptView() {
   const pattern = useMemo(() => spotlightPattern(studio.spotlight), [studio.spotlight]);
   const matches = useMemo(() => bookMatches(order, studio.texts, pattern, MAX_MATCHES), [order, studio.texts, pattern]);
   const [current, setCurrent] = useState<BookMatch | null>(null);
+  // Vim's n and N go on with the last search after its bar is closed.
+  const searched = useRef<RegExp | null>(null);
+  if (pattern && studio.spotlight?.origin === "find") searched.current = pattern;
+  const { texts } = studio;
+  useEffect(
+    () =>
+      lendFinder(({ chapterId, block, at, direction }) => {
+        const hits = bookMatches(order, texts, searched.current, MAX_MATCHES);
+        if (!hits.length) return;
+        const here = order.indexOf(chapterId);
+        const from = (hit: BookMatch) => order.indexOf(hit.chapterId) - here || hit.block - block || hit.at - at;
+        const hit = direction === 1 ? (hits.find((item) => from(item) > 0) ?? hits[0]) : (hits.filter((item) => from(item) < 0).at(-1) ?? hits[hits.length - 1]);
+        requestCaret(hit.chapterId, { kind: "match", block: hit.block, at: hit.at, length: hit.length });
+        if (hit.chapterId !== chapterId) actions.selectChapter(hit.chapterId);
+      }),
+    [order, texts, actions],
+  );
   const { typewriter } = useAppearance();
   const pins = useMemo(() => pinnedNotes(project?.scratch), [project?.scratch]);
   const [page, setPage] = useState<HTMLDivElement | null>(null);
@@ -371,7 +391,7 @@ const ChapterBlock = memo(function ChapterBlock({
                       Make this a prologue
                     </button>
                   )}
-                  {(["split", "merge"] as const).map((kind) => (
+                  {(["split", "merge", "export"] as const).map((kind) => (
                     <button
                       key={kind}
                       type="button"
@@ -381,7 +401,7 @@ const ChapterBlock = memo(function ChapterBlock({
                         openChapterTool({ kind, id });
                       }}
                     >
-                      {kind === "split" ? "Split into chapters…" : "Merge chapters…"}
+                      {kind === "split" ? "Split into chapters" : kind === "merge" ? "Merge chapters" : "Export"}
                     </button>
                   ))}
                   <button
@@ -551,6 +571,33 @@ function ChapterEditor({
     actions.cutPassage(chapterId, ...spots);
   };
   enterKeys.current = (event) => {
+    const open = editorRef.current;
+    if (
+      open &&
+      !open.isDestroyed &&
+      vimKey(open, event, {
+        openFind: () => actions.openFind(),
+        findAgain: (direction) => {
+          flush();
+          const place = caretPlace(open, chapterId);
+          findAgain({ chapterId, block: place.block, at: place.from, direction });
+        },
+        chapter: (direction) => {
+          const order = [...document.querySelectorAll(".chapter-block")].map((block) => block.id.replace(/^chapter-/, ""));
+          const next = order[order.indexOf(chapterId) + direction];
+          if (next) actions.selectChapter(next, { scroll: true });
+        },
+        undo: () => {
+          if (!actions.undoIfNewer()) open.commands.undo();
+        },
+        redo: () => {
+          if (!open.commands.redo()) actions.redo();
+        },
+      })
+    ) {
+      enterRun.current = 0;
+      return true;
+    }
     if ((event.ctrlKey || event.metaKey) && event.shiftKey && !event.altKey && event.key.toLowerCase() === "x") {
       event.preventDefault();
       if (!event.repeat) cutSelection();
@@ -1502,7 +1549,7 @@ function applyCaret(editor: Editor, request: Exclude<CaretRequest, { kind: "inse
     if (!block) return 0;
     const from = block.posAt(request.at);
     const to = block.posAt(request.at + request.length);
-    view.dispatch(view.state.tr.setSelection(TextSelection.create(view.state.doc, from, Math.max(from, to))));
+    view.dispatch(view.state.tr.setSelection(TextSelection.create(view.state.doc, from, currentAppearance().vimKeys && vimMode() !== "writing" ? from : Math.max(from, to))).scrollIntoView());
     view.focus();
     return 0;
   }

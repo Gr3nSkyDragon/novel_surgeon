@@ -46,7 +46,7 @@ export function TemplateMenu({ entry, change }: { entry: Entry; project: Project
   return (
     <div className="popover-wrap">
       <button type="button" className="ghost small" aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen(!open)}>
-        Add fields from a template…
+        Add fields from a template
       </button>
       <input
         ref={picker}
@@ -87,7 +87,7 @@ export function TemplateMenu({ entry, change }: { entry: Entry; project: Project
               picker.current?.click();
             }}
           >
-            Import from a file…
+            Import from a file
           </button>
           {entry.extra.length > 0 && (
             <button type="button" role="menuitem" title="Offer this entry's own fields as a template in every book" onClick={keepOwn}>

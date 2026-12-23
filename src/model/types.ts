@@ -90,12 +90,16 @@ export type BoardLink = {
 export type Board = {
   id: string;
   name: string;
+  /**
+   * Boards were once of two kinds, each with a page of its own. Nothing goes by
+   * it now, but it stays in the book as it was written: older copies of the app
+   * need it, and a change to it would look to the phone like a change to the board.
+   */
   kind: "brainstorm" | "mood";
   nodes: BoardNode[];
   links?: BoardLink[];
   bends?: Record<string, { x: number; y: number }>;
   groups?: BoardGroup[];
-  templateFrom?: string;
 };
 
 export type FrontPageKind = "copyright" | "dedication" | "contents";
@@ -269,6 +273,7 @@ export type Project = {
   dismissedCallouts?: string[];
   /** Genre the chapter-length chart compares with (an id from the Gutenberg baselines). */
   analysisGenre?: string;
+  /** The board that opens first, under `brainstorm`. A book from when boards were of two kinds may have a `mood` one too. */
   defaultBoardIds?: {
     brainstorm?: string;
     mood?: string;

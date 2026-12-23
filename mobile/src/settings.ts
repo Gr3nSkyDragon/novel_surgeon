@@ -1,5 +1,5 @@
 import { useSyncExternalStore } from "react";
-import { ACCENT_PRESETS, DESK_THEMES } from "../../src/model/deskThemes";
+import { ACCENT_PRESETS, DESK_THEMES, parseCustomDesk } from "../../src/model/deskThemes";
 import type { DeskLook } from "../../src/model/link";
 import { FONTS } from "./look";
 
@@ -37,7 +37,7 @@ export function readSettings(found: Partial<Settings>): Settings {
     page: found.page === "white" || found.page === "dark" ? found.page : "paper",
     appFont: isFont(found.appFont) ? found.appFont : "system",
     textFont: isFont(found.textFont) ? found.textFont : "serif",
-    desk: { theme: isTheme(found.desk?.theme) ? found.desk.theme : DESK_THEMES[0].id, accent: isColor(found.desk?.accent) ? found.desk.accent : ACCENT_PRESETS[0].hex },
+    desk: { theme: isTheme(found.desk?.theme) ? found.desk.theme : DESK_THEMES[0].id, accent: isColor(found.desk?.accent) ? found.desk.accent : ACCENT_PRESETS[0].hex, custom: parseCustomDesk(found.desk?.custom) ?? undefined },
   };
 }
 

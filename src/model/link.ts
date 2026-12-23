@@ -1,3 +1,5 @@
+import type { CustomDesk } from "./deskThemes";
+
 /**
  * What the phone and the desktop say to each other over the home network. The
  * QR code holds a key only these two have, and everything is locked with it, so
@@ -13,7 +15,8 @@ export type Message =
   /** From the desktop: what came of it, or the book. Either brings the desk's colors, for the phone to match. */
   | { type: "done"; ok: boolean; said: string; desk?: DeskLook }
   | { type: "book"; name: string; desk?: DeskLook };
-export type DeskLook = { theme: string; accent: string };
+/** With a scheme of the writer's own, `theme` is the nearest built-in one, for a phone that doesn't know `custom` yet. */
+export type DeskLook = { theme: string; accent: string; custom?: CustomDesk };
 
 export const LINK_PORT = 47821;
 const MARK = "NOVELSURGEON1";

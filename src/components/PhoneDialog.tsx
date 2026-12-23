@@ -1,3 +1,4 @@
+import { CUSTOM_DESK, customTheme } from "../model/deskThemes";
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { renderSVG } from "uqr";
 import { LINK_PORT, newKey, pairingText, seal, unseal, type Message } from "../model/link";
@@ -84,8 +85,10 @@ function Waiting({ onClose }: { onClose: () => void }) {
         return new Uint8Array();
       }
       const { reply, file } = await act(came.message, came.file).catch(() => ({ reply: { type: "done", ok: false, said: "The desktop could not take that in." } as Message, file: undefined }));
-      const { desk: theme, accent } = currentAppearance();
-      return seal(key, "desk", mine, reply.type === "done" || reply.type === "book" ? { ...reply, desk: { theme, accent } } : reply, file);
+      const { desk: chosen, customDesk, accent } = currentAppearance();
+      const custom = chosen === CUSTOM_DESK ? customDesk : undefined;
+      const theme = custom ? (customTheme(custom).mode === "light" ? "daylight" : "ember") : chosen;
+      return seal(key, "desk", mine, reply.type === "done" || reply.type === "book" ? { ...reply, desk: { theme, accent, ...(custom ? { custom } : {}) } } : reply, file);
     };
     const off = link.onMessage(async (sealed) => {
       const [mine, next] = [hello, crypto.getRandomValues(new Uint8Array(16))];

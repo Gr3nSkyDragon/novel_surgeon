@@ -1,7 +1,7 @@
 import { canvasBytes, drawSvg } from "./raster";
 
 /**
- * The open idea or mood board as a picture: every bubble, line and photo, not
+ * The open board as a picture: every bubble, line and photo, not
  * just the part on screen. The board is copied as it stands on the page into
  * one SVG that carries its own styles and photos, and that is drawn to scale.
  */

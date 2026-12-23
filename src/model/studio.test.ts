@@ -1,7 +1,7 @@
 import { Document, HeadingLevel, Packer, Paragraph } from "docx";
 import JSZip from "jszip";
 import { describe, expect, it } from "vitest";
-import { addLoose, bendLink, boardEdges, boardToOpen, connectNodes, moodFromBrainstorm, removeBoard, removeLink, updateNode } from "./board";
+import { addLoose, bendLink, boardEdges, boardToOpen, connectNodes, connectedTo, defaultBoardId, duplicateBoard, groupNodes, groupOf, putPicture, removeBoard, removeLink, setDefaultBoard, takePicture, tidyNodes, toggleLine, updateNode } from "./board";
 import { blocksFromHtml, blocksFromPlain, blocksFromRtf } from "./blocks";
 import { bookFromProject } from "./book";
 import { buildDocx } from "./exportDocx";
@@ -195,9 +195,10 @@ describe("boards", () => {
     const sub = board.nodes.find((node) => node.kind === "sub")!;
     expect(sub.tagIds).toHaveLength(2);
     expect(edges.filter((edge) => edge.target === sub.id)).toHaveLength(2);
-    const mood = moodFromBrainstorm(project, board.id);
-    const copy = mood.project.boards.find((item) => item.id === mood.id)!;
-    expect(copy.nodes.find((node) => node.kind !== "major")?.kind).toBe("image");
+    const twin = duplicateBoard(project, board.id);
+    const copy = twin.project.boards.find((item) => item.id === twin.id)!;
+    expect(copy.nodes.map((node) => node.kind)).toEqual(board.nodes.map((node) => node.kind));
+    expect(copy.nodes.some((node) => board.nodes.some((old) => old.id === node.id))).toBe(false);
     expect(boardEdges(copy.nodes)).toHaveLength(2);
     expect(copy.nodes.map((node) => `${node.x},${node.y}`)).toEqual(board.nodes.map((node) => `${node.x},${node.y}`));
   });
@@ -258,14 +259,58 @@ describe("boards", () => {
     expect(boardEdges(cleared.boards[0].nodes, cleared.boards[0].links, cleared.boards[0].bends).some((item) => item.id === edge.id)).toBe(false);
   });
 
-  it("opens the default mood board, or a board that has bubbles, and can delete a board", () => {
-    const empty = { id: "empty", name: "Mood Board", kind: "mood" as const, nodes: [] };
+  it("opens the last board, then the default, then one with something on it, whichever kind it was", () => {
+    const empty = { id: "empty", name: "Ideas", kind: "brainstorm" as const, nodes: [] };
     const filled = { id: "filled", name: "People pictures", kind: "mood" as const, nodes: [{ id: "n", kind: "major" as const, label: "Mara", text: "", tagIds: [], x: 0, y: 0 }] };
-    expect(boardToOpen([empty, filled], "mood", undefined, undefined)?.id).toBe("filled");
-    expect(boardToOpen([empty, filled], "mood", "empty", "filled")?.id).toBe("empty");
+    expect(boardToOpen([empty, filled], undefined, undefined)?.id).toBe("filled");
+    expect(boardToOpen([empty, filled], undefined, "empty")?.id).toBe("empty");
+    expect(boardToOpen([empty, filled], "filled", "empty")?.id).toBe("filled");
     const sample = createSample();
     const removed = removeBoard(sample.project, sample.project.boards[0].id);
     expect(removed.boards).toHaveLength(0);
+    // Older books kept a default for each kind.
+    const old = { ...sample.project, boards: [empty, filled], defaultBoardIds: { mood: "filled" } };
+    expect(defaultBoardId(old)).toBe("filled");
+    expect(defaultBoardId(setDefaultBoard(old, "empty"))).toBe("empty");
+    expect(defaultBoardId(removeBoard(old, "filled"))).toBeUndefined();
+  });
+
+  it("puts a picture in any idea, and takes it out again", () => {
+    const { project } = createSample();
+    const { id, nodes } = project.boards[0];
+    const [topic, note] = [nodes.find((node) => node.kind === "major")!, nodes.find((node) => node.kind === "sub")!];
+    const find = (from: typeof project, nodeId: string) => from.boards[0].nodes.find((node) => node.id === nodeId)!;
+    const both = putPicture(putPicture(project, id, topic.id, "assets/a.png"), id, note.id, "assets/b.png");
+    expect(find(both, topic.id)).toEqual({ ...topic, image: "assets/a.png" });
+    expect(find(both, note.id)).toEqual({ ...note, image: "assets/b.png" });
+    expect(find(takePicture(both, id, note.id), note.id)).toEqual(note);
+    // Without words there is only the picture.
+    const loose = addLoose(project, id);
+    const blank = loose.boards[0].nodes.at(-1)!;
+    const picture = putPicture(loose, id, blank.id, "assets/c.png");
+    expect(find(picture, blank.id).kind).toBe("image");
+    expect(find(takePicture(picture, id, blank.id), blank.id).kind).toBe("sub");
+  });
+
+  it("groups, joins, parts, and tidies several at once", () => {
+    const loose = addLoose(addLoose(createSample().project, "board_sample"), "board_sample");
+    const board = loose.boards[0];
+    const [a, b] = board.nodes.slice(-2).map((node) => node.id);
+    const mara = board.nodes[0].id;
+    expect(connectedTo(board, mara)).toHaveLength(3);
+    expect(connectedTo(board, a)).toEqual([a]);
+    const joined = toggleLine(loose, board.id, a, mara);
+    expect(connectedTo(joined.boards[0], mara)).toHaveLength(4);
+    expect(boardEdges(toggleLine(joined, board.id, mara, a).boards[0].nodes, [])).toHaveLength(2);
+    expect(toggleLine(joined, board.id, mara, a).boards[0].links).toEqual([]);
+    const first = groupNodes(loose, board.id, [a, b]);
+    expect(groupOf(first.project.boards[0], [b, a])?.id).toBe(first.id);
+    const second = groupNodes(first.project, board.id, [b, mara]);
+    expect(second.project.boards[0].groups?.map((group) => group.nodeIds)).toEqual([[a], [b, mara]]);
+    const tidy = tidyNodes(loose, board.id, [a, b]).boards[0].nodes;
+    const [left, right] = [a, b].map((id) => tidy.find((node) => node.id === id)!);
+    expect(Math.abs(left.x - right.x) >= 220 || Math.abs(left.y - right.y) >= 90).toBe(true);
+    expect(tidy.slice(0, 3)).toEqual(board.nodes.slice(0, 3));
   });
 });
 

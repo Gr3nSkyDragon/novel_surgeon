@@ -45,7 +45,7 @@ export function OutlineDialog({ from, onClose }: { from?: Outline; onClose: () =
       </p>
       <div className="row outline-dialog-sources">
         <button type="button" onClick={() => picker.current?.click()}>
-          Open an outline file…
+          Open an outline file
         </button>
         <button type="button" className="ghost" onClick={() => setSource(outlineMarkdown(project))}>
           Start from this book’s outline

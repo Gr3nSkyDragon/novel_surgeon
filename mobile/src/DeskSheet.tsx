@@ -39,7 +39,7 @@ function arrives(doc: Doc, whole: boolean): string {
       : "It comes in as a new chapter each time. To update the same chapter instead, send the whole book.";
   if (doc.mode === "outline") return `The desktop shows what will change before it lays anything out. ${landing(doc)}`;
   const again = "Sending it again updates it.";
-  if (doc.mode === "board") return `It goes into the open book's ${doc.home?.board?.kind === "mood" ? "Mood Board" : "Brainstorm"}, laid out as it is here, with its pictures. ${again}`;
+  if (doc.mode === "board") return `It goes onto the open book's Board page, laid out as it is here, with its pictures. ${again}`;
   if (doc.mode === "notes") return `These go into the open book's notes. ${again} Recordings stay on this phone; share one from its own note.`;
   return `This goes into the open book's scratchpad. ${again}`;
 }

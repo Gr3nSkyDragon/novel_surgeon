@@ -190,7 +190,7 @@ export function ReadAloud({ onExport }: { onExport: () => void }) {
               onExport();
             }}
           >
-            Make an MP3 of the book…
+            Make an MP3 of the book
           </button>
         </div>
       )}
@@ -348,7 +348,7 @@ export function Sayings({ own, voice, actions, texts, order }: { own: Respelling
         </button>
       )}
       {draft ? (
-        <p className="muted small">Spell it as it sounds, like KEE-va.</p>
+        <p className="muted small">Spell it as it sounds, like KEE-va, or in IPA, like /ˈkiːvə/.</p>
       ) : (
         offers.length > 0 && (
           <div className="saying-offers">

@@ -42,9 +42,19 @@ export const DASH_CARDS: { id: DashCard; label: string; sprint: boolean }[] = [
 
 export const DEFAULT_LAYOUT: DashCard[] = DASH_CARDS.map((card) => card.id);
 
-export type DeskSprints = { minutes: number; target: number; layout: DashCard[] };
+export type DeskSprints = { minutes: number; target: number; layout: DashCard[]; /** The timers to pick from, in minutes: the usual ones until the writer adds or removes some. */ lengths: number[] };
 
-export const DEFAULT_DESK_SPRINTS: DeskSprints = { minutes: 15, target: 0, layout: DEFAULT_LAYOUT };
+export const DEFAULT_DESK_SPRINTS: DeskSprints = { minutes: 15, target: 0, layout: DEFAULT_LAYOUT, lengths: SPRINT_LENGTHS };
+/** The longest sprint, and the most timers kept. */
+export const MAX_MINUTES = 600;
+const MAX_TIMERS = 24;
+
+/** Whole minutes, shortest first, each once. An empty list is the writer's choice and stays empty. */
+export function normalizeLengths(value: unknown): number[] {
+  if (!Array.isArray(value)) return SPRINT_LENGTHS;
+  const lengths = value.filter((item): item is number => Number.isInteger(item) && item >= 1 && item <= MAX_MINUTES);
+  return [...new Set(lengths)].sort((a, b) => a - b).slice(0, MAX_TIMERS);
+}
 
 /** Every card once, in the writer's order, with any new card at the end. */
 export function normalizeLayout(value: unknown): DashCard[] {
@@ -62,6 +72,7 @@ export function parseDeskSprints(value: unknown): DeskSprints {
     minutes: Number.isFinite(minutes) && minutes >= 1 ? Math.min(600, Math.round(minutes)) : DEFAULT_DESK_SPRINTS.minutes,
     target: Number.isFinite(target) && target > 0 ? Math.min(1_000_000, Math.round(target)) : 0,
     layout: normalizeLayout(raw.layout),
+    lengths: normalizeLengths(raw.lengths),
   };
 }
 
@@ -102,6 +113,12 @@ export function clock(ms: number): string {
 
 export function addSprint(project: Project, record: SprintRecord): Project {
   return { ...project, sprints: [...(project.sprints ?? []), record].slice(-KEPT) };
+}
+
+/** Take one sprint out of the book's list. */
+export function removeSprint(project: Project, id: string): Project {
+  const sprints = (project.sprints ?? []).filter((record) => record.id !== id);
+  return { ...project, sprints: sprints.length ? sprints : undefined };
 }
 
 export type SprintSummary = {

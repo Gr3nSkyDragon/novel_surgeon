@@ -214,7 +214,7 @@ function FirstBook() {
         </li>
         <li>
           <BulbIcon />
-          <strong>Brainstorm</strong>
+          <strong>Board</strong>
         </li>
         <li>
           <ChartIcon />
@@ -495,7 +495,7 @@ function Shelves({
               if (row && row.books.length >= 2) setOmnibus({ id: row.id, name: row.name, books: row.books });
             }}
           >
-            Make an omnibus…
+            Make an omnibus
           </button>
           <button
             type="button"
@@ -662,7 +662,7 @@ function BookCard({
               setCoverOpen(true);
             }}
           >
-            <ImageIcon size={16} /> {book.cover ? "Change or crop the cover…" : "Add a cover…"}
+            <ImageIcon size={16} /> {book.cover ? "Change or crop the cover" : "Add a cover"}
           </button>
           {book.cover ? (
             <>
@@ -717,7 +717,7 @@ function BookCard({
             Export project
           </button>
           <button type="button" role="menuitem" className="danger-text" onClick={() => { setMenu(null); setConfirming(true); }}>
-            <TrashIcon size={16} /> Delete…
+            <TrashIcon size={16} /> Delete
           </button>
         </div>,
         document.body,

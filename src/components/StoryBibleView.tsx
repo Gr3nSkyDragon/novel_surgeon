@@ -199,7 +199,7 @@ function BibleOverview() {
                 aria-label="Add a chapter"
                 onChange={(event) => event.target.value && change((current) => toggleThemeChapter(current, theme.id, event.target.value), "the theme's chapters")}
               >
-                <option value="">Add a chapter…</option>
+                <option value="">Add a chapter</option>
                 {reading
                   .filter((id) => !theme.chapterIds.includes(id))
                   .map((id) => (

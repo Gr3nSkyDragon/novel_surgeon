@@ -48,6 +48,11 @@ export default defineConfig({
   },
   optimizeDeps: {
     exclude: ["bluepencil-node", "@huggingface/transformers"],
+    // What the background workers use. Vite doesn't look inside workers when it
+    // starts, so it would find these on first use and reload the page, which
+    // closes the open book: the first Dictate did just that.
+    entries: ["index.html", "src/**/*orker.ts"],
+    include: ["@huggingface/transformers > onnxruntime-web/webgpu"],
   },
   test: {
     environment: "node",

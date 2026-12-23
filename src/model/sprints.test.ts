@@ -41,7 +41,7 @@ describe("writing sprints", () => {
     expect(moveCard(layout, "goals", 0)).toBe(layout);
     // Cards that were dropped from the dashboard, like the old sprint history, are left out.
     expect(normalizeLayout(["history", "pace", "records", "pace", "timer"])).toEqual(["pace", "timer", "goals", "words"]);
-    expect(parseDeskSprints({ minutes: "x", target: -4, layout: ["words"] })).toEqual({ minutes: 15, target: 0, layout: ["words", "goals", "timer", "pace"] });
+    expect(parseDeskSprints({ minutes: "x", target: -4, layout: ["words"] })).toEqual({ minutes: 15, target: 0, layout: ["words", "goals", "timer", "pace"], lengths: SPRINT_LENGTHS });
   });
 
   it("places a card among the shown ones, leaving hidden cards where they were", () => {

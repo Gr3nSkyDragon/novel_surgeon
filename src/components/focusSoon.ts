@@ -13,6 +13,11 @@ export function focusSoon(selector: string, options: { select?: boolean; scroll?
     }
     if (options.scroll) field.scrollIntoView({ block: "nearest", inline: "center", behavior: "smooth" });
     field.focus({ preventScroll: !!options.scroll });
+    // Still hidden, as a new bubble on a board is until it has been measured.
+    if (document.activeElement !== field && (frames -= 1) > 0) {
+      requestAnimationFrame(attempt);
+      return;
+    }
     if (options.select) field.select();
   };
   requestAnimationFrame(attempt);

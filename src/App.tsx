@@ -1,4 +1,4 @@
-import { Suspense, lazy, memo, useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type DragEvent, type KeyboardEvent as ReactKeyboardEvent, type ReactNode } from "react";
+import { Suspense, lazy, memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type DragEvent, type KeyboardEvent as ReactKeyboardEvent, type ReactNode } from "react";
 import { lengthFlag, lengthNorm, type LengthFlag } from "./analysis/chapterLength";
 import { ChapterTools } from "./components/ChapterTools";
 import { Home } from "./components/Home";
@@ -16,7 +16,6 @@ import {
   ChevronLeftIcon,
   ChevronRightIcon,
   CloseIcon,
-  ImageIcon,
   KeyboardIcon,
   ListIcon,
   MoreIcon,
@@ -64,6 +63,7 @@ import { passageTitle } from "./model/passages";
 import type { ColorTag, Act, Chapter, BookPageKind, Passage, Project } from "./model/types";
 import { cachedWordCount } from "./model/wordcache";
 import { currentAppearance, setAppearance, useAppearance, type MinimalPart } from "./state/appearance";
+import { useVimMode } from "./state/vim";
 import { openChapterTool } from "./state/chapterTools";
 import { keepSettings } from "./state/keptSettings";
 import { focusSoon } from "./components/focusSoon";
@@ -76,10 +76,10 @@ import { readFrom, stopReading, useReading } from "./state/readAloud";
 import { stopAudiobook } from "./state/audiobook";
 import { enterMinimal, exitMinimal, toggleMinimal } from "./state/minimal";
 import { PAPERS, type Paper } from "./model/report";
-import { StudioProvider, VIEWS, useStudio, useStudioActions, type PrintJob, type StudioActions, type View } from "./state/studio";
+import { StudioProvider, VIEWS, partTitle, useStudio, useStudioActions, type PrintJob, type StudioActions, type View } from "./state/studio";
 import { useDismiss } from "./components/useDismiss";
 import { firstCountedId, prologueId } from "./model/chapterNumbers";
-import { manuscriptOrder, renameAct, setChapterColor, type ChapterSpot } from "./model/project";
+import { addAct, manuscriptOrder, onlyChapters, renameAct, setChapterColor, startActAt, type ChapterSpot } from "./model/project";
 
 // The manuscript is the landing view; everything else loads on first visit.
 const OutlineView = lazy(() => import("./components/OutlineView").then((module) => ({ default: module.OutlineView })));
@@ -95,7 +95,6 @@ const VIEW_ICONS: Record<View, typeof PenIcon> = {
   manuscript: PenIcon,
   outline: ListIcon,
   brainstorm: BulbIcon,
-  mood: ImageIcon,
   analysis: ChartIcon,
   plotgrid: TableIcon,
   storygraph: GraphIcon,
@@ -191,8 +190,7 @@ function Shell() {
           {studio.view === "manuscript" && <ManuscriptView />}
           {studio.view === "outline" && <OutlineView />}
           {studio.view === "bible" && <StoryBibleView />}
-          {studio.view === "brainstorm" && <BoardView key="brainstorm" kind="brainstorm" />}
-          {studio.view === "mood" && <BoardView key="mood" kind="mood" />}
+          {studio.view === "brainstorm" && <BoardView />}
           {studio.view === "plotgrid" && <PlotGridView />}
           {studio.view === "storygraph" && <StoryGraphView />}
           {studio.view === "plotlines" && <PlotlinesView />}
@@ -476,6 +474,19 @@ const Sidebar = memo(function Sidebar({
           over(event, { ...spot, index: spot.index + (after ? 1 : 0) });
         }}
         onDrop={land}
+        onNewAct={() => {
+          setMenuFor(null);
+          let created: string | null = null;
+          actions.changeProject(
+            (current) => {
+              const result = startActAt(current, id, "New act");
+              created = result.id;
+              return result.project;
+            },
+            { label: "new act" },
+          );
+          setRenamingAct(created);
+        }}
         onNewAfter={() => {
           setMenuFor(null);
           const added = actions.createChapter(id);
@@ -596,6 +607,22 @@ const Sidebar = memo(function Sidebar({
             {act.chapterIds.map((id, index) => row(id, { kind: "act", actId: act.id, index }))}
           </div>
         ))}
+        <button
+          type="button"
+          className="add-act"
+          onClick={() =>
+            actions.changeProject(
+              (current) => {
+                const next = addAct(current, "New act");
+                setRenamingAct(next.acts[next.acts.length - 1].id);
+                return next;
+              },
+              { label: "new act" },
+            )
+          }
+        >
+          <PlusIcon size={12} /> Add an act
+        </button>
         <PagesList kind="back" pages={back} open={view === "manuscript" ? bookPage : null} />
         <div
           className={["cut-section", dragId && !cutIds.includes(dragId) ? "drag-target" : "", drop?.kind === "cut" ? "drop-active" : ""].filter(Boolean).join(" ")}
@@ -670,6 +697,7 @@ function SidebarChapter({
   onMenu,
   onRename,
   onNewAfter,
+  onNewAct,
   onDragStart,
   onDragEnd,
   onDragOver,
@@ -690,6 +718,7 @@ function SidebarChapter({
   onMenu: (open: boolean) => void;
   onRename: () => void;
   onNewAfter: () => void;
+  onNewAct: () => void;
   onDragStart: (event: DragEvent) => void;
   onDragEnd: () => void;
   onDragOver: (event: DragEvent<HTMLDivElement>) => void;
@@ -703,6 +732,7 @@ function SidebarChapter({
   const { chapterTagNames } = useAppearance();
   const prologue = studio.project ? prologueId(studio.project) : null;
   const chapterOne = studio.project ? firstCountedId(studio.project) : null;
+  const startsAct = !!studio.project?.acts.some((act) => act.chapterIds[0] === id);
   const classes = ["chapter-link"];
   if (active) classes.push("active");
   if (cut) classes.push("is-cut");
@@ -744,7 +774,7 @@ function SidebarChapter({
           <MoreIcon size={16} />
         </button>
         {menuOpen && (
-          <div className="popover-menu chapter-menu" role="menu">
+          <ChapterMenu onClose={() => onMenu(false)}>
             <button type="button" role="menuitem" onClick={onRename}>
               Rename
             </button>
@@ -799,7 +829,20 @@ function SidebarChapter({
                     Make this a prologue
                   </button>
                 )}
-                {(["split", "merge"] as const).map((kind) => (
+                {!startsAct && (
+                  <button
+                    type="button"
+                    role="menuitem"
+                    title="This chapter and the rest of its act move into a new one"
+                    onClick={() => {
+                      onMenu(false);
+                      onNewAct();
+                    }}
+                  >
+                    New act from here
+                  </button>
+                )}
+                {(["split", "merge", "export"] as const).map((kind) => (
                   <button
                     key={kind}
                     type="button"
@@ -809,7 +852,7 @@ function SidebarChapter({
                       openChapterTool({ kind, id });
                     }}
                   >
-                    {kind === "split" ? "Split into chapters…" : "Merge chapters…"}
+                    {kind === "split" ? "Split into chapters" : kind === "merge" ? "Merge chapters" : "Export"}
                   </button>
                 ))}
                 <button
@@ -835,9 +878,40 @@ function SidebarChapter({
             >
               Delete
             </button>
-          </div>
+          </ChapterMenu>
         )}
       </span>
+    </div>
+  );
+}
+
+/** Floats over the page, so the end of the chapter list doesn't cut it off, and opens upward where there is no room below. */
+function ChapterMenu({ children, onClose }: { children: ReactNode; onClose: () => void }) {
+  const ref = useRef<HTMLDivElement>(null);
+  const close = useRef(onClose);
+  close.current = onClose;
+  useLayoutEffect(() => {
+    const menu = ref.current;
+    const button = menu?.parentElement?.getBoundingClientRect();
+    if (!menu || !button) return;
+    menu.style.left = menu.style.top = "0px";
+    const { x, y, width, height } = menu.getBoundingClientRect();
+    const below = button.bottom + 4;
+    const top = below + height <= window.innerHeight - 8 ? below : Math.max(8, Math.min(button.top - 4, window.innerHeight - 8) - height);
+    menu.style.left = `${Math.max(8, button.right - width) - x}px`;
+    menu.style.top = `${top - y}px`;
+    const list = menu.closest(".chapter-list");
+    const away = () => close.current();
+    list?.addEventListener("scroll", away);
+    window.addEventListener("resize", away);
+    return () => {
+      list?.removeEventListener("scroll", away);
+      window.removeEventListener("resize", away);
+    };
+  }, []);
+  return (
+    <div ref={ref} className="popover-menu chapter-menu" role="menu">
+      {children}
     </div>
   );
 }
@@ -889,7 +963,7 @@ function shortCount(value: number): string {
 /* ------------------------------------------------------------------ */
 
 /** What Tools > Export offers: always the page the writer is looking at. `hint` shows only when the mouse rests on one. */
-function exportsFor(view: View, actions: StudioActions, onAudio: () => void): { name: string; hint: string; run: () => Promise<void> }[] {
+function exportsFor(view: View, actions: StudioActions, onAudio: () => void, chapterId: string | null): { name: string; hint: string; run: () => Promise<void> }[] {
   switch (view) {
     case "manuscript":
       return [
@@ -899,6 +973,13 @@ function exportsFor(view: View, actions: StudioActions, onAudio: () => void): { 
         { name: "Markdown", hint: "The whole book as one .md file", run: actions.exportMarkdown },
         { name: "Regular PDF", hint: "Letter, A4, A5 or B5 pages", run: () => actions.openPrint(undefined, "page", "regular") },
         { name: "Paperback for KDP", hint: "Trim size, preview, and the cover", run: () => actions.openPrint(undefined, "book", "kdp") },
+        {
+          name: "Chapters",
+          hint: "One chapter, or several in one file",
+          run: async () => {
+            if (chapterId) openChapterTool({ kind: "export", id: chapterId });
+          },
+        },
         { name: "MP3 Audiobook", hint: "Whole book or selected chapters", run: async () => onAudio() },
         { name: "Novel Surgeon Project", hint: "Everything, to open in another copy of the app", run: () => actions.exportProject() },
       ];
@@ -911,7 +992,6 @@ function exportsFor(view: View, actions: StudioActions, onAudio: () => void): { 
       ];
     }
     case "brainstorm":
-    case "mood":
       return [
         { name: "PNG Image", hint: "Whole board", run: () => actions.exportBoard("png") },
         { name: "PDF", hint: "Whole board", run: () => actions.exportBoard("pdf") },
@@ -952,13 +1032,14 @@ function TopBar({ onAudio }: { onAudio: () => void }) {
     setExportOpen(false);
   };
   const current = VIEWS.find((item) => item.id === studio.view);
-  const exports = exportsFor(studio.view, studio, onAudio);
+  const exports = exportsFor(studio.view, studio, onAudio, studio.activeChapterId ?? studio.project?.chapters[0]?.id ?? null);
   return (
     <header className="topbar">
       <div className="view-title">
         <h1>{current?.label ?? (studio.view === "scratchpad" ? "Scratchpad" : "")}</h1>
       </div>
       <div className="top-actions">
+        {studio.view === "manuscript" && <VimBadge />}
         <SaveIndicator />
         <button type="button" className="icon-button" aria-label="Find in book" title="Find in book (Ctrl+F)" onClick={() => studio.openFind()}>
           <SearchIcon />
@@ -1041,17 +1122,6 @@ function TopBar({ onAudio }: { onAudio: () => void }) {
                 >
                   Scratchpad
                 </button>
-                <button
-                  type="button"
-                  role="menuitem"
-                  onMouseEnter={() => setExportOpen(false)}
-                  onClick={() => {
-                    closeTools();
-                    openPhone();
-                  }}
-                >
-                  Apprentice…
-                </button>
                 {studio.view === "manuscript" && (
                   <button
                     type="button"
@@ -1105,7 +1175,7 @@ function TopBar({ onAudio }: { onAudio: () => void }) {
                     setSprintOpen(true);
                   }}
                 >
-                  Writing Sprint
+                  Sprints
                 </button>
                 <button
                   type="button"
@@ -1132,6 +1202,17 @@ function TopBar({ onAudio }: { onAudio: () => void }) {
                     </button>
                   </div>
                 )}
+                <button
+                  type="button"
+                  role="menuitem"
+                  onMouseEnter={() => setExportOpen(false)}
+                  onClick={() => {
+                    closeTools();
+                    openPhone();
+                  }}
+                >
+                  Apprentice
+                </button>
                 <div
                   className="tools-export"
                   onMouseEnter={() => setExportOpen(true)}
@@ -1188,6 +1269,18 @@ function TopBar({ onAudio }: { onAudio: () => void }) {
   );
 }
 
+/** With Vim keys on, whether the keys move the cursor or write. */
+function VimBadge() {
+  const { vimKeys } = useAppearance();
+  const mode = useVimMode();
+  if (!vimKeys) return null;
+  return (
+    <span className={`vim-badge ${mode}`} role="status" title={mode === "writing" ? "Esc to move around" : "i to write"}>
+      {mode === "writing" ? "Writing" : mode === "selecting" ? "Selecting" : "Moving"}
+    </span>
+  );
+}
+
 function SaveIndicator() {
   const studio = useStudio();
   if (studio.inMemory) return <span className="save-state warn" title="This sample is not saved to disk">In memory only</span>;
@@ -1205,8 +1298,8 @@ function SaveIndicator() {
   );
 }
 
-/** The boards for gathering ideas, kept under one heading so more planning pages can join them without crowding the list. */
-const GARDEN: View[] = ["brainstorm", "plotgrid", "plotlines", "storygraph", "timeline", "mood"];
+/** The Board and the other pages for gathering ideas, kept under one heading so more planning pages can join them without crowding the list. */
+const GARDEN: View[] = ["brainstorm", "plotgrid", "plotlines", "storygraph", "timeline"];
 const GARDEN_KEY = "novel-surgeon.ideaGarden";
 /** The sidebar's order, which need not be the Ctrl+number order: the Story Bible sits by the Outline. */
 const NAV_ORDER: View[] = ["manuscript", "outline", "bible", ...GARDEN, "analysis"];
@@ -1567,6 +1660,7 @@ function ShortcutsDialog({ onClose }: { onClose: () => void }) {
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   }, [onClose]);
+  const { vimKeys } = useAppearance();
   const rows: [string, string][] = [
     ["Ctrl + 1 … 5", "Write, Outline, Story Bible, Idea Garden, Insights"],
     ["↑ ↓ then Enter", "In the sidebar: move between pages, and open one (after Ctrl + 4, the Idea Garden's)"],
@@ -1592,6 +1686,26 @@ function ShortcutsDialog({ onClose }: { onClose: () => void }) {
     ["Delete", "Remove the selected bubble or line"],
     ["?", "Show this list"],
   ];
+  const vim: [string, string][] = [
+    ["Esc", "Move around the page"],
+    ["i a / I A", "Write here, or at the start or end of the paragraph"],
+    ["o O", "Write in a new paragraph, below or above"],
+    ["h j k l", "Left, down, up, and right"],
+    ["w b e", "By word"],
+    ["0 $", "Start and end of the line"],
+    ["( ) { }", "By sentence, and by paragraph"],
+    ["gg G", "Top and end of the chapter"],
+    ["[[ ]]", "Last and next chapter"],
+    ["Ctrl + D / Ctrl + U", "Half a screen down and up"],
+    ["v", "Select; then d, c, or y"],
+    ["d c y", "Delete, change, or copy, as in dw or d)"],
+    ["dd cc yy", "The same for the whole paragraph"],
+    ["x r D C", "Delete or replace a letter; delete or change the rest of the paragraph"],
+    ["p P", "Put back what was last taken, after or before"],
+    ["u / Ctrl + R", "Undo and redo"],
+    ["/ n N", "Find, then the next or last match"],
+    ["3w, 2dd", "A number first repeats a key"],
+  ];
   return (
     <div className="modal-back" role="dialog" aria-modal="true" aria-labelledby="shortcuts-title" onClick={onClose}>
       <div className="modal" onClick={(event) => event.stopPropagation()}>
@@ -1609,6 +1723,19 @@ function ShortcutsDialog({ onClose }: { onClose: () => void }) {
             </div>
           ))}
         </dl>
+        {vimKeys && (
+          <>
+            <h3>Vim keys</h3>
+            <dl className="shortcut-list">
+              {vim.map(([keys, text]) => (
+                <div key={keys}>
+                  <dt><kbd>{keys}</kbd></dt>
+                  <dd>{text}</dd>
+                </div>
+              ))}
+            </dl>
+          </>
+        )}
       </div>
     </div>
   );
@@ -1666,6 +1793,7 @@ function PrintDialog({ job, onClose }: { job: PrintJob; onClose: () => void }) {
   const studio = useStudio();
   const project = studio.project;
   const mode = job.kind === "book" ? job.mode : "kdp";
+  const part = job.kind === "book" ? job.part : undefined;
   const trim: TrimSize = job.kind === "book" ? job.trim : "letter";
   const layout: PrintLayout = job.kind === "book" ? job.layout : "book";
   const paper: KdpPaper = project?.print?.paper ?? "cream";
@@ -1708,7 +1836,7 @@ function PrintDialog({ job, onClose }: { job: PrintJob; onClose: () => void }) {
             if (canceled) return;
             setPages(count);
             setPageWidth((target.querySelector(".pagedjs_page") as HTMLElement | null)?.offsetWidth ?? 0);
-            if (studio.project) fillBookPages(target, pagePlan(studio.project));
+            if (studio.project) fillBookPages(target, pagePlan(part ? onlyChapters(studio.project, part.ids, part.pages) : studio.project));
           })
         : pagedPreview();
     void laidOut
@@ -1753,7 +1881,7 @@ function PrintDialog({ job, onClose }: { job: PrintJob; onClose: () => void }) {
   }, []);
 
   const setPrint = (patch: NonNullable<Project["print"]>, label: string) => studio.changeProject((current) => ({ ...current, print: { ...current.print, ...patch } }), { label });
-  const rebuild = (nextTrim: TrimSize, nextLayout: PrintLayout) => studio.openPrint(nextTrim, nextLayout, mode);
+  const rebuild = (nextTrim: TrimSize, nextLayout: PrintLayout) => studio.openPrint(nextTrim, nextLayout, mode, false, part);
 
   // The ebook cover goes in front once the pages are laid out, so it takes no page number and shifts no page from left to right.
   const ebookCover = job.kind === "book" ? job.cover : undefined;
@@ -1793,7 +1921,7 @@ function PrintDialog({ job, onClose }: { job: PrintJob; onClose: () => void }) {
   };
   const bookTitle = project?.title?.trim() || "Untitled";
   const pdfName =
-    job.kind === "book" ? (mode === "regular" ? bookTitle : `${bookTitle} paperback`) : `${bookTitle} ${job.kind === "outline" ? "outline" : "Insights report"}`;
+    job.kind === "book" ? (mode === "regular" ? (part && project ? partTitle(onlyChapters(project, part.ids, part.pages)) : bookTitle) : `${bookTitle} paperback`) : `${bookTitle} ${job.kind === "outline" ? "outline" : "Insights report"}`;
   const savePdf = async () => {
     try {
       const done = await savePagesPdf(pdfName);

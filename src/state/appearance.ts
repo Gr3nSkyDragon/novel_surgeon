@@ -1,7 +1,7 @@
 import { useSyncExternalStore } from "react";
 import { settleTyping } from "./caret";
 import { keepSettings } from "./keptSettings";
-import { ACCENT_PRESETS, DESK_THEMES, deskTheme, readableInk, type DeskTheme } from "../model/deskThemes";
+import { ACCENT_PRESETS, CUSTOM_DESK, DEFAULT_CUSTOM, DESK_THEMES, deskTheme, parseCustomDesk, readableInk, type CustomDesk, type DeskTheme } from "../model/deskThemes";
 import { parseMoves, type OrnamentMoves } from "../model/ornaments";
 
 /**
@@ -27,6 +27,8 @@ export const MINIMAL_PARTS: { id: MinimalPart; label: string }[] = [
 
 export type Appearance = {
   desk: string;
+  /** The writer's own scheme, kept while another is in use. */
+  customDesk: CustomDesk;
   accent: string;
   sidebar: "open" | "collapsed";
   /** The Front Pages section of the sidebar is unfolded. */
@@ -57,6 +59,8 @@ export type Appearance = {
   spellcheck: boolean;
   /** The page shows the chapter's Markdown instead of bold and italics. */
   showMarkdown: boolean;
+  /** Vim-style keys on the writing page: Esc to move about, i to write. */
+  vimKeys: boolean;
   /** Keep the line being written at the middle of the page. */
   typewriter: boolean;
   /** Ask about the writer's mood the first time a book is opened each day. */
@@ -81,7 +85,14 @@ export type Appearance = {
 const KEY = "novel-surgeon.appearance";
 /** Where choices were kept before the app was renamed. */
 const OLD_KEY = "bookplate.appearance";
-const DEFAULTS: Appearance = { desk: "ember", accent: "#c4842d", sidebar: "open", frontOpen: false, backOpen: false, cutOpen: false, sidebarFold: true, minimal: false, minimalKeep: [], minimalFullscreen: true, migrated: false, enterFlow: false, liveWords: true, smartPunctuation: false, markdownMode: true, spellcheck: true, showMarkdown: false, typewriter: false, moodLog: false, tempUnit: "F", bookInfo: true, goalsDash: false, sprintDash: false, chapterTagNames: false, pageZoom: 1, minimalZoom: 1, ornamentMoves: {} };
+const DEFAULTS: Appearance = { desk: "ember", customDesk: DEFAULT_CUSTOM, accent: "#c4842d", sidebar: "open", frontOpen: false, backOpen: false, cutOpen: false, sidebarFold: true, minimal: false, minimalKeep: [], minimalFullscreen: true, migrated: false, enterFlow: false, liveWords: true, smartPunctuation: false, markdownMode: true, spellcheck: true, showMarkdown: false, vimKeys: false, typewriter: false, moodLog: false, tempUnit: "F", bookInfo: true, goalsDash: false, sprintDash: false, chapterTagNames: false, pageZoom: 1, minimalZoom: 1, ornamentMoves: {} };
+
+/** The writing page's zoom levels, smallest to largest. Above `load`, which needs them as this file starts. */
+export const PAGE_ZOOMS = [0.5, 0.6, 0.7, 0.8, 0.9, 1, 1.1, 1.2, 1.3, 1.4, 1.5, 1.75, 2, 2.25, 2.5];
+
+function zoomOf(value: unknown): number {
+  return typeof value === "number" && PAGE_ZOOMS.includes(value) ? value : 1;
+}
 
 function load(): Appearance {
   try {
@@ -89,7 +100,8 @@ function load(): Appearance {
     if (!raw) return DEFAULTS;
     const parsed = JSON.parse(raw) as Partial<Appearance>;
     return {
-      desk: DESK_THEMES.some((theme) => theme.id === parsed.desk) ? parsed.desk! : DEFAULTS.desk,
+      desk: parsed.desk === CUSTOM_DESK || DESK_THEMES.some((theme) => theme.id === parsed.desk) ? parsed.desk! : DEFAULTS.desk,
+      customDesk: parseCustomDesk(parsed.customDesk) ?? DEFAULT_CUSTOM,
       accent: typeof parsed.accent === "string" && /^#[0-9a-f]{6}$/i.test(parsed.accent) ? parsed.accent : DEFAULTS.accent,
       sidebar: parsed.sidebar === "collapsed" ? "collapsed" : "open",
       frontOpen: parsed.sidebarFold === true && parsed.frontOpen === true,
@@ -106,6 +118,7 @@ function load(): Appearance {
       markdownMode: parsed.markdownMode !== false,
       spellcheck: parsed.spellcheck !== false,
       showMarkdown: parsed.showMarkdown === true,
+      vimKeys: parsed.vimKeys === true,
       typewriter: parsed.typewriter === true,
       moodLog: parsed.moodLog === true,
       tempUnit: parsed.tempUnit === "C" ? "C" : "F",
@@ -171,7 +184,7 @@ export function adoptLegacyTheme(chrome: string | undefined, accent: string | un
 }
 
 export function applyAppearance(appearance: Appearance = current): void {
-  const theme = deskTheme(appearance.desk);
+  const theme = deskTheme(appearance.desk, appearance.customDesk);
   const root = document.documentElement;
   root.dataset.chrome = theme.mode;
   root.dataset.desk = theme.id;
@@ -190,11 +203,4 @@ export function applyAppearance(appearance: Appearance = current): void {
   style.setProperty("--accent", appearance.accent);
   style.setProperty("--accent-ink", readableInk(appearance.accent));
   style.setProperty("--page-zoom", String(appearance.minimal ? appearance.minimalZoom : appearance.pageZoom));
-}
-
-/** The writing page's zoom levels, smallest to largest. */
-export const PAGE_ZOOMS = [0.5, 0.6, 0.7, 0.8, 0.9, 1, 1.1, 1.2, 1.3, 1.4, 1.5, 1.75, 2, 2.25, 2.5];
-
-function zoomOf(value: unknown): number {
-  return typeof value === "number" && PAGE_ZOOMS.includes(value) ? value : 1;
 }

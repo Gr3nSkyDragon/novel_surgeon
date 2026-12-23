@@ -1,3 +1,4 @@
+import { fromIpa, isIpa } from "./ipa";
 import { romanHeadings, spellNumbers } from "./numbers";
 
 /**
@@ -58,7 +59,7 @@ export class Pronouncer {
     for (const [word, said] of Object.entries(NAMES)) this.checked.set(word, accent === "us" ? said : said.replace(/ɜɹ/g, "ɜː").replace(/ɪɹ/g, "ɪəɹ").replace(/O/g, "Q").replace(/æ/g, "a").replace(/ɔ/g, "ɔː"));
   }
 
-  /** How the writer wants certain words said, spelled the way they sound ("KEE-va"). */
+  /** How the writer wants certain words said, spelled the way they sound ("KEE-va") or in IPA ("/ˈkiːvə/"). */
   setOwn(list: Respelling[]): void {
     this.own = new Map(list.filter((item) => item.word.trim() && item.as.trim()).map((item) => [plain(item.word.trim()).toLowerCase(), item.as.trim()]));
   }
@@ -119,6 +120,7 @@ export class Pronouncer {
     const said = as
       .split(/\s+/)
       .map((piece) => {
+        if (isIpa(as)) return fromIpa(piece, this.accent);
         const parts = piece.split(/[-·]/).filter(Boolean);
         if (parts.length < 2) return this.known(piece.toLowerCase(), null) ?? this.guess(piece.toLowerCase());
         // "KEE-va": the part in capitals carries the weight, or the first if none is.

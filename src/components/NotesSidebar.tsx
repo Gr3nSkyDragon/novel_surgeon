@@ -16,10 +16,9 @@ import { pinnedNotes } from "./NotePins";
 
 const NONE: ScratchNote[] = [];
 /** What the notes of each page are for, apart from the manuscript's. */
-const PAGE_NOTES: Record<NotePage, { title: string; empty: string }> = {
+const PAGE_NOTES: Record<Exclude<NotePage, "mood">, { title: string; empty: string }> = {
   outline: { title: "Outline notes", empty: "No outline notes yet." },
-  brainstorm: { title: "Brainstorm notes", empty: "No brainstorm notes yet." },
-  mood: { title: "Mood Board notes", empty: "No Mood Board notes yet." },
+  brainstorm: { title: "Board notes", empty: "No Board notes yet." },
   analysis: { title: "Insights notes", empty: "No Insights notes yet." },
   plotgrid: { title: "Plot Grid notes", empty: "No Plot Grid notes yet." },
   storygraph: { title: "Story Graph notes", empty: "No Story Graph notes yet." },

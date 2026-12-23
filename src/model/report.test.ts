@@ -134,8 +134,8 @@ describe("notes for each page", () => {
     const texts = (view: Parameters<typeof notesFor>[1]) => notesFor(saved, view).map((note) => note.text);
     expect(texts("manuscript")).toEqual(["In the text"]);
     expect(texts("outline")).toEqual(["About the shape"]);
-    expect(texts("mood")).toEqual(["A face"]);
-    expect(texts("brainstorm")).toEqual([]);
+    // From when the Mood Board was a page of its own.
+    expect(texts("brainstorm")).toEqual(["A face"]);
     expect(texts("analysis")).toEqual([]);
   });
 });

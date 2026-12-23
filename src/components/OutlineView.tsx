@@ -115,7 +115,7 @@ export function OutlineView() {
           Add chapter
         </button>
         <button type="button" onClick={() => setFromOutline(true)} title="Create acts and chapters from an outline, or update the layout from a changed one">
-          From an outline…
+          From an outline
         </button>
         <button type="button" onClick={() => setTagsOpen((open) => !open)}>
           Edit tags

@@ -1,11 +1,11 @@
-import { ACCENT_PRESETS, DESK_THEMES, deskTheme } from "../../src/model/deskThemes";
+import { ACCENT_PRESETS, DESK_THEMES, customTheme, deskTheme } from "../../src/model/deskThemes";
 import { Sheet } from "./App";
 import { FONTS, PAGES } from "./look";
 import { setSettings, useSettings, type Settings } from "./settings";
 
 export function SettingsSheet({ onClose }: { onClose: () => void }) {
   const now = useSettings();
-  const themes = [{ ...deskTheme(now.desk.theme), id: "desk", name: "Match desktop" }, ...DESK_THEMES];
+  const themes = [{ ...(now.desk.custom ? customTheme(now.desk.custom) : deskTheme(now.desk.theme)), id: "desk", name: "Match desktop" }, ...DESK_THEMES];
   const accents = [{ name: "Match desktop", hex: "desk" }, ...ACCENT_PRESETS];
   return (
     <Sheet title="Settings" onClose={onClose}>

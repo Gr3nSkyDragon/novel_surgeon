@@ -316,7 +316,7 @@ function LogoPicker({ logo, update }: { logo?: PublisherLogo; update: (patch: Pa
             ))}
           </div>
           <button type="button" className="ghost small" disabled={busy} onClick={() => input.current?.click()}>
-            {busy ? "Reading…" : "Change…"}
+            {busy ? "Reading…" : "Change"}
           </button>
           <button type="button" className="ghost small" onClick={() => update({ logo: undefined }, "logo")}>
             Remove
@@ -325,7 +325,7 @@ function LogoPicker({ logo, update }: { logo?: PublisherLogo; update: (patch: Pa
       ) : (
         <>
           <button type="button" className="ghost small" disabled={busy} onClick={() => input.current?.click()}>
-            <ImageIcon size={14} /> {busy ? "Reading…" : "Add a logo…"}
+            <ImageIcon size={14} /> {busy ? "Reading…" : "Add a logo"}
           </button>
           <span className="muted small">Optional. Printed under the text; a white background is taken away.</span>
         </>

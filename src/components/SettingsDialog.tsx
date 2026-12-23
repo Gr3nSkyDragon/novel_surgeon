@@ -1,3 +1,4 @@
+import { CUSTOM_DESK, contrastOf, customTheme, deskTheme, type CustomDesk } from "../model/deskThemes";
 import { autoNumbers } from "../model/chapterNumbers";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
@@ -124,9 +125,13 @@ function DeskSection() {
               {DESK_THEMES.filter((theme) => theme.mode === mode).map((theme) => (
                 <ThemeCard key={theme.id} theme={theme} accent={appearance.accent} on={appearance.desk === theme.id} onPick={() => setAppearance({ desk: theme.id })} />
               ))}
+              {mode === "light" && (
+                <ThemeCard theme={customTheme(appearance.customDesk)} accent={appearance.accent} on={appearance.desk === CUSTOM_DESK} onPick={() => setAppearance({ desk: CUSTOM_DESK })} />
+              )}
             </div>
           </div>
         ))}
+        {appearance.desk === CUSTOM_DESK && <CustomColors />}
       </Group>
       <Group title="Accent">
         <div className="swatches">
@@ -183,12 +188,6 @@ function DeskSection() {
           hint="Curly quotes, em dashes for --, and ellipses as you type. Backspace takes one back."
         />
         <Toggle
-          checked={appearance.liveWords}
-          onChange={(liveWords) => setAppearance({ liveWords })}
-          label="Show dictated words as you speak"
-          hint="They may change a little until you pause. Off, each phrase appears when you pause."
-        />
-        <Toggle
           checked={appearance.typewriter}
           onChange={(typewriter) => setAppearance({ typewriter })}
           label="Typewriter scrolling"
@@ -212,6 +211,20 @@ function DeskSection() {
           label="Show Markdown"
           hint="The page shows the symbols themselves instead of bold, italics and scene breaks."
         />
+        <Toggle
+          checked={appearance.vimKeys}
+          onChange={(vimKeys) => setAppearance({ vimKeys })}
+          label="Vim keys"
+          hint="Esc to move around the page by keyboard, i to write. The keys are listed under Shortcuts."
+        />
+      </Group>
+      <Group title="Dictation">
+        <Toggle
+          checked={appearance.liveWords}
+          onChange={(liveWords) => setAppearance({ liveWords })}
+          label="Show words as you speak"
+          hint="They may change a little until you pause. Off, each phrase appears when you pause."
+        />
       </Group>
       <Group title="Notes panel">
         <Toggle
@@ -224,7 +237,7 @@ function DeskSection() {
           checked={appearance.sprintDash}
           onChange={(sprintDash) => setAppearance({ sprintDash })}
           label="Sprint dashboard mode"
-          hint="The sprint timer, and this sprint's words and pace, at the top of the notes panel. Drag the cards by their handles to put them in any order. Tools > Writing Sprint always opens the full window."
+          hint="The sprint timer, and this sprint's words and pace, at the top of the notes panel. Drag the cards by their handles to put them in any order. Tools > Sprints always opens the full window."
         />
       </Group>
       <Group title="Daily mood log">
@@ -236,6 +249,49 @@ function DeskSection() {
         />
       </Group>
       <UpdatesGroup />
+    </div>
+  );
+}
+
+/** The writer's own scheme: three colors to pick, the rest follow. */
+function CustomColors() {
+  const { customDesk } = useAppearance();
+  const set = (patch: Partial<CustomDesk>) => setAppearance({ customDesk: { ...customDesk, ...patch } });
+  const faint = Math.min(contrastOf(customDesk.text, customDesk.bg), contrastOf(customDesk.text, customDesk.panel)) < 4.5;
+  return (
+    <div className="custom-desk">
+      <div className="custom-desk-colors">
+        {([["bg", "Background"], ["panel", "Panels"], ["text", "Text"]] as const).map(([key, label]) => (
+          <span key={key} className="custom-desk-color">
+            <span className="muted small">{label}</span>
+            <ColorField label={`${label} color`} value={customDesk[key]} onChange={(hex) => set({ [key]: hex })} />
+          </span>
+        ))}
+      </div>
+      <label className="custom-desk-start">
+        <span className="muted small">Start from</span>
+        <select
+          value=""
+          onChange={(event) => {
+            const { bg, panel, text } = deskTheme(event.target.value).colors;
+            set({ bg, panel, text });
+          }}
+        >
+          <option value="" disabled>
+            Choose a theme
+          </option>
+          {DESK_THEMES.map((theme) => (
+            <option key={theme.id} value={theme.id}>
+              {theme.name}
+            </option>
+          ))}
+        </select>
+      </label>
+      {faint && (
+        <p className="muted small" role="status">
+          The text may be hard to read on these colors.
+        </p>
+      )}
     </div>
   );
 }
@@ -905,7 +961,7 @@ function BookSection({ onClose }: { onClose: () => void }) {
             </div>
           ) : (
             <button type="button" className="danger-outline" onClick={() => setConfirm(true)}>
-              Delete this book…
+              Delete this book
             </button>
           )}
         </Group>
@@ -950,7 +1006,7 @@ function BookCoverGroup({ onClose }: { onClose: () => void }) {
         </span>
         <div className="settings-controls">
           <button type="button" onClick={() => setEditing(true)}>
-            {url ? "Change or crop the cover…" : "Add a cover…"}
+            {url ? "Change or crop the cover" : "Add a cover"}
           </button>
           {url && (
             <button
@@ -968,7 +1024,7 @@ function BookCoverGroup({ onClose }: { onClose: () => void }) {
               void studio.openPrint(undefined, "book", "kdp", true);
             }}
           >
-            Paperback cover…
+            Paperback cover
           </button>
         </div>
       </div>

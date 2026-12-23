@@ -125,7 +125,7 @@ export function TagPicker({
                 onEditTags();
               }}
             >
-              {tags.length ? "Edit tags…" : "Make a tag…"}
+              {tags.length ? "Edit tags" : "Make a tag"}
             </button>
           )}
         </div>

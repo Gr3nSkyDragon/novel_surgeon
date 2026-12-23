@@ -1,11 +1,14 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { analyzeStats } from "../analysis/statsClient";
 import { ignoreName, updateEntry, type Entry } from "../model/bible";
-import { bookText, entryMentions, entryNames, mentionContext, namesWithoutEntry, sayingFits, type BookText } from "../model/bibleMentions";
+import { bibleSayings, bookText, entryMentions, entryNames, mentionContext, namesWithoutEntry, sayingFits, type BookText } from "../model/bibleMentions";
 import { manuscriptOrder } from "../model/project";
 import type { Project } from "../model/types";
 import { useStudio } from "../state/studio";
-import { CloseIcon, PlusIcon } from "./Icons";
+import { CloseIcon, PlayIcon, PlusIcon } from "./Icons";
+import { IpaKeys } from "./IpaKeys";
+import { trySaying, useReadingTaste } from "../state/readAloud";
+import { useVoice, voiceReady } from "../voice/voice";
 
 type Change = (recipe: (draft: Project) => Project, label: string, coalesce?: string) => void;
 
@@ -27,6 +30,12 @@ export function EntryMentions({ entry, project, book, change }: { entry: Entry; 
   const mentions = useMemo(() => entryMentions(book, entry), [book, entry]);
   const titles = new Map(project.chapters.map((chapter) => [chapter.id, chapter.title]));
   const set = (patch: Parameters<typeof updateEntry>[2], label: string, coalesce?: string) => change((draft) => updateEntry(draft, entry.id, patch), label, coalesce && `${coalesce}:${entry.id}`);
+  const sayField = useRef<HTMLInputElement>(null);
+  const say = (value: string) => set({ say: value || undefined }, "how it's said", "say");
+  const { voice } = useReadingTaste();
+  // Once the voices are on this computer, a saying can be heard without starting a big download.
+  useVoice();
+  const canHear = voiceReady() && !!entry.say?.trim() && !!entry.name.trim() && sayingFits(entry);
   const names = entryNames(entry);
   const first = mentions.first ? mentionContext(mentions.first) : null;
   const longName = entry.name.trim().split(/\s+/).length > 1;
@@ -74,10 +83,16 @@ export function EntryMentions({ entry, project, book, change }: { entry: Entry; 
         </>
       )}
       <div className="bible-entry-row bible-finding">
-        <label className="bible-inline grow" title="Spelled the way it sounds, for Read Aloud and audiobooks: “KEER-an”. A name of more than one word takes one part for each word.">
+        <label className="bible-inline grow" title="For Read Aloud and audiobooks. Spelled the way it sounds, “KEER-an”, or in IPA, “/ˈkɪərən/”. A name of more than one word takes one part for each word.">
           <span>How it’s said</span>
-          <input value={entry.say ?? ""} placeholder={longName ? "One part a word: KEER-an HOLT" : "KEER-an"} onChange={(event) => set({ say: event.target.value || undefined }, "how it's said", "say")} />
+          <input ref={sayField} value={entry.say ?? ""} placeholder={longName ? "KEER-an HOLT or /ˈkɪərən hoʊlt/" : "KEER-an or /ˈkɪərən/"} onChange={(event) => say(event.target.value)} />
         </label>
+        {canHear && (
+          <button type="button" className="icon-button" aria-label={`Hear ${entry.name}`} title="Hear it" onClick={() => void trySaying(`${entry.name.trim()}.`, voice, bibleSayings({ ...project, bible: { ...project.bible!, entries: [entry] } })).catch(() => {})}>
+            <PlayIcon size={13} />
+          </button>
+        )}
+        <IpaKeys field={sayField} onChange={say} />
         <label className="toggle-line small-toggle" title="Only a capitalized word is the name: “Rose”, not “rose”">
           <input type="checkbox" checked={!!entry.matchCase} onChange={(event) => set({ matchCase: event.target.checked || undefined }, "matching capitals")} />
           <span className="switch" aria-hidden="true" />

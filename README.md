@@ -35,7 +35,7 @@ Tools > Export offers what the page you are on can make:
 |---|---|
 | Write | The novel as a Word document, a plain Word manuscript, an EPUB, a Markdown file, a regular PDF, a paperback PDF for KDP, an MP3 audiobook, or the whole project |
 | Outline | The outline as Word or PDF |
-| Brainstorm, Mood Board | The whole board as a PNG picture or a PDF |
+| Board | The whole board as a PNG picture or a PDF |
 | Insights | A report with every figure, as Word or PDF |
 | Plot Grid, Plotlines, Timeline, Story Graph, Story Bible | The whole project, which carries them |
 
@@ -43,7 +43,7 @@ Fonts, drop caps and ornaments are embedded in the exported files.
 
 The PDFs open in a preview with two buttons. *Print* sends the pages to a printer. *Save .pdf* saves them as a PDF file straight away, at the book's page size. In a browser, where the app can't save one itself, *Save .pdf* opens the print window instead: choose *Save as PDF* there. The paperback cover's blank template has the same two buttons.
 
-A book with an ebook cover carries it into the Word files, EPUB, regular PDF and MP3s. *Include the cover* in the Export menu, or in *Settings > This book*, leaves it out.
+A book with an ebook cover carries it into the Word files, EPUB, regular PDF and MP3s. *Include the cover* in the Export menu, or in *Settings > This book*, leaves it out. *Chapters*, in the same menu, exports one chapter or several bundled together; *Export* in a chapter's own menu starts with that chapter picked.
 
 The regular PDF comes in Letter, A4, A5 or B5. The paperback has KDP's usual sizes in inches, and the European ones: A4, A5, B5, the A, B and C formats, Royal, and a few more. KDP prints them all, but doesn't list every one; the preview says which to enter there as a custom size.
 
@@ -77,11 +77,19 @@ A project exports as one `.novelsurgeon` file with everything in it: chapters, n
 
 The mood log asks how you are the first time you open a book each day, with the weather and temperature if you like. It is kept on this computer in `mood-log.json` beside your books, not inside any of them. Read or edit it under *Tools > Mood Log*.
 
-**Writing sprints** time one sitting and count the words it adds. Start one from *Tools > Writing Sprint*: choose 5, 10, 15, 30, 45 or 60 minutes, or type your own length, and a word target if you like. The time left shows in the top bar, and a soft chime sounds when it is up. Finished sprints are kept with the book, and the sprint window lists your recent and best ones. Turn on *Sprint dashboard mode* (in Settings, or in the sprint window) to keep the timer and this sprint's words and pace at the top of the notes panel, beside the goals box if *Goals dashboard mode* is on too. Drag a card by its handle, or use the arrow keys on the handle, to put the cards in the order you like.
+**Sprints** time one sitting and count the words it adds. Start one from *Tools > Sprints*: choose one of the timers, or type your own length, and a word target if you like. *Save timer* keeps a length you typed, the × on a timer takes it away, and *Reset timers* brings back the first six. The time left shows in the top bar, and a soft chime sounds when it is up. Finished sprints are kept with the book, and the sprint window lists your recent and best ones. Turn on *Sprint dashboard mode* (in Settings, or in the sprint window) to keep the timer and this sprint's words and pace at the top of the notes panel, beside the goals box if *Goals dashboard mode* is on too. Drag a card by its handle, or use the arrow keys on the handle, to put the cards in the order you like.
 
-The *Idea Garden* in the sidebar holds the Brainstorm, the Plot Grid, Plotlines, the Story Graph, the Timeline and the Mood Board. Click it to fold them away.
+**Acts** can be started from the sidebar: *Add an act* at the foot of the chapter list, or *New act from here* in a chapter's menu, which begins an act at that chapter.
+
+**Vim keys** (*Settings > Desk > Writing*) bring Vim's normal and insert modes to the writing page, with its common motions, edits, and search. The keys are listed under *Shortcuts*.
+
+**The desk's colors** are under *Settings > Desk > Theme*, light and dark, with a *Custom* scheme to pick your own.
+
+The *Idea Garden* in the sidebar holds the Board, the Plot Grid, Plotlines, the Story Graph, and the Timeline. Click it to fold them away.
 
 **Getting around.** Ctrl+1 to Ctrl+5 go to the sidebar's top level: Write, Outline, Story Bible, Idea Garden and Insights. Ctrl+4 opens the Idea Garden and puts the keyboard on the page you used there last; the Up and Down arrows move between its pages, Enter opens one, and Left goes back up to the Idea Garden. The arrows move through the rest of the sidebar the same way.
+
+The **Board** is for loose ideas, in words, pictures, or both. Keep as many boards as you like, each in its own tab; the Brainstorm and Mood Board pages of earlier versions are all here now. Double-click an empty spot for a note, or use the toolbar to add a topic, a note, or pictures. Any idea can take a picture: select it and click *Picture*, paste one, or drop one on it. Click or right-click an idea for its menu; *Color* there opens the colors. Drag from a dot on an idea's edge to connect it to another. Dragging an idea brings along everything it is connected to, as in Apprentice; hold Alt to move it alone. Ctrl+click or Shift+drag selects several, to color, group, or delete them together, *Tidy* them until none overlap, or connect two. A group has a name and an outline, and *Select* beside its name picks up everything in it. *Duplicate board*, in a tab's menu, makes a copy to try something else on.
 
 The **Plot Grid** has a row for each chapter, under its act, and a column for each plotline: the mystery, the romance, a character's arc. Each cell says what that thread does in that chapter. The arrow keys move between cells, like a spreadsheet, once the caret reaches the edge of a cell's text. *One for each tag* makes a plotline for each tag your chapters carry, named and colored like it. Chapters you add, move or cut show up, move or go here on their own, and clicking a chapter opens it in Write.
 
@@ -140,6 +148,8 @@ Dictation understands English. It runs OpenAI's Whisper model on your own comput
 
 ## The phone app, Apprentice
 
+Apprentice is a lite studio for the phone, made for capturing notes and ideas while they are fresh. It is not the full suite: editing, book design, and publishing stay on the desktop.
+
 Work from Novel Surgeon Apprentice, the phone app, comes into the open book, either as a file through *Import Files* or straight over your home network:
 
 1. Open *Tools > Apprentice* here. On the phone, tap the desktop button at the top.
@@ -153,7 +163,7 @@ The app listens only while that window is open, only to its own network, and eve
 
 ## Reading aloud and MP3s
 
-*Read Aloud* (Ctrl+Shift+Space) reads the book from your cursor, or from the top of the page, and highlights each line as it goes. The bar at the bottom steps between lines and has the voice, the speed, and *How names are said*, where you can spell out an invented name the way it sounds (`KEE-va`).
+*Read Aloud* (Ctrl+Shift+Space) reads the book from your cursor, or from the top of the page, and highlights each line as it goes. The bar at the bottom steps between lines and has the voice, the speed, and *How names are said*, where you can spell out an invented name the way it sounds (`KEE-va`) or give it in the International Phonetic Alphabet (`/ˈkiːvə/`). The *How it’s said* field in the Story Bible takes both too, and its *IPA* button has the letters a keyboard doesn’t.
 
 *Tools > Export > MP3 Audiobook* reads the whole book, or the chapters you pick, into MP3 files: one for each chapter in a zip, or one for the whole book with chapter marks. It runs in the background while you write. Finished chapters are kept on your computer, so after a stop, or a change to one chapter, only what is missing is read again.
 
@@ -165,7 +175,7 @@ Insights reads the whole book and shows its word choice, filter words, style, rh
 
 ## What a project folder contains
 
-`project.json` keeps the order, tags, outline, boards, notes and theme. `chapters/` holds one Markdown file per chapter, with a zero-padded prefix so the files stay in reading order. `bluepencil.toml` points the Blue Pencil CLI at those chapters. Mood-board pictures live in `assets/`.
+`project.json` keeps the order, tags, outline, boards, notes and theme. `chapters/` holds one Markdown file per chapter, with a zero-padded prefix so the files stay in reading order. `bluepencil.toml` points the Blue Pencil CLI at those chapters. Board pictures live in `assets/`.
 
 ## Planned later
 

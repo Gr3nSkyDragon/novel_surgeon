@@ -377,6 +377,30 @@ export function addAct(project: Project, title: string): Project {
   return { ...project, acts: [...project.acts, act] };
 }
 
+/** Begin a new act at a chapter: it and the rest of its act move into the new one, which goes right after. */
+export function startActAt(project: Project, chapterId: string, title: string): { project: Project; id: string | null } {
+  const from = project.acts.findIndex((act) => act.chapterIds.includes(chapterId));
+  if (from < 0) return { project, id: null };
+  const source = project.acts[from];
+  const at = source.chapterIds.indexOf(chapterId);
+  const act: Act = { id: createId("act"), title: title.trim() || "New act", chapterIds: source.chapterIds.slice(at) };
+  const acts = [...project.acts];
+  acts.splice(from, 1, { ...source, chapterIds: source.chapterIds.slice(0, at) }, act);
+  return { project: { ...project, acts }, id: act.id };
+}
+
+/** The book with only these chapters in it, for exporting part of it. Its front and back pages go along only if asked for. */
+export function onlyChapters(project: Project, ids: string[], pages: boolean): Project {
+  const kept = new Set(ids);
+  return {
+    ...project,
+    chapters: project.chapters.filter((chapter) => kept.has(chapter.id)),
+    acts: project.acts.map((act) => ({ ...act, chapterIds: act.chapterIds.filter((id) => kept.has(id)) })).filter((act) => act.chapterIds.length > 0),
+    cut: undefined,
+    ...(pages ? {} : { front: undefined, back: undefined }),
+  };
+}
+
 export function removeAct(project: Project, actId: string): Project {
   if (project.acts.length <= 1) return project;
   const index = project.acts.findIndex((act) => act.id === actId);

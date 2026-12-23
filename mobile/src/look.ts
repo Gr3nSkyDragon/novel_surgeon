@@ -1,5 +1,5 @@
 import { Capacitor, SystemBars, SystemBarsStyle } from "@capacitor/core";
-import { deskTheme, readableInk } from "../../src/model/deskThemes";
+import { customTheme, deskTheme, readableInk } from "../../src/model/deskThemes";
 import type { Settings } from "./settings";
 
 const SANS = 'system-ui, -apple-system, Roboto, "Segoe UI", sans-serif';
@@ -44,7 +44,7 @@ export function legible(color: string, text: string, behind: string): string {
 
 /** Everything about the app's looks, as the stylesheet's variables. */
 export function lookOf(settings: Settings): { mode: "dark" | "light"; vars: Record<string, string> } {
-  const { mode, colors } = deskTheme(settings.theme === "desk" ? settings.desk.theme : settings.theme);
+  const { mode, colors } = settings.theme === "desk" && settings.desk.custom ? customTheme(settings.desk.custom) : deskTheme(settings.theme === "desk" ? settings.desk.theme : settings.theme);
   const accent = settings.accent === "desk" ? settings.desk.accent : settings.accent;
   const paper = PAGES[settings.page];
   const red = mode === "dark" ? "#e8826f" : "#a8321c";

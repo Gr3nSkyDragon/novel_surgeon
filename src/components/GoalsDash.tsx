@@ -72,7 +72,7 @@ export function GoalsBox({ grip }: { grip?: ReactNode }) {
       )}
       <DashChart days={project?.goals?.days} dayEndsAt={desk.dayEndsAt} dailyGoal={desk.dailyGoal} />
       <button type="button" className="ghost small" onClick={() => setFullOpen(true)}>
-        {desk.dailyGoal || bookGoal ? "Goals…" : "Set a goal…"}
+        {desk.dailyGoal || bookGoal ? "Goals" : "Set a goal"}
       </button>
       {fullOpen && <GoalsDialog onClose={() => setFullOpen(false)} />}
     </section>

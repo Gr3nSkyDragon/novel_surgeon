@@ -18,7 +18,8 @@ const NOTE_PAGES: NotePage[] = ["outline", "brainstorm", "mood", "analysis", "pl
 
 /** The notes that belong to one part of the desk. Every view but the manuscript is named in the note itself. */
 export function notesFor(notes: ScratchNote[], view: NotePage | "manuscript"): ScratchNote[] {
-  return notes.filter((note) => (note.page ?? "manuscript") === view);
+  // The Mood Board was once a page of its own. Its notes are on the Board now.
+  return notes.filter((note) => (note.page === "mood" ? "brainstorm" : (note.page ?? "manuscript")) === view);
 }
 
 export function addScratchNote(project: Project, text = "", extras: NoteExtras = {}, now = Date.now()): { project: Project; id: string } {

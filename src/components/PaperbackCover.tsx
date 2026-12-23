@@ -39,7 +39,7 @@ export function MadeCover({ size }: { size: CoverSize }) {
         <strong>{has ? "Make a paperback cover from your ebook cover" : "This book has no ebook cover yet"}</strong>
         <span className="muted">{has ? "It becomes the front. You choose the color of the spine and back, and what they say." : "Add one, and it becomes the front of the paperback."}</span>
         <button type="button" className="primary" onClick={() => (has ? void start().catch(fail) : setPicking(true))}>
-          {has ? "Make the cover" : "Add an ebook cover…"}
+          {has ? "Make the cover" : "Add an ebook cover"}
         </button>
         {picking && <CoverEditor title={project.title} store={store} onClose={() => setPicking(false)} onSaved={() => undefined} />}
       </div>

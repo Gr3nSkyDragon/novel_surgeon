@@ -21,6 +21,7 @@ import {
   createEmptyProject,
   importIntoProject,
   manuscriptOrder,
+  onlyChapters,
   removeChapter,
   importPiecesIntoProject,
   cutChapter,
@@ -60,14 +61,13 @@ import { HistoryRecorder } from "./historyRecorder";
 import { verifyLog, type WritingHistory } from "../model/history";
 import { reportHtml, usualPaper, type Paper, type Report } from "../model/report";
 
-/** The scratchpad has a page of its own, but no place in the list of views. */
-export type View = "manuscript" | "outline" | "brainstorm" | "mood" | "analysis" | "plotgrid" | "timeline" | "bible" | "storygraph" | "plotlines" | "scratchpad";
+/** The scratchpad has a page of its own, but no place in the list of views. The Board goes by "brainstorm", its old name, which the notes in every book use. */
+export type View = "manuscript" | "outline" | "brainstorm" | "analysis" | "plotgrid" | "timeline" | "bible" | "storygraph" | "plotlines" | "scratchpad";
 
 export const VIEWS: { id: View; label: string }[] = [
   { id: "manuscript", label: "Write" },
   { id: "outline", label: "Outline" },
-  { id: "brainstorm", label: "Brainstorm" },
-  { id: "mood", label: "Mood Board" },
+  { id: "brainstorm", label: "Board" },
   { id: "analysis", label: "Insights" },
   { id: "plotgrid", label: "Plot Grid" },
   { id: "timeline", label: "Timeline" },
@@ -128,6 +128,10 @@ export type ChangeOptions = {
 };
 
 /** A document in the print preview: the book, or a report about it. */
+export type ChapterFormat = "docx" | "manuscript" | "epub" | "markdown" | "pdf";
+/** Some of the book's chapters, with or without its front and back pages. */
+export type BookPart = { ids: string[]; pages: boolean };
+
 export type PrintJob =
   | {
       kind: "book";
@@ -139,6 +143,8 @@ export type PrintJob =
       onCover?: boolean;
       /** The ebook cover, for the front of a Regular PDF. */
       cover?: Uint8Array;
+      /** Only some of the chapters. */
+      part?: BookPart;
     }
   | { kind: ReportKind; html: string; paper: Paper };
 
@@ -279,6 +285,8 @@ export type StudioActions = {
   removeBookPage: (kind: BookPageKind) => void;
   /** The book as a Word file, set like the printed one. */
   exportDocx: () => Promise<void>;
+  /** Some of the chapters, in the book's order, as one file. */
+  exportChapters: (ids: string[], kind: ChapterFormat, pages: boolean) => Promise<void>;
   /** The book as a plain Word manuscript. */
   exportManuscript: () => Promise<void>;
   exportEpub: () => Promise<void>;
@@ -291,12 +299,12 @@ export type StudioActions = {
   /** Add an exported project to the library and open it. */
   importProject: (file: File) => Promise<void>;
   /** Without a size, the one this book last used for this kind of PDF. */
-  openPrint: (trim?: TrimSize, layout?: PrintLayout, mode?: "regular" | "kdp", onCover?: boolean) => Promise<void>;
+  openPrint: (trim?: TrimSize, layout?: PrintLayout, mode?: "regular" | "kdp", onCover?: boolean, part?: BookPart) => Promise<void>;
   /** Save the paperback's cover as the separate PDF that KDP asks for. */
   exportPaperbackCover: (size: CoverSize) => Promise<void>;
   /** The outline or the Insights report, as a Word file or in the print preview. */
   exportReport: (kind: ReportKind, format: "docx" | "pdf", paper?: Paper) => Promise<void>;
-  /** The idea or mood board that is open, whole. */
+  /** The board that is open, whole. */
   exportBoard: (format: "png" | "pdf") => Promise<void>;
   storeImage: (bytes: Uint8Array, mime: string) => Promise<string | null>;
 };
@@ -690,34 +698,54 @@ export function StudioProvider({ children }: { children: ReactNode }) {
       return insightsReport({ project: book, stats, findings, findingsNote: notes.note, history, chain });
     };
 
-    const downloadBook = async (kind: "docx" | "manuscript" | "epub" | "markdown") => {
+    const downloadBook = async (kind: Exclude<ChapterFormat, "pdf">, part?: BookPart) => {
       const current = live.current;
       if (!current.project) return;
-      const book = bookFromProject(current.project, current.texts);
-      const slug = fileName(current.project.title);
+      const whole = current.project;
+      const project = part ? onlyChapters(whole, part.ids, part.pages) : whole;
+      const book = bookFromProject(project, current.texts);
+      const slug = fileName(part ? partTitle(project) : whole.title);
       try {
         if (kind === "markdown") {
           const { buildMarkdown } = await import("../model/exportMarkdown");
-          const markdown = buildMarkdown(current.project, current.texts);
+          const markdown = buildMarkdown(project, current.texts);
           await saveBytes(`${slug}.md`, new TextEncoder().encode(markdown), "text/markdown");
           notify("Exported a Markdown file");
           return;
         }
-        const { page, accent, art, front, back } = await dressing(current.project, current.store);
-        const cover = await exportCover(current.project, current.store);
+        const { page, accent, art, front, back } = await dressing(project, current.store);
+        const cover = part && !part.pages ? undefined : await exportCover(project, current.store);
         if (kind === "epub") {
           const { buildEpub } = await import("../model/exportEpub");
-          const bytes = await buildEpub(current.project.title, book, { front, back, author: bookAuthor(current.project), page, accent, art, dropFont: await loadDropFont(page), sceneFont: await loadSceneFont(page), cover });
+          const bytes = await buildEpub(project.title, book, { front, back, author: bookAuthor(whole), page, accent, art, dropFont: await loadDropFont(page), sceneFont: await loadSceneFont(page), cover });
           await saveBytes(`${slug}.epub`, bytes, "application/epub+zip");
         } else {
           const { buildDocx } = await import("../model/exportDocx");
           const design = kind === "docx" ? { page, accent, art, dropFont: await loadDropFont(page), sceneFont: await loadSceneFont(page) } : undefined;
-          const bytes = await buildDocx(current.project.title, book, { front, back, design, cover });
+          const bytes = await buildDocx(project.title, book, { front, back, design, cover });
           await saveBytes(kind === "docx" ? `${slug}.docx` : `${slug}-manuscript.docx`, bytes, DOCX_TYPE);
         }
-        notify(kind === "epub" ? "Exported an EPUB for KDP" : "Exported a Word file");
+        notify(kind === "epub" ? (part ? "Exported an EPUB" : "Exported an EPUB for KDP") : "Exported a Word file");
       } catch (reason) {
         fail(reason, "Could not export.");
+      }
+    };
+
+    const layOutBook: StudioActions["openPrint"] = async (trim, layout = "book", mode = "kdp", onCover = false, part) => {
+      const current = live.current;
+      if (!current.project) return;
+      try {
+        const project = part ? onlyChapters(current.project, part.ids, part.pages) : current.project;
+        const { title } = project;
+        const book = bookFromProject(project, current.texts);
+        const parts = await dressing(project, current.store);
+        const nextTrim = trim ?? (mode === "regular" ? (current.project.print?.sheet ?? "letter") : (current.project.print?.trim ?? "trade"));
+        const nextLayout = mode === "regular" ? "page" : layout;
+        // Read whether or not it is wanted, since the preview can turn it on and off.
+        const cover = mode === "regular" && (!part || part.pages) ? ((await current.store?.readBytes(COVER_FILE).catch(() => null)) ?? undefined) : undefined;
+        setPrint({ kind: "book", mode, trim: nextTrim, layout: nextLayout, onCover, cover, part, html: buildPrintHtml(title, book, nextTrim, { ...parts, layout: nextLayout, artUrl: printArtUrl }) });
+      } catch (reason) {
+        fail(reason, "Could not lay out the book.");
       }
     };
 
@@ -1322,6 +1350,10 @@ export function StudioProvider({ children }: { children: ReactNode }) {
         notify(`Removed the ${bookPageLabel(kind)}.`, { action: { label: "Undo", run: undo } });
       },
       exportDocx: () => downloadBook("docx"),
+      exportChapters: async (ids, kind, pages) => {
+        const part = { ids, pages };
+        await (kind === "pdf" ? layOutBook(undefined, "page", "regular", false, part) : downloadBook(kind, part));
+      },
       exportManuscript: () => downloadBook("manuscript"),
       exportEpub: () => downloadBook("epub"),
       exportMarkdown: () => downloadBook("markdown"),
@@ -1432,22 +1464,7 @@ export function StudioProvider({ children }: { children: ReactNode }) {
           fail(reason, "Could not import that project.");
         }
       },
-      openPrint: async (trim, layout = "book", mode = "kdp", onCover = false) => {
-        const current = live.current;
-        if (!current.project) return;
-        try {
-          const { title } = current.project;
-          const book = bookFromProject(current.project, current.texts);
-          const parts = await dressing(current.project, current.store);
-          const nextTrim = trim ?? (mode === "regular" ? (current.project.print?.sheet ?? "letter") : (current.project.print?.trim ?? "trade"));
-          const nextLayout = mode === "regular" ? "page" : layout;
-          // Read whether or not it is wanted, since the preview can turn it on and off.
-          const cover = mode === "regular" ? ((await current.store?.readBytes(COVER_FILE).catch(() => null)) ?? undefined) : undefined;
-          setPrint({ kind: "book", mode, trim: nextTrim, layout: nextLayout, onCover, cover, html: buildPrintHtml(title, book, nextTrim, { ...parts, layout: nextLayout, artUrl: printArtUrl }) });
-        } catch (reason) {
-          fail(reason, "Could not lay out the book.");
-        }
-      },
+      openPrint: layOutBook,
       exportPaperbackCover: async (size) => {
         const { project: book, store } = live.current;
         if (!book || !store) return;
@@ -1794,6 +1811,13 @@ function statsInput(project: Project, texts: Record<string, string>): StatsChapt
     const chapter = project.chapters.find((item) => item.id === id);
     return { id, title: chapter?.title ?? "Chapter", prose: texts[id] ?? "", tagId: chapter?.colorTagId ?? null };
   });
+}
+
+/** What a file of some of the chapters is called: the chapter itself, or how many there are. */
+export function partTitle(part: Project): string {
+  const ids = manuscriptOrder(part);
+  const only = ids.length === 1 && part.chapters.find((chapter) => chapter.id === ids[0])?.title.trim();
+  return `${part.title.trim() || "Untitled"} ${only || `${ids.length} chapters`}`;
 }
 
 function fileName(title: string): string {

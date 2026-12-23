@@ -1,5 +1,7 @@
 import { createId } from "../../../src/model/ids";
 
+export { spreadOut } from "../../../src/model/spread";
+
 /** A brainstorm: ideas stay exactly where they are put. x and y are an idea's center. */
 export type Idea = { id: string; text: string; x: number; y: number; scale: number; color: string; /** A picture from the desktop, by its file in the book, and how wide it is. */ picture?: string; wide?: number; /** Its height for a width of 1, for one added here. */ tall?: number };
 export type Link = { id: string; a: string; b: string };
@@ -70,30 +72,6 @@ export function insideLoop(loop: Spot[], spot: Spot): boolean {
     if (a.y > spot.y !== b.y > spot.y && spot.x < ((b.x - a.x) * (spot.y - a.y)) / (b.y - a.y) + a.x) inside = !inside;
   }
   return inside;
-}
-
-/** Nudge ideas apart until none overlap, keeping the arrangement the writer made. */
-export function spreadOut(ideas: Idea[], size: (id: string) => { w: number; h: number }, gap = 14): Map<string, Spot> {
-  const spots = ideas.map((idea) => ({ id: idea.id, x: idea.x, y: idea.y, ...size(idea.id) }));
-  for (let round = 0; round < 200; round += 1) {
-    let moved = false;
-    for (let i = 0; i < spots.length; i += 1) {
-      for (let j = i + 1; j < spots.length; j += 1) {
-        const a = spots[i];
-        const b = spots[j];
-        const overX = (a.w + b.w) / 2 + gap - Math.abs(b.x - a.x);
-        const overY = (a.h + b.h) / 2 + gap - Math.abs(b.y - a.y);
-        if (overX <= 0.5 || overY <= 0.5) continue;
-        moved = true;
-        const axis = overX < overY ? "x" : "y";
-        const push = (Math.min(overX, overY) / 2) * (b[axis] >= a[axis] ? 1 : -1);
-        a[axis] -= push;
-        b[axis] += push;
-      }
-    }
-    if (!moved) break;
-  }
-  return new Map(spots.map((spot) => [spot.id, { x: Math.round(spot.x), y: Math.round(spot.y) }]));
 }
 
 /** How wide a picture starts out. */

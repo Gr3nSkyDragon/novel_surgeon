@@ -1,3 +1,4 @@
+import { sayingParts } from "../voice/ipa";
 import { bible, type Entry } from "./bible";
 import { plain } from "./find";
 import { parseProse } from "./markdown";
@@ -122,7 +123,7 @@ export function bibleSayings(project: Project): { word: string; as: string }[] {
     if (!said || !name) return [];
     const words = name.split(/\s+/);
     if (words.length === 1) return [{ word: name, as: said }];
-    const parts = said.split(/\s+/);
+    const parts = sayingParts(said);
     return parts.length === words.length ? words.map((word, index) => ({ word, as: parts[index] })) : [];
   });
 }
@@ -140,5 +141,5 @@ export function sayingFits(entry: Entry): boolean {
   const said = entry.say?.trim();
   if (!said) return true;
   const words = entry.name.trim().split(/\s+/).length;
-  return words === 1 || said.split(/\s+/).length === words;
+  return words === 1 || sayingParts(said).length === words;
 }

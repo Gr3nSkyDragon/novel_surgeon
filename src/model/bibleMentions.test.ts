@@ -61,6 +61,11 @@ describe("names in the manuscript", () => {
     let project = withEntry(book().project, "Ciaran Holt", { say: "KEER-an HOLT" }).project;
     project = withEntry(project, "Niamh", { say: "NEEV" }).project;
     project = withEntry(project, "Odd Name", { say: "just-one" }).project;
+    const ipa = withEntry(book().project, "Ciaran Holt", { say: "/ˈkiːrən hoʊlt/" }).project;
+    expect(bibleSayings(ipa)).toEqual([
+      { word: "Ciaran", as: "/ˈkiːrən/" },
+      { word: "Holt", as: "/hoʊlt/" },
+    ]);
     expect(bibleSayings(project)).toEqual([
       { word: "Ciaran", as: "KEER-an" },
       { word: "Holt", as: "HOLT" },
