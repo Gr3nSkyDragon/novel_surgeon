@@ -164,10 +164,11 @@ function plain(value: unknown): string {
 }
 const boardPrint = ({ id: _, ...board }: Board) => hash(plain(board));
 const wordPrint = (text: string) => hash(text.trim());
+const notePrint = ({ text, color }: ScratchNote) => (color ? hash(`${text.trim()}\n${color}`) : wordPrint(text));
 
 export function pageMarks({ notes, boards, pads }: Pages): PhoneMarks {
   return {
-    ...Object.fromEntries(notes.map((note) => [note.id, { text: wordPrint(note.text), title: "" }])),
+    ...Object.fromEntries(notes.map((note) => [note.id, { text: notePrint(note), title: "" }])),
     ...Object.fromEntries(boards.map((board) => [board.id, { text: boardPrint(board), title: board.name }])),
     ...Object.fromEntries(pads.map((pad) => [pad.id, { text: wordPrint(pad.text), title: "" }])),
   };
@@ -224,9 +225,9 @@ export function takePages(book: Project, pages: Pages, base: PhoneMarks): { proj
   const notes = take(
     book.scratch ?? [],
     pages.notes.filter((note) => note.text.trim()),
-    (note) => wordPrint(note.text),
-    (mine, note) => ({ ...mine, text: note.text }),
-    (note) => ({ id: `${note.id}-phone`, text: note.text, createdAt: note.createdAt, ...(note.page ? { page: note.page } : {}) }),
+    notePrint,
+    ({ color: _, ...mine }, note) => ({ ...mine, text: note.text, ...(note.color ? { color: note.color } : {}) }),
+    (note) => ({ id: `${note.id}-phone`, text: note.text, createdAt: note.createdAt, ...(note.color ? { color: note.color } : {}), ...(note.page ? { page: note.page } : {}) }),
     () => "",
   );
   if (notes.added.length) news.push(`${count(notes.added.length, "note")} added`);

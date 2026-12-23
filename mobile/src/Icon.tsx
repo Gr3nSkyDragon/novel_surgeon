@@ -1,5 +1,6 @@
 const PATHS = {
   pages: "M5 6h14M5 12h14M5 18h9",
+  grip: "M9 6h.01M15 6h.01M9 12h.01M15 12h.01M9 18h.01M15 18h.01",
   plus: "M12 5v14M5 12h14",
   undo: "M9 7 4 12l5 5M4 12h10a6 6 0 0 1 6 6",
   send: "M12 15V4M7 9l5-5 5 5M5 15v4h14v-4",

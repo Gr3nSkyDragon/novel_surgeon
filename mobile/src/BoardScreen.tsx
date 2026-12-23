@@ -11,6 +11,7 @@ import { keepPicture, ownPictures } from "./pictures";
 import type { BoardDoc, Doc } from "./store";
 import { typedAround, withLive } from "../../src/dictation/liveText";
 import { usePartial } from "./voice/dictation";
+import { joinSpoken } from "../../src/model/scratch";
 import type { Voice } from "./VoiceBar";
 
 type View = { x: number; y: number; zoom: number };
@@ -106,7 +107,7 @@ export function BoardScreen({ doc, bookId, change, voice }: { doc: BoardDoc; /**
       hear: (text) => {
         // Into the idea being written, or a new one for each thing said.
         const parts = text.split(/\n+/).map((part) => part.trim().replace(/(?<!\.)[.,]$/, "")).filter(Boolean);
-        if (editing) return put(patchIdeas(canvas, [editing], (idea) => ({ text: [idea.text.trimEnd(), ...parts].filter(Boolean).join(" ") })));
+        if (editing) return put(patchIdeas(canvas, [editing], (idea) => ({ text: joinSpoken(idea.text, parts.join("\n")) })));
         let next = canvas;
         for (const part of parts) {
           const added = addIdea(next, (next === canvas && landing.current) || nextSpot(next), next.ideas.at(-1)?.color ?? COLORS[0]);
@@ -131,6 +132,8 @@ export function BoardScreen({ doc, bookId, change, voice }: { doc: BoardDoc; /**
     return hit?.id ?? null;
   };
 
+  /** Whether the idea being written was already an empty bubble, such as one whose picture was removed. Those stay. */
+  const blank = useRef(false);
   /** Finish writing. An idea left empty is taken away again. */
   const finish = () => {
     const id = live.current.editing;
@@ -139,15 +142,17 @@ export function BoardScreen({ doc, bookId, change, voice }: { doc: BoardDoc; /**
     if (home.current) setView(home.current);
     home.current = null;
     const idea = live.current.canvas.ideas.find((item) => item.id === id);
-    if (idea && !idea.text.trim() && idea.picture === undefined) {
+    if (!idea) return;
+    if (!idea.text.trim() && idea.picture === undefined && !blank.current) {
       put(removeIdeas(live.current.canvas, [id]), `text:${id}`);
       setSelected([]);
-    }
+    } else if (idea.text !== idea.text.trim()) put(patchIdeas(live.current.canvas, [id], () => ({ text: idea.text.trim() })), `text:${id}`);
   };
 
-  const write = (id: string, at?: Idea) => {
+  const write = (id: string, at?: Idea, fresh = false) => {
     const idea = at ?? live.current.canvas.ideas.find((item) => item.id === id)!;
     home.current ??= live.current.view;
+    blank.current = !fresh && !idea.text.trim() && idea.picture === undefined;
     flushSync(() => {
       setEditing(id);
       setSelected([id]);
@@ -174,7 +179,7 @@ export function BoardScreen({ doc, bookId, change, voice }: { doc: BoardDoc; /**
     // Carries on in the color of the last idea.
     const added = addIdea(live.current.canvas, { x: Math.round(at.x), y: Math.round(at.y) }, live.current.canvas.ideas.at(-1)?.color ?? COLORS[0]);
     flushSync(() => (setLinking(null), put(from ? toggleLink(added.canvas, from, added.id) : added.canvas, `text:${added.id}`)));
-    write(added.id);
+    write(added.id, undefined, true);
   };
 
   const pick = (id: string | undefined) => {
@@ -479,7 +484,7 @@ export function BoardScreen({ doc, bookId, change, voice }: { doc: BoardDoc; /**
                 <Writer idea={idea} live={partial} onWrite={(text) => put(patchIdeas(canvas, [idea.id], () => ({ text })), `text:${idea.id}`)} onDone={finish} />
               ) : (
                 <button type="button" onClick={(event) => event.detail === 0 && write(idea.id)}>
-                  {idea.text || (idea.picture !== undefined && !pictures[idea.picture] ? "Picture" : "")}
+                  {idea.text || (idea.picture !== undefined && !pictures[idea.picture] ? "Picture" : idea.picture === undefined ? "\u200b" : "")}
                 </button>
               )}
             </div>
@@ -508,6 +513,7 @@ export function BoardScreen({ doc, bookId, change, voice }: { doc: BoardDoc; /**
           <ul>
             <li>Drag an idea and what it's linked to comes along. Hold first to move it alone.</li>
             <li>Tap an idea, then drag from its round link button to another idea to connect them.</li>
+            <li>Enter starts a new row in an idea. Tap Done, or anywhere else, when you've finished it.</li>
             <li>Add a photo to an idea, or on its own, with the picture button.</li>
             <li>Hold on empty space, then circle ideas to group them.</li>
             <li>Pinch an idea to resize it, or the board to zoom.</li>
@@ -538,6 +544,7 @@ export function BoardScreen({ doc, bookId, change, voice }: { doc: BoardDoc; /**
                     onClick={() => put(group ? { ...canvas, groups: canvas.groups.map((item) => (item.id === group.id ? { ...item, color } : item)) } : patchIdeas(canvas, selected, () => ({ color })))} />
                 ))}
               </div>
+              {one?.picture !== undefined && <button type="button" className="unpicture" onClick={() => put(withoutPicture(canvas, one.id))}>Remove picture</button>}
               <div className="does">
                 {selected.length === 1 && !group && <button type="button" onClick={() => write(selected[0])}><Icon name="edit" />Write</button>}
                 {selected.length === 1 && !group && <button type="button" onClick={() => setLinking(selected[0])}><Icon name="link" />Connect</button>}
@@ -567,6 +574,7 @@ export function BoardScreen({ doc, bookId, change, voice }: { doc: BoardDoc; /**
         // A tap here must not take the cursor before the idea is known.
         <div className="dock" onMouseDown={(event) => event.preventDefault()}>
           <button type="button" className="icon round" aria-label="Put a picture in this idea" onClick={() => pick(editing)}><Icon name="picture" /></button>
+          <button type="button" className="done" onClick={finish}>Done</button>
         </div>
       )}
       {picking && (
@@ -574,7 +582,7 @@ export function BoardScreen({ doc, bookId, change, voice }: { doc: BoardDoc; /**
           <div className="actions">
             <PictureButton label="Take a picture" icon="camera" capture onPick={take} />
             <PictureButton label="Choose a picture" icon="picture" onPick={take} />
-            {pickingFor?.picture !== undefined && <button type="button" onClick={() => (put(pickingFor.text.trim() ? withoutPicture(canvas, picking.id) : removeIdeas(canvas, [picking.id])), setPicking(null), setSelected([]))}>Remove picture</button>}
+            {pickingFor?.picture !== undefined && <button type="button" onClick={() => (put(withoutPicture(canvas, picking.id)), setPicking(null))}>Remove picture</button>}
           </div>
           {trouble && <p role="alert">{trouble}</p>}
         </Sheet>
@@ -614,18 +622,12 @@ function Writer({ idea, live, onWrite, onDone }: { idea: Idea; live: string; onW
       aria-label="Idea"
       placeholder="Type or dictate"
       autoCapitalize="sentences"
-      enterKeyHint="done"
+      enterKeyHint="enter"
       value={shown?.value ?? idea.text}
       onChange={(event) => {
-        // Enter finishes the idea. Phone keyboards show it only as a line break.
-        const { value, selectionStart } = event.target;
-        if (shown) {
-          const text = typedAround(shown, value)?.text;
-          if (text !== undefined && !text.includes("\n")) onWrite(text);
-          return;
-        }
-        if (value[selectionStart - 1] === "\n" && value.length === idea.text.length + 1) event.target.blur();
-        else onWrite(value.split("\n").length > idea.text.split("\n").length ? value.replace(/\s*\n\s*/g, " ") : value);
+        const { value } = event.target;
+        const text = shown ? typedAround(shown, value)?.text : value;
+        if (text !== undefined) onWrite(text);
       }}
       onBlur={onDone}
     />
