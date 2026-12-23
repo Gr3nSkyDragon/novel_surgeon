@@ -2,12 +2,11 @@ name: Apprentice
 
 # Builds the phone app for Android and iPhone, attached to the run. It is apart
 # from Build, so trouble here never holds up a desktop release. A version tag
-# also puts the Android app on the release that Build makes. A branch named
-# apprentice/anything tries the builds out.
+# also puts the Android app on the release that Build makes.
 # mobile/README.md says how each file is installed.
 on:
   push:
-    branches: [main, "apprentice/**"]
+    branches: [main]
     tags: ["v*"]
     paths: ["mobile/**", "src/**", ".github/workflows/apprentice.yml"]
   pull_request:
