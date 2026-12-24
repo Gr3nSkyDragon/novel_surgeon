@@ -51,7 +51,11 @@ import { ASSETS_DIR, defaultTheme, pageInk, paperColor, type BookPageKind, type 
 import { copyBackup, createLibraryProject, deleteLibraryProject, libraryStore, listLibrary, listShelfState, listShelves, makeBackup, renameLibraryProject, restoreBackup, restoreFromBin, saveShelfState, saveShelves, type LibraryProject } from "../storage/library";
 import { moveBookToShelf } from "../model/shelves";
 import { memoryStore } from "../storage/memory";
-import { BOOK_FILE_EXTENSION, packBook, unpackBook, writeBook } from "../storage/bookFile";
+import { CHAPTERS_DIR, PROJECT_FILE } from "../model/types";
+import { joinChapterFile } from "../model/markdown";
+import type { ScrivenerFiles } from "../model/importScrivener";
+import { scrivenerSaid } from "../components/ScrivenerDialog";
+import { BOOK_FILE_EXTENSION, packBook, unpackBook, writeBook, type BookFile } from "../storage/bookFile";
 import { loadStudio, saveStudio } from "../storage/projectIO";
 import { filesByPath, takeSnapshots } from "../model/phoneSnapshots";
 import { SNAPSHOTS_DIR, saveSnapshot, snapshotFiles, type Snapshot } from "../storage/snapshots";
@@ -326,6 +330,8 @@ export type StudioActions = {
   bookForPhone: () => Promise<{ name: string; bytes: Uint8Array } | null>;
   /** Add an exported project to the library and open it. */
   importProject: (file: File) => Promise<void>;
+  /** A Scrivener project as a new book. Resolves to what went wrong, if anything did. */
+  importScrivener: (files: ScrivenerFiles) => Promise<string | null>;
   /** Without a size, the one this book last used for this kind of PDF. */
   openPrint: (trim?: TrimSize, layout?: PrintLayout, mode?: "regular" | "kdp", onCover?: boolean, part?: BookPart) => Promise<void>;
   /** Save the paperback's cover as the separate PDF that KDP asks for. */
@@ -400,6 +406,21 @@ export function StudioProvider({ children }: { children: ReactNode }) {
       setBookPage(null);
     };
 
+    /** Save a book that came from outside as a folder of its own, and open it. */
+    const addBook = async (title: string, files: BookFile["files"], said: (title: string) => string) => {
+      const createdFolder = await createLibraryProject(title);
+      const nextStore = libraryStore(createdFolder);
+      try {
+        await writeBook(nextStore, files);
+      } catch (reason) {
+        await deleteLibraryProject(createdFolder.id).catch(() => null);
+        throw reason;
+      }
+      const loaded = await loadStudio(nextStore);
+      adopt(nextStore, loaded.project, loaded.texts, said(loaded.project.title));
+      setLibraryId(createdFolder.id);
+      refreshProjects();
+    };
     const notify: StudioActions["notify"] = (message, options = {}) => {
       const id = ++toastSeq.current;
       setToasts((current) => [...current.slice(-2), { id, message, ...options }]);
@@ -1650,21 +1671,25 @@ export function StudioProvider({ children }: { children: ReactNode }) {
           return { ok: false, said: "The desktop could not read that." };
         }
       },
+      importScrivener: async (source) => {
+        try {
+          const { readScrivener } = await import("../model/importScrivener");
+          const { title, project: book, texts: words, report } = await readScrivener(source);
+          const encode = (text: string) => new TextEncoder().encode(text);
+          const files = [
+            { path: PROJECT_FILE, bytes: encode(JSON.stringify(book, null, 2)) },
+            ...book.chapters.map((chapter) => ({ path: `${CHAPTERS_DIR}/${chapter.filename}`, bytes: encode(joinChapterFile(chapter.id, words[chapter.id] ?? "")) })),
+          ];
+          await addBook(title, files, () => scrivenerSaid(title, report));
+          return null;
+        } catch (reason) {
+          return reason instanceof Error ? reason.message : "Could not import that project.";
+        }
+      },
       importProject: async (file) => {
         try {
           const { project: book, files } = await unpackBook(await file.arrayBuffer());
-          const createdFolder = await createLibraryProject(book.title);
-          const nextStore = libraryStore(createdFolder);
-          try {
-            await writeBook(nextStore, files);
-          } catch (reason) {
-            await deleteLibraryProject(createdFolder.id).catch(() => null);
-            throw reason;
-          }
-          const loaded = await loadStudio(nextStore);
-          adopt(nextStore, loaded.project, loaded.texts, `Imported ${loaded.project.title}`);
-          setLibraryId(createdFolder.id);
-          refreshProjects();
+          await addBook(book.title, files, (title) => `Imported ${title}`);
         } catch (reason) {
           fail(reason, "Could not import that project.");
         }

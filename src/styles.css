@@ -2861,3 +2861,15 @@ button.series-book:hover { background: var(--hover); }
 .serial-table tr.posted td:first-child { color: var(--muted); }
 .serial-table tr.next td:first-child { font-weight: 650; }
 .serial-table input[type="date"], .serial-days input[type="date"] { color-scheme: inherit; }
+
+/* ---------- Import from Scrivener ---------- */
+
+.scrivener-drop { display: grid; justify-items: center; gap: 0.7rem; padding: 1.6rem 1rem; border: 1.5px dashed var(--line); border-radius: var(--radius); text-align: center; }
+.scrivener-drop.over { border-color: var(--accent); background: var(--accent-soft); }
+.scrivener-drop p { margin: 0; }
+.scrivener-drop .row { justify-content: center; flex-wrap: wrap; }
+.button-label { display: inline-flex; align-items: center; gap: 0.45rem; padding: 0.5rem 0.9rem; border: 1px solid var(--line); border-radius: var(--radius); cursor: pointer; }
+.button-label.primary { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); font-weight: 600; }
+.button-label:hover { filter: brightness(1.08); }
+.button-label:focus-within { outline: 2px solid var(--accent); outline-offset: 2px; }
+.button-label input { position: absolute; width: 1px; height: 1px; opacity: 0; }

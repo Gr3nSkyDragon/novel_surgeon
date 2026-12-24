@@ -65,6 +65,8 @@ KDP takes a paperback's cover as a PDF of its own: back, spine and front on one 
 
 A project exports as one `.novelsurgeon` file with everything in it: chapters, notes, boards, pictures and writing history. *Import a project* on the welcome page adds it to the library of another copy of the app. It is an ordinary zip of the book's folder, so it can be opened without the app too.
 
+*Import from Scrivener*, on the same page, turns a `.scriv` project (Scrivener 1, 2 or 3) into a new book. Choose its folder, a zip of it, or drop it in. Parts become acts, folders become chapters, and each document in one becomes a scene, with its synopsis and status in the Outline. Document notes and comments go to the chapter's notes, folders named for characters, places, things or groups fill the Story Bible, and research goes on the Scratchpad. A label with a character's name sets the scene's point of view. What Scrivener leaves out of its compile goes to Cut Content. Pictures, PDFs and what is in Scrivener's Trash stay behind. The Scrivener project isn't changed.
+
 ## Writing
 
 - **Chapters** named "Chapter 12" or "Chapter Twelve: The Storm" renumber themselves as chapters are added, moved, merged and split. Other titles are never touched. Turn it off under *Settings > This book*. A prologue can become Chapter 1, and Chapter 1 can become a prologue, from the chapter menu; the numbered titles after it shift to match. Prologues are recognized however they are told apart: "First Prologue", "Prologue II", "The Ferryman Prologue".
@@ -259,7 +261,6 @@ Not started, and in no particular order. Nothing cloud or account based is plann
 | For | Look at | How ready |
 |---|---|---|
 | Suggesting names while typing | `components/InlineSuggest.ts` | No ties to Obsidian |
-| Importing Scrivener projects | `services/ScrivenerImporter.ts` | Would need reworking |
 
 It has nothing for screenplays.
 

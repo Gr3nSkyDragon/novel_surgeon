@@ -12,6 +12,7 @@ import { openSeries } from "../state/series";
 import { useStudio } from "../state/studio";
 import { ArrowRightIcon, BooksIcon, BulbIcon, ChartIcon, FolderIcon, ImageIcon, InfoIcon, ListIcon, PenIcon, PlusIcon, SearchIcon, SettingsIcon, SparkIcon, TrashIcon, UploadIcon } from "./Icons";
 import { SettingsDialog } from "./SettingsDialog";
+import { ScrivenerDialog } from "./ScrivenerDialog";
 import { OmnibusDialog } from "./OmnibusDialog";
 import { useAppearance } from "../state/appearance";
 
@@ -22,6 +23,7 @@ export function Home() {
   const [query, setQuery] = useState("");
   const [sort, setSort] = useState<"recent" | "title">("recent");
   const [creating, setCreating] = useState<string | null>(null);
+  const [scrivener, setScrivener] = useState(false);
   const [appearanceOpen, setAppearanceOpen] = useState(false);
   const [shelves, setShelves] = useState<Shelf[]>([]);
   const [order, setOrder] = useState<string[]>([]);
@@ -157,6 +159,9 @@ export function Home() {
               }}
             />
           </label>
+          <button type="button" className="link-button" onClick={() => setScrivener(true)}>
+            <UploadIcon /> Import from Scrivener
+          </button>
           <button type="button" className="link-button" onClick={() => void studio.openProject()}>
             <FolderIcon /> Open a book folder
           </button>
@@ -165,6 +170,7 @@ export function Home() {
           </button>
         </section>
       </main>
+      {scrivener && <ScrivenerDialog onClose={() => setScrivener(false)} />}
     </div>
   );
 }
