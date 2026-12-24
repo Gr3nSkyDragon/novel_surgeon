@@ -1,3 +1,4 @@
+import { outlineOf } from "../model/outlinePlan";
 import { createContext, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { analyzeBook } from "../analysis/client";
 import type { OutlinePlan } from "../model/outlinePlan";
@@ -41,7 +42,7 @@ import { drawMap } from "./mapArt";
 import { renameEverywhere, type NamePair } from "../model/rename";
 import { cutPassage, returnPassage, type Spot } from "../model/passages";
 import { cutAt, joinProse, mergeProject, splitProject, textsAfterUndo, type SplitPart } from "../model/splitChapter";
-import { PICTURE_PATH, bringHome, firstSeen, homecomingText, joinOutline, readPages, sameBook, takePages } from "../model/phone";
+import { PICTURE_PATH, bringHome, firstSeen, homecomingText, joinOutline, sameOutline, readPages, sameBook, takePages } from "../model/phone";
 import { setPhoneOutline } from "./phoneOutline";
 import { applyEdits, carryPins, diffEdit, type WordsChange } from "../model/words";
 import { parseProse } from "../model/markdown";
@@ -1591,13 +1592,16 @@ export function StudioProvider({ children }: { children: ReactNode }) {
             const { project: next, news } = takePages(current, pages, pages.base);
             await bringPictures(Object.entries(pages.pictures ?? {}).map(([path, data]) => ({ path, bytes: base64ToBytes(data) })));
             if (news.length) commit(next, undefined, { label: "bringing in work from the phone" });
-            if (pages.outline) {
-              setPhoneOutline(joinOutline(next, pages.outline));
+            const outline = pages.outline && joinOutline(next, pages.outline);
+            // Sent again with nothing new in it, there is nothing to look over.
+            const reviewing = !!outline && !sameOutline(outline, outlineOf(next));
+            if (reviewing) {
+              setPhoneOutline(outline);
               setViewState("outline");
             }
             const report = { updated: [], added: [], both: [], kept: [], also: news };
-            const said = pages.outline ? "The outline is ready to review on the desktop." : homecomingText(report);
-            if (!pages.outline) notify(said, news.length ? { action: { label: "Undo", run: undo } } : {});
+            const said = reviewing ? "The outline is ready to review on the desktop." : homecomingText(report);
+            if (!reviewing) notify(said, news.length ? { action: { label: "Undo", run: undo } } : {});
             return { ok: true, said };
           }
           const { project: theirs, files } = await unpackBook(bytes);

@@ -9,8 +9,8 @@ import { DeskSheet } from "./DeskSheet";
 import { SettingsSheet } from "./SettingsSheet";
 import { setSettings, useSettings } from "./settings";
 import { tabOf } from "./tabs";
-import { belongs } from "./model/pages";
-import { docName, isBlank, useStore, type Doc, type Mode, type ScratchDoc } from "./store";
+import type { PageDoc } from "./model/pages";
+import { LOOSE, booksIn, docName, hasMany, isBlank, projectOf, useStore, type Doc, type Mode, type ScratchDoc, type WriteDoc } from "./store";
 import { PicturesSheet, picturesOffered, withChoice, type Choice, type Offer } from "./BookPictures";
 import { WriteScreen } from "./WriteScreen";
 import { VoiceBar, type Voice } from "./VoiceBar";
@@ -21,13 +21,18 @@ import { sweepAudio } from "./voice/audioStore";
 import { stopDictation, usePartial } from "./voice/dictation";
 import { useLiveText } from "../../src/dictation/liveText";
 
+const nameOf = (book: WriteDoc) => book.title.trim() || "Untitled project";
+const when = (at: number) => new Date(at).toLocaleString(undefined, { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
 const listed = new Intl.ListFormat("en-US");
 
 export function App() {
   const store = useStore();
   const { doc, mode, change } = store;
   const [sheet, setSheet] = useState<"pages" | "desk" | "settings" | null>(null);
-  const [gone, setGone] = useState<Doc | null>(null);
+  /** Just deleted, and still able to come back. */
+  const [gone, setGone] = useState<{ name: string; docs: Doc[] } | null>(null);
+  const [moving, setMoving] = useState<PageDoc | null>(null);
+  const [deleting, setDeleting] = useState<WriteDoc | null>(null);
   const [reader, setReader] = useState(false);
   const [news, setNews] = useState("");
   /** Hidden tabs that the book just received has work in. */
@@ -53,24 +58,32 @@ export function App() {
         if (offer && !choice) return;
         const { said, modes } = await store.openBook(offer && choice ? await withChoice(file, offer, choice) : file);
         setSheet(null);
-        tell(said || (mode === "write" || hidden.includes("write") ? "" : "The book is in Write."), modes.filter((id) => hidden.includes(id)));
+        tell(said, modes.filter((id) => hidden.includes(id)));
       })
       .catch((reason) => tell(reason instanceof Error ? reason.message : "Couldn't open that book."))
       .finally(() => setOpening(false));
   };
   const closeReader = useCallback(() => setReader(false), []);
   const { page } = tabOf(mode);
-  /** The desktop book this page came with, whose file has its pictures. */
-  const bookId = store.docs.find((item) => item.mode === "write" && belongs(doc, item.project))?.id;
+  const { book } = store;
+  /** The desktop file a project came in has its pictures. */
+  const bookId = book?.id;
+  const books = booksIn(store.docs).sort((a, b) => b.updatedAt - a.updatedAt);
+  const many = hasMany(store.project, mode);
+  const here = store.docs.filter((item) => item.mode === mode && projectOf(item) === store.project).sort((a, b) => b.updatedAt - a.updatedAt);
+  /** A project's own pages go by its name. */
+  const titled = many ? doc : (book ?? doc);
 
   useEffect(() => {
     document.querySelector("header nav [aria-current]")?.scrollIntoView({ block: "nearest", inline: "nearest" });
   }, [mode, tabStyle]);
 
   // A hidden tab can't stay open.
-  const stray = !shown.includes(mode);
+  // Loose pages have no book, so nothing to write in.
+  const open = shown.filter((id) => book || id !== "write");
+  const stray = open.length ? !open.includes(mode) : !book && mode !== "scratch";
   useEffect(() => {
-    if (stray) leave(() => store.setMode(shown[0]));
+    if (stray) leave(() => store.setMode(open[0] ?? "scratch"));
   }, [stray]);
 
   useEffect(() => {
@@ -93,7 +106,7 @@ export function App() {
         {shown.length > 1 && (
           <nav aria-label="Mode" className={tabStyle}>
             {shown.map(tabOf).map(({ id, name, icon }) => (
-              <button key={id} type="button" aria-label={name} aria-current={id === mode ? "page" : undefined} onClick={() => leave(() => store.setMode(id))}>
+              <button key={id} type="button" aria-label={name} aria-current={id === mode ? "page" : undefined} onClick={() => (id === "write" && !book ? setSheet("pages") : leave(() => store.setMode(id)))}>
                 {tabStyle === "icons" && <Icon name={icon} />}
                 {(tabStyle === "text" || id === mode) && <span>{name}</span>}
               </button>
@@ -101,10 +114,13 @@ export function App() {
           </nav>
         )}
         <div className="bar">
-          <button type="button" className="icon" aria-label={`All ${page}s`} onClick={() => (tell(""), setSheet("pages"))}>
+          <button type="button" className="icon" aria-label="Projects" onClick={() => (tell(""), setSheet("pages"))}>
             <Icon name="pages" />
           </button>
-          <input id="title" aria-label="Title" placeholder={`Untitled ${page}`} value={doc.title} autoComplete="off" onChange={(event) => change({ ...doc, title: event.target.value }, "title")} />
+          <div className="named-in">
+            {many && <small>{book ? nameOf(book) : "Loose pages"}</small>}
+            <input id="title" aria-label={many ? "Title" : "Project title"} placeholder={many ? `Untitled ${page}` : "Untitled project"} value={titled.title} autoComplete="off" onChange={(event) => change({ ...titled, title: event.target.value }, "title")} />
+          </div>
           {doc.mode === "write" && (
             <button type="button" className="icon" aria-label="Read as a book" disabled={isBlank(doc)} onClick={() => leave(() => setReader(true))}>
               <Icon name="book" />
@@ -116,9 +132,11 @@ export function App() {
           <button type="button" className="icon" aria-label="Desktop: send or receive" onClick={() => (tell(""), setSheet("desk"))}>
             <Icon name="desk" />
           </button>
-          <button type="button" className="icon" aria-label={`New ${page}`} onClick={() => leave(() => store.addDoc(mode))}>
-            <Icon name="plus" />
-          </button>
+          {many && (
+            <button type="button" className="icon" aria-label={`New ${page}`} onClick={() => leave(() => store.addDoc(mode as PageDoc["mode"]))}>
+              <Icon name="plus" />
+            </button>
+          )}
         </div>
         {!store.saved && <p className="warning" role="alert">Can't save on this phone. Copy anything you want to keep.</p>}
       </header>
@@ -132,23 +150,60 @@ export function App() {
       <VoiceBar mode={mode} voice={voice} />
 
       {sheet === "pages" && (
-        <Sheet title={`Your ${page}s`} onClose={() => setSheet(null)}>
+        <Sheet title="Projects" onClose={() => setSheet(null)}>
+          {many && (
+            <section>
+              <h3>{book ? `Boards in ${nameOf(book)}` : `Loose ${page}s`}</h3>
+              <ul className="pages">
+                {here.map((item) => (
+                  <li key={item.id} className={item.id === doc.id ? "current" : ""}>
+                    <button type="button" onClick={() => leave(() => (store.openDoc(item), setSheet(null)))}>
+                      {docName(item)}
+                      <small>{when(item.updatedAt)}</small>
+                    </button>
+                    {!book && books.length > 0 && !isBlank(item) && (
+                      <button type="button" className="icon" aria-label={`Move ${docName(item)} to a project`} onClick={() => setMoving(item as PageDoc)}>
+                        <Icon name="next" />
+                      </button>
+                    )}
+                    <button type="button" className="icon" aria-label={`Delete ${docName(item)}`} onClick={() => leave(() => (store.removeDoc(item), setGone(isBlank(item) ? null : { name: docName(item), docs: [item] })))}>
+                      <Icon name="trash" />
+                    </button>
+                  </li>
+                ))}
+              </ul>
+              <button type="button" className="to-settings" onClick={() => leave(() => (store.addDoc(mode as PageDoc["mode"]), setSheet(null)))}>
+                <Icon name="plus" /> New {page}
+              </button>
+              <h3>All projects</h3>
+            </section>
+          )}
           <ul className="pages">
-            {store.docs
-              .filter((item) => item.mode === mode)
-              .sort((a, b) => b.updatedAt - a.updatedAt)
-              .map((item) => (
-                <li key={item.id} className={item.id === doc.id ? "current" : ""}>
-                  <button type="button" onClick={() => leave(() => (store.openDoc(item), setSheet(null)))}>
-                    {docName(item)}
-                    <small>{item.mode !== "write" && item.home && item.home.title !== docName(item) ? `${item.home.title} · ` : ""}{new Date(item.updatedAt).toLocaleString(undefined, { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" })}</small>
+            {books.map((item) => {
+              const boards = store.docs.filter((other) => other.mode === "board" && projectOf(other) === item.id && !isBlank(other)).length;
+              const { length } = item.project.chapters;
+              return (
+                <li key={item.id} className={item === book ? "current" : ""}>
+                  <button type="button" onClick={() => leave(() => (store.openProject(item.id), setSheet(null)))}>
+                    {nameOf(item)}
+                    <small>{[`${length} ${length === 1 ? "chapter" : "chapters"}`, boards && `${boards} ${boards === 1 ? "board" : "boards"}`].filter(Boolean).join(" · ")}</small>
                   </button>
-                  <button type="button" className="icon" aria-label={`Delete ${docName(item)}`} onClick={() => leave(() => (store.removeDoc(item), setGone(isBlank(item) ? null : item)))}>
+                  <button type="button" className="icon" aria-label={`Delete the project ${nameOf(item)}`} onClick={() => setDeleting(item)}>
                     <Icon name="trash" />
                   </button>
                 </li>
-              ))}
+              );
+            })}
+            <li className={book ? "" : "current"}>
+              <button type="button" onClick={() => leave(() => (store.openProject(LOOSE), setSheet(null)))}>
+                Loose pages
+                <small>Not in any project</small>
+              </button>
+            </li>
           </ul>
+          <button type="button" className="to-settings" onClick={() => leave(() => (store.addProject(), setSheet(null)))}>
+            <Icon name="plus" /> New project
+          </button>
           <button type="button" className="to-settings" onClick={() => (tell(""), setSheet("desk"))}>
             <Icon name="desk" /> Send or receive
           </button>
@@ -157,8 +212,25 @@ export function App() {
           </button>
         </Sheet>
       )}
+      {moving && (
+        <Sheet title={`Move ${docName(moving)} to`} onClose={() => setMoving(null)}>
+          {moving.mode !== "board" && <p className="hint">It goes onto the end of the project's own page.</p>}
+          <div className="options">
+            {books.map((item) => <button key={item.id} type="button" onClick={() => leave(() => (store.moveDoc(moving, item), setMoving(null), setSheet(null)))}>{nameOf(item)}</button>)}
+          </div>
+        </Sheet>
+      )}
+      {deleting && (
+        <Sheet title={`Delete ${nameOf(deleting)}?`} onClose={() => setDeleting(null)}>
+          <p className="hint">Its book, notes, scratchpad, outline, boards and Story Bible go from this phone. A copy on the desktop stays there, without anything you haven't sent.</p>
+          <div className="actions">
+            <button type="button" className="primary" onClick={() => leave(() => (setGone({ name: nameOf(deleting), docs: store.removeProject(deleting.id) }), setDeleting(null)))}>Delete</button>
+            <button type="button" onClick={() => setDeleting(null)}>Keep it</button>
+          </div>
+        </Sheet>
+      )}
       {asking && <PicturesSheet offer={asking.offer} onChoose={asking.answer} onClose={() => asking.answer(null)} />}
-      {sheet === "desk" && !asking && <DeskSheet doc={doc} docs={store.docs} onImport={openBook} importing={opening} problem={news} onClose={() => setSheet(null)} />}
+      {sheet === "desk" && !asking && <DeskSheet key={`desk-${doc.id}`} doc={doc} book={book} docs={store.docs} onImport={openBook} importing={opening} problem={news} onClose={() => setSheet(null)} />}
       {sheet === "settings" && <SettingsSheet onClose={() => setSheet(null)} />}
       {(news || unseen.length > 0) && !sheet && (
         <div className="toast" role="status">
@@ -175,8 +247,8 @@ export function App() {
       )}
       {gone && (
         <div className="toast" role="status">
-          <span>Deleted {docName(gone)}</span>
-          <button type="button" onClick={() => (store.restoreDoc(gone), setGone(null))}>
+          <span>Deleted {gone.name}</span>
+          <button type="button" onClick={() => (store.restoreDocs(gone.docs), setGone(null))}>
             Undo
           </button>
         </div>

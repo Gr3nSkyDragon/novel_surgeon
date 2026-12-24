@@ -14,7 +14,7 @@ export function withCast(book: Book, docs: Doc[]): Project {
   const doc = castDoc(book, docs);
   return doc ? { ...book.project, bible: doc.bible } : book.project;
 }
-export const castDoc = (book: Book, docs: Doc[]) => docs.find((doc): doc is BibleDoc => doc.mode === "bible" && belongs(doc, book.project));
+export const castDoc = (book: Book, docs: Doc[]) => docs.find((doc): doc is BibleDoc => doc.mode === "bible" && belongs(doc, book));
 
 export const people = (project: Project): Entry[] => entriesOf(project, "character");
 export const places = (project: Project): Entry[] => entriesOf(project, "place");

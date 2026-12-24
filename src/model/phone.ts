@@ -344,6 +344,12 @@ export function joinOutline(project: Project, { outline, was }: PhoneOutline): O
   return joined;
 }
 
+/** Whether two outlines lay the book out alike, whatever ids they go by. */
+export const sameOutline = (left: Outline, right: Outline): boolean => {
+  const layout = (outline: Outline) => JSON.stringify(outline.map((act) => [act.title?.trim() ?? "", act.chapters.map((chapter) => [chapter.title.trim(), chapter.beats.map((beat) => beat.trim())])]));
+  return layout(left) === layout(right);
+};
+
 /** Pages sent on their own, without a book: what the phone app shares from every tab but Write. */
 export type PageFile = Pages & {
   kind: "novel-surgeon-pages";

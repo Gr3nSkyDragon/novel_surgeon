@@ -205,10 +205,12 @@ Dictation understands English. It runs OpenAI's Whisper model on your own comput
 
 Apprentice is a lite studio for the phone, made for capturing notes and ideas while they are fresh. It can also plan: scene cards with their point of view, place, cast, time and status, setups and payoffs, relationships in the Story Bible, and chapter snapshots. It is not the full suite: revision passes, other versions, book design, and publishing stay on the desktop.
 
+Apprentice is laid out in projects, as this app is. Receiving a book puts the whole project on the phone: its chapters, notes, scratchpad, outline, boards, Story Bible, and snapshots. Each project keeps its own, and nothing is shared between them. Ideas that belong to no book go in *Loose pages*, and can be moved into a project later.
+
 Work from Novel Surgeon Apprentice, the phone app, comes into the open book, either as a file through *Import Files* or straight over your home network:
 
 1. Open *Tools > Apprentice* here. On the phone, tap the desktop button at the top.
-2. Choose *Send over Wi-Fi*, or *Receive over Wi-Fi* to get the open book. The phone finds the computer by itself. The first time, check that both show the same number and click *Allow* on the computer. If the phone can't find it, scan the code in the window instead.
+2. Choose *Send over Wi-Fi*, or *Receive over Wi-Fi* to get the open project. *Whole project* sends everything back at once; an outline you changed opens here for you to look over first. The phone finds the computer by itself. The first time, check that both show the same number and click *Allow* on the computer. If the phone can't find it, scan the code in the window instead.
 
 The phone also picks up this app's theme and accent color, unless it has its own set. Its source, and how to build it, are in [mobile](mobile/README.md).
 
