@@ -330,3 +330,28 @@ h3 { grid-column: 1 / -1; margin: 6px 0 0; font-size: 16px; }
 .tabs-setting .switch { flex: 1; min-height: 48px; gap: 12px; }
 .tabs-setting .switch span { flex: 1; }
 @media (prefers-reduced-motion: reduce) { .tabs-setting .dragging li:not(.held) { transition: none; } }
+
+/* Scene cards, setups, relationships and snapshots. */
+.scenes { flex: 1; min-height: 0; }
+.cards { display: grid; gap: 8px; margin-top: 8px; }
+.cards button { width: 100%; padding: 10px 12px; text-align: left; border-radius: 12px; background: var(--tint); border-left: 5px solid var(--edge); font: 17px/1.35 var(--serif); }
+.cards small { display: block; margin-top: 3px; color: var(--soft); font: 14px/1.4 var(--ui); }
+.cards [data-status="idea"] { border-left-color: #c4842d; }
+.cards [data-status="draft"] { border-left-color: #3d7ea6; }
+.cards [data-status="revised"] { border-left-color: #8a63a8; }
+.cards [data-status="done"] { border-left-color: #4f8f6a; }
+.cards .hearing { padding: 10px 12px; font: 17px/1.35 var(--serif); opacity: 0.6; }
+.opening { margin-top: 10px; font: italic 16px/1.5 var(--serif); color: var(--soft); }
+.chips { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
+.chips button { min-height: 44px; padding: 0 14px; border-radius: 22px; background: var(--tint); }
+.chips [aria-pressed="true"] { background: var(--ink); color: var(--paper); font-weight: 650; }
+.setup, .relation { padding-bottom: 12px; border-bottom: 1px solid var(--edge); }
+.paid { display: flex; align-items: center; gap: 8px; }
+.paid span { flex: 1; }
+.take { display: flex; flex-wrap: wrap; gap: 8px; flex: none; }
+.take input, .setting .named { flex: 1 1 150px; min-height: 48px; padding: 0 12px; border: 1px solid var(--line-strong); border-radius: 10px; background: var(--bg); }
+.take button { min-height: 48px; padding: 0 16px; border-radius: 12px; background: var(--accent); color: var(--accent-ink); font-weight: 650; }
+.changes { flex: 1 1 auto; min-height: 90px; max-height: 45vh; overflow: auto; background: var(--paper); color: var(--ink); border-radius: 10px; padding: 12px; font: 16px/1.5 var(--serif); }
+.changes p + p { margin-top: 10px; }
+.changes ins { text-decoration: none; background: rgb(79 143 106 / 0.28); }
+.changes del { color: var(--paper-danger); background: rgb(217 87 63 / 0.14); }

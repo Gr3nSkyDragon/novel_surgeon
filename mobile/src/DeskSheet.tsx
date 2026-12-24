@@ -10,6 +10,7 @@ import { bookFromDesk, pairedDesk, sendToDesk, unpair } from "./desk";
 import { bookFile, bookMarkdown } from "./model/book";
 import { foldIn, pageFile } from "./model/pages";
 import { lacks, originOf } from "./origins";
+import { snapshotsToSend } from "./snaps";
 import { pictureBytes, pictureText } from "./pictures";
 import { settle, toMarkdown, toNumbered } from "./model/outline";
 import { Pair } from "./Pair";
@@ -74,7 +75,7 @@ export function DeskSheet({ doc, docs, onImport, importing, problem, onClose }: 
     const shown = bookPictures(book.project);
     const own = await pictureBytes(shown);
     const left = !!origin && (await lacks(origin, shown.filter((path) => !own.some((item) => item.path === path))));
-    return { title, name: `${name}.novelsurgeon`, bytes: await bookFile(book, title, origin, own), left, missing: !!doc.look && !origin };
+    return { title, name: `${name}.novelsurgeon`, bytes: await bookFile(book, title, origin, own, await snapshotsToSend(doc.id)), left, missing: !!doc.look && !origin };
   };
   const run = async (act: () => Promise<string>) => {
     setBusy(true);

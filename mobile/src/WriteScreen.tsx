@@ -16,7 +16,10 @@ import { ReadBar } from "./ReadBar";
 import { ReaderScreen } from "./ReaderScreen";
 import type { Bookmark } from "./readerTaste";
 import { currentSettings } from "./settings";
-import type { WriteDoc } from "./store";
+import { sceneStart } from "./model/scenes";
+import { ScenesScreen } from "./ScenesScreen";
+import { SnapshotsSheet } from "./SnapshotsSheet";
+import type { Doc, WriteDoc } from "./store";
 import { verse } from "../../src/components/verse";
 import type { Voice } from "./VoiceBar";
 import { useDictation, usePartial } from "./voice/dictation";
@@ -73,10 +76,12 @@ const EXTENSIONS = [
 /** Where the cursor was in each chapter, while the app is open. */
 const places = new Map<string, number>();
 
-type Props = { doc: WriteDoc; change: (doc: WriteDoc, key?: string) => void; turn: (doc: WriteDoc) => void; undo: () => void; voice: Voice; leave: (act: () => void) => void; reader: boolean; closeReader: () => void };
+type Props = { doc: WriteDoc; docs: Doc[]; change: (doc: Doc, key?: string) => void; turn: (doc: WriteDoc) => void; undo: () => void; voice: Voice; leave: (act: () => void) => void; reader: boolean; closeReader: () => void };
 
-export function WriteScreen({ doc, change, turn, undo, voice, leave, reader, closeReader }: Props) {
+export function WriteScreen({ doc, docs, change, turn, undo, voice, leave, reader, closeReader }: Props) {
   const [listing, setListing] = useState(false);
+  const [planning, setPlanning] = useState(false);
+  const [snapping, setSnapping] = useState(false);
   const [gone, setGone] = useState<{ title: string; from: WriteDoc; project: WriteDoc["project"]; texts: WriteDoc["texts"] } | null>(null);
   const latest = useRef(doc);
   latest.current = doc;
@@ -137,6 +142,25 @@ export function WriteScreen({ doc, change, turn, undo, voice, leave, reader, clo
     );
   }
 
+  if (planning) {
+    return (
+      <main className="write">
+        <ScenesScreen
+          doc={doc}
+          docs={docs}
+          change={change}
+          voice={voice}
+          onClose={() => leave(() => setPlanning(false))}
+          onWrite={({ chapterId, index: at }) => leave(() => {
+            setStart({ chapterId, block: sceneStart(doc.texts[chapterId] ?? "", at), at: 0 });
+            setPlanning(false);
+            turn({ ...latest.current, at: chapterId });
+          })}
+        />
+      </main>
+    );
+  }
+
   return (
     <main className="write">
       <Chapter
@@ -173,6 +197,10 @@ export function WriteScreen({ doc, change, turn, undo, voice, leave, reader, clo
       />
       {listing && (
         <Sheet title="Chapters" onClose={() => setListing(false)}>
+          <div className="actions">
+            <button type="button" onClick={() => leave(() => (stopReading(), setListing(false), setPlanning(true)))}>Scenes</button>
+            <button type="button" onClick={() => leave(() => (setListing(false), setSnapping(true)))}>Snapshots</button>
+          </div>
           <ul className="pages chapters">
             {list.map((chapter, at) => (
               <li key={chapter.id} className={chapter.id === doc.at ? "current" : ""}>
@@ -201,6 +229,16 @@ export function WriteScreen({ doc, change, turn, undo, voice, leave, reader, clo
             </button>
           </div>
         </Sheet>
+      )}
+      {snapping && (
+        <SnapshotsSheet
+          bookId={doc.id}
+          chapterId={open.id}
+          title={open.title}
+          prose={prose}
+          onRestore={(text) => (stopReading(), change({ ...latest.current, texts: { ...latest.current.texts, [open.id]: text } }), setSnapping(false))}
+          onClose={() => setSnapping(false)}
+        />
       )}
       {/* Putting the book back as it was is only safe until something else changes. */}
       {gone && gone.project === doc.project && gone.texts === doc.texts && (

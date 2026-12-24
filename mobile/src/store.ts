@@ -2,12 +2,13 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { createId } from "../../src/model/ids";
 import { emptyCanvas, type Canvas } from "./model/board";
 import { emptyBible, type StoryBible } from "../../src/model/bible";
-import { homecomingText } from "../../src/model/phone";
+import { firstSeen, homecomingText } from "../../src/model/phone";
 import { catchUp, isSameBook, newBook, readBook, type Book } from "./model/book";
 import type { Note } from "./model/notes";
 import { newPoint, type Point } from "./model/outline";
-import { foldIn, spreadOut, type Home } from "./model/pages";
+import { agree, foldIn, spreadOut, type Home } from "./model/pages";
 import { keepOrigin } from "./origins";
+import { bringSnapshots } from "./snaps";
 
 /** The six modes. Each has its own pages, and nothing passes between them. A desktop book brings its own pages for each. */
 export type Mode = "scratch" | "notes" | "write" | "outline" | "board" | "bible";
@@ -132,7 +133,8 @@ export function useStore() {
       const now = Date.now();
       const same = key && key === history.key && now - history.at < 1500 && now - history.began < 5000;
       past.current.set(doc.id, { docs: same ? history.docs : [...history.docs.slice(-199), before], key, at: now, began: same ? history.began : now });
-      apply({ ...latest.current, docs: latest.current.docs.map((item) => (item.id === doc.id ? { ...doc, updatedAt: now } : item)) });
+      const next = { ...doc, updatedAt: now };
+      apply({ ...latest.current, docs: agree(latest.current.docs.map((item) => (item.id === doc.id ? next : item)), next) });
     },
     [apply],
   );
@@ -146,7 +148,7 @@ export function useStore() {
       const before = history?.docs.at(-1);
       if (!history || !before) return;
       past.current.set(id, { docs: history.docs.slice(0, -1), key: "", at: 0, began: 0 });
-      apply({ ...latest.current, docs: latest.current.docs.map((item) => (item.id === id ? before : item)) });
+      apply({ ...latest.current, docs: agree(latest.current.docs.map((item) => (item.id === id ? before : item)), before) });
     },
     [apply],
   );
@@ -154,7 +156,7 @@ export function useStore() {
   /** Opens a desktop book, or brings the copy already here up to date. Says what happened, if that is not plain to see, and which modes it has work in. */
   const openBook = useCallback(
     async (file: File): Promise<{ said: string; modes: Mode[] }> => {
-      const book = await readBook(file);
+      const { snapshots, ...book } = await readBook(file);
       const title = book.project.title;
       const here = latest.current.docs.find((item): item is WriteDoc => item.mode === "write" && isSameBook(item, book));
       const caught = here && catchUp(foldIn(here, latest.current.docs), book);
@@ -164,6 +166,7 @@ export function useStore() {
       const docs = [doc, ...pages, ...latest.current.docs.filter((item) => !fresh.has(item.id))];
       if (JSON.stringify(docs).length > ROOM) throw new Error("Not enough room on this phone. Delete a book here, then try again.");
       await keepOrigin(doc.id, file);
+      await bringSnapshots(doc.id, snapshots, here && firstSeen(here.project, book.project), { ...book.project.phone?.brought });
       for (const item of [doc, ...pages]) {
         if (latest.current.docs.some((old) => old.id === item.id)) change(item);
         else apply({ ...latest.current, docs: [item, ...latest.current.docs] });

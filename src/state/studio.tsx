@@ -41,7 +41,7 @@ import { drawMap } from "./mapArt";
 import { renameEverywhere, type NamePair } from "../model/rename";
 import { cutPassage, returnPassage, type Spot } from "../model/passages";
 import { cutAt, joinProse, mergeProject, splitProject, textsAfterUndo, type SplitPart } from "../model/splitChapter";
-import { PICTURE_PATH, bringHome, homecomingText, joinOutline, readPages, sameBook, takePages } from "../model/phone";
+import { PICTURE_PATH, bringHome, firstSeen, homecomingText, joinOutline, readPages, sameBook, takePages } from "../model/phone";
 import { setPhoneOutline } from "./phoneOutline";
 import { applyEdits, carryPins, diffEdit, type WordsChange } from "../model/words";
 import { parseProse } from "../model/markdown";
@@ -52,7 +52,8 @@ import { moveBookToShelf } from "../model/shelves";
 import { memoryStore } from "../storage/memory";
 import { BOOK_FILE_EXTENSION, packBook, unpackBook, writeBook } from "../storage/bookFile";
 import { loadStudio, saveStudio } from "../storage/projectIO";
-import { saveSnapshot, snapshotFiles, type Snapshot } from "../storage/snapshots";
+import { filesByPath, takeSnapshots } from "../model/phoneSnapshots";
+import { SNAPSHOTS_DIR, saveSnapshot, snapshotFiles, type Snapshot } from "../storage/snapshots";
 import { createSaver, type SaveState, type Saver } from "../storage/saver";
 import { base64ToBytes, hashBytes, isTauri, type ProjectStore } from "../storage/store";
 import { loadBookArt, needsSceneFont, sceneFontUrl } from "../model/ornaments";
@@ -1561,7 +1562,7 @@ export function StudioProvider({ children }: { children: ReactNode }) {
         await saver.current?.flush();
         await recorder.current?.flush();
         const { store: from, project: book } = live.current;
-        return from && book ? { name: book.title, bytes: await packBook(from, book, { snapshots: false }) } : null;
+        return from && book ? { name: book.title, bytes: await packBook(from, book, { phone: true }) } : null;
       },
       importFromPhone: async (file) => {
         /** Board pictures this book does not have yet. Their names come from their contents, so one that does not match is left out. */
@@ -1609,7 +1610,27 @@ export function StudioProvider({ children }: { children: ReactNode }) {
             setError(`“${theirs.title}” is a different book from this one. To open it, use Import a project on the projects page.`);
             return { ok: false, said: `“${theirs.title}” isn't the book that is open on the desktop. Open it there, or share the file and use Import a project.` };
           }
-          const { project: next, texts: nextTexts, report } = bringHome({ project: current.project, texts: current.texts }, { project: theirs, texts: words });
+          const home = bringHome({ project: current.project, texts: current.texts }, { project: theirs, texts: words });
+          const { texts: nextTexts, report } = home;
+          let next = home.project;
+          const into = current.store;
+          if (into) {
+            const ids = next.chapters.map((chapter) => chapter.id);
+            const own = filesByPath(await snapshotFiles(into, ids));
+            const decode = new TextDecoder();
+            const sent = filesByPath(files.filter((item) => item.path.startsWith(`${SNAPSHOTS_DIR}/`)).map((item) => ({ path: item.path, text: decode.decode(item.bytes) })));
+            const brought = { ...next.phone?.brought };
+            const took = takeSnapshots(own, sent, firstSeen(theirs, current.project), brought);
+            for (const [path, text] of Object.entries(took.write)) await into.writeText(path, text);
+            // The writer may have gone on typing, or to another book, in the meantime.
+            settleTyping();
+            if (live.current.store !== into || live.current.project !== current.project || live.current.texts !== current.texts) {
+              notify("The book changed while the phone’s work was coming in. Send it again.");
+              return { ok: false, said: "The book on the desktop changed just then. Send it again." };
+            }
+            next = { ...next, phone: { ...next.phone, brought } };
+            report.also.push(...took.news);
+          }
           const news = report.updated.length + report.added.length + report.both.length + report.also.length > 0;
           if (news) {
             const shown = new Set(bookPictures(next));

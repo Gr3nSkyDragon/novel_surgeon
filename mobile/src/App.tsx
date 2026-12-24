@@ -15,6 +15,7 @@ import { PicturesSheet, picturesOffered, withChoice, type Choice, type Offer } f
 import { WriteScreen } from "./WriteScreen";
 import { VoiceBar, type Voice } from "./VoiceBar";
 import { sweepOrigins } from "./origins";
+import { sweepSnapshots } from "./snaps";
 import { sweepPictures } from "./pictures";
 import { sweepAudio } from "./voice/audioStore";
 import { stopDictation, usePartial } from "./voice/dictation";
@@ -83,6 +84,7 @@ export function App() {
     void sweepAudio(new Set(kept)).catch(() => {});
     void sweepPictures(store.docs).catch(() => {});
     void sweepOrigins(new Set(store.docs.map((item) => item.id))).catch(() => {});
+    void sweepSnapshots(new Set(store.docs.map((item) => item.id))).catch(() => {});
   }, []);
 
   return (
@@ -123,7 +125,7 @@ export function App() {
 
       {doc.mode === "scratch" && <Scratch key={doc.id} doc={doc} change={change} voice={voice} />}
       {doc.mode === "notes" && <NotesScreen key={doc.id} doc={doc} change={change} voice={voice} />}
-      {doc.mode === "write" && <WriteScreen key={doc.id} doc={doc} change={change} turn={store.turn} undo={() => store.undo(doc.id)} voice={voice} leave={leave} reader={reader} closeReader={closeReader} />}
+      {doc.mode === "write" && <WriteScreen key={doc.id} doc={doc} docs={store.docs} change={change} turn={store.turn} undo={() => store.undo(doc.id)} voice={voice} leave={leave} reader={reader} closeReader={closeReader} />}
       {doc.mode === "outline" && <OutlineScreen key={doc.id} doc={doc} change={change} voice={voice} />}
       {doc.mode === "board" && <BoardScreen key={doc.id} doc={doc} bookId={bookId} change={change} voice={voice} />}
       {doc.mode === "bible" && <BibleScreen key={doc.id} doc={doc} bookId={bookId} change={change} voice={voice} />}
