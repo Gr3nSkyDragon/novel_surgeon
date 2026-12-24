@@ -17,7 +17,8 @@ import { moveScene, type SceneSpot } from "../model/corkboard";
 import { bookAuthor, frontPages, type BookPage } from "../model/frontPages";
 import { COVER_FILE, coverInExports } from "../model/cover";
 import type { CoverSize } from "../model/kdpCover";
-import { noteDay, writingDay } from "../model/goals";
+import { noteDay, reachMilestones, writingDay } from "../model/goals";
+import { finishedChapters } from "../model/serial";
 import { pagePlan } from "../model/pageNumbers";
 import { cachedWordCount } from "../model/wordcache";
 import { INK, buildPrintHtml, type PrintLayout, type TrimSize } from "../model/exportPrint";
@@ -2175,8 +2176,9 @@ function seedGoals(project: Project, texts: Record<string, string>): Project {
 function withDayCount(project: Project, texts: Record<string, string>, seed = false): Project {
   const day = writingDay(new Date(), deskGoals().dayEndsAt);
   const total = bookWords(project, texts);
-  const goals = noteDay(project.goals, day, total, seed || !project.goals?.days?.[day]);
-  if (project.goals?.days?.[day]?.start === goals.days?.[day]?.start && project.goals?.days?.[day]?.end === goals.days?.[day]?.end) return project;
+  const counted = noteDay(project.goals, day, total, seed || !project.goals?.days?.[day]);
+  const goals = counted.milestones ? reachMilestones(counted, { words: total, chapters: finishedChapters(project) }, day) : counted;
+  if (goals.milestones === project.goals?.milestones && project.goals?.days?.[day]?.start === goals.days?.[day]?.start && project.goals?.days?.[day]?.end === goals.days?.[day]?.end) return project;
   return { ...project, goals };
 }
 

@@ -157,6 +157,14 @@ export type SerialPlan = {
 
 const isDone = (chapter: Chapter) => chapter.beats.length > 0 && chapter.beats.every((beat) => beat.scene?.status === "done");
 
+/** How many of the book's chapters are finished, by the same rule everywhere. */
+export const finishedChapters = (project: Project) =>
+  manuscriptOrder(project).filter((id) => {
+    const post = project.serial?.posts[id];
+    const chapter = project.chapters.find((item) => item.id === id);
+    return !!post?.posted || (post?.finished ?? (!!chapter && isDone(chapter)));
+  }).length;
+
 export function serialPlan(project: Project, words: (id: string) => number, today: string): SerialPlan {
   const { posts } = serial(project);
   const rows = manuscriptOrder(project).flatMap((id): SerialRow[] => {

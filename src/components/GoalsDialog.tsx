@@ -4,6 +4,7 @@ import { manuscriptOrder } from "../model/project";
 import { cachedWordCount } from "../model/wordcache";
 import { setAppearance, useAppearance } from "../state/appearance";
 import { setDeskGoals, useDeskGoals } from "../state/deskGoals";
+import { Milestones } from "./Milestones";
 import { useStudio } from "../state/studio";
 import { CloseIcon } from "./Icons";
 
@@ -87,6 +88,7 @@ export function GoalsDialog({ onClose }: { onClose: () => void }) {
             <div style={{ width: `${bookPct}%` }} />
           </div>
         )}
+        {project && <Milestones words={bookWords} today={day} />}
         {project && <GoalChart days={project.goals?.days} dayEndsAt={desk.dayEndsAt} dailyGoal={desk.dailyGoal} bookGoal={bookGoal} />}
         <label className="front-field">
           <span>Writing day ends at</span>

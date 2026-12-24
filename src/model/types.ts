@@ -278,7 +278,7 @@ export type Project = {
   /** Pages before chapter one (see model/frontPages). */
   front?: { copyright?: CopyrightPage; dedication?: DedicationPage; contents?: ContentsPage; maps?: MapsPage };
   /** Word goals and the daily tally for this book (see model/goals). */
-  goals?: { wordGoal?: number; days?: Record<string, { start: number; end: number }> };
+  goals?: import("./goals").BookGoals;
   /** Writing sprints finished in this book, oldest first (see model/sprints). */
   sprints?: SprintRecord[];
   /**
