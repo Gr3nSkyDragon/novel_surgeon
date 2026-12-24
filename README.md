@@ -232,6 +232,10 @@ The natural voices are [Kokoro](https://huggingface.co/hexgrad/Kokoro-82M) (Apac
 
 Insights reads the whole book and shows its word choice, filter words, style, rhythm and structure, next to measured figures from published fiction. *Filter words* lists every "she saw", "he felt" and "seemed" in the narration, in its sentence. *Word choice* also lists your unique words, the ones that show up exactly once in the whole book, often a typo or a spelling that drifted; click one to find it. Where the figures come from is at the bottom of the page.
 
+*POV & cast* works from the scene details in the Outline. It shows what share of the words each point of view carries, the whole book as one strip with every switch from one to the next, and a table of who shares scenes with whom, down to which ones.
+
+*Turning points*, on the chapter-length chart in *Structure & tags* and on the Story Graph, draws where a story structure’s beats would fall in your book: its midpoint at half of the words, say, wherever that lands. When a chapter or scene is named for one, it shows where yours is. *Acts* shows each act’s share. They are rules of thumb, not targets.
+
 ## What a project folder contains
 
 `project.json` keeps the order, tags, outline, boards, notes and theme. `chapters/` holds one Markdown file per chapter, with a zero-padded prefix so the files stay in reading order. `snapshots/` holds a Markdown file for each saved snapshot, in a folder for each chapter. `bluepencil.toml` points the Blue Pencil CLI at those chapters. Board and Story Bible pictures live in `assets/`.

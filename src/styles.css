@@ -2800,3 +2800,31 @@ button.series-book:hover { background: var(--hover); }
 .versions-tools select { flex: 1; min-width: 0; }
 .version-text { flex: 1; min-height: 0; resize: none; font-family: var(--serif); font-size: 1.02rem; line-height: 1.6; }
 .revision-bar ~ .page-bar { position: static; }
+
+/* ---------- Points of view, cast and turning points ---------- */
+
+:root { --cat-1: #338ced; --cat-2: #e76624; --cat-3: #00a888; --cat-4: #d28e05; --cat-5: #e24d8b; --cat-6: #0aac23; }
+:root[data-chrome="light"] { --cat-1: #257de0; --cat-2: #f47230; --cat-3: #00b894; --cat-4: #f2a600; --cat-5: #ee7fac; --cat-6: #008a17; }
+.pov-strip { display: flex; gap: 2px; height: 2.6rem; }
+.pov-strip button { flex: 1 1 0; min-width: 2px; padding: 0; border: 0; border-radius: 3px; }
+.pov-strip button:hover { filter: brightness(1.15); }
+.pov-strip .unset, .legend-swatch.unset { background: repeating-linear-gradient(45deg, var(--line-strong) 0 2px, transparent 2px 6px) !important; }
+.pov-key { list-style: none; margin: 0.6rem 0 1rem; padding: 0; display: flex; flex-wrap: wrap; gap: 0.4rem 1.1rem; font-size: 0.86rem; }
+.cast-grid { border-collapse: separate; border-spacing: 2px; font-size: 0.86rem; }
+.cast-grid th { font-weight: 500; text-align: left; white-space: nowrap; padding: 0 0.6rem 0 0; vertical-align: bottom; }
+.cast-grid thead th + th { padding: 0; height: 7.5rem; width: 2.2rem; }
+.cast-grid thead span { display: block; padding-top: 0.3rem; writing-mode: vertical-rl; transform: rotate(180deg); max-height: 7.2rem; overflow: hidden; text-overflow: ellipsis; margin: 0 auto; }
+.cast-grid td { width: 2.2rem; height: 2rem; padding: 0; background: var(--hover); border-radius: 3px; }
+.cast-grid td.self { background: transparent; }
+.cast-grid td button { display: grid; place-items: center; width: 100%; height: 2rem; padding: 0; border: 0; border-radius: 3px; font-variant-numeric: tabular-nums; }
+.cast-grid td button.on { outline: 2px solid var(--accent); }
+.cast-pair { margin-top: 1rem; }
+.cast-pair ul { margin: 0.3rem 0 0; padding-left: 1.1rem; }
+.columns.marked .columns-plot { margin-top: 2.6rem; }
+.column-mark { position: absolute; bottom: 0; top: -2.3rem; border-left: 1.5px dashed var(--muted); pointer-events: none; z-index: 1; }
+.column-mark.low { top: -1.2rem; }
+.column-mark span { position: absolute; top: 0; left: 0.3rem; font-size: 0.72rem; line-height: 1; color: var(--muted); white-space: nowrap; pointer-events: auto; }
+.column-mark.left span { left: auto; right: 0.3rem; }
+.story-graph-tools { display: flex; align-items: center; gap: 1rem; flex-wrap: wrap; }
+.story-graph-turn-line { stroke: var(--muted); stroke-width: 1.5; stroke-dasharray: 5 4; }
+.story-graph-turn-label { fill: var(--muted); font-size: 12px; }

@@ -305,6 +305,8 @@ export type Project = {
   dismissedCallouts?: string[];
   /** Genre the chapter-length chart compares with (an id from the Gutenberg baselines). */
   analysisGenre?: string;
+  /** The story structure whose turning points are drawn on the charts (see model/pacing). */
+  pacing?: string;
   /** The board that opens first, under `brainstorm`. A book from when boards were of two kinds may have a `mood` one too. */
   defaultBoardIds?: {
     brainstorm?: string;

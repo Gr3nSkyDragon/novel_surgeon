@@ -3,6 +3,7 @@ import { parsePhone } from "./phone";
 import { parseSprints } from "./sprints";
 import { parsePlotting } from "./plotting";
 import { parseStoryGraph } from "./storyGraph";
+import { parsePacing } from "./pacing";
 import { parseBible } from "./bible";
 import { parseScene } from "./scenes";
 import { parseSetups } from "./setups";
@@ -594,6 +595,7 @@ export function parseProject(raw: string): Project {
     autoNumber: typeof data.autoNumber === "boolean" ? data.autoNumber : undefined,
     sayings: Array.isArray(data.sayings) ? data.sayings.filter((item) => typeof item?.word === "string" && typeof item?.as === "string") : undefined,
     phone: parsePhone(data.phone),
+    pacing: parsePacing(data.pacing),
     analysisGenre: typeof data.analysisGenre === "string" ? data.analysisGenre : undefined,
     cut: Array.isArray(data.cut)
       ? data.cut.filter((id) => typeof id === "string" && data.chapters.some((chapter) => chapter.id === id) && !data.acts.some((act) => act.chapterIds.includes(id)))
