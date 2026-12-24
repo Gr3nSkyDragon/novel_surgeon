@@ -2293,7 +2293,7 @@ strong.caption + p.caption { margin-top: 0; }
 .glossary-terms .term span::before { content: " "; }
 .glossary-terms-note { font-family: var(--sans, inherit); margin-top: 1.4rem; text-indent: 0; }
 .glossary-terms-note .link-button { color: var(--accent); padding: 0; text-decoration: underline; }
-.front-paper.glossary .front-text { min-height: 2rem; }
+.front-paper.glossary .front-text, .front-paper.almanac .front-text { min-height: 2rem; }
 .bible-list-name { display: flex; align-items: baseline; gap: 0.4rem; }
 .bible-list-count { margin-left: auto; font-size: 0.72rem; font-weight: 500; color: var(--muted); font-variant-numeric: tabular-nums; }
 .bible-mentions-sum { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.6rem; margin: 0 0 0.5rem; }
@@ -2639,3 +2639,64 @@ polygon.subway-node { stroke-width: 2; }
 :root .split-text p.verse-line { margin: 0 1.5em; padding-left: 1.5em; text-indent: -1.5em; text-align: left; hyphens: manual; }
 :root .split-text p.verse-line.stanza, :root .split-text p:not(.verse-line) + p.verse-line { margin-top: 0.95em; }
 :root .split-text p.verse-line + p:not(.verse-line) { margin-top: 0.95em; }
+
+/* ---------- Maps, in the Story Bible and on the maps page ---------- */
+
+.map-empty { text-align: center; padding-top: 4rem; }
+.map-empty .primary { display: inline-flex; align-items: center; gap: 0.4rem; }
+.maps-page { padding: 1rem 1.2rem 2rem; }
+.maps-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem; margin-bottom: 0.9rem; }
+.maps-tools .ghost.small { display: inline-flex; align-items: center; gap: 0.3rem; }
+.map-tab { border-radius: 999px; padding: 0.25rem 0.8rem; background: var(--panel); }
+.map-tab.on { background: var(--accent-soft); color: var(--accent); border-color: color-mix(in srgb, var(--accent) 45%, var(--line)); }
+.map-editor { display: grid; grid-template-columns: 260px minmax(0, 1fr); gap: 1.2rem; align-items: start; }
+.map-side { display: grid; grid-template-columns: minmax(0, 1fr); gap: 0.8rem; position: sticky; top: 0; }
+.map-side h3 { font-size: 0.78rem; text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted); margin: 0 0 0.5rem; }
+.map-side p { margin: 0; }
+.map-side > .link-button { justify-self: start; color: var(--accent); padding: 0; }
+.map-side .map-name { width: 100%; margin-left: 0; font-size: 1.25rem; }
+.map-place { cursor: grab; }
+.map-actions { display: flex; flex-wrap: wrap; gap: 0.4rem; }
+.pin-form { border: 1px solid var(--line); border-radius: 12px; background: var(--panel); padding: 0.7rem 0.8rem 0.8rem; }
+.pin-form .bible-field { margin-bottom: 0.6rem; }
+.pin-form p { margin: 0 0 0.6rem; }
+.pin-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.4rem; }
+.pin-head h3 { margin: 0; }
+.pin-new { display: flex; gap: 0.35rem; margin-bottom: 0.7rem; flex-wrap: wrap; }
+.pin-new input { flex: 1 1 100%; min-width: 0; }
+/* The whole map always shows: as wide as there is room for, or as tall as the window leaves. */
+.map-sheet { position: relative; width: min(100%, calc((100vh - 13rem) * var(--map-shape))); margin: 0 auto; cursor: crosshair; border-radius: 8px; background: var(--panel); box-shadow: var(--shadow-soft); display: grid; place-items: center; user-select: none; }
+.map-sheet > img { display: block; width: 100%; height: 100%; border-radius: 8px; }
+.map-pin, .map-mark { position: absolute; width: 0; height: 0; padding: 0; border: 0; background: none; overflow: visible; }
+.map-pin { cursor: grab; touch-action: none; }
+.map-pin:active { cursor: grabbing; }
+.map-pin i, .map-mark i { position: absolute; left: -7px; top: -7px; width: 14px; height: 14px; border-radius: 50%; background: #221c14; border: 2px solid #fff; box-shadow: 0 1px 3px rgba(0, 0, 0, 0.45); }
+/* Easier to take hold of than it looks. */
+.map-pin i::after { content: ""; position: absolute; inset: -9px; }
+.map-pin > span, .map-mark > span { position: absolute; left: 12px; top: 0; transform: translateY(-50%); white-space: nowrap; font: 600 0.85rem var(--serif); color: #221c14; background: rgba(255, 252, 247, 0.88); border-radius: 5px; padding: 0.1rem 0.4rem; }
+.map-pin.left > span, .map-mark.left > span { left: auto; right: 12px; }
+.map-pin.on i, .map-pin:focus-visible i { background: var(--accent); outline: 3px solid color-mix(in srgb, var(--accent) 45%, transparent); }
+.map-pin:focus-visible { outline: none; }
+.maps-sheet figure { margin: 0 0 1.6rem; }
+.maps-sheet label { display: flex; align-items: center; justify-content: center; gap: 0.5rem; font: 600 1.15rem var(--page-font, var(--serif)); margin-bottom: 0.7rem; cursor: pointer; }
+.maps-sheet label input, .almanac-parts input, .almanac-entry > input { width: 16px; height: 16px; accent-color: var(--accent); flex: none; }
+.maps-sheet .left-out label { font-weight: 400; color: var(--paper-muted); }
+.maps-sheet-map { position: relative; }
+.maps-sheet-map > img { display: block; width: 100%; }
+.map-mark i { left: -4px; top: -4px; width: 8px; height: 8px; border-width: 1px; }
+.map-mark > span { left: 7px; background: none; text-shadow: 0 0 3px #fff, 0 0 3px #fff, 0 0 2px #fff; padding: 0 0.15rem; }
+.map-mark.left > span { right: 7px; }
+.almanac-parts { border: 0; padding: 0 0 0.9rem; margin: 0 0 1rem; border-bottom: 1px solid color-mix(in srgb, var(--ink) 15%, transparent); display: flex; flex-wrap: wrap; gap: 0.4rem 1.1rem; font-family: var(--sans, inherit); font-size: 0.86rem; }
+.almanac-parts label { display: inline-flex; align-items: center; gap: 0.4rem; cursor: pointer; }
+.almanac-parts .link-button { color: var(--accent); padding: 0; text-decoration: underline; }
+.almanac-entries h3 { margin: 1.2rem 0 0.5rem; font-size: 1.1rem; }
+.almanac-entry { display: flex; align-items: flex-start; gap: 0.6rem; }
+.almanac-entry > input { margin-top: 0.35rem; }
+.almanac-entry .term { flex: 1; min-width: 0; }
+.almanac-entry.out .term { opacity: 0.45; }
+.almanac-detail { display: block; white-space: pre-line; }
+.glossary-terms .term .almanac-detail::before { content: none; }
+@media (max-width: 900px) {
+  .map-editor { grid-template-columns: 1fr; }
+  .map-side { position: static; }
+}

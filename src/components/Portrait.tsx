@@ -7,9 +7,9 @@ import { CloseIcon, ImageIcon } from "./Icons";
 const LONGEST = 1600;
 
 /** A picture no larger than it needs to be. One that is small enough stays exactly as it was. */
-export async function fitted(file: File): Promise<{ bytes: Uint8Array; mime: string }> {
+export async function fitted(file: File, longest = LONGEST): Promise<{ bytes: Uint8Array; mime: string }> {
   const bitmap = await createImageBitmap(file);
-  const shrink = LONGEST / Math.max(bitmap.width, bitmap.height);
+  const shrink = longest / Math.max(bitmap.width, bitmap.height);
   if (shrink < 1) {
     const canvas = document.createElement("canvas");
     canvas.width = Math.max(1, Math.round(bitmap.width * shrink));

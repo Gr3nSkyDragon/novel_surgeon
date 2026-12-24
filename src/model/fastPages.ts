@@ -191,7 +191,7 @@ export function openColumn(book: Element, css: string, size: string): { measure:
           top: rect.top - top,
           height: rect.height,
           line,
-          keepWithNext: child.matches("h1, h2, .headpiece, .titled-headpiece"),
+          keepWithNext: child.matches("h1, h2, h3, .headpiece, .titled-headpiece"),
           keepWithPrevious: child.matches(".tailpiece"),
           edges: breakable ? lineEdges(child, rect.top, rect.height, line) : undefined,
         };

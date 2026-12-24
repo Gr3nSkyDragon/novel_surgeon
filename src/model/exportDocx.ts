@@ -21,6 +21,7 @@ import type { BookChapter } from "./book";
 import { COVER_RATIO } from "./cover";
 import { INK, printLeading } from "./exportPrint";
 import { logoInches, type BookPage } from "./frontPages";
+import { fitMap, mapAlt } from "./maps";
 import { HEADING_LINE, titledArt } from "./headings";
 import type { Inline } from "./markdown";
 import { artPng, needsSceneFont, sceneText, type Art, type BookArt } from "./ornaments";
@@ -65,6 +66,19 @@ export async function buildDocx(title: string, chapters: BookChapter[], { front 
         }),
       );
     });
+    for (const [index, map] of (page.maps ?? []).filter((item) => item.bytes).entries()) {
+      const newPage = pageIndex > 0 || index > 0;
+      // In pixels, 96 to the inch: the text of an A4 page, with room for the name above.
+      const { width, height } = fitMap(map, 600, map.name ? 800 : 850);
+      if (map.name) children.push(new Paragraph({ pageBreakBefore: newPage, keepNext: true, alignment: AlignmentType.CENTER, spacing: { after: 200 }, children: [new TextRun({ text: map.name, bold: true, size: 28 })] }));
+      children.push(
+        new Paragraph({
+          pageBreakBefore: newPage && !map.name,
+          alignment: AlignmentType.CENTER,
+          children: [new ImageRun({ type: "jpg", data: map.bytes!, transformation: { width: Math.round(width), height: Math.round(height) }, altText: { name: map.name || "Map", description: mapAlt(map), title: map.name || "Map" } })],
+        }),
+      );
+    }
     if (page.logo?.bytes) {
       // Word's pictures are measured in pixels, 96 to the inch.
       const { width, height } = logoInches(page.logo);
@@ -149,6 +163,23 @@ function backPage(page: BookPage, centerHeading: boolean): Paragraph[] {
         children: [new TextRun({ text: term, bold: true }), ...(definition ? [new TextRun({ text: `  ${definition}` })] : [])],
       }),
     );
+  }
+  for (const { title, entries } of page.sections ?? []) {
+    out.push(new Paragraph({ pageBreakBefore: out.length === 0 && !page.heading, heading: HeadingLevel.HEADING_2, keepNext: true, spacing: { before: 280, after: 140 }, children: [new TextRun(title)] }));
+    for (const { term, definition, details } of entries) {
+      out.push(
+        new Paragraph({
+          alignment: AlignmentType.LEFT,
+          indent: { left: 360, hanging: 360 },
+          spacing: { after: 120 },
+          children: [
+            ...(term ? [new TextRun({ text: term, bold: true })] : []),
+            ...(definition ? lines(term ? `  ${definition}` : definition, {}) : []),
+            ...(details ?? []).flatMap(({ label, value }) => [new TextRun({ text: `${label}: `, italics: true, break: 1 }), ...lines(value, {})]),
+          ],
+        }),
+      );
+    }
   }
   if (!page.heading) return out;
   const heading = new Paragraph({
@@ -319,6 +350,7 @@ async function designed({ page, accent, art, dropFont, sceneFont, draw = artPng 
         default: {
           document: { run: { font: textFont, size: POINTS * 2, color } },
           heading1: { run: { font: textFont, size: 32, bold: true, color } },
+          heading2: { run: { font: textFont, size: 26, bold: true, color } },
         },
       },
       fonts: [

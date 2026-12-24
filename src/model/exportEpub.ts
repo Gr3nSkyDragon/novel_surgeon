@@ -2,6 +2,7 @@ import JSZip from "jszip";
 import { verseClass, type BookChapter } from "./book";
 import { INK } from "./exportPrint";
 import { logoInches, type BookPage } from "./frontPages";
+import { mapAlt } from "./maps";
 import { escapeHtml, inlinesText, inlinesToHtml } from "./markdown";
 import { titledArt } from "./headings";
 import { SCENE_FONT, artPng, needsSceneFont, sceneText, type Art, type BookArt, type OrnamentUse } from "./ornaments";
@@ -40,7 +41,12 @@ div.contents a { color: inherit; text-decoration: none; }
 div.back-page p { text-indent: 0; margin: 0 0 0.8em; }
 div.website p, div.works p, div.back-page p.book-link { text-align: center; }
 div.works p { font-style: italic; }
-div.glossary p.term { margin: 0 0 0.6em 1.2em; text-indent: -1.2em; text-align: left; }
+div.map { text-align: center; page-break-inside: avoid; break-inside: avoid; }
+div.map + div.map { page-break-before: always; break-before: page; }
+div.map h1 { margin: 0.4em 0 0.8em; }
+div.map img { max-width: 100%; max-height: 88vh; height: auto; width: auto; }
+div.almanac h2 { font-size: 1.15em; margin: 1.6em 0 0.7em; text-align: left; page-break-after: avoid; break-after: avoid; }
+div.glossary p.term, div.almanac p.term { margin: 0 0 0.6em 1.2em; text-indent: -1.2em; text-align: left; }
 `;
 
 export type EpubOptions = {
@@ -126,6 +132,17 @@ export async function buildEpub(title: string, chapters: BookChapter[], options:
             .join("\n")}`)
           .join("\n")}`
       : [...item.paragraphs.map((text) => `<p>${lines(text)}</p>`), logoHtml(item)].filter(Boolean).join("\n");
+    if (item.maps) {
+      const drawn = item.maps.flatMap((map, index) => {
+        if (!map.bytes) return [];
+        const file = `images/map-${index + 1}.jpg`;
+        images.push(file);
+        oebps.file(file, map.bytes);
+        return [`<div class="map">${map.name ? `<h1>${escapeHtml(map.name)}</h1>` : ""}<img src="${file}" alt="${escapeHtml(mapAlt(map))}"/></div>`];
+      });
+      oebps.file(`${item.id}.xhtml`, xhtml(item.title, drawn.join("\n")));
+      continue;
+    }
     const kind = item.id === "copyright" ? "copyright-page" : item.id === "contents" ? "toc" : "dedication";
     oebps.file(`${item.id}.xhtml`, xhtml(item.title, `<div class="${item.id}" epub:type="${kind}">\n${body}\n</div>`));
   }
@@ -147,7 +164,8 @@ export async function buildEpub(title: string, chapters: BookChapter[], options:
     const body = [
       item.heading && `<h1>${escapeHtml(item.heading)}</h1>`,
       ...item.paragraphs.map((text) => `<p>${lines(text)}</p>`),
-      ...(item.terms ?? []).map(termHtml),
+      ...(item.terms ?? []).map((term) => termHtml(term)),
+      ...(item.sections ?? []).flatMap((section) => [`<h2>${escapeHtml(section.title)}</h2>`, ...section.entries.map((entry) => termHtml(entry))]),
       item.link && `<p class="book-link"><a href="${escapeHtml(item.link.href)}">${escapeHtml(item.link.label)}</a></p>`,
     ].filter(Boolean);
     oebps.file(`${item.id}.xhtml`, xhtml(item.title, `<div class="back-page ${item.id}">\n${body.join("\n")}\n</div>`));
@@ -227,9 +245,10 @@ function chapterDocument(chapter: BookChapter, { pictures, scene, dropCap, title
   return xhtml(chapter.title, `${heading}${body}`);
 }
 
-/** A glossary entry: the name in bold, then its definition. */
-function termHtml({ term, definition }: { term: string; definition: string }): string {
-  return `<p class="term"><b>${escapeHtml(term)}</b>${definition ? ` ${escapeHtml(definition)}` : ""}</p>`;
+/** A glossary or almanac entry: the name in bold, then its definition, then any details on lines of their own. */
+function termHtml({ term, definition, details = [] }: { term: string; definition: string; details?: { label: string; value: string }[] }): string {
+  const head = [term && `<b>${escapeHtml(term)}</b>`, definition && lines(definition)].filter(Boolean).join("\u2002");
+  return `<p class="term">${[head, ...details.map(({ label, value }) => `<i>${escapeHtml(label)}:</i> ${lines(value)}`)].join("<br/>")}</p>`;
 }
 
 function lines(text: string): string {
@@ -275,7 +294,7 @@ function opf(title: string, chapters: BookChapter[], front: BookPage[], back: Bo
     ...chapters.map((_, index) => text(`ch${index + 1}`, chapterFile(index))),
     ...back.map((item) => text(item.id, item.id)),
     ...(cover ? [`<item id="cover-image" href="images/cover.jpg" media-type="image/jpeg" properties="cover-image"/>`] : []),
-    ...images.map((file, index) => `<item id="art${index + 1}" href="${file}" media-type="image/png"/>`),
+    ...images.map((file, index) => `<item id="art${index + 1}" href="${file}" media-type="image/${file.endsWith(".jpg") ? "jpeg" : "png"}"/>`),
     ...(fonts.drop ? [`<item id="dropcap-font" href="fonts/dropcap.ttf" media-type="font/ttf"/>`] : []),
     ...(fonts.scene ? [`<item id="scene-font" href="fonts/${SCENE_FONT.file}" media-type="font/ttf"/>`] : []),
   ].join("\n    ");

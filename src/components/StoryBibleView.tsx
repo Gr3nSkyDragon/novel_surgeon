@@ -3,7 +3,7 @@ import { addTheme, bible, OVERVIEW_FIELDS, removeTheme, setOverview, toggleTheme
 import { addLine, plotting, updateLine } from "../model/plotting";
 import { manuscriptOrder } from "../model/project";
 import type { Project } from "../model/types";
-import { onEntryRequest, takeEntry } from "../state/bibleNav";
+import { mapWaiting, onEntryRequest, onMapRequest, takeEntry } from "../state/bibleNav";
 import { keepSettings } from "../state/keptSettings";
 import { useStudio } from "../state/studio";
 import { AutofillButton } from "./AutofillDialog";
@@ -13,16 +13,18 @@ import { CloseIcon, PlusIcon } from "./Icons";
 
 const BibleEntries = lazy(() => import("./BibleEntries").then((module) => ({ default: module.BibleEntries })));
 const RelationshipMap = lazy(() => import("./BibleRelations").then((module) => ({ default: module.RelationshipMap })));
+const BibleMaps = lazy(() => import("./BibleMaps").then((module) => ({ default: module.BibleMaps })));
 const BibleAppearances = lazy(() => import("./BibleAppearances").then((module) => ({ default: module.BibleAppearances })));
 const BibleGlossary = lazy(() => import("./BibleGlossary").then((module) => ({ default: module.BibleGlossary })));
 
-export type BibleTab = "overview" | "characters" | "world" | "relationships" | "appearances" | "glossary";
+export type BibleTab = "overview" | "characters" | "world" | "relationships" | "maps" | "appearances" | "glossary";
 
 const TABS: { id: BibleTab; label: string }[] = [
   { id: "overview", label: "Overview" },
   { id: "characters", label: "Characters" },
   { id: "world", label: "World" },
   { id: "relationships", label: "Relationships" },
+  { id: "maps", label: "Maps" },
   { id: "appearances", label: "Appearances" },
   { id: "glossary", label: "Glossary" },
 ];
@@ -71,6 +73,8 @@ export function StoryBibleView() {
       if (next) open(next);
     });
   });
+  // A map asked for from a place's page.
+  useEffect(() => onMapRequest(() => mapWaiting() && setTab("maps")), []);
   return (
     <div className="bible-page">
       <div className="outline-top">
@@ -89,6 +93,7 @@ export function StoryBibleView() {
           {tab === "characters" && <BibleEntries key={`characters:${opened?.at ?? 0}`} group="characters" initial={opened?.id} />}
           {tab === "world" && <BibleEntries key={`world:${opened?.at ?? 0}`} group="world" initial={opened?.id} />}
           {tab === "relationships" && <RelationshipMap onOpen={open} />}
+          {tab === "maps" && <BibleMaps onOpen={open} />}
           {tab === "appearances" && <BibleAppearances onOpen={open} />}
           {tab === "glossary" && <BibleGlossary />}
         </Suspense>

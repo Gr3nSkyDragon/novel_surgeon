@@ -7,6 +7,7 @@ import type { Plotting } from "./plotting";
 import type { Setup } from "./setups";
 import type { StoryGraph } from "./storyGraph";
 import type { StoryBible } from "./bible";
+import type { AlmanacChoices } from "./almanac";
 export const PROJECT_FILE = "project.json";
 export const CHAPTERS_DIR = "chapters";
 export const ASSETS_DIR = "assets";
@@ -122,7 +123,7 @@ export type Board = {
   groups?: BoardGroup[];
 };
 
-export type FrontPageKind = "copyright" | "dedication" | "contents";
+export type FrontPageKind = "copyright" | "dedication" | "contents" | "maps";
 
 export type CopyrightPage = {
   /** Taken out of the book, wording kept in case it comes back. */
@@ -162,8 +163,11 @@ export type DedicationPage = { hidden?: boolean; text: string };
 /** A contents page built from the outline: act titles as sections, then the chapters in each. */
 export type ContentsPage = { hidden?: boolean; heading?: string };
 
+/** The Story Bible's maps, each on a page of its own (see model/maps). */
+export type MapsPage = { hidden?: boolean };
+
 /** Pages after the last chapter (see model/backPages). */
-export type BackPageKind = "glossary" | "about" | "website" | "works";
+export type BackPageKind = "almanac" | "glossary" | "about" | "website" | "works";
 
 export type BackPage = {
   /** Taken out of the book, wording kept in case it comes back. */
@@ -173,6 +177,8 @@ export type BackPage = {
   text: string;
   /** The web address, on the website page. */
   url?: string;
+  /** What goes in the Almanac (see model/almanac). */
+  almanac?: AlmanacChoices;
 };
 
 /** A headpiece, tailpiece or scene break the writer added. Its picture is in the book's assets folder. */
@@ -260,7 +266,7 @@ export type Project = {
   /** Keep "Chapter 12" titles counted in order. Unset until the writer chooses (see model/chapterNumbers). */
   autoNumber?: boolean;
   /** Pages before chapter one (see model/frontPages). */
-  front?: { copyright?: CopyrightPage; dedication?: DedicationPage; contents?: ContentsPage };
+  front?: { copyright?: CopyrightPage; dedication?: DedicationPage; contents?: ContentsPage; maps?: MapsPage };
   /** Word goals and the daily tally for this book (see model/goals). */
   goals?: { wordGoal?: number; days?: Record<string, { start: number; end: number }> };
   /** Writing sprints finished in this book, oldest first (see model/sprints). */

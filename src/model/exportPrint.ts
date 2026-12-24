@@ -1,5 +1,6 @@
 import { verseClass, type BookChapter } from "./book";
 import { logoInches, type BookPage } from "./frontPages";
+import { fitMap, mapAlt } from "./maps";
 import { escapeHtml, inlinesToHtml } from "./markdown";
 import { HEADING_SIZE, blurredArt, titleRoom } from "./headings";
 import { DEFAULT_ORNAMENTS, SCENE_FONT, artSvg, sceneText, type Art, type BookArt, type OrnamentUse } from "./ornaments";
@@ -125,7 +126,9 @@ export function buildPrintHtml(title: string, chapters: BookChapter[], trim: Tri
   const scene = `<p class="scene">${image("scene") || (options.page ? sceneText(options.page) : "* * *") || "&nbsp;"}</p>`;
   const frontHtml = front
     .map((page) =>
-      page.contents
+      page.maps
+        ? mapSections(page.maps, size)
+        : page.contents
         ? `<section class="front-page contents"><h1>${escapeHtml(page.contents.heading)}</h1>${page.contents.acts
             .map(
               (act) =>
@@ -167,7 +170,7 @@ export function buildPrintHtml(title: string, chapters: BookChapter[], trim: Tri
       const heading = page.heading ? `<h2>${escapeHtml(page.heading)}</h2>\n` : "";
       const link = page.link ? `<p class="book-link"><a href="${escapeHtml(page.link.href)}">${escapeHtml(page.link.label)}</a></p>` : "";
       const terms = (page.terms ?? []).map(({ term, definition }) => `<p class="term"><b>${escapeHtml(term)}</b>${definition ? `\u2002${escapeHtml(definition)}` : ""}</p>`).join("\n");
-      return `\n<section class="back-page ${page.id}${index === 0 ? " opens-right" : ""}">${heading}${page.paragraphs.map((text) => `<p>${lines(text)}</p>`).join("\n")}${terms}${link}</section>`;
+      return `\n<section class="back-page ${page.id}${index === 0 ? " opens-right" : ""}">${heading}${page.paragraphs.map((text) => `<p>${lines(text)}</p>`).join("\n")}${terms}${(page.sections ?? []).map(sectionHtml).join("\n")}${link}</section>`;
     })
     .join("");
   return `<!DOCTYPE html>
@@ -221,6 +224,26 @@ function titledCss(head: Art, size: string, { headBack }: PageStyle, blurred: st
 
 function lines(text: string): string {
   return escapeHtml(text).replace(/\n/g, "<br/>");
+}
+
+/** A part of the almanac: its name, then its entries, each with any details on lines of their own. */
+function sectionHtml({ title, entries }: NonNullable<BookPage["sections"]>[number]): string {
+  const entry = ({ term, definition, details }: (typeof entries)[number]) =>
+    `<p class="term">${[[term && `<b>${escapeHtml(term)}</b>`, definition && lines(definition)].filter(Boolean).join("\u2002"), ...(details ?? []).map(({ label, value }) => `<i>${escapeHtml(label)}:</i> ${lines(value)}`)].join("<br/>")}</p>`;
+  return `<h3>${escapeHtml(title)}</h3>\n${entries.map(entry).join("\n")}`;
+}
+
+/** Each map on a page of its own, as large as the page's text allows. */
+function mapSections(maps: NonNullable<BookPage["maps"]>, size: string): string {
+  const [width, height] = size.split(" ").map((side) => Number.parseFloat(side));
+  return maps
+    .filter((map) => map.bytes)
+    .map((map) => {
+      const room = fitMap(map, width - 1.45, height - 1.7 - (map.name ? 0.5 : 0));
+      const name = map.name ? `<h2>${escapeHtml(map.name)}</h2>` : "";
+      return `<section class="front-page maps">${name}<figure><img src="data:image/jpeg;base64,${base64(map.bytes!)}" alt="${escapeHtml(mapAlt(map))}" style="width: ${room.width}in; height: ${room.height}in"/></figure></section>\n`;
+    })
+    .join("");
 }
 
 /** Print line spacing: screen spacing tightened toward book norms (about 1.3–1.5). */
@@ -287,6 +310,9 @@ ${dropCap}
 .book-print .front-page p { text-indent: 0; hyphens: manual; }
 .book-print .front-page.copyright p { font-size: 8.5pt; line-height: 1.45; text-align: left; margin: 0 0 0.8em; }
 .book-print .front-page.dedication p { font-style: italic; text-align: center; line-height: 1.6; margin: 0 0 1em; }
+.book-print .front-page.maps h2 { text-align: center; font-weight: 600; font-size: 13pt; line-height: 1.3; margin: 0 0 0.2in; color: ${INK}; }
+.book-print .front-page.maps figure { margin: 0; break-inside: avoid; }
+.book-print .front-page.maps img { display: block; margin: 0 auto; }
 .book-print .front-page.contents { padding-top: 1.1in; }
 .book-print .front-page.contents h1 { text-align: center; font-size: 16pt; font-weight: 600; margin: 0 0 1.1em; }
 .book-print .front-page.contents p { text-align: left; margin: 0 0 0.35em; }
@@ -300,6 +326,8 @@ ${options.pages?.romanPrologue ? `.book-print article.chapter.prologue { page: p
 .book-print .back-page.website p, .book-print .back-page.works p { text-align: center; line-height: 1.7; }
 .book-print .back-page.works p { font-style: italic; }
 .book-print .back-page p.term { margin: 0 0 0.55em 1.2em; text-indent: -1.2em; text-align: left; break-inside: avoid; }
+.book-print .back-page h3 { font-weight: 600; font-size: 12pt; line-height: 1.3; margin: 1.3em 0 0.6em; break-after: avoid; color: ${INK}; }
+.book-print .back-page.almanac p.term { break-inside: auto; }
 .book-print .back-page p.book-link { text-align: center; }
 .book-print .back-page a { color: ${INK}; text-decoration: none; }
 .book-print p.scene { text-align: center; text-indent: 0; margin: 0.9em 0; font-family: "${SCENE_FONT.family}", ${body}; }

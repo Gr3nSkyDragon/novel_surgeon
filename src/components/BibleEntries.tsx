@@ -31,6 +31,8 @@ import { EntryRelations } from "./BibleRelations";
 import { bookKey } from "./ReferencePane";
 import { RenameDialog } from "./RenameDialog";
 import { useDismiss } from "./useDismiss";
+import { mapsWith } from "../model/maps";
+import { requestMap } from "../state/bibleNav";
 import { showBeside } from "../state/reference";
 import { Portrait } from "./Portrait";
 import { References } from "./References";
@@ -205,6 +207,7 @@ function BookSheet({ project, onChange }: { project: Project; onChange: (sheet: 
 type Change = (recipe: (draft: Project) => Project, label: string, coalesce?: string) => void;
 
 function EntryPage({ entry, project, book, change, onRemoved }: { entry: Entry; project: Project; book: BookText; change: Change; onRemoved: () => void }) {
+  const pinnedOn = mapsWith(project, entry.id);
   const studio = useStudio();
   const isCharacter = entry.kind === "character";
   const sheet = sheetOf(project, entry);
@@ -396,6 +399,19 @@ function EntryPage({ entry, project, book, change, onRemoved }: { entry: Entry; 
       </div>
 
       <EntryRelations entry={entry} project={project} />
+
+      {pinnedOn.length > 0 && (
+        <section className="bible-entry-section">
+          <h3>On the map</h3>
+          <div className="bible-chips">
+            {pinnedOn.map((map) => (
+              <button key={map.id} type="button" className="bible-chip" onClick={() => requestMap(map.id)}>
+                {map.name.trim() || "Untitled map"}
+              </button>
+            ))}
+          </div>
+        </section>
+      )}
 
       <section className="bible-entry-section">
         <h3>Page</h3>

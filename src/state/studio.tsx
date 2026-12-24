@@ -37,6 +37,7 @@ import { chapterToPrologue, keepNumbered, numberChapters, prologueToChapter, res
 import { bundleOmnibus } from "../model/omnibus";
 import { bookMatches, matchCase, replaceEdits, type BookMatch } from "../model/find";
 import { bookPictures, entryById } from "../model/bible";
+import { drawMap } from "./mapArt";
 import { renameEverywhere, type NamePair } from "../model/rename";
 import { cutPassage, returnPassage, type Spot } from "../model/passages";
 import { cutAt, joinProse, mergeProject, splitProject, textsAfterUndo, type SplitPart } from "../model/splitChapter";
@@ -656,7 +657,7 @@ export function StudioProvider({ children }: { children: ReactNode }) {
       const page = resolvePage(current.theme.page);
       const accent = currentAppearance().accent;
       const art = await loadBookArt(page, { ink: INK, accent });
-      return { page, accent, art, front: await withLogo(frontPages(current), store), back: backPages(current), pages: pagePlan(current) };
+      return { page, accent, art, front: await withMaps(await withLogo(frontPages(current), store), store), back: backPages(current), pages: pagePlan(current) };
     };
 
     /** The ebook cover, if the book has one and the writer hasn't left it out of exports. */
@@ -674,6 +675,26 @@ export function StudioProvider({ children }: { children: ReactNode }) {
           return { ...item, logo: undefined };
         }),
       );
+
+    /** The maps page's pictures, with their pins drawn on. A map whose picture is gone is left out, and the writer is told. */
+    const withMaps = async (front: BookPage[], store: ProjectStore | null): Promise<BookPage[]> => {
+      const pages = await Promise.all(
+        front.map(async (item) => {
+          if (!item.maps) return item;
+          const drawn = await Promise.all(
+            item.maps.map(async (map) => {
+              const bytes = await store?.readBytes(map.file).catch(() => null);
+              const picture = bytes && (await drawMap(map, bytes).catch(() => null));
+              if (picture) return [{ ...map, bytes: picture }];
+              notify(`The picture of the map “${map.name || "Untitled"}” is missing, so it was left out. Add it again in the Story Bible.`);
+              return [];
+            }),
+          );
+          return { ...item, maps: drawn.flat() };
+        }),
+      );
+      return pages.filter((item) => !item.maps || item.maps.length > 0);
+    };
 
     /** The drop cap's font, to carry inside a file. Nothing if drop caps are off or use a font of the computer's own. */
     const loadDropFont = async (page: PageStyle): Promise<Uint8Array | undefined> => {

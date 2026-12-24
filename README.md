@@ -116,12 +116,13 @@ The **Story Graph** draws the rise and fall of the whole novel. Rate how each ch
 
 ## The Story Bible
 
-The **Story Bible** (Ctrl+3) sits beside the Outline. It holds what the book is about but isn't an outline. It has six tabs:
+The **Story Bible** (Ctrl+3) sits beside the Outline. It holds what the book is about but isn't an outline. It has these tabs:
 
 - **Overview**: the logline, premise, elevator pitch, central conflict, stakes and ending; the themes, each with how it shows and the chapters where it does; the subplots, which are the Plot Grid's plotlines with a description; and the tone, point of view and comparable titles.
 - **Characters**: everyone in the story, grouped main, side and minor. Each has a role, a line saying who they are, other names, and a sheet. The **short** sheet asks what they want, what they need, their flaw and their arc. The **comprehensive** one adds looks, personality, motivation, backstory and relationships. Choose the book's sheet at the top of the list; any character can use the other one. Switching never loses what was written.
 - **World**: places, races, things, groups and terms, each with fields of its own. A race has what they look like, where they live, their ways and beliefs, gifts and limits, lifespan, and how they get on with other peoples.
 - **Relationships**: a map of who knows whom. Drag from a dot on one person to another to link them, then say how: ally, enemy, family, romance, or only knows, with a note. Two people can have more than one link. The same links are on each entry's page, under *Who they know*.
+- **Maps**: pictures of the story's world. Click a map to drop a pin, then link it to one of the World's places, or type words of its own. A pin follows its place through a rename, and a place's page shows which maps it is on. Drag a pin to move it, or use the arrow keys.
 - **Appearances**: every character, world entry, or plotline against every chapter, with how often each is named. An absence of three chapters or more between two appearances is marked. A scene's details count as well as the prose: a dot is someone in a scene who isn't named there, and an outline is a point of view.
 - **Glossary**: every entry A to Z with its one line, which is its definition.
 
@@ -144,6 +145,10 @@ Untick anything that is wrong. Guesses it is unsure of start unticked. It never 
 
 **The printed glossary.** Switch on *In the printed glossary* for the entries that should be in it (or use *Print everything* on the Glossary tab). Then add the *Glossary* back page. It prints those entries A to Z, each name in bold with its one line, after the last chapter, in the Word files, EPUB, PDFs and Markdown. A glossary page with no entries is left out.
 
+**Printed maps.** Tick *Print at the front of the book* under a map, or add *Maps* under *Front Pages*. Each map gets a page of its own before the first chapter, with its name above it and its pins and their names drawn in. Turn *Print the pins* off for a map that already has its names on it.
+
+**The Almanac** is a back page made from the Timeline and the Story Bible: dated events and chapters in story order, then places, races, groups, characters, things and terms, each with its one line, and the World's details below. Choose which parts go in, and leave out any single entry with *Choose entries*. A character's sheet and an entry's notes are never printed, since they give the story away. Maps and the Almanac are in the Word files, EPUB, PDFs, KDP pages and Markdown (where a map is its name and a list of its pins).
+
 ## Book design
 
 *Settings > Ornaments* puts a headpiece at the top of each chapter, a tailpiece below it, and a mark at each scene break. All are scaled to fit the text column. Right-click one to move it to another group, such as a headpiece you would rather use as a tailpiece. *Settings > Drop cap* has typefaces and illustrated alphabets. Scene breaks can also be a typed mark, such as a fleuron (❦), a florette (✿) or a fleur-de-lis (⚜), set in a small font that goes into the e-book and Word file with it, so e-readers without those characters still show them. Where they all come from is listed in [public/ornaments](public/ornaments/README.md), [public/fonts/dropcaps](public/fonts/dropcaps/README.md) and [public/fonts/symbols](public/fonts/symbols/README.md).
@@ -154,7 +159,7 @@ The contents page shows where each chapter starts as printed, and *Page 1 starts
 
 Both have *Add your own*. Ornaments can be any picture: the white around it is trimmed, and it prints in the ornament color or in its own colors. Drop caps can be a font file, or pictures of letters named after their letter (`B.png`); they print in one color. What you add is offered in every book on this computer, and copied into each book that uses it. Only add art you have the right to publish.
 
-Front pages (copyright, dedication) and back pages (about the author, author website, other works) are in the sidebar, around the chapters. The copyright page can carry a publisher logo, in small, medium or large, printed under its text in every export.
+Front pages (copyright, dedication, maps) and back pages (almanac, glossary, about the author, author website, other works) are in the sidebar, around the chapters. The copyright page can carry a publisher logo, in small, medium or large, printed under its text in every export.
 
 ## Notes and dictation
 
