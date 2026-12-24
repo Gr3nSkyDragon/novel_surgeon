@@ -2,7 +2,7 @@ import { Extension, type Editor } from "@tiptap/core";
 import type { Node as PmNode } from "@tiptap/pm/model";
 import { Plugin, PluginKey } from "@tiptap/pm/state";
 import { Decoration, DecorationSet } from "@tiptap/pm/view";
-import { inlinesText } from "../model/markdown";
+import { shownText } from "../model/markdown";
 import type { Mark } from "../model/revisions";
 import { blockText, docBlocks } from "./editorText";
 
@@ -50,7 +50,7 @@ function goneElement(mark: ShownMark, on: boolean): HTMLElement {
 }
 
 /** What went, for showing: a scene break has no words of its own. */
-export const goneText = (mark: Mark): string => (mark.was?.type === "scene" ? "* * *" : inlinesText(mark.gone));
+export const goneText = (mark: Mark): string => (mark.was?.type === "scene" ? "* * *" : mark.gone.map(shownText).join(""));
 
 function decorate(doc: PmNode, marks: ShownMark[], current: string | null): DecorationSet {
   if (!marks.length) return DecorationSet.empty;

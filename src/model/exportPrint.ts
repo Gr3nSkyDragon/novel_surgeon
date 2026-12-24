@@ -1,4 +1,4 @@
-import { verseClass, type BookChapter } from "./book";
+import { noteCounter, verseClass, type BookChapter } from "./book";
 import { logoInches, type BookPage } from "./frontPages";
 import { fitMap, mapAlt } from "./maps";
 import { escapeHtml, inlinesToHtml } from "./markdown";
@@ -145,10 +145,11 @@ export function buildPrintHtml(title: string, chapters: BookChapter[], trim: Tri
     .join("");
   const articles = chapters
     .map((chapter, index) => {
+      const { notes, mark } = noteCounter((number) => `<sup class="note-ref">${number}</sup>`);
       const blocks = chapter.blocks
         .map((block, at) => {
           if (block.type === "scene") return scene;
-          const html = inlinesToHtml(block.inlines);
+          const html = inlinesToHtml(block.inlines, false, mark);
           if (block.type === "quote") return `<blockquote><p>${html}</p></blockquote>`;
           if (block.type === "verse") return `<p class="${verseClass(block)}">${html}</p>`;
           // Marked by class, not by a "p.scene + p" rule: Paged.js rewrites sibling rules into weaker ones that lose.
@@ -162,7 +163,7 @@ export function buildPrintHtml(title: string, chapters: BookChapter[], trim: Tri
       const pageOne = options.pages?.pageOneId ? chapter.id === options.pages.pageOneId : index === 0;
       const classes = ["chapter", front.length && index === 0 ? "opens-right" : "", prologue ? "prologue" : "", pageOne ? "page-one" : ""].filter(Boolean).join(" ");
       // After front pages, chapter one opens on a right-hand page.
-      return `<article class="${classes}" id="${chapterAnchor(chapter.id)}" data-chapter="${escapeHtml(chapter.id)}">${heading(chapter.title)}\n${blocks}${tail && `\n${tail}`}</article>`;
+      return `<article class="${classes}" id="${chapterAnchor(chapter.id)}" data-chapter="${escapeHtml(chapter.id)}">${heading(chapter.title)}\n${blocks}${tail && `\n${tail}`}${notes.map((note, at) => `\n<p class="footnote${at ? "" : " first"}"><span class="note-number">${at + 1}</span> ${inlinesToHtml(note)}</p>`).join("")}</article>`;
     })
     .join("\n");
   const backHtml = back
@@ -340,6 +341,11 @@ ${options.pages?.romanPrologue ? `.book-print article.chapter.prologue { page: p
 .book-print .tailpiece { margin: 1.6em 0 0; break-inside: avoid; break-before: avoid; }
 .book-print blockquote { margin: 0.7em 1.2em; }
 .book-print blockquote p { text-indent: 0; font-style: italic; text-align: left; }
+/* A chapter's footnotes, listed at its end. The number in the text must not push the lines apart. */
+.book-print sup.note-ref { font-size: 0.68em; line-height: 0; vertical-align: baseline; position: relative; top: -0.45em; font-style: normal; font-weight: 400; }
+.book-print p.footnote { font-size: 0.82em; line-height: 1.4; text-indent: 0; padding-left: 1.6em; margin: 0 0 0.35em; text-align: left; }
+.book-print p.footnote.first { margin-top: 2.2em; padding-top: 0.8em; border-top: 0.5pt solid ${INK}; break-before: auto; }
+.book-print p.footnote .note-number { display: inline-block; width: 1.6em; margin-left: -1.6em; }
 .book-print p.verse { margin: 0 1.5em 0 3em; text-indent: -1em; text-align: left; hyphens: manual; }
 .book-print p.verse.start { margin-top: 0.8em; }
 .book-print p.verse.end { margin-bottom: 0.8em; }`;

@@ -3,6 +3,7 @@ import type { Revision } from "./revisions";
 import type { Version } from "./versions";
 import type { TableRead } from "./speakers";
 import type { Serial } from "./serial";
+import type { Submission } from "./submission";
 import type { SprintRecord } from "./sprints";
 import type { PageStyle } from "./pageStyle";
 import type { PaperbackCover } from "./paperback";
@@ -306,6 +307,8 @@ export type Project = {
   tableRead?: TableRead;
   /** Posting the book online, a chapter at a time (see model/serial). */
   serial?: Serial;
+  /** The title page and header of a Standard Manuscript Format file, where the writer changed them. */
+  submission?: Partial<Submission>;
   /** Line notes the writer dismissed, by noteKey(). */
   dismissedNotes?: string[];
   /**

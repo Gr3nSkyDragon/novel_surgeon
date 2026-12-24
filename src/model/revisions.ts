@@ -260,7 +260,7 @@ function joined(inlines: Inline[]): Inline[] {
   const out: Inline[] = [];
   for (const inline of inlines) {
     const last = out[out.length - 1];
-    if (last && !!last.bold === !!inline.bold && !!last.italic === !!inline.italic) last.text += inline.text;
+    if (last && last.note === undefined && inline.note === undefined && !!last.bold === !!inline.bold && !!last.italic === !!inline.italic) last.text += inline.text;
     else if (inline.text) out.push({ ...inline });
   }
   return out;

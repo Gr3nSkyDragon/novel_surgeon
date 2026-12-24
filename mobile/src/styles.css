@@ -363,3 +363,12 @@ h3 { grid-column: 1 / -1; margin: 6px 0 0; font-size: 16px; }
 .changes ins { text-decoration: none; background: rgb(79 143 106 / 0.28); }
 .changes del { color: var(--paper-danger); background: rgb(217 87 63 / 0.14); }
 .sheet-head ~ section > h3:not(:first-child) { margin-top: 16px; }
+
+/* Footnotes: numbered by the page, afresh in each chapter. */
+.prose, article[data-chapter] { counter-reset: footnote; }
+sup.fn { counter-increment: footnote; font-size: 0.68em; line-height: 0; font-style: normal; font-weight: 650; padding: 0.4em 0.15em; }
+sup.fn::after { content: counter(footnote); }
+article[data-chapter] p.footnote { font-size: 0.82em; text-indent: 0; }
+article[data-chapter] p.footnote.first { margin-top: 2em; padding-top: 0.7em; border-top: 1px solid var(--edge); }
+textarea.note-words { width: 100%; font: inherit; }
+.writing-tools sup { font-size: 0.65em; line-height: 0; }

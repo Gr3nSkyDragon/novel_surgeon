@@ -1,5 +1,6 @@
 import { backPages } from "./backPages";
 import { bookAuthor, frontPages, type BookPage } from "./frontPages";
+import { noteSpan } from "./markdown";
 import { manuscriptOrder } from "./project";
 import type { Project } from "./types";
 
@@ -9,6 +10,7 @@ import type { Project } from "./types";
  * wording is kept as written.
  */
 export function buildMarkdown(project: Project, texts: Record<string, string>): string {
+  let noted = 0;
   const parts: string[] = [`# ${project.title.trim() || "Untitled"}`];
   const author = bookAuthor(project);
   if (author) parts.push(author);
@@ -16,11 +18,33 @@ export function buildMarkdown(project: Project, texts: Record<string, string>): 
   for (const id of manuscriptOrder(project)) {
     const chapter = project.chapters.find((item) => item.id === id);
     const title = chapter?.title.trim() || "Untitled chapter";
-    const prose = (texts[id] ?? "").trim();
+    const { prose, count } = listNotes((texts[id] ?? "").trim(), noted);
+    noted += count;
     parts.push(prose ? `## ${title}\n\n${prose}` : `## ${title}`);
   }
   for (const page of backPages(project)) parts.push(pageMarkdown(page));
   return `${parts.join("\n\n")}\n`;
+}
+
+/** Footnotes the way most Markdown apps read them: a number in the text, and the notes under the chapter. */
+function listNotes(prose: string, before: number): { prose: string; count: number } {
+  const notes: string[] = [];
+  let out = "";
+  for (let at = 0; at < prose.length; at += 1) {
+    const end = noteSpan(prose, at);
+    if (!end) {
+      out += prose[at];
+      if (prose[at] === "\\" && at + 1 < prose.length) out += prose[(at += 1)];
+      continue;
+    }
+    const note = prose.slice(at + 2, end - 1).trim();
+    if (note) {
+      notes.push(note);
+      out += `[^${before + notes.length}]`;
+    }
+    at = end - 1;
+  }
+  return { prose: [out, ...notes.map((note, index) => `[^${before + index + 1}]: ${note}`)].join("\n\n"), count: notes.length };
 }
 
 function pageMarkdown(page: BookPage): string {

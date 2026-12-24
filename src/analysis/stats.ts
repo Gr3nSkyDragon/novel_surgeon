@@ -1,3 +1,4 @@
+import { withoutNotes } from "../model/markdown";
 import { ECHO_WINDOW, NAME_ECHO_WINDOW } from "./types";
 import { FILTER_KINDS, MAX_FILTER_EXAMPLES, isFilter, findFilters, speechSpans, type FilterHit, type FilterKind } from "./filters";
 import {
@@ -177,7 +178,7 @@ const WORD = /[\p{L}\p{N}]+(?:['’][\p{L}]+)*/gu;
 const ABBREVIATIONS = /\b(Mr|Mrs|Ms|Dr|St|Jr|Sr|Prof|Capt|Lt|Col|Gen|Sgt|Mt|vs|etc|e\.g|i\.e)\./g;
 
 function cleanProse(prose: string): string[] {
-  return prose
+  return withoutNotes(prose)
     .replace(/\r\n/g, "\n")
     .split(/\n\s*\n/)
     .map((paragraph) =>
@@ -186,7 +187,7 @@ function cleanProse(prose: string): string[] {
         .map((line) => line.replace(/^\s*[>|]\s?/, ""))
         .filter((line) => !/^\s*((\*\s*){3,}|(-\s*){3,}|#\s*)\s*$/.test(line))
         .join(" ")
-        .replace(/[*_`#]|\\(?=[\\*>|#\u2022-])/g, "")
+        .replace(/[*_`#]|\\(?=[\\*>|#\u2022^[\]-])/g, "")
         .replace(/\s+/g, " ")
         .trim(),
     )

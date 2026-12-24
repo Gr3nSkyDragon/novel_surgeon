@@ -262,7 +262,12 @@ input.invalid { border-color: var(--danger); }
 .mood-day { flex: 1; min-width: 0; display: grid; }
 .mood-note { white-space: pre-wrap; overflow-wrap: anywhere; font-size: 0.9rem; }
 .choices { display: flex; flex-direction: column; gap: 0.5rem; margin: 1rem 0; }
-.choices button { flex-direction: column; align-items: flex-start; text-align: left; border-radius: 12px; padding: 0.7rem 0.9rem; }
+.word-layouts button[aria-checked="true"] { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); }
+.submission-fields { display: grid; gap: 0.6rem; margin-bottom: 0.8rem; }
+.submission-fields textarea { width: 100%; resize: vertical; }
+.submission-pair { display: grid; grid-template-columns: 1fr 1fr; gap: 0.6rem; }
+.submission-header { margin: 0; padding: 0.5rem 0.8rem; background: #fff; color: #111; border-radius: 6px; text-align: right; font-family: "Times New Roman", serif; overflow-wrap: anywhere; }
+.choices button { flex-direction: column; align-items: flex-start; text-align: left; border-radius: 12px; padding: 0.7rem 0.9rem; white-space: normal; }
 .shortcut-list { margin: 0; display: grid; gap: 0.55rem; }
 .shortcut-list div { display: grid; grid-template-columns: 11rem 1fr; gap: 1rem; align-items: baseline; }
 .shortcut-list dt { margin: 0; }
@@ -805,6 +810,24 @@ input.invalid { border-color: var(--danger); }
 :root[data-dropcap="raised"] :is(.writing-surface, .prose-preview, .page-sample):not(.markdown-source) > p:first-child::first-letter { initial-letter: var(--drop-lines, 3) 1; }
 :root:is([data-dropcap="drop"], [data-dropcap="raised"]) :is(.writing-surface, .prose-preview, .page-sample) > p:first-child { text-indent: 0; }
 :root[data-leadin="on"] :is(.writing-surface, .prose-preview, .page-sample):not(.markdown-source) > p:first-child::first-line { font-variant-caps: small-caps; letter-spacing: 0.03em; }
+
+/* Footnotes: numbered by the page, afresh in each chapter. */
+.writing-surface, .prose-preview { counter-reset: footnote; }
+sup.fn { counter-increment: footnote; font-size: 0.68em; line-height: 0; font-style: normal; font-weight: 600; color: color-mix(in srgb, var(--accent) 72%, var(--ink)); cursor: pointer; padding: 0 0.08em; }
+sup.fn::after { content: counter(footnote); }
+.writing-surface sup.fn:hover, sup.fn.ProseMirror-selectednode { background: color-mix(in srgb, var(--accent) 24%, transparent); border-radius: 3px; }
+.footnotes { font-family: var(--page-font, var(--serif)); font-size: calc(var(--page-size, 18px) * 0.84); margin-top: 2.2em; padding-top: 0.8em; border-top: 1px solid var(--paper-line, color-mix(in srgb, var(--ink) 18%, transparent)); color: var(--ink); }
+.footnote-row { display: flex; gap: 0.5em; align-items: baseline; margin: 0 0 0.35em; line-height: 1.5; }
+.footnote-number { flex: none; min-width: 1.6em; padding: 0; border: 0; background: none; color: var(--paper-muted); font: inherit; font-size: 0.85em; text-align: right; }
+button.footnote-number { cursor: pointer; }
+button.footnote-number:hover { color: var(--ink); text-decoration: underline; }
+.footnote-row textarea { flex: 1; min-width: 0; resize: none; overflow: hidden; min-height: 0; padding: 0.1em 0.3em; border: 1px solid transparent; border-radius: 5px; background: transparent; color: inherit; font: inherit; line-height: 1.5; }
+.footnote-row textarea:hover, .footnote-row textarea:focus { border-color: color-mix(in srgb, var(--ink) 25%, transparent); }
+.footnote-delete { opacity: 0; color: var(--paper-muted); }
+.footnote-row:hover .footnote-delete, .footnote-row:focus-within .footnote-delete { opacity: 1; }
+.footnote-card { --note: var(--accent); }
+.footnote-card textarea { resize: none; min-height: 2.6rem; overflow: hidden; max-height: 40vh; overflow-y: auto; font: inherit; }
+.toolbar-icon sup { font-size: 0.65em; line-height: 0; }
 
 .prose-button { display: block; width: 100%; text-align: left; border: 0; border-radius: 4px; padding: 0; background: transparent; cursor: text; }
 .prose-button:hover { background: color-mix(in srgb, var(--ink) 3%, transparent); }

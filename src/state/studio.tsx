@@ -5,6 +5,9 @@ import type { OutlinePlan } from "../model/outlinePlan";
 import type { BookStats, StatsChapterInput } from "../analysis/stats";
 import { analyzeStats } from "../analysis/statsClient";
 import { noteKey, type Finding, type FindingGroup } from "../analysis/types";
+import { savedContact } from "./scriptContact";
+import { submissionOf } from "../model/submission";
+import { pinFootnotes } from "../model/footnotes";
 import { blocksFromFile, type Block } from "../model/blocks";
 import { bookFromProject } from "../model/book";
 import { addBookPage, backPages, bookPageLabel, hasBookPage, removeBookPage } from "../model/backPages";
@@ -45,7 +48,7 @@ import { cutAt, joinProse, mergeProject, splitProject, textsAfterUndo, type Spli
 import { PICTURE_PATH, bringHome, firstSeen, homecomingText, joinOutline, sameOutline, readPages, sameBook, takePages } from "../model/phone";
 import { setPhoneOutline } from "./phoneOutline";
 import { applyEdits, carryPins, diffEdit, type WordsChange } from "../model/words";
-import { parseProse } from "../model/markdown";
+import { notesIn, parseProse } from "../model/markdown";
 import { createSample } from "../model/sample";
 import { ASSETS_DIR, defaultTheme, pageInk, paperColor, type BookPageKind, type Project } from "../model/types";
 import { copyBackup, createLibraryProject, deleteLibraryProject, libraryStore, listLibrary, listShelfState, listShelves, makeBackup, renameLibraryProject, restoreBackup, restoreFromBin, saveShelfState, saveShelves, type LibraryProject } from "../storage/library";
@@ -56,7 +59,6 @@ import { joinChapterFile } from "../model/markdown";
 import type { ScrivenerFiles } from "../model/importScrivener";
 import { layOut } from "../model/scriptPages";
 import { buildFountain, emptyTitlePage, scenesOf, type ReadScript } from "../model/screenplay";
-import { savedContact } from "./scriptContact";
 import { scrivenerSaid } from "../components/ScrivenerDialog";
 import { BOOK_FILE_EXTENSION, packBook, unpackBook, writeBook, type BookFile } from "../storage/bookFile";
 import { loadStudio, saveStudio } from "../storage/projectIO";
@@ -98,6 +100,9 @@ type ImportPrompt = {
   blocks: Block[];
   preview: SplitPreview;
 };
+
+/** Files with footnotes are read, and wait here while the writer says what becomes of them. */
+export type NotePrompt = { name: string; count: number; choose: (how: "footnotes" | "pinned") => void };
 
 export type Toast = {
   id: number;
@@ -185,6 +190,7 @@ type StudioState = {
   canRedo: boolean;
   redoLabel: string | null;
   importPrompt: ImportPrompt | null;
+  notePrompt: NotePrompt | null;
   /** What the print preview is showing. */
   print: PrintJob | null;
   /** Line notes, without the ones the writer dismissed. */
@@ -376,6 +382,7 @@ export function StudioProvider({ children }: { children: ReactNode }) {
   const [toasts, setToasts] = useState<Toast[]>([]);
   const [undoStack, setUndoStack] = useState<UndoEntry[]>([]);
   const [redoStack, setRedoStack] = useState<UndoEntry[]>([]);
+  const [notePrompt, setNotePrompt] = useState<NotePrompt | null>(null);
   const [importPrompt, setImportPrompt] = useState<ImportPrompt | null>(null);
   const [print, setPrint] = useState<PrintJob | null>(null);
   const [findings, setFindings] = useState<Finding[]>([]);
@@ -524,6 +531,7 @@ export function StudioProvider({ children }: { children: ReactNode }) {
       setRedoStack([]);
       activate(null);
       setImportPrompt(null);
+      setNotePrompt(null);
       setPrint(null);
       dropPrintArt();
       setFindings([]);
@@ -676,11 +684,29 @@ export function StudioProvider({ children }: { children: ReactNode }) {
       return change.added;
     };
 
-    const openFromImport = (drafts: ReturnType<typeof splitBlocks>, source: string) => {
+    /** Goes on with an import once it is known whether its footnotes stay footnotes or become pinned notes. */
+    const askNotes = (chapters: string[], name: string, go: (how: "footnotes" | "pinned") => void) => {
+      const count = chapters.reduce((sum, text) => sum + notesIn(text).length, 0);
+      if (!count) return go("footnotes");
+      setNotePrompt({
+        name,
+        count,
+        choose: (how) => {
+          setNotePrompt(null);
+          go(how);
+        },
+      });
+    };
+    /** Turns the footnotes of the chapters an import brought into notes pinned beside the text. */
+    const settleNotes = <T extends { project: Project; texts: Record<string, string> }>(imported: T, before: Record<string, string>, how: "footnotes" | "pinned"): T =>
+      how === "footnotes" ? imported : { ...imported, ...pinFootnotes(imported.project, imported.texts, Object.keys(imported.texts).filter((id) => imported.texts[id] !== before[id])) };
+
+    const openFromImport = (drafts: ReturnType<typeof splitBlocks>, source: string) => askNotes(drafts.map((draft) => draft.markdown), source, (how) => addDrafts(drafts, source, how));
+    const addDrafts = (drafts: ReturnType<typeof splitBlocks>, source: string, how: "footnotes" | "pinned") => {
       const current = live.current;
       if (!current.project) return;
       const empty = !Object.values(current.texts).some((text) => text.trim());
-      const imported = importIntoProject(current.project, drafts, current.texts, empty);
+      const imported = settleNotes(importIntoProject(current.project, drafts, current.texts, empty), current.texts, how);
       if (empty) imported.project = respectNumbers(imported.project);
       recorder.current?.imported(current.texts, imported.texts);
       commit(imported.project, imported.texts, { label: `import of ${source}` });
@@ -796,10 +822,11 @@ export function StudioProvider({ children }: { children: ReactNode }) {
         } else {
           const { buildDocx } = await import("../model/exportDocx");
           const design = kind === "docx" ? { page, accent, art, dropFont: await loadDropFont(page), sceneFont: await loadSceneFont(page) } : undefined;
-          const bytes = await buildDocx(project.title, book, { front, back, design, cover });
+          const submission = kind === "manuscript" ? submissionOf(whole, bookAuthor(whole), savedContact().contact) : undefined;
+          const bytes = await buildDocx(project.title, book, submission ? { submission } : { front, back, design, cover });
           await saveBytes(kind === "docx" ? `${slug}.docx` : `${slug}-manuscript.docx`, bytes, DOCX_TYPE);
         }
-        notify(kind === "epub" ? (part ? "Exported an EPUB" : "Exported an EPUB for KDP") : "Exported a Word file");
+        notify(kind === "epub" ? (part ? "Exported an EPUB" : "Exported an EPUB for KDP") : kind === "manuscript" ? "Exported a Word file in Standard Manuscript Format" : "Exported a Word file");
       } catch (reason) {
         fail(reason, "Could not export.");
       }
@@ -846,7 +873,10 @@ export function StudioProvider({ children }: { children: ReactNode }) {
         undo();
         return true;
       },
-      cancelImport: () => setImportPrompt(null),
+      cancelImport: () => {
+        setImportPrompt(null);
+        setNotePrompt(null);
+      },
       confirmImport: (level) => {
         const prompt = live.current.importPrompt;
         if (!prompt) return;
@@ -1245,10 +1275,12 @@ export function StudioProvider({ children }: { children: ReactNode }) {
         const failed = read.filter((item): item is string => typeof item === "string");
         if (failed.length) setError(`Could not read ${failed.join(", ")}. The other files were imported.`);
         if (pieces.length === 0) return;
+        const chapters = pieces.flatMap((piece) => (piece.kind === "act" ? piece.chapters.map((chapter) => chapter.markdown) : [piece.markdown]));
+        askNotes(chapters, `${pieces.length} files`, (how) => {
         const current = live.current;
         if (!current.project) return;
         const empty = !Object.values(current.texts).some((text) => text.trim());
-        const imported = importPiecesIntoProject(current.project, pieces, current.texts, empty);
+        const imported = settleNotes(importPiecesIntoProject(current.project, pieces, current.texts, empty), current.texts, how);
         if (empty) imported.project = respectNumbers(imported.project);
         recorder.current?.imported(live.current.texts, imported.texts);
         commit(imported.project, imported.texts, { label: `import of ${pieces.length} files` });
@@ -1258,6 +1290,7 @@ export function StudioProvider({ children }: { children: ReactNode }) {
         const actNote = imported.acts ? `, ${imported.acts} as new act${imported.acts === 1 ? "" : "s"}` : "";
         notify(`Imported ${pieces.length} files: ${imported.chapters} chapter${imported.chapters === 1 ? "" : "s"}${actNote}`, {
           action: { label: "Undo", run: undo },
+        });
         });
       },
       updateText: (id, prose) => {
@@ -1934,6 +1967,7 @@ export function StudioProvider({ children }: { children: ReactNode }) {
       canRedo: redoStack.length > 0,
       redoLabel: redoStack[redoStack.length - 1]?.label ?? null,
       importPrompt,
+      notePrompt,
       print,
       findings: visibleFindings,
       dismissedCount: findings.length - visibleFindings.length,
@@ -1967,6 +2001,7 @@ export function StudioProvider({ children }: { children: ReactNode }) {
       redoStack.length,
       top,
       importPrompt,
+      notePrompt,
       print,
       visibleFindings,
       findings,

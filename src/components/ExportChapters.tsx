@@ -5,10 +5,10 @@ import { manuscriptOrder } from "../model/project";
 import { cachedWordCount } from "../model/wordcache";
 import { useStudio, type ChapterFormat } from "../state/studio";
 import { Dialog } from "./Dialog";
+import { WordLayoutFields, keepWordLayout, lastWordLayout } from "./WordExport";
 
 const FORMATS: { id: ChapterFormat; name: string }[] = [
   { id: "docx", name: "Word Document" },
-  { id: "manuscript", name: "Word Manuscript" },
   { id: "epub", name: "EPUB E-Book" },
   { id: "markdown", name: "Markdown" },
   { id: "pdf", name: "Regular PDF" },
@@ -23,6 +23,7 @@ export function ExportChapters({ id, onClose }: { id: string; onClose: () => voi
   const order = useMemo(() => manuscriptOrder(project), [project]);
   const [chosen, setChosen] = useState<Set<string>>(() => new Set(order.includes(id) ? [id] : []));
   const [format, setFormat] = useState(lastFormat);
+  const [layout, setLayout] = useState(lastWordLayout);
   const [pages, setPages] = useState(false);
   const [busy, setBusy] = useState(false);
   const titles = new Map(project.chapters.map((chapter) => [chapter.id, chapter.title]));
@@ -38,7 +39,8 @@ export function ExportChapters({ id, onClose }: { id: string; onClose: () => voi
   const run = async () => {
     setBusy(true);
     lastFormat = format;
-    await studio.exportChapters(ids, format, pages);
+    if (format === "docx") keepWordLayout(layout);
+    await studio.exportChapters(ids, format === "docx" ? layout : format, pages);
     onClose();
   };
   return (
@@ -85,7 +87,8 @@ export function ExportChapters({ id, onClose }: { id: string; onClose: () => voi
           ))}
         </select>
       </label>
-      {hasPages && (
+      {format === "docx" && <WordLayoutFields layout={layout} onLayout={setLayout} />}
+      {hasPages && !(format === "docx" && layout === "manuscript") && (
         <label className="toggle-line small-toggle">
           <input type="checkbox" checked={pages} onChange={(event) => setPages(event.target.checked)} />
           <span className="switch" aria-hidden="true" />

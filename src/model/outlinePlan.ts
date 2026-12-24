@@ -1,4 +1,4 @@
-import { inlinesText, parseInlines } from "./markdown";
+import { inlinesText, parseInlines, withoutNotes } from "./markdown";
 import { createId } from "./ids";
 import { manuscriptOrder, withFilenames } from "./project";
 import type { Act, Beat, Chapter, Project, SceneStatus } from "./types";
@@ -39,7 +39,7 @@ const TAG_LINE = /^(?:[^·]+·\s*)?[\d,]+\s+words?$/i;
 const EXPORT_SUBTITLE = /^outline\s*·/i;
 
 function plain(markdown: string): string {
-  return inlinesText(parseInlines(markdown.trim())).replace(/\s+/g, " ").trim();
+  return inlinesText(parseInlines(withoutNotes(markdown.trim()))).replace(/\s+/g, " ").trim();
 }
 
 function readLines(source: string): Line[] {

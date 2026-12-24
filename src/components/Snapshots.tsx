@@ -1,3 +1,4 @@
+import { shownText } from "../model/markdown";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { compareProse, type CompareRow } from "../model/compare";
 import { deleteSnapshot, listSnapshots, renameSnapshot, saveSnapshot, type Snapshot } from "../storage/snapshots";
@@ -217,7 +218,7 @@ function Row({ row }: { row: CompareRow }) {
     return <p className="compare-scene">{row.op === "gone" ? <del>{mark}</del> : row.op === "new" ? <ins>{mark}</ins> : mark}</p>;
   }
   const words = row.pieces.map((piece, index) => {
-    const styled = piece.italic ? <em>{piece.text}</em> : piece.text;
+    const styled = piece.italic ? <em>{piece.text}</em> : shownText(piece);
     const text = piece.bold ? <strong>{styled}</strong> : styled;
     return piece.op === "gone" ? <del key={index}>{text}</del> : piece.op === "new" ? <ins key={index}>{text}</ins> : <span key={index}>{text}</span>;
   });

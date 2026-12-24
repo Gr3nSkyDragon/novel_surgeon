@@ -2,7 +2,14 @@ export type Inline = {
   text: string;
   bold?: boolean;
   italic?: boolean;
+  /** A footnote, whose words are Markdown of their own. Its `text` is NOTE_MARK, so that it takes up one place in the paragraph. */
+  note?: string;
 };
+
+/** Stands for a footnote in a paragraph's plain text. A character that shows as nothing, wherever that text is put. */
+export const NOTE_MARK = "\u2060";
+/** Plain text to show or say, without the places where footnotes are. */
+export const bareText = (text: string) => text.replace(/\u2060/g, "");
 
 export type ProseBlock =
   | { type: "paragraph"; inlines: Inline[] }
@@ -34,12 +41,12 @@ export function isSceneMarker(text: string): boolean {
  * A backslash before one of these makes it an ordinary character: how the
  * writer's own asterisks are saved without turning into italics.
  */
-const ESCAPED = /\\([\\*>|#\u2022-])/;
+const ESCAPED = /\\([\\*>|#\u2022^[\]-])/;
 const isEscape = (input: string, at: number) => input[at] === "\\" && ESCAPED.test(input.slice(at, at + 2));
 
 /** The characters a writer typed, saved so that they come back as typed. */
 export function escapeText(text: string): string {
-  return text.replace(/\\(?=[\\*>|#\u2022-]|$)|\*/g, "\\$&");
+  return text.replace(/\\(?=[\\*>|#\u2022^[\]-]|$)|\*|\^(?=\[)/g, "\\$&");
 }
 
 /** Markdown with the backslashes of `escapeText` taken out again. */
@@ -47,10 +54,67 @@ export function unescapeText(markdown: string): string {
   return markdown.replace(new RegExp(ESCAPED, "g"), "$1");
 }
 
-/** Where a closing mark is, passing over escaped characters. */
+/** Where a footnote that begins here ends: `^[its words]`, just past the bracket that closes it. 0 when there is none. */
+export function noteSpan(input: string, at: number): number {
+  if (input[at] !== "^" || input[at + 1] !== "[") return 0;
+  let depth = 0;
+  for (let index = at + 1; index < input.length; index += 1) {
+    if (isEscape(input, index)) index += 1;
+    else if (input[index] === "[") depth += 1;
+    else if (input[index] === "]") {
+      depth -= 1;
+      if (depth === 0) return index + 1;
+    }
+  }
+  return 0;
+}
+
+/** A footnote as it is saved. Its brackets are escaped only when they don't match up. */
+function writeNote(note: string): string {
+  const text = note.replace(/\s+/g, " ").trim();
+  const whole = `^[${text}]`;
+  if (noteSpan(whole, 0) === whole.length) return whole;
+  let out = "";
+  for (let at = 0; at < text.length; at += 1) {
+    if (isEscape(text, at)) out += text[at] + text[(at += 1)];
+    else out += /[[\]]/.test(text[at]) || (text[at] === "\\" && at === text.length - 1) ? `\\${text[at]}` : text[at];
+  }
+  return `^[${out}]`;
+}
+
+/** The words of a footnote. One inside another is left out. */
+export function noteInlines(note: string): Inline[] {
+  return parseInlines(note).filter((inline) => inline.note === undefined);
+}
+
+/** A run as a comparison shows it: a footnote's own words, in brackets. */
+export const shownText = (inline: Inline) => (inline.note === undefined ? inline.text : `[${inlinesText(noteInlines(inline.note))}]`);
+
+/** Chapter Markdown with its footnotes left out, for whatever reads the story and nothing else. */
+export function withoutNotes(markdown: string): string {
+  if (!markdown.includes("^[")) return markdown;
+  let out = "";
+  for (let at = 0; at < markdown.length; at += 1) {
+    const end = noteSpan(markdown, at);
+    if (end) at = end - 1;
+    else if (isEscape(markdown, at)) out += markdown[at] + markdown[(at += 1)];
+    else out += markdown[at];
+  }
+  return out;
+}
+
+/** The footnotes in a chapter, in order. */
+export function notesIn(markdown: string): string[] {
+  if (!markdown.includes("^[")) return [];
+  return parseProse(markdown).flatMap((block) => (block.type === "scene" ? [] : block.inlines.flatMap((inline) => (inline.note === undefined ? [] : [inline.note]))));
+}
+
+/** Where a closing mark is, passing over escaped characters and footnotes. */
 function markAt(input: string, mark: string, from: number): number {
   for (let at = from; at < input.length; at += 1) {
-    if (isEscape(input, at)) at += 1;
+    const note = noteSpan(input, at);
+    if (note) at = note - 1;
+    else if (isEscape(input, at)) at += 1;
     else if (input.startsWith(mark, at)) return at;
   }
   return -1;
@@ -60,7 +124,7 @@ function markAt(input: string, mark: string, from: number): number {
  * A run of text with one style, and where its first character is in the
  * Markdown. `more` carries on the run before it, past a backslash.
  */
-type SourceInline = { inline: Inline; from: number; more?: boolean };
+type SourceInline = { inline: Inline; from: number; more?: boolean; /** Where a footnote ends. */ to?: number };
 
 function scanInlines(input: string): SourceInline[] {
   const found: SourceInline[] = [];
@@ -70,6 +134,15 @@ function scanInlines(input: string): SourceInline[] {
     let start = from;
     let more = false;
     for (let at = from; at < to; at += 1) {
+      const end = noteSpan(input, at);
+      if (end && end <= to) {
+        if (at > start) found.push({ inline: { text: input.slice(start, at), ...style }, from: start, more });
+        found.push({ inline: { text: NOTE_MARK, note: input.slice(at + 2, end - 1) }, from: at, to: end });
+        start = end;
+        more = false;
+        at = end - 1;
+        continue;
+      }
       if (!isEscape(input, at)) continue;
       if (at > start) {
         found.push({ inline: { text: input.slice(start, at), ...style }, from: start, more });
@@ -92,6 +165,11 @@ function scanInlines(input: string): SourceInline[] {
     return true;
   };
   while (index < input.length) {
+    const note = noteSpan(input, index);
+    if (note) {
+      index = note;
+      continue;
+    }
     if (isEscape(input, index)) {
       index += 2;
       continue;
@@ -132,7 +210,7 @@ export function plainText(source: string): { text: string; sourceAt: (offset: nu
     sourceAt: (offset) => {
       let left = offset;
       for (const part of parts) {
-        if (left <= part.inline.text.length) return lead + part.from + left;
+        if (left <= part.inline.text.length) return lead + (part.to && left ? part.to : part.from + left);
         left -= part.inline.text.length;
       }
       return source.length;
@@ -143,7 +221,7 @@ export function plainText(source: string): { text: string; sourceAt: (offset: nu
 export function serializeInlines(inlines: Inline[]): string {
   // Backslashes go in only where the writer's own symbols would be read as marks.
   const bare = withMarks(inlines, (text) => text);
-  if (!/[*\\]/.test(inlinesText(inlines)) || sameWords(parseInlines(bare), inlines)) return bare;
+  if (!/[*\\]|\^\[/.test(inlinesText(inlines)) || sameWords(parseInlines(bare), inlines)) return bare;
   return withMarks(inlines, escapeText);
 }
 
@@ -156,7 +234,11 @@ export function inlinesToMarkdown(inlines: Inline[]): string {
 function sameWords(left: Inline[], right: Inline[]): boolean {
   const runs = (inlines: Inline[]) => {
     const out: [string, string][] = [];
-    for (const { text, bold, italic } of inlines) {
+    for (const { text, bold, italic, note } of inlines) {
+      if (note !== undefined) {
+        out.push(["note", note]);
+        continue;
+      }
       const style = `${bold ? "b" : ""}${italic ? "i" : ""}`;
       const last = out[out.length - 1];
       if (last?.[0] === style) last[1] += text;
@@ -170,6 +252,7 @@ function sameWords(left: Inline[], right: Inline[]): boolean {
 function withMarks(inlines: Inline[], write: (text: string) => string): string {
   return inlines
     .map((inline) => {
+      if (inline.note !== undefined) return writeNote(inline.note);
       const text = write(inline.text);
       if (inline.bold && inline.italic) return `***${text}***`;
       if (inline.bold) return `**${text}**`;
@@ -303,6 +386,7 @@ export function wordCount(markdown: string): number {
   const plain = parseProse(markdown)
     .flatMap((block) => (block.type === "scene" ? [] : [inlinesText(block.inlines)]))
     .join(" ")
+    .replace(/\u2060/g, "")
     .trim();
   if (!plain) return 0;
   return plain.split(/\s+/).length;
@@ -316,8 +400,12 @@ export function escapeHtml(text: string): string {
     .replace(/"/g, "&quot;");
 }
 
-/** @param dropCap The class for a span around the first letter or digit, if it should stand out. */
-export function inlinesToHtml(inlines: Inline[], dropCap: string | false = false): string {
+/**
+ * @param dropCap The class for a span around the first letter or digit, if it should stand out.
+ * @param mark What to put where a footnote is. Without it, footnotes are left out.
+ */
+export function inlinesToHtml(inlines: Inline[], dropCap: string | false = false, mark?: (note: string) => string): string {
+  const inlineHtml = (inline: Inline) => (inline.note === undefined ? marked(inline.text, inline) : (mark?.(inline.note) ?? ""));
   if (!dropCap) return inlines.map(inlineHtml).join("");
   let dropped = false;
   return inlines
@@ -331,10 +419,6 @@ export function inlinesToHtml(inlines: Inline[], dropCap: string | false = false
       return `<span class="${dropCap}">${marked(inline.text.slice(0, end), inline)}</span>${marked(inline.text.slice(end), inline)}`;
     })
     .join("");
-}
-
-function inlineHtml(inline: Inline): string {
-  return marked(inline.text, inline);
 }
 
 function marked(text: string, inline: Inline): string {
@@ -357,7 +441,7 @@ export type EditorNode = {
   text?: string;
   marks?: { type: string }[];
   /** On a stanza read from Show Markdown: it goes on from the line above. */
-  attrs?: { joined?: boolean };
+  attrs?: { joined?: boolean; /** On a footnote: its words. */ text?: string };
 };
 
 export function proseToDoc(markdown: string): EditorDoc {
@@ -449,6 +533,7 @@ function inlinesToNodes(inlines: Inline[]): EditorNode[] {
   return inlines
     .filter((inline) => inline.text.length > 0)
     .map((inline) => {
+      if (inline.note !== undefined) return { type: "footnote", attrs: { text: inline.note } };
       const marks: { type: string }[] = [];
       if (inline.bold) marks.push({ type: "bold" });
       if (inline.italic) marks.push({ type: "italic" });
@@ -458,8 +543,8 @@ function inlinesToNodes(inlines: Inline[]): EditorNode[] {
 
 function nodesToInlines(nodes: EditorNode[]): Inline[] {
   return nodes
-    .filter((node) => node.type === "hardBreak" || (node.type === "text" && node.text))
-    .map((node) => ({
+    .filter((node) => node.type === "hardBreak" || node.type === "footnote" || (node.type === "text" && node.text))
+    .map((node) => node.type === "footnote" ? { text: NOTE_MARK, note: node.attrs?.text ?? "" } : ({
       // Chapters are saved one paragraph to a line, so a line break inside one becomes a space.
       text: node.type === "hardBreak" ? " " : (node.text ?? ""),
       bold: node.marks?.some((mark) => mark.type === "bold") || undefined,

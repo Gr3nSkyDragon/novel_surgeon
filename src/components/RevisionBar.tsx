@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { inlinesText } from "../model/markdown";
+import { shownText } from "../model/markdown";
 import { manuscriptOrder } from "../model/project";
 import { activePass, chapterMarks, countMarks, finishPass, keepMarks, PASS_COLORS, PASS_IDEAS, passesOf, setActive, startPass, takeBack, updatePass, withoutPass, type Mark, type RevisionPass } from "../model/revisions";
 import type { Project } from "../model/types";
@@ -246,7 +246,7 @@ export function MarkCard({ chapterId, mark, rect, onClose }: { chapterId: string
   useDismiss(true, onClose, card);
   const pass = passesOf(project).find((item) => item.id === mark.pass);
   const below = rect.bottom + 150 < window.innerHeight;
-  const was = mark.was?.type === "scene" ? "* * *" : inlinesText(mark.gone).trim();
+  const was = mark.was?.type === "scene" ? "* * *" : mark.gone.map(shownText).join("").trim();
   const act = (how: typeof keep) => {
     onClose();
     how(chapterId, mark);

@@ -1,3 +1,4 @@
+import { WordExport } from "./components/WordExport";
 import { Suspense, lazy, memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type DragEvent, type KeyboardEvent as ReactKeyboardEvent, type MouseEvent as ReactMouseEvent, type ReactNode } from "react";
 import { lengthFlag, lengthNorm, type LengthFlag } from "./analysis/chapterLength";
 import { ChapterTools } from "./components/ChapterTools";
@@ -240,6 +241,7 @@ function Shell() {
       <PageDictation />
       <ZoomBadge />
       {studio.importPrompt && <ImportDialog />}
+      {studio.notePrompt && <NoteImportDialog />}
       {studio.print && <PrintDialog job={studio.print} onClose={studio.closePrint} />}
       {shortcutsOpen && <ShortcutsDialog onClose={() => setShortcutsOpen(false)} />}
       {minimal && <MinimalChrome keep={appearance.minimalKeep} />}
@@ -1007,12 +1009,11 @@ function shortCount(value: number): string {
 /* ------------------------------------------------------------------ */
 
 /** What Tools > Export offers: always the page the writer is looking at. `hint` shows only when the mouse rests on one. */
-function exportsFor(view: View, actions: StudioActions, onAudio: () => void, chapterId: string | null): { name: string; hint: string; run: () => Promise<void> }[] {
+function exportsFor(view: View, actions: StudioActions, onAudio: () => void, onWord: () => void, chapterId: string | null): { name: string; hint: string; run: () => Promise<void> }[] {
   switch (view) {
     case "manuscript":
       return [
-        { name: "Word Document", hint: "Finished book layout", run: actions.exportDocx },
-        { name: "Word Manuscript", hint: "Plain text for editors", run: actions.exportManuscript },
+        { name: "Word Document", hint: "The finished book, or Standard Manuscript Format", run: async () => onWord() },
         { name: "EPUB E-Book", hint: "For Kindle Direct Publishing", run: actions.exportEpub },
         { name: "Markdown", hint: "The whole book as one .md file", run: actions.exportMarkdown },
         { name: "Regular PDF", hint: "Letter, A4, A5 or B5 pages", run: () => actions.openPrint(undefined, "page", "regular") },
@@ -1058,6 +1059,7 @@ function TopBar({ onAudio }: { onAudio: () => void }) {
   const { open: notesOpen } = useNotesPanel();
   const studio = useStudio();
   const [serialOpen, setSerialOpen] = useState(false);
+  const [wordOpen, setWordOpen] = useState(false);
   const [toolsOpen, setToolsOpen] = useState(false);
   const [exportOpen, setExportOpen] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
@@ -1077,7 +1079,7 @@ function TopBar({ onAudio }: { onAudio: () => void }) {
     setExportOpen(false);
   };
   const current = VIEWS.find((item) => item.id === studio.view);
-  const exports = exportsFor(studio.view, studio, onAudio, studio.activeChapterId ?? studio.project?.chapters[0]?.id ?? null);
+  const exports = exportsFor(studio.view, studio, onAudio, () => setWordOpen(true), studio.activeChapterId ?? studio.project?.chapters[0]?.id ?? null);
   return (
     <header className="topbar">
       <div className="view-title">
@@ -1138,6 +1140,7 @@ function TopBar({ onAudio }: { onAudio: () => void }) {
           <StickyNoteIcon size={17} /> <span className="top-label">Notes</span>
         </button>
         <SprintPill />
+        {wordOpen && <WordExport onClose={() => setWordOpen(false)} />}
         {serialOpen && <SerialDialog onClose={() => setSerialOpen(false)} />}
         {goalsOpen && <GoalsDialog onClose={() => setGoalsOpen(false)} />}
         {sprintOpen && <SprintDialog onClose={() => setSprintOpen(false)} />}
@@ -1834,6 +1837,34 @@ function ImportDialog() {
               <span className="muted">{choice.titles.slice(0, 6).join(" · ")}</span>
             </button>
           ))}
+        </div>
+        <button type="button" className="ghost" onClick={studio.cancelImport}>
+          Cancel
+        </button>
+      </div>
+    </div>
+  );
+}
+
+/** What becomes of the footnotes in a file being imported. */
+function NoteImportDialog() {
+  const studio = useStudio();
+  const prompt = studio.notePrompt;
+  if (!prompt) return null;
+  return (
+    <div className="modal-back" role="dialog" aria-modal="true" aria-labelledby="import-notes-title">
+      <div className="modal">
+        <h2 id="import-notes-title">{prompt.count === 1 ? "There is a footnote" : `There are ${prompt.count.toLocaleString()} footnotes`}</h2>
+        <p className="muted">In {prompt.name}. Where should {prompt.count === 1 ? "it" : "they"} go?</p>
+        <div className="choices">
+          <button type="button" autoFocus onClick={() => prompt.choose("footnotes")}>
+            <strong>Keep as footnotes</strong>
+            <span className="muted">Numbered in the text, listed under each chapter, and part of what you export.</span>
+          </button>
+          <button type="button" onClick={() => prompt.choose("pinned")}>
+            <strong>Make them pinned notes</strong>
+            <span className="muted">Beside the text, only for you. They are never exported.</span>
+          </button>
         </div>
         <button type="button" className="ghost" onClick={studio.cancelImport}>
           Cancel

@@ -3,15 +3,19 @@ import {
   Document,
   DropCapType,
   ExternalHyperlink,
+  FootnoteReferenceRun,
   FrameAnchorType,
   FrameWrap,
+  Header,
   HeadingLevel,
   HorizontalPositionAlign,
   HorizontalPositionRelativeFrom,
   ImageRun,
   LineRuleType,
+  PageNumber,
   Packer,
   Paragraph,
+  TabStopType,
   TextRun,
   TextWrappingType,
   VerticalPositionRelativeFrom,
@@ -23,8 +27,9 @@ import { INK, printLeading } from "./exportPrint";
 import { logoInches, type BookPage } from "./frontPages";
 import { fitMap, mapAlt } from "./maps";
 import { HEADING_LINE, titledArt } from "./headings";
-import type { Inline } from "./markdown";
+import { bareText, inlinesText, noteInlines, type Inline } from "./markdown";
 import { artPng, needsSceneFont, sceneText, type Art, type BookArt } from "./ornaments";
+import { aboutWords, type Submission } from "./submission";
 import { dropLetter, dropSpace, fontById, initialOf, type PageStyle } from "./pageStyle";
 
 export type DocxDesign = {
@@ -44,6 +49,8 @@ export type DocxOptions = {
   back?: BookPage[];
   /** Set the file like the finished book. Without it, the file is a plain manuscript for editors and agents. */
   design?: DocxDesign;
+  /** Standard Manuscript Format, which has nothing of the finished book: no design, cover, or front and back pages. */
+  submission?: Submission;
   /** The ebook cover, a JPEG at Kindle's size, set on a page of its own at the front. */
   cover?: Uint8Array;
 };
@@ -52,8 +59,10 @@ export type DocxOptions = {
 const POINTS = 11;
 const CAPITAL = 0.68 * POINTS;
 
-export async function buildDocx(title: string, chapters: BookChapter[], { front = [], back = [], design, cover }: DocxOptions = {}): Promise<Uint8Array> {
+export async function buildDocx(title: string, chapters: BookChapter[], { front = [], back = [], design, cover, submission }: DocxOptions = {}): Promise<Uint8Array> {
+  if (submission) return standardManuscript(title, chapters, submission);
   const children: Paragraph[] = [];
+  const notes: Notes = [];
   front.forEach((page, pageIndex) => {
     const dedication = page.id === "dedication";
     page.paragraphs.forEach((text, index) => {
@@ -91,16 +100,17 @@ export async function buildDocx(title: string, chapters: BookChapter[], { front 
       );
     }
   });
-  const book = design ? await designed(design) : null;
+  const book = design ? await designed(design, notes) : null;
   for (const [index, chapter] of chapters.entries()) {
     const afterFront = front.length > 0 && index === 0;
-    children.push(...(book ? await book.chapter(chapter, afterFront || index > 0) : manuscriptChapter(chapter, afterFront)));
+    children.push(...(book ? await book.chapter(chapter, afterFront || index > 0) : manuscriptChapter(chapter, afterFront, notes)));
   }
   for (const page of back) children.push(...backPage(page, !!book));
   const { styles, ...rest } = book?.document ?? {};
   const document = new Document({
     title,
     ...rest,
+    ...(notes.length ? { footnotes: footnotes(notes) } : {}),
     styles: { ...styles, paragraphStyles: NAMED_STYLES },
     sections: [...(cover ? [coverSection(cover, title)] : []), { children }],
   });
@@ -126,7 +136,61 @@ function coverSection(cover: Uint8Array, title: string) {
   };
 }
 
-function manuscriptChapter(chapter: BookChapter, newPage: boolean): Paragraph[] {
+/** An inch, in twips. A letter page has one all the way round, which leaves six and a half for the text. */
+const INCH = 1440;
+
+/** The way agents and editors ask for a manuscript: twelve points, double-spaced, on letter pages, with a title page and a header on each page after it. */
+async function standardManuscript(title: string, chapters: BookChapter[], { author, contact, surname, title: short, font }: Submission): Promise<Uint8Array> {
+  const notes: Notes = [];
+  const double = { line: 480, before: 0, after: 0 };
+  const count = chapters.reduce((sum, chapter) => sum + chapter.blocks.reduce((words, block) => words + (block.type === "scene" ? 0 : wordsIn(block.inlines)), 0), 0);
+  const address = contact.split("\n").map((row) => row.trim());
+  while (address.length > 1 && !address[address.length - 1]) address.pop();
+  /** Word drops the space above a paragraph that starts a page, so an empty line holds the words down. */
+  const down = (inches: number, newPage = false) => new Paragraph({ pageBreakBefore: newPage, keepNext: true, spacing: { before: 0, after: 0, line: Math.round(inches * INCH), lineRule: LineRuleType.EXACT }, children: [] });
+  const page = { size: { width: 8.5 * INCH, height: 11 * INCH }, margin: { top: INCH, right: INCH, bottom: INCH, left: INCH, header: INCH / 2 } };
+  const opening = [
+    ...address.map((row, at) => new Paragraph({ spacing: { before: 0, after: 0 }, tabStops: [{ type: TabStopType.RIGHT, position: 6.5 * INCH }], children: [new TextRun(at ? row : `${row}\t${aboutWords(count)}`)] })),
+    down(Math.max(1, 3.4 - address.length * 0.19)),
+    new Paragraph({ alignment: AlignmentType.CENTER, spacing: double, children: [new TextRun(title)] }),
+    ...(author.trim() ? [new Paragraph({ alignment: AlignmentType.CENTER, spacing: double, children: [new TextRun(`by ${author.trim()}`)] })] : []),
+  ];
+  const body = chapters.flatMap((chapter, index) => [
+    // A chapter begins about a third of the way down a new page.
+    down(2, index > 0),
+    new Paragraph({ heading: HeadingLevel.HEADING_1, alignment: AlignmentType.CENTER, keepNext: true, spacing: { ...double, after: 480 }, children: [new TextRun(chapter.title)] }),
+    ...chapter.blocks.map((block, at) =>
+      block.type === "scene"
+        ? new Paragraph({ alignment: AlignmentType.CENTER, spacing: double, children: [new TextRun("#")] })
+        : new Paragraph({
+            style: block.type === "verse" ? verseStyle(block.start, chapter.blocks[at - 1]) : block.type === "quote" ? "Quote" : undefined,
+            alignment: AlignmentType.LEFT,
+            indent: block.type === "verse" ? { left: INCH, hanging: 360 } : block.type === "quote" ? { left: 720, right: 720 } : { firstLine: 720 },
+            spacing: double,
+            children: runsFrom(block.inlines, false, notes),
+          }),
+    ),
+  ]);
+  const lead = [surname.trim(), short.trim().toUpperCase()].filter(Boolean).join(" / ");
+  const header = new Header({ children: [new Paragraph({ alignment: AlignmentType.RIGHT, children: [new TextRun({ children: [lead ? `${lead} / ` : "", PageNumber.CURRENT] })] })] });
+  const run = { font, size: 24 };
+  const document = new Document({
+    title,
+    creator: author.trim() || undefined,
+    ...(notes.length ? { footnotes: footnotes(notes) } : {}),
+    styles: { default: { document: { run }, heading1: { run: { ...run, bold: false, color: "000000" } } }, paragraphStyles: NAMED_STYLES },
+    sections: [
+      { properties: { page }, children: opening },
+      // The title page isn't counted: page 1 is the first page of the story.
+      { properties: { page: { ...page, pageNumbers: { start: 1 } } }, headers: { default: header }, children: body },
+    ],
+  });
+  return new Uint8Array(await Packer.toArrayBuffer(document));
+}
+
+const wordsIn = (inlines: Inline[]) => bareText(inlinesText(inlines)).split(/\s+/).filter(Boolean).length;
+
+function manuscriptChapter(chapter: BookChapter, newPage: boolean, notes: Notes): Paragraph[] {
   return [
     new Paragraph({
       pageBreakBefore: newPage,
@@ -141,7 +205,7 @@ function manuscriptChapter(chapter: BookChapter, newPage: boolean): Paragraph[] 
             style: block.type === "verse" ? verseStyle(block.start, chapter.blocks[at - 1]) : block.type === "quote" ? "Quote" : undefined,
             indent: block.type === "verse" ? { left: 1080, right: 720, hanging: 360 } : block.type === "quote" ? { left: 720 } : { firstLine: 720 },
             spacing: { after: block.type === "verse" && !block.end ? 0 : 120 },
-            children: runsFrom(block.inlines, block.type === "quote"),
+            children: runsFrom(block.inlines, block.type === "quote", notes),
           }),
     ),
   ];
@@ -193,7 +257,7 @@ function backPage(page: BookPage, centerHeading: boolean): Paragraph[] {
 }
 
 /** Chapters set like the finished book: the page's typeface and paragraphs, a real Word drop cap, and the ornaments. */
-async function designed({ page, accent, art, dropFont, sceneFont, draw = artPng }: DocxDesign) {
+async function designed({ page, accent, art, dropFont, sceneFont, draw = artPng }: DocxDesign, notes: Notes) {
   const drawn: Partial<Record<Art["use"], { art: Art; data: Uint8Array }>> = {};
   const onArt = page.headPlace === "on" ? art.head : undefined;
   for (const piece of Object.values(art)) if (piece !== onArt) drawn[piece.use] = { art: piece, data: await draw(piece) };
@@ -319,23 +383,23 @@ async function designed({ page, accent, art, dropFont, sceneFont, draw = artPng 
         return;
       }
       if (block.type === "quote") {
-        out.push(body(runsFrom(block.inlines, true), true, { style: "Quote", indent: { left: 480, right: 480 } }));
+        out.push(body(runsFrom(block.inlines, true, notes), true, { style: "Quote", indent: { left: 480, right: 480 } }));
         return;
       }
       if (block.type === "verse") {
         const gap = Math.round(line * 0.6);
-        out.push(body(runsFrom(block.inlines, false), true, { style: verseStyle(block.start, item.blocks[at - 1]), alignment: AlignmentType.LEFT, indent: { left: 960, right: 480, hanging: 240 }, spacing: { line, lineRule: LineRuleType.EXACT, before: block.start ? gap : 0, after: block.end ? (item.blocks[at + 1]?.type === "verse" ? 0 : gap) : 0 } }));
+        out.push(body(runsFrom(block.inlines, false, notes), true, { style: verseStyle(block.start, item.blocks[at - 1]), alignment: AlignmentType.LEFT, indent: { left: 960, right: 480, hanging: 240 }, spacing: { line, lineRule: LineRuleType.EXACT, before: block.start ? gap : 0, after: block.end ? (item.blocks[at + 1]?.type === "verse" ? 0 : gap) : 0 } }));
         return;
       }
       const letter = block.opening && page.dropCap !== "off" ? initialOf(block.inlines.map((inline) => inline.text).join("")) : "";
       if (letter) {
         const { shown, rest } = splitInitial(block.inlines);
-        if (page.dropCap === "drop") out.push(dropCap(letter, shown), body(runsFrom(rest, false), true));
+        if (page.dropCap === "drop") out.push(dropCap(letter, shown), body(runsFrom(rest, false, notes), true));
         // A raised letter needs its line to grow, so this paragraph alone has no exact height.
-        else out.push(body([bigLetter(letter, shown), ...runsFrom(rest, false)], true, { spacing: { after } }));
+        else out.push(body([bigLetter(letter, shown), ...runsFrom(rest, false, notes)], true, { spacing: { after } }));
         return;
       }
-      out.push(body(runsFrom(block.inlines, false), page.flushOpening && (block.opening || item.blocks[at - 1]?.type === "scene")));
+      out.push(body(runsFrom(block.inlines, false, notes), page.flushOpening && (block.opening || item.blocks[at - 1]?.type === "scene")));
     });
     tied = false;
     if (tail) out.push(new Paragraph({ alignment: AlignmentType.CENTER, spacing: { before: 360 }, children: [tail] }));
@@ -401,14 +465,19 @@ function lines(text: string, style: { italics?: boolean; size?: number }): TextR
   return text.split("\n").map((line, at) => new TextRun({ text: line, break: at ? 1 : 0, ...style }));
 }
 
-function runsFrom(inlines: Inline[], quote: boolean): TextRun[] {
+/** The footnotes met so far, which go in a part of the file of their own. Word numbers them. */
+type Notes = Inline[][];
+
+function runsFrom(inlines: Inline[], quote: boolean, notes: Notes): ParagraphChild[] {
   if (inlines.length === 0) return [new TextRun("")];
-  return inlines.map(
-    (inline) =>
-      new TextRun({
-        text: inline.text,
-        bold: inline.bold,
-        italics: inline.italic || quote,
-      }),
-  );
+  return inlines.flatMap((inline) => {
+    if (inline.note === undefined) return [new TextRun({ text: inline.text, bold: inline.bold, italics: inline.italic || quote })];
+    const words = noteInlines(inline.note);
+    if (!words.some((item) => item.text.trim())) return [];
+    notes.push(words);
+    return [new FootnoteReferenceRun(notes.length)];
+  });
 }
+
+const footnotes = (notes: Notes) =>
+  Object.fromEntries(notes.map((words, at) => [at + 1, { children: [new Paragraph({ children: words.map(({ text, bold, italic }, index) => new TextRun({ text: index ? text : ` ${text}`, bold, italics: italic, size: 20 })) })] }]));
