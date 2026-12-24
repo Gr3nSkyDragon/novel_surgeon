@@ -47,6 +47,7 @@ import { PhoneDialog, openPhone } from "./components/PhoneDialog";
 import { Scratchpad, ScratchpadPage, openScratchpad, toggleScratchpad } from "./components/Scratchpad";
 import { bookKey, ReferencePane } from "./components/ReferencePane";
 import { showBeside } from "./state/reference";
+import { PageMenu } from "./components/PageMenu";
 import { SeriesKeeper, useSeriesPlace } from "./state/series";
 import { SettingsDialog } from "./components/SettingsDialog";
 import { GoalsDialog } from "./components/GoalsDialog";
@@ -1064,6 +1065,7 @@ function TopBar({ onAudio }: { onAudio: () => void }) {
       </div>
       <div className="top-actions">
         {studio.view === "manuscript" && <VimBadge />}
+        {studio.view === "manuscript" && <PageMenu />}
         <SaveIndicator />
         <button type="button" className="icon-button" aria-label="Find in book" title="Find in book (Ctrl+F)" onClick={() => studio.openFind()}>
           <SearchIcon />

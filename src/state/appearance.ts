@@ -63,6 +63,8 @@ export type Appearance = {
   vimKeys: boolean;
   /** Keep the line being written at the middle of the page. */
   typewriter: boolean;
+  /** Every chapter near the screen is open for writing at once, and the cursor walks from one into the next. */
+  continuous: boolean;
   /** Ask about the writer's mood the first time a book is opened each day. */
   moodLog: boolean;
   tempUnit: "F" | "C";
@@ -85,7 +87,7 @@ export type Appearance = {
 const KEY = "novel-surgeon.appearance";
 /** Where choices were kept before the app was renamed. */
 const OLD_KEY = "bookplate.appearance";
-const DEFAULTS: Appearance = { desk: "ember", customDesk: DEFAULT_CUSTOM, accent: "#c4842d", sidebar: "open", frontOpen: false, backOpen: false, cutOpen: false, sidebarFold: true, minimal: false, minimalKeep: [], minimalFullscreen: true, migrated: false, enterFlow: false, liveWords: true, smartPunctuation: false, markdownMode: true, spellcheck: true, showMarkdown: false, vimKeys: false, typewriter: false, moodLog: false, tempUnit: "F", bookInfo: true, goalsDash: false, sprintDash: false, chapterTagNames: false, pageZoom: 1, minimalZoom: 1, ornamentMoves: {} };
+const DEFAULTS: Appearance = { desk: "ember", customDesk: DEFAULT_CUSTOM, accent: "#c4842d", sidebar: "open", frontOpen: false, backOpen: false, cutOpen: false, sidebarFold: true, minimal: false, minimalKeep: [], minimalFullscreen: true, migrated: false, enterFlow: false, liveWords: true, smartPunctuation: false, markdownMode: true, spellcheck: true, showMarkdown: false, vimKeys: false, typewriter: false, continuous: false, moodLog: false, tempUnit: "F", bookInfo: true, goalsDash: false, sprintDash: false, chapterTagNames: false, pageZoom: 1, minimalZoom: 1, ornamentMoves: {} };
 
 /** The writing page's zoom levels, smallest to largest. Above `load`, which needs them as this file starts. */
 export const PAGE_ZOOMS = [0.5, 0.6, 0.7, 0.8, 0.9, 1, 1.1, 1.2, 1.3, 1.4, 1.5, 1.75, 2, 2.25, 2.5];
@@ -120,6 +122,7 @@ function load(): Appearance {
       showMarkdown: parsed.showMarkdown === true,
       vimKeys: parsed.vimKeys === true,
       typewriter: parsed.typewriter === true,
+      continuous: parsed.continuous === true,
       moodLog: parsed.moodLog === true,
       tempUnit: parsed.tempUnit === "C" ? "C" : "F",
       bookInfo: parsed.bookInfo !== false,

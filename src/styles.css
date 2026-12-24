@@ -2757,3 +2757,20 @@ button.series-book:hover { background: var(--hover); }
 .series-entry .bible-field > label { display: grid; gap: 0.3rem; }
 .series-entry .bible-field > label > span { font-size: 0.85rem; font-weight: 650; }
 .series-entry .bible-field > .muted.small { font-weight: 400; }
+
+/* ---------- The continuous page ---------- */
+
+.chapter-block.near { content-visibility: visible; }
+.paper.continuous .chapter-block { margin-bottom: 0.6rem; padding-bottom: 0.6rem; }
+.paper.continuous .chapter-tools { opacity: 0; transition: opacity 0.12s; }
+.paper.continuous .chapter-block:hover .chapter-tools, .paper.continuous .chapter-tools:focus-within { opacity: 1; }
+.page-bar { position: sticky; top: -1.8rem; z-index: 6; display: flex; align-items: center; justify-content: space-between; gap: 1rem; width: min(calc(var(--page-width, 780px) * var(--page-zoom, 1)), 100%); min-height: 2.6rem; margin: -1.2rem auto 0.6rem; padding: 0.2rem 0.6rem; background: var(--bg); border-bottom: 1px solid var(--line); }
+.page-bar-title { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--muted); font-size: 0.88rem; }
+.page-bar .editor-toolbar { position: static; margin: 0; background: transparent; }
+.page-bar .editor-toolbar button { color: var(--text); }
+.spotlight-bar ~ .page-bar { position: static; }
+.app.minimal .page-bar { display: none; }
+.app.minimal.keep-toolbar .page-bar { display: flex; }
+.page-menu { width: 290px; padding: 0.7rem; display: grid; gap: 0.6rem; }
+.page-menu label:not(.toggle-line) { display: grid; grid-template-columns: 3rem minmax(0, 1fr); align-items: center; font-size: 0.88rem; }
+.page-menu select { width: 100%; min-width: 0; }

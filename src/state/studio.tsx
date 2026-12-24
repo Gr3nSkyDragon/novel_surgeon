@@ -61,7 +61,7 @@ import { holdBook, loadCollection, useOwnArt } from "./ownArt";
 import { dropFontUrl, dropLetter, pageStyleVars, resolvePage, type PageStyle } from "../model/pageStyle";
 import { adoptLegacyTheme, currentAppearance } from "./appearance";
 import { deskGoals } from "./deskGoals";
-import { requestCaret, settleTyping, showRewrite } from "./caret";
+import { requestCaret, settleTyping, showRewrites } from "./caret";
 import { settleSeries } from "./series";
 import { HistoryRecorder } from "./historyRecorder";
 import { verifyLog, type WritingHistory } from "../model/history";
@@ -536,11 +536,8 @@ export function StudioProvider({ children }: { children: ReactNode }) {
       saver.current?.schedule();
     };
 
-    /** The open chapter's editor holds its own copy of the words; this hands it new ones. */
-    const showWords = (texts: Record<string, string>) => {
-      const id = live.current.activeChapterId;
-      if (id && id in texts) showRewrite(id, texts[id]);
-    };
+    /** Each open chapter's editor holds its own copy of the words; this hands them new ones. */
+    const showWords = showRewrites;
 
     /** Rewrites chapters in place, as one step that can be undone. */
     const rewrite = (chapters: Record<string, { text: string; back: ReturnType<typeof applyEdits>["back"] }>, label: string, change: (project: Project) => Project = (project) => project) => {
@@ -598,7 +595,7 @@ export function StudioProvider({ children }: { children: ReactNode }) {
         if (current.activeChapterId === from || added.includes(current.activeChapterId ?? "")) {
           activate(from);
           if (current.view === "manuscript") requestCaret(from, { kind: "resume", block: parseProse(current.texts[from] ?? "").length, prose: restoredTexts[from] });
-        }
+        } else showWords(restoredTexts);
       } else {
         showWords(restoredTexts);
         stayOpen(current.project, restored);
@@ -1301,6 +1298,7 @@ export function StudioProvider({ children }: { children: ReactNode }) {
         const { project: book, texts: prose } = live.current;
         if (!book) return null;
         const added = split(book, prose, id, before, [{ prose: after, glue: "" }], "new chapter");
+        showWords(live.current.texts);
         activate(added[0]);
         requestCaret(added[0], { kind: "resume", block: 0 });
         return added[0];
@@ -1330,7 +1328,7 @@ export function StudioProvider({ children }: { children: ReactNode }) {
             const at = change.kind === "merge" ? change.parts.find((part) => part.id === open)!.from : 0;
             if (page === "manuscript") requestCaret(ids[0], { kind: "resume", block: parseProse(whole.slice(0, at)).length, prose: whole });
           }
-        }
+        } else showWords(nextTexts);
         notify(`Merged ${ids.length} chapters`, { action: { label: "Undo", run: undo } });
       },
       moveScene: (from, to) => {
