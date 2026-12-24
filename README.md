@@ -119,6 +119,15 @@ Each entry's page shows where it is **named in the manuscript**: how often, in w
 
 The ⋯ menu on an entry's page has the rest. *Add pictures* keeps pictures with the entry; they can also be dropped on the page. *Rename everywhere* changes a name in the manuscript (Cut Content too), the outline, the Plot Grid and Timeline, the Story Bible, and the boards and notes together. It suggests the short forms, shows every place first so you can untick what isn't the name, and is undone in one step. Names are matched with their capitals, so renaming Rose leaves "she rose" alone, and a last name someone else shares is left for you to add.
 
+**If you write first and plan later**, *Fill in from the manuscript* (in the Story Bible, or *From the manuscript* on the Outline page) reads the draft and offers what it finds:
+
+- **Characters and world**: who and where the book names, with the short forms and titles of one person put together. Each can be changed to another kind, or marked as another name for someone.
+- **Scenes**: a beat for every scene, with its opening words, point of view, place, who is there, when, and *Drafted*. If the book is told by an "I", say who that is and their scenes follow.
+- **Relationships**: ties the prose states ("Mara's brother Julian"), a shared last name, and people who keep turning up together, as *Knows*.
+- **Overview**: the point of view and tense.
+
+Untick anything that is wrong. Guesses it is unsure of start unticked. It never changes what you have filled in, it can be undone in one step, and it can be run again as the draft grows. It works by rules, on your own computer, with no AI, so it can't say what the story means: loglines, themes, wants, flaws and descriptions are left to you. It reads English best.
+
 **The printed glossary.** Switch on *In the printed glossary* for the entries that should be in it (or use *Print everything* on the Glossary tab). Then add the *Glossary* back page. It prints those entries A to Z, each name in bold with its one line, after the last chapter, in the Word files, EPUB, PDFs and Markdown. A glossary page with no entries is left out.
 
 ## Book design

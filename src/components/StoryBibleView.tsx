@@ -6,6 +6,7 @@ import type { Project } from "../model/types";
 import { onEntryRequest, takeEntry } from "../state/bibleNav";
 import { keepSettings } from "../state/keptSettings";
 import { useStudio } from "../state/studio";
+import { AutofillButton } from "./AutofillDialog";
 import { focusSoon } from "./focusSoon";
 import { CloseIcon, PlusIcon } from "./Icons";
 
@@ -79,6 +80,7 @@ export function StoryBibleView() {
             </button>
           ))}
         </div>
+        <AutofillButton className="ghost small bible-autofill" label="Fill in from the manuscript" />
       </div>
       <div className="bible-scroll">
         <Suspense fallback={<div className="view-loading">Opening…</div>}>

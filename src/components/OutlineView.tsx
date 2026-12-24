@@ -22,6 +22,7 @@ import {
   updateColorTag,
 } from "../model/project";
 import { writtenScenes } from "../model/beats";
+import { AutofillButton } from "./AutofillDialog";
 import { SceneLine, ScenePanel } from "./SceneDetails";
 import { cachedWordCount } from "../model/wordcache";
 import { inkForPaper } from "../model/types";
@@ -121,6 +122,7 @@ export function OutlineView() {
         <button type="button" onClick={() => setFromOutline(true)} title="Create or update acts and chapters from an outline">
           From an outline
         </button>
+        <AutofillButton label="From the manuscript" />
         <button type="button" onClick={() => setTagsOpen((open) => !open)}>
           Edit tags
         </button>
