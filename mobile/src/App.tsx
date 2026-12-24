@@ -2,6 +2,7 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react
 import { joinSpoken } from "../../src/model/scratch";
 import { BibleScreen } from "./BibleScreen";
 import { BoardScreen } from "./BoardScreen";
+import { Cover } from "./Cover";
 import { Icon } from "./Icon";
 import { NotesScreen } from "./NotesScreen";
 import { OutlineScreen } from "./OutlineScreen";
@@ -184,9 +185,12 @@ export function App() {
               const { length } = item.project.chapters;
               return (
                 <li key={item.id} className={item === book ? "current" : ""}>
-                  <button type="button" onClick={() => leave(() => (store.openProject(item.id), setSheet(null)))}>
-                    {nameOf(item)}
-                    <small>{[`${length} ${length === 1 ? "chapter" : "chapters"}`, boards && `${boards} ${boards === 1 ? "board" : "boards"}`].filter(Boolean).join(" · ")}</small>
+                  <button type="button" className="covered" onClick={() => leave(() => (store.openProject(item.id), setSheet(null)))}>
+                    <Cover bookId={item.id} />
+                    <span>
+                      {nameOf(item)}
+                      <small>{[`${length} ${length === 1 ? "chapter" : "chapters"}`, boards && `${boards} ${boards === 1 ? "board" : "boards"}`].filter(Boolean).join(" · ")}</small>
+                    </span>
                   </button>
                   <button type="button" className="icon" aria-label={`Delete the project ${nameOf(item)}`} onClick={() => setDeleting(item)}>
                     <Icon name="trash" />

@@ -113,6 +113,9 @@ h2 { font-size: 20px; }
 .pages li { display: flex; align-items: center; border-top: 1px solid var(--line); }
 .pages li > :first-child { flex: 1; text-align: left; min-height: 58px; padding: 6px 4px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .pages small { display: block; color: var(--muted); font-size: 14px; }
+.pages .covered { display: flex; align-items: center; gap: 12px; }
+.pages .covered span { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.cover { width: 40px; height: 64px; flex: none; object-fit: cover; border-radius: 3px; }
 .pages .current > :first-child { font-weight: 650; color: var(--accent-text); }
 .scrim pre { margin: 0; flex: 1 1 auto; min-height: 90px; max-height: 38vh; overflow: auto; background: var(--paper); color: var(--ink); border-radius: 10px; padding: 12px; font: 15px/1.5 var(--serif); white-space: pre-wrap; overflow-wrap: anywhere; user-select: text; }
 .actions { display: flex; flex-wrap: wrap; gap: 8px; }
@@ -221,6 +224,8 @@ h2 { font-size: 20px; }
 .leaf { flex: 1; min-height: 0; width: 100%; max-width: 680px; margin: 0 auto; position: relative; overflow: hidden; overflow: clip; touch-action: none; user-select: none; -webkit-user-select: none; }
 .strip { position: absolute; inset: 0; transition: transform 0.24s ease-out; will-change: transform; }
 .strip article { position: absolute; top: 60px; bottom: 10px; column-gap: 52px; column-fill: auto; font: var(--size) / 1.6 var(--face); overflow-wrap: break-word; }
+.front { position: absolute; inset: 0; width: 100%; height: 100%; padding: 60px 26px 10px; object-fit: contain; background: var(--page); transition: transform 0.24s ease-out; }
+.front.turned { transform: translateX(-100%); pointer-events: none; }
 .strip h2 { font: 650 1.35em / 1.3 var(--face); margin: 0 0 1.4em; padding-top: 1.2em; break-after: avoid; }
 .strip p, .verse { margin: 0 1.2em; }
 .verse.start { margin-top: 0.8em; }
@@ -243,7 +248,7 @@ h2 { font-size: 20px; }
 .contents span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .reader-bar .icon:active { background: var(--edge); }
 .reader .scrim .icon:active { background: var(--raised); }
-@media (prefers-reduced-motion: reduce) { .strip { transition: none; } }
+@media (prefers-reduced-motion: reduce) { .strip, .front { transition: none; } }
 .switch { display: flex; align-items: center; justify-content: space-between; gap: 16px; min-height: 56px; }
 .switch small { display: block; color: var(--muted); font-size: 14px; }
 .to-settings { min-height: 48px; flex: none; display: flex; align-items: center; gap: 10px; padding: 0 4px; border-top: 1px solid var(--line); }

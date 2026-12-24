@@ -115,7 +115,10 @@ export function useStore() {
         else apply({ ...latest.current, docs: [item, ...latest.current.docs] });
       }
       // The project is open in every tab, just as it was on the desktop.
-      settle({ ...latest.current, project: doc.id });
+      // A project nothing was ever put in, such as the one a new phone starts with, makes way.
+      const { docs: all } = latest.current;
+      const empty = new Set(booksIn(all).filter((book) => book.id !== doc.id && isBlank(book) && !all.some((item) => projectOf(item) === book.id && hasWork(item))).map((book) => book.id));
+      settle({ ...latest.current, docs: all.filter((item) => !empty.has(projectOf(item))), project: doc.id });
       const modes = MODES.filter((mode) => [doc, ...pages].some((item) => item.mode === mode && hasWork(item)));
       if (!caught) return { said: `Opened “${title}”: its book, and its own page in every tab.`, modes };
       const { updated, added, both, also } = caught.report;

@@ -101,7 +101,7 @@ The mood log asks how you are the first time you open a book each day, with the 
 
 **Setups and payoffs.** In a scene's *Details*, *Set something up* names what is planted there and links it to the scene that pays it off; from the later scene, *Pay something off* does the same. The link holds wherever either scene is moved. The details also say who leaves the story for good in a scene, and which plotlines it is on.
 
-**Story structures.** *From an outline* on the Outline page can start from the Three-Act Structure, Save the Cat, the Hero's Journey, the Seven-Point Structure, the Story Circle or Romancing the Beat: a chapter for each beat, what usually happens there as its synopsis, and a first scene marked *Idea*. Change it before or after laying it out. In a book that already has writing, the structure goes after your chapters and nothing is cut.
+**Story structures.** *From an outline* on the Outline page can start from the Three-Act Structure, Save the Cat, the Hero's Journey, the Seven-Point Structure, the Story Circle, Romancing the Beat or the Story Spine: a chapter for each beat, what usually happens there as its synopsis, and a first scene marked *Idea*. Change it before or after laying it out. In a book that already has writing, the structure goes after your chapters and nothing is cut.
 
 The *Idea Garden* in the sidebar holds the Board, the Plot Grid, Plotlines, the Story Graph, and the Timeline. Click it to fold them away.
 
@@ -205,7 +205,7 @@ Dictation understands English. It runs OpenAI's Whisper model on your own comput
 
 Apprentice is a lite studio for the phone, made for capturing notes and ideas while they are fresh. It can also plan: scene cards with their point of view, place, cast, time and status, setups and payoffs, relationships in the Story Bible, and chapter snapshots. It is not the full suite: revision passes, other versions, book design, and publishing stay on the desktop.
 
-Apprentice is laid out in projects, as this app is. Receiving a book puts the whole project on the phone: its chapters, notes, scratchpad, outline, boards, Story Bible, and snapshots. Each project keeps its own, and nothing is shared between them. Ideas that belong to no book go in *Loose pages*, and can be moved into a project later.
+Apprentice is laid out in projects, as this app is. Receiving a book puts the whole project on the phone: its chapters, notes, scratchpad, outline, boards, Story Bible, and snapshots. Each project keeps its own, and nothing is shared between them. A book with a cover shows it there. Ideas that belong to no book go in *Loose pages*, and can be moved into a project later.
 
 Work from Novel Surgeon Apprentice, the phone app, comes into the open book, either as a file through *Import Files* or straight over your home network:
 
@@ -259,7 +259,7 @@ It has nothing for screenplays.
 - [NEO](https://github.com/hughhowey/neo) by Hugh Howey and [BYOK Studio](https://byok.io/studio) are writing apps that inspired features here, such as poetry from NEO. None of their code is used.
 - [StoryLine](https://github.com/PixeroJan/obsidian-storyline) by Jan Sandström (MIT), a planning plugin for Obsidian, inspired the Plot Grid, Plotlines, the Timeline and the Story Bible. None of its code is used yet.
 
-- The story structures are named for the writers who set them down: Blake Snyder (*Save the Cat!*), Joseph Campbell and Christopher Vogler (the Hero's Journey), Dan Wells (Seven-Point Structure), Dan Harmon (the Story Circle) and Gwen Hayes (*Romancing the Beat*). The descriptions are Novel Surgeon's own.
+- The story structures are named for the writers who set them down: Blake Snyder (*Save the Cat!*), Joseph Campbell and Christopher Vogler (the Hero's Journey), Dan Wells (Seven-Point Structure), Dan Harmon (the Story Circle), Gwen Hayes (*Romancing the Beat*) and Kenn Adams (the Story Spine). The descriptions are Novel Surgeon's own.
 
 The apps and models are also listed in the app under *Settings > Credits*, and each structure's author where you pick it.
 

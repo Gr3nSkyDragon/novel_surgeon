@@ -6,7 +6,7 @@ import { outlineText, type Outline } from "./outlinePlan";
  * The descriptions are Novel Surgeon's own words; whose structure each one is
  * is said in `by` (and in the README's credits).
  */
-export type Structure = { id: string; name: string; by: string; acts: { title: string; beats: [name: string, about: string][] }[] };
+export type Structure = { id: string; name: string; by: string; acts: { title: string; beats: [name: string, about: string][] }[]; /** Its turning points, and about how far into the book each falls, in percent of its words. Rules of thumb. */ turns: [name: string, at: number][] };
 
 export const STRUCTURES: Structure[] = [
   {
@@ -41,6 +41,7 @@ export const STRUCTURES: Structure[] = [
         ],
       },
     ],
+    turns: [["The Inciting Incident", 12], ["The First Plot Point", 25], ["The First Pinch Point", 37], ["The Midpoint", 50], ["The Second Pinch Point", 62], ["The Second Plot Point", 75], ["The Climax", 90]],
   },
   {
     id: "save-the-cat",
@@ -78,6 +79,7 @@ export const STRUCTURES: Structure[] = [
         ],
       },
     ],
+    turns: [["Catalyst", 10], ["Break into Two", 20], ["Midpoint", 50], ["All Is Lost", 75], ["Break into Three", 80]],
   },
   {
     id: "heros-journey",
@@ -112,6 +114,7 @@ export const STRUCTURES: Structure[] = [
         ],
       },
     ],
+    turns: [["The Call to Adventure", 10], ["Crossing the Threshold", 25], ["The Ordeal", 50], ["The Road Back", 75], ["The Resurrection", 90]],
   },
   {
     id: "seven-point",
@@ -141,6 +144,7 @@ export const STRUCTURES: Structure[] = [
         ],
       },
     ],
+    turns: [["First Plot Turn", 25], ["First Pinch", 37], ["The Midpoint", 50], ["Second Pinch", 62], ["Second Plot Turn", 75]],
   },
   {
     id: "story-circle",
@@ -171,6 +175,7 @@ export const STRUCTURES: Structure[] = [
         ],
       },
     ],
+    turns: [["Need", 12], ["Go", 25], ["Search", 37], ["Find", 50], ["Take", 62], ["Return", 75], ["Change", 87]],
   },
   {
     id: "romancing-the-beat",
@@ -218,6 +223,42 @@ export const STRUCTURES: Structure[] = [
         ],
       },
     ],
+    turns: [["The Meet Cute", 10], ["Thrown Together", 25], ["The Midpoint of Love", 50], ["The Breakup", 75], ["The Grand Gesture", 90]],
+  },
+  {
+    id: "story-spine",
+    name: "The Story Spine",
+    by: "Kenn Adams",
+    acts: [
+      {
+        title: "The Beginning",
+        beats: [
+          ["Once Upon a Time", "Who this is about, and the world they live in."],
+          ["Every Day", "How things usually go there, and what it costs them that nothing changes."],
+        ],
+      },
+      {
+        title: "The Event",
+        beats: [["But One Day", "Something breaks the routine, and there is no carrying on as before."]],
+      },
+      {
+        title: "The Middle",
+        beats: [
+          ["Because of That", "What they do about it, and what that sets off."],
+          ["Because of That, Again", "The trouble that follows, larger than the last and caused by it."],
+          ["And Because of That", "The consequences run out of room. Only one thing is left to try."],
+        ],
+      },
+      {
+        title: "The Climax",
+        beats: [["Until Finally", "They face what the whole story has been leading to, and win or lose."]],
+      },
+      {
+        title: "The End",
+        beats: [["And Ever Since Then", "How they live now, and what every day looks like from here."]],
+      },
+    ],
+    turns: [["But One Day", 20], ["Because of That, Again", 50], ["Until Finally", 80]],
   },
 ];
 
