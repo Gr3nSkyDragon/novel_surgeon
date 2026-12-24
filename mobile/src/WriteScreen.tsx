@@ -372,12 +372,17 @@ function Chapter({ start, id, title, prose, onTitle, onProse, undo, onSplit, onR
     <>
       <div className="sheet-of-paper">
         <input id="chapter-title" aria-label="Chapter title" placeholder="Untitled chapter" autoComplete="off" value={title} onChange={(event) => onTitle(event.target.value)} onKeyDown={(event) => event.key === "Enter" && editor.commands.focus("start")} />
-        <div onClick={(event) => {
-          const number = (event.target as HTMLElement).closest("sup.fn");
-          if (!number) return;
-          const at = editor.view.posAtDOM(number, 0);
-          setNoteAt([at, at - 1].find((pos) => pos >= 0 && editor.state.doc.nodeAt(pos)?.type.name === "footnote") ?? null);
-        }}>
+        {/* Caught as it is pressed: the cursor stays out of the text, and no keyboard slides the number away from under the finger. */}
+        <div
+          onMouseDownCapture={(event) => {
+            const number = (event.target as HTMLElement).closest("sup.fn");
+            if (!number) return;
+            event.preventDefault();
+            event.stopPropagation();
+            const at = editor.view.posAtDOM(number, 0);
+            setNoteAt([at, at - 1].find((pos) => pos >= 0 && editor.state.doc.nodeAt(pos)?.type.name === "footnote") ?? null);
+          }}
+        >
           <EditorContent editor={editor} className={prose ? "prose" : "prose bare"} />
         </div>
         {after}
@@ -412,7 +417,7 @@ function NoteSheet({ editor, pos, onClose }: { editor: Editor; pos: number; onCl
   return (
     <Sheet title="Footnote" onClose={close}>
       <textarea className="note-words" aria-label="Footnote" rows={5} placeholder="Write the footnote" value={text} onChange={(event) => setText(event.target.value)} />
-      <div className="row">
+      <div className="take note-ends">
         <button type="button" onClick={close}>Done</button>
         <button type="button" onClick={() => done("")}>Delete</button>
       </div>
@@ -436,7 +441,7 @@ function Tools({ editor, onNote, words, onRead, chapterButton }: { editor: Edito
         * * *
       </button>
       <button type="button" className="icon" aria-label="Footnote" onClick={onNote}>
-        <span>a<sup>1</sup></span>
+        a<sup>1</sup>
       </button>
       <span>{words.toLocaleString()} {words === 1 ? "word" : "words"}</span>
       {canRead && (

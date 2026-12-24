@@ -19,6 +19,10 @@ export const CREDITS: { title: string; hint?: string; items: Credit[] }[] = [
     ],
   },
   {
+    title: "Thesaurus",
+    items: [{ name: "WordNet 3.1", by: "Princeton University", href: "https://wordnet.princeton.edu", what: "The other words and their meanings.", terms: "WordNet License" }],
+  },
+  {
     title: "Screenplays",
     items: [
       { name: "Courier Prime", by: "Alan Dague-Greene for Quote-Unquote Apps", href: "https://quoteunquoteapps.com/courierprime/", what: "The typeface scripts are written and printed in.", terms: "SIL Open Font License 1.1" },

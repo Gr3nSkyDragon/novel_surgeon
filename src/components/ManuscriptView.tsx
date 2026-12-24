@@ -1143,7 +1143,7 @@ function ChapterEditor({
               actions.dismissNote(tip.finding);
             }}
             onSynonyms={
-              tip.finding.group === "repetition" && /^\p{L}[\p{L}'’-]*$/u.test(tip.word)
+              /^\p{L}[\p{L}'’-]*$/u.test(tip.word)
                 ? () => {
                     const mark = tip.mark;
                     setTip(null);

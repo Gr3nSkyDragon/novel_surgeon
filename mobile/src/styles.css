@@ -370,5 +370,7 @@ sup.fn { counter-increment: footnote; font-size: 0.68em; line-height: 0; font-st
 sup.fn::after { content: counter(footnote); }
 article[data-chapter] p.footnote { font-size: 0.82em; text-indent: 0; }
 article[data-chapter] p.footnote.first { margin-top: 2em; padding-top: 0.7em; border-top: 1px solid var(--edge); }
-textarea.note-words { width: 100%; font: inherit; }
+textarea.note-words { width: 100%; padding: 10px 12px; font: inherit; color: inherit; background: var(--bg); border: 1px solid var(--line-strong); border-radius: 10px; resize: none; }
+.note-ends { margin-top: 12px; }
+.note-ends button + button { background: none; color: inherit; border: 1px solid var(--line-strong); }
 .writing-tools sup { font-size: 0.65em; line-height: 0; }
