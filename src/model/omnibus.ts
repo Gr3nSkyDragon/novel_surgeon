@@ -2,6 +2,7 @@ import { bibleSayings } from "./bibleMentions";
 import { respectNumbers } from "./chapterNumbers";
 import { createId } from "./ids";
 import { createEmptyProject, manuscriptOrder, withFilenames } from "./project";
+import { tidyScene } from "./scenes";
 import type { Act, Beat, Chapter, ColorTag, Project } from "./types";
 
 export type OmnibusBook = {
@@ -44,7 +45,11 @@ export function bundleOmnibus(title: string, books: OmnibusBook[]): { project: P
       const source = book.project.chapters.find((chapter) => chapter.id === id);
       if (!source) continue;
       const nextId = createId("ch");
-      const beats: Beat[] = source.beats.map((beat) => ({ ...beat, id: createId("beat") }));
+      const beats: Beat[] = source.beats.map(({ scene, ...beat }) => {
+        // An omnibus has a Story Bible of its own, so who and where stay behind with the book's.
+        const kept = scene && tidyScene({ when: scene.when, status: scene.status });
+        return { ...beat, id: createId("beat"), ...(kept ? { scene: kept } : {}) };
+      });
       chapters.push({
         id: nextId,
         title: source.title,

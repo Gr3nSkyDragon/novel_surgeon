@@ -1,7 +1,8 @@
 import { chapterBreak } from "./blocks";
 import { docToProse, inlinesText, parseProse, serializeProse, type EditorDoc } from "./markdown";
 import { addChapter } from "./project";
-import type { Project } from "./types";
+import { writtenScenes } from "./beats";
+import type { Beat, Project } from "./types";
 import { carryPins, joinProse, repin, undoWords, type WordsChange } from "./words";
 
 /** A chapter's words on either side of one of its blocks. The scene break the writer was on becomes the chapter break. */
@@ -71,7 +72,27 @@ export function splitProject(project: Project, id: string, before: string, parts
     });
     return index < 0 ? pin : { ...pin, chapterId: added[index], block: Math.max(0, pin.block - starts[index].start) };
   });
+  next = shareBeats(next, id, before, parts, added);
   return { project: next, change: { kind: "split", from: id, added, glue: parts.map((part) => part.glue) } };
+}
+
+/**
+ * Each beat is a scene, so when a chapter is split at its scene breaks the
+ * beats go with their scenes. Split in the middle of a scene, there is no
+ * telling whose the beats are, and they stay in the first chapter.
+ */
+function shareBeats(project: Project, id: string, before: string, parts: SplitPart[], added: string[]): Project {
+  const beats = project.chapters.find((chapter) => chapter.id === id)?.beats ?? [];
+  if (!beats.length || !parts.every((part) => parseProse(part.glue)[0]?.type === "scene")) return project;
+  const shares = new Map<string, Beat[]>();
+  let from = 0;
+  [before, ...parts.map((part) => part.prose)].forEach((prose, index) => {
+    const last = index === parts.length;
+    const to = last ? beats.length : from + writtenScenes(prose).length;
+    shares.set(index === 0 ? id : added[index - 1], beats.slice(from, to));
+    from = to;
+  });
+  return { ...project, chapters: project.chapters.map((chapter) => (shares.has(chapter.id) ? { ...chapter, beats: shares.get(chapter.id)! } : chapter)) };
 }
 
 /** Joins chapters into the first of them. The others go, and their outline cards, notes and tags come along. */

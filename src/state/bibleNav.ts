@@ -19,7 +19,7 @@ export function takeEntry(): string | null {
 }
 
 /** Opens the Story Bible at a tab (the page reads the remembered tab when it opens). */
-export function bibleAtTab(tab: "overview" | "characters" | "world" | "glossary"): void {
+export function bibleAtTab(tab: "overview" | "characters" | "world" | "relationships" | "appearances" | "glossary"): void {
   try {
     localStorage.setItem("novel-surgeon.bibleTab", tab);
   } catch {

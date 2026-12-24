@@ -1,10 +1,11 @@
-import { useMemo, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import {
   addEntry,
   addFields,
   bible,
   ENTRY_KINDS,
   entriesOf,
+  entryById,
   hiddenFields,
   moveExtra,
   removeEntry,
@@ -24,9 +25,14 @@ import {
 import type { Project } from "../model/types";
 import { useStudio } from "../state/studio";
 import { focusSoon } from "./focusSoon";
-import { ChevronDownIcon, ChevronUpIcon, CloseIcon, PlusIcon, SearchIcon } from "./Icons";
+import { ChevronDownIcon, ChevronUpIcon, CloseIcon, MoreIcon, PlusIcon, SearchIcon } from "./Icons";
 import { entryMentions, type BookText } from "../model/bibleMentions";
 import { EntryMentions, UnlistedNames, useBookText } from "./BibleMentions";
+import { EntryRelations } from "./BibleRelations";
+import { bookKey } from "./ReferencePane";
+import { RenameDialog } from "./RenameDialog";
+import { useDismiss } from "./useDismiss";
+import { showBeside } from "../state/reference";
 import { TemplateMenu } from "./BibleTemplates";
 
 type Group = "characters" | "world";
@@ -184,6 +190,13 @@ function BookSheet({ project, onChange }: { project: Project; onChange: (sheet: 
   );
 }
 
+const PICTURE_TYPES = ["image/png", "image/jpeg", "image/webp", "image/gif"];
+/** Without this one; none at all is left unset. */
+const left = (pictures: string[], path: string) => {
+  const rest = pictures.filter((item) => item !== path);
+  return rest.length ? rest : undefined;
+};
+
 type Change = (recipe: (draft: Project) => Project, label: string, coalesce?: string) => void;
 
 function EntryPage({ entry, project, book, change, onRemoved }: { entry: Entry; project: Project; book: BookText; change: Change; onRemoved: () => void }) {
@@ -204,6 +217,23 @@ function EntryPage({ entry, project, book, change, onRemoved }: { entry: Entry; 
     }, "a field");
     if (fresh) focusSoon(`[data-field-label="${fresh}"]`, { select: true });
   };
+  const [menu, setMenu] = useState(false);
+  const menuRef = useRef<HTMLSpanElement>(null);
+  useDismiss(menu, () => setMenu(false), menuRef);
+  const [renaming, setRenaming] = useState(false);
+  const pictureInput = useRef<HTMLInputElement>(null);
+  const addPictures = async (files: File[]) => {
+    try {
+      const paths: string[] = [];
+      for (const file of files) {
+        const path = PICTURE_TYPES.includes(file.type) ? await studio.storeImage(new Uint8Array(await file.arrayBuffer()), file.type) : null;
+        if (path) paths.push(path);
+      }
+      if (paths.length) change((draft) => updateEntry(draft, entry.id, { pictures: [...new Set([...(entryById(draft, entry.id)?.pictures ?? []), ...paths])] }), "a picture");
+    } catch {
+      studio.notify("The picture could not be saved.");
+    }
+  };
   const remove = () => {
     change((draft) => removeEntry(draft, entry.id), `“${entry.name.trim() || "Unnamed"}”`);
     studio.notify(`Removed “${entry.name.trim() || "Unnamed"}”`, { action: { label: "Undo", run: studio.undo } });
@@ -211,7 +241,15 @@ function EntryPage({ entry, project, book, change, onRemoved }: { entry: Entry; 
   };
 
   return (
-    <article className="bible-entry">
+    <article
+      className="bible-entry"
+      onDragOver={(event) => [...event.dataTransfer.items].some((item) => item.kind === "file") && event.preventDefault()}
+      onDrop={(event) => {
+        if (!event.dataTransfer.files.length) return;
+        event.preventDefault();
+        void addPictures([...event.dataTransfer.files]);
+      }}
+    >
       <header className="bible-entry-head">
         <input
           className="bible-entry-name"
@@ -228,10 +266,46 @@ function EntryPage({ entry, project, book, change, onRemoved }: { entry: Entry; 
             </option>
           ))}
         </select>
-        <button type="button" className="ghost icon-button" aria-label="Remove" title="Remove" onClick={remove}>
-          <CloseIcon size={15} />
-        </button>
+        <span className="popover-wrap" ref={menuRef}>
+          <button type="button" className="ghost icon-button" aria-label="More" title="More" aria-expanded={menu} onClick={() => setMenu(!menu)}>
+            <MoreIcon size={16} />
+          </button>
+          {menu && (
+            <div className="popover-menu right" role="menu" onClick={() => setMenu(false)}>
+              <button type="button" role="menuitem" disabled={!entry.name.trim()} onClick={() => setRenaming(true)}>
+                Rename everywhere
+              </button>
+              <button type="button" role="menuitem" onClick={() => showBeside(bookKey(studio.libraryId, project), { kind: "entry", id: entry.id })}>
+                Open beside the page
+              </button>
+              <button type="button" role="menuitem" onClick={() => pictureInput.current?.click()}>
+                Add pictures
+              </button>
+              <button type="button" role="menuitem" className="danger-text" onClick={remove}>
+                Remove
+              </button>
+            </div>
+          )}
+        </span>
+        <input ref={pictureInput} type="file" accept="image/png,image/jpeg,image/webp,image/gif" multiple hidden onChange={(event) => {
+          void addPictures([...(event.target.files ?? [])]);
+          event.target.value = "";
+        }} />
       </header>
+      {renaming && <RenameDialog entry={entry} onClose={() => setRenaming(false)} />}
+
+      {!!entry.pictures?.length && (
+        <div className="bible-pictures">
+          {entry.pictures.map((path) => (
+            <figure key={path}>
+              {studio.assetUrls[path] ? <img src={studio.assetUrls[path]} alt={entry.name.trim() || "Picture"} /> : <span className="muted small">Picture missing</span>}
+              <button type="button" className="icon-button" aria-label="Remove the picture" title="Remove" onClick={() => set({ pictures: left(entry.pictures!, path) }, "a picture")}>
+                <CloseIcon size={12} />
+              </button>
+            </figure>
+          ))}
+        </div>
+      )}
 
       {isCharacter && (
         <div className="bible-entry-row">
@@ -355,6 +429,8 @@ function EntryPage({ entry, project, book, change, onRemoved }: { entry: Entry; 
         </button>
         <TemplateMenu entry={entry} project={project} change={change} />
       </div>
+
+      <EntryRelations entry={entry} project={project} />
 
       <section className="bible-entry-section">
         <h3>Page</h3>

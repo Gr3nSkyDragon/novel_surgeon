@@ -1,0 +1,199 @@
+import { lazy, Suspense, useEffect, useMemo, useRef } from "react";
+import { bible, byName, entryById, visibleFields, type Entry } from "../model/bible";
+import { inlinesToHtml, parseProse } from "../model/markdown";
+import { manuscriptOrder } from "../model/project";
+import { otherEnd, relationKind, relationsOf } from "../model/relations";
+import { sceneLine } from "../model/scenes";
+import type { Project } from "../model/types";
+import { requestEntry } from "../state/bibleNav";
+import { parseReference, pinReference, referenceKey, useReference, type Reference } from "../state/reference";
+import { useStudio } from "../state/studio";
+import { PanelHead } from "./NotesPanelParts";
+
+const ReferenceBoard = lazy(() => import("./ReferenceBoard").then((module) => ({ default: module.ReferenceBoard })));
+
+/** Which book a pinned page belongs to. */
+export const bookKey = (libraryId: string | null, project: Project) => libraryId ?? project.title;
+
+/** Something to look at while writing: another chapter, a Story Bible entry with its pictures, the outline, or a board. */
+export function ReferencePane() {
+  const studio = useStudio();
+  const project = studio.project!;
+  const book = bookKey(studio.libraryId, project);
+  const reference = useReference(book);
+  const shown = reference && exists(project, reference) ? reference : null;
+  const scroll = useRef<HTMLDivElement>(null);
+  const key = shown ? referenceKey(shown) : "";
+  useEffect(() => void scroll.current?.scrollTo(0, 0), [key]);
+  const pin = (next: Reference | null) => pinReference(book, next);
+  const open = () => {
+    if (!shown) return;
+    if (shown.kind === "chapter") studio.selectChapter(shown.id, { scroll: true });
+    else if (shown.kind === "outline") studio.setView("outline");
+    else if (shown.kind === "board") studio.setView("brainstorm");
+    else {
+      requestEntry(shown.id);
+      studio.setView("bible");
+    }
+  };
+  const chapters = new Map(project.chapters.map((chapter) => [chapter.id, chapter]));
+  const entries = [...bible(project).entries].filter((entry) => entry.name.trim()).sort(byName);
+  return (
+    <aside className="notes-sidebar reference-pane" aria-label="Reference">
+      <PanelHead />
+      <div className="reference-pick">
+        <select value={key} aria-label="Show beside the manuscript" onChange={(event) => pin(parseReference(event.target.value))}>
+          <option value="">Choose what to show</option>
+          <option value="outline">Outline</option>
+          {entries.length > 0 && (
+            <optgroup label="Story Bible">
+              {entries.map((entry) => (
+                <option key={entry.id} value={`entry:${entry.id}`}>
+                  {entry.name.trim()}
+                </option>
+              ))}
+            </optgroup>
+          )}
+          {project.boards.length > 0 && (
+            <optgroup label="Boards">
+              {project.boards.map((board) => (
+                <option key={board.id} value={`board:${board.id}`}>
+                  {board.name || "Untitled board"}
+                </option>
+              ))}
+            </optgroup>
+          )}
+          <optgroup label="Chapters">
+            {[...manuscriptOrder(project), ...(project.cut ?? [])].flatMap((id) => {
+              const chapter = chapters.get(id);
+              return chapter ? (
+                <option key={id} value={`chapter:${id}`}>
+                  {chapter.title || "Untitled chapter"}
+                </option>
+              ) : (
+                []
+              );
+            })}
+          </optgroup>
+        </select>
+        {shown && (
+          <button type="button" className="ghost small" onClick={open}>
+            Open
+          </button>
+        )}
+      </div>
+      {shown?.kind === "board" ? (
+        <Suspense fallback={<p className="muted">Opening…</p>}>
+          <ReferenceBoard key={shown.id} board={project.boards.find((board) => board.id === shown.id)!} assetUrls={studio.assetUrls} />
+        </Suspense>
+      ) : (
+        <div ref={scroll} className="reference-body" tabIndex={0} role="region" aria-label="Reference page">
+          {!shown && <p className="muted">Keep a chapter, a Story Bible entry, the outline, or a board beside the page as you write.</p>}
+          {shown?.kind === "chapter" && <ChapterPage prose={studio.texts[shown.id] ?? ""} />}
+          {shown?.kind === "entry" && <EntryCard entry={entryById(project, shown.id)!} project={project} assetUrls={studio.assetUrls} onShow={(id) => pin({ kind: "entry", id })} />}
+          {shown?.kind === "outline" && <OutlinePage project={project} />}
+        </div>
+      )}
+    </aside>
+  );
+}
+
+function exists(project: Project, reference: Reference): boolean {
+  if (reference.kind === "outline") return true;
+  if (reference.kind === "chapter") return project.chapters.some((chapter) => chapter.id === reference.id);
+  if (reference.kind === "board") return project.boards.some((board) => board.id === reference.id);
+  return !!entryById(project, reference.id);
+}
+
+function ChapterPage({ prose }: { prose: string }) {
+  const blocks = useMemo(() => parseProse(prose), [prose]);
+  if (!blocks.length) return <p className="muted">Nothing written yet.</p>;
+  return (
+    <div className="split-text reference-prose">
+      {blocks.map((block, index) => {
+        if (block.type === "scene") return <p key={index} className="compare-scene">* * *</p>;
+        const html = { __html: inlinesToHtml(block.inlines) };
+        return block.type === "quote" ? <blockquote key={index} dangerouslySetInnerHTML={html} /> : <p key={index} dangerouslySetInnerHTML={html} />;
+      })}
+    </div>
+  );
+}
+
+function EntryCard({ entry, project, assetUrls, onShow }: { entry: Entry; project: Project; assetUrls: Record<string, string>; onShow: (id: string) => void }) {
+  const pictures = (entry.pictures ?? []).flatMap((path) => assetUrls[path] ?? []);
+  const links = relationsOf(project, entry.id);
+  return (
+    <article className="reference-entry">
+      {pictures.map((url) => (
+        <img key={url} src={url} alt={entry.name} />
+      ))}
+      <h2>{entry.name.trim() || "Unnamed"}</h2>
+      {(entry.role || entry.aliases.length > 0) && <p className="muted small">{[entry.role, entry.aliases.join(", ")].filter(Boolean).join(" · ")}</p>}
+      {entry.summary && <p>{entry.summary}</p>}
+      <dl>
+        {visibleFields(project, entry)
+          .filter((field) => field.value.trim())
+          .map((field) => (
+            <div key={field.key}>
+              <dt>{field.label}</dt>
+              <dd>{field.value}</dd>
+            </div>
+          ))}
+        {links.length > 0 && (
+          <div>
+            <dt>Who they know</dt>
+            {links.map((relation) => {
+              const other = entryById(project, otherEnd(relation, entry.id));
+              return (
+                <dd key={relation.id}>
+                  <button type="button" className="link-button" onClick={() => other && onShow(other.id)}>
+                    {other?.name.trim() || "Unnamed"}
+                  </button>{" "}
+                  <span className="muted">{[relationKind(relation.kind).label.toLowerCase(), relation.note].filter(Boolean).join(", ")}</span>
+                </dd>
+              );
+            })}
+          </div>
+        )}
+      </dl>
+      {entry.page && <p className="reference-page">{entry.page}</p>}
+    </article>
+  );
+}
+
+function OutlinePage({ project }: { project: Project }) {
+  const chapters = new Map(project.chapters.map((chapter) => [chapter.id, chapter]));
+  const cut = new Set(project.cut ?? []);
+  return (
+    <div className="reference-outline">
+      {project.acts.map((act) => (
+        <section key={act.id}>
+          {project.acts.length > 1 && <h2>{act.title}</h2>}
+          {act.chapterIds.map((id) => {
+            const chapter = chapters.get(id);
+            if (!chapter || cut.has(id)) return null;
+            return (
+              <div key={id}>
+                <h3>{chapter.title || "Untitled chapter"}</h3>
+                {chapter.synopsis && <p>{chapter.synopsis}</p>}
+                {chapter.beats.length > 0 && (
+                  <ol>
+                    {chapter.beats.map((beat) => {
+                      const line = sceneLine(project, beat);
+                      return (
+                        <li key={beat.id}>
+                          {beat.text}
+                          {line && <span className="muted small">{line}</span>}
+                        </li>
+                      );
+                    })}
+                  </ol>
+                )}
+              </div>
+            );
+          })}
+        </section>
+      ))}
+    </div>
+  );
+}

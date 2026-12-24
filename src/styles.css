@@ -2388,3 +2388,137 @@ polygon.subway-node { stroke-width: 2; }
 .phone-code svg { display: block; width: 100%; height: auto; }
 .phone-news { list-style: none; margin: 0.75rem 0; padding: 0; max-height: 9rem; overflow: auto; }
 .phone-news li { padding: 0.35rem 0; border-top: 1px solid var(--line); }
+
+/* ---------- Scene details, under a beat in the outline ---------- */
+.scene-line { display: block; max-width: 100%; padding: 0.15rem 0.7rem; border: 0; background: transparent; color: var(--muted); font-size: 0.82rem; text-align: left; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.scene-line:hover { color: var(--text); background: transparent; }
+.scene-panel { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 0.6rem 0.8rem; margin: 0.4rem 0 0.6rem; padding: 0.7rem 0.8rem; border: 1px solid var(--line); border-radius: 10px; background: var(--panel); }
+.scene-field { display: flex; flex-direction: column; gap: 0.2rem; min-width: 0; font-size: 0.88rem; }
+.scene-field > span { font-size: 0.78rem; color: var(--muted); }
+.scene-field > select, .scene-field > input { width: 100%; min-width: 0; }
+.scene-cast { grid-column: 1 / -1; }
+
+/* ---------- Snapshots ---------- */
+.modal.snapshots-dialog { width: min(980px, 100%); overflow: hidden; }
+.snapshot-new { display: flex; gap: 0.5rem; }
+.snapshot-new input { flex: 1; min-width: 0; }
+.snapshots { display: grid; grid-template-columns: 250px minmax(0, 1fr); gap: 1rem; flex: 1; min-height: 0; height: 62vh; }
+.snapshot-list { list-style: none; margin: 0; padding: 0; overflow-y: auto; }
+.snapshot-list li { display: flex; align-items: center; border-radius: 9px; }
+.snapshot-list li:hover { background: var(--hover); }
+.snapshot-list li.on { background: var(--accent-soft); }
+.snapshot-list .icon-button { flex: none; opacity: 0; }
+.snapshot-list li:hover .icon-button, .snapshot-list .icon-button:focus-visible { opacity: 1; }
+.snapshot-pick { flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: flex-start; gap: 0.1rem; padding: 0.5rem 0.6rem; border: 0; background: transparent; text-align: left; }
+.snapshot-pick:hover { background: transparent; }
+.snapshot-pick strong { max-width: 100%; overflow-wrap: anywhere; }
+.snapshot-compare { display: flex; flex-direction: column; gap: 0.5rem; min-width: 0; min-height: 0; }
+.snapshot-compare-head { display: flex; gap: 0.5rem; }
+.snapshot-compare-head input { flex: 1; min-width: 0; font-weight: 650; border-color: transparent; background: transparent; padding-left: 0.4rem; }
+.snapshot-compare-head input:hover { border-color: var(--line); }
+.snapshot-compare-head input:focus { border-color: var(--accent); background: var(--bg); }
+.snapshot-sum { display: flex; justify-content: space-between; gap: 1rem; flex-wrap: wrap; padding: 0 0.4rem; }
+.snapshot-sum label { display: inline-flex; align-items: center; gap: 0.35rem; cursor: pointer; }
+.snapshot-sum input { width: auto; accent-color: var(--accent); }
+.snapshot-sum ins, .snapshot-sum del { text-decoration: none; font-weight: 600; }
+.compare-text > * + * { margin-top: 0.8em !important; }
+.compare-text ins, .rename-hit ins { text-decoration: none; border-radius: 3px; background: color-mix(in srgb, #3f9a5c 26%, transparent); }
+.compare-text del, .rename-hit del { border-radius: 3px; background: color-mix(in srgb, #cf4a35 20%, transparent); text-decoration-color: color-mix(in srgb, currentColor 55%, transparent); }
+.compare-scene { text-align: center; letter-spacing: 0.3em; }
+.compare-skipped { display: flex; align-items: center; gap: 0.7rem; font-family: var(--sans); font-size: 0.78rem; color: var(--paper-muted); }
+.compare-skipped::before, .compare-skipped::after { content: ""; flex: 1; border-top: 1px dashed color-mix(in srgb, var(--ink) 22%, transparent); }
+@media (max-width: 760px) { .snapshots { grid-template-columns: 1fr; grid-template-rows: 9rem minmax(0, 1fr); } }
+
+/* ---------- Rename everywhere ---------- */
+.rename-pairs { display: grid; gap: 0.4rem; }
+.rename-pairs label, .rename-own { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: center; gap: 0.6rem; }
+.rename-own { grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr) auto; }
+.rename-add { display: inline-flex; align-items: center; gap: 0.3rem; align-self: flex-start; padding: 0; }
+.rename-places { flex: 1; min-height: 6rem; overflow-y: auto; }
+.rename-places summary { display: flex; align-items: center; gap: 0.5rem; padding: 0.4rem 0; cursor: pointer; position: sticky; top: 0; background: var(--raised); z-index: 1; }
+.rename-places summary::after { content: "›"; margin-left: auto; padding-right: 0.5rem; color: var(--muted); transition: transform 120ms; }
+.rename-places details[open] > summary::after { transform: rotate(90deg); }
+.rename-places input[type="checkbox"] { flex: none; width: 15px; height: 15px; accent-color: var(--accent); }
+.rename-hit { display: flex; align-items: flex-start; gap: 0.6rem; padding: 0.35rem 0; font-size: 0.9rem; line-height: 1.45; cursor: pointer; overflow-wrap: anywhere; }
+.rename-hit input { margin-top: 0.2rem; }
+.rename-hit > span { min-width: 0; }
+.rename-hit:has(input:not(:checked)) > span { opacity: 0.5; }
+.rename-where { display: block; }
+
+/* ---------- Story Bible: pictures, relationships, appearances ---------- */
+.bible-entry-head .popover-menu button { white-space: nowrap; }
+.bible-pictures { display: flex; flex-wrap: wrap; gap: 0.6rem; margin-bottom: 1rem; }
+.bible-pictures figure { position: relative; margin: 0; display: flex; align-items: center; justify-content: center; min-width: 6rem; height: 150px; border: 1px solid var(--line); border-radius: 10px; overflow: hidden; background: var(--panel); }
+.bible-pictures img { height: 100%; max-width: 320px; object-fit: cover; }
+.bible-pictures .icon-button { position: absolute; top: 5px; right: 5px; width: 24px; height: 24px; padding: 0; opacity: 0; background: var(--raised); }
+.bible-pictures figure:hover .icon-button, .bible-pictures .icon-button:focus-visible { opacity: 1; }
+.relation-row { display: grid; grid-template-columns: minmax(7rem, 0.8fr) 7.5rem minmax(0, 1.4fr) auto; align-items: center; gap: 0.5rem; margin-bottom: 0.4rem; }
+.relation-who { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.relation-row .icon-button { width: 28px; height: 28px; padding: 0; }
+.bible-scroll:has(> .relation-map) { overflow: hidden; }
+.relation-map { height: 100%; min-height: 320px; }
+.relation-map .react-flow { background: var(--panel); --xy-background-color: transparent; --xy-background-pattern-dots-color-default: var(--line-strong); }
+.relation-map .react-flow__controls, .reference-board .react-flow__controls { box-shadow: var(--shadow-soft); border-radius: 10px; overflow: hidden; border: 1px solid var(--line); }
+.relation-map .react-flow__controls-button, .reference-board .react-flow__controls-button { width: 30px; height: 30px; padding: 4px; background: var(--raised); border-bottom: 1px solid var(--line); color: var(--text); fill: var(--text); }
+.relation-map .react-flow__controls-button svg, .reference-board .react-flow__controls-button svg { flex: none; width: 12px; height: 12px; fill: currentColor; }
+.person { display: flex; align-items: center; gap: 0.55rem; min-width: 110px; max-width: 220px; padding: 0.5rem 0.8rem; border: 1px solid var(--line-strong); border-radius: 12px; background: var(--raised); box-shadow: var(--shadow-soft); }
+.person.selected { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
+.person img { width: 38px; height: 38px; border-radius: 50%; object-fit: cover; }
+.person strong, .person div > span { display: block; }
+.person div > span { font-size: 0.78rem; color: var(--muted); }
+.relation-map .react-flow__handle.dot { width: 11px; height: 11px; border: 2px solid var(--raised); background: var(--accent); opacity: 0; transition: opacity 120ms; }
+.relation-map .react-flow__node:hover .dot, .relation-map .react-flow__node.selected .dot, .relation-map .react-flow__node:focus-visible .dot { opacity: 1; }
+.relation-map .react-flow__connectionline path { stroke: var(--accent); stroke-width: 2; stroke-dasharray: 5 4; }
+.relation-map .react-flow__edge { cursor: pointer; }
+.relation-label { position: absolute; max-width: 170px; padding: 0.05rem 0.5rem; border: 1px solid; border-radius: 999px; background: var(--panel); color: var(--text); font-size: 0.76rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; pointer-events: none; }
+.relation-edit { width: min(640px, calc(100% - 2rem)); padding: 0.5rem 0.7rem; border: 1px solid var(--line); border-radius: 12px; background: var(--raised); box-shadow: var(--shadow); }
+.relation-edit .relation-row { margin: 0; }
+.relation-legend { display: flex; flex-wrap: wrap; align-items: center; gap: 0.3rem 1rem; padding: 0.35rem 0.8rem; border-radius: 999px; background: var(--raised); border: 1px solid var(--line); font-size: 0.8rem; color: var(--muted); }
+.relation-legend > span { display: inline-flex; align-items: center; gap: 0.35rem; }
+.relation-legend .link-button { padding: 0; }
+.appearances { height: 100%; display: flex; flex-direction: column; }
+.appearances-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem 1.4rem; padding: 0.8rem 1.2rem; }
+.appearances-key { display: inline-flex; align-items: center; gap: 0.4rem; }
+.appearances-key .gap { width: 18px; height: 18px; border-radius: 5px; }
+.appearances-scroll { flex: 1; min-height: 0; overflow: auto; padding: 0 1.2rem 2rem; }
+.appearances-grid { border-collapse: separate; border-spacing: 0; }
+.appearances-grid thead th { position: sticky; top: 0; z-index: 2; height: 9.5rem; padding: 0 0 0.4rem; vertical-align: bottom; background: var(--bg); font-weight: 500; }
+.appearances-grid th:first-child { position: sticky; left: 0; z-index: 1; min-width: 190px; max-width: 230px; padding: 0.3rem 0.8rem 0.3rem 0; background: var(--bg); text-align: left; }
+.appearances-grid thead th:first-child { z-index: 3; }
+.appearances-grid tbody th > * { display: block; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.appearances-title { writing-mode: vertical-rl; transform: rotate(180deg); max-height: 7.4rem; margin: 0 auto 0.3rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 0.8rem; }
+.appearances-number { display: block; text-align: center; font-size: 0.74rem; color: var(--muted); }
+.appearances-grid tbody th > .muted { font-weight: 400; }
+.appearances-name { border: 0; background: none; padding: 0; font-weight: 600; text-align: left; }
+.appearances-name:hover { background: none; color: var(--accent); }
+.appearances-grid td { padding: 2px; }
+.appearances-cell { display: block; width: 32px; height: 32px; padding: 0; border: 0; border-radius: 7px; background: color-mix(in srgb, var(--line) 35%, transparent); font-size: 0.78rem; font-variant-numeric: tabular-nums; }
+.appearances-cell.here { background: color-mix(in srgb, var(--accent) var(--level), var(--panel)); color: var(--text); }
+.appearances-cell.pov { box-shadow: inset 0 0 0 2px var(--text); }
+.appearances-cell.gap, .appearances-key .gap { background: repeating-linear-gradient(135deg, color-mix(in srgb, var(--danger) 45%, transparent) 0 3px, color-mix(in srgb, var(--danger) 12%, transparent) 3px 8px); }
+.appearances-cell:hover { outline: 2px solid var(--accent); }
+
+/* ---------- Reference, beside the manuscript ---------- */
+.app.with-notes:has(> .reference-pane) { --notes-width: clamp(340px, 32vw, 560px); }
+.reference-pick { display: flex; gap: 0.5rem; }
+.reference-pick select { flex: 1; min-width: 0; }
+.reference-body { flex: 1; min-height: 0; overflow-y: auto; margin: 0 -0.8rem; padding: 0.2rem 0.8rem 1.5rem; line-height: 1.5; overflow-wrap: anywhere; outline-offset: -2px; }
+.reference-prose { overflow: visible; }
+.reference-entry { display: flex; flex-direction: column; gap: 0.6rem; }
+.reference-entry img { width: 100%; max-height: 45vh; object-fit: contain; border-radius: 10px; background: var(--raised); }
+.reference-entry h2 { font-family: var(--serif); font-size: 1.35rem; }
+.reference-entry dl { margin: 0; display: grid; gap: 0.7rem; }
+.reference-entry dt { font-size: 0.78rem; color: var(--muted); }
+.reference-entry dd { margin: 0; white-space: pre-wrap; }
+.reference-entry .link-button { padding: 0; color: var(--accent); }
+.reference-page { white-space: pre-wrap; }
+.reference-outline h2 { margin: 0.4rem 0 0.5rem; font-size: 0.82rem; text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted); }
+.reference-outline h3 { margin: 0.9rem 0 0.2rem; font-family: var(--serif); font-size: 1.02rem; }
+.reference-outline p { white-space: pre-wrap; }
+.reference-outline ol { margin: 0.3rem 0 0; padding-left: 1.3rem; }
+.reference-outline li > span { display: block; }
+.reference-board { flex: 1; min-height: 0; margin: 0 -0.8rem; }
+.reference-board .react-flow { background: var(--panel); }
+.reference-board .react-flow__handle { opacity: 0; pointer-events: none; }
+.reference-board .react-flow__edge-path { stroke: var(--line-strong); stroke-width: 2; }
+.reference-board .react-flow__node { cursor: grab; }

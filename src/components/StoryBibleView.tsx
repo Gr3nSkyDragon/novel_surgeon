@@ -10,14 +10,18 @@ import { focusSoon } from "./focusSoon";
 import { CloseIcon, PlusIcon } from "./Icons";
 
 const BibleEntries = lazy(() => import("./BibleEntries").then((module) => ({ default: module.BibleEntries })));
+const RelationshipMap = lazy(() => import("./BibleRelations").then((module) => ({ default: module.RelationshipMap })));
+const BibleAppearances = lazy(() => import("./BibleAppearances").then((module) => ({ default: module.BibleAppearances })));
 const BibleGlossary = lazy(() => import("./BibleGlossary").then((module) => ({ default: module.BibleGlossary })));
 
-export type BibleTab = "overview" | "characters" | "world" | "glossary";
+export type BibleTab = "overview" | "characters" | "world" | "relationships" | "appearances" | "glossary";
 
 const TABS: { id: BibleTab; label: string }[] = [
   { id: "overview", label: "Overview" },
   { id: "characters", label: "Characters" },
   { id: "world", label: "World" },
+  { id: "relationships", label: "Relationships" },
+  { id: "appearances", label: "Appearances" },
   { id: "glossary", label: "Glossary" },
 ];
 
@@ -81,6 +85,8 @@ export function StoryBibleView() {
           {tab === "overview" && <BibleOverview />}
           {tab === "characters" && <BibleEntries key={`characters:${opened?.at ?? 0}`} group="characters" initial={opened?.id} />}
           {tab === "world" && <BibleEntries key={`world:${opened?.at ?? 0}`} group="world" initial={opened?.id} />}
+          {tab === "relationships" && <RelationshipMap onOpen={open} />}
+          {tab === "appearances" && <BibleAppearances onOpen={open} />}
           {tab === "glossary" && <BibleGlossary />}
         </Suspense>
       </div>

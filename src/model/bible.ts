@@ -1,4 +1,6 @@
 import { createId } from "./ids";
+import { parseRelations, parseSpots, type Relation } from "./relations";
+import { forgetInScenes } from "./scenes";
 import type { Project } from "./types";
 
 /*
@@ -65,6 +67,8 @@ export type Entry = {
   matchCase?: boolean;
   /** Phrases with the name in them that aren't it ("Dawnguard Saint" in a "Saint" entry). */
   exclude?: string[];
+  /** Pictures of it, in the book's assets folder, best first. */
+  pictures?: string[];
 };
 
 export type Theme = {
@@ -99,6 +103,10 @@ export type StoryBible = {
   sheet?: Sheet;
   /** Names found in the manuscript that the writer said need no entry. */
   ignoredNames?: string[];
+  /** Who knows whom (see model/relations). */
+  relations?: Relation[];
+  /** Where entries were dragged to on the Relationships map, by id. */
+  spots?: Record<string, { x: number; y: number }>;
 };
 
 /* ---------- Sheets and fields ---------- */
@@ -318,7 +326,12 @@ export function updateEntry(project: Project, entryId: string, patch: Partial<Om
 }
 
 export function removeEntry(project: Project, entryId: string): Project {
-  return withBible(project, (current) => ({ ...current, entries: current.entries.filter((entry) => entry.id !== entryId) }));
+  return withBible(forgetInScenes(project, entryId), (current) => {
+    const { relations = [], spots = {}, ...rest } = current;
+    const links = relations.filter((item) => item.from !== entryId && item.to !== entryId);
+    const { [entryId]: _, ...places } = spots;
+    return { ...rest, entries: rest.entries.filter((entry) => entry.id !== entryId), ...(links.length ? { relations: links } : {}), ...(Object.keys(places).length ? { spots: places } : {}) };
+  });
 }
 
 /** One of the sheet's own fields. */
@@ -489,6 +502,9 @@ const words = (value: unknown, max = 200): string[] =>
         .filter(Boolean)
     : [];
 
+/** Only pictures in the book's own folder, whatever a file from elsewhere says. */
+const PICTURE = /^assets\/[\w-][\w.-]*\.(?:png|jpe?g|webp|gif)$/i;
+
 function parseEntry(value: unknown): Entry | null {
   const raw = value as Record<string, unknown> | null;
   if (!raw || typeof raw.id !== "string") return null;
@@ -512,6 +528,8 @@ function parseEntry(value: unknown): Entry | null {
   if (raw.matchCase === true) entry.matchCase = true;
   const exclude = words(raw.exclude);
   if (exclude.length) entry.exclude = exclude;
+  const pictures = words(raw.pictures).filter((path) => PICTURE.test(path));
+  if (pictures.length) entry.pictures = [...new Set(pictures)];
   return entry;
 }
 
@@ -530,6 +548,10 @@ export function parseBible(value: unknown, chapterIds: string[]): StoryBible | u
   const entries = (Array.isArray(raw.entries) ? raw.entries : []).map(parseEntry).filter((entry): entry is Entry => !!entry);
   const sheet = raw.sheet === "full" ? ("full" as const) : undefined;
   const ignoredNames = words(raw.ignoredNames).slice(0, 500);
+  const known = new Set(entries.map((entry) => entry.id));
+  // Links and places mean nothing without their entries, so on their own they are no Story Bible.
+  const relations = parseRelations(raw.relations, known);
+  const spots = parseSpots(raw.spots, known);
   if (!Object.keys(overview).length && !themes.length && !entries.length && !sheet && !ignoredNames.length) return undefined;
-  return { overview, themes, entries, ...(sheet ? { sheet } : {}), ...(ignoredNames.length ? { ignoredNames } : {}) };
+  return { overview, themes, entries, ...(sheet ? { sheet } : {}), ...(ignoredNames.length ? { ignoredNames } : {}), ...(relations.length ? { relations } : {}), ...(spots ? { spots } : {}) };
 }

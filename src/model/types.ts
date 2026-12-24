@@ -34,6 +34,21 @@ export type Beat = {
    * beat stays in the outline. (Each beat is one scene; see model/beats.)
    */
   show?: boolean;
+  /** Who, where, when and how far along (see model/scenes). */
+  scene?: SceneDetails;
+};
+
+export type SceneStatus = "idea" | "draft" | "revised" | "done";
+
+/** People and places are ids of Story Bible entries. */
+export type SceneDetails = {
+  pov?: string;
+  place?: string;
+  /** Who is there. */
+  cast?: string[];
+  /** When it happens in the story, in the writer's own words. */
+  when?: string;
+  status?: SceneStatus;
 };
 
 export type Chapter = {

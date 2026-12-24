@@ -1,6 +1,7 @@
 import { parseProject } from "../model/project";
 import { HISTORY_FILE } from "../model/history";
 import { ASSETS_DIR, BLUEPENCIL_FILE, CHAPTERS_DIR, PROJECT_FILE, type Project } from "../model/types";
+import { SNAPSHOTS_DIR, snapshotFiles } from "./snapshots";
 import type { ProjectStore } from "./store";
 
 /**
@@ -10,12 +11,12 @@ import type { ProjectStore } from "./store";
 export const BOOK_FILE_EXTENSION = ".novelsurgeon";
 
 /** The only files a book has. Anything else in a zip is left out. */
-const BELONGS = new RegExp(`^(?:${[PROJECT_FILE, BLUEPENCIL_FILE, HISTORY_FILE].map((name) => name.replace(".", "\\.")).join("|")}|${CHAPTERS_DIR}/(?:cut/)?[^/\\\\:]+\\.md|${ASSETS_DIR}/[^/\\\\:]+)$`);
+const BELONGS = new RegExp(`^(?:${[PROJECT_FILE, BLUEPENCIL_FILE, HISTORY_FILE].map((name) => name.replace(".", "\\.")).join("|")}|${CHAPTERS_DIR}/(?:cut/)?[^/\\\\:]+\\.md|${ASSETS_DIR}/[^/\\\\:]+|${SNAPSHOTS_DIR}/[\\w-]+/[\\w-]+\\.md)$`);
 
 const TOO_BIG = 2 * 1024 * 1024 * 1024;
 
-/** Reads everything the book has saved. Save it first. */
-export async function packBook(store: ProjectStore, project: Project): Promise<Uint8Array> {
+/** Reads everything the book has saved. Save it first. The phone has no use for the snapshots, so they can be left out. */
+export async function packBook(store: ProjectStore, project: Project, { snapshots = true } = {}): Promise<Uint8Array> {
   const { default: JSZip } = await import("jszip");
   const zip = new JSZip();
   const texts = [PROJECT_FILE, BLUEPENCIL_FILE, HISTORY_FILE, ...project.chapters.map((chapter) => `${CHAPTERS_DIR}/${chapter.filename}`)];
@@ -30,6 +31,7 @@ export async function packBook(store: ProjectStore, project: Project): Promise<U
     const contents = (await store.readBytes(path)) ?? (await store.readText(path));
     if (contents !== null) zip.file(path, contents);
   }
+  if (snapshots) for (const { path, text } of await snapshotFiles(store, project.chapters.map((chapter) => chapter.id))) if (BELONGS.test(path)) zip.file(path, text);
   return zip.generateAsync({ type: "uint8array", compression: "DEFLATE" });
 }
 

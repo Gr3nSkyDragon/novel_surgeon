@@ -63,6 +63,7 @@ A project exports as one `.novelsurgeon` file with everything in it: chapters, n
 
 - **Chapters** named "Chapter 12" or "Chapter Twelve: The Storm" renumber themselves as chapters are added, moved, merged and split. Other titles are never touched. Turn it off under *Settings > This book*. A prologue can become Chapter 1, and Chapter 1 can become a prologue, from the chapter menu; the numbered titles after it shift to match. Prologues are recognized however they are told apart: "First Prologue", "Prologue II", "The Ferryman Prologue".
 - **Split and merge** are in each chapter's menu. A chapter can be split in several places at once, at its scene breaks, or at headings like "Chapter 2" inside it.
+- **Snapshots** are in each chapter's menu. Save the chapter under a name before a big revision, then compare any snapshot with the chapter as it is now, word by word, or restore it. Restoring saves the words that were there as a snapshot first, and can be undone. They travel with an exported project, but not to the phone.
 - **Cut a passage** with the scissors button or Ctrl+Shift+X. It waits under *Cut Content* in the sidebar and can go back where it was, or in at your cursor.
 - **Find and replace** (Ctrl+F, then *Replace*, or Ctrl+H) works across the whole book, and one undo takes back a *Replace all*.
 - **The scratchpad** (Ctrl+Shift+K, or *Tools > Scratchpad*) opens in the notes panel: loose writing, typed or dictated, kept with the book and left out of the finished pages. *Full page* opens it as a sheet of paper like the manuscript, with dictation (Ctrl+Shift+D). *Back to the manuscript* (or Esc, or Ctrl+Shift+K) returns to where you were, and *Back to the panel* puts it beside your writing again. *Make a chapter* turns the selected words, or all of it, into a new chapter.
@@ -101,16 +102,20 @@ The **Story Graph** draws the rise and fall of the whole novel. Rate how each ch
 
 ## The Story Bible
 
-The **Story Bible** (Ctrl+3) sits beside the Outline. It holds what the book is about but isn't an outline. It has four tabs:
+The **Story Bible** (Ctrl+3) sits beside the Outline. It holds what the book is about but isn't an outline. It has six tabs:
 
 - **Overview**: the logline, premise, elevator pitch, central conflict, stakes and ending; the themes, each with how it shows and the chapters where it does; the subplots, which are the Plot Grid's plotlines with a description; and the tone, point of view and comparable titles.
 - **Characters**: everyone in the story, grouped main, side and minor. Each has a role, a line saying who they are, other names, and a sheet. The **short** sheet asks what they want, what they need, their flaw and their arc. The **comprehensive** one adds looks, personality, motivation, backstory and relationships. Choose the book's sheet at the top of the list; any character can use the other one. Switching never loses what was written.
 - **World**: places, races, things, groups and terms, each with fields of its own. A race has what they look like, where they live, their ways and beliefs, gifts and limits, lifespan, and how they get on with other peoples.
+- **Relationships**: a map of who knows whom. Drag from a dot on one person to another to link them, then say how: ally, enemy, family, romance, or only knows, with a note. Two people can have more than one link. The same links are on each entry's page, under *Who they know*.
+- **Appearances**: every character, world entry, or plotline against every chapter, with how often each is named. An absence of three chapters or more between two appearances is marked. A scene's details count as well as the prose: a dot is someone in a scene who isn't named there, and an outline is a point of view.
 - **Glossary**: every entry A to Z with its one line, which is its definition.
 
 Any entry can have fields of its own, renamed and moved as you like. *Add fields from a template* adds a set: Want and need, Looks, Voice and speech, Backstory, Arc, or your own. *Import from a file* reads a character sheet in Markdown, text or Word, whose headings (or lines) become the fields. *Keep these fields as a template* saves an entry's own fields. Your templates are kept on this computer and offered in every book.
 
 Each entry's page shows where it is **named in the manuscript**: how often, in which chapters, and its first appearance. *Light them up in the manuscript* highlights every mention, and the bar's back button returns to the entry. Names are found as whole words, by the name and its other names. *Only with a capital* tells Rose from rose, and *Not in* leaves out phrases that aren't the name ("Saint Street" for a character called Saint). *How it's said* tells Read Aloud and the audiobooks how to say an invented name. Under the list, *Named in the book, no entry yet* offers the names Insights finds that have no entry. Click one to add it, or the cross to stop offering it.
+
+The ⋯ menu on an entry's page has the rest. *Add pictures* keeps pictures with the entry; they can also be dropped on the page. *Rename everywhere* changes a name in the manuscript (Cut Content too), the outline, the Plot Grid and Timeline, the Story Bible, and the boards and notes together. It suggests the short forms, shows every place first so you can untick what isn't the name, and is undone in one step. Names are matched with their capitals, so renaming Rose leaves "she rose" alone, and a last name someone else shares is left for you to add.
 
 **The printed glossary.** Switch on *In the printed glossary* for the entries that should be in it (or use *Print everything* on the Glossary tab). Then add the *Glossary* back page. It prints those entries A to Z, each name in bold with its one line, after the last chapter, in the Word files, EPUB, PDFs and Markdown. A glossary page with no entries is left out.
 
@@ -129,6 +134,10 @@ Front pages (copyright, dedication) and back pages (about the author, author web
 ## Notes and dictation
 
 The Notes button in the top bar opens a sidebar of notes, kept with the book but never part of it. *Tools > Goals* opens the goals window. Turn on **dashboard mode** there, or under *Settings > Desk*, for a small goals box at the top of the notes panel, with today's pace, words left to the daily and book goals, and the last two weeks. Your notes stay below it. A new note (Ctrl+Shift+L) is pinned to your cursor, or to the words you have selected. While you are on the manuscript, *On this page* shows only the notes for the text on screen, each beside its line, and they come and go as you scroll. Pins stay with their words when you edit around them. *All* lists every note, in a pile for each chapter. Notes can be colored, and each one has a flag in the page's margin.
+
+The panel's **Reference** tab keeps something beside the page while you write: another chapter, a Story Bible entry with its pictures, the outline, or a board. *Open beside the page*, in the menu of a chapter or an entry, puts it there.
+
+Each beat on the Outline page is one scene. *Details* gives it a point of view, a place, who is there, when it happens, and a status, with people and places from the Story Bible. Once filled in, they show as one line under the beat.
 
 For writers who plan first, *From an outline…* on the Outline page builds the acts and chapters from an outline: pasted, or opened from a Markdown, text or Word file. Acts and chapters can be headings, a nested list, or lines such as "Act One" and "Chapter 3: The Storm"; bullet points under a chapter become its beats and other lines its synopsis. Every chapter starts empty, ready to write.
 
@@ -175,7 +184,7 @@ Insights reads the whole book and shows its word choice, filter words, style, rh
 
 ## What a project folder contains
 
-`project.json` keeps the order, tags, outline, boards, notes and theme. `chapters/` holds one Markdown file per chapter, with a zero-padded prefix so the files stay in reading order. `bluepencil.toml` points the Blue Pencil CLI at those chapters. Board pictures live in `assets/`.
+`project.json` keeps the order, tags, outline, boards, notes and theme. `chapters/` holds one Markdown file per chapter, with a zero-padded prefix so the files stay in reading order. `snapshots/` holds a Markdown file for each saved snapshot, in a folder for each chapter. `bluepencil.toml` points the Blue Pencil CLI at those chapters. Board and Story Bible pictures live in `assets/`.
 
 ## Planned later
 
@@ -183,13 +192,11 @@ Not started, and in no particular order. Nothing cloud or account based is plann
 
 - **Screenplays**: scene headings, action, dialogue and a screenplay layout
 
-[StoryLine](https://github.com/PixeroJan/obsidian-storyline) by Jan Sandström, a planning plugin for Obsidian, is the repo to borrow from and adapt. It is MIT licensed, so its code can be reused as long as its copyright notice comes along. Its Plotgrid, Storyline and Timeline views gave the ideas for the Plot Grid, Plotlines and Timeline, and its codex the idea for the Story Bible; no code has been taken from it yet. What else looks useful:
+[StoryLine](https://github.com/PixeroJan/obsidian-storyline) by Jan Sandström, a planning plugin for Obsidian, is the repo to borrow from and adapt. It is MIT licensed, so its code can be reused as long as its copyright notice comes along. Its Plotgrid, Storyline and Timeline views gave the ideas for the Plot Grid, Plotlines and Timeline, and its codex, relationship map and cascading rename the ideas for the Story Bible's; no code has been taken from it yet. What else looks useful:
 
 | For | Look at | How ready |
 |---|---|---|
 | Suggesting names while typing | `components/InlineSuggest.ts` | No ties to Obsidian |
-| Renaming someone everywhere | `services/CascadeRenameService.ts` | Light ties |
-| Who knows whom | `components/RelationshipMap.ts`, `components/StoryGraph.ts` | Light ties |
 | Spotting plot holes | `services/Validator.ts` | No ties to Obsidian |
 | Importing Scrivener projects | `services/ScrivenerImporter.ts` | Would need reworking |
 

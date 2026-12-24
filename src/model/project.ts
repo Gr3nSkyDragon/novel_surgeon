@@ -4,6 +4,7 @@ import { parseSprints } from "./sprints";
 import { parsePlotting } from "./plotting";
 import { parseStoryGraph } from "./storyGraph";
 import { parseBible } from "./bible";
+import { parseScene } from "./scenes";
 import { nextChapterTitle } from "./chapterNumbers";
 import { parsePassages } from "./passages";
 import { parseScratch } from "./scratch";
@@ -21,6 +22,7 @@ import {
   DEFAULT_TAG_DEFS,
   defaultTheme,
   type Act,
+  type Beat,
   type Chapter,
   type ColorTag,
   type Project,
@@ -287,10 +289,16 @@ export function showBeat(project: Project, chapterId: string, beatId: string, sh
     ...project,
     chapters: project.chapters.map((chapter) =>
       chapter.id === chapterId
-        ? { ...chapter, beats: chapter.beats.map((beat) => (beat.id === beatId ? (show ? { ...beat, show: true } : { id: beat.id, text: beat.text }) : beat)) }
+        ? { ...chapter, beats: chapter.beats.map((beat) => (beat.id === beatId ? setShown(beat, show) : beat)) }
         : chapter,
     ),
   };
+}
+
+/** The beat with its switch on or off, and everything else about it kept. */
+export function setShown(beat: Beat, show: boolean): Beat {
+  const { show: _, ...rest } = beat;
+  return show ? { ...rest, show: true } : rest;
 }
 
 export function removeBeat(project: Project, chapterId: string, beatId: string): Project {
@@ -578,11 +586,15 @@ export function parseProject(raw: string): Project {
     chapters: data.chapters.map((chapter) => ({
       ...chapter,
       synopsis: chapter.synopsis ?? "",
-      beats: (Array.isArray(chapter.beats) ? chapter.beats : []).map((beat) => ({
-        id: String(beat.id),
-        text: typeof beat.text === "string" ? beat.text : "",
-        ...(beat.show === true ? { show: true } : {}),
-      })),
+      beats: (Array.isArray(chapter.beats) ? chapter.beats : []).map((beat) => {
+        const scene = parseScene(beat.scene);
+        return {
+          id: String(beat.id),
+          text: typeof beat.text === "string" ? beat.text : "",
+          ...(beat.show === true ? { show: true } : {}),
+          ...(scene ? { scene } : {}),
+        };
+      }),
       colorTagId: chapter.colorTagId ?? null,
     })),
   };

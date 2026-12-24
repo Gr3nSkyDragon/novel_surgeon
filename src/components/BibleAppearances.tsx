@@ -1,0 +1,133 @@
+import { useMemo, useState, type CSSProperties } from "react";
+import { entryAppearance, lineAppearance, LONG_GAP, povCounts, type Appearance, type AppearanceCell } from "../model/appearances";
+import { entriesOf, entryById, ENTRY_KINDS } from "../model/bible";
+import { entryMentions, entryNames } from "../model/bibleMentions";
+import { plotting } from "../model/plotting";
+import { manuscriptOrder } from "../model/project";
+import { useStudio } from "../state/studio";
+import { useBookText } from "./BibleMentions";
+
+const ROWS = [
+  { id: "characters", label: "Characters" },
+  { id: "world", label: "World" },
+  { id: "lines", label: "Plotlines" },
+] as const;
+type Rows = (typeof ROWS)[number]["id"];
+
+type Line = { name: string; terms: string[]; appearance: Appearance };
+
+const chapters = (count: number) => `${count} chapter${count === 1 ? "" : "s"}`;
+
+/** The Story Bible's Appearances tab: who and what is in each chapter, with the long absences marked. */
+export function BibleAppearances({ onOpen }: { onOpen: (id: string) => void }) {
+  const studio = useStudio();
+  const [rows, setRows] = useState<Rows>("characters");
+  const book = useBookText();
+  const project = studio.project;
+  const order = useMemo(() => (project ? manuscriptOrder(project) : []), [project]);
+  const lines = useMemo<Line[]>(() => {
+    if (!project) return [];
+    if (rows === "lines") return plotting(project).lines.map((line) => ({ name: line.name || "Untitled", terms: [], appearance: lineAppearance(project, order, line.id) }));
+    const kinds = ENTRY_KINDS.map((kind) => kind.id).filter((kind) => (kind === "character") === (rows === "characters"));
+    return kinds
+      .flatMap((kind) => entriesOf(project, kind))
+      .filter((entry) => entry.name.trim())
+      .map((entry) => ({ name: entry.name.trim(), terms: entryNames(entry), appearance: entryAppearance(project, order, entry, entryMentions(book, entry)) }));
+  }, [project, order, book, rows]);
+  if (!project) return null;
+  const titles = new Map(project.chapters.map((chapter) => [chapter.id, chapter.title || "Untitled chapter"]));
+  const povs = rows === "characters" ? povCounts(project, order) : [];
+  const go = (line: Line, cell: AppearanceCell) => {
+    if (cell.count) studio.setSpotlight({ label: line.name, terms: line.terms }, { chapterId: cell.chapterId, returnTo: { view: "bible", label: "the Story Bible" } });
+    else studio.selectChapter(cell.chapterId, { scroll: true });
+  };
+  return (
+    <div className="appearances">
+      <div className="appearances-tools">
+        <div className="segmented" role="group" aria-label="Rows">
+          {ROWS.map((item) => (
+            <button key={item.id} type="button" className={rows === item.id ? "on" : ""} aria-pressed={rows === item.id} onClick={() => setRows(item.id)}>
+              {item.label}
+            </button>
+          ))}
+        </div>
+        {lines.length > 0 && (
+          <span className="appearances-key muted small">
+            <i className="gap" /> Missing for {LONG_GAP} chapters or more
+          </span>
+        )}
+        {povs.length > 0 && (
+          <span className="muted small">
+            Scenes by POV: {povs.map(({ id, scenes }) => `${entryById(project, id)?.name.trim() || "Unnamed"} ${scenes}`).join(", ")}
+          </span>
+        )}
+      </div>
+      {!lines.length ? (
+        <p className="muted bible-hint bible-entry-empty">{rows === "lines" ? "Plotlines from the Plot Grid show here." : rows === "characters" ? "Add characters to see which chapters they are in." : "Add places and things to see which chapters they are in."}</p>
+      ) : (
+        <div className="appearances-scroll">
+          <table className="appearances-grid">
+            <thead>
+              <tr>
+                <th scope="col" aria-label="Name" />
+                {order.map((id, index) => (
+                  <th key={id} scope="col" title={titles.get(id)}>
+                    <span className="appearances-title">{titles.get(id)}</span>
+                    <span className="appearances-number">{index + 1}</span>
+                  </th>
+                ))}
+              </tr>
+            </thead>
+            <tbody>
+              {lines.map((line) => {
+                const most = Math.max(1, ...line.appearance.cells.map((cell) => cell.count));
+                return (
+                  <tr key={line.appearance.id}>
+                    <th scope="row">
+                      {rows === "lines" ? <span>{line.name}</span> : (
+                        <button type="button" className="appearances-name" onClick={() => onOpen(line.appearance.id)}>
+                          {line.name}
+                        </button>
+                      )}
+                      <span className="muted small">{summary(line.appearance)}</span>
+                    </th>
+                    {line.appearance.cells.map((cell) => (
+                      <td key={cell.chapterId}>
+                        <Cell line={line} cell={cell} most={most} title={titles.get(cell.chapterId)!} onGo={() => go(line, cell)} />
+                      </td>
+                    ))}
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
+      )}
+    </div>
+  );
+}
+
+function summary({ chapters: count, gap, since }: Appearance): string {
+  if (!count) return "Not in the book yet";
+  if (gap >= LONG_GAP) return `Gone for ${chapters(gap)}`;
+  if (since >= LONG_GAP) return `Not in the last ${chapters(since)}`;
+  return `In ${chapters(count)}`;
+}
+
+function Cell({ line, cell, most, title, onGo }: { line: Line; cell: AppearanceCell; most: number; title: string; onGo: () => void }) {
+  const here = cell.count > 0 || cell.planned;
+  const said = [
+    here ? (cell.count ? `named ${cell.count === 1 ? "once" : `${cell.count} times`}` : line.terms.length ? "in a scene, not named" : "on this plotline") : cell.gap >= LONG_GAP ? `missing, one of ${cell.gap} chapters in a row` : "not here",
+    cell.pov && "point of view",
+  ]
+    .filter(Boolean)
+    .join(", ");
+  const names = ["appearances-cell", here && "here", cell.pov && "pov", !here && cell.gap >= LONG_GAP && "gap"].filter(Boolean).join(" ");
+  // One mention still shows; the busiest chapter is darkest.
+  const level = cell.count ? 25 + Math.round((60 * cell.count) / most) : 20;
+  return (
+    <button type="button" className={names} tabIndex={here ? 0 : -1} style={here ? ({ "--level": `${level}%` } as CSSProperties) : undefined} aria-label={`${line.name}, ${title}: ${said}`} title={`${title}: ${said}`} onClick={onGo}>
+      {cell.count || (cell.planned ? "•" : "")}
+    </button>
+  );
+}

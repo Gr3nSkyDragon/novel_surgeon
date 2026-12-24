@@ -45,6 +45,8 @@ import { usePageZoom, useWheelZoom, useZoomFlash, zoomPage } from "./components/
 import { SPRINT_EVENT, SprintDialog, SprintKeeper, SprintPill } from "./components/Sprints";
 import { PhoneDialog, openPhone } from "./components/PhoneDialog";
 import { Scratchpad, ScratchpadPage, openScratchpad, toggleScratchpad } from "./components/Scratchpad";
+import { bookKey, ReferencePane } from "./components/ReferencePane";
+import { showBeside } from "./state/reference";
 import { SettingsDialog } from "./components/SettingsDialog";
 import { GoalsDialog } from "./components/GoalsDialog";
 import { stopDictation } from "./dictation/dictation";
@@ -199,7 +201,7 @@ function Shell() {
           {studio.view === "scratchpad" && <ScratchpadPage />}
         </Suspense>
       </div>
-      {notesOpen && (tab === "pad" ? <Scratchpad /> : <NotesSidebar />)}
+      {notesOpen && (tab === "pad" ? <Scratchpad /> : tab === "reference" ? <ReferencePane /> : <NotesSidebar />)}
       <PhoneDialog />
       <ChapterTools />
       <MoodPrompt />
@@ -842,7 +844,17 @@ function SidebarChapter({
                     New act from here
                   </button>
                 )}
-                {(["split", "merge", "export"] as const).map((kind) => (
+                <button
+                  type="button"
+                  role="menuitem"
+                  onClick={() => {
+                    onMenu(false);
+                    showBeside(bookKey(studio.libraryId, studio.project!), { kind: "chapter", id });
+                  }}
+                >
+                  Open beside the page
+                </button>
+                {(["snapshots", "split", "merge", "export"] as const).map((kind) => (
                   <button
                     key={kind}
                     type="button"
@@ -852,7 +864,7 @@ function SidebarChapter({
                       openChapterTool({ kind, id });
                     }}
                   >
-                    {kind === "split" ? "Split into chapters" : kind === "merge" ? "Merge chapters" : "Export"}
+                    {kind === "snapshots" ? "Snapshots" : kind === "split" ? "Split into chapters" : kind === "merge" ? "Merge chapters" : "Export"}
                   </button>
                 ))}
                 <button
@@ -1584,7 +1596,7 @@ function useShortcuts(openHelp: () => void) {
           return;
         }
         // Otherwise to whichever of the two the panel shows.
-        setNotesPanel(event.key.toLowerCase() === "d" ? { open: true, dictate: dictate + 1 } : { open: true, tab: "notes", add: add + 1 });
+        setNotesPanel(event.key.toLowerCase() === "d" ? { open: true, tab: notesPanel().tab === "pad" ? "pad" : "notes", dictate: dictate + 1 } : { open: true, tab: "notes", add: add + 1 });
         return;
       }
       if (mod && event.shiftKey && !event.altKey && event.key.toLowerCase() === "k") {

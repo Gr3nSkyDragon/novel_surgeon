@@ -1,0 +1,102 @@
+import { entryById, type Entry } from "./bible";
+import type { Beat, Project, SceneDetails, SceneStatus } from "./types";
+
+/**
+ * What is known about a scene besides its beat: whose eyes it is seen through,
+ * where and when it happens, who is there, and how far along it is. Each beat
+ * is one scene (see model/beats), so the details are kept with the beat.
+ * People and places are Story Bible entries, by id, so a rename there shows here.
+ */
+
+export const SCENE_STATUSES: { id: SceneStatus; label: string }[] = [
+  { id: "idea", label: "Idea" },
+  { id: "draft", label: "Drafted" },
+  { id: "revised", label: "Revised" },
+  { id: "done", label: "Done" },
+];
+
+/** Drops what is empty, so a scene with nothing filled in carries nothing. */
+export function tidyScene(details: SceneDetails): SceneDetails | undefined {
+  const tidy: SceneDetails = {};
+  if (details.pov) tidy.pov = details.pov;
+  if (details.place) tidy.place = details.place;
+  if (details.cast?.length) tidy.cast = [...new Set(details.cast)];
+  if (details.when?.trim()) tidy.when = details.when;
+  if (details.status) tidy.status = details.status;
+  return Object.keys(tidy).length ? tidy : undefined;
+}
+
+export function setScene(project: Project, chapterId: string, beatId: string, patch: Partial<SceneDetails>): Project {
+  return {
+    ...project,
+    chapters: project.chapters.map((chapter) =>
+      chapter.id !== chapterId
+        ? chapter
+        : {
+            ...chapter,
+            beats: chapter.beats.map((beat) => {
+              if (beat.id !== beatId) return beat;
+              const { scene, ...rest } = beat;
+              const next = tidyScene({ ...scene, ...patch });
+              return next ? { ...rest, scene: next } : rest;
+            }),
+          },
+    ),
+  };
+}
+
+/** The entries a scene names. One that has been removed from the Story Bible is left out. */
+export function sceneEntries(project: Project, beat: Beat): { pov?: Entry; place?: Entry; cast: Entry[] } {
+  const find = (id: string | undefined) => (id ? entryById(project, id) : undefined);
+  return {
+    pov: find(beat.scene?.pov),
+    place: find(beat.scene?.place),
+    cast: (beat.scene?.cast ?? []).flatMap((id) => find(id) ?? []),
+  };
+}
+
+/** Everyone and everywhere in a scene, whoever sees it included. */
+export function sceneIds(scene: SceneDetails | undefined): string[] {
+  return [...new Set([scene?.pov, scene?.place, ...(scene?.cast ?? [])].filter((id): id is string => !!id))];
+}
+
+/** A scene in one line: "Mara, with Julian · The harbor · Day 3, dawn · Drafted". Empty when nothing is filled in. */
+export function sceneLine(project: Project, beat: Beat): string {
+  const { pov, place, cast } = sceneEntries(project, beat);
+  const name = (entry: Entry) => entry.name.trim() || "Unnamed";
+  const others = cast.filter((entry) => entry.id !== pov?.id).map(name).join(", ");
+  const people = pov ? (others ? `${name(pov)}, with ${others}` : name(pov)) : others;
+  const status = SCENE_STATUSES.find((item) => item.id === beat.scene?.status)?.label;
+  return [people, place && name(place), beat.scene?.when?.trim(), status].filter(Boolean).join(" · ");
+}
+
+export function parseScene(value: unknown): SceneDetails | undefined {
+  if (!value || typeof value !== "object") return undefined;
+  const raw = value as Record<string, unknown>;
+  const text = (item: unknown) => (typeof item === "string" && item ? item : undefined);
+  return tidyScene({
+    pov: text(raw.pov),
+    place: text(raw.place),
+    cast: Array.isArray(raw.cast) ? raw.cast.filter((id): id is string => typeof id === "string" && !!id) : undefined,
+    when: text(raw.when)?.slice(0, 300),
+    status: SCENE_STATUSES.find((item) => item.id === raw.status)?.id,
+  });
+}
+
+/** Takes an entry out of every scene, when it leaves the Story Bible. */
+export function forgetInScenes(project: Project, entryId: string): Project {
+  if (!project.chapters.some((chapter) => chapter.beats.some((beat) => sceneIds(beat.scene).includes(entryId)))) return project;
+  const keep = (id: string | undefined) => (id === entryId ? undefined : id);
+  return {
+    ...project,
+    chapters: project.chapters.map((chapter) => ({
+      ...chapter,
+      beats: chapter.beats.map((beat) => {
+        if (!sceneIds(beat.scene).includes(entryId)) return beat;
+        const { scene, ...rest } = beat;
+        const next = tidyScene({ ...scene, pov: keep(scene?.pov), place: keep(scene?.place), cast: scene?.cast?.filter((id) => id !== entryId) });
+        return next ? { ...rest, scene: next } : rest;
+      }),
+    })),
+  };
+}

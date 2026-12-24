@@ -3,7 +3,7 @@ import { useAppearance } from "../state/appearance";
 import { setNotesPanel, useNotesPanel } from "../state/notesPanel";
 import { CloseIcon, MicIcon } from "./Icons";
 
-/** What the notes and the scratchpad share: they take turns in the same panel. */
+/** What the notes, the scratchpad and the reference share: they take turns in the same panel. */
 export function PanelHead() {
   const { tab } = useNotesPanel();
   return (
@@ -14,6 +14,9 @@ export function PanelHead() {
         </button>
         <button type="button" className={tab === "pad" ? "on" : ""} aria-pressed={tab === "pad"} title="Ctrl+Shift+K" onClick={() => setNotesPanel({ tab: "pad" })}>
           Scratchpad
+        </button>
+        <button type="button" className={tab === "reference" ? "on" : ""} aria-pressed={tab === "reference"} title="A chapter, Story Bible entry, outline or board to look at while you write" onClick={() => setNotesPanel({ tab: "reference" })}>
+          Reference
         </button>
       </div>
       <button type="button" className="icon-button" aria-label="Close the panel" title="Close" onClick={() => setNotesPanel({ open: false })}>

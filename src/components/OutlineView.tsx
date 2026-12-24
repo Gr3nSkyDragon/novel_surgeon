@@ -22,6 +22,7 @@ import {
   updateColorTag,
 } from "../model/project";
 import { writtenScenes } from "../model/beats";
+import { SceneLine, ScenePanel } from "./SceneDetails";
 import { cachedWordCount } from "../model/wordcache";
 import { inkForPaper } from "../model/types";
 import { CloseIcon } from "./Icons";
@@ -40,6 +41,9 @@ export function OutlineView() {
   const studio = useStudio();
   const project = studio.project;
   const [tagsOpen, setTagsOpen] = useState(false);
+  /** The beat whose scene details are open: one at a time, so the outline stays an outline. */
+  const [sceneOpen, setSceneOpen] = useState<string | null>(null);
+  const toggleScene = (beatId: string) => setSceneOpen((old) => (old === beatId ? null : beatId));
   const [fromOutline, setFromOutline] = useState(false);
   const fromPhone = usePhoneOutline();
   const [cards, setCards] = useState(() => localStorage.getItem("novel-surgeon.outlineCards") === "on");
@@ -498,10 +502,15 @@ export function OutlineView() {
                               Show in chapter
                             </label>
                           )}
+                          <button type="button" className="ghost small" aria-expanded={sceneOpen === beat.id} title="POV, place, who is there, when, and status" onClick={() => toggleScene(beat.id)}>
+                            Details
+                          </button>
                           <button type="button" onClick={() => studio.changeProject((current) => removeBeat(current, id, beat.id))}>
                             Delete beat
                           </button>
                         </div>
+                        <SceneLine project={project} beat={beat} open={sceneOpen === beat.id} onToggle={() => toggleScene(beat.id)} />
+                        {sceneOpen === beat.id && <ScenePanel project={project} chapterId={id} beat={beat} />}
                       </div>
                     );
                   })}

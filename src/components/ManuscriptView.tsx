@@ -391,7 +391,7 @@ const ChapterBlock = memo(function ChapterBlock({
                       Make this a prologue
                     </button>
                   )}
-                  {(["split", "merge", "export"] as const).map((kind) => (
+                  {(["snapshots", "split", "merge", "export"] as const).map((kind) => (
                     <button
                       key={kind}
                       type="button"
@@ -401,7 +401,7 @@ const ChapterBlock = memo(function ChapterBlock({
                         openChapterTool({ kind, id });
                       }}
                     >
-                      {kind === "split" ? "Split into chapters" : kind === "merge" ? "Merge chapters" : "Export"}
+                      {kind === "snapshots" ? "Snapshots" : kind === "split" ? "Split into chapters" : kind === "merge" ? "Merge chapters" : "Export"}
                     </button>
                   ))}
                   <button

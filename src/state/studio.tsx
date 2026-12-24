@@ -35,6 +35,8 @@ import {
 import { chapterToPrologue, keepNumbered, numberChapters, prologueToChapter, respectNumbers } from "../model/chapterNumbers";
 import { bundleOmnibus } from "../model/omnibus";
 import { bookMatches, matchCase, replaceEdits, type BookMatch } from "../model/find";
+import { entryById } from "../model/bible";
+import { renameEverywhere, type NamePair } from "../model/rename";
 import { cutPassage, returnPassage, type Spot } from "../model/passages";
 import { cutAt, joinProse, mergeProject, splitProject, textsAfterUndo, type SplitPart } from "../model/splitChapter";
 import { PICTURE_PATH, bringHome, homecomingText, joinOutline, readPages, sameBook, takePages } from "../model/phone";
@@ -48,6 +50,7 @@ import { moveBookToShelf } from "../model/shelves";
 import { memoryStore } from "../storage/memory";
 import { BOOK_FILE_EXTENSION, packBook, unpackBook, writeBook } from "../storage/bookFile";
 import { loadStudio, saveStudio } from "../storage/projectIO";
+import { saveSnapshot, snapshotFiles, type Snapshot } from "../storage/snapshots";
 import { createSaver, type SaveState, type Saver } from "../storage/saver";
 import { base64ToBytes, hashBytes, isTauri, type ProjectStore } from "../storage/store";
 import { loadBookArt, needsSceneFont, sceneFontUrl } from "../model/ornaments";
@@ -264,6 +267,10 @@ export type StudioActions = {
   replaceMatches: (matches: BookMatch[], replacement: string, keepCase: boolean) => number;
   /** Put new words in place of every hit in the manuscript. */
   replaceAll: (pattern: RegExp, replacement: string, keepCase: boolean) => void;
+  /** Give a Story Bible entry new names everywhere but in the places skipped, as one step. Returns how many places changed. */
+  renameEntry: (entryId: string, pairs: NamePair[], skipped: Set<string>) => number;
+  /** Put a chapter back to a snapshot. The words there now are saved as a snapshot first. False if that could not be done, and nothing changed. */
+  restoreSnapshot: (chapterId: string, snapshot: Snapshot) => Promise<boolean>;
   /** Take the words between two places out of a chapter and keep them in Cut Content. */
   cutPassage: (chapterId: string, from: Spot, to: Spot) => void;
   /** Put a cut passage back where it came from. */
@@ -1029,6 +1036,7 @@ export function StudioProvider({ children }: { children: ReactNode }) {
               if (bytes) await nextStore.writeBytes(`${ASSETS_DIR}/${name}`, bytes);
             }),
           );
+          for (const { path, text } of await snapshotFiles(current.store, current.project.chapters.map((chapter) => chapter.id))) await nextStore.writeText(path, text);
           // Edits typed while the copy was being written are kept and saved right after.
           const latest = live.current;
           adopt(nextStore, current.project, current.texts, `Saved as ${createdFolder.title}`, true);
@@ -1253,6 +1261,39 @@ export function StudioProvider({ children }: { children: ReactNode }) {
         const chapters = new Set(matches.map((match) => match.chapterId)).size;
         notify(`Replaced ${matches.length.toLocaleString()} in ${chapters} chapter${chapters === 1 ? "" : "s"}`, { action: { label: "Undo", run: undo } });
       },
+      renameEntry: (entryId, pairs, skipped) => {
+        settleTyping();
+        const { project: book, texts: prose } = live.current;
+        const entry = book && entryById(book, entryId);
+        if (!book || !entry) return 0;
+        const { project: change, edits, count } = renameEverywhere(book, prose, entry, pairs, skipped);
+        if (!count) return 0;
+        const chapters = Object.fromEntries(Object.entries(edits).map(([id, list]) => [id, applyEdits(prose[id] ?? "", list)]));
+        // Chapter files are named after their titles, which may have changed too.
+        rewrite(chapters, `renaming “${entry.name.trim()}”`, (project) => withFilenames(change(project)).project);
+        return count;
+      },
+      restoreSnapshot: async (chapterId, snapshot) => {
+        settleTyping();
+        const { store: home } = live.current;
+        const now = live.current.texts[chapterId];
+        if (!home || now === undefined) return false;
+        const label = snapshot.name || "an earlier version";
+        try {
+          if (now.trim()) await saveSnapshot(home, chapterId, `Before restoring “${label}”`, now);
+        } catch (reason) {
+          fail(reason, "Could not save the words that are there now, so nothing was restored.");
+          return false;
+        }
+        const before = live.current.texts[chapterId];
+        // Another book was opened, or the chapter went, while that was being written.
+        if (live.current.store !== home || before === undefined) return false;
+        recorder.current?.imported({ [chapterId]: before }, { [chapterId]: snapshot.prose });
+        const { text, back } = applyEdits(before, [diffEdit(before, snapshot.prose)]);
+        rewrite({ [chapterId]: { text, back } }, "restoring a snapshot");
+        notify(`Restored “${label}”`, { action: { label: "Undo", run: undo } });
+        return true;
+      },
       cutPassage: (chapterId, from, to) => {
         settleTyping();
         const { project: book, texts: prose } = live.current;
@@ -1381,7 +1422,7 @@ export function StudioProvider({ children }: { children: ReactNode }) {
         await saver.current?.flush();
         await recorder.current?.flush();
         const { store: from, project: book } = live.current;
-        return from && book ? { name: book.title, bytes: await packBook(from, book) } : null;
+        return from && book ? { name: book.title, bytes: await packBook(from, book, { snapshots: false }) } : null;
       },
       importFromPhone: async (file) => {
         /** Board pictures this book does not have yet. Their names come from their contents, so one that does not match is left out. */
@@ -1882,6 +1923,7 @@ async function refreshAssets(
       if (node.image) names.add(node.image);
     }
   }
+  for (const entry of project.bible?.entries ?? []) for (const picture of entry.pictures ?? []) names.add(picture);
   const logo = project.front?.copyright?.logo?.file;
   if (logo) names.add(logo);
   const urls: Record<string, string> = {};

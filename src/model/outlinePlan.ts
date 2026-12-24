@@ -322,7 +322,13 @@ export function planFromOutline(project: Project, texts: Record<string, string>,
       const found = matched.get(entry);
       const title = entry.title.trim() || found?.title || "Untitled chapter";
       const beatsFrom = (old: Beat[]): Beat[] =>
-        entry.beats.map((text) => old.find((beat) => beat.text.trim() === text.trim()) ?? { id: createId("beat"), text });
+        entry.beats.map((text, at) => {
+          const same = old.find((beat) => beat.text.trim() === text.trim());
+          if (same) return same;
+          // With as many scenes as before, one with new wording is the same scene reworded, and keeps its details.
+          const reworded = old.length === entry.beats.length && !entry.beats.some((other) => other.trim() === old[at].text.trim()) ? old[at] : undefined;
+          return reworded ? { ...reworded, text } : { id: createId("beat"), text };
+        });
       if (found) {
         chapters.push({
           ...found,
