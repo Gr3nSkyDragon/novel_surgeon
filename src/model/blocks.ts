@@ -1,4 +1,6 @@
-import { inlinesText, inlinesToMarkdown, isSceneMarker, parseInlines, type Inline } from "./markdown";
+import { decodeEntities, isBreak, paragraphMarkdown, readInlines, tidyInlines } from "./importInlines";
+import { readRtf } from "./importRtf";
+import { inlinesText, type Inline } from "./markdown";
 
 export type Block =
   | { type: "heading"; level: number; text: string }
@@ -34,286 +36,408 @@ export function chapterBreak(raw: string): { title: string; body: string } | nul
   return { title: match[0].trim(), body: rest };
 }
 
-/** A Markdown heading as a title: the words, without the marks around them. */
-function headingText(markdown: string): string {
-  return inlinesText(parseInlines(markdown.trim())).replace(/\s+/g, " ").trim();
-}
+const words = (inlines: Inline[]) => inlinesText(inlines).replace(/\s+/g, " ").trim();
 
-function pushProse(blocks: Block[], text: string): void {
-  const trimmed = text.trim();
-  if (!trimmed) return;
-  if (isSceneMarker(trimmed)) {
+/** A paragraph, unless it is a scene break or a chapter's title that was never made a heading. */
+function pushProse(blocks: Block[], inlines: Inline[], lean = false): void {
+  const tidy = tidyInlines(inlines);
+  const text = words(tidy);
+  if (!text) return;
+  if (isBreak(text)) {
     blocks.push({ type: "scene" });
     return;
   }
-  const chapter = chapterBreak(trimmed);
-  if (chapter) {
-    blocks.push({ type: "heading", level: 1, text: chapter.title });
-    if (chapter.body) blocks.push({ type: "paragraph", markdown: chapter.body });
+  const chapter = chapterBreak(text);
+  if (!chapter) {
+    blocks.push({ type: "paragraph", markdown: paragraphMarkdown(tidy, lean) });
     return;
   }
-  blocks.push({ type: "paragraph", markdown: trimmed });
+  blocks.push({ type: "heading", level: 1, text: chapter.title });
+  if (chapter.body) blocks.push({ type: "paragraph", markdown: chapter.body });
+}
+
+/** A line of a quotation. One in italics from end to end only had its style's look, which quotations have here anyway. */
+function quotation(inlines: Inline[]): string {
+  const styled = inlines.every((inline) => inline.italic || !inline.text.trim());
+  return `> ${paragraphMarkdown(styled ? inlines.map(({ text, bold }) => ({ text, ...(bold ? { bold } : {}) })) : inlines).replace(/^\\(?=[>|])/, "")}`;
+}
+
+/** Footnotes go at the end of the chapter that mentions them, behind the number that is in the text. */
+function placeNotes(blocks: Block[], notes: Map<string, Inline[]>): Block[] {
+  const out = [...blocks];
+  for (const [label, note] of [...notes].reverse()) {
+    const tidy = tidyInlines([{ text: `[${label}] ` }, ...note]);
+    const mention = out.findIndex((block) => block.type === "paragraph" && block.markdown.includes(`[${label}]`) && !block.markdown.startsWith(`[${label}] `));
+    const next = out.findIndex((block, at) => at > mention && (block.type === "heading" || (block.type === "paragraph" && /^\[[^\]]+\] /.test(block.markdown))));
+    out.splice(mention < 0 || next < 0 ? out.length : next, 0, { type: "paragraph", markdown: paragraphMarkdown(tidy) });
+  }
+  return out;
+}
+
+const HEADING = /^ {0,3}(#{1,6})\s+(.+?)(?:\s+#+)?(?:\s*\{[#.][^}]*\})?\s*$/;
+const LIST = /^\s*(?:([-+*•])|(\d{1,9})([.)]))\s+(\S.*)$/;
+const RULED = /^\s*\|?\s*:?-+:?\s*(\|\s*:?-+:?\s*)*\|?\s*$/;
+const COLUMNS = /^-{2,}(\s+-{2,})+$/;
+const HTML_BREAK = /<br\s*\/?>/gi;
+
+/** Whether every line is a paragraph: long lines, and never a blank one between two of them. */
+function lineByLine(lines: string[]): boolean {
+  let long = false;
+  let side = 0;
+  for (let at = 0; at < lines.length; at += 1) {
+    const [here, next] = [lines[at].trim(), lines[at + 1]?.trim() ?? ""];
+    if (here.length > 100) long = true;
+    if (here && next && !/^[>|#]/.test(here)) side += 1;
+    const after = lines[at + 2]?.trim() ?? "";
+    const prose = (line: string) => line && !/^[>|#]/.test(line) && !isBreak(line) && !chapterBreak(line);
+    if (prose(here) && !next && prose(after)) return false;
+  }
+  return long && side > 0;
 }
 
 export function blocksFromMarkdown(source: string): Block[] {
-  const lines = source.replace(/\r\n/g, "\n").split("\n");
+  let text = source.replace(/^\ufeff/, "").replace(/\r\n?/g, "\n");
+  // What a notes app keeps at the top of a file: its date, tags and so on.
+  const front = /^---\n([\s\S]*?)\n(?:---|\.\.\.)[ \t]*(?:\n|$)/.exec(text);
+  if (front && front[1].split("\n").every((line) => /^(\s*$|[\w -]+:|\s+\S|- |#)/.test(line)) && /^[\w -]+:/m.test(front[1])) text = text.slice(front[0].length);
+  text = text.replace(/<!--[\s\S]*?-->/g, "");
+  const links = new Set<string>();
+  const notes = new Map<string, Inline[]>();
+  const lines: string[] = [];
+  let note: { label: string; text: string } | null = null;
+  const endNote = () => {
+    if (note) notes.set(note.label, readInlines(note.text));
+    note = null;
+  };
+  let fence = "";
+  for (const line of text.split("\n")) {
+    if (/^ {0,3}(```|~~~)/.test(line)) fence = fence ? "" : line;
+    const began = fence ? null : /^ {0,3}\[\^([^\]\s]+)\]:\s*(.*)$/.exec(line);
+    if (began) {
+      endNote();
+      note = { label: began[1], text: began[2] };
+      continue;
+    }
+    if (note) {
+      // A note goes on for as long as its lines are set in, or until a blank one.
+      if (/^(\t| {2,})\S/.test(line) || (line.trim() && lines[lines.length - 1] !== undefined && !/^[#>|]/.test(line) && note.text)) {
+        note.text += ` ${line.trim()}`;
+        continue;
+      }
+      if (!line.trim()) {
+        lines.push("");
+        continue;
+      }
+      endNote();
+    }
+    const link = fence ? null : /^ {0,3}\[([^\]^][^\]]*)\]:\s*\S+(\s+["'(].*["')])?\s*$/.exec(line);
+    if (link) links.add(link[1].toLowerCase());
+    else lines.push(line);
+  }
+  endNote();
+  return placeNotes(markdownBlocks(lines, links, false), notes);
+}
+
+function markdownBlocks(lines: string[], links: Set<string>, quoted: boolean): Block[] {
   const blocks: Block[] = [];
   let paragraph: string[] = [];
-  const flush = () => {
-    const text = paragraph.join(" ").trim();
-    paragraph = [];
-    pushProse(blocks, text);
+  let list = false;
+  /** Inside a table drawn with dashes, where each line is a row. */
+  let columns = false;
+  const eachLine = !quoted && lineByLine(lines);
+  const read = (text: string) => readInlines(text, { links });
+  const push = (inlines: Inline[]) => {
+    if (!quoted) return pushProse(blocks, inlines, true);
+    const tidy = tidyInlines(inlines);
+    if (isBreak(words(tidy))) blocks.push({ type: "scene" });
+    else if (tidy.length) blocks.push({ type: "paragraph", markdown: paragraphMarkdown(tidy, true) });
   };
-  for (const line of lines) {
-    const heading = /^(#{1,6})\s+(.+?)\s*#*$/.exec(line.trim());
+  const flush = () => {
+    if (paragraph.length) push(read(paragraph.join(" ")));
+    paragraph = [];
+    list = false;
+  };
+  for (let at = 0; at < lines.length; at += 1) {
+    const line = lines[at];
+    const trimmed = line.trim();
+    const fence = /^ {0,3}(`{3,}|~{3,})/.exec(line);
+    if (fence && !isBreak(trimmed.replace(/`/g, ""))) {
+      const end = lines.findIndex((other, index) => index > at && other.trim().startsWith(fence[1]));
+      if (end > 0) {
+        flush();
+        for (const code of lines.slice(at + 1, end)) if (code.trim()) push([{ text: code }]);
+        at = end;
+        continue;
+      }
+    }
+    const heading = HEADING.exec(line);
     if (heading) {
       flush();
-      blocks.push({ type: "heading", level: heading[1].length, text: headingText(heading[2]) });
+      const text = words(read(heading[2]));
+      if (text) blocks.push({ type: "heading", level: heading[1].length, text });
       continue;
     }
-    if (!line.trim()) {
+    if (!trimmed) {
       flush();
+      columns = false;
       continue;
     }
-    // A line of poetry stands on its own.
-    if (line.trim().startsWith("|") && paragraph.length === 0) {
-      blocks.push({ type: "paragraph", markdown: line.trim() });
-      continue;
-    }
-    if (chapterBreak(line.trim()) && paragraph.length === 0) {
+    if (columns && !COLUMNS.test(trimmed)) {
       flush();
-      pushProse(blocks, line.trim());
+      push(read(trimmed.replace(/ {2,}/g, " — ")));
       continue;
     }
-    if (isSceneMarker(line.trim()) && paragraph.length === 0) {
+    // A line under a title makes it a heading. Under a sentence, dashes are a scene break.
+    if (paragraph.length === 1 && !list && /^(=+|-{2,})$/.test(trimmed)) {
+      const title = words(read(paragraph[0]));
+      if (trimmed[0] === "=" || (title.length <= 80 && !/[.!?…,;:"'”’]$/.test(title))) {
+        paragraph = [];
+        if (title) blocks.push({ type: "heading", level: trimmed[0] === "=" ? 1 : 2, text: title });
+        continue;
+      }
+    }
+    // The lines of a table drawn with dashes.
+    if (COLUMNS.test(trimmed)) {
+      flush();
+      columns = true;
+      continue;
+    }
+    if (isBreak(trimmed) || /^<hr\s*\/?>$/i.test(trimmed)) {
+      flush();
       blocks.push({ type: "scene" });
       continue;
     }
-    paragraph.push(line.trim());
+    if (trimmed.includes("|") && lines[at + 1]?.includes("|") && RULED.test(lines[at + 1])) {
+      flush();
+      for (let row = at; row < lines.length && lines[row].includes("|"); row += 1) {
+        at = row;
+        if (RULED.test(lines[row])) continue;
+        const cells = lines[row].trim().replace(/^\||(?<!\\)\|$/g, "").split(/(?<!\\)\|/).map((cell) => tidyInlines(read(cell))).filter((cell) => cell.length);
+        push(cells.flatMap((cell, index) => (index ? [{ text: " — " }, ...cell] : cell)));
+      }
+      continue;
+    }
+    if (trimmed.startsWith("|") && !paragraph.length) {
+      // A line of poetry stands on its own, with the spaces that set it in.
+      const [, gap, verse] = /^\|\s?(\s*)(.*)$/.exec(trimmed)!;
+      const inlines = tidyInlines(read(verse));
+      blocks.push({ type: "paragraph", markdown: inlines.length ? `| ${gap}${paragraphMarkdown(inlines, true).replace(/^\\(?=[>|])/, "")}` : "|" });
+      continue;
+    }
+    if (/^ {0,3}>/.test(line)) {
+      flush();
+      const inside: string[] = [];
+      for (; at < lines.length && lines[at].trim(); at += 1) {
+        if (!/^ {0,3}>/.test(lines[at]) && (!inside.at(-1)?.trim() || HEADING.test(lines[at]) || isBreak(lines[at]) || LIST.test(lines[at]))) break;
+        inside.push(lines[at].replace(/^ {0,3}> ?/, ""));
+      }
+      at -= 1;
+      for (const block of markdownBlocks(inside, links, true)) {
+        if (block.type === "scene") blocks.push(block);
+        else if (block.type === "heading") blocks.push({ type: "paragraph", markdown: `> ${paragraphMarkdown([{ text: block.text }], true)}` });
+        else blocks.push({ type: "paragraph", markdown: /^[>|]/.test(block.markdown) ? block.markdown : `> ${block.markdown}` });
+      }
+      continue;
+    }
+    const item = LIST.exec(line);
+    // A number starts a list in the middle of a paragraph only if it is 1: otherwise it may be a year.
+    if (item && (!paragraph.length || list || item[1] || item[2] === "1")) {
+      flush();
+      const task = /^\[([ xX])\]\s+/.exec(item[4]);
+      const mark = task ? (task[1] === " " ? "☐" : "☑") : item[2] ? `${item[2]}${item[3]}` : item[1] === "-" ? "-" : "•";
+      paragraph.push(`${mark.replace(/[-.)]/, "\\$&")} ${task ? item[4].slice(task[0].length) : item[4]}`);
+      list = true;
+    } else {
+      if (!quoted && !paragraph.length && chapterBreak(words(read(trimmed)))) {
+        push(read(trimmed));
+        continue;
+      }
+      // A first line set in starts a paragraph, as in a printed book.
+      if (!list && paragraph.length && /^(\t| {4,}|[\u2003\u3000])/.test(line)) flush();
+      paragraph.push(trimmed);
+    }
+    // Two spaces or a backslash at the end of a line, or an HTML break, keep it a line of its own.
+    const last = paragraph.length - 1;
+    const parts = paragraph[last].split(HTML_BREAK);
+    paragraph[last] = parts[0];
+    for (const part of parts.slice(1)) {
+      flush();
+      paragraph.push(part);
+    }
+    if (/\S {2,}$/.test(line) || /(?<!\\)\\$/.test(trimmed)) {
+      paragraph[paragraph.length - 1] = paragraph[paragraph.length - 1].replace(/\\$/, "");
+      flush();
+    } else if (eachLine) flush();
   }
   flush();
   return blocks;
 }
 
 export function blocksFromPlain(source: string): Block[] {
-  const lines = source.replace(/\r\n/g, "\n").split("\n");
+  const lines = source.replace(/^\ufeff/, "").replace(/\r\n?/g, "\n").split("\n");
   const blocks: Block[] = [];
+  const filled = lines.map((line) => line.trim().length).filter(Boolean);
+  // Long lines are whole paragraphs. Short ones were wrapped at the width of the longest.
+  const whole = filled.filter((length) => length > 100).length > filled.length * 0.1;
+  const width = Math.max(0, ...filled.filter((length) => length <= 100));
   let paragraph: string[] = [];
   const flush = () => {
-    const text = paragraph.join(" ").trim();
+    const text = paragraph.join(" ");
     paragraph = [];
-    if (!text) return;
-    pushProse(blocks, text);
+    const quote = /^>\s*/.exec(text);
+    if (quote) blocks.push({ type: "paragraph", markdown: `> ${paragraphMarkdown(tidyInlines(readInlines(text.slice(quote[0].length).replace(/ > ?/g, " "), { plain: true })), true)}` });
+    else pushProse(blocks, readInlines(text, { plain: true }), true);
   };
-  for (const line of lines) {
+  lines.forEach((line, at) => {
     const trimmed = line.trim();
     const heading = /^(#{1,6})\s+(.+)$/.exec(trimmed);
     if (heading) {
       flush();
-      blocks.push({ type: "heading", level: heading[1].length, text: headingText(heading[2]) });
-      continue;
+      blocks.push({ type: "heading", level: heading[1].length, text: words(readInlines(heading[2], { plain: true })) });
+      return;
     }
-    if (!trimmed) {
-      flush();
-      continue;
-    }
-    if (chapterBreak(trimmed) && paragraph.length === 0) {
-      pushProse(blocks, trimmed);
-      continue;
-    }
-    if (isSceneMarker(trimmed) && paragraph.length === 0) {
-      blocks.push({ type: "scene" });
-      continue;
-    }
+    if (!trimmed) return flush();
+    // The lines of a table drawn with dashes.
+    if (COLUMNS.test(trimmed)) return flush();
+    if (isBreak(trimmed) || LIST.test(line) || /^(\t| {2,}|\u3000)\S/.test(line)) flush();
     paragraph.push(trimmed);
-  }
+    const next = lines[at + 1]?.trim() ?? "";
+    // The next word had room on this line, so the paragraph was over.
+    const ended = /[.!?…]["'”’)*_]*$/.test(trimmed) && trimmed.length + 1 + next.split(/\s/)[0].length <= width - 2;
+    if (whole || ended || isBreak(trimmed) || (paragraph.length === 1 && chapterBreak(trimmed))) flush();
+  });
   flush();
   return blocks;
 }
 
+/** Reads the HTML a Word file is turned into. Nothing with words in it is left out: list items, table rows and footnotes too. */
 export function blocksFromHtml(html: string): Block[] {
   const blocks: Block[] = [];
-  const pattern = /<(h[1-6]|p|blockquote)\b[^>]*>([\s\S]*?)<\/\1>/gi;
-  let match: RegExpExecArray | null;
-  while ((match = pattern.exec(html))) {
-    const tag = match[1].toLowerCase();
-    const pieces = match[2]
-      .split(/<br\s*\/?>/i)
-      .map(htmlInlines)
-      .filter((inlines) => inlines.length > 0);
-    if (pieces.length === 0) continue;
-    if (tag.startsWith("h")) {
-      // A title is plain words: a heading Word made bold must not bring its asterisks along.
-      blocks.push({ type: "heading", level: Number(tag[1]), text: pieces.map(inlinesText).join(" ") });
-      continue;
-    }
-    for (const inlines of pieces) {
-      if (isSceneMarker(inlinesText(inlines))) blocks.push({ type: "scene" });
-      // Asterisks typed in Word are the writer's own, so they are escaped.
-      else pushProse(blocks, inlinesToMarkdown(inlines).replace(/^[>|]/, "\\$&"));
-    }
-  }
-  return blocks;
-}
-
-/**
- * The runs of one line of Word's HTML, with their bold and italic. Styles are
- * followed through nesting, runs that look the same are joined, empty runs are
- * dropped and spaces are kept outside the marks, so no stray asterisks are left.
- */
-function htmlInlines(inner: string): Inline[] {
-  const runs: Inline[] = [];
+  const notes = new Map<string, Inline[]>();
+  const lists: { ordered: boolean; count: number }[] = [];
+  let runs: Inline[] = [];
+  let kind = "p";
+  let mark = "";
+  let note = "";
   let bold = 0;
   let italic = 0;
-  const add = (text: string) => {
-    if (!text) return;
-    const style = { bold: bold > 0, italic: italic > 0 };
-    const last = runs[runs.length - 1];
-    if (last && !!last.bold === style.bold && !!last.italic === style.italic) last.text += text;
-    else runs.push({ text, ...(style.bold ? { bold: true } : {}), ...(style.italic ? { italic: true } : {}) });
+  let row: Inline[][] | null = null;
+  let link = false;
+  const flush = () => {
+    const raw = inlinesText(runs);
+    const tidy = tidyInlines(runs);
+    runs = [];
+    if (!tidy.length) return;
+    if (note) {
+      notes.set(note, [...(notes.get(note) ?? []), ...(notes.has(note) ? [{ text: " " }] : []), ...tidy]);
+      return;
+    }
+    if (row) {
+      const cell = row[row.length - 1];
+      if (cell) cell.push(...(cell.length ? [{ text: " " }] : []), ...tidy);
+      return;
+    }
+    if (mark) {
+      blocks.push({ type: "paragraph", markdown: paragraphMarkdown([{ text: `${mark} ` }, ...tidy]) });
+      mark = "";
+      return;
+    }
+    // A title is plain words: a heading Word made bold must not bring its asterisks along.
+    if (/^h\d$/.test(kind)) blocks.push({ type: "heading", level: Number(kind[1]), text: words(tidy) });
+    else if (kind === "blockquote") blocks.push({ type: "paragraph", markdown: quotation(tidy) });
+    else if (kind === "verse" || kind === "stanza") {
+      if (kind === "stanza") blocks.push({ type: "paragraph", markdown: "|" });
+      blocks.push({ type: "paragraph", markdown: `| ${" ".repeat(/^\u00a0*/.exec(raw)![0].length)}${paragraphMarkdown(tidy).replace(/^\\(?=[>|])/, "")}` });
+    } else pushProse(blocks, tidy);
   };
-  for (const token of inner.split(/(<[^>]*>)/)) {
+  for (const token of html.split(/(<[^>]*>)/)) {
     const tag = /^<(\/?)\s*([a-z0-9]+)/i.exec(token);
     if (!tag) {
-      add(decodeEntities(token).replace(/\s+/g, " "));
+      const text = token.replace(/&nbsp;/g, "\u00a0");
+      if (text && !link) runs.push({ text: decodeEntities(text), ...(bold ? { bold: true } : {}), ...(italic ? { italic: true } : {}) });
       continue;
     }
-    const step = tag[1] ? -1 : token.endsWith("/>") ? 0 : 1;
+    const closes = !!tag[1];
     const name = tag[2].toLowerCase();
+    const step = closes ? -1 : token.endsWith("/>") ? 0 : 1;
     if (name === "strong" || name === "b") bold = Math.max(0, bold + step);
     else if (name === "em" || name === "i") italic = Math.max(0, italic + step);
-  }
-  // Spaces at the edge of a styled run go outside its marks.
-  const out: Inline[] = [];
-  const push = (inline: Inline) => {
-    if (!inline.text) return;
-    const last = out[out.length - 1];
-    if (last && !!last.bold === !!inline.bold && !!last.italic === !!inline.italic) last.text += inline.text;
-    else out.push({ ...inline });
-  };
-  for (const run of runs) {
-    if (!run.bold && !run.italic) {
-      push(run);
-      continue;
+    // The arrow that leads from a note back to its number.
+    else if (name === "a") link = !closes && /href="#[^"]*note-ref-/.test(token);
+    else if (name === "br") flush();
+    else if (/^(p|h[1-6]|blockquote|div)$/.test(name)) {
+      flush();
+      kind = closes ? "p" : (/class="(verse|stanza)"/.exec(token)?.[1] ?? name);
+    } else if (name === "ul" || name === "ol") {
+      flush();
+      if (closes) lists.pop();
+      else lists.push({ ordered: name === "ol", count: 0 });
+    } else if (name === "li") {
+      flush();
+      mark = "";
+      note = "";
+      const list = lists[lists.length - 1];
+      if (closes || !list) continue;
+      list.count += 1;
+      if (/id="[^"]*note-\d+"/.test(token)) note = String(list.count);
+      else mark = list.ordered ? `${list.count}.` : "•";
+    } else if (name === "tr") {
+      flush();
+      const cells: Inline[][] = row?.filter((cell) => cell.length) ?? [];
+      row = closes ? null : [];
+      if (closes && cells.length) pushProse(blocks, cells.flatMap((cell, at) => (at ? [{ text: " — " }, ...cell] : cell)));
+    } else if (name === "td" || name === "th") {
+      flush();
+      if (!closes) row?.push([]);
     }
-    const [, lead, words, trail] = /^(\s*)([\s\S]*?)(\s*)$/.exec(run.text)!;
-    push({ text: lead });
-    push({ ...run, text: words });
-    push({ text: trail });
   }
-  // Collapse the spaces where runs meet, and trim the line.
-  const joined: Inline[] = [];
-  for (const inline of out) {
-    const before = joined[joined.length - 1]?.text.endsWith(" ") ?? true;
-    const text = before ? inline.text.replace(/^ +/, "") : inline.text;
-    if (text) joined.push({ ...inline, text });
-  }
-  const last = joined[joined.length - 1];
-  if (last) {
-    last.text = last.text.replace(/ +$/, "");
-    if (!last.text) joined.pop();
-  }
-  return joined;
+  flush();
+  return placeNotes(blocks, notes);
 }
 
-function decodeEntities(value: string): string {
-  return value
-    .replace(/&nbsp;/g, " ")
-    .replace(/&amp;/g, "&")
-    .replace(/&lt;/g, "<")
-    .replace(/&gt;/g, ">")
-    .replace(/&quot;/g, '"')
-    .replace(/&#39;/g, "'");
-}
+const QUOTES = /^(intense quote|quote|quotations|block text|block quotation)/i;
+/** The styles a Word file can give a paragraph that mean more here than ordinary prose. */
+export const WORD_STYLES = [
+  ...["Quote", "Intense Quote", "Quotations", "Block Text", "Block Quotation"].map((name) => `p[style-name='${name}'] => blockquote:fresh`),
+  "p[style-name='Poetry'] => p.verse:fresh",
+  "p[style-name='Verse'] => p.verse:fresh",
+  "p[style-name='Poetry Stanza'] => p.stanza:fresh",
+];
 
 export function blocksFromRtf(rtf: string): Block[] {
-  const lines = rtfToLines(rtf);
   const blocks: Block[] = [];
-  for (const line of lines) {
-    const text = line.text.trim();
-    if (!text) continue;
-    if (line.level) blocks.push({ type: "heading", level: line.level, text });
-    else pushProse(blocks, text);
+  const { lines, notes } = readRtf(rtf);
+  for (const { inlines, level, style } of lines) {
+    const tidy = tidyInlines(inlines);
+    if (!tidy.length) continue;
+    if (level) blocks.push({ type: "heading", level, text: words(tidy) });
+    else if (QUOTES.test(style)) blocks.push({ type: "paragraph", markdown: quotation(tidy) });
+    else pushProse(blocks, tidy);
   }
-  return blocks;
+  return placeNotes(blocks, notes);
 }
 
-type RtfLine = { text: string; level: number };
-
-function rtfToLines(rtf: string): RtfLine[] {
-  const lines: RtfLine[] = [];
-  let text = "";
-  let level = 0;
-  let skipUntil = -1;
-  let depth = 0;
-  let index = 0;
-  const flush = () => {
-    lines.push({ text, level });
-    text = "";
-    level = 0;
-  };
-  while (index < rtf.length) {
-    const char = rtf[index];
-    if (char === "{") {
-      depth += 1;
-      const ahead = rtf.slice(index + 1, index + 16);
-      if (/^\\(\*|fonttbl|colortbl|stylesheet|info|pict|datastore|xmlnstbl)/.test(ahead)) {
-        skipUntil = depth;
-      }
-      index += 1;
-      continue;
-    }
-    if (char === "}") {
-      if (depth === skipUntil) skipUntil = -1;
-      depth -= 1;
-      index += 1;
-      continue;
-    }
-    if (char === "\\") {
-      if (rtf[index + 1] === "\\") {
-        if (skipUntil < 0) text += "\\";
-        index += 2;
-        continue;
-      }
-      if (rtf[index + 1] === "'") {
-        const hex = rtf.slice(index + 2, index + 4);
-        if (skipUntil < 0 && /^[0-9a-fA-F]{2}$/.test(hex)) text += String.fromCharCode(Number.parseInt(hex, 16));
-        index += 4;
-        continue;
-      }
-      const word = /^\\([a-zA-Z]+)(-?\d+)? ?/.exec(rtf.slice(index));
-      if (!word) {
-        index += 1;
-        continue;
-      }
-      const control = word[1];
-      const argument = word[2] ? Number(word[2]) : undefined;
-      if (control === "par" || control === "line") flush();
-      if (control === "outlinelevel" && argument !== undefined && argument >= 0 && argument < 6) level = argument + 1;
-      if (control === "tab" && skipUntil < 0) text += " ";
-      index += word[0].length;
-      continue;
-    }
-    if (char === "\n" || char === "\r") {
-      index += 1;
-      continue;
-    }
-    if (skipUntil < 0) text += char;
-    index += 1;
+/** A text file's words, whichever of the usual ways it was saved. */
+export function decodeText(data: ArrayBuffer): string {
+  const bytes = new Uint8Array(data);
+  if ((bytes[0] === 0xff && bytes[1] === 0xfe) || (bytes[0] && bytes[1] === 0 && bytes[3] === 0)) return new TextDecoder("utf-16le").decode(data);
+  if ((bytes[0] === 0xfe && bytes[1] === 0xff) || (bytes[0] === 0 && bytes[1] && bytes[2] === 0)) return new TextDecoder("utf-16be").decode(data);
+  try {
+    return new TextDecoder("utf-8", { fatal: true }).decode(data);
+  } catch {
+    return new TextDecoder("windows-1252").decode(data);
   }
-  if (text.trim()) flush();
-  return lines;
 }
 
 export async function blocksFromFile(name: string, data: ArrayBuffer): Promise<Block[]> {
   const extension = name.split(".").pop()?.toLowerCase() ?? "";
   if (extension === "docx") {
     const mammoth = await import("mammoth");
-    const result = await mammoth.convertToHtml({ arrayBuffer: data });
+    const result = await mammoth.convertToHtml({ arrayBuffer: data }, { styleMap: WORD_STYLES });
     return blocksFromHtml(result.value);
   }
-  const text = new TextDecoder("utf-8").decode(data);
-  if (extension === "rtf") return blocksFromRtf(text);
+  if (extension === "rtf") return blocksFromRtf(new TextDecoder("windows-1252").decode(data));
+  const text = decodeText(data);
   if (extension === "md" || extension === "markdown") return blocksFromMarkdown(text);
   return blocksFromPlain(text);
 }
