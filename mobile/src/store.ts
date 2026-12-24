@@ -167,11 +167,22 @@ export function useStore() {
     [settle],
   );
   const restoreDocs = useCallback((docs: Doc[]) => settle({ ...latest.current, docs: [...docs, ...latest.current.docs], project: projectOf(docs[0]) }), [settle]);
+  /** A project from a backup, in place of what is here of it. It opens. */
+  const returnProject = useCallback(
+    (project: string, docs: Doc[]) => {
+      const others = latest.current.docs.filter((doc) => projectOf(doc) !== project && !docs.some((item) => item.id === doc.id));
+      if (JSON.stringify([...docs, ...others]).length > ROOM) throw new Error("Not enough room on this phone. Delete a book here, then try again.");
+      // Undo would mix the pages from before with the ones put back.
+      for (const doc of [...docs, ...latest.current.docs.filter((item) => projectOf(item) === project)]) past.current.delete(doc.id);
+      settle({ ...latest.current, docs: [...docs, ...others], project });
+    },
+    [settle],
+  );
   /** A loose page into a project, which opens. */
   const moveDoc = useCallback((page: PageDoc, book: WriteDoc) => settle({ ...latest.current, docs: moveInto(latest.current.docs, page, book), project: book.id, opens: page.mode === "board" ? { ...latest.current.opens, [book.id]: { ...latest.current.opens[book.id], board: page.id } } : latest.current.opens }), [settle]);
 
   const open = state.opens[state.project] ?? {};
   const doc = state.docs.find((item) => item.id === open[state.mode])!;
   const book = booksIn(state.docs).find((item) => item.id === state.project);
-  return { ...state, doc, book, saved, canUndo: (past.current.get(doc.id)?.docs.length ?? 0) > 0, change, turn, undo, openBook, setMode, openDoc, openProject, addProject, addDoc, removeDoc, removeProject, restoreDocs, moveDoc };
+  return { ...state, doc, book, saved, canUndo: (past.current.get(doc.id)?.docs.length ?? 0) > 0, change, turn, undo, openBook, setMode, openDoc, openProject, addProject, addDoc, removeDoc, removeProject, restoreDocs, returnProject, moveDoc };
 }

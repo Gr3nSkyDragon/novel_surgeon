@@ -60,6 +60,11 @@ export function joinSnapshots(here: Kept, desk: SnapshotFiles, base: PhoneMarks 
   return { ...desk, ...(base ? takeSnapshots(desk, mine, base, brought).write : {}), ...dropped };
 }
 
+/** Everything kept for a book, those deleted here included, for a backup. */
+export const allSnapshots = keptFor;
+/** A backup's snapshots, put back beside any taken since. */
+export const returnSnapshots = async (bookId: string, files: Kept) => keep(bookId, { ...(await keptFor(bookId)), ...files });
+
 /** Clears those whose book is gone. Run at launch, when nothing can be undone back into place. */
 export async function sweepSnapshots(wanted: Set<string>): Promise<void> {
   for (const id of await run("readonly", (store) => store.getAllKeys())) if (!wanted.has(String(id))) await run("readwrite", (store) => store.delete(id));

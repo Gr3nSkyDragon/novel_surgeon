@@ -827,7 +827,6 @@ button.footnote-number:hover { color: var(--ink); text-decoration: underline; }
 .footnote-row:hover .footnote-delete, .footnote-row:focus-within .footnote-delete { opacity: 1; }
 .footnote-card { --note: var(--accent); }
 .footnote-card textarea { resize: none; min-height: 2.6rem; overflow: hidden; max-height: 40vh; overflow-y: auto; font: inherit; }
-.toolbar-icon sup { font-size: 0.65em; line-height: 0; }
 
 .prose-button { display: block; width: 100%; text-align: left; border: 0; border-radius: 4px; padding: 0; background: transparent; cursor: text; }
 .prose-button:hover { background: color-mix(in srgb, var(--ink) 3%, transparent); }

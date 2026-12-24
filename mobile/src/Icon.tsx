@@ -1,4 +1,6 @@
 const PATHS = {
+  /** [1], the way a note is marked in print and online. */
+  footnote: "M8.500 5H5v14h3.500M15.500 5H19v14h-3.500M10.300 9.700 12.300 8.200v7.600",
   pages: "M5 6h14M5 12h14M5 18h9",
   grip: "M9 6h.01M15 6h.01M9 12h.01M15 12h.01M9 18h.01M15 18h.01",
   plus: "M12 5v14M5 12h14",

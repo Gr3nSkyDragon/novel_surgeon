@@ -48,7 +48,7 @@ import { versionsOf } from "../model/versions";
 import { useRevising } from "../state/revising";
 import { stanzaEnds, verseClass, verseInlines } from "../model/book";
 import { beatGuides, setBeatGuides } from "./beatGuides";
-import { ChevronDownIcon, CloseIcon, FlagIcon, MoreIcon, PlusIcon, PoetryIcon, ScissorsIcon, SearchIcon, SwapWordIcon } from "./Icons";
+import { ChevronDownIcon, CloseIcon, FlagIcon, FootnoteIcon, MoreIcon, PlusIcon, PoetryIcon, ScissorsIcon, SearchIcon, SwapWordIcon } from "./Icons";
 import { NotePins, pinnedNotes } from "./NotePins";
 import { useDismiss } from "./useDismiss";
 import { vimCursor, vimKey } from "./vimKeys";
@@ -1330,7 +1330,7 @@ function EditorToolbar({ editor, onCut, onFootnote, onThesaurus }: { editor: Edi
         <PoetryIcon size={16} />
       </button>
       <button type="button" className="toolbar-icon" aria-label="Add a footnote" title="Add a footnote (Ctrl+Alt+F)" onMouseDown={(event) => event.preventDefault()} onClick={onFootnote}>
-        <span aria-hidden="true">a<sup>1</sup></span>
+        <FootnoteIcon size={16} />
       </button>
       <button type="button" className="toolbar-icon" aria-label="Thesaurus" title="Thesaurus (Shift+F7)" onMouseDown={(event) => event.preventDefault()} onClick={onThesaurus}>
         <SwapWordIcon size={16} />

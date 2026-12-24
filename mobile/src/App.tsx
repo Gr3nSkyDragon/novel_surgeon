@@ -15,6 +15,9 @@ import { LOOSE, booksIn, docName, hasMany, isBlank, projectOf, useStore, type Do
 import { PicturesSheet, picturesOffered, withChoice, type Choice, type Offer } from "./BookPictures";
 import { WriteScreen } from "./WriteScreen";
 import { VoiceBar, type Voice } from "./VoiceBar";
+import { backUp, returnRest } from "./backups";
+import { BackupsSheet, RestoreSheet } from "./BackupsSheet";
+import { readCopy } from "./model/copies";
 import { sweepOrigins } from "./origins";
 import { sweepSnapshots } from "./snaps";
 import { sweepPictures } from "./pictures";
@@ -29,9 +32,11 @@ const listed = new Intl.ListFormat("en-US");
 export function App() {
   const store = useStore();
   const { doc, mode, change } = store;
-  const [sheet, setSheet] = useState<"pages" | "desk" | "settings" | null>(null);
+  const [sheet, setSheet] = useState<"pages" | "desk" | "settings" | "backups" | null>(null);
   /** Just deleted, and still able to come back. */
   const [gone, setGone] = useState<{ name: string; docs: Doc[] } | null>(null);
+  /** A backup waiting for a yes before it is put back. */
+  const [returning, setReturning] = useState<Awaited<ReturnType<typeof readCopy>>>(null);
   const [moving, setMoving] = useState<PageDoc | null>(null);
   const [deleting, setDeleting] = useState<WriteDoc | null>(null);
   const [reader, setReader] = useState(false);
@@ -53,10 +58,14 @@ export function App() {
     void stopDictation()
       .then(find)
       .then(async (file) => {
+        const copy = await readCopy(file);
+        if (copy) return void (setSheet(null), setReturning(copy));
         const offer = await picturesOffered(file);
         const choice = offer && (await new Promise<Choice | null>((answer) => setAsking({ offer, answer })));
         setAsking(null);
         if (offer && !choice) return;
+        // Never in the way of the book: it only adds to what is here.
+        await backUp(latest.current, { now: true }).catch(() => {});
         const { said, modes } = await store.openBook(offer && choice ? await withChoice(file, offer, choice) : file);
         setSheet(null);
         tell(said, modes.filter((id) => hidden.includes(id)));
@@ -64,6 +73,28 @@ export function App() {
       .catch((reason) => tell(reason instanceof Error ? reason.message : "Couldn't open that book."))
       .finally(() => setOpening(false));
   };
+  const restore = (copy: NonNullable<typeof returning>) => {
+    setReturning(null);
+    void stopDictation()
+      .then(async () => {
+        await backUp(latest.current, { now: true });
+        await returnRest(copy);
+        store.returnProject(copy.project, copy.docs);
+        setSheet(null);
+        tell(`Restored ${copy.title}.`);
+      })
+      .catch((reason) => (setSheet(null), tell(`Nothing was restored. ${reason instanceof Error ? reason.message : "Try again."}`)));
+  };
+  /** Every page as it is this moment, for what goes on after a wait. */
+  const latest = useRef(store.docs);
+  latest.current = store.docs;
+  useEffect(() => {
+    // On the way in and on the way out: a phone can close an app that is out of sight without a word.
+    const check = () => void backUp(latest.current).catch(() => {});
+    check();
+    document.addEventListener("visibilitychange", check);
+    return () => document.removeEventListener("visibilitychange", check);
+  }, []);
   const closeReader = useCallback(() => setReader(false), []);
   const { page } = tabOf(mode);
   const { book } = store;
@@ -211,6 +242,9 @@ export function App() {
           <button type="button" className="to-settings" onClick={() => (tell(""), setSheet("desk"))}>
             <Icon name="desk" /> Send or receive
           </button>
+          <button type="button" className="to-settings" onClick={() => setSheet("backups")}>
+            <Icon name="undo" /> Backups
+          </button>
           <button type="button" className="to-settings" onClick={() => setSheet("settings")}>
             <Icon name="gear" /> Settings
           </button>
@@ -226,15 +260,17 @@ export function App() {
       )}
       {deleting && (
         <Sheet title={`Delete ${nameOf(deleting)}?`} onClose={() => setDeleting(null)}>
-          <p className="hint">Its book, notes, scratchpad, outline, boards and Story Bible go from this phone. A copy on the desktop stays there, without anything you haven't sent.</p>
+          <p className="hint">Its book, notes, scratchpad, outline, boards and Story Bible go from this phone. A copy on the desktop stays there, without anything you haven't sent. It is backed up here first.</p>
           <div className="actions">
-            <button type="button" className="primary" onClick={() => leave(() => (setGone({ name: nameOf(deleting), docs: store.removeProject(deleting.id) }), setDeleting(null)))}>Delete</button>
+            <button type="button" className="primary" onClick={() => leave(() => (void backUp(latest.current, { now: true }).catch(() => {}), setGone({ name: nameOf(deleting), docs: store.removeProject(deleting.id) }), setDeleting(null)))}>Delete</button>
             <button type="button" onClick={() => setDeleting(null)}>Keep it</button>
           </div>
         </Sheet>
       )}
       {asking && <PicturesSheet offer={asking.offer} onChoose={asking.answer} onClose={() => asking.answer(null)} />}
       {sheet === "desk" && !asking && <DeskSheet key={`desk-${doc.id}`} doc={doc} book={book} docs={store.docs} onImport={openBook} importing={opening} problem={news} onClose={() => setSheet(null)} />}
+      {sheet === "backups" && !returning && <BackupsSheet project={store.project} docs={store.docs} onRestore={setReturning} onClose={() => setSheet(null)} />}
+      {returning && <RestoreSheet copy={returning} docs={store.docs} onRestore={() => restore(returning)} onClose={() => setReturning(null)} />}
       {sheet === "settings" && <SettingsSheet onClose={() => setSheet(null)} />}
       {(news || unseen.length > 0) && !sheet && (
         <div className="toast" role="status">

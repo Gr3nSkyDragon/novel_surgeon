@@ -441,7 +441,7 @@ function Tools({ editor, onNote, words, onRead, chapterButton }: { editor: Edito
         * * *
       </button>
       <button type="button" className="icon" aria-label="Footnote" onClick={onNote}>
-        a<sup>1</sup>
+        <Icon name="footnote" />
       </button>
       <span>{words.toLocaleString()} {words === 1 ? "word" : "words"}</span>
       {canRead && (
