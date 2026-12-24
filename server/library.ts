@@ -1,7 +1,8 @@
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { backUp, backupsFolder, forgetSession, isReserved, listBackups, moveBackups, restoreBackup, touched, type BackupReason } from "./backups.ts";
+import { backUp, backupsFolder, forgetSession, isReserved, listBackups, moveBackups, purgeBackups, restoreBackup, touched, type BackupReason } from "./backups.ts";
+import { backupPlace, bookFolder, choosePlace, isOutside, openOutside } from "./places.ts";
 
 type ProjectListing = {
   id: string;
@@ -95,6 +96,23 @@ async function handleLibrary(req: LibraryRequest): Promise<LibraryReply> {
     return json(200, created);
   }
 
+  // A book the writer opened from a folder outside the library. From here on it answers to its id like any other.
+  if (req.method === "POST" && url.pathname === "/api/library/outside") {
+    const body = (await readJson(req)) as { folder?: string };
+    const id = openOutside(root, body.folder ?? "");
+    const folder = projectFolder(root, id);
+    return json(200, { id, title: projectTitle(folder, path.basename(folder)), folder });
+  }
+
+  if (url.pathname === "/api/library/backup-place") {
+    if (req.method === "GET") return json(200, backupPlace(root));
+    if (req.method === "PUT") {
+      const { folder } = (await readJson(req)) as { folder?: string | null };
+      return json(200, choosePlace(root, typeof folder === "string" ? folder : null));
+    }
+    return json(405, { error: "That projects request is not allowed." });
+  }
+
   if (url.pathname === "/api/library/shelves") {
     if (req.method === "GET") return json(200, readShelfState(root));
     if (req.method === "PUT") {
@@ -149,7 +167,10 @@ async function handleLibrary(req: LibraryRequest): Promise<LibraryReply> {
       return json(200, { restored });
     }
     if (req.method === "POST" && body.action === "purge") {
-      for (const id of ids) fs.rmSync(binEntryFolder(root, id), { recursive: true, force: true });
+      for (const id of ids) {
+        fs.rmSync(binEntryFolder(root, id), { recursive: true, force: true });
+        purgeBackups(root, id);
+      }
       return json(200, { ok: true });
     }
   }
@@ -198,6 +219,7 @@ async function handleLibrary(req: LibraryRequest): Promise<LibraryReply> {
   }
   if (req.method === "DELETE" && doomed) {
     const id = decodeURIComponent(doomed[1]);
+    if (isOutside(id)) return json(405, { error: "That book isn’t in the library." });
     const folder = projectFolder(root, id);
     const summary = projectSummary(folder, path.join(folder, "project.json"));
     const entry: BinEntry = { id: binId(), kind: "book", title: projectTitle(folder, id), bookId: id, deletedAt: Date.now(), words: summary.words };
@@ -205,7 +227,7 @@ async function handleLibrary(req: LibraryRequest): Promise<LibraryReply> {
     fs.mkdirSync(target, { recursive: true });
     fs.renameSync(folder, path.join(target, "book"));
     // Its backups go where it goes: back with it if it is restored, erased with it if the bin is emptied.
-    moveBackups(root, id, path.join(target, "backups"));
+    moveBackups(root, id, path.join(target, "backups"), entry.id);
     forgetSession(id);
     fs.writeFileSync(path.join(target, "entry.json"), JSON.stringify(entry, null, 2));
     return json(200, { ok: true, entry });
@@ -291,7 +313,9 @@ async function handleLibrary(req: LibraryRequest): Promise<LibraryReply> {
     };
     const target = path.join(root, BIN, entry.id);
     fs.mkdirSync(target, { recursive: true });
-    fs.renameSync(file, path.join(target, entry.file!));
+    // Copied, then removed: a book from another folder may be on another drive.
+    fs.copyFileSync(file, path.join(target, entry.file!));
+    fs.rmSync(file);
     fs.writeFileSync(path.join(target, "entry.json"), JSON.stringify(entry, null, 2));
     return json(200, { ok: true });
   }
@@ -405,7 +429,7 @@ function projectFolder(root: string, id: string): string {
   if (!id || id !== path.basename(id) || id === "." || id === ".." || id.toLowerCase() === BIN.toLowerCase() || isReserved(root, id, true)) {
     throw new Error("That project name is not allowed.");
   }
-  const folder = path.join(root, id);
+  const folder = bookFolder(root, id);
   if (!fs.existsSync(folder)) throw new Error("That project folder is missing.");
   return folder;
 }
@@ -479,12 +503,12 @@ function restoreEntry(root: string, id: string): { id: string; ok: boolean; mess
       n += 1;
     }
     fs.renameSync(path.join(folder, "book"), path.join(root, target));
-    moveBackups(root, target, path.join(folder, "backups"), true);
+    moveBackups(root, target, path.join(folder, "backups"), id, true);
     fs.rmSync(folder, { recursive: true, force: true });
     return { id, ok: true };
   }
-  const bookFolder = entry.bookId ? path.join(root, entry.bookId) : "";
-  const projectFile = bookFolder ? path.join(bookFolder, "project.json") : "";
+  const book = entry.bookId ? bookFolder(root, entry.bookId) : "";
+  const projectFile = book ? path.join(book, "project.json") : "";
   if (!projectFile || !fs.existsSync(projectFile)) {
     return { id, ok: false, message: `“${entry.book ?? "Its book"}” is not on the shelf. Restore the book first.` };
   }
@@ -497,8 +521,8 @@ function restoreEntry(root: string, id: string): { id: string; ok: boolean; mess
   if (project.chapters.some((chapter) => chapter.id === chapterId)) chapterId = `${chapterId}-${binId()}`;
   const filename = `cut/restored-${binId()}.md`;
   const body = raw.replace(/^\uFEFF?<!-- studio:id=[^>]*-->\s*/, "");
-  fs.mkdirSync(path.join(bookFolder, "chapters", "cut"), { recursive: true });
-  fs.writeFileSync(path.join(bookFolder, "chapters", filename), `<!-- studio:id=${chapterId} -->\n\n${body}`);
+  fs.mkdirSync(path.join(book, "chapters", "cut"), { recursive: true });
+  fs.writeFileSync(path.join(book, "chapters", filename), `<!-- studio:id=${chapterId} -->\n\n${body}`);
   project.chapters.push({ id: chapterId, title: entry.title, filename });
   project.cut = [...(project.cut ?? []), chapterId];
   fs.writeFileSync(projectFile, `${JSON.stringify(project, null, 2)}\n`);

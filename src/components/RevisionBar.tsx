@@ -139,7 +139,7 @@ function NewPass({ first }: { first: boolean }) {
   const begin = (called: string) => {
     settleTyping();
     studio.changeProject((project) => startPass(project, called), { label: "starting a pass" });
-    if (studio.libraryId) void studio.makeBackup(studio.libraryId);
+    if (studio.backupId) void studio.makeBackup(studio.backupId);
     setName("");
     setOpen(false);
   };

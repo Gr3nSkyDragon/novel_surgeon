@@ -2,10 +2,16 @@
 type Desk = {
   savePdf: (name: string) => Promise<string | null>;
   savePdfFromHtml: (name: string, html: string) => Promise<string | null>;
+  chooseFolder?: (title: string) => Promise<string | null>;
 };
 
 function desk(): Desk | undefined {
   return (window as unknown as { novelSurgeonDesk?: Desk }).novelSurgeonDesk;
+}
+
+/** Asks for a folder in the system's own window and answers with its path. Missing in a plain browser, which never tells a page where a folder is. */
+export function folderChooser(): ((title: string) => Promise<string | null>) | undefined {
+  return desk()?.chooseFolder;
 }
 
 /** Whether a PDF can be saved straight to a file, without the print window. */

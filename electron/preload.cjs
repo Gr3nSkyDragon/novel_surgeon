@@ -9,6 +9,8 @@ contextBridge.exposeInMainWorld("novelSurgeonDesk", {
   savePdf: (name) => ipcRenderer.invoke("pdf:save-window", String(name)),
   /** A page of its own (such as the KDP cover template), saved to a PDF file. */
   savePdfFromHtml: (name, html) => ipcRenderer.invoke("pdf:save-html", String(name), String(html)),
+  /** Asks for a folder. Its path, or null when the writer closed the window. */
+  chooseFolder: (title) => ipcRenderer.invoke("folder:choose", String(title)),
   /** The line to the phone app, open only while Tools > Apprentice is (see link.cjs). */
   phone: {
     listen: (port, hello) => ipcRenderer.invoke("phone:listen", port, hello),

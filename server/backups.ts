@@ -1,11 +1,13 @@
 import crypto from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
+import { bookFolder, chosenHomes, isOutside, within } from "./places.ts";
 
 /**
  * Automatic backups: dated copies of a whole book, made once a day when it is
  * opened and whenever it is closed after changes. They wait in a "Backups"
- * folder beside the books, one folder per book and one inside it per copy, and
+ * folder beside the books, or in a folder the writer chose (see places.ts),
+ * one folder per book and one inside it per copy, and
  * each copy is an ordinary book folder that can be opened without the app.
  */
 const BACKUPS = "Backups";
@@ -24,6 +26,9 @@ export type Backup = {
   print: string;
 };
 
+/** A copy as the writer sees it: `beside` when it is with the books although they chose another place. */
+export type ListedBackup = Backup & { beside?: boolean };
+
 type About = { title: string; words: number; chapters: number };
 
 const DAY = 24 * 60 * 60 * 1000;
@@ -32,30 +37,55 @@ const KEEP_NEWEST = 5;
 const KEEP_DAYS = 7;
 const KEEP_WEEKS = 8;
 
-/** Where the backups are. A book already called "Backups" keeps its folder. */
+/** The backups beside the books. A book already called "Backups" keeps its folder. */
 function home(root: string): string {
   return fs.existsSync(path.join(root, BACKUPS, "project.json")) ? "Automatic Backups" : BACKUPS;
 }
 
 /** Names a book can't have: the backups' own folder, and one whose old backups are still there. `open` asks only about the first. */
 export function isReserved(root: string, id: string, open = false): boolean {
-  return id.toLowerCase() === home(root).toLowerCase() || (!open && fs.existsSync(path.join(root, home(root), id)));
+  return id.toLowerCase() === home(root).toLowerCase() || (!open && allHomes(root).some((at) => fs.existsSync(path.join(at, id))));
 }
 
-function shelfOf(root: string, id: string): string {
-  return path.join(root, home(root), id);
+/** Every folder that may hold backups and can be reached: the chosen one first. */
+function allHomes(root: string): string[] {
+  const { now, before } = chosenHomes(root);
+  return [...(now ? [now] : []), path.join(root, home(root)), ...before];
+}
+
+/** The folders of one book's copies, the one new copies go to first. A folder inside the book itself would copy its own copies. */
+function shelvesOf(root: string, id: string): string[] {
+  const book = bookFolder(root, id);
+  return allHomes(root).filter((at) => !within(at, book)).map((at) => path.join(at, id));
 }
 
 /** One copy's book folder. */
 export function backupsFolder(root: string, id: string, stamp: string): string {
   if (!/^\d{4}-\d{2}-\d{2} \d{2}-\d{2}-\d{2}(?:-\d+)?$/.test(stamp)) throw new Error("That backup is not valid.");
-  const folder = path.join(shelfOf(root, id), stamp, "book");
-  if (!fs.existsSync(path.join(folder, "project.json"))) throw new Error("That backup is no longer there.");
+  const folder = shelvesOf(root, id).map((shelf) => path.join(shelf, stamp, "book")).find((at) => fs.existsSync(path.join(at, "project.json")));
+  if (!folder) throw new Error("That backup is no longer there.");
   return folder;
 }
 
-export function listBackups(root: string, id: string): Backup[] {
-  const shelf = shelfOf(root, id);
+/** Every copy of a book, wherever it is, newest first. */
+export function listBackups(root: string, id: string): ListedBackup[] {
+  const beside = path.join(root, home(root), id);
+  const elsewhere = chosenHomes(root).now !== null;
+  const seen = new Set<string>();
+  return newestFirst(
+    shelvesOf(root, id)
+      .flatMap((shelf) => copiesIn(shelf).map((copy) => (elsewhere && shelf === beside ? { ...copy, beside: true } : copy)))
+      // The stamp is what a restore asks for, so it must mean one copy.
+      .filter(({ stamp }) => !seen.has(stamp) && seen.add(stamp)),
+  );
+}
+
+function newestFirst<T extends Backup>(found: T[]): T[] {
+  // Two made in the same moment are told apart by the number after the second one's stamp.
+  return found.sort((left, right) => right.at - left.at || right.stamp.localeCompare(left.stamp, undefined, { numeric: true }));
+}
+
+function copiesIn(shelf: string): Backup[] {
   if (!fs.existsSync(shelf)) return [];
   const found: Backup[] = [];
   for (const name of fs.readdirSync(shelf)) {
@@ -66,8 +96,7 @@ export function listBackups(root: string, id: string): Backup[] {
       // Not one of ours; leave it alone.
     }
   }
-  // Two made in the same moment are told apart by the number after the second one's stamp.
-  return found.sort((left, right) => right.at - left.at || right.stamp.localeCompare(left.stamp, undefined, { numeric: true }));
+  return newestFirst(found);
 }
 
 /** Changes whenever any file of the book does. */
@@ -94,12 +123,28 @@ function stampFor(shelf: string, at: Date): string {
 
 const dayOf = (at: number) => new Date(at).toDateString();
 
-/** Copies a book. Null when there is nothing new since the last copy, or the day already has its daily one. */
+/**
+ * Copies a book. Null when there is nothing new since the last copy, or the day
+ * already has its daily one. When the chosen folder is out of reach or full,
+ * the copy goes beside the books: better there than nowhere.
+ */
 export function backUp(root: string, id: string, reason: BackupReason, about: About, now = Date.now()): Backup | null {
-  const folder = path.join(root, id);
+  const folder = bookFolder(root, id);
   if (!fs.existsSync(path.join(folder, "project.json"))) return null;
-  const shelf = shelfOf(root, id);
-  const [latest] = listBackups(root, id);
+  const shelves = shelvesOf(root, id);
+  const beside = path.join(root, home(root), id);
+  if (shelves[0] && shelves[0] !== beside && chosenHomes(root).now) {
+    try {
+      return backUpTo(shelves[0], folder, reason, about, now);
+    } catch (problem) {
+      if (!shelves.includes(beside)) throw problem;
+    }
+  }
+  return shelves.includes(beside) ? backUpTo(beside, folder, reason, about, now) : null;
+}
+
+function backUpTo(shelf: string, folder: string, reason: BackupReason, about: About, now: number): Backup | null {
+  const [latest] = copiesIn(shelf);
   if (reason === "daily" && latest && dayOf(latest.at) === dayOf(now)) return null;
   const print = printOf(folder);
   if (latest?.print === print) return null;
@@ -112,7 +157,7 @@ export function backUp(root: string, id: string, reason: BackupReason, about: Ab
     const backup: Backup = { stamp, title: about.title, at: now, reason, words: about.words, chapters: about.chapters, print };
     fs.writeFileSync(path.join(partial, "backup.json"), `${JSON.stringify(backup, null, 2)}\n`);
     fs.renameSync(partial, path.join(shelf, stamp));
-    thinOut(shelf, listBackups(root, id), now);
+    thinOut(shelf, copiesIn(shelf), now);
     return backup;
   } catch (reason) {
     fs.rmSync(partial, { recursive: true, force: true });
@@ -145,10 +190,11 @@ function thinOut(shelf: string, backups: Backup[], now: number): void {
 /** Puts a book back to a copy. The book as it is now is backed up first, so this can be taken back too. */
 export function restoreBackup(root: string, id: string, stamp: string, about: About): void {
   const from = backupsFolder(root, id, stamp);
-  const shelf = shelfOf(root, id);
-  const live = path.join(root, id);
-  const incoming = path.join(shelf, ".restoring");
-  const outgoing = path.join(shelf, ".replaced");
+  const live = bookFolder(root, id);
+  // Folders are only swapped on the book's own drive: the backups may be on another.
+  const aside = isOutside(id) ? path.join(path.dirname(live), `.${path.basename(live)}`) : path.join(root, home(root), id);
+  const incoming = isOutside(id) ? `${aside}-restoring` : path.join(aside, ".restoring");
+  const outgoing = isOutside(id) ? `${aside}-replaced` : path.join(aside, ".replaced");
   // The copy is taken before the backup below, which may thin out the one being restored.
   fs.rmSync(incoming, { recursive: true, force: true });
   fs.cpSync(from, incoming, { recursive: true });
@@ -165,16 +211,40 @@ export function restoreBackup(root: string, id: string, stamp: string, about: Ab
     fs.rmSync(outgoing, { recursive: true, force: true });
   } finally {
     fs.rmSync(incoming, { recursive: true, force: true });
+    // Nothing left behind where this book has no copies.
+    if (!isOutside(id) && fs.existsSync(aside) && !fs.readdirSync(aside).length) fs.rmdirSync(aside);
   }
 }
 
-/** Moves a book's backups to its place in the Deleted bin, or back from it. */
-export function moveBackups(root: string, id: string, binned: string, back = false): void {
-  const shelf = shelfOf(root, id);
-  const [from, to] = back ? [binned, shelf] : [shelf, binned];
+/** Where a deleted book's copies wait in a folder the writer chose. Those beside the books go into the bin with it. */
+const binnedIn = (at: string, entry: string) => path.join(at, "Deleted", entry);
+
+function move(from: string, to: string): void {
   if (!fs.existsSync(from)) return;
   fs.mkdirSync(path.dirname(to), { recursive: true });
   fs.renameSync(from, to);
+}
+
+/** Moves a book's backups to its place in the Deleted bin, or back from it. */
+export function moveBackups(root: string, id: string, binned: string, entry: string, back = false): void {
+  const beside = path.join(root, home(root));
+  for (const at of allHomes(root)) {
+    const shelf = path.join(at, id);
+    const away = at === beside ? binned : binnedIn(at, entry);
+    try {
+      if (back) move(away, shelf);
+      else move(shelf, away);
+    } catch (reason) {
+      // Another drive that won't let go of its copies is no reason to keep the book.
+      if (at === beside) throw reason;
+    }
+  }
+}
+
+/** Emptying the bin erases a book's copies too. */
+export function purgeBackups(root: string, entry: string): void {
+  const beside = path.join(root, home(root));
+  for (const at of allHomes(root)) if (at !== beside) fs.rmSync(binnedIn(at, entry), { recursive: true, force: true });
 }
 
 /* ---------- Which books have been worked on since the app opened ---------- */

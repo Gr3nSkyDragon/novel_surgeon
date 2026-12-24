@@ -2896,3 +2896,7 @@ button.series-book:hover { background: var(--hover); }
 .button-label:hover { filter: brightness(1.08); }
 .button-label:focus-within { outline: 2px solid var(--accent); outline-offset: 2px; }
 .button-label input { position: absolute; width: 1px; height: 1px; opacity: 0; }
+
+/* Where backups go: a path may be long, and must never push the window wider. */
+.place { margin: 0; overflow-wrap: anywhere; }
+.settings-group form.row input { flex: 1; min-width: 0; }

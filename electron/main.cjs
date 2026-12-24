@@ -266,6 +266,16 @@ function answerPdfs(window) {
   });
 }
 
+/* ---------- Folders the writer picks ---------- */
+
+function answerFolders(window) {
+  ipcMain.handle("folder:choose", async (event, title) => {
+    if (event.sender !== window.webContents || !event.senderFrame?.url.startsWith(url)) return null;
+    const { canceled, filePaths } = await dialog.showOpenDialog(window, { title: String(title), properties: ["openDirectory", "createDirectory"] });
+    return canceled ? null : (filePaths[0] ?? null);
+  });
+}
+
 /* ---------- The phone ---------- */
 
 function answerPhones(window) {
@@ -334,6 +344,7 @@ app.whenReady().then(async () => {
   });
   closeAfterSaving(window);
   answerPdfs(window);
+  answerFolders(window);
   answerPhones(window);
   await window.loadURL(url);
 });

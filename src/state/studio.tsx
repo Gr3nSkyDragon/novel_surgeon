@@ -5,6 +5,7 @@ import type { OutlinePlan } from "../model/outlinePlan";
 import type { BookStats, StatsChapterInput } from "../analysis/stats";
 import { analyzeStats } from "../analysis/statsClient";
 import { noteKey, type Finding, type FindingGroup } from "../analysis/types";
+import { folderChooser } from "./pdfSave";
 import { savedContact } from "./scriptContact";
 import { submissionOf } from "../model/submission";
 import { pinFootnotes } from "../model/footnotes";
@@ -51,7 +52,7 @@ import { applyEdits, carryPins, diffEdit, type WordsChange } from "../model/word
 import { notesIn, parseProse } from "../model/markdown";
 import { createSample } from "../model/sample";
 import { ASSETS_DIR, defaultTheme, pageInk, paperColor, type BookPageKind, type Project } from "../model/types";
-import { copyBackup, createLibraryProject, deleteLibraryProject, libraryStore, listLibrary, listShelfState, listShelves, makeBackup, renameLibraryProject, restoreBackup, restoreFromBin, saveShelfState, saveShelves, type LibraryProject } from "../storage/library";
+import { copyBackup, createLibraryProject, deleteLibraryProject, libraryStore, listLibrary, listShelfState, listShelves, makeBackup, outsideProject, renameLibraryProject, restoreBackup, restoreFromBin, saveShelfState, saveShelves, type LibraryProject } from "../storage/library";
 import { moveBookToShelf } from "../model/shelves";
 import { memoryStore } from "../storage/memory";
 import { CHAPTERS_DIR, PROJECT_FILE } from "../model/types";
@@ -214,6 +215,8 @@ type StudioState = {
   projectsLoaded: boolean;
   projectsRoot: string;
   libraryId: string | null;
+  /** What the open book's backups are kept under: its library id, or the id of one opened from another folder. */
+  backupId: string | null;
 };
 
 export type StudioActions = {
@@ -400,14 +403,17 @@ export function StudioProvider({ children }: { children: ReactNode }) {
   const [projectsLoaded, setProjectsLoaded] = useState(false);
   const [projectsRoot, setProjectsRoot] = useState("");
   const [libraryId, setLibraryId] = useState<string | null>(null);
+  /** The open book is in a folder outside the library. */
+  const [outsideId, setOutsideId] = useState<string | null>(null);
 
   // Everything the stable actions need to read lives in this ref, so the
   // actions object never changes and memoized views do not re-render.
-  const live = useRef({ project, texts, store, undoStack, redoStack, importPrompt, projects, libraryId, view, activeChapterId });
+  const outsideFolder = useRef<string | null>(null);
+  const live = useRef({ project, texts, store, undoStack, redoStack, importPrompt, projects, libraryId, backupId: libraryId ?? outsideId, view, activeChapterId });
   const lastProseAt = useRef(0);
   const recorder = useRef<HistoryRecorder | null>(null);
   const savingToFolder = useRef(false);
-  live.current = { project, texts, store, undoStack, redoStack, importPrompt, projects, libraryId, view, activeChapterId };
+  live.current = { project, texts, store, undoStack, redoStack, importPrompt, projects, libraryId, backupId: libraryId ?? outsideId, view, activeChapterId };
   const saver = useRef<Saver | null>(null);
   const toastSeq = useRef(0);
 
@@ -498,6 +504,7 @@ export function StudioProvider({ children }: { children: ReactNode }) {
       else startHistory(nextStore, seeded);
       setStore(nextStore);
       setLibraryId(null);
+      setOutsideId(null);
       setProject(seeded);
       setTexts(nextTexts);
       live.current = { ...live.current, project: seeded, texts: nextTexts, store: nextStore };
@@ -518,6 +525,20 @@ export function StudioProvider({ children }: { children: ReactNode }) {
       void refreshAssets(nextStore, nextProject, setAssetUrls);
     };
 
+    /** Opens a book from any folder. One that turns out to be in the library opens as itself. */
+    const openOutside = async (folder: string) => {
+      const book = await outsideProject(folder);
+      if (!book.id.startsWith("~")) return actions.openLibraryProject(book.id);
+      await settleSeries();
+      const nextStore = libraryStore(book);
+      const loaded = await loadStudio(nextStore);
+      await makeBackup(book.id, "daily").catch(() => undefined);
+      adopt(nextStore, loaded.project, loaded.texts, `Opened ${loaded.project.title}`);
+      setOutsideId(book.id);
+      outsideFolder.current = book.folder;
+    };
+    const reopen = (id: string) => (id.startsWith("~") && outsideFolder.current ? openOutside(outsideFolder.current) : actions.openLibraryProject(id));
+
     const reset = () => {
       void recorder.current?.dispose();
       recorder.current = null;
@@ -526,6 +547,7 @@ export function StudioProvider({ children }: { children: ReactNode }) {
       setProject(null);
       setStore(null);
       setLibraryId(null);
+      setOutsideId(null);
       setTexts({});
       setUndoStack([]);
       setRedoStack([]);
@@ -1074,7 +1096,7 @@ export function StudioProvider({ children }: { children: ReactNode }) {
           await settleSeries();
           await saver.current?.flush();
           await recorder.current?.flush();
-          if (current.libraryId) await makeBackup(current.libraryId, "close");
+          if (current.backupId) await makeBackup(current.backupId, "close");
         } catch {
           // The saver reports its own errors; closing should still work.
         }
@@ -1100,7 +1122,7 @@ export function StudioProvider({ children }: { children: ReactNode }) {
       },
       makeBackup: async (id) => {
         try {
-          if (live.current.libraryId === id) {
+          if (live.current.backupId === id) {
             settleTyping();
             await saver.current?.flush();
             await recorder.current?.flush();
@@ -1111,7 +1133,7 @@ export function StudioProvider({ children }: { children: ReactNode }) {
         }
       },
       restoreBackup: async (id, stamp) => {
-        const open = live.current.libraryId === id;
+        const open = live.current.backupId === id;
         try {
           if (open) {
             settleTyping();
@@ -1125,11 +1147,11 @@ export function StudioProvider({ children }: { children: ReactNode }) {
           await restoreBackup(id, stamp);
         } catch (reason) {
           // The book is as it was; open it again so it saves again.
-          if (open) await actions.openLibraryProject(id);
+          if (open) await reopen(id);
           fail(reason, "Could not restore that backup.");
           return false;
         }
-        if (open) await actions.openLibraryProject(id);
+        if (open) await reopen(id);
         refreshProjects();
         notify("Restored the backup. The book as it was is in Backups too.");
         return true;
@@ -1167,6 +1189,12 @@ export function StudioProvider({ children }: { children: ReactNode }) {
       refreshProjects,
       openProject: async () => {
         try {
+          const choose = folderChooser();
+          if (choose) {
+            const folder = await choose("Open a book folder");
+            if (folder) await openOutside(folder);
+            return;
+          }
           const opened = await openFolderStore("");
           if (!opened) return;
           const loaded = await loadStudio(opened.store);
@@ -1819,7 +1847,7 @@ export function StudioProvider({ children }: { children: ReactNode }) {
   // A book left open for days still gets its daily copy.
   useEffect(() => {
     const timer = window.setInterval(() => {
-      const { libraryId: id } = live.current;
+      const { backupId: id } = live.current;
       if (id) void Promise.resolve(saver.current?.flush()).then(() => makeBackup(id, "daily")).catch(() => undefined);
     }, 60 * 60 * 1000);
     return () => window.clearInterval(timer);
@@ -1987,6 +2015,7 @@ export function StudioProvider({ children }: { children: ReactNode }) {
       projectsLoaded,
       projectsRoot,
       libraryId,
+      backupId: libraryId ?? outsideId,
     }),
     [
       project,
@@ -2021,6 +2050,7 @@ export function StudioProvider({ children }: { children: ReactNode }) {
       projectsLoaded,
       projectsRoot,
       libraryId,
+      outsideId,
     ],
   );
 

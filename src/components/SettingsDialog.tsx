@@ -22,6 +22,7 @@ import { ACCENT_PRESETS, DESK_THEMES, MINIMAL_PARTS, setAppearance, setShowMarkd
 import { enterMinimal } from "../state/minimal";
 import { COVER_FILE, KINDLE, coverInExports } from "../model/cover";
 import { Choice, Group, Slider, Toggle } from "./controls";
+import { BackupPlaceSection } from "./BackupPlace";
 import { CoverEditor, removeCover } from "./CoverEditor";
 import { useStudio } from "../state/studio";
 import { checkForUpdate, setAutoUpdate, useUpdates } from "../state/updates";
@@ -31,7 +32,7 @@ import { ColorField } from "./fields";
 import { CheckIcon, CloseIcon, PlusIcon } from "./Icons";
 import { useDismiss } from "./useDismiss";
 
-type Section = "desk" | "minimal" | "page" | "dropcap" | "ornaments" | "book" | "credits";
+type Section = "desk" | "minimal" | "page" | "dropcap" | "ornaments" | "book" | "backups" | "credits";
 
 const SECTIONS: { id: Section; label: string; needsBook: boolean }[] = [
   { id: "minimal", label: "Minimal mode", needsBook: false },
@@ -40,6 +41,7 @@ const SECTIONS: { id: Section; label: string; needsBook: boolean }[] = [
   { id: "dropcap", label: "Drop cap", needsBook: true },
   { id: "ornaments", label: "Ornaments", needsBook: true },
   { id: "book", label: "This book", needsBook: true },
+  { id: "backups", label: "Backups", needsBook: false },
   { id: "credits", label: "Credits", needsBook: false },
 ];
 
@@ -78,7 +80,7 @@ export function SettingsDialog({ onClose }: { onClose: () => void }) {
   }, [onClose]);
 
   // With a book open, minimal mode comes first; on the projects page the look of the desk does.
-  const sections = hasBook ? SECTIONS : (["desk", "minimal", "credits"] as const).map((id) => SECTIONS.find((item) => item.id === id)!);
+  const sections = hasBook ? SECTIONS : (["desk", "minimal", "backups", "credits"] as const).map((id) => SECTIONS.find((item) => item.id === id)!);
   return (
     <div className="modal-back" onMouseDown={(event) => event.target === event.currentTarget && onClose()}>
       <div ref={dialog} className="settings-dialog" role="dialog" aria-modal="true" aria-labelledby="settings-title">
@@ -103,6 +105,7 @@ export function SettingsDialog({ onClose }: { onClose: () => void }) {
             {section === "dropcap" && hasBook && <DropCapSection />}
             {section === "ornaments" && hasBook && <OrnamentSection />}
             {section === "book" && hasBook && <BookSection onClose={onClose} />}
+            {section === "backups" && <BackupPlaceSection />}
             {section === "credits" && <CreditsSection />}
           </div>
         </div>
@@ -929,7 +932,7 @@ function BookSection({ onClose }: { onClose: () => void }) {
   const [backups, setBackups] = useState(false);
   return (
     <div className="settings-stack">
-      {backups && studio.libraryId && <BackupsDialog id={studio.libraryId} title={studio.project?.title ?? "This book"} onClose={() => setBackups(false)} />}
+      {backups && studio.backupId && <BackupsDialog id={studio.backupId} title={studio.project?.title ?? "This book"} onClose={() => setBackups(false)} />}
       <BookCoverGroup onClose={onClose} />
       {studio.project && (
         <Group title="Chapters">
@@ -946,7 +949,7 @@ function BookSection({ onClose }: { onClose: () => void }) {
           <button type="button" onClick={() => { onClose(); void studio.closeProject(); }}>
             Close this book
           </button>
-          {studio.libraryId && (
+          {studio.backupId && (
             <button type="button" onClick={() => setBackups(true)}>
               Backups
             </button>
