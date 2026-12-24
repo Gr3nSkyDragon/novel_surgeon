@@ -30,6 +30,7 @@ import { EntryMentions, UnlistedNames, useBookText } from "./BibleMentions";
 import { EntryRelations } from "./BibleRelations";
 import { bookKey } from "./ReferencePane";
 import { RenameDialog } from "./RenameDialog";
+import { AlsoIn, FromTheSeries } from "./SeriesEntries";
 import { useDismiss } from "./useDismiss";
 import { mapsWith } from "../model/maps";
 import { requestMap } from "../state/bibleNav";
@@ -136,6 +137,7 @@ export function BibleEntries({ group, initial }: { group: Group; initial?: strin
             ));
         })}
         {query && lists.every((list) => !list.entries.length) && <p className="muted bible-hint bible-list-empty">Nothing by that name.</p>}
+        <FromTheSeries project={project} characters={group === "characters"} />
         <UnlistedNames project={project} adds={group === "characters" ? "a character" : "a place"} onAdd={(name) => add(group === "characters" ? "character" : "place", name)} />
       </aside>
       <div className="bible-entry-pane">
@@ -273,6 +275,7 @@ function EntryPage({ entry, project, book, change, onRemoved }: { entry: Entry; 
           )}
         </span>
       </header>
+      <AlsoIn entry={entry} />
       {renaming && <RenameDialog entry={entry} onClose={() => setRenaming(false)} />}
 
       {isCharacter && (

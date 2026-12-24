@@ -47,6 +47,7 @@ import { PhoneDialog, openPhone } from "./components/PhoneDialog";
 import { Scratchpad, ScratchpadPage, openScratchpad, toggleScratchpad } from "./components/Scratchpad";
 import { bookKey, ReferencePane } from "./components/ReferencePane";
 import { showBeside } from "./state/reference";
+import { SeriesKeeper, useSeriesPlace } from "./state/series";
 import { SettingsDialog } from "./components/SettingsDialog";
 import { GoalsDialog } from "./components/GoalsDialog";
 import { stopDictation } from "./dictation/dictation";
@@ -93,6 +94,7 @@ const StoryGraphView = lazy(() => import("./components/StoryGraphView").then((mo
 const PlotGridView = lazy(() => import("./components/PlotGridView").then((module) => ({ default: module.PlotGridView })));
 const TimelineView = lazy(() => import("./components/TimelineView").then((module) => ({ default: module.TimelineView })));
 const StoryBibleView = lazy(() => import("./components/StoryBibleView").then((module) => ({ default: module.StoryBibleView })));
+const SeriesPage = lazy(() => import("./components/SeriesPage").then((module) => ({ default: module.SeriesPage })));
 const InsightsView = lazy(() => import("./components/InsightsView").then((module) => ({ default: module.InsightsView })));
 
 const VIEW_ICONS: Record<View, typeof PenIcon> = {
@@ -124,6 +126,7 @@ function Shell() {
   const [audioOpen, setAudioOpen] = useState(false);
   const openAudio = useCallback(() => setAudioOpen(true), []);
   const { open: notesOpen, tab } = useNotesPanel();
+  const series = useSeriesPlace();
   useReadingShortcut(studio.activeChapterId);
   const openHelp = useCallback(() => setShortcutsOpen(true), []);
   useShortcuts(openHelp);
@@ -155,7 +158,13 @@ function Shell() {
   if (!studio.project) {
     return (
       <>
-        <Home />
+        {series ? (
+          <Suspense fallback={<div className="view-loading">Opening…</div>}>
+            <SeriesPage key={series.shelfId} place={series} />
+          </Suspense>
+        ) : (
+          <Home />
+        )}
         <Updates />
         <Toasts />
       </>
@@ -208,6 +217,7 @@ function Shell() {
       <ChapterTools />
       <MoodPrompt />
       <SprintKeeper />
+      <SeriesKeeper />
       <PageDictation />
       <ZoomBadge />
       {studio.importPrompt && <ImportDialog />}

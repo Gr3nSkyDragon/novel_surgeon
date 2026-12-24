@@ -9,7 +9,9 @@ import { useStudio } from "../state/studio";
 import { AutofillButton } from "./AutofillDialog";
 import { References } from "./References";
 import { focusSoon } from "./focusSoon";
-import { CloseIcon, PlusIcon } from "./Icons";
+import { BooksIcon, CloseIcon, PlusIcon } from "./Icons";
+import { toSeries } from "./SeriesEntries";
+import { useSiblings } from "../state/series";
 
 const BibleEntries = lazy(() => import("./BibleEntries").then((module) => ({ default: module.BibleEntries })));
 const RelationshipMap = lazy(() => import("./BibleRelations").then((module) => ({ default: module.RelationshipMap })));
@@ -48,6 +50,7 @@ function rememberedTab(): BibleTab {
 export function StoryBibleView() {
   const studio = useStudio();
   const [tab, setTabState] = useState<BibleTab>(rememberedTab);
+  const siblings = useSiblings();
   const [opened, setOpened] = useState<{ id: string; at: number } | null>(null);
   const setTab = (next: BibleTab) => {
     setTabState(next);
@@ -85,6 +88,11 @@ export function StoryBibleView() {
             </button>
           ))}
         </div>
+        {siblings && (
+          <button type="button" className="ghost small bible-series" title="Every book on this shelf together" onClick={() => void toSeries(studio, siblings.shelf.id)}>
+            <BooksIcon size={15} /> {siblings.shelf.name}
+          </button>
+        )}
         <AutofillButton className="ghost small bible-autofill" label="Fill in from the manuscript" />
       </div>
       <div className="bible-scroll">

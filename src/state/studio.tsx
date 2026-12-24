@@ -62,6 +62,7 @@ import { dropFontUrl, dropLetter, pageStyleVars, resolvePage, type PageStyle } f
 import { adoptLegacyTheme, currentAppearance } from "./appearance";
 import { deskGoals } from "./deskGoals";
 import { requestCaret, settleTyping, showRewrite } from "./caret";
+import { settleSeries } from "./series";
 import { HistoryRecorder } from "./historyRecorder";
 import { verifyLog, type WritingHistory } from "../model/history";
 import { reportHtml, usualPaper, type Paper, type Report } from "../model/report";
@@ -983,6 +984,8 @@ export function StudioProvider({ children }: { children: ReactNode }) {
           if (!ok) return;
         }
         try {
+          settleTyping();
+          await settleSeries();
           await saver.current?.flush();
           await recorder.current?.flush();
           if (current.libraryId) await makeBackup(current.libraryId, "close");
@@ -997,6 +1000,8 @@ export function StudioProvider({ children }: { children: ReactNode }) {
           const listing =
             live.current.projects.find((item) => item.id === id) ?? (await listLibrary()).projects.find((item) => item.id === id);
           if (!listing) throw new Error("That project is no longer in the Novel Surgeon folder.");
+          // The last book may still be telling this one what changed.
+          await settleSeries();
           const nextStore = libraryStore(listing);
           const loaded = await loadStudio(nextStore);
           // Before today's first change. A book that can't be copied still opens.
@@ -1095,6 +1100,8 @@ export function StudioProvider({ children }: { children: ReactNode }) {
       },
       saveAll: async () => {
         try {
+          settleTyping();
+          await settleSeries();
           await saver.current?.flush();
           return true;
         } catch (reason) {
@@ -1676,6 +1683,7 @@ export function StudioProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     const flush = () => {
       void saver.current?.flush().catch(() => undefined);
+      void settleSeries();
     };
     const onVisibility = () => {
       if (document.visibilityState === "hidden") flush();

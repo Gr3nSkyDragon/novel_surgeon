@@ -8,8 +8,9 @@ import { BackupsDialog } from "./Backups";
 import { DeletedButton } from "./DeletedBin";
 import { CoverEditor, removeCover, setCoverHideShelfTitle } from "./CoverEditor";
 import { useDismiss } from "./useDismiss";
+import { openSeries } from "../state/series";
 import { useStudio } from "../state/studio";
-import { ArrowRightIcon, BulbIcon, ChartIcon, FolderIcon, ImageIcon, InfoIcon, ListIcon, PenIcon, PlusIcon, SearchIcon, SettingsIcon, SparkIcon, TrashIcon, UploadIcon } from "./Icons";
+import { ArrowRightIcon, BooksIcon, BulbIcon, ChartIcon, FolderIcon, ImageIcon, InfoIcon, ListIcon, PenIcon, PlusIcon, SearchIcon, SettingsIcon, SparkIcon, TrashIcon, UploadIcon } from "./Icons";
 import { SettingsDialog } from "./SettingsDialog";
 import { OmnibusDialog } from "./OmnibusDialog";
 import { useAppearance } from "../state/appearance";
@@ -441,6 +442,11 @@ function Shelves({
                 />
               ) : (
                 <h3>{row.name}</h3>
+              )}
+              {row.id && (shelves.find((shelf) => shelf.id === row.id)?.bookIds.length ?? 0) > 1 && (
+                <button type="button" className="ghost small shelf-series" title="Its Story Bible, timeline, appearances and continuity, across every book" onClick={() => openSeries({ shelfId: row.id })}>
+                  <BooksIcon size={15} /> Series
+                </button>
               )}
             </div>
           )}

@@ -149,6 +149,19 @@ Untick anything that is wrong. Guesses it is unsure of start unticked. It never 
 
 **The Almanac** is a back page made from the Timeline and the Story Bible: dated events and chapters in story order, then places, races, groups, characters, things and terms, each with its one line, and the World's details below. Choose which parts go in, and leave out any single entry with *Choose entries*. A character's sheet and an entry's notes are never printed, since they give the story away. Maps and the Almanac are in the Word files, EPUB, PDFs, KDP pages and Markdown (where a map is its name and a list of its pins).
 
+## A series
+
+Books that belong together go on one shelf. *Series*, beside the shelf's name (or the shelf's name on a book's Story Bible page), opens them as one story:
+
+- **Story Bible**: every character, place and thing from every book, with the ones that are the same put together. They are matched by name or other name; *The same as…* joins two the books call differently, and the ⋯ menu tells two apart that only share a name. A detail the books agree on is one box, and changing it changes every book. Where they say different things, each book's words are shown, with *Use in every book*. *Fill in what a book is missing* copies what one book has and another lacks, and never writes over anything.
+- **Timeline**: the chapters and events of every book on one line. The books follow one another until you move a card or choose *Put in date order*, so a prequel or a book set at the same time can sit where it belongs. A move that changes the order inside one book changes that book's own Timeline.
+- **Appearances**: who and what is in each chapter of the series, or, *By book*, in how many chapters of each book.
+- **Continuity**: what only shows with the books side by side: someone back after leaving the story in an earlier book, facts that differ, a shared plotline that is dropped, dates that run backwards. Between books only dates with a year are compared, since "Day 3" can start over.
+
+*Rename everywhere* covers the whole series, from here or from inside a book, and shows every place in every book first. Every book is backed up before it changes, and one Undo takes it all back.
+
+**Keep the books in step**, at the top of the page, is off until you turn it on. Then what you change about an entry while writing one book goes to the others that have it, a few seconds later. Only where they said the same thing, or nothing: words that differ on purpose stay different. Each book keeps a Story Bible of its own, so it can still be moved, exported or opened alone. *More in* the shelf, at the foot of the Characters and World lists, brings in people and places the other books already have, pictures and relationships included.
+
 ## Book design
 
 *Settings > Ornaments* puts a headpiece at the top of each chapter, a tailpiece below it, and a mark at each scene break. All are scaled to fit the text column. Right-click one to move it to another group, such as a headpiece you would rather use as a tailpiece. *Settings > Drop cap* has typefaces and illustrated alphabets. Scene breaks can also be a typed mark, such as a fleuron (❦), a florette (✿) or a fleur-de-lis (⚜), set in a small font that goes into the e-book and Word file with it, so e-readers without those characters still show them. Where they all come from is listed in [public/ornaments](public/ornaments/README.md), [public/fonts/dropcaps](public/fonts/dropcaps/README.md) and [public/fonts/symbols](public/fonts/symbols/README.md).

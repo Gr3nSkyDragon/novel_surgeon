@@ -19,6 +19,9 @@ import type { Beat, Project } from "./types";
 export type StoryCheck = {
   /** Changes when what it found changes, so one that was hidden comes back if things get worse. */
   key: string;
+  /** What sort of thing it is, and the ids it is about besides its chapters: how the series page tells which are between books. */
+  kind: "exit" | "places" | "order" | "early" | "gone" | "open" | "line" | "vanished" | "apart" | "facts";
+  about?: string[];
   /** Marks its key words with **two stars**, as Insights' suggestions do. */
   text: string;
   detail: string;
@@ -27,7 +30,13 @@ export type StoryCheck = {
 
 type Scene = { chapterId: string; index: number; beat: Beat };
 
-export function storyChecks(project: Project, texts: Record<string, string>): StoryCheck[] {
+/**
+ * Which book an id is from, when several are read as one. "Day 3" and "June" start
+ * over in each book, so between two books only dates with a year are compared.
+ */
+export type SeriesReading = { bookOf: (id: string) => string };
+
+export function storyChecks(project: Project, texts: Record<string, string>, series?: SeriesReading): StoryCheck[] {
   const order = manuscriptOrder(project);
   const beats = bookBeats(project);
   const names = new Map(project.chapters.map((chapter) => [chapter.id, chapter.title.trim() || "Untitled chapter"]));
@@ -39,8 +48,8 @@ export function storyChecks(project: Project, texts: Record<string, string>): St
   const happening = storyOrder(project).flatMap((id) => byChapter.get(id) ?? []);
   return [
     ...backFromLeaving(happening, person, chapter),
-    ...twoPlaces(project, happening, person, chapter),
-    ...backwards(project, byChapter, chapter),
+    ...twoPlaces(project, happening, person, chapter, series),
+    ...backwards(project, byChapter, chapter, series),
     ...setupChecks(placedSetups(project), chapter),
     ...droppedLines(project, order, texts, chapter),
     ...vanished(project, order, texts, beats, chapter),
@@ -63,6 +72,8 @@ function backFromLeaving(happening: Scene[], person: (id: string) => string, cha
     const chapters = uniq(after.map((item) => item.chapterId));
     return [
       {
+        kind: "exit",
+        about: [id],
         key: `story-exit-${id}-${after.length}`,
         text: `**${person(id)}** leaves the story in ${chapter(scene.chapterId)} but is in ${after.length === 1 ? "a scene" : `${after.length} scenes`} after that.`,
         detail: `In ${list(chapters.map(chapter))}. If one is a flashback, move its chapter earlier on the Timeline.`,
@@ -73,7 +84,7 @@ function backFromLeaving(happening: Scene[], person: (id: string) => string, cha
 }
 
 /** The same person in two places at one moment. A part of the day is only a clash between chapters: an evening has room for two places. */
-function twoPlaces(project: Project, happening: Scene[], person: (id: string) => string, chapter: (id: string) => string): StoryCheck[] {
+function twoPlaces(project: Project, happening: Scene[], person: (id: string) => string, chapter: (id: string) => string, series?: SeriesReading): StoryCheck[] {
   const found: StoryCheck[] = [];
   const seen = new Map<string, { scene: Scene; moment: Moment }[]>();
   for (const scene of happening) {
@@ -84,9 +95,11 @@ function twoPlaces(project: Project, happening: Scene[], person: (id: string) =>
     const others = seen.get(key) ?? [];
     for (const other of others) {
       if (other.scene.beat.scene!.place === place || (!moment.exact && other.scene.chapterId === scene.chapterId)) continue;
+      if (moment.year === undefined && series && series.bookOf(other.scene.beat.id) !== series.bookOf(scene.beat.id)) continue;
       const both = people(scene.beat).filter((id) => entryById(project, id) && people(other.scene.beat).includes(id));
       if (!both.length) continue;
       found.push({
+        kind: "places",
         key: `story-places-${other.scene.beat.id}-${scene.beat.id}`,
         text: `**${list(both.map(person))}** ${both.length === 1 ? "is" : "are"} in two places at once: ${person(other.scene.beat.scene!.place!)} and ${person(place)}.`,
         detail: `Both scenes are set at “${when!.trim()}”, in ${uniq([other.scene.chapterId, scene.chapterId]).map(chapter).join(" and ")}.`,
@@ -99,7 +112,7 @@ function twoPlaces(project: Project, happening: Scene[], person: (id: string) =>
 }
 
 /** Story order says one thing comes after another, and their dates say the reverse. */
-function backwards(project: Project, byChapter: Map<string, Scene[]>, chapter: (id: string) => string): StoryCheck[] {
+function backwards(project: Project, byChapter: Map<string, Scene[]>, chapter: (id: string) => string, series?: SeriesReading): StoryCheck[] {
   const { when, events } = plotting(project);
   const stops = storyOrder(project).flatMap((id): { id: string; name: string; when: string; chapterId?: string }[] => {
     const event = events.find((item) => item.id === id);
@@ -113,9 +126,12 @@ function backwards(project: Project, byChapter: Map<string, Scene[]>, chapter: (
   for (const stop of stops) {
     const moment = readMoment(stop.when);
     if (!moment) continue;
-    if (last && compareMoments(moment, last.moment) < 0) {
+    const apart = !!last && !!series && series.bookOf(last.stop.id) !== series.bookOf(stop.id);
+    if (last && !(apart && (moment.year === undefined || last.moment.year === undefined)) && compareMoments(moment, last.moment) < 0) {
       const inside = stop.chapterId && stop.chapterId === last.stop.chapterId;
       found.push({
+        kind: "order",
+        about: [last.stop.id, stop.id],
         key: `story-order-${last.stop.id}-${stop.id}`,
         text: inside
           ? `Time runs backwards inside **${stop.name}**: “${last.stop.when.trim()}”, then “${stop.when.trim()}”.`
@@ -136,14 +152,15 @@ function setupChecks(setups: PlacedSetup[], chapter: (id: string) => string): St
   return [
     ...setups.flatMap((item): StoryCheck[] =>
       item.state === "early"
-        ? [{ key: `story-early-${item.setup.id}`, text: `**${name(item)}** is paid off before it is set up.`, detail: `Set up in ${chapter(item.from.chapterId)}, paid off in ${chapter(item.to!.chapterId)}.`, chapterIds: uniq([item.from.chapterId, item.to!.chapterId]) }]
+        ? [{ kind: "early", key: `story-early-${item.setup.id}`, text: `**${name(item)}** is paid off before it is set up.`, detail: `Set up in ${chapter(item.from.chapterId)}, paid off in ${chapter(item.to!.chapterId)}.`, chapterIds: uniq([item.from.chapterId, item.to!.chapterId]) }]
         : item.state === "gone"
-          ? [{ key: `story-gone-${item.setup.id}`, text: `**${name(item)}** was paid off in a scene that is no longer in the book.`, detail: `Set up in ${chapter(item.from.chapterId)}.`, chapterIds: [item.from.chapterId] }]
+          ? [{ kind: "gone", key: `story-gone-${item.setup.id}`, text: `**${name(item)}** was paid off in a scene that is no longer in the book.`, detail: `Set up in ${chapter(item.from.chapterId)}.`, chapterIds: [item.from.chapterId] }]
           : [],
     ),
     ...(open.length
       ? [
           {
+            kind: "open" as const,
             key: `story-open-${open.length}`,
             text: open.length === 1 ? `**${name(open[0])}** is set up but not paid off yet.` : `**${open.length} setups** are not paid off yet.`,
             detail: open.length === 1 ? `Set up in ${chapter(open[0].from.chapterId)}.` : `${list(open.map(name))}.`,
@@ -168,6 +185,8 @@ function droppedLines(project: Project, order: string[], texts: Record<string, s
     if (isMoment(grid, order[last], line.id)) return [];
     return [
       {
+        kind: "line" as const,
+        about: [line.id],
         key: `story-line-${line.id}-${order[last]}`,
         text: `The plotline **${line.name.trim() || "Untitled"}** drops off after ${chapter(order[last])} and doesn’t come back.`,
         detail: `${silent} chapters follow without it. If it ends there, mark that stop as a key moment on Plotlines.`,
@@ -192,6 +211,8 @@ function vanished(project: Project, order: string[], texts: Record<string, strin
     const last = told[told.length - 1 - since];
     return [
       {
+        kind: "vanished" as const,
+        about: [entry.id],
         key: `story-vanish-${entry.id}-${last}`,
         text: `**${entry.name.trim()}** is a main character but isn’t seen or named after ${chapter(last)}.`,
         detail: `${since} chapters follow. If they are gone for good, say so in that scene’s details.`,
@@ -211,6 +232,8 @@ function neverMeet(project: Project, beats: Scene[], person: (id: string) => str
     if (scenes(a) < 3 || scenes(b) < 3 || cast.some((ids) => ids.has(a) && ids.has(b))) return [];
     return [
       {
+        kind: "apart" as const,
+        about: [a, b],
         key: `story-apart-${relation.id}`,
         text: `**${person(a)}** and **${person(b)}** never share a scene.`,
         detail: `The Story Bible has them as ${relationKind(relation.kind).label.toLowerCase()}. ${person(a)} is in ${scenes(a)} scenes, ${person(b)} in ${scenes(b)}.`,

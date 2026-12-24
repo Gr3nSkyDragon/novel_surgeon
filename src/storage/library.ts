@@ -1,3 +1,4 @@
+import type { Shelf } from "../model/shelves";
 import { base64ToBytes, bytesToBase64, type ProjectStore } from "./store";
 
 export type LibraryProject = {
@@ -28,7 +29,7 @@ export async function listLibrary(): Promise<LibraryListing> {
   return request<LibraryListing>("/api/library");
 }
 
-export type LibraryShelf = { id: string; name: string; bookIds: string[] };
+export type LibraryShelf = Shelf;
 export type LibraryShelfState = { shelves: LibraryShelf[]; order: string[] };
 
 export async function listShelves(): Promise<LibraryShelf[]> {

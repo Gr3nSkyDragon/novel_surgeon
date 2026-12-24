@@ -64,6 +64,8 @@ export type Entry = {
   picture?: string;
   /** Reference images, at the bottom of the page. */
   images?: string[];
+  /** The same on every entry, across the books of a shelf, that is this one (see model/series). */
+  seriesId?: string;
   /** Goes in the printed glossary. */
   inGlossary?: boolean;
   /** How the name is said, for Read Aloud. */
@@ -565,6 +567,7 @@ function parseEntry(value: unknown): Entry | null {
   if (typeof raw.picture === "string" && PICTURE_PATH.test(raw.picture)) entry.picture = raw.picture;
   const images = pictureList(raw.images);
   if (images.length) entry.images = images;
+  if (typeof raw.seriesId === "string" && raw.seriesId) entry.seriesId = raw.seriesId.slice(0, 100);
   if (raw.inGlossary === true) entry.inGlossary = true;
   if (typeof raw.say === "string" && raw.say.trim()) entry.say = raw.say.slice(0, 300);
   if (raw.matchCase === true) entry.matchCase = true;
