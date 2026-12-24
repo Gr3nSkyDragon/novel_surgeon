@@ -1,3 +1,4 @@
+import { storyChecks } from "../model/continuity";
 import type { ColorTag, Project } from "../model/types";
 import { MODERN, NOVELS, novelSpread, spreadSentence } from "./baselines";
 import { MIN_BOOK_WORDS, MIN_CHAPTERS, STARTED_WORDS } from "./chapterLength";
@@ -24,10 +25,19 @@ export function easeLabel(ease: number): string {
 export const FICTION_YEARS = `${MODERN.years[0]}–${MODERN.years[1]}`;
 export const FICTION_NAME = `published fiction (${FICTION_YEARS})`;
 
-export type InsightsTab = "overview" | "words" | "filters" | "style" | "rhythm" | "structure" | "notes" | "history";
+export type InsightsTab = "overview" | "words" | "filters" | "style" | "rhythm" | "structure" | "continuity" | "notes" | "history";
 
 /** A pattern worth a look. The text marks its key words with **two stars**. */
 export type Callout = { key: string; text: string; detail: string; terms?: string[]; label?: string; tab?: InsightsTab };
+
+/** The story's own loose ends, first among what is worth a look. The rest are on the Continuity tab. */
+export function storyCallouts(project: Project, texts: Record<string, string>): Callout[] {
+  const hidden = new Set(project.dismissedCallouts ?? []);
+  return storyChecks(project, texts)
+    .filter((check) => !hidden.has(check.key))
+    .slice(0, 4)
+    .map(({ key, text, detail }) => ({ key, text, detail, tab: "continuity" }));
+}
 
 export function buildCallouts(stats: BookStats, hidden: Set<string>): Callout[] {
   const list: Callout[] = [];

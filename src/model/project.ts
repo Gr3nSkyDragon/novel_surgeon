@@ -5,6 +5,7 @@ import { parsePlotting } from "./plotting";
 import { parseStoryGraph } from "./storyGraph";
 import { parseBible } from "./bible";
 import { parseScene } from "./scenes";
+import { parseSetups } from "./setups";
 import { nextChapterTitle } from "./chapterNumbers";
 import { parsePassages } from "./passages";
 import { parseScratch } from "./scratch";
@@ -581,6 +582,7 @@ export function parseProject(raw: string): Project {
       : [],
     defaultBoardIds: data.defaultBoardIds ?? {},
     plotting: parsePlotting(data.plotting, data.chapters.map((chapter) => chapter.id)),
+    setups: parseSetups(data.setups, new Set(data.chapters.flatMap((chapter) => (Array.isArray(chapter.beats) ? chapter.beats : []).map((beat) => String(beat.id))))),
     storyGraph: parseStoryGraph(data.storyGraph, data.chapters.map((chapter) => chapter.id)),
     bible: parseBible(data.bible, data.chapters.map((chapter) => chapter.id)),
     chapters: data.chapters.map((chapter) => ({

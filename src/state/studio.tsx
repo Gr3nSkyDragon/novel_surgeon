@@ -8,6 +8,7 @@ import { blocksFromFile, type Block } from "../model/blocks";
 import { bookFromProject } from "../model/book";
 import { addBookPage, backPages, bookPageLabel, hasBookPage, removeBookPage } from "../model/backPages";
 import { settleBeats } from "../model/beats";
+import { moveScene, type SceneSpot } from "../model/corkboard";
 import { bookAuthor, frontPages, type BookPage } from "../model/frontPages";
 import { COVER_FILE, coverInExports } from "../model/cover";
 import type { CoverSize } from "../model/kdpCover";
@@ -45,7 +46,7 @@ import { applyEdits, carryPins, diffEdit, type WordsChange } from "../model/word
 import { parseProse } from "../model/markdown";
 import { createSample } from "../model/sample";
 import { ASSETS_DIR, defaultTheme, pageInk, paperColor, type BookPageKind, type Project } from "../model/types";
-import { createLibraryProject, deleteLibraryProject, libraryStore, listLibrary, listShelfState, listShelves, renameLibraryProject, restoreFromBin, saveShelfState, saveShelves, type LibraryProject } from "../storage/library";
+import { copyBackup, createLibraryProject, deleteLibraryProject, libraryStore, listLibrary, listShelfState, listShelves, makeBackup, renameLibraryProject, restoreBackup, restoreFromBin, saveShelfState, saveShelves, type LibraryProject } from "../storage/library";
 import { moveBookToShelf } from "../model/shelves";
 import { memoryStore } from "../storage/memory";
 import { BOOK_FILE_EXTENSION, packBook, unpackBook, writeBook } from "../storage/bookFile";
@@ -233,6 +234,12 @@ export type StudioActions = {
   renameProject: (title: string, id?: string) => Promise<void>;
   openProject: () => Promise<void>;
   openLibraryProject: (id: string) => Promise<void>;
+  /** Copy a whole book to its backups now. */
+  makeBackup: (id: string) => Promise<void>;
+  /** Put a whole book back to a backup, keeping it as it is now as another. False if that could not be done. */
+  restoreBackup: (id: string, stamp: string) => Promise<boolean>;
+  /** Open a backup as a book of its own. */
+  copyBackup: (id: string, stamp: string) => Promise<boolean>;
   deleteProject: (id: string) => Promise<void>;
   refreshProjects: () => void;
   closeProject: () => Promise<void>;
@@ -261,6 +268,8 @@ export type StudioActions = {
   splitChapterAt: (id: string, blocks: number[]) => void;
   /** Join chapters into the first one, with or without a scene break where they met. */
   mergeChapters: (ids: string[], scenes: boolean) => void;
+  /** Move a scene, its beat and its words together, to another place in the book. */
+  moveScene: (from: SceneSpot, to: SceneSpot) => void;
   /** Keep "Chapter 12" titles counted in order, starting now. */
   setAutoNumber: (on: boolean) => void;
   /** Put new words in place of these search hits. Returns how many were replaced. */
@@ -702,7 +711,7 @@ export function StudioProvider({ children }: { children: ReactNode }) {
       ]);
       const dismissed = new Set(book.dismissedNotes ?? []);
       const findings = notes.findings.filter((finding) => !dismissed.has(noteKey(finding)));
-      return insightsReport({ project: book, stats, findings, findingsNote: notes.note, history, chain });
+      return insightsReport({ project: book, texts: live.current.texts, stats, findings, findingsNote: notes.note, history, chain });
     };
 
     const downloadBook = async (kind: Exclude<ChapterFormat, "pdf">, part?: BookPart) => {
@@ -954,6 +963,8 @@ export function StudioProvider({ children }: { children: ReactNode }) {
         }
         try {
           await saver.current?.flush();
+          await recorder.current?.flush();
+          if (current.libraryId) await makeBackup(current.libraryId, "close");
         } catch {
           // The saver reports its own errors; closing should still work.
         }
@@ -967,10 +978,60 @@ export function StudioProvider({ children }: { children: ReactNode }) {
           if (!listing) throw new Error("That project is no longer in the Novel Surgeon folder.");
           const nextStore = libraryStore(listing);
           const loaded = await loadStudio(nextStore);
+          // Before today's first change. A book that can't be copied still opens.
+          await makeBackup(listing.id, "daily").catch(() => undefined);
           adopt(nextStore, loaded.project, loaded.texts, `Opened ${loaded.project.title}`);
           setLibraryId(listing.id);
         } catch (reason) {
           fail(reason, "Could not open that project.");
+        }
+      },
+      makeBackup: async (id) => {
+        try {
+          if (live.current.libraryId === id) {
+            settleTyping();
+            await saver.current?.flush();
+            await recorder.current?.flush();
+          }
+          notify((await makeBackup(id, "asked")) ? "Backed up" : "Nothing has changed since the last backup");
+        } catch (reason) {
+          fail(reason, "Could not back up that book.");
+        }
+      },
+      restoreBackup: async (id, stamp) => {
+        const open = live.current.libraryId === id;
+        try {
+          if (open) {
+            settleTyping();
+            await saver.current?.flush();
+            // Nothing of the open book may be written after its files are replaced.
+            await recorder.current?.dispose();
+            recorder.current = null;
+            saver.current?.dispose();
+            saver.current = null;
+          }
+          await restoreBackup(id, stamp);
+        } catch (reason) {
+          // The book is as it was; open it again so it saves again.
+          if (open) await actions.openLibraryProject(id);
+          fail(reason, "Could not restore that backup.");
+          return false;
+        }
+        if (open) await actions.openLibraryProject(id);
+        refreshProjects();
+        notify("Restored the backup. The book as it was is in Backups too.");
+        return true;
+      },
+      copyBackup: async (id, stamp) => {
+        try {
+          const made = await copyBackup(id, stamp);
+          if (live.current.project) await actions.closeProject();
+          refreshProjects();
+          await actions.openLibraryProject(made.id);
+          return true;
+        } catch (reason) {
+          fail(reason, "Could not open that backup.");
+          return false;
         }
       },
       deleteProject: async (id) => {
@@ -1243,6 +1304,18 @@ export function StudioProvider({ children }: { children: ReactNode }) {
           }
         }
         notify(`Merged ${ids.length} chapters`, { action: { label: "Undo", run: undo } });
+      },
+      moveScene: (from, to) => {
+        settleTyping();
+        const { project: book, texts: prose } = live.current;
+        const move = book && moveScene(book, prose, from, to);
+        if (!move) return;
+        const nextTexts = { ...prose, ...Object.fromEntries(Object.entries(move.chapters).map(([id, { text }]) => [id, text])) };
+        commit(move.project, nextTexts, { label: "moving a scene", words: move.change });
+        if (Object.keys(move.chapters).length) {
+          showWords(nextTexts);
+          if (from.chapterId !== to.chapterId) notify("Moved the scene and its words", { action: { label: "Undo", run: undo } });
+        }
       },
       setAutoNumber: (on) => {
         const current = live.current.project;
@@ -1568,6 +1641,15 @@ export function StudioProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     actions.refreshProjects();
   }, [actions]);
+
+  // A book left open for days still gets its daily copy.
+  useEffect(() => {
+    const timer = window.setInterval(() => {
+      const { libraryId: id } = live.current;
+      if (id) void Promise.resolve(saver.current?.flush()).then(() => makeBackup(id, "daily")).catch(() => undefined);
+    }, 60 * 60 * 1000);
+    return () => window.clearInterval(timer);
+  }, []);
 
   // Flush pending writes when the window is hidden or closed.
   useEffect(() => {

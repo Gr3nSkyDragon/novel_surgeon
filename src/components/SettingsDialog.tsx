@@ -1,6 +1,7 @@
 import { CUSTOM_DESK, contrastOf, customTheme, deskTheme, type CustomDesk } from "../model/deskThemes";
 import { autoNumbers } from "../model/chapterNumbers";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { BackupsDialog } from "./Backups";
 import { createPortal } from "react-dom";
 import { setTheme } from "../model/project";
 import {
@@ -925,8 +926,10 @@ function CreditsSection() {
 function BookSection({ onClose }: { onClose: () => void }) {
   const studio = useStudio();
   const [confirm, setConfirm] = useState(false);
+  const [backups, setBackups] = useState(false);
   return (
     <div className="settings-stack">
+      {backups && studio.libraryId && <BackupsDialog id={studio.libraryId} title={studio.project?.title ?? "This book"} onClose={() => setBackups(false)} />}
       <BookCoverGroup onClose={onClose} />
       {studio.project && (
         <Group title="Chapters">
@@ -943,6 +946,11 @@ function BookSection({ onClose }: { onClose: () => void }) {
           <button type="button" onClick={() => { onClose(); void studio.closeProject(); }}>
             Close this book
           </button>
+          {studio.libraryId && (
+            <button type="button" onClick={() => setBackups(true)}>
+              Backups
+            </button>
+          )}
         </div>
       </Group>
       {studio.libraryId && (

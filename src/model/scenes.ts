@@ -23,6 +23,8 @@ export function tidyScene(details: SceneDetails): SceneDetails | undefined {
   if (details.cast?.length) tidy.cast = [...new Set(details.cast)];
   if (details.when?.trim()) tidy.when = details.when;
   if (details.status) tidy.status = details.status;
+  if (details.lines?.length) tidy.lines = [...new Set(details.lines)];
+  if (details.leaves?.length) tidy.leaves = [...new Set(details.leaves)];
   return Object.keys(tidy).length ? tidy : undefined;
 }
 
@@ -57,7 +59,7 @@ export function sceneEntries(project: Project, beat: Beat): { pov?: Entry; place
 
 /** Everyone and everywhere in a scene, whoever sees it included. */
 export function sceneIds(scene: SceneDetails | undefined): string[] {
-  return [...new Set([scene?.pov, scene?.place, ...(scene?.cast ?? [])].filter((id): id is string => !!id))];
+  return [...new Set([scene?.pov, scene?.place, ...(scene?.cast ?? []), ...(scene?.leaves ?? [])].filter((id): id is string => !!id))];
 }
 
 /** A scene in one line: "Mara, with Julian · The harbor · Day 3, dawn · Drafted". Empty when nothing is filled in. */
@@ -74,10 +76,13 @@ export function parseScene(value: unknown): SceneDetails | undefined {
   if (!value || typeof value !== "object") return undefined;
   const raw = value as Record<string, unknown>;
   const text = (item: unknown) => (typeof item === "string" && item ? item : undefined);
+  const ids = (item: unknown) => (Array.isArray(item) ? item.filter((id): id is string => typeof id === "string" && !!id) : undefined);
   return tidyScene({
     pov: text(raw.pov),
     place: text(raw.place),
-    cast: Array.isArray(raw.cast) ? raw.cast.filter((id): id is string => typeof id === "string" && !!id) : undefined,
+    cast: ids(raw.cast),
+    lines: ids(raw.lines),
+    leaves: ids(raw.leaves),
     when: text(raw.when)?.slice(0, 300),
     status: SCENE_STATUSES.find((item) => item.id === raw.status)?.id,
   });
@@ -94,7 +99,7 @@ export function forgetInScenes(project: Project, entryId: string): Project {
       beats: chapter.beats.map((beat) => {
         if (!sceneIds(beat.scene).includes(entryId)) return beat;
         const { scene, ...rest } = beat;
-        const next = tidyScene({ ...scene, pov: keep(scene?.pov), place: keep(scene?.place), cast: scene?.cast?.filter((id) => id !== entryId) });
+        const next = tidyScene({ ...scene, pov: keep(scene?.pov), place: keep(scene?.place), cast: scene?.cast?.filter((id) => id !== entryId), leaves: scene?.leaves?.filter((id) => id !== entryId) });
         return next ? { ...rest, scene: next } : rest;
       }),
     })),

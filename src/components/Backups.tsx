@@ -1,0 +1,88 @@
+import { useEffect, useState } from "react";
+import { listBackups, type Backup } from "../storage/library";
+import { useStudio } from "../state/studio";
+import { Dialog } from "./Dialog";
+
+const REASONS: Record<Backup["reason"], string> = { daily: "Daily", close: "On closing", asked: "Made by you", restore: "Before a restore" };
+
+/** A book's automatic backups: go back to one, or open it as a book of its own to look at first. */
+export function BackupsDialog({ id, title, onClose }: { id: string; title: string; onClose: () => void }) {
+  const studio = useStudio();
+  const [backups, setBackups] = useState<Backup[] | null>(null);
+  const [confirm, setConfirm] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [problem, setProblem] = useState("");
+  const load = () =>
+    listBackups(id)
+      .then(setBackups)
+      .catch(() => {
+        setBackups([]);
+        setProblem("The backups could not be read.");
+      });
+  useEffect(() => {
+    void load();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [id]);
+  const run = async (work: () => Promise<boolean>, done?: () => void) => {
+    setBusy(true);
+    setProblem("");
+    try {
+      if (await work()) done?.();
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <Dialog title={`Backups of “${title}”`} className="stack-dialog backups-dialog" onClose={onClose}>
+      <p className="muted small">The whole book is copied once a day and when you close it, if anything changed. Older copies thin out to one a day, then one a week.</p>
+      {problem && (
+        <p className="danger-text small" role="alert">
+          {problem}
+        </p>
+      )}
+      {backups === null ? (
+        <p className="muted">Opening…</p>
+      ) : backups.length === 0 ? (
+        <p className="muted">No backups yet.</p>
+      ) : (
+        <ul className="backup-list">
+          {backups.map((backup) => (
+            <li key={backup.stamp}>
+              <span className="backup-text">
+                <strong>{new Date(backup.at).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" })}</strong>
+                <span className="muted small">
+                  {REASONS[backup.reason] ?? "Backup"} · {backup.words.toLocaleString()} words
+                </span>
+              </span>
+              {confirm === backup.stamp ? (
+                <span className="row">
+                  <span className="small">Replace the book as it is now?</span>
+                  <button type="button" className="primary small" disabled={busy} onClick={() => void run(() => studio.restoreBackup(id, backup.stamp), onClose)}>
+                    Restore
+                  </button>
+                  <button type="button" className="ghost small" disabled={busy} onClick={() => setConfirm(null)}>
+                    Cancel
+                  </button>
+                </span>
+              ) : (
+                <span className="row">
+                  <button type="button" className="ghost small" disabled={busy} title="Adds it to your library beside this book" onClick={() => void run(() => studio.copyBackup(id, backup.stamp), onClose)}>
+                    Open as a copy
+                  </button>
+                  <button type="button" className="ghost small" disabled={busy} onClick={() => setConfirm(backup.stamp)}>
+                    Restore
+                  </button>
+                </span>
+              )}
+            </li>
+          ))}
+        </ul>
+      )}
+      <div className="row">
+        <button type="button" disabled={busy} onClick={() => void run(async () => (await studio.makeBackup(id), await load(), false))}>
+          Back up now
+        </button>
+      </div>
+    </Dialog>
+  );
+}

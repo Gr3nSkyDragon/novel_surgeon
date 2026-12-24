@@ -25,6 +25,8 @@ That opens Novel Surgeon in its own window. To use a browser instead, run `npm r
 
 New books are created in `Documents\Novel Surgeon`, and the welcome page lists every book there. Books can be grouped onto named shelves. Right-click a shelf to bundle its books into an omnibus, after putting them in the order you want. Deleting a book moves it to a `Deleted` folder until you empty it. `Open a book folder from somewhere else` opens a book stored anywhere.
 
+**Backups are automatic.** The whole book is copied the first time you open it each day, and again when you close it (or the app), if anything has changed. The newest five copies are kept, then one a day for a week and one a week for two months. *Backups*, in a book's right-click menu on the welcome page or under *Settings > This book*, lists them: *Restore* puts the whole book back, keeping it as it was as one more backup, and *Open as a copy* adds the old version to your library as a book of its own. They are ordinary book folders in `Documents\Novel Surgeon\Backups`, on the same disk as your books, so keep a copy somewhere else too. A deleted book takes its backups with it to `Deleted`. Books opened from another folder are not backed up.
+
 The app used to be called Bookplate. If you have a `Documents\Bookplate` folder and no `Documents\Novel Surgeon`, it keeps using the old one. To move over, close the app and rename the folder.
 
 ## Exporting
@@ -87,6 +89,12 @@ The mood log asks how you are the first time you open a book each day, with the 
 **Vim keys** (*Settings > Desk > Writing*) bring Vim's normal and insert modes to the writing page, with its common motions, edits, and search. The keys are listed under *Shortcuts*.
 
 **The desk's colors** are under *Settings > Desk > Theme*, light and dark, with a *Custom* scheme to pick your own.
+
+**Scene cards.** On the Outline page, *Index cards* and then *Scenes* shows a card for every scene: what happens, its POV, cast, place, time, status and plotlines. Drag a card anywhere in the book, and the scene's words move with it, in one step you can undo. Filter the cards by plotline, POV or status, and color them by any of those or by the chapter's tag.
+
+**Setups and payoffs.** In a scene's *Details*, *Set something up* names what is planted there and links it to the scene that pays it off; from the later scene, *Pay something off* does the same. The link holds wherever either scene is moved. The details also say who leaves the story for good in a scene, and which plotlines it is on.
+
+**Story structures.** *From an outline* on the Outline page can start from the Three-Act Structure, Save the Cat, the Hero's Journey, the Seven-Point Structure, the Story Circle or Romancing the Beat: a chapter for each beat, what usually happens there as its synopsis, and a first scene marked *Idea*. Change it before or after laying it out. In a book that already has writing, the structure goes after your chapters and nothing is cut.
 
 The *Idea Garden* in the sidebar holds the Board, the Plot Grid, Plotlines, the Story Graph, and the Timeline. Click it to fold them away.
 
@@ -191,6 +199,8 @@ The natural voices are [Kokoro](https://huggingface.co/hexgrad/Kokoro-82M) (Apac
 
 ## Insights
 
+**Continuity**, one of its tabs, looks for places where the plan contradicts itself: someone in a scene after they leave the story, the same person in two places at one moment, dates that run backwards on the Timeline, a plotline that drops off and never comes back, a main character who vanishes, and allies or enemies who never share a scene. It goes by what you have filled in (scene details, the Plot Grid, the Timeline, relationships), not by reading the prose for meaning, so the more there is, the more it can find. It reads times such as "Day 3, dawn" or "12 March 1888, 6 pm" and ignores vaguer ones. Hide anything that is meant to be that way. The same tab lists every setup with its payoff. The first few of these also show under *Worth a look*.
+
 Insights reads the whole book and shows its word choice, filter words, style, rhythm and structure, next to measured figures from published fiction. *Filter words* lists every "she saw", "he felt" and "seemed" in the narration, in its sentence. *Word choice* also lists your unique words, the ones that show up exactly once in the whole book, often a typo or a spelling that drifted; click one to find it. Where the figures come from is at the bottom of the page.
 
 ## What a project folder contains
@@ -208,7 +218,6 @@ Not started, and in no particular order. Nothing cloud or account based is plann
 | For | Look at | How ready |
 |---|---|---|
 | Suggesting names while typing | `components/InlineSuggest.ts` | No ties to Obsidian |
-| Spotting plot holes | `services/Validator.ts` | No ties to Obsidian |
 | Importing Scrivener projects | `services/ScrivenerImporter.ts` | Would need reworking |
 
 It has nothing for screenplays.
@@ -221,7 +230,9 @@ It has nothing for screenplays.
 - [NEO](https://github.com/hughhowey/neo) by Hugh Howey and [BYOK Studio](https://byok.io/studio) are writing apps that inspired features here. None of their code is used.
 - [StoryLine](https://github.com/PixeroJan/obsidian-storyline) by Jan Sandström (MIT), a planning plugin for Obsidian, inspired the Plot Grid, Plotlines, the Timeline and the Story Bible. None of its code is used yet.
 
-The same list is in the app under *Settings > Credits*.
+- The story structures are named for the writers who set them down: Blake Snyder (*Save the Cat!*), Joseph Campbell and Christopher Vogler (the Hero's Journey), Dan Wells (Seven-Point Structure), Dan Harmon (the Story Circle) and Gwen Hayes (*Romancing the Beat*). The descriptions are Novel Surgeon's own.
+
+The apps and models are also listed in the app under *Settings > Credits*, and each structure's author where you pick it.
 
 ## Checks
 

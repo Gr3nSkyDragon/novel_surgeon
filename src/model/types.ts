@@ -4,6 +4,7 @@ import type { PaperbackCover } from "./paperback";
 import type { SheetSize, TrimSize } from "./exportPrint";
 import type { KdpPaper } from "./kdpCover";
 import type { Plotting } from "./plotting";
+import type { Setup } from "./setups";
 import type { StoryGraph } from "./storyGraph";
 import type { StoryBible } from "./bible";
 export const PROJECT_FILE = "project.json";
@@ -49,6 +50,10 @@ export type SceneDetails = {
   /** When it happens in the story, in the writer's own words. */
   when?: string;
   status?: SceneStatus;
+  /** Plotlines this scene is on. With none of its own, it is on its chapter's. */
+  lines?: string[];
+  /** Who leaves the story for good here: a death, or a last goodbye. */
+  leaves?: string[];
 };
 
 export type Chapter = {
@@ -295,6 +300,8 @@ export type Project = {
   };
   /** The Plot Grid, Plotlines and the Timeline in the Idea Garden (see model/plotting). */
   plotting?: Plotting;
+  /** Things planted in one scene and paid off in another (see model/setups). */
+  setups?: Setup[];
   /** Idea Garden > Story Graph: each chapter rated good or bad, and which way it turns. */
   storyGraph?: StoryGraph;
   /** The Story Bible: overview, themes, characters and the world (see model/bible). */

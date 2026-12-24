@@ -2,7 +2,7 @@ import { GENRES, genreSummary, novelSpread, quartiles, spreadSentence } from "..
 import { MIN_BOOK_WORDS, MIN_CHAPTERS, STARTED_WORDS, lengthNorm, lengthRows } from "../analysis/chapterLength";
 import { FILTER_KINDS } from "../analysis/filters";
 import type { BookStats, Example, WordRow } from "../analysis/stats";
-import { ABOUT_NUMBERS, FICTION_NAME, NO_TAG_COLOR, SUMMARY_LABELS, buildCallouts, easeLabel, fmt, tagGroups, type SummaryKey } from "../analysis/summary";
+import { ABOUT_NUMBERS, FICTION_NAME, NO_TAG_COLOR, SUMMARY_LABELS, buildCallouts, storyCallouts, easeLabel, fmt, tagGroups, type SummaryKey } from "../analysis/summary";
 import { ECHO_WINDOW, GROUP_COLORS, GROUP_LABELS, NAME_ECHO_WINDOW, explainNote, type Finding, type FindingGroup } from "../analysis/types";
 import { WEEKDAYS, duration, hourName, hourShort, monthName, parseDay, peak, summarize, type WritingHistory } from "./history";
 import { emphasis, type Cell, type Report, type ReportBlock, type ReportColumn } from "./report";
@@ -10,6 +10,8 @@ import type { Project } from "./types";
 
 export type InsightsInput = {
   project: Project;
+  /** The chapters' words, for the story's loose ends. */
+  texts?: Record<string, string>;
   stats: BookStats;
   /** Line notes, without the ones the writer dismissed. */
   findings: Finding[];
@@ -31,7 +33,7 @@ export function insightsReport(input: InsightsInput): Report {
     title: project.title,
     subtitle: `Insights report · ${now.toLocaleDateString(undefined, { dateStyle: "long" })}`,
     blocks: [
-      ...overview(stats, project),
+      ...overview(stats, project, input.texts ?? {}),
       ...wordChoice(stats),
       ...filterWords(stats),
       ...style(stats),
@@ -92,10 +94,10 @@ function examples(stats: BookStats, items: Example[]): ReportBlock {
   };
 }
 
-function overview(stats: BookStats, project: Project): ReportBlock[] {
+function overview(stats: BookStats, project: Project, texts: Record<string, string>): ReportBlock[] {
   const totals = stats.totals;
   const chapters = stats.chapters.length;
-  const callouts = buildCallouts(stats, new Set(project.dismissedCallouts ?? []));
+  const callouts = [...storyCallouts(project, texts), ...buildCallouts(stats, new Set(project.dismissedCallouts ?? []))];
   return [
     ...heading(1, "Overview"),
     {

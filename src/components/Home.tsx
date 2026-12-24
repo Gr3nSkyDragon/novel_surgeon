@@ -4,6 +4,7 @@ import { createPortal } from "react-dom";
 import { createId } from "../model/ids";
 import { moveShelf, placeBook, placeInOrder, tidyOrder, tidyShelves, unshelvedIds, type Shelf } from "../model/shelves";
 import { coverUrl, libraryStore, listShelfState, saveShelfState, type LibraryProject } from "../storage/library";
+import { BackupsDialog } from "./Backups";
 import { DeletedButton } from "./DeletedBin";
 import { CoverEditor, removeCover, setCoverHideShelfTitle } from "./CoverEditor";
 import { useDismiss } from "./useDismiss";
@@ -548,6 +549,7 @@ function BookCard({
   const [menu, setMenu] = useState<{ x: number; y: number } | null>(null);
   const [confirming, setConfirming] = useState(false);
   const [coverOpen, setCoverOpen] = useState(false);
+  const [backupsOpen, setBackupsOpen] = useState(false);
   const [renaming, setRenaming] = useState(false);
   const [draft, setDraft] = useState(book.title);
   /** A click on the title that will open the book, unless a second click makes it a rename. */
@@ -716,12 +718,23 @@ function BookCard({
           >
             Export project
           </button>
+          <button
+            type="button"
+            role="menuitem"
+            onClick={() => {
+              setMenu(null);
+              setBackupsOpen(true);
+            }}
+          >
+            Backups
+          </button>
           <button type="button" role="menuitem" className="danger-text" onClick={() => { setMenu(null); setConfirming(true); }}>
             <TrashIcon size={16} /> Delete
           </button>
         </div>,
         document.body,
       )}
+      {backupsOpen && createPortal(<BackupsDialog id={book.id} title={book.title} onClose={() => setBackupsOpen(false)} />, document.body)}
       {coverOpen && (
         <CoverEditor title={book.title} store={store} onClose={() => setCoverOpen(false)} onSaved={studio.refreshProjects} />
       )}

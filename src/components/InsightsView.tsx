@@ -4,13 +4,14 @@ import { MIN_BOOK_WORDS, MIN_CHAPTERS, STARTED_WORDS, lengthNorm, lengthRows } f
 import { FILTER_KINDS, MAX_FILTER_EXAMPLES, type FilterKind } from "../analysis/filters";
 import type { BookStats, DistinctiveRow, EchoRow, Example, WordRow } from "../analysis/stats";
 import { analyzeStats } from "../analysis/statsClient";
-import { ABOUT_NUMBERS, FICTION_NAME, NO_TAG_COLOR, SUMMARY_LABELS, buildCallouts, easeLabel, fmt, tagGroups, type InsightsTab, type SummaryKey } from "../analysis/summary";
+import { ABOUT_NUMBERS, FICTION_NAME, NO_TAG_COLOR, SUMMARY_LABELS, buildCallouts, storyCallouts, easeLabel, fmt, tagGroups, type InsightsTab, type SummaryKey } from "../analysis/summary";
 import { ECHO_WINDOW, GROUP_COLORS, GROUP_LABELS, NAME_ECHO_WINDOW, explainNote, type FindingGroup } from "../analysis/types";
 import { manuscriptOrder } from "../model/project";
 import type { Project } from "../model/types";
 import { useStudio, useStudioActions } from "../state/studio";
 import { BarList, Columns, Donut, Meter, Spark, TooltipLayer, type BarRow, type ColumnBand, type Slice } from "./charts";
 import { Card, Tile } from "./cards";
+import { ContinuityView } from "./ContinuityView";
 import { HistoryView } from "./HistoryView";
 import { CloseIcon, EyeIcon, TableIcon } from "./Icons";
 
@@ -23,6 +24,7 @@ const TABS: { id: Tab; label: string }[] = [
   { id: "style", label: "Style" },
   { id: "rhythm", label: "Rhythm & dialogue" },
   { id: "structure", label: "Structure & tags" },
+  { id: "continuity", label: "Continuity" },
   { id: "notes", label: "Line notes" },
   { id: "history", label: "History" },
 ];
@@ -97,7 +99,7 @@ export function InsightsView() {
               </button>
             ))}
           </div>
-          {tab !== "history" && (
+          {tab !== "history" && tab !== "continuity" && (
           <label className="field-inline">
             Looking at
             <select value={scope} onChange={(event) => setScope(event.target.value)}>
@@ -115,6 +117,8 @@ export function InsightsView() {
 
         {tab === "history" ? (
           <HistoryView />
+        ) : tab === "continuity" ? (
+          <ContinuityView project={project} />
         ) : tab === "notes" ? (
           <LineNotes scope={scope} />
         ) : !stats ? (
@@ -130,7 +134,7 @@ export function InsightsView() {
           </div>
         ) : (
           <div className="insights-body">
-            {tab === "overview" && <Overview stats={stats} project={project} onTab={setTab} />}
+            {tab === "overview" && <Overview stats={stats} project={project} book={scope === "book"} onTab={setTab} />}
             {tab === "words" && <WordChoice stats={stats} titles={scope === "book" ? titles : [stats.chapters[0]?.title ?? ""]} />}
             {tab === "filters" && <Filters stats={stats} titles={scope === "book" ? titles : [stats.chapters[0]?.title ?? ""]} />}
             {tab === "style" && <Style stats={stats} titles={scope === "book" ? titles : [stats.chapters[0]?.title ?? ""]} onTab={setTab} />}
@@ -190,11 +194,14 @@ function ExampleList({ examples, needle }: { examples: Example[]; needle?: (exam
 /* Overview                                                            */
 /* ------------------------------------------------------------------ */
 
-function Overview({ stats, project, onTab }: { stats: BookStats; project: Project; onTab: (tab: Tab) => void }) {
+function Overview({ stats, project, book, onTab }: { stats: BookStats; project: Project; /** The whole book, not one chapter of it. */ book: boolean; onTab: (tab: Tab) => void }) {
   const totals = stats.totals;
   const actions = useStudioActions();
   const hidden = project.dismissedCallouts ?? [];
-  const callouts = useMemo(() => buildCallouts(stats, new Set(project.dismissedCallouts ?? [])), [stats, project.dismissedCallouts]);
+  const { texts } = useStudio();
+  const story = useMemo(() => (book ? storyCallouts(project, texts) : []), [book, project, texts]);
+  const words = useMemo(() => buildCallouts(stats, new Set(project.dismissedCallouts ?? [])), [stats, project.dismissedCallouts]);
+  const callouts = [...story, ...words];
   return (
     <>
       <div className="tiles">

@@ -189,3 +189,19 @@ export async function saveMoodLog(log: object): Promise<void> {
     body: JSON.stringify(log),
   });
 }
+
+/** A dated copy of a whole book (see server/backups). */
+export type Backup = { stamp: string; title: string; at: number; reason: "daily" | "close" | "asked" | "restore"; words: number; chapters: number };
+
+const backupsOf = <T>(id: string, body?: object) =>
+  request<T>(`/api/library/${encodeURIComponent(id)}/backups`, body && { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+
+export const listBackups = async (id: string): Promise<Backup[]> => (await backupsOf<{ backups: Backup[] }>(id)).backups;
+
+/** Null when nothing has changed since the last one. */
+export const makeBackup = async (id: string, reason: Backup["reason"]): Promise<Backup | null> => (await backupsOf<{ backup: Backup | null }>(id, { action: "make", reason })).backup;
+
+export const restoreBackup = async (id: string, stamp: string): Promise<void> => void (await backupsOf(id, { action: "restore", stamp }));
+
+/** A new book on the shelf, made from a backup. */
+export const copyBackup = (id: string, stamp: string): Promise<LibraryProject> => backupsOf<LibraryProject>(id, { action: "copy", stamp });

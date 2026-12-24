@@ -1,5 +1,6 @@
 import { useMemo, useRef, useState } from "react";
 import { outlineMarkdown, outlineSourceFromHtml, outlineText, parseOutline, planFromOutline, withIds, type Outline } from "../model/outlinePlan";
+import { STRUCTURES, structureById, structureText } from "../model/structures";
 import { useStudio } from "../state/studio";
 import { Dialog } from "./Dialog";
 
@@ -26,13 +27,15 @@ export function OutlineDialog({ from, onClose }: { from?: Outline; onClose: () =
   const project = studio.project;
   const [source, setSource] = useState(() => (from ? outlineText(from) : ""));
   const [problem, setProblem] = useState<string | null>(null);
+  /** The story structure put in, whose scenes start out as ideas. */
+  const [structure, setStructure] = useState("");
   const picker = useRef<HTMLInputElement>(null);
   const plan = useMemo(() => {
     if (!project || !source.trim()) return null;
     const outline = !from ? parseOutline(source, project.title) : source === outlineText(from) ? from : withIds(parseOutline(source, project.title), from);
     if (!outline.some((act) => act.chapters.length)) return null;
-    return planFromOutline(project, studio.texts, outline);
-  }, [project, studio.texts, source, from]);
+    return planFromOutline(project, studio.texts, outline, structure ? "idea" : undefined);
+  }, [project, studio.texts, source, from, structure]);
   if (!project) return null;
 
   const cutWords = plan?.cut.reduce((sum, item) => sum + item.words, 0) ?? 0;
@@ -47,9 +50,31 @@ export function OutlineDialog({ from, onClose }: { from?: Outline; onClose: () =
         <button type="button" onClick={() => picker.current?.click()}>
           Open an outline file
         </button>
-        <button type="button" className="ghost" onClick={() => setSource(outlineMarkdown(project))}>
+        <button type="button" className="ghost" onClick={() => {
+            setStructure("");
+            setSource(outlineMarkdown(project));
+          }}>
           Start from this book’s outline
         </button>
+        <select
+          aria-label="Start from a story structure"
+          value={structure}
+          onChange={(event) => {
+            const chosen = structureById(event.target.value);
+            setStructure(chosen?.id ?? "");
+            if (!chosen) return;
+            // A book with writing in it keeps its chapters, and the structure goes after them.
+            const started = Object.values(studio.texts).some((text) => text.trim());
+            setSource(`${started ? `${outlineMarkdown(project)}\n` : ""}${structureText(chosen)}`);
+          }}
+        >
+          <option value="">Start from a story structure</option>
+          {STRUCTURES.map((item) => (
+            <option key={item.id} value={item.id}>
+              {item.name} ({item.acts.reduce((sum, act) => sum + act.beats.length, 0)} beats)
+            </option>
+          ))}
+        </select>
         <input
           ref={picker}
           type="file"
@@ -61,7 +86,10 @@ export function OutlineDialog({ from, onClose }: { from?: Outline; onClose: () =
             if (!file) return;
             setProblem(null);
             readOutlineFile(file)
-              .then(setSource)
+              .then((text) => {
+                setStructure("");
+                setSource(text);
+              })
               .catch(() => setProblem(`${file.name} could not be read.`));
           }}
         />
@@ -74,6 +102,11 @@ export function OutlineDialog({ from, onClose }: { from?: Outline; onClose: () =
         value={source}
         onChange={(event) => setSource(event.target.value)}
       />
+      {structureById(structure) && (
+        <p className="muted small">
+          {structureById(structure)!.name}: {structureById(structure)!.by}. One chapter for each beat; rename, reorder, add, or delete them here or later.
+        </p>
+      )}
       {problem && <p className="danger-text small">{problem}</p>}
       {source.trim() && !plan && <p className="muted small">No chapters found. Give each its own heading, list item, or line.</p>}
       {plan && (

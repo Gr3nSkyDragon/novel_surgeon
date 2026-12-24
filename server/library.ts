@@ -1,6 +1,7 @@
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
+import { backUp, backupsFolder, forgetSession, isReserved, listBackups, moveBackups, restoreBackup, touched, type BackupReason } from "./backups.ts";
 
 type ProjectListing = {
   id: string;
@@ -54,6 +55,23 @@ export async function answerLibrary(request: LibraryRequest): Promise<LibraryRep
     return await handleLibrary(request);
   } catch (reason) {
     return json(500, { error: reason instanceof Error ? reason.message : "The projects folder could not be read." });
+  }
+}
+
+/**
+ * Back up every book worked on since the app opened. The desktop app calls
+ * this once its window is hidden and the last saves are in. One book that
+ * can't be copied never stops the rest, or the app from closing.
+ */
+export function backUpSession(): void {
+  const root = libraryRoot();
+  for (const id of forgetSession()) {
+    try {
+      const folder = projectFolder(root, id);
+      backUp(root, id, "close", { title: projectTitle(folder, id), ...projectSummary(folder, path.join(folder, "project.json")) });
+    } catch {
+      // The book is safe where it is; the next open makes a copy.
+    }
   }
 }
 
@@ -131,6 +149,34 @@ async function handleLibrary(req: LibraryRequest): Promise<LibraryReply> {
     }
   }
 
+  // Dated copies of a whole book (see backups.ts).
+  const copies = /^\/api\/library\/([^/]+)\/backups$/.exec(url.pathname);
+  if (copies) {
+    const id = decodeURIComponent(copies[1]);
+    const folder = projectFolder(root, id);
+    if (req.method === "GET") return json(200, { backups: listBackups(root, id) });
+    const body = (await readJson(req)) as { action?: string; reason?: string; stamp?: string };
+    const describe = () => ({ title: projectTitle(folder, id), ...projectSummary(folder, path.join(folder, "project.json")) });
+    if (req.method === "POST" && body.action === "make") {
+      const reason: BackupReason = body.reason === "daily" || body.reason === "close" ? body.reason : "asked";
+      return json(200, { backup: backUp(root, id, reason, describe()) });
+    }
+    if (req.method === "POST" && body.action === "restore") {
+      restoreBackup(root, id, body.stamp ?? "", describe());
+      return json(200, { ok: true });
+    }
+    if (req.method === "POST" && body.action === "copy") {
+      const from = backupsFolder(root, id, body.stamp ?? "");
+      const title = `${projectTitle(from, id)} (backup)`;
+      const created = createProjectFolder(root, title);
+      fs.cpSync(from, created.folder, { recursive: true });
+      const file = path.join(created.folder, "project.json");
+      fs.writeFileSync(file, `${JSON.stringify({ ...JSON.parse(fs.readFileSync(file, "utf8")), title }, null, 2)}\n`);
+      return json(200, created);
+    }
+    return json(405, { error: "That projects request is not allowed." });
+  }
+
   // Deleting a book moves its folder into the bin; only emptying the bin removes it for good.
   const doomed = /^\/api\/library\/([^/]+)$/.exec(url.pathname);
   if (req.method === "PUT" && doomed) {
@@ -153,6 +199,9 @@ async function handleLibrary(req: LibraryRequest): Promise<LibraryReply> {
     const target = path.join(root, BIN, entry.id);
     fs.mkdirSync(target, { recursive: true });
     fs.renameSync(folder, path.join(target, "book"));
+    // Its backups go where it goes: back with it if it is restored, erased with it if the bin is emptied.
+    moveBackups(root, id, path.join(target, "backups"));
+    forgetSession(id);
     fs.writeFileSync(path.join(target, "entry.json"), JSON.stringify(entry, null, 2));
     return json(200, { ok: true, entry });
   }
@@ -163,6 +212,7 @@ async function handleLibrary(req: LibraryRequest): Promise<LibraryReply> {
   }
   const projectRoot = projectFolder(root, decodeURIComponent(match[1]));
   const action = match[2];
+  if (req.method !== "GET") touched(decodeURIComponent(match[1]));
   const rel = url.searchParams.get("path") ?? url.searchParams.get("dir") ?? "";
 
   if (req.method === "GET" && action === "text") {
@@ -335,7 +385,7 @@ function createProjectFolder(root: string, title: string): ProjectListing {
   const base = slugFolder(title);
   let id = base;
   let n = 2;
-  while (fs.existsSync(path.join(root, id)) || id.toLowerCase() === BIN.toLowerCase()) {
+  while (fs.existsSync(path.join(root, id)) || id.toLowerCase() === BIN.toLowerCase() || isReserved(root, id)) {
     id = `${base}-${n}`;
     n += 1;
   }
@@ -345,7 +395,7 @@ function createProjectFolder(root: string, title: string): ProjectListing {
 }
 
 function projectFolder(root: string, id: string): string {
-  if (!id || id !== path.basename(id) || id === "." || id === ".." || id.toLowerCase() === BIN.toLowerCase()) {
+  if (!id || id !== path.basename(id) || id === "." || id === ".." || id.toLowerCase() === BIN.toLowerCase() || isReserved(root, id, true)) {
     throw new Error("That project name is not allowed.");
   }
   const folder = path.join(root, id);
@@ -417,11 +467,12 @@ function restoreEntry(root: string, id: string): { id: string; ok: boolean; mess
     const base = entry.bookId || slugFolder(entry.title);
     let target = base;
     let n = 2;
-    while (fs.existsSync(path.join(root, target)) || target.toLowerCase() === BIN.toLowerCase()) {
+    while (fs.existsSync(path.join(root, target)) || target.toLowerCase() === BIN.toLowerCase() || isReserved(root, target)) {
       target = `${base}-${n}`;
       n += 1;
     }
     fs.renameSync(path.join(folder, "book"), path.join(root, target));
+    moveBackups(root, target, path.join(folder, "backups"), true);
     fs.rmSync(folder, { recursive: true, force: true });
     return { id, ok: true };
   }
