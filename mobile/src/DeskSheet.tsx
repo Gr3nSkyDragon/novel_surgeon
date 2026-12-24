@@ -2,6 +2,7 @@ import { Capacitor } from "@capacitor/core";
 import { Directory, Filesystem } from "@capacitor/filesystem";
 import { Share } from "@capacitor/share";
 import { useState } from "react";
+import { bookPictures } from "../../src/model/bible";
 import { bibleMarkdown } from "./model/bible";
 import { writePages } from "../../src/model/phone";
 import { Sheet } from "./App";
@@ -63,13 +64,14 @@ export function DeskSheet({ doc, docs, onImport, importing, problem, onClose }: 
     const name = title.replace(/[^\p{L}\p{N} _-]/gu, "").trim() || "Untitled";
     if (doc.mode !== "write") {
       const file = pageFile(doc, doc.title.trim() || doc.home?.board?.name || title);
-      const pictures = doc.mode === "board" ? { pictures: await pictureText(doc.canvas.ideas.flatMap((idea) => idea.picture ?? [])) } : {};
+      const shown = doc.mode === "board" ? doc.canvas.ideas.flatMap((idea) => idea.picture ?? []) : doc.mode === "bible" ? bookPictures({ boards: [], bible: doc.bible }) : [];
+      const pictures = shown.length ? { pictures: await pictureText(shown) } : {};
       return { title, name: `${name}.novelsurgeon`, bytes: new TextEncoder().encode(writePages({ ...file, ...pictures })) };
     }
     if (!whole) return { title, name: `${name}.md`, bytes: new TextEncoder().encode(markdown) };
     const origin = await originOf(doc.id);
     const book = foldIn(doc, docs);
-    return { title, name: `${name}.novelsurgeon`, bytes: await bookFile(book, title, origin, await pictureBytes(book.project.boards.flatMap((board) => board.nodes.flatMap((node) => node.image ?? [])))), missing: !!doc.look && !origin };
+    return { title, name: `${name}.novelsurgeon`, bytes: await bookFile(book, title, origin, await pictureBytes(bookPictures(book.project))), missing: !!doc.look && !origin };
   };
   const run = async (act: () => Promise<string>) => {
     setBusy(true);

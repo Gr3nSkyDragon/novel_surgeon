@@ -57,6 +57,8 @@ export type Entry = {
   sheet?: Sheet;
   role?: string;
   tier?: Tier;
+  /** A character's profile picture: its path inside the book's folder, such as "assets/1a2b….jpg". */
+  picture?: string;
   /** Goes in the printed glossary. */
   inGlossary?: boolean;
   /** How the name is said, for Read Aloud. */
@@ -100,6 +102,14 @@ export type StoryBible = {
   /** Names found in the manuscript that the writer said need no entry. */
   ignoredNames?: string[];
 };
+
+/** Pictures are named by their contents. */
+export const PICTURE_PATH = /^assets\/[0-9a-f]{24}\.(?:jpg|png|webp|gif)$/;
+
+/** Every picture this book shows on its boards and in its Story Bible. */
+export function bookPictures(project: Pick<Project, "boards" | "bible">): string[] {
+  return [...new Set([...project.boards.flatMap((board) => board.nodes.flatMap((node) => node.image ?? [])), ...(project.bible?.entries.flatMap((entry) => entry.picture ?? []) ?? [])])];
+}
 
 /* ---------- Sheets and fields ---------- */
 
@@ -310,6 +320,7 @@ export function updateEntry(project: Project, entryId: string, patch: Partial<Om
         delete next.sheet;
         delete next.role;
         delete next.tier;
+        delete next.picture;
       }
       for (const [key, value] of Object.entries(patch)) if (value === undefined) delete next[key as keyof Entry];
       return next;
@@ -505,6 +516,7 @@ function parseEntry(value: unknown): Entry | null {
   if (kind === "character") {
     if (raw.sheet === "short" || raw.sheet === "full") entry.sheet = raw.sheet;
     if (typeof raw.role === "string" && raw.role.trim()) entry.role = raw.role.slice(0, 120);
+    if (typeof raw.picture === "string" && PICTURE_PATH.test(raw.picture)) entry.picture = raw.picture;
     entry.tier = TIERS.some((tier) => tier.id === raw.tier) ? (raw.tier as Tier) : "side";
   }
   if (raw.inGlossary === true) entry.inGlossary = true;

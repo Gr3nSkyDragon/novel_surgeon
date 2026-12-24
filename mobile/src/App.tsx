@@ -52,6 +52,8 @@ export function App() {
   };
   const closeReader = useCallback(() => setReader(false), []);
   const { page } = tabOf(mode);
+  /** The desktop book this page came with, whose file has its pictures. */
+  const bookId = store.docs.find((item) => item.mode === "write" && belongs(doc, item.project))?.id;
 
   useEffect(() => {
     document.querySelector("header nav [aria-current]")?.scrollIntoView({ block: "nearest", inline: "nearest" });
@@ -116,8 +118,8 @@ export function App() {
       {doc.mode === "notes" && <NotesScreen key={doc.id} doc={doc} change={change} voice={voice} />}
       {doc.mode === "write" && <WriteScreen key={doc.id} doc={doc} change={change} turn={store.turn} undo={() => store.undo(doc.id)} voice={voice} leave={leave} reader={reader} closeReader={closeReader} />}
       {doc.mode === "outline" && <OutlineScreen key={doc.id} doc={doc} change={change} voice={voice} />}
-      {doc.mode === "board" && <BoardScreen key={doc.id} doc={doc} bookId={store.docs.find((item) => item.mode === "write" && belongs(doc, item.project))?.id} change={change} voice={voice} />}
-      {doc.mode === "bible" && <BibleScreen key={doc.id} doc={doc} change={change} voice={voice} />}
+      {doc.mode === "board" && <BoardScreen key={doc.id} doc={doc} bookId={bookId} change={change} voice={voice} />}
+      {doc.mode === "bible" && <BibleScreen key={doc.id} doc={doc} bookId={bookId} change={change} voice={voice} />}
       <VoiceBar mode={mode} voice={voice} />
 
       {sheet === "pages" && (

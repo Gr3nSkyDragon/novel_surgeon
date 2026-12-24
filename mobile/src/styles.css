@@ -293,6 +293,14 @@ h3 { grid-column: 1 / -1; margin: 6px 0 0; font-size: 16px; }
 .fill select, .new-field input { width: 100%; min-height: 46px; margin-top: 6px; padding: 0 10px; font: inherit; color: var(--ink); background: var(--tint); border: 1px solid var(--edge); border-radius: 10px; }
 .entries li button { width: 100%; min-height: 56px; padding: 8px 2px; text-align: left; border-bottom: 1px solid var(--edge); font: 17px/1.35 var(--serif); }
 .entries small { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--paper-muted); font: 14px/1.4 var(--ui); }
+.entries li button.faced { display: flex; align-items: center; gap: 12px; }
+.entries .faced > :last-child { min-width: 0; flex: 1; }
+.face { flex: none; width: 44px; height: 44px; display: grid; place-items: center; overflow: hidden; border-radius: 10px; background: var(--tint); color: var(--soft); }
+.face img, .portrait img { width: 100%; height: 100%; object-fit: cover; object-position: 50% 25%; }
+.who { display: flex; align-items: flex-start; gap: 14px; }
+.who .fill { flex: 1; min-width: 0; }
+.portrait { flex: none; width: 92px; height: 92px; padding: 0; margin-top: 14px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; overflow: hidden; border: 1px dashed var(--edge); border-radius: 12px; color: var(--soft); font-size: 14px; }
+.portrait.filled { border-style: solid; }
 .entries .hearing { padding: 14px 2px; font: 17px/1.35 var(--serif); opacity: 0.6; }
 .bible .add { margin-top: 14px; color: var(--soft); border-color: var(--edge); }
 .adds { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; }

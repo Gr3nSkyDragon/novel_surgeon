@@ -26,6 +26,7 @@ function entryFields(entry: Entry): Fields {
     page: entry.page,
     role: entry.role,
     tier: entry.tier,
+    picture: entry.picture,
     sheet: entry.sheet,
     say: entry.say,
     inGlossary: entry.inGlossary ? "yes" : "",
@@ -77,7 +78,7 @@ export function bibleMarks(bible: StoryBible | undefined, print: Print): PhoneMa
 }
 
 /** Choices, not words: when both places changed one, the one here stands. */
-const CHOICES = ["kind", "tier", "sheet", "inGlossary", "matchCase"];
+const CHOICES = ["kind", "tier", "picture", "sheet", "inGlossary", "matchCase"];
 const FROM = "From the phone";
 
 /** `brought` is added to: it remembers what the phone has sent, so that the same file twice changes nothing. */

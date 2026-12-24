@@ -1,13 +1,12 @@
-import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useCallback, useLayoutEffect, useRef, useState } from "react";
 import { flushSync } from "react-dom";
-import { Sheet } from "./App";
 import { Icon } from "./Icon";
 import {
   COLORS, MAX_SCALE, MIN_SCALE, addIdea, clearSpot, connected, groupIdeas, insideLoop, linkBetween, patchIdeas, removeIdeas, spreadOut, toggleLink, withPicture, withoutPicture,
   type Canvas, type Idea, type Spot,
 } from "./model/board";
-import { picturesFrom } from "./origins";
-import { keepPicture, ownPictures } from "./pictures";
+import { PictureSheet, usePictures } from "./PictureSheet";
+import { keepPicture } from "./pictures";
 import type { BoardDoc, Doc } from "./store";
 import { typedAround, withLive } from "../../src/dictation/liveText";
 import { usePartial } from "./voice/dictation";
@@ -41,25 +40,7 @@ const clamp = (value: number, low: number, high: number) => Math.min(high, Math.
 
 export function BoardScreen({ doc, bookId, change, voice }: { doc: BoardDoc; /** The desktop book this came with, if it did. */ bookId?: string; change: (doc: Doc, key?: string) => void; voice: Voice }) {
   const { canvas } = doc;
-  const [pictures, setPictures] = useState<Record<string, string>>({});
-  const wanted = [...new Set(canvas.ideas.flatMap((idea) => idea.picture || []))].sort().join("\n");
-  useEffect(() => {
-    if (!wanted) return;
-    const paths = wanted.split("\n");
-    let made: Record<string, string> = {};
-    let gone = false;
-    const drop = () => Object.values(made).forEach((address) => URL.revokeObjectURL(address));
-    // Added on this phone, or else in the desktop book this board came with.
-    void ownPictures(paths)
-      .then(async (own) => {
-        const here = Object.fromEntries(own.map(({ path, blob }) => [path, URL.createObjectURL(blob)]));
-        const rest = paths.filter((path) => !here[path]);
-        return { ...here, ...(bookId && rest.length ? await picturesFrom(bookId, rest) : {}) };
-      })
-      .then((found) => ((made = found), gone ? drop() : setPictures(found)))
-      .catch(() => {});
-    return () => ((gone = true), drop());
-  }, [bookId, wanted]);
+  const pictures = usePictures(canvas.ideas.flatMap((idea) => idea.picture || []), bookId);
   /** The idea a picture is being picked for. One with no words yet may be gone by then, so where it was is kept too. */
   const [picking, setPicking] = useState<{ id: string; spot: Spot; color: string; joined: string[] } | null>(null);
   const [trouble, setTrouble] = useState("");
@@ -576,29 +557,9 @@ export function BoardScreen({ doc, bookId, change, voice }: { doc: BoardDoc; /**
         </div>
       )}
       {picking && (
-        <Sheet title="Picture" onClose={() => setPicking(null)}>
-          <div className="actions">
-            <PictureButton label="Take a picture" icon="camera" capture onPick={take} />
-            <PictureButton label="Choose a picture" icon="picture" onPick={take} />
-            {pickingFor?.picture !== undefined && <button type="button" onClick={() => (put(withoutPicture(canvas, picking.id)), setPicking(null))}>Remove picture</button>}
-          </div>
-          {trouble && <p role="alert">{trouble}</p>}
-        </Sheet>
+        <PictureSheet trouble={trouble} onPick={take} onRemove={pickingFor?.picture !== undefined ? () => (put(withoutPicture(canvas, picking.id)), setPicking(null)) : undefined} onClose={() => setPicking(null)} />
       )}
     </main>
-  );
-}
-
-function PictureButton({ label, icon, capture, onPick }: { label: string; icon: "camera" | "picture"; capture?: boolean; onPick: (file: File | undefined) => void }) {
-  return (
-    <label className="pick from">
-      <span><Icon name={icon} /> {label}</span>
-      <input type="file" accept="image/*" capture={capture ? "environment" : undefined} aria-label={label} onChange={(event) => {
-        const file = event.target.files?.[0];
-        event.target.value = "";
-        onPick(file);
-      }} />
-    </label>
   );
 }
 

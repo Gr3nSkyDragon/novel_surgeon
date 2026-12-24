@@ -106,7 +106,7 @@ The **Story Graph** draws the rise and fall of the whole novel. Rate how each ch
 The **Story Bible** (Ctrl+3) sits beside the Outline. It holds what the book is about but isn't an outline. It has four tabs:
 
 - **Overview**: the logline, premise, elevator pitch, central conflict, stakes and ending; the themes, each with how it shows and the chapters where it does; the subplots, which are the Plot Grid's plotlines with a description; and the tone, point of view and comparable titles.
-- **Characters**: everyone in the story, grouped main, side and minor. Each has a role, a line saying who they are, other names, and a sheet. The **short** sheet asks what they want, what they need, their flaw and their arc. The **comprehensive** one adds looks, personality, motivation, backstory and relationships. Choose the book's sheet at the top of the list; any character can use the other one. Switching never loses what was written.
+- **Characters**: everyone in the story, grouped main, side and minor. Each has a picture, a role, a line saying who they are, other names, and a sheet. Click the picture to choose one, or drop one on it. The **short** sheet asks what they want, what they need, their flaw and their arc. The **comprehensive** one adds looks, personality, motivation, backstory and relationships. Choose the book's sheet at the top of the list; any character can use the other one. Switching never loses what was written.
 - **World**: places, races, things, groups and terms, each with fields of its own. A race has what they look like, where they live, their ways and beliefs, gifts and limits, lifespan, and how they get on with other peoples.
 - **Glossary**: every entry A to Z with its one line, which is its definition.
 
@@ -159,7 +159,7 @@ Work from Novel Surgeon Apprentice, the phone app, comes into the open book, eit
 
 The phone also picks up this app's theme and accent color, unless it has its own set. Its source, and how to build it, are in [mobile](mobile/README.md).
 
-Only what changed on the phone comes in, and nothing is deleted. A chapter changed in both places keeps this version, with the phone's put in *Cut Content*; notes, boards, and Story Bible fields changed in both places keep both. Sending something again updates it. Pictures added to a board on the phone come with it. An outline opens for you to look over first. Undo takes any of it back.
+Only what changed on the phone comes in, and nothing is deleted. A chapter changed in both places keeps this version, with the phone's put in *Cut Content*; notes, boards, and Story Bible fields changed in both places keep both. Sending something again updates it. Pictures added on the phone, to a board or a character, come with it. If a character’s picture changed in both places, the one here stands. An outline opens for you to look over first. Undo takes any of it back.
 
 The app listens only while that window is open, only to its own network, and everything sent is encrypted with the key in the code.
 

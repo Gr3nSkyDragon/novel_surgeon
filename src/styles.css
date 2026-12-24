@@ -2201,6 +2201,16 @@ strong.caption + p.caption { margin-top: 0; }
 .bible-entry-name:hover { border-color: var(--line); }
 .bible-entry-name:focus { border-color: var(--accent); background: var(--bg); }
 .bible-entry-head select { width: auto; }
+.portrait-wrap { position: relative; flex: none; }
+.portrait { width: 92px; height: 92px; padding: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 0.3rem; overflow: hidden; border: 1px dashed var(--line-strong); border-radius: 12px; background: var(--panel); color: var(--muted); font-size: 0.8rem; }
+.portrait:hover, .portrait.over { border-color: var(--accent); color: var(--accent); background: var(--accent-soft); }
+.portrait.filled { border-style: solid; border-color: var(--line); }
+.portrait img, .bible-face img { width: 100%; height: 100%; object-fit: cover; object-position: 50% 25%; }
+.portrait-remove { position: absolute; top: -8px; right: -8px; width: 24px; height: 24px; padding: 0; display: grid; place-items: center; border-radius: 7px; background: var(--raised); opacity: 0; }
+.portrait-wrap:hover .portrait-remove, .portrait-remove:focus-visible { opacity: 1; }
+.bible-list-item.faced { display: grid; grid-template-columns: 36px minmax(0, 1fr); column-gap: 0.6rem; align-items: center; }
+.bible-list-item.faced > .bible-list-line { grid-column: 2; }
+.bible-face { grid-row: span 2; width: 36px; height: 36px; display: grid; place-items: center; overflow: hidden; border-radius: 8px; background: var(--raised); color: var(--muted); font-weight: 600; }
 .bible-entry-row { display: flex; flex-wrap: wrap; align-items: center; gap: 0.7rem 1rem; margin-bottom: 1rem; }
 .bible-entry-row .ghost.small { display: inline-flex; align-items: center; gap: 0.3rem; }
 .bible-inline { display: inline-flex; align-items: center; gap: 0.5rem; }
