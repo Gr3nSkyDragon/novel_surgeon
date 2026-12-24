@@ -78,3 +78,11 @@ describe("comparing two versions of a chapter", () => {
     expect(diffList(["a", "b", "c"], ["a", "c", "d"]).map((step) => step.op)).toEqual(["same", "gone", "same", "new"]);
   });
 });
+
+describe("poetry", () => {
+  it("compares a poem line by line, and keeps its stanzas", () => {
+    const { rows, added, removed } = compareProse("Before.\n\n| The river ran cold\n\n| and slow\n\n|\n\n| to the sea", "Before.\n\n| The river ran dark\n\n| and slow\n\n|\n\n| to the sea");
+    expect(rows.map((row) => [row.type, row.op, !!row.stanza])).toEqual([["paragraph", "same", false], ["verse", "changed", false], ["verse", "same", false], ["verse", "same", true]]);
+    expect([added, removed]).toEqual([1, 1]);
+  });
+});

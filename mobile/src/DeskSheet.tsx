@@ -2,16 +2,17 @@ import { Capacitor } from "@capacitor/core";
 import { Directory, Filesystem } from "@capacitor/filesystem";
 import { Share } from "@capacitor/share";
 import { useState } from "react";
+import { bookPictures } from "../../src/model/bible";
 import { bibleMarkdown } from "./model/bible";
 import { writePages } from "../../src/model/phone";
 import { Sheet } from "./App";
 import { bookFromDesk, pairedDesk, sendToDesk, unpair } from "./desk";
 import { bookFile, bookMarkdown } from "./model/book";
 import { foldIn, pageFile } from "./model/pages";
-import { originOf } from "./origins";
+import { lacks, originOf } from "./origins";
 import { pictureBytes, pictureText } from "./pictures";
 import { settle, toMarkdown, toNumbered } from "./model/outline";
-import { Scanner } from "./Scanner";
+import { Pair } from "./Pair";
 import { docName, isBlank, type Doc, type OutlineDoc } from "./store";
 import { toBase64 } from "./voice/wav";
 
@@ -50,26 +51,30 @@ export function DeskSheet({ doc, docs, onImport, importing, problem, onClose }: 
   const [wrong, setWrong] = useState(false);
   const [busy, setBusy] = useState(false);
   const [whole, setWhole] = useState(doc.mode === "write" && !!doc.look);
-  /** What to go on with once the desktop's code is scanned. */
+  /** What to go on with once paired with the desktop. */
   const [scanning, setScanning] = useState<"send" | "import" | null>(null);
   const [paired, setPaired] = useState(() => !!pairedDesk());
   const markdown = wordsOf(doc, whole);
   const native = Capacitor.isNativePlatform();
   const tell = (text: string, bad = false) => (setSaid(text), setWrong(bad));
 
-  const make = async (): Promise<{ name: string; title: string; bytes: Uint8Array<ArrayBuffer>; missing?: boolean }> => {
+  const make = async (): Promise<{ name: string; title: string; bytes: Uint8Array<ArrayBuffer>; missing?: boolean; /** Some pictures were left on the desktop. */ left?: boolean }> => {
     const chapter = doc.mode === "write" && !whole ? doc.project.chapters.find((item) => item.id === doc.at)?.title : "";
     const title = chapter || (doc.mode === "write" ? doc.title.trim() || "Untitled" : docName(doc));
     const name = title.replace(/[^\p{L}\p{N} _-]/gu, "").trim() || "Untitled";
     if (doc.mode !== "write") {
       const file = pageFile(doc, doc.title.trim() || doc.home?.board?.name || title);
-      const pictures = doc.mode === "board" ? { pictures: await pictureText(doc.canvas.ideas.flatMap((idea) => idea.picture ?? [])) } : {};
+      const shown = doc.mode === "board" ? doc.canvas.ideas.flatMap((idea) => idea.picture ?? []) : doc.mode === "bible" ? bookPictures({ boards: [], bible: doc.bible }) : [];
+      const pictures = shown.length ? { pictures: await pictureText(shown) } : {};
       return { title, name: `${name}.novelsurgeon`, bytes: new TextEncoder().encode(writePages({ ...file, ...pictures })) };
     }
     if (!whole) return { title, name: `${name}.md`, bytes: new TextEncoder().encode(markdown) };
     const origin = await originOf(doc.id);
     const book = foldIn(doc, docs);
-    return { title, name: `${name}.novelsurgeon`, bytes: await bookFile(book, title, origin, await pictureBytes(book.project.boards.flatMap((board) => board.nodes.flatMap((node) => node.image ?? [])))), missing: !!doc.look && !origin };
+    const shown = bookPictures(book.project);
+    const own = await pictureBytes(shown);
+    const left = !!origin && (await lacks(origin, shown.filter((path) => !own.some((item) => item.path === path))));
+    return { title, name: `${name}.novelsurgeon`, bytes: await bookFile(book, title, origin, own), left, missing: !!doc.look && !origin };
   };
   const run = async (act: () => Promise<string>) => {
     setBusy(true);
@@ -92,7 +97,7 @@ export function DeskSheet({ doc, docs, onImport, importing, problem, onClose }: 
       const file = await make();
       const { uri } = await Filesystem.writeFile({ path: file.name, data: await toBase64(new Blob([file.bytes])), directory: Directory.Cache });
       await Share.share({ title: file.title, files: [uri] });
-      return file.missing ? "The book's pictures are missing on this phone. On the desktop, use Import Files in the original book to keep them." : "";
+      return file.left ? "The pictures you left on the desktop aren't in this file. There, use Import Files in the original book to keep them." : file.missing ? "The book's pictures are missing on this phone. On the desktop, use Import Files in the original book to keep them." : "";
     });
   const copy = async (text: string) => {
     try {
@@ -109,8 +114,8 @@ export function DeskSheet({ doc, docs, onImport, importing, problem, onClose }: 
 
   if (scanning) {
     return (
-      <Sheet title="Connect to your desktop" onClose={() => setScanning(null)}>
-        <Scanner onPaired={() => (setPaired(true), setScanning(null), scanning === "send" ? void send() : fetch())} />
+      <Sheet title="Pair with your desktop" onClose={() => setScanning(null)}>
+        <Pair onPaired={() => (setPaired(true), setScanning(null), scanning === "send" ? void send() : fetch())} />
       </Sheet>
     );
   }

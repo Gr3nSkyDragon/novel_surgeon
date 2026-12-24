@@ -34,8 +34,10 @@ import { lendCaret } from "../state/notePlaces";
 import { requestEntry } from "../state/bibleNav";
 import { spotlightPattern, useStudio, useStudioActions, type Spotlight } from "../state/studio";
 import { blockText, centerCaret, docBlocks, docFor, editorDoc, editorProse, enterSceneBreak, insertSceneBreak, isSource, markdownKeys, offsetIn, selectedSpots, showProse, smartPunctuation, toggleAsterisks, typedMarkdown, type DocBlock } from "./editorText";
+import { toggleVerse, verse, verseKeys } from "./verse";
+import { stanzaEnds, verseClass, verseInlines } from "../model/book";
 import { beatGuides, setBeatGuides } from "./beatGuides";
-import { ChevronDownIcon, CloseIcon, FlagIcon, MoreIcon, PlusIcon, ScissorsIcon, SearchIcon } from "./Icons";
+import { ChevronDownIcon, CloseIcon, FlagIcon, MoreIcon, PlusIcon, PoetryIcon, ScissorsIcon, SearchIcon } from "./Icons";
 import { NotePins, pinnedNotes } from "./NotePins";
 import { useDismiss } from "./useDismiss";
 import { vimCursor, vimKey } from "./vimKeys";
@@ -121,11 +123,11 @@ const liveWordsShown = Extension.create({
 const PLAIN = { heading: false, bulletList: false, orderedList: false, code: false, codeBlock: false, strike: false } as const;
 
 /** Made once: a new list on every render would have each editor set itself up again. */
-const EXTENSIONS = [StarterKit.configure(PLAIN), vimCursor, highlights, liveWordsShown, beatGuides, smartPunctuation, typedMarkdown];
+const EXTENSIONS = [StarterKit.configure(PLAIN), vimCursor, highlights, liveWordsShown, beatGuides, smartPunctuation, typedMarkdown, verse];
 /** The editor's own typing rules always convert; `typedMarkdown` can be turned off. */
 const TYPING_RULES = [smartPunctuation, typedMarkdown];
 /** Show Markdown: only paragraphs, with the marks typed in them. */
-const SOURCE_EXTENSIONS = [StarterKit.configure({ ...PLAIN, bold: false, italic: false, blockquote: false, horizontalRule: false }), vimCursor, highlights, liveWordsShown, beatGuides, smartPunctuation, markdownKeys];
+const SOURCE_EXTENSIONS = [StarterKit.configure({ ...PLAIN, bold: false, italic: false, blockquote: false, horizontalRule: false }), vimCursor, highlights, liveWordsShown, beatGuides, smartPunctuation, markdownKeys, verseKeys];
 
 export function ManuscriptView() {
   const studio = useStudio();
@@ -955,7 +957,7 @@ function EditorToolbar({ editor, onCut }: { editor: Editor; onCut: () => void })
   const source = isSource(editor.schema);
   const state = useEditorState({
     editor,
-    selector: ({ editor: current }) => ({ bold: current.isActive("bold"), italic: current.isActive("italic"), selected: !current.state.selection.empty }),
+    selector: ({ editor: current }) => ({ bold: current.isActive("bold"), italic: current.isActive("italic"), verse: current.isActive("verse"), selected: !current.state.selection.empty }),
   });
   return (
     <div className="editor-toolbar" role="toolbar" aria-label="Formatting">
@@ -988,6 +990,17 @@ function EditorToolbar({ editor, onCut }: { editor: Editor; onCut: () => void })
         onClick={() => insertSceneBreak(editor)}
       >
         ⁂
+      </button>
+      <button
+        type="button"
+        className={state.verse ? "toolbar-icon on" : "toolbar-icon"}
+        aria-label="Poetry"
+        aria-pressed={state.verse}
+        title="Poetry (Ctrl+Shift+Enter starts a line)"
+        onMouseDown={(event) => event.preventDefault()}
+        onClick={() => toggleVerse(editor)}
+      >
+        <PoetryIcon size={16} />
       </button>
       <button
         type="button"
@@ -1043,6 +1056,13 @@ const ProsePreview = memo(function ProsePreview({ prose, source, beats }: { pros
       {blocks.map((block, index) => {
         if (block.type === "scene") return <p key={index} className="scene scene-mark" />;
         if (block.type === "quote") return <blockquote key={index}>{styled(block.inlines)}</blockquote>;
+        if (block.type === "verse") {
+          return (
+            <div key={index} className={verseClass(stanzaEnds(blocks, index))}>
+              <p>{styled(verseInlines(block.inlines))}</p>
+            </div>
+          );
+        }
         return (
           <p key={index} data-initial={index === 0 ? initialOf(inlinesText(block.inlines)) : undefined}>
             {styled(block.inlines)}

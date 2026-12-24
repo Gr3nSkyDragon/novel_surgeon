@@ -113,6 +113,7 @@ function ChapterPage({ prose }: { prose: string }) {
       {blocks.map((block, index) => {
         if (block.type === "scene") return <p key={index} className="compare-scene">* * *</p>;
         const html = { __html: inlinesToHtml(block.inlines) };
+        if (block.type === "verse") return <p key={index} className={block.stanza ? "verse-line stanza" : "verse-line"} dangerouslySetInnerHTML={html} />;
         return block.type === "quote" ? <blockquote key={index} dangerouslySetInnerHTML={html} /> : <p key={index} dangerouslySetInnerHTML={html} />;
       })}
     </div>
@@ -120,7 +121,7 @@ function ChapterPage({ prose }: { prose: string }) {
 }
 
 function EntryCard({ entry, project, assetUrls, onShow }: { entry: Entry; project: Project; assetUrls: Record<string, string>; onShow: (id: string) => void }) {
-  const pictures = (entry.pictures ?? []).flatMap((path) => assetUrls[path] ?? []);
+  const pictures = [...(entry.picture ? [entry.picture] : []), ...(entry.images ?? [])].flatMap((path) => assetUrls[path] ?? []);
   const links = relationsOf(project, entry.id);
   return (
     <article className="reference-entry">

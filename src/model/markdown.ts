@@ -7,6 +7,8 @@ export type Inline = {
 export type ProseBlock =
   | { type: "paragraph"; inlines: Inline[] }
   | { type: "quote"; inlines: Inline[] }
+  /** One line of a poem. `stanza` means there is a gap above it. */
+  | { type: "verse"; inlines: Inline[]; stanza?: true }
   | { type: "scene" };
 
 const ID_COMMENT = /^<!--\s*studio:id=([A-Za-z0-9_-]+)\s*-->\n?/;
@@ -32,12 +34,12 @@ export function isSceneMarker(text: string): boolean {
  * A backslash before one of these makes it an ordinary character: how the
  * writer's own asterisks are saved without turning into italics.
  */
-const ESCAPED = /\\([\\*>#\u2022-])/;
+const ESCAPED = /\\([\\*>|#\u2022-])/;
 const isEscape = (input: string, at: number) => input[at] === "\\" && ESCAPED.test(input.slice(at, at + 2));
 
 /** The characters a writer typed, saved so that they come back as typed. */
 export function escapeText(text: string): string {
-  return text.replace(/\\(?=[\\*>#\u2022-]|$)|\*/g, "\\$&");
+  return text.replace(/\\(?=[\\*>|#\u2022-]|$)|\*/g, "\\$&");
 }
 
 /** Markdown with the backslashes of `escapeText` taken out again. */
@@ -123,7 +125,7 @@ export function inlinesText(inlines: Inline[]): string {
  */
 export function plainText(source: string): { text: string; sourceAt: (offset: number) => number } {
   if (isSceneMarker(source)) return { text: "", sourceAt: () => 0 };
-  const lead = /^\s*(?:>\s?)?/.exec(source)![0].length;
+  const lead = /^\s*(?:[>|]\s?)?/.exec(source)![0].length;
   const parts = scanInlines(source.slice(lead));
   return {
     text: parts.map((part) => part.inline.text).join(""),
@@ -177,10 +179,14 @@ function withMarks(inlines: Inline[], write: (text: string) => string): string {
     .join("");
 }
 
+/** Between stanzas: a line of poetry with nothing on it. */
+const GAP = "|";
+
 export function parseProse(markdown: string): ProseBlock[] {
   const lines = markdown.replace(/\r\n/g, "\n").split("\n");
   const blocks: ProseBlock[] = [];
   let paragraph: string[] = [];
+  let gap = false;
   const flush = () => {
     const text = paragraph.join(" ").trim();
     paragraph = [];
@@ -196,6 +202,12 @@ export function parseProse(markdown: string): ProseBlock[] {
     }
     if (isSceneMarker(trimmed) && paragraph.length === 0) {
       blocks.push({ type: "scene" });
+      continue;
+    }
+    if (trimmed.startsWith("|") && paragraph.length === 0) {
+      if (trimmed === GAP) gap = true;
+      else blocks.push({ type: "verse", inlines: parseInlines(trimmed.replace(/^\|\s?/, "")), ...(gap && blocks.at(-1)?.type === "verse" ? { stanza: true } : {}) });
+      if (trimmed !== GAP) gap = false;
       continue;
     }
     if (trimmed.startsWith(">") && paragraph.length === 0) {
@@ -234,8 +246,12 @@ export function lineBlocks(markdown: string): ({ block: number; offset: number }
       block += 1;
       continue;
     }
-    if (!inParagraph && trimmed.startsWith(">")) {
-      out.push({ block, offset: -(line.length - trimmed.replace(/^>\s?/, "").length) });
+    if (!inParagraph && trimmed === GAP) {
+      out.push(null);
+      continue;
+    }
+    if (!inParagraph && /^[>|]/.test(trimmed)) {
+      out.push({ block, offset: -(line.trimEnd().length - trimmed.replace(/^[>|]\s?/, "").length) });
       block += 1;
       continue;
     }
@@ -247,8 +263,8 @@ export function lineBlocks(markdown: string): ({ block: number; offset: number }
   return out;
 }
 
-/** Where each block of parseProse is in the Markdown it came from. */
-export function blockSpans(markdown: string): { from: number; to: number }[] {
+/** Where each block of parseProse is in the Markdown it came from. The gaps between stanzas are not blocks, but can be asked for. */
+export function blockSpans(markdown: string, gaps = false): { from: number; to: number }[] {
   const spans: { from: number; to: number }[] = [];
   let open = false;
   let at = 0;
@@ -258,11 +274,12 @@ export function blockSpans(markdown: string): { from: number; to: number }[] {
     const to = from + trimmed.length;
     at += line.length + 1;
     if (!trimmed) open = false;
+    else if (!open && !gaps && trimmed === GAP) continue;
     else if (open) spans[spans.length - 1].to = to;
     else {
       spans.push({ from, to });
-      // A scene break and a quoted line stand on their own.
-      open = !isSceneMarker(trimmed) && !trimmed.startsWith(">");
+      // A scene break, a quoted line and a line of poetry stand on their own.
+      open = !isSceneMarker(trimmed) && !/^[>|]/.test(trimmed);
     }
   }
   return spans;
@@ -270,12 +287,13 @@ export function blockSpans(markdown: string): { from: number; to: number }[] {
 
 export function serializeProse(blocks: ProseBlock[]): string {
   return blocks
-    .map((block) => {
+    .map((block, index) => {
       if (block.type === "scene") return "---";
+      if (block.type === "verse") return `${block.stanza && blocks[index - 1]?.type === "verse" ? `${GAP}\n\n` : ""}| ${serializeInlines(block.inlines)}`;
       if (block.type === "quote") return `> ${serializeInlines(block.inlines)}`;
       const text = serializeInlines(block.inlines);
-      // A paragraph that only looks like a scene break or a quote.
-      return isSceneMarker(text) || /^\s*>/.test(text) ? `\\${text.trimStart()}` : text;
+      // A paragraph that only looks like a scene break, a quote or poetry.
+      return isSceneMarker(text) || /^\s*[>|]/.test(text) ? `\\${text.trimStart()}` : text;
     })
     .join("\n\n")
     .trim();
@@ -338,31 +356,52 @@ export type EditorNode = {
   content?: EditorNode[];
   text?: string;
   marks?: { type: string }[];
+  /** On a stanza read from Show Markdown: it goes on from the line above. */
+  attrs?: { joined?: boolean };
 };
 
 export function proseToDoc(markdown: string): EditorDoc {
   const blocks = parseProse(markdown);
   if (blocks.length === 0) return { type: "doc", content: [{ type: "paragraph" }] };
-  return {
-    type: "doc",
-    content: blocks.map((block) => {
-      if (block.type === "scene") return { type: "horizontalRule" };
-      const paragraph: EditorNode = { type: "paragraph", content: inlinesToNodes(block.inlines) };
-      if (block.type === "quote") return { type: "blockquote", content: [paragraph] };
-      return paragraph;
-    }),
-  };
+  const content: EditorNode[] = [];
+  blocks.forEach((block, index) => {
+    if (block.type === "scene") return content.push({ type: "horizontalRule" });
+    const paragraph: EditorNode = { type: "paragraph", content: inlinesToNodes(block.inlines) };
+    if (block.type === "quote") return content.push({ type: "blockquote", content: [paragraph] });
+    if (block.type !== "verse") return content.push(paragraph);
+    // The lines of a stanza share one block.
+    if (!block.stanza && blocks[index - 1]?.type === "verse") return content[content.length - 1].content!.push(paragraph);
+    return content.push({ type: "verse", content: [paragraph] });
+  });
+  return { type: "doc", content };
 }
 
 export function docToProse(doc: EditorDoc): string {
   const blocks: ProseBlock[] = [];
+  const stanza = (node: EditorNode) => {
+    let first = !node.attrs?.joined;
+    for (const line of node.content ?? []) {
+      const inlines = nodesToInlines(line.content ?? []);
+      if (!inlines.some((inline) => inline.text.trim())) continue;
+      blocks.push({ type: "verse", inlines, ...(first && blocks.at(-1)?.type === "verse" ? { stanza: true } : {}) });
+      first = false;
+    }
+  };
   for (const node of doc.content ?? []) {
+    if (node.type === "verse") {
+      stanza(node);
+      continue;
+    }
     if (node.type === "horizontalRule") {
       blocks.push({ type: "scene" });
       continue;
     }
     if (node.type === "blockquote") {
       for (const child of node.content ?? []) {
+        if (child.type === "verse") {
+          stanza(child);
+          continue;
+        }
         const inlines = nodesToInlines(child.content ?? []);
         if (inlines.length) blocks.push({ type: "quote", inlines });
       }
@@ -379,7 +418,7 @@ export function docToProse(doc: EditorDoc): string {
 
 /** The chapter for Show Markdown: every paragraph is the Markdown itself, asterisks and all. */
 export function sourceToDoc(markdown: string): EditorDoc {
-  const content = blockSpans(markdown).map(({ from, to }) => ({
+  const content = blockSpans(markdown, true).map(({ from, to }) => ({
     type: "paragraph",
     content: [{ type: "text", text: markdown.slice(from, to).replace(/\s*\n\s*/g, " ") }],
   }));
@@ -395,10 +434,15 @@ export function docToSource(doc: EditorDoc): string {
 
 /** A Show Markdown page with its marks and scene breaks read, paragraph for paragraph. */
 export function readSource(doc: EditorDoc): EditorDoc {
-  return {
-    type: "doc",
-    content: (doc.content ?? []).map((node) => proseToDoc(docToSource({ type: "doc", content: [node] })).content[0]),
-  };
+  let poem = false;
+  const content = (doc.content ?? []).map((node) => {
+    const text = docToSource({ type: "doc", content: [node] });
+    const read = proseToDoc(text).content[0];
+    const joined = poem && read.type === "verse";
+    if (text) poem = read.type === "verse";
+    return joined ? { ...read, attrs: { joined } } : read;
+  });
+  return { type: "doc", content };
 }
 
 function inlinesToNodes(inlines: Inline[]): EditorNode[] {

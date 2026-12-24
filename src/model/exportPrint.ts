@@ -1,4 +1,4 @@
-import type { BookChapter } from "./book";
+import { verseClass, type BookChapter } from "./book";
 import { logoInches, type BookPage } from "./frontPages";
 import { escapeHtml, inlinesToHtml } from "./markdown";
 import { HEADING_SIZE, blurredArt, titleRoom } from "./headings";
@@ -136,6 +136,7 @@ export function buildPrintHtml(title: string, chapters: BookChapter[], trim: Tri
           if (block.type === "scene") return scene;
           const html = inlinesToHtml(block.inlines);
           if (block.type === "quote") return `<blockquote><p>${html}</p></blockquote>`;
+          if (block.type === "verse") return `<p class="${verseClass(block)}">${html}</p>`;
           // Marked by class, not by a "p.scene + p" rule: Paged.js rewrites sibling rules into weaker ones that lose.
           if (!block.opening) return chapter.blocks[at - 1]?.type === "scene" ? `<p class="after-scene">${html}</p>` : `<p>${html}</p>`;
           const letter = initialOf(block.inlines.map((inline) => ("text" in inline ? inline.text : "")).join(""));
@@ -299,7 +300,10 @@ ${options.pages?.romanPrologue ? `.book-print article.chapter.prologue { page: p
 .book-print h1.over-headpiece + .headpiece { margin: 0 0 0.45in; }
 .book-print .tailpiece { margin: 1.6em 0 0; break-inside: avoid; break-before: avoid; }
 .book-print blockquote { margin: 0.7em 1.2em; }
-.book-print blockquote p { text-indent: 0; font-style: italic; text-align: left; }`;
+.book-print blockquote p { text-indent: 0; font-style: italic; text-align: left; }
+.book-print p.verse { margin: 0 1.5em 0 3em; text-indent: -1em; text-align: left; hyphens: manual; }
+.book-print p.verse.start { margin-top: 0.8em; }
+.book-print p.verse.end { margin-bottom: 0.8em; }`;
 }
 
 /** The logo under the copyright text, at its printed size. */

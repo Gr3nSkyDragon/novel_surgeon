@@ -54,7 +54,7 @@ export function Scanner({ onPaired }: { onPaired: () => void }) {
   return (
     <>
       <video ref={video} className="scanner" aria-label="Camera" muted playsInline />
-      <p>{other ? "Wrong code. " : ""}Scan the code in Tools, Apprentice on the desktop.</p>
+      <p>{other ? "Wrong code. " : ""}On the desktop, open Tools &gt; Apprentice, then Scan a code.</p>
     </>
   );
 }

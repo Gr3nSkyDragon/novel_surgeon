@@ -5,7 +5,6 @@ import {
   bible,
   ENTRY_KINDS,
   entriesOf,
-  entryById,
   hiddenFields,
   moveExtra,
   removeEntry,
@@ -33,6 +32,8 @@ import { bookKey } from "./ReferencePane";
 import { RenameDialog } from "./RenameDialog";
 import { useDismiss } from "./useDismiss";
 import { showBeside } from "../state/reference";
+import { Portrait } from "./Portrait";
+import { References } from "./References";
 import { TemplateMenu } from "./BibleTemplates";
 
 type Group = "characters" | "world";
@@ -66,6 +67,8 @@ export function BibleEntries({ group, initial }: { group: Group; initial?: strin
   const lists = kinds.map((kind) => ({ kind, entries: entriesOf(project, kind).filter((entry) => matches(entry, query)) }));
   const all = kinds.flatMap((kind) => entriesOf(project, kind));
   const current = all.find((entry) => entry.id === chosen) ?? (chosen === null ? all[0] : undefined);
+  /** Once one entry has a picture, the rest show their initial, so the names stay in line. */
+  const pictured = all.some((entry) => entry.picture);
   const movedAway = chosen !== null && !current && bible(project).entries.find((entry) => entry.id === chosen);
   const change = (recipe: (draft: Project) => Project, label: string, coalesce?: string) => studio.changeProject(recipe, { label, coalesce });
 
@@ -114,7 +117,8 @@ export function BibleEntries({ group, initial }: { group: Group; initial?: strin
               <div key={section.title} className="bible-list-group">
                 <h3>{section.title}</h3>
                 {section.entries.map((entry) => (
-                  <button key={entry.id} type="button" className={entry.id === current?.id ? "bible-list-item on" : "bible-list-item"} aria-current={entry.id === current?.id} onClick={() => setChosen(entry.id)}>
+                  <button key={entry.id} type="button" className={`bible-list-item${entry.id === current?.id ? " on" : ""}${pictured ? " faced" : ""}`} aria-current={entry.id === current?.id} onClick={() => setChosen(entry.id)}>
+                    {pictured && <Face entry={entry} url={entry.picture && studio.assetUrls[entry.picture]} />}
                     <span className="bible-list-name">
                       {entry.name.trim() || "Unnamed"}
                       {counts.get(entry.id) ? (
@@ -142,6 +146,14 @@ export function BibleEntries({ group, initial }: { group: Group; initial?: strin
         )}
       </div>
     </div>
+  );
+}
+
+function Face({ entry, url }: { entry: Entry; url?: string }) {
+  return (
+    <span className="bible-face" aria-hidden="true">
+      {url ? <img src={url} alt="" loading="lazy" draggable={false} /> : [...entry.name.trim()][0]?.toUpperCase()}
+    </span>
   );
 }
 
@@ -190,13 +202,6 @@ function BookSheet({ project, onChange }: { project: Project; onChange: (sheet: 
   );
 }
 
-const PICTURE_TYPES = ["image/png", "image/jpeg", "image/webp", "image/gif"];
-/** Without this one; none at all is left unset. */
-const left = (pictures: string[], path: string) => {
-  const rest = pictures.filter((item) => item !== path);
-  return rest.length ? rest : undefined;
-};
-
 type Change = (recipe: (draft: Project) => Project, label: string, coalesce?: string) => void;
 
 function EntryPage({ entry, project, book, change, onRemoved }: { entry: Entry; project: Project; book: BookText; change: Change; onRemoved: () => void }) {
@@ -221,19 +226,6 @@ function EntryPage({ entry, project, book, change, onRemoved }: { entry: Entry; 
   const menuRef = useRef<HTMLSpanElement>(null);
   useDismiss(menu, () => setMenu(false), menuRef);
   const [renaming, setRenaming] = useState(false);
-  const pictureInput = useRef<HTMLInputElement>(null);
-  const addPictures = async (files: File[]) => {
-    try {
-      const paths: string[] = [];
-      for (const file of files) {
-        const path = PICTURE_TYPES.includes(file.type) ? await studio.storeImage(new Uint8Array(await file.arrayBuffer()), file.type) : null;
-        if (path) paths.push(path);
-      }
-      if (paths.length) change((draft) => updateEntry(draft, entry.id, { pictures: [...new Set([...(entryById(draft, entry.id)?.pictures ?? []), ...paths])] }), "a picture");
-    } catch {
-      studio.notify("The picture could not be saved.");
-    }
-  };
   const remove = () => {
     change((draft) => removeEntry(draft, entry.id), `“${entry.name.trim() || "Unnamed"}”`);
     studio.notify(`Removed “${entry.name.trim() || "Unnamed"}”`, { action: { label: "Undo", run: studio.undo } });
@@ -241,16 +233,9 @@ function EntryPage({ entry, project, book, change, onRemoved }: { entry: Entry; 
   };
 
   return (
-    <article
-      className="bible-entry"
-      onDragOver={(event) => [...event.dataTransfer.items].some((item) => item.kind === "file") && event.preventDefault()}
-      onDrop={(event) => {
-        if (!event.dataTransfer.files.length) return;
-        event.preventDefault();
-        void addPictures([...event.dataTransfer.files]);
-      }}
-    >
+    <article className="bible-entry">
       <header className="bible-entry-head">
+        <Portrait entry={entry} onSet={(picture) => set({ picture }, "the picture")} />
         <input
           className="bible-entry-name"
           data-entry-name={entry.id}
@@ -278,34 +263,14 @@ function EntryPage({ entry, project, book, change, onRemoved }: { entry: Entry; 
               <button type="button" role="menuitem" onClick={() => showBeside(bookKey(studio.libraryId, project), { kind: "entry", id: entry.id })}>
                 Open beside the page
               </button>
-              <button type="button" role="menuitem" onClick={() => pictureInput.current?.click()}>
-                Add pictures
-              </button>
               <button type="button" role="menuitem" className="danger-text" onClick={remove}>
                 Remove
               </button>
             </div>
           )}
         </span>
-        <input ref={pictureInput} type="file" accept="image/png,image/jpeg,image/webp,image/gif" multiple hidden onChange={(event) => {
-          void addPictures([...(event.target.files ?? [])]);
-          event.target.value = "";
-        }} />
       </header>
       {renaming && <RenameDialog entry={entry} onClose={() => setRenaming(false)} />}
-
-      {!!entry.pictures?.length && (
-        <div className="bible-pictures">
-          {entry.pictures.map((path) => (
-            <figure key={path}>
-              {studio.assetUrls[path] ? <img src={studio.assetUrls[path]} alt={entry.name.trim() || "Picture"} /> : <span className="muted small">Picture missing</span>}
-              <button type="button" className="icon-button" aria-label="Remove the picture" title="Remove" onClick={() => set({ pictures: left(entry.pictures!, path) }, "a picture")}>
-                <CloseIcon size={12} />
-              </button>
-            </figure>
-          ))}
-        </div>
-      )}
 
       {isCharacter && (
         <div className="bible-entry-row">
@@ -438,6 +403,7 @@ function EntryPage({ entry, project, book, change, onRemoved }: { entry: Entry; 
       </section>
 
       <EntryMentions entry={entry} project={project} book={book} change={change} />
+      <References entryId={entry.id} images={entry.images} of={entry.name.trim() || "this entry"} change={change} />
     </article>
   );
 }

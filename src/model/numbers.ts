@@ -109,13 +109,17 @@ export function classifyTitle(title: string): TitleClass {
   return { kind: "none" };
 }
 
+/** The part of the book an imported chapter was in, counted from the first. */
+export type ImportedAct = { at: number; title: string };
+
 export type NumberedDraft = {
   title: string;
   markdown: string;
   filename: string;
+  act?: ImportedAct;
 };
 
-export function assignChapterNumbers(drafts: { title: string; markdown: string }[]): NumberedDraft[] {
+export function assignChapterNumbers(drafts: { title: string; markdown: string; act?: ImportedAct }[]): NumberedDraft[] {
   const classified = drafts.map((draft) => ({ ...draft, titleClass: classifyTitle(draft.title) }));
   const prologues = classified.filter((draft) => draft.titleClass.kind === "prologue");
   const epilogues = classified.filter((draft) => draft.titleClass.kind === "epilogue");
@@ -141,6 +145,7 @@ export function assignChapterNumbers(drafts: { title: string; markdown: string }
     return [...prologues, ...body, ...epilogues].map((draft, index) => ({
       title: draft.title,
       markdown: draft.markdown,
+      ...(draft.act ? { act: draft.act } : {}),
       filename: chapterFilename(index + 1, draft.title),
     }));
   }
@@ -154,6 +159,7 @@ export function assignChapterNumbers(drafts: { title: string; markdown: string }
   return ordered.map(({ draft, sortIndex }) => ({
     title: draft.title,
     markdown: draft.markdown,
+    ...(draft.act ? { act: draft.act } : {}),
     filename: chapterFilename(sortIndex, draft.title),
   }));
 }

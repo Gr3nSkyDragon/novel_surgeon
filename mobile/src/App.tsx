@@ -11,6 +11,7 @@ import { setSettings, useSettings } from "./settings";
 import { tabOf } from "./tabs";
 import { belongs } from "./model/pages";
 import { docName, isBlank, useStore, type Doc, type Mode, type ScratchDoc } from "./store";
+import { PicturesSheet, picturesOffered, withChoice, type Choice, type Offer } from "./BookPictures";
 import { WriteScreen } from "./WriteScreen";
 import { VoiceBar, type Voice } from "./VoiceBar";
 import { sweepOrigins } from "./origins";
@@ -33,6 +34,8 @@ export function App() {
   const { tabs, hidden, tabStyle } = useSettings();
   const shown = tabs.filter((id) => !hidden.includes(id));
   const [opening, setOpening] = useState(false);
+  /** Which of an arriving book's pictures to bring in, waiting for an answer. Null is to stop. */
+  const [asking, setAsking] = useState<{ offer: Offer; answer: (choice: Choice | null) => void } | null>(null);
   const voice: Voice = useRef(null);
   /** Words still being written down belong to the page they were said on, so it stays until they are. */
   const leave = (act: () => void) => void stopDictation().then(act);
@@ -42,8 +45,12 @@ export function App() {
     tell("");
     void stopDictation()
       .then(find)
-      .then(store.openBook)
-      .then(({ said, modes }) => {
+      .then(async (file) => {
+        const offer = await picturesOffered(file);
+        const choice = offer && (await new Promise<Choice | null>((answer) => setAsking({ offer, answer })));
+        setAsking(null);
+        if (offer && !choice) return;
+        const { said, modes } = await store.openBook(offer && choice ? await withChoice(file, offer, choice) : file);
         setSheet(null);
         tell(said || (mode === "write" || hidden.includes("write") ? "" : "The book is in Write."), modes.filter((id) => hidden.includes(id)));
       })
@@ -52,6 +59,8 @@ export function App() {
   };
   const closeReader = useCallback(() => setReader(false), []);
   const { page } = tabOf(mode);
+  /** The desktop book this page came with, whose file has its pictures. */
+  const bookId = store.docs.find((item) => item.mode === "write" && belongs(doc, item.project))?.id;
 
   useEffect(() => {
     document.querySelector("header nav [aria-current]")?.scrollIntoView({ block: "nearest", inline: "nearest" });
@@ -116,8 +125,8 @@ export function App() {
       {doc.mode === "notes" && <NotesScreen key={doc.id} doc={doc} change={change} voice={voice} />}
       {doc.mode === "write" && <WriteScreen key={doc.id} doc={doc} change={change} turn={store.turn} undo={() => store.undo(doc.id)} voice={voice} leave={leave} reader={reader} closeReader={closeReader} />}
       {doc.mode === "outline" && <OutlineScreen key={doc.id} doc={doc} change={change} voice={voice} />}
-      {doc.mode === "board" && <BoardScreen key={doc.id} doc={doc} bookId={store.docs.find((item) => item.mode === "write" && belongs(doc, item.project))?.id} change={change} voice={voice} />}
-      {doc.mode === "bible" && <BibleScreen key={doc.id} doc={doc} change={change} voice={voice} />}
+      {doc.mode === "board" && <BoardScreen key={doc.id} doc={doc} bookId={bookId} change={change} voice={voice} />}
+      {doc.mode === "bible" && <BibleScreen key={doc.id} doc={doc} bookId={bookId} change={change} voice={voice} />}
       <VoiceBar mode={mode} voice={voice} />
 
       {sheet === "pages" && (
@@ -146,7 +155,8 @@ export function App() {
           </button>
         </Sheet>
       )}
-      {sheet === "desk" && <DeskSheet doc={doc} docs={store.docs} onImport={openBook} importing={opening} problem={news} onClose={() => setSheet(null)} />}
+      {asking && <PicturesSheet offer={asking.offer} onChoose={asking.answer} onClose={() => asking.answer(null)} />}
+      {sheet === "desk" && !asking && <DeskSheet doc={doc} docs={store.docs} onImport={openBook} importing={opening} problem={news} onClose={() => setSheet(null)} />}
       {sheet === "settings" && <SettingsSheet onClose={() => setSheet(null)} />}
       {(news || unseen.length > 0) && !sheet && (
         <div className="toast" role="status">

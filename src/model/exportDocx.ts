@@ -83,13 +83,23 @@ export async function buildDocx(title: string, chapters: BookChapter[], { front 
     children.push(...(book ? await book.chapter(chapter, afterFront || index > 0) : manuscriptChapter(chapter, afterFront)));
   }
   for (const page of back) children.push(...backPage(page, !!book));
+  const { styles, ...rest } = book?.document ?? {};
   const document = new Document({
     title,
-    ...(book?.document ?? {}),
+    ...rest,
+    styles: { ...styles, paragraphStyles: NAMED_STYLES },
     sections: [...(cover ? [coverSection(cover, title)] : []), { children }],
   });
   return new Uint8Array(await Packer.toArrayBuffer(document));
 }
+
+/** Names for what is not ordinary prose, so Word shows them in its list of styles and an import knows them again. */
+const NAMED_STYLES = [
+  { id: "Quote", name: "Quote", basedOn: "Normal", quickFormat: true },
+  { id: "Poetry", name: "Poetry", basedOn: "Normal", quickFormat: true },
+  { id: "PoetryStanza", name: "Poetry Stanza", basedOn: "Poetry", quickFormat: true },
+];
+const verseStyle = (start: boolean, above?: { type: string }) => (start && above?.type === "verse" ? "PoetryStanza" : "Poetry");
 
 /** The cover on a page of its own, whose narrow margins leave the rest of the book's alone. */
 function coverSection(cover: Uint8Array, title: string) {
@@ -110,12 +120,13 @@ function manuscriptChapter(chapter: BookChapter, newPage: boolean): Paragraph[] 
       spacing: { before: 360, after: 240 },
       children: [new TextRun(chapter.title)],
     }),
-    ...chapter.blocks.map((block) =>
+    ...chapter.blocks.map((block, at) =>
       block.type === "scene"
         ? new Paragraph({ alignment: AlignmentType.CENTER, spacing: { before: 200, after: 200 }, children: [new TextRun("* * *")] })
         : new Paragraph({
-            indent: block.type === "quote" ? { left: 720 } : { firstLine: 720 },
-            spacing: { after: 120 },
+            style: block.type === "verse" ? verseStyle(block.start, chapter.blocks[at - 1]) : block.type === "quote" ? "Quote" : undefined,
+            indent: block.type === "verse" ? { left: 1080, right: 720, hanging: 360 } : block.type === "quote" ? { left: 720 } : { firstLine: 720 },
+            spacing: { after: block.type === "verse" && !block.end ? 0 : 120 },
             children: runsFrom(block.inlines, block.type === "quote"),
           }),
     ),
@@ -273,7 +284,12 @@ async function designed({ page, accent, art, dropFont, sceneFont, draw = artPng 
         return;
       }
       if (block.type === "quote") {
-        out.push(body(runsFrom(block.inlines, true), true, { indent: { left: 480, right: 480 } }));
+        out.push(body(runsFrom(block.inlines, true), true, { style: "Quote", indent: { left: 480, right: 480 } }));
+        return;
+      }
+      if (block.type === "verse") {
+        const gap = Math.round(line * 0.6);
+        out.push(body(runsFrom(block.inlines, false), true, { style: verseStyle(block.start, item.blocks[at - 1]), alignment: AlignmentType.LEFT, indent: { left: 960, right: 480, hanging: 240 }, spacing: { line, lineRule: LineRuleType.EXACT, before: block.start ? gap : 0, after: block.end ? (item.blocks[at + 1]?.type === "verse" ? 0 : gap) : 0 } }));
         return;
       }
       const letter = block.opening && page.dropCap !== "off" ? initialOf(block.inlines.map((inline) => inline.text).join("")) : "";

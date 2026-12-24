@@ -107,11 +107,3 @@ describe("relationships", () => {
     expect(bible(clearMapPlaces(moved))).not.toHaveProperty("spots");
   });
 });
-
-it("keeps an entry's pictures, but only ones in the book's folder", () => {
-  const { project, id } = addEntry(createEmptyProject("Book").project, "character", "Mara");
-  const next = updateEntry(project, id, { pictures: ["assets/ab12.png"] });
-  expect(parseBible(next.bible, [])!.entries[0].pictures).toEqual(["assets/ab12.png"]);
-  const odd = updateEntry(project, id, { pictures: ["../secret.png", "https://x.test/a.png", "assets/../a.png"] });
-  expect(parseBible(odd.bible, [])!.entries[0]).not.toHaveProperty("pictures");
-});

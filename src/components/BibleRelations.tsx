@@ -164,7 +164,7 @@ function MapCanvas({ project, onOpen }: { project: Project; onOpen: (id: string)
         position: spots.get(entry.id)!,
         selected: before.get(entry.id)?.selected,
         measured: before.get(entry.id)?.measured,
-        data: { name: nameOf(entry), line: entry.role ?? "", picture: entry.pictures?.map((path) => assetUrls[path]).find(Boolean) },
+        data: { name: nameOf(entry), line: entry.role ?? "", picture: [entry.picture, ...(entry.images ?? [])].map((path) => path && assetUrls[path]).find(Boolean) || undefined },
       }));
     });
     // Only the Story Bible is on the map; typing in a chapter leaves it alone.

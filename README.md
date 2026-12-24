@@ -4,7 +4,7 @@ A local writing desk for a book stored as a folder of Markdown chapters.
 
 ## Install
 
-Windows and Mac installers are on the [Releases page](https://github.com/Gr3nSkyDragon/novel_surgeon/releases). Windows also has a standalone `.exe` that runs without installing. The `.apk` there is Apprentice, for Android 8 or newer.
+Windows and Mac installers are on the [Releases page](https://github.com/Gr3nSkyDragon/novel_surgeon/releases). Windows also has a standalone `.exe` that runs without installing. The `.apk` there is Apprentice, for Android 8 or newer. For an iPhone, see [AltStore](mobile/README.md#builds-on-github).
 
 They are not signed with a paid certificate yet, so the first launch needs a nudge. On Windows choose *More info*, then *Run anyway*. On a Mac open *System Settings > Privacy & Security* and choose *Open Anyway*.
 
@@ -68,6 +68,8 @@ A project exports as one `.novelsurgeon` file with everything in it: chapters, n
 - **Chapters** named "Chapter 12" or "Chapter Twelve: The Storm" renumber themselves as chapters are added, moved, merged and split. Other titles are never touched. Turn it off under *Settings > This book*. A prologue can become Chapter 1, and Chapter 1 can become a prologue, from the chapter menu; the numbered titles after it shift to match. Prologues are recognized however they are told apart: "First Prologue", "Prologue II", "The Ferryman Prologue".
 - **Split and merge** are in each chapter's menu. A chapter can be split in several places at once, at its scene breaks, or at headings like "Chapter 2" inside it.
 - **Snapshots** are in each chapter's menu. Save the chapter under a name before a big revision, then compare any snapshot with the chapter as it is now, word by word, or restore it. Restoring saves the words that were there as a snapshot first, and can be undone. They travel with an exported project, but not to the phone.
+- **Import Files**, at the bottom of the sidebar, reads Word (`.docx`), Markdown, `.rtf` and plain text, one or several at a time. Headings become chapters, and parts become acts. Bold, italics, quotations, poetry (from Markdown and this app's own Word files) and scene breaks are kept. Each list item and table row becomes a paragraph, links keep their words, and footnotes go at the end of their chapter. Pictures are left out.
+- **Poetry** starts with Ctrl+Shift+Enter, or the poetry button on a chapter's toolbar for the selected paragraphs. Lines are set in from the margins, and italic until you take that off. Enter makes a line, Enter again a new stanza, and once more goes back to prose. Every export keeps the lines, stanzas and spaces at the start of a line. In the chapter file each line starts with `|`.
 - **Cut a passage** with the scissors button or Ctrl+Shift+X. It waits under *Cut Content* in the sidebar and can go back where it was, or in at your cursor.
 - **Find and replace** (Ctrl+F, then *Replace*, or Ctrl+H) works across the whole book, and one undo takes back a *Replace all*.
 - **The scratchpad** (Ctrl+Shift+K, or *Tools > Scratchpad*) opens in the notes panel: loose writing, typed or dictated, kept with the book and left out of the finished pages. *Full page* opens it as a sheet of paper like the manuscript, with dictation (Ctrl+Shift+D). *Back to the manuscript* (or Esc, or Ctrl+Shift+K) returns to where you were, and *Back to the panel* puts it beside your writing again. *Make a chapter* turns the selected words, or all of it, into a new chapter.
@@ -121,11 +123,13 @@ The **Story Bible** (Ctrl+3) sits beside the Outline. It holds what the book is 
 - **Appearances**: every character, world entry, or plotline against every chapter, with how often each is named. An absence of three chapters or more between two appearances is marked. A scene's details count as well as the prose: a dot is someone in a scene who isn't named there, and an outline is a point of view.
 - **Glossary**: every entry A to Z with its one line, which is its definition.
 
+Every entry has a main picture at the top, shown small in the list, and **Reference images** at the bottom of its page; the Overview has reference images too. Click to add them, or drop them in.
+
 Any entry can have fields of its own, renamed and moved as you like. *Add fields from a template* adds a set: Want and need, Looks, Voice and speech, Backstory, Arc, or your own. *Import from a file* reads a character sheet in Markdown, text or Word, whose headings (or lines) become the fields. *Keep these fields as a template* saves an entry's own fields. Your templates are kept on this computer and offered in every book.
 
 Each entry's page shows where it is **named in the manuscript**: how often, in which chapters, and its first appearance. *Light them up in the manuscript* highlights every mention, and the bar's back button returns to the entry. Names are found as whole words, by the name and its other names. *Only with a capital* tells Rose from rose, and *Not in* leaves out phrases that aren't the name ("Saint Street" for a character called Saint). *How it's said* tells Read Aloud and the audiobooks how to say an invented name. Under the list, *Named in the book, no entry yet* offers the names Insights finds that have no entry. Click one to add it, or the cross to stop offering it.
 
-The ⋯ menu on an entry's page has the rest. *Add pictures* keeps pictures with the entry; they can also be dropped on the page. *Rename everywhere* changes a name in the manuscript (Cut Content too), the outline, the Plot Grid and Timeline, the Story Bible, and the boards and notes together. It suggests the short forms, shows every place first so you can untick what isn't the name, and is undone in one step. Names are matched with their capitals, so renaming Rose leaves "she rose" alone, and a last name someone else shares is left for you to add.
+The ⋯ menu on an entry's page has the rest. *Rename everywhere* changes a name in the manuscript (Cut Content too), the outline, the Plot Grid and Timeline, the Story Bible, and the boards and notes together. It suggests the short forms, shows every place first so you can untick what isn't the name, and is undone in one step. Names are matched with their capitals, so renaming Rose leaves "she rose" alone, and a last name someone else shares is left for you to add.
 
 **If you write first and plan later**, *Fill in from the manuscript* (in the Story Bible, or *From the manuscript* on the Outline page) reads the draft and offers what it finds:
 
@@ -181,11 +185,11 @@ Apprentice is a lite studio for the phone, made for capturing notes and ideas wh
 Work from Novel Surgeon Apprentice, the phone app, comes into the open book, either as a file through *Import Files* or straight over your home network:
 
 1. Open *Tools > Apprentice* here. On the phone, tap the desktop button at the top.
-2. Choose *Send over Wi-Fi*, or *Receive over Wi-Fi* to get the open book. The first time, the phone asks to scan the code in the window.
+2. Choose *Send over Wi-Fi*, or *Receive over Wi-Fi* to get the open book. The phone finds the computer by itself. The first time, check that both show the same number and click *Allow* on the computer. If the phone can't find it, scan the code in the window instead.
 
 The phone also picks up this app's theme and accent color, unless it has its own set. Its source, and how to build it, are in [mobile](mobile/README.md).
 
-Only what changed on the phone comes in, and nothing is deleted. A chapter changed in both places keeps this version, with the phone's put in *Cut Content*; notes, boards, and Story Bible fields changed in both places keep both. Sending something again updates it. Pictures added to a board on the phone come with it. An outline opens for you to look over first. Undo takes any of it back.
+Only what changed on the phone comes in, and nothing is deleted. A chapter changed in both places keeps this version, with the phone's put in *Cut Content*; notes, boards, and Story Bible fields changed in both places keep both. Sending something again updates it. Pictures added on the phone, to a board or the Story Bible, come with it. If an entry’s main picture changed in both places, the one here stands. An outline opens for you to look over first. Undo takes any of it back.
 
 The app listens only while that window is open, only to its own network, and everything sent is encrypted with the key in the code.
 
@@ -227,7 +231,7 @@ It has nothing for screenplays.
 - [Blue Pencil](https://github.com/writerslogic/bluepencil) by David Condrey, WritersLogic (Apache 2.0) finds the repetition, filter words and rhythm behind Insights and the line notes.
 - [Kokoro-82M](https://huggingface.co/hexgrad/Kokoro-82M) by hexgrad (Apache 2.0), as converted by [onnx-community](https://huggingface.co/onnx-community/Kokoro-82M-v1.0-ONNX), is the voice of *Read Aloud* and the audiobooks. The pronunciation lists and MP3 encoder are credited in [public/voice](public/voice/README.md).
 - [Whisper](https://github.com/openai/whisper) by OpenAI (MIT) does the dictation.
-- [NEO](https://github.com/hughhowey/neo) by Hugh Howey and [BYOK Studio](https://byok.io/studio) are writing apps that inspired features here. None of their code is used.
+- [NEO](https://github.com/hughhowey/neo) by Hugh Howey and [BYOK Studio](https://byok.io/studio) are writing apps that inspired features here, such as poetry from NEO. None of their code is used.
 - [StoryLine](https://github.com/PixeroJan/obsidian-storyline) by Jan Sandström (MIT), a planning plugin for Obsidian, inspired the Plot Grid, Plotlines, the Timeline and the Story Bible. None of its code is used yet.
 
 - The story structures are named for the writers who set them down: Blake Snyder (*Save the Cat!*), Joseph Campbell and Christopher Vogler (the Hero's Journey), Dan Wells (Seven-Point Structure), Dan Harmon (the Story Circle) and Gwen Hayes (*Romancing the Beat*). The descriptions are Novel Surgeon's own.

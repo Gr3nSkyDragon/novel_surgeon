@@ -183,10 +183,10 @@ function cleanProse(prose: string): string[] {
     .map((paragraph) =>
       paragraph
         .split("\n")
-        .map((line) => line.replace(/^\s*>\s?/, ""))
+        .map((line) => line.replace(/^\s*[>|]\s?/, ""))
         .filter((line) => !/^\s*((\*\s*){3,}|(-\s*){3,}|#\s*)\s*$/.test(line))
         .join(" ")
-        .replace(/[*_`#]|\\(?=[\\*>#\u2022-])/g, "")
+        .replace(/[*_`#]|\\(?=[\\*>|#\u2022-])/g, "")
         .replace(/\s+/g, " ")
         .trim(),
     )

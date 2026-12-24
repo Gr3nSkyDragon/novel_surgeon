@@ -7,6 +7,7 @@ import { onEntryRequest, takeEntry } from "../state/bibleNav";
 import { keepSettings } from "../state/keptSettings";
 import { useStudio } from "../state/studio";
 import { AutofillButton } from "./AutofillDialog";
+import { References } from "./References";
 import { focusSoon } from "./focusSoon";
 import { CloseIcon, PlusIcon } from "./Icons";
 
@@ -263,6 +264,7 @@ function BibleOverview() {
         <h2>{GROUPS[2].title}</h2>
         {GROUPS[2].keys.map(field)}
       </section>
+      <References entryId={null} images={bible(project).images} of="the Overview" change={change} />
     </div>
   );
 }

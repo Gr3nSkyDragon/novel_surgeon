@@ -211,5 +211,6 @@ function Row({ row }: { row: CompareRow }) {
     const text = piece.bold ? <strong>{styled}</strong> : styled;
     return piece.op === "gone" ? <del key={index}>{text}</del> : piece.op === "new" ? <ins key={index}>{text}</ins> : <span key={index}>{text}</span>;
   });
+  if (row.type === "verse") return <p className={row.stanza ? "verse-line stanza" : "verse-line"}>{words}</p>;
   return row.type === "quote" ? <blockquote>{words}</blockquote> : <p>{words}</p>;
 }

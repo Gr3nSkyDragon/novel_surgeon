@@ -6,7 +6,7 @@ import { parseProse, type Inline, type ProseBlock } from "./markdown";
  * only there is shown whole.
  */
 export type Piece = Inline & { op: "same" | "gone" | "new" };
-export type CompareRow = { type: ProseBlock["type"]; op: "same" | "changed" | "gone" | "new"; pieces: Piece[] };
+export type CompareRow = { type: ProseBlock["type"]; op: "same" | "changed" | "gone" | "new"; pieces: Piece[]; /** A line of poetry with a gap above it. */ stanza?: true };
 export type Comparison = { rows: CompareRow[]; added: number; removed: number };
 
 /** Past this many word pairs a paragraph is shown replaced rather than searched word by word. */
@@ -49,6 +49,7 @@ export function diffList(before: string[], after: string[]): { op: Op; old: numb
 }
 
 const keyOf = (inline: Inline) => `${inline.bold ? "b" : ""}${inline.italic ? "i" : ""}\u0001${inline.text}`;
+const stanzaOf = (block: ProseBlock) => (block.type === "verse" && block.stanza ? { stanza: true as const } : {});
 const inlinesOf = (block: ProseBlock): Inline[] => (block.type === "scene" ? [] : block.inlines);
 
 /** A paragraph as words, spaces and marks, each with its bold and italics. */
@@ -149,13 +150,13 @@ function pairUp(before: ProseBlock[], after: ProseBlock[]): [ProseBlock | null, 
 
 export function compareProse(before: string, after: string): Comparison {
   const [old, now] = [parseProse(before), parseProse(after)];
-  const print = (block: ProseBlock) => `${block.type}\u0002${inlinesOf(block).map(keyOf).join("\u0003")}`;
+  const print = (block: ProseBlock) => `${block.type}${stanzaOf(block).stanza ? "+" : ""}\u0002${inlinesOf(block).map(keyOf).join("\u0003")}`;
   const rows: CompareRow[] = [];
-  const whole = (block: ProseBlock, op: Op): CompareRow => ({ type: block.type, op, pieces: inlinesOf(block).map((inline) => ({ ...inline, op })) });
+  const whole = (block: ProseBlock, op: Op): CompareRow => ({ type: block.type, ...stanzaOf(block), op, pieces: inlinesOf(block).map((inline) => ({ ...inline, op })) });
   let [gone, fresh]: ProseBlock[][] = [[], []];
   const settle = () => {
     for (const [from, to] of pairUp(gone, fresh)) {
-      if (from && to) rows.push({ type: to.type, op: "changed", pieces: join(compareWords(from, to)) });
+      if (from && to) rows.push({ type: to.type, ...stanzaOf(to), op: "changed", pieces: join(compareWords(from, to)) });
       else rows.push(from ? whole(from, "gone") : whole(to!, "new"));
     }
     [gone, fresh] = [[], []];
