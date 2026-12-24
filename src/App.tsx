@@ -34,6 +34,7 @@ import {
   SproutIcon,
 } from "./components/Icons";
 import { AudiobookDialog } from "./components/AudiobookDialog";
+import { SerialDialog } from "./components/SerialDialog";
 import { TableReadDialog } from "./components/TableReadDialog";
 import { AudiobookButton, ReadAloud, toggleReading, useReadingShortcut } from "./components/ReadAloud";
 import { UpdateButton, Updates } from "./components/Updates";
@@ -1043,6 +1044,7 @@ function TopBar({ onAudio }: { onAudio: () => void }) {
   const reading = useReading();
   const { open: notesOpen } = useNotesPanel();
   const studio = useStudio();
+  const [serialOpen, setSerialOpen] = useState(false);
   const [toolsOpen, setToolsOpen] = useState(false);
   const [exportOpen, setExportOpen] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
@@ -1123,6 +1125,7 @@ function TopBar({ onAudio }: { onAudio: () => void }) {
           <StickyNoteIcon size={17} /> <span className="top-label">Notes</span>
         </button>
         <SprintPill />
+        {serialOpen && <SerialDialog onClose={() => setSerialOpen(false)} />}
         {goalsOpen && <GoalsDialog onClose={() => setGoalsOpen(false)} />}
         {sprintOpen && <SprintDialog onClose={() => setSprintOpen(false)} />}
         {moodOpen && <MoodLogDialog onClose={() => setMoodOpen(false)} />}
@@ -1233,6 +1236,18 @@ function TopBar({ onAudio }: { onAudio: () => void }) {
                   }}
                 >
                   Mood Log
+                </button>
+                <button
+                  type="button"
+                  role="menuitem"
+                  title="Post the book online a chapter at a time"
+                  onMouseEnter={() => setExportOpen(false)}
+                  onClick={() => {
+                    closeTools();
+                    setSerialOpen(true);
+                  }}
+                >
+                  Web Serial
                 </button>
                 {studio.view === "manuscript" && (
                   <div className="menu-zoom" role="group" aria-label="Page zoom" onMouseEnter={() => setExportOpen(false)}>

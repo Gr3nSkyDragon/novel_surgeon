@@ -1,6 +1,7 @@
 import type { Revision } from "./revisions";
 import type { Version } from "./versions";
 import type { TableRead } from "./speakers";
+import type { Serial } from "./serial";
 import type { SprintRecord } from "./sprints";
 import type { PageStyle } from "./pageStyle";
 import type { PaperbackCover } from "./paperback";
@@ -299,6 +300,8 @@ export type Project = {
   sayings?: { word: string; as: string }[];
   /** A voice for each character when the book is read aloud (see model/speakers). */
   tableRead?: TableRead;
+  /** Posting the book online, a chapter at a time (see model/serial). */
+  serial?: Serial;
   /** Line notes the writer dismissed, by noteKey(). */
   dismissedNotes?: string[];
   /**

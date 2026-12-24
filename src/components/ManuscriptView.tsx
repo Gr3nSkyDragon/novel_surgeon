@@ -36,6 +36,7 @@ import { requestEntry } from "../state/bibleNav";
 import { spotlightPattern, useStudio, useStudioActions, type Spotlight } from "../state/studio";
 import { blockText, centerCaret, docBlocks, docFor, editorDoc, editorProse, enterSceneBreak, insertSceneBreak, isSource, markdownKeys, offsetIn, selectedSpots, showProse, smartPunctuation, toggleAsterisks, typedMarkdown, type DocBlock } from "./editorText";
 import { toggleVerse, verse, verseKeys } from "./verse";
+import { copyForPosting } from "./SerialDialog";
 import { MarkCard, marksOf, RevisionBar, useShownMarks } from "./RevisionBar";
 import { goneText, revisionMarks, setRevisionMarks, type ShownMark } from "./revisionMarks";
 import { versionsOf } from "../model/versions";
@@ -462,6 +463,18 @@ const ChapterBlock = memo(function ChapterBlock({
                       {kind === "snapshots" ? "Snapshots" : kind === "versions" ? "Versions" : kind === "split" ? "Split into chapters" : kind === "merge" ? "Merge chapters" : "Export"}
                     </button>
                   ))}
+                  <button
+                    type="button"
+                    role="menuitem"
+                    title="For web serial sites and forums. Tools > Web Serial has the choices."
+                    onClick={() => {
+                      setMenu(false);
+                      const chapter = studio.project?.chapters.find((item) => item.id === id);
+                      if (chapter) void copyForPosting(studio.project!, chapter, prose, actions);
+                    }}
+                  >
+                    Copy for posting
+                  </button>
                   <button
                     type="button"
                     role="menuitem"

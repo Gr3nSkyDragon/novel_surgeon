@@ -5,6 +5,7 @@ import { parsePlotting } from "./plotting";
 import { parseStoryGraph } from "./storyGraph";
 import { parsePacing } from "./pacing";
 import { parseTableRead } from "./speakers";
+import { parseSerial } from "./serial";
 import { parseBible } from "./bible";
 import { parseScene } from "./scenes";
 import { parseSetups } from "./setups";
@@ -596,6 +597,7 @@ export function parseProject(raw: string): Project {
     autoNumber: typeof data.autoNumber === "boolean" ? data.autoNumber : undefined,
     sayings: Array.isArray(data.sayings) ? data.sayings.filter((item) => typeof item?.word === "string" && typeof item?.as === "string") : undefined,
     phone: parsePhone(data.phone),
+    serial: parseSerial(data.serial, new Set(data.chapters.map((chapter) => chapter.id))),
     tableRead: parseTableRead(data.tableRead, new Set(data.chapters.map((chapter) => chapter.id))),
     pacing: parsePacing(data.pacing),
     analysisGenre: typeof data.analysisGenre === "string" ? data.analysisGenre : undefined,

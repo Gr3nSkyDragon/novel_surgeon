@@ -218,6 +218,12 @@ Only what changed on the phone comes in, and nothing you wrote is deleted. (A se
 
 The app listens only while that window is open, only to its own network, and everything sent is encrypted with the key in the code.
 
+## Posting a book online
+
+*Copy for posting*, in a chapter’s menu, puts the chapter on the clipboard ready for a web serial site or forum. *Tools > Web Serial* has the choices: rich text, clean HTML or plain text, whether the title goes above it, and a note to add above or below every chapter.
+
+The same window plans the releases. Pick the days you post on, and *Fill in dates* gives each chapter not posted yet the next one, in order; any date can be changed by hand. Tick chapters off as they go up. It counts the finished chapters you have waiting and says how long they cover you, up to the first unfinished one. A chapter counts as finished when all its scenes are marked done, or when you tick it. You can ask for a warning when too few are waiting. Novel Surgeon doesn’t post anything itself.
+
 ## Reading aloud and MP3s
 
 *Read Aloud* (Ctrl+Shift+Space) reads the book from your cursor, or from the top of the page, and highlights each line as it goes. The bar at the bottom steps between lines and has the voice, the speed, and *How names are said*, where you can spell out an invented name the way it sounds (`KEE-va`) or give it in the International Phonetic Alphabet (`/ˈkiːvə/`). The *How it’s said* field in the Story Bible takes both too, and its *IPA* button has the letters a keyboard doesn’t.
