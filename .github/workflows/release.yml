@@ -1,16 +1,13 @@
 name: Build
 
-# - Every pull request, and every push to main: run the checks. A push that
-#   only changes the website is skipped; Cloudflare publishes that.
-# - "Run workflow" on the Actions tab: also build the Windows and Mac apps,
-#   attached to the run.
-# - A version tag (v0.2.0): also publish a release with the apps on it.
+# - A version tag (v0.2.0): test, build the Windows and Mac apps, and publish a
+#   release with them on it.
+# - "Run workflow" on the Actions tab: the same, but the apps are attached to
+#   the run and nothing is published.
+# Pushes to main and pull requests only run Tests.
 on:
   push:
-    branches: [main]
-    paths-ignore: ["website/**"]
     tags: ["v*"]
-  pull_request:
   workflow_dispatch:
 
 permissions:
@@ -34,7 +31,6 @@ jobs:
 
   package:
     needs: check
-    if: startsWith(github.ref, 'refs/tags/v') || github.event_name == 'workflow_dispatch'
     strategy:
       matrix:
         include:

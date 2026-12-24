@@ -38,7 +38,7 @@ npm run ios        # on a Mac: the same for ios/, to open in Xcode
 
 ## Builds on GitHub
 
-The *Apprentice* workflow (`.github/workflows/apprentice.yml`) tests the app on every push. For a version tag, or when started by hand on the Actions tab, it also builds the app for both phones, attached to the run under *Artifacts*.
+The *Apprentice* workflow (`.github/workflows/apprentice.yml`) builds the app for both phones, for a version tag or when started by hand on the Actions tab. The builds are attached to the run under *Artifacts*. A push to `main` only runs the *Tests* workflow.
 
 - **Android:** a version tag also puts the `.apk` on the release. Releases are signed with the app's own key, saved as the repository secrets `ANDROID_KEYSTORE` (the PKCS #12 file in base64, alias `apprentice`) and `ANDROID_KEYSTORE_PASSWORD`. **Keep a backup of both.** Android only updates an app signed with the same key; without it, people would have to uninstall the app, which deletes their writing.
 - **iPhone:** an unsigned `.ipa`, for [AltStore](https://altstore.io), which signs it with your own Apple ID. A version tag puts it on the release with `altstore.json` (`scripts/altstore.py`), the list AltStore reads. In AltStore, add this source once, and new versions show up there:

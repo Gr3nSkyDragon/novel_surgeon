@@ -1,17 +1,13 @@
 name: Apprentice
 
-# Tests the phone app on every push. "Run workflow" on the Actions tab also
-# builds it for Android and iPhone, attached to the run, and a version tag puts
-# both on the release that Build makes, with the list AltStore reads. It is
-# apart from Build, so trouble here never holds up a desktop release.
+# Builds the phone app for Android and iPhone. A version tag puts both on the
+# release that Build makes, with the list AltStore reads. "Run workflow" on the
+# Actions tab attaches them to the run. It is apart from Build, so trouble here
+# never holds up a desktop release. Pushes to main only run Tests.
 # mobile/README.md says how each file is installed.
 on:
   push:
-    branches: [main]
     tags: ["v*"]
-    paths: ["mobile/**", "src/**", ".github/workflows/apprentice.yml"]
-  pull_request:
-    paths: ["mobile/**", "src/**", ".github/workflows/apprentice.yml"]
   # By hand: give a tag to put the apps on a release that is already out.
   workflow_dispatch:
     inputs:
@@ -54,7 +50,6 @@ jobs:
 
   android:
     needs: check
-    if: startsWith(github.ref, 'refs/tags/v') || github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
@@ -169,7 +164,6 @@ jobs:
 
   ios:
     needs: check
-    if: startsWith(github.ref, 'refs/tags/v') || github.event_name == 'workflow_dispatch'
     runs-on: macos-latest
     steps:
       - uses: actions/checkout@v7

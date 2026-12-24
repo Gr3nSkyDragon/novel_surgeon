@@ -335,6 +335,6 @@ git tag v0.7.0
 git push origin v0.7.0
 ```
 
-GitHub Actions builds the Windows and Mac apps and publishes a release with them, including a standalone Windows exe beside the Setup installer. If GitHub has no Mac free to build on, the release starts again by itself, up to 20 attempts over about 5 hours; a failed test or build is not retried. The tag needs its own push: a plain `git push` leaves it behind. Every push to `main` builds them too, without a release: open the run on the Actions tab and download them from *Artifacts*. `npm run release` builds the apps for the computer you are on, in `release/`.
+GitHub Actions builds the Windows and Mac apps and publishes a release with them, including a standalone Windows exe beside the Setup installer. If GitHub has no Mac free to build on, the release starts again by itself, up to 20 attempts over about 5 hours; a failed test or build is not retried. The tag needs its own push: a plain `git push` leaves it behind. A push to `main` only runs the tests. To get the apps without a release, choose *Run workflow* for *Build* on the Actions tab, then download them from the run's *Artifacts*. `npm run release` builds the apps for the computer you are on, in `release/`.
 
 The packaged app is the Electron one. `src-tauri` is an unfinished alternative that cannot list the books folder yet.

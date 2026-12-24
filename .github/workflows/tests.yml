@@ -1,0 +1,49 @@
+name: Tests
+
+# Every push to main and every pull request: the desktop's tests and the
+# phone's, in one run. Nothing is built to download; Build and Apprentice do
+# that for version tags. A push that only changes the website is skipped;
+# Cloudflare publishes that.
+on:
+  push:
+    branches: [main]
+    paths-ignore: ["website/**"]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  desktop:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+        env:
+          ELECTRON_SKIP_BINARY_DOWNLOAD: 1
+          ONNXRUNTIME_NODE_INSTALL: skip
+      - run: npm test
+      - run: npm run build
+
+  phone:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: mobile
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: "**/package-lock.json"
+      # The code shared with the desktop finds its types in the main folder.
+      - run: npm ci --ignore-scripts
+        working-directory: .
+      - run: npm ci
+      - run: npm test
+      - run: npm run build
