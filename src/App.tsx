@@ -1,4 +1,4 @@
-import { Suspense, lazy, memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type DragEvent, type KeyboardEvent as ReactKeyboardEvent, type ReactNode } from "react";
+import { Suspense, lazy, memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type DragEvent, type KeyboardEvent as ReactKeyboardEvent, type MouseEvent as ReactMouseEvent, type ReactNode } from "react";
 import { lengthFlag, lengthNorm, type LengthFlag } from "./analysis/chapterLength";
 import { ChapterTools } from "./components/ChapterTools";
 import { Home } from "./components/Home";
@@ -71,6 +71,8 @@ import { keepSettings } from "./state/keptSettings";
 import { focusSoon } from "./components/focusSoon";
 import { pageDictating, stopPageDictation, togglePageDictation, usePageDictation } from "./state/pageDictation";
 import { askMood } from "./state/mood";
+import { BookTurner } from "./components/BookTurner";
+import { COVER_OPENING, clampOpening, facingPages, lastOpening, openingOf } from "./model/spreads";
 import { canSavePdf, saveHtmlPdf, savePagesPdf } from "./state/pdfSave";
 import { notesPanel, setNotesPanel, useNotesPanel } from "./state/notesPanel";
 import { requestPlaceholder } from "./state/placeholder";
@@ -1167,6 +1169,20 @@ function TopBar({ onAudio }: { onAudio: () => void }) {
                     <span className="menu-check-mark" aria-hidden="true">{dictatingPage ? "✓" : ""}</span>
                   </button>
                 )}
+                {studio.view === "manuscript" && (
+                  <button
+                    type="button"
+                    role="menuitem"
+                    title="Read the book as printed, two pages at a time"
+                    onMouseEnter={() => setExportOpen(false)}
+                    onClick={() => {
+                      closeTools();
+                      void studio.openPrint(undefined, "book", "kdp");
+                    }}
+                  >
+                    Book Preview
+                  </button>
+                )}
                 <button
                   type="button"
                   role="menuitem"
@@ -1798,7 +1814,7 @@ function CoverChoice() {
   );
 }
 
-type PreviewZoom = "fit" | "spread" | 0.5 | 0.75 | 1;
+type PreviewZoom = "book" | "fit" | "spread" | 0.5 | 0.75 | 1;
 
 function PrintDialog({ job, onClose }: { job: PrintJob; onClose: () => void }) {
   const { html } = job;
@@ -1812,13 +1828,18 @@ function PrintDialog({ job, onClose }: { job: PrintJob; onClose: () => void }) {
   const [cover, setCover] = useState(job.kind === "book" && !!job.onCover);
   const [coverTab, setCoverTab] = useState<"made" | "ready" | "template">(project?.paperback?.kind ?? "made");
   const template = useRef<HTMLIFrameElement>(null);
-  const [zoom, setZoom] = useState<PreviewZoom>("fit");
+  const [zoom, setZoom] = useState<PreviewZoom>(job.kind === "book" && mode === "kdp" ? "book" : "fit");
+  const [opening, setOpening] = useState(0);
+  // The chapter the book is open at, to find again when the pages are laid out anew. It starts at the one being written.
+  const openAt = useRef<string | null>(studio.activeChapterId);
   const [margins, setMargins] = useState(false);
   const [busy, setBusy] = useState(true);
   const [pages, setPages] = useState(0);
   const [failed, setFailed] = useState(false);
   const [pageWidth, setPageWidth] = useState(0);
+  const [pageHeight, setPageHeight] = useState(0);
   const [hostWidth, setHostWidth] = useState(0);
+  const [hostHeight, setHostHeight] = useState(0);
   const hostRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -1847,7 +1868,15 @@ function PrintDialog({ job, onClose }: { job: PrintJob; onClose: () => void }) {
         ? layOutBook(html, target).then((count) => {
             if (canceled) return;
             setPages(count);
-            setPageWidth((target.querySelector(".pagedjs_page") as HTMLElement | null)?.offsetWidth ?? 0);
+            // Read from the layout, not the page: the open book hides every page but two.
+            const inches = (name: string) => (Number.parseFloat(target.style.getPropertyValue(name)) || 0) * 96;
+            setPageWidth(inches("--pagedjs-width"));
+            setPageHeight(inches("--pagedjs-height"));
+            const sheets = [...target.querySelectorAll(".pagedjs_page")];
+            const chapterAt = (sheet: Element) => sheet.querySelector<HTMLElement>("article.chapter[data-chapter]")?.dataset.chapter;
+            const at = openAt.current ? sheets.findIndex((sheet) => chapterAt(sheet) === openAt.current) : -1;
+            // A book at its first chapter opens at the front, with its title page.
+            setOpening(at < 0 || !sheets.slice(0, at).some(chapterAt) ? 0 : openingOf(at));
             if (studio.project) fillBookPages(target, pagePlan(part ? onlyChapters(studio.project, part.ids, part.pages) : studio.project));
           })
         : pagedPreview();
@@ -1887,7 +1916,10 @@ function PrintDialog({ job, onClose }: { job: PrintJob; onClose: () => void }) {
   useEffect(() => {
     const host = hostRef.current;
     if (!host) return;
-    const observer = new ResizeObserver(() => setHostWidth(host.clientWidth));
+    const observer = new ResizeObserver(() => {
+      setHostWidth(host.clientWidth);
+      setHostHeight(host.clientHeight);
+    });
     observer.observe(host);
     return () => observer.disconnect();
   }, []);
@@ -1914,6 +1946,45 @@ function PrintDialog({ job, onClose }: { job: PrintJob; onClose: () => void }) {
       URL.revokeObjectURL(url);
     };
   }, [busy, html, withCover, ebookCover]);
+
+  // The book held open: only the two facing pages show. Printing and the PDF still take every page.
+  const openBook = zoom === "book" && job.kind === "book" && !failed;
+  const shownOpening = clampOpening(opening, pages, withCover);
+  useEffect(() => {
+    const host = hostRef.current;
+    if (busy || !openBook || !host) return;
+    const sheets = host.querySelectorAll<HTMLElement>(".pagedjs_page");
+    const open = shownOpening === COVER_OPENING ? [host.querySelector<HTMLElement>(".print-cover")] : facingPages(shownOpening, pages).map((page) => (page === null ? null : sheets[page]));
+    for (const sheet of open) sheet?.classList.add("is-open");
+    openAt.current = open.map((sheet) => sheet?.querySelector<HTMLElement>("article.chapter[data-chapter]")?.dataset.chapter).find(Boolean) ?? null;
+    return () => {
+      for (const sheet of open) sheet?.classList.remove("is-open");
+    };
+  }, [busy, openBook, shownOpening, pages, html, withCover, ebookCover]);
+  useEffect(() => {
+    if (openBook && !busy && !cover) hostRef.current?.focus({ preventScroll: true });
+  }, [openBook, busy, cover]);
+  const turnTo = (next: number) => setOpening(clampOpening(next, pages, withCover));
+  const onPreviewKey = (event: ReactKeyboardEvent) => {
+    if (!openBook || busy || event.ctrlKey || event.metaKey || event.altKey) return;
+    const to = { ArrowRight: shownOpening + 1, PageDown: shownOpening + 1, " ": shownOpening + 1, ArrowLeft: shownOpening - 1, PageUp: shownOpening - 1, Home: COVER_OPENING, End: lastOpening(pages) }[event.key];
+    if (to === undefined) return;
+    event.preventDefault();
+    turnTo(to);
+  };
+  const onPreviewClick = (event: ReactMouseEvent) => {
+    if (!openBook || busy || !(event.target instanceof Element)) return;
+    // A line of the contents page goes to its chapter; anywhere else turns the page on that side.
+    const link = event.target.closest<HTMLAnchorElement>('a[href^="#"]');
+    if (link) {
+      event.preventDefault();
+      const page = hostRef.current?.querySelector(`[id="${CSS.escape(link.hash.slice(1))}"]`)?.closest(".pagedjs_page");
+      if (page) turnTo(openingOf([...(hostRef.current?.querySelectorAll(".pagedjs_page") ?? [])].indexOf(page)));
+      return;
+    }
+    const box = event.currentTarget.getBoundingClientRect();
+    turnTo(shownOpening + (event.clientX < box.left + box.width / 2 ? -1 : 1));
+  };
 
   const hasEbookCover = useHasCover(studio.store);
   const wrap = useMemo(() => coverSize(trim, paper, pages), [trim, paper, pages]);
@@ -1960,7 +2031,7 @@ function PrintDialog({ job, onClose }: { job: PrintJob; onClose: () => void }) {
   };
   const pdfHint = canSavePdf() ? "Save the pages as a PDF file" : "Opens the print window: choose Save as PDF there";
   const scale =
-    zoom === "fit" ? (pageWidth ? Math.min(1, (hostWidth - 48) / pageWidth) : 1) : zoom === "spread" ? (pageWidth ? Math.min(1, (hostWidth - 72) / (pageWidth * 2)) : 0.5) : zoom;
+    zoom === "book" ? (pageWidth && pageHeight ? Math.max(0.1, Math.min(1.5, (hostWidth - 48) / (pageWidth * 2), (hostHeight - 40) / pageHeight)) : 1) : zoom === "fit" ? (pageWidth ? Math.min(1, (hostWidth - 48) / pageWidth) : 1) : zoom === "spread" ? (pageWidth ? Math.min(1, (hostWidth - 72) / (pageWidth * 2)) : 0.5) : zoom;
   const customSize = job.kind === "book" && mode === "kdp" ? kdpCustomSize(trim) : null;
   const trimLabel = (job.kind === "book" ? TRIM_SIZES.find((item) => item.id === trim) : PAPERS.find((item) => item.id === job.paper))?.label ?? "";
 
@@ -2148,6 +2219,7 @@ function PrintDialog({ job, onClose }: { job: PrintJob; onClose: () => void }) {
           <div className="segmented" role="group" aria-label="Zoom">
             {(
               [
+                ...(job.kind === "book" ? [["book", "Book"]] : []),
                 ["fit", "Fit"],
                 ["spread", "Spreads"],
                 [0.5, "50%"],
@@ -2182,12 +2254,15 @@ function PrintDialog({ job, onClose }: { job: PrintJob; onClose: () => void }) {
         )}
         <div
           ref={hostRef}
-          className={`paged-preview${cover ? " is-behind" : ""}${margins ? " show-margins" : ""}${zoom === "spread" ? " spreads" : ""}`}
+          className={`paged-preview${cover ? " is-behind" : ""}${margins ? " show-margins" : ""}${zoom === "spread" ? " spreads" : ""}${openBook ? " open-book" : ""}${openBook && mode === "kdp" && paper === "cream" ? " cream" : ""}`}
           style={{ "--preview-zoom": scale } as CSSProperties}
           tabIndex={0}
           aria-label="Page preview"
           aria-hidden={cover}
+          onKeyDown={onPreviewKey}
+          onClick={onPreviewClick}
         />
+        {openBook && measured && !cover && <BookTurner opening={shownOpening} pages={pages} cover={withCover} onTurn={turnTo} />}
       </div>
     </div>
   );

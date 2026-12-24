@@ -288,6 +288,22 @@ input.invalid { border-color: var(--danger); }
 .paged-preview.spreads .pagedjs_first_page { margin-left: var(--pagedjs-width, 6in); }
 .paged-preview.show-margins .pagedjs_area { outline: 1px dashed rgba(196, 64, 64, 0.6); outline-offset: 0; }
 .paged-preview.show-margins .pagedjs_margin-top-center, .paged-preview.show-margins .pagedjs_margin-bottom-center { outline: 1px dotted rgba(61, 126, 166, 0.5); }
+/* The book held open: two facing pages, shaded toward the spine. On screen only, so a print or PDF has every page, unshaded. */
+@media screen {
+  .open-book { overflow: hidden; display: grid; place-items: center; cursor: pointer; }
+  .open-book .print-pages { padding: 0; }
+  .open-book .pagedjs_pages { display: grid; grid-template-columns: repeat(2, var(--pagedjs-width, 6in)); gap: 0; }
+  .open-book :is(.pagedjs_page, .print-cover) { display: none; grid-row: 1; grid-column: 2; }
+  .open-book :is(.pagedjs_page, .print-cover).is-open { display: block; }
+  .open-book .pagedjs_left_page { grid-column: 1; }
+  .open-book .pagedjs_page::after { content: ""; position: absolute; inset: 0; pointer-events: none; background: linear-gradient(to right, rgba(40, 28, 12, 0.22), rgba(40, 28, 12, 0.06) 4%, transparent 12%); }
+  .open-book .pagedjs_left_page::after { background: linear-gradient(to left, rgba(40, 28, 12, 0.22), rgba(40, 28, 12, 0.06) 4%, transparent 12%); }
+  .open-book.cream .fast-page .pagedjs_sheet { background: #faf4e4; }
+}
+.book-turner { display: grid; grid-template-columns: auto minmax(0, 26rem) auto; justify-content: center; align-items: center; gap: 0.5rem; position: relative; }
+.book-turner input { width: 100%; padding: 0; border: 0; box-shadow: none; background: transparent; accent-color: var(--accent); }
+.book-turner-label { position: absolute; right: 0.25rem; font-variant-numeric: tabular-nums; }
+@media (max-width: 860px) { .book-turner { grid-template-columns: auto minmax(0, 1fr) auto auto; } .book-turner-label { position: static; } }
 /* While the paperback's cover is shown the pages stay laid out behind it, since their number sets the spine. */
 .print-panel { position: relative; }
 .paged-preview.is-behind { position: absolute; inset: 0; visibility: hidden; pointer-events: none; }

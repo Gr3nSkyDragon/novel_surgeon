@@ -49,6 +49,8 @@ The regular PDF comes in Letter, A4, A5 or B5. The paperback has KDP's usual siz
 
 ### The paperback's cover
 
+**Book Preview** (*Tools > Book Preview*, while writing) shows the book as it will print, held open at two facing pages, starting at the chapter you are on. Click a page, press the arrow keys, or drag the slider to turn pages; a line on the contents page goes to its chapter. These are the pages of the paperback PDF, so the trim size, paper, and *Save .pdf* are right there. *Book*, next to the zoom buttons, gives the same view of a Regular PDF.
+
 KDP takes a paperback's cover as a PDF of its own: back, spine and front on one sheet. *Tools > Export > Paperback for KDP > Cover* measures it from the trim size, the paper and the number of pages, and offers:
 
 - **From the ebook cover.** The ebook cover becomes the front, with a solid color for the spine and back. The title and author on the spine are rotated or horizontal, each with a font and color of its own. The back can have words, with or without a shaded background. A publisher logo from the copyright page can go on the back, in any corner, and at the foot of the spine. Everything keeps clear of KDP's barcode.

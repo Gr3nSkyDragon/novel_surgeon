@@ -52,7 +52,8 @@ export async function layOutBook(html: string, into: HTMLElement): Promise<numbe
       const title = element.matches("h1.book");
       const first = index === 0 || slices[index - 1].section !== slice.section;
       const cut = box("fast-slice");
-      cut.style.height = `${slice.bottom - slice.top}px`;
+      // The title hangs partway down its page, so it needs the whole page: a box only as tall as the title would clip it away.
+      cut.style.height = `${title ? pageHeight : slice.bottom - slice.top}px`;
       const holder = title ? box("") : (element.cloneNode(false) as HTMLElement);
       // The section's own spacing is already in where its blocks were measured.
       holder.style.cssText += ";position: relative; height: 100%; margin: 0; padding: 0;";
