@@ -8,6 +8,8 @@ import { parseScene } from "./scenes";
 import { parseSetups } from "./setups";
 import { nextChapterTitle } from "./chapterNumbers";
 import { parsePassages } from "./passages";
+import { parseRevision } from "./revisions";
+import { parseVersions } from "./versions";
 import { parseScratch } from "./scratch";
 import { parseBack } from "./backPages";
 import { parseFront } from "./frontPages";
@@ -586,6 +588,8 @@ export function parseProject(raw: string): Project {
     back: parseBack(data.back),
     scratch: parseScratch(data.scratch),
     passages: parsePassages(data.passages),
+    revision: parseRevision(data.revision, data.chapters.map((chapter) => chapter.id)),
+    versions: parseVersions(data.versions),
     pad: typeof data.pad === "string" ? data.pad : undefined,
     autoNumber: typeof data.autoNumber === "boolean" ? data.autoNumber : undefined,
     sayings: Array.isArray(data.sayings) ? data.sayings.filter((item) => typeof item?.word === "string" && typeof item?.as === "string") : undefined,

@@ -61,6 +61,8 @@ import { holdBook, loadCollection, useOwnArt } from "./ownArt";
 import { dropFontUrl, dropLetter, pageStyleVars, resolvePage, type PageStyle } from "../model/pageStyle";
 import { adoptLegacyTheme, currentAppearance } from "./appearance";
 import { deskGoals } from "./deskGoals";
+import { carryBases, touch } from "../model/revisions";
+import { swapVersion } from "../model/versions";
 import { requestCaret, settleTyping, showRewrites } from "./caret";
 import { settleSeries } from "./series";
 import { HistoryRecorder } from "./historyRecorder";
@@ -131,6 +133,8 @@ export type ChangeOptions = {
   coalesce?: string;
   /** Set when the change moved or rewrote words, so undoing it keeps what was typed since. */
   words?: WordsChange;
+  /** The change is to the revision marks themselves, so it is not one to mark. */
+  revising?: boolean;
 };
 
 /** A document in the print preview: the book, or a report about it. */
@@ -282,6 +286,10 @@ export type StudioActions = {
   renameEntry: (entryId: string, pairs: NamePair[], skipped: Set<string>) => number;
   /** Put a chapter back to a snapshot. The words there now are saved as a snapshot first. False if that could not be done, and nothing changed. */
   restoreSnapshot: (chapterId: string, snapshot: Snapshot) => Promise<boolean>;
+  /** Settle changes of a revision pass: a new book, and the new words of the chapters that change. One step that can be undone. */
+  reviseWords: (change: (project: Project, texts: Record<string, string>) => { project: Project; texts: Record<string, string> }, label: string) => void;
+  /** Put another version of a scene or chapter on the page, keeping the one that was there. */
+  swapVersion: (id: string) => void;
   /** Take the words between two places out of a chapter and keep them in Cut Content. */
   cutPassage: (chapterId: string, from: Spot, to: Spot) => void;
   /** Put a cut passage back where it came from. */
@@ -508,7 +516,9 @@ export function StudioProvider({ children }: { children: ReactNode }) {
     /** Applies a new project (and optionally texts), records undo, and schedules a save. */
     const commit = (changed: Project, nextTexts?: Record<string, string>, options: ChangeOptions = {}) => {
       const current = live.current;
-      const next = current.project ? inOrder(current.project, changed) : changed;
+      const ordered = current.project ? inOrder(current.project, changed) : changed;
+      const moved = options.revising || options.words?.kind === "split" || options.words?.kind === "merge";
+      const next = nextTexts && !moved ? touch(ordered, current.texts, nextTexts) : ordered;
       if (!current.store || !current.project || next === current.project) {
         if (nextTexts && current.project) {
           setTexts(nextTexts);
@@ -583,7 +593,8 @@ export function StudioProvider({ children }: { children: ReactNode }) {
       const current = live.current;
       const entry = current.undoStack[current.undoStack.length - 1];
       if (!entry || !current.project) return;
-      const { project: restored, texts: restoredTexts } = textsAfterUndo(entry, current.texts);
+      const { project: older, texts: restoredTexts } = textsAfterUndo(entry, current.texts);
+      const restored = carryBases(older, current.project, restoredTexts);
       setUndoStack((stack) => stack.slice(0, -1));
       setRedoStack((stack) => [...stack, { project: current.project!, texts: current.texts, label: entry.label, at: Date.now(), words: entry.words }].slice(-UNDO_LIMIT));
       setProject(restored);
@@ -1212,7 +1223,7 @@ export function StudioProvider({ children }: { children: ReactNode }) {
         if (before !== prose && live.current.redoStack.length) setRedoStack([]);
         // Notes pinned in this chapter move with their words. Not an undo step of its own.
         const { project: book } = live.current;
-        const moved = book && carryPins(book, id, before, prose);
+        const moved = book && touch(carryPins(book, id, before, prose), { [id]: before }, { [id]: prose });
         if (moved && moved !== book) {
           live.current = { ...live.current, project: moved };
           setProject(moved);
@@ -1371,6 +1382,35 @@ export function StudioProvider({ children }: { children: ReactNode }) {
         // Chapter files are named after their titles, which may have changed too.
         rewrite(chapters, `renaming “${entry.name.trim()}”`, (project) => withFilenames(change(project)).project);
         return count;
+      },
+      reviseWords: (change, label) => {
+        settleTyping();
+        const { project: book, texts: prose } = live.current;
+        if (!book) return;
+        const { project: revised, texts: changed } = change(book, prose);
+        let next = revised;
+        const nextTexts = { ...prose };
+        const words: WordsChange = { kind: "edits", chapters: {} };
+        for (const [id, after] of Object.entries(changed)) {
+          const { text, back } = applyEdits(prose[id] ?? "", [diffEdit(prose[id] ?? "", after)]);
+          next = carryPins(next, id, prose[id] ?? "", text);
+          nextTexts[id] = text;
+          words.chapters[id] = { after: text, back };
+        }
+        // Words that come back were written before: they are not today's writing.
+        recorder.current?.imported(prose, nextTexts);
+        commit(next, nextTexts, { label, words, revising: true });
+        showWords(nextTexts);
+      },
+      swapVersion: (id) => {
+        settleTyping();
+        const { project: book, texts: prose } = live.current;
+        const swap = book && swapVersion(book, prose, id);
+        if (!swap) return;
+        const before = prose[swap.chapterId] ?? "";
+        recorder.current?.imported({ [swap.chapterId]: before }, { [swap.chapterId]: swap.prose });
+        rewrite({ [swap.chapterId]: applyEdits(before, [diffEdit(before, swap.prose)]) }, "swapping versions", (project) => ({ ...project, versions: swap.project.versions }));
+        notify("Swapped", { action: { label: "Undo", run: undo } });
       },
       restoreSnapshot: async (chapterId, snapshot) => {
         settleTyping();

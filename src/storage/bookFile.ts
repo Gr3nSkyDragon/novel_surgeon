@@ -22,7 +22,7 @@ export async function packBook(store: ProjectStore, project: Project, { snapshot
   const texts = [PROJECT_FILE, BLUEPENCIL_FILE, HISTORY_FILE, ...project.chapters.map((chapter) => `${CHAPTERS_DIR}/${chapter.filename}`)];
   for (const path of texts) {
     const text = await store.readText(path);
-    if (text !== null) zip.file(path, text);
+    if (text !== null) zip.file(path, !snapshots && path === PROJECT_FILE ? withoutDrafts(text) : text);
     else if (path.startsWith(CHAPTERS_DIR) || path === PROJECT_FILE) throw new Error(`${path} could not be read, so the project was not exported.`);
   }
   for (const name of await store.list(ASSETS_DIR)) {
@@ -33,6 +33,12 @@ export async function packBook(store: ProjectStore, project: Project, { snapshot
   }
   if (snapshots) for (const { path, text } of await snapshotFiles(store, project.chapters.map((chapter) => chapter.id))) if (BELONGS.test(path)) zip.file(path, text);
   return zip.generateAsync({ type: "uint8array", compression: "DEFLATE" });
+}
+
+/** The project file without the earlier words that revision passes and other versions keep. They stay on the desktop. */
+function withoutDrafts(raw: string): string {
+  const { revision: _revision, versions: _versions, ...rest } = JSON.parse(raw) as Project;
+  return JSON.stringify(rest, null, 2);
 }
 
 export type BookFile = { project: Project; files: { path: string; bytes: Uint8Array }[] };

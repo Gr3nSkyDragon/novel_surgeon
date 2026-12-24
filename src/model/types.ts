@@ -1,3 +1,5 @@
+import type { Revision } from "./revisions";
+import type { Version } from "./versions";
 import type { SprintRecord } from "./sprints";
 import type { PageStyle } from "./pageStyle";
 import type { PaperbackCover } from "./paperback";
@@ -261,6 +263,10 @@ export type Project = {
   cut?: string[];
   /** Passages cut out of chapters, newest first (see model/passages). */
   passages?: Passage[];
+  /** Revision passes, and what each chapter said before them (see model/revisions). */
+  revision?: Revision;
+  /** Other versions of scenes and chapters, to put on the page in place of the one there (see model/versions). */
+  versions?: Version[];
   /** The scratchpad: loose writing kept with the book, never part of it. */
   pad?: string;
   /** Keep "Chapter 12" titles counted in order. Unset until the writer chooses (see model/chapterNumbers). */

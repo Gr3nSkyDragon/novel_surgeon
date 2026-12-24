@@ -2774,3 +2774,29 @@ button.series-book:hover { background: var(--hover); }
 .page-menu { width: 290px; padding: 0.7rem; display: grid; gap: 0.6rem; }
 .page-menu label:not(.toggle-line) { display: grid; grid-template-columns: 3rem minmax(0, 1fr); align-items: center; font-size: 0.88rem; }
 .page-menu select { width: 100%; min-width: 0; }
+
+/* ---------- Revision passes and versions ---------- */
+
+.rev-new { background: color-mix(in srgb, var(--pass) 15%, transparent); color: color-mix(in srgb, var(--pass) 72%, var(--ink)); border-radius: 3px; box-shadow: inset 0 -2px 0 color-mix(in srgb, var(--pass) 60%, transparent); cursor: text; }
+.rev-gone::before { content: attr(data-gone); text-decoration: line-through; color: color-mix(in srgb, var(--pass) 60%, var(--paper)); white-space: pre-wrap; font-weight: 400; }
+.rev-gone { cursor: pointer; user-select: none; }
+.rev-gone-block { display: block; margin: 0.7em 0; padding-left: 0.7em; border-left: 3px solid color-mix(in srgb, var(--pass) 55%, transparent); text-indent: 0; }
+.rev-current { outline: 2px solid var(--pass); outline-offset: 1px; border-radius: 3px; }
+.revision-bar { flex-wrap: wrap; }
+.pass-chips { flex: 1; display: flex; flex-wrap: wrap; align-items: center; gap: 0.25rem; }
+.pass-chip { display: inline-flex; align-items: center; gap: 0.4rem; padding: 0.2rem 0.6rem; border-radius: 999px; font-size: 0.86rem; background: color-mix(in srgb, var(--pass) 14%, transparent); border: 1px solid color-mix(in srgb, var(--pass) 45%, transparent); }
+.pass-chip.off { opacity: 0.5; }
+.pass-dot { display: inline-block; width: 10px; height: 10px; border-radius: 50%; background: var(--pass); }
+.pass-menu { width: 260px; padding: 0.6rem; display: grid; gap: 0.3rem; }
+.pass-colors { display: flex; gap: 0.35rem; padding: 0.3rem 0; }
+.popover-menu .pass-colors button { width: 20px; height: 20px; min-width: 0; padding: 0; border-radius: 50%; border: 2px solid transparent; }
+.popover-menu .pass-colors button.on { border-color: var(--text); }
+.new-pass { display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem; }
+.new-pass input { flex: 1; min-width: 10rem; }
+.new-pass p { flex-basis: 100%; margin: 0; }
+.popover-menu.new-pass-menu { width: 330px; padding: 0.7rem; }
+.popover-menu .new-pass button { width: auto; }
+.pass-ideas { flex-basis: 100%; display: flex; flex-wrap: wrap; gap: 0.2rem; }
+.versions-tools select { flex: 1; min-width: 0; }
+.version-text { flex: 1; min-height: 0; resize: none; font-family: var(--serif); font-size: 1.02rem; line-height: 1.6; }
+.revision-bar ~ .page-bar { position: static; }

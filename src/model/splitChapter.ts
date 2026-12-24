@@ -1,6 +1,8 @@
 import { chapterBreak } from "./blocks";
 import { docToProse, inlinesText, parseProse, serializeProse, type EditorDoc } from "./markdown";
 import { addChapter } from "./project";
+import { mergeBases, splitBases } from "./revisions";
+import { mergeVersions } from "./versions";
 import { writtenScenes } from "./beats";
 import type { Beat, Project } from "./types";
 import { carryPins, joinProse, repin, undoWords, type WordsChange } from "./words";
@@ -73,6 +75,7 @@ export function splitProject(project: Project, id: string, before: string, parts
     return index < 0 ? pin : { ...pin, chapterId: added[index], block: Math.max(0, pin.block - starts[index].start) };
   });
   next = shareBeats(next, id, before, parts, added);
+  next = splitBases(next, id, added, before, parts.map((part) => part.prose), starts, [...parseProse(before), ...parts.flatMap((part) => [...parseProse(part.glue), ...parseProse(part.prose)])]);
   return { project: next, change: { kind: "split", from: id, added, glue: parts.map((part) => part.glue) } };
 }
 
@@ -129,7 +132,7 @@ export function mergeProject(
     },
     (pin) => (gone.has(pin.chapterId) ? { ...pin, chapterId: into, block: pin.block + (firstBlock.get(pin.chapterId) ?? 0) } : pin),
   );
-  return { project: next, prose, change: { kind: "merge", into, parts, whole: prose, scenes } };
+  return { project: mergeVersions(mergeBases(next, ids, texts, scenes), ids), prose, change: { kind: "merge", into, parts, whole: prose, scenes } };
 }
 
 /** Every chapter's words after undoing back to `older`. What was typed since stays, and a split or joined chapter is as it was. */

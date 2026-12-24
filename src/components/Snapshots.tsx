@@ -141,9 +141,7 @@ export function SnapshotsDialog({ id, onClose }: { id: string; onClose: () => vo
 }
 
 function Compare({ snapshot, prose, busy, onRename, onRestore }: { snapshot: Snapshot; prose: string; busy: boolean; onRename: (name: string) => void; onRestore: () => void }) {
-  const [all, setAll] = useState(false);
-  const { rows, added, removed } = useMemo(() => compareProse(snapshot.prose, prose), [snapshot.prose, prose]);
-  const same = rows.every((row) => row.op === "same");
+  const same = useMemo(() => compareProse(snapshot.prose, prose).rows.every((row) => row.op === "same"), [snapshot.prose, prose]);
   return (
     <div className="snapshot-compare">
       <div className="snapshot-compare-head">
@@ -160,16 +158,28 @@ function Compare({ snapshot, prose, busy, onRename, onRestore }: { snapshot: Sna
           Restore
         </button>
       </div>
+      <CompareText before={snapshot.prose} after={prose} from="Since then" whole="Whole chapter" />
+    </div>
+  );
+}
+
+/** Two versions of some words, with what changed between them marked. */
+export function CompareText({ before, after, from, whole }: { before: string; after: string; from: string; whole: string }) {
+  const [all, setAll] = useState(false);
+  const { rows, added, removed } = useMemo(() => compareProse(before, after), [before, after]);
+  const same = rows.every((row) => row.op === "same");
+  return (
+    <>
       <div className="snapshot-sum small">
         {same ? (
-          <span className="muted">The chapter is the same now.</span>
+          <span className="muted">They are the same now.</span>
         ) : (
           <>
             <span>
-              Since then: <ins>{many(added, "word")} added</ins>, <del>{many(removed, "word")} removed</del>
+              {from}: <ins>{many(added, "word")} added</ins>, <del>{many(removed, "word")} removed</del>
             </span>
             <label>
-              <input type="checkbox" checked={all} onChange={(event) => setAll(event.target.checked)} /> Whole chapter
+              <input type="checkbox" checked={all} onChange={(event) => setAll(event.target.checked)} /> {whole}
             </label>
           </>
         )}
@@ -177,7 +187,7 @@ function Compare({ snapshot, prose, busy, onRename, onRestore }: { snapshot: Sna
       <div className="split-text compare-text" tabIndex={0} role="region" aria-label="What changed">
         {(same || all ? rows.map((row) => ({ row })) : folded(rows)).map((item, index) => ("row" in item ? <Row key={index} row={item.row} /> : <Skipped key={index} count={item.skipped} />))}
       </div>
-    </div>
+    </>
   );
 }
 

@@ -36,6 +36,10 @@ import { requestEntry } from "../state/bibleNav";
 import { spotlightPattern, useStudio, useStudioActions, type Spotlight } from "../state/studio";
 import { blockText, centerCaret, docBlocks, docFor, editorDoc, editorProse, enterSceneBreak, insertSceneBreak, isSource, markdownKeys, offsetIn, selectedSpots, showProse, smartPunctuation, toggleAsterisks, typedMarkdown, type DocBlock } from "./editorText";
 import { toggleVerse, verse, verseKeys } from "./verse";
+import { MarkCard, marksOf, RevisionBar, useShownMarks } from "./RevisionBar";
+import { goneText, revisionMarks, setRevisionMarks, type ShownMark } from "./revisionMarks";
+import { versionsOf } from "../model/versions";
+import { useRevising } from "../state/revising";
 import { stanzaEnds, verseClass, verseInlines } from "../model/book";
 import { beatGuides, setBeatGuides } from "./beatGuides";
 import { ChevronDownIcon, CloseIcon, FlagIcon, MoreIcon, PlusIcon, PoetryIcon, ScissorsIcon, SearchIcon } from "./Icons";
@@ -124,11 +128,11 @@ const liveWordsShown = Extension.create({
 const PLAIN = { heading: false, bulletList: false, orderedList: false, code: false, codeBlock: false, strike: false } as const;
 
 /** Made once: a new list on every render would have each editor set itself up again. */
-const EXTENSIONS = [StarterKit.configure(PLAIN), vimCursor, highlights, liveWordsShown, beatGuides, smartPunctuation, typedMarkdown, verse];
+const EXTENSIONS = [StarterKit.configure(PLAIN), vimCursor, highlights, liveWordsShown, beatGuides, revisionMarks, smartPunctuation, typedMarkdown, verse];
 /** The editor's own typing rules always convert; `typedMarkdown` can be turned off. */
 const TYPING_RULES = [smartPunctuation, typedMarkdown];
 /** Show Markdown: only paragraphs, with the marks typed in them. */
-const SOURCE_EXTENSIONS = [StarterKit.configure({ ...PLAIN, bold: false, italic: false, blockquote: false, horizontalRule: false }), vimCursor, highlights, liveWordsShown, beatGuides, smartPunctuation, markdownKeys, verseKeys];
+const SOURCE_EXTENSIONS = [StarterKit.configure({ ...PLAIN, bold: false, italic: false, blockquote: false, horizontalRule: false }), vimCursor, highlights, liveWordsShown, beatGuides, revisionMarks, smartPunctuation, markdownKeys, verseKeys];
 
 export function ManuscriptView() {
   const studio = useStudio();
@@ -176,6 +180,10 @@ export function ManuscriptView() {
       }),
     [order, texts, actions],
   );
+  const revising = useRevising();
+  const marks = useShownMarks(project, studio.texts);
+  // Line notes step aside while changes are colored: two sets of highlights can’t be told apart.
+  const coloring = revising.shown && !!project?.revision;
   const [tools, setTools] = useState<HTMLElement | null>(null);
   const pins = useMemo(() => pinnedNotes(project?.scratch), [project?.scratch]);
   const [page, setPage] = useState<HTMLDivElement | null>(null);
@@ -202,6 +210,7 @@ export function ManuscriptView() {
           onCurrent={setCurrent}
         />
       )}
+      {revising.shown && !studio.spotlight && !cutId && <RevisionBar marks={marks} />}
       {cutId && (
         <div className="cut-banner" role="note">
           <div>
@@ -240,7 +249,9 @@ export function ManuscriptView() {
               prose={studio.texts[id] ?? ""}
               beats={chapter.beats}
               active={studio.activeChapterId === id}
-              findings={findingsBy.get(id) ?? EMPTY}
+              findings={coloring ? EMPTY : (findingsBy.get(id) ?? EMPTY)}
+              marks={cutId ? NO_MARKS : marksOf(marks, id)}
+              markId={revising.current?.chapterId === id ? revising.current.id : null}
               spotlight={continuous || studio.activeChapterId === id ? studio.spotlight : null}
               current={studio.spotlight && current?.chapterId === id ? current : null}
             />
@@ -254,6 +265,7 @@ export function ManuscriptView() {
 }
 
 const EMPTY: Finding[] = [];
+const NO_MARKS: ShownMark[] = [];
 
 function AddChapterButton({ afterId }: { afterId?: string }) {
   const actions = useStudioActions();
@@ -284,6 +296,8 @@ const ChapterBlock = memo(function ChapterBlock({
   beats,
   active,
   findings,
+  marks,
+  markId,
   spotlight,
   current,
 }: {
@@ -302,6 +316,9 @@ const ChapterBlock = memo(function ChapterBlock({
   beats: Beat[];
   active: boolean;
   findings: Finding[];
+  /** What the revision passes changed here, and the change being looked at. */
+  marks: ShownMark[];
+  markId: string | null;
   spotlight: Spotlight;
   current: BookMatch | null;
 }) {
@@ -314,6 +331,7 @@ const ChapterBlock = memo(function ChapterBlock({
   const words = cachedWordCount(prose);
   const { showMarkdown } = useAppearance();
   const prologue = studio.project ? prologueId(studio.project) : null;
+  const versions = studio.project ? versionsOf(studio.project, { chapterId: id }).length : 0;
   const chapterOne = studio.project ? firstCountedId(studio.project) : null;
   const section = useRef<HTMLElement>(null);
   const near = useNearScreen(section, continuous);
@@ -355,6 +373,11 @@ const ChapterBlock = memo(function ChapterBlock({
         </div>
         <div className="chapter-tools">
         <ChapterTag chapterId={id} tag={tag} tags={tags} />
+        {versions > 1 && (
+          <button type="button" className="tag-chip none" title="Compare or swap its versions" onClick={() => openChapterTool({ kind: "versions", id })}>
+            {versions} versions
+          </button>
+        )}
         <span className="chapter-meta">{words.toLocaleString()} words</span>
         <span className="popover-wrap" ref={menuRef}>
           <button
@@ -426,7 +449,7 @@ const ChapterBlock = memo(function ChapterBlock({
                       Make this a prologue
                     </button>
                   )}
-                  {(["snapshots", "split", "merge", "export"] as const).map((kind) => (
+                  {(["snapshots", "versions", "split", "merge", "export"] as const).map((kind) => (
                     <button
                       key={kind}
                       type="button"
@@ -436,7 +459,7 @@ const ChapterBlock = memo(function ChapterBlock({
                         openChapterTool({ kind, id });
                       }}
                     >
-                      {kind === "snapshots" ? "Snapshots" : kind === "split" ? "Split into chapters" : kind === "merge" ? "Merge chapters" : "Export"}
+                      {kind === "snapshots" ? "Snapshots" : kind === "versions" ? "Versions" : kind === "split" ? "Split into chapters" : kind === "merge" ? "Merge chapters" : "Export"}
                     </button>
                   ))}
                   <button
@@ -481,6 +504,8 @@ const ChapterBlock = memo(function ChapterBlock({
           prose={prose}
           beats={beats}
           findings={findings}
+          marks={marks}
+          markId={markId}
           spotlight={spotlight}
           current={current}
           onChange={(next) => actions.updateText(id, next)}
@@ -502,7 +527,7 @@ const ChapterBlock = memo(function ChapterBlock({
             actions.selectChapter(id);
           }}
         >
-          <ProsePreview prose={prose} source={showMarkdown} beats={beats} />
+          <ProsePreview prose={prose} source={showMarkdown} beats={beats} marks={marks} />
         </button>
       )}
       {!cut && <div className="chapter-tailpiece" aria-hidden="true" />}
@@ -609,6 +634,8 @@ function ChapterEditor({
   prose,
   beats,
   findings,
+  marks,
+  markId,
   spotlight,
   current,
   onChange,
@@ -625,6 +652,8 @@ function ChapterEditor({
   prose: string;
   beats: Beat[];
   findings: Finding[];
+  marks: ShownMark[];
+  markId: string | null;
   spotlight: Spotlight;
   current: BookMatch | null;
   onChange: (prose: string) => void;
@@ -806,6 +835,22 @@ function ChapterEditor({
   useEffect(() => {
     if (editor) setBeatGuides(editor, beats);
   }, [editor, beats]);
+  // Worked out from the saved words, so they are drawn again when those have caught up with the typing.
+  const markKey = marks.map((mark) => mark.id + mark.color).join("\n");
+  const settledProse = marks.length ? prose : "";
+  useEffect(() => {
+    if (editor && pending.current === null) setRevisionMarks(editor, marks, markId);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [editor, markKey, markId, settledProse]);
+  useEffect(() => {
+    if (!editor || !markId) return;
+    const frame = requestAnimationFrame(() => {
+      const element = editor.isDestroyed ? null : [...editor.view.dom.querySelectorAll<HTMLElement>(".rev-current")][0];
+      if (element) settleInto(element, "center");
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [editor, markId]);
+  const [picked, setPicked] = useState<{ mark: ShownMark; rect: DOMRect } | null>(null);
   useEffect(() => {
     if (!editor || placeholderTick === 0 || placeholderTick === handledPlaceholder.current) return;
     handledPlaceholder.current = placeholderTick;
@@ -992,6 +1037,13 @@ function ChapterEditor({
   return (
     <div
       className="editor-wrap"
+      onClick={(event) => {
+        const element = (event.target as HTMLElement).closest<HTMLElement>(".rev-mark[data-mark]");
+        const mark = element && marks.find((item) => item.id === element.dataset.mark);
+        // Selecting words in a change is not asking about it.
+        setPicked(mark && window.getSelection()?.isCollapsed !== false ? { mark, rect: element.getBoundingClientRect() } : null);
+      }}
+      onKeyDown={() => picked && setPicked(null)}
       onMouseOver={(event) => {
         const mark = (event.target as HTMLElement).closest<HTMLElement>(".finding-mark[data-note]");
         if (!mark) return;
@@ -1006,6 +1058,7 @@ function ChapterEditor({
     >
       {continuous ? active && tools && createPortal(<EditorToolbar editor={editor} onCut={cutSelection} />, tools) : <EditorToolbar editor={editor} onCut={cutSelection} />}
       <EditorContent editor={editor} />
+      {picked && createPortal(<MarkCard chapterId={chapterId} mark={picked.mark} rect={picked.rect} onClose={() => setPicked(null)} />, document.body)}
       {tip &&
         createPortal(
           <NoteCard
@@ -1189,6 +1242,31 @@ function EditorToolbar({ editor, onCut }: { editor: Editor; onCut: () => void })
   );
 }
 
+/** A paragraph of the preview with what the passes changed in it. Laid out just as the editor does, so a click lands on the same word. */
+function revised(inlines: Inline[], marks: ShownMark[]) {
+  if (!marks.length) return styled(inlines);
+  const out = [];
+  const edges = [...new Set(marks.flatMap((mark) => [mark.at, mark.at + mark.length]))].sort((left, right) => left - right);
+  let at = 0;
+  const gone = (from: number) => marks.filter((mark) => mark.at === from && mark.gone.length && mark.whole !== "gone").map((mark) => <Gone key={mark.id} mark={mark} />);
+  for (const [index, inline] of inlines.entries()) {
+    const end = at + inline.text.length;
+    const cuts = [at, ...edges.filter((edge) => edge > at && edge < end), end];
+    for (let part = 0; part < cuts.length - 1; part += 1) {
+      const [from, to] = [cuts[part], cuts[part + 1]];
+      out.push(...gone(from));
+      const mark = marks.find((item) => item.length && item.at <= from && item.at + item.length >= to);
+      const words = styled([{ ...inline, text: inline.text.slice(from - at, to - at) }]);
+      out.push(mark ? <span key={`${index}:${from}`} className="rev-mark rev-new" style={{ "--pass": mark.color } as React.CSSProperties}>{words}</span> : <Fragment key={`${index}:${from}`}>{words}</Fragment>);
+    }
+    at = end;
+  }
+  out.push(...gone(at));
+  return out;
+}
+
+const Gone = ({ mark }: { mark: ShownMark }) => <span className={mark.whole ? "rev-mark rev-gone rev-gone-block" : "rev-mark rev-gone"} style={{ "--pass": mark.color } as React.CSSProperties} data-gone={goneText(mark)} />;
+
 function styled(inlines: Inline[]) {
   return inlines.map(({ text, bold, italic }, index) => {
     const inner = italic ? <em>{text}</em> : text;
@@ -1196,7 +1274,7 @@ function styled(inlines: Inline[]) {
   });
 }
 
-const ProsePreview = memo(function ProsePreview({ prose, source, beats }: { prose: string; source: boolean; beats: Beat[] }) {
+const ProsePreview = memo(function ProsePreview({ prose, source, beats, marks = NO_MARKS }: { prose: string; source: boolean; beats: Beat[]; marks?: ShownMark[] }) {
   const blocks = useMemo(() => parseProse(prose), [prose]);
   const guides = useMemo(() => guideBeats(beats, prose), [beats, prose]);
   if (guides.length) return <GuidedPreview prose={prose} source={source} guides={guides} />;
@@ -1213,21 +1291,25 @@ const ProsePreview = memo(function ProsePreview({ prose, source, beats }: { pros
   return (
     <div className="prose-preview">
       {blocks.map((block, index) => {
-        if (block.type === "scene") return <p key={index} className="scene scene-mark" />;
-        if (block.type === "quote") return <blockquote key={index}>{styled(block.inlines)}</blockquote>;
+        const here = marks.filter((mark) => mark.block === index);
+        const went = here.filter((mark) => mark.whole === "gone").map((mark) => <Gone key={mark.id} mark={mark} />);
+        const shown = (element: React.ReactNode) => (went.length ? <Fragment key={index}>{went}{element}</Fragment> : element);
+        if (block.type === "scene") return shown(<p key={index} className={here.some((mark) => mark.whole === "new") ? "scene scene-mark rev-mark rev-new" : "scene scene-mark"} style={{ "--pass": here.at(-1)?.color } as React.CSSProperties} />);
+        if (block.type === "quote") return shown(<blockquote key={index}>{revised(block.inlines, here)}</blockquote>);
         if (block.type === "verse") {
-          return (
+          return shown(
             <div key={index} className={verseClass(stanzaEnds(blocks, index))}>
-              <p>{styled(verseInlines(block.inlines))}</p>
-            </div>
+              <p>{here.length ? revised(block.inlines, here) : styled(verseInlines(block.inlines))}</p>
+            </div>,
           );
         }
-        return (
+        return shown(
           <p key={index} data-initial={index === 0 ? initialOf(inlinesText(block.inlines)) : undefined}>
-            {styled(block.inlines)}
-          </p>
+            {revised(block.inlines, here)}
+          </p>,
         );
       })}
+      {marks.filter((mark) => mark.whole === "gone" && mark.block >= blocks.length).map((mark) => <Gone key={mark.id} mark={mark} />)}
     </div>
   );
 });
