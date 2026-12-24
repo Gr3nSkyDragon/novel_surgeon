@@ -1,5 +1,6 @@
 import type { Revision } from "./revisions";
 import type { Version } from "./versions";
+import type { TableRead } from "./speakers";
 import type { SprintRecord } from "./sprints";
 import type { PageStyle } from "./pageStyle";
 import type { PaperbackCover } from "./paperback";
@@ -296,6 +297,8 @@ export type Project = {
   scratch?: ScratchNote[];
   /** How names are said when the book is read aloud: the word, and a spelling that sounds right. */
   sayings?: { word: string; as: string }[];
+  /** A voice for each character when the book is read aloud (see model/speakers). */
+  tableRead?: TableRead;
   /** Line notes the writer dismissed, by noteKey(). */
   dismissedNotes?: string[];
   /**

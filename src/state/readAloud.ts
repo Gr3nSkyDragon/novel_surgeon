@@ -1,4 +1,5 @@
 import { useSyncExternalStore } from "react";
+import type { Speech } from "../model/speakers";
 import { chapterLines, type Line } from "../voice/lines";
 import type { Respelling } from "../voice/pronounce";
 import { VOICE_RATE } from "../voice/sound";
@@ -21,7 +22,9 @@ export type Reading = {
   error: string | null;
 };
 /** What to read. The desk keeps this current. */
-export type ReadingSource = { order: string[]; title: (id: string) => string; text: (id: string) => string; own: Respelling[] };
+/** A table read: each chapter's speeches, and the voice for whoever says them. */
+export type ReadingCast = { speeches: (chapterId: string) => Speech[]; voices: Record<string, string> };
+export type ReadingSource = { cast?: ReadingCast; order: string[]; title: (id: string) => string; text: (id: string) => string; own: Respelling[] };
 export type ReadingTaste = { voice: string; speed: number };
 
 const TASTE_KEY = "novel-surgeon.reading";
@@ -81,13 +84,16 @@ export function setReadingSource(next: ReadingSource): void {
 
 /* ---------- Finding the way ---------- */
 
-const cut = new Map<string, { title: string; text: string; lines: Line[] }>();
+const cut = new Map<string, { title: string; text: string; speeches?: Speech[]; lines: Line[] }>();
 function linesOf(chapterId: string): Line[] {
   const [title, text] = [source.title(chapterId), source.text(chapterId)];
+  // The computer's own voices read everything themselves.
+  const speeches = taste.voice.startsWith(SYSTEM) ? undefined : source.cast?.speeches(chapterId);
   const before = cut.get(chapterId);
-  if (before && before.title === title && before.text === text) return before.lines;
-  const lines = chapterLines(title, text);
-  cut.set(chapterId, { title, text, lines });
+  if (before && before.title === title && before.text === text && before.speeches === speeches) return before.lines;
+  // Only those with a voice of their own are set apart; everyone else is the narrator's.
+  const lines = chapterLines(title, text, speeches?.filter((speech) => speech.who && source.cast!.voices[speech.who]));
+  cut.set(chapterId, { title, text, speeches, lines });
   return lines;
 }
 
@@ -131,7 +137,8 @@ let speaker: AudioContext | null = null;
 const made = new Map<string, Promise<Float32Array>>();
 
 function prepare(line: Line): Promise<Float32Array> {
-  const { voice, speed } = taste;
+  const { speed } = taste;
+  const voice = (line.who && source.cast?.voices[line.who]) || taste.voice;
   const key = JSON.stringify([voice, speed, line.text, source.own]);
   let sound = made.get(key);
   if (!sound) {

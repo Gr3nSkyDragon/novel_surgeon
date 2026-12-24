@@ -34,6 +34,7 @@ import {
   SproutIcon,
 } from "./components/Icons";
 import { AudiobookDialog } from "./components/AudiobookDialog";
+import { TableReadDialog } from "./components/TableReadDialog";
 import { AudiobookButton, ReadAloud, toggleReading, useReadingShortcut } from "./components/ReadAloud";
 import { UpdateButton, Updates } from "./components/Updates";
 import { ManuscriptView } from "./components/ManuscriptView";
@@ -126,6 +127,8 @@ function Shell() {
   const collapsed = appearance.sidebar === "collapsed";
   const [shortcutsOpen, setShortcutsOpen] = useState(false);
   const [audioOpen, setAudioOpen] = useState(false);
+  const [tableOpen, setTableOpen] = useState(false);
+  const openTable = useCallback(() => setTableOpen(true), []);
   const openAudio = useCallback(() => setAudioOpen(true), []);
   const { open: notesOpen, tab } = useNotesPanel();
   const series = useSeriesPlace();
@@ -226,8 +229,9 @@ function Shell() {
       {studio.print && <PrintDialog job={studio.print} onClose={studio.closePrint} />}
       {shortcutsOpen && <ShortcutsDialog onClose={() => setShortcutsOpen(false)} />}
       {minimal && <MinimalChrome keep={appearance.minimalKeep} />}
-      <ReadAloud onExport={openAudio} />
-      {audioOpen && <AudiobookDialog onClose={() => setAudioOpen(false)} />}
+      <ReadAloud onExport={openAudio} onTableRead={openTable} />
+      {audioOpen && <AudiobookDialog onClose={() => setAudioOpen(false)} onTableRead={openTable} />}
+      {tableOpen && <TableReadDialog onClose={() => setTableOpen(false)} />}
       <Updates />
       <Toasts />
     </div>

@@ -2828,3 +2828,16 @@ button.series-book:hover { background: var(--hover); }
 .story-graph-tools { display: flex; align-items: center; gap: 1rem; flex-wrap: wrap; }
 .story-graph-turn-line { stroke: var(--muted); stroke-width: 1.5; stroke-dasharray: 5 4; }
 .story-graph-turn-label { fill: var(--muted); font-size: 12px; }
+
+/* ---------- Table read ---------- */
+
+.table-read { width: min(46rem, 94vw); }
+.table-read section { margin-top: 1.2rem; }
+.table-read-head { display: flex; align-items: center; gap: 0.8rem; flex-wrap: wrap; margin-bottom: 0.4rem; }
+.table-read-head h3 { margin: 0; flex: 1; }
+.table-read-voices { display: grid; gap: 0.3rem; }
+.table-read-voice { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 15rem) auto; align-items: center; gap: 0.6rem; }
+.table-read-voice > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.table-read-lines { list-style: none; margin: 0.6rem 0 0; padding: 0; display: grid; max-height: 22rem; overflow: auto; }
+.table-read-lines li { display: grid; grid-template-columns: 9rem minmax(0, 1fr) auto; align-items: start; gap: 0.8rem; padding: 0.5rem 0.2rem; border-top: 1px solid var(--line); }
+.table-read-line { display: flex; align-items: center; justify-content: space-between; gap: 0.8rem; }
