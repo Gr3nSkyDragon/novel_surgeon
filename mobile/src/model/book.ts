@@ -1,4 +1,6 @@
 import { bringHome, marksOf, sameBook, type Homecoming } from "../../../src/model/phone";
+import { filesByPath, snapshotMarks, type SnapshotFiles } from "../../../src/model/phoneSnapshots";
+import { snapshotFiles } from "../../../src/storage/snapshots";
 import { keepNumbered } from "../../../src/model/chapterNumbers";
 import { splitProject } from "../../../src/model/splitChapter";
 import { buildMarkdown } from "../../../src/model/exportMarkdown";
@@ -99,7 +101,7 @@ export function bookMarkdown(book: Book, title: string, id?: string): string {
  * from, whose pictures and writing history go back as they came; `pictures` are those added here. The marks let
  * the desktop tell what changed here (see the desktop's model/phone).
  */
-export async function bookFile(book: Book, title: string, origin?: Blob | null, pictures: { path: string; bytes: Uint8Array }[] = []): Promise<Uint8Array<ArrayBuffer>> {
+export async function bookFile(book: Book, title: string, origin?: Blob | null, pictures: { path: string; bytes: Uint8Array }[] = [], snapshots: SnapshotFiles = {}): Promise<Uint8Array<ArrayBuffer>> {
   const store = memoryStore();
   let { look } = book;
   if (origin) {
@@ -108,18 +110,20 @@ export async function bookFile(book: Book, title: string, origin?: Blob | null, 
     await writeBook(store, came.files);
   }
   for (const { path, bytes } of pictures) await store.writeBytes(path, bytes);
-  const project: Project = { ...dressed(book.project, look), title, phone: { base: book.project.phone?.base, brought: marksOf(book) } };
+  const project: Project = { ...dressed(book.project, look), title, phone: { base: book.project.phone?.base, brought: { ...marksOf(book), ...snapshotMarks(snapshots) } } };
   await saveStudio(store, project, book.texts);
+  for (const [path, text] of Object.entries(snapshots)) await store.writeText(path, text);
   return new Uint8Array(await packBook(store, project));
 }
 
-/** A desktop's book file, as the phone keeps it. */
-export async function readBook(file: Blob): Promise<Book> {
+/** A desktop's book file, as the phone keeps it. Its snapshots are kept apart (see snaps): they are too many words to keep with the pages. */
+export async function readBook(file: Blob): Promise<Book & { snapshots: SnapshotFiles }> {
   const store = memoryStore();
   await writeBook(store, (await unpackBook(await file.arrayBuffer())).files);
   const { project, texts } = await loadStudio(store);
-  const book: Book = { project: { ...project, phone: { base: marksOf({ project, texts }), brought: project.phone?.brought } }, texts, at: manuscriptOrder(project)[0] ?? "", look: lookOf(project) };
-  return book.at ? book : addAfter(book);
+  const snapshots = filesByPath(await snapshotFiles(store, project.chapters.map((chapter) => chapter.id)));
+  const book: Book = { project: { ...project, phone: { base: { ...marksOf({ project, texts }), ...snapshotMarks(snapshots) }, brought: project.phone?.brought } }, texts, at: manuscriptOrder(project)[0] ?? "", look: lookOf(project) };
+  return { ...(book.at ? book : addAfter(book)), snapshots };
 }
 
 export const isSameBook = (left: Book, right: Book) => sameBook(left.project, right.project);

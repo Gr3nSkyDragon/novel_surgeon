@@ -34,7 +34,7 @@ describe("chapter snapshots", () => {
     expect(readSnapshotFile("s", "<!-- snapshot: {oops} -->\n\nHi.")).toBeNull();
   });
 
-  it("goes along when the project is exported, but not to the phone", async () => {
+  it("goes along when the project is exported, and to the phone", async () => {
     const { project, texts } = createEmptyProject("The River Road");
     const id = project.chapters[0].id;
     const store = memoryStore();
@@ -43,7 +43,7 @@ describe("chapter snapshots", () => {
     const away = memoryStore();
     await writeBook(away, (await unpackBook(await packBook(store, project))).files);
     expect((await listSnapshots(away, id)).map((item) => item.prose)).toEqual(["As it was."]);
-    const phone = await unpackBook(await packBook(store, project, { snapshots: false }));
-    expect(phone.files.some((file) => file.path.startsWith("snapshots/"))).toBe(false);
+    const phone = await unpackBook(await packBook(store, project, { phone: true }));
+    expect(phone.files.some((file) => file.path.startsWith("snapshots/"))).toBe(true);
   });
 });

@@ -19,10 +19,18 @@ export const CREDITS: { title: string; hint?: string; items: Credit[] }[] = [
     ],
   },
   {
+    title: "Screenplays",
+    items: [
+      { name: "Courier Prime", by: "Alan Dague-Greene for Quote-Unquote Apps", href: "https://quoteunquoteapps.com/courierprime/", what: "The typeface scripts are written and printed in.", terms: "SIL Open Font License 1.1" },
+      { name: "pdf.js", by: "Mozilla", href: "https://github.com/mozilla/pdf.js", what: "Reads the words out of a script that comes as a PDF.", terms: "Apache 2.0" },
+      { name: "Fountain", by: "John August, Nima Yousefi, Stu Maschwitz and others", href: "https://fountain.io", what: "The plain text format scripts are saved in." },
+    ],
+  },
+  {
     title: "Inspiration",
     hint: "Writing apps that shaped this one. None of their code is in it.",
     items: [
-      { name: "NEO", by: "Hugh Howey", href: "https://github.com/hughhowey/neo", what: "A word processor made for novels. Poetry here works the way it does there." },
+      { name: "NEO", by: "Hugh Howey", href: "https://github.com/hughhowey/neo", what: "A word processor made for novels. Poetry here works the way it does there, and the screenplay pages follow its lead." },
       { name: "BYOK Studio", by: "BYOK", href: "https://byok.io/studio", what: "A writing studio for drafting and planning." },
       { name: "StoryLine", by: "Jan Sandström", href: "https://github.com/PixeroJan/obsidian-storyline", what: "A planning plugin for Obsidian, behind the ideas of the Plot Grid, Plotlines, the Timeline and the Story Bible." },
     ],

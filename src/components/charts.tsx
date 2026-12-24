@@ -125,6 +125,9 @@ export type ColumnItem = { key: string; label: string; value: number; color?: st
 /** A shaded reference range behind the columns (for example "the middle half of your chapters"). */
 export type ColumnBand = { from: number; to: number; label: string; tone: "book" | "genre" };
 
+/** A line across the columns, such as a turning point. `at` counts in columns from the left: 2.5 is halfway through the third. */
+export type ColumnMark = { key: string; label: string; at: number; title: string };
+
 /** Vertical columns from one baseline (histograms, words per chapter). */
 export function Columns({
   items,
@@ -134,6 +137,7 @@ export function Columns({
   labelEvery,
   caption,
   bands = [],
+  marks = [],
 }: {
   items: ColumnItem[];
   format?: (value: number) => string;
@@ -142,13 +146,14 @@ export function Columns({
   labelEvery?: number;
   caption?: string;
   bands?: ColumnBand[];
+  marks?: ColumnMark[];
 }) {
   const top = Math.max(1, ...items.map((item) => item.value), ...bands.map((band) => band.to));
   const maxIndex = items.findIndex((item) => item.value === top);
   const every = labelEvery ?? Math.max(1, Math.ceil(items.length / 14));
   const ticks = niceTicks(top);
   return (
-    <figure className="columns" aria-label={caption}>
+    <figure className={marks.length ? "columns marked" : "columns"} aria-label={caption}>
       <div className="columns-plot" style={{ height }}>
         {ticks.map((tick) => (
           <div key={tick} className="grid-line" style={{ bottom: `${(tick / ticks[ticks.length - 1]) * 100}%` }}>
@@ -163,6 +168,11 @@ export function Columns({
             title={band.label}
           >
             <span>{band.label}</span>
+          </div>
+        ))}
+        {marks.map((mark, index) => (
+          <div key={mark.key} className={["column-mark", index % 2 ? "low" : "", mark.at / items.length > 0.85 ? "left" : ""].filter(Boolean).join(" ")} style={{ left: `calc(0.3rem + (100% - 0.6rem) * ${mark.at / items.length})` }}>
+            <span title={mark.title}>{mark.label}</span>
           </div>
         ))}
         <div className="columns-bars">

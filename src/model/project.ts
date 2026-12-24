@@ -1,13 +1,19 @@
+import { parseScriptInfo } from "./screenplay";
 import { parseBoards } from "./board";
 import { parsePhone } from "./phone";
 import { parseSprints } from "./sprints";
 import { parsePlotting } from "./plotting";
 import { parseStoryGraph } from "./storyGraph";
+import { parsePacing } from "./pacing";
+import { parseTableRead } from "./speakers";
+import { parseSerial } from "./serial";
 import { parseBible } from "./bible";
 import { parseScene } from "./scenes";
 import { parseSetups } from "./setups";
 import { nextChapterTitle } from "./chapterNumbers";
 import { parsePassages } from "./passages";
+import { parseRevision } from "./revisions";
+import { parseVersions } from "./versions";
 import { parseScratch } from "./scratch";
 import { parseBack } from "./backPages";
 import { parseFront } from "./frontPages";
@@ -586,10 +592,17 @@ export function parseProject(raw: string): Project {
     back: parseBack(data.back),
     scratch: parseScratch(data.scratch),
     passages: parsePassages(data.passages),
+    revision: parseRevision(data.revision, data.chapters.map((chapter) => chapter.id)),
+    versions: parseVersions(data.versions),
     pad: typeof data.pad === "string" ? data.pad : undefined,
     autoNumber: typeof data.autoNumber === "boolean" ? data.autoNumber : undefined,
     sayings: Array.isArray(data.sayings) ? data.sayings.filter((item) => typeof item?.word === "string" && typeof item?.as === "string") : undefined,
     phone: parsePhone(data.phone),
+    serial: parseSerial(data.serial, new Set(data.chapters.map((chapter) => chapter.id))),
+    kind: data.kind === "screenplay" ? "screenplay" : undefined,
+    script: data.kind === "screenplay" ? parseScriptInfo(data.script, String(data.title ?? "")) : undefined,
+    tableRead: parseTableRead(data.tableRead, new Set(data.chapters.map((chapter) => chapter.id))),
+    pacing: parsePacing(data.pacing),
     analysisGenre: typeof data.analysisGenre === "string" ? data.analysisGenre : undefined,
     cut: Array.isArray(data.cut)
       ? data.cut.filter((id) => typeof id === "string" && data.chapters.some((chapter) => chapter.id === id) && !data.acts.some((act) => act.chapterIds.includes(id)))

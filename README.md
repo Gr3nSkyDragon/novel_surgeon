@@ -65,11 +65,16 @@ KDP takes a paperback's cover as a PDF of its own: back, spine and front on one 
 
 A project exports as one `.novelsurgeon` file with everything in it: chapters, notes, boards, pictures and writing history. *Import a project* on the welcome page adds it to the library of another copy of the app. It is an ordinary zip of the book's folder, so it can be opened without the app too.
 
+*Import from Scrivener*, on the same page, turns a `.scriv` project (Scrivener 1, 2 or 3) into a new book. Choose its folder, a zip of it, or drop it in. Parts become acts, folders become chapters, and each document in one becomes a scene, with its synopsis and status in the Outline. Document notes and comments go to the chapter's notes, folders named for characters, places, things or groups fill the Story Bible, and research goes on the Scratchpad. A label with a character's name sets the scene's point of view. What Scrivener leaves out of its compile goes to Cut Content. Pictures, PDFs and what is in Scrivener's Trash stay behind. The Scrivener project isn't changed.
+
 ## Writing
 
 - **Chapters** named "Chapter 12" or "Chapter Twelve: The Storm" renumber themselves as chapters are added, moved, merged and split. Other titles are never touched. Turn it off under *Settings > This book*. A prologue can become Chapter 1, and Chapter 1 can become a prologue, from the chapter menu; the numbered titles after it shift to match. Prologues are recognized however they are told apart: "First Prologue", "Prologue II", "The Ferryman Prologue".
 - **Split and merge** are in each chapter's menu. A chapter can be split in several places at once, at its scene breaks, or at headings like "Chapter 2" inside it.
-- **Snapshots** are in each chapter's menu. Save the chapter under a name before a big revision, then compare any snapshot with the chapter as it is now, word by word, or restore it. Restoring saves the words that were there as a snapshot first, and can be undone. They travel with an exported project, but not to the phone.
+- **Continuous page**: the menu at the top of the Write page turns the manuscript into one long document. Every chapter near the screen is open for writing at once, the arrow keys, Page Down and Ctrl+End carry the cursor from one chapter into the next, and one set of formatting buttons serves them all. Show the whole book, one act, or any run of chapters. Chapters stay chapters: titles, pinned notes, line notes, saving and Ctrl+Z work as before, with Ctrl+Z going back across chapters in the order they were written in. A text selection still stays inside one chapter.
+- **Revision passes**: *Revise*, at the top of the Write page, starts a pass, such as Structure or Dialogue, and backs the book up first. From then on everything you change is colored as that pass's work, however it changed: typed, replaced, restored, or brought in from the phone. Start the next pass and its changes get a color of their own on top. Step through the changes to *Keep* or *Put back* each one, or click one on the page to see what it said before. A pass's own menu hides its changes, stops marking, keeps everything and finishes the pass, or puts everything back. The marks are never in your chapters' files or exports.
+- **Versions** are in each chapter's menu, and in a scene's details for one scene. Write a scene or chapter another way without losing the first, compare the two word by word, and *Put on the page* to swap them, as often as you like. The words that were on the page are kept in the other's place.
+- **Snapshots** are in each chapter's menu. Save the chapter under a name before a big revision, then compare any snapshot with the chapter as it is now, word by word, or restore it. Restoring saves the words that were there as a snapshot first, and can be undone. They travel with an exported project, and to the phone and back.
 - **Import Files**, at the bottom of the sidebar, reads Word (`.docx`), Markdown, `.rtf` and plain text, one or several at a time. Headings become chapters, and parts become acts. Bold, italics, quotations, poetry (from Markdown and this app's own Word files) and scene breaks are kept. Each list item and table row becomes a paragraph, links keep their words, and footnotes go at the end of their chapter. Pictures are left out.
 - **Poetry** starts with Ctrl+Shift+Enter, or the poetry button on a chapter's toolbar for the selected paragraphs. Lines are set in from the margins, and italic until you take that off. Enter makes a line, Enter again a new stanza, and once more goes back to prose. Every export keeps the lines, stanzas and spaces at the start of a line. In the chapter file each line starts with `|`.
 - **Cut a passage** with the scissors button or Ctrl+Shift+X. It waits under *Cut Content* in the sidebar and can go back where it was, or in at your cursor.
@@ -98,7 +103,7 @@ The mood log asks how you are the first time you open a book each day, with the 
 
 **Setups and payoffs.** In a scene's *Details*, *Set something up* names what is planted there and links it to the scene that pays it off; from the later scene, *Pay something off* does the same. The link holds wherever either scene is moved. The details also say who leaves the story for good in a scene, and which plotlines it is on.
 
-**Story structures.** *From an outline* on the Outline page can start from the Three-Act Structure, Save the Cat, the Hero's Journey, the Seven-Point Structure, the Story Circle or Romancing the Beat: a chapter for each beat, what usually happens there as its synopsis, and a first scene marked *Idea*. Change it before or after laying it out. In a book that already has writing, the structure goes after your chapters and nothing is cut.
+**Story structures.** *From an outline* on the Outline page can start from the Three-Act Structure, Save the Cat, the Hero's Journey, the Seven-Point Structure, the Story Circle, Romancing the Beat or the Story Spine: a chapter for each beat, what usually happens there as its synopsis, and a first scene marked *Idea*. Change it before or after laying it out. In a book that already has writing, the structure goes after your chapters and nothing is cut.
 
 The *Idea Garden* in the sidebar holds the Board, the Plot Grid, Plotlines, the Story Graph, and the Timeline. Click it to fold them away.
 
@@ -116,12 +121,13 @@ The **Story Graph** draws the rise and fall of the whole novel. Rate how each ch
 
 ## The Story Bible
 
-The **Story Bible** (Ctrl+3) sits beside the Outline. It holds what the book is about but isn't an outline. It has six tabs:
+The **Story Bible** (Ctrl+3) sits beside the Outline. It holds what the book is about but isn't an outline. It has these tabs:
 
 - **Overview**: the logline, premise, elevator pitch, central conflict, stakes and ending; the themes, each with how it shows and the chapters where it does; the subplots, which are the Plot Grid's plotlines with a description; and the tone, point of view and comparable titles.
 - **Characters**: everyone in the story, grouped main, side and minor. Each has a role, a line saying who they are, other names, and a sheet. The **short** sheet asks what they want, what they need, their flaw and their arc. The **comprehensive** one adds looks, personality, motivation, backstory and relationships. Choose the book's sheet at the top of the list; any character can use the other one. Switching never loses what was written.
 - **World**: places, races, things, groups and terms, each with fields of its own. A race has what they look like, where they live, their ways and beliefs, gifts and limits, lifespan, and how they get on with other peoples.
 - **Relationships**: a map of who knows whom. Drag from a dot on one person to another to link them, then say how: ally, enemy, family, romance, or only knows, with a note. Two people can have more than one link. The same links are on each entry's page, under *Who they know*.
+- **Maps**: pictures of the story's world. Click a map to drop a pin, then link it to one of the World's places, or type words of its own. A pin follows its place through a rename, and a place's page shows which maps it is on. Drag a pin to move it, or use the arrow keys.
 - **Appearances**: every character, world entry, or plotline against every chapter, with how often each is named. An absence of three chapters or more between two appearances is marked. A scene's details count as well as the prose: a dot is someone in a scene who isn't named there, and an outline is a point of view.
 - **Glossary**: every entry A to Z with its one line, which is its definition.
 
@@ -144,6 +150,23 @@ Untick anything that is wrong. Guesses it is unsure of start unticked. It never 
 
 **The printed glossary.** Switch on *In the printed glossary* for the entries that should be in it (or use *Print everything* on the Glossary tab). Then add the *Glossary* back page. It prints those entries A to Z, each name in bold with its one line, after the last chapter, in the Word files, EPUB, PDFs and Markdown. A glossary page with no entries is left out.
 
+**Printed maps.** Tick *Print at the front of the book* under a map, or add *Maps* under *Front Pages*. Each map gets a page of its own before the first chapter, with its name above it and its pins and their names drawn in. Turn *Print the pins* off for a map that already has its names on it.
+
+**The Almanac** is a back page made from the Timeline and the Story Bible: dated events and chapters in story order, then places, races, groups, characters, things and terms, each with its one line, and the World's details below. Choose which parts go in, and leave out any single entry with *Choose entries*. A character's sheet and an entry's notes are never printed, since they give the story away. Maps and the Almanac are in the Word files, EPUB, PDFs, KDP pages and Markdown (where a map is its name and a list of its pins).
+
+## A series
+
+Books that belong together go on one shelf. *Series*, beside the shelf's name (or the shelf's name on a book's Story Bible page), opens them as one story:
+
+- **Story Bible**: every character, place and thing from every book, with the ones that are the same put together. They are matched by name or other name; *The same as…* joins two the books call differently, and the ⋯ menu tells two apart that only share a name. A detail the books agree on is one box, and changing it changes every book. Where they say different things, each book's words are shown, with *Use in every book*. *Fill in what a book is missing* copies what one book has and another lacks, and never writes over anything.
+- **Timeline**: the chapters and events of every book on one line. The books follow one another until you move a card or choose *Put in date order*, so a prequel or a book set at the same time can sit where it belongs. A move that changes the order inside one book changes that book's own Timeline.
+- **Appearances**: who and what is in each chapter of the series, or, *By book*, in how many chapters of each book.
+- **Continuity**: what only shows with the books side by side: someone back after leaving the story in an earlier book, facts that differ, a shared plotline that is dropped, dates that run backwards. Between books only dates with a year are compared, since "Day 3" can start over.
+
+*Rename everywhere* covers the whole series, from here or from inside a book, and shows every place in every book first. Every book is backed up before it changes, and one Undo takes it all back.
+
+**Keep the books in step**, at the top of the page, is off until you turn it on. Then what you change about an entry while writing one book goes to the others that have it, a few seconds later. Only where they said the same thing, or nothing: words that differ on purpose stay different. Each book keeps a Story Bible of its own, so it can still be moved, exported or opened alone. *More in* the shelf, at the foot of the Characters and World lists, brings in people and places the other books already have, pictures and relationships included.
+
 ## Book design
 
 *Settings > Ornaments* puts a headpiece at the top of each chapter, a tailpiece below it, and a mark at each scene break. All are scaled to fit the text column. Right-click one to move it to another group, such as a headpiece you would rather use as a tailpiece. *Settings > Drop cap* has typefaces and illustrated alphabets. Scene breaks can also be a typed mark, such as a fleuron (❦), a florette (✿) or a fleur-de-lis (⚜), set in a small font that goes into the e-book and Word file with it, so e-readers without those characters still show them. Where they all come from is listed in [public/ornaments](public/ornaments/README.md), [public/fonts/dropcaps](public/fonts/dropcaps/README.md) and [public/fonts/symbols](public/fonts/symbols/README.md).
@@ -154,7 +177,7 @@ The contents page shows where each chapter starts as printed, and *Page 1 starts
 
 Both have *Add your own*. Ornaments can be any picture: the white around it is trimmed, and it prints in the ornament color or in its own colors. Drop caps can be a font file, or pictures of letters named after their letter (`B.png`); they print in one color. What you add is offered in every book on this computer, and copied into each book that uses it. Only add art you have the right to publish.
 
-Front pages (copyright, dedication) and back pages (about the author, author website, other works) are in the sidebar, around the chapters. The copyright page can carry a publisher logo, in small, medium or large, printed under its text in every export.
+Front pages (copyright, dedication, maps) and back pages (almanac, glossary, about the author, author website, other works) are in the sidebar, around the chapters. The copyright page can carry a publisher logo, in small, medium or large, printed under its text in every export.
 
 ## Notes and dictation
 
@@ -182,22 +205,51 @@ Dictation understands English. It runs OpenAI's Whisper model on your own comput
 
 ## The phone app, Apprentice
 
-Apprentice is a lite studio for the phone, made for capturing notes and ideas while they are fresh. It is not the full suite: editing, book design, and publishing stay on the desktop.
+Apprentice is a lite studio for the phone, made for capturing notes and ideas while they are fresh. It can also plan: scene cards with their point of view, place, cast, time and status, setups and payoffs, relationships in the Story Bible, and chapter snapshots. It is not the full suite: revision passes, other versions, book design, and publishing stay on the desktop.
+
+Apprentice is laid out in projects, as this app is. Receiving a book puts the whole project on the phone: its chapters, notes, scratchpad, outline, boards, Story Bible, and snapshots. Each project keeps its own, and nothing is shared between them. A book with a cover shows it there. Ideas that belong to no book go in *Loose pages*, and can be moved into a project later.
 
 Work from Novel Surgeon Apprentice, the phone app, comes into the open book, either as a file through *Import Files* or straight over your home network:
 
 1. Open *Tools > Apprentice* here. On the phone, tap the desktop button at the top.
-2. Choose *Send over Wi-Fi*, or *Receive over Wi-Fi* to get the open book. The phone finds the computer by itself. The first time, check that both show the same number and click *Allow* on the computer. If the phone can't find it, scan the code in the window instead.
+2. Choose *Send over Wi-Fi*, or *Receive over Wi-Fi* to get the open project. *Whole project* sends everything back at once; an outline you changed opens here for you to look over first. The phone finds the computer by itself. The first time, check that both show the same number and click *Allow* on the computer. If the phone can't find it, scan the code in the window instead.
 
 The phone also picks up this app's theme and accent color, unless it has its own set. Its source, and how to build it, are in [mobile](mobile/README.md).
 
-Only what changed on the phone comes in, and nothing is deleted. A chapter changed in both places keeps this version, with the phone's put in *Cut Content*; notes, boards, and Story Bible fields changed in both places keep both. Sending something again updates it. Pictures added on the phone, to a board or the Story Bible, come with it. If an entry’s main picture changed in both places, the one here stands. An outline opens for you to look over first. Undo takes any of it back.
+Only what changed on the phone comes in, and nothing you wrote is deleted. (A setup or a relationship removed on the phone goes here too, unless it was changed here since.) A chapter changed in both places keeps this version, with the phone's put in *Cut Content*; notes, boards, and Story Bible fields changed in both places keep both. Sending something again updates it. Pictures added on the phone, to a board or the Story Bible, come with it. Scenes come in one detail at a time, and one moved on the phone brings its words. Of two choices, such as a scene’s status or an entry’s main picture, the one here stands. An outline opens for you to look over first. Undo takes any of it back, except snapshots, which are only ever added.
 
 The app listens only while that window is open, only to its own network, and everything sent is encrypted with the key in the code.
+
+## Screenplays
+
+*Novels | Screenplays* at the top of the projects page switches between your books and your scripts. A screenplay is a project like a book, with the same autosave, backups and Deleted bin. This part is on the desktop only.
+
+**Writing.** Pages are US Letter in 12-point Courier Prime, 54 lines to a page, and break on the screen where they break in the PDF. `(MORE)` and `(CONT'D)` are put in for you.
+
+- *Enter* goes on to what usually comes next: action after a heading, dialogue after a name, action after dialogue.
+- *Tab* finishes a heading, place, time or name from the ones already in the script. On an empty line of action it starts a character's name, and after a name it starts a parenthetical.
+- Typing `INT.` or `EXT.` starts a scene, and `CUT TO:` becomes a transition.
+- *Ctrl+1* to *Ctrl+7* (*Cmd* on a Mac), or the list in the sidebar, choose what a line is: scene heading, action, character, parenthetical, dialogue, transition, shot.
+
+The sidebar lists the scenes with their lengths in eighths of a page. Drag one to move it, or press *Alt+Up* and *Alt+Down*; *Ctrl+Z* puts it back. The bottom bar counts pages and scenes, and gives the running time at about a minute a page.
+
+**Outline** shows a card for each scene: heading, length, cast and your own notes. Dragging a card moves the scene in the script. A script can also be started here, by adding cards first and writing them later.
+
+**Title page** is filled in where the words will print. Your name and contact details are remembered for the next script.
+
+**Import and export.** *Import a script* opens Fountain (`.fountain`), Final Draft (`.fdx`) and PDF files, and Fountain text can be pasted there or straight into the page. *Export* saves the same three. A PDF holds only words on a page, so what each line is comes from where it stands; look an imported one over. A scan has no words in it and can't be read. Card notes travel in Fountain and Final Draft files. Two people speaking at once are imported one after the other.
+
+## Posting a book online
+
+*Copy for posting*, in a chapter’s menu, puts the chapter on the clipboard ready for a web serial site or forum. *Tools > Web Serial* has the choices: rich text, clean HTML or plain text, whether the title goes above it, and a note to add above or below every chapter.
+
+The same window plans the releases. Pick the days you post on, and *Fill in dates* gives each chapter not posted yet the next one, in order; any date can be changed by hand. Tick chapters off as they go up. It counts the finished chapters you have waiting and says how long they cover you, up to the first unfinished one. A chapter counts as finished when all its scenes are marked done, or when you tick it. You can ask for a warning when too few are waiting. Novel Surgeon doesn’t post anything itself.
 
 ## Reading aloud and MP3s
 
 *Read Aloud* (Ctrl+Shift+Space) reads the book from your cursor, or from the top of the page, and highlights each line as it goes. The bar at the bottom steps between lines and has the voice, the speed, and *How names are said*, where you can spell out an invented name the way it sounds (`KEE-va`) or give it in the International Phonetic Alphabet (`/ˈkiːvə/`). The *How it’s said* field in the Story Bible takes both too, and its *IPA* button has the letters a keyboard doesn’t.
+
+*Table read*, in the same menu and in the MP3 window, gives the narrator and each character a voice of their own. Characters come from the Story Bible, and their lines are the words in quotation marks. A line’s speaker comes from its tag (“said Mara”); one without a tag is a guess from the lines around it, and *Who says what* lists the guesses, chapter by chapter, so you can put any right. *Cast everyone* picks voices for you. It needs the natural voices, and uses the same sayings for names.
 
 *Tools > Export > MP3 Audiobook* reads the whole book, or the chapters you pick, into MP3 files: one for each chapter in a zip, or one for the whole book with chapter marks. It runs in the background while you write. Finished chapters are kept on your computer, so after a stop, or a change to one chapter, only what is missing is read again.
 
@@ -209,34 +261,34 @@ The natural voices are [Kokoro](https://huggingface.co/hexgrad/Kokoro-82M) (Apac
 
 Insights reads the whole book and shows its word choice, filter words, style, rhythm and structure, next to measured figures from published fiction. *Filter words* lists every "she saw", "he felt" and "seemed" in the narration, in its sentence. *Word choice* also lists your unique words, the ones that show up exactly once in the whole book, often a typo or a spelling that drifted; click one to find it. Where the figures come from is at the bottom of the page.
 
+*POV & cast* works from the scene details in the Outline. It shows what share of the words each point of view carries, the whole book as one strip with every switch from one to the next, and a table of who shares scenes with whom, down to which ones.
+
+*Turning points*, on the chapter-length chart in *Structure & tags* and on the Story Graph, draws where a story structure’s beats would fall in your book: its midpoint at half of the words, say, wherever that lands. When a chapter or scene is named for one, it shows where yours is. *Acts* shows each act’s share. They are rules of thumb, not targets.
+
 ## What a project folder contains
 
 `project.json` keeps the order, tags, outline, boards, notes and theme. `chapters/` holds one Markdown file per chapter, with a zero-padded prefix so the files stay in reading order. `snapshots/` holds a Markdown file for each saved snapshot, in a folder for each chapter. `bluepencil.toml` points the Blue Pencil CLI at those chapters. Board and Story Bible pictures live in `assets/`.
 
 ## Planned later
 
-Not started, and in no particular order. Nothing cloud or account based is planned.
-
-- **Screenplays**: scene headings, action, dialogue and a screenplay layout
+Nothing cloud or account based is planned.
 
 [StoryLine](https://github.com/PixeroJan/obsidian-storyline) by Jan Sandström, a planning plugin for Obsidian, is the repo to borrow from and adapt. It is MIT licensed, so its code can be reused as long as its copyright notice comes along. Its Plotgrid, Storyline and Timeline views gave the ideas for the Plot Grid, Plotlines and Timeline, and its codex, relationship map and cascading rename the ideas for the Story Bible's; no code has been taken from it yet. What else looks useful:
 
 | For | Look at | How ready |
 |---|---|---|
 | Suggesting names while typing | `components/InlineSuggest.ts` | No ties to Obsidian |
-| Importing Scrivener projects | `services/ScrivenerImporter.ts` | Would need reworking |
-
-It has nothing for screenplays.
 
 ## Credits
 
 - [Blue Pencil](https://github.com/writerslogic/bluepencil) by David Condrey, WritersLogic (Apache 2.0) finds the repetition, filter words and rhythm behind Insights and the line notes.
 - [Kokoro-82M](https://huggingface.co/hexgrad/Kokoro-82M) by hexgrad (Apache 2.0), as converted by [onnx-community](https://huggingface.co/onnx-community/Kokoro-82M-v1.0-ONNX), is the voice of *Read Aloud* and the audiobooks. The pronunciation lists and MP3 encoder are credited in [public/voice](public/voice/README.md).
 - [Whisper](https://github.com/openai/whisper) by OpenAI (MIT) does the dictation.
-- [NEO](https://github.com/hughhowey/neo) by Hugh Howey and [BYOK Studio](https://byok.io/studio) are writing apps that inspired features here, such as poetry from NEO. None of their code is used.
+- [Courier Prime](https://quoteunquoteapps.com/courierprime/) (SIL Open Font License) is the typeface of the screenplay pages, and [pdf.js](https://github.com/mozilla/pdf.js) by Mozilla (Apache 2.0) reads scripts from PDFs. Scripts are saved as [Fountain](https://fountain.io).
+- [NEO](https://github.com/hughhowey/neo) by Hugh Howey and [BYOK Studio](https://byok.io/studio) are writing apps that inspired features here, such as poetry and the screenplay pages from NEO. None of their code is used.
 - [StoryLine](https://github.com/PixeroJan/obsidian-storyline) by Jan Sandström (MIT), a planning plugin for Obsidian, inspired the Plot Grid, Plotlines, the Timeline and the Story Bible. None of its code is used yet.
 
-- The story structures are named for the writers who set them down: Blake Snyder (*Save the Cat!*), Joseph Campbell and Christopher Vogler (the Hero's Journey), Dan Wells (Seven-Point Structure), Dan Harmon (the Story Circle) and Gwen Hayes (*Romancing the Beat*). The descriptions are Novel Surgeon's own.
+- The story structures are named for the writers who set them down: Blake Snyder (*Save the Cat!*), Joseph Campbell and Christopher Vogler (the Hero's Journey), Dan Wells (Seven-Point Structure), Dan Harmon (the Story Circle), Gwen Hayes (*Romancing the Beat*) and Kenn Adams (the Story Spine). The descriptions are Novel Surgeon's own.
 
 The apps and models are also listed in the app under *Settings > Credits*, and each structure's author where you pick it.
 

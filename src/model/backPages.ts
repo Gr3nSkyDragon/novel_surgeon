@@ -1,3 +1,4 @@
+import { almanac, parseAlmanac } from "./almanac";
 import { glossary } from "./bible";
 import { FRONT_PAGES, addFrontPage, bookAuthor, hasFrontPage, paragraphs, removeFrontPage, type BookPage } from "./frontPages";
 import type { BackPage, BackPageKind, BookPageKind, Project } from "./types";
@@ -6,9 +7,11 @@ import type { BackPage, BackPageKind, BookPageKind, Project } from "./types";
  * Pages after the last chapter. Each one is a heading and some text, kept in
  * project.json like the front pages. To add another kind, give it a name in
  * BackPageKind and a row here; the sidebar, the editor and every export follow
- * this list. The glossary's entries come from the Story Bible.
+ * this list. The glossary's entries come from the Story Bible, and the almanac's
+ * from there and the Timeline.
  */
 export const BACK_PAGES: { id: BackPageKind; label: string; placeholder: string }[] = [
+  { id: "almanac", label: "Almanac", placeholder: "An optional line before the entries." },
   { id: "glossary", label: "Glossary", placeholder: "An optional line before the list." },
   { id: "about", label: "About the author", placeholder: "Your name lives in…" },
   { id: "website", label: "Author website", placeholder: "Sign up for news and a free short story at:" },
@@ -17,6 +20,7 @@ export const BACK_PAGES: { id: BackPageKind; label: string; placeholder: string 
 
 /** The heading a page has until the writer changes it. */
 export function stockHeading(project: Project, kind: BackPageKind): string {
+  if (kind === "almanac") return "Almanac";
   if (kind === "glossary") return "Glossary";
   if (kind === "about") return "About the Author";
   if (kind === "website") return "Visit the Author Online";
@@ -63,7 +67,7 @@ export function glossaryTerms(project: Project): NonNullable<BookPage["terms"]> 
   return glossary(project, true).map((entry) => ({ term: entry.name.trim(), definition: entry.summary.trim() }));
 }
 
-/** The pages to put after the last chapter, in printed order. Ones with only a heading are left out, and a glossary with no entries. */
+/** The pages to put after the last chapter, in printed order. Ones with only a heading are left out, and a glossary or an almanac with no entries. */
 export function backPages(project: Project): BookPage[] {
   return BACK_PAGES.flatMap(({ id, label }) => {
     const page = project.back?.[id];
@@ -71,9 +75,10 @@ export function backPages(project: Project): BookPage[] {
     const link = id === "website" ? webLink(page.url ?? "") : undefined;
     const text = paragraphs(page.text);
     const terms = id === "glossary" ? glossaryTerms(project) : undefined;
-    if (terms ? terms.length === 0 : text.length === 0 && !link) return [];
+    const sections = id === "almanac" ? almanac(project) : undefined;
+    if (sections ? sections.length === 0 : terms ? terms.length === 0 : text.length === 0 && !link) return [];
     const heading = (page.heading ?? stockHeading(project, id)).trim();
-    return [{ id, title: heading || label, heading: heading || undefined, paragraphs: text, link, ...(terms ? { terms } : {}) }];
+    return [{ id, title: heading || label, heading: heading || undefined, paragraphs: text, link, ...(terms ? { terms } : {}), ...(sections ? { sections } : {}) }];
   });
 }
 
@@ -104,6 +109,8 @@ export function parseBack(value: unknown): Project["back"] {
       ...(typeof page.heading === "string" ? { heading: page.heading } : {}),
       ...(typeof page.url === "string" ? { url: page.url } : {}),
     };
+    const chosen = id === "almanac" ? parseAlmanac(page.almanac) : undefined;
+    if (chosen) back[id]!.almanac = chosen;
   }
   return back;
 }

@@ -175,6 +175,15 @@ function mapBible(book: StoryBible, swap: (key: string, where: string, text: str
       };
     }),
     ...(book.relations ? { relations: book.relations.map((relation) => (relation.note ? { ...relation, note: swap(`relation:${relation.id}`, "Relationship", relation.note) } : relation)) } : {}),
+    ...(book.maps
+      ? {
+          maps: book.maps.map((map) => ({
+            ...map,
+            name: swap(`map:${map.id}`, "Map name", map.name),
+            pins: map.pins.map((pin) => (pin.label ? { ...pin, label: swap(`pin:${pin.id}`, `Map “${map.name}”`, pin.label) } : pin)),
+          })),
+        }
+      : {}),
   };
 }
 

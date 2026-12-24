@@ -148,16 +148,19 @@ function pairUp(before: ProseBlock[], after: ProseBlock[]): [ProseBlock | null, 
   return pairs;
 }
 
-export function compareProse(before: string, after: string): Comparison {
-  const [old, now] = [parseProse(before), parseProse(after)];
+/** One paragraph of either version beside what it was, or is, in the other: null where it has none. */
+export type LinedUp = { from: ProseBlock | null; to: ProseBlock | null; op: CompareRow["op"]; pieces: Piece[] };
+
+/** Two versions paragraph by paragraph, each with its words compared. */
+export function lineUp(old: ProseBlock[], now: ProseBlock[]): LinedUp[] {
   const print = (block: ProseBlock) => `${block.type}${stanzaOf(block).stanza ? "+" : ""}\u0002${inlinesOf(block).map(keyOf).join("\u0003")}`;
-  const rows: CompareRow[] = [];
-  const whole = (block: ProseBlock, op: Op): CompareRow => ({ type: block.type, ...stanzaOf(block), op, pieces: inlinesOf(block).map((inline) => ({ ...inline, op })) });
+  const rows: LinedUp[] = [];
+  const whole = (block: ProseBlock, op: Op) => ({ op, pieces: inlinesOf(block).map((inline) => ({ ...inline, op })) });
   let [gone, fresh]: ProseBlock[][] = [[], []];
   const settle = () => {
     for (const [from, to] of pairUp(gone, fresh)) {
-      if (from && to) rows.push({ type: to.type, ...stanzaOf(to), op: "changed", pieces: join(compareWords(from, to)) });
-      else rows.push(from ? whole(from, "gone") : whole(to!, "new"));
+      if (from && to) rows.push({ from, to, op: "changed", pieces: join(compareWords(from, to)) });
+      else rows.push({ from, to, ...(from ? whole(from, "gone") : whole(to!, "new")) });
     }
     [gone, fresh] = [[], []];
   };
@@ -166,10 +169,15 @@ export function compareProse(before: string, after: string): Comparison {
     else if (step.op === "new") fresh.push(now[step.now]);
     else {
       settle();
-      rows.push(whole(now[step.now], "same"));
+      rows.push({ from: old[step.old], to: now[step.now], ...whole(now[step.now], "same") });
     }
   }
   settle();
+  return rows;
+}
+
+export function compareProse(before: string, after: string): Comparison {
+  const rows = lineUp(parseProse(before), parseProse(after)).map(({ from, to, op, pieces }): CompareRow => ({ type: (to ?? from)!.type, ...stanzaOf((to ?? from)!), op, pieces }));
   const count = (op: Op) => rows.reduce((sum, row) => sum + row.pieces.reduce((words, piece) => words + (piece.op === op ? (piece.text.match(/[\p{L}\p{N}\p{M}]+(?:['’][\p{L}\p{N}\p{M}]+)*/gu)?.length ?? 0) : 0), 0), 0);
   return { rows, added: count("new"), removed: count("gone") };
 }

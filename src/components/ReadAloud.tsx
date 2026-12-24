@@ -18,6 +18,7 @@ import {
   useReadingTaste,
   type Reading,
 } from "../state/readAloud";
+import { useTableRead } from "../state/tableRead";
 import { useStudio, useStudioActions, type StudioActions } from "../state/studio";
 import { useAudiobook } from "../state/audiobook";
 import type { Respelling } from "../voice/pronounce";
@@ -41,7 +42,7 @@ export function toggleReading(reading: Reading, fallback: string | null): void {
 }
 
 /** The player: a small bar over the page while the book is read aloud. */
-export function ReadAloud({ onExport }: { onExport: () => void }) {
+export function ReadAloud({ onExport, onTableRead }: { onExport: () => void; onTableRead: () => void }) {
   const studio = useStudio();
   const reading = useReading();
   const taste = useReadingTaste();
@@ -56,9 +57,10 @@ export function ReadAloud({ onExport }: { onExport: () => void }) {
   useDismiss(menu, () => setMenu(false), dock);
 
   const titles = useMemo(() => new Map(project?.chapters.map((chapter) => [chapter.id, chapter.title]) ?? []), [project?.chapters]);
+  const table = useTableRead(project, texts, false);
   useEffect(() => {
-    setReadingSource({ order: project ? manuscriptOrder(project) : [], title: (id) => titles.get(id) ?? "", text: (id) => texts[id] ?? "", own: heard });
-  }, [project, titles, texts, heard]);
+    setReadingSource({ order: project ? manuscriptOrder(project) : [], title: (id) => titles.get(id) ?? "", text: (id) => texts[id] ?? "", own: heard, cast: table?.on ? table : undefined });
+  }, [project, titles, texts, heard, table]);
   // Closing the book ends it, and the microphone should not hear it.
   useEffect(() => stopReading, []);
   const dictating = dictation.phase !== "idle";
@@ -114,7 +116,8 @@ export function ReadAloud({ onExport }: { onExport: () => void }) {
 
   if (!reading.open) return null;
   const busy = phase === "playing" || phase === "waiting";
-  const name = taste.voice.startsWith(SYSTEM) ? "Computer voice" : (voiceById(taste.voice)?.name ?? "Voice");
+  const natural = !taste.voice.startsWith(SYSTEM);
+  const name = table?.on && natural ? "Table read" : taste.voice.startsWith(SYSTEM) ? "Computer voice" : (voiceById(taste.voice)?.name ?? "Voice");
 
   return (
     <div ref={dock} className="reader" role="region" aria-label="Read aloud">
@@ -162,7 +165,7 @@ export function ReadAloud({ onExport }: { onExport: () => void }) {
                   requestAnimationFrame(goTo);
                 }}
               >
-                <span className="muted">{titles.get(chapterId)}</span>
+                <span className="muted">{line.who && table ? table.name(line.who) : titles.get(chapterId)}</span>
                 <span>{line.text}</span>
               </button>
             ) : (
@@ -182,6 +185,17 @@ export function ReadAloud({ onExport }: { onExport: () => void }) {
           <VoicePicker value={taste.voice} onChange={(next) => setReadingTaste({ voice: next })} own={heard} system />
           <SpeedSlider value={taste.speed} onChange={(speed) => setReadingTaste({ speed })} />
           <Sayings own={own} voice={taste.voice} actions={studio} texts={texts} order={project ? manuscriptOrder(project) : []} />
+          <button
+            type="button"
+            className="ghost"
+            onClick={() => {
+              setMenu(false);
+              onTableRead();
+            }}
+          >
+            {table?.on ? "Table read: change the voices" : "Table read: a voice for each character"}
+          </button>
+          {table?.on && !natural && <p className="muted small">The computer’s own voice reads everyone. Choose a natural voice to hear the table read.</p>}
           <button
             type="button"
             className="ghost"

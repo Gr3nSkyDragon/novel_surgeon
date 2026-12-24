@@ -1,4 +1,5 @@
 import { createId } from "./ids";
+import { parseMaps, type WorldMap } from "./maps";
 import { parseRelations, parseSpots, type Relation } from "./relations";
 import { forgetInScenes } from "./scenes";
 import type { Project } from "./types";
@@ -63,6 +64,8 @@ export type Entry = {
   picture?: string;
   /** Reference images, at the bottom of the page. */
   images?: string[];
+  /** The same on every entry, across the books of a shelf, that is this one (see model/series). */
+  seriesId?: string;
   /** Goes in the printed glossary. */
   inGlossary?: boolean;
   /** How the name is said, for Read Aloud. */
@@ -111,6 +114,8 @@ export type StoryBible = {
   spots?: Record<string, { x: number; y: number }>;
   /** The Overview's reference images. */
   images?: string[];
+  /** Maps of the world, with pins on them (see model/maps). */
+  maps?: WorldMap[];
 };
 
 /** Pictures are named by their contents. */
@@ -127,10 +132,10 @@ export function biblePictures(bible: StoryBible | undefined): { main: string[]; 
   };
 }
 
-/** Every picture this book shows on its boards and in its Story Bible. */
+/** Every picture this book shows on its boards and in its Story Bible, its maps included. */
 export function bookPictures(project: Pick<Project, "boards" | "bible">): string[] {
   const { main, references } = biblePictures(project.bible);
-  return [...new Set([...project.boards.flatMap((board) => board.nodes.flatMap((node) => node.image ?? [])), ...main, ...references])];
+  return [...new Set([...project.boards.flatMap((board) => board.nodes.flatMap((node) => node.image ?? [])), ...main, ...references, ...(project.bible?.maps ?? []).map((map) => map.image)])];
 }
 
 /** Puts reference images on an entry's page, or on the Overview when there is no entry. */
@@ -366,7 +371,10 @@ export function removeEntry(project: Project, entryId: string): Project {
     const { relations = [], spots = {}, ...rest } = current;
     const links = relations.filter((item) => item.from !== entryId && item.to !== entryId);
     const { [entryId]: _, ...places } = spots;
-    return { ...rest, entries: rest.entries.filter((entry) => entry.id !== entryId), ...(links.length ? { relations: links } : {}), ...(Object.keys(places).length ? { spots: places } : {}) };
+    // Its pins stay on the maps, under the name it had: the place is still drawn there.
+    const name = rest.entries.find((entry) => entry.id === entryId)?.name.trim();
+    const maps = rest.maps?.map((map) => ({ ...map, pins: map.pins.map((pin) => (pin.entryId === entryId ? { id: pin.id, x: pin.x, y: pin.y, ...(pin.label || name ? { label: pin.label || name } : {}) } : pin)) }));
+    return { ...rest, entries: rest.entries.filter((entry) => entry.id !== entryId), ...(links.length ? { relations: links } : {}), ...(Object.keys(places).length ? { spots: places } : {}), ...(maps ? { maps } : {}) };
   });
 }
 
@@ -559,6 +567,7 @@ function parseEntry(value: unknown): Entry | null {
   if (typeof raw.picture === "string" && PICTURE_PATH.test(raw.picture)) entry.picture = raw.picture;
   const images = pictureList(raw.images);
   if (images.length) entry.images = images;
+  if (typeof raw.seriesId === "string" && raw.seriesId) entry.seriesId = raw.seriesId.slice(0, 100);
   if (raw.inGlossary === true) entry.inGlossary = true;
   if (typeof raw.say === "string" && raw.say.trim()) entry.say = raw.say.slice(0, 300);
   if (raw.matchCase === true) entry.matchCase = true;
@@ -587,6 +596,7 @@ export function parseBible(value: unknown, chapterIds: string[]): StoryBible | u
   // Links and places mean nothing without their entries, so on their own they are no Story Bible.
   const relations = parseRelations(raw.relations, known);
   const spots = parseSpots(raw.spots, known);
-  if (!Object.keys(overview).length && !themes.length && !entries.length && !sheet && !ignoredNames.length && !images.length) return undefined;
-  return { overview, themes, entries, ...(sheet ? { sheet } : {}), ...(ignoredNames.length ? { ignoredNames } : {}), ...(images.length ? { images } : {}), ...(relations.length ? { relations } : {}), ...(spots ? { spots } : {}) };
+  const maps = parseMaps(raw.maps, known);
+  if (!Object.keys(overview).length && !themes.length && !entries.length && !sheet && !ignoredNames.length && !images.length && !maps) return undefined;
+  return { overview, themes, entries, ...(sheet ? { sheet } : {}), ...(ignoredNames.length ? { ignoredNames } : {}), ...(images.length ? { images } : {}), ...(relations.length ? { relations } : {}), ...(spots ? { spots } : {}), ...(maps ? { maps } : {}) };
 }

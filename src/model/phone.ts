@@ -4,6 +4,7 @@ import { parseBoards } from "./board";
 import { outlineOf, type Outline, type OutlineChapter } from "./outlinePlan";
 import { withFilenames } from "./project";
 import { BIBLE, bibleMarks, takeBible } from "./phoneBible";
+import { SCENES, sceneMarks, scenesTouched, takeScenes } from "./phoneScenes";
 import { parseScratch } from "./scratch";
 import { createId } from "./ids";
 import type { Board, Chapter, PhoneMark, PhoneMarks, Project, ScratchNote } from "./types";
@@ -48,6 +49,7 @@ export function marksOf({ project, texts }: Copy): PhoneMarks {
     ...Object.fromEntries(project.chapters.map((chapter) => [chapter.id, { text: printOf(texts[chapter.id] ?? ""), title: chapter.title }])),
     ...pageMarks({ notes: project.scratch ?? [], boards: project.boards, pads: [{ id: PAD, text: project.pad ?? "" }] }),
     ...bibleMarks(project.bible, hash),
+    ...sceneMarks(project, hash),
   };
 }
 
@@ -57,13 +59,22 @@ export function sameBook(left: Project, right: Project): boolean {
   return right.chapters.some((chapter) => ids.has(chapter.id));
 }
 
+/** The book as the phone first had it. One begun on the phone was never sent there, so it is as the phone last sent it. */
+export function firstSeen(phone: Project, desk: Project): PhoneMarks {
+  const base = phone.phone?.base ?? {};
+  return Object.keys(base).length ? base : { ...desk.phone?.brought };
+}
+
 /** The desktop's book with the phone's work brought into it. */
 export function bringHome(desk: Copy, phone: Copy): Copy & { report: Homecoming } {
   const base = phone.project.phone?.base ?? {};
   const brought: PhoneMarks = { ...desk.project.phone?.brought };
+  const seen = firstSeen(phone.project, desk.project);
   const report: Homecoming = { updated: [], added: [], both: [], kept: [], also: [] };
   const texts = { ...desk.texts };
   let project = desk.project;
+  /** Chapters whose words were changed in both places just now. */
+  const clashed = new Set<string>();
   const find = (id: string) => project.chapters.find((chapter) => chapter.id === id);
   const update = (chapter: Chapter, text: string) => {
     project = carryPins(project, chapter.id, texts[chapter.id] ?? "", text);
@@ -87,8 +98,9 @@ export function bringHome(desk: Copy, phone: Copy): Copy & { report: Homecoming 
     const cut = !!phone.project.cut?.includes(id);
     if (!ours) {
       // Deleted here, and nothing new was written in it since.
-      if (now.text === was?.text || now.text === had?.text) continue;
-      add(theirs, text, before, cut);
+      if ((now.text === was?.text || now.text === had?.text) && !scenesTouched(theirs, seen, brought, hash)) continue;
+      // Its scenes are put in below, with everyone else's.
+      add(seen[SCENES] ? { ...theirs, beats: [] } : theirs, text, before, cut);
       report.added.push(theirs.title);
       brought[id] = now;
     } else {
@@ -109,6 +121,7 @@ export function bringHome(desk: Copy, phone: Copy): Copy & { report: Homecoming 
           else add({ ...theirs, id: copyId, title: `${theirs.title} (from phone)`, beats: [], synopsis: "" }, text, undefined, true);
           brought[copyId] = { ...now, title: `${theirs.title} (from phone)` };
           report.both.push(theirs.title);
+          clashed.add(id);
         }
         brought[id] = now;
       } else if (now.text === was?.text && !had) {
@@ -118,9 +131,10 @@ export function bringHome(desk: Copy, phone: Copy): Copy & { report: Homecoming 
     if (!cut) before = id;
   }
   for (const id of Object.keys(base)) if (!order.includes(id) && find(id)) report.kept.push(find(id)!.title);
-  const home = withFilenames({ ...project, phone: { brought } }).project;
-  const pages = takePages(home, { notes: phone.project.scratch ?? [], boards: phone.project.boards, pads: phone.project.pad ? [{ id: PAD, text: phone.project.pad }] : [], bible: base[BIBLE] && phone.project.bible }, base);
-  return { project: pages.project, texts, report: { ...report, also: pages.news } };
+  const planned = takeScenes(desk.project, project, phone.project, clashed, seen, brought, hash);
+  const home = withFilenames({ ...planned.project, phone: { brought } }).project;
+  const pages = takePages(home, { notes: phone.project.scratch ?? [], boards: phone.project.boards, pads: phone.project.pad ? [{ id: PAD, text: phone.project.pad }] : [], bible: seen[BIBLE] && phone.project.bible }, seen);
+  return { project: pages.project, texts, report: { ...report, also: [...planned.news, ...pages.news] } };
 }
 
 /** A chapter put in after another one, wherever that is, or at the front of the book. */
@@ -329,6 +343,12 @@ export function joinOutline(project: Project, { outline, was }: PhoneOutline): O
   }
   return joined;
 }
+
+/** Whether two outlines lay the book out alike, whatever ids they go by. */
+export const sameOutline = (left: Outline, right: Outline): boolean => {
+  const layout = (outline: Outline) => JSON.stringify(outline.map((act) => [act.title?.trim() ?? "", act.chapters.map((chapter) => [chapter.title.trim(), chapter.beats.map((beat) => beat.trim())])]));
+  return layout(left) === layout(right);
+};
 
 /** Pages sent on their own, without a book: what the phone app shares from every tab but Write. */
 export type PageFile = Pages & {

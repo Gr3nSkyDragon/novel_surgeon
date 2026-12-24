@@ -6,6 +6,9 @@ import { ABOUT_NUMBERS, FICTION_NAME, NO_TAG_COLOR, SUMMARY_LABELS, buildCallout
 import { ECHO_WINDOW, GROUP_COLORS, GROUP_LABELS, NAME_ECHO_WINDOW, explainNote, type Finding, type FindingGroup } from "../analysis/types";
 import { WEEKDAYS, duration, hourName, hourShort, monthName, parseDay, peak, summarize, type WritingHistory } from "./history";
 import { emphasis, type Cell, type Report, type ReportBlock, type ReportColumn } from "./report";
+import { balanceScenes, castReport, povReport } from "./balance";
+import { entryById } from "./bible";
+import { actShares, pacingStructure, turningPoints } from "./pacing";
 import type { Project } from "./types";
 
 export type InsightsInput = {
@@ -39,6 +42,7 @@ export function insightsReport(input: InsightsInput): Report {
       ...style(stats),
       ...rhythm(stats),
       ...structure(stats, project),
+      ...balance(project, input.texts ?? {}),
       ...lineNotes(input),
       ...history(input.history, input.chain, now),
       { type: "heading", level: 1, text: "About these numbers" },
@@ -309,6 +313,18 @@ function structure(stats: BookStats, project: Project): ReportBlock[] {
     ),
   );
 
+  const shape = pacingStructure(project);
+  if (shape)
+    blocks.push(
+      ...heading(2, shape.name, "Where each turning point would fall in this book, by its share of the words. These are rules of thumb, not targets."),
+      table(
+        [{ label: "Turning point", width: 1.6 }, { label: "Usually at", number: true, width: 0.7 }, { label: "Word", number: true, width: 0.7 }, { label: "In this book", width: 2 }],
+        turningPoints(shape, project, stats.chapters).map((turn) => [turn.name, `${turn.at}%`, whole(turn.word), chapterName(stats, turn.index)]),
+      ),
+    );
+  const acts = actShares(project, new Map(stats.chapters.map((chapter) => [chapter.id, chapter.words])));
+  if (acts.length > 1) blocks.push(...heading(2, "Acts"), table([{ label: "Act", width: 2 }, { label: "Words", number: true }, { label: "Share", number: true }], acts.map((act) => [act.title, whole(act.words), `${whole(act.share * 100)}%`])));
+
   const keys: SummaryKey[] = ["avgSentence", "dialoguePct", "grade", "readingEase", "adverbsPer1k", "passivePer1k", "filtersPer1k", "crutchPer1k"];
   blocks.push(
     ...heading(2, "Pacing and style by chapter", "Adverbs, passive voice and crutch words are per 1,000 words; filter words are per 1,000 words of narration."),
@@ -318,6 +334,29 @@ function structure(stats: BookStats, project: Project): ReportBlock[] {
     ),
   );
   return blocks;
+}
+
+/** Who carries the book and who meets whom, when the scenes say. */
+function balance(project: Project, texts: Record<string, string>): ReportBlock[] {
+  const scenes = balanceScenes(project, texts);
+  const pov = povReport(scenes);
+  const cast = castReport(scenes);
+  if (!pov.shares.length && !cast.people.length) return [];
+  const name = (id: string) => entryById(project, id)?.name.trim() || "Unnamed";
+  const place = (scene: { chapterId: string; index: number }) => `${project.chapters.find((chapter) => chapter.id === scene.chapterId)?.title || "Untitled chapter"}${scene.index ? `, scene ${scene.index + 1}` : ""}`;
+  return [
+    ...heading(1, "POV and cast"),
+    ...heading(2, "Share of the book", "Of the words in scenes that have a POV."),
+    table(
+      [{ label: "POV", width: 2 }, { label: "Share", number: true }, { label: "Words", number: true }, { label: "Scenes", number: true }],
+      pov.shares.map((item) => [name(item.id), `${whole(item.share * 100)}%`, whole(item.words), whole(item.scenes)]),
+      "No scene has a POV yet.",
+    ),
+    ...heading(2, "Where the POV switches"),
+    table([{ label: "Where", width: 2.4 }, { label: "From" }, { label: "To" }], pov.switches.map((item) => [place(item.at), name(item.from), name(item.to)]), "It never does."),
+    ...heading(2, "Who shares scenes"),
+    table([{ label: "Together", width: 2.4 }, { label: "Scenes", number: true }], cast.pairs.map((pair) => [`${name(pair.a)} and ${name(pair.b)}`, whole(pair.scenes.length)]), "Nobody shares a scene yet."),
+  ];
 }
 
 const GROUPS: FindingGroup[] = ["repetition", "style", "rhythm", "dialogue", "narrative"];

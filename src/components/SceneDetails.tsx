@@ -4,6 +4,8 @@ import { plotting } from "../model/plotting";
 import { SCENE_STATUSES, sceneEntries, sceneLine, setScene } from "../model/scenes";
 import { addSetup, placedSetups, removeSetup, updateSetup, type PlacedSetup } from "../model/setups";
 import type { Beat, Project, SceneDetails as Details, SceneStatus } from "../model/types";
+import { versionsOf } from "../model/versions";
+import { openChapterTool } from "../state/chapterTools";
 import { useStudioActions } from "../state/studio";
 import { CloseIcon, PlusIcon } from "./Icons";
 
@@ -60,6 +62,7 @@ export function ScenePanel({ project, chapterId, beat }: { project: Project; cha
       </div>
     </div>
   );
+  const versions = versionsOf(project, { chapterId, beatId: beat.id }).length;
   const rest = people.filter((entry) => !cast.some((item) => item.id === entry.id));
   return (
     <div className="scene-panel">
@@ -108,6 +111,12 @@ export function ScenePanel({ project, chapterId, beat }: { project: Project; cha
           actions.changeProject((current) => setSceneLines(current, chapterId, beat.id, ids), { label: "scene details" }),
         )}
       <SceneSetups project={project} beat={beat} />
+      <div className="scene-field">
+        <span>Versions</span>
+        <button type="button" className="ghost small" onClick={() => openChapterTool({ kind: "versions", id: chapterId, beatId: beat.id })}>
+          {versions > 1 ? `${versions} versions` : "Write it another way"}
+        </button>
+      </div>
     </div>
   );
 }

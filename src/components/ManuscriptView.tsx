@@ -29,12 +29,18 @@ import { lendTyping, listenCaret, listenRewrite, requestCaret, type CaretRequest
 import { openChapterTool } from "../state/chapterTools";
 import { requestPlaceholder, usePlaceholderTick } from "../state/placeholder";
 import { setNotesPanel } from "../state/notesPanel";
+import { chaptersIn, setPageRange, usePageRange } from "../state/pageRange";
 import { addScratchNote } from "../model/scratch";
 import { lendCaret } from "../state/notePlaces";
 import { requestEntry } from "../state/bibleNav";
 import { spotlightPattern, useStudio, useStudioActions, type Spotlight } from "../state/studio";
 import { blockText, centerCaret, docBlocks, docFor, editorDoc, editorProse, enterSceneBreak, insertSceneBreak, isSource, markdownKeys, offsetIn, selectedSpots, showProse, smartPunctuation, toggleAsterisks, typedMarkdown, type DocBlock } from "./editorText";
 import { toggleVerse, verse, verseKeys } from "./verse";
+import { copyForPosting } from "./SerialDialog";
+import { MarkCard, marksOf, RevisionBar, useShownMarks } from "./RevisionBar";
+import { goneText, revisionMarks, setRevisionMarks, type ShownMark } from "./revisionMarks";
+import { versionsOf } from "../model/versions";
+import { useRevising } from "../state/revising";
 import { stanzaEnds, verseClass, verseInlines } from "../model/book";
 import { beatGuides, setBeatGuides } from "./beatGuides";
 import { ChevronDownIcon, CloseIcon, FlagIcon, MoreIcon, PlusIcon, PoetryIcon, ScissorsIcon, SearchIcon } from "./Icons";
@@ -123,11 +129,11 @@ const liveWordsShown = Extension.create({
 const PLAIN = { heading: false, bulletList: false, orderedList: false, code: false, codeBlock: false, strike: false } as const;
 
 /** Made once: a new list on every render would have each editor set itself up again. */
-const EXTENSIONS = [StarterKit.configure(PLAIN), vimCursor, highlights, liveWordsShown, beatGuides, smartPunctuation, typedMarkdown, verse];
+const EXTENSIONS = [StarterKit.configure(PLAIN), vimCursor, highlights, liveWordsShown, beatGuides, revisionMarks, smartPunctuation, typedMarkdown, verse];
 /** The editor's own typing rules always convert; `typedMarkdown` can be turned off. */
 const TYPING_RULES = [smartPunctuation, typedMarkdown];
 /** Show Markdown: only paragraphs, with the marks typed in them. */
-const SOURCE_EXTENSIONS = [StarterKit.configure({ ...PLAIN, bold: false, italic: false, blockquote: false, horizontalRule: false }), vimCursor, highlights, liveWordsShown, beatGuides, smartPunctuation, markdownKeys, verseKeys];
+const SOURCE_EXTENSIONS = [StarterKit.configure({ ...PLAIN, bold: false, italic: false, blockquote: false, horizontalRule: false }), vimCursor, highlights, liveWordsShown, beatGuides, revisionMarks, smartPunctuation, markdownKeys, verseKeys];
 
 export function ManuscriptView() {
   const studio = useStudio();
@@ -136,11 +142,23 @@ export function ManuscriptView() {
   const order = useMemo(() => (project ? manuscriptOrder(project) : []), [project]);
   // A chapter from Cut Content opens on a page of its own, apart from the manuscript.
   const cutId = project && studio.activeChapterId && isCut(project, studio.activeChapterId) ? studio.activeChapterId : null;
-  const shown = useMemo(() => (cutId ? [cutId] : order), [cutId, order]);
-  const activeFindings = useMemo(
-    () => studio.findings.filter((finding) => finding.chapterId === studio.activeChapterId && studio.groups[finding.group]),
-    [studio.findings, studio.activeChapterId, studio.groups],
-  );
+  const { typewriter, continuous: whole } = useAppearance();
+  const continuous = whole && !cutId;
+  const range = usePageRange();
+  const shown = useMemo(() => (cutId ? [cutId] : continuous ? chaptersIn(order, range) : order), [cutId, order, continuous, range]);
+  // Going to a chapter outside the part being shown brings the whole book back.
+  const outside = !!range && !!studio.activeChapterId && order.includes(studio.activeChapterId) && !shown.includes(studio.activeChapterId);
+  useEffect(() => {
+    if (outside) setPageRange(null);
+  }, [outside]);
+  const findingsBy = useMemo(() => {
+    const by = new Map<string, Finding[]>();
+    for (const finding of studio.findings) {
+      if (!finding.chapterId || !studio.groups[finding.group] || (!continuous && finding.chapterId !== studio.activeChapterId)) continue;
+      by.set(finding.chapterId, [...(by.get(finding.chapterId) ?? []), finding]);
+    }
+    return by;
+  }, [studio.findings, studio.activeChapterId, studio.groups, continuous]);
   const chapterById = useMemo(() => new Map(project?.chapters.map((chapter) => [chapter.id, chapter]) ?? []), [project]);
   const tagById = useMemo(() => new Map(project?.colorTags.map((tag) => [tag.id, tag]) ?? []), [project]);
   const pattern = useMemo(() => spotlightPattern(studio.spotlight), [studio.spotlight]);
@@ -163,7 +181,11 @@ export function ManuscriptView() {
       }),
     [order, texts, actions],
   );
-  const { typewriter } = useAppearance();
+  const revising = useRevising();
+  const marks = useShownMarks(project, studio.texts);
+  // Line notes step aside while changes are colored: two sets of highlights can’t be told apart.
+  const coloring = revising.shown && !!project?.revision;
+  const [tools, setTools] = useState<HTMLElement | null>(null);
   const pins = useMemo(() => pinnedNotes(project?.scratch), [project?.scratch]);
   const [page, setPage] = useState<HTMLDivElement | null>(null);
   useSelectScroll(page);
@@ -189,6 +211,7 @@ export function ManuscriptView() {
           onCurrent={setCurrent}
         />
       )}
+      {revising.shown && !studio.spotlight && !cutId && <RevisionBar marks={marks} />}
       {cutId && (
         <div className="cut-banner" role="note">
           <div>
@@ -203,15 +226,23 @@ export function ManuscriptView() {
           </button>
         </div>
       )}
-      <article className={cutId ? "paper cut-paper" : "paper"}>
-        {shown.map((id, index) => {
+      {continuous && (
+        <div className="page-bar">
+          <span className="page-bar-title">{chapterById.get(studio.activeChapterId ?? "")?.title || "Untitled chapter"}</span>
+          <span ref={setTools} />
+        </div>
+      )}
+      <article className={cutId ? "paper cut-paper" : continuous ? "paper continuous" : "paper"}>
+        {shown.map((id) => {
           const chapter = chapterById.get(id);
           if (!chapter) return null;
           return (
             <ChapterBlock
               key={id}
               id={id}
-              index={index}
+              index={cutId ? 0 : order.indexOf(id)}
+              continuous={continuous}
+              tools={tools}
               cut={!!cutId}
               title={chapter.title}
               tag={chapter.colorTagId ? tagById.get(chapter.colorTagId) : undefined}
@@ -219,20 +250,23 @@ export function ManuscriptView() {
               prose={studio.texts[id] ?? ""}
               beats={chapter.beats}
               active={studio.activeChapterId === id}
-              findings={studio.activeChapterId === id ? activeFindings : EMPTY}
-              spotlight={studio.activeChapterId === id ? studio.spotlight : null}
+              findings={coloring ? EMPTY : (findingsBy.get(id) ?? EMPTY)}
+              marks={cutId ? NO_MARKS : marksOf(marks, id)}
+              markId={revising.current?.chapterId === id ? revising.current.id : null}
+              spotlight={continuous || studio.activeChapterId === id ? studio.spotlight : null}
               current={studio.spotlight && current?.chapterId === id ? current : null}
             />
           );
         })}
         <NotePins notes={pins} />
-        {!cutId && <AddChapterButton afterId={order[order.length - 1]} />}
+        {!cutId && <AddChapterButton afterId={shown[shown.length - 1]} />}
       </article>
     </div>
   );
 }
 
 const EMPTY: Finding[] = [];
+const NO_MARKS: ShownMark[] = [];
 
 function AddChapterButton({ afterId }: { afterId?: string }) {
   const actions = useStudioActions();
@@ -253,6 +287,8 @@ function AddChapterButton({ afterId }: { afterId?: string }) {
 const ChapterBlock = memo(function ChapterBlock({
   id,
   index,
+  continuous,
+  tools,
   cut,
   title,
   tag,
@@ -261,11 +297,17 @@ const ChapterBlock = memo(function ChapterBlock({
   beats,
   active,
   findings,
+  marks,
+  markId,
   spotlight,
   current,
 }: {
   id: string;
   index: number;
+  /** The page is one long document: this chapter is open whenever it is near the screen. */
+  continuous: boolean;
+  /** Where the formatting buttons go on a continuous page, which has one set for every chapter. */
+  tools: HTMLElement | null;
   cut: boolean;
   title: string;
   tag?: ColorTag;
@@ -275,6 +317,9 @@ const ChapterBlock = memo(function ChapterBlock({
   beats: Beat[];
   active: boolean;
   findings: Finding[];
+  /** What the revision passes changed here, and the change being looked at. */
+  marks: ShownMark[];
+  markId: string | null;
   spotlight: Spotlight;
   current: BookMatch | null;
 }) {
@@ -287,9 +332,16 @@ const ChapterBlock = memo(function ChapterBlock({
   const words = cachedWordCount(prose);
   const { showMarkdown } = useAppearance();
   const prologue = studio.project ? prologueId(studio.project) : null;
+  const versions = studio.project ? versionsOf(studio.project, { chapterId: id }).length : 0;
   const chapterOne = studio.project ? firstCountedId(studio.project) : null;
+  const section = useRef<HTMLElement>(null);
+  const near = useNearScreen(section, continuous);
+  // A chapter written in stays open, so what was typed there can still be undone.
+  const [visited, setVisited] = useState(false);
+  if (continuous && active && !visited) setVisited(true);
+  const open = active || (continuous && (near || visited));
   return (
-    <section id={`chapter-${id}`} className={active ? "chapter-block active" : "chapter-block"}>
+    <section ref={section} id={`chapter-${id}`} className={["chapter-block", active ? "active" : "", continuous && near ? "near" : ""].filter(Boolean).join(" ")}>
       <div className={cut ? "chapter-top" : "chapter-top with-art"}>
       {!cut && <div className="chapter-headpiece before" aria-hidden="true" />}
       <header className="chapter-head">
@@ -322,6 +374,11 @@ const ChapterBlock = memo(function ChapterBlock({
         </div>
         <div className="chapter-tools">
         <ChapterTag chapterId={id} tag={tag} tags={tags} />
+        {versions > 1 && (
+          <button type="button" className="tag-chip none" title="Compare or swap its versions" onClick={() => openChapterTool({ kind: "versions", id })}>
+            {versions} versions
+          </button>
+        )}
         <span className="chapter-meta">{words.toLocaleString()} words</span>
         <span className="popover-wrap" ref={menuRef}>
           <button
@@ -393,7 +450,7 @@ const ChapterBlock = memo(function ChapterBlock({
                       Make this a prologue
                     </button>
                   )}
-                  {(["snapshots", "split", "merge", "export"] as const).map((kind) => (
+                  {(["snapshots", "versions", "split", "merge", "export"] as const).map((kind) => (
                     <button
                       key={kind}
                       type="button"
@@ -403,9 +460,21 @@ const ChapterBlock = memo(function ChapterBlock({
                         openChapterTool({ kind, id });
                       }}
                     >
-                      {kind === "snapshots" ? "Snapshots" : kind === "split" ? "Split into chapters" : kind === "merge" ? "Merge chapters" : "Export"}
+                      {kind === "snapshots" ? "Snapshots" : kind === "versions" ? "Versions" : kind === "split" ? "Split into chapters" : kind === "merge" ? "Merge chapters" : "Export"}
                     </button>
                   ))}
+                  <button
+                    type="button"
+                    role="menuitem"
+                    title="For web serial sites and forums. Tools > Web Serial has the choices."
+                    onClick={() => {
+                      setMenu(false);
+                      const chapter = studio.project?.chapters.find((item) => item.id === id);
+                      if (chapter) void copyForPosting(studio.project!, chapter, prose, actions);
+                    }}
+                  >
+                    Copy for posting
+                  </button>
                   <button
                     type="button"
                     role="menuitem"
@@ -436,15 +505,20 @@ const ChapterBlock = memo(function ChapterBlock({
       </header>
       {!cut && <div className="chapter-headpiece after" aria-hidden="true" />}
       </div>
-      {active ? (
+      {open ? (
         <ChapterEditor
           key={showMarkdown ? `${id}:markdown` : id}
           chapterId={id}
+          active={active}
+          continuous={continuous}
+          tools={tools}
           cut={cut}
           source={showMarkdown}
           prose={prose}
           beats={beats}
           findings={findings}
+          marks={marks}
+          markId={markId}
           spotlight={spotlight}
           current={current}
           onChange={(next) => actions.updateText(id, next)}
@@ -466,7 +540,7 @@ const ChapterBlock = memo(function ChapterBlock({
             actions.selectChapter(id);
           }}
         >
-          <ProsePreview prose={prose} source={showMarkdown} beats={beats} />
+          <ProsePreview prose={prose} source={showMarkdown} beats={beats} marks={marks} />
         </button>
       )}
       {!cut && <div className="chapter-tailpiece" aria-hidden="true" />}
@@ -474,31 +548,133 @@ const ChapterBlock = memo(function ChapterBlock({
   );
 });
 
+/** Whether a chapter is on the screen or within one screen of it. One only scrolled past is not worth opening. */
+function useNearScreen(section: { current: HTMLElement | null }, watching: boolean): boolean {
+  const [near, setNear] = useState(false);
+  useEffect(() => {
+    const element = section.current;
+    if (!watching || !element) {
+      setNear(false);
+      return;
+    }
+    let timer = 0;
+    const observer = new IntersectionObserver(
+      ([entry]) => {
+        window.clearTimeout(timer);
+        timer = window.setTimeout(() => setNear(entry.isIntersecting), entry.isIntersecting ? 120 : 1000);
+      },
+      { root: element.closest(".page-scroll"), rootMargin: "100% 0px" },
+    );
+    observer.observe(element);
+    return () => {
+      window.clearTimeout(timer);
+      observer.disconnect();
+    };
+  }, [section, watching]);
+  return near;
+}
+
+/** The chapters open on a continuous page, and the order they were typed in, so Ctrl+Z can go back across them. */
+const openEditors = new Map<string, Editor>();
+let typedIn: string[] = [];
+
+/** Nothing is left to undo in this chapter: undo the last typing in another. False if there is none. */
+function undoElsewhere(chapterId: string, go: (id: string) => void): boolean {
+  while (typedIn.length) {
+    const id = typedIn[typedIn.length - 1];
+    const editor = id === chapterId ? null : openEditors.get(id);
+    if (editor && !editor.isDestroyed && editor.can().undo()) {
+      go(id);
+      editor.chain().focus().undo().scrollIntoView().run();
+      return true;
+    }
+    typedIn = typedIn.slice(0, -1);
+  }
+  return false;
+}
+
+/** Where a key takes the cursor out of its chapter, on a continuous page: the chapter to go to, and where in it. Null when it stays. */
+function wayOut(view: EditorView, chapterId: string, event: KeyboardEvent): { id: string; at: Extract<CaretRequest, { kind: "edge" }> } | null {
+  const { doc, selection } = view.state;
+  if (event.shiftKey || event.altKey || !selection.empty) return null;
+  const order = [...document.querySelectorAll(".page-scroll .chapter-block")].map((block) => block.id.slice("chapter-".length));
+  const here = order.indexOf(chapterId);
+  const atStart = selection.from <= TextSelection.atStart(doc).from;
+  const atEnd = selection.from >= TextSelection.atEnd(doc).from;
+  const { left, top } = view.coordsAtPos(selection.head);
+  const to = (id: string | undefined, side: "top" | "bottom", x?: number, y?: number) => (id && id !== chapterId ? { id, at: { kind: "edge" as const, side, x, y } } : null);
+  if (event.ctrlKey || event.metaKey) {
+    if (event.key === "Home" && atStart) return to(order[0], "top");
+    if (event.key === "End" && atEnd) return to(order[order.length - 1], "bottom");
+    return null;
+  }
+  switch (event.key) {
+    case "ArrowRight":
+      return atEnd ? to(order[here + 1], "top") : null;
+    case "ArrowLeft":
+      return atStart ? to(order[here - 1], "bottom") : null;
+    case "ArrowDown":
+      return selection.$head.index(0) === doc.childCount - 1 && view.endOfTextblock("down") ? to(order[here + 1], "top", left) : null;
+    case "ArrowUp":
+      return selection.$head.index(0) === 0 && view.endOfTextblock("up") ? to(order[here - 1], "bottom", left) : null;
+    case "PageDown":
+    case "PageUp": {
+      const down = event.key === "PageDown";
+      const scroller = view.dom.closest(".page-scroll");
+      if (!scroller) return null;
+      // Only when a screenful leads out of this chapter; inside it, the browser does it.
+      const reach = scroller.clientHeight * 0.85;
+      const box = view.dom.getBoundingClientRect();
+      if (down ? top + reach <= box.bottom : top - reach >= box.top) return null;
+      const next = order[here + (down ? 1 : -1)];
+      if (!next) return null;
+      scroller.scrollTop += down ? reach : -reach;
+      const spot = document.elementFromPoint(left, top)?.closest(".chapter-block");
+      return to(spot && spot.id !== `chapter-${chapterId}` ? spot.id.slice("chapter-".length) : next, down ? "top" : "bottom", left, spot ? top : undefined);
+    }
+    default:
+      return null;
+  }
+}
+
 function ChapterEditor({
   chapterId,
+  active,
+  continuous,
+  tools,
   cut,
   source,
   prose,
   beats,
   findings,
+  marks,
+  markId,
   spotlight,
   current,
   onChange,
   onFocus,
 }: {
   chapterId: string;
+  /** The chapter being written. On a continuous page others are open beside it. */
+  active: boolean;
+  continuous: boolean;
+  tools: HTMLElement | null;
   cut: boolean;
   /** Show Markdown is on. Fixed for as long as this editor lives. */
   source: boolean;
   prose: string;
   beats: Beat[];
   findings: Finding[];
+  marks: ShownMark[];
+  markId: string | null;
   spotlight: Spotlight;
   current: BookMatch | null;
   onChange: (prose: string) => void;
   onFocus: () => void;
 }) {
   const actions = useStudioActions();
+  const activeRef = useRef(active);
+  activeRef.current = active;
   // Serializing the document on every keystroke is the expensive part of typing,
   // so it waits for a short pause and is flushed on blur or when the editor closes.
   const pending = useRef<number | null>(null);
@@ -558,6 +734,7 @@ function ChapterEditor({
     },
     onBlur: flush,
     onUpdate: () => {
+      if (typedIn[typedIn.length - 1] !== chapterId) typedIn = [...typedIn, chapterId].slice(-200);
       if (pending.current !== null) window.clearTimeout(pending.current);
       pending.current = window.setTimeout(flush, 300);
     },
@@ -599,6 +776,21 @@ function ChapterEditor({
     ) {
       enterRun.current = 0;
       return true;
+    }
+    if (continuous && open && !open.isDestroyed && !event.isComposing) {
+      if ((event.ctrlKey || event.metaKey) && !event.shiftKey && !event.altKey && event.key.toLowerCase() === "z" && !open.can().undo() && undoElsewhere(chapterId, actions.selectChapter)) {
+        event.preventDefault();
+        return true;
+      }
+      const way = wayOut(open.view, chapterId, event);
+      if (way) {
+        event.preventDefault();
+        enterRun.current = 0;
+        flush();
+        actions.selectChapter(way.id);
+        requestCaret(way.id, way.at);
+        return true;
+      }
     }
     if ((event.ctrlKey || event.metaKey) && event.shiftKey && !event.altKey && event.key.toLowerCase() === "x") {
       event.preventDefault();
@@ -647,11 +839,35 @@ function ChapterEditor({
   };
   useEffect(() => lendTyping(() => flush()), []);
   useEffect(() => {
+    if (!editor) return;
+    openEditors.set(chapterId, editor);
+    return () => {
+      if (openEditors.get(chapterId) === editor) openEditors.delete(chapterId);
+    };
+  }, [editor, chapterId]);
+  useEffect(() => {
     if (editor) setBeatGuides(editor, beats);
   }, [editor, beats]);
+  // Worked out from the saved words, so they are drawn again when those have caught up with the typing.
+  const markKey = marks.map((mark) => mark.id + mark.color).join("\n");
+  const settledProse = marks.length ? prose : "";
+  useEffect(() => {
+    if (editor && pending.current === null) setRevisionMarks(editor, marks, markId);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [editor, markKey, markId, settledProse]);
+  useEffect(() => {
+    if (!editor || !markId) return;
+    const frame = requestAnimationFrame(() => {
+      const element = editor.isDestroyed ? null : [...editor.view.dom.querySelectorAll<HTMLElement>(".rev-current")][0];
+      if (element) settleInto(element, "center");
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [editor, markId]);
+  const [picked, setPicked] = useState<{ mark: ShownMark; rect: DOMRect } | null>(null);
   useEffect(() => {
     if (!editor || placeholderTick === 0 || placeholderTick === handledPlaceholder.current) return;
     handledPlaceholder.current = placeholderTick;
+    if (!activeRef.current) return;
     if (!editor.isFocused && !visited.current) editor.commands.focus("end");
     editor.chain().focus().insertContent("[DERF]").run();
     flushNow();
@@ -745,6 +961,7 @@ function ChapterEditor({
       if (words) words.scrollIntoView({ block: "nearest" });
     };
     const stop = subscribeDictation(() => {
+      if (!activeRef.current) return;
       const live = liveWords("page");
       if (live === shown) return;
       // Taken away in the same frame that the finished words go in.
@@ -810,14 +1027,14 @@ function ChapterEditor({
 
   // New notes are pinned at this chapter's cursor, once the last typed words are in the book.
   useEffect(() => {
-    if (!editor) return;
+    if (!editor || !active) return;
     return lendCaret(() => {
       if (!visited.current || editor.isDestroyed) return null;
       flush();
       return caretPlace(editor, chapterId);
     });
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [editor, chapterId]);
+  }, [editor, chapterId, active]);
 
   // Hovering a highlight explains it.
   const [tip, setTip] = useState<{ finding: Finding; rect: DOMRect } | null>(null);
@@ -833,6 +1050,13 @@ function ChapterEditor({
   return (
     <div
       className="editor-wrap"
+      onClick={(event) => {
+        const element = (event.target as HTMLElement).closest<HTMLElement>(".rev-mark[data-mark]");
+        const mark = element && marks.find((item) => item.id === element.dataset.mark);
+        // Selecting words in a change is not asking about it.
+        setPicked(mark && window.getSelection()?.isCollapsed !== false ? { mark, rect: element.getBoundingClientRect() } : null);
+      }}
+      onKeyDown={() => picked && setPicked(null)}
       onMouseOver={(event) => {
         const mark = (event.target as HTMLElement).closest<HTMLElement>(".finding-mark[data-note]");
         if (!mark) return;
@@ -845,8 +1069,9 @@ function ChapterEditor({
         if ((event.target as HTMLElement).closest(".finding-mark[data-note]")) dropTip();
       }}
     >
-      <EditorToolbar editor={editor} onCut={cutSelection} />
+      {continuous ? active && tools && createPortal(<EditorToolbar editor={editor} onCut={cutSelection} />, tools) : <EditorToolbar editor={editor} onCut={cutSelection} />}
       <EditorContent editor={editor} />
+      {picked && createPortal(<MarkCard chapterId={chapterId} mark={picked.mark} rect={picked.rect} onClose={() => setPicked(null)} />, document.body)}
       {tip &&
         createPortal(
           <NoteCard
@@ -1030,6 +1255,31 @@ function EditorToolbar({ editor, onCut }: { editor: Editor; onCut: () => void })
   );
 }
 
+/** A paragraph of the preview with what the passes changed in it. Laid out just as the editor does, so a click lands on the same word. */
+function revised(inlines: Inline[], marks: ShownMark[]) {
+  if (!marks.length) return styled(inlines);
+  const out = [];
+  const edges = [...new Set(marks.flatMap((mark) => [mark.at, mark.at + mark.length]))].sort((left, right) => left - right);
+  let at = 0;
+  const gone = (from: number) => marks.filter((mark) => mark.at === from && mark.gone.length && mark.whole !== "gone").map((mark) => <Gone key={mark.id} mark={mark} />);
+  for (const [index, inline] of inlines.entries()) {
+    const end = at + inline.text.length;
+    const cuts = [at, ...edges.filter((edge) => edge > at && edge < end), end];
+    for (let part = 0; part < cuts.length - 1; part += 1) {
+      const [from, to] = [cuts[part], cuts[part + 1]];
+      out.push(...gone(from));
+      const mark = marks.find((item) => item.length && item.at <= from && item.at + item.length >= to);
+      const words = styled([{ ...inline, text: inline.text.slice(from - at, to - at) }]);
+      out.push(mark ? <span key={`${index}:${from}`} className="rev-mark rev-new" style={{ "--pass": mark.color } as React.CSSProperties}>{words}</span> : <Fragment key={`${index}:${from}`}>{words}</Fragment>);
+    }
+    at = end;
+  }
+  out.push(...gone(at));
+  return out;
+}
+
+const Gone = ({ mark }: { mark: ShownMark }) => <span className={mark.whole ? "rev-mark rev-gone rev-gone-block" : "rev-mark rev-gone"} style={{ "--pass": mark.color } as React.CSSProperties} data-gone={goneText(mark)} />;
+
 function styled(inlines: Inline[]) {
   return inlines.map(({ text, bold, italic }, index) => {
     const inner = italic ? <em>{text}</em> : text;
@@ -1037,7 +1287,7 @@ function styled(inlines: Inline[]) {
   });
 }
 
-const ProsePreview = memo(function ProsePreview({ prose, source, beats }: { prose: string; source: boolean; beats: Beat[] }) {
+const ProsePreview = memo(function ProsePreview({ prose, source, beats, marks = NO_MARKS }: { prose: string; source: boolean; beats: Beat[]; marks?: ShownMark[] }) {
   const blocks = useMemo(() => parseProse(prose), [prose]);
   const guides = useMemo(() => guideBeats(beats, prose), [beats, prose]);
   if (guides.length) return <GuidedPreview prose={prose} source={source} guides={guides} />;
@@ -1054,21 +1304,25 @@ const ProsePreview = memo(function ProsePreview({ prose, source, beats }: { pros
   return (
     <div className="prose-preview">
       {blocks.map((block, index) => {
-        if (block.type === "scene") return <p key={index} className="scene scene-mark" />;
-        if (block.type === "quote") return <blockquote key={index}>{styled(block.inlines)}</blockquote>;
+        const here = marks.filter((mark) => mark.block === index);
+        const went = here.filter((mark) => mark.whole === "gone").map((mark) => <Gone key={mark.id} mark={mark} />);
+        const shown = (element: React.ReactNode) => (went.length ? <Fragment key={index}>{went}{element}</Fragment> : element);
+        if (block.type === "scene") return shown(<p key={index} className={here.some((mark) => mark.whole === "new") ? "scene scene-mark rev-mark rev-new" : "scene scene-mark"} style={{ "--pass": here.at(-1)?.color } as React.CSSProperties} />);
+        if (block.type === "quote") return shown(<blockquote key={index}>{revised(block.inlines, here)}</blockquote>);
         if (block.type === "verse") {
-          return (
+          return shown(
             <div key={index} className={verseClass(stanzaEnds(blocks, index))}>
-              <p>{styled(verseInlines(block.inlines))}</p>
-            </div>
+              <p>{here.length ? revised(block.inlines, here) : styled(verseInlines(block.inlines))}</p>
+            </div>,
           );
         }
-        return (
+        return shown(
           <p key={index} data-initial={index === 0 ? initialOf(inlinesText(block.inlines)) : undefined}>
-            {styled(block.inlines)}
-          </p>
+            {revised(block.inlines, here)}
+          </p>,
         );
       })}
+      {marks.filter((mark) => mark.whole === "gone" && mark.block >= blocks.length).map((mark) => <Gone key={mark.id} mark={mark} />)}
     </div>
   );
 });
@@ -1534,6 +1788,21 @@ function applyCaret(editor: Editor, request: Exclude<CaretRequest, { kind: "inse
     view.dispatch(view.state.tr.setSelection(TextSelection.create(view.state.doc, safe)));
     view.focus();
   };
+
+  if (request.kind === "edge") {
+    const { doc } = view.state;
+    const edge = (request.side === "top" ? TextSelection.atStart(doc) : TextSelection.atEnd(doc)).from;
+    let pos = edge;
+    if (request.x !== undefined) {
+      const line = view.coordsAtPos(edge);
+      const box = view.dom.getBoundingClientRect();
+      const y = request.y !== undefined ? Math.min(Math.max(request.y, box.top + 2), box.bottom - 2) : (line.top + line.bottom) / 2;
+      pos = view.posAtCoords({ left: Math.min(Math.max(request.x, box.left + 1), box.right - 1), top: y })?.pos ?? edge;
+    }
+    view.dispatch(view.state.tr.setSelection(TextSelection.near(doc.resolve(Math.min(pos, doc.content.size)), request.side === "top" ? 1 : -1)).scrollIntoView());
+    view.focus();
+    return 0;
+  }
 
   if (request.kind === "start") {
     focusAt(1);

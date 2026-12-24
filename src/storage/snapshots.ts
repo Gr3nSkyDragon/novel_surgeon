@@ -15,7 +15,7 @@ export type Snapshot = { id: string; name: string; /** Milliseconds since the ep
 /** Only what is safe in a file name on every system. */
 const safe = (id: string) => id.replace(/[^\w-]/g, "_");
 const folder = (chapterId: string) => `${SNAPSHOTS_DIR}/${safe(chapterId)}`;
-const fileOf = (chapterId: string, id: string) => `${folder(chapterId)}/${safe(id)}.md`;
+export const snapshotPath = (chapterId: string, id: string) => `${folder(chapterId)}/${safe(id)}.md`;
 
 const HEAD = /^\uFEFF?<!--\s*snapshot:\s*(\{.*?\})\s*-->\r?\n?/;
 
@@ -52,18 +52,18 @@ export async function listSnapshots(store: ProjectStore, chapterId: string): Pro
 
 export async function saveSnapshot(store: ProjectStore, chapterId: string, name: string, prose: string, at = Date.now()): Promise<Snapshot> {
   const snapshot = { id: createId("snap"), name: name.trim(), at, words: wordCount(prose), prose: prose.trim() };
-  await store.writeText(fileOf(chapterId, snapshot.id), writeSnapshotFile(snapshot));
+  await store.writeText(snapshotPath(chapterId, snapshot.id), writeSnapshotFile(snapshot));
   return snapshot;
 }
 
 export async function renameSnapshot(store: ProjectStore, chapterId: string, snapshot: Snapshot, name: string): Promise<Snapshot> {
   const next = { ...snapshot, name: name.trim() };
-  await store.writeText(fileOf(chapterId, snapshot.id), writeSnapshotFile(next));
+  await store.writeText(snapshotPath(chapterId, snapshot.id), writeSnapshotFile(next));
   return next;
 }
 
 export async function deleteSnapshot(store: ProjectStore, chapterId: string, id: string): Promise<void> {
-  await store.remove(fileOf(chapterId, id));
+  await store.remove(snapshotPath(chapterId, id));
 }
 
 /** Every snapshot file of these chapters, by its path in the book's folder. */

@@ -1,3 +1,8 @@
+import type { ScriptInfo } from "./screenplay";
+import type { Revision } from "./revisions";
+import type { Version } from "./versions";
+import type { TableRead } from "./speakers";
+import type { Serial } from "./serial";
 import type { SprintRecord } from "./sprints";
 import type { PageStyle } from "./pageStyle";
 import type { PaperbackCover } from "./paperback";
@@ -7,6 +12,7 @@ import type { Plotting } from "./plotting";
 import type { Setup } from "./setups";
 import type { StoryGraph } from "./storyGraph";
 import type { StoryBible } from "./bible";
+import type { AlmanacChoices } from "./almanac";
 export const PROJECT_FILE = "project.json";
 export const CHAPTERS_DIR = "chapters";
 export const ASSETS_DIR = "assets";
@@ -122,7 +128,7 @@ export type Board = {
   groups?: BoardGroup[];
 };
 
-export type FrontPageKind = "copyright" | "dedication" | "contents";
+export type FrontPageKind = "copyright" | "dedication" | "contents" | "maps";
 
 export type CopyrightPage = {
   /** Taken out of the book, wording kept in case it comes back. */
@@ -162,8 +168,11 @@ export type DedicationPage = { hidden?: boolean; text: string };
 /** A contents page built from the outline: act titles as sections, then the chapters in each. */
 export type ContentsPage = { hidden?: boolean; heading?: string };
 
+/** The Story Bible's maps, each on a page of its own (see model/maps). */
+export type MapsPage = { hidden?: boolean };
+
 /** Pages after the last chapter (see model/backPages). */
-export type BackPageKind = "glossary" | "about" | "website" | "works";
+export type BackPageKind = "almanac" | "glossary" | "about" | "website" | "works";
 
 export type BackPage = {
   /** Taken out of the book, wording kept in case it comes back. */
@@ -173,6 +182,8 @@ export type BackPage = {
   text: string;
   /** The web address, on the website page. */
   url?: string;
+  /** What goes in the Almanac (see model/almanac). */
+  almanac?: AlmanacChoices;
 };
 
 /** A headpiece, tailpiece or scene break the writer added. Its picture is in the book's assets folder. */
@@ -255,12 +266,16 @@ export type Project = {
   cut?: string[];
   /** Passages cut out of chapters, newest first (see model/passages). */
   passages?: Passage[];
+  /** Revision passes, and what each chapter said before them (see model/revisions). */
+  revision?: Revision;
+  /** Other versions of scenes and chapters, to put on the page in place of the one there (see model/versions). */
+  versions?: Version[];
   /** The scratchpad: loose writing kept with the book, never part of it. */
   pad?: string;
   /** Keep "Chapter 12" titles counted in order. Unset until the writer chooses (see model/chapterNumbers). */
   autoNumber?: boolean;
   /** Pages before chapter one (see model/frontPages). */
-  front?: { copyright?: CopyrightPage; dedication?: DedicationPage; contents?: ContentsPage };
+  front?: { copyright?: CopyrightPage; dedication?: DedicationPage; contents?: ContentsPage; maps?: MapsPage };
   /** Word goals and the daily tally for this book (see model/goals). */
   goals?: { wordGoal?: number; days?: Record<string, { start: number; end: number }> };
   /** Writing sprints finished in this book, oldest first (see model/sprints). */
@@ -284,6 +299,13 @@ export type Project = {
   scratch?: ScratchNote[];
   /** How names are said when the book is read aloud: the word, and a spelling that sounds right. */
   sayings?: { word: string; as: string }[];
+  /** Set when this is a screenplay: its one chapter holds the script, as Fountain (see model/screenplay). */
+  kind?: "screenplay";
+  script?: ScriptInfo;
+  /** A voice for each character when the book is read aloud (see model/speakers). */
+  tableRead?: TableRead;
+  /** Posting the book online, a chapter at a time (see model/serial). */
+  serial?: Serial;
   /** Line notes the writer dismissed, by noteKey(). */
   dismissedNotes?: string[];
   /**
@@ -293,6 +315,8 @@ export type Project = {
   dismissedCallouts?: string[];
   /** Genre the chapter-length chart compares with (an id from the Gutenberg baselines). */
   analysisGenre?: string;
+  /** The story structure whose turning points are drawn on the charts (see model/pacing). */
+  pacing?: string;
   /** The board that opens first, under `brainstorm`. A book from when boards were of two kinds may have a `mood` one too. */
   defaultBoardIds?: {
     brainstorm?: string;

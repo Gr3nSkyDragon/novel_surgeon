@@ -1,4 +1,5 @@
 import { useSyncExternalStore } from "react";
+import type { Speech } from "../model/speakers";
 import { id3, join, type Mp3Label } from "../voice/id3";
 import { chapterLines, PAUSE, type Line } from "../voice/lines";
 import type { Mp3Request } from "../voice/mp3Worker";
@@ -21,6 +22,8 @@ export type AudioOrder = {
   voice: string;
   speed: number;
   own: Respelling[];
+  /** A table read: whose each speech is, by chapter, and their voices. */
+  cast?: { speeches: Record<string, Speech[]>; voices: Record<string, string> };
   /** One file for the book, or one for each chapter (in a zip). */
   split: "book" | "chapters";
   /** Every chapter is in it, so older readings of this book can go afterwards. */
@@ -119,7 +122,7 @@ export async function makeAudiobook(order: AudioOrder): Promise<AudioJob["file"]
       const sounds: Promise<Float32Array>[] = [];
       const ask = (index: number) => {
         if (index >= lines.length) return;
-        sounds[index] = say({ text: lines[index].text, voice: order.voice, speed: order.speed, own: order.own }, { signal: mine.signal });
+        sounds[index] = say({ text: lines[index].text, voice: voiceFor(order, lines[index]), speed: order.speed, own: order.own }, { signal: mine.signal });
         sounds[index].catch(() => {});
       };
       for (let index = 0; index < Math.min(AHEAD, lines.length); index += 1) ask(index);
@@ -160,10 +163,12 @@ export async function makeAudiobook(order: AudioOrder): Promise<AudioJob["file"]
   }
 }
 
+const voiceFor = (order: AudioOrder, line: Line) => (line.who && order.cast?.voices[line.who]) || order.voice;
+
 /** Everything said in a chapter's file. */
 function scriptOf(order: AudioOrder, at: number): Line[] {
-  const { title, prose } = order.chapters[at];
-  const lines = chapterLines(title, prose);
+  const { id, title, prose } = order.chapters[at];
+  const lines = chapterLines(title, prose, order.cast?.speeches[id]?.filter((speech) => speech.who && order.cast!.voices[speech.who]));
   if (at > 0 || !order.announce) return lines;
   const opening = order.author ? `${order.title}, by ${order.author}.` : `${order.title}.`;
   return [{ block: -1, at: 0, length: 0, text: opening, pause: PAUSE.chapter }, ...lines];
@@ -171,7 +176,7 @@ function scriptOf(order: AudioOrder, at: number): Line[] {
 
 /** Names one reading of a chapter: the words, the voice, the speed, and how any of its names are said. */
 async function keyOf(order: AudioOrder, at: number): Promise<string> {
-  const lines = scriptOf(order, at).map((line) => [line.text, line.pause]);
+  const lines = scriptOf(order, at).map((line) => (line.who ? [line.text, line.pause, voiceFor(order, line)] : [line.text, line.pause]));
   const words = order.chapters[at].prose.toLowerCase();
   const own = order.own.filter((item) => words.includes(item.word.toLowerCase()) || order.chapters[at].title.toLowerCase().includes(item.word.toLowerCase()));
   const bytes = new TextEncoder().encode(JSON.stringify([RECIPE, order.voice, order.speed, own, lines]));

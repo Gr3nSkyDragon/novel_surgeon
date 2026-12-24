@@ -10,6 +10,7 @@ import { useStudio } from "../state/studio";
 import { Dialog } from "./Dialog";
 import { ExportChapters } from "./ExportChapters";
 import { SnapshotsDialog } from "./Snapshots";
+import { VersionsDialog } from "./VersionsDialog";
 
 export function ChapterTools() {
   const tool = useChapterTool();
@@ -22,6 +23,7 @@ export function ChapterTools() {
   useEffect(() => () => openChapterTool(null), []);
   if (!tool || gone) return null;
   if (tool.kind === "export") return <ExportChapters key={tool.id} id={tool.id} onClose={close} />;
+  if (tool.kind === "versions") return <VersionsDialog key={tool.id} id={tool.id} beatId={tool.beatId} onClose={close} />;
   if (tool.kind === "snapshots") return <SnapshotsDialog key={tool.id} id={tool.id} onClose={close} />;
   if (passage) return <PassageDialog passage={passage} />;
   return tool.kind === "merge" ? <MergeDialog key={tool.id} id={tool.id} /> : <SplitDialog key={tool.id} id={tool.id} />;

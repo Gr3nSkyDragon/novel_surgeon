@@ -8,6 +8,7 @@ import {
   addFields,
   addTheme,
   bookPictures,
+  byName,
   entriesOf,
   removeEntry,
   removeTheme,
@@ -21,6 +22,7 @@ import {
   type Entry,
   type EntryKind,
 } from "../../src/model/bible";
+import { RELATION_KINDS, addRelation, otherEnd, relationsOf, removeRelation, updateRelation, type RelationKind } from "../../src/model/relations";
 import { joinSpoken } from "../../src/model/scratch";
 import type { Project } from "../../src/model/types";
 import { useLiveText } from "../../src/dictation/liveText";
@@ -42,7 +44,7 @@ const PARTS: { id: Part; name: string }[] = [
 const WORLD = ENTRY_KINDS.filter((kind) => kind.id !== "character");
 type Edit = (recipe: (book: Project) => Project, key?: string) => void;
 /** Where spoken words go: the field last tapped, or the page's first one. */
-type Ear = { voice: Voice; at: string; tap: (id: string) => void };
+export type Ear = { voice: Voice; at: string; tap: (id: string) => void };
 
 /** The book's Story Bible, to fill in away from the desk. The desktop's own code does the changing, so the two always agree. */
 export function BibleScreen({ doc, bookId, change, voice }: { doc: BibleDoc; /** The desktop book this came with, if it did. */ bookId?: string; change: (doc: Doc, key?: string) => void; voice: Voice }) {
@@ -258,6 +260,7 @@ function EntryPage({ entry, shown, book, edit, ear, onBack, onRemove }: { entry:
       {entry.extra.map((extra) => (
         <Fill key={extra.id} id={`extra-${extra.id}`} label={extra.label} value={extra.value} ear={ear} onWrite={(value) => edit((draft) => setExtra(draft, id, extra.id, { value }), extra.id)} />
       ))}
+      <Relationships entry={entry} book={book} edit={edit} ear={ear} />
       <Fill id="entry-page" label="Notes" placeholder="Anything else" value={entry.page} ear={ear} onWrite={(text) => patch({ page: text }, "page")} />
       <form className="new-field" onSubmit={(event) => {
         event.preventDefault();
@@ -272,8 +275,45 @@ function EntryPage({ entry, shown, book, edit, ear, onBack, onRemove }: { entry:
   );
 }
 
+/** Who this one knows, and how. The same links the desktop draws on its map. */
+function Relationships({ entry, book, edit, ear }: { entry: Entry; book: Project; edit: Edit; ear: Ear }) {
+  const links = relationsOf(book, entry.id);
+  const others = (book.bible?.entries ?? []).filter((item) => item.id !== entry.id).sort(byName);
+  if (!others.length) return null;
+  const nameOf = (id: string) => others.find((item) => item.id === id)?.name.trim() || "Unnamed";
+  return (
+    <section>
+      <h3>Relationships</h3>
+      {links.map((link) => {
+        const other = nameOf(otherEnd(link, entry.id));
+        return (
+          <div key={link.id} className="relation">
+            <div className="theme">
+              <label className="fill">
+                <span>{other}</span>
+                <select aria-label={`How ${entry.name || "this one"} and ${other} are linked`} value={link.kind} onChange={(event) => edit((draft) => updateRelation(draft, link.id, { kind: event.target.value as RelationKind }))}>
+                  {RELATION_KINDS.map((kind) => <option key={kind.id} value={kind.id}>{kind.label}</option>)}
+                </select>
+              </label>
+              <button type="button" className="icon" aria-label={`Remove the link with ${other}`} onClick={() => edit((draft) => removeRelation(draft, link.id))}><Icon name="trash" /></button>
+            </div>
+            <Fill id={`link-${link.id}`} label="More about it" placeholder="Owes him money" value={link.note ?? ""} ear={ear} onWrite={(note) => edit((draft) => updateRelation(draft, link.id, { note }), `link:${link.id}`)} />
+          </div>
+        );
+      })}
+      <label className="fill">
+        <span>Link with</span>
+        <select value="" onChange={(event) => event.target.value && edit((draft) => addRelation(draft, entry.id, event.target.value).project)}>
+          <option value="">Choose who or what</option>
+          {others.map((item) => <option key={item.id} value={item.id}>{item.name.trim() || "Unnamed"}</option>)}
+        </select>
+      </label>
+    </section>
+  );
+}
+
 /** A labeled box that grows with its words, and takes dictation when it is the one last tapped. */
-function Fill({ id, label, placeholder, value, big, ear, onWrite }: { id: string; label: string; placeholder?: string; value: string; big?: boolean; ear: Ear; onWrite: (text: string) => void }) {
+export function Fill({ id, label, placeholder, value, big, ear, onWrite }: { id: string; label: string; placeholder?: string; value: string; big?: boolean; ear: Ear; onWrite: (text: string) => void }) {
   const box = useRef<HTMLTextAreaElement>(null);
   const partial = usePartial();
   const heard = ear.at === id;

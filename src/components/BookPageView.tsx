@@ -1,6 +1,8 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { BACK_PAGES, backPages, bookPageLabel, glossaryTerms, isBackPage, stockHeading, updateBackPage, webLink } from "../model/backPages";
 import { bibleAtTab } from "../state/bibleNav";
+import { ALMANAC_PARTS, almanac, leaveOut, setAlmanac, setAlmanacPart } from "../model/almanac";
+import { maps, pinName, printMap } from "../model/maps";
 import { bookFromProject } from "../model/book";
 import { buildPrintHtml, trimSize } from "../model/exportPrint";
 import { chapterPageNumbers } from "../model/fastPages";
@@ -65,6 +67,7 @@ function FrontSheet({ kind }: { kind: FrontPageKind }) {
           <PageText label="Dedication" value={dedication.text} placeholder="For…" autoFocus onChange={(text) => update({ text }, "text")} />
         )}
         {kind === "contents" && contents && <ContentsSheet projectTitle={contentsHeading(project)} onHeading={(heading) => update({ heading }, "heading")} />}
+        {kind === "maps" && <MapsSheet />}
       </article>
     </>
   );
@@ -186,8 +189,109 @@ function BackSheet({ kind }: { kind: BackPageKind }) {
         <PageText label={`${bookPageLabel(kind)} text`} value={page.text} placeholder={BACK_PAGES.find((item) => item.id === kind)!.placeholder} autoFocus={!page.text} onChange={(text) => update({ text }, "text")} />
         {kind === "website" && link && <p className="back-link-line">{link.label}</p>}
         {kind === "glossary" && <GlossaryTerms />}
+        {kind === "almanac" && <AlmanacEntries />}
       </article>
     </>
+  );
+}
+
+/** The maps in the book, as they will print, and those kept out of it. */
+function MapsSheet() {
+  const studio = useStudio();
+  const project = studio.project;
+  if (!project) return null;
+  const all = maps(project);
+  return (
+    <div className="maps-sheet">
+      {all.map((map) => (
+        <figure key={map.id} className={map.leftOut ? "left-out" : undefined}>
+          <label>
+            <input type="checkbox" checked={!map.leftOut} onChange={(event) => studio.changeProject((draft) => printMap(draft, map.id, event.target.checked), { label: "the printed maps" })} />
+            {map.name.trim() || "Untitled map"}
+          </label>
+          {!map.leftOut && (
+            <div className="maps-sheet-map">
+              {studio.assetUrls[map.image] ? <img src={studio.assetUrls[map.image]} alt="" /> : <span className="muted">This map’s picture is missing.</span>}
+              {!map.bare &&
+                map.pins.map((pin) => (
+                  <span key={pin.id} className={pin.x > 0.8 ? "map-mark left" : "map-mark"} style={{ left: `${pin.x * 100}%`, top: `${pin.y * 100}%` }}>
+                    <i />
+                    <span>{pinName(project, pin)}</span>
+                  </span>
+                ))}
+            </div>
+          )}
+        </figure>
+      ))}
+      <p className="glossary-terms-note muted small">
+        {all.length ? "Each map prints on a page of its own. " : "There are no maps yet, so this page is left out. "}
+        <button
+          type="button"
+          className="link-button"
+          onClick={() => {
+            bibleAtTab("maps");
+            studio.setView("bible");
+          }}
+        >
+          {all.length ? "Change them in the Story Bible" : "Add one in the Story Bible"}
+        </button>
+      </p>
+    </div>
+  );
+}
+
+/** The almanac as it will print, with what goes in it chosen here and the words coming from the Story Bible and the Timeline. */
+function AlmanacEntries() {
+  const studio = useStudio();
+  const [choosing, setChoosing] = useState(false);
+  const project = studio.project;
+  if (!project) return null;
+  const { off = [], leftOut = [], brief } = project.back?.almanac?.almanac ?? {};
+  const sections = almanac(project, choosing);
+  const change = (recipe: Parameters<typeof studio.changeProject>[0]) => studio.changeProject(recipe, { label: "the almanac" });
+  return (
+    <div className="glossary-terms almanac-entries">
+      <fieldset className="almanac-parts" aria-label="What goes in">
+        {ALMANAC_PARTS.map((part) => (
+          <label key={part.id}>
+            <input type="checkbox" checked={!off.includes(part.id)} onChange={(event) => change((draft) => setAlmanacPart(draft, part.id, event.target.checked))} />
+            {part.label}
+          </label>
+        ))}
+        <label>
+          <input type="checkbox" checked={!brief} onChange={(event) => change((draft) => setAlmanac(draft, { brief: !event.target.checked }))} />
+          World details
+        </label>
+        <button type="button" className="link-button" aria-pressed={choosing} onClick={() => setChoosing(!choosing)}>
+          {choosing ? "Done choosing" : "Choose entries"}
+        </button>
+      </fieldset>
+      {sections.map((section) => (
+        <section key={section.title}>
+          <h3>{section.title}</h3>
+          {section.entries.map(({ id, term, definition, details }) => {
+            const out = leftOut.includes(id);
+            return (
+              <div key={id} className={out ? "almanac-entry out" : "almanac-entry"}>
+                {choosing && <input type="checkbox" aria-label={`Print ${term || definition}`} checked={!out} onChange={(event) => change((draft) => leaveOut(draft, id, !event.target.checked))} />}
+                <p className="term">
+                  {term && <b>{term} </b>}
+                  {definition}
+                  {details?.map(({ label, value }) => (
+                    <span key={label} className="almanac-detail">
+                      <i>{label}:</i> {value}
+                    </span>
+                  ))}
+                </p>
+              </div>
+            );
+          })}
+        </section>
+      ))}
+      <p className="glossary-terms-note muted small">
+        {sections.length ? "From the Story Bible and the Timeline. Character sheets and notes are never printed." : "Nothing to print yet, so this page is left out. Add places, people or things in the Story Bible, or events in the Timeline."}
+      </p>
+    </div>
   );
 }
 

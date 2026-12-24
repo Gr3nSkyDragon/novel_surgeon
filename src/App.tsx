@@ -34,6 +34,8 @@ import {
   SproutIcon,
 } from "./components/Icons";
 import { AudiobookDialog } from "./components/AudiobookDialog";
+import { SerialDialog } from "./components/SerialDialog";
+import { TableReadDialog } from "./components/TableReadDialog";
 import { AudiobookButton, ReadAloud, toggleReading, useReadingShortcut } from "./components/ReadAloud";
 import { UpdateButton, Updates } from "./components/Updates";
 import { ManuscriptView } from "./components/ManuscriptView";
@@ -47,6 +49,9 @@ import { PhoneDialog, openPhone } from "./components/PhoneDialog";
 import { Scratchpad, ScratchpadPage, openScratchpad, toggleScratchpad } from "./components/Scratchpad";
 import { bookKey, ReferencePane } from "./components/ReferencePane";
 import { showBeside } from "./state/reference";
+import { ReviseButton } from "./components/RevisionBar";
+import { PageMenu } from "./components/PageMenu";
+import { SeriesKeeper, useSeriesPlace } from "./state/series";
 import { SettingsDialog } from "./components/SettingsDialog";
 import { GoalsDialog } from "./components/GoalsDialog";
 import { stopDictation } from "./dictation/dictation";
@@ -93,6 +98,8 @@ const StoryGraphView = lazy(() => import("./components/StoryGraphView").then((mo
 const PlotGridView = lazy(() => import("./components/PlotGridView").then((module) => ({ default: module.PlotGridView })));
 const TimelineView = lazy(() => import("./components/TimelineView").then((module) => ({ default: module.TimelineView })));
 const StoryBibleView = lazy(() => import("./components/StoryBibleView").then((module) => ({ default: module.StoryBibleView })));
+const SeriesPage = lazy(() => import("./components/SeriesPage").then((module) => ({ default: module.SeriesPage })));
+const ScriptDesk = lazy(() => import("./components/script/ScriptDesk").then((module) => ({ default: module.ScriptDesk })));
 const InsightsView = lazy(() => import("./components/InsightsView").then((module) => ({ default: module.InsightsView })));
 
 const VIEW_ICONS: Record<View, typeof PenIcon> = {
@@ -122,11 +129,15 @@ function Shell() {
   const collapsed = appearance.sidebar === "collapsed";
   const [shortcutsOpen, setShortcutsOpen] = useState(false);
   const [audioOpen, setAudioOpen] = useState(false);
+  const [tableOpen, setTableOpen] = useState(false);
+  const openTable = useCallback(() => setTableOpen(true), []);
   const openAudio = useCallback(() => setAudioOpen(true), []);
   const { open: notesOpen, tab } = useNotesPanel();
+  const series = useSeriesPlace();
   useReadingShortcut(studio.activeChapterId);
   const openHelp = useCallback(() => setShortcutsOpen(true), []);
-  useShortcuts(openHelp);
+  const script = studio.project?.kind === "screenplay";
+  useShortcuts(openHelp, !script);
   useWheelZoom();
   const bookOpen = !!studio.project;
   useEffect(() => {
@@ -145,8 +156,8 @@ function Shell() {
   }, [notesOpen, bookOpen, tab]);
   useEffect(() => {
     // Read as the book opens, so turning it on in Settings doesn't ask right then.
-    if (bookOpen && currentAppearance().moodLog) void askMood();
-  }, [bookOpen]);
+    if (bookOpen && !script && currentAppearance().moodLog) void askMood();
+  }, [bookOpen, script]);
   // Minimal mode belongs to the writing page: leaving it (another view, or the library) ends it.
   const minimal = appearance.minimal && !!studio.project && studio.view === "manuscript";
   useEffect(() => {
@@ -155,7 +166,24 @@ function Shell() {
   if (!studio.project) {
     return (
       <>
-        <Home />
+        {series ? (
+          <Suspense fallback={<div className="view-loading">Opening…</div>}>
+            <SeriesPage key={series.shelfId} place={series} />
+          </Suspense>
+        ) : (
+          <Home />
+        )}
+        <Updates />
+        <Toasts />
+      </>
+    );
+  }
+  if (script) {
+    return (
+      <>
+        <Suspense fallback={<div className="view-loading">Opening…</div>}>
+          <ScriptDesk key={studio.project.chapters[0]?.id} project={studio.project} />
+        </Suspense>
         <Updates />
         <Toasts />
       </>
@@ -208,14 +236,16 @@ function Shell() {
       <ChapterTools />
       <MoodPrompt />
       <SprintKeeper />
+      <SeriesKeeper />
       <PageDictation />
       <ZoomBadge />
       {studio.importPrompt && <ImportDialog />}
       {studio.print && <PrintDialog job={studio.print} onClose={studio.closePrint} />}
       {shortcutsOpen && <ShortcutsDialog onClose={() => setShortcutsOpen(false)} />}
       {minimal && <MinimalChrome keep={appearance.minimalKeep} />}
-      <ReadAloud onExport={openAudio} />
-      {audioOpen && <AudiobookDialog onClose={() => setAudioOpen(false)} />}
+      <ReadAloud onExport={openAudio} onTableRead={openTable} />
+      {audioOpen && <AudiobookDialog onClose={() => setAudioOpen(false)} onTableRead={openTable} />}
+      {tableOpen && <TableReadDialog onClose={() => setTableOpen(false)} />}
       <Updates />
       <Toasts />
     </div>
@@ -1027,6 +1057,7 @@ function TopBar({ onAudio }: { onAudio: () => void }) {
   const reading = useReading();
   const { open: notesOpen } = useNotesPanel();
   const studio = useStudio();
+  const [serialOpen, setSerialOpen] = useState(false);
   const [toolsOpen, setToolsOpen] = useState(false);
   const [exportOpen, setExportOpen] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
@@ -1054,6 +1085,8 @@ function TopBar({ onAudio }: { onAudio: () => void }) {
       </div>
       <div className="top-actions">
         {studio.view === "manuscript" && <VimBadge />}
+        {studio.view === "manuscript" && <ReviseButton />}
+        {studio.view === "manuscript" && <PageMenu />}
         <SaveIndicator />
         <button type="button" className="icon-button" aria-label="Find in book" title="Find in book (Ctrl+F)" onClick={() => studio.openFind()}>
           <SearchIcon />
@@ -1105,6 +1138,7 @@ function TopBar({ onAudio }: { onAudio: () => void }) {
           <StickyNoteIcon size={17} /> <span className="top-label">Notes</span>
         </button>
         <SprintPill />
+        {serialOpen && <SerialDialog onClose={() => setSerialOpen(false)} />}
         {goalsOpen && <GoalsDialog onClose={() => setGoalsOpen(false)} />}
         {sprintOpen && <SprintDialog onClose={() => setSprintOpen(false)} />}
         {moodOpen && <MoodLogDialog onClose={() => setMoodOpen(false)} />}
@@ -1215,6 +1249,18 @@ function TopBar({ onAudio }: { onAudio: () => void }) {
                   }}
                 >
                   Mood Log
+                </button>
+                <button
+                  type="button"
+                  role="menuitem"
+                  title="Post the book online a chapter at a time"
+                  onMouseEnter={() => setExportOpen(false)}
+                  onClick={() => {
+                    closeTools();
+                    setSerialOpen(true);
+                  }}
+                >
+                  Web Serial
                 </button>
                 {studio.view === "manuscript" && (
                   <div className="menu-zoom" role="group" aria-label="Page zoom" onMouseEnter={() => setExportOpen(false)}>
@@ -1563,9 +1609,11 @@ function ZoomBadge() {
   );
 }
 
-function useShortcuts(openHelp: () => void) {
+function useShortcuts(openHelp: () => void, on: boolean) {
   const actions = useStudioActions();
   useEffect(() => {
+    // A screenplay has keys of its own: there, Ctrl+1 to Ctrl+7 choose what a line is.
+    if (!on) return;
     const onKey = (event: KeyboardEvent) => {
       const mod = event.ctrlKey || event.metaKey;
       if (mod && !event.shiftKey && !event.altKey && /^[1-5]$/.test(event.key)) {
@@ -1677,7 +1725,7 @@ function useShortcuts(openHelp: () => void) {
       window.removeEventListener("keydown", onKey);
       window.removeEventListener("keydown", onUndoKey, true);
     };
-  }, [actions, openHelp]);
+  }, [actions, openHelp, on]);
 }
 
 function ShortcutsDialog({ onClose }: { onClose: () => void }) {

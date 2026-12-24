@@ -1,3 +1,5 @@
+import type { AlmanacSection } from "./almanac";
+import { printedMaps, type PrintedMap } from "./maps";
 import type { BookPageKind, ContentsPage, CopyrightPage, DedicationPage, FrontPageKind, LogoSize, Project, PublisherLogo } from "./types";
 
 /**
@@ -18,6 +20,10 @@ export type BookPage = {
   paragraphs: string[];
   /** The glossary only: the Story Bible's entries chosen for print, A to Z, after the text. */
   terms?: { term: string; definition: string }[];
+  /** The almanac only: its parts, each with its entries, after the text. */
+  sections?: AlmanacSection[];
+  /** Maps only: each prints on a page of its own. Exports leave out a map until its picture, pins and all, is drawn into `bytes`. */
+  maps?: (PrintedMap & { bytes?: Uint8Array })[];
   /** A web address printed under the text, as a working link in e-books, Word and PDF. */
   link?: { label: string; href: string };
   /** Contents only: acts as sections, then the chapters in each. */
@@ -47,6 +53,7 @@ export const FRONT_PAGES: { id: FrontPageKind; label: string }[] = [
   { id: "copyright", label: "Copyright page" },
   { id: "dedication", label: "Dedication" },
   { id: "contents", label: "Contents" },
+  { id: "maps", label: "Maps" },
 ];
 
 export function newCopyrightPage(now = new Date()): CopyrightPage {
@@ -119,6 +126,7 @@ export function hasFrontPage(project: Project, kind: FrontPageKind): boolean {
 export function addFrontPage(project: Project, kind: FrontPageKind): Project {
   const front = project.front ?? {};
   if (kind === "copyright") return { ...project, front: { ...front, copyright: { ...(front.copyright ?? newCopyrightPage()), hidden: undefined } } };
+  if (kind === "maps") return { ...project, front: { ...front, maps: { ...front.maps, hidden: undefined } } };
   if (kind === "contents") return { ...project, front: { ...front, contents: { ...(front.contents ?? {}), hidden: undefined } } };
   return { ...project, front: { ...front, dedication: { ...(front.dedication ?? { text: "" }), hidden: undefined } } };
 }
@@ -136,7 +144,7 @@ export function updateFrontPage(project: Project, kind: FrontPageKind, patch: Pa
 /** The pages to put before chapter one, in printed order. Empty ones are left out. */
 export function frontPages(project: Project): BookPage[] {
   const pages: BookPage[] = [];
-  const { copyright, dedication, contents } = project.front ?? {};
+  const { copyright, dedication, contents, maps } = project.front ?? {};
   if (copyright && !copyright.hidden) {
     const page: BookPage = { id: "copyright", title: "Copyright", paragraphs: paragraphs(copyrightText(project.title, copyright)) };
     if (copyright.logo) page.logo = { ...copyright.logo };
@@ -149,8 +157,12 @@ export function frontPages(project: Project): BookPage[] {
     const lines = contentsParagraphs(project);
     if (lines.length) pages.push({ id: "contents", title: heading, heading, paragraphs: lines, contents: { heading, acts } });
   }
+  if (maps && !maps.hidden) {
+    const printed = printedMaps(project);
+    if (printed.length) pages.push({ id: "maps", title: printed.length > 1 ? "Maps" : printed[0].name || "Map", paragraphs: [], maps: printed });
+  }
   // A copyright page with nothing but a logo still goes in.
-  return pages.filter((page) => page.paragraphs.length > 0 || page.logo);
+  return pages.filter((page) => page.paragraphs.length > 0 || page.logo || page.maps);
 }
 
 /** The author named on the copyright page, for the e-book's details. */
@@ -169,7 +181,7 @@ export function paragraphs(text: string): string[] {
 /** Read front pages from project.json, ignoring anything malformed. */
 export function parseFront(value: unknown): Project["front"] {
   if (!value || typeof value !== "object") return undefined;
-  const { copyright, dedication, contents } = value as Record<string, Record<string, unknown> | undefined>;
+  const { copyright, dedication, contents, maps } = value as Record<string, Record<string, unknown> | undefined>;
   const text = (item: unknown) => (typeof item === "string" ? item : "");
   const front: NonNullable<Project["front"]> = {};
   if (copyright && typeof copyright === "object") {
@@ -192,6 +204,7 @@ export function parseFront(value: unknown): Project["front"] {
   if (contents && typeof contents === "object") {
     front.contents = { hidden: contents.hidden === true || undefined, heading: typeof contents.heading === "string" ? contents.heading : undefined };
   }
+  if (maps && typeof maps === "object") front.maps = { hidden: maps.hidden === true || undefined };
   return front;
 }
 

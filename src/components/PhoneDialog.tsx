@@ -64,7 +64,7 @@ function Waiting({ onClose }: { onClose: () => void }) {
       if (message.type === "fetch") {
         const book = await latest.current.bookForPhone();
         if (!book) return { reply: { type: "done", ok: false, said: "Open a book on the desktop first." } };
-        tell(`Sent “${book.name}” to the phone.`);
+        tell(`Sent the whole project “${book.name}” to the phone.`);
         return { reply: { type: "book", name: book.name }, file: book.bytes };
       }
       if (message.type !== "send") return { reply: { type: "done", ok: false, said: "Update both apps, then try again." } };
@@ -151,7 +151,7 @@ function Waiting({ onClose }: { onClose: () => void }) {
               </div>
             </div>
           ) : (
-            <p>In Apprentice, tap the desktop button, then send or receive over Wi-Fi. Your phone finds this computer by itself.</p>
+            <p>In Apprentice, tap the desktop button, then send or receive over Wi-Fi. Receiving puts this whole project on the phone: the book with its notes, scratchpad, outline, boards, and Story Bible. Your phone finds this computer by itself.</p>
           )}
           <details>
             <summary>Phone can't find it? Scan a code</summary>

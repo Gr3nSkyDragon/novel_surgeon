@@ -7,14 +7,14 @@ import { manuscriptOrder } from "../model/project";
 import { useStudio } from "../state/studio";
 import { useBookText } from "./BibleMentions";
 
-const ROWS = [
+export const ROWS = [
   { id: "characters", label: "Characters" },
   { id: "world", label: "World" },
   { id: "lines", label: "Plotlines" },
 ] as const;
-type Rows = (typeof ROWS)[number]["id"];
+export type Rows = (typeof ROWS)[number]["id"];
 
-type Line = { name: string; terms: string[]; appearance: Appearance };
+export type Line = { name: string; terms: string[]; appearance: Appearance };
 
 const chapters = (count: number) => `${count} chapter${count === 1 ? "" : "s"}`;
 
@@ -65,13 +65,31 @@ export function BibleAppearances({ onOpen }: { onOpen: (id: string) => void }) {
       {!lines.length ? (
         <p className="muted bible-hint bible-entry-empty">{rows === "lines" ? "Plotlines from the Plot Grid show here." : rows === "characters" ? "Add characters to see which chapters they are in." : "Add places and things to see which chapters they are in."}</p>
       ) : (
+        <AppearancesGrid lines={lines} order={order} titles={titles} named={rows === "lines"} onOpen={onOpen} onGo={go} />
+      )}
+    </div>
+  );
+}
+
+/** Everyone and everything down the side, chapters along the top. `groups` says which book each run of chapters is from. */
+export function AppearancesGrid({ lines, order, titles, named, groups, onOpen, onGo }: { lines: Line[]; order: string[]; titles: Map<string, string>; /** Rows are plotlines, with no page to open. */ named?: boolean; groups?: { title: string; count: number }[]; onOpen: (id: string) => void; onGo: (line: Line, cell: AppearanceCell) => void }) {
+  /** Where another book begins. */
+  const starts = new Set<number>();
+  (groups ?? []).reduce((at, group) => (starts.add(at), at + group.count), 0);
+  return (
         <div className="appearances-scroll">
           <table className="appearances-grid">
             <thead>
+              {groups && (
+                <tr className="appearances-books">
+                  <th aria-label="Book" />
+                  {groups.map((group, index) => (group.count ? <th key={index} scope="colgroup" colSpan={group.count} title={group.title}><span>{group.title}</span></th> : null))}
+                </tr>
+              )}
               <tr>
                 <th scope="col" aria-label="Name" />
                 {order.map((id, index) => (
-                  <th key={id} scope="col" title={titles.get(id)}>
+                  <th key={id} scope="col" title={titles.get(id)} className={starts.has(index) ? "book-start" : undefined}>
                     <span className="appearances-title">{titles.get(id)}</span>
                     <span className="appearances-number">{index + 1}</span>
                   </th>
@@ -84,16 +102,16 @@ export function BibleAppearances({ onOpen }: { onOpen: (id: string) => void }) {
                 return (
                   <tr key={line.appearance.id}>
                     <th scope="row">
-                      {rows === "lines" ? <span>{line.name}</span> : (
+                      {named ? <span>{line.name}</span> : (
                         <button type="button" className="appearances-name" onClick={() => onOpen(line.appearance.id)}>
                           {line.name}
                         </button>
                       )}
                       <span className="muted small">{summary(line.appearance)}</span>
                     </th>
-                    {line.appearance.cells.map((cell) => (
-                      <td key={cell.chapterId}>
-                        <Cell line={line} cell={cell} most={most} title={titles.get(cell.chapterId)!} onGo={() => go(line, cell)} />
+                    {line.appearance.cells.map((cell, index) => (
+                      <td key={cell.chapterId} className={starts.has(index) ? "book-start" : undefined}>
+                        <Cell line={line} cell={cell} most={most} title={titles.get(cell.chapterId)!} onGo={() => onGo(line, cell)} />
                       </td>
                     ))}
                   </tr>
@@ -102,8 +120,6 @@ export function BibleAppearances({ onOpen }: { onOpen: (id: string) => void }) {
             </tbody>
           </table>
         </div>
-      )}
-    </div>
   );
 }
 
