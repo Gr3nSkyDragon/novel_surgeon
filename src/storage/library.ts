@@ -13,6 +13,11 @@ export type LibraryProject = {
   cover?: number;
   /** When the book has a cover picture: leave the title off the shelf card. */
   hideShelfTitle?: boolean;
+  /** Screenplays are listed on their own page, with what their title page and length say. */
+  kind?: "screenplay";
+  author?: string;
+  pages?: number;
+  scenes?: number;
 };
 
 /** The shelf picture for a book with a cover. */

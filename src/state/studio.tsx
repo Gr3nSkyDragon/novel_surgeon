@@ -54,6 +54,9 @@ import { memoryStore } from "../storage/memory";
 import { CHAPTERS_DIR, PROJECT_FILE } from "../model/types";
 import { joinChapterFile } from "../model/markdown";
 import type { ScrivenerFiles } from "../model/importScrivener";
+import { layOut } from "../model/scriptPages";
+import { buildFountain, emptyTitlePage, scenesOf, type ReadScript } from "../model/screenplay";
+import { savedContact } from "./scriptContact";
 import { scrivenerSaid } from "../components/ScrivenerDialog";
 import { BOOK_FILE_EXTENSION, packBook, unpackBook, writeBook, type BookFile } from "../storage/bookFile";
 import { loadStudio, saveStudio } from "../storage/projectIO";
@@ -254,6 +257,8 @@ export type StudioActions = {
   copyBackup: (id: string, stamp: string) => Promise<boolean>;
   deleteProject: (id: string) => Promise<void>;
   refreshProjects: () => void;
+  /** Starts a screenplay, empty or from a script that was read in. */
+  newScript: (title: string, source?: ReadScript) => Promise<void>;
   closeProject: () => Promise<void>;
   saveNow: () => Promise<void>;
   /** Write everything that is still waiting. False if it could not be saved. */
@@ -959,6 +964,26 @@ export function StudioProvider({ children }: { children: ReactNode }) {
           refreshProjects();
         } catch (reason) {
           fail(reason, "Could not create a project.");
+        }
+      },
+      newScript: async (title, source) => {
+        try {
+          const name = (source?.titlePage.title ?? title).replace(/\s+/g, " ").trim() || "Untitled";
+          const createdFolder = await createLibraryProject(name);
+          const created = createEmptyProject(name);
+          const [chapter] = created.project.chapters;
+          const { title: _title, ...page } = source?.titlePage ?? {};
+          // A script that came with a title page keeps to it; a new one starts with the writer's own details.
+          const titlePage = { ...emptyTitlePage(name), ...(source ? {} : savedContact()), ...page };
+          const project: Project = { ...created.project, kind: "screenplay", chapters: [{ ...chapter, title: "Script", filename: "001-script.md" }], script: { titlePage, showTitlePage: true, ...(source ? { pages: layOut(source.lines).pages.length, scenes: scenesOf(source.lines).length } : {}), ...(source?.omitted.length ? { omitted: source.omitted } : {}) } };
+          const nextStore = libraryStore(createdFolder);
+          const words = { [chapter.id]: source ? buildFountain(source.lines).trim() : "" };
+          await saveStudio(nextStore, project, words);
+          adopt(nextStore, project, words, source ? `Imported ${name}` : `Created ${name}`);
+          setLibraryId(createdFolder.id);
+          refreshProjects();
+        } catch (reason) {
+          fail(reason, "Could not create a screenplay.");
         }
       },
       bundleShelf: async (title, bookIds, shelfId) => {

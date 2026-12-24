@@ -1,3 +1,4 @@
+import type { ScriptInfo } from "./screenplay";
 import type { Revision } from "./revisions";
 import type { Version } from "./versions";
 import type { TableRead } from "./speakers";
@@ -298,6 +299,9 @@ export type Project = {
   scratch?: ScratchNote[];
   /** How names are said when the book is read aloud: the word, and a spelling that sounds right. */
   sayings?: { word: string; as: string }[];
+  /** Set when this is a screenplay: its one chapter holds the script, as Fountain (see model/screenplay). */
+  kind?: "screenplay";
+  script?: ScriptInfo;
   /** A voice for each character when the book is read aloud (see model/speakers). */
   tableRead?: TableRead;
   /** Posting the book online, a chapter at a time (see model/serial). */

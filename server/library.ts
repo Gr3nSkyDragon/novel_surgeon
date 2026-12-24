@@ -12,6 +12,11 @@ type ProjectListing = {
   chapters?: number;
   cover?: number;
   hideShelfTitle?: boolean;
+  /** Screenplays have a page of their own. */
+  kind?: "screenplay";
+  author?: string;
+  pages?: number;
+  scenes?: number;
 };
 
 const MIME: Record<string, string> = {
@@ -336,13 +341,15 @@ function listProjects(root: string): ProjectListing[] {
       const projectFile = path.join(folder, "project.json");
       if (!fs.existsSync(projectFile)) return null;
       let title = entry.name;
+      let script = {};
       try {
-        const parsed = JSON.parse(fs.readFileSync(projectFile, "utf8")) as { title?: string };
+        const parsed = JSON.parse(fs.readFileSync(projectFile, "utf8")) as { title?: string; kind?: string; script?: { pages?: number; scenes?: number; titlePage?: { author?: string } } };
         if (parsed.title?.trim()) title = parsed.title.trim();
+        if (parsed.kind === "screenplay") script = { kind: "screenplay", pages: parsed.script?.pages, scenes: parsed.script?.scenes, author: parsed.script?.titlePage?.author };
       } catch {
         title = entry.name;
       }
-      return { id: entry.name, title, folder, ...projectSummary(folder, projectFile) };
+      return { id: entry.name, title, folder, ...projectSummary(folder, projectFile), ...script };
     })
     .filter((entry): entry is ProjectListing => Boolean(entry))
     .sort((left, right) => left.title.localeCompare(right.title));

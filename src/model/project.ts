@@ -1,3 +1,4 @@
+import { parseScriptInfo } from "./screenplay";
 import { parseBoards } from "./board";
 import { parsePhone } from "./phone";
 import { parseSprints } from "./sprints";
@@ -598,6 +599,8 @@ export function parseProject(raw: string): Project {
     sayings: Array.isArray(data.sayings) ? data.sayings.filter((item) => typeof item?.word === "string" && typeof item?.as === "string") : undefined,
     phone: parsePhone(data.phone),
     serial: parseSerial(data.serial, new Set(data.chapters.map((chapter) => chapter.id))),
+    kind: data.kind === "screenplay" ? "screenplay" : undefined,
+    script: data.kind === "screenplay" ? parseScriptInfo(data.script, String(data.title ?? "")) : undefined,
     tableRead: parseTableRead(data.tableRead, new Set(data.chapters.map((chapter) => chapter.id))),
     pacing: parsePacing(data.pacing),
     analysisGenre: typeof data.analysisGenre === "string" ? data.analysisGenre : undefined,

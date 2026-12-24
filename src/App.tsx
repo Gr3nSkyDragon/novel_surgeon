@@ -99,6 +99,7 @@ const PlotGridView = lazy(() => import("./components/PlotGridView").then((module
 const TimelineView = lazy(() => import("./components/TimelineView").then((module) => ({ default: module.TimelineView })));
 const StoryBibleView = lazy(() => import("./components/StoryBibleView").then((module) => ({ default: module.StoryBibleView })));
 const SeriesPage = lazy(() => import("./components/SeriesPage").then((module) => ({ default: module.SeriesPage })));
+const ScriptDesk = lazy(() => import("./components/script/ScriptDesk").then((module) => ({ default: module.ScriptDesk })));
 const InsightsView = lazy(() => import("./components/InsightsView").then((module) => ({ default: module.InsightsView })));
 
 const VIEW_ICONS: Record<View, typeof PenIcon> = {
@@ -135,7 +136,8 @@ function Shell() {
   const series = useSeriesPlace();
   useReadingShortcut(studio.activeChapterId);
   const openHelp = useCallback(() => setShortcutsOpen(true), []);
-  useShortcuts(openHelp);
+  const script = studio.project?.kind === "screenplay";
+  useShortcuts(openHelp, !script);
   useWheelZoom();
   const bookOpen = !!studio.project;
   useEffect(() => {
@@ -154,8 +156,8 @@ function Shell() {
   }, [notesOpen, bookOpen, tab]);
   useEffect(() => {
     // Read as the book opens, so turning it on in Settings doesn't ask right then.
-    if (bookOpen && currentAppearance().moodLog) void askMood();
-  }, [bookOpen]);
+    if (bookOpen && !script && currentAppearance().moodLog) void askMood();
+  }, [bookOpen, script]);
   // Minimal mode belongs to the writing page: leaving it (another view, or the library) ends it.
   const minimal = appearance.minimal && !!studio.project && studio.view === "manuscript";
   useEffect(() => {
@@ -171,6 +173,17 @@ function Shell() {
         ) : (
           <Home />
         )}
+        <Updates />
+        <Toasts />
+      </>
+    );
+  }
+  if (script) {
+    return (
+      <>
+        <Suspense fallback={<div className="view-loading">Opening…</div>}>
+          <ScriptDesk key={studio.project.chapters[0]?.id} project={studio.project} />
+        </Suspense>
         <Updates />
         <Toasts />
       </>
@@ -1596,9 +1609,11 @@ function ZoomBadge() {
   );
 }
 
-function useShortcuts(openHelp: () => void) {
+function useShortcuts(openHelp: () => void, on: boolean) {
   const actions = useStudioActions();
   useEffect(() => {
+    // A screenplay has keys of its own: there, Ctrl+1 to Ctrl+7 choose what a line is.
+    if (!on) return;
     const onKey = (event: KeyboardEvent) => {
       const mod = event.ctrlKey || event.metaKey;
       if (mod && !event.shiftKey && !event.altKey && /^[1-5]$/.test(event.key)) {
@@ -1710,7 +1725,7 @@ function useShortcuts(openHelp: () => void) {
       window.removeEventListener("keydown", onKey);
       window.removeEventListener("keydown", onUndoKey, true);
     };
-  }, [actions, openHelp]);
+  }, [actions, openHelp, on]);
 }
 
 function ShortcutsDialog({ onClose }: { onClose: () => void }) {

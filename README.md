@@ -220,6 +220,25 @@ Only what changed on the phone comes in, and nothing you wrote is deleted. (A se
 
 The app listens only while that window is open, only to its own network, and everything sent is encrypted with the key in the code.
 
+## Screenplays
+
+*Novels | Screenplays* at the top of the projects page switches between your books and your scripts. A screenplay is a project like a book, with the same autosave, backups and Deleted bin. This part is on the desktop only.
+
+**Writing.** Pages are US Letter in 12-point Courier Prime, 54 lines to a page, and break on the screen where they break in the PDF. `(MORE)` and `(CONT'D)` are put in for you.
+
+- *Enter* goes on to what usually comes next: action after a heading, dialogue after a name, action after dialogue.
+- *Tab* finishes a heading, place, time or name from the ones already in the script. On an empty line of action it starts a character's name, and after a name it starts a parenthetical.
+- Typing `INT.` or `EXT.` starts a scene, and `CUT TO:` becomes a transition.
+- *Ctrl+1* to *Ctrl+7* (*Cmd* on a Mac), or the list in the sidebar, choose what a line is: scene heading, action, character, parenthetical, dialogue, transition, shot.
+
+The sidebar lists the scenes with their lengths in eighths of a page. Drag one to move it, or press *Alt+Up* and *Alt+Down*; *Ctrl+Z* puts it back. The bottom bar counts pages and scenes, and gives the running time at about a minute a page.
+
+**Outline** shows a card for each scene: heading, length, cast and your own notes. Dragging a card moves the scene in the script. A script can also be started here, by adding cards first and writing them later.
+
+**Title page** is filled in where the words will print. Your name and contact details are remembered for the next script.
+
+**Import and export.** *Import a script* opens Fountain (`.fountain`), Final Draft (`.fdx`) and PDF files, and Fountain text can be pasted there or straight into the page. *Export* saves the same three. A PDF holds only words on a page, so what each line is comes from where it stands; look an imported one over. A scan has no words in it and can't be read. Card notes travel in Fountain and Final Draft files. Two people speaking at once are imported one after the other.
+
 ## Posting a book online
 
 *Copy for posting*, in a chapter’s menu, puts the chapter on the clipboard ready for a web serial site or forum. *Tools > Web Serial* has the choices: rich text, clean HTML or plain text, whether the title goes above it, and a note to add above or below every chapter.
@@ -252,9 +271,7 @@ Insights reads the whole book and shows its word choice, filter words, style, rh
 
 ## Planned later
 
-Not started, and in no particular order. Nothing cloud or account based is planned.
-
-- **Screenplays**: scene headings, action, dialogue and a screenplay layout
+Nothing cloud or account based is planned.
 
 [StoryLine](https://github.com/PixeroJan/obsidian-storyline) by Jan Sandström, a planning plugin for Obsidian, is the repo to borrow from and adapt. It is MIT licensed, so its code can be reused as long as its copyright notice comes along. Its Plotgrid, Storyline and Timeline views gave the ideas for the Plot Grid, Plotlines and Timeline, and its codex, relationship map and cascading rename the ideas for the Story Bible's; no code has been taken from it yet. What else looks useful:
 
@@ -262,14 +279,13 @@ Not started, and in no particular order. Nothing cloud or account based is plann
 |---|---|---|
 | Suggesting names while typing | `components/InlineSuggest.ts` | No ties to Obsidian |
 
-It has nothing for screenplays.
-
 ## Credits
 
 - [Blue Pencil](https://github.com/writerslogic/bluepencil) by David Condrey, WritersLogic (Apache 2.0) finds the repetition, filter words and rhythm behind Insights and the line notes.
 - [Kokoro-82M](https://huggingface.co/hexgrad/Kokoro-82M) by hexgrad (Apache 2.0), as converted by [onnx-community](https://huggingface.co/onnx-community/Kokoro-82M-v1.0-ONNX), is the voice of *Read Aloud* and the audiobooks. The pronunciation lists and MP3 encoder are credited in [public/voice](public/voice/README.md).
 - [Whisper](https://github.com/openai/whisper) by OpenAI (MIT) does the dictation.
-- [NEO](https://github.com/hughhowey/neo) by Hugh Howey and [BYOK Studio](https://byok.io/studio) are writing apps that inspired features here, such as poetry from NEO. None of their code is used.
+- [Courier Prime](https://quoteunquoteapps.com/courierprime/) (SIL Open Font License) is the typeface of the screenplay pages, and [pdf.js](https://github.com/mozilla/pdf.js) by Mozilla (Apache 2.0) reads scripts from PDFs. Scripts are saved as [Fountain](https://fountain.io).
+- [NEO](https://github.com/hughhowey/neo) by Hugh Howey and [BYOK Studio](https://byok.io/studio) are writing apps that inspired features here, such as poetry and the screenplay pages from NEO. None of their code is used.
 - [StoryLine](https://github.com/PixeroJan/obsidian-storyline) by Jan Sandström (MIT), a planning plugin for Obsidian, inspired the Plot Grid, Plotlines, the Timeline and the Story Bible. None of its code is used yet.
 
 - The story structures are named for the writers who set them down: Blake Snyder (*Save the Cat!*), Joseph Campbell and Christopher Vogler (the Hero's Journey), Dan Wells (Seven-Point Structure), Dan Harmon (the Story Circle), Gwen Hayes (*Romancing the Beat*) and Kenn Adams (the Story Spine). The descriptions are Novel Surgeon's own.
