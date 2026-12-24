@@ -1,7 +1,7 @@
 import { Capacitor, SystemBars } from "@capacitor/core";
 import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { stanzaEnds, verseClass, verseInlines } from "../../src/model/book";
-import { parseProse, wordCount, type Inline } from "../../src/model/markdown";
+import { NOTE_MARK, inlinesText, noteInlines, notesIn, parseProse, wordCount, type Inline } from "../../src/model/markdown";
 import { Sheet } from "./App";
 import { COVER_FILE } from "../../src/model/cover";
 import { Icon } from "./Icon";
@@ -305,16 +305,18 @@ const Pages = memo(function Pages({ chapter, hidden, lit }: { chapter: Shown; hi
         const text = <Words inlines={block.inlines} lit={lit?.block === at ? lit : null} />;
         return block.type === "quote" ? <blockquote key={at} data-block={at}>{text}</blockquote> : <p key={at} data-block={at}>{text}</p>;
       })}
+      {notesIn(chapter.prose).map((note, at) => <p key={`note${at}`} className={at ? "footnote" : "footnote first"}>{at + 1}. {inlinesText(noteInlines(note))}</p>)}
     </article>
   );
 });
 
 function Words({ inlines, lit }: { inlines: Inline[]; lit: { at: number; length: number } | null }) {
   let start = 0;
-  return inlines.map(({ text, bold, italic }, key) => {
+  return inlines.map(({ text, bold, italic, note }, key) => {
     const from = lit ? Math.min(Math.max(lit.at - start, 0), text.length) : 0;
     const to = lit ? Math.min(Math.max(lit.at + lit.length - start, 0), text.length) : 0;
     start += text.length;
+    if (note !== undefined) return <sup key={key} className="fn">{NOTE_MARK}</sup>;
     let words: React.ReactNode = to > from ? <>{text.slice(0, from)}<span className="read">{text.slice(from, to)}</span>{text.slice(to)}</> : text;
     if (italic) words = <em>{words}</em>;
     return bold ? <strong key={key}>{words}</strong> : <span key={key}>{words}</span>;

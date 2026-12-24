@@ -12,7 +12,7 @@ import { createPortal } from "react-dom";
 import { highlightNeedle } from "../analysis/normalize";
 import { GROUP_COLORS, GROUP_LABELS, explainNote, type Finding } from "../analysis/types";
 import { bookMatches, type BookMatch } from "../model/find";
-import { inlinesText, isSceneMarker, lineBlocks, parseProse, sourceToDoc, type EditorNode, type Inline } from "../model/markdown";
+import { NOTE_MARK, inlinesText, isSceneMarker, notesIn, lineBlocks, parseProse, sourceToDoc, type EditorNode, type Inline } from "../model/markdown";
 import { guideBeats } from "../model/beats";
 import { locateQuote } from "../model/notePins";
 import { initialOf } from "../model/pageStyle";
@@ -35,6 +35,11 @@ import { lendCaret } from "../state/notePlaces";
 import { requestEntry } from "../state/bibleNav";
 import { spotlightPattern, useStudio, useStudioActions, type Spotlight } from "../state/studio";
 import { blockText, centerCaret, docBlocks, docFor, editorDoc, editorProse, enterSceneBreak, insertSceneBreak, isSource, markdownKeys, offsetIn, selectedSpots, showProse, smartPunctuation, toggleAsterisks, typedMarkdown, type DocBlock } from "./editorText";
+import { footnote } from "./footnote";
+import { closeNameMenu, focusDimming, lendNames, nameMenuKey, nameMenuOf, nameSuggestions, takeName } from "./drafting";
+import { ThesaurusCard, wordAt, type LookedUp } from "./Thesaurus";
+import { suggestableNames } from "../model/nameSuggest";
+import { FootnoteCard, FootnoteList, FootnoteSection, insertFootnote } from "./Footnotes";
 import { toggleVerse, verse, verseKeys } from "./verse";
 import { copyForPosting } from "./SerialDialog";
 import { MarkCard, marksOf, RevisionBar, useShownMarks } from "./RevisionBar";
@@ -43,7 +48,7 @@ import { versionsOf } from "../model/versions";
 import { useRevising } from "../state/revising";
 import { stanzaEnds, verseClass, verseInlines } from "../model/book";
 import { beatGuides, setBeatGuides } from "./beatGuides";
-import { ChevronDownIcon, CloseIcon, FlagIcon, MoreIcon, PlusIcon, PoetryIcon, ScissorsIcon, SearchIcon } from "./Icons";
+import { ChevronDownIcon, CloseIcon, FlagIcon, MoreIcon, PlusIcon, PoetryIcon, ScissorsIcon, SearchIcon, SwapWordIcon } from "./Icons";
 import { NotePins, pinnedNotes } from "./NotePins";
 import { useDismiss } from "./useDismiss";
 import { vimCursor, vimKey } from "./vimKeys";
@@ -129,11 +134,11 @@ const liveWordsShown = Extension.create({
 const PLAIN = { heading: false, bulletList: false, orderedList: false, code: false, codeBlock: false, strike: false } as const;
 
 /** Made once: a new list on every render would have each editor set itself up again. */
-const EXTENSIONS = [StarterKit.configure(PLAIN), vimCursor, highlights, liveWordsShown, beatGuides, revisionMarks, smartPunctuation, typedMarkdown, verse];
+const EXTENSIONS = [StarterKit.configure(PLAIN), vimCursor, highlights, liveWordsShown, beatGuides, revisionMarks, smartPunctuation, typedMarkdown, verse, footnote, focusDimming, nameSuggestions];
 /** The editor's own typing rules always convert; `typedMarkdown` can be turned off. */
 const TYPING_RULES = [smartPunctuation, typedMarkdown];
 /** Show Markdown: only paragraphs, with the marks typed in them. */
-const SOURCE_EXTENSIONS = [StarterKit.configure({ ...PLAIN, bold: false, italic: false, blockquote: false, horizontalRule: false }), vimCursor, highlights, liveWordsShown, beatGuides, revisionMarks, smartPunctuation, markdownKeys, verseKeys];
+const SOURCE_EXTENSIONS = [StarterKit.configure({ ...PLAIN, bold: false, italic: false, blockquote: false, horizontalRule: false }), vimCursor, highlights, liveWordsShown, beatGuides, revisionMarks, smartPunctuation, markdownKeys, verseKeys, focusDimming, nameSuggestions];
 
 export function ManuscriptView() {
   const studio = useStudio();
@@ -142,7 +147,7 @@ export function ManuscriptView() {
   const order = useMemo(() => (project ? manuscriptOrder(project) : []), [project]);
   // A chapter from Cut Content opens on a page of its own, apart from the manuscript.
   const cutId = project && studio.activeChapterId && isCut(project, studio.activeChapterId) ? studio.activeChapterId : null;
-  const { typewriter, continuous: whole } = useAppearance();
+  const { typewriter, focusOn, continuous: whole } = useAppearance();
   const continuous = whole && !cutId;
   const range = usePageRange();
   const shown = useMemo(() => (cutId ? [cutId] : continuous ? chaptersIn(order, range) : order), [cutId, order, continuous, range]);
@@ -159,6 +164,8 @@ export function ManuscriptView() {
     }
     return by;
   }, [studio.findings, studio.activeChapterId, studio.groups, continuous]);
+  // Every name the Story Bible knows, for finishing one as it is typed.
+  useEffect(() => lendNames(project ? suggestableNames(project) : []), [project?.bible]); // eslint-disable-line react-hooks/exhaustive-deps
   const chapterById = useMemo(() => new Map(project?.chapters.map((chapter) => [chapter.id, chapter]) ?? []), [project]);
   const tagById = useMemo(() => new Map(project?.colorTags.map((tag) => [tag.id, tag]) ?? []), [project]);
   const pattern = useMemo(() => spotlightPattern(studio.spotlight), [studio.spotlight]);
@@ -198,7 +205,7 @@ export function ManuscriptView() {
     );
   }
   return (
-    <div ref={setPage} className={typewriter ? "page-scroll typewriter" : "page-scroll"}>
+    <div ref={setPage} className={["page-scroll", typewriter && "typewriter", focusOn !== "off" && "focus-dim"].filter(Boolean).join(" ")}>
       {studio.spotlight && (
         <FindBar
           spotlight={studio.spotlight}
@@ -330,6 +337,7 @@ const ChapterBlock = memo(function ChapterBlock({
   const menuRef = useRef<HTMLSpanElement>(null);
   useDismiss(menu, () => setMenu(false), menuRef);
   const words = cachedWordCount(prose);
+  const notes = useMemo(() => notesIn(prose), [prose]);
   const { showMarkdown } = useAppearance();
   const prologue = studio.project ? prologueId(studio.project) : null;
   const versions = studio.project ? versionsOf(studio.project, { chapterId: id }).length : 0;
@@ -541,6 +549,7 @@ const ChapterBlock = memo(function ChapterBlock({
           }}
         >
           <ProsePreview prose={prose} source={showMarkdown} beats={beats} marks={marks} />
+          <FootnoteList notes={notes} />
         </button>
       )}
       {!cut && <div className="chapter-tailpiece" aria-hidden="true" />}
@@ -749,8 +758,33 @@ function ChapterEditor({
     visited.current = true;
     actions.cutPassage(chapterId, ...spots);
   };
+  /** Where the footnote whose card is open stands. */
+  const [noteAt, setNoteAt] = useState<number | null>(null);
+  const addFootnote = () => {
+    const live = editorRef.current;
+    if (!live || live.isDestroyed) return;
+    visited.current = true;
+    setNoteAt(insertFootnote(live));
+  };
+  /** The open thesaurus, and the word it is about. */
+  const [lookup, setLookup] = useState<{ at: LookedUp | null } | null>(null);
+  const openThesaurus = (from?: { from: number; to: number }) => {
+    const live = editorRef.current;
+    if (!live || live.isDestroyed) return;
+    visited.current = true;
+    if (from) live.commands.setTextSelection(from);
+    const at = wordAt(live);
+    if (at) live.commands.setTextSelection({ from: at.from, to: at.to });
+    setLookup({ at });
+  };
   enterKeys.current = (event) => {
     const open = editorRef.current;
+    if (open && !open.isDestroyed && nameMenuKey(open.view, event)) return true;
+    if (event.key === "F7" && event.shiftKey) {
+      event.preventDefault();
+      if (!event.repeat) openThesaurus();
+      return true;
+    }
     if (
       open &&
       !open.isDestroyed &&
@@ -795,6 +829,11 @@ function ChapterEditor({
     if ((event.ctrlKey || event.metaKey) && event.shiftKey && !event.altKey && event.key.toLowerCase() === "x") {
       event.preventDefault();
       if (!event.repeat) cutSelection();
+      return true;
+    }
+    if ((event.ctrlKey || event.metaKey) && event.altKey && event.code === "KeyF") {
+      event.preventDefault();
+      if (!event.repeat) addFootnote();
       return true;
     }
     if (event.key === "Enter" && !source && !event.isComposing && !event.shiftKey && !event.ctrlKey && !event.metaKey && !event.altKey && editorRef.current && enterSceneBreak(editorRef.current)) {
@@ -1036,8 +1075,14 @@ function ChapterEditor({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [editor, chapterId, active]);
 
+  // Dimming follows the setting at once, not from the next key.
+  const { focusOn } = useAppearance();
+  useEffect(() => {
+    if (editor && !editor.isDestroyed) editor.view.dispatch(editor.state.tr.setMeta("addToHistory", false));
+  }, [editor, focusOn]);
+
   // Hovering a highlight explains it.
-  const [tip, setTip] = useState<{ finding: Finding; rect: DOMRect } | null>(null);
+  const [tip, setTip] = useState<{ finding: Finding; rect: DOMRect; mark: HTMLElement; word: string } | null>(null);
   const hideTimer = useRef(0);
   const keepTip = () => window.clearTimeout(hideTimer.current);
   const dropTip = () => {
@@ -1051,6 +1096,12 @@ function ChapterEditor({
     <div
       className="editor-wrap"
       onClick={(event) => {
+        const number = (event.target as HTMLElement).closest<HTMLElement>("sup.fn");
+        if (number && editor.view.dom.contains(number)) {
+          const at = editor.view.posAtDOM(number, 0);
+          setNoteAt([at, at - 1].find((pos) => pos >= 0 && editor.state.doc.nodeAt(pos)?.type.name === "footnote") ?? null);
+          return;
+        }
         const element = (event.target as HTMLElement).closest<HTMLElement>(".rev-mark[data-mark]");
         const mark = element && marks.find((item) => item.id === element.dataset.mark);
         // Selecting words in a change is not asking about it.
@@ -1063,14 +1114,18 @@ function ChapterEditor({
         const finding = findings.find((item) => item.id === mark.dataset.note);
         if (!finding) return;
         keepTip();
-        if (tip?.finding.id !== finding.id) setTip({ finding, rect: mark.getBoundingClientRect() });
+        if (tip?.finding.id !== finding.id) setTip({ finding, rect: mark.getBoundingClientRect(), mark, word: mark.textContent?.trim() ?? "" });
       }}
       onMouseOut={(event) => {
         if ((event.target as HTMLElement).closest(".finding-mark[data-note]")) dropTip();
       }}
     >
-      {continuous ? active && tools && createPortal(<EditorToolbar editor={editor} onCut={cutSelection} />, tools) : <EditorToolbar editor={editor} onCut={cutSelection} />}
+      {continuous ? active && tools && createPortal(<EditorToolbar editor={editor} onCut={cutSelection} onFootnote={addFootnote} onThesaurus={() => openThesaurus()} />, tools) : <EditorToolbar editor={editor} onCut={cutSelection} onFootnote={addFootnote} onThesaurus={() => openThesaurus()} />}
       <EditorContent editor={editor} />
+      <FootnoteSection editor={editor} />
+      <NameMenuCard editor={editor} />
+      {lookup && createPortal(<ThesaurusCard editor={editor} at={lookup.at} onClose={() => setLookup(null)} />, document.body)}
+      {noteAt !== null && createPortal(<FootnoteCard key={noteAt} editor={editor} pos={noteAt} onClose={() => setNoteAt(null)} />, document.body)}
       {picked && createPortal(<MarkCard chapterId={chapterId} mark={picked.mark} rect={picked.rect} onClose={() => setPicked(null)} />, document.body)}
       {tip &&
         createPortal(
@@ -1087,6 +1142,17 @@ function ChapterEditor({
               setTip(null);
               actions.dismissNote(tip.finding);
             }}
+            onSynonyms={
+              /^\p{L}[\p{L}'’-]*$/u.test(tip.word)
+                ? () => {
+                    const mark = tip.mark;
+                    setTip(null);
+                    if (!mark.isConnected) return;
+                    const from = editor.view.posAtDOM(mark, 0);
+                    openThesaurus({ from, to: from + tip.word.length });
+                  }
+                : undefined
+            }
           />,
           document.body,
         )}
@@ -1101,6 +1167,7 @@ function NoteCard({
   onLeave,
   onShow,
   onDismiss,
+  onSynonyms,
 }: {
   finding: Finding;
   rect: DOMRect;
@@ -1108,6 +1175,7 @@ function NoteCard({
   onLeave: () => void;
   onShow: () => void;
   onDismiss: () => void;
+  onSynonyms?: () => void;
 }) {
   const below = rect.bottom + 180 < window.innerHeight;
   const left = Math.min(Math.max(12, rect.left), window.innerWidth - 332);
@@ -1127,6 +1195,11 @@ function NoteCard({
       <strong>{finding.message}</strong>
       {explainNote(finding) && <span className="note-why">{explainNote(finding)}</span>}
       <span className="row">
+        {onSynonyms && (
+          <button type="button" className="ghost small" onClick={onSynonyms}>
+            Synonyms
+          </button>
+        )}
         <button type="button" className="ghost small" onClick={onShow}>
           See it in Line notes
         </button>
@@ -1178,7 +1251,36 @@ function ChapterTag({ chapterId, tag, tags }: { chapterId: string; tag?: ColorTa
   );
 }
 
-function EditorToolbar({ editor, onCut }: { editor: Editor; onCut: () => void }) {
+/** Names from the Story Bible that what is being typed may be the start of. */
+function NameMenuCard({ editor }: { editor: Editor }) {
+  const menu = useEditorState({ editor, selector: ({ editor: page }) => (page.isDestroyed ? null : nameMenuOf(page.state)) });
+  const open = !!menu;
+  useEffect(() => {
+    if (!open) return;
+    const close = () => !editor.isDestroyed && closeNameMenu(editor.view);
+    window.addEventListener("resize", close);
+    document.addEventListener("pointerdown", close);
+    return () => {
+      window.removeEventListener("resize", close);
+      document.removeEventListener("pointerdown", close);
+    };
+  }, [open, editor]);
+  if (!menu || menu.to > editor.state.doc.content.size) return null;
+  const { left, bottom, top } = editor.view.coordsAtPos(menu.from);
+  const tall = 12 + menu.options.length * 34;
+  return createPortal(
+    <div className="popover-menu name-menu" role="listbox" aria-label="Names" style={{ left: Math.min(left, window.innerWidth - 240), top: bottom + 4 + tall < window.innerHeight ? bottom + 4 : top - 4 - tall }} onPointerDown={(event) => event.stopPropagation()}>
+      {menu.options.map((option, index) => (
+        <button key={option} type="button" role="option" aria-selected={index === menu.index} className={index === menu.index ? "on" : ""} onMouseDown={(event) => event.preventDefault()} onClick={() => takeName(editor.view, option)}>
+          {option} {index === menu.index && <kbd>{menu.chosen ? "Enter" : "Tab"}</kbd>}
+        </button>
+      ))}
+    </div>,
+    document.body,
+  );
+}
+
+function EditorToolbar({ editor, onCut, onFootnote, onThesaurus }: { editor: Editor; onCut: () => void; onFootnote: () => void; onThesaurus: () => void }) {
   const source = isSource(editor.schema);
   const state = useEditorState({
     editor,
@@ -1226,6 +1328,12 @@ function EditorToolbar({ editor, onCut }: { editor: Editor; onCut: () => void })
         onClick={() => toggleVerse(editor)}
       >
         <PoetryIcon size={16} />
+      </button>
+      <button type="button" className="toolbar-icon" aria-label="Add a footnote" title="Add a footnote (Ctrl+Alt+F)" onMouseDown={(event) => event.preventDefault()} onClick={onFootnote}>
+        <span aria-hidden="true">a<sup>1</sup></span>
+      </button>
+      <button type="button" className="toolbar-icon" aria-label="Thesaurus" title="Thesaurus (Shift+F7)" onMouseDown={(event) => event.preventDefault()} onClick={onThesaurus}>
+        <SwapWordIcon size={16} />
       </button>
       <button
         type="button"
@@ -1281,7 +1389,8 @@ function revised(inlines: Inline[], marks: ShownMark[]) {
 const Gone = ({ mark }: { mark: ShownMark }) => <span className={mark.whole ? "rev-mark rev-gone rev-gone-block" : "rev-mark rev-gone"} style={{ "--pass": mark.color } as React.CSSProperties} data-gone={goneText(mark)} />;
 
 function styled(inlines: Inline[]) {
-  return inlines.map(({ text, bold, italic }, index) => {
+  return inlines.map(({ text, bold, italic, note }, index) => {
+    if (note !== undefined) return <sup key={index} className="fn">{NOTE_MARK}</sup>;
     const inner = italic ? <em>{text}</em> : text;
     return bold ? <strong key={index}>{inner}</strong> : <Fragment key={index}>{inner}</Fragment>;
   });

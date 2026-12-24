@@ -5,6 +5,10 @@ import type { OutlinePlan } from "../model/outlinePlan";
 import type { BookStats, StatsChapterInput } from "../analysis/stats";
 import { analyzeStats } from "../analysis/statsClient";
 import { noteKey, type Finding, type FindingGroup } from "../analysis/types";
+import { folderChooser } from "./pdfSave";
+import { savedContact } from "./scriptContact";
+import { submissionOf } from "../model/submission";
+import { pinFootnotes } from "../model/footnotes";
 import { blocksFromFile, type Block } from "../model/blocks";
 import { bookFromProject } from "../model/book";
 import { addBookPage, backPages, bookPageLabel, hasBookPage, removeBookPage } from "../model/backPages";
@@ -13,7 +17,8 @@ import { moveScene, type SceneSpot } from "../model/corkboard";
 import { bookAuthor, frontPages, type BookPage } from "../model/frontPages";
 import { COVER_FILE, coverInExports } from "../model/cover";
 import type { CoverSize } from "../model/kdpCover";
-import { noteDay, writingDay } from "../model/goals";
+import { noteDay, reachMilestones, writingDay } from "../model/goals";
+import { finishedChapters } from "../model/serial";
 import { pagePlan } from "../model/pageNumbers";
 import { cachedWordCount } from "../model/wordcache";
 import { INK, buildPrintHtml, type PrintLayout, type TrimSize } from "../model/exportPrint";
@@ -45,10 +50,10 @@ import { cutAt, joinProse, mergeProject, splitProject, textsAfterUndo, type Spli
 import { PICTURE_PATH, bringHome, firstSeen, homecomingText, joinOutline, sameOutline, readPages, sameBook, takePages } from "../model/phone";
 import { setPhoneOutline } from "./phoneOutline";
 import { applyEdits, carryPins, diffEdit, type WordsChange } from "../model/words";
-import { parseProse } from "../model/markdown";
+import { notesIn, parseProse } from "../model/markdown";
 import { createSample } from "../model/sample";
 import { ASSETS_DIR, defaultTheme, pageInk, paperColor, type BookPageKind, type Project } from "../model/types";
-import { copyBackup, createLibraryProject, deleteLibraryProject, libraryStore, listLibrary, listShelfState, listShelves, makeBackup, renameLibraryProject, restoreBackup, restoreFromBin, saveShelfState, saveShelves, type LibraryProject } from "../storage/library";
+import { copyBackup, createLibraryProject, deleteLibraryProject, libraryStore, listLibrary, listShelfState, listShelves, makeBackup, outsideProject, renameLibraryProject, restoreBackup, restoreFromBin, saveShelfState, saveShelves, type LibraryProject } from "../storage/library";
 import { moveBookToShelf } from "../model/shelves";
 import { memoryStore } from "../storage/memory";
 import { CHAPTERS_DIR, PROJECT_FILE } from "../model/types";
@@ -56,7 +61,6 @@ import { joinChapterFile } from "../model/markdown";
 import type { ScrivenerFiles } from "../model/importScrivener";
 import { layOut } from "../model/scriptPages";
 import { buildFountain, emptyTitlePage, scenesOf, type ReadScript } from "../model/screenplay";
-import { savedContact } from "./scriptContact";
 import { scrivenerSaid } from "../components/ScrivenerDialog";
 import { BOOK_FILE_EXTENSION, packBook, unpackBook, writeBook, type BookFile } from "../storage/bookFile";
 import { loadStudio, saveStudio } from "../storage/projectIO";
@@ -98,6 +102,9 @@ type ImportPrompt = {
   blocks: Block[];
   preview: SplitPreview;
 };
+
+/** Files with footnotes are read, and wait here while the writer says what becomes of them. */
+export type NotePrompt = { name: string; count: number; choose: (how: "footnotes" | "pinned") => void };
 
 export type Toast = {
   id: number;
@@ -185,6 +192,7 @@ type StudioState = {
   canRedo: boolean;
   redoLabel: string | null;
   importPrompt: ImportPrompt | null;
+  notePrompt: NotePrompt | null;
   /** What the print preview is showing. */
   print: PrintJob | null;
   /** Line notes, without the ones the writer dismissed. */
@@ -208,6 +216,8 @@ type StudioState = {
   projectsLoaded: boolean;
   projectsRoot: string;
   libraryId: string | null;
+  /** What the open book's backups are kept under: its library id, or the id of one opened from another folder. */
+  backupId: string | null;
 };
 
 export type StudioActions = {
@@ -376,6 +386,7 @@ export function StudioProvider({ children }: { children: ReactNode }) {
   const [toasts, setToasts] = useState<Toast[]>([]);
   const [undoStack, setUndoStack] = useState<UndoEntry[]>([]);
   const [redoStack, setRedoStack] = useState<UndoEntry[]>([]);
+  const [notePrompt, setNotePrompt] = useState<NotePrompt | null>(null);
   const [importPrompt, setImportPrompt] = useState<ImportPrompt | null>(null);
   const [print, setPrint] = useState<PrintJob | null>(null);
   const [findings, setFindings] = useState<Finding[]>([]);
@@ -393,14 +404,17 @@ export function StudioProvider({ children }: { children: ReactNode }) {
   const [projectsLoaded, setProjectsLoaded] = useState(false);
   const [projectsRoot, setProjectsRoot] = useState("");
   const [libraryId, setLibraryId] = useState<string | null>(null);
+  /** The open book is in a folder outside the library. */
+  const [outsideId, setOutsideId] = useState<string | null>(null);
 
   // Everything the stable actions need to read lives in this ref, so the
   // actions object never changes and memoized views do not re-render.
-  const live = useRef({ project, texts, store, undoStack, redoStack, importPrompt, projects, libraryId, view, activeChapterId });
+  const outsideFolder = useRef<string | null>(null);
+  const live = useRef({ project, texts, store, undoStack, redoStack, importPrompt, projects, libraryId, backupId: libraryId ?? outsideId, view, activeChapterId });
   const lastProseAt = useRef(0);
   const recorder = useRef<HistoryRecorder | null>(null);
   const savingToFolder = useRef(false);
-  live.current = { project, texts, store, undoStack, redoStack, importPrompt, projects, libraryId, view, activeChapterId };
+  live.current = { project, texts, store, undoStack, redoStack, importPrompt, projects, libraryId, backupId: libraryId ?? outsideId, view, activeChapterId };
   const saver = useRef<Saver | null>(null);
   const toastSeq = useRef(0);
 
@@ -491,6 +505,7 @@ export function StudioProvider({ children }: { children: ReactNode }) {
       else startHistory(nextStore, seeded);
       setStore(nextStore);
       setLibraryId(null);
+      setOutsideId(null);
       setProject(seeded);
       setTexts(nextTexts);
       live.current = { ...live.current, project: seeded, texts: nextTexts, store: nextStore };
@@ -511,6 +526,20 @@ export function StudioProvider({ children }: { children: ReactNode }) {
       void refreshAssets(nextStore, nextProject, setAssetUrls);
     };
 
+    /** Opens a book from any folder. One that turns out to be in the library opens as itself. */
+    const openOutside = async (folder: string) => {
+      const book = await outsideProject(folder);
+      if (!book.id.startsWith("~")) return actions.openLibraryProject(book.id);
+      await settleSeries();
+      const nextStore = libraryStore(book);
+      const loaded = await loadStudio(nextStore);
+      await makeBackup(book.id, "daily").catch(() => undefined);
+      adopt(nextStore, loaded.project, loaded.texts, `Opened ${loaded.project.title}`);
+      setOutsideId(book.id);
+      outsideFolder.current = book.folder;
+    };
+    const reopen = (id: string) => (id.startsWith("~") && outsideFolder.current ? openOutside(outsideFolder.current) : actions.openLibraryProject(id));
+
     const reset = () => {
       void recorder.current?.dispose();
       recorder.current = null;
@@ -519,11 +548,13 @@ export function StudioProvider({ children }: { children: ReactNode }) {
       setProject(null);
       setStore(null);
       setLibraryId(null);
+      setOutsideId(null);
       setTexts({});
       setUndoStack([]);
       setRedoStack([]);
       activate(null);
       setImportPrompt(null);
+      setNotePrompt(null);
       setPrint(null);
       dropPrintArt();
       setFindings([]);
@@ -676,11 +707,29 @@ export function StudioProvider({ children }: { children: ReactNode }) {
       return change.added;
     };
 
-    const openFromImport = (drafts: ReturnType<typeof splitBlocks>, source: string) => {
+    /** Goes on with an import once it is known whether its footnotes stay footnotes or become pinned notes. */
+    const askNotes = (chapters: string[], name: string, go: (how: "footnotes" | "pinned") => void) => {
+      const count = chapters.reduce((sum, text) => sum + notesIn(text).length, 0);
+      if (!count) return go("footnotes");
+      setNotePrompt({
+        name,
+        count,
+        choose: (how) => {
+          setNotePrompt(null);
+          go(how);
+        },
+      });
+    };
+    /** Turns the footnotes of the chapters an import brought into notes pinned beside the text. */
+    const settleNotes = <T extends { project: Project; texts: Record<string, string> }>(imported: T, before: Record<string, string>, how: "footnotes" | "pinned"): T =>
+      how === "footnotes" ? imported : { ...imported, ...pinFootnotes(imported.project, imported.texts, Object.keys(imported.texts).filter((id) => imported.texts[id] !== before[id])) };
+
+    const openFromImport = (drafts: ReturnType<typeof splitBlocks>, source: string) => askNotes(drafts.map((draft) => draft.markdown), source, (how) => addDrafts(drafts, source, how));
+    const addDrafts = (drafts: ReturnType<typeof splitBlocks>, source: string, how: "footnotes" | "pinned") => {
       const current = live.current;
       if (!current.project) return;
       const empty = !Object.values(current.texts).some((text) => text.trim());
-      const imported = importIntoProject(current.project, drafts, current.texts, empty);
+      const imported = settleNotes(importIntoProject(current.project, drafts, current.texts, empty), current.texts, how);
       if (empty) imported.project = respectNumbers(imported.project);
       recorder.current?.imported(current.texts, imported.texts);
       commit(imported.project, imported.texts, { label: `import of ${source}` });
@@ -796,10 +845,11 @@ export function StudioProvider({ children }: { children: ReactNode }) {
         } else {
           const { buildDocx } = await import("../model/exportDocx");
           const design = kind === "docx" ? { page, accent, art, dropFont: await loadDropFont(page), sceneFont: await loadSceneFont(page) } : undefined;
-          const bytes = await buildDocx(project.title, book, { front, back, design, cover });
+          const submission = kind === "manuscript" ? submissionOf(whole, bookAuthor(whole), savedContact().contact) : undefined;
+          const bytes = await buildDocx(project.title, book, submission ? { submission } : { front, back, design, cover });
           await saveBytes(kind === "docx" ? `${slug}.docx` : `${slug}-manuscript.docx`, bytes, DOCX_TYPE);
         }
-        notify(kind === "epub" ? (part ? "Exported an EPUB" : "Exported an EPUB for KDP") : "Exported a Word file");
+        notify(kind === "epub" ? (part ? "Exported an EPUB" : "Exported an EPUB for KDP") : kind === "manuscript" ? "Exported a Word file in Standard Manuscript Format" : "Exported a Word file");
       } catch (reason) {
         fail(reason, "Could not export.");
       }
@@ -846,7 +896,10 @@ export function StudioProvider({ children }: { children: ReactNode }) {
         undo();
         return true;
       },
-      cancelImport: () => setImportPrompt(null),
+      cancelImport: () => {
+        setImportPrompt(null);
+        setNotePrompt(null);
+      },
       confirmImport: (level) => {
         const prompt = live.current.importPrompt;
         if (!prompt) return;
@@ -1044,7 +1097,7 @@ export function StudioProvider({ children }: { children: ReactNode }) {
           await settleSeries();
           await saver.current?.flush();
           await recorder.current?.flush();
-          if (current.libraryId) await makeBackup(current.libraryId, "close");
+          if (current.backupId) await makeBackup(current.backupId, "close");
         } catch {
           // The saver reports its own errors; closing should still work.
         }
@@ -1070,7 +1123,7 @@ export function StudioProvider({ children }: { children: ReactNode }) {
       },
       makeBackup: async (id) => {
         try {
-          if (live.current.libraryId === id) {
+          if (live.current.backupId === id) {
             settleTyping();
             await saver.current?.flush();
             await recorder.current?.flush();
@@ -1081,7 +1134,7 @@ export function StudioProvider({ children }: { children: ReactNode }) {
         }
       },
       restoreBackup: async (id, stamp) => {
-        const open = live.current.libraryId === id;
+        const open = live.current.backupId === id;
         try {
           if (open) {
             settleTyping();
@@ -1095,11 +1148,11 @@ export function StudioProvider({ children }: { children: ReactNode }) {
           await restoreBackup(id, stamp);
         } catch (reason) {
           // The book is as it was; open it again so it saves again.
-          if (open) await actions.openLibraryProject(id);
+          if (open) await reopen(id);
           fail(reason, "Could not restore that backup.");
           return false;
         }
-        if (open) await actions.openLibraryProject(id);
+        if (open) await reopen(id);
         refreshProjects();
         notify("Restored the backup. The book as it was is in Backups too.");
         return true;
@@ -1137,6 +1190,12 @@ export function StudioProvider({ children }: { children: ReactNode }) {
       refreshProjects,
       openProject: async () => {
         try {
+          const choose = folderChooser();
+          if (choose) {
+            const folder = await choose("Open a book folder");
+            if (folder) await openOutside(folder);
+            return;
+          }
           const opened = await openFolderStore("");
           if (!opened) return;
           const loaded = await loadStudio(opened.store);
@@ -1245,10 +1304,12 @@ export function StudioProvider({ children }: { children: ReactNode }) {
         const failed = read.filter((item): item is string => typeof item === "string");
         if (failed.length) setError(`Could not read ${failed.join(", ")}. The other files were imported.`);
         if (pieces.length === 0) return;
+        const chapters = pieces.flatMap((piece) => (piece.kind === "act" ? piece.chapters.map((chapter) => chapter.markdown) : [piece.markdown]));
+        askNotes(chapters, `${pieces.length} files`, (how) => {
         const current = live.current;
         if (!current.project) return;
         const empty = !Object.values(current.texts).some((text) => text.trim());
-        const imported = importPiecesIntoProject(current.project, pieces, current.texts, empty);
+        const imported = settleNotes(importPiecesIntoProject(current.project, pieces, current.texts, empty), current.texts, how);
         if (empty) imported.project = respectNumbers(imported.project);
         recorder.current?.imported(live.current.texts, imported.texts);
         commit(imported.project, imported.texts, { label: `import of ${pieces.length} files` });
@@ -1258,6 +1319,7 @@ export function StudioProvider({ children }: { children: ReactNode }) {
         const actNote = imported.acts ? `, ${imported.acts} as new act${imported.acts === 1 ? "" : "s"}` : "";
         notify(`Imported ${pieces.length} files: ${imported.chapters} chapter${imported.chapters === 1 ? "" : "s"}${actNote}`, {
           action: { label: "Undo", run: undo },
+        });
         });
       },
       updateText: (id, prose) => {
@@ -1786,7 +1848,7 @@ export function StudioProvider({ children }: { children: ReactNode }) {
   // A book left open for days still gets its daily copy.
   useEffect(() => {
     const timer = window.setInterval(() => {
-      const { libraryId: id } = live.current;
+      const { backupId: id } = live.current;
       if (id) void Promise.resolve(saver.current?.flush()).then(() => makeBackup(id, "daily")).catch(() => undefined);
     }, 60 * 60 * 1000);
     return () => window.clearInterval(timer);
@@ -1934,6 +1996,7 @@ export function StudioProvider({ children }: { children: ReactNode }) {
       canRedo: redoStack.length > 0,
       redoLabel: redoStack[redoStack.length - 1]?.label ?? null,
       importPrompt,
+      notePrompt,
       print,
       findings: visibleFindings,
       dismissedCount: findings.length - visibleFindings.length,
@@ -1953,6 +2016,7 @@ export function StudioProvider({ children }: { children: ReactNode }) {
       projectsLoaded,
       projectsRoot,
       libraryId,
+      backupId: libraryId ?? outsideId,
     }),
     [
       project,
@@ -1967,6 +2031,7 @@ export function StudioProvider({ children }: { children: ReactNode }) {
       redoStack.length,
       top,
       importPrompt,
+      notePrompt,
       print,
       visibleFindings,
       findings,
@@ -1986,6 +2051,7 @@ export function StudioProvider({ children }: { children: ReactNode }) {
       projectsLoaded,
       projectsRoot,
       libraryId,
+      outsideId,
     ],
   );
 
@@ -2110,8 +2176,9 @@ function seedGoals(project: Project, texts: Record<string, string>): Project {
 function withDayCount(project: Project, texts: Record<string, string>, seed = false): Project {
   const day = writingDay(new Date(), deskGoals().dayEndsAt);
   const total = bookWords(project, texts);
-  const goals = noteDay(project.goals, day, total, seed || !project.goals?.days?.[day]);
-  if (project.goals?.days?.[day]?.start === goals.days?.[day]?.start && project.goals?.days?.[day]?.end === goals.days?.[day]?.end) return project;
+  const counted = noteDay(project.goals, day, total, seed || !project.goals?.days?.[day]);
+  const goals = counted.milestones ? reachMilestones(counted, { words: total, chapters: finishedChapters(project) }, day) : counted;
+  if (goals.milestones === project.goals?.milestones && project.goals?.days?.[day]?.start === goals.days?.[day]?.start && project.goals?.days?.[day]?.end === goals.days?.[day]?.end) return project;
   return { ...project, goals };
 }
 

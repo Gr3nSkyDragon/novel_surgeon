@@ -13,6 +13,7 @@ import { useStudio, useStudioActions } from "../state/studio";
 import { BarList, Columns, Donut, Meter, Spark, TooltipLayer, type BarRow, type ColumnBand, type Slice } from "./charts";
 import { Card, Tile } from "./cards";
 import { BalanceView } from "./BalanceView";
+import { DialogueView } from "./DialogueView";
 import { StructurePick } from "./StructurePick";
 import { ContinuityView } from "./ContinuityView";
 import { HistoryView } from "./HistoryView";
@@ -28,6 +29,7 @@ const TABS: { id: Tab; label: string }[] = [
   { id: "rhythm", label: "Rhythm & dialogue" },
   { id: "structure", label: "Structure & tags" },
   { id: "balance", label: "POV & cast" },
+  { id: "dialogue", label: "Voices" },
   { id: "continuity", label: "Continuity" },
   { id: "notes", label: "Line notes" },
   { id: "history", label: "History" },
@@ -125,6 +127,8 @@ export function InsightsView() {
           <ContinuityView project={project} />
         ) : tab === "balance" ? (
           <BalanceView project={project} />
+        ) : tab === "dialogue" ? (
+          <DialogueView project={project} scope={scope} />
         ) : tab === "notes" ? (
           <LineNotes scope={scope} />
         ) : !stats ? (

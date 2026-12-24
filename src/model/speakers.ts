@@ -1,5 +1,6 @@
 import { bible, type Entry } from "./bible";
 import { entryNames } from "./bibleMentions";
+import { bareText } from "./markdown";
 import { blockTexts } from "./notePins";
 import { manuscriptOrder } from "./project";
 import type { Project } from "./types";
@@ -121,7 +122,7 @@ function actorIn(narration: string, cast: Cast): string | null {
 }
 
 /** A word in quotation marks for its own sake, not said by anyone. */
-const isSaid = (inner: string, whole: string, open: boolean) => open || !outside(whole).trim() || /[.,!?…—–-]["'’]?$/.test(inner.trim()) || inner.trim().split(/\s+/).length > 6;
+const isSaid = (inner: string, whole: string, open: boolean) => open || !outside(whole).trim() || /[.,!?…—–-]["'’]?$/.test(bareText(inner).trim()) || inner.trim().split(/\s+/).length > 6;
 
 export type SceneHint = { pov?: string; cast: string[] };
 

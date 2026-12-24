@@ -1,4 +1,4 @@
-import { parseProse, type Inline, type ProseBlock } from "./markdown";
+import { noteInlines, parseProse, type Inline, type ProseBlock } from "./markdown";
 import { manuscriptOrder } from "./project";
 import type { Project } from "./types";
 
@@ -21,6 +21,20 @@ export function bookFromProject(project: Project, texts: Record<string, string>)
     const blocks = markOpening(parseProse(texts[id] ?? ""));
     return { id, title: chapter?.title ?? "Chapter", blocks };
   });
+}
+
+/** Numbers a chapter's footnotes as an export comes to them, and keeps them for the list at its end. Empty ones are left out. */
+export function noteCounter(write: (number: number) => string): { notes: Inline[][]; mark: (note: string) => string } {
+  const notes: Inline[][] = [];
+  return {
+    notes,
+    mark: (note) => {
+      const inlines = noteInlines(note);
+      if (!inlines.some((inline) => inline.text.trim())) return "";
+      notes.push(inlines);
+      return write(notes.length);
+    },
+  };
 }
 
 function markOpening(blocks: ProseBlock[]): BookBlock[] {

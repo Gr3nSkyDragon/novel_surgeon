@@ -1,5 +1,5 @@
 import JSZip from "jszip";
-import { verseClass, type BookChapter } from "./book";
+import { noteCounter, verseClass, type BookChapter } from "./book";
 import { INK } from "./exportPrint";
 import { logoInches, type BookPage } from "./frontPages";
 import { mapAlt } from "./maps";
@@ -25,6 +25,10 @@ blockquote { margin: 0.6em 1.2em; }
 p.verse { margin: 0 1.5em 0 3em; text-indent: -1em; text-align: left; hyphens: manual; }
 p.verse.start { margin-top: 0.8em; }
 p.verse.end { margin-bottom: 0.8em; }
+sup { font-size: 0.7em; line-height: 0; }
+a.note-ref { text-decoration: none; }
+section.footnotes { margin-top: 2em; padding-top: 0.8em; border-top: 1px solid; font-size: 0.85em; }
+section.footnotes p { text-indent: 0; margin: 0 0 0.5em; }
 p.scene { text-align: center; text-indent: 0; margin: 1em 0; }
 div.headpiece { text-align: center; margin: 1.2em 0 0; page-break-after: avoid; break-after: avoid; }
 div.tailpiece { text-align: center; margin: 1.8em 0 0; page-break-before: avoid; break-before: avoid; page-break-inside: avoid; break-inside: avoid; }
@@ -223,9 +227,10 @@ ${page.leadIn ? "p.chapter-open::first-line { font-variant: small-caps; }\n" : "
 
 function chapterDocument(chapter: BookChapter, { pictures, scene, dropCap, titles, above }: Parts): string {
   const letter = dropCap ? openingLetter(chapter) : "";
+  const { notes, mark } = noteCounter((number) => `<sup><a class="note-ref" epub:type="noteref" id="ref-${number}" href="#note-${number}">${number}</a></sup>`);
   const parts = chapter.blocks.map((block) => {
     if (block.type === "scene") return `<p class="scene">${scene}</p>`;
-    const html = inlinesToHtml(block.inlines, block.opening && letter ? `dropcaps ${letterClass(letter)}` : false);
+    const html = inlinesToHtml(block.inlines, block.opening && letter ? `dropcaps ${letterClass(letter)}` : false, mark);
     if (block.type === "quote") return `<blockquote><p>${html}</p></blockquote>`;
     if (block.type === "verse") return `<p class="${verseClass(block)}">${html}</p>`;
     return `<p${block.opening ? ` class="chapter-open"` : ""}>${html}</p>`;
@@ -237,6 +242,11 @@ function chapterDocument(chapter: BookChapter, { pictures, scene, dropCap, title
     const last = chapter.blocks.at(-1);
     const short = last && last.type !== "scene" && inlinesText(last.inlines).length <= 400;
     parts.push(short ? `<div class="ending">${parts.pop()}\n${tail}</div>` : tail);
+  }
+  if (notes.length) {
+    // Readers that can will show each one in a small window over the page instead.
+    const list = notes.map((note, at) => `<aside epub:type="footnote" id="note-${at + 1}"><p><a href="#ref-${at + 1}">${at + 1}</a>. ${inlinesToHtml(note)}</p></aside>`);
+    parts.push(`<section class="footnotes" epub:type="footnotes">\n${list.join("\n")}\n</section>`);
   }
   const body = parts.join("\n");
   const title = (extra: string) => `<h1 class="chapter-title${extra}">${escapeHtml(chapter.title)}</h1>\n`;

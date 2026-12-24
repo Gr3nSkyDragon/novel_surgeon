@@ -1,5 +1,5 @@
-import { escapeHtml, inlinesText, inlinesToHtml, parseProse } from "./markdown";
-import { stanzaEnds, verseInlines } from "./book";
+import { escapeHtml, inlinesText, inlinesToHtml, parseProse, type Inline } from "./markdown";
+import { noteCounter, stanzaEnds, verseInlines } from "./book";
 import { manuscriptOrder } from "./project";
 import type { Chapter, Project } from "./types";
 
@@ -70,6 +70,9 @@ export function chapterForPosting(chapter: { title: string }, prose: string, { t
     text.push(name);
   }
   const blocks = parseProse(prose);
+  const { notes, mark } = noteCounter((number) => `<sup>${number}</sup>`);
+  const counted = noteCounter((number) => `[${number}]`);
+  const plain = (inlines: Inline[]) => inlines.map((inline) => (inline.note === undefined ? inline.text : counted.mark(inline.note))).join("");
   blocks.forEach((block, index) => {
     if (block.type === "scene") {
       html.push(`<p style="text-align: center">${BREAK}</p>`);
@@ -81,18 +84,22 @@ export function chapterForPosting(chapter: { title: string }, prose: string, { t
       const line = verseInlines(block.inlines);
       // A stanza is one paragraph, its lines broken inside it.
       if (start) {
-        html.push(`<p>${inlinesToHtml(line)}`);
-        text.push(inlinesText(line));
+        html.push(`<p>${inlinesToHtml(line, false, mark)}`);
+        text.push(plain(line));
       } else {
-        html[html.length - 1] += `<br>${inlinesToHtml(line)}`;
-        text[text.length - 1] += `\n${inlinesText(line)}`;
+        html[html.length - 1] += `<br>${inlinesToHtml(line, false, mark)}`;
+        text[text.length - 1] += `\n${plain(line)}`;
       }
       if (end) html[html.length - 1] += "</p>";
       return;
     }
-    const inner = inlinesToHtml(block.inlines);
+    const inner = inlinesToHtml(block.inlines, false, mark);
     html.push(block.type === "quote" ? `<blockquote><p>${inner}</p></blockquote>` : `<p>${inner}</p>`);
-    text.push(inlinesText(block.inlines));
+    text.push(plain(block.inlines));
+  });
+  notes.forEach((words, index) => {
+    html.push(`${index ? "" : "<hr>\n"}<p><small>${index + 1}. ${inlinesToHtml(words)}</small></p>`);
+    text.push(`[${index + 1}] ${inlinesText(words)}`);
   });
   note(after, true);
   return { html: html.join("\n"), text: text.join("\n\n") };
@@ -149,6 +156,14 @@ export type SerialPlan = {
 };
 
 const isDone = (chapter: Chapter) => chapter.beats.length > 0 && chapter.beats.every((beat) => beat.scene?.status === "done");
+
+/** How many of the book's chapters are finished, by the same rule everywhere. */
+export const finishedChapters = (project: Project) =>
+  manuscriptOrder(project).filter((id) => {
+    const post = project.serial?.posts[id];
+    const chapter = project.chapters.find((item) => item.id === id);
+    return !!post?.posted || (post?.finished ?? (!!chapter && isDone(chapter)));
+  }).length;
 
 export function serialPlan(project: Project, words: (id: string) => number, today: string): SerialPlan {
   const { posts } = serial(project);

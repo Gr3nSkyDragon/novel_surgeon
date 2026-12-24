@@ -6,6 +6,7 @@ import { ABOUT_NUMBERS, FICTION_NAME, NO_TAG_COLOR, SUMMARY_LABELS, buildCallout
 import { ECHO_WINDOW, GROUP_COLORS, GROUP_LABELS, NAME_ECHO_WINDOW, explainNote, type Finding, type FindingGroup } from "../analysis/types";
 import { WEEKDAYS, duration, hourName, hourShort, monthName, parseDay, peak, summarize, type WritingHistory } from "./history";
 import { emphasis, type Cell, type Report, type ReportBlock, type ReportColumn } from "./report";
+import { dialogueReport } from "./dialogue";
 import { balanceScenes, castReport, povReport } from "./balance";
 import { entryById } from "./bible";
 import { actShares, pacingStructure, turningPoints } from "./pacing";
@@ -43,6 +44,7 @@ export function insightsReport(input: InsightsInput): Report {
       ...rhythm(stats),
       ...structure(stats, project),
       ...balance(project, input.texts ?? {}),
+      ...voices(project, input.texts ?? {}),
       ...lineNotes(input),
       ...history(input.history, input.chain, now),
       { type: "heading", level: 1, text: "About these numbers" },
@@ -356,6 +358,26 @@ function balance(project: Project, texts: Record<string, string>): ReportBlock[]
     table([{ label: "Where", width: 2.4 }, { label: "From" }, { label: "To" }], pov.switches.map((item) => [place(item.at), name(item.from), name(item.to)]), "It never does."),
     ...heading(2, "Who shares scenes"),
     table([{ label: "Together", width: 2.4 }, { label: "Scenes", number: true }], cast.pairs.map((pair) => [`${name(pair.a)} and ${name(pair.b)}`, whole(pair.scenes.length)]), "Nobody shares a scene yet."),
+  ];
+}
+
+/** How each character talks. */
+function voices(project: Project, texts: Record<string, string>): ReportBlock[] {
+  const { speakers } = dialogueReport(project, texts);
+  if (!speakers.length) return [];
+  const name = (id: string) => entryById(project, id)?.name.trim() || "Unnamed";
+  const percent = (share: number | null) => (share === null ? "–" : `${whole(share * 100)}%`);
+  const words = (uses: { word: string }[]) => uses.map((use) => use.word).join(", ") || "–";
+  return [
+    ...heading(1, "Voices"),
+    ...heading(2, "How they talk", "Contractions are counted where one would fit. Questions and exclamations are out of each character’s sentences."),
+    table(
+      [{ label: "Character", width: 2 }, { label: "Lines", number: true }, { label: "Words a line", number: true }, { label: "Contractions", number: true }, { label: "Questions", number: true }, { label: "Exclamations", number: true }],
+      speakers.map((one) => [name(one.id), whole(one.lines), one.length.toFixed(1), percent(one.contractions), percent(one.questions), percent(one.exclamations)]),
+      "Nobody has been heard yet.",
+    ),
+    ...heading(2, "Their words", "What each says far more than the others do, and what they say most."),
+    table([{ label: "Character" }, { label: "Theirs alone, or nearly", width: 2 }, { label: "Said most", width: 2 }], speakers.map((one) => [name(one.id), words(one.distinctive), words(one.favorites)]), "Nobody has been heard yet."),
   ];
 }
 

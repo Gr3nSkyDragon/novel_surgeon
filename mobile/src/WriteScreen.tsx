@@ -20,6 +20,7 @@ import { sceneStart } from "./model/scenes";
 import { ScenesScreen } from "./ScenesScreen";
 import { SnapshotsSheet } from "./SnapshotsSheet";
 import type { Doc, WriteDoc } from "./store";
+import { footnote } from "../../src/components/footnote";
 import { verse } from "../../src/components/verse";
 import type { Voice } from "./VoiceBar";
 import { useDictation, usePartial } from "./voice/dictation";
@@ -71,6 +72,7 @@ const EXTENSIONS = [
   readingLight,
   sayingShown,
   verse,
+  footnote,
 ];
 
 /** Where the cursor was in each chapter, while the app is open. */
@@ -322,6 +324,8 @@ function Chapter({ start, id, title, prose, onTitle, onProse, undo, onSplit, onR
 
   page.current = editor;
 
+  /** Where the footnote being written stands. */
+  const [noteAt, setNoteAt] = useState<number | null>(null);
   const { phase, chapterId, line } = useReading();
   const read = phase !== "idle" && chapterId === id ? line : null;
 
@@ -368,15 +372,60 @@ function Chapter({ start, id, title, prose, onTitle, onProse, undo, onSplit, onR
     <>
       <div className="sheet-of-paper">
         <input id="chapter-title" aria-label="Chapter title" placeholder="Untitled chapter" autoComplete="off" value={title} onChange={(event) => onTitle(event.target.value)} onKeyDown={(event) => event.key === "Enter" && editor.commands.focus("start")} />
-        <EditorContent editor={editor} className={prose ? "prose" : "prose bare"} />
+        {/* Caught as it is pressed: the cursor stays out of the text, and no keyboard slides the number away from under the finger. */}
+        <div
+          onMouseDownCapture={(event) => {
+            const number = (event.target as HTMLElement).closest("sup.fn");
+            if (!number) return;
+            event.preventDefault();
+            event.stopPropagation();
+            const at = editor.view.posAtDOM(number, 0);
+            setNoteAt([at, at - 1].find((pos) => pos >= 0 && editor.state.doc.nodeAt(pos)?.type.name === "footnote") ?? null);
+          }}
+        >
+          <EditorContent editor={editor} className={prose ? "prose" : "prose bare"} />
+        </div>
         {after}
       </div>
-      {phase === "idle" ? <Tools editor={editor} words={wordCount(prose)} onRead={readAloud} chapterButton={chapterButton} /> : <ReadBar />}
+      {noteAt !== null && <NoteSheet editor={editor} pos={noteAt} onClose={() => setNoteAt(null)} />}
+      {phase === "idle" ? <Tools editor={editor} onNote={() => {
+        const { to } = editor.state.selection;
+        if (!editor.state.doc.resolve(to).parent.isTextblock) return;
+        editor.commands.insertContentAt(to, { type: "footnote", attrs: { text: "" } });
+        setNoteAt(to);
+      }} words={wordCount(prose)} onRead={readAloud} chapterButton={chapterButton} /> : <ReadBar />}
     </>
   );
 }
 
-function Tools({ editor, words, onRead, chapterButton }: { editor: Editor; words: number; onRead: () => void; chapterButton: React.ReactNode }) {
+/** A footnote's words. One left empty is taken out again. */
+function NoteSheet({ editor, pos, onClose }: { editor: Editor; pos: number; onClose: () => void }) {
+  const [text, setText] = useState(() => String(editor.state.doc.nodeAt(pos)?.attrs.text ?? ""));
+  const done = (words: string) => {
+    const { tr, doc } = editor.state;
+    if (doc.nodeAt(pos)?.type.name === "footnote") {
+      const tidy = words.replace(/\s+/g, " ").trim();
+      if (tidy !== doc.nodeAt(pos)!.attrs.text || !tidy) editor.view.dispatch(tidy ? tr.setNodeMarkup(pos, undefined, { text: tidy }) : tr.delete(pos, pos + 1));
+    }
+    onClose();
+  };
+  const latest = useRef(done);
+  latest.current = done;
+  const words = useRef(text);
+  words.current = text;
+  const close = useCallback(() => latest.current(words.current), []);
+  return (
+    <Sheet title="Footnote" onClose={close}>
+      <textarea className="note-words" aria-label="Footnote" rows={5} placeholder="Write the footnote" value={text} onChange={(event) => setText(event.target.value)} />
+      <div className="take note-ends">
+        <button type="button" onClick={close}>Done</button>
+        <button type="button" onClick={() => done("")}>Delete</button>
+      </div>
+    </Sheet>
+  );
+}
+
+function Tools({ editor, onNote, words, onRead, chapterButton }: { editor: Editor; onNote: () => void; words: number; onRead: () => void; chapterButton: React.ReactNode }) {
   const { bold, italic } = useEditorState({ editor, selector: ({ editor: page }) => ({ bold: page.isActive("bold"), italic: page.isActive("italic") }) });
   return (
     // A tap here must not take the cursor, and the keyboard with it, off the page.
@@ -390,6 +439,9 @@ function Tools({ editor, words, onRead, chapterButton }: { editor: Editor; words
       </button>
       <button type="button" className="scene" aria-label="Scene break" onClick={() => editor.chain().focus().setHorizontalRule().run()}>
         * * *
+      </button>
+      <button type="button" className="icon" aria-label="Footnote" onClick={onNote}>
+        a<sup>1</sup>
       </button>
       <span>{words.toLocaleString()} {words === 1 ? "word" : "words"}</span>
       {canRead && (

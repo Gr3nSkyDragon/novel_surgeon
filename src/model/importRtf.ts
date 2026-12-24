@@ -1,3 +1,4 @@
+import { noteRef } from "./importInlines";
 import type { Inline } from "./markdown";
 
 /** One paragraph of an RTF file. */
@@ -85,7 +86,7 @@ export function readRtf(rtf: string): RtfFile {
         runs = outside.runs;
         outside = null;
         state = stack.pop() ?? state;
-        add(`[${label}]`);
+        add(noteRef(label));
       } else state = stack.pop() ?? state;
       index += 1;
       continue;

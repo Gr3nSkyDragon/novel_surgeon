@@ -1,6 +1,6 @@
-import { decodeEntities, isBreak, paragraphMarkdown, readInlines, tidyInlines } from "./importInlines";
+import { NOTE_REF, decodeEntities, isBreak, noteRef, paragraphMarkdown, readInlines, tidyInlines } from "./importInlines";
 import { readRtf } from "./importRtf";
-import { inlinesText, type Inline } from "./markdown";
+import { NOTE_MARK, inlinesText, inlinesToMarkdown, type Inline } from "./markdown";
 
 export type Block =
   | { type: "heading"; level: number; text: string }
@@ -62,14 +62,35 @@ function quotation(inlines: Inline[]): string {
   return `> ${paragraphMarkdown(styled ? inlines.map(({ text, bold }) => ({ text, ...(bold ? { bold } : {}) })) : inlines).replace(/^\\(?=[>|])/, "")}`;
 }
 
-/** Footnotes go at the end of the chapter that mentions them, behind the number that is in the text. */
+/** Puts each footnote where the text mentions it. One on a heading goes to the paragraph after it, and one mentioned nowhere to the end. */
 function placeNotes(blocks: Block[], notes: Map<string, Inline[]>): Block[] {
-  const out = [...blocks];
-  for (const [label, note] of [...notes].reverse()) {
-    const tidy = tidyInlines([{ text: `[${label}] ` }, ...note]);
-    const mention = out.findIndex((block) => block.type === "paragraph" && block.markdown.includes(`[${label}]`) && !block.markdown.startsWith(`[${label}] `));
-    const next = out.findIndex((block, at) => at > mention && (block.type === "heading" || (block.type === "paragraph" && /^\[[^\]]+\] /.test(block.markdown))));
-    out.splice(mention < 0 || next < 0 ? out.length : next, 0, { type: "paragraph", markdown: paragraphMarkdown(tidy) });
+  const left = new Set(notes.keys());
+  const written = (label: string) => {
+    left.delete(label);
+    return inlinesToMarkdown([{ text: NOTE_MARK, note: inlinesToMarkdown(tidyInlines((notes.get(label) ?? []).map((inline) => ({ ...inline, text: inline.text.replace(NOTE_REF, "") })))) }]);
+  };
+  let waiting: string[] = [];
+  const out = blocks.map((block): Block => {
+    if (block.type === "scene") return block;
+    if (block.type === "heading") {
+      const text = block.text.replace(NOTE_REF, (_, label: string) => {
+        if (notes.has(label)) waiting.push(label);
+        return "";
+      });
+      return { ...block, text: text.replace(/\s+/g, " ").trim() };
+    }
+    let markdown = block.markdown.replace(NOTE_REF, (_, label: string) => (notes.has(label) ? written(label) : `[${label}]`));
+    if (waiting.length && markdown !== "|") {
+      markdown += waiting.map(written).join("");
+      waiting = [];
+    }
+    return { ...block, markdown };
+  });
+  if (left.size) {
+    const rest = [...left].map(written).join("");
+    const last = out[out.length - 1];
+    if (last?.type === "paragraph") last.markdown += rest;
+    else out.push({ type: "paragraph", markdown: rest });
   }
   return out;
 }
@@ -323,6 +344,8 @@ export function blocksFromHtml(html: string): Block[] {
   let italic = 0;
   let row: Inline[][] | null = null;
   let link = false;
+  /** Inside the number that stands for a footnote. */
+  let ref = false;
   const flush = () => {
     const raw = inlinesText(runs);
     const tidy = tidyInlines(runs);
@@ -354,7 +377,7 @@ export function blocksFromHtml(html: string): Block[] {
     const tag = /^<(\/?)\s*([a-z0-9]+)/i.exec(token);
     if (!tag) {
       const text = token.replace(/&nbsp;/g, "\u00a0");
-      if (text && !link) runs.push({ text: decodeEntities(text), ...(bold ? { bold: true } : {}), ...(italic ? { italic: true } : {}) });
+      if (text && !link) runs.push({ text: ref ? noteRef(text.replace(/[[\]\s]/g, "")) : decodeEntities(text), ...(bold ? { bold: true } : {}), ...(italic ? { italic: true } : {}) });
       continue;
     }
     const closes = !!tag[1];
@@ -363,7 +386,10 @@ export function blocksFromHtml(html: string): Block[] {
     if (name === "strong" || name === "b") bold = Math.max(0, bold + step);
     else if (name === "em" || name === "i") italic = Math.max(0, italic + step);
     // The arrow that leads from a note back to its number.
-    else if (name === "a") link = !closes && /href="#[^"]*note-ref-/.test(token);
+    else if (name === "a") {
+      link = !closes && /href="#[^"]*note-ref-/.test(token);
+      ref = !closes && /id="[^"]*note-ref-/.test(token);
+    }
     else if (name === "br") flush();
     else if (/^(p|h[1-6]|blockquote|div)$/.test(name)) {
       flush();

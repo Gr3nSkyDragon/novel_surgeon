@@ -41,8 +41,8 @@ describe("Markdown", () => {
     expect(md("Before.\n\n  ------ -----\n  Name   Age\n  Mara   30\n  ------ -----\n\nAfter.")).toEqual(["Before.", "Name — Age", "Mara — 30", "After."]);
   });
 
-  it("puts footnotes at the end of their chapter", () => {
-    expect(md("# A\n\nOne[^1] and two[^b].\n\n[^1]: First\n    goes on.\n[^b]: Second.\n\n# B\n\nEnd.")).toEqual(["# A", "One[1] and two[b].", "[1] First goes on.", "[b] Second.", "# B", "End."]);
+  it("puts footnotes where they are mentioned", () => {
+    expect(md("# A\n\nOne[^1] and two[^b].\n\n[^1]: First\n    goes on.\n[^b]: Second.\n\n# B\n\nEnd.")).toEqual(["# A", "One^[First goes on.] and two^[Second.].", "# B", "End."]);
   });
 
   it("takes each long line as a paragraph when there are no blank lines", () => {
@@ -52,7 +52,7 @@ describe("Markdown", () => {
   });
 
   it("brings back every chapter this app writes", () => {
-    const pieces = ["a", " ", ",", "b c", "\\", "[x]", "(y)", "<i>", "&amp;", "|", ">", "#", "-", "1.", "“q”", "`", "~~", "!"];
+    const pieces = ["a", " ", ",", "b c", "\\", "[x]", "(y)", "<i>", "&amp;", "|", ">", "#", "-", "1.", "“q”", "`", "~~", "!", "^", "[", "]"];
     let seed = 7;
     const random = (size: number) => (seed = (seed * 48271) % 2147483647) % size;
     for (let round = 0; round < 3000; round += 1) {
@@ -68,12 +68,12 @@ describe("Markdown", () => {
 
 describe("Word", () => {
   it("leaves out no words: lists, tables, line breaks and footnotes", () => {
-    expect(show(blocksFromHtml('<h1>A</h1><p>One<br />two&amp;lt;<sup><a href="#footnote-1" id="footnote-ref-1">[1]</a></sup></p><ul><li>milk<ol><li>x</li><li>y</li></ol></li><li><p>bread</p></li></ul><table><tr><td><p>Name</p></td><td><p>A</p><p>B</p></td></tr></table><h1>B</h1><p>End</p><ol><li id="footnote-1"><p> The note. <a href="#footnote-ref-1">↑</a></p></li></ol>'))).toEqual(["# A", "One", "two&lt;[1]", "• milk", "1. x", "2. y", "• bread", "Name — A B", "[1] The note.", "# B", "End"]);
+    expect(show(blocksFromHtml('<h1>A</h1><p>One<br />two&amp;lt;<sup><a href="#footnote-1" id="footnote-ref-1">[1]</a></sup></p><ul><li>milk<ol><li>x</li><li>y</li></ol></li><li><p>bread</p></li></ul><table><tr><td><p>Name</p></td><td><p>A</p><p>B</p></td></tr></table><h1>B</h1><p>End</p><ol><li id="footnote-1"><p> The note. <a href="#footnote-ref-1">↑</a></p></li></ol>'))).toEqual(["# A", "One", "two&lt;^[The note.]", "• milk", "1. x", "2. y", "• bread", "Name — A B", "# B", "End"]);
   });
 
   it("brings an exported book back with its quotations and poems", async () => {
     const { project } = createSample();
-    const prose = "She *sang* **twice**.\n\n> A letter.\n\n| *Low tide,*\n\n|   *the bell*\n\n|\n\n| asks\n\n---\n\nHe left \\*here\\*.";
+    const prose = "She *sang* **twice**.\n\n> A letter.\n\n| *Low tide,*\n\n|   *the bell*\n\n|\n\n| asks\n\n---\n\nHe left \\*here\\*.^[In *1911*, [see] p. 3.] Then on.^[Two.]";
     const book = bookFromProject(project, Object.fromEntries(project.chapters.map((chapter) => [chapter.id, prose])));
     const data = await buildDocx("T", book);
     const { value } = await mammoth.convertToHtml({ buffer: Buffer.from(data) }, { styleMap: WORD_STYLES });
@@ -90,7 +90,7 @@ describe("RTF", () => {
 \pard\plain \s5\i A letter.\par
 \pard\plain {\listtext\'b7\tab}milk\line and more\par
 \trowd\pard\intbl Name\cell Age\cell\row\pard See {\field{\*\fldinst HYPERLINK "http://x"}{\fldrslt the link}}.\par * * *\par}`;
-    expect(show(blocksFromRtf(rtf))).toEqual(["# Chapter One", "“Don’t,” she said—*softly* and **twice**… café ćma \\*star\\* 1 2 {x}.[1]", "> A letter.", "• milk", "and more", "Name — Age", "See the link.", "---", "[1] A note."]);
+    expect(show(blocksFromRtf(rtf))).toEqual(["# Chapter One", "“Don’t,” she said—*softly* and **twice**… café ćma \\*star\\* 1 2 {x}.^[A note.]", "> A letter.", "• milk", "and more", "Name — Age", "See the link.", "---"]);
   });
 });
 

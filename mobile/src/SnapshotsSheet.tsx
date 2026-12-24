@@ -1,3 +1,4 @@
+import { shownText } from "../../src/model/markdown";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { compareProse } from "../../src/model/compare";
 import type { Snapshot } from "../../src/storage/snapshots";
@@ -86,7 +87,7 @@ function Changes({ before, after }: { before: string; after: string }) {
       <div className="changes" tabIndex={0}>
         {changed.map((row, index) => (
           <p key={index}>
-            {row.type === "scene" ? row.op === "gone" ? <del>* * *</del> : <ins>* * *</ins> : row.pieces.map((piece, at) => (piece.op === "gone" ? <del key={at}>{piece.text}</del> : piece.op === "new" ? <ins key={at}>{piece.text}</ins> : <span key={at}>{piece.text}</span>))}
+            {row.type === "scene" ? row.op === "gone" ? <del>* * *</del> : <ins>* * *</ins> : row.pieces.map((piece, at) => (piece.op === "gone" ? <del key={at}>{shownText(piece)}</del> : piece.op === "new" ? <ins key={at}>{shownText(piece)}</ins> : <span key={at}>{shownText(piece)}</span>))}
           </p>
         ))}
       </div>

@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { listBackups, type Backup } from "../storage/library";
+import { backupPlace, listBackups, type Backup, type BackupPlace } from "../storage/library";
 import { useStudio } from "../state/studio";
 import { Dialog } from "./Dialog";
 
@@ -12,6 +12,7 @@ export function BackupsDialog({ id, title, onClose }: { id: string; title: strin
   const [confirm, setConfirm] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState("");
+  const [place, setPlace] = useState<BackupPlace | null>(null);
   const load = () =>
     listBackups(id)
       .then(setBackups)
@@ -21,6 +22,7 @@ export function BackupsDialog({ id, title, onClose }: { id: string; title: strin
       });
   useEffect(() => {
     void load();
+    void backupPlace().then(setPlace, () => undefined);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [id]);
   const run = async (work: () => Promise<boolean>, done?: () => void) => {
@@ -35,6 +37,11 @@ export function BackupsDialog({ id, title, onClose }: { id: string; title: strin
   return (
     <Dialog title={`Backups of “${title}”`} className="stack-dialog backups-dialog" onClose={onClose}>
       <p className="muted small">The whole book is copied once a day and when you close it, if anything changed. Older copies thin out to one a day, then one a week.</p>
+      {place?.folder && (
+        <p className={place.found ? "muted small place" : "danger-text small place"}>
+          {place.found ? `Kept in ${place.folder}` : `${place.folder} can’t be reached. Until it can, copies go in your books folder.`}
+        </p>
+      )}
       {problem && (
         <p className="danger-text small" role="alert">
           {problem}
@@ -52,6 +59,7 @@ export function BackupsDialog({ id, title, onClose }: { id: string; title: strin
                 <strong>{new Date(backup.at).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" })}</strong>
                 <span className="muted small">
                   {REASONS[backup.reason] ?? "Backup"} · {backup.words.toLocaleString()} words
+                  {backup.beside && " · In your books folder"}
                 </span>
               </span>
               {confirm === backup.stamp ? (

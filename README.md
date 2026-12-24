@@ -25,7 +25,9 @@ That opens Novel Surgeon in its own window. To use a browser instead, run `npm r
 
 New books are created in `Documents\Novel Surgeon`, and the welcome page lists every book there. Books can be grouped onto named shelves. Right-click a shelf to bundle its books into an omnibus, after putting them in the order you want. Deleting a book moves it to a `Deleted` folder until you empty it. `Open a book folder from somewhere else` opens a book stored anywhere.
 
-**Backups are automatic.** The whole book is copied the first time you open it each day, and again when you close it (or the app), if anything has changed. The newest five copies are kept, then one a day for a week and one a week for two months. *Backups*, in a book's right-click menu on the welcome page or under *Settings > This book*, lists them: *Restore* puts the whole book back, keeping it as it was as one more backup, and *Open as a copy* adds the old version to your library as a book of its own. They are ordinary book folders in `Documents\Novel Surgeon\Backups`, on the same disk as your books, so keep a copy somewhere else too. A deleted book takes its backups with it to `Deleted`. Books opened from another folder are not backed up.
+**Backups are automatic.** The whole book is copied the first time you open it each day, and again when you close it (or the app), if anything has changed. The newest five copies are kept, then one a day for a week and one a week for two months. *Backups*, in a book's right-click menu on the welcome page or under *Settings > This book*, lists them: *Restore* puts the whole book back, keeping it as it was as one more backup, and *Open as a copy* adds the old version to your library as a book of its own. They are ordinary book folders in `Documents\Novel Surgeon\Backups`. A deleted book takes its backups with it to `Deleted`. A book opened from another folder is backed up the same way in the desktop app, though not when the desk runs in a browser.
+
+**Keep them somewhere else.** Those backups start out on the same disk as your books. *Settings > Backups* sends new ones to a folder you choose, such as one on another drive or one that syncs, in a `Novel Surgeon Backups` folder there. *Back up every book now* fills it straight away. Copies made before stay where they were, and can still be restored. While the drive is unplugged, copies go beside your books instead. The choice is kept in `backup-place.json`, and books opened from elsewhere in `outside-books.json`, both beside your books.
 
 The app used to be called Bookplate. If you have a `Documents\Bookplate` folder and no `Documents\Novel Surgeon`, it keeps using the old one. To move over, close the app and rename the folder.
 
@@ -35,13 +37,15 @@ Tools > Export offers what the page you are on can make:
 
 | Page | Exports |
 |---|---|
-| Write | The novel as a Word document, a plain Word manuscript, an EPUB, a Markdown file, a regular PDF, a paperback PDF for KDP, an MP3 audiobook, or the whole project |
+| Write | The novel as a Word document, as a finished book or in Standard Manuscript Format, an EPUB, a Markdown file, a regular PDF, a paperback PDF for KDP, an MP3 audiobook, or the whole project |
 | Outline | The outline as Word or PDF |
 | Board | The whole board as a PNG picture or a PDF |
 | Insights | A report with every figure, as Word or PDF |
 | Plot Grid, Plotlines, Timeline, Story Graph, Story Bible | The whole project, which carries them |
 
 Fonts, drop caps and ornaments are embedded in the exported files.
+
+**Standard Manuscript Format** is one of the two layouts *Word Document* offers, for sending to agents and editors: letter pages with one-inch margins, 12-point Times New Roman or Courier New, double-spaced, `#` for a scene break, and each chapter a third of the way down a new page. The title page has your contact details, a rounded word count, the title and your name. Every page after it has your last name, the title and the page number at the top. Your design, cover, and front and back pages are left out. The details are saved with the book.
 
 The PDFs open in a preview with two buttons. *Print* sends the pages to a printer. *Save .pdf* saves them as a PDF file straight away, at the book's page size. In a browser, where the app can't save one itself, *Save .pdf* opens the print window instead: choose *Save as PDF* there. The paperback cover's blank template has the same two buttons.
 
@@ -75,13 +79,19 @@ A project exports as one `.novelsurgeon` file with everything in it: chapters, n
 - **Revision passes**: *Revise*, at the top of the Write page, starts a pass, such as Structure or Dialogue, and backs the book up first. From then on everything you change is colored as that pass's work, however it changed: typed, replaced, restored, or brought in from the phone. Start the next pass and its changes get a color of their own on top. Step through the changes to *Keep* or *Put back* each one, or click one on the page to see what it said before. A pass's own menu hides its changes, stops marking, keeps everything and finishes the pass, or puts everything back. The marks are never in your chapters' files or exports.
 - **Versions** are in each chapter's menu, and in a scene's details for one scene. Write a scene or chapter another way without losing the first, compare the two word by word, and *Put on the page* to swap them, as often as you like. The words that were on the page are kept in the other's place.
 - **Snapshots** are in each chapter's menu. Save the chapter under a name before a big revision, then compare any snapshot with the chapter as it is now, word by word, or restore it. Restoring saves the words that were there as a snapshot first, and can be undone. They travel with an exported project, and to the phone and back.
-- **Import Files**, at the bottom of the sidebar, reads Word (`.docx`), Markdown, `.rtf` and plain text, one or several at a time. Headings become chapters, and parts become acts. Bold, italics, quotations, poetry (from Markdown and this app's own Word files) and scene breaks are kept. Each list item and table row becomes a paragraph, links keep their words, and footnotes go at the end of their chapter. Pictures are left out.
+- **Footnotes** go in with Ctrl+Alt+F or the *a¹* button on a chapter's toolbar. They number themselves, and are listed under the chapter, where you can change them. Clicking a number opens one too. *Settings > Desk* hides the list. Word gets real footnotes at the foot of the page. EPUBs link to a list at the end of the chapter, and PDFs, Markdown and web serial posts have that list too. In the chapter file one is written `^[like this]`. They are left out of word counts, Insights and reading aloud.
+- **Thesaurus**: Shift+F7, or the arrows on a chapter's toolbar, lists other words for the selected one, or the one the cursor is in, sorted by meaning and in the same form: "walked" gets "strolled". Click one to put it in. A line note about a single word has a *Synonyms* button. It needs no connection.
+- **Import Files**, at the bottom of the sidebar, reads Word (`.docx`), Markdown, `.rtf` and plain text, one or several at a time. Headings become chapters, and parts become acts. Bold, italics, quotations, poetry (from Markdown and this app's own Word files) and scene breaks are kept. Each list item and table row becomes a paragraph, and links keep their words. If there are footnotes, it asks whether to keep them as footnotes or make them notes pinned beside the text, which are never exported. Pictures are left out.
 - **Poetry** starts with Ctrl+Shift+Enter, or the poetry button on a chapter's toolbar for the selected paragraphs. Lines are set in from the margins, and italic until you take that off. Enter makes a line, Enter again a new stanza, and once more goes back to prose. Every export keeps the lines, stanzas and spaces at the start of a line. In the chapter file each line starts with `|`.
 - **Cut a passage** with the scissors button or Ctrl+Shift+X. It waits under *Cut Content* in the sidebar and can go back where it was, or in at your cursor.
 - **Find and replace** (Ctrl+F, then *Replace*, or Ctrl+H) works across the whole book, and one undo takes back a *Replace all*.
 - **The scratchpad** (Ctrl+Shift+K, or *Tools > Scratchpad*) opens in the notes panel: loose writing, typed or dictated, kept with the book and left out of the finished pages. *Full page* opens it as a sheet of paper like the manuscript, with dictation (Ctrl+Shift+D). *Back to the manuscript* (or Esc, or Ctrl+Shift+K) returns to where you were, and *Back to the panel* puts it beside your writing again. *Make a chapter* turns the selected words, or all of it, into a new chapter.
 
 *Settings > Desk* has the rest, off until you turn them on: **smart punctuation** (curly quotes, dashes and ellipses), **typewriter scrolling**, **Show Markdown**, and a **daily mood log**.
+
+**Focus on** *Paragraph* or *Sentence*, there too, dims everything but the one you are writing. It works with typewriter scrolling and in minimal mode.
+
+**Suggest Story Bible names** offers the names and other names in your Story Bible as you begin to type one, so an invented name is always spelled the same. Tab takes the first, the arrow keys and Enter another, and Esc closes the list.
 
 **Markdown mode** is on to begin with: `**bold**`, `*italics*`, `> ` for a quotation and `---` for a scene break turn into the real thing, and Backspace right after brings the symbols back. With it off, they are ordinary characters and stay as typed. **Show Markdown** is separate: the page shows the symbols themselves instead of the formatting. Where your own symbols could be mistaken for Markdown, the chapter file has a backslash before them.
 
@@ -181,7 +191,9 @@ Front pages (copyright, dedication, maps) and back pages (almanac, glossary, abo
 
 ## Notes and dictation
 
-The Notes button in the top bar opens a sidebar of notes, kept with the book but never part of it. *Tools > Goals* opens the goals window. Turn on **dashboard mode** there, or under *Settings > Desk*, for a small goals box at the top of the notes panel, with today's pace, words left to the daily and book goals, and the last two weeks. Your notes stay below it. A new note (Ctrl+Shift+L) is pinned to your cursor, or to the words you have selected. While you are on the manuscript, *On this page* shows only the notes for the text on screen, each beside its line, and they come and go as you scroll. Pins stay with their words when you edit around them. *All* lists every note, in a pile for each chapter. Notes can be colored, and each one has a flag in the page's margin.
+The Notes button in the top bar opens a sidebar of notes, kept with the book but never part of it. *Tools > Goals* opens the goals window. Turn on **dashboard mode** there, or under *Settings > Desk*, for a small goals box at the top of the notes panel, with today's pace, words left to the daily and book goals, and the last two weeks. Your notes stay below it. **Milestones**, in the goals window, are the points on the way to a finished book: "First draft done", "Off to beta readers". Each can have a date, and a target of words in the book or chapters finished. One with a target ticks itself off when the book gets there and keeps the day, even if you cut words later; the rest you tick yourself. With a word target and a date, it says how many words a day would get you there. The next one due shows in the goals box too. They are kept with the book.
+
+A new note (Ctrl+Shift+L) is pinned to your cursor, or to the words you have selected. While you are on the manuscript, *On this page* shows only the notes for the text on screen, each beside its line, and they come and go as you scroll. Pins stay with their words when you edit around them. *All* lists every note, in a pile for each chapter. Notes can be colored, and each one has a flag in the page's margin.
 
 The panel's **Reference** tab keeps something beside the page while you write: another chapter, a Story Bible entry with its pictures, the outline, or a board. *Open beside the page*, in the menu of a chapter or an entry, puts it there.
 
@@ -263,6 +275,8 @@ Insights reads the whole book and shows its word choice, filter words, style, rh
 
 *POV & cast* works from the scene details in the Outline. It shows what share of the words each point of view carries, the whole book as one strip with every switch from one to the next, and a table of who shares scenes with whom, down to which ones.
 
+*Voices* compares how your characters talk: how long their lines are, how often they say "don't" where they could say "do not", how much they ask and exclaim, the words they use most, and the words that are theirs far more than anyone else's. It finds who says what the way the table read does, and what you put right there counts here too. Characters with fewer than ten lines are shown paler, since that is too few to go by.
+
 *Turning points*, on the chapter-length chart in *Structure & tags* and on the Story Graph, draws where a story structure’s beats would fall in your book: its midpoint at half of the words, say, wherever that lands. When a chapter or scene is named for one, it shows where yours is. *Acts* shows each act’s share. They are rules of thumb, not targets.
 
 ## What a project folder contains
@@ -273,11 +287,7 @@ Insights reads the whole book and shows its word choice, filter words, style, rh
 
 Nothing cloud or account based is planned.
 
-[StoryLine](https://github.com/PixeroJan/obsidian-storyline) by Jan Sandström, a planning plugin for Obsidian, is the repo to borrow from and adapt. It is MIT licensed, so its code can be reused as long as its copyright notice comes along. Its Plotgrid, Storyline and Timeline views gave the ideas for the Plot Grid, Plotlines and Timeline, and its codex, relationship map and cascading rename the ideas for the Story Bible's; no code has been taken from it yet. What else looks useful:
-
-| For | Look at | How ready |
-|---|---|---|
-| Suggesting names while typing | `components/InlineSuggest.ts` | No ties to Obsidian |
+[StoryLine](https://github.com/PixeroJan/obsidian-storyline) by Jan Sandström, a planning plugin for Obsidian, is the repo to borrow from and adapt. It is MIT licensed, so its code can be reused as long as its copyright notice comes along. Its Plotgrid, Storyline and Timeline views gave the ideas for the Plot Grid, Plotlines and Timeline, and its codex, relationship map and cascading rename the ideas for the Story Bible's; no code has been taken from it yet.
 
 ## Credits
 
@@ -285,6 +295,7 @@ Nothing cloud or account based is planned.
 - [Kokoro-82M](https://huggingface.co/hexgrad/Kokoro-82M) by hexgrad (Apache 2.0), as converted by [onnx-community](https://huggingface.co/onnx-community/Kokoro-82M-v1.0-ONNX), is the voice of *Read Aloud* and the audiobooks. The pronunciation lists and MP3 encoder are credited in [public/voice](public/voice/README.md).
 - [Whisper](https://github.com/openai/whisper) by OpenAI (MIT) does the dictation.
 - [Courier Prime](https://quoteunquoteapps.com/courierprime/) (SIL Open Font License) is the typeface of the screenplay pages, and [pdf.js](https://github.com/mozilla/pdf.js) by Mozilla (Apache 2.0) reads scripts from PDFs. Scripts are saved as [Fountain](https://fountain.io).
+- [WordNet 3.1](https://wordnet.princeton.edu) by Princeton University ([WordNet License](public/thesaurus/LICENSE.txt)) is the thesaurus, packed by `scripts/build_thesaurus.mjs`.
 - [NEO](https://github.com/hughhowey/neo) by Hugh Howey and [BYOK Studio](https://byok.io/studio) are writing apps that inspired features here, such as poetry and the screenplay pages from NEO. None of their code is used.
 - [StoryLine](https://github.com/PixeroJan/obsidian-storyline) by Jan Sandström (MIT), a planning plugin for Obsidian, inspired the Plot Grid, Plotlines, the Timeline and the Story Bible. None of its code is used yet.
 

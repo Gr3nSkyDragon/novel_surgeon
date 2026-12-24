@@ -1,4 +1,4 @@
-import { inlinesToMarkdown, isSceneMarker, serializeInlines, type Inline } from "./markdown";
+import { NOTE_MARK, inlinesToMarkdown, isSceneMarker, noteSpan, serializeInlines, type Inline } from "./markdown";
 
 /** What the importers share: styled words cleaned up, and Markdown as other apps write it. */
 
@@ -7,7 +7,7 @@ const same = (left: Inline, right: Inline) => !!left.bold === !!right.bold && !!
 function push(out: Inline[], inline: Inline): void {
   const last = out[out.length - 1];
   if (!inline.text) return;
-  if (last && same(last, inline)) last.text += inline.text;
+  if (last && last.note === undefined && inline.note === undefined && same(last, inline)) last.text += inline.text;
   else out.push({ ...inline });
 }
 
@@ -17,7 +17,7 @@ export function tidyInlines(runs: Inline[]): Inline[] {
   for (const run of runs) push(joined, { ...run, text: run.text.replace(/\s+/g, " ") });
   const out: Inline[] = [];
   for (const run of joined) {
-    if (!run.bold && !run.italic) {
+    if (run.note !== undefined || !run.bold && !run.italic) {
       push(out, run);
       continue;
     }
@@ -40,6 +40,10 @@ export function tidyInlines(runs: Inline[]): Inline[] {
   }
   return line;
 }
+
+/** Where a file mentions a footnote, until the note itself has been read. Private characters, so nothing the writer typed is taken for one. */
+export const noteRef = (label: string) => `\ue000${label}\ue001`;
+export const NOTE_REF = /\ue000([^\ue001]*)\ue001/g;
 
 /** A line that stands for a scene break in any of the ways people write one. */
 export function isBreak(text: string): boolean {
@@ -70,7 +74,7 @@ export function decodeEntities(value: string): string {
 
 const TAG = /^<(\/?)(a|abbr|b|big|br|center|cite|code|del|div|em|font|i|img|ins|kbd|mark|p|s|small|span|strike|strong|sub|sup|u)\b[^<>]*>/i;
 
-type Token = { text: string; bold: number; italic: number; /** A run of asterisks or underscores that may still be a mark. */ mark?: string; open?: boolean; close?: boolean };
+type Token = { text: string; bold: number; italic: number; /** A run of asterisks or underscores that may still be a mark. */ mark?: string; open?: boolean; close?: boolean; note?: string };
 
 /**
  * One paragraph of Markdown by the usual rules: underscores as well as
@@ -83,7 +87,7 @@ export function readInlines(input: string, { plain = false, links = new Set<stri
   let italic = 0;
   const add = (text: string) => {
     const last = tokens[tokens.length - 1];
-    if (last && !last.mark && last.bold === bold && last.italic === italic) last.text += text;
+    if (last && !last.mark && last.note === undefined && last.bold === bold && last.italic === italic) last.text += text;
     else if (text) tokens.push({ text, bold, italic });
   };
   const inner = (text: string) => {
@@ -106,6 +110,12 @@ export function readInlines(input: string, { plain = false, links = new Set<stri
       at += mark.length;
       continue;
     }
+    const noted = plain ? 0 : noteSpan(input, at);
+    if (noted) {
+      tokens.push({ text: NOTE_MARK, bold: 0, italic: 0, note: inlinesToMarkdown(tidyInlines(readInlines(input.slice(at + 2, noted - 1), { links }))) });
+      at = noted;
+      continue;
+    }
     if (plain) {
       add(char);
       at += 1;
@@ -116,7 +126,7 @@ export function readInlines(input: string, { plain = false, links = new Set<stri
     else if ((match = /^(`+)(?!`)([\s\S]*?[^`])\1(?!`)/.exec(rest))) add(match[2].replace(/^ (.*) $/, "$1"));
     else if ((match = /^!\[\[[^\]]*\]\]|^!\[[^\]]*\](?:\([^()]*(?:\([^()]*\)[^()]*)*\)|\[[^\]]*\])/.exec(rest))) add("");
     else if ((match = /^\[\[([^\]|]+)(?:\|([^\]]+))?\]\]/.exec(rest))) add(match[2] ?? match[1]);
-    else if ((match = /^\[\^([^\]\s]+)\]/.exec(rest))) add(`[${match[1]}]`);
+    else if ((match = /^\[\^([^\]\s]+)\]/.exec(rest))) add(noteRef(match[1]));
     else if ((match = /^\[((?:\\.|[^[\]\\]|\[[^\]]*\])*)\]\((?:[^()\s]|\([^()]*\))*(?:\s+(?:"[^"]*"|'[^']*'))?\s*\)/.exec(rest))) inner(match[1]);
     else if ((match = /^\[([^[\]]+)\](?:\[([^\]]*)\])?/.exec(rest)) && links.has((match[2] || match[1]).toLowerCase())) inner(match[1]);
     else if ((match = /^<((?:https?:\/\/|mailto:)[^<>\s]+|[^<>\s@]+@[^<>\s]+)>/.exec(rest))) add(match[1].replace(/^mailto:/, ""));
@@ -135,7 +145,7 @@ export function readInlines(input: string, { plain = false, links = new Set<stri
   }
   pairMarks(tokens);
   const out: Inline[] = [];
-  for (const { text, bold: strong, italic: soft } of tokens) push(out, { text, ...(strong > 0 ? { bold: true } : {}), ...(soft > 0 ? { italic: true } : {}) });
+  for (const { text, bold: strong, italic: soft, note } of tokens) push(out, note !== undefined ? { text, note } : { text, ...(strong > 0 ? { bold: true } : {}), ...(soft > 0 ? { italic: true } : {}) });
   return out;
 }
 

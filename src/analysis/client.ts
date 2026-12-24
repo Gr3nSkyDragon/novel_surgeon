@@ -1,3 +1,4 @@
+import { withoutNotes } from "../model/markdown";
 import { normalizeFindings } from "./normalize";
 import type { Finding } from "./types";
 
@@ -50,7 +51,8 @@ export function analyzeProse(text: string): Promise<AnalysisResult> {
 const cache = new Map<string, AnalysisResult>();
 const CACHE_LIMIT = 400;
 
-async function analyzeCached(text: string): Promise<AnalysisResult> {
+async function analyzeCached(chapter: string): Promise<AnalysisResult> {
+  const text = withoutNotes(chapter);
   const hit = cache.get(text);
   if (hit) return hit;
   const result = await analyzeProse(text);

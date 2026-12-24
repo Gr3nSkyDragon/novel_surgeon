@@ -262,7 +262,12 @@ input.invalid { border-color: var(--danger); }
 .mood-day { flex: 1; min-width: 0; display: grid; }
 .mood-note { white-space: pre-wrap; overflow-wrap: anywhere; font-size: 0.9rem; }
 .choices { display: flex; flex-direction: column; gap: 0.5rem; margin: 1rem 0; }
-.choices button { flex-direction: column; align-items: flex-start; text-align: left; border-radius: 12px; padding: 0.7rem 0.9rem; }
+.word-layouts button[aria-checked="true"] { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); }
+.submission-fields { display: grid; gap: 0.6rem; margin-bottom: 0.8rem; }
+.submission-fields textarea { width: 100%; resize: vertical; }
+.submission-pair { display: grid; grid-template-columns: 1fr 1fr; gap: 0.6rem; }
+.submission-header { margin: 0; padding: 0.5rem 0.8rem; background: #fff; color: #111; border-radius: 6px; text-align: right; font-family: "Times New Roman", serif; overflow-wrap: anywhere; }
+.choices button { flex-direction: column; align-items: flex-start; text-align: left; border-radius: 12px; padding: 0.7rem 0.9rem; white-space: normal; }
 .shortcut-list { margin: 0; display: grid; gap: 0.55rem; }
 .shortcut-list div { display: grid; grid-template-columns: 11rem 1fr; gap: 1rem; align-items: baseline; }
 .shortcut-list dt { margin: 0; }
@@ -805,6 +810,24 @@ input.invalid { border-color: var(--danger); }
 :root[data-dropcap="raised"] :is(.writing-surface, .prose-preview, .page-sample):not(.markdown-source) > p:first-child::first-letter { initial-letter: var(--drop-lines, 3) 1; }
 :root:is([data-dropcap="drop"], [data-dropcap="raised"]) :is(.writing-surface, .prose-preview, .page-sample) > p:first-child { text-indent: 0; }
 :root[data-leadin="on"] :is(.writing-surface, .prose-preview, .page-sample):not(.markdown-source) > p:first-child::first-line { font-variant-caps: small-caps; letter-spacing: 0.03em; }
+
+/* Footnotes: numbered by the page, afresh in each chapter. */
+.writing-surface, .prose-preview { counter-reset: footnote; }
+sup.fn { counter-increment: footnote; font-size: 0.68em; line-height: 0; font-style: normal; font-weight: 600; color: color-mix(in srgb, var(--accent) 72%, var(--ink)); cursor: pointer; padding: 0 0.08em; }
+sup.fn::after { content: counter(footnote); }
+.writing-surface sup.fn:hover, sup.fn.ProseMirror-selectednode { background: color-mix(in srgb, var(--accent) 24%, transparent); border-radius: 3px; }
+.footnotes { font-family: var(--page-font, var(--serif)); font-size: calc(var(--page-size, 18px) * 0.84); margin-top: 2.2em; padding-top: 0.8em; border-top: 1px solid var(--paper-line, color-mix(in srgb, var(--ink) 18%, transparent)); color: var(--ink); }
+.footnote-row { display: flex; gap: 0.5em; align-items: baseline; margin: 0 0 0.35em; line-height: 1.5; }
+.footnote-number { flex: none; min-width: 1.6em; padding: 0; border: 0; background: none; color: var(--paper-muted); font: inherit; font-size: 0.85em; text-align: right; }
+button.footnote-number { cursor: pointer; }
+button.footnote-number:hover { color: var(--ink); text-decoration: underline; }
+.footnote-row textarea { flex: 1; min-width: 0; resize: none; overflow: hidden; min-height: 0; padding: 0.1em 0.3em; border: 1px solid transparent; border-radius: 5px; background: transparent; color: inherit; font: inherit; line-height: 1.5; }
+.footnote-row textarea:hover, .footnote-row textarea:focus { border-color: color-mix(in srgb, var(--ink) 25%, transparent); }
+.footnote-delete { opacity: 0; color: var(--paper-muted); }
+.footnote-row:hover .footnote-delete, .footnote-row:focus-within .footnote-delete { opacity: 1; }
+.footnote-card { --note: var(--accent); }
+.footnote-card textarea { resize: none; min-height: 2.6rem; overflow: hidden; max-height: 40vh; overflow-y: auto; font: inherit; }
+.toolbar-icon sup { font-size: 0.65em; line-height: 0; }
 
 .prose-button { display: block; width: 100%; text-align: left; border: 0; border-radius: 4px; padding: 0; background: transparent; cursor: text; }
 .prose-button:hover { background: color-mix(in srgb, var(--ink) 3%, transparent); }
@@ -1748,7 +1771,22 @@ strong.caption + p.caption { margin-top: 0; }
 .contents-link:hover { color: var(--accent); }
 .contents-sheet .toc-pg { min-width: 2.2em; text-align: right; font-variant-numeric: lining-nums tabular-nums; }
 .contents-sheet .toc-pg.roman { font-style: italic; }
-.goals-dialog { display: grid; gap: 0.7rem; width: min(580px, 100%); }
+.goals-dialog { display: grid; gap: 0.7rem; width: min(580px, 100%); max-height: calc(100vh - 2rem); overflow: auto; }
+.goals-dialog .front-field, .goals-dialog .goal-chart { min-width: 0; }
+.milestones { display: grid; gap: 0.5rem; }
+.milestones > header { display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; }
+.milestones h3 { margin: 0; font-size: 0.95rem; }
+.milestones ul { display: grid; gap: 0.5rem; margin: 0; padding: 0; list-style: none; }
+.milestone { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 0.4rem 0.6rem; padding: 0.55rem 0.7rem; border: 1px solid var(--line); border-radius: 10px; }
+.milestone input:not([type="checkbox"]), .milestone select { min-width: 0; font-size: 0.88rem; }
+.milestone > .milestone-name { width: 100%; }
+.milestone.reached .milestone-name { color: var(--muted); }
+.milestone-target { grid-column: 2 / -1; display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem; }
+.milestone-target .milestone-count { width: 6.5rem; }
+.milestone-target label { display: flex; align-items: center; gap: 0.4rem; margin-left: auto; font-size: 0.85rem; color: var(--muted); }
+.milestone > .goal-bar, .milestone > .small { grid-column: 2 / -1; margin: 0; }
+.milestone .late, .next-milestone .late { color: var(--danger); }
+.next-milestone { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0.1rem 0.6rem; font-size: 0.82rem; }
 .goal-progress { margin: 0; }
 .goal-bar { height: 0.45rem; border-radius: 99px; background: var(--hover); overflow: hidden; }
 .goal-bar > div { height: 100%; background: var(--accent); }
@@ -2873,3 +2911,37 @@ button.series-book:hover { background: var(--hover); }
 .button-label:hover { filter: brightness(1.08); }
 .button-label:focus-within { outline: 2px solid var(--accent); outline-offset: 2px; }
 .button-label input { position: absolute; width: 1px; height: 1px; opacity: 0; }
+
+/* Where backups go: a path may be long, and must never push the window wider. */
+.place { margin: 0; overflow-wrap: anywhere; }
+.settings-group form.row input { flex: 1; min-width: 0; }
+
+/* Insights > Voices: a pale bar behind each number. */
+.data-table tbody th { font-weight: 600; color: var(--text, inherit); font-size: 0.9rem; }
+.voice-cell { position: relative; }
+.voice-cell > span:last-child { position: relative; }
+.voice-bar { position: absolute; right: 0; max-width: calc(100% - 12px); top: 0.22rem; bottom: 0.22rem; border-radius: 4px 0 0 4px; background: color-mix(in srgb, var(--accent) 26%, transparent); }
+.voice-few { opacity: 0.6; }
+.voice-words td { white-space: normal; }
+.voice-word { display: inline-block; margin-right: 0.8em; }
+
+/* Focus: everything but the paragraph or sentence being written is dimmed. Pointing at the page's edge or scrolling changes nothing. */
+.focus-dim .writing-surface > *, .focus-dim .prose-preview, .focus-dim .footnotes { opacity: 0.32; transition: opacity 160ms ease-out; }
+.focus-dim .chapter-block.active .writing-surface > .in-focus, .focus-dim .footnotes:focus-within { opacity: 1; }
+.focus-dim .out-focus { opacity: 0.32; }
+@media (prefers-reduced-motion: reduce) { .focus-dim .writing-surface > * { transition: none; } }
+
+/* The thesaurus. */
+.thesaurus-card { --note: var(--accent); width: 380px; }
+.synonyms { overflow-y: auto; min-height: 3rem; }
+.synonyms p { margin: 0.55rem 0 0.15rem; }
+.synonyms section div { display: flex; flex-wrap: wrap; }
+.synonym { min-height: 0; padding: 0.12rem 0.45rem; border: 0; border-radius: 6px; background: none; font-size: 0.92rem; }
+.synonym:hover:not(:disabled), .synonym:focus-visible { background: var(--hover); }
+.synonym:disabled { opacity: 1; cursor: default; }
+.synonyms .same .synonym { font-weight: 650; }
+
+/* Names offered while typing. */
+.popover-menu.name-menu { position: fixed; right: auto; bottom: auto; z-index: 60; width: max-content; min-width: 12rem; animation: none; }
+.name-menu button { display: flex; justify-content: space-between; align-items: center; gap: 1.2rem; min-height: 32px; padding: 0.3rem 0.6rem; }
+.name-menu button.on { background: var(--accent-soft); }

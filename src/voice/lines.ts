@@ -1,3 +1,4 @@
+import { bareText } from "../model/markdown";
 import { blockTexts } from "../model/notePins";
 
 /**
@@ -44,7 +45,7 @@ export function chapterLines(title: string, prose: string, speeches: { block: nu
     parts.push({ from: done, to: text.length });
     const spans = parts.flatMap(({ from, to, who }) => spansOf(text.slice(from, to)).map(([start, end]) => [from + start, from + end, who] as const)).filter(([from, to]) => /[\p{L}\p{N}]/u.test(text.slice(from, to)));
     spans.forEach(([from, to, who], index) => {
-      const said = text.slice(from, to);
+      const said = bareText(text.slice(from, to));
       const ended = /[.!?…]["'”’)]*$/.test(said);
       lines.push({ block, at: from, length: to - from, text: said, pause: index === spans.length - 1 ? PAUSE.paragraph : ended ? PAUSE.sentence : PAUSE.breath, ...(who ? { who } : {}) });
     });

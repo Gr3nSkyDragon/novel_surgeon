@@ -48,7 +48,7 @@ export function diffList(before: string[], after: string[]): { op: Op; old: numb
   return steps;
 }
 
-const keyOf = (inline: Inline) => `${inline.bold ? "b" : ""}${inline.italic ? "i" : ""}\u0001${inline.text}`;
+const keyOf = (inline: Inline) => `${inline.bold ? "b" : ""}${inline.italic ? "i" : ""}\u0001${inline.text}${inline.note ?? ""}`;
 const stanzaOf = (block: ProseBlock) => (block.type === "verse" && block.stanza ? { stanza: true as const } : {});
 const inlinesOf = (block: ProseBlock): Inline[] => (block.type === "scene" ? [] : block.inlines);
 
@@ -64,7 +64,7 @@ function join(pieces: Piece[]): Piece[] {
   const joined: Piece[] = [];
   for (const piece of pieces) {
     const last = joined.at(-1);
-    if (last && last.op === piece.op && !!last.bold === !!piece.bold && !!last.italic === !!piece.italic) last.text += piece.text;
+    if (last && last.note === undefined && piece.note === undefined && last.op === piece.op && !!last.bold === !!piece.bold && !!last.italic === !!piece.italic) last.text += piece.text;
     else joined.push({ ...piece });
   }
   return joined;

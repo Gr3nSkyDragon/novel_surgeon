@@ -51,6 +51,12 @@ export type Appearance = {
   enterFlow: boolean;
   /** Dictated words show as they are said, not only at each pause. */
   liveWords: boolean;
+  /** Each chapter's footnotes are listed under its text. */
+  footnotes: boolean;
+  /** Offer Story Bible names as they are being typed. */
+  suggestNames: boolean;
+  /** Dims the page around the paragraph or sentence being written. */
+  focusOn: "off" | "paragraph" | "sentence";
   /** Curly quotes, em dashes and ellipses as they are typed. */
   smartPunctuation: boolean;
   /** Markdown symbols turn into formatting as they are typed or pasted. Off, they are ordinary characters. */
@@ -87,7 +93,7 @@ export type Appearance = {
 const KEY = "novel-surgeon.appearance";
 /** Where choices were kept before the app was renamed. */
 const OLD_KEY = "bookplate.appearance";
-const DEFAULTS: Appearance = { desk: "ember", customDesk: DEFAULT_CUSTOM, accent: "#c4842d", sidebar: "open", frontOpen: false, backOpen: false, cutOpen: false, sidebarFold: true, minimal: false, minimalKeep: [], minimalFullscreen: true, migrated: false, enterFlow: false, liveWords: true, smartPunctuation: false, markdownMode: true, spellcheck: true, showMarkdown: false, vimKeys: false, typewriter: false, continuous: false, moodLog: false, tempUnit: "F", bookInfo: true, goalsDash: false, sprintDash: false, chapterTagNames: false, pageZoom: 1, minimalZoom: 1, ornamentMoves: {} };
+const DEFAULTS: Appearance = { desk: "ember", customDesk: DEFAULT_CUSTOM, accent: "#c4842d", sidebar: "open", frontOpen: false, backOpen: false, cutOpen: false, sidebarFold: true, minimal: false, minimalKeep: [], minimalFullscreen: true, migrated: false, enterFlow: false, liveWords: true, footnotes: true, suggestNames: false, focusOn: "off", smartPunctuation: false, markdownMode: true, spellcheck: true, showMarkdown: false, vimKeys: false, typewriter: false, continuous: false, moodLog: false, tempUnit: "F", bookInfo: true, goalsDash: false, sprintDash: false, chapterTagNames: false, pageZoom: 1, minimalZoom: 1, ornamentMoves: {} };
 
 /** The writing page's zoom levels, smallest to largest. Above `load`, which needs them as this file starts. */
 export const PAGE_ZOOMS = [0.5, 0.6, 0.7, 0.8, 0.9, 1, 1.1, 1.2, 1.3, 1.4, 1.5, 1.75, 2, 2.25, 2.5];
@@ -116,6 +122,9 @@ function load(): Appearance {
       migrated: parsed.migrated === true,
       enterFlow: parsed.enterFlow === true,
       liveWords: parsed.liveWords !== false,
+      footnotes: parsed.footnotes !== false,
+      suggestNames: parsed.suggestNames === true,
+      focusOn: parsed.focusOn === "paragraph" || parsed.focusOn === "sentence" ? parsed.focusOn : "off",
       smartPunctuation: parsed.smartPunctuation === true,
       markdownMode: parsed.markdownMode !== false,
       spellcheck: parsed.spellcheck !== false,
