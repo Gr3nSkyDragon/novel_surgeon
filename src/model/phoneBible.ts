@@ -15,6 +15,9 @@ const OVERVIEW = "o";
 const mark = (id: string, field?: string) => `${BIBLE}:${id}${field === undefined ? "" : `:${field}`}`;
 
 const list = (words: string[] | undefined) => (words ?? []).map((word) => word.trim()).filter(Boolean).join(", ");
+/** Each reference image is a field of its own, so those added in both places all stay. */
+const imageFields = (images: string[] | undefined): Fields => Object.fromEntries((images ?? []).map((path) => [`i.${path}`, "yes"]));
+const withImage = (images: string[] | undefined, path: string, value: string) => [...(images ?? []).filter((item) => item !== path), ...(value ? [path] : [])];
 const filled = (fields: Record<string, string | undefined>): Fields => Object.fromEntries(Object.entries(fields).filter((pair): pair is [string, string] => !!pair[1]?.trim()));
 
 function entryFields(entry: Entry): Fields {
@@ -32,6 +35,7 @@ function entryFields(entry: Entry): Fields {
     inGlossary: entry.inGlossary ? "yes" : "",
     matchCase: entry.matchCase ? "yes" : "",
     exclude: list(entry.exclude),
+    ...imageFields(entry.images),
     ...Object.fromEntries(Object.entries(entry.values).map(([key, value]) => [`v.${key}`, value])),
     ...Object.fromEntries(entry.extra.flatMap((field) => [[`l.${field.id}`, field.label], [`x.${field.id}`, field.value]])),
   });
@@ -50,6 +54,7 @@ function withField(entry: Entry, key: string, value: string): Entry {
     const extra = entry.extra.some((field) => field.id === name) ? entry.extra.map((field) => (field.id === name ? { ...field, ...patch } : field)) : [...entry.extra, { id: name, label: "", value: "", ...patch }];
     return { ...entry, extra };
   }
+  if (part === "i.") return { ...entry, images: withImage(entry.images, name, value) };
   if (key === "aliases" || key === "exclude") return { ...entry, [key]: value.split(",").map((word) => word.trim()).filter(Boolean) };
   if (key === "name" || key === "summary" || key === "page") return { ...entry, [key]: value };
   const { [key as keyof Entry]: _, ...rest } = entry;
@@ -59,7 +64,7 @@ function withField(entry: Entry, key: string, value: string): Entry {
 
 const themeFields = (theme: Theme): Fields => filled({ statement: theme.statement, shows: theme.shows });
 const items = (bible: StoryBible | undefined): { overview: Item; entries: Item[]; themes: Item[] } => ({
-  overview: { id: OVERVIEW, fields: filled({ ...bible?.overview }) },
+  overview: { id: OVERVIEW, fields: { ...filled({ ...bible?.overview }), ...imageFields(bible?.images) } },
   entries: (bible?.entries ?? []).map((entry) => ({ id: entry.id, fields: entryFields(entry) })),
   themes: (bible?.themes ?? []).map((theme) => ({ id: theme.id, fields: themeFields(theme) })),
 });
@@ -109,7 +114,7 @@ export function takeBible(here: StoryBible | undefined, theirs: StoryBible, base
         updated = true;
         continue;
       }
-      if (!value.trim() || CHOICES.includes(field) || field.startsWith("l.")) continue;
+      if (!value.trim() || CHOICES.includes(field) || /^[li]\./.test(field)) continue;
       both = true;
       if (field === "aliases" || field === "exclude") write(field, [...new Set([...ours.split(", "), ...value.split(", ")])].filter(Boolean).join(", "));
       else if (["name", "role", "say"].includes(field)) aside(field, value);
@@ -128,9 +133,13 @@ export function takeBible(here: StoryBible | undefined, theirs: StoryBible, base
   let overviewChanged = false;
   const before = { ...count };
   merge(phone.overview, mine.overview, (field, value) => {
+    overviewChanged = true;
+    if (field.startsWith("i.")) {
+      bible = { ...bible, images: withImage(bible.images, field.slice(2), value) };
+      return;
+    }
     overview = { ...overview, [field]: value };
     if (!value) delete overview[field];
-    overviewChanged = true;
   }, () => {});
   bible = { ...bible, overview: overview as Partial<Record<OverviewKey, string>> };
   Object.assign(count, before);
@@ -141,7 +150,7 @@ export function takeBible(here: StoryBible | undefined, theirs: StoryBible, base
     const now = phone.entries.find((item) => item.id === entry.id)!;
     const old = mine.entries.find((item) => item.id === entry.id);
     if (!old) {
-      if (gone(now) || !Object.keys(now.fields).some((field) => !CHOICES.includes(field))) continue;
+      if (gone(now) || !Object.keys(now.fields).some((field) => field === "picture" || !CHOICES.includes(field))) continue;
       bible = { ...bible, entries: [...bible.entries, entry] };
       count.added += 1;
       seen(now);

@@ -3,11 +3,11 @@ import type { Entry } from "../model/bible";
 import { useStudio } from "../state/studio";
 import { CloseIcon, ImageIcon } from "./Icons";
 
-/** The longest side a character's picture is kept at. */
-const LONGEST = 1200;
+/** The longest side a picture is kept at. */
+const LONGEST = 1600;
 
 /** A picture no larger than it needs to be. One that is small enough stays exactly as it was. */
-async function fitted(file: File): Promise<{ bytes: Uint8Array; mime: string }> {
+export async function fitted(file: File): Promise<{ bytes: Uint8Array; mime: string }> {
   const bitmap = await createImageBitmap(file);
   const shrink = LONGEST / Math.max(bitmap.width, bitmap.height);
   if (shrink < 1) {
@@ -34,13 +34,13 @@ async function fitted(file: File): Promise<{ bytes: Uint8Array; mime: string }> 
   return { bytes: new Uint8Array(await png.arrayBuffer()), mime: "image/png" };
 }
 
-/** A character's profile picture: click to choose one, or drop one on it. */
+/** An entry's main picture: click to choose one, or drop one on it. */
 export function Portrait({ entry, onSet }: { entry: Entry; onSet: (picture: string | undefined) => void }) {
   const studio = useStudio();
   const input = useRef<HTMLInputElement>(null);
   const [over, setOver] = useState(false);
   const url = entry.picture && studio.assetUrls[entry.picture];
-  const name = entry.name.trim() || "this character";
+  const name = entry.name.trim() || "this entry";
   const take = async (file: File | undefined) => {
     if (!file) return;
     try {

@@ -43,7 +43,7 @@ export function isBlank(doc: Doc): boolean {
   if (doc.mode === "notes") return doc.notes.length === 0;
   if (doc.mode === "write") return doc.project.chapters.length === 1 && !doc.texts[doc.at]?.trim();
   if (doc.mode === "outline") return doc.points.every((point) => !point.text.trim());
-  if (doc.mode === "bible") return !doc.bible.entries.length && !doc.bible.themes.length && !Object.values(doc.bible.overview).some((text) => text?.trim());
+  if (doc.mode === "bible") return !doc.bible.entries.length && !doc.bible.images?.length && !doc.bible.themes.length && !Object.values(doc.bible.overview).some((text) => text?.trim());
   return doc.canvas.ideas.length === 0;
 }
 

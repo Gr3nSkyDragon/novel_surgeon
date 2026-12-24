@@ -28,6 +28,7 @@ import { ChevronDownIcon, ChevronUpIcon, CloseIcon, PlusIcon, SearchIcon } from 
 import { entryMentions, type BookText } from "../model/bibleMentions";
 import { EntryMentions, UnlistedNames, useBookText } from "./BibleMentions";
 import { Portrait } from "./Portrait";
+import { References } from "./References";
 import { TemplateMenu } from "./BibleTemplates";
 
 type Group = "characters" | "world";
@@ -61,7 +62,7 @@ export function BibleEntries({ group, initial }: { group: Group; initial?: strin
   const lists = kinds.map((kind) => ({ kind, entries: entriesOf(project, kind).filter((entry) => matches(entry, query)) }));
   const all = kinds.flatMap((kind) => entriesOf(project, kind));
   const current = all.find((entry) => entry.id === chosen) ?? (chosen === null ? all[0] : undefined);
-  /** Once one character has a picture, the rest show their initial, so the names stay in line. */
+  /** Once one entry has a picture, the rest show their initial, so the names stay in line. */
   const pictured = all.some((entry) => entry.picture);
   const movedAway = chosen !== null && !current && bible(project).entries.find((entry) => entry.id === chosen);
   const change = (recipe: (draft: Project) => Project, label: string, coalesce?: string) => studio.changeProject(recipe, { label, coalesce });
@@ -111,8 +112,8 @@ export function BibleEntries({ group, initial }: { group: Group; initial?: strin
               <div key={section.title} className="bible-list-group">
                 <h3>{section.title}</h3>
                 {section.entries.map((entry) => (
-                  <button key={entry.id} type="button" className={`bible-list-item${entry.id === current?.id ? " on" : ""}${kind === "character" && pictured ? " faced" : ""}`} aria-current={entry.id === current?.id} onClick={() => setChosen(entry.id)}>
-                    {kind === "character" && pictured && <Face entry={entry} url={entry.picture && studio.assetUrls[entry.picture]} />}
+                  <button key={entry.id} type="button" className={`bible-list-item${entry.id === current?.id ? " on" : ""}${pictured ? " faced" : ""}`} aria-current={entry.id === current?.id} onClick={() => setChosen(entry.id)}>
+                    {pictured && <Face entry={entry} url={entry.picture && studio.assetUrls[entry.picture]} />}
                     <span className="bible-list-name">
                       {entry.name.trim() || "Unnamed"}
                       {counts.get(entry.id) ? (
@@ -225,7 +226,7 @@ function EntryPage({ entry, project, book, change, onRemoved }: { entry: Entry; 
   return (
     <article className="bible-entry">
       <header className="bible-entry-head">
-        {isCharacter && <Portrait entry={entry} onSet={(picture) => set({ picture }, "the picture")} />}
+        <Portrait entry={entry} onSet={(picture) => set({ picture }, "the picture")} />
         <input
           className="bible-entry-name"
           data-entry-name={entry.id}
@@ -375,6 +376,7 @@ function EntryPage({ entry, project, book, change, onRemoved }: { entry: Entry; 
       </section>
 
       <EntryMentions entry={entry} project={project} book={book} change={change} />
+      <References entryId={entry.id} images={entry.images} of={entry.name.trim() || "this entry"} change={change} />
     </article>
   );
 }

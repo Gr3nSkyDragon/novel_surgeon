@@ -2208,6 +2208,18 @@ strong.caption + p.caption { margin-top: 0; }
 .portrait img, .bible-face img { width: 100%; height: 100%; object-fit: cover; object-position: 50% 25%; }
 .portrait-remove { position: absolute; top: -8px; right: -8px; width: 24px; height: 24px; padding: 0; display: grid; place-items: center; border-radius: 7px; background: var(--raised); opacity: 0; }
 .portrait-wrap:hover .portrait-remove, .portrait-remove:focus-visible { opacity: 1; }
+.reference-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(120px, 1fr)); gap: 0.6rem; border-radius: 12px; }
+.references.over .reference-grid { outline: 2px dashed var(--accent); outline-offset: 6px; }
+.reference { position: relative; aspect-ratio: 1; padding: 0; overflow: hidden; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 0.2rem; border: 1px solid var(--line); border-radius: 10px; background: var(--panel); }
+.reference img { width: 100%; height: 100%; object-fit: cover; }
+.reference:hover { border-color: var(--accent); }
+.reference-add { border-style: dashed; border-color: var(--line-strong); color: var(--muted); font-size: 0.85rem; cursor: pointer; }
+.reference-add:hover, .reference-add:focus-within { border-color: var(--accent); color: var(--accent); }
+.reference-add input { position: absolute; inset: 0; opacity: 0; cursor: pointer; font-size: 0; }
+.modal.reference-dialog { width: auto; max-width: min(1100px, 100%); }
+.reference-dialog > img { display: block; max-width: 100%; max-height: calc(100vh - 12rem); margin: 0 auto; border-radius: 8px; }
+.reference-actions { display: flex; gap: 0.5rem; margin-top: 0.9rem; }
+.reference-actions .ghost { margin-right: auto; }
 .bible-list-item.faced { display: grid; grid-template-columns: 36px minmax(0, 1fr); column-gap: 0.6rem; align-items: center; }
 .bible-list-item.faced > .bible-list-line { grid-column: 2; }
 .bible-face { grid-row: span 2; width: 36px; height: 36px; display: grid; place-items: center; overflow: hidden; border-radius: 8px; background: var(--raised); color: var(--muted); font-weight: 600; }

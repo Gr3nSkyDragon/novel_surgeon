@@ -57,8 +57,10 @@ export type Entry = {
   sheet?: Sheet;
   role?: string;
   tier?: Tier;
-  /** A character's profile picture: its path inside the book's folder, such as "assets/1a2b….jpg". */
+  /** Its main picture, shown at the top of the page and in the list: a path inside the book's folder, such as "assets/1a2b….jpg". */
   picture?: string;
+  /** Reference images, at the bottom of the page. */
+  images?: string[];
   /** Goes in the printed glossary. */
   inGlossary?: boolean;
   /** How the name is said, for Read Aloud. */
@@ -101,14 +103,40 @@ export type StoryBible = {
   sheet?: Sheet;
   /** Names found in the manuscript that the writer said need no entry. */
   ignoredNames?: string[];
+  /** The Overview's reference images. */
+  images?: string[];
 };
 
 /** Pictures are named by their contents. */
 export const PICTURE_PATH = /^assets\/[0-9a-f]{24}\.(?:jpg|png|webp|gif)$/;
 
+const pictureList = (value: unknown): string[] => [...new Set((Array.isArray(value) ? value : []).filter((path): path is string => typeof path === "string" && PICTURE_PATH.test(path)))];
+
+/** The Story Bible's pictures: the one at the top of each entry, and the reference images below. */
+export function biblePictures(bible: StoryBible | undefined): { main: string[]; references: string[] } {
+  const entries = bible?.entries ?? [];
+  return {
+    main: [...new Set(entries.flatMap((entry) => entry.picture ?? []))],
+    references: [...new Set([...(bible?.images ?? []), ...entries.flatMap((entry) => entry.images ?? [])])],
+  };
+}
+
 /** Every picture this book shows on its boards and in its Story Bible. */
 export function bookPictures(project: Pick<Project, "boards" | "bible">): string[] {
-  return [...new Set([...project.boards.flatMap((board) => board.nodes.flatMap((node) => node.image ?? [])), ...(project.bible?.entries.flatMap((entry) => entry.picture ?? []) ?? [])])];
+  const { main, references } = biblePictures(project.bible);
+  return [...new Set([...project.boards.flatMap((board) => board.nodes.flatMap((node) => node.image ?? [])), ...main, ...references])];
+}
+
+/** Puts reference images on an entry's page, or on the Overview when there is no entry. */
+export const addImages = (project: Project, entryId: string | null, paths: string[]): Project => withImages(project, entryId, (now) => pictureList([...now, ...paths]));
+export const removeImage = (project: Project, entryId: string | null, path: string): Project => withImages(project, entryId, (now) => now.filter((item) => item !== path));
+
+function withImages(project: Project, entryId: string | null, change: (now: string[]) => string[]): Project {
+  const put = <T extends { images?: string[] }>({ images, ...rest }: T) => {
+    const next = change(images ?? []);
+    return { ...rest, ...(next.length ? { images: next } : {}) } as T;
+  };
+  return withBible(project, (current) => (entryId === null ? put(current) : { ...current, entries: current.entries.map((entry) => (entry.id === entryId ? put(entry) : entry)) }));
 }
 
 /* ---------- Sheets and fields ---------- */
@@ -320,7 +348,6 @@ export function updateEntry(project: Project, entryId: string, patch: Partial<Om
         delete next.sheet;
         delete next.role;
         delete next.tier;
-        delete next.picture;
       }
       for (const [key, value] of Object.entries(patch)) if (value === undefined) delete next[key as keyof Entry];
       return next;
@@ -516,9 +543,11 @@ function parseEntry(value: unknown): Entry | null {
   if (kind === "character") {
     if (raw.sheet === "short" || raw.sheet === "full") entry.sheet = raw.sheet;
     if (typeof raw.role === "string" && raw.role.trim()) entry.role = raw.role.slice(0, 120);
-    if (typeof raw.picture === "string" && PICTURE_PATH.test(raw.picture)) entry.picture = raw.picture;
     entry.tier = TIERS.some((tier) => tier.id === raw.tier) ? (raw.tier as Tier) : "side";
   }
+  if (typeof raw.picture === "string" && PICTURE_PATH.test(raw.picture)) entry.picture = raw.picture;
+  const images = pictureList(raw.images);
+  if (images.length) entry.images = images;
   if (raw.inGlossary === true) entry.inGlossary = true;
   if (typeof raw.say === "string" && raw.say.trim()) entry.say = raw.say.slice(0, 300);
   if (raw.matchCase === true) entry.matchCase = true;
@@ -542,6 +571,7 @@ export function parseBible(value: unknown, chapterIds: string[]): StoryBible | u
   const entries = (Array.isArray(raw.entries) ? raw.entries : []).map(parseEntry).filter((entry): entry is Entry => !!entry);
   const sheet = raw.sheet === "full" ? ("full" as const) : undefined;
   const ignoredNames = words(raw.ignoredNames).slice(0, 500);
-  if (!Object.keys(overview).length && !themes.length && !entries.length && !sheet && !ignoredNames.length) return undefined;
-  return { overview, themes, entries, ...(sheet ? { sheet } : {}), ...(ignoredNames.length ? { ignoredNames } : {}) };
+  const images = pictureList(raw.images);
+  if (!Object.keys(overview).length && !themes.length && !entries.length && !sheet && !ignoredNames.length && !images.length) return undefined;
+  return { overview, themes, entries, ...(sheet ? { sheet } : {}), ...(ignoredNames.length ? { ignoredNames } : {}), ...(images.length ? { images } : {}) };
 }

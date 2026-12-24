@@ -9,7 +9,7 @@ import { Sheet } from "./App";
 import { bookFromDesk, pairedDesk, sendToDesk, unpair } from "./desk";
 import { bookFile, bookMarkdown } from "./model/book";
 import { foldIn, pageFile } from "./model/pages";
-import { originOf } from "./origins";
+import { lacks, originOf } from "./origins";
 import { pictureBytes, pictureText } from "./pictures";
 import { settle, toMarkdown, toNumbered } from "./model/outline";
 import { Pair } from "./Pair";
@@ -58,7 +58,7 @@ export function DeskSheet({ doc, docs, onImport, importing, problem, onClose }: 
   const native = Capacitor.isNativePlatform();
   const tell = (text: string, bad = false) => (setSaid(text), setWrong(bad));
 
-  const make = async (): Promise<{ name: string; title: string; bytes: Uint8Array<ArrayBuffer>; missing?: boolean }> => {
+  const make = async (): Promise<{ name: string; title: string; bytes: Uint8Array<ArrayBuffer>; missing?: boolean; /** Some pictures were left on the desktop. */ left?: boolean }> => {
     const chapter = doc.mode === "write" && !whole ? doc.project.chapters.find((item) => item.id === doc.at)?.title : "";
     const title = chapter || (doc.mode === "write" ? doc.title.trim() || "Untitled" : docName(doc));
     const name = title.replace(/[^\p{L}\p{N} _-]/gu, "").trim() || "Untitled";
@@ -71,7 +71,10 @@ export function DeskSheet({ doc, docs, onImport, importing, problem, onClose }: 
     if (!whole) return { title, name: `${name}.md`, bytes: new TextEncoder().encode(markdown) };
     const origin = await originOf(doc.id);
     const book = foldIn(doc, docs);
-    return { title, name: `${name}.novelsurgeon`, bytes: await bookFile(book, title, origin, await pictureBytes(bookPictures(book.project))), missing: !!doc.look && !origin };
+    const shown = bookPictures(book.project);
+    const own = await pictureBytes(shown);
+    const left = !!origin && (await lacks(origin, shown.filter((path) => !own.some((item) => item.path === path))));
+    return { title, name: `${name}.novelsurgeon`, bytes: await bookFile(book, title, origin, own), left, missing: !!doc.look && !origin };
   };
   const run = async (act: () => Promise<string>) => {
     setBusy(true);
@@ -94,7 +97,7 @@ export function DeskSheet({ doc, docs, onImport, importing, problem, onClose }: 
       const file = await make();
       const { uri } = await Filesystem.writeFile({ path: file.name, data: await toBase64(new Blob([file.bytes])), directory: Directory.Cache });
       await Share.share({ title: file.title, files: [uri] });
-      return file.missing ? "The book's pictures are missing on this phone. On the desktop, use Import Files in the original book to keep them." : "";
+      return file.left ? "The pictures you left on the desktop aren't in this file. There, use Import Files in the original book to keep them." : file.missing ? "The book's pictures are missing on this phone. On the desktop, use Import Files in the original book to keep them." : "";
     });
   const copy = async (text: string) => {
     try {

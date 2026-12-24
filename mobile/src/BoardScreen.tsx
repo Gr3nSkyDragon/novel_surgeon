@@ -40,7 +40,7 @@ const clamp = (value: number, low: number, high: number) => Math.min(high, Math.
 
 export function BoardScreen({ doc, bookId, change, voice }: { doc: BoardDoc; /** The desktop book this came with, if it did. */ bookId?: string; change: (doc: Doc, key?: string) => void; voice: Voice }) {
   const { canvas } = doc;
-  const pictures = usePictures(canvas.ideas.flatMap((idea) => idea.picture || []), bookId);
+  const { pictures } = usePictures(canvas.ideas.flatMap((idea) => idea.picture || []), bookId);
   /** The idea a picture is being picked for. One with no words yet may be gone by then, so where it was is kept too. */
   const [picking, setPicking] = useState<{ id: string; spot: Spot; color: string; joined: string[] } | null>(null);
   const [trouble, setTrouble] = useState("");
