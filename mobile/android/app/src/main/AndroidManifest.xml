@@ -49,6 +49,8 @@
     <!-- Permissions -->
 
     <uses-permission android:name="android.permission.INTERNET" />
+    <!-- From Android 17 on, reaching the desktop over the home network takes the person's leave. -->
+    <uses-permission android:name="android.permission.ACCESS_LOCAL_NETWORK" />
     <!-- The tap you feel when an idea is held or linked. -->
     <uses-permission android:name="android.permission.VIBRATE" />
     <!-- Dictation, written down on the phone itself. -->

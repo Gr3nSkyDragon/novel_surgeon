@@ -86,6 +86,8 @@ describe("ornaments", () => {
     const chapter = await epub.file("OEBPS/chapter-001.xhtml")!.async("string");
     expect(chapter).toMatch(/<span class="dropcaps initial-[0-9a-f]+">/);
     expect(chapter).toContain('src="images/headpiece.png"');
+    // A short last paragraph is kept in one box with the tailpiece.
+    expect(chapter).toMatch(/<div class="ending"><p[^>]*>[\s\S]*?<\/p>\n<div class="tailpiece">/);
     expect(await epub.file("OEBPS/style.css")!.async("string")).toContain('src: url("fonts/dropcap.ttf")');
   });
 

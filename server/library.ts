@@ -1,6 +1,8 @@
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
+import { backUp, backupsFolder, forgetSession, isReserved, listBackups, moveBackups, purgeBackups, restoreBackup, touched, type BackupReason } from "./backups.ts";
+import { backupPlace, bookFolder, choosePlace, isOutside, openOutside } from "./places.ts";
 
 type ProjectListing = {
   id: string;
@@ -11,6 +13,11 @@ type ProjectListing = {
   chapters?: number;
   cover?: number;
   hideShelfTitle?: boolean;
+  /** Screenplays have a page of their own. */
+  kind?: "screenplay";
+  author?: string;
+  pages?: number;
+  scenes?: number;
 };
 
 const MIME: Record<string, string> = {
@@ -57,6 +64,23 @@ export async function answerLibrary(request: LibraryRequest): Promise<LibraryRep
   }
 }
 
+/**
+ * Back up every book worked on since the app opened. The desktop app calls
+ * this once its window is hidden and the last saves are in. One book that
+ * can't be copied never stops the rest, or the app from closing.
+ */
+export function backUpSession(): void {
+  const root = libraryRoot();
+  for (const id of forgetSession()) {
+    try {
+      const folder = projectFolder(root, id);
+      backUp(root, id, "close", { title: projectTitle(folder, id), ...projectSummary(folder, path.join(folder, "project.json")) });
+    } catch {
+      // The book is safe where it is; the next open makes a copy.
+    }
+  }
+}
+
 async function handleLibrary(req: LibraryRequest): Promise<LibraryReply> {
   const url = new URL(req.url, "http://127.0.0.1");
   const root = libraryRoot();
@@ -70,6 +94,23 @@ async function handleLibrary(req: LibraryRequest): Promise<LibraryReply> {
     const body = (await readJson(req)) as { title?: string };
     const created = createProjectFolder(root, body.title ?? "Untitled");
     return json(200, created);
+  }
+
+  // A book the writer opened from a folder outside the library. From here on it answers to its id like any other.
+  if (req.method === "POST" && url.pathname === "/api/library/outside") {
+    const body = (await readJson(req)) as { folder?: string };
+    const id = openOutside(root, body.folder ?? "");
+    const folder = projectFolder(root, id);
+    return json(200, { id, title: projectTitle(folder, path.basename(folder)), folder });
+  }
+
+  if (url.pathname === "/api/library/backup-place") {
+    if (req.method === "GET") return json(200, backupPlace(root));
+    if (req.method === "PUT") {
+      const { folder } = (await readJson(req)) as { folder?: string | null };
+      return json(200, choosePlace(root, typeof folder === "string" ? folder : null));
+    }
+    return json(405, { error: "That projects request is not allowed." });
   }
 
   if (url.pathname === "/api/library/shelves") {
@@ -126,9 +167,40 @@ async function handleLibrary(req: LibraryRequest): Promise<LibraryReply> {
       return json(200, { restored });
     }
     if (req.method === "POST" && body.action === "purge") {
-      for (const id of ids) fs.rmSync(binEntryFolder(root, id), { recursive: true, force: true });
+      for (const id of ids) {
+        fs.rmSync(binEntryFolder(root, id), { recursive: true, force: true });
+        purgeBackups(root, id);
+      }
       return json(200, { ok: true });
     }
+  }
+
+  // Dated copies of a whole book (see backups.ts).
+  const copies = /^\/api\/library\/([^/]+)\/backups$/.exec(url.pathname);
+  if (copies) {
+    const id = decodeURIComponent(copies[1]);
+    const folder = projectFolder(root, id);
+    if (req.method === "GET") return json(200, { backups: listBackups(root, id) });
+    const body = (await readJson(req)) as { action?: string; reason?: string; stamp?: string };
+    const describe = () => ({ title: projectTitle(folder, id), ...projectSummary(folder, path.join(folder, "project.json")) });
+    if (req.method === "POST" && body.action === "make") {
+      const reason: BackupReason = body.reason === "daily" || body.reason === "close" ? body.reason : "asked";
+      return json(200, { backup: backUp(root, id, reason, describe()) });
+    }
+    if (req.method === "POST" && body.action === "restore") {
+      restoreBackup(root, id, body.stamp ?? "", describe());
+      return json(200, { ok: true });
+    }
+    if (req.method === "POST" && body.action === "copy") {
+      const from = backupsFolder(root, id, body.stamp ?? "");
+      const title = `${projectTitle(from, id)} (backup)`;
+      const created = createProjectFolder(root, title);
+      fs.cpSync(from, created.folder, { recursive: true });
+      const file = path.join(created.folder, "project.json");
+      fs.writeFileSync(file, `${JSON.stringify({ ...JSON.parse(fs.readFileSync(file, "utf8")), title }, null, 2)}\n`);
+      return json(200, created);
+    }
+    return json(405, { error: "That projects request is not allowed." });
   }
 
   // Deleting a book moves its folder into the bin; only emptying the bin removes it for good.
@@ -147,12 +219,16 @@ async function handleLibrary(req: LibraryRequest): Promise<LibraryReply> {
   }
   if (req.method === "DELETE" && doomed) {
     const id = decodeURIComponent(doomed[1]);
+    if (isOutside(id)) return json(405, { error: "That book isn’t in the library." });
     const folder = projectFolder(root, id);
     const summary = projectSummary(folder, path.join(folder, "project.json"));
     const entry: BinEntry = { id: binId(), kind: "book", title: projectTitle(folder, id), bookId: id, deletedAt: Date.now(), words: summary.words };
     const target = path.join(root, BIN, entry.id);
     fs.mkdirSync(target, { recursive: true });
     fs.renameSync(folder, path.join(target, "book"));
+    // Its backups go where it goes: back with it if it is restored, erased with it if the bin is emptied.
+    moveBackups(root, id, path.join(target, "backups"), entry.id);
+    forgetSession(id);
     fs.writeFileSync(path.join(target, "entry.json"), JSON.stringify(entry, null, 2));
     return json(200, { ok: true, entry });
   }
@@ -163,6 +239,7 @@ async function handleLibrary(req: LibraryRequest): Promise<LibraryReply> {
   }
   const projectRoot = projectFolder(root, decodeURIComponent(match[1]));
   const action = match[2];
+  if (req.method !== "GET") touched(decodeURIComponent(match[1]));
   const rel = url.searchParams.get("path") ?? url.searchParams.get("dir") ?? "";
 
   if (req.method === "GET" && action === "text") {
@@ -236,7 +313,9 @@ async function handleLibrary(req: LibraryRequest): Promise<LibraryReply> {
     };
     const target = path.join(root, BIN, entry.id);
     fs.mkdirSync(target, { recursive: true });
-    fs.renameSync(file, path.join(target, entry.file!));
+    // Copied, then removed: a book from another folder may be on another drive.
+    fs.copyFileSync(file, path.join(target, entry.file!));
+    fs.rmSync(file);
     fs.writeFileSync(path.join(target, "entry.json"), JSON.stringify(entry, null, 2));
     return json(200, { ok: true });
   }
@@ -286,13 +365,15 @@ function listProjects(root: string): ProjectListing[] {
       const projectFile = path.join(folder, "project.json");
       if (!fs.existsSync(projectFile)) return null;
       let title = entry.name;
+      let script = {};
       try {
-        const parsed = JSON.parse(fs.readFileSync(projectFile, "utf8")) as { title?: string };
+        const parsed = JSON.parse(fs.readFileSync(projectFile, "utf8")) as { title?: string; kind?: string; script?: { pages?: number; scenes?: number; titlePage?: { author?: string } } };
         if (parsed.title?.trim()) title = parsed.title.trim();
+        if (parsed.kind === "screenplay") script = { kind: "screenplay", pages: parsed.script?.pages, scenes: parsed.script?.scenes, author: parsed.script?.titlePage?.author };
       } catch {
         title = entry.name;
       }
-      return { id: entry.name, title, folder, ...projectSummary(folder, projectFile) };
+      return { id: entry.name, title, folder, ...projectSummary(folder, projectFile), ...script };
     })
     .filter((entry): entry is ProjectListing => Boolean(entry))
     .sort((left, right) => left.title.localeCompare(right.title));
@@ -335,7 +416,7 @@ function createProjectFolder(root: string, title: string): ProjectListing {
   const base = slugFolder(title);
   let id = base;
   let n = 2;
-  while (fs.existsSync(path.join(root, id)) || id.toLowerCase() === BIN.toLowerCase()) {
+  while (fs.existsSync(path.join(root, id)) || id.toLowerCase() === BIN.toLowerCase() || isReserved(root, id)) {
     id = `${base}-${n}`;
     n += 1;
   }
@@ -345,10 +426,10 @@ function createProjectFolder(root: string, title: string): ProjectListing {
 }
 
 function projectFolder(root: string, id: string): string {
-  if (!id || id !== path.basename(id) || id === "." || id === ".." || id.toLowerCase() === BIN.toLowerCase()) {
+  if (!id || id !== path.basename(id) || id === "." || id === ".." || id.toLowerCase() === BIN.toLowerCase() || isReserved(root, id, true)) {
     throw new Error("That project name is not allowed.");
   }
-  const folder = path.join(root, id);
+  const folder = bookFolder(root, id);
   if (!fs.existsSync(folder)) throw new Error("That project folder is missing.");
   return folder;
 }
@@ -417,16 +498,17 @@ function restoreEntry(root: string, id: string): { id: string; ok: boolean; mess
     const base = entry.bookId || slugFolder(entry.title);
     let target = base;
     let n = 2;
-    while (fs.existsSync(path.join(root, target)) || target.toLowerCase() === BIN.toLowerCase()) {
+    while (fs.existsSync(path.join(root, target)) || target.toLowerCase() === BIN.toLowerCase() || isReserved(root, target)) {
       target = `${base}-${n}`;
       n += 1;
     }
     fs.renameSync(path.join(folder, "book"), path.join(root, target));
+    moveBackups(root, target, path.join(folder, "backups"), id, true);
     fs.rmSync(folder, { recursive: true, force: true });
     return { id, ok: true };
   }
-  const bookFolder = entry.bookId ? path.join(root, entry.bookId) : "";
-  const projectFile = bookFolder ? path.join(bookFolder, "project.json") : "";
+  const book = entry.bookId ? bookFolder(root, entry.bookId) : "";
+  const projectFile = book ? path.join(book, "project.json") : "";
   if (!projectFile || !fs.existsSync(projectFile)) {
     return { id, ok: false, message: `“${entry.book ?? "Its book"}” is not on the shelf. Restore the book first.` };
   }
@@ -439,8 +521,8 @@ function restoreEntry(root: string, id: string): { id: string; ok: boolean; mess
   if (project.chapters.some((chapter) => chapter.id === chapterId)) chapterId = `${chapterId}-${binId()}`;
   const filename = `cut/restored-${binId()}.md`;
   const body = raw.replace(/^\uFEFF?<!-- studio:id=[^>]*-->\s*/, "");
-  fs.mkdirSync(path.join(bookFolder, "chapters", "cut"), { recursive: true });
-  fs.writeFileSync(path.join(bookFolder, "chapters", filename), `<!-- studio:id=${chapterId} -->\n\n${body}`);
+  fs.mkdirSync(path.join(book, "chapters", "cut"), { recursive: true });
+  fs.writeFileSync(path.join(book, "chapters", filename), `<!-- studio:id=${chapterId} -->\n\n${body}`);
   project.chapters.push({ id: chapterId, title: entry.title, filename });
   project.cut = [...(project.cut ?? []), chapterId];
   fs.writeFileSync(projectFile, `${JSON.stringify(project, null, 2)}\n`);
@@ -457,7 +539,9 @@ function slugFolder(title: string): string {
   return cleaned || "Untitled";
 }
 
-type Shelf = { id: string; name: string; bookIds: string[] };
+type Shelf = { id: string; name: string; bookIds: string[]; synced?: boolean; story?: string[]; hidden?: string[] };
+
+const strings = (value: unknown): string[] => (Array.isArray(value) ? [...new Set(value.filter((item): item is string => typeof item === "string" && !!item))] : []);
 
 function shelvesFile(root: string): string {
   return path.join(root, "shelves.json");
@@ -498,7 +582,7 @@ function parseShelves(value: unknown): Shelf[] {
   const seen = new Set<string>();
   for (const item of list) {
     if (!item || typeof item !== "object") continue;
-    const raw = item as { id?: unknown; name?: unknown; bookIds?: unknown };
+    const raw = item as { id?: unknown; name?: unknown; bookIds?: unknown; synced?: unknown; story?: unknown; hidden?: unknown };
     const id = typeof raw.id === "string" && raw.id.trim() ? raw.id.trim() : "";
     if (!id || seen.has(id)) continue;
     seen.add(id);
@@ -507,6 +591,9 @@ function parseShelves(value: unknown): Shelf[] {
       id,
       name: typeof raw.name === "string" && raw.name.trim() ? raw.name.trim() : "Shelf",
       bookIds: [...new Set(bookIds)],
+      ...(raw.synced === true ? { synced: true } : {}),
+      ...(strings(raw.story).length ? { story: strings(raw.story) } : {}),
+      ...(strings(raw.hidden).length ? { hidden: strings(raw.hidden) } : {}),
     });
   }
   return shelves;

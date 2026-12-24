@@ -1,7 +1,7 @@
-import { inlinesText, parseInlines } from "./markdown";
+import { inlinesText, parseInlines, withoutNotes } from "./markdown";
 import { createId } from "./ids";
 import { manuscriptOrder, withFilenames } from "./project";
-import type { Act, Beat, Chapter, Project } from "./types";
+import type { Act, Beat, Chapter, Project, SceneStatus } from "./types";
 import { cachedWordCount } from "./wordcache";
 
 /**
@@ -39,7 +39,7 @@ const TAG_LINE = /^(?:[^·]+·\s*)?[\d,]+\s+words?$/i;
 const EXPORT_SUBTITLE = /^outline\s*·/i;
 
 function plain(markdown: string): string {
-  return inlinesText(parseInlines(markdown.trim())).replace(/\s+/g, " ").trim();
+  return inlinesText(parseInlines(withoutNotes(markdown.trim()))).replace(/\s+/g, " ").trim();
 }
 
 function readLines(source: string): Line[] {
@@ -274,9 +274,10 @@ function hasPlanning(chapter: Chapter): boolean {
 /**
  * Lay the manuscript out as the outline has it. Chapters are matched to the
  * outline by title, then by what the title says besides its number, so a
- * chapter keeps its words when the outline moves or renumbers it.
+ * chapter keeps its words when the outline moves or renumbers it. Beats that are
+ * new start with `newStatus`, when there is one.
  */
-export function planFromOutline(project: Project, texts: Record<string, string>, outline: Outline): OutlinePlan {
+export function planFromOutline(project: Project, texts: Record<string, string>, outline: Outline, newStatus?: SceneStatus): OutlinePlan {
   const order = manuscriptOrder(project);
   const byId = new Map(project.chapters.map((chapter) => [chapter.id, chapter]));
   const existing = order.flatMap((id) => byId.get(id) ?? []);
@@ -322,7 +323,13 @@ export function planFromOutline(project: Project, texts: Record<string, string>,
       const found = matched.get(entry);
       const title = entry.title.trim() || found?.title || "Untitled chapter";
       const beatsFrom = (old: Beat[]): Beat[] =>
-        entry.beats.map((text) => old.find((beat) => beat.text.trim() === text.trim()) ?? { id: createId("beat"), text });
+        entry.beats.map((text, at) => {
+          const same = old.find((beat) => beat.text.trim() === text.trim());
+          if (same) return same;
+          // With as many scenes as before, one with new wording is the same scene reworded, and keeps its details.
+          const reworded = old.length === entry.beats.length && !entry.beats.some((other) => other.trim() === old[at].text.trim()) ? old[at] : undefined;
+          return reworded ? { ...reworded, text } : { id: createId("beat"), text, ...(newStatus ? { scene: { status: newStatus } } : {}) };
+        });
       if (found) {
         chapters.push({
           ...found,

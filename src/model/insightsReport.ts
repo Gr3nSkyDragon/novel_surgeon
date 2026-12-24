@@ -2,14 +2,20 @@ import { GENRES, genreSummary, novelSpread, quartiles, spreadSentence } from "..
 import { MIN_BOOK_WORDS, MIN_CHAPTERS, STARTED_WORDS, lengthNorm, lengthRows } from "../analysis/chapterLength";
 import { FILTER_KINDS } from "../analysis/filters";
 import type { BookStats, Example, WordRow } from "../analysis/stats";
-import { ABOUT_NUMBERS, FICTION_NAME, NO_TAG_COLOR, SUMMARY_LABELS, buildCallouts, easeLabel, fmt, tagGroups, type SummaryKey } from "../analysis/summary";
+import { ABOUT_NUMBERS, FICTION_NAME, NO_TAG_COLOR, SUMMARY_LABELS, buildCallouts, storyCallouts, easeLabel, fmt, tagGroups, type SummaryKey } from "../analysis/summary";
 import { ECHO_WINDOW, GROUP_COLORS, GROUP_LABELS, NAME_ECHO_WINDOW, explainNote, type Finding, type FindingGroup } from "../analysis/types";
 import { WEEKDAYS, duration, hourName, hourShort, monthName, parseDay, peak, summarize, type WritingHistory } from "./history";
 import { emphasis, type Cell, type Report, type ReportBlock, type ReportColumn } from "./report";
+import { dialogueReport } from "./dialogue";
+import { balanceScenes, castReport, povReport } from "./balance";
+import { entryById } from "./bible";
+import { actShares, pacingStructure, turningPoints } from "./pacing";
 import type { Project } from "./types";
 
 export type InsightsInput = {
   project: Project;
+  /** The chapters' words, for the story's loose ends. */
+  texts?: Record<string, string>;
   stats: BookStats;
   /** Line notes, without the ones the writer dismissed. */
   findings: Finding[];
@@ -31,12 +37,14 @@ export function insightsReport(input: InsightsInput): Report {
     title: project.title,
     subtitle: `Insights report · ${now.toLocaleDateString(undefined, { dateStyle: "long" })}`,
     blocks: [
-      ...overview(stats, project),
+      ...overview(stats, project, input.texts ?? {}),
       ...wordChoice(stats),
       ...filterWords(stats),
       ...style(stats),
       ...rhythm(stats),
       ...structure(stats, project),
+      ...balance(project, input.texts ?? {}),
+      ...voices(project, input.texts ?? {}),
       ...lineNotes(input),
       ...history(input.history, input.chain, now),
       { type: "heading", level: 1, text: "About these numbers" },
@@ -92,10 +100,10 @@ function examples(stats: BookStats, items: Example[]): ReportBlock {
   };
 }
 
-function overview(stats: BookStats, project: Project): ReportBlock[] {
+function overview(stats: BookStats, project: Project, texts: Record<string, string>): ReportBlock[] {
   const totals = stats.totals;
   const chapters = stats.chapters.length;
-  const callouts = buildCallouts(stats, new Set(project.dismissedCallouts ?? []));
+  const callouts = [...storyCallouts(project, texts), ...buildCallouts(stats, new Set(project.dismissedCallouts ?? []))];
   return [
     ...heading(1, "Overview"),
     {
@@ -307,6 +315,18 @@ function structure(stats: BookStats, project: Project): ReportBlock[] {
     ),
   );
 
+  const shape = pacingStructure(project);
+  if (shape)
+    blocks.push(
+      ...heading(2, shape.name, "Where each turning point would fall in this book, by its share of the words. These are rules of thumb, not targets."),
+      table(
+        [{ label: "Turning point", width: 1.6 }, { label: "Usually at", number: true, width: 0.7 }, { label: "Word", number: true, width: 0.7 }, { label: "In this book", width: 2 }],
+        turningPoints(shape, project, stats.chapters).map((turn) => [turn.name, `${turn.at}%`, whole(turn.word), chapterName(stats, turn.index)]),
+      ),
+    );
+  const acts = actShares(project, new Map(stats.chapters.map((chapter) => [chapter.id, chapter.words])));
+  if (acts.length > 1) blocks.push(...heading(2, "Acts"), table([{ label: "Act", width: 2 }, { label: "Words", number: true }, { label: "Share", number: true }], acts.map((act) => [act.title, whole(act.words), `${whole(act.share * 100)}%`])));
+
   const keys: SummaryKey[] = ["avgSentence", "dialoguePct", "grade", "readingEase", "adverbsPer1k", "passivePer1k", "filtersPer1k", "crutchPer1k"];
   blocks.push(
     ...heading(2, "Pacing and style by chapter", "Adverbs, passive voice and crutch words are per 1,000 words; filter words are per 1,000 words of narration."),
@@ -316,6 +336,49 @@ function structure(stats: BookStats, project: Project): ReportBlock[] {
     ),
   );
   return blocks;
+}
+
+/** Who carries the book and who meets whom, when the scenes say. */
+function balance(project: Project, texts: Record<string, string>): ReportBlock[] {
+  const scenes = balanceScenes(project, texts);
+  const pov = povReport(scenes);
+  const cast = castReport(scenes);
+  if (!pov.shares.length && !cast.people.length) return [];
+  const name = (id: string) => entryById(project, id)?.name.trim() || "Unnamed";
+  const place = (scene: { chapterId: string; index: number }) => `${project.chapters.find((chapter) => chapter.id === scene.chapterId)?.title || "Untitled chapter"}${scene.index ? `, scene ${scene.index + 1}` : ""}`;
+  return [
+    ...heading(1, "POV and cast"),
+    ...heading(2, "Share of the book", "Of the words in scenes that have a POV."),
+    table(
+      [{ label: "POV", width: 2 }, { label: "Share", number: true }, { label: "Words", number: true }, { label: "Scenes", number: true }],
+      pov.shares.map((item) => [name(item.id), `${whole(item.share * 100)}%`, whole(item.words), whole(item.scenes)]),
+      "No scene has a POV yet.",
+    ),
+    ...heading(2, "Where the POV switches"),
+    table([{ label: "Where", width: 2.4 }, { label: "From" }, { label: "To" }], pov.switches.map((item) => [place(item.at), name(item.from), name(item.to)]), "It never does."),
+    ...heading(2, "Who shares scenes"),
+    table([{ label: "Together", width: 2.4 }, { label: "Scenes", number: true }], cast.pairs.map((pair) => [`${name(pair.a)} and ${name(pair.b)}`, whole(pair.scenes.length)]), "Nobody shares a scene yet."),
+  ];
+}
+
+/** How each character talks. */
+function voices(project: Project, texts: Record<string, string>): ReportBlock[] {
+  const { speakers } = dialogueReport(project, texts);
+  if (!speakers.length) return [];
+  const name = (id: string) => entryById(project, id)?.name.trim() || "Unnamed";
+  const percent = (share: number | null) => (share === null ? "–" : `${whole(share * 100)}%`);
+  const words = (uses: { word: string }[]) => uses.map((use) => use.word).join(", ") || "–";
+  return [
+    ...heading(1, "Voices"),
+    ...heading(2, "How they talk", "Contractions are counted where one would fit. Questions and exclamations are out of each character’s sentences."),
+    table(
+      [{ label: "Character", width: 2 }, { label: "Lines", number: true }, { label: "Words a line", number: true }, { label: "Contractions", number: true }, { label: "Questions", number: true }, { label: "Exclamations", number: true }],
+      speakers.map((one) => [name(one.id), whole(one.lines), one.length.toFixed(1), percent(one.contractions), percent(one.questions), percent(one.exclamations)]),
+      "Nobody has been heard yet.",
+    ),
+    ...heading(2, "Their words", "What each says far more than the others do, and what they say most."),
+    table([{ label: "Character" }, { label: "Theirs alone, or nearly", width: 2 }, { label: "Said most", width: 2 }], speakers.map((one) => [name(one.id), words(one.distinctive), words(one.favorites)]), "Nobody has been heard yet."),
+  ];
 }
 
 const GROUPS: FindingGroup[] = ["repetition", "style", "rhythm", "dialogue", "narrative"];

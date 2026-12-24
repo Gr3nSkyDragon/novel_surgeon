@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
+import { stanzaEnds, verseClass, verseInlines } from "../model/book";
 import { inlinesText, inlinesToHtml, parseProse, wordCount } from "../model/markdown";
 import { manuscriptOrder } from "../model/project";
 import { headingOf } from "../model/splitChapter";
@@ -8,6 +9,8 @@ import { openChapterTool, useChapterTool } from "../state/chapterTools";
 import { useStudio } from "../state/studio";
 import { Dialog } from "./Dialog";
 import { ExportChapters } from "./ExportChapters";
+import { SnapshotsDialog } from "./Snapshots";
+import { VersionsDialog } from "./VersionsDialog";
 
 export function ChapterTools() {
   const tool = useChapterTool();
@@ -20,6 +23,8 @@ export function ChapterTools() {
   useEffect(() => () => openChapterTool(null), []);
   if (!tool || gone) return null;
   if (tool.kind === "export") return <ExportChapters key={tool.id} id={tool.id} onClose={close} />;
+  if (tool.kind === "versions") return <VersionsDialog key={tool.id} id={tool.id} beatId={tool.beatId} onClose={close} />;
+  if (tool.kind === "snapshots") return <SnapshotsDialog key={tool.id} id={tool.id} onClose={close} />;
   if (passage) return <PassageDialog passage={passage} />;
   return tool.kind === "merge" ? <MergeDialog key={tool.id} id={tool.id} /> : <SplitDialog key={tool.id} id={tool.id} />;
 }
@@ -151,6 +156,10 @@ function SplitDialog({ id }: { id: string }) {
                     <p className={on ? "scene used" : "scene"}>* * *</p>
                   ) : block.type === "quote" ? (
                     <blockquote dangerouslySetInnerHTML={{ __html: inlinesToHtml(block.inlines) }} />
+                  ) : block.type === "verse" ? (
+                    <div className={verseClass(stanzaEnds(blocks, index))}>
+                      <p dangerouslySetInnerHTML={{ __html: inlinesToHtml(verseInlines(block.inlines)) }} />
+                    </div>
                   ) : (
                     <p className={on && headings[index] !== null ? "used" : undefined} dangerouslySetInnerHTML={{ __html: inlinesToHtml(block.inlines) }} />
                   )}
@@ -201,6 +210,10 @@ function PassageDialog({ passage }: { passage: Passage }) {
             </p>
           ) : block.type === "quote" ? (
             <blockquote key={index} dangerouslySetInnerHTML={{ __html: inlinesToHtml(block.inlines) }} />
+          ) : block.type === "verse" ? (
+            <div key={index} className={verseClass(stanzaEnds(blocks, index))}>
+              <p dangerouslySetInnerHTML={{ __html: inlinesToHtml(verseInlines(block.inlines)) }} />
+            </div>
           ) : (
             <p key={index} dangerouslySetInnerHTML={{ __html: inlinesToHtml(block.inlines) }} />
           ),

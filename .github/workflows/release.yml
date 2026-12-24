@@ -81,18 +81,25 @@ jobs:
       # The app checks its updates against this list.
       - name: List checksums
         run: cd apps && sha256sum * > SHA256SUMS && cat SHA256SUMS
+      # What's new goes first, from .github/release-notes/<tag>.md when there is one.
+      - uses: actions/checkout@v7
+        with:
+          path: repo
+          sparse-checkout: .github/release-notes
       - name: Publish the release
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          cat > notes.md <<'NOTES'
+          news="repo/.github/release-notes/$GITHUB_REF_NAME.md"
+          if [ -f "$news" ]; then cat "$news" > notes.md; printf '\n## Installing\n\n' >> notes.md; else : > notes.md; fi
+          cat >> notes.md <<'NOTES'
           **Windows:** run the Setup file, or open the standalone `.exe` if you do not want to install. Windows may say it does not recognize the app; choose *More info*, then *Run anyway*. The installed copy updates itself; the standalone exe is replaced by downloading the new one.
 
           **Mac:** open the .dmg (arm64 for Apple silicon, x64 for Intel) and drag Novel Surgeon to Applications. The first time, macOS will refuse to open it: go to *System Settings > Privacy & Security* and choose *Open Anyway*.
 
           **Android:** *Novel Surgeon Apprentice*, the phone app, is the `.apk`. It is added a few minutes after the rest. Open it on the phone, and allow your browser to install apps if asked. To update, install the new one over the old one.
 
-          **iPhone:** Apprentice installs through [AltStore](https://altstore.io). Add the source `https://novelsurgeon.com/altstore.json` there. It can appear later than the rest.
+          **iPhone:** Apprentice comes through [AltStore](https://altstore.io), which signs it with your own Apple ID. In AltStore, add this source once, and new versions show up there: `https://novelsurgeon.com/altstore.json`. With a free Apple ID, refresh the app in AltStore every 7 days. It can appear later than the rest.
 
           From 0.2.0 on, the desktop app downloads new versions by itself and offers to restart when they are ready. The .zip files and SHA256SUMS are for that; you do not need them.
           NOTES

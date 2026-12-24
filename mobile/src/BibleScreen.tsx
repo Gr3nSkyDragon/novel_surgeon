@@ -7,6 +7,8 @@ import {
   addEntry,
   addFields,
   addTheme,
+  bookPictures,
+  byName,
   entriesOf,
   removeEntry,
   removeTheme,
@@ -20,11 +22,15 @@ import {
   type Entry,
   type EntryKind,
 } from "../../src/model/bible";
+import { RELATION_KINDS, addRelation, otherEnd, relationsOf, removeRelation, updateRelation, type RelationKind } from "../../src/model/relations";
 import { joinSpoken } from "../../src/model/scratch";
 import type { Project } from "../../src/model/types";
 import { useLiveText } from "../../src/dictation/liveText";
 import { Icon } from "./Icon";
 import { asBook, edited } from "./model/bible";
+import { References } from "./References";
+import { PictureSheet, usePictures, type Shown } from "./PictureSheet";
+import { keepPicture } from "./pictures";
 import type { BibleDoc, Doc } from "./store";
 import type { Voice } from "./VoiceBar";
 import { usePartial } from "./voice/dictation";
@@ -38,10 +44,10 @@ const PARTS: { id: Part; name: string }[] = [
 const WORLD = ENTRY_KINDS.filter((kind) => kind.id !== "character");
 type Edit = (recipe: (book: Project) => Project, key?: string) => void;
 /** Where spoken words go: the field last tapped, or the page's first one. */
-type Ear = { voice: Voice; at: string; tap: (id: string) => void };
+export type Ear = { voice: Voice; at: string; tap: (id: string) => void };
 
 /** The book's Story Bible, to fill in away from the desk. The desktop's own code does the changing, so the two always agree. */
-export function BibleScreen({ doc, change, voice }: { doc: BibleDoc; change: (doc: Doc, key?: string) => void; voice: Voice }) {
+export function BibleScreen({ doc, bookId, change, voice }: { doc: BibleDoc; /** The desktop book this came with, if it did. */ bookId?: string; change: (doc: Doc, key?: string) => void; voice: Voice }) {
   const [part, setPart] = useState<Part>("overview");
   const [open, setOpen] = useState<string | null>(null);
   const [tapped, setTapped] = useState("");
@@ -50,6 +56,8 @@ export function BibleScreen({ doc, change, voice }: { doc: BibleDoc; change: (do
   const book = asBook(doc.bible);
   const edit: Edit = (recipe, key = "") => change({ ...doc, bible: edited(doc.bible, recipe) }, key);
   const entry = doc.bible.entries.find((item) => item.id === open);
+  const shown = usePictures(bookPictures({ boards: [], bible: doc.bible }), bookId);
+  const { pictures } = shown;
   const listing = part !== "overview" && !entry;
 
   const show = (id: string | null) => {
@@ -96,7 +104,7 @@ export function BibleScreen({ doc, change, voice }: { doc: BibleDoc; change: (do
   return (
     <main className="bible" ref={page}>
       {entry ? (
-        <EntryPage key={entry.id} entry={entry} book={book} edit={edit} ear={ear("entry-page")} onBack={() => show(null)} onRemove={() => (edit((draft) => removeEntry(draft, entry.id)), show(null))} />
+        <EntryPage key={entry.id} entry={entry} shown={shown} book={book} edit={edit} ear={ear("entry-page")} onBack={() => show(null)} onRemove={() => (edit((draft) => removeEntry(draft, entry.id)), show(null))} />
       ) : (
         <>
           <div className="choice" role="group" aria-label="Part of the Story Bible">
@@ -105,9 +113,9 @@ export function BibleScreen({ doc, change, voice }: { doc: BibleDoc; change: (do
             ))}
           </div>
           {part === "overview" ? (
-            <Overview doc={doc} edit={edit} ear={ear("over-logline")} />
+            <Overview shown={shown} doc={doc} edit={edit} ear={ear("over-logline")} />
           ) : (
-            <Entries book={book} part={part} coming={partial} onOpen={show} onAdd={begin} />
+            <Entries book={book} pictures={pictures} part={part} coming={partial} onOpen={show} onAdd={begin} />
           )}
         </>
       )}
@@ -115,7 +123,7 @@ export function BibleScreen({ doc, change, voice }: { doc: BibleDoc; change: (do
   );
 }
 
-function Overview({ doc: { bible }, edit, ear }: { doc: BibleDoc; edit: Edit; ear: Ear }) {
+function Overview({ shown, doc: { bible }, edit, ear }: { shown: Shown; doc: BibleDoc; edit: Edit; ear: Ear }) {
   return (
     <>
       {OVERVIEW_FIELDS.map(({ key, label, placeholder }) => (
@@ -132,15 +140,18 @@ function Overview({ doc: { bible }, edit, ear }: { doc: BibleDoc; edit: Edit; ea
         </div>
       ))}
       <button type="button" className="add" onClick={() => edit((draft) => addTheme(draft).project)}><Icon name="plus" /> Add a theme</button>
+      <References entryId={null} images={bible.images} shown={shown} edit={edit} />
     </>
   );
 }
 
-function Entries({ book, part, coming, onOpen, onAdd }: { book: Project; part: "characters" | "world"; /** A name being said. */ coming: string; onOpen: (id: string) => void; onAdd: (kind: EntryKind) => void }) {
+function Entries({ book, pictures, part, coming, onOpen, onAdd }: { book: Project; pictures: Record<string, string>; part: "characters" | "world"; /** A name being said. */ coming: string; onOpen: (id: string) => void; onAdd: (kind: EntryKind) => void }) {
   const groups =
     part === "characters"
       ? TIERS.map((tier) => ({ title: tier.label, entries: entriesOf(book, "character").filter((entry) => (entry.tier ?? "side") === tier.id) }))
       : WORLD.map((kind) => ({ title: kind.plural, entries: entriesOf(book, kind.id) }));
+  /** Once one entry has a picture, the rest show their initial, so the names stay in line. */
+  const faced = groups.some((group) => group.entries.some((entry) => entry.picture));
   return (
     <>
       {part === "characters" ? (
@@ -157,9 +168,12 @@ function Entries({ book, part, coming, onOpen, onAdd }: { book: Project; part: "
           <ul className="entries">
             {group.entries.map((entry) => (
               <li key={entry.id}>
-                <button type="button" onClick={() => onOpen(entry.id)}>
-                  {entry.name.trim() || "Unnamed"}
-                  {(entry.role || entry.summary) && <small>{[entry.role, entry.summary].filter(Boolean).join(" · ")}</small>}
+                <button type="button" className={faced ? "faced" : undefined} onClick={() => onOpen(entry.id)}>
+                  {faced && <span className="face" aria-hidden="true">{entry.picture && pictures[entry.picture] ? <img src={pictures[entry.picture]} alt="" /> : [...entry.name.trim()][0]?.toUpperCase()}</span>}
+                  <span>
+                    {entry.name.trim() || "Unnamed"}
+                    {(entry.role || entry.summary) && <small>{[entry.role, entry.summary].filter(Boolean).join(" · ")}</small>}
+                  </span>
                 </button>
               </li>
             ))}
@@ -170,19 +184,42 @@ function Entries({ book, part, coming, onOpen, onAdd }: { book: Project; part: "
   );
 }
 
-function EntryPage({ entry, book, edit, ear, onBack, onRemove }: { entry: Entry; book: Project; edit: Edit; ear: Ear; onBack: () => void; onRemove: () => void }) {
+function EntryPage({ entry, shown, book, edit, ear, onBack, onRemove }: { entry: Entry; shown: Shown; book: Project; edit: Edit; ear: Ear; onBack: () => void; onRemove: () => void }) {
   const [field, setField] = useState("");
+  const face = entry.picture && shown.pictures[entry.picture];
+  const [picking, setPicking] = useState(false);
+  const [trouble, setTrouble] = useState("");
   const { id } = entry;
   const person = entry.kind === "character";
   const patch = (part: Parameters<typeof updateEntry>[2], key = "") => edit((draft) => updateEntry(draft, id, part), key && `${key}:${id}`);
   const sheet = sheetOf(book, entry);
+  // A photo takes a moment to read, and the page may have changed by then.
+  const latest = useRef(patch);
+  latest.current = patch;
+  const take = async (file: File | undefined) => {
+    if (!file) return;
+    setTrouble("");
+    try {
+      const { picture } = await keepPicture(file);
+      latest.current({ picture });
+      setPicking(false);
+    } catch (reason) {
+      setTrouble((reason as Error).message);
+    }
+  };
   return (
     <>
       <div className="entry-head">
         <button type="button" className="back" onClick={onBack}><Icon name="back" /> {person ? "Characters" : "World"}</button>
         <button type="button" className="icon" aria-label={`Delete ${entry.name || "this entry"}`} onClick={onRemove}><Icon name="trash" /></button>
       </div>
-      <Fill id="entry-name" big label="Name" value={entry.name} ear={ear} onWrite={(name) => patch({ name }, "name")} />
+      <div className="who">
+        <button type="button" className={face ? "portrait filled" : "portrait"} aria-label={entry.picture ? "Change picture" : "Add a picture"} onClick={() => (setTrouble(""), setPicking(true))}>
+          {face ? <img src={face} alt="" /> : <><Icon name="picture" /><span>{entry.picture && shown.ready ? "On desktop" : "Picture"}</span></>}
+        </button>
+        <Fill id="entry-name" big label="Name" value={entry.name} ear={ear} onWrite={(name) => patch({ name }, "name")} />
+      </div>
+      {picking && <PictureSheet title="Main picture" trouble={trouble} onPick={take} onRemove={entry.picture ? () => (patch({ picture: undefined }), setPicking(false)) : undefined} onClose={() => setPicking(false)} />}
       <Fill id="entry-summary" label="In one line" placeholder={person ? "Who they are." : "What it is."} value={entry.summary} ear={ear} onWrite={(summary) => patch({ summary }, "summary")} />
       {person ? (
         <>
@@ -223,6 +260,7 @@ function EntryPage({ entry, book, edit, ear, onBack, onRemove }: { entry: Entry;
       {entry.extra.map((extra) => (
         <Fill key={extra.id} id={`extra-${extra.id}`} label={extra.label} value={extra.value} ear={ear} onWrite={(value) => edit((draft) => setExtra(draft, id, extra.id, { value }), extra.id)} />
       ))}
+      <Relationships entry={entry} book={book} edit={edit} ear={ear} />
       <Fill id="entry-page" label="Notes" placeholder="Anything else" value={entry.page} ear={ear} onWrite={(text) => patch({ page: text }, "page")} />
       <form className="new-field" onSubmit={(event) => {
         event.preventDefault();
@@ -232,12 +270,50 @@ function EntryPage({ entry, book, edit, ear, onBack, onRemove }: { entry: Entry;
         <input id="new-field" aria-label="New field" placeholder="New field" autoComplete="off" value={field} onChange={(event) => setField(event.target.value)} />
         <button type="submit" disabled={!field.trim()}>Add</button>
       </form>
+      <References entryId={id} images={entry.images} shown={shown} edit={edit} />
     </>
   );
 }
 
+/** Who this one knows, and how. The same links the desktop draws on its map. */
+function Relationships({ entry, book, edit, ear }: { entry: Entry; book: Project; edit: Edit; ear: Ear }) {
+  const links = relationsOf(book, entry.id);
+  const others = (book.bible?.entries ?? []).filter((item) => item.id !== entry.id).sort(byName);
+  if (!others.length) return null;
+  const nameOf = (id: string) => others.find((item) => item.id === id)?.name.trim() || "Unnamed";
+  return (
+    <section>
+      <h3>Relationships</h3>
+      {links.map((link) => {
+        const other = nameOf(otherEnd(link, entry.id));
+        return (
+          <div key={link.id} className="relation">
+            <div className="theme">
+              <label className="fill">
+                <span>{other}</span>
+                <select aria-label={`How ${entry.name || "this one"} and ${other} are linked`} value={link.kind} onChange={(event) => edit((draft) => updateRelation(draft, link.id, { kind: event.target.value as RelationKind }))}>
+                  {RELATION_KINDS.map((kind) => <option key={kind.id} value={kind.id}>{kind.label}</option>)}
+                </select>
+              </label>
+              <button type="button" className="icon" aria-label={`Remove the link with ${other}`} onClick={() => edit((draft) => removeRelation(draft, link.id))}><Icon name="trash" /></button>
+            </div>
+            <Fill id={`link-${link.id}`} label="More about it" placeholder="Owes him money" value={link.note ?? ""} ear={ear} onWrite={(note) => edit((draft) => updateRelation(draft, link.id, { note }), `link:${link.id}`)} />
+          </div>
+        );
+      })}
+      <label className="fill">
+        <span>Link with</span>
+        <select value="" onChange={(event) => event.target.value && edit((draft) => addRelation(draft, entry.id, event.target.value).project)}>
+          <option value="">Choose who or what</option>
+          {others.map((item) => <option key={item.id} value={item.id}>{item.name.trim() || "Unnamed"}</option>)}
+        </select>
+      </label>
+    </section>
+  );
+}
+
 /** A labeled box that grows with its words, and takes dictation when it is the one last tapped. */
-function Fill({ id, label, placeholder, value, big, ear, onWrite }: { id: string; label: string; placeholder?: string; value: string; big?: boolean; ear: Ear; onWrite: (text: string) => void }) {
+export function Fill({ id, label, placeholder, value, big, ear, onWrite }: { id: string; label: string; placeholder?: string; value: string; big?: boolean; ear: Ear; onWrite: (text: string) => void }) {
   const box = useRef<HTMLTextAreaElement>(null);
   const partial = usePartial();
   const heard = ear.at === id;

@@ -6,6 +6,8 @@ import { manuscriptOrder } from "../model/project";
 import { LETTERS_PER_SECOND, closeAudiobook, keptChapters, makeAudiobook, stopAudiobook, useAudiobook, type AudioOrder } from "../state/audiobook";
 import { SYSTEM, setReadingTaste, stopReading, useReadingTaste } from "../state/readAloud";
 import { useHasCover } from "../state/coverPicture";
+import { tableRead } from "../model/speakers";
+import { useTableRead } from "../state/tableRead";
 import { saveBlob, useStudio } from "../state/studio";
 import type { Respelling } from "../voice/pronounce";
 import { useVoice, voiceReady } from "../voice/voice";
@@ -16,7 +18,7 @@ import { Sayings, SpeedSlider, VoicePicker } from "./ReadAloud";
 const NONE: Respelling[] = [];
 
 /** The manuscript as MP3s: pick chapters and a voice, then carry on writing while it is made. */
-export function AudiobookDialog({ onClose }: { onClose: () => void }) {
+export function AudiobookDialog({ onClose, onTableRead }: { onClose: () => void; onTableRead: () => void }) {
   const studio = useStudio();
   const { project, texts, store, notify } = studio;
   const job = useAudiobook();
@@ -43,6 +45,7 @@ export function AudiobookDialog({ onClose }: { onClose: () => void }) {
     return () => window.removeEventListener("keydown", onKey);
   }, [onClose]);
 
+  const table = useTableRead(project, texts, false);
   const ids = order.filter((id) => chosen.has(id));
   const audio: AudioOrder | null = project && {
     bookKey: String(project.createdAt ?? project.title),
@@ -53,11 +56,12 @@ export function AudiobookDialog({ onClose }: { onClose: () => void }) {
     voice: reader,
     speed: taste.speed,
     own: heard,
+    ...(table?.on ? { cast: { voices: table.voices, speeches: Object.fromEntries(ids.map((id) => [id, table.speeches(id)])) } } : {}),
     split,
     whole: ids.length === order.length,
     announce: announce && ids[0] === order[0],
   };
-  const same = audio && JSON.stringify([ids, reader, taste.speed, heard, audio.announce, audio.author]);
+  const same = audio && JSON.stringify([ids, reader, taste.speed, heard, audio.cast, audio.announce, audio.author]);
   useEffect(() => {
     if (!audio || job.phase === "working") return;
     let live = true;
@@ -172,6 +176,22 @@ export function AudiobookDialog({ onClose }: { onClose: () => void }) {
               </div>
             </fieldset>
             <VoicePicker value={reader} onChange={(next) => setReadingTaste({ voice: next })} own={heard} />
+            <div className="table-read-line">
+              <label className="toggle-line small-toggle">
+                <input
+                  type="checkbox"
+                  checked={!!table?.on}
+                  onChange={(event) => {
+                    const on = event.target.checked;
+                    studio.changeProject((current) => ({ ...current, tableRead: { ...tableRead(current), on } }), { label: "the table read" });
+                    if (on && !Object.keys(tableRead(project).voices).length) onTableRead();
+                  }}
+                />
+                <span className="switch" aria-hidden="true" />
+                Table read: a voice for each character
+              </label>
+              <button type="button" className="ghost small" onClick={onTableRead}>Choose voices</button>
+            </div>
             <SpeedSlider value={taste.speed} onChange={(speed) => setReadingTaste({ speed })} />
             <Sayings own={own} voice={reader} actions={studio} texts={texts} order={order} />
             {ids.length > 1 && (

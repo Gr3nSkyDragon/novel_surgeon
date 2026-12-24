@@ -9,11 +9,14 @@ final class DesktopPlugin: CAPPlugin, CAPBridgedPlugin {
     let jsName = "Desktop"
     let pluginMethods: [CAPPluginMethod] = [
         CAPPluginMethod(name: "reach", returnType: CAPPluginReturnPromise),
-        CAPPluginMethod(name: "exchange", returnType: CAPPluginReturnPromise)
+        CAPPluginMethod(name: "exchange", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "find", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "hangUp", returnType: CAPPluginReturnPromise)
     ]
 
     /// One thing at a time.
     private let line = DispatchQueue(label: "apprentice.desktop")
+    private let lock = NSLock()
     private var wire: Wire?
 
     @objc func reach(_ call: CAPPluginCall) {
@@ -49,9 +52,31 @@ final class DesktopPlugin: CAPPlugin, CAPBridgedPlugin {
         }
     }
 
+    /// Computers on this network that are waiting for a phone.
+    @objc func find(_ call: CAPPluginCall) {
+        let port = UInt16(clamping: call.getInt("port") ?? 0)
+        line.async {
+            var hosts = Finder.find(port)
+            // The first time, iOS asks whether the app may use the network. Once that is answered, look again.
+            if hosts.isEmpty && self.waitForAnswer() { hosts = Finder.find(port) }
+            call.resolve(["hosts": hosts])
+        }
+    }
+
+    /// Gives up on an answer that is still being waited for.
+    @objc func hangUp(_ call: CAPPluginCall) {
+        lock.lock()
+        let open = wire
+        lock.unlock()
+        open?.close()
+        call.resolve()
+    }
+
     private func hangUp() {
         wire?.close()
+        lock.lock()
         wire = nil
+        lock.unlock()
     }
 
     /// True when a question from iOS was on the screen, and has been answered.
@@ -60,6 +85,51 @@ final class DesktopPlugin: CAPPlugin, CAPBridgedPlugin {
         guard asking() else { return false }
         for _ in 0..<120 where asking() { Thread.sleep(forTimeInterval: 0.5) }
         return !asking()
+    }
+}
+
+/// Finds the desktop by knocking on its port at every address of the home network at once.
+/// Unlike a broadcast, this needs no special leave from Apple.
+private enum Finder {
+    static func find(_ port: UInt16) -> [String] {
+        guard let mine = homeAddress(), let door = NWEndpoint.Port(rawValue: port) else { return [] }
+        let network = mine.split(separator: ".").prefix(3).joined(separator: ".")
+        let queue = DispatchQueue(label: "apprentice.finder")
+        let answered = DispatchSemaphore(value: 0)
+        var found: [String] = []
+        let knocks = (1...254).map { last -> NWConnection in
+            let host = "\(network).\(last)"
+            let knock = NWConnection(host: NWEndpoint.Host(host), port: door, using: .tcp)
+            knock.stateUpdateHandler = { state in
+                guard case .ready = state else { return }
+                found.append(host)
+                answered.signal()
+            }
+            knock.start(queue: queue)
+            return knock
+        }
+        // Once one has answered, the others get a moment longer.
+        if answered.wait(timeout: .now() + 2.5) == .success { Thread.sleep(forTimeInterval: 0.4) }
+        return queue.sync {
+            knocks.forEach { $0.stateUpdateHandler = nil; $0.cancel() }
+            return found
+        }
+    }
+
+    /// The phone's own address on Wi-Fi.
+    private static func homeAddress() -> String? {
+        var first: UnsafeMutablePointer<ifaddrs>?
+        guard getifaddrs(&first) == 0 else { return nil }
+        defer { freeifaddrs(first) }
+        var next = first
+        while let face = next?.pointee {
+            next = face.ifa_next
+            guard let address = face.ifa_addr, address.pointee.sa_family == UInt8(AF_INET), String(cString: face.ifa_name) == "en0" else { continue }
+            var text = [CChar](repeating: 0, count: Int(NI_MAXHOST))
+            guard getnameinfo(address, socklen_t(address.pointee.sa_len), &text, socklen_t(text.count), nil, 0, NI_NUMERICHOST) == 0 else { continue }
+            return String(cString: text)
+        }
+        return nil
     }
 }
 

@@ -1,4 +1,7 @@
 import { createId } from "./ids";
+import { parseMaps, type WorldMap } from "./maps";
+import { parseRelations, parseSpots, type Relation } from "./relations";
+import { forgetInScenes } from "./scenes";
 import type { Project } from "./types";
 
 /*
@@ -57,6 +60,12 @@ export type Entry = {
   sheet?: Sheet;
   role?: string;
   tier?: Tier;
+  /** Its main picture, shown at the top of the page and in the list: a path inside the book's folder, such as "assets/1a2b….jpg". */
+  picture?: string;
+  /** Reference images, at the bottom of the page. */
+  images?: string[];
+  /** The same on every entry, across the books of a shelf, that is this one (see model/series). */
+  seriesId?: string;
   /** Goes in the printed glossary. */
   inGlossary?: boolean;
   /** How the name is said, for Read Aloud. */
@@ -99,7 +108,47 @@ export type StoryBible = {
   sheet?: Sheet;
   /** Names found in the manuscript that the writer said need no entry. */
   ignoredNames?: string[];
+  /** Who knows whom (see model/relations). */
+  relations?: Relation[];
+  /** Where entries were dragged to on the Relationships map, by id. */
+  spots?: Record<string, { x: number; y: number }>;
+  /** The Overview's reference images. */
+  images?: string[];
+  /** Maps of the world, with pins on them (see model/maps). */
+  maps?: WorldMap[];
 };
+
+/** Pictures are named by their contents. */
+export const PICTURE_PATH = /^assets\/[0-9a-f]{24}\.(?:jpg|png|webp|gif)$/;
+
+const pictureList = (value: unknown): string[] => [...new Set((Array.isArray(value) ? value : []).filter((path): path is string => typeof path === "string" && PICTURE_PATH.test(path)))];
+
+/** The Story Bible's pictures: the one at the top of each entry, and the reference images below. */
+export function biblePictures(bible: StoryBible | undefined): { main: string[]; references: string[] } {
+  const entries = bible?.entries ?? [];
+  return {
+    main: [...new Set(entries.flatMap((entry) => entry.picture ?? []))],
+    references: [...new Set([...(bible?.images ?? []), ...entries.flatMap((entry) => entry.images ?? [])])],
+  };
+}
+
+/** Every picture this book shows on its boards and in its Story Bible, its maps included. */
+export function bookPictures(project: Pick<Project, "boards" | "bible">): string[] {
+  const { main, references } = biblePictures(project.bible);
+  return [...new Set([...project.boards.flatMap((board) => board.nodes.flatMap((node) => node.image ?? [])), ...main, ...references, ...(project.bible?.maps ?? []).map((map) => map.image)])];
+}
+
+/** Puts reference images on an entry's page, or on the Overview when there is no entry. */
+export const addImages = (project: Project, entryId: string | null, paths: string[]): Project => withImages(project, entryId, (now) => pictureList([...now, ...paths]));
+export const removeImage = (project: Project, entryId: string | null, path: string): Project => withImages(project, entryId, (now) => now.filter((item) => item !== path));
+
+function withImages(project: Project, entryId: string | null, change: (now: string[]) => string[]): Project {
+  const put = <T extends { images?: string[] }>({ images, ...rest }: T) => {
+    const next = change(images ?? []);
+    return { ...rest, ...(next.length ? { images: next } : {}) } as T;
+  };
+  return withBible(project, (current) => (entryId === null ? put(current) : { ...current, entries: current.entries.map((entry) => (entry.id === entryId ? put(entry) : entry)) }));
+}
 
 /* ---------- Sheets and fields ---------- */
 
@@ -318,7 +367,15 @@ export function updateEntry(project: Project, entryId: string, patch: Partial<Om
 }
 
 export function removeEntry(project: Project, entryId: string): Project {
-  return withBible(project, (current) => ({ ...current, entries: current.entries.filter((entry) => entry.id !== entryId) }));
+  return withBible(forgetInScenes(project, entryId), (current) => {
+    const { relations = [], spots = {}, ...rest } = current;
+    const links = relations.filter((item) => item.from !== entryId && item.to !== entryId);
+    const { [entryId]: _, ...places } = spots;
+    // Its pins stay on the maps, under the name it had: the place is still drawn there.
+    const name = rest.entries.find((entry) => entry.id === entryId)?.name.trim();
+    const maps = rest.maps?.map((map) => ({ ...map, pins: map.pins.map((pin) => (pin.entryId === entryId ? { id: pin.id, x: pin.x, y: pin.y, ...(pin.label || name ? { label: pin.label || name } : {}) } : pin)) }));
+    return { ...rest, entries: rest.entries.filter((entry) => entry.id !== entryId), ...(links.length ? { relations: links } : {}), ...(Object.keys(places).length ? { spots: places } : {}), ...(maps ? { maps } : {}) };
+  });
 }
 
 /** One of the sheet's own fields. */
@@ -507,6 +564,10 @@ function parseEntry(value: unknown): Entry | null {
     if (typeof raw.role === "string" && raw.role.trim()) entry.role = raw.role.slice(0, 120);
     entry.tier = TIERS.some((tier) => tier.id === raw.tier) ? (raw.tier as Tier) : "side";
   }
+  if (typeof raw.picture === "string" && PICTURE_PATH.test(raw.picture)) entry.picture = raw.picture;
+  const images = pictureList(raw.images);
+  if (images.length) entry.images = images;
+  if (typeof raw.seriesId === "string" && raw.seriesId) entry.seriesId = raw.seriesId.slice(0, 100);
   if (raw.inGlossary === true) entry.inGlossary = true;
   if (typeof raw.say === "string" && raw.say.trim()) entry.say = raw.say.slice(0, 300);
   if (raw.matchCase === true) entry.matchCase = true;
@@ -530,6 +591,12 @@ export function parseBible(value: unknown, chapterIds: string[]): StoryBible | u
   const entries = (Array.isArray(raw.entries) ? raw.entries : []).map(parseEntry).filter((entry): entry is Entry => !!entry);
   const sheet = raw.sheet === "full" ? ("full" as const) : undefined;
   const ignoredNames = words(raw.ignoredNames).slice(0, 500);
-  if (!Object.keys(overview).length && !themes.length && !entries.length && !sheet && !ignoredNames.length) return undefined;
-  return { overview, themes, entries, ...(sheet ? { sheet } : {}), ...(ignoredNames.length ? { ignoredNames } : {}) };
+  const images = pictureList(raw.images);
+  const known = new Set(entries.map((entry) => entry.id));
+  // Links and places mean nothing without their entries, so on their own they are no Story Bible.
+  const relations = parseRelations(raw.relations, known);
+  const spots = parseSpots(raw.spots, known);
+  const maps = parseMaps(raw.maps, known);
+  if (!Object.keys(overview).length && !themes.length && !entries.length && !sheet && !ignoredNames.length && !images.length && !maps) return undefined;
+  return { overview, themes, entries, ...(sheet ? { sheet } : {}), ...(ignoredNames.length ? { ignoredNames } : {}), ...(images.length ? { images } : {}), ...(relations.length ? { relations } : {}), ...(spots ? { spots } : {}), ...(maps ? { maps } : {}) };
 }

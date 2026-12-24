@@ -2,7 +2,7 @@ import { Extension, InputRule, PasteRule, nodeInputRule, wrappingInputRule, type
 import { Fragment, Slice, type Node as PmNode, type Schema } from "@tiptap/pm/model";
 import { Plugin, TextSelection, type EditorState } from "@tiptap/pm/state";
 import type { EditorView } from "@tiptap/pm/view";
-import { docToProse, docToSource, isSceneMarker, plainText, proseToDoc, readSource, sourceToDoc, type EditorDoc } from "../model/markdown";
+import { NOTE_MARK, docToProse, docToSource, isSceneMarker, plainText, proseToDoc, readSource, sourceToDoc, type EditorDoc } from "../model/markdown";
 import type { Spot } from "../model/passages";
 import { smarten, typedPunctuation } from "../model/punctuation";
 import { currentAppearance } from "../state/appearance";
@@ -34,7 +34,10 @@ export type DocBlock = { node: PmNode; pos: number };
 /** The editor's blocks as they are saved and counted: empty paragraphs are left out, and each paragraph of a quote is its own. */
 export function docBlocks(doc: PmNode): DocBlock[] {
   const blocks: DocBlock[] = [];
+  const source = isSource(doc.type.schema);
   doc.descendants((node, pos) => {
+    // The gap between two stanzas.
+    if (source && node.textContent.trim() === "|") return false;
     if (node.type.name === "horizontalRule" || (node.isTextblock && node.textContent.trim())) blocks.push({ node, pos });
     return !node.isTextblock;
   });
@@ -51,6 +54,7 @@ export function blockText(doc: PmNode, index: number, blocks = docBlocks(doc)): 
   const pieces: { from: number; text: string }[] = [];
   node.descendants((child, pos) => {
     if (child.isText && child.text) pieces.push({ from: start + 1 + pos, text: child.text });
+    else if (child.type.name === "footnote") pieces.push({ from: start + 1 + pos, text: NOTE_MARK });
     else if (child.type.name === "hardBreak") pieces.push({ from: start + 1 + pos, text: "\n" });
   });
   const text = pieces.map((piece) => piece.text).join("");

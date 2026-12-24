@@ -118,12 +118,19 @@ export function boardFrom(canvas: Canvas, id: string, name: string, was?: Board)
 }
 
 /** Acts, chapters and beats as the outline's three levels. A chapter's synopsis is shown under it, to read. */
-export function pointsOf(outline: Outline): Point[] {
+export function pointsOf(outline: Outline, project?: Project): Point[] {
+  /** A beat's point goes by the beat's own id, so that its words can be kept the same in Scenes. */
+  const used = new Set<string>();
+  const beatId = (chapterId: string | undefined, text: string) => {
+    const beat = project?.chapters.find((chapter) => chapter.id === chapterId)?.beats.find((item) => !used.has(item.id) && item.text.trim() === text);
+    if (beat) used.add(beat.id);
+    return beat?.id ?? createId("point");
+  };
   const points = outline.flatMap((act): Point[] => [
     { id: act.id ?? createId("point"), text: act.title ?? "Draft", depth: 0 },
     ...act.chapters.flatMap((chapter): Point[] => [
       { id: chapter.id ?? createId("point"), text: chapter.title, depth: 1, ...(chapter.synopsis.trim() ? { note: chapter.synopsis.trim() } : {}) },
-      ...chapter.beats.map((text) => ({ id: createId("point"), text, depth: 2 })),
+      ...chapter.beats.map((text) => ({ id: beatId(chapter.id, text), text, depth: 2 })),
     ]),
   ]);
   return points.length ? points : [{ id: createId("point"), text: "", depth: 0 }];
@@ -160,19 +167,52 @@ export function pageFile(doc: PageDoc, name: string): Partial<PageFile> {
   return { ...file, outline: { outline: parseOutline(toMarkdown(doc.points)), was: {} } };
 }
 
-export const belongs = (doc: Doc, project: Project): doc is PageDoc => doc.mode !== "write" && !!doc.home?.chapters.some((id) => project.chapters.some((chapter) => chapter.id === id));
+/** Whether a page is one of this book's. One from before there were projects is known by its chapters. */
+export const belongs = (doc: Doc, book: Book & { id?: string }): doc is PageDoc =>
+  doc.mode !== "write" && (doc.book && book.id ? doc.book === book.id : !!doc.home?.chapters.some((id) => book.project.chapters.some((chapter) => chapter.id === id)));
+
+/** What the outline says now, when that is not what the desktop sent. */
+export function outlineChanged(doc: OutlineDoc): Outline | null {
+  const was = doc.home?.outline ?? [];
+  const now = outlineFrom(doc.points, was);
+  return JSON.stringify(plainOutline(now)) === JSON.stringify(plainOutline(outlineFrom(pointsOf(was), was))) ? null : now;
+}
+const plainOutline = (outline: Outline) => outline.map((act) => [act.title, act.chapters.map((chapter) => [chapter.id, chapter.title, chapter.beats])]);
+
+/**
+ * A scene's beat is in the book and in its outline. When its words change in
+ * one, they change in the other, so the two tabs never disagree. Everything
+ * else about the outline is looked over on the desktop before it changes the book.
+ */
+export function agree(docs: Doc[], changed: Doc): Doc[] {
+  const matched = <T extends Doc>(doc: T, next: T) => docs.map((item) => (item.id === doc.id ? next : item));
+  if (changed.mode === "write") {
+    const words = new Map(changed.project.chapters.flatMap((chapter) => chapter.beats.map((beat) => [beat.id, beat.text])));
+    const outline = docs.find((doc): doc is OutlineDoc => doc.mode === "outline" && belongs(doc, changed));
+    const differs = (point: Point) => point.depth >= 2 && words.has(point.id) && words.get(point.id)!.trim() !== point.text.trim();
+    if (!outline?.points.some(differs)) return docs;
+    return matched(outline, { ...outline, points: outline.points.map((point) => (differs(point) ? { ...point, text: words.get(point.id)! } : point)) });
+  }
+  if (changed.mode !== "outline" || !changed.home) return docs;
+  const book = docs.find((doc): doc is WriteDoc => doc.mode === "write" && belongs(changed, doc));
+  const words = new Map(changed.points.filter((point) => point.depth >= 2).map((point) => [point.id, point.text]));
+  const differs = (beat: { id: string; text: string }) => words.has(beat.id) && words.get(beat.id)!.trim() !== beat.text.trim();
+  if (!book?.project.chapters.some((chapter) => chapter.beats.some(differs))) return docs;
+  return matched(book, { ...book, project: { ...book.project, chapters: book.project.chapters.map((chapter) => (chapter.beats.some(differs) ? { ...chapter, beats: chapter.beats.map((beat) => (differs(beat) ? { ...beat, text: words.get(beat.id)! } : beat)) } : chapter)) } });
+}
 
 /** The book with what was done on its pages put into it. Its outline goes on its own, since that moves chapters and is looked over first. */
 export function foldIn<T extends Book>(book: T, docs: Doc[]): T {
   let project = book.project;
   for (const doc of docs) {
-    if (!belongs(doc, book.project)) continue;
+    if (!belongs(doc, book)) continue;
     if (doc.mode === "notes") project = { ...project, scratch: notesFrom(doc) };
     if (doc.mode === "scratch") project = { ...project, pad: doc.text };
     if (doc.mode === "bible") project = { ...project, bible: doc.bible };
-    if (doc.mode === "board" && doc.home?.board) {
-      const { id } = doc.home.board;
-      const board = boardFrom(doc.canvas, id, doc.title.trim() || doc.home.board.name, doc.home.board);
+    if (doc.mode === "board" && (doc.home?.board || doc.canvas.ideas.length)) {
+      const was = doc.home?.board;
+      const id = was?.id ?? doc.id;
+      const board = boardFrom(doc.canvas, id, doc.title.trim() || was?.name || "Board", was);
       project = { ...project, boards: project.boards.some((item) => item.id === id) ? project.boards.map((item) => (item.id === id ? board : item)) : [...project.boards, board] };
     }
   }
@@ -184,18 +224,17 @@ export function foldIn<T extends Book>(book: T, docs: Doc[]): T {
  * brought up to date. `book` has the phone's work in it, and `desk` is the
  * same book as it came from the desktop.
  */
-export function spreadOut(book: Book, desk: Book, docs: Doc[]): PageDoc[] {
+export function spreadOut(book: Book & { id?: string }, desk: Book, docs: Doc[], base: PhoneMarks = marksOf(desk)): PageDoc[] {
   const { project } = book;
-  const mine = docs.filter((doc) => belongs(doc, project));
-  const base = marksOf(desk);
+  const mine = docs.filter((doc) => belongs(doc, book));
   const only = (...ids: string[]) => Object.fromEntries(ids.flatMap((id) => (base[id] ? [[id, base[id]]] : [])));
   const from = { title: project.title, chapters: desk.project.chapters.map((chapter) => chapter.id) };
-  const start = (mode: string) => ({ id: createId(mode), title: project.title, updatedAt: Date.now() });
+  const start = (mode: string) => ({ id: createId(mode), title: project.title, updatedAt: Date.now(), ...(book.id ? { book: book.id } : {}) });
   const out: PageDoc[] = [];
 
   const notes = project.scratch ?? [];
   const oldNotes = mine.find((doc): doc is NotesDoc => doc.mode === "notes");
-  if (notes.length || oldNotes) {
+  {
     const kept = new Map(oldNotes?.notes.map((note) => [note.id, note]));
     const list = notes.map(({ id, text, createdAt, color }) => ({ id, text, createdAt, recordings: kept.get(id)?.recordings ?? [], ...(color ? { color } : {}) }));
     // A recording is only here, so it stays whatever became of its words.
@@ -205,10 +244,10 @@ export function spreadOut(book: Book, desk: Book, docs: Doc[]): PageDoc[] {
     out.push({ ...(oldNotes ?? start("notes")), mode: "notes", notes: [...spoken, ...list].sort((a, b) => place(a.id) - place(b.id)), home: { ...from, base: only(...(desk.project.scratch ?? []).map((note) => note.id)), notes: desk.project.scratch ?? [] } });
   }
   const oldPad = mine.find((doc): doc is ScratchDoc => doc.mode === "scratch");
-  if (project.pad?.trim() || oldPad) out.push({ ...(oldPad ?? start("scratch")), mode: "scratch", text: project.pad ?? "", home: { ...from, base: only(PAD), pad: desk.project.pad ?? "" } });
+  out.push({ ...(oldPad ?? start("scratch")), mode: "scratch", text: project.pad ?? "", home: { ...from, base: only(PAD), pad: desk.project.pad ?? "" } });
 
   for (const board of project.boards) {
-    const old = mine.find((doc): doc is BoardDoc => doc.mode === "board" && doc.home?.board?.id === board.id);
+    const old = mine.find((doc): doc is BoardDoc => doc.mode === "board" && (doc.home?.board?.id ?? doc.id) === board.id);
     if (!board.nodes.length && !old) continue;
     const theirs = desk.project.boards.find((item) => item.id === board.id) ?? board;
     out.push({ ...(old ?? start("board")), title: board.name, mode: "board", canvas: canvasOf(board), home: { ...from, base: only(board.id), board: theirs } });
@@ -217,9 +256,8 @@ export function spreadOut(book: Book, desk: Book, docs: Doc[]): PageDoc[] {
   const outline = outlineOf(desk.project);
   const oldOutline = mine.find((doc): doc is OutlineDoc => doc.mode === "outline");
   const was = oldOutline?.home?.outline;
-  const now = was && outlineFrom(oldOutline.points, was);
-  const changed = now && JSON.stringify(now) !== JSON.stringify(outlineFrom(pointsOf(was), was));
-  const points = pointsOf(changed ? joinOutline(desk.project, { outline: now, was: outlineMarks(was) }) : outline);
+  const changed = oldOutline && (was || oldOutline.home) ? outlineChanged(oldOutline) : null;
+  const points = pointsOf(changed ? joinOutline(desk.project, { outline: changed, was: was ? outlineMarks(was) : {} }) : outline, project);
   out.push({ ...(oldOutline ?? start("outline")), mode: "outline", points, home: { ...from, base: {}, outline } });
 
   const oldBible = mine.find((doc): doc is BibleDoc => doc.mode === "bible");

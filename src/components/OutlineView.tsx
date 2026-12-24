@@ -22,6 +22,9 @@ import {
   updateColorTag,
 } from "../model/project";
 import { writtenScenes } from "../model/beats";
+import { AutofillButton } from "./AutofillDialog";
+import { SceneCards } from "./SceneCards";
+import { SceneLine, ScenePanel } from "./SceneDetails";
 import { cachedWordCount } from "../model/wordcache";
 import { inkForPaper } from "../model/types";
 import { CloseIcon } from "./Icons";
@@ -40,9 +43,14 @@ export function OutlineView() {
   const studio = useStudio();
   const project = studio.project;
   const [tagsOpen, setTagsOpen] = useState(false);
+  /** The beat whose scene details are open: one at a time, so the outline stays an outline. */
+  const [sceneOpen, setSceneOpen] = useState<string | null>(null);
+  const toggleScene = (beatId: string) => setSceneOpen((old) => (old === beatId ? null : beatId));
   const [fromOutline, setFromOutline] = useState(false);
   const fromPhone = usePhoneOutline();
   const [cards, setCards] = useState(() => localStorage.getItem("novel-surgeon.outlineCards") === "on");
+  /** Index cards for every scene instead of every chapter. */
+  const [scenes, setScenes] = useState(() => localStorage.getItem("novel-surgeon.outlineScenes") === "on");
   /** Chapters shown under their tags instead of their acts. Only the view changes: the acts stay as they are. */
   const [byTags, setByTags] = useState(() => localStorage.getItem("novel-surgeon.outlineByTags") === "on");
   const [cardFlow, setCardFlow] = useState<"across" | "down">(() => (localStorage.getItem("novel-surgeon.outlineCardFlow") === "down" ? "down" : "across"));
@@ -103,6 +111,32 @@ export function OutlineView() {
     if (activeAct) setChosenAct(activeAct.id);
     if (id) requestAnimationFrame(() => document.querySelector(`[data-outline-chapter="${id}"]`)?.scrollIntoView({ block: "nearest", behavior: "smooth" }));
   };
+  const rowToggle = (
+    <div className="segmented" role="group" aria-label="Card rows">
+      <button
+        type="button"
+        className={cardFlow === "across" ? "on" : ""}
+        onClick={() => {
+          setCardFlow("across");
+          localStorage.setItem("novel-surgeon.outlineCardFlow", "across");
+      keepSettings();
+        }}
+      >
+        Horizontal rows
+      </button>
+      <button
+        type="button"
+        className={cardFlow === "down" ? "on" : ""}
+        onClick={() => {
+          setCardFlow("down");
+          localStorage.setItem("novel-surgeon.outlineCardFlow", "down");
+      keepSettings();
+        }}
+      >
+        Vertical rows
+      </button>
+    </div>
+  );
   return (
     <div className="outline" ref={scroller}>
       {/* The toolbar and the tag editor stay at the top of the screen while the outline scrolls. */}
@@ -114,9 +148,10 @@ export function OutlineView() {
         <button type="button" onClick={addChapter} title={activeAct ? `Add chapter at the end of “${activeAct.title}”` : undefined}>
           Add chapter
         </button>
-        <button type="button" onClick={() => setFromOutline(true)} title="Create or update acts and chapters from an outline">
+        <button type="button" onClick={() => setFromOutline(true)} title="Create or update acts and chapters from an outline or a story structure">
           From an outline
         </button>
+        <AutofillButton label="From the manuscript" />
         <button type="button" onClick={() => setTagsOpen((open) => !open)}>
           Edit tags
         </button>
@@ -148,32 +183,26 @@ export function OutlineView() {
           Index cards
         </button>
         {cards && (
-          <div className="segmented" role="group" aria-label="Card rows">
-            <button
-              type="button"
-              className={cardFlow === "across" ? "on" : ""}
-              onClick={() => {
-                setCardFlow("across");
-                localStorage.setItem("novel-surgeon.outlineCardFlow", "across");
-            keepSettings();
-              }}
-            >
-              Horizontal rows
-            </button>
-            <button
-              type="button"
-              className={cardFlow === "down" ? "on" : ""}
-              onClick={() => {
-                setCardFlow("down");
-                localStorage.setItem("novel-surgeon.outlineCardFlow", "down");
-            keepSettings();
-              }}
-            >
-              Vertical rows
-            </button>
+          <div className="segmented" role="group" aria-label="A card for each">
+            {[false, true].map((on) => (
+              <button
+                key={String(on)}
+                type="button"
+                className={scenes === on ? "on" : ""}
+                aria-pressed={scenes === on}
+                onClick={() => {
+                  setScenes(on);
+                  localStorage.setItem("novel-surgeon.outlineScenes", on ? "on" : "off");
+                  keepSettings();
+                }}
+              >
+                {on ? "Scenes" : "Chapters"}
+              </button>
+            ))}
           </div>
         )}
-        <span>{order.reduce((sum, id) => sum + cachedWordCount(studio.texts[id] ?? ""), 0).toLocaleString()} words</span>
+        {cards && !scenes && rowToggle}
+        {!(cards && scenes) && <span>{order.reduce((sum, id) => sum + cachedWordCount(studio.texts[id] ?? ""), 0).toLocaleString()} words</span>}
       </div>
       {tagsOpen && (
         <div className="tag-manager" role="region" aria-label="Edit tags">
@@ -223,6 +252,8 @@ export function OutlineView() {
       </div>
       {fromOutline && <OutlineDialog onClose={() => setFromOutline(false)} />}
       {fromPhone && <OutlineDialog key={phoneOutlineCount()} from={fromPhone} onClose={() => setPhoneOutline(null)} />}
+      {cards && scenes && <SceneCards groups={groups} flow={cardFlow} scroller={scroller} topCover={toolbar} tools={rowToggle} />}
+      {!(cards && scenes) && (
       <div ref={actRow} className={columns ? "outline-acts columns" : "outline-acts"}>
       {groups.map((act, actIndex) => (
         <div key={act.id} className="outline-act-slot">
@@ -498,10 +529,15 @@ export function OutlineView() {
                               Show in chapter
                             </label>
                           )}
+                          <button type="button" className="ghost small" aria-expanded={sceneOpen === beat.id} title="POV, place, who is there, when, and status" onClick={() => toggleScene(beat.id)}>
+                            Details
+                          </button>
                           <button type="button" onClick={() => studio.changeProject((current) => removeBeat(current, id, beat.id))}>
                             Delete beat
                           </button>
                         </div>
+                        <SceneLine project={project} beat={beat} open={sceneOpen === beat.id} onToggle={() => toggleScene(beat.id)} />
+                        {sceneOpen === beat.id && <ScenePanel project={project} chapterId={id} beat={beat} />}
                       </div>
                     );
                   })}
@@ -523,6 +559,7 @@ export function OutlineView() {
       ))}
       {drop?.kind === "act" && drop.index === groups.length && <div className="drop-line" aria-hidden="true" />}
       </div>
+      )}
     </div>
   );
 }

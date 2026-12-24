@@ -1,7 +1,7 @@
 import { useSyncExternalStore } from "react";
 
 /** The dialog open for a chapter or a cut passage, from whichever menu asked for it. */
-export type ChapterTool = { kind: "merge" | "split" | "export" | "passage"; id: string } | null;
+export type ChapterTool = { kind: "snapshots" | "merge" | "split" | "export" | "passage"; id: string } | { kind: "versions"; id: string; /** One scene of it. */ beatId?: string } | null;
 
 let tool: ChapterTool = null;
 const listeners = new Set<() => void>();

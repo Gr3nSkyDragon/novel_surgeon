@@ -1,88 +1,30 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { createId } from "../../src/model/ids";
-import { emptyCanvas, type Canvas } from "./model/board";
-import { emptyBible, type StoryBible } from "../../src/model/bible";
-import { homecomingText } from "../../src/model/phone";
-import { catchUp, isSameBook, newBook, readBook, type Book } from "./model/book";
-import type { Note } from "./model/notes";
-import { newPoint, type Point } from "./model/outline";
-import { foldIn, spreadOut, type Home } from "./model/pages";
+import { firstSeen, homecomingText } from "../../src/model/phone";
+import { catchUp, isSameBook, readBook } from "./model/book";
+import { hasWork, isBlank, MODES, newDoc, type Doc, type Mode, type WriteDoc } from "./model/docs";
+import { agree, foldIn, spreadOut, type PageDoc } from "./model/pages";
+import { arrange, booksIn, moveInto, newPage, projectOf, settled, type Shelf } from "./model/projects";
 import { keepOrigin } from "./origins";
+import { bringSnapshots } from "./snaps";
 
-/** The six modes. Each has its own pages, and nothing passes between them. A desktop book brings its own pages for each. */
-export type Mode = "scratch" | "notes" | "write" | "outline" | "board" | "bible";
-type Base = { id: string; title: string; updatedAt: number };
-type Page = Base & { home?: Home };
-export type ScratchDoc = Page & { mode: "scratch"; text: string };
-export type NotesDoc = Page & { mode: "notes"; notes: Note[] };
-export type WriteDoc = Base & Book & { mode: "write" };
-export type OutlineDoc = Page & { mode: "outline"; points: Point[] };
-export type BoardDoc = Page & { mode: "board"; canvas: Canvas };
-export type BibleDoc = Page & { mode: "bible"; bible: StoryBible };
-export type Doc = ScratchDoc | NotesDoc | WriteDoc | OutlineDoc | BoardDoc | BibleDoc;
+export * from "./model/docs";
+export { LOOSE, booksIn, hasMany, projectOf } from "./model/projects";
 
-type Saved = { version: 1; mode: Mode; open: Record<Mode, string>; docs: Doc[] };
+type Saved = Shelf & { version: 1 };
 
 const KEY = "novel-surgeon-mobile.v1";
 /** Phones give the app about 5 million characters. Some are left for writing in. */
 const ROOM = 4_500_000;
 
-export function newDoc(mode: Mode): Doc {
-  const base = { id: createId(mode), title: "", updatedAt: Date.now() };
-  if (mode === "scratch") return { ...base, mode, text: "" };
-  if (mode === "notes") return { ...base, mode, notes: [] };
-  if (mode === "write") return { ...base, mode, ...newBook() };
-  if (mode === "outline") return { ...base, mode, points: [newPoint()] };
-  if (mode === "bible") return { ...base, mode, bible: emptyBible() };
-  return { ...base, mode, canvas: emptyCanvas() };
-}
-
-export function isBlank(doc: Doc): boolean {
-  if (doc.title.trim() || (doc.mode !== "write" && doc.home)) return false;
-  if (doc.mode === "scratch") return !doc.text.trim();
-  if (doc.mode === "notes") return doc.notes.length === 0;
-  if (doc.mode === "write") return doc.project.chapters.length === 1 && !doc.texts[doc.at]?.trim();
-  if (doc.mode === "outline") return doc.points.every((point) => !point.text.trim());
-  if (doc.mode === "bible") return !doc.bible.entries.length && !doc.bible.themes.length && !Object.values(doc.bible.overview).some((text) => text?.trim());
-  return doc.canvas.ideas.length === 0;
-}
-
-/** Whether anything is written on it, whatever its title or book. */
-export const hasWork = (doc: Doc): boolean => !isBlank(doc.mode === "write" ? { ...doc, title: "" } : { ...doc, title: "", home: undefined });
-
-/** What a page is called in the list: its title, or its first words. */
-export function docName(doc: Doc): string {
-  return doc.title.trim() || firstWords(doc)?.trim().split("\n")[0].slice(0, 60) || "Untitled";
-}
-
-function firstWords(doc: Doc): string | undefined {
-  if (doc.mode === "scratch") return doc.text;
-  if (doc.mode === "notes") return doc.notes.find((note) => note.text.trim())?.text;
-  if (doc.mode === "write") return Object.values(doc.texts).find((text) => text.trim())?.replace(/[*\\]/g, "");
-  if (doc.mode === "outline") return doc.points.find((point) => point.text.trim())?.text;
-  if (doc.mode === "bible") return doc.bible.overview.logline ?? doc.bible.entries.find((entry) => entry.name.trim())?.name;
-  return doc.canvas.ideas.find((idea) => idea.text.trim())?.text;
-}
-
-const MODES: Mode[] = ["scratch", "notes", "write", "outline", "board", "bible"];
-
 function load(): Saved {
-  let saved: Partial<Saved> = {};
+  let saved: Parameters<typeof arrange>[0] = {};
   try {
     const found = JSON.parse(localStorage.getItem(KEY) ?? "null") as Saved | null;
     if (found?.version === 1 && Array.isArray(found.docs)) saved = found;
   } catch {
     // Unreadable or blocked storage: start fresh.
   }
-  // A mode that has no page yet, as in work saved before it existed, gets a blank one.
-  const docs = [...(saved.docs ?? [])];
-  const open = { ...saved.open } as Record<Mode, string>;
-  for (const mode of MODES) {
-    let doc = docs.find((item) => item.id === open[mode]) ?? docs.find((item) => item.mode === mode);
-    if (!doc) docs.push((doc = newDoc(mode)));
-    open[mode] = doc.id;
-  }
-  return { version: 1, mode: saved.mode ?? "scratch", open, docs };
+  return { version: 1, ...arrange(saved) };
 }
 
 /** What a page was before each step. A step ends at a pause, or after a few seconds of steady typing. */
@@ -123,6 +65,8 @@ export function useStore() {
     setState(next);
   }, []);
 
+  const settle = useCallback((next: Shelf) => apply({ version: 1, ...settled(next) }), [apply]);
+
   /** Change a page. Edits with the same key, close together, are one step to undo. */
   const change = useCallback(
     (doc: Doc, key = "") => {
@@ -132,7 +76,8 @@ export function useStore() {
       const now = Date.now();
       const same = key && key === history.key && now - history.at < 1500 && now - history.began < 5000;
       past.current.set(doc.id, { docs: same ? history.docs : [...history.docs.slice(-199), before], key, at: now, began: same ? history.began : now });
-      apply({ ...latest.current, docs: latest.current.docs.map((item) => (item.id === doc.id ? { ...doc, updatedAt: now } : item)) });
+      const next = { ...doc, updatedAt: now };
+      apply({ ...latest.current, docs: agree(latest.current.docs.map((item) => (item.id === doc.id ? next : item)), next) });
     },
     [apply],
   );
@@ -146,7 +91,7 @@ export function useStore() {
       const before = history?.docs.at(-1);
       if (!history || !before) return;
       past.current.set(id, { docs: history.docs.slice(0, -1), key: "", at: 0, began: 0 });
-      apply({ ...latest.current, docs: latest.current.docs.map((item) => (item.id === id ? before : item)) });
+      apply({ ...latest.current, docs: agree(latest.current.docs.map((item) => (item.id === id ? before : item)), before) });
     },
     [apply],
   );
@@ -154,7 +99,7 @@ export function useStore() {
   /** Opens a desktop book, or brings the copy already here up to date. Says what happened, if that is not plain to see, and which modes it has work in. */
   const openBook = useCallback(
     async (file: File): Promise<{ said: string; modes: Mode[] }> => {
-      const book = await readBook(file);
+      const { snapshots, ...book } = await readBook(file);
       const title = book.project.title;
       const here = latest.current.docs.find((item): item is WriteDoc => item.mode === "write" && isSameBook(item, book));
       const caught = here && catchUp(foldIn(here, latest.current.docs), book);
@@ -164,19 +109,18 @@ export function useStore() {
       const docs = [doc, ...pages, ...latest.current.docs.filter((item) => !fresh.has(item.id))];
       if (JSON.stringify(docs).length > ROOM) throw new Error("Not enough room on this phone. Delete a book here, then try again.");
       await keepOrigin(doc.id, file);
+      await bringSnapshots(doc.id, snapshots, here && firstSeen(here.project, book.project), { ...book.project.phone?.brought });
       for (const item of [doc, ...pages]) {
         if (latest.current.docs.some((old) => old.id === item.id)) change(item);
         else apply({ ...latest.current, docs: [item, ...latest.current.docs] });
       }
-      // Its pages are ready in the other tabs, except where something is already open.
-      const open = { ...latest.current.open, write: doc.id };
-      for (const page of pages) {
-        const now = latest.current.docs.find((item) => item.id === open[page.mode]);
-        if (!now || isBlank(now)) open[page.mode] = page.id;
-      }
-      apply({ ...latest.current, open });
+      // The project is open in every tab, just as it was on the desktop.
+      // A project nothing was ever put in, such as the one a new phone starts with, makes way.
+      const { docs: all } = latest.current;
+      const empty = new Set(booksIn(all).filter((book) => book.id !== doc.id && isBlank(book) && !all.some((item) => projectOf(item) === book.id && hasWork(item))).map((book) => book.id));
+      settle({ ...latest.current, docs: all.filter((item) => !empty.has(projectOf(item))), project: doc.id });
       const modes = MODES.filter((mode) => [doc, ...pages].some((item) => item.mode === mode && hasWork(item)));
-      if (!caught) return { said: "", modes };
+      if (!caught) return { said: `Opened “${title}”: its book, and its own page in every tab.`, modes };
       const { updated, added, both, also } = caught.report;
       const said = updated.length + added.length + both.length + also.length ? `Up to date with the desktop. From this phone: ${homecomingText(caught.report)}` : "Up to date with the desktop.";
       return { said, modes };
@@ -185,28 +129,49 @@ export function useStore() {
   );
 
   const setMode = useCallback((mode: Mode) => apply({ ...latest.current, mode }), [apply]);
-  const openDoc = useCallback((doc: Doc) => apply({ ...latest.current, open: { ...latest.current.open, [doc.mode]: doc.id } }), [apply]);
-  /** A fresh page, reusing one that is still blank. */
-  const addDoc = useCallback(
-    (mode: Mode) => {
-      const now = latest.current;
-      const doc = now.docs.find((item) => item.mode === mode && isBlank(item)) ?? newDoc(mode);
-      apply({ ...now, docs: now.docs.includes(doc) ? now.docs : [doc, ...now.docs], open: { ...now.open, [mode]: doc.id } });
-    },
-    [apply],
-  );
-  const removeDoc = useCallback(
+  /** Opens a page, and the project it is in. */
+  const openDoc = useCallback(
     (doc: Doc) => {
-      const now = latest.current;
-      let docs = now.docs.filter((item) => item.id !== doc.id);
-      let next = docs.find((item) => item.id === now.open[doc.mode]) ?? docs.find((item) => item.mode === doc.mode);
-      if (!next) docs = [(next = newDoc(doc.mode)), ...docs];
-      apply({ ...now, docs, open: { ...now.open, [doc.mode]: next.id } });
+      const [now, project] = [latest.current, projectOf(doc)];
+      settle({ ...now, project, opens: { ...now.opens, [project]: { ...now.opens[project], [doc.mode]: doc.id } } });
     },
-    [apply],
+    [settle],
   );
-  const restoreDoc = useCallback((doc: Doc) => apply({ ...latest.current, docs: [doc, ...latest.current.docs], open: { ...latest.current.open, [doc.mode]: doc.id } }), [apply]);
+  const openProject = useCallback((project: string) => settle({ ...latest.current, project }), [settle]);
+  /** A new project, reusing one that has nothing in it yet. */
+  const addProject = useCallback(() => {
+    const now = latest.current;
+    const blank = booksIn(now.docs).find((book) => isBlank(book) && !now.docs.some((doc) => projectOf(doc) === book.id && doc !== book && hasWork(doc)));
+    const book = blank ?? (newDoc("write") as WriteDoc);
+    settle({ ...now, docs: blank ? now.docs : [book, ...now.docs], project: book.id });
+  }, [settle]);
+  /** Another board, or another loose page, reusing one that is still blank. */
+  const addDoc = useCallback(
+    (mode: Exclude<Mode, "write">) => {
+      const { docs, project } = latest.current;
+      const blank = docs.find((item) => item.mode === mode && projectOf(item) === project && isBlank(item));
+      const doc = blank ?? newPage(mode, booksIn(docs).find((book) => book.id === project));
+      if (!blank) apply({ ...latest.current, docs: [doc, ...docs] });
+      openDoc(doc);
+    },
+    [apply, openDoc],
+  );
+  const removeDoc = useCallback((doc: Doc) => settle({ ...latest.current, docs: latest.current.docs.filter((item) => item.id !== doc.id) }), [settle]);
+  /** Everything in a project, gone from this phone. Gives back what went, for undoing. */
+  const removeProject = useCallback(
+    (project: string) => {
+      const gone = latest.current.docs.filter((doc) => projectOf(doc) === project);
+      settle({ ...latest.current, docs: latest.current.docs.filter((doc) => !gone.includes(doc)) });
+      return gone;
+    },
+    [settle],
+  );
+  const restoreDocs = useCallback((docs: Doc[]) => settle({ ...latest.current, docs: [...docs, ...latest.current.docs], project: projectOf(docs[0]) }), [settle]);
+  /** A loose page into a project, which opens. */
+  const moveDoc = useCallback((page: PageDoc, book: WriteDoc) => settle({ ...latest.current, docs: moveInto(latest.current.docs, page, book), project: book.id, opens: page.mode === "board" ? { ...latest.current.opens, [book.id]: { ...latest.current.opens[book.id], board: page.id } } : latest.current.opens }), [settle]);
 
-  const doc = state.docs.find((item) => item.id === state.open[state.mode]) ?? state.docs.find((item) => item.mode === state.mode)!;
-  return { ...state, doc, saved, canUndo: (past.current.get(doc.id)?.docs.length ?? 0) > 0, change, turn, undo, openBook, setMode, openDoc, addDoc, removeDoc, restoreDoc };
+  const open = state.opens[state.project] ?? {};
+  const doc = state.docs.find((item) => item.id === open[state.mode])!;
+  const book = booksIn(state.docs).find((item) => item.id === state.project);
+  return { ...state, doc, book, saved, canUndo: (past.current.get(doc.id)?.docs.length ?? 0) > 0, change, turn, undo, openBook, setMode, openDoc, openProject, addProject, addDoc, removeDoc, removeProject, restoreDocs, moveDoc };
 }

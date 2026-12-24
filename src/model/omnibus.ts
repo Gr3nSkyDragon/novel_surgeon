@@ -2,6 +2,8 @@ import { bibleSayings } from "./bibleMentions";
 import { respectNumbers } from "./chapterNumbers";
 import { createId } from "./ids";
 import { createEmptyProject, manuscriptOrder, withFilenames } from "./project";
+import { tidyScene } from "./scenes";
+import type { Setup } from "./setups";
 import type { Act, Beat, Chapter, ColorTag, Project } from "./types";
 
 export type OmnibusBook = {
@@ -34,17 +36,25 @@ export function bundleOmnibus(title: string, books: OmnibusBook[]): { project: P
   const chapters: Chapter[] = [];
   const acts: Act[] = [];
   const texts: Record<string, string> = {};
+  const setups: Setup[] = [];
   const sayings: { word: string; as: string }[] = [];
   const said = new Set<string>();
 
   for (const book of books) {
     const chapterIds: string[] = [];
+    const beatIds = new Map<string, string>();
     const tagMap = new Map(book.project.colorTags.map((tag) => [tag.id, tagByName.get(tag.name.trim().toLowerCase()) ?? null]));
     for (const id of manuscriptOrder(book.project)) {
       const source = book.project.chapters.find((chapter) => chapter.id === id);
       if (!source) continue;
       const nextId = createId("ch");
-      const beats: Beat[] = source.beats.map((beat) => ({ ...beat, id: createId("beat") }));
+      const beats: Beat[] = source.beats.map(({ scene, ...beat }) => {
+        // An omnibus has a Story Bible of its own, so who and where stay behind with the book's.
+        const kept = scene && tidyScene({ when: scene.when, status: scene.status });
+        const id = createId("beat");
+        beatIds.set(beat.id, id);
+        return { ...beat, id, ...(kept ? { scene: kept } : {}) };
+      });
       chapters.push({
         id: nextId,
         title: source.title,
@@ -55,6 +65,10 @@ export function bundleOmnibus(title: string, books: OmnibusBook[]): { project: P
       });
       texts[nextId] = book.texts[id] ?? "";
       chapterIds.push(nextId);
+    }
+    for (const { to, ...setup } of book.project.setups ?? []) {
+      const from = beatIds.get(setup.from);
+      if (from) setups.push({ ...setup, id: createId("setup"), from, ...(to && beatIds.has(to) ? { to: beatIds.get(to)! } : {}) });
     }
     acts.push({ id: createId("act"), title: book.project.title.trim() || "Untitled", chapterIds });
     for (const saying of [...(book.project.sayings ?? []), ...bibleSayings(book.project)]) {
@@ -79,6 +93,7 @@ export function bundleOmnibus(title: string, books: OmnibusBook[]): { project: P
     back: last.back,
     print: first.print,
     sayings: sayings.length ? sayings : undefined,
+    ...(setups.length ? { setups } : {}),
   };
   // Chapter numbers that start over in each book stay as written.
   project = respectNumbers(withFilenames(project).project);

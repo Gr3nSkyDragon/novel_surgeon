@@ -4,7 +4,15 @@ export type Shelf = {
   id: string;
   name: string;
   bookIds: string[];
+  /** The books are a series: what changes about an entry in one is carried to the others. */
+  synced?: boolean;
+  /** The books' stories laid into each other, as series ids (see model/series). Unset when they follow one another. */
+  story?: string[];
+  /** Continuity checks the writer has waved through. */
+  hidden?: string[];
 };
+
+const strings = (value: unknown): string[] => (Array.isArray(value) ? [...new Set(value.filter((item): item is string => typeof item === "string" && !!item))] : []);
 
 export function parseShelves(value: unknown): Shelf[] {
   if (!value || typeof value !== "object") return [];
@@ -14,7 +22,7 @@ export function parseShelves(value: unknown): Shelf[] {
   const seen = new Set<string>();
   for (const item of list) {
     if (!item || typeof item !== "object") continue;
-    const raw = item as { id?: unknown; name?: unknown; bookIds?: unknown };
+    const raw = item as { id?: unknown; name?: unknown; bookIds?: unknown; synced?: unknown; story?: unknown; hidden?: unknown };
     const id = typeof raw.id === "string" && raw.id.trim() ? raw.id.trim() : "";
     if (!id || seen.has(id)) continue;
     seen.add(id);
@@ -23,6 +31,9 @@ export function parseShelves(value: unknown): Shelf[] {
       id,
       name: typeof raw.name === "string" && raw.name.trim() ? raw.name.trim() : "Shelf",
       bookIds: [...new Set(bookIds)],
+      ...(raw.synced === true ? { synced: true } : {}),
+      ...(strings(raw.story).length ? { story: strings(raw.story) } : {}),
+      ...(strings(raw.hidden).length ? { hidden: strings(raw.hidden) } : {}),
     });
   }
   return shelves;

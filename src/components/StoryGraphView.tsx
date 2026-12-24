@@ -1,8 +1,11 @@
 import { useState } from "react";
+import { pacingStructure, turningPoints, type TurningPoint } from "../model/pacing";
 import { manuscriptOrder } from "../model/project";
 import { graphPath, graphPoints, graphSummary, RATINGS, ratingOf, setRating, setTurn, TURNS, type GraphPoint, type Rating, type Turn } from "../model/storyGraph";
 import type { Project } from "../model/types";
+import { cachedWordCount } from "../model/wordcache";
 import { useStudio } from "../state/studio";
+import { StructurePick } from "./StructurePick";
 
 /** "+2", "−1", "0": the running total as it reads on the graph. */
 const signed = (value: number) => (value > 0 ? `+${value}` : value < 0 ? `−${-value}` : "0");
@@ -26,6 +29,8 @@ export function StoryGraphView() {
   const number = new Map(points.map((point, index) => [point.chapterId, index + 1]));
   const reading = manuscriptOrder(project);
   const acts = project.acts.map((act) => ({ ...act, chapterIds: act.chapterIds.filter((id) => reading.includes(id)) })).filter((act) => act.chapterIds.length);
+  const structure = pacingStructure(project);
+  const turns = structure ? turningPoints(structure, project, reading.map((id) => ({ id, words: cachedWordCount(studio.texts[id] ?? "") }))) : [];
   const byId = new Map(points.map((point) => [point.chapterId, point]));
 
   const show = (chapterId: string) => {
@@ -46,7 +51,11 @@ export function StoryGraphView() {
         <p className="muted bible-hint">The manuscript has no chapters yet.</p>
       ) : (
         <>
-          <GraphChart project={project} points={points} acts={acts} titles={titles} hover={hover} onHover={setHover} onPick={show} />
+          <div className="story-graph-tools">
+            <StructurePick project={project} />
+            {structure && <span className="muted small">{turns.length ? "Placed by share of the words. Rules of thumb, not targets." : "They show once there are words to measure."}</span>}
+          </div>
+          <GraphChart turns={turns} points={points} acts={acts} titles={titles} hover={hover} onHover={setHover} onPick={show} />
           <p className="story-graph-sum muted small">
             {summary.rated === 0
               ? "Rate a chapter below to start the line."
@@ -144,6 +153,7 @@ const HEIGHT = 300;
 const PAD = { left: 44, right: 16, top: 26, bottom: 30 };
 
 function GraphChart({
+  turns,
   points,
   acts,
   titles,
@@ -151,7 +161,7 @@ function GraphChart({
   onHover,
   onPick,
 }: {
-  project: Project;
+  turns: TurningPoint[];
   points: GraphPoint[];
   acts: { id: string; title: string; chapterIds: string[] }[];
   titles: Map<string, string>;
@@ -197,6 +207,19 @@ function GraphChart({
             </g>
           );
         })}
+      {turns.map((turn, at) => {
+        const left = turn.index + turn.into > points.length * 0.85;
+        const across = x(turn.index + turn.into);
+        return (
+          <g key={turn.name}>
+            <line className="story-graph-turn-line" x1={across} x2={across} y1={PAD.top} y2={HEIGHT - PAD.bottom} />
+            <text className="story-graph-turn-label" x={across + (left ? -5 : 5)} y={HEIGHT - PAD.bottom - (at % 2 ? 20 : 6)} textAnchor={left ? "end" : "start"}>
+              {turn.name}
+              <title>{`About ${turn.at}% of the way through`}</title>
+            </text>
+          </g>
+        );
+      })}
       {hover && index.has(hover) && <rect className="story-graph-hover" x={x(index.get(hover)!)} y={PAD.top} width={x(1) - x(0)} height={HEIGHT - PAD.top - PAD.bottom} />}
       <path className="story-graph-line" d={path} />
       {points.map((point, at) => (

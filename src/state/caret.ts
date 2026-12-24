@@ -9,6 +9,7 @@ import type { NotePin } from "../model/types";
  * - note:  on a line note, with the page scrolled to it
  * - place: at the words a note from the notes sidebar is pinned to
  * - resume: writing goes straight on at the start of a block, with no pause that could swallow a key
+ * - edge:  the cursor walked in from the chapter next to it
  * - insert: add text at the cursor, or at the end if the writer has not been in this chapter yet
  */
 export type CaretRequest =
@@ -23,7 +24,9 @@ export type CaretRequest =
   | { kind: "insert"; text: string; markdown?: boolean }
   /** Words just dictated: they go in at the cursor, and "\n\n" in them starts a new paragraph. */
   | { kind: "dictate"; text: string }
-  | { kind: "place"; pin: NotePin };
+  | { kind: "place"; pin: NotePin }
+  /** Coming in from the chapter before or after on a continuous page: at `x`, on the first or last line, or at `y` if it is given. */
+  | { kind: "edge"; side: "top" | "bottom"; x?: number; y?: number };
 
 const pending = new Map<string, CaretRequest>();
 const listeners = new Map<string, (request: CaretRequest) => void>();
@@ -57,22 +60,21 @@ export function listenRewrite(chapterId: string, listener: (prose: string) => vo
   };
 }
 
-/** Shows a chapter's new words in its editor, if it is open. */
-export function showRewrite(chapterId: string, prose: string): void {
-  rewrites.get(chapterId)?.(prose);
+/** Shows chapters' new words in every editor that is open on one of them. */
+export function showRewrites(texts: Record<string, string>): void {
+  for (const [id, listener] of [...rewrites]) if (id in texts) listener(texts[id]);
 }
 
-let handOver: (() => void) | null = null;
+/** On a continuous page several chapters are open at once, and each may be holding words. */
+const handOvers = new Set<() => void>();
 
-/** The open chapter's editor lends a way to hand over words it is still holding; returns how to take it back. */
+/** An open chapter's editor lends a way to hand over words it is still holding; returns how to take it back. */
 export function lendTyping(flush: () => void): () => void {
-  handOver = flush;
-  return () => {
-    if (handOver === flush) handOver = null;
-  };
+  handOvers.add(flush);
+  return () => void handOvers.delete(flush);
 }
 
 /** Puts the last typed words in the book now, rather than at the next short pause. */
 export function settleTyping(): void {
-  handOver?.();
+  for (const handOver of [...handOvers]) handOver();
 }

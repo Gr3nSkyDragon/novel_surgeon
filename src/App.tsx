@@ -1,4 +1,5 @@
-import { Suspense, lazy, memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type DragEvent, type KeyboardEvent as ReactKeyboardEvent, type ReactNode } from "react";
+import { WordExport } from "./components/WordExport";
+import { Suspense, lazy, memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type DragEvent, type KeyboardEvent as ReactKeyboardEvent, type MouseEvent as ReactMouseEvent, type ReactNode } from "react";
 import { lengthFlag, lengthNorm, type LengthFlag } from "./analysis/chapterLength";
 import { ChapterTools } from "./components/ChapterTools";
 import { Home } from "./components/Home";
@@ -34,6 +35,8 @@ import {
   SproutIcon,
 } from "./components/Icons";
 import { AudiobookDialog } from "./components/AudiobookDialog";
+import { SerialDialog } from "./components/SerialDialog";
+import { TableReadDialog } from "./components/TableReadDialog";
 import { AudiobookButton, ReadAloud, toggleReading, useReadingShortcut } from "./components/ReadAloud";
 import { UpdateButton, Updates } from "./components/Updates";
 import { ManuscriptView } from "./components/ManuscriptView";
@@ -45,10 +48,15 @@ import { usePageZoom, useWheelZoom, useZoomFlash, zoomPage } from "./components/
 import { SPRINT_EVENT, SprintDialog, SprintKeeper, SprintPill } from "./components/Sprints";
 import { PhoneDialog, openPhone } from "./components/PhoneDialog";
 import { Scratchpad, ScratchpadPage, openScratchpad, toggleScratchpad } from "./components/Scratchpad";
+import { bookKey, ReferencePane } from "./components/ReferencePane";
+import { showBeside } from "./state/reference";
+import { ReviseButton } from "./components/RevisionBar";
+import { PageMenu } from "./components/PageMenu";
+import { SeriesKeeper, useSeriesPlace } from "./state/series";
 import { SettingsDialog } from "./components/SettingsDialog";
 import { GoalsDialog } from "./components/GoalsDialog";
 import { stopDictation } from "./dictation/dictation";
-import { SHEET_SIZES, TRIM_GROUPS, TRIM_SIZES, kdpCustomSize, type PrintLayout, type SheetSize, type TrimSize } from "./model/exportPrint";
+import { PAGE_HEADERS, SHEET_SIZES, TRIM_GROUPS, TRIM_SIZES, kdpCustomSize, type PrintLayout, type SheetSize, type TrimSize, type PageHeaders } from "./model/exportPrint";
 import { fillBookPages, pagePlan } from "./model/pageNumbers";
 import { layOutBook } from "./model/bookLayout";
 import { bookAuthor } from "./model/frontPages";
@@ -69,6 +77,8 @@ import { keepSettings } from "./state/keptSettings";
 import { focusSoon } from "./components/focusSoon";
 import { pageDictating, stopPageDictation, togglePageDictation, usePageDictation } from "./state/pageDictation";
 import { askMood } from "./state/mood";
+import { BookTurner } from "./components/BookTurner";
+import { COVER_OPENING, clampOpening, facingPages, lastOpening, openingOf } from "./model/spreads";
 import { canSavePdf, saveHtmlPdf, savePagesPdf } from "./state/pdfSave";
 import { notesPanel, setNotesPanel, useNotesPanel } from "./state/notesPanel";
 import { requestPlaceholder } from "./state/placeholder";
@@ -89,6 +99,8 @@ const StoryGraphView = lazy(() => import("./components/StoryGraphView").then((mo
 const PlotGridView = lazy(() => import("./components/PlotGridView").then((module) => ({ default: module.PlotGridView })));
 const TimelineView = lazy(() => import("./components/TimelineView").then((module) => ({ default: module.TimelineView })));
 const StoryBibleView = lazy(() => import("./components/StoryBibleView").then((module) => ({ default: module.StoryBibleView })));
+const SeriesPage = lazy(() => import("./components/SeriesPage").then((module) => ({ default: module.SeriesPage })));
+const ScriptDesk = lazy(() => import("./components/script/ScriptDesk").then((module) => ({ default: module.ScriptDesk })));
 const InsightsView = lazy(() => import("./components/InsightsView").then((module) => ({ default: module.InsightsView })));
 
 const VIEW_ICONS: Record<View, typeof PenIcon> = {
@@ -118,11 +130,15 @@ function Shell() {
   const collapsed = appearance.sidebar === "collapsed";
   const [shortcutsOpen, setShortcutsOpen] = useState(false);
   const [audioOpen, setAudioOpen] = useState(false);
+  const [tableOpen, setTableOpen] = useState(false);
+  const openTable = useCallback(() => setTableOpen(true), []);
   const openAudio = useCallback(() => setAudioOpen(true), []);
   const { open: notesOpen, tab } = useNotesPanel();
+  const series = useSeriesPlace();
   useReadingShortcut(studio.activeChapterId);
   const openHelp = useCallback(() => setShortcutsOpen(true), []);
-  useShortcuts(openHelp);
+  const script = studio.project?.kind === "screenplay";
+  useShortcuts(openHelp, !script);
   useWheelZoom();
   const bookOpen = !!studio.project;
   useEffect(() => {
@@ -141,8 +157,8 @@ function Shell() {
   }, [notesOpen, bookOpen, tab]);
   useEffect(() => {
     // Read as the book opens, so turning it on in Settings doesn't ask right then.
-    if (bookOpen && currentAppearance().moodLog) void askMood();
-  }, [bookOpen]);
+    if (bookOpen && !script && currentAppearance().moodLog) void askMood();
+  }, [bookOpen, script]);
   // Minimal mode belongs to the writing page: leaving it (another view, or the library) ends it.
   const minimal = appearance.minimal && !!studio.project && studio.view === "manuscript";
   useEffect(() => {
@@ -151,7 +167,24 @@ function Shell() {
   if (!studio.project) {
     return (
       <>
-        <Home />
+        {series ? (
+          <Suspense fallback={<div className="view-loading">Opening…</div>}>
+            <SeriesPage key={series.shelfId} place={series} />
+          </Suspense>
+        ) : (
+          <Home />
+        )}
+        <Updates />
+        <Toasts />
+      </>
+    );
+  }
+  if (script) {
+    return (
+      <>
+        <Suspense fallback={<div className="view-loading">Opening…</div>}>
+          <ScriptDesk key={studio.project.chapters[0]?.id} project={studio.project} />
+        </Suspense>
         <Updates />
         <Toasts />
       </>
@@ -199,19 +232,22 @@ function Shell() {
           {studio.view === "scratchpad" && <ScratchpadPage />}
         </Suspense>
       </div>
-      {notesOpen && (tab === "pad" ? <Scratchpad /> : <NotesSidebar />)}
+      {notesOpen && (tab === "pad" ? <Scratchpad /> : tab === "reference" ? <ReferencePane /> : <NotesSidebar />)}
       <PhoneDialog />
       <ChapterTools />
       <MoodPrompt />
       <SprintKeeper />
+      <SeriesKeeper />
       <PageDictation />
       <ZoomBadge />
       {studio.importPrompt && <ImportDialog />}
+      {studio.notePrompt && <NoteImportDialog />}
       {studio.print && <PrintDialog job={studio.print} onClose={studio.closePrint} />}
       {shortcutsOpen && <ShortcutsDialog onClose={() => setShortcutsOpen(false)} />}
       {minimal && <MinimalChrome keep={appearance.minimalKeep} />}
-      <ReadAloud onExport={openAudio} />
-      {audioOpen && <AudiobookDialog onClose={() => setAudioOpen(false)} />}
+      <ReadAloud onExport={openAudio} onTableRead={openTable} />
+      {audioOpen && <AudiobookDialog onClose={() => setAudioOpen(false)} onTableRead={openTable} />}
+      {tableOpen && <TableReadDialog onClose={() => setTableOpen(false)} />}
       <Updates />
       <Toasts />
     </div>
@@ -842,7 +878,17 @@ function SidebarChapter({
                     New act from here
                   </button>
                 )}
-                {(["split", "merge", "export"] as const).map((kind) => (
+                <button
+                  type="button"
+                  role="menuitem"
+                  onClick={() => {
+                    onMenu(false);
+                    showBeside(bookKey(studio.libraryId, studio.project!), { kind: "chapter", id });
+                  }}
+                >
+                  Open beside the page
+                </button>
+                {(["snapshots", "split", "merge", "export"] as const).map((kind) => (
                   <button
                     key={kind}
                     type="button"
@@ -852,7 +898,7 @@ function SidebarChapter({
                       openChapterTool({ kind, id });
                     }}
                   >
-                    {kind === "split" ? "Split into chapters" : kind === "merge" ? "Merge chapters" : "Export"}
+                    {kind === "snapshots" ? "Snapshots" : kind === "split" ? "Split into chapters" : kind === "merge" ? "Merge chapters" : "Export"}
                   </button>
                 ))}
                 <button
@@ -963,12 +1009,11 @@ function shortCount(value: number): string {
 /* ------------------------------------------------------------------ */
 
 /** What Tools > Export offers: always the page the writer is looking at. `hint` shows only when the mouse rests on one. */
-function exportsFor(view: View, actions: StudioActions, onAudio: () => void, chapterId: string | null): { name: string; hint: string; run: () => Promise<void> }[] {
+function exportsFor(view: View, actions: StudioActions, onAudio: () => void, onWord: () => void, chapterId: string | null): { name: string; hint: string; run: () => Promise<void> }[] {
   switch (view) {
     case "manuscript":
       return [
-        { name: "Word Document", hint: "Finished book layout", run: actions.exportDocx },
-        { name: "Word Manuscript", hint: "Plain text for editors", run: actions.exportManuscript },
+        { name: "Word Document", hint: "The finished book, or Standard Manuscript Format", run: async () => onWord() },
         { name: "EPUB E-Book", hint: "For Kindle Direct Publishing", run: actions.exportEpub },
         { name: "Markdown", hint: "The whole book as one .md file", run: actions.exportMarkdown },
         { name: "Regular PDF", hint: "Letter, A4, A5 or B5 pages", run: () => actions.openPrint(undefined, "page", "regular") },
@@ -1013,6 +1058,8 @@ function TopBar({ onAudio }: { onAudio: () => void }) {
   const reading = useReading();
   const { open: notesOpen } = useNotesPanel();
   const studio = useStudio();
+  const [serialOpen, setSerialOpen] = useState(false);
+  const [wordOpen, setWordOpen] = useState(false);
   const [toolsOpen, setToolsOpen] = useState(false);
   const [exportOpen, setExportOpen] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
@@ -1032,7 +1079,7 @@ function TopBar({ onAudio }: { onAudio: () => void }) {
     setExportOpen(false);
   };
   const current = VIEWS.find((item) => item.id === studio.view);
-  const exports = exportsFor(studio.view, studio, onAudio, studio.activeChapterId ?? studio.project?.chapters[0]?.id ?? null);
+  const exports = exportsFor(studio.view, studio, onAudio, () => setWordOpen(true), studio.activeChapterId ?? studio.project?.chapters[0]?.id ?? null);
   return (
     <header className="topbar">
       <div className="view-title">
@@ -1040,6 +1087,8 @@ function TopBar({ onAudio }: { onAudio: () => void }) {
       </div>
       <div className="top-actions">
         {studio.view === "manuscript" && <VimBadge />}
+        {studio.view === "manuscript" && <ReviseButton />}
+        {studio.view === "manuscript" && <PageMenu />}
         <SaveIndicator />
         <button type="button" className="icon-button" aria-label="Find in book" title="Find in book (Ctrl+F)" onClick={() => studio.openFind()}>
           <SearchIcon />
@@ -1091,6 +1140,8 @@ function TopBar({ onAudio }: { onAudio: () => void }) {
           <StickyNoteIcon size={17} /> <span className="top-label">Notes</span>
         </button>
         <SprintPill />
+        {wordOpen && <WordExport onClose={() => setWordOpen(false)} />}
+        {serialOpen && <SerialDialog onClose={() => setSerialOpen(false)} />}
         {goalsOpen && <GoalsDialog onClose={() => setGoalsOpen(false)} />}
         {sprintOpen && <SprintDialog onClose={() => setSprintOpen(false)} />}
         {moodOpen && <MoodLogDialog onClose={() => setMoodOpen(false)} />}
@@ -1155,6 +1206,20 @@ function TopBar({ onAudio }: { onAudio: () => void }) {
                     <span className="menu-check-mark" aria-hidden="true">{dictatingPage ? "✓" : ""}</span>
                   </button>
                 )}
+                {studio.view === "manuscript" && (
+                  <button
+                    type="button"
+                    role="menuitem"
+                    title="Read the book as printed, two pages at a time"
+                    onMouseEnter={() => setExportOpen(false)}
+                    onClick={() => {
+                      closeTools();
+                      void studio.openPrint(undefined, "book", "kdp");
+                    }}
+                  >
+                    Book Preview
+                  </button>
+                )}
                 <button
                   type="button"
                   role="menuitem"
@@ -1187,6 +1252,18 @@ function TopBar({ onAudio }: { onAudio: () => void }) {
                   }}
                 >
                   Mood Log
+                </button>
+                <button
+                  type="button"
+                  role="menuitem"
+                  title="Post the book online a chapter at a time"
+                  onMouseEnter={() => setExportOpen(false)}
+                  onClick={() => {
+                    closeTools();
+                    setSerialOpen(true);
+                  }}
+                >
+                  Web Serial
                 </button>
                 {studio.view === "manuscript" && (
                   <div className="menu-zoom" role="group" aria-label="Page zoom" onMouseEnter={() => setExportOpen(false)}>
@@ -1535,9 +1612,11 @@ function ZoomBadge() {
   );
 }
 
-function useShortcuts(openHelp: () => void) {
+function useShortcuts(openHelp: () => void, on: boolean) {
   const actions = useStudioActions();
   useEffect(() => {
+    // A screenplay has keys of its own: there, Ctrl+1 to Ctrl+7 choose what a line is.
+    if (!on) return;
     const onKey = (event: KeyboardEvent) => {
       const mod = event.ctrlKey || event.metaKey;
       if (mod && !event.shiftKey && !event.altKey && /^[1-5]$/.test(event.key)) {
@@ -1584,7 +1663,7 @@ function useShortcuts(openHelp: () => void) {
           return;
         }
         // Otherwise to whichever of the two the panel shows.
-        setNotesPanel(event.key.toLowerCase() === "d" ? { open: true, dictate: dictate + 1 } : { open: true, tab: "notes", add: add + 1 });
+        setNotesPanel(event.key.toLowerCase() === "d" ? { open: true, tab: notesPanel().tab === "pad" ? "pad" : "notes", dictate: dictate + 1 } : { open: true, tab: "notes", add: add + 1 });
         return;
       }
       if (mod && event.shiftKey && !event.altKey && event.key.toLowerCase() === "k") {
@@ -1649,7 +1728,7 @@ function useShortcuts(openHelp: () => void) {
       window.removeEventListener("keydown", onKey);
       window.removeEventListener("keydown", onUndoKey, true);
     };
-  }, [actions, openHelp]);
+  }, [actions, openHelp, on]);
 }
 
 function ShortcutsDialog({ onClose }: { onClose: () => void }) {
@@ -1680,6 +1759,9 @@ function ShortcutsDialog({ onClose }: { onClose: () => void }) {
     ["Ctrl + Z", "Undo"],
     ["Ctrl + Y", "Redo"],
     ["Ctrl + B / Ctrl + I", "Bold and italic"],
+    ["Ctrl + Shift + Enter", "A line of poetry"],
+    ["Ctrl + Alt + F", "Add a footnote"],
+    ["Shift + F7", "Thesaurus"],
     ["Double-click", "Add a board note, edit a bubble, rename a chapter"],
     ["Tab", "Add a connected bubble"],
     ["Enter / F2", "Edit the selected bubble"],
@@ -1766,6 +1848,34 @@ function ImportDialog() {
   );
 }
 
+/** What becomes of the footnotes in a file being imported. */
+function NoteImportDialog() {
+  const studio = useStudio();
+  const prompt = studio.notePrompt;
+  if (!prompt) return null;
+  return (
+    <div className="modal-back" role="dialog" aria-modal="true" aria-labelledby="import-notes-title">
+      <div className="modal">
+        <h2 id="import-notes-title">{prompt.count === 1 ? "There is a footnote" : `There are ${prompt.count.toLocaleString()} footnotes`}</h2>
+        <p className="muted">In {prompt.name}. Where should {prompt.count === 1 ? "it" : "they"} go?</p>
+        <div className="choices">
+          <button type="button" autoFocus onClick={() => prompt.choose("footnotes")}>
+            <strong>Keep as footnotes</strong>
+            <span className="muted">Numbered in the text, listed under each chapter, and part of what you export.</span>
+          </button>
+          <button type="button" onClick={() => prompt.choose("pinned")}>
+            <strong>Make them pinned notes</strong>
+            <span className="muted">Beside the text, only for you. They are never exported.</span>
+          </button>
+        </div>
+        <button type="button" className="ghost" onClick={studio.cancelImport}>
+          Cancel
+        </button>
+      </div>
+    </div>
+  );
+}
+
 /** In the Export menu, when the book has an ebook cover: whether it goes along. */
 function CoverChoice() {
   const { project, store, changeProject } = useStudio();
@@ -1786,7 +1896,7 @@ function CoverChoice() {
   );
 }
 
-type PreviewZoom = "fit" | "spread" | 0.5 | 0.75 | 1;
+type PreviewZoom = "book" | "fit" | "spread" | 0.5 | 0.75 | 1;
 
 function PrintDialog({ job, onClose }: { job: PrintJob; onClose: () => void }) {
   const { html } = job;
@@ -1800,13 +1910,18 @@ function PrintDialog({ job, onClose }: { job: PrintJob; onClose: () => void }) {
   const [cover, setCover] = useState(job.kind === "book" && !!job.onCover);
   const [coverTab, setCoverTab] = useState<"made" | "ready" | "template">(project?.paperback?.kind ?? "made");
   const template = useRef<HTMLIFrameElement>(null);
-  const [zoom, setZoom] = useState<PreviewZoom>("fit");
+  const [zoom, setZoom] = useState<PreviewZoom>(job.kind === "book" && mode === "kdp" ? "book" : "fit");
+  const [opening, setOpening] = useState(0);
+  // The chapter the book is open at, to find again when the pages are laid out anew. It starts at the one being written.
+  const openAt = useRef<string | null>(studio.activeChapterId);
   const [margins, setMargins] = useState(false);
   const [busy, setBusy] = useState(true);
   const [pages, setPages] = useState(0);
   const [failed, setFailed] = useState(false);
   const [pageWidth, setPageWidth] = useState(0);
+  const [pageHeight, setPageHeight] = useState(0);
   const [hostWidth, setHostWidth] = useState(0);
+  const [hostHeight, setHostHeight] = useState(0);
   const hostRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -1835,7 +1950,15 @@ function PrintDialog({ job, onClose }: { job: PrintJob; onClose: () => void }) {
         ? layOutBook(html, target).then((count) => {
             if (canceled) return;
             setPages(count);
-            setPageWidth((target.querySelector(".pagedjs_page") as HTMLElement | null)?.offsetWidth ?? 0);
+            // Read from the layout, not the page: the open book hides every page but two.
+            const inches = (name: string) => (Number.parseFloat(target.style.getPropertyValue(name)) || 0) * 96;
+            setPageWidth(inches("--pagedjs-width"));
+            setPageHeight(inches("--pagedjs-height"));
+            const sheets = [...target.querySelectorAll(".pagedjs_page")];
+            const chapterAt = (sheet: Element) => sheet.querySelector<HTMLElement>("article.chapter[data-chapter]")?.dataset.chapter;
+            const at = openAt.current ? sheets.findIndex((sheet) => chapterAt(sheet) === openAt.current) : -1;
+            // A book at its first chapter opens at the front, with its title page.
+            setOpening(at < 0 || !sheets.slice(0, at).some(chapterAt) ? 0 : openingOf(at));
             if (studio.project) fillBookPages(target, pagePlan(part ? onlyChapters(studio.project, part.ids, part.pages) : studio.project));
           })
         : pagedPreview();
@@ -1875,7 +1998,10 @@ function PrintDialog({ job, onClose }: { job: PrintJob; onClose: () => void }) {
   useEffect(() => {
     const host = hostRef.current;
     if (!host) return;
-    const observer = new ResizeObserver(() => setHostWidth(host.clientWidth));
+    const observer = new ResizeObserver(() => {
+      setHostWidth(host.clientWidth);
+      setHostHeight(host.clientHeight);
+    });
     observer.observe(host);
     return () => observer.disconnect();
   }, []);
@@ -1902,6 +2028,45 @@ function PrintDialog({ job, onClose }: { job: PrintJob; onClose: () => void }) {
       URL.revokeObjectURL(url);
     };
   }, [busy, html, withCover, ebookCover]);
+
+  // The book held open: only the two facing pages show. Printing and the PDF still take every page.
+  const openBook = zoom === "book" && job.kind === "book" && !failed;
+  const shownOpening = clampOpening(opening, pages, withCover);
+  useEffect(() => {
+    const host = hostRef.current;
+    if (busy || !openBook || !host) return;
+    const sheets = host.querySelectorAll<HTMLElement>(".pagedjs_page");
+    const open = shownOpening === COVER_OPENING ? [host.querySelector<HTMLElement>(".print-cover")] : facingPages(shownOpening, pages).map((page) => (page === null ? null : sheets[page]));
+    for (const sheet of open) sheet?.classList.add("is-open");
+    openAt.current = open.map((sheet) => sheet?.querySelector<HTMLElement>("article.chapter[data-chapter]")?.dataset.chapter).find(Boolean) ?? null;
+    return () => {
+      for (const sheet of open) sheet?.classList.remove("is-open");
+    };
+  }, [busy, openBook, shownOpening, pages, html, withCover, ebookCover]);
+  useEffect(() => {
+    if (openBook && !busy && !cover) hostRef.current?.focus({ preventScroll: true });
+  }, [openBook, busy, cover]);
+  const turnTo = (next: number) => setOpening(clampOpening(next, pages, withCover));
+  const onPreviewKey = (event: ReactKeyboardEvent) => {
+    if (!openBook || busy || event.ctrlKey || event.metaKey || event.altKey) return;
+    const to = { ArrowRight: shownOpening + 1, PageDown: shownOpening + 1, " ": shownOpening + 1, ArrowLeft: shownOpening - 1, PageUp: shownOpening - 1, Home: COVER_OPENING, End: lastOpening(pages) }[event.key];
+    if (to === undefined) return;
+    event.preventDefault();
+    turnTo(to);
+  };
+  const onPreviewClick = (event: ReactMouseEvent) => {
+    if (!openBook || busy || !(event.target instanceof Element)) return;
+    // A line of the contents page goes to its chapter; anywhere else turns the page on that side.
+    const link = event.target.closest<HTMLAnchorElement>('a[href^="#"]');
+    if (link) {
+      event.preventDefault();
+      const page = hostRef.current?.querySelector(`[id="${CSS.escape(link.hash.slice(1))}"]`)?.closest(".pagedjs_page");
+      if (page) turnTo(openingOf([...(hostRef.current?.querySelectorAll(".pagedjs_page") ?? [])].indexOf(page)));
+      return;
+    }
+    const box = event.currentTarget.getBoundingClientRect();
+    turnTo(shownOpening + (event.clientX < box.left + box.width / 2 ? -1 : 1));
+  };
 
   const hasEbookCover = useHasCover(studio.store);
   const wrap = useMemo(() => coverSize(trim, paper, pages), [trim, paper, pages]);
@@ -1948,7 +2113,7 @@ function PrintDialog({ job, onClose }: { job: PrintJob; onClose: () => void }) {
   };
   const pdfHint = canSavePdf() ? "Save the pages as a PDF file" : "Opens the print window: choose Save as PDF there";
   const scale =
-    zoom === "fit" ? (pageWidth ? Math.min(1, (hostWidth - 48) / pageWidth) : 1) : zoom === "spread" ? (pageWidth ? Math.min(1, (hostWidth - 72) / (pageWidth * 2)) : 0.5) : zoom;
+    zoom === "book" ? (pageWidth && pageHeight ? Math.max(0.1, Math.min(1.5, (hostWidth - 48) / (pageWidth * 2), (hostHeight - 40) / pageHeight)) : 1) : zoom === "fit" ? (pageWidth ? Math.min(1, (hostWidth - 48) / pageWidth) : 1) : zoom === "spread" ? (pageWidth ? Math.min(1, (hostWidth - 72) / (pageWidth * 2)) : 0.5) : zoom;
   const customSize = job.kind === "book" && mode === "kdp" ? kdpCustomSize(trim) : null;
   const trimLabel = (job.kind === "book" ? TRIM_SIZES.find((item) => item.id === trim) : PAPERS.find((item) => item.id === job.paper))?.label ?? "";
 
@@ -2128,6 +2293,24 @@ function PrintDialog({ job, onClose }: { job: PrintJob; onClose: () => void }) {
               </select>
             </label>
           )}
+          {mode === "kdp" && job.kind === "book" && (
+            <label className="field-inline" title="What runs along the top of each page. The first page of a chapter never has a header.">
+              Headers
+              <select
+                value={project?.print?.headers ?? "chapter"}
+                onChange={(event) => {
+                  setPrint({ headers: event.target.value as PageHeaders }, "the page headers");
+                  rebuild(trim, layout);
+                }}
+              >
+                {PAGE_HEADERS.map((item) => (
+                  <option key={item.id} value={item.id}>
+                    {item.label}
+                  </option>
+                ))}
+              </select>
+            </label>
+          )}
           <label className="toggle-line small-toggle">
             <input type="checkbox" checked={margins} onChange={(event) => setMargins(event.target.checked)} />
             <span className="switch" aria-hidden="true" />
@@ -2136,6 +2319,7 @@ function PrintDialog({ job, onClose }: { job: PrintJob; onClose: () => void }) {
           <div className="segmented" role="group" aria-label="Zoom">
             {(
               [
+                ...(job.kind === "book" ? [["book", "Book"]] : []),
                 ["fit", "Fit"],
                 ["spread", "Spreads"],
                 [0.5, "50%"],
@@ -2170,12 +2354,15 @@ function PrintDialog({ job, onClose }: { job: PrintJob; onClose: () => void }) {
         )}
         <div
           ref={hostRef}
-          className={`paged-preview${cover ? " is-behind" : ""}${margins ? " show-margins" : ""}${zoom === "spread" ? " spreads" : ""}`}
+          className={`paged-preview${cover ? " is-behind" : ""}${margins ? " show-margins" : ""}${zoom === "spread" ? " spreads" : ""}${openBook ? " open-book" : ""}${openBook && mode === "kdp" && paper === "cream" ? " cream" : ""}`}
           style={{ "--preview-zoom": scale } as CSSProperties}
           tabIndex={0}
           aria-label="Page preview"
           aria-hidden={cover}
+          onKeyDown={onPreviewKey}
+          onClick={onPreviewClick}
         />
+        {openBook && measured && !cover && <BookTurner opening={shownOpening} pages={pages} cover={withCover} onTurn={turnTo} />}
       </div>
     </div>
   );

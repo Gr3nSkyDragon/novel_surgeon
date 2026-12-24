@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import {
   addEntry,
   addFields,
@@ -24,9 +24,19 @@ import {
 import type { Project } from "../model/types";
 import { useStudio } from "../state/studio";
 import { focusSoon } from "./focusSoon";
-import { ChevronDownIcon, ChevronUpIcon, CloseIcon, PlusIcon, SearchIcon } from "./Icons";
+import { ChevronDownIcon, ChevronUpIcon, CloseIcon, MoreIcon, PlusIcon, SearchIcon } from "./Icons";
 import { entryMentions, type BookText } from "../model/bibleMentions";
 import { EntryMentions, UnlistedNames, useBookText } from "./BibleMentions";
+import { EntryRelations } from "./BibleRelations";
+import { bookKey } from "./ReferencePane";
+import { RenameDialog } from "./RenameDialog";
+import { AlsoIn, FromTheSeries } from "./SeriesEntries";
+import { useDismiss } from "./useDismiss";
+import { mapsWith } from "../model/maps";
+import { requestMap } from "../state/bibleNav";
+import { showBeside } from "../state/reference";
+import { Portrait } from "./Portrait";
+import { References } from "./References";
 import { TemplateMenu } from "./BibleTemplates";
 
 type Group = "characters" | "world";
@@ -60,6 +70,8 @@ export function BibleEntries({ group, initial }: { group: Group; initial?: strin
   const lists = kinds.map((kind) => ({ kind, entries: entriesOf(project, kind).filter((entry) => matches(entry, query)) }));
   const all = kinds.flatMap((kind) => entriesOf(project, kind));
   const current = all.find((entry) => entry.id === chosen) ?? (chosen === null ? all[0] : undefined);
+  /** Once one entry has a picture, the rest show their initial, so the names stay in line. */
+  const pictured = all.some((entry) => entry.picture);
   const movedAway = chosen !== null && !current && bible(project).entries.find((entry) => entry.id === chosen);
   const change = (recipe: (draft: Project) => Project, label: string, coalesce?: string) => studio.changeProject(recipe, { label, coalesce });
 
@@ -108,7 +120,8 @@ export function BibleEntries({ group, initial }: { group: Group; initial?: strin
               <div key={section.title} className="bible-list-group">
                 <h3>{section.title}</h3>
                 {section.entries.map((entry) => (
-                  <button key={entry.id} type="button" className={entry.id === current?.id ? "bible-list-item on" : "bible-list-item"} aria-current={entry.id === current?.id} onClick={() => setChosen(entry.id)}>
+                  <button key={entry.id} type="button" className={`bible-list-item${entry.id === current?.id ? " on" : ""}${pictured ? " faced" : ""}`} aria-current={entry.id === current?.id} onClick={() => setChosen(entry.id)}>
+                    {pictured && <Face entry={entry} url={entry.picture && studio.assetUrls[entry.picture]} />}
                     <span className="bible-list-name">
                       {entry.name.trim() || "Unnamed"}
                       {counts.get(entry.id) ? (
@@ -124,6 +137,7 @@ export function BibleEntries({ group, initial }: { group: Group; initial?: strin
             ));
         })}
         {query && lists.every((list) => !list.entries.length) && <p className="muted bible-hint bible-list-empty">Nothing by that name.</p>}
+        <FromTheSeries project={project} characters={group === "characters"} />
         <UnlistedNames project={project} adds={group === "characters" ? "a character" : "a place"} onAdd={(name) => add(group === "characters" ? "character" : "place", name)} />
       </aside>
       <div className="bible-entry-pane">
@@ -136,6 +150,14 @@ export function BibleEntries({ group, initial }: { group: Group; initial?: strin
         )}
       </div>
     </div>
+  );
+}
+
+function Face({ entry, url }: { entry: Entry; url?: string }) {
+  return (
+    <span className="bible-face" aria-hidden="true">
+      {url ? <img src={url} alt="" loading="lazy" draggable={false} /> : [...entry.name.trim()][0]?.toUpperCase()}
+    </span>
   );
 }
 
@@ -187,6 +209,7 @@ function BookSheet({ project, onChange }: { project: Project; onChange: (sheet: 
 type Change = (recipe: (draft: Project) => Project, label: string, coalesce?: string) => void;
 
 function EntryPage({ entry, project, book, change, onRemoved }: { entry: Entry; project: Project; book: BookText; change: Change; onRemoved: () => void }) {
+  const pinnedOn = mapsWith(project, entry.id);
   const studio = useStudio();
   const isCharacter = entry.kind === "character";
   const sheet = sheetOf(project, entry);
@@ -204,6 +227,10 @@ function EntryPage({ entry, project, book, change, onRemoved }: { entry: Entry; 
     }, "a field");
     if (fresh) focusSoon(`[data-field-label="${fresh}"]`, { select: true });
   };
+  const [menu, setMenu] = useState(false);
+  const menuRef = useRef<HTMLSpanElement>(null);
+  useDismiss(menu, () => setMenu(false), menuRef);
+  const [renaming, setRenaming] = useState(false);
   const remove = () => {
     change((draft) => removeEntry(draft, entry.id), `“${entry.name.trim() || "Unnamed"}”`);
     studio.notify(`Removed “${entry.name.trim() || "Unnamed"}”`, { action: { label: "Undo", run: studio.undo } });
@@ -213,6 +240,7 @@ function EntryPage({ entry, project, book, change, onRemoved }: { entry: Entry; 
   return (
     <article className="bible-entry">
       <header className="bible-entry-head">
+        <Portrait entry={entry} onSet={(picture) => set({ picture }, "the picture")} />
         <input
           className="bible-entry-name"
           data-entry-name={entry.id}
@@ -228,10 +256,27 @@ function EntryPage({ entry, project, book, change, onRemoved }: { entry: Entry; 
             </option>
           ))}
         </select>
-        <button type="button" className="ghost icon-button" aria-label="Remove" title="Remove" onClick={remove}>
-          <CloseIcon size={15} />
-        </button>
+        <span className="popover-wrap" ref={menuRef}>
+          <button type="button" className="ghost icon-button" aria-label="More" title="More" aria-expanded={menu} onClick={() => setMenu(!menu)}>
+            <MoreIcon size={16} />
+          </button>
+          {menu && (
+            <div className="popover-menu right" role="menu" onClick={() => setMenu(false)}>
+              <button type="button" role="menuitem" disabled={!entry.name.trim()} onClick={() => setRenaming(true)}>
+                Rename everywhere
+              </button>
+              <button type="button" role="menuitem" onClick={() => showBeside(bookKey(studio.libraryId, project), { kind: "entry", id: entry.id })}>
+                Open beside the page
+              </button>
+              <button type="button" role="menuitem" className="danger-text" onClick={remove}>
+                Remove
+              </button>
+            </div>
+          )}
+        </span>
       </header>
+      <AlsoIn entry={entry} />
+      {renaming && <RenameDialog entry={entry} onClose={() => setRenaming(false)} />}
 
       {isCharacter && (
         <div className="bible-entry-row">
@@ -356,12 +401,28 @@ function EntryPage({ entry, project, book, change, onRemoved }: { entry: Entry; 
         <TemplateMenu entry={entry} project={project} change={change} />
       </div>
 
+      <EntryRelations entry={entry} project={project} />
+
+      {pinnedOn.length > 0 && (
+        <section className="bible-entry-section">
+          <h3>On the map</h3>
+          <div className="bible-chips">
+            {pinnedOn.map((map) => (
+              <button key={map.id} type="button" className="bible-chip" onClick={() => requestMap(map.id)}>
+                {map.name.trim() || "Untitled map"}
+              </button>
+            ))}
+          </div>
+        </section>
+      )}
+
       <section className="bible-entry-section">
         <h3>Page</h3>
         <textarea className="bible-entry-page" rows={6} value={entry.page} placeholder="Anything else: history, notes, scraps of dialogue." onChange={(event) => set({ page: event.target.value }, "the page", "page")} />
       </section>
 
       <EntryMentions entry={entry} project={project} book={book} change={change} />
+      <References entryId={entry.id} images={entry.images} of={entry.name.trim() || "this entry"} change={change} />
     </article>
   );
 }

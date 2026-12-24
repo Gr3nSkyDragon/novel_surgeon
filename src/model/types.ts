@@ -1,11 +1,19 @@
+import type { ScriptInfo } from "./screenplay";
+import type { Revision } from "./revisions";
+import type { Version } from "./versions";
+import type { TableRead } from "./speakers";
+import type { Serial } from "./serial";
+import type { Submission } from "./submission";
 import type { SprintRecord } from "./sprints";
 import type { PageStyle } from "./pageStyle";
 import type { PaperbackCover } from "./paperback";
-import type { SheetSize, TrimSize } from "./exportPrint";
+import type { PageHeaders, SheetSize, TrimSize } from "./exportPrint";
 import type { KdpPaper } from "./kdpCover";
 import type { Plotting } from "./plotting";
+import type { Setup } from "./setups";
 import type { StoryGraph } from "./storyGraph";
 import type { StoryBible } from "./bible";
+import type { AlmanacChoices } from "./almanac";
 export const PROJECT_FILE = "project.json";
 export const CHAPTERS_DIR = "chapters";
 export const ASSETS_DIR = "assets";
@@ -34,6 +42,25 @@ export type Beat = {
    * beat stays in the outline. (Each beat is one scene; see model/beats.)
    */
   show?: boolean;
+  /** Who, where, when and how far along (see model/scenes). */
+  scene?: SceneDetails;
+};
+
+export type SceneStatus = "idea" | "draft" | "revised" | "done";
+
+/** People and places are ids of Story Bible entries. */
+export type SceneDetails = {
+  pov?: string;
+  place?: string;
+  /** Who is there. */
+  cast?: string[];
+  /** When it happens in the story, in the writer's own words. */
+  when?: string;
+  status?: SceneStatus;
+  /** Plotlines this scene is on. With none of its own, it is on its chapter's. */
+  lines?: string[];
+  /** Who leaves the story for good here: a death, or a last goodbye. */
+  leaves?: string[];
 };
 
 export type Chapter = {
@@ -102,7 +129,7 @@ export type Board = {
   groups?: BoardGroup[];
 };
 
-export type FrontPageKind = "copyright" | "dedication" | "contents";
+export type FrontPageKind = "copyright" | "dedication" | "contents" | "maps";
 
 export type CopyrightPage = {
   /** Taken out of the book, wording kept in case it comes back. */
@@ -142,8 +169,11 @@ export type DedicationPage = { hidden?: boolean; text: string };
 /** A contents page built from the outline: act titles as sections, then the chapters in each. */
 export type ContentsPage = { hidden?: boolean; heading?: string };
 
+/** The Story Bible's maps, each on a page of its own (see model/maps). */
+export type MapsPage = { hidden?: boolean };
+
 /** Pages after the last chapter (see model/backPages). */
-export type BackPageKind = "glossary" | "about" | "website" | "works";
+export type BackPageKind = "almanac" | "glossary" | "about" | "website" | "works";
 
 export type BackPage = {
   /** Taken out of the book, wording kept in case it comes back. */
@@ -153,6 +183,8 @@ export type BackPage = {
   text: string;
   /** The web address, on the website page. */
   url?: string;
+  /** What goes in the Almanac (see model/almanac). */
+  almanac?: AlmanacChoices;
 };
 
 /** A headpiece, tailpiece or scene break the writer added. Its picture is in the book's assets folder. */
@@ -235,21 +267,25 @@ export type Project = {
   cut?: string[];
   /** Passages cut out of chapters, newest first (see model/passages). */
   passages?: Passage[];
+  /** Revision passes, and what each chapter said before them (see model/revisions). */
+  revision?: Revision;
+  /** Other versions of scenes and chapters, to put on the page in place of the one there (see model/versions). */
+  versions?: Version[];
   /** The scratchpad: loose writing kept with the book, never part of it. */
   pad?: string;
   /** Keep "Chapter 12" titles counted in order. Unset until the writer chooses (see model/chapterNumbers). */
   autoNumber?: boolean;
   /** Pages before chapter one (see model/frontPages). */
-  front?: { copyright?: CopyrightPage; dedication?: DedicationPage; contents?: ContentsPage };
+  front?: { copyright?: CopyrightPage; dedication?: DedicationPage; contents?: ContentsPage; maps?: MapsPage };
   /** Word goals and the daily tally for this book (see model/goals). */
-  goals?: { wordGoal?: number; days?: Record<string, { start: number; end: number }> };
+  goals?: import("./goals").BookGoals;
   /** Writing sprints finished in this book, oldest first (see model/sprints). */
   sprints?: SprintRecord[];
   /**
    * Printed page numbering. Page 1 starts on chapter 1 unless the writer chooses the prologue.
    * In an omnibus, later prologues carry on the roman numerals unless set to the book's page numbers.
    */
-  print?: { pageOne?: "chapter1" | "prologue"; laterPrologues?: "carry" | "pages"; /** The paperback's size and paper, which its spine is measured from. */ trim?: TrimSize; paper?: KdpPaper; /** The page size of the Regular PDF; Letter when not set. */ sheet?: SheetSize };
+  print?: { pageOne?: "chapter1" | "prologue"; laterPrologues?: "carry" | "pages"; /** The paperback's size and paper, which its spine is measured from. */ trim?: TrimSize; paper?: KdpPaper; /** The paperback's page headers; the chapter's title when not set. */ headers?: PageHeaders; /** The page size of the Regular PDF; Letter when not set. */ sheet?: SheetSize };
   /** Off, the ebook cover is left out of the Word, EPUB, PDF and MP3 exports. */
   coverInExports?: boolean;
   /** The paperback's whole cover: back, spine and front (see model/paperback). */
@@ -264,6 +300,15 @@ export type Project = {
   scratch?: ScratchNote[];
   /** How names are said when the book is read aloud: the word, and a spelling that sounds right. */
   sayings?: { word: string; as: string }[];
+  /** Set when this is a screenplay: its one chapter holds the script, as Fountain (see model/screenplay). */
+  kind?: "screenplay";
+  script?: ScriptInfo;
+  /** A voice for each character when the book is read aloud (see model/speakers). */
+  tableRead?: TableRead;
+  /** Posting the book online, a chapter at a time (see model/serial). */
+  serial?: Serial;
+  /** The title page and header of a Standard Manuscript Format file, where the writer changed them. */
+  submission?: Partial<Submission>;
   /** Line notes the writer dismissed, by noteKey(). */
   dismissedNotes?: string[];
   /**
@@ -273,6 +318,8 @@ export type Project = {
   dismissedCallouts?: string[];
   /** Genre the chapter-length chart compares with (an id from the Gutenberg baselines). */
   analysisGenre?: string;
+  /** The story structure whose turning points are drawn on the charts (see model/pacing). */
+  pacing?: string;
   /** The board that opens first, under `brainstorm`. A book from when boards were of two kinds may have a `mood` one too. */
   defaultBoardIds?: {
     brainstorm?: string;
@@ -280,6 +327,8 @@ export type Project = {
   };
   /** The Plot Grid, Plotlines and the Timeline in the Idea Garden (see model/plotting). */
   plotting?: Plotting;
+  /** Things planted in one scene and paid off in another (see model/setups). */
+  setups?: Setup[];
   /** Idea Garden > Story Graph: each chapter rated good or bad, and which way it turns. */
   storyGraph?: StoryGraph;
   /** The Story Bible: overview, themes, characters and the world (see model/bible). */

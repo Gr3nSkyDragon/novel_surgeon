@@ -1,26 +1,37 @@
+import { parseScriptInfo } from "./screenplay";
 import { parseBoards } from "./board";
 import { parsePhone } from "./phone";
 import { parseSprints } from "./sprints";
 import { parsePlotting } from "./plotting";
 import { parseStoryGraph } from "./storyGraph";
+import { parsePacing } from "./pacing";
+import { parseTableRead } from "./speakers";
+import { parseSerial } from "./serial";
+import { parseSubmission } from "./submission";
 import { parseBible } from "./bible";
+import { parseScene } from "./scenes";
+import { parseSetups } from "./setups";
 import { nextChapterTitle } from "./chapterNumbers";
 import { parsePassages } from "./passages";
+import { parseRevision } from "./revisions";
+import { parseVersions } from "./versions";
 import { parseScratch } from "./scratch";
 import { parseBack } from "./backPages";
 import { parseFront } from "./frontPages";
 import { parsePaperback } from "./paperback";
-import { SHEET_SIZES, TRIM_SIZES } from "./exportPrint";
+import { PAGE_HEADERS, SHEET_SIZES, TRIM_SIZES } from "./exportPrint";
 import { KDP_PAPERS } from "./kdpCover";
 import { parseBookGoals } from "./goals";
 import { createId } from "./ids";
 import type { ImportPiece } from "./importPlan";
+import type { NumberedDraft } from "./numbers";
 import { chapterFilename } from "./slug";
 import {
   CHAPTERS_DIR,
   DEFAULT_TAG_DEFS,
   defaultTheme,
   type Act,
+  type Beat,
   type Chapter,
   type ColorTag,
   type Project,
@@ -287,10 +298,16 @@ export function showBeat(project: Project, chapterId: string, beatId: string, sh
     ...project,
     chapters: project.chapters.map((chapter) =>
       chapter.id === chapterId
-        ? { ...chapter, beats: chapter.beats.map((beat) => (beat.id === beatId ? (show ? { ...beat, show: true } : { id: beat.id, text: beat.text }) : beat)) }
+        ? { ...chapter, beats: chapter.beats.map((beat) => (beat.id === beatId ? setShown(beat, show) : beat)) }
         : chapter,
     ),
   };
+}
+
+/** The beat with its switch on or off, and everything else about it kept. */
+export function setShown(beat: Beat, show: boolean): Beat {
+  const { show: _, ...rest } = beat;
+  return show ? { ...rest, show: true } : rest;
 }
 
 export function removeBeat(project: Project, chapterId: string, beatId: string): Project {
@@ -484,10 +501,12 @@ export function setTheme(project: Project, theme: ThemeSettings): Project {
 
 export function importIntoProject(
   project: Project,
-  drafts: { title: string; filename: string; markdown: string }[],
+  drafts: NumberedDraft[],
   texts: Record<string, string>,
   replace: boolean,
 ): { project: Project; texts: Record<string, string> } {
+  // Each part of the book is an act of its own.
+  if (drafts.some((draft) => draft.act)) return importPiecesIntoProject(project, actPieces(drafts), texts, replace);
   if (replace) {
     const built = projectFromChapters(project.title, drafts, project.theme);
     return {
@@ -505,6 +524,16 @@ export function importIntoProject(
   return { project: next, texts: nextTexts };
 }
 
+/** Chapters sorted into the parts they came from. What stood before the first part stays on its own. */
+function actPieces(drafts: NumberedDraft[]): ImportPiece[] {
+  const parts = [...new Set(drafts.map((draft) => draft.act?.at ?? -1))].sort((left, right) => left - right);
+  return parts.flatMap((at): ImportPiece[] => {
+    const chapters = drafts.filter((draft) => (draft.act?.at ?? -1) === at);
+    if (at < 0) return chapters.map((draft) => ({ kind: "chapter", source: "", title: draft.title, markdown: draft.markdown }));
+    return [{ kind: "act", source: "", title: chapters[0].act!.title, chapters }];
+  });
+}
+
 /**
  * Add several imported files in order. Single chapters go to the end of the
  * act being filled; a file that holds its own chapters becomes a new act. With
@@ -520,7 +549,8 @@ export function importPiecesIntoProject(
   const nextTexts = replace ? {} : { ...texts };
   let chapters = 0;
   let acts = 0;
-  for (const piece of pieces) {
+  const all = pieces.flatMap((piece) => (piece.kind === "act" && new Set(piece.chapters.map((draft) => draft.act?.at)).size > 1 ? actPieces(piece.chapters) : [piece]));
+  for (const piece of all) {
     if (piece.kind === "act") {
       next = addAct(next, piece.title);
       acts += 1;
@@ -563,33 +593,46 @@ export function parseProject(raw: string): Project {
     back: parseBack(data.back),
     scratch: parseScratch(data.scratch),
     passages: parsePassages(data.passages),
+    revision: parseRevision(data.revision, data.chapters.map((chapter) => chapter.id)),
+    versions: parseVersions(data.versions),
     pad: typeof data.pad === "string" ? data.pad : undefined,
     autoNumber: typeof data.autoNumber === "boolean" ? data.autoNumber : undefined,
     sayings: Array.isArray(data.sayings) ? data.sayings.filter((item) => typeof item?.word === "string" && typeof item?.as === "string") : undefined,
     phone: parsePhone(data.phone),
+    submission: parseSubmission(data.submission),
+    serial: parseSerial(data.serial, new Set(data.chapters.map((chapter) => chapter.id))),
+    kind: data.kind === "screenplay" ? "screenplay" : undefined,
+    script: data.kind === "screenplay" ? parseScriptInfo(data.script, String(data.title ?? "")) : undefined,
+    tableRead: parseTableRead(data.tableRead, new Set(data.chapters.map((chapter) => chapter.id))),
+    pacing: parsePacing(data.pacing),
     analysisGenre: typeof data.analysisGenre === "string" ? data.analysisGenre : undefined,
     cut: Array.isArray(data.cut)
       ? data.cut.filter((id) => typeof id === "string" && data.chapters.some((chapter) => chapter.id === id) && !data.acts.some((act) => act.chapterIds.includes(id)))
       : [],
     defaultBoardIds: data.defaultBoardIds ?? {},
     plotting: parsePlotting(data.plotting, data.chapters.map((chapter) => chapter.id)),
+    setups: parseSetups(data.setups, new Set(data.chapters.flatMap((chapter) => (Array.isArray(chapter.beats) ? chapter.beats : []).map((beat) => String(beat.id))))),
     storyGraph: parseStoryGraph(data.storyGraph, data.chapters.map((chapter) => chapter.id)),
     bible: parseBible(data.bible, data.chapters.map((chapter) => chapter.id)),
     chapters: data.chapters.map((chapter) => ({
       ...chapter,
       synopsis: chapter.synopsis ?? "",
-      beats: (Array.isArray(chapter.beats) ? chapter.beats : []).map((beat) => ({
-        id: String(beat.id),
-        text: typeof beat.text === "string" ? beat.text : "",
-        ...(beat.show === true ? { show: true } : {}),
-      })),
+      beats: (Array.isArray(chapter.beats) ? chapter.beats : []).map((beat) => {
+        const scene = parseScene(beat.scene);
+        return {
+          id: String(beat.id),
+          text: typeof beat.text === "string" ? beat.text : "",
+          ...(beat.show === true ? { show: true } : {}),
+          ...(scene ? { scene } : {}),
+        };
+      }),
       colorTagId: chapter.colorTagId ?? null,
     })),
   };
 }
 
 function parsePrint(raw: unknown): Project["print"] {
-  const data = (raw ?? {}) as { pageOne?: unknown; laterPrologues?: unknown; trim?: unknown; paper?: unknown; sheet?: unknown };
+  const data = (raw ?? {}) as { pageOne?: unknown; laterPrologues?: unknown; trim?: unknown; paper?: unknown; headers?: unknown; sheet?: unknown };
   const print: NonNullable<Project["print"]> = {};
   if (data.pageOne === "prologue" || data.pageOne === "chapter1") print.pageOne = data.pageOne;
   if (data.laterPrologues === "pages" || data.laterPrologues === "carry") print.laterPrologues = data.laterPrologues;
@@ -597,6 +640,8 @@ function parsePrint(raw: unknown): Project["print"] {
   const paper = KDP_PAPERS.find((item) => item.id === data.paper)?.id;
   if (trim) print.trim = trim;
   if (paper) print.paper = paper;
+  const headers = PAGE_HEADERS.find((item) => item.id === data.headers)?.id;
+  if (headers) print.headers = headers;
   const sheet = SHEET_SIZES.find((item) => item.id === data.sheet)?.id;
   if (sheet) print.sheet = sheet;
   return Object.keys(print).length ? print : undefined;

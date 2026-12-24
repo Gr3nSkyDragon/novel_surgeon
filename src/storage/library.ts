@@ -1,3 +1,4 @@
+import type { Shelf } from "../model/shelves";
 import { base64ToBytes, bytesToBase64, type ProjectStore } from "./store";
 
 export type LibraryProject = {
@@ -12,6 +13,11 @@ export type LibraryProject = {
   cover?: number;
   /** When the book has a cover picture: leave the title off the shelf card. */
   hideShelfTitle?: boolean;
+  /** Screenplays are listed on their own page, with what their title page and length say. */
+  kind?: "screenplay";
+  author?: string;
+  pages?: number;
+  scenes?: number;
 };
 
 /** The shelf picture for a book with a cover. */
@@ -28,7 +34,7 @@ export async function listLibrary(): Promise<LibraryListing> {
   return request<LibraryListing>("/api/library");
 }
 
-export type LibraryShelf = { id: string; name: string; bookIds: string[] };
+export type LibraryShelf = Shelf;
 export type LibraryShelfState = { shelves: LibraryShelf[]; order: string[] };
 
 export async function listShelves(): Promise<LibraryShelf[]> {
@@ -189,3 +195,31 @@ export async function saveMoodLog(log: object): Promise<void> {
     body: JSON.stringify(log),
   });
 }
+
+/** A dated copy of a whole book (see server/backups). */
+export type Backup = { stamp: string; title: string; at: number; reason: "daily" | "close" | "asked" | "restore"; words: number; chapters: number; /** With the books, although another folder is chosen. */ beside?: boolean };
+
+const backupsOf = <T>(id: string, body?: object) =>
+  request<T>(`/api/library/${encodeURIComponent(id)}/backups`, body && { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+
+export const listBackups = async (id: string): Promise<Backup[]> => (await backupsOf<{ backups: Backup[] }>(id)).backups;
+
+/** Null when nothing has changed since the last one. */
+export const makeBackup = async (id: string, reason: Backup["reason"]): Promise<Backup | null> => (await backupsOf<{ backup: Backup | null }>(id, { action: "make", reason })).backup;
+
+export const restoreBackup = async (id: string, stamp: string): Promise<void> => void (await backupsOf(id, { action: "restore", stamp }));
+
+/** Where backups go. No folder means beside the books; `found` is false while the chosen one is out of reach. */
+export type BackupPlace = { folder: string | null; found: boolean };
+
+export const backupPlace = (): Promise<BackupPlace> => request<BackupPlace>("/api/library/backup-place");
+
+export const chooseBackupPlace = (folder: string | null): Promise<BackupPlace> =>
+  request<BackupPlace>("/api/library/backup-place", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ folder }) });
+
+/** A book in a folder outside the library, given an id so it is read, saved and backed up the same way. */
+export const outsideProject = (folder: string): Promise<LibraryProject> =>
+  request<LibraryProject>("/api/library/outside", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ folder }) });
+
+/** A new book on the shelf, made from a backup. */
+export const copyBackup = (id: string, stamp: string): Promise<LibraryProject> => backupsOf<LibraryProject>(id, { action: "copy", stamp });

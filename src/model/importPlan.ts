@@ -1,5 +1,6 @@
 import { chapterBreak, type Block } from "./blocks";
-import { assignChapterNumbers, type NumberedDraft } from "./numbers";
+import { paragraphMarkdown } from "./importInlines";
+import { assignChapterNumbers, type ImportedAct, type NumberedDraft } from "./numbers";
 
 export type SplitChoice = {
   level: number;
@@ -52,29 +53,46 @@ function choiceFor(level: number, titles: string[]): SplitChoice {
   };
 }
 
+/** "Part Two" on its own above the chapters: the name of an act rather than a chapter. */
+const PART = /^(part|book|act)\s+\S/i;
+
 export function splitBlocks(blocks: Block[], level: number): NumberedDraft[] {
   if (level <= 0) {
-    const title = blocks.find((block) => block.type === "heading")?.text ?? "Chapter One";
-    const prose = blocks.filter((block) => block.type !== "heading");
-    return assignChapterNumbers([{ title, markdown: blocksToMarkdown(prose.length ? prose : blocks) }]);
+    const heading = blocks.find((block) => block.type === "heading");
+    const prose = blocks.filter((block) => block !== heading);
+    return assignChapterNumbers([{ title: heading?.text ?? "Chapter One", markdown: blocksToMarkdown(prose.length ? prose : blocks) }]);
   }
-  const chapters: { title: string; blocks: Block[] }[] = [];
+  // One heading above the chapters is the book's title. Several are its parts.
+  const above = blocks.filter((block) => block.type === "heading" && block.level < level).length;
+  const chapters: { title: string; blocks: Block[]; act?: ImportedAct }[] = [];
   const preamble: Block[] = [];
-  let current: { title: string; blocks: Block[] } | null = null;
-  for (const block of blocks) {
-    if (block.type === "heading" && block.level === level) {
-      if (current) chapters.push(current);
-      current = { title: block.text, blocks: [] };
-      continue;
+  let current: (typeof chapters)[number] | null = null;
+  let act: ImportedAct | undefined;
+  let waiting: Block[] = [];
+  blocks.forEach((block, at) => {
+    const next = blocks[at + 1];
+    const part = block.type === "heading" && (block.level < level ? above > 1 : block.level === level && PART.test(block.text) && next?.type === "heading" && next.level === level && !PART.test(next.text));
+    if (part || (block.type === "heading" && block.level < level)) {
+      if (part) act = { at: (act?.at ?? -1) + 1, title: block.text };
+      current = null;
+      return;
     }
-    if (block.type === "heading" && block.level < level) continue;
-    if (!current) preamble.push(block);
-    else current.blocks.push(block);
-  }
-  if (current) chapters.push(current);
-  const drafts = chapters.map((chapter) => ({
+    if (block.type === "heading" && block.level === level) {
+      // What stands between a part's name and its first chapter opens that chapter.
+      current = { title: block.text, blocks: waiting, ...(act ? { act } : {}) };
+      waiting = [];
+      chapters.push(current);
+      return;
+    }
+    if (current) current.blocks.push(block);
+    else if (chapters.length || act) waiting.push(block);
+    else preamble.push(block);
+  });
+  if (waiting.length) (chapters[chapters.length - 1]?.blocks ?? preamble).push(...waiting);
+  const drafts: { title: string; markdown: string; act?: ImportedAct }[] = chapters.map((chapter) => ({
     title: chapter.title,
     markdown: blocksToMarkdown(chapter.blocks),
+    ...(chapter.act ? { act: chapter.act } : {}),
   }));
   if (preamble.some((block) => block.type === "paragraph" && block.markdown.trim())) {
     drafts.unshift({ title: "Opening", markdown: blocksToMarkdown(preamble) });
@@ -88,7 +106,7 @@ export function splitBlocks(blocks: Block[], level: number): NumberedDraft[] {
 function blocksToMarkdown(blocks: Block[]): string {
   return blocks
     .map((block) => {
-      if (block.type === "heading") return block.text;
+      if (block.type === "heading") return paragraphMarkdown([{ text: block.text }], true);
       if (block.type === "scene") return "---";
       return block.markdown;
     })

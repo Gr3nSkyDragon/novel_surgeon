@@ -1,4 +1,5 @@
 import { parseProse } from "./markdown";
+import { setShown } from "./project";
 import type { Beat, Project } from "./types";
 
 /**
@@ -43,7 +44,7 @@ export function settleBeats(project: Project, chapterId: string, before: string,
   return {
     ...project,
     chapters: project.chapters.map((item) =>
-      item === chapter ? { ...item, beats: item.beats.map((beat) => (done.has(beat.id) ? { id: beat.id, text: beat.text } : beat)) } : item,
+      item === chapter ? { ...item, beats: item.beats.map((beat) => (done.has(beat.id) ? setShown(beat, false) : beat)) } : item,
     ),
   };
 }

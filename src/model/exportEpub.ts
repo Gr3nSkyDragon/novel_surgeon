@@ -1,8 +1,9 @@
 import JSZip from "jszip";
-import type { BookChapter } from "./book";
+import { noteCounter, verseClass, type BookChapter } from "./book";
 import { INK } from "./exportPrint";
 import { logoInches, type BookPage } from "./frontPages";
-import { escapeHtml, inlinesToHtml } from "./markdown";
+import { mapAlt } from "./maps";
+import { escapeHtml, inlinesText, inlinesToHtml } from "./markdown";
 import { titledArt } from "./headings";
 import { SCENE_FONT, artPng, needsSceneFont, sceneText, type Art, type BookArt, type OrnamentUse } from "./ornaments";
 import { DEFAULT_PAGE, dropLetter, dropSpace, fontById, initialOf, type PageStyle } from "./pageStyle";
@@ -21,9 +22,17 @@ h1.under-headpiece { margin-top: 0.8em; }
 h1.over-headpiece { margin: 1.2em 0 0.8em; page-break-after: avoid; break-after: avoid; }
 h1.on-headpiece { margin: 0.9em 0 1em; text-align: center; page-break-after: avoid; break-after: avoid; }
 blockquote { margin: 0.6em 1.2em; }
+p.verse { margin: 0 1.5em 0 3em; text-indent: -1em; text-align: left; hyphens: manual; }
+p.verse.start { margin-top: 0.8em; }
+p.verse.end { margin-bottom: 0.8em; }
+sup { font-size: 0.7em; line-height: 0; }
+a.note-ref { text-decoration: none; }
+section.footnotes { margin-top: 2em; padding-top: 0.8em; border-top: 1px solid; font-size: 0.85em; }
+section.footnotes p { text-indent: 0; margin: 0 0 0.5em; }
 p.scene { text-align: center; text-indent: 0; margin: 1em 0; }
 div.headpiece { text-align: center; margin: 1.2em 0 0; page-break-after: avoid; break-after: avoid; }
-div.tailpiece { text-align: center; margin: 1.8em 0 0; page-break-inside: avoid; break-inside: avoid; }
+div.tailpiece { text-align: center; margin: 1.8em 0 0; page-break-before: avoid; break-before: avoid; page-break-inside: avoid; break-inside: avoid; }
+div.ending { page-break-inside: avoid; break-inside: avoid; }
 img.ornament { height: auto; max-width: 100%; }
 div.copyright p { font-size: 0.85em; text-indent: 0; margin: 0 0 0.9em; }
 div.copyright p.logo { margin: 1.4em 0 0; }
@@ -36,7 +45,12 @@ div.contents a { color: inherit; text-decoration: none; }
 div.back-page p { text-indent: 0; margin: 0 0 0.8em; }
 div.website p, div.works p, div.back-page p.book-link { text-align: center; }
 div.works p { font-style: italic; }
-div.glossary p.term { margin: 0 0 0.6em 1.2em; text-indent: -1.2em; text-align: left; }
+div.map { text-align: center; page-break-inside: avoid; break-inside: avoid; }
+div.map + div.map { page-break-before: always; break-before: page; }
+div.map h1 { margin: 0.4em 0 0.8em; }
+div.map img { max-width: 100%; max-height: 88vh; height: auto; width: auto; }
+div.almanac h2 { font-size: 1.15em; margin: 1.6em 0 0.7em; text-align: left; page-break-after: avoid; break-after: avoid; }
+div.glossary p.term, div.almanac p.term { margin: 0 0 0.6em 1.2em; text-indent: -1.2em; text-align: left; }
 `;
 
 export type EpubOptions = {
@@ -122,6 +136,17 @@ export async function buildEpub(title: string, chapters: BookChapter[], options:
             .join("\n")}`)
           .join("\n")}`
       : [...item.paragraphs.map((text) => `<p>${lines(text)}</p>`), logoHtml(item)].filter(Boolean).join("\n");
+    if (item.maps) {
+      const drawn = item.maps.flatMap((map, index) => {
+        if (!map.bytes) return [];
+        const file = `images/map-${index + 1}.jpg`;
+        images.push(file);
+        oebps.file(file, map.bytes);
+        return [`<div class="map">${map.name ? `<h1>${escapeHtml(map.name)}</h1>` : ""}<img src="${file}" alt="${escapeHtml(mapAlt(map))}"/></div>`];
+      });
+      oebps.file(`${item.id}.xhtml`, xhtml(item.title, drawn.join("\n")));
+      continue;
+    }
     const kind = item.id === "copyright" ? "copyright-page" : item.id === "contents" ? "toc" : "dedication";
     oebps.file(`${item.id}.xhtml`, xhtml(item.title, `<div class="${item.id}" epub:type="${kind}">\n${body}\n</div>`));
   }
@@ -143,7 +168,8 @@ export async function buildEpub(title: string, chapters: BookChapter[], options:
     const body = [
       item.heading && `<h1>${escapeHtml(item.heading)}</h1>`,
       ...item.paragraphs.map((text) => `<p>${lines(text)}</p>`),
-      ...(item.terms ?? []).map(termHtml),
+      ...(item.terms ?? []).map((term) => termHtml(term)),
+      ...(item.sections ?? []).flatMap((section) => [`<h2>${escapeHtml(section.title)}</h2>`, ...section.entries.map((entry) => termHtml(entry))]),
       item.link && `<p class="book-link"><a href="${escapeHtml(item.link.href)}">${escapeHtml(item.link.label)}</a></p>`,
     ].filter(Boolean);
     oebps.file(`${item.id}.xhtml`, xhtml(item.title, `<div class="back-page ${item.id}">\n${body.join("\n")}\n</div>`));
@@ -201,25 +227,38 @@ ${page.leadIn ? "p.chapter-open::first-line { font-variant: small-caps; }\n" : "
 
 function chapterDocument(chapter: BookChapter, { pictures, scene, dropCap, titles, above }: Parts): string {
   const letter = dropCap ? openingLetter(chapter) : "";
-  const body = chapter.blocks
-    .map((block) => {
-      if (block.type === "scene") return `<p class="scene">${scene}</p>`;
-      const html = inlinesToHtml(block.inlines, block.opening && letter ? `dropcaps ${letterClass(letter)}` : false);
-      if (block.type === "quote") return `<blockquote><p>${html}</p></blockquote>`;
-      return `<p${block.opening ? ` class="chapter-open"` : ""}>${html}</p>`;
-    })
-    .join("\n");
+  const { notes, mark } = noteCounter((number) => `<sup><a class="note-ref" epub:type="noteref" id="ref-${number}" href="#note-${number}">${number}</a></sup>`);
+  const parts = chapter.blocks.map((block) => {
+    if (block.type === "scene") return `<p class="scene">${scene}</p>`;
+    const html = inlinesToHtml(block.inlines, block.opening && letter ? `dropcaps ${letterClass(letter)}` : false, mark);
+    if (block.type === "quote") return `<blockquote><p>${html}</p></blockquote>`;
+    if (block.type === "verse") return `<p class="${verseClass(block)}">${html}</p>`;
+    return `<p${block.opening ? ` class="chapter-open"` : ""}>${html}</p>`;
+  });
   const head = pictures.head ? `<div class="headpiece">${pictures.head.html}</div>\n` : "";
-  const tail = pictures.tail ? `\n<div class="tailpiece">${pictures.tail.html}</div>` : "";
+  if (pictures.tail) {
+    const tail = `<div class="tailpiece">${pictures.tail.html}</div>`;
+    // Many readers only honor "keep this together", so a short last paragraph is boxed with the tailpiece. A long one would leave a hole in the page before it.
+    const last = chapter.blocks.at(-1);
+    const short = last && last.type !== "scene" && inlinesText(last.inlines).length <= 400;
+    parts.push(short ? `<div class="ending">${parts.pop()}\n${tail}</div>` : tail);
+  }
+  if (notes.length) {
+    // Readers that can will show each one in a small window over the page instead.
+    const list = notes.map((note, at) => `<aside epub:type="footnote" id="note-${at + 1}"><p><a href="#ref-${at + 1}">${at + 1}</a>. ${inlinesToHtml(note)}</p></aside>`);
+    parts.push(`<section class="footnotes" epub:type="footnotes">\n${list.join("\n")}\n</section>`);
+  }
+  const body = parts.join("\n");
   const title = (extra: string) => `<h1 class="chapter-title${extra}">${escapeHtml(chapter.title)}</h1>\n`;
   const onArt = titles.get(chapter.id);
   const heading = onArt ? `<h1 class="on-headpiece">${onArt}</h1>\n` : !head ? title("") : above ? title(" over-headpiece") + head : head + title(" under-headpiece");
-  return xhtml(chapter.title, `${heading}${body}${tail}`);
+  return xhtml(chapter.title, `${heading}${body}`);
 }
 
-/** A glossary entry: the name in bold, then its definition. */
-function termHtml({ term, definition }: { term: string; definition: string }): string {
-  return `<p class="term"><b>${escapeHtml(term)}</b>${definition ? ` ${escapeHtml(definition)}` : ""}</p>`;
+/** A glossary or almanac entry: the name in bold, then its definition, then any details on lines of their own. */
+function termHtml({ term, definition, details = [] }: { term: string; definition: string; details?: { label: string; value: string }[] }): string {
+  const head = [term && `<b>${escapeHtml(term)}</b>`, definition && lines(definition)].filter(Boolean).join("\u2002");
+  return `<p class="term">${[head, ...details.map(({ label, value }) => `<i>${escapeHtml(label)}:</i> ${lines(value)}`)].join("<br/>")}</p>`;
 }
 
 function lines(text: string): string {
@@ -265,7 +304,7 @@ function opf(title: string, chapters: BookChapter[], front: BookPage[], back: Bo
     ...chapters.map((_, index) => text(`ch${index + 1}`, chapterFile(index))),
     ...back.map((item) => text(item.id, item.id)),
     ...(cover ? [`<item id="cover-image" href="images/cover.jpg" media-type="image/jpeg" properties="cover-image"/>`] : []),
-    ...images.map((file, index) => `<item id="art${index + 1}" href="${file}" media-type="image/png"/>`),
+    ...images.map((file, index) => `<item id="art${index + 1}" href="${file}" media-type="image/${file.endsWith(".jpg") ? "jpeg" : "png"}"/>`),
     ...(fonts.drop ? [`<item id="dropcap-font" href="fonts/dropcap.ttf" media-type="font/ttf"/>`] : []),
     ...(fonts.scene ? [`<item id="scene-font" href="fonts/${SCENE_FONT.file}" media-type="font/ttf"/>`] : []),
   ].join("\n    ");

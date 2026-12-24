@@ -1,8 +1,8 @@
 import { ENTRY_KINDS, OVERVIEW_FIELDS, byName, visibleFields, type Entry, type StoryBible } from "../../../src/model/bible";
 import type { Project } from "../../../src/model/types";
 
-/** The desktop's Story Bible code works on a whole book. A page here is only its Bible, so it is dressed as one. */
-export const asBook = (bible: StoryBible) => ({ bible }) as Project;
+/** The desktop's Story Bible code works on a whole book. A page here is only its Bible, so it is dressed as one with nothing else in it. */
+export const asBook = (bible: StoryBible) => ({ bible, chapters: [], acts: [], boards: [], colorTags: [] }) as unknown as Project;
 export const edited = (bible: StoryBible, recipe: (book: Project) => Project): StoryBible => recipe(asBook(bible)).bible ?? bible;
 
 /** The page's words on their own, to copy. */

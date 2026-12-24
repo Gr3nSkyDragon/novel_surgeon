@@ -1,33 +1,109 @@
 import { UpdateButton } from "./Updates";
 import { useEffect, useMemo, useRef, useState, type DragEvent } from "react";
-import { createPortal } from "react-dom";
+import { createPortal, flushSync } from "react-dom";
 import { createId } from "../model/ids";
 import { moveShelf, placeBook, placeInOrder, tidyOrder, tidyShelves, unshelvedIds, type Shelf } from "../model/shelves";
 import { coverUrl, libraryStore, listShelfState, saveShelfState, type LibraryProject } from "../storage/library";
+import { BackupsDialog } from "./Backups";
 import { DeletedButton } from "./DeletedBin";
 import { CoverEditor, removeCover, setCoverHideShelfTitle } from "./CoverEditor";
 import { useDismiss } from "./useDismiss";
+import { openSeries } from "../state/series";
 import { useStudio } from "../state/studio";
-import { ArrowRightIcon, BulbIcon, ChartIcon, FolderIcon, ImageIcon, InfoIcon, ListIcon, PenIcon, PlusIcon, SearchIcon, SettingsIcon, SparkIcon, TrashIcon, UploadIcon } from "./Icons";
+import { ArrowRightIcon, BooksIcon, BulbIcon, ChartIcon, FolderIcon, ImageIcon, InfoIcon, ListIcon, PenIcon, PlusIcon, SearchIcon, SettingsIcon, SparkIcon, TrashIcon, UploadIcon } from "./Icons";
 import { SettingsDialog } from "./SettingsDialog";
+import { ScrivenerDialog } from "./ScrivenerDialog";
 import { OmnibusDialog } from "./OmnibusDialog";
 import { useAppearance } from "../state/appearance";
+import { keepSettings } from "../state/keptSettings";
+import { ScriptsHome } from "./script/ScriptsHome";
+import "./script/script.css";
 
 const COVERS = ["#8a5a3c", "#3d6b7e", "#5b6e45", "#7a4a63", "#4b4f7c", "#86663a", "#3f6f62", "#7c4f3f"];
 
+type HomePage = "novels" | "screenplays";
+const HOME_PAGE = "novel-surgeon.home-page";
+const homePage = (): HomePage => (localStorage.getItem(HOME_PAGE) === "screenplays" ? "screenplays" : "novels");
+
+/** The projects page: novels on one side, screenplays on the other. */
 export function Home() {
+  const studio = useStudio();
+  const [page, setPage] = useState(homePage);
+  const [appearanceOpen, setAppearanceOpen] = useState(false);
+  const novels = useMemo(() => studio.projects.filter((book) => book.kind !== "screenplay"), [studio.projects]);
+  const scripts = useMemo(() => studio.projects.filter((book) => book.kind === "screenplay"), [studio.projects]);
+  const turnTo = (next: HomePage) => {
+    if (next === page) return;
+    try {
+      localStorage.setItem(HOME_PAGE, next);
+      keepSettings();
+    } catch {
+      // It opens on the novels next time.
+    }
+    // One page slides out as the other slides in, the way the switch moved.
+    document.documentElement.dataset.homeTurn = next === "novels" ? "back" : "on";
+    if (!document.startViewTransition || window.matchMedia("(prefers-reduced-motion: reduce)").matches) setPage(next);
+    else document.startViewTransition(() => flushSync(() => setPage(next)));
+  };
+  return (
+    <div className="home">
+      <header className="home-head">
+        <span className="logo">
+          <span className="logo-mark" aria-hidden="true">N</span>
+          Novel Surgeon
+        </span>
+        <div className="home-switch" role="tablist" aria-label="Projects" data-page={page}>
+          <button type="button" role="tab" aria-selected={page === "novels"} onClick={() => turnTo("novels")}>Novels</button>
+          <button type="button" role="tab" aria-selected={page === "screenplays"} onClick={() => turnTo("screenplays")}>Screenplays</button>
+        </div>
+        <div className="home-actions">
+          <UpdateButton className="ghost small" />
+          <DeletedButton refreshKey={studio.projects} />
+          <button type="button" className="ghost small" onClick={() => setAppearanceOpen(true)} title="Theme and accent color">
+            <SettingsIcon size={16} /> Appearance
+          </button>
+        </div>
+      </header>
+      {appearanceOpen && <SettingsDialog onClose={() => setAppearanceOpen(false)} />}
+      <main className="home-main" key={page}>
+        {page === "screenplays" ? (
+          <>
+            {studio.error && <HomeError />}
+            <ScriptsHome scripts={scripts} />
+          </>
+        ) : (
+          <NovelsHome projects={novels} />
+        )}
+      </main>
+    </div>
+  );
+}
+
+function HomeError() {
+  const studio = useStudio();
+  return (
+    <div className="banner" role="alert">
+      <span>{studio.error}</span>
+      <button type="button" className="ghost" onClick={studio.dismissError}>
+        Dismiss
+      </button>
+    </div>
+  );
+}
+
+function NovelsHome({ projects }: { projects: LibraryProject[] }) {
   const studio = useStudio();
   const [query, setQuery] = useState("");
   const [sort, setSort] = useState<"recent" | "title">("recent");
   const [creating, setCreating] = useState<string | null>(null);
-  const [appearanceOpen, setAppearanceOpen] = useState(false);
+  const [scrivener, setScrivener] = useState(false);
   const [shelves, setShelves] = useState<Shelf[]>([]);
   const [order, setOrder] = useState<string[]>([]);
   const [shelfName, setShelfName] = useState("");
   const [addingShelf, setAddingShelf] = useState(false);
 
   useEffect(() => {
-    const ids = studio.projects.map((book) => book.id);
+    const ids = projects.map((book) => book.id);
     void listShelfState()
       .then((next) => {
         setShelves(tidyShelves(next.shelves, ids));
@@ -37,10 +113,10 @@ export function Home() {
         setShelves([]);
         setOrder([]);
       });
-  }, [studio.projects]);
+  }, [projects]);
 
   const persistShelves = (next: Shelf[], nextOrder = order) => {
-    const ids = studio.projects.map((book) => book.id);
+    const ids = projects.map((book) => book.id);
     const tidy = tidyShelves(next, ids);
     const tidyIds = tidyOrder(nextOrder, ids);
     setShelves(tidy);
@@ -50,12 +126,12 @@ export function Home() {
 
   const books = useMemo(() => {
     const needle = query.trim().toLowerCase();
-    return studio.projects.filter((book) => !needle || book.title.toLowerCase().includes(needle));
-  }, [studio.projects, query]);
+    return projects.filter((book) => !needle || book.title.toLowerCase().includes(needle));
+  }, [projects, query]);
 
   const applySort = (next: "recent" | "title") => {
     setSort(next);
-    const ranked = [...studio.projects].sort((left, right) =>
+    const ranked = [...projects].sort((left, right) =>
       next === "title" ? left.title.localeCompare(right.title) : (right.updatedAt ?? 0) - (left.updatedAt ?? 0),
     );
     const rank = new Map(ranked.map((book, index) => [book.id, index]));
@@ -66,104 +142,84 @@ export function Home() {
   };
 
   const recent = useMemo(
-    () => [...studio.projects].sort((left, right) => (right.updatedAt ?? 0) - (left.updatedAt ?? 0))[0],
-    [studio.projects],
+    () => [...projects].sort((left, right) => (right.updatedAt ?? 0) - (left.updatedAt ?? 0))[0],
+    [projects],
   );
-  const hasBooks = studio.projects.length > 0;
+  const hasBooks = projects.length > 0;
 
   return (
-    <div className="home">
-      <header className="home-head">
-        <span className="logo">
-          <span className="logo-mark" aria-hidden="true">N</span>
-          Novel Surgeon
-        </span>
-        <div className="home-actions">
-          <UpdateButton className="ghost small" />
-          <DeletedButton refreshKey={studio.projects} />
-          <button type="button" className="ghost small" onClick={() => setAppearanceOpen(true)} title="Theme and accent color">
-            <SettingsIcon size={16} /> Appearance
+    <>
+      <section className="home-hero">
+        <p className="eyebrow">{greeting()}</p>
+        {hasBooks && recent ? (
+          <button type="button" className="continue-card" onClick={() => void studio.openLibraryProject(recent.id)}>
+            <Cover book={recent} size="large" />
+            <span className="continue-text">
+              <span className="continue-label">Continue writing</span>
+              <strong>{recent.title}</strong>
+              <span className="muted">
+                {summary(recent)}
+                {recent.updatedAt ? ` · edited ${relativeTime(recent.updatedAt)}` : ""}
+              </span>
+            </span>
+            <span className="continue-go">
+              Open <ArrowRightIcon />
+            </span>
           </button>
-        </div>
-      </header>
-      {appearanceOpen && <SettingsDialog onClose={() => setAppearanceOpen(false)} />}
-
-      <main className="home-main">
-        <section className="home-hero">
-          <p className="eyebrow">{greeting()}</p>
-          {hasBooks && recent ? (
-            <button type="button" className="continue-card" onClick={() => void studio.openLibraryProject(recent.id)}>
-              <Cover book={recent} size="large" />
-              <span className="continue-text">
-                <span className="continue-label">Continue writing</span>
-                <strong>{recent.title}</strong>
-                <span className="muted">
-                  {summary(recent)}
-                  {recent.updatedAt ? ` · edited ${relativeTime(recent.updatedAt)}` : ""}
-                </span>
-              </span>
-              <span className="continue-go">
-                Open <ArrowRightIcon />
-              </span>
-            </button>
-          ) : studio.projectsLoaded ? (
-            <FirstBook />
-          ) : (
-            <h1 className="muted">Opening your shelf…</h1>
-          )}
-        </section>
-
-        {studio.error && (
-          <div className="banner" role="alert">
-            <span>{studio.error}</span>
-            <button type="button" className="ghost" onClick={studio.dismissError}>
-              Dismiss
-            </button>
-          </div>
+        ) : studio.projectsLoaded ? (
+          <FirstBook />
+        ) : (
+          <h1 className="muted">Opening your shelf…</h1>
         )}
+      </section>
 
-        {hasBooks && (
-          <Shelves
-            books={books}
-            query={query}
-            sort={sort}
-            creating={creating}
-            shelves={shelves}
-            order={order}
-            addingShelf={addingShelf}
-            shelfName={shelfName}
-            onQuery={setQuery}
-            onSort={applySort}
-            onCreating={setCreating}
-            onAddingShelf={setAddingShelf}
-            onShelfName={setShelfName}
-            onShelves={persistShelves}
-            projectCount={studio.projects.length}
+      {studio.error && <HomeError />}
+
+      {hasBooks && (
+        <Shelves
+          books={books}
+          query={query}
+          sort={sort}
+          creating={creating}
+          shelves={shelves}
+          order={order}
+          addingShelf={addingShelf}
+          shelfName={shelfName}
+          onQuery={setQuery}
+          onSort={applySort}
+          onCreating={setCreating}
+          onAddingShelf={setAddingShelf}
+          onShelfName={setShelfName}
+          onShelves={persistShelves}
+          projectCount={projects.length}
+        />
+      )}
+
+      <section className="home-more">
+        <label className="link-button import-project" title="A .novelsurgeon file, or a zipped book folder">
+          <UploadIcon /> Import a project
+          <input
+            type="file"
+            accept=".novelsurgeon,.zip"
+            onChange={(event) => {
+              const file = event.target.files?.[0];
+              event.target.value = "";
+              if (file) void studio.importProject(file);
+            }}
           />
-        )}
-
-        <section className="home-more">
-          <label className="link-button import-project" title="A .novelsurgeon file, or a zipped book folder">
-            <UploadIcon /> Import a project
-            <input
-              type="file"
-              accept=".novelsurgeon,.zip"
-              onChange={(event) => {
-                const file = event.target.files?.[0];
-                event.target.value = "";
-                if (file) void studio.importProject(file);
-              }}
-            />
-          </label>
-          <button type="button" className="link-button" onClick={() => void studio.openProject()}>
-            <FolderIcon /> Open a book folder
-          </button>
-          <button type="button" className="link-button" onClick={studio.openSample}>
-            <SparkIcon /> Open sample book
-          </button>
-        </section>
-      </main>
-    </div>
+        </label>
+        <button type="button" className="link-button" onClick={() => setScrivener(true)}>
+          <UploadIcon /> Import from Scrivener
+        </button>
+        <button type="button" className="link-button" onClick={() => void studio.openProject()}>
+          <FolderIcon /> Open a book folder
+        </button>
+        <button type="button" className="link-button" onClick={studio.openSample}>
+          <SparkIcon /> Open sample book
+        </button>
+      </section>
+    {scrivener && <ScrivenerDialog onClose={() => setScrivener(false)} />}
+    </>
   );
 }
 
@@ -441,6 +497,11 @@ function Shelves({
               ) : (
                 <h3>{row.name}</h3>
               )}
+              {row.id && (shelves.find((shelf) => shelf.id === row.id)?.bookIds.length ?? 0) > 1 && (
+                <button type="button" className="ghost small shelf-series" title="Its Story Bible, timeline, appearances and continuity, across every book" onClick={() => openSeries({ shelfId: row.id })}>
+                  <BooksIcon size={15} /> Series
+                </button>
+              )}
             </div>
           )}
           <div className="book-grid">
@@ -548,6 +609,7 @@ function BookCard({
   const [menu, setMenu] = useState<{ x: number; y: number } | null>(null);
   const [confirming, setConfirming] = useState(false);
   const [coverOpen, setCoverOpen] = useState(false);
+  const [backupsOpen, setBackupsOpen] = useState(false);
   const [renaming, setRenaming] = useState(false);
   const [draft, setDraft] = useState(book.title);
   /** A click on the title that will open the book, unless a second click makes it a rename. */
@@ -716,12 +778,23 @@ function BookCard({
           >
             Export project
           </button>
+          <button
+            type="button"
+            role="menuitem"
+            onClick={() => {
+              setMenu(null);
+              setBackupsOpen(true);
+            }}
+          >
+            Backups
+          </button>
           <button type="button" role="menuitem" className="danger-text" onClick={() => { setMenu(null); setConfirming(true); }}>
             <TrashIcon size={16} /> Delete
           </button>
         </div>,
         document.body,
       )}
+      {backupsOpen && createPortal(<BackupsDialog id={book.id} title={book.title} onClose={() => setBackupsOpen(false)} />, document.body)}
       {coverOpen && (
         <CoverEditor title={book.title} store={store} onClose={() => setCoverOpen(false)} onSaved={studio.refreshProjects} />
       )}

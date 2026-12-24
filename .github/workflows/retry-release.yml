@@ -1,7 +1,7 @@
 name: Retry release
 
 # GitHub sometimes has no Mac free to build on. The job waits about 15 minutes,
-# gives up, and the release is never published. This starts it again, up to
+# gives up, and the release goes out without it or not at all. This starts it again, up to
 # 20 attempts (about 5 hours). Jobs that already finished are kept.
 #
 # Only for version tags and builds started by hand, and only when a job never got a machine. If a test or

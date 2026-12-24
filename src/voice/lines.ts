@@ -1,3 +1,4 @@
+import { bareText } from "../model/markdown";
 import { blockTexts } from "../model/notePins";
 
 /**
@@ -14,13 +15,16 @@ export type Line = {
   text: string;
   /** Silence after it, in seconds. */
   pause: number;
+  /** Who says it, in a table read: a character's Story Bible id. The narrator's without. */
+  who?: string;
 };
 
 export const PAUSE = { breath: 0.12, sentence: 0.3, paragraph: 0.6, scene: 1.5, title: 1.1, chapter: 2.2 };
 const SHORT = 45;
 const LONG = 300;
 
-export function chapterLines(title: string, prose: string): Line[] {
+/** With `speeches`, in reading order, each is a line of its own (or more), apart from the narration around it. */
+export function chapterLines(title: string, prose: string, speeches: { block: number; from: number; to: number; who: string | null }[] = []): Line[] {
   const lines: Line[] = [];
   const name = spokenTitle(title);
   if (name) lines.push({ block: -1, at: 0, length: title.length, text: name, pause: PAUSE.title });
@@ -31,13 +35,19 @@ export function chapterLines(title: string, prose: string): Line[] {
       if (last && last.block >= 0) last.pause = PAUSE.scene;
       return;
     }
-    const spans = spansOf(text);
-    spans.forEach(([from, to], index) => {
-      const said = text.slice(from, to);
-      // Nothing to say in "***" or a lone dash.
-      if (!/[\p{L}\p{N}]/u.test(said)) return;
+    const parts: { from: number; to: number; who?: string }[] = [];
+    let done = 0;
+    for (const speech of speeches) {
+      if (speech.block !== block || !speech.who || speech.from < done || speech.to > text.length) continue;
+      parts.push({ from: done, to: speech.from }, { from: speech.from, to: speech.to, who: speech.who });
+      done = speech.to;
+    }
+    parts.push({ from: done, to: text.length });
+    const spans = parts.flatMap(({ from, to, who }) => spansOf(text.slice(from, to)).map(([start, end]) => [from + start, from + end, who] as const)).filter(([from, to]) => /[\p{L}\p{N}]/u.test(text.slice(from, to)));
+    spans.forEach(([from, to, who], index) => {
+      const said = bareText(text.slice(from, to));
       const ended = /[.!?…]["'”’)]*$/.test(said);
-      lines.push({ block, at: from, length: to - from, text: said, pause: index === spans.length - 1 ? PAUSE.paragraph : ended ? PAUSE.sentence : PAUSE.breath });
+      lines.push({ block, at: from, length: to - from, text: said, pause: index === spans.length - 1 ? PAUSE.paragraph : ended ? PAUSE.sentence : PAUSE.breath, ...(who ? { who } : {}) });
     });
   });
   const last = lines.at(-1);
@@ -54,6 +64,7 @@ function spokenTitle(title: string): string {
 }
 
 /** Where each line starts and ends in a paragraph. */
+/** (Nothing is said for "***" or a lone dash; chapterLines leaves those out.) */
 export function spansOf(text: string): [number, number][] {
   const spans: [number, number][] = [];
   let start = 0;

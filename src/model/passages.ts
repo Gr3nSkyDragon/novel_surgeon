@@ -32,13 +32,13 @@ export function joinInlines(...parts: Inline[][]): Inline[] {
   const out: Inline[] = [];
   for (const inline of parts.flat()) {
     const last = out[out.length - 1];
-    if (last && !!last.bold === !!inline.bold && !!last.italic === !!inline.italic) last.text += inline.text;
+    if (last && last.note === undefined && inline.note === undefined && !!last.bold === !!inline.bold && !!last.italic === !!inline.italic) last.text += inline.text;
     else if (inline.text) out.push({ ...inline });
   }
   return out;
 }
 
-const words = (block: Words, inlines: Inline[]): Words => ({ type: block.type, inlines });
+const words = (block: Words, inlines: Inline[]): Words => ({ ...block, inlines });
 const spaces = (text: string): [string, string] => [/^\s*/.exec(text)![0], /\S/.test(text) ? /\s*$/.exec(text)![0] : ""];
 const trimmed = (inlines: Inline[]): Inline[] => {
   const [before, after] = spaces(inlines.map((inline) => inline.text).join(""));
@@ -127,6 +127,8 @@ export function returnPassage(prose: string, passage: Passage): { prose: string;
     spotAt = plain({ ...here, inlines: head }).length + passage.pad[0].length;
     out[0] = words(here, joinInlines(head, [{ text: passage.pad[0] }], first.inlines));
   } else if (head.length) out.unshift(words(here, head));
+  // The gap above a stanza stays when its first words come back.
+  if (here.type === "verse" && here.stanza && out[0].type === "verse") out[0] = { ...out[0], stanza: true };
   return { prose: put(block, 1, out), spot: { block: firstBlock, at: spotAt } };
 }
 

@@ -1,8 +1,11 @@
 import { Capacitor, SystemBars } from "@capacitor/core";
 import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { parseProse, wordCount, type Inline } from "../../src/model/markdown";
+import { stanzaEnds, verseClass, verseInlines } from "../../src/model/book";
+import { NOTE_MARK, inlinesText, noteInlines, notesIn, parseProse, wordCount, type Inline } from "../../src/model/markdown";
 import { Sheet } from "./App";
+import { COVER_FILE } from "../../src/model/cover";
 import { Icon } from "./Icon";
+import { usePictures } from "./PictureSheet";
 import { ReadBar } from "./ReadBar";
 import { bookmark, keepBookmark, SIZES, setReaderTaste, useReaderTaste, type Bookmark } from "./readerTaste";
 import { canRead, readFrom, stopReading, useReading } from "./voice/reading";
@@ -32,6 +35,10 @@ export function ReaderScreen({ bookId, title, chapters, writing, onClose, onEdit
   const [page, setPage] = useState({ at: 0, of: 1 });
   const [bars, setBars] = useState(true);
   const [sheet, setSheet] = useState<"contents" | "look" | null>(null);
+  const cover = usePictures([COVER_FILE], bookId).pictures[COVER_FILE];
+  // The cover comes before the first page. A book already begun opens at its bookmark.
+  const [closed, setClosed] = useState(() => chapters[0].id === place.chapterId && place.block <= 0 && place.at === 0);
+  const onCover = closed && !!cover;
   const view = useRef<HTMLDivElement>(null);
   const strip = useRef<HTMLDivElement>(null);
   /** Where the open chapter starts on the strip, and which of its pages is showing. */
@@ -40,8 +47,8 @@ export function ReaderScreen({ bookId, title, chapters, writing, onClose, onEdit
   const index = Math.max(0, chapters.findIndex(({ id }) => id === place.chapterId));
   const open = chapters[index];
   const near = chapters.slice(Math.max(0, index - 1), index + 2);
-  const live = useRef({ index, chapters, place });
-  live.current = { index, chapters, place };
+  const live = useRef({ index, chapters, place, onCover, cover });
+  live.current = { index, chapters, place, onCover, cover };
 
   const element = (id: string) => strip.current!.querySelector<HTMLElement>(`[data-chapter="${CSS.escape(id)}"]`);
   const pagesIn = (chapter: HTMLElement) => Math.max(1, Math.round((chapter.scrollWidth + MARGIN * 2) / spot.current.width));
@@ -109,6 +116,8 @@ export function ReaderScreen({ bookId, title, chapters, writing, onClose, onEdit
       const middle = element(all[here].id)!;
       const { width } = spot.current;
       const next = spot.current.page + by;
+      if (live.current.onCover) return by > 0 && setClosed(false);
+      if (next < 0 && here === 0 && live.current.cover) return setClosed(true), slide(true);
       const beside = next < 0 ? all[here - 1] : next >= pagesIn(middle) ? all[here + 1] : undefined;
       if (beside) {
         const chapter = element(beside.id);
@@ -129,6 +138,7 @@ export function ReaderScreen({ bookId, title, chapters, writing, onClose, onEdit
 
   /** Straight to a place, with no sliding. */
   const jump = (to: Bookmark) => {
+    setClosed(false);
     live.current = { ...live.current, place: to };
     setPlace(to);
     if (to.chapterId === opened.current) refit();
@@ -139,6 +149,7 @@ export function ReaderScreen({ bookId, title, chapters, writing, onClose, onEdit
   const lineAt = line && `${readId} ${line.block} ${line.at}`;
   useEffect(() => {
     if (!line || !readId) return;
+    setClosed(false);
     if (readId !== live.current.place.chapterId) return jump({ chapterId: readId, block: line.block, at: line.at });
     const chapter = element(readId)!;
     const { width, page: now } = spot.current;
@@ -183,6 +194,7 @@ export function ReaderScreen({ bookId, title, chapters, writing, onClose, onEdit
     const start = held.current;
     if (start?.id !== event.pointerId) return;
     const by = event.clientX - start.x;
+    if (onCover) return void (start.moved ||= Math.abs(by) >= 10);
     if (!start.moved && Math.abs(by) < 10) return;
     start.moved = true;
     // The ends of the book give a little, and no more.
@@ -202,7 +214,8 @@ export function ReaderScreen({ bookId, title, chapters, writing, onClose, onEdit
     if (Math.abs(event.clientY - start.y) > 16) return;
     const box = view.current!.getBoundingClientRect();
     const across = (event.clientX - box.left) / box.width;
-    if (bars) setBars(false);
+    if (onCover) turn(1);
+    else if (bars) setBars(false);
     else if (across < 0.3) turn(-1);
     else if (across > 0.7) turn(1);
     else setBars(true);
@@ -223,9 +236,10 @@ export function ReaderScreen({ bookId, title, chapters, writing, onClose, onEdit
             <Pages key={chapter.id} chapter={chapter} hidden={chapter.id !== open.id} lit={phase !== "idle" && readId === chapter.id ? line : null} />
           ))}
         </div>
+        {cover && <img className={onCover ? "front" : "front turned"} src={cover} alt={onCover ? `The cover of ${title || "the book"}` : ""} draggable={false} />}
       </div>
       <p className="where">
-        <span>{last ? "End of the book" : left ? `${left} ${left === 1 ? "page" : "pages"} left in chapter` : "Last page of chapter"}</span>
+        <span>{onCover ? "Cover" : last ? "End of the book" : left ? `${left} ${left === 1 ? "page" : "pages"} left in chapter` : "Last page of chapter"}</span>
         <span>{percent}%</span>
       </p>
       {bars && (
@@ -287,19 +301,22 @@ const Pages = memo(function Pages({ chapter, hidden, lit }: { chapter: Shown; hi
       <h2 data-block={-1}>{lit?.block === -1 ? <span className="read">{chapter.title}</span> : chapter.title}</h2>
       {blocks.map((block, at) => {
         if (block.type === "scene") return <p key={at} data-block={at} className="scene-break">* * *</p>;
+        if (block.type === "verse") return <p key={at} data-block={at} className={verseClass(stanzaEnds(blocks, at))}><Words inlines={verseInlines(block.inlines)} lit={lit?.block === at ? lit : null} /></p>;
         const text = <Words inlines={block.inlines} lit={lit?.block === at ? lit : null} />;
         return block.type === "quote" ? <blockquote key={at} data-block={at}>{text}</blockquote> : <p key={at} data-block={at}>{text}</p>;
       })}
+      {notesIn(chapter.prose).map((note, at) => <p key={`note${at}`} className={at ? "footnote" : "footnote first"}>{at + 1}. {inlinesText(noteInlines(note))}</p>)}
     </article>
   );
 });
 
 function Words({ inlines, lit }: { inlines: Inline[]; lit: { at: number; length: number } | null }) {
   let start = 0;
-  return inlines.map(({ text, bold, italic }, key) => {
+  return inlines.map(({ text, bold, italic, note }, key) => {
     const from = lit ? Math.min(Math.max(lit.at - start, 0), text.length) : 0;
     const to = lit ? Math.min(Math.max(lit.at + lit.length - start, 0), text.length) : 0;
     start += text.length;
+    if (note !== undefined) return <sup key={key} className="fn">{NOTE_MARK}</sup>;
     let words: React.ReactNode = to > from ? <>{text.slice(0, from)}<span className="read">{text.slice(from, to)}</span>{text.slice(to)}</> : text;
     if (italic) words = <em>{words}</em>;
     return bold ? <strong key={key}>{words}</strong> : <span key={key}>{words}</span>;

@@ -1,4 +1,5 @@
 import type { Entry, OverviewKey, StoryBible, Theme } from "./bible";
+import type { Relation } from "./relations";
 import type { PhoneMarks } from "./types";
 
 /**
@@ -6,15 +7,22 @@ import type { PhoneMarks } from "./types";
  * written on the phone and a new age written here both stay. A field changed
  * in both places keeps both versions, and nothing here is ever deleted.
  */
-type Fields = Record<string, string>;
+export type Fields = Record<string, string>;
 type Item = { id: string; fields: Fields };
 
 /** Marks this book's Story Bible as one the phone has seen. Books opened by older phone apps have no such mark. */
 export const BIBLE = "bible";
 const OVERVIEW = "o";
+/** The same, for relationships. */
+const RELATIONS = "relations";
+const relationMark = (id: string, field?: string) => mark(`${RELATIONS}:${id}`, field);
+const relationFields = ({ from, to, kind, note }: Relation): Fields => filled({ from, to, kind, note });
 const mark = (id: string, field?: string) => `${BIBLE}:${id}${field === undefined ? "" : `:${field}`}`;
 
 const list = (words: string[] | undefined) => (words ?? []).map((word) => word.trim()).filter(Boolean).join(", ");
+/** Each reference image is a field of its own, so those added in both places all stay. */
+const imageFields = (images: string[] | undefined): Fields => Object.fromEntries((images ?? []).map((path) => [`i.${path}`, "yes"]));
+const withImage = (images: string[] | undefined, path: string, value: string) => [...(images ?? []).filter((item) => item !== path), ...(value ? [path] : [])];
 const filled = (fields: Record<string, string | undefined>): Fields => Object.fromEntries(Object.entries(fields).filter((pair): pair is [string, string] => !!pair[1]?.trim()));
 
 function entryFields(entry: Entry): Fields {
@@ -26,11 +34,13 @@ function entryFields(entry: Entry): Fields {
     page: entry.page,
     role: entry.role,
     tier: entry.tier,
+    picture: entry.picture,
     sheet: entry.sheet,
     say: entry.say,
     inGlossary: entry.inGlossary ? "yes" : "",
     matchCase: entry.matchCase ? "yes" : "",
     exclude: list(entry.exclude),
+    ...imageFields(entry.images),
     ...Object.fromEntries(Object.entries(entry.values).map(([key, value]) => [`v.${key}`, value])),
     ...Object.fromEntries(entry.extra.flatMap((field) => [[`l.${field.id}`, field.label], [`x.${field.id}`, field.value]])),
   });
@@ -49,6 +59,7 @@ function withField(entry: Entry, key: string, value: string): Entry {
     const extra = entry.extra.some((field) => field.id === name) ? entry.extra.map((field) => (field.id === name ? { ...field, ...patch } : field)) : [...entry.extra, { id: name, label: "", value: "", ...patch }];
     return { ...entry, extra };
   }
+  if (part === "i.") return { ...entry, images: withImage(entry.images, name, value) };
   if (key === "aliases" || key === "exclude") return { ...entry, [key]: value.split(",").map((word) => word.trim()).filter(Boolean) };
   if (key === "name" || key === "summary" || key === "page") return { ...entry, [key]: value };
   const { [key as keyof Entry]: _, ...rest } = entry;
@@ -58,13 +69,29 @@ function withField(entry: Entry, key: string, value: string): Entry {
 
 const themeFields = (theme: Theme): Fields => filled({ statement: theme.statement, shows: theme.shows });
 const items = (bible: StoryBible | undefined): { overview: Item; entries: Item[]; themes: Item[] } => ({
-  overview: { id: OVERVIEW, fields: filled({ ...bible?.overview }) },
+  overview: { id: OVERVIEW, fields: { ...filled({ ...bible?.overview }), ...imageFields(bible?.images) } },
   entries: (bible?.entries ?? []).map((entry) => ({ id: entry.id, fields: entryFields(entry) })),
   themes: (bible?.themes ?? []).map((theme) => ({ id: theme.id, fields: themeFields(theme) })),
 });
-const whole = (fields: Fields) => JSON.stringify(Object.entries(fields).sort(([a], [b]) => (a < b ? -1 : 1)));
+export const whole = (fields: Fields) => JSON.stringify(Object.entries(fields).sort(([a], [b]) => (a < b ? -1 : 1)));
 
 export type Print = (words: string) => string;
+
+/**
+ * What to do with one field from the phone. `take` is changed there and not
+ * here, `both` is changed in both places, and anything else leaves the one here.
+ * Remembers in `brought` that it came. A field the phone got from here and then
+ * set to something it had sent before is a change like any other.
+ */
+export function weigh(id: string, value: string, held: string, base: PhoneMarks, brought: PhoneMarks, print: Print): "skip" | "take" | "both" {
+  const blank = print("");
+  const [next, ours] = [print(value.trim()), print(held.trim())];
+  const [was, had] = [base[id]?.text ?? blank, brought[id]?.text];
+  if (next === was) return "skip";
+  const verdict = next === ours ? "skip" : ours === was ? "take" : next === had ? "skip" : ours === had ? "take" : "both";
+  brought[id] = { ...brought[id], text: next, title: "" };
+  return verdict;
+}
 
 export function bibleMarks(bible: StoryBible | undefined, print: Print): PhoneMarks {
   const { overview, entries, themes } = items(bible);
@@ -73,11 +100,53 @@ export function bibleMarks(bible: StoryBible | undefined, print: Print): PhoneMa
     marks[mark(item.id)] = { text: print(whole(item.fields)), title: "" };
     for (const [field, value] of Object.entries(item.fields)) marks[mark(item.id, field)] = { text: print(value.trim()), title: "" };
   }
+  marks[mark(RELATIONS)] = { text: "1", title: "" };
+  for (const relation of bible?.relations ?? []) {
+    marks[relationMark(relation.id)] = { text: print(whole(relationFields(relation))), title: "" };
+    for (const [field, value] of Object.entries(relationFields(relation))) marks[relationMark(relation.id, field)] = { text: print(value), title: "" };
+  }
   return marks;
 }
 
+/** Links between entries. One removed on the phone goes here too, if it is still as the phone had it. */
+function takeRelations(bible: StoryBible, theirs: StoryBible, base: PhoneMarks, brought: PhoneMarks, print: Print): Relation[] | null {
+  if (!base[mark(RELATIONS)]) return null;
+  const here = bible.relations ?? [];
+  const phone = theirs.relations ?? [];
+  const [known, there] = [new Set(bible.entries.map((entry) => entry.id)), new Set(theirs.entries.map((entry) => entry.id))];
+  // An entry deleted there stays here, and so do its links.
+  let list = here.filter((item) => phone.some((other) => other.id === item.id) || !there.has(item.from) || !there.has(item.to) || base[relationMark(item.id)]?.text !== print(whole(relationFields(item))));
+  let changed = list.length !== here.length;
+  for (const item of phone) {
+    const now = relationFields(item);
+    const old = list.find((other) => other.id === item.id);
+    if (!old) {
+      const seen = [base[relationMark(item.id)]?.text, brought[relationMark(item.id)]?.text].includes(print(whole(now)));
+      const twin = list.some((other) => other.kind === item.kind && [other.from, other.to].sort().join() === [item.from, item.to].sort().join());
+      if (seen || twin || !known.has(item.from) || !known.has(item.to)) continue;
+      list = [...list, item];
+      changed = true;
+    } else {
+      let next = old;
+      if (weigh(relationMark(item.id, "kind"), item.kind, old.kind, base, brought, print) === "take") next = { ...next, kind: item.kind };
+      const verdict = weigh(relationMark(item.id, "note"), item.note ?? "", old.note ?? "", base, brought, print);
+      const note = verdict === "take" ? item.note : verdict === "both" && item.note ? `${old.note}; ${FROM.toLowerCase()}: ${item.note}` : old.note;
+      if (note !== old.note) {
+        const { note: _, ...rest } = next;
+        next = note ? { ...rest, note } : rest;
+      }
+      if (next !== old) {
+        list = list.map((other) => (other === old ? next : other));
+        changed = true;
+      }
+    }
+    brought[relationMark(item.id)] = { text: print(whole(now)), title: "" };
+  }
+  return changed ? list : null;
+}
+
 /** Choices, not words: when both places changed one, the one here stands. */
-const CHOICES = ["kind", "tier", "sheet", "inGlossary", "matchCase"];
+const CHOICES = ["kind", "tier", "picture", "sheet", "inGlossary", "matchCase"];
 const FROM = "From the phone";
 
 /** `brought` is added to: it remembers what the phone has sent, so that the same file twice changes nothing. */
@@ -108,7 +177,7 @@ export function takeBible(here: StoryBible | undefined, theirs: StoryBible, base
         updated = true;
         continue;
       }
-      if (!value.trim() || CHOICES.includes(field) || field.startsWith("l.")) continue;
+      if (!value.trim() || CHOICES.includes(field) || /^[li]\./.test(field)) continue;
       both = true;
       if (field === "aliases" || field === "exclude") write(field, [...new Set([...ours.split(", "), ...value.split(", ")])].filter(Boolean).join(", "));
       else if (["name", "role", "say"].includes(field)) aside(field, value);
@@ -127,9 +196,13 @@ export function takeBible(here: StoryBible | undefined, theirs: StoryBible, base
   let overviewChanged = false;
   const before = { ...count };
   merge(phone.overview, mine.overview, (field, value) => {
+    overviewChanged = true;
+    if (field.startsWith("i.")) {
+      bible = { ...bible, images: withImage(bible.images, field.slice(2), value) };
+      return;
+    }
     overview = { ...overview, [field]: value };
     if (!value) delete overview[field];
-    overviewChanged = true;
   }, () => {});
   bible = { ...bible, overview: overview as Partial<Record<OverviewKey, string>> };
   Object.assign(count, before);
@@ -140,7 +213,7 @@ export function takeBible(here: StoryBible | undefined, theirs: StoryBible, base
     const now = phone.entries.find((item) => item.id === entry.id)!;
     const old = mine.entries.find((item) => item.id === entry.id);
     if (!old) {
-      if (gone(now) || !Object.keys(now.fields).some((field) => !CHOICES.includes(field))) continue;
+      if (gone(now) || !Object.keys(now.fields).some((field) => field === "picture" || !CHOICES.includes(field))) continue;
       bible = { ...bible, entries: [...bible.entries, entry] };
       count.added += 1;
       seen(now);
@@ -170,11 +243,18 @@ export function takeBible(here: StoryBible | undefined, theirs: StoryBible, base
     }, () => {});
   }
 
+  const relations = takeRelations(bible, theirs, base, brought, print);
+  if (relations) {
+    const { relations: _, ...rest } = bible;
+    bible = relations.length ? { ...rest, relations } : rest;
+  }
+
   const news: string[] = [];
   const many = (number: number) => `${number} Story Bible ${number === 1 ? "entry" : "entries"}`;
   if (entryCount.added) news.push(`${many(entryCount.added)} added`);
   if (entryCount.updated) news.push(`${many(entryCount.updated)} updated`);
   if (entryCount.both) news.push(`${many(entryCount.both)} changed in both places, so both versions are kept`);
   if (overviewChanged || themesChanged) news.push(`Story Bible ${[overviewChanged && "overview", themesChanged && "themes"].filter(Boolean).join(" and ")} updated`);
+  if (relations) news.push("relationships updated");
   return { bible: news.length ? bible : here ?? bible, news };
 }

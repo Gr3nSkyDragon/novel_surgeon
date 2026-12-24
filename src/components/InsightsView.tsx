@@ -4,13 +4,18 @@ import { MIN_BOOK_WORDS, MIN_CHAPTERS, STARTED_WORDS, lengthNorm, lengthRows } f
 import { FILTER_KINDS, MAX_FILTER_EXAMPLES, type FilterKind } from "../analysis/filters";
 import type { BookStats, DistinctiveRow, EchoRow, Example, WordRow } from "../analysis/stats";
 import { analyzeStats } from "../analysis/statsClient";
-import { ABOUT_NUMBERS, FICTION_NAME, NO_TAG_COLOR, SUMMARY_LABELS, buildCallouts, easeLabel, fmt, tagGroups, type InsightsTab, type SummaryKey } from "../analysis/summary";
+import { ABOUT_NUMBERS, FICTION_NAME, NO_TAG_COLOR, SUMMARY_LABELS, buildCallouts, storyCallouts, easeLabel, fmt, tagGroups, type InsightsTab, type SummaryKey } from "../analysis/summary";
 import { ECHO_WINDOW, GROUP_COLORS, GROUP_LABELS, NAME_ECHO_WINDOW, explainNote, type FindingGroup } from "../analysis/types";
+import { actShares, pacingStructure, turningPoints } from "../model/pacing";
 import { manuscriptOrder } from "../model/project";
 import type { Project } from "../model/types";
 import { useStudio, useStudioActions } from "../state/studio";
 import { BarList, Columns, Donut, Meter, Spark, TooltipLayer, type BarRow, type ColumnBand, type Slice } from "./charts";
 import { Card, Tile } from "./cards";
+import { BalanceView } from "./BalanceView";
+import { DialogueView } from "./DialogueView";
+import { StructurePick } from "./StructurePick";
+import { ContinuityView } from "./ContinuityView";
 import { HistoryView } from "./HistoryView";
 import { CloseIcon, EyeIcon, TableIcon } from "./Icons";
 
@@ -23,6 +28,9 @@ const TABS: { id: Tab; label: string }[] = [
   { id: "style", label: "Style" },
   { id: "rhythm", label: "Rhythm & dialogue" },
   { id: "structure", label: "Structure & tags" },
+  { id: "balance", label: "POV & cast" },
+  { id: "dialogue", label: "Voices" },
+  { id: "continuity", label: "Continuity" },
   { id: "notes", label: "Line notes" },
   { id: "history", label: "History" },
 ];
@@ -97,7 +105,7 @@ export function InsightsView() {
               </button>
             ))}
           </div>
-          {tab !== "history" && (
+          {tab !== "history" && tab !== "continuity" && tab !== "balance" && (
           <label className="field-inline">
             Looking at
             <select value={scope} onChange={(event) => setScope(event.target.value)}>
@@ -115,6 +123,12 @@ export function InsightsView() {
 
         {tab === "history" ? (
           <HistoryView />
+        ) : tab === "continuity" ? (
+          <ContinuityView project={project} />
+        ) : tab === "balance" ? (
+          <BalanceView project={project} />
+        ) : tab === "dialogue" ? (
+          <DialogueView project={project} scope={scope} />
         ) : tab === "notes" ? (
           <LineNotes scope={scope} />
         ) : !stats ? (
@@ -130,7 +144,7 @@ export function InsightsView() {
           </div>
         ) : (
           <div className="insights-body">
-            {tab === "overview" && <Overview stats={stats} project={project} onTab={setTab} />}
+            {tab === "overview" && <Overview stats={stats} project={project} book={scope === "book"} onTab={setTab} />}
             {tab === "words" && <WordChoice stats={stats} titles={scope === "book" ? titles : [stats.chapters[0]?.title ?? ""]} />}
             {tab === "filters" && <Filters stats={stats} titles={scope === "book" ? titles : [stats.chapters[0]?.title ?? ""]} />}
             {tab === "style" && <Style stats={stats} titles={scope === "book" ? titles : [stats.chapters[0]?.title ?? ""]} onTab={setTab} />}
@@ -190,11 +204,14 @@ function ExampleList({ examples, needle }: { examples: Example[]; needle?: (exam
 /* Overview                                                            */
 /* ------------------------------------------------------------------ */
 
-function Overview({ stats, project, onTab }: { stats: BookStats; project: Project; onTab: (tab: Tab) => void }) {
+function Overview({ stats, project, book, onTab }: { stats: BookStats; project: Project; /** The whole book, not one chapter of it. */ book: boolean; onTab: (tab: Tab) => void }) {
   const totals = stats.totals;
   const actions = useStudioActions();
   const hidden = project.dismissedCallouts ?? [];
-  const callouts = useMemo(() => buildCallouts(stats, new Set(project.dismissedCallouts ?? [])), [stats, project.dismissedCallouts]);
+  const { texts } = useStudio();
+  const story = useMemo(() => (book ? storyCallouts(project, texts) : []), [book, project, texts]);
+  const words = useMemo(() => buildCallouts(stats, new Set(project.dismissedCallouts ?? [])), [stats, project.dismissedCallouts]);
+  const callouts = [...story, ...words];
   return (
     <>
       <div className="tiles">
@@ -918,6 +935,9 @@ function ChapterLengths({ stats, project, tagHex }: { stats: BookStats; project:
   // Null while the book is too small to judge; then nothing is flagged.
   const norm = lengthNorm(words);
 
+  const structure = pacingStructure(project);
+  const turns = structure ? turningPoints(structure, project, stats.chapters) : [];
+  const acts = actShares(project, new Map(stats.chapters.map((chapter) => [chapter.id, chapter.words])));
   const flags = lengthRows(stats.chapters, genre).filter((flag) => flag.book || flag.genre);
 
   const bands: ColumnBand[] = [];
@@ -930,6 +950,8 @@ function ChapterLengths({ stats, project, tagHex }: { stats: BookStats; project:
       subtitle="Words per chapter."
       wide
       action={
+        <div className="row">
+        <StructurePick project={project} />
         <label className="field-inline small">
           Compare with
           <select
@@ -947,11 +969,13 @@ function ChapterLengths({ stats, project, tagHex }: { stats: BookStats; project:
             ))}
           </select>
         </label>
+        </div>
       }
     >
       <Columns
         caption="Words per chapter"
         height={210}
+        marks={turns.map((turn) => ({ key: turn.name, label: turn.name, at: turn.index + turn.into, title: `${turn.name}: about ${turn.at}% of the way through` }))}
         bands={bands}
         items={stats.chapters.map((chapter, index) => ({
           key: chapter.id,
@@ -978,6 +1002,53 @@ function ChapterLengths({ stats, project, tagHex }: { stats: BookStats; project:
           </p>
         )}
       </div>
+      {structure && turns.length > 0 && (
+        <>
+          <h4>{structure.name}</h4>
+          <p className="muted small">Where each turning point would fall in this book, by its share of the words. These are rules of thumb, not targets.</p>
+          <table className="data-table">
+            <thead>
+              <tr>
+                <th>Turning point</th>
+                <th className="num">Usually at</th>
+                <th className="num">Word</th>
+                <th>In this book</th>
+                {turns.some((turn) => turn.own) && <th>Yours</th>}
+              </tr>
+            </thead>
+            <tbody>
+              {turns.map((turn) => (
+                <tr key={turn.name}>
+                  <td>{turn.name}</td>
+                  <td className="num">{turn.at}%</td>
+                  <td className="num">{turn.word.toLocaleString()}</td>
+                  <td>
+                    <button type="button" className="link-button" onClick={() => actions.selectChapter(turn.chapterId, { scroll: true })}>
+                      {turn.index + 1}. {stats.chapters[turn.index].title}
+                    </button>{" "}
+                    <span className="muted">{turn.into < 0.34 ? "early on" : turn.into > 0.66 ? "near the end" : "in the middle"}</span>
+                  </td>
+                  {turns.some((item) => item.own) && (
+                    <td>
+                      {turn.own && (
+                        <button type="button" className="link-button" title="The chapter that has it by name" onClick={() => actions.selectChapter(turn.own!.chapterId, { scroll: true })}>
+                          {fmt(turn.own.at, 0)}%
+                        </button>
+                      )}
+                    </td>
+                  )}
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </>
+      )}
+      {acts.length > 1 && (
+        <>
+          <h4>Acts</h4>
+          <BarList rows={acts.map((act) => ({ key: act.id, label: act.title, value: act.share, note: `${act.words.toLocaleString()} words, starting ${fmt(act.from, 0)}% of the way through` }))} format={(share) => `${fmt(share * 100, 0)}%`} max={1} />
+        </>
+      )}
       {flags.length > 0 && (
         <table className="data-table length-flags">
           <thead>

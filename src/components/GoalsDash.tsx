@@ -1,7 +1,8 @@
 import { useEffect, useMemo, useState, type ReactNode } from "react";
-import { dayWords, lastWritingDays, writingDay } from "../model/goals";
+import { dayWords, lastWritingDays, milestoneNote, milestoneRows, writingDay } from "../model/goals";
 import { dayKey } from "../model/history";
 import { manuscriptOrder } from "../model/project";
+import { finishedChapters } from "../model/serial";
 import { cachedWordCount } from "../model/wordcache";
 import { useDeskGoals } from "../state/deskGoals";
 import { useStudio } from "../state/studio";
@@ -32,6 +33,7 @@ export function GoalsBox({ grip }: { grip?: ReactNode }) {
   const bookLeft = bookGoal ? Math.max(0, bookGoal - bookWords) : 0;
   const dailyPct = desk.dailyGoal ? Math.min(100, Math.round((today / desk.dailyGoal) * 100)) : 0;
   const bookPct = bookGoal ? Math.min(100, Math.round((bookWords / bookGoal) * 100)) : 0;
+  const next = project?.goals?.milestones ? milestoneRows(project.goals, { words: bookWords, chapters: finishedChapters(project) }, day).find((row) => !row.reached) : undefined;
   const history = studio.getHistory();
   void historyTick;
   const log = history?.days[dayKey(Date.now())] ?? history?.days[day];
@@ -70,9 +72,15 @@ export function GoalsBox({ grip }: { grip?: ReactNode }) {
           <div style={{ width: `${bookPct}%` }} />
         </div>
       )}
+      {next && (
+        <div className="next-milestone">
+          <span>Next: {next.milestone.name || "Milestone"}</span>
+          <span className={(next.daysLeft ?? 0) < 0 ? "late" : "muted"}>{[next.percent === undefined ? "" : `${next.percent}%`, milestoneNote(next)].filter(Boolean).join(" · ")}</span>
+        </div>
+      )}
       <DashChart days={project?.goals?.days} dayEndsAt={desk.dayEndsAt} dailyGoal={desk.dailyGoal} />
       <button type="button" className="ghost small" onClick={() => setFullOpen(true)}>
-        {desk.dailyGoal || bookGoal ? "Goals" : "Set a goal"}
+        {desk.dailyGoal || bookGoal || project?.goals?.milestones?.length ? "Goals" : "Set a goal"}
       </button>
       {fullOpen && <GoalsDialog onClose={() => setFullOpen(false)} />}
     </section>

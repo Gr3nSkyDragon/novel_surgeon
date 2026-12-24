@@ -2,8 +2,8 @@ name: Apprentice
 
 # Tests the phone app on every push. "Run workflow" on the Actions tab also
 # builds it for Android and iPhone, attached to the run, and a version tag puts
-# both on the release that Build makes. It is apart from Build, so
-# trouble here never holds up a desktop release.
+# both on the release that Build makes, with the list AltStore reads. It is
+# apart from Build, so trouble here never holds up a desktop release.
 # mobile/README.md says how each file is installed.
 on:
   push:
@@ -127,9 +127,10 @@ jobs:
           if-no-files-found: error
 
   # Build makes the release, in about ten minutes, so this waits for it.
+  # One phone's app still goes out when the other's fails to build.
   publish:
-    needs: android
-    if: startsWith(github.ref, 'refs/tags/v') || inputs.release
+    needs: [android, ios]
+    if: "!cancelled() && (startsWith(github.ref, 'refs/tags/v') || inputs.release)"
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -141,14 +142,24 @@ jobs:
       GH_REPO: ${{ github.repository }}
       TAG: ${{ inputs.release || github.ref_name }}
     steps:
+      - uses: actions/checkout@v7
       - uses: actions/download-artifact@v8
         with:
-          name: Apprentice-Android
+          pattern: Apprentice-*
           path: app
+          merge-multiple: true
       - run: |
+          shopt -s nullglob
+          files=(app/*.apk app/*.ipa)
+          [ ${#files[@]} -gt 0 ] || { echo "::error::Neither app was built."; exit 1; }
+          # What AltStore on an iPhone looks at for the app and its updates.
+          for ipa in app/*.ipa; do
+            python3 mobile/scripts/altstore.py "$ipa" "$TAG" app/altstore.json
+            files+=(app/altstore.json)
+          done
           for _ in $(seq 60); do
             if gh release view "$TAG" > /dev/null 2>&1; then
-              gh release upload "$TAG" app/*.apk --clobber
+              gh release upload "$TAG" "${files[@]}" --clobber
               exit 0
             fi
             sleep 60
@@ -183,6 +194,7 @@ jobs:
           echo "::error::$(awk '{ gsub(/%/, "%25"); printf "%s%%0A", $0 }' why.txt)"
           exit 1
         shell: bash
+      # AltStore signs the app for each person, so it goes out unsigned.
       - name: Pack it as an .ipa
         run: |
           mkdir -p Payload
@@ -193,35 +205,3 @@ jobs:
           name: Apprentice-iPhone
           path: mobile/Novel.Surgeon.Apprentice-*.ipa
           if-no-files-found: error
-
-  # AltStore signs the app for each person, so it goes out unsigned.
-  publish-iphone:
-    needs: ios
-    if: startsWith(github.ref, 'refs/tags/v') || inputs.release
-    runs-on: ubuntu-latest
-    permissions:
-      contents: write
-    defaults:
-      run:
-        working-directory: .
-    env:
-      GH_TOKEN: ${{ github.token }}
-      GH_REPO: ${{ github.repository }}
-      TAG: ${{ inputs.release || github.ref_name }}
-    steps:
-      - uses: actions/checkout@v7
-      - uses: actions/download-artifact@v8
-        with:
-          name: Apprentice-iPhone
-          path: app
-      - run: python3 mobile/scripts/altstore.py app/*.ipa "$TAG" app/altstore.json && cat app/altstore.json
-      - run: |
-          for _ in $(seq 60); do
-            if gh release view "$TAG" > /dev/null 2>&1; then
-              gh release upload "$TAG" app/*.ipa app/altstore.json --clobber
-              exit 0
-            fi
-            sleep 60
-          done
-          echo "::error::There is no $TAG release yet. Run this job again once there is."
-          exit 1

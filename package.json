@@ -1,7 +1,7 @@
 {
   "name": "novel-surgeon",
   "private": true,
-  "version": "0.7.1",
+  "version": "0.8.1",
   "description": "A local writing desk for novels",
   "author": "Gr3nSkyDragon",
   "repository": {
@@ -44,6 +44,7 @@
     "jszip": "^3.10.2",
     "mammoth": "^1.13.1",
     "pagedjs": "^0.4.3",
+    "pdfjs-dist": "^6.5.438",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
     "uqr": "^0.1.3",

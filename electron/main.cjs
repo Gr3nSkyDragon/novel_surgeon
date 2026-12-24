@@ -99,9 +99,12 @@ const ISOLATED = {
 
 /** Saves still being written; the window waits for them before it closes. */
 let writing = 0;
+/** Copies the books worked on in this session to Backups. Set once the books folder is being served. */
+let backUpSession = () => undefined;
 
 function serveDesk() {
-  const { answerLibrary } = require("../dist-electron/library.cjs");
+  const { answerLibrary, backUpSession: backUp } = require("../dist-electron/library.cjs");
+  backUpSession = backUp;
   const root = path.join(projectRoot, "dist");
   protocol.handle("app", async (request) => {
     const { pathname, search } = new URL(request.url);
@@ -215,8 +218,13 @@ function closeAfterSaving(window) {
     const started = Date.now();
     const tick = () => {
       const waited = Date.now() - started;
-      if (waited > 8000 || (waited > 1500 && writing === 0)) window.destroy();
-      else setTimeout(tick, 100);
+      if (waited <= 8000 && !(waited > 1500 && writing === 0)) return void setTimeout(tick, 100);
+      try {
+        backUpSession();
+      } catch {
+        // Never keep the app from closing.
+      }
+      window.destroy();
     };
     tick();
   });
@@ -258,11 +266,22 @@ function answerPdfs(window) {
   });
 }
 
+/* ---------- Folders the writer picks ---------- */
+
+function answerFolders(window) {
+  ipcMain.handle("folder:choose", async (event, title) => {
+    if (event.sender !== window.webContents || !event.senderFrame?.url.startsWith(url)) return null;
+    const { canceled, filePaths } = await dialog.showOpenDialog(window, { title: String(title), properties: ["openDirectory", "createDirectory"] });
+    return canceled ? null : (filePaths[0] ?? null);
+  });
+}
+
 /* ---------- The phone ---------- */
 
 function answerPhones(window) {
   const ours = (event) => event.sender === window.webContents && event.senderFrame?.url.startsWith(url);
-  const link = createLink({ passOn: (message) => !window.isDestroyed() && window.webContents.send("phone:message", message) });
+  const tell = (...what) => !window.isDestroyed() && window.webContents.send(...what);
+  const link = createLink({ passOn: (message) => tell("phone:message", message), onGone: () => tell("phone:gone") });
   ipcMain.handle("phone:listen", async (event, port, hello) => {
     if (!ours(event)) return null;
     try {
@@ -325,6 +344,7 @@ app.whenReady().then(async () => {
   });
   closeAfterSaving(window);
   answerPdfs(window);
+  answerFolders(window);
   answerPhones(window);
   await window.loadURL(url);
 });
