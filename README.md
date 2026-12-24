@@ -49,6 +49,8 @@ A book with an ebook cover carries it into the Word files, EPUB, regular PDF and
 
 The regular PDF comes in Letter, A4, A5 or B5. The paperback has KDP's usual sizes in inches, and the European ones: A4, A5, B5, the A, B and C formats, Royal, and a few more. KDP prints them all, but doesn't list every one; the preview says which to enter there as a custom size.
 
+*Headers*, in the paperback's preview, sets what runs along the top of the pages: the chapter's title on both sides, the book's title on the left and the chapter's on the right, or nothing. The first page of a chapter never has one. The choice is saved with the book.
+
 ### The paperback's cover
 
 **Book Preview** (*Tools > Book Preview*, while writing) shows the book as it will print, held open at two facing pages, starting at the chapter you are on. Click a page, press the arrow keys, or drag the slider to turn pages; a line on the contents page goes to its chapter. These are the pages of the paperback PDF, so the trim size, paper, and *Save .pdf* are right there. *Book*, next to the zoom buttons, gives the same view of a Regular PDF.

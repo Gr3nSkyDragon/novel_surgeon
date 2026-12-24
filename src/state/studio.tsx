@@ -759,7 +759,7 @@ export function StudioProvider({ children }: { children: ReactNode }) {
         const nextLayout = mode === "regular" ? "page" : layout;
         // Read whether or not it is wanted, since the preview can turn it on and off.
         const cover = mode === "regular" && (!part || part.pages) ? ((await current.store?.readBytes(COVER_FILE).catch(() => null)) ?? undefined) : undefined;
-        setPrint({ kind: "book", mode, trim: nextTrim, layout: nextLayout, onCover, cover, part, html: buildPrintHtml(title, book, nextTrim, { ...parts, layout: nextLayout, artUrl: printArtUrl }) });
+        setPrint({ kind: "book", mode, trim: nextTrim, layout: nextLayout, onCover, cover, part, html: buildPrintHtml(title, book, nextTrim, { ...parts, layout: nextLayout, headers: mode === "kdp" ? current.project.print?.headers : undefined, artUrl: printArtUrl }) });
       } catch (reason) {
         fail(reason, "Could not lay out the book.");
       }

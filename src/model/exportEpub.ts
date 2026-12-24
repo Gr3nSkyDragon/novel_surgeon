@@ -2,7 +2,7 @@ import JSZip from "jszip";
 import { verseClass, type BookChapter } from "./book";
 import { INK } from "./exportPrint";
 import { logoInches, type BookPage } from "./frontPages";
-import { escapeHtml, inlinesToHtml } from "./markdown";
+import { escapeHtml, inlinesText, inlinesToHtml } from "./markdown";
 import { titledArt } from "./headings";
 import { SCENE_FONT, artPng, needsSceneFont, sceneText, type Art, type BookArt, type OrnamentUse } from "./ornaments";
 import { DEFAULT_PAGE, dropLetter, dropSpace, fontById, initialOf, type PageStyle } from "./pageStyle";
@@ -26,7 +26,8 @@ p.verse.start { margin-top: 0.8em; }
 p.verse.end { margin-bottom: 0.8em; }
 p.scene { text-align: center; text-indent: 0; margin: 1em 0; }
 div.headpiece { text-align: center; margin: 1.2em 0 0; page-break-after: avoid; break-after: avoid; }
-div.tailpiece { text-align: center; margin: 1.8em 0 0; page-break-inside: avoid; break-inside: avoid; }
+div.tailpiece { text-align: center; margin: 1.8em 0 0; page-break-before: avoid; break-before: avoid; page-break-inside: avoid; break-inside: avoid; }
+div.ending { page-break-inside: avoid; break-inside: avoid; }
 img.ornament { height: auto; max-width: 100%; }
 div.copyright p { font-size: 0.85em; text-indent: 0; margin: 0 0 0.9em; }
 div.copyright p.logo { margin: 1.4em 0 0; }
@@ -204,21 +205,26 @@ ${page.leadIn ? "p.chapter-open::first-line { font-variant: small-caps; }\n" : "
 
 function chapterDocument(chapter: BookChapter, { pictures, scene, dropCap, titles, above }: Parts): string {
   const letter = dropCap ? openingLetter(chapter) : "";
-  const body = chapter.blocks
-    .map((block) => {
-      if (block.type === "scene") return `<p class="scene">${scene}</p>`;
-      const html = inlinesToHtml(block.inlines, block.opening && letter ? `dropcaps ${letterClass(letter)}` : false);
-      if (block.type === "quote") return `<blockquote><p>${html}</p></blockquote>`;
-      if (block.type === "verse") return `<p class="${verseClass(block)}">${html}</p>`;
-      return `<p${block.opening ? ` class="chapter-open"` : ""}>${html}</p>`;
-    })
-    .join("\n");
+  const parts = chapter.blocks.map((block) => {
+    if (block.type === "scene") return `<p class="scene">${scene}</p>`;
+    const html = inlinesToHtml(block.inlines, block.opening && letter ? `dropcaps ${letterClass(letter)}` : false);
+    if (block.type === "quote") return `<blockquote><p>${html}</p></blockquote>`;
+    if (block.type === "verse") return `<p class="${verseClass(block)}">${html}</p>`;
+    return `<p${block.opening ? ` class="chapter-open"` : ""}>${html}</p>`;
+  });
   const head = pictures.head ? `<div class="headpiece">${pictures.head.html}</div>\n` : "";
-  const tail = pictures.tail ? `\n<div class="tailpiece">${pictures.tail.html}</div>` : "";
+  if (pictures.tail) {
+    const tail = `<div class="tailpiece">${pictures.tail.html}</div>`;
+    // Many readers only honor "keep this together", so a short last paragraph is boxed with the tailpiece. A long one would leave a hole in the page before it.
+    const last = chapter.blocks.at(-1);
+    const short = last && last.type !== "scene" && inlinesText(last.inlines).length <= 400;
+    parts.push(short ? `<div class="ending">${parts.pop()}\n${tail}</div>` : tail);
+  }
+  const body = parts.join("\n");
   const title = (extra: string) => `<h1 class="chapter-title${extra}">${escapeHtml(chapter.title)}</h1>\n`;
   const onArt = titles.get(chapter.id);
   const heading = onArt ? `<h1 class="on-headpiece">${onArt}</h1>\n` : !head ? title("") : above ? title(" over-headpiece") + head : head + title(" under-headpiece");
-  return xhtml(chapter.title, `${heading}${body}${tail}`);
+  return xhtml(chapter.title, `${heading}${body}`);
 }
 
 /** A glossary entry: the name in bold, then its definition. */

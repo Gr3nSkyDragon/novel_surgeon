@@ -50,7 +50,7 @@ import { showBeside } from "./state/reference";
 import { SettingsDialog } from "./components/SettingsDialog";
 import { GoalsDialog } from "./components/GoalsDialog";
 import { stopDictation } from "./dictation/dictation";
-import { SHEET_SIZES, TRIM_GROUPS, TRIM_SIZES, kdpCustomSize, type PrintLayout, type SheetSize, type TrimSize } from "./model/exportPrint";
+import { PAGE_HEADERS, SHEET_SIZES, TRIM_GROUPS, TRIM_SIZES, kdpCustomSize, type PrintLayout, type SheetSize, type TrimSize, type PageHeaders } from "./model/exportPrint";
 import { fillBookPages, pagePlan } from "./model/pageNumbers";
 import { layOutBook } from "./model/bookLayout";
 import { bookAuthor } from "./model/frontPages";
@@ -2209,6 +2209,24 @@ function PrintDialog({ job, onClose }: { job: PrintJob; onClose: () => void }) {
               >
                 <option value="book">Book style</option>
                 <option value="page">Match my page settings</option>
+              </select>
+            </label>
+          )}
+          {mode === "kdp" && job.kind === "book" && (
+            <label className="field-inline" title="What runs along the top of each page. The first page of a chapter never has a header.">
+              Headers
+              <select
+                value={project?.print?.headers ?? "chapter"}
+                onChange={(event) => {
+                  setPrint({ headers: event.target.value as PageHeaders }, "the page headers");
+                  rebuild(trim, layout);
+                }}
+              >
+                {PAGE_HEADERS.map((item) => (
+                  <option key={item.id} value={item.id}>
+                    {item.label}
+                  </option>
+                ))}
               </select>
             </label>
           )}

@@ -20,6 +20,8 @@ export type FlowBlock = {
   line: number;
   /** A heading or headpiece: never the last thing on a page. */
   keepWithNext: boolean;
+  /** A tailpiece: never alone on a page. */
+  keepWithPrevious?: boolean;
   /**
    * Where its lines meet, from its top: 0, each place between two lines, then its height. Read only for a block
    * that has to break, so a page always ends between two lines even when one is taller than the rest.
@@ -73,11 +75,14 @@ export function pageSlices(sections: FlowSection[], pageHeight: number): PageSli
           // Whole, on the next page; something taller than a page is cut where the page ends.
           next = from === pageTop ? pageTop + pageHeight : block.top;
         }
+        let first = index;
+        // A tailpiece that has to go over takes the end of the text with it.
+        if (next === block.top && block.keepWithPrevious) ({ first, next } = withLastLines(blocks, index, pageTop));
         // A heading at the foot of a page goes over with what it leads into.
-        if (next === block.top) {
-          let lead = index - 1;
+        if (next === blocks[first].top) {
+          let lead = first - 1;
           while (lead >= 0 && blocks[lead].keepWithNext && blocks[lead].top > pageTop) lead -= 1;
-          if (lead < index - 1) next = blocks[lead + 1].top;
+          if (lead < first - 1) next = blocks[lead + 1].top;
         }
         page.bottom = next;
         pageTop = next;
@@ -88,6 +93,34 @@ export function pageSlices(sections: FlowSection[], pageHeight: number): PageSli
     page.bottom = Math.max(pageTop, ...blocks.map((block) => block.top + block.height));
   });
   return pages;
+}
+
+/**
+ * Where to end the page so that the last lines of text go over with the
+ * tailpiece at `index`: between two lines of a paragraph that leaves enough
+ * of itself behind, or else above a whole one. Short paragraphs go over
+ * together until there are enough lines. When a page has too few to go round,
+ * fewer go over, but always some.
+ */
+function withLastLines(blocks: FlowBlock[], index: number, pageTop: number): { first: number; next: number } {
+  let need = WIDOWS;
+  let fewer = { first: index, next: blocks[index].top };
+  for (let at = index - 1; at >= 0 && !blocks[at].keepWithNext && blocks[at].top + blocks[at].height > pageTop; at -= 1) {
+    const { top, height, line, edges } = blocks[at];
+    if (line > 0) {
+      const meets = edges?.() ?? Array.from({ length: Math.max(1, Math.round(height / line)) + 1 }, (_, count) => count * line);
+      const here = meets.filter((edge) => edge > 0.5 && top + edge > pageTop + 0.5 && edge < height - 0.5).length + 1;
+      const take = Math.max(need, WIDOWS);
+      if (here - take >= ORPHANS) return { first: at, next: top + meets[meets.length - 1 - take] };
+      need -= here;
+      if (top > pageTop + 0.5) fewer = { first: at, next: top };
+      else if (fewer.first === index && here > 1) return { first: at, next: top + meets[meets.length - 1 - Math.min(WIDOWS, here - 1)] };
+    }
+    // What starts the page can't leave it, or the page would be empty.
+    if (top <= pageTop + 0.5) break;
+    if (need <= 0) return { first: at, next: top };
+  }
+  return fewer;
 }
 
 /**
@@ -159,6 +192,7 @@ export function openColumn(book: Element, css: string, size: string): { measure:
           height: rect.height,
           line,
           keepWithNext: child.matches("h1, h2, .headpiece, .titled-headpiece"),
+          keepWithPrevious: child.matches(".tailpiece"),
           edges: breakable ? lineEdges(child, rect.top, rect.height, line) : undefined,
         };
       });

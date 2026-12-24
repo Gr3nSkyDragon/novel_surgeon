@@ -64,11 +64,22 @@ export function trimSize(trim: TrimSize): string {
 
 export type PrintLayout = "book" | "page";
 
+/** What runs along the top of the paperback's pages. The first page of a chapter never has a header. */
+export const PAGE_HEADERS = [
+  { id: "chapter", label: "Chapter title" },
+  { id: "both", label: "Book title left, chapter right" },
+  { id: "none", label: "None" },
+] as const;
+
+export type PageHeaders = (typeof PAGE_HEADERS)[number]["id"];
+
 export type PrintOptions = {
   /** The book's page style (font, indent, drop cap...). */
   page?: PageStyle;
   /** "book": indented, justified and hyphenated whatever the screen uses. "page": exactly the page settings. */
   layout?: PrintLayout;
+  /** Page headers; the chapter's title when not set. */
+  headers?: PageHeaders;
   /** Accent color, for drop caps set to use it. */
   accent?: string;
   /** Copyright page, dedication: printed between the title page and chapter one. */
@@ -169,7 +180,7 @@ ${printCss(size, options)}${art.head && headPlace === "on" ? `\n${titledCss(art.
 </style>
 </head>
 <body>
-<div class="book-print">
+<div class="book-print" data-headers="${options.headers ?? "chapter"}">
 <h1 class="book">${escapeHtml(title)}</h1>
 ${frontHtml}${articles}${backHtml}
 </div>
@@ -245,19 +256,19 @@ ${page.dropOptical ? `${openLetters} { margin-right: calc(${gap} * ${OPEN_INITIA
   const pageHeight = Number.parseFloat(size.split(" ")[1]) || 9;
   const copyrightDrop = Math.max(0, Math.round((pageHeight - 6.4) * 100) / 100);
   return `@page { size: ${size}; margin: 0.75in 0.7in 0.85in 0.7in;
-  @top-center { content: string(running); font-size: 8.5pt; font-variant: small-caps; letter-spacing: 0.05em; color: ${INK}; }
+  @top-center { content: ${options.headers === "none" ? "none" : "string(running)"}; font-size: 8.5pt; font-variant: small-caps; letter-spacing: 0.05em; color: ${INK}; }
   @bottom-center { content: counter(page); font-size: 9pt; color: ${INK}; }
 }
 @page :left { margin-left: 0.6in; margin-right: 0.85in; }
 @page :right { margin-left: 0.85in; margin-right: 0.6in; }
-@page:first { @top-center { content: none; } @bottom-center { content: none; } }
+${options.headers === "both" ? "@page :left { @top-center { content: string(book); } }\n" : ""}@page:first { @top-center { content: none; } @bottom-center { content: none; } }
 /* Chapter-opening pages carry no running head, as in printed books. */
 @page chapter:first { @top-center { content: none; } }
 @page front { @top-center { content: none; } @bottom-center { content: none; } }
 @page back { @top-center { content: none; } }
 @page :blank { @top-center { content: none; } @bottom-center { content: none; } }
 .book-print { font-family: ${body}; font-size: 11pt; color: ${INK}; background: #fff; }
-.book-print h1.book, h1.book { break-after: page; text-align: center; margin-top: 35vh; font-size: 22pt; font-weight: 600; string-set: running content(); }
+.book-print h1.book, h1.book { break-after: page; text-align: center; margin-top: 35vh; font-size: 22pt; font-weight: 600; string-set: running content(), book content(); }
 .book-print article.chapter, article.chapter { break-before: page; page: chapter; }
 .book-print article.chapter.opens-right, article.chapter.opens-right { break-before: right; }
 .book-print .front-page, .front-page { break-before: page; page: front; }

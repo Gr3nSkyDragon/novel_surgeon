@@ -222,12 +222,15 @@ async function designed({ page, accent, art, dropFont, sceneFont, draw = artPng 
   const markFace = sceneFont && needsSceneFont(page) ? fontName(sceneFont) : null;
   const dropColor = (page.dropColor === "accent" ? accent : page.dropColor === "custom" ? page.dropHex : INK).slice(1);
 
+  /** Set for the last lines of a chapter with a tailpiece, so that it never goes over to a new page alone. */
+  let tied = false;
   const body = (children: ParagraphChild[], flush: boolean, extra: object = {}) =>
     new Paragraph({
       alignment: page.align === "justify" ? AlignmentType.JUSTIFIED : AlignmentType.LEFT,
       indent: indented && !flush ? { firstLine: Math.round(page.indent * POINTS * 20) } : undefined,
       spacing: { line, lineRule: LineRuleType.EXACT, after },
       children,
+      ...(tied ? { keepNext: true } : {}),
       ...extra,
     });
 
@@ -279,8 +282,9 @@ async function designed({ page, accent, art, dropFont, sceneFont, draw = artPng 
       if (head && above) out.push(art(false));
     }
     item.blocks.forEach((block, at) => {
+      tied = !!tail && at === item.blocks.length - 1;
       if (block.type === "scene") {
-        out.push(new Paragraph({ alignment: AlignmentType.CENTER, spacing: { before: 200, after: 200 }, children: [picture("scene") ?? new TextRun({ text: sceneText(page), ...(markFace ? { font: markFace } : {}) })] }));
+        out.push(new Paragraph({ alignment: AlignmentType.CENTER, keepNext: tied, spacing: { before: 200, after: 200 }, children: [picture("scene") ?? new TextRun({ text: sceneText(page), ...(markFace ? { font: markFace } : {}) })] }));
         return;
       }
       if (block.type === "quote") {
@@ -302,6 +306,7 @@ async function designed({ page, accent, art, dropFont, sceneFont, draw = artPng 
       }
       out.push(body(runsFrom(block.inlines, false), page.flushOpening && (block.opening || item.blocks[at - 1]?.type === "scene")));
     });
+    tied = false;
     if (tail) out.push(new Paragraph({ alignment: AlignmentType.CENTER, spacing: { before: 360 }, children: [tail] }));
     return out;
   };

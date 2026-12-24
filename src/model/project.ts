@@ -12,7 +12,7 @@ import { parseScratch } from "./scratch";
 import { parseBack } from "./backPages";
 import { parseFront } from "./frontPages";
 import { parsePaperback } from "./paperback";
-import { SHEET_SIZES, TRIM_SIZES } from "./exportPrint";
+import { PAGE_HEADERS, SHEET_SIZES, TRIM_SIZES } from "./exportPrint";
 import { KDP_PAPERS } from "./kdpCover";
 import { parseBookGoals } from "./goals";
 import { createId } from "./ids";
@@ -617,7 +617,7 @@ export function parseProject(raw: string): Project {
 }
 
 function parsePrint(raw: unknown): Project["print"] {
-  const data = (raw ?? {}) as { pageOne?: unknown; laterPrologues?: unknown; trim?: unknown; paper?: unknown; sheet?: unknown };
+  const data = (raw ?? {}) as { pageOne?: unknown; laterPrologues?: unknown; trim?: unknown; paper?: unknown; headers?: unknown; sheet?: unknown };
   const print: NonNullable<Project["print"]> = {};
   if (data.pageOne === "prologue" || data.pageOne === "chapter1") print.pageOne = data.pageOne;
   if (data.laterPrologues === "pages" || data.laterPrologues === "carry") print.laterPrologues = data.laterPrologues;
@@ -625,6 +625,8 @@ function parsePrint(raw: unknown): Project["print"] {
   const paper = KDP_PAPERS.find((item) => item.id === data.paper)?.id;
   if (trim) print.trim = trim;
   if (paper) print.paper = paper;
+  const headers = PAGE_HEADERS.find((item) => item.id === data.headers)?.id;
+  if (headers) print.headers = headers;
   const sheet = SHEET_SIZES.find((item) => item.id === data.sheet)?.id;
   if (sheet) print.sheet = sheet;
   return Object.keys(print).length ? print : undefined;

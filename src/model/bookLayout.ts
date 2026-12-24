@@ -1,4 +1,4 @@
-import { INK } from "./exportPrint";
+import { INK, type PageHeaders } from "./exportPrint";
 import { MARGINS, PX, openColumn, pageSlices } from "./fastPages";
 
 /**
@@ -29,6 +29,8 @@ export async function layOutBook(html: string, into: HTMLElement): Promise<numbe
     const slices = pageSlices(sections, pageHeight);
     // A prologue numbered in roman numerals has no running head (see printCss).
     const headlessPrologues = /@page\s+prologue\b/.test(css);
+    const headers = source.getAttribute("data-headers") as PageHeaders | null;
+    const bookTitle = source.querySelector("h1.book")?.textContent ?? "";
     const textWidth = width - MARGINS.inner - MARGINS.outer;
     const titleTop = (height * 0.35 - MARGINS.top) * PX;
 
@@ -73,8 +75,8 @@ export async function layOutBook(html: string, into: HTMLElement): Promise<numbe
       area.appendChild(cut);
 
       const chapter = element.matches("article.chapter");
-      if (chapter && !first && !(headlessPrologues && element.classList.contains("prologue"))) {
-        sheet.appendChild(margin("top", left, textWidth, element.querySelector("h1")?.textContent ?? ""));
+      if (chapter && !first && headers !== "none" && !(headlessPrologues && element.classList.contains("prologue"))) {
+        sheet.appendChild(margin("top", left, textWidth, headers === "both" && !right ? bookTitle : (element.querySelector("h1")?.textContent ?? "")));
       }
       // fillBookPages writes the numbers; front pages and the title page have none.
       if (!title && !element.matches(".front-page")) sheet.appendChild(margin("bottom", left, textWidth, ""));
