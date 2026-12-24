@@ -51,8 +51,13 @@ export async function ownPictures(paths: string[]): Promise<{ path: string; blob
 export const pictureBytes = async (paths: string[]) => Promise.all((await ownPictures(paths)).map(async ({ path, blob }) => ({ path, bytes: new Uint8Array(await blob.arrayBuffer()) })));
 export const pictureText = async (paths: string[]) => Object.fromEntries((await pictureBytes(paths)).map(({ path, bytes }) => [path, bytesToBase64(bytes)]));
 
+/** Every picture these pages name. */
+export const picturesNamed = (pages: unknown): string[] => [...new Set(JSON.stringify(pages).match(new RegExp(PICTURE_PATH.source.slice(1, -1), "g")))];
+/** A picture out of a backup. */
+export const returnPicture = (path: string, bytes: Uint8Array<ArrayBuffer>) => run("readwrite", (store) => store.put(new Blob([bytes], { type: "image/jpeg" }), path));
+
 /** Clears pictures no page has any more. Run at launch, when nothing can be undone back into place. */
 export async function sweepPictures(pages: unknown): Promise<void> {
-  const wanted = new Set(JSON.stringify(pages).match(new RegExp(PICTURE_PATH.source.slice(1, -1), "g")));
+  const wanted = new Set(picturesNamed(pages));
   for (const path of await run("readonly", (store) => store.getAllKeys())) if (!wanted.has(String(path))) await run("readwrite", (store) => store.delete(path));
 }

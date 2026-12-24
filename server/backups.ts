@@ -1,6 +1,7 @@
 import crypto from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
+import { dayOf, keptBackups } from "../src/model/keptBackups.ts";
 import { bookFolder, chosenHomes, isOutside, within } from "./places.ts";
 
 /**
@@ -11,6 +12,8 @@ import { bookFolder, chosenHomes, isOutside, within } from "./places.ts";
  * each copy is an ordinary book folder that can be opened without the app.
  */
 const BACKUPS = "Backups";
+
+export { keptBackups };
 
 export type BackupReason = "daily" | "close" | "asked" | "restore";
 
@@ -30,12 +33,6 @@ export type Backup = {
 export type ListedBackup = Backup & { beside?: boolean };
 
 type About = { title: string; words: number; chapters: number };
-
-const DAY = 24 * 60 * 60 * 1000;
-/** The newest few are always kept, then one a day for a week and one a week for two months. */
-const KEEP_NEWEST = 5;
-const KEEP_DAYS = 7;
-const KEEP_WEEKS = 8;
 
 /** The backups beside the books. A book already called "Backups" keeps its folder. */
 function home(root: string): string {
@@ -121,8 +118,6 @@ function stampFor(shelf: string, at: Date): string {
   return stamp;
 }
 
-const dayOf = (at: number) => new Date(at).toDateString();
-
 /**
  * Copies a book. Null when there is nothing new since the last copy, or the day
  * already has its daily one. When the chosen folder is out of reach or full,
@@ -163,23 +158,6 @@ function backUpTo(shelf: string, folder: string, reason: BackupReason, about: Ab
     fs.rmSync(partial, { recursive: true, force: true });
     throw reason;
   }
-}
-
-/** Which copies stay. `backups` are newest first. */
-export function keptBackups(backups: Pick<Backup, "stamp" | "at">[], now: number): Set<string> {
-  const kept = new Set(backups.slice(0, KEEP_NEWEST).map((backup) => backup.stamp));
-  const days = new Set<string>();
-  const weeks = new Set<number>();
-  for (const { stamp, at } of backups) {
-    const age = now - at;
-    const week = Math.floor(at / (7 * DAY));
-    // The last copy of each day, then the last of each week.
-    if (age < KEEP_DAYS * DAY && !days.has(dayOf(at))) kept.add(stamp);
-    if (age < KEEP_WEEKS * 7 * DAY && !weeks.has(week)) kept.add(stamp);
-    days.add(dayOf(at));
-    weeks.add(week);
-  }
-  return kept;
 }
 
 function thinOut(shelf: string, backups: Backup[], now: number): void {

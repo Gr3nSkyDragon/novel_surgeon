@@ -22,6 +22,8 @@ type Props = { bookId: string; title: string; chapters: Shown[]; writing: string
 const TOP = { block: -1, at: 0 };
 /** Space beside the text. */
 const MARGIN = 26;
+/** How tall the menu is, with a little air under it. */
+const BAR = 58;
 /** The screen stays lit this long after a page is turned. */
 const AWAKE = 5 * 60_000;
 
@@ -64,6 +66,9 @@ export function ReaderScreen({ bookId, title, chapters, writing, onClose, onEdit
     const { index: here, chapters: all } = live.current;
     const width = Math.floor(view.current!.clientWidth);
     spot.current.width = width;
+    // Pages are set for the whole screen. While the menu shows they are drawn smaller, to fit under it with every word in its place.
+    const tall = view.current!.clientHeight;
+    view.current!.style.setProperty("--under", String(Math.max(0.5, (tall - BAR) / Math.max(1, tall))));
     const middle = element(all[here].id)!;
     const [before, after] = [all[here - 1] && element(all[here - 1].id), all[here + 1] && element(all[here + 1].id)];
     for (const chapter of [before, middle, after]) if (chapter) chapter.style.width = chapter.style.columnWidth = `${width - MARGIN * 2}px`;
@@ -230,7 +235,7 @@ export function ReaderScreen({ bookId, title, chapters, writing, onClose, onEdit
 
   return (
     <div className={`reader ${taste.look} ${taste.font}`} style={{ "--size": `${taste.size}px` } as React.CSSProperties} role="region" aria-label={`Reading ${title || "Untitled book"}`}>
-      <div className="leaf" ref={view} onPointerDown={press} onPointerMove={drag} onPointerUp={release} onPointerCancel={release}>
+      <div className={bars ? "leaf under" : "leaf"} ref={view} onPointerDown={press} onPointerMove={drag} onPointerUp={release} onPointerCancel={release}>
         <div className="strip" ref={strip}>
           {near.map((chapter) => (
             <Pages key={chapter.id} chapter={chapter} hidden={chapter.id !== open.id} lit={phase !== "idle" && readId === chapter.id ? line : null} />
@@ -344,15 +349,20 @@ function letter(block: Element, at: number): DOMRect {
   return range.getClientRects()[0] ?? block.getClientRects()[0] ?? block.getBoundingClientRect();
 }
 
-const pageAt = (chapter: Element, box: DOMRect, width: number) => Math.max(0, Math.floor((box.left - chapter.getBoundingClientRect().left + MARGIN) / width));
+function pageAt(chapter: HTMLElement, box: DOMRect, width: number): number {
+  const at = chapter.getBoundingClientRect();
+  // Under the menu, everything measures smaller than it was laid out.
+  const shrunk = at.width / chapter.offsetWidth || 1;
+  return Math.max(0, Math.floor(((box.left - at.left) / shrunk + MARGIN) / width));
+}
 
-function pageOf(chapter: Element, { block, at }: { block: number; at: number }, width: number): number {
+function pageOf(chapter: HTMLElement, { block, at }: { block: number; at: number }, width: number): number {
   const found = chapter.querySelector(`[data-block="${block}"]`);
   return found ? pageAt(chapter, letter(found, at), width) : 0;
 }
 
 /** The first place on a page. */
-function firstOn(chapter: Element, page: number, width: number): { block: number; at: number } {
+function firstOn(chapter: HTMLElement, page: number, width: number): { block: number; at: number } {
   if (!page) return TOP;
   const blocks = [...chapter.children];
   const least = (size: number, reached: (at: number) => boolean) => {
