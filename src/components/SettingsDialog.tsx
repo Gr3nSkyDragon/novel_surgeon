@@ -197,6 +197,24 @@ function DeskSection() {
           label="Typewriter scrolling"
           hint="Keeps your line in the middle of the page."
         />
+        <Choice
+          label="Focus on"
+          value={appearance.focusOn}
+          options={[["off", "Whole page"], ["paragraph", "Paragraph"], ["sentence", "Sentence"]]}
+          onChange={(focusOn) => setAppearance({ focusOn })}
+        />
+        <Toggle
+          checked={appearance.suggestNames}
+          onChange={(suggestNames) => setAppearance({ suggestNames })}
+          label="Suggest Story Bible names"
+          hint="As you type one. Tab takes it, Esc closes the list."
+        />
+        <Toggle
+          checked={appearance.footnotes}
+          onChange={(footnotes) => setAppearance({ footnotes })}
+          label="Footnotes under each chapter"
+          hint="When off, click a number to read one."
+        />
         <Toggle
           checked={appearance.spellcheck}
           onChange={(spellcheck) => setAppearance({ spellcheck })}

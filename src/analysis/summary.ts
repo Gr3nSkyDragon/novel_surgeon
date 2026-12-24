@@ -25,7 +25,7 @@ export function easeLabel(ease: number): string {
 export const FICTION_YEARS = `${MODERN.years[0]}–${MODERN.years[1]}`;
 export const FICTION_NAME = `published fiction (${FICTION_YEARS})`;
 
-export type InsightsTab = "overview" | "words" | "filters" | "style" | "rhythm" | "structure" | "balance" | "continuity" | "notes" | "history";
+export type InsightsTab = "overview" | "words" | "filters" | "style" | "rhythm" | "structure" | "balance" | "dialogue" | "continuity" | "notes" | "history";
 
 /** A pattern worth a look. The text marks its key words with **two stars**. */
 export type Callout = { key: string; text: string; detail: string; terms?: string[]; label?: string; tab?: InsightsTab };

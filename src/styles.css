@@ -2900,3 +2900,33 @@ button.series-book:hover { background: var(--hover); }
 /* Where backups go: a path may be long, and must never push the window wider. */
 .place { margin: 0; overflow-wrap: anywhere; }
 .settings-group form.row input { flex: 1; min-width: 0; }
+
+/* Insights > Voices: a pale bar behind each number. */
+.data-table tbody th { font-weight: 600; color: var(--text, inherit); font-size: 0.9rem; }
+.voice-cell { position: relative; }
+.voice-cell > span:last-child { position: relative; }
+.voice-bar { position: absolute; right: 0; max-width: calc(100% - 12px); top: 0.22rem; bottom: 0.22rem; border-radius: 4px 0 0 4px; background: color-mix(in srgb, var(--accent) 26%, transparent); }
+.voice-few { opacity: 0.6; }
+.voice-words td { white-space: normal; }
+.voice-word { display: inline-block; margin-right: 0.8em; }
+
+/* Focus: everything but the paragraph or sentence being written is dimmed. Pointing at the page's edge or scrolling changes nothing. */
+.focus-dim .writing-surface > *, .focus-dim .prose-preview, .focus-dim .footnotes { opacity: 0.32; transition: opacity 160ms ease-out; }
+.focus-dim .chapter-block.active .writing-surface > .in-focus, .focus-dim .footnotes:focus-within { opacity: 1; }
+.focus-dim .out-focus { opacity: 0.32; }
+@media (prefers-reduced-motion: reduce) { .focus-dim .writing-surface > * { transition: none; } }
+
+/* The thesaurus. */
+.thesaurus-card { --note: var(--accent); width: 380px; }
+.synonyms { overflow-y: auto; min-height: 3rem; }
+.synonyms p { margin: 0.55rem 0 0.15rem; }
+.synonyms section div { display: flex; flex-wrap: wrap; }
+.synonym { min-height: 0; padding: 0.12rem 0.45rem; border: 0; border-radius: 6px; background: none; font-size: 0.92rem; }
+.synonym:hover:not(:disabled), .synonym:focus-visible { background: var(--hover); }
+.synonym:disabled { opacity: 1; cursor: default; }
+.synonyms .same .synonym { font-weight: 650; }
+
+/* Names offered while typing. */
+.popover-menu.name-menu { position: fixed; right: auto; bottom: auto; z-index: 60; width: max-content; min-width: 12rem; animation: none; }
+.name-menu button { display: flex; justify-content: space-between; align-items: center; gap: 1.2rem; min-height: 32px; padding: 0.3rem 0.6rem; }
+.name-menu button.on { background: var(--accent-soft); }
