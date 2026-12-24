@@ -262,7 +262,8 @@ function answerPdfs(window) {
 
 function answerPhones(window) {
   const ours = (event) => event.sender === window.webContents && event.senderFrame?.url.startsWith(url);
-  const link = createLink({ passOn: (message) => !window.isDestroyed() && window.webContents.send("phone:message", message) });
+  const tell = (...what) => !window.isDestroyed() && window.webContents.send(...what);
+  const link = createLink({ passOn: (message) => tell("phone:message", message), onGone: () => tell("phone:gone") });
   ipcMain.handle("phone:listen", async (event, port, hello) => {
     if (!ours(event)) return null;
     try {

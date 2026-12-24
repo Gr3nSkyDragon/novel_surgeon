@@ -1,5 +1,5 @@
 import { parseProse, serializeProse } from "./markdown";
-import { parseBible, type StoryBible } from "./bible";
+import { PICTURE_PATH, parseBible, type StoryBible } from "./bible";
 import { parseBoards } from "./board";
 import { outlineOf, type Outline, type OutlineChapter } from "./outlinePlan";
 import { withFilenames } from "./project";
@@ -341,7 +341,7 @@ export type PageFile = Pages & {
   pictures?: Record<string, string>;
 };
 /** A picture's file: its name is made from what is in it, so the same picture is never stored twice. */
-export const PICTURE_PATH = /^assets\/[0-9a-f]{24}\.(?:jpg|png|webp|gif)$/;
+export { PICTURE_PATH };
 
 export const writePages = (file: Partial<PageFile>): string => JSON.stringify({ notes: [], boards: [], pads: [], base: {}, ...file, kind: "novel-surgeon-pages" });
 

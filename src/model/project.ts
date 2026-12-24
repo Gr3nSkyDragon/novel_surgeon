@@ -15,6 +15,7 @@ import { KDP_PAPERS } from "./kdpCover";
 import { parseBookGoals } from "./goals";
 import { createId } from "./ids";
 import type { ImportPiece } from "./importPlan";
+import type { NumberedDraft } from "./numbers";
 import { chapterFilename } from "./slug";
 import {
   CHAPTERS_DIR,
@@ -484,10 +485,12 @@ export function setTheme(project: Project, theme: ThemeSettings): Project {
 
 export function importIntoProject(
   project: Project,
-  drafts: { title: string; filename: string; markdown: string }[],
+  drafts: NumberedDraft[],
   texts: Record<string, string>,
   replace: boolean,
 ): { project: Project; texts: Record<string, string> } {
+  // Each part of the book is an act of its own.
+  if (drafts.some((draft) => draft.act)) return importPiecesIntoProject(project, actPieces(drafts), texts, replace);
   if (replace) {
     const built = projectFromChapters(project.title, drafts, project.theme);
     return {
@@ -505,6 +508,16 @@ export function importIntoProject(
   return { project: next, texts: nextTexts };
 }
 
+/** Chapters sorted into the parts they came from. What stood before the first part stays on its own. */
+function actPieces(drafts: NumberedDraft[]): ImportPiece[] {
+  const parts = [...new Set(drafts.map((draft) => draft.act?.at ?? -1))].sort((left, right) => left - right);
+  return parts.flatMap((at): ImportPiece[] => {
+    const chapters = drafts.filter((draft) => (draft.act?.at ?? -1) === at);
+    if (at < 0) return chapters.map((draft) => ({ kind: "chapter", source: "", title: draft.title, markdown: draft.markdown }));
+    return [{ kind: "act", source: "", title: chapters[0].act!.title, chapters }];
+  });
+}
+
 /**
  * Add several imported files in order. Single chapters go to the end of the
  * act being filled; a file that holds its own chapters becomes a new act. With
@@ -520,7 +533,8 @@ export function importPiecesIntoProject(
   const nextTexts = replace ? {} : { ...texts };
   let chapters = 0;
   let acts = 0;
-  for (const piece of pieces) {
+  const all = pieces.flatMap((piece) => (piece.kind === "act" && new Set(piece.chapters.map((draft) => draft.act?.at)).size > 1 ? actPieces(piece.chapters) : [piece]));
+  for (const piece of all) {
     if (piece.kind === "act") {
       next = addAct(next, piece.title);
       acts += 1;

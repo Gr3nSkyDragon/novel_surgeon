@@ -37,6 +37,7 @@ import { bundleOmnibus } from "../model/omnibus";
 import { bookMatches, matchCase, replaceEdits, type BookMatch } from "../model/find";
 import { cutPassage, returnPassage, type Spot } from "../model/passages";
 import { cutAt, joinProse, mergeProject, splitProject, textsAfterUndo, type SplitPart } from "../model/splitChapter";
+import { bookPictures } from "../model/bible";
 import { PICTURE_PATH, bringHome, homecomingText, joinOutline, readPages, sameBook, takePages } from "../model/phone";
 import { setPhoneOutline } from "./phoneOutline";
 import { applyEdits, carryPins, diffEdit, type WordsChange } from "../model/words";
@@ -1432,7 +1433,7 @@ export function StudioProvider({ children }: { children: ReactNode }) {
           const { project: next, texts: nextTexts, report } = bringHome({ project: current.project, texts: current.texts }, { project: theirs, texts: words });
           const news = report.updated.length + report.added.length + report.both.length + report.also.length > 0;
           if (news) {
-            const shown = new Set(next.boards.flatMap((board) => board.nodes.map((node) => node.image)));
+            const shown = new Set(bookPictures(next));
             await bringPictures(files.filter((item) => shown.has(item.path)));
             recorder.current?.imported(current.texts, nextTexts);
             commit(next, nextTexts, { label: "bringing in work from the phone" });
@@ -1876,12 +1877,7 @@ async function refreshAssets(
   project: Project,
   setAssetUrls: (urls: Record<string, string>) => void,
 ): Promise<void> {
-  const names = new Set<string>();
-  for (const board of project.boards) {
-    for (const node of board.nodes) {
-      if (node.image) names.add(node.image);
-    }
-  }
+  const names = new Set(bookPictures(project));
   const logo = project.front?.copyright?.logo?.file;
   if (logo) names.add(logo);
   const urls: Record<string, string> = {};

@@ -765,6 +765,11 @@ input.invalid { border-color: var(--danger); }
 :root[data-para="indent"][data-flush-opening="on"] :is(.writing-surface, .page-sample) > hr + p,
 :root[data-para="indent"][data-flush-opening="on"] .prose-preview > .scene + p { text-indent: 0; }
 :root[data-para="indent"] :is(.writing-surface, .prose-preview) blockquote { margin: 0.6em 0; }
+/* Poetry: lines set in from both margins, with a long one's second row set in further. */
+.verse { margin: 0 2.5em; text-align: left; hyphens: manual; }
+.verse.start { margin-top: 0.95em; }
+.verse.end { margin-bottom: 0.95em; }
+:root :is(.writing-surface, .prose-preview, .split-text) .verse > p { margin: 0; padding-left: 1.5em; text-indent: -1.5em; }
 
 /* Drop caps: the first letter of each chapter. initial-letter gives true
    typographic drop caps (dropped) or raised initials. */
@@ -1286,10 +1291,12 @@ strong.caption + p.caption { margin-top: 0; }
 /* The hidden checkbox is placed against its own row. Otherwise it is placed against the window, and focusing it, as a click does, can scroll a panel that has no scrollbar to scroll back. */
 .toggle-line { position: relative; display: flex; align-items: flex-start; gap: 0.7rem; cursor: pointer; font-size: 0.92rem; }
 .toggle-line input { position: absolute; opacity: 0; pointer-events: none; }
-.toggle-line .switch { flex: 0 0 auto; width: 2.2rem; height: 1.25rem; margin-top: 0.05rem; border-radius: 999px; background: var(--line-strong); position: relative; transition: background 140ms; }
-.toggle-line .switch::after { content: ""; position: absolute; top: 2px; left: 2px; width: calc(1.25rem - 4px); height: calc(1.25rem - 4px); border-radius: 50%; background: #fff; transition: transform 140ms; box-shadow: 0 1px 2px rgba(0, 0, 0, 0.3); }
-.toggle-line input:checked + .switch { background: var(--accent); }
-.toggle-line input:checked + .switch::after { transform: translateX(0.95rem); }
+/* A square that fills in with a check mark. */
+.toggle-line .switch { flex: 0 0 auto; width: 1.25rem; height: 1.25rem; margin-top: 0.05rem; border-radius: 5px; border: 1.5px solid var(--muted); display: grid; place-items: center; transition: background 120ms, border-color 120ms; }
+.toggle-line .switch::after { content: ""; width: 0.32rem; height: 0.62rem; margin-top: -0.14rem; border: solid var(--accent-ink, #fff); border-width: 0 2px 2px 0; transform: rotate(45deg); opacity: 0; }
+.toggle-line:not(.disabled):hover .switch { border-color: var(--accent); }
+.toggle-line input:checked + .switch { background: var(--accent); border-color: var(--accent); }
+.toggle-line input:checked + .switch::after { opacity: 1; }
 .toggle-line input:focus-visible + .switch { outline: 2px solid var(--accent); outline-offset: 2px; }
 .toggle-line.disabled { opacity: 0.6; cursor: default; }
 .block { display: block; margin-top: 0.1rem; }
@@ -2194,6 +2201,28 @@ strong.caption + p.caption { margin-top: 0; }
 .bible-entry-name:hover { border-color: var(--line); }
 .bible-entry-name:focus { border-color: var(--accent); background: var(--bg); }
 .bible-entry-head select { width: auto; }
+.portrait-wrap { position: relative; flex: none; }
+.portrait { width: 92px; height: 92px; padding: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 0.3rem; overflow: hidden; border: 1px dashed var(--line-strong); border-radius: 12px; background: var(--panel); color: var(--muted); font-size: 0.8rem; }
+.portrait:hover, .portrait.over { border-color: var(--accent); color: var(--accent); background: var(--accent-soft); }
+.portrait.filled { border-style: solid; border-color: var(--line); }
+.portrait img, .bible-face img { width: 100%; height: 100%; object-fit: cover; object-position: 50% 25%; }
+.portrait-remove { position: absolute; top: -8px; right: -8px; width: 24px; height: 24px; padding: 0; display: grid; place-items: center; border-radius: 7px; background: var(--raised); opacity: 0; }
+.portrait-wrap:hover .portrait-remove, .portrait-remove:focus-visible { opacity: 1; }
+.reference-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(120px, 1fr)); gap: 0.6rem; border-radius: 12px; }
+.references.over .reference-grid { outline: 2px dashed var(--accent); outline-offset: 6px; }
+.reference { position: relative; aspect-ratio: 1; padding: 0; overflow: hidden; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 0.2rem; border: 1px solid var(--line); border-radius: 10px; background: var(--panel); }
+.reference img { width: 100%; height: 100%; object-fit: cover; }
+.reference:hover { border-color: var(--accent); }
+.reference-add { border-style: dashed; border-color: var(--line-strong); color: var(--muted); font-size: 0.85rem; cursor: pointer; }
+.reference-add:hover, .reference-add:focus-within { border-color: var(--accent); color: var(--accent); }
+.reference-add input { position: absolute; inset: 0; opacity: 0; cursor: pointer; font-size: 0; }
+.modal.reference-dialog { width: auto; max-width: min(1100px, 100%); }
+.reference-dialog > img { display: block; max-width: 100%; max-height: calc(100vh - 12rem); margin: 0 auto; border-radius: 8px; }
+.reference-actions { display: flex; gap: 0.5rem; margin-top: 0.9rem; }
+.reference-actions .ghost { margin-right: auto; }
+.bible-list-item.faced { display: grid; grid-template-columns: 36px minmax(0, 1fr); column-gap: 0.6rem; align-items: center; }
+.bible-list-item.faced > .bible-list-line { grid-column: 2; }
+.bible-face { grid-row: span 2; width: 36px; height: 36px; display: grid; place-items: center; overflow: hidden; border-radius: 8px; background: var(--raised); color: var(--muted); font-weight: 600; }
 .bible-entry-row { display: flex; flex-wrap: wrap; align-items: center; gap: 0.7rem 1rem; margin-bottom: 1rem; }
 .bible-entry-row .ghost.small { display: inline-flex; align-items: center; gap: 0.3rem; }
 .bible-inline { display: inline-flex; align-items: center; gap: 0.5rem; }
@@ -2384,6 +2413,10 @@ polygon.subway-node { stroke-width: 2; }
 .story-graph-delta { font-size: 0.72em; opacity: 0.7; font-variant-numeric: tabular-nums; margin-left: 0.15rem; }
 
 .phone-dialog { max-width: 460px; }
+.phone-asking { text-align: center; margin-bottom: 1rem; }
+.phone-asking .dialog-actions { display: flex; justify-content: center; gap: 0.6rem; margin-top: 0.6rem; }
+.phone-asking strong { display: block; font-size: 2.4rem; letter-spacing: 0.06em; font-variant-numeric: tabular-nums; }
+.phone-dialog summary { cursor: pointer; margin-bottom: 0.5rem; }
 .phone-code { width: 260px; margin: 0.75rem auto; border-radius: 10px; overflow: hidden; background: #fff; }
 .phone-code svg { display: block; width: 100%; height: auto; }
 .phone-news { list-style: none; margin: 0.75rem 0; padding: 0; max-height: 9rem; overflow: auto; }

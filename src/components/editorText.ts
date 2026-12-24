@@ -34,7 +34,10 @@ export type DocBlock = { node: PmNode; pos: number };
 /** The editor's blocks as they are saved and counted: empty paragraphs are left out, and each paragraph of a quote is its own. */
 export function docBlocks(doc: PmNode): DocBlock[] {
   const blocks: DocBlock[] = [];
+  const source = isSource(doc.type.schema);
   doc.descendants((node, pos) => {
+    // The gap between two stanzas.
+    if (source && node.textContent.trim() === "|") return false;
     if (node.type.name === "horizontalRule" || (node.isTextblock && node.textContent.trim())) blocks.push({ node, pos });
     return !node.isTextblock;
   });

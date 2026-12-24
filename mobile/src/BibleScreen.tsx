@@ -7,6 +7,7 @@ import {
   addEntry,
   addFields,
   addTheme,
+  bookPictures,
   entriesOf,
   removeEntry,
   removeTheme,
@@ -25,6 +26,9 @@ import type { Project } from "../../src/model/types";
 import { useLiveText } from "../../src/dictation/liveText";
 import { Icon } from "./Icon";
 import { asBook, edited } from "./model/bible";
+import { References } from "./References";
+import { PictureSheet, usePictures, type Shown } from "./PictureSheet";
+import { keepPicture } from "./pictures";
 import type { BibleDoc, Doc } from "./store";
 import type { Voice } from "./VoiceBar";
 import { usePartial } from "./voice/dictation";
@@ -41,7 +45,7 @@ type Edit = (recipe: (book: Project) => Project, key?: string) => void;
 type Ear = { voice: Voice; at: string; tap: (id: string) => void };
 
 /** The book's Story Bible, to fill in away from the desk. The desktop's own code does the changing, so the two always agree. */
-export function BibleScreen({ doc, change, voice }: { doc: BibleDoc; change: (doc: Doc, key?: string) => void; voice: Voice }) {
+export function BibleScreen({ doc, bookId, change, voice }: { doc: BibleDoc; /** The desktop book this came with, if it did. */ bookId?: string; change: (doc: Doc, key?: string) => void; voice: Voice }) {
   const [part, setPart] = useState<Part>("overview");
   const [open, setOpen] = useState<string | null>(null);
   const [tapped, setTapped] = useState("");
@@ -50,6 +54,8 @@ export function BibleScreen({ doc, change, voice }: { doc: BibleDoc; change: (do
   const book = asBook(doc.bible);
   const edit: Edit = (recipe, key = "") => change({ ...doc, bible: edited(doc.bible, recipe) }, key);
   const entry = doc.bible.entries.find((item) => item.id === open);
+  const shown = usePictures(bookPictures({ boards: [], bible: doc.bible }), bookId);
+  const { pictures } = shown;
   const listing = part !== "overview" && !entry;
 
   const show = (id: string | null) => {
@@ -96,7 +102,7 @@ export function BibleScreen({ doc, change, voice }: { doc: BibleDoc; change: (do
   return (
     <main className="bible" ref={page}>
       {entry ? (
-        <EntryPage key={entry.id} entry={entry} book={book} edit={edit} ear={ear("entry-page")} onBack={() => show(null)} onRemove={() => (edit((draft) => removeEntry(draft, entry.id)), show(null))} />
+        <EntryPage key={entry.id} entry={entry} shown={shown} book={book} edit={edit} ear={ear("entry-page")} onBack={() => show(null)} onRemove={() => (edit((draft) => removeEntry(draft, entry.id)), show(null))} />
       ) : (
         <>
           <div className="choice" role="group" aria-label="Part of the Story Bible">
@@ -105,9 +111,9 @@ export function BibleScreen({ doc, change, voice }: { doc: BibleDoc; change: (do
             ))}
           </div>
           {part === "overview" ? (
-            <Overview doc={doc} edit={edit} ear={ear("over-logline")} />
+            <Overview shown={shown} doc={doc} edit={edit} ear={ear("over-logline")} />
           ) : (
-            <Entries book={book} part={part} coming={partial} onOpen={show} onAdd={begin} />
+            <Entries book={book} pictures={pictures} part={part} coming={partial} onOpen={show} onAdd={begin} />
           )}
         </>
       )}
@@ -115,7 +121,7 @@ export function BibleScreen({ doc, change, voice }: { doc: BibleDoc; change: (do
   );
 }
 
-function Overview({ doc: { bible }, edit, ear }: { doc: BibleDoc; edit: Edit; ear: Ear }) {
+function Overview({ shown, doc: { bible }, edit, ear }: { shown: Shown; doc: BibleDoc; edit: Edit; ear: Ear }) {
   return (
     <>
       {OVERVIEW_FIELDS.map(({ key, label, placeholder }) => (
@@ -132,15 +138,18 @@ function Overview({ doc: { bible }, edit, ear }: { doc: BibleDoc; edit: Edit; ea
         </div>
       ))}
       <button type="button" className="add" onClick={() => edit((draft) => addTheme(draft).project)}><Icon name="plus" /> Add a theme</button>
+      <References entryId={null} images={bible.images} shown={shown} edit={edit} />
     </>
   );
 }
 
-function Entries({ book, part, coming, onOpen, onAdd }: { book: Project; part: "characters" | "world"; /** A name being said. */ coming: string; onOpen: (id: string) => void; onAdd: (kind: EntryKind) => void }) {
+function Entries({ book, pictures, part, coming, onOpen, onAdd }: { book: Project; pictures: Record<string, string>; part: "characters" | "world"; /** A name being said. */ coming: string; onOpen: (id: string) => void; onAdd: (kind: EntryKind) => void }) {
   const groups =
     part === "characters"
       ? TIERS.map((tier) => ({ title: tier.label, entries: entriesOf(book, "character").filter((entry) => (entry.tier ?? "side") === tier.id) }))
       : WORLD.map((kind) => ({ title: kind.plural, entries: entriesOf(book, kind.id) }));
+  /** Once one entry has a picture, the rest show their initial, so the names stay in line. */
+  const faced = groups.some((group) => group.entries.some((entry) => entry.picture));
   return (
     <>
       {part === "characters" ? (
@@ -157,9 +166,12 @@ function Entries({ book, part, coming, onOpen, onAdd }: { book: Project; part: "
           <ul className="entries">
             {group.entries.map((entry) => (
               <li key={entry.id}>
-                <button type="button" onClick={() => onOpen(entry.id)}>
-                  {entry.name.trim() || "Unnamed"}
-                  {(entry.role || entry.summary) && <small>{[entry.role, entry.summary].filter(Boolean).join(" · ")}</small>}
+                <button type="button" className={faced ? "faced" : undefined} onClick={() => onOpen(entry.id)}>
+                  {faced && <span className="face" aria-hidden="true">{entry.picture && pictures[entry.picture] ? <img src={pictures[entry.picture]} alt="" /> : [...entry.name.trim()][0]?.toUpperCase()}</span>}
+                  <span>
+                    {entry.name.trim() || "Unnamed"}
+                    {(entry.role || entry.summary) && <small>{[entry.role, entry.summary].filter(Boolean).join(" · ")}</small>}
+                  </span>
                 </button>
               </li>
             ))}
@@ -170,19 +182,42 @@ function Entries({ book, part, coming, onOpen, onAdd }: { book: Project; part: "
   );
 }
 
-function EntryPage({ entry, book, edit, ear, onBack, onRemove }: { entry: Entry; book: Project; edit: Edit; ear: Ear; onBack: () => void; onRemove: () => void }) {
+function EntryPage({ entry, shown, book, edit, ear, onBack, onRemove }: { entry: Entry; shown: Shown; book: Project; edit: Edit; ear: Ear; onBack: () => void; onRemove: () => void }) {
   const [field, setField] = useState("");
+  const face = entry.picture && shown.pictures[entry.picture];
+  const [picking, setPicking] = useState(false);
+  const [trouble, setTrouble] = useState("");
   const { id } = entry;
   const person = entry.kind === "character";
   const patch = (part: Parameters<typeof updateEntry>[2], key = "") => edit((draft) => updateEntry(draft, id, part), key && `${key}:${id}`);
   const sheet = sheetOf(book, entry);
+  // A photo takes a moment to read, and the page may have changed by then.
+  const latest = useRef(patch);
+  latest.current = patch;
+  const take = async (file: File | undefined) => {
+    if (!file) return;
+    setTrouble("");
+    try {
+      const { picture } = await keepPicture(file);
+      latest.current({ picture });
+      setPicking(false);
+    } catch (reason) {
+      setTrouble((reason as Error).message);
+    }
+  };
   return (
     <>
       <div className="entry-head">
         <button type="button" className="back" onClick={onBack}><Icon name="back" /> {person ? "Characters" : "World"}</button>
         <button type="button" className="icon" aria-label={`Delete ${entry.name || "this entry"}`} onClick={onRemove}><Icon name="trash" /></button>
       </div>
-      <Fill id="entry-name" big label="Name" value={entry.name} ear={ear} onWrite={(name) => patch({ name }, "name")} />
+      <div className="who">
+        <button type="button" className={face ? "portrait filled" : "portrait"} aria-label={entry.picture ? "Change picture" : "Add a picture"} onClick={() => (setTrouble(""), setPicking(true))}>
+          {face ? <img src={face} alt="" /> : <><Icon name="picture" /><span>{entry.picture && shown.ready ? "On desktop" : "Picture"}</span></>}
+        </button>
+        <Fill id="entry-name" big label="Name" value={entry.name} ear={ear} onWrite={(name) => patch({ name }, "name")} />
+      </div>
+      {picking && <PictureSheet title="Main picture" trouble={trouble} onPick={take} onRemove={entry.picture ? () => (patch({ picture: undefined }), setPicking(false)) : undefined} onClose={() => setPicking(false)} />}
       <Fill id="entry-summary" label="In one line" placeholder={person ? "Who they are." : "What it is."} value={entry.summary} ear={ear} onWrite={(summary) => patch({ summary }, "summary")} />
       {person ? (
         <>
@@ -232,6 +267,7 @@ function EntryPage({ entry, book, edit, ear, onBack, onRemove }: { entry: Entry;
         <input id="new-field" aria-label="New field" placeholder="New field" autoComplete="off" value={field} onChange={(event) => setField(event.target.value)} />
         <button type="submit" disabled={!field.trim()}>Add</button>
       </form>
+      <References entryId={id} images={entry.images} shown={shown} edit={edit} />
     </>
   );
 }

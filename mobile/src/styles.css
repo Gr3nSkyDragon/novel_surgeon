@@ -104,7 +104,7 @@ main { flex: 1; min-height: 0; position: relative; }
 .does button { flex: 1; min-height: 56px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; font-size: 14px; border-radius: 10px; padding: 0 4px; }
 .does button:active { background: var(--raised); }
 
-.scrim { position: fixed; inset: 0; background: rgb(0 0 0 / 0.55); z-index: 5; display: flex; align-items: flex-end; justify-content: center; }
+.scrim { position: fixed; inset: 0; background: rgb(0 0 0 / 0.55); z-index: 7; display: flex; align-items: flex-end; justify-content: center; }
 .scrim > section { width: 100%; max-width: 560px; max-height: 85%; display: flex; flex-direction: column; gap: 12px; background: var(--panel-2); border-radius: 18px 18px 0 0; padding: 12px 16px calc(16px + env(safe-area-inset-bottom)); overflow-y: auto; }
 .sheet-head { display: flex; align-items: center; justify-content: space-between; }
 h2 { font-size: 20px; }
@@ -127,10 +127,12 @@ h2 { font-size: 20px; }
 .voice > .hint { grid-column: 1 / -1; padding: 8px 0; text-align: center; }
 .voice .side .hint { font-size: 14px; }
 .voice label { display: flex; align-items: center; gap: 8px; min-height: 44px; }
-.voice input, .switch input { appearance: none; flex: none; width: 42px; height: 26px; margin: 0; border-radius: 13px; background: var(--line-strong); position: relative; }
-.voice input::after, .switch input::after { content: ""; position: absolute; inset: 3px auto 3px 3px; width: 20px; border-radius: 50%; background: var(--text); }
-.voice input:checked, .switch input:checked { background: var(--accent); }
-.voice input:checked::after, .switch input:checked::after { left: 19px; }
+/* A square that fills in with a check mark. */
+.voice input, .switch input { appearance: none; flex: none; width: 26px; height: 26px; margin: 0; border-radius: 7px; border: 2px solid var(--muted); display: grid; place-items: center; }
+.voice input::after, .switch input::after { content: ""; width: 6px; height: 12px; margin-top: -3px; border: solid var(--accent-ink); border-width: 0 2.5px 2.5px 0; rotate: 45deg; opacity: 0; }
+.voice input:checked, .switch input:checked { background: var(--accent); border-color: var(--accent); }
+.voice input:checked::after, .switch input:checked::after { opacity: 1; }
+.switch input:disabled { opacity: 0.5; }
 .mic { width: 54px; height: 54px; border-radius: 50%; display: grid; place-items: center; background: var(--accent); color: var(--accent-ink); }
 .live .mic { background: #d9573f; color: #fff; box-shadow: 0 0 0 calc(var(--level, 0) * 12px) rgb(217 87 63 / 0.35); }
 .problem { grid-column: 1 / -1; padding: 6px 0 2px; font-size: 15px; color: var(--danger); }
@@ -204,6 +206,7 @@ h2 { font-size: 20px; }
 .pick input { position: absolute; inset: 0; width: 100%; opacity: 0; cursor: pointer; }
 .pick:focus-within { outline: 2px solid var(--text); outline-offset: 2px; }
 .toast p { flex: 1; padding: 8px 0; }
+.pair-number { display: block; margin: 12px 0; text-align: center; font-size: 40px; letter-spacing: 0.06em; font-variant-numeric: tabular-nums; }
 .scanner { width: 100%; aspect-ratio: 1; object-fit: cover; border-radius: 12px; background: #000; }
 .link { text-decoration: underline; padding: 8px; }
 .synopsis { padding: 0 8px 8px 38px; font-size: 14px; color: var(--paper-muted); }
@@ -217,7 +220,15 @@ h2 { font-size: 20px; }
 .strip { position: absolute; inset: 0; transition: transform 0.24s ease-out; will-change: transform; }
 .strip article { position: absolute; top: 60px; bottom: 10px; column-gap: 52px; column-fill: auto; font: var(--size) / 1.6 var(--face); overflow-wrap: break-word; }
 .strip h2 { font: 650 1.35em / 1.3 var(--face); margin: 0 0 1.4em; padding-top: 1.2em; break-after: avoid; }
-.strip p, .strip blockquote { margin: 0; orphans: 2; widows: 2; }
+.strip p, .verse { margin: 0 1.2em; }
+.verse.start { margin-top: 0.8em; }
+.verse.end { margin-bottom: 0.8em; }
+.prose .verse > p, .strip p.verse { padding-left: 1.2em; text-indent: -1.2em; }
+.prose .verse > p { margin: 0; }
+.strip p.verse { margin: 0 1.2em; }
+.strip p.verse.start { padding-top: 0.6em; }
+.strip p.verse.end { padding-bottom: 0.6em; }
+.strip blockquote { margin: 0; orphans: 2; widows: 2; }
 .strip p + p { text-indent: 1.4em; }
 .strip .scene-break, .strip .scene-break + p { text-indent: 0; }
 .strip .scene-break { margin: 1em 0; text-align: center; letter-spacing: 0.3em; color: var(--faint); }
@@ -282,6 +293,23 @@ h3 { grid-column: 1 / -1; margin: 6px 0 0; font-size: 16px; }
 .fill select, .new-field input { width: 100%; min-height: 46px; margin-top: 6px; padding: 0 10px; font: inherit; color: var(--ink); background: var(--tint); border: 1px solid var(--edge); border-radius: 10px; }
 .entries li button { width: 100%; min-height: 56px; padding: 8px 2px; text-align: left; border-bottom: 1px solid var(--edge); font: 17px/1.35 var(--serif); }
 .entries small { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--paper-muted); font: 14px/1.4 var(--ui); }
+.entries li button.faced { display: flex; align-items: center; gap: 12px; }
+.entries .faced > :last-child { min-width: 0; flex: 1; }
+.face { flex: none; width: 44px; height: 44px; display: grid; place-items: center; overflow: hidden; border-radius: 10px; background: var(--tint); color: var(--soft); }
+.face img, .portrait img { width: 100%; height: 100%; object-fit: cover; object-position: 50% 25%; }
+.who { display: flex; align-items: flex-start; gap: 14px; }
+.who .fill { flex: 1; min-width: 0; }
+.references { display: grid; grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); gap: 8px; margin-top: 10px; }
+.references button { aspect-ratio: 1; padding: 0; overflow: hidden; display: grid; place-items: center; border: 1px solid var(--edge); border-radius: 12px; color: var(--soft); }
+.references img { width: 100%; height: 100%; object-fit: cover; }
+.references .new { border-style: dashed; }
+.away { margin: 10px 0 0; color: var(--paper-muted); font-size: 14px; }
+.full { min-height: 0; max-width: 100%; max-height: 62vh; margin: 0 auto; border-radius: 10px; object-fit: contain; }
+.options { display: grid; gap: 8px; }
+.options button { min-height: 60px; padding: 10px 14px; text-align: left; border-radius: 12px; background: var(--raised); font-weight: 650; }
+.options small { display: block; margin-top: 2px; font-size: 14px; font-weight: 400; opacity: 0.8; }
+.portrait { flex: none; width: 92px; height: 92px; padding: 0; margin-top: 14px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; overflow: hidden; border: 1px dashed var(--edge); border-radius: 12px; color: var(--soft); font-size: 14px; }
+.portrait.filled { border-style: solid; }
 .entries .hearing { padding: 14px 2px; font: 17px/1.35 var(--serif); opacity: 0.6; }
 .bible .add { margin-top: 14px; color: var(--soft); border-color: var(--edge); }
 .adds { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; }

@@ -17,6 +17,7 @@ import { ReaderScreen } from "./ReaderScreen";
 import type { Bookmark } from "./readerTaste";
 import { currentSettings } from "./settings";
 import type { WriteDoc } from "./store";
+import { verse } from "../../src/components/verse";
 import type { Voice } from "./VoiceBar";
 import { useDictation, usePartial } from "./voice/dictation";
 import { canRead, pauseReading, readFrom, setReadingSource, stopReading, useReading } from "./voice/reading";
@@ -61,11 +62,12 @@ const sayingShown = Extension.create({
   ],
 });
 
-/** What a chapter can hold is what the desktop saves: paragraphs, bold, italics, quotes and scene breaks. The app does its own undo. */
+/** What a chapter can hold is what the desktop saves: paragraphs, bold, italics, quotes, poetry and scene breaks. The app does its own undo. */
 const EXTENSIONS = [
   StarterKit.configure({ heading: false, bulletList: false, orderedList: false, listItem: false, listKeymap: false, code: false, codeBlock: false, strike: false, link: false, underline: false, undoRedo: false }),
   readingLight,
   sayingShown,
+  verse,
 ];
 
 /** Where the cursor was in each chapter, while the app is open. */

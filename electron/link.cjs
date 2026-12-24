@@ -51,8 +51,8 @@ function readFrame(phone) {
   });
 }
 
-/** `passOn` gives a message to the page, which must call `answer` once for each. */
-function createLink({ passOn, addresses = homeAddresses }) {
+/** `passOn` gives a message to the page, which must call `answer` once for each. `onGone` says the phone hung up before that. */
+function createLink({ passOn, onGone = () => {}, addresses = homeAddresses }) {
   let open = null;
 
   async function converse(line, phone) {
@@ -67,11 +67,13 @@ function createLink({ passOn, addresses = homeAddresses }) {
     }
     if (line !== open) return;
     phone.setTimeout(0);
+    phone.once("close", onGone);
     const answer = await new Promise((resolve) => {
       line.answer = resolve;
       passOn(message);
     });
     line.answer = null;
+    phone.off("close", onGone);
     if (!answer) return phone.destroy();
     // Even if the phone has gone, its greeting is used up.
     line.hello = answer.hello;
@@ -92,7 +94,7 @@ function createLink({ passOn, addresses = homeAddresses }) {
     await stop();
     if (hello?.length !== HELLO) throw new Error("That greeting was not valid.");
     const hosts = addresses();
-    if (!hosts.length) throw new Error("This computer isn't on a home network. Connect it to the same Wi-Fi as the phone.");
+    if (!hosts.length) throw new Error("This computer isn't on a home network. Connect it to the same network as the phone, by Wi-Fi or cable.");
     const line = { hello: Buffer.from(hello), phones: new Set(), answer: null, server: null };
     let turn = Promise.resolve();
     line.server = net.createServer((phone) => {
@@ -116,7 +118,7 @@ function createLink({ passOn, addresses = homeAddresses }) {
       if (open === line) open = null;
       throw new Error(`Could not start listening: ${reason.message}`);
     }
-    return { port: line.server.address().port, hosts };
+    return { port: line.server.address().port, hosts, name: os.hostname().replace(/\.(local|lan|home)$/i, "") };
   }
 
   return {

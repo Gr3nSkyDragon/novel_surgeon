@@ -2,7 +2,7 @@ name: Apprentice
 
 # Builds the phone app for Android and iPhone, attached to the run. It is apart
 # from Build, so trouble here never holds up a desktop release. A version tag
-# also puts the Android app on the release that Build makes.
+# also puts both on the release that Build makes, with the list AltStore reads.
 # mobile/README.md says how each file is installed.
 on:
   push:
@@ -11,11 +11,11 @@ on:
     paths: ["mobile/**", "src/**", ".github/workflows/apprentice.yml"]
   pull_request:
     paths: ["mobile/**", "src/**", ".github/workflows/apprentice.yml"]
-  # By hand: give a tag to put the Android app on a release that is already out.
+  # By hand: give a tag to put the phone apps on a release that is already out.
   workflow_dispatch:
     inputs:
       release:
-        description: "Add the Android app to this release (such as v0.7.1)"
+        description: "Add the phone apps to this release (such as v0.7.1)"
         required: false
 
 permissions:
@@ -125,9 +125,10 @@ jobs:
           if-no-files-found: error
 
   # Build makes the release, in about ten minutes, so this waits for it.
+  # One phone's app still goes out when the other's fails to build.
   publish:
-    needs: android
-    if: startsWith(github.ref, 'refs/tags/v') || inputs.release
+    needs: [android, ios]
+    if: "!cancelled() && (startsWith(github.ref, 'refs/tags/v') || inputs.release)"
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -139,14 +140,24 @@ jobs:
       GH_REPO: ${{ github.repository }}
       TAG: ${{ inputs.release || github.ref_name }}
     steps:
+      - uses: actions/checkout@v7
       - uses: actions/download-artifact@v8
         with:
-          name: Apprentice-Android
+          pattern: Apprentice-*
           path: app
+          merge-multiple: true
       - run: |
+          shopt -s nullglob
+          files=(app/*.apk app/*.ipa)
+          [ ${#files[@]} -gt 0 ] || { echo "::error::Neither app was built."; exit 1; }
+          # What AltStore on an iPhone looks at for the app and its updates.
+          for ipa in app/*.ipa; do
+            node mobile/scripts/altstore.mjs "$ipa" "$TAG" > app/altstore.json
+            files+=(app/altstore.json)
+          done
           for _ in $(seq 60); do
             if gh release view "$TAG" > /dev/null 2>&1; then
-              gh release upload "$TAG" app/*.apk --clobber
+              gh release upload "$TAG" "${files[@]}" --clobber
               exit 0
             fi
             sleep 60
