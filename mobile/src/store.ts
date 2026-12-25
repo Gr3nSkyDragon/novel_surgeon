@@ -109,7 +109,7 @@ export function useStore() {
       const docs = [doc, ...pages, ...latest.current.docs.filter((item) => !fresh.has(item.id))];
       if (JSON.stringify(docs).length > ROOM) throw new Error("Not enough room on this phone. Delete a book here, then try again.");
       await keepOrigin(doc.id, file);
-      await bringSnapshots(doc.id, snapshots, here && firstSeen(here.project, book.project), { ...book.project.phone?.brought });
+      await bringSnapshots(doc.id, snapshots, here && firstSeen(here.project, book.project, book.project.phone?.desk), { ...book.project.phone?.brought });
       for (const item of [doc, ...pages]) {
         if (latest.current.docs.some((old) => old.id === item.id)) change(item);
         else apply({ ...latest.current, docs: [item, ...latest.current.docs] });

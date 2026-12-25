@@ -15,14 +15,14 @@ const BELONGS = new RegExp(`^(?:${[PROJECT_FILE, BLUEPENCIL_FILE, HISTORY_FILE].
 
 const TOO_BIG = 2 * 1024 * 1024 * 1024;
 
-/** Reads everything the book has saved. Save it first. A copy for the phone goes without what only the desktop has a use for. */
-export async function packBook(store: ProjectStore, project: Project, { phone = false } = {}): Promise<Uint8Array> {
+/** Reads everything the book has saved. Save it first. A copy for the phone goes without what only the desktop has a use for. `desk` is the desktop it leaves from. */
+export async function packBook(store: ProjectStore, project: Project, { phone = false, desk }: { phone?: boolean; desk?: string } = {}): Promise<Uint8Array> {
   const { default: JSZip } = await import("jszip");
   const zip = new JSZip();
   const texts = [PROJECT_FILE, BLUEPENCIL_FILE, HISTORY_FILE, ...project.chapters.map((chapter) => `${CHAPTERS_DIR}/${chapter.filename}`)];
   for (const path of texts) {
     const text = await store.readText(path);
-    if (text !== null) zip.file(path, phone && path === PROJECT_FILE ? withoutDrafts(text) : text);
+    if (text !== null) zip.file(path, path === PROJECT_FILE ? leaving(text, phone, desk) : text);
     else if (path.startsWith(CHAPTERS_DIR) || path === PROJECT_FILE) throw new Error(`${path} could not be read, so the project was not exported.`);
   }
   for (const name of await store.list(ASSETS_DIR)) {
@@ -35,10 +35,11 @@ export async function packBook(store: ProjectStore, project: Project, { phone = 
   return zip.generateAsync({ type: "uint8array", compression: "DEFLATE" });
 }
 
-/** The project file without the earlier words that revision passes and other versions keep. They stay on the desktop. */
-function withoutDrafts(raw: string): string {
-  const { revision: _revision, versions: _versions, ...rest } = JSON.parse(raw) as Project;
-  return JSON.stringify(rest, null, 2);
+/** The project file as it leaves. For the phone it goes without the earlier words that revision passes and other versions keep: those stay on the desktop. */
+function leaving(raw: string, phone: boolean, desk: string | undefined): string {
+  if (!phone && !desk) return raw;
+  const { revision, versions, ...rest } = JSON.parse(raw) as Project;
+  return JSON.stringify({ ...rest, ...(phone ? {} : { revision, versions }), ...(desk ? { phone: { brought: rest.phone?.brought, desk } } : {}) }, null, 2);
 }
 
 export type BookFile = { project: Project; files: { path: string; bytes: Uint8Array }[] };

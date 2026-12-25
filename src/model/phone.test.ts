@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { bringHome, homecomingText, joinOutline, marksOf, outlineMarks, pageMarks, readPages, sameBook, takePages, writePages, type Copy } from "./phone";
+import { bringHome, homecomingText, joinOutline, marksOf, outlineMarks, pageMarks, readPages, rememberDesks, sameBook, takePages, writePages, type Copy } from "./phone";
 import { outlineOf, outlineText, parseOutline, planFromOutline, withIds } from "./outlinePlan";
 import type { Board, Project } from "./types";
 import { addChapter, createEmptyProject, manuscriptOrder, parseProject, removeChapter } from "./project";
@@ -94,7 +94,9 @@ describe("work coming home from the phone", () => {
   });
 
   it("knows a different book", () => {
-    expect(sameBook(pair().desk.project, pair().phone.project)).toBe(false);
+    const [one, two] = [pair().desk.project, pair().phone.project];
+    expect(sameBook({ ...one, createdAt: 1 }, { ...two, createdAt: 2 })).toBe(false);
+    expect(sameBook({ ...one, createdAt: undefined }, two)).toBe(false);
   });
 });
 
@@ -213,4 +215,47 @@ it("takes only real picture names along with a board", () => {
   const good = "assets/0123456789abcdef01234567.jpg";
   const file = readPages(writePages({ pictures: { [good]: "AAAA", "assets/../project.toml": "AAAA", "assets/cover.jpg": "AAAA", "assets/0123456789abcdef01234567.svg": "AAAA" } }));
   expect(file?.pictures).toEqual({ [good]: "AAAA" });
+});
+
+describe("one phone between two desktops", () => {
+  /** What the phone holds after taking a copy from the desktop called `desk`. */
+  const taken = (from: Copy, desk: string, before?: Project["phone"]): Copy => ({ project: { ...from.project, phone: rememberDesks(before, { base: marksOf(from), brought: from.project.phone?.brought, desk }) }, texts: { ...from.texts } });
+  const sent = (phone: Copy): Copy => saved({ ...phone, project: { ...phone.project, phone: { ...phone.project.phone, brought: marksOf(phone) } } });
+
+  it("carries one desktop's work to the other, both ways, without second copies", () => {
+    const { desk, ids } = pair();
+    const phone = write(taken(desk, "one"), ids[1], "Phone.");
+    // The other desktop has never had the book, so it takes it whole.
+    const file = sent(phone);
+    let two: Copy = { project: { ...file.project, phone: { brought: file.project.phone!.brought } }, texts: file.texts };
+    two = write(two, ids[2], "Desk two.");
+    const back = bringHome(two, phone, "two");
+    expect(back.report).toMatchObject({ updated: [], added: [], both: [] });
+    const onPhone = taken(back, "two", phone.project.phone);
+    const home = bringHome(write(desk, ids[0], "Desk one."), sent(onPhone), "one");
+    expect(home.texts).toEqual({ [ids[0]]: "Desk one.", [ids[1]]: "Phone.", [ids[2]]: "Desk two." });
+    expect(home.report.both).toEqual([]);
+    const again = bringHome(two, sent(taken(home, "one", onPhone.project.phone)), "two");
+    expect(again.texts).toEqual({ [ids[0]]: "Desk one.", [ids[1]]: "Phone.", [ids[2]]: "Desk two." });
+    expect(again.report.both).toEqual([]);
+  });
+
+  it("keeps both versions when the other desktop's copy came some other way, and never passes older words off as news", () => {
+    const { desk, ids } = pair();
+    const old = write(desk, ids[0], "An old draft.");
+    old.project = { ...old.project, scratch: [{ id: "n", text: "Old note", createdAt: 1 }] };
+    const newer = { ...desk, project: { ...desk.project, scratch: [{ id: "n", text: "New note", createdAt: 1 }] } };
+    const home = bringHome(old, sent(taken(newer, "one")), "two");
+    expect(home.texts[ids[0]]).toBe("An old draft.");
+    expect(home.texts[`${ids[0]}-phone`]).toBe("Words 0.");
+    expect(home.project.scratch?.map((note) => note.text).sort()).toEqual(["New note", "Old note"]);
+    expect(home.report.both).toEqual(["Chapter One"]);
+  });
+
+  it("knows a book by when it was made, even with no chapter left in common", () => {
+    const one = createEmptyProject("A").project;
+    expect(sameBook({ ...one, createdAt: 5 }, { ...createEmptyProject("B").project, createdAt: 5 })).toBe(true);
+    expect(sameBook({ ...one, createdAt: 5 }, { ...one, createdAt: 6 })).toBe(false);
+    expect(sameBook({ ...one, createdAt: undefined }, one)).toBe(true);
+  });
 });

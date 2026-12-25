@@ -53,23 +53,54 @@ export function marksOf({ project, texts }: Copy): PhoneMarks {
   };
 }
 
-/** Whether these are two copies of one book: they have a chapter in common. */
+/** Whether these are two copies of one book: made at the same moment or, for books too old to know when that was, with a chapter in common. */
 export function sameBook(left: Project, right: Project): boolean {
+  if (left.createdAt && right.createdAt) return left.createdAt === right.createdAt;
   const ids = new Set(left.chapters.map((chapter) => chapter.id));
   return right.chapters.some((chapter) => ids.has(chapter.id));
 }
 
-/** The book as the phone first had it. One begun on the phone was never sent there, so it is as the phone last sent it. */
-export function firstSeen(phone: Project, desk: Project): PhoneMarks {
-  const base = phone.phone?.base ?? {};
-  return Object.keys(base).length ? base : { ...desk.phone?.brought };
+/** Marks a book whose snapshots the phone has seen. */
+export const SNAPSHOTS = "snapshots";
+/** Stands for words nobody has a record of, so that two versions which differ are both kept. */
+const UNKNOWN: PhoneMark = { text: "?", title: "" };
+const unknown = (items: { id: string }[]): PhoneMarks => Object.fromEntries(items.map(({ id }) => [id, UNKNOWN]));
+
+/** Whether the phone last had this from a different desktop than the one called `at`. */
+const fromElsewhere = (from: string | undefined, at: string | undefined) => !!from && !!at && from !== at;
+
+/**
+ * The book as the phone first had it from the desktop called `at`. One begun on
+ * the phone was never sent there, so it is as the phone last sent it. One the
+ * phone had from another desktop says nothing about this one, where older words
+ * would otherwise pass for changes.
+ */
+export function firstSeen(phone: Project, desk: Project, at?: string): PhoneMarks {
+  const { base = {}, desk: from, others } = phone.phone ?? {};
+  if (!fromElsewhere(from, at)) return Object.keys(base).length ? base : { ...desk.phone?.brought };
+  const had = others?.[at!];
+  if (had) return had;
+  return { ...bibleMarks(undefined, hash), [SCENES]: { text: "1", title: "" }, [SNAPSHOTS]: { text: "1", title: "" }, ...unknown([...(phone.scratch ?? []), ...phone.boards, { id: PAD }]), ...desk.phone?.brought };
 }
 
-/** The desktop's book with the phone's work brought into it. */
-export function bringHome(desk: Copy, phone: Copy): Copy & { report: Homecoming } {
-  const base = phone.project.phone?.base ?? {};
+/** The same for pages that come on their own. */
+export const pagesFirstSeen = (pages: PageFile, at: string): PhoneMarks =>
+  fromElsewhere(pages.desk, at) ? { ...bibleMarks(undefined, hash), ...unknown([...pages.notes, ...pages.boards, ...pages.pads]) } : pages.base;
+
+/** How many other desktops a phone remembers. */
+const OTHERS = 2;
+/** What the phone remembers of each desktop, once it has the book from the one in `now`. */
+export function rememberDesks(before: Project["phone"], now: Project["phone"]): Project["phone"] {
+  const past = { ...before?.others, ...(before?.desk && before.base ? { [before.desk]: before.base } : {}) };
+  const others = Object.entries(past).filter(([id]) => id !== now?.desk).slice(-OTHERS);
+  return { ...now, others: others.length ? Object.fromEntries(others) : undefined };
+}
+
+/** The desktop's book with the phone's work brought into it. `at` is which desktop that is. */
+export function bringHome(desk: Copy, phone: Copy, at?: string): Copy & { report: Homecoming } {
   const brought: PhoneMarks = { ...desk.project.phone?.brought };
-  const seen = firstSeen(phone.project, desk.project);
+  const seen = firstSeen(phone.project, desk.project, at);
+  const base = fromElsewhere(phone.project.phone?.desk, at) ? seen : phone.project.phone?.base ?? {};
   const report: Homecoming = { updated: [], added: [], both: [], kept: [], also: [] };
   const texts = { ...desk.texts };
   let project = desk.project;
@@ -367,6 +398,8 @@ export type PageFile = Pages & {
   /** The desktop book these were opened from, if they were. */
   book?: { title: string; chapters: string[] };
   base: PhoneMarks;
+  /** Which desktop that was. */
+  desk?: string;
   outline?: PhoneOutline;
   /** Pictures added to these boards on the phone, by their file in the book, in base64. */
   pictures?: Record<string, string>;
@@ -393,6 +426,7 @@ export function readPages(text: string): PageFile | null {
     kind: "novel-surgeon-pages",
     book: raw.book && words(raw.book.title) ? { title: raw.book.title, chapters: list(raw.book.chapters).filter(words) } : undefined,
     base: parsePhone({ base: raw.base })?.base ?? {},
+    desk: words(raw.desk) ? raw.desk : undefined,
     notes: parseScratch(raw.notes),
     boards: parseBoards(raw.boards)
       .filter((board) => words(board.id) && words(board.name) && board.kind === "brainstorm")
@@ -417,7 +451,9 @@ export function parsePhone(raw: unknown): Project["phone"] {
     const marks = Object.entries(value).filter(([, mark]) => typeof mark?.text === "string" && typeof mark?.title === "string");
     return marks.length ? Object.fromEntries(marks) : undefined;
   };
-  const data = (raw ?? {}) as { base?: unknown; brought?: unknown };
+  const data = (raw ?? {}) as { base?: unknown; brought?: unknown; desk?: unknown; others?: unknown };
   const [base, brought] = [read(data.base), read(data.brought)];
-  return base || brought ? { ...(base && { base }), ...(brought && { brought }) } : undefined;
+  const desk = typeof data.desk === "string" ? data.desk : undefined;
+  const others = Object.entries(data.others ?? {}).flatMap(([id, marks]) => (read(marks) ? [[id, read(marks)!] as const] : []));
+  return base || brought || desk ? { ...(base && { base }), ...(brought && { brought }), ...(desk && { desk }), ...(others.length && { others: Object.fromEntries(others) }) } : undefined;
 }

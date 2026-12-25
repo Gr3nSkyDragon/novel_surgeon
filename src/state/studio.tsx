@@ -47,7 +47,8 @@ import { drawMap } from "./mapArt";
 import { renameEverywhere, type NamePair } from "../model/rename";
 import { cutPassage, returnPassage, type Spot } from "../model/passages";
 import { cutAt, joinProse, mergeProject, splitProject, textsAfterUndo, type SplitPart } from "../model/splitChapter";
-import { PICTURE_PATH, bringHome, firstSeen, homecomingText, joinOutline, sameOutline, readPages, sameBook, takePages } from "../model/phone";
+import { PICTURE_PATH, bringHome, firstSeen, homecomingText, joinOutline, pagesFirstSeen, sameOutline, readPages, sameBook, takePages } from "../model/phone";
+import { deskId } from "./deskId";
 import { setPhoneOutline } from "./phoneOutline";
 import { applyEdits, carryPins, diffEdit, type WordsChange } from "../model/words";
 import { notesIn, parseProse } from "../model/markdown";
@@ -277,7 +278,10 @@ export type StudioActions = {
   importFile: (file: File) => Promise<void>;
   /** Several files at once: each is a chapter, or an act if it holds its own chapter headings. */
   importFiles: (files: File[]) => Promise<void>;
-  /** Bring the phone's work into the open book, from a file the phone app shares: the whole book, or pages of notes, boards or outline. */
+  /**
+   * Bring the phone's work in, from a file the phone app shares: the whole book, or pages of notes, boards or outline.
+   * It goes to its own book, opened if it has to be. A book that isn't on this desktop yet is added.
+   */
   importFromPhone: (file: File) => Promise<{ ok: boolean; said: string }>;
   updateText: (id: string, prose: string) => void;
   changeProject: (recipe: (project: Project) => Project, options?: ChangeOptions) => void;
@@ -345,6 +349,8 @@ export type StudioActions = {
   bookForPhone: () => Promise<{ name: string; bytes: Uint8Array } | null>;
   /** Add an exported project to the library and open it. */
   importProject: (file: File) => Promise<void>;
+  /** The book already here that this file is a copy of, and whether the file comes from the phone. */
+  findCopy: (file: File) => Promise<{ title: string; id: string; phone: boolean } | null>;
   /** A Scrivener project as a new book. Resolves to what went wrong, if anything did. */
   importScrivener: (files: ScrivenerFiles) => Promise<string | null>;
   /** Without a size, the one this book last used for this kind of PDF. */
@@ -362,6 +368,15 @@ export type StudioValue = StudioState & StudioActions;
 
 const StateContext = createContext<StudioState | null>(null);
 const ActionsContext = createContext<StudioActions | null>(null);
+
+/** A book's files as they are kept in a new place. What a phone remembers of other desktops stays with the phone. */
+function asNew(files: BookFile["files"], { phone, createdAt }: Project): BookFile["files"] {
+  return files.map((file) => {
+    if (file.path !== PROJECT_FILE) return file;
+    const raw = JSON.parse(new TextDecoder().decode(file.bytes)) as Project;
+    return { ...file, bytes: new TextEncoder().encode(JSON.stringify({ ...raw, createdAt, phone: phone?.brought && { brought: phone.brought } }, null, 2)) };
+  });
+}
 
 const DEFAULT_GROUPS: Record<FindingGroup, boolean> = {
   repetition: true,
@@ -439,6 +454,31 @@ export function StudioProvider({ children }: { children: ReactNode }) {
       adopt(nextStore, loaded.project, loaded.texts, said(loaded.project.title));
       setLibraryId(createdFolder.id);
       refreshProjects();
+    };
+    /** Opens the one book in the library that fits, unless it is open already. Says what is wrong when there are several. */
+    const openMatching = async (fits: (book: Project) => boolean): Promise<"open" | "none" | "many"> => {
+      if (live.current.project && fits(live.current.project)) return "open";
+      const found = await matching(fits);
+      if (found.length !== 1) return found.length ? "many" : "none";
+      settleTyping();
+      await saver.current?.flush();
+      await recorder.current?.flush();
+      await actions.openLibraryProject(found[0].id);
+      if (!live.current.project || !fits(live.current.project)) throw new Error("Could not open that book.");
+      return "open";
+    };
+    const matching = async (fits: (book: Project) => boolean): Promise<LibraryProject[]> => {
+      const { projects: listed } = await listLibrary();
+      const fitting = await Promise.all(
+        listed.map(async (item) => {
+          try {
+            return fits(JSON.parse((await libraryStore(item).readText(PROJECT_FILE)) ?? "") as Project);
+          } catch {
+            return false;
+          }
+        }),
+      );
+      return listed.filter((_, index) => fitting[index]);
     };
     const notify: StudioActions["notify"] = (message, options = {}) => {
       const id = ++toastSeq.current;
@@ -1661,7 +1701,7 @@ export function StudioProvider({ children }: { children: ReactNode }) {
             book = live.current.project;
           }
           if (!from || !book) return;
-          await saveBytes(`${fileName(book.title)}${BOOK_FILE_EXTENSION}`, await packBook(from, book), "application/octet-stream");
+          await saveBytes(`${fileName(book.title)}${BOOK_FILE_EXTENSION}`, await packBook(from, book, { desk: deskId() }), "application/octet-stream");
           notify(`Exported ${book.title}`);
         } catch (reason) {
           fail(reason, "Could not export the project.");
@@ -1672,7 +1712,7 @@ export function StudioProvider({ children }: { children: ReactNode }) {
         await saver.current?.flush();
         await recorder.current?.flush();
         const { store: from, project: book } = live.current;
-        return from && book ? { name: book.title, bytes: await packBook(from, book, { phone: true }) } : null;
+        return from && book ? { name: book.title, bytes: await packBook(from, book, { phone: true, desk: deskId() }) } : null;
       },
       importFromPhone: async (file) => {
         /** Board pictures this book does not have yet. Their names come from their contents, so one that does not match is left out. */
@@ -1690,15 +1730,17 @@ export function StudioProvider({ children }: { children: ReactNode }) {
           const bytes = await file.arrayBuffer();
           const pages = new Uint8Array(bytes)[0] === 123 ? readPages(new TextDecoder().decode(bytes)) : null;
           if (pages) {
-            settleTyping();
-            const current = live.current.project;
             const refuse = (said: string) => {
               setError(said);
               return { ok: false, said };
             };
+            const { book: from } = pages;
+            if (from && (await openMatching((book) => book.chapters.some((chapter) => from.chapters.includes(chapter.id)))) === "many") return refuse(`There are several copies of “${from.title}” on the desktop. Open the right one, then try again.`);
+            settleTyping();
+            const current = live.current.project;
             if (!current) return refuse("Open a book on the desktop first.");
-            if (pages.book && !pages.book.chapters.some((id) => current.chapters.some((chapter) => chapter.id === id))) return refuse(`These pages belong to “${pages.book.title}”. Open that book on the desktop, then try again.`);
-            const { project: next, news } = takePages(current, pages, pages.base);
+            if (pages.book && !pages.book.chapters.some((id) => current.chapters.some((chapter) => chapter.id === id))) return refuse(`“${pages.book.title}” isn't on this desktop yet. Send the whole project first.`);
+            const { project: next, news } = takePages(current, pages, pagesFirstSeen(pages, deskId()));
             await bringPictures(Object.entries(pages.pictures ?? {}).map(([path, data]) => ({ path, bytes: base64ToBytes(data) })));
             if (news.length) commit(next, undefined, { label: "bringing in work from the phone" });
             const outline = pages.outline && joinOutline(next, pages.outline);
@@ -1717,13 +1759,23 @@ export function StudioProvider({ children }: { children: ReactNode }) {
           const away = memoryStore();
           await writeBook(away, files);
           const { texts: words } = await loadStudio(away);
+          const where = await openMatching((book) => sameBook(book, theirs));
+          if (where === "many") {
+            const said = `There are several copies of “${theirs.title}” on the desktop. Open the right one, then try again.`;
+            setError(said);
+            return { ok: false, said };
+          }
+          if (where === "none") {
+            settleTyping();
+            await saver.current?.flush();
+            await recorder.current?.flush();
+            await addBook(theirs.title, asNew(files, theirs), (title) => `Added ${title}`);
+            return { ok: true, said: `Added “${theirs.title}” to the desktop.` };
+          }
           settleTyping();
           const current = live.current;
-          if (!current.project || !sameBook(current.project, theirs)) {
-            setError(`“${theirs.title}” is a different book from this one. To open it, use Import a project on the projects page.`);
-            return { ok: false, said: `“${theirs.title}” isn't the book that is open on the desktop. Open it there, or share the file and use Import a project.` };
-          }
-          const home = bringHome({ project: current.project, texts: current.texts }, { project: theirs, texts: words });
+          if (!current.project) throw new Error("Open a book first.");
+          const home = bringHome({ project: current.project, texts: current.texts }, { project: theirs, texts: words }, deskId());
           const { texts: nextTexts, report } = home;
           let next = home.project;
           const into = current.store;
@@ -1733,7 +1785,7 @@ export function StudioProvider({ children }: { children: ReactNode }) {
             const decode = new TextDecoder();
             const sent = filesByPath(files.filter((item) => item.path.startsWith(`${SNAPSHOTS_DIR}/`)).map((item) => ({ path: item.path, text: decode.decode(item.bytes) })));
             const brought = { ...next.phone?.brought };
-            const took = takeSnapshots(own, sent, firstSeen(theirs, current.project), brought);
+            const took = takeSnapshots(own, sent, firstSeen(theirs, current.project, deskId()), brought);
             for (const [path, text] of Object.entries(took.write)) await into.writeText(path, text);
             // The writer may have gone on typing, or to another book, in the meantime.
             settleTyping();
@@ -1774,10 +1826,22 @@ export function StudioProvider({ children }: { children: ReactNode }) {
           return reason instanceof Error ? reason.message : "Could not import that project.";
         }
       },
+      findCopy: async (file) => {
+        try {
+          const { project: book } = await unpackBook(await file.arrayBuffer());
+          const [found] = await matching((other) => sameBook(other, book));
+          return found ? { title: found.title, id: found.id, phone: !!book.phone?.base || (!!book.phone?.brought && !book.phone.desk) } : null;
+        } catch {
+          // Importing it says what is wrong with it.
+          return null;
+        }
+      },
       importProject: async (file) => {
         try {
           const { project: book, files } = await unpackBook(await file.arrayBuffer());
-          await addBook(book.title, files, (title) => `Imported ${title}`);
+          // A second copy is a book of its own, so the phone's work still finds the first.
+          const twin = (await matching((other) => sameBook(other, book))).length > 0;
+          await addBook(book.title, asNew(files, twin ? { ...book, createdAt: Date.now() } : book), (title) => `Imported ${title}`);
         } catch (reason) {
           fail(reason, "Could not import that project.");
         }

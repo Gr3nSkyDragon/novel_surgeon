@@ -1,4 +1,4 @@
-import { bringHome, marksOf, sameBook, type Homecoming } from "../../../src/model/phone";
+import { bringHome, marksOf, rememberDesks, sameBook, type Homecoming } from "../../../src/model/phone";
 import { filesByPath, snapshotMarks, type SnapshotFiles } from "../../../src/model/phoneSnapshots";
 import { snapshotFiles } from "../../../src/storage/snapshots";
 import { keepNumbered } from "../../../src/model/chapterNumbers";
@@ -110,7 +110,7 @@ export async function bookFile(book: Book, title: string, origin?: Blob | null, 
     await writeBook(store, came.files);
   }
   for (const { path, bytes } of pictures) await store.writeBytes(path, bytes);
-  const project: Project = { ...dressed(book.project, look), title, phone: { base: book.project.phone?.base, brought: { ...marksOf(book), ...snapshotMarks(snapshots) } } };
+  const project: Project = { ...dressed(book.project, look), title, phone: { ...book.project.phone, brought: { ...marksOf(book), ...snapshotMarks(snapshots) } } };
   await saveStudio(store, project, book.texts);
   for (const [path, text] of Object.entries(snapshots)) await store.writeText(path, text);
   return new Uint8Array(await packBook(store, project));
@@ -122,7 +122,7 @@ export async function readBook(file: Blob): Promise<Book & { snapshots: Snapshot
   await writeBook(store, (await unpackBook(await file.arrayBuffer())).files);
   const { project, texts } = await loadStudio(store);
   const snapshots = filesByPath(await snapshotFiles(store, project.chapters.map((chapter) => chapter.id)));
-  const book: Book = { project: { ...project, phone: { base: { ...marksOf({ project, texts }), ...snapshotMarks(snapshots) }, brought: project.phone?.brought } }, texts, at: manuscriptOrder(project)[0] ?? "", look: lookOf(project) };
+  const book: Book = { project: { ...project, phone: { base: { ...marksOf({ project, texts }), ...snapshotMarks(snapshots) }, brought: project.phone?.brought, desk: project.phone?.desk } }, texts, at: manuscriptOrder(project)[0] ?? "", look: lookOf(project) };
   return { ...(book.at ? book : addAfter(book)), snapshots };
 }
 
@@ -130,7 +130,7 @@ export const isSameBook = (left: Book, right: Book) => sameBook(left.project, ri
 
 /** A newer copy from the desktop, with the work done here since brought into it. */
 export function catchUp<T extends Book>(here: T, desk: Book): { book: T; report: Homecoming } {
-  const { project, texts, report } = bringHome(desk, here);
+  const { project, texts, report } = bringHome(desk, here, desk.project.phone?.desk);
   const at = project.chapters.some((chapter) => chapter.id === here.at) ? here.at : desk.at;
-  return { book: { ...here, look: desk.look, project: keepNumbered(desk.project, { ...project, phone: desk.project.phone }), texts, at }, report };
+  return { book: { ...here, look: desk.look, project: keepNumbered(desk.project, { ...project, phone: rememberDesks(here.project.phone, desk.project.phone) }), texts, at }, report };
 }
