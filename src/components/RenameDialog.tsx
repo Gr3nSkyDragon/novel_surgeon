@@ -70,7 +70,7 @@ export function RenameDialog({ entry, onClose }: { entry: Entry; onClose: () => 
   };
   return (
     <RenamePlaces places={places} onRename={rename} onClose={onClose}>
-      {shared.length > 0 && <Toggle checked={series} onChange={setSeries} label={`Also in ${names}`} hint={!desk && series ? "Reading…" : "A backup of each is made first."} />}
+      {shared.length > 0 && <Toggle checked={series} onChange={setSeries} label={`Also in ${names}`} hint={!desk && series ? "Reading…" : "Backed up first."} />}
     </RenamePlaces>
   );
 }
@@ -152,10 +152,10 @@ export function RenamePlaces({ places, onRename, onClose, children }: { places: 
             </Fragment>
           ))
         ) : (
-          <p className="muted small">{suggested.length ? "Not found anywhere." : "Type the new name to see every place it will change."}</p>
+          <p className="muted small">{suggested.length ? "Not found anywhere." : "Type the new name."}</p>
         )}
       </div>
-      {entry.say && taken > 0 && <p className="muted small">How it’s said is cleared, since it was for the old name.</p>}
+      {entry.say && taken > 0 && <p className="muted small">Its pronunciation is cleared.</p>}
       <div className="row">
         <button type="button" className="primary" disabled={!taken || !settled} onClick={rename}>
           {taken ? `Rename in ${taken === 1 ? "1 place" : `${taken.toLocaleString()} places`}` : "Rename"}

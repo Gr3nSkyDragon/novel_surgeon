@@ -1,8 +1,11 @@
+import { Dialog } from "./components/Dialog";
 import { WordExport } from "./components/WordExport";
 import { Suspense, lazy, memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type DragEvent, type KeyboardEvent as ReactKeyboardEvent, type MouseEvent as ReactMouseEvent, type ReactNode } from "react";
 import { lengthFlag, lengthNorm, type LengthFlag } from "./analysis/chapterLength";
 import { ChapterTools } from "./components/ChapterTools";
 import { Home } from "./components/Home";
+import { insertBefore, placeAt, useDragSlide } from "./components/dragSlide";
+import { useDragScroll } from "./components/dragScroll";
 import {
   BooksIcon,
   BulbIcon,
@@ -412,8 +415,6 @@ const Sidebar = memo(function Sidebar({
   const { cutOpen } = useAppearance();
   const [renaming, setRenaming] = useState<string | null>(null);
   const [menuFor, setMenuFor] = useState<string | null>(null);
-  const [dragId, setDragId] = useState<string | null>(null);
-  const [drop, setDrop] = useState<ChapterSpot | null>(null);
   const cutIds = useMemo(() => {
     const ids = new Set(chapters.map((chapter) => chapter.id));
     return (cut ?? []).filter((id) => ids.has(id));
@@ -428,22 +429,13 @@ const Sidebar = memo(function Sidebar({
   const showActs = acts.length > 0;
   const [renamingAct, setRenamingAct] = useState<string | null>(null);
 
-  // Dragging a chapter: a thin line shows where it will land; nothing else changes on screen.
-  const over = (event: DragEvent, spot: ChapterSpot) => {
-    if (!dragId) return;
-    event.preventDefault();
-    event.stopPropagation();
-    event.dataTransfer.dropEffect = "move";
-    setDrop((current) => (current && JSON.stringify(current) === JSON.stringify(spot) ? current : spot));
-  };
-  const land = (event: DragEvent) => {
-    event.preventDefault();
-    event.stopPropagation();
-    if (dragId && drop) actions.dropChapter(dragId, drop);
-    setDragId(null);
-    setDrop(null);
-  };
-  const sameList = (a: ChapterSpot, b: ChapterSpot) => (a.kind === "cut" ? b.kind === "cut" : b.kind === "act" && b.actId === a.actId);
+  const list = useRef<HTMLDivElement>(null);
+  const slide = useDragSlide<ChapterSpot>(list, (id, spot) => {
+    const ids = spot.kind === "cut" ? cutIds : (acts.find((act) => act.id === spot.actId)?.chapterIds ?? []);
+    actions.dropChapter(id, { ...spot, index: insertBefore(spot.index, ids.indexOf(id)) });
+  });
+  useDragScroll(list, !!slide.drag);
+  const spot = slide.drag?.spot;
 
   const row = (id: string, spot: ChapterSpot) => {
     const chapter = byId.get(id);
@@ -470,11 +462,6 @@ const Sidebar = memo(function Sidebar({
         />
       );
     }
-    let mark: "before" | "after" | null = null;
-    if (drop && sameList(drop, spot)) {
-      if (drop.index === spot.index) mark = "before";
-      else if (drop.index === spot.index + 1) mark = "after";
-    }
     return (
       <SidebarChapter
         key={id}
@@ -487,8 +474,7 @@ const Sidebar = memo(function Sidebar({
         active={id === activeChapterId && view === "manuscript" && !bookPage}
         cut={isCutRow}
         menuOpen={menuFor === id}
-        mark={mark}
-        dragging={dragId === id}
+        away={slide.away(id)}
         onMenu={(open) => setMenuFor(open ? id : null)}
         onRename={() => {
           setMenuFor(null);
@@ -496,20 +482,10 @@ const Sidebar = memo(function Sidebar({
         }}
         onDragStart={(event) => {
           setMenuFor(null);
-          setDragId(id);
-          event.dataTransfer.effectAllowed = "move";
           event.dataTransfer.setData("text/plain", chapter.title);
+          slide.start(event, id, spot);
         }}
-        onDragEnd={() => {
-          setDragId(null);
-          setDrop(null);
-        }}
-        onDragOver={(event) => {
-          const rect = event.currentTarget.getBoundingClientRect();
-          const after = event.clientY > rect.top + rect.height / 2;
-          over(event, { ...spot, index: spot.index + (after ? 1 : 0) });
-        }}
-        onDrop={land}
+        onDragEnd={slide.cancel}
         onNewAct={() => {
           setMenuFor(null);
           let created: string | null = null;
@@ -599,12 +575,10 @@ const Sidebar = memo(function Sidebar({
           <PlusIcon size={16} />
         </button>
       </div>
-      <div className="chapter-list" onDragLeave={(event) => {
-        if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setDrop(null);
-      }}>
+      <div ref={list} className="chapter-list" {...slide.area}>
         <PagesList kind="front" pages={front} open={view === "manuscript" ? bookPage : null} />
         {acts.map((act) => (
-          <div key={act.id} className="chapter-group">
+          <div key={act.id} className="chapter-group" onDragOver={(event) => slide.over(event, { kind: "act", actId: act.id, index: placeAt(event.currentTarget, ".chapter-link", event) })}>
             {showActs &&
               (renamingAct === act.id ? (
                 <input
@@ -627,9 +601,8 @@ const Sidebar = memo(function Sidebar({
                 />
               ) : (
                 <div
-                  className={drop?.kind === "act" && drop.actId === act.id && drop.index === 0 && act.chapterIds.length === 0 ? "act-label drop-into" : "act-label"}
-                  onDragOver={(event) => over(event, { kind: "act", actId: act.id, index: 0 })}
-                  onDrop={land}
+                  className="act-label"
+                  data-slide=""
                   onDoubleClick={() => setRenamingAct(act.id)}
                   onContextMenu={(event) => {
                     event.preventDefault();
@@ -640,12 +613,13 @@ const Sidebar = memo(function Sidebar({
                   {act.title}
                 </div>
               ))}
-            {act.chapterIds.map((id, index) => row(id, { kind: "act", actId: act.id, index }))}
+            {slide.fill(act.chapterIds, (id) => id, spot?.kind === "act" && spot.actId === act.id ? spot.index : null, (id, index) => row(id, { kind: "act", actId: act.id, index }))}
           </div>
         ))}
         <button
           type="button"
           className="add-act"
+          data-slide=""
           onClick={() =>
             actions.changeProject(
               (current) => {
@@ -659,11 +633,13 @@ const Sidebar = memo(function Sidebar({
         >
           <PlusIcon size={12} /> Add an act
         </button>
-        <PagesList kind="back" pages={back} open={view === "manuscript" ? bookPage : null} />
+        <div data-slide="">
+          <PagesList kind="back" pages={back} open={view === "manuscript" ? bookPage : null} />
+        </div>
         <div
-          className={["cut-section", dragId && !cutIds.includes(dragId) ? "drag-target" : "", drop?.kind === "cut" ? "drop-active" : ""].filter(Boolean).join(" ")}
-          onDragOver={(event) => over(event, { kind: "cut", index: cutIds.length })}
-          onDrop={land}
+          data-slide=""
+          className={["cut-section", slide.drag && !cutIds.includes(slide.drag.id) ? "drag-target" : "", spot?.kind === "cut" ? "drop-active" : ""].filter(Boolean).join(" ")}
+          onDragOver={(event) => slide.over(event, { kind: "cut", index: cutOpen ? Math.min(cutIds.length, placeAt(event.currentTarget, ".chapter-link:not(.passage)", event)) : cutIds.length })}
         >
           <button
             type="button"
@@ -676,10 +652,10 @@ const Sidebar = memo(function Sidebar({
             <span>Cut Content</span>
             {cutIds.length + passages.length > 0 && <span className="cut-count">{cutIds.length + passages.length}</span>}
           </button>
-          {cutOpen && cutIds.map((id, index) => row(id, { kind: "cut", index }))}
+          {cutOpen && slide.fill(cutIds, (id) => id, spot?.kind === "cut" ? spot.index : null, (id, index) => row(id, { kind: "cut", index }))}
           {cutOpen &&
             passages.map((passage) => (
-              <div key={passage.id} className="chapter-link is-cut">
+              <div key={passage.id} data-slide="" className="chapter-link is-cut passage">
                 <button type="button" className="chapter-link-open" title={`A passage from “${passage.from}”`} onClick={() => openChapterTool({ kind: "passage", id: passage.id })}>
                   <ScissorsIcon size={12} className="passage-icon" />
                   <span className="chapter-name">{passageTitle(passage)}</span>
@@ -687,8 +663,10 @@ const Sidebar = memo(function Sidebar({
                 </button>
               </div>
             ))}
-          {(cutOpen || dragId) && (cutIds.length + passages.length === 0 || dragId) && (
-            <p className="cut-empty">{dragId ? "Drop here to move it to Cut Content." : "Drag a chapter here, or select words and press Ctrl+Shift+X."}</p>
+          {slide.drag && !cutOpen ? (
+            <p className="cut-empty">Drop here to move it to Cut Content.</p>
+          ) : (
+            cutOpen && !slide.drag && cutIds.length + passages.length === 0 && <p className="cut-empty">Drag a chapter here, or select words and press Ctrl+Shift+X.</p>
           )}
         </div>
       </div>
@@ -728,16 +706,13 @@ function SidebarChapter({
   active,
   cut,
   menuOpen,
-  mark,
-  dragging,
+  away,
   onMenu,
   onRename,
   onNewAfter,
   onNewAct,
   onDragStart,
   onDragEnd,
-  onDragOver,
-  onDrop,
 }: {
   id: string;
   title: string;
@@ -749,16 +724,13 @@ function SidebarChapter({
   active: boolean;
   cut: boolean;
   menuOpen: boolean;
-  mark: "before" | "after" | null;
-  dragging: boolean;
+  away: string;
   onMenu: (open: boolean) => void;
   onRename: () => void;
   onNewAfter: () => void;
   onNewAct: () => void;
-  onDragStart: (event: DragEvent) => void;
+  onDragStart: (event: DragEvent<HTMLDivElement>) => void;
   onDragEnd: () => void;
-  onDragOver: (event: DragEvent<HTMLDivElement>) => void;
-  onDrop: (event: DragEvent) => void;
 }) {
   const studio = useStudio();
   const actions = studio;
@@ -772,10 +744,8 @@ function SidebarChapter({
   const classes = ["chapter-link"];
   if (active) classes.push("active");
   if (cut) classes.push("is-cut");
-  if (mark) classes.push(`drop-${mark}`);
-  if (dragging) classes.push("dragging");
   return (
-    <div className={classes.join(" ")} draggable onDragStart={onDragStart} onDragEnd={onDragEnd} onDragOver={onDragOver} onDrop={onDrop}>
+    <div className={classes.join(" ") + away} data-slide="" draggable onDragStart={onDragStart} onDragEnd={onDragEnd}>
       {chapterTagNames && studio.project && (
         <TagPicker
           variant="chip"
@@ -1013,7 +983,7 @@ function exportsFor(view: View, actions: StudioActions, onAudio: () => void, onW
   switch (view) {
     case "manuscript":
       return [
-        { name: "Word Document", hint: "The finished book, or Standard Manuscript Format", run: async () => onWord() },
+        { name: "Word Document", hint: "As designed, or for submission", run: async () => onWord() },
         { name: "EPUB E-Book", hint: "For Kindle Direct Publishing", run: actions.exportEpub },
         { name: "Markdown", hint: "The whole book as one .md file", run: actions.exportMarkdown },
         { name: "Regular PDF", hint: "Letter, A4, A5 or B5 pages", run: () => actions.openPrint(undefined, "page", "regular") },
@@ -1026,7 +996,7 @@ function exportsFor(view: View, actions: StudioActions, onAudio: () => void, onW
           },
         },
         { name: "MP3 Audiobook", hint: "Whole book or selected chapters", run: async () => onAudio() },
-        { name: "Novel Surgeon Project", hint: "Everything, for another copy of the app", run: () => actions.exportProject() },
+        { name: "Novel Surgeon Project", hint: "Everything", run: () => actions.exportProject() },
       ];
     case "outline":
     case "analysis": {
@@ -1047,10 +1017,10 @@ function exportsFor(view: View, actions: StudioActions, onAudio: () => void, onW
     case "plotlines":
     case "bible":
       // Part of the book's planning: it goes wherever the book goes.
-      return [{ name: "Novel Surgeon Project", hint: "Everything, the planning pages included", run: () => actions.exportProject() }];
+      return [{ name: "Novel Surgeon Project", hint: "Everything", run: () => actions.exportProject() }];
     case "scratchpad":
       // Loose writing goes into the book, and out with it, only once it is a chapter.
-      return [{ name: "Novel Surgeon Project", hint: "Everything, scratchpad included", run: () => actions.exportProject() }];
+      return [{ name: "Novel Surgeon Project", hint: "Everything", run: () => actions.exportProject() }];
   }
 }
 
@@ -1828,23 +1798,17 @@ function ImportDialog() {
   const prompt = studio.importPrompt;
   if (!prompt) return null;
   return (
-    <div className="modal-back" role="dialog" aria-modal="true" aria-labelledby="import-title">
-      <div className="modal">
-        <h2 id="import-title">Where do your chapters start?</h2>
-        <p className="muted">Pick the headings that start each chapter.</p>
-        <div className="choices">
-          {prompt.preview.choices.map((choice) => (
-            <button key={choice.level} type="button" onClick={() => studio.confirmImport(choice.level)}>
-              <strong>{choice.label}</strong>
-              <span className="muted">{choice.titles.slice(0, 6).join(" · ")}</span>
-            </button>
-          ))}
-        </div>
-        <button type="button" className="ghost" onClick={studio.cancelImport}>
-          Cancel
-        </button>
+    <Dialog title="Where do your chapters start?" onClose={studio.cancelImport}>
+      <p className="muted">Pick the headings that start each chapter.</p>
+      <div className="choices">
+        {prompt.preview.choices.map((choice) => (
+          <button key={choice.level} type="button" onClick={() => studio.confirmImport(choice.level)}>
+            <strong>{choice.label}</strong>
+            <span className="muted">{choice.titles.slice(0, 6).join(" · ")}</span>
+          </button>
+        ))}
       </div>
-    </div>
+    </Dialog>
   );
 }
 
@@ -1854,25 +1818,19 @@ function NoteImportDialog() {
   const prompt = studio.notePrompt;
   if (!prompt) return null;
   return (
-    <div className="modal-back" role="dialog" aria-modal="true" aria-labelledby="import-notes-title">
-      <div className="modal">
-        <h2 id="import-notes-title">{prompt.count === 1 ? "There is a footnote" : `There are ${prompt.count.toLocaleString()} footnotes`}</h2>
-        <p className="muted">In {prompt.name}. Where should {prompt.count === 1 ? "it" : "they"} go?</p>
-        <div className="choices">
-          <button type="button" autoFocus onClick={() => prompt.choose("footnotes")}>
-            <strong>Keep as footnotes</strong>
-            <span className="muted">Numbered in the text, listed under each chapter, and part of what you export.</span>
-          </button>
-          <button type="button" onClick={() => prompt.choose("pinned")}>
-            <strong>Make them pinned notes</strong>
-            <span className="muted">Beside the text, only for you. They are never exported.</span>
-          </button>
-        </div>
-        <button type="button" className="ghost" onClick={studio.cancelImport}>
-          Cancel
+    <Dialog title={prompt.count === 1 ? "There is a footnote" : `There are ${prompt.count.toLocaleString()} footnotes`} onClose={studio.cancelImport}>
+      <p className="muted">In {prompt.name}. Where should {prompt.count === 1 ? "it" : "they"} go?</p>
+      <div className="choices">
+        <button type="button" autoFocus onClick={() => prompt.choose("footnotes")}>
+          <strong>Keep as footnotes</strong>
+          <span className="muted">Printed with the book.</span>
+        </button>
+        <button type="button" onClick={() => prompt.choose("pinned")}>
+          <strong>Make them pinned notes</strong>
+          <span className="muted">Only for you. Never exported.</span>
         </button>
       </div>
-    </div>
+    </Dialog>
   );
 }
 
@@ -2263,7 +2221,7 @@ function PrintDialog({ job, onClose }: { job: PrintJob; onClose: () => void }) {
             </label>
           )}
           {wrapReady && (
-            <label className="toggle-line small-toggle" title="KDP wants the cover as its own PDF. It saves after the pages.">
+            <label className="toggle-line small-toggle" title="A separate PDF, as KDP wants">
               <input
                 type="checkbox"
                 checked={saveWrap}
@@ -2294,7 +2252,7 @@ function PrintDialog({ job, onClose }: { job: PrintJob; onClose: () => void }) {
             </label>
           )}
           {mode === "kdp" && job.kind === "book" && (
-            <label className="field-inline" title="What runs along the top of each page. The first page of a chapter never has a header.">
+            <label className="field-inline" title="Never on a chapter’s first page">
               Headers
               <select
                 value={project?.print?.headers ?? "chapter"}

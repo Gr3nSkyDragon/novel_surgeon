@@ -88,7 +88,7 @@ export function ReferencePane() {
         </Suspense>
       ) : (
         <div ref={scroll} className="reference-body" tabIndex={0} role="region" aria-label="Reference page">
-          {!shown && <p className="muted">Keep a chapter, a Story Bible entry, the outline, or a board beside the page as you write.</p>}
+          {!shown && <p className="muted">Choose something to keep beside the page.</p>}
           {shown?.kind === "chapter" && <ChapterPage prose={studio.texts[shown.id] ?? ""} />}
           {shown?.kind === "entry" && <EntryCard entry={entryById(project, shown.id)!} project={project} assetUrls={studio.assetUrls} onShow={(id) => pin({ kind: "entry", id })} />}
           {shown?.kind === "outline" && <OutlinePage project={project} />}

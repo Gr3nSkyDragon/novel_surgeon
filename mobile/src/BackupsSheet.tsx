@@ -51,8 +51,7 @@ export function BackupsSheet({ project, docs, onRestore, onClose }: { project: s
   const others = [...new Map((list ?? []).filter((copy) => copy.folder !== here).map((copy) => [copy.folder, copy])).values()];
   return (
     <Sheet title="Backups" onClose={onClose}>
-      <p className="hint">Made by themselves as you work, and before a project is deleted or changed by the desktop.</p>
-      {lastFailed() && !said && <p role="alert">The last backup couldn't be saved. This phone may be out of room.</p>}
+      {lastFailed() && !said && <p role="alert">The last backup failed. This phone may be out of room.</p>}
       <div className="actions">
         <button type="button" className="primary" disabled={busy} onClick={() => void run(async () => {
           const made = await backUp(docs, { now: true });
@@ -92,7 +91,7 @@ export function BackupsSheet({ project, docs, onRestore, onClose }: { project: s
           </ul>
         </>
       )}
-      {list && <p className="hint">{whereKept(list)} Voice recordings aren't included.</p>}
+      {list && <p className="hint">{whereKept(list)} No voice recordings.</p>}
     </Sheet>
   );
 }
@@ -103,7 +102,7 @@ export function RestoreSheet({ copy, docs, onRestore, onClose }: { copy: Opened;
   return (
     <Sheet title={`Restore ${copy.title}?`} onClose={onClose}>
       <p className="hint">
-        {here ? `Every tab of this project goes back to how it was on ${when(copy.at)}. How it is now is backed up first.` : `It comes back as it was on ${when(copy.at)}.`}
+        {here ? `Every tab goes back to ${when(copy.at)}. What's here now is backed up first.` : `From ${when(copy.at)}.`}
       </p>
       <div className="actions">
         <button type="button" className="primary" onClick={onRestore}>Restore</button>

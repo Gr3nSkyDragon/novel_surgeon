@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type DragEvent } from "react";
 import {
   addAct,
   addBeat,
@@ -31,12 +31,12 @@ import { CloseIcon } from "./Icons";
 import { TagPicker } from "./TagPicker";
 import { useStudio } from "../state/studio";
 import { useDragScroll } from "./dragScroll";
+import { insertBefore, placeAt, useDragSlide } from "./dragSlide";
 import { ColorField } from "./fields";
 import { OutlineDialog } from "./OutlineDialog";
 import { phoneOutlineCount, setPhoneOutline, usePhoneOutline } from "../state/phoneOutline";
 import { keepSettings } from "../state/keptSettings";
 
-type DragItem = { kind: "chapter" | "section"; id: string };
 type DropSpot = { kind: "chapter"; actId: string; index: number } | { kind: "act"; index: number };
 
 export function OutlineView() {
@@ -54,17 +54,18 @@ export function OutlineView() {
   /** Chapters shown under their tags instead of their acts. Only the view changes: the acts stay as they are. */
   const [byTags, setByTags] = useState(() => localStorage.getItem("novel-surgeon.outlineByTags") === "on");
   const [cardFlow, setCardFlow] = useState<"across" | "down">(() => (localStorage.getItem("novel-surgeon.outlineCardFlow") === "down" ? "down" : "across"));
-  const drag = useRef<DragItem | null>(null);
-  const dropRef = useRef<DropSpot | null>(null);
-  const [drop, setDrop] = useState<DropSpot | null>(null);
-  const [dragging, setDragging] = useState<DragItem | null>(null);
   const scroller = useRef<HTMLDivElement>(null);
   const toolbar = useRef<HTMLDivElement>(null);
   const actRow = useRef<HTMLDivElement>(null);
+  const slide = useDragSlide<DropSpot>(actRow, (id, spot, home) => {
+    if (spot.kind === "act") studio.changeProject((current) => placeActAt(current, id, insertBefore(spot.index, home.index)));
+    else studio.changeProject((current) => placeChapterAt(current, id, spot.actId, insertBefore(spot.index, home.kind === "chapter" && home.actId === spot.actId ? home.index : -1)));
+  });
+  const spot = slide.drag?.spot;
   /** Index cards in vertical rows: each act is a column of its cards, and the acts stand side by side. */
   const columns = cards && cardFlow === "down";
-  useDragScroll(scroller, dragging !== null, { topCover: toolbar });
-  useDragScroll(actRow, dragging !== null && columns, { axis: "x" });
+  useDragScroll(scroller, !!slide.drag, { topCover: toolbar });
+  useDragScroll(actRow, !!slide.drag && columns, { axis: "x" });
   /** The act new chapters go into: the last one worked in, so a click or a rename anywhere in an act chooses it. */
   const [chosenAct, setChosenAct] = useState<string | null>(null);
   const knownActs = useRef<Set<string> | null>(null);
@@ -78,26 +79,6 @@ export function OutlineView() {
     knownActs.current = new Set(ids);
   }, [actIds]);
 
-  function showDrop(next: DropSpot) {
-    const current = dropRef.current;
-    if (
-      current &&
-      current.kind === next.kind &&
-      current.index === next.index &&
-      (current.kind === "act" || (next.kind === "chapter" && current.actId === next.actId))
-    ) {
-      return;
-    }
-    dropRef.current = next;
-    setDrop(next);
-  }
-
-  function finishDrag() {
-    drag.current = null;
-    dropRef.current = null;
-    setDragging(null);
-    setDrop(null);
-  }
   if (!project) return null;
   const order = manuscriptOrder(project);
   // Until one is chosen, the act of the chapter that is open, or else the last act.
@@ -148,7 +129,7 @@ export function OutlineView() {
         <button type="button" onClick={addChapter} title={activeAct ? `Add chapter at the end of “${activeAct.title}”` : undefined}>
           Add chapter
         </button>
-        <button type="button" onClick={() => setFromOutline(true)} title="Create or update acts and chapters from an outline or a story structure">
+        <button type="button" onClick={() => setFromOutline(true)} title="From an outline or a story structure">
           From an outline
         </button>
         <AutofillButton label="From the manuscript" />
@@ -254,39 +235,24 @@ export function OutlineView() {
       {fromPhone && <OutlineDialog key={phoneOutlineCount()} from={fromPhone} onClose={() => setPhoneOutline(null)} />}
       {cards && scenes && <SceneCards groups={groups} flow={cardFlow} scroller={scroller} topCover={toolbar} tools={rowToggle} />}
       {!(cards && scenes) && (
-      <div ref={actRow} className={columns ? "outline-acts columns" : "outline-acts"}>
-      {groups.map((act, actIndex) => (
-        <div key={act.id} className="outline-act-slot">
-          {drop?.kind === "act" && drop.index === actIndex && <div className="drop-line" aria-hidden="true" />}
+      <div
+        ref={actRow}
+        className={columns ? "outline-acts columns" : "outline-acts"}
+        {...slide.area}
+        onDragOver={(event) => {
+          if (spot?.kind === "act") slide.over(event, { kind: "act", index: placeAt(event.currentTarget, ".act", event, columns ? "across" : "down") });
+          else slide.area.onDragOver(event);
+        }}
+      >
+      {slide.fill(groups, (act) => act.id, spot?.kind === "act" ? spot.index : null, (act, actIndex) => (
+        <div key={act.id} className={`outline-act-slot${slide.away(act.id)}`} data-slide="">
         <section
-          className={["act", !byTags && act.id === activeAct?.id ? "active-act" : "", dragging?.kind === "section" && dragging.id === act.id ? "dragging" : ""].filter(Boolean).join(" ")}
+          className={!byTags && act.id === activeAct?.id ? "act active-act" : "act"}
           aria-label={act.title}
           onPointerDown={byTags ? undefined : () => setChosenAct(act.id)}
           onFocus={byTags ? undefined : () => setChosenAct(act.id)}
           onDragOver={(event) => {
-            if (byTags) return;
-            event.preventDefault();
-            const item = drag.current;
-            if (!item) return;
-            const rect = event.currentTarget.getBoundingClientRect();
-            const after = columns ? event.clientX > rect.left + rect.width / 2 : event.clientY > rect.top + rect.height / 2;
-            if (item.kind === "section") showDrop({ kind: "act", index: after ? actIndex + 1 : actIndex });
-            else showDrop({ kind: "chapter", actId: act.id, index: act.chapterIds.length });
-          }}
-          onDrop={(event) => {
-            event.preventDefault();
-            const item = drag.current;
-            const spot = dropRef.current;
-            if (!item || !spot) {
-              finishDrag();
-              return;
-            }
-            if (item.kind === "section" && spot.kind === "act") {
-              studio.changeProject((current) => placeActAt(current, item.id, spot.index));
-            } else if (item.kind === "chapter" && spot.kind === "chapter") {
-              studio.changeProject((current) => placeChapterAt(current, item.id, spot.actId, spot.index));
-            }
-            finishDrag();
+            if (spot?.kind === "chapter") slide.over(event, { kind: "chapter", actId: act.id, index: placeAt(event.currentTarget, "[data-outline-chapter]", event, cards && cardFlow === "across" ? "grid" : "down") });
           }}
         >
           {byTags ? (
@@ -303,12 +269,8 @@ export function OutlineView() {
                 label={act.title}
                 onUp={() => studio.changeProject((current) => moveAct(current, act.id, -1))}
                 onDown={() => studio.changeProject((current) => moveAct(current, act.id, 1))}
-                onDragStart={() => {
-                  const item = { kind: "section" as const, id: act.id };
-                  drag.current = item;
-                  setDragging(item);
-                }}
-                onDragEnd={finishDrag}
+                onDragStart={(event) => slide.start(event, act.id, { kind: "act", index: actIndex }, { element: event.currentTarget.closest<HTMLElement>(".act")!, image: event.currentTarget.closest<HTMLElement>(".section-head")! })}
+                onDragEnd={slide.cancel}
               />
               <TitleInput
                 className="act-title"
@@ -334,46 +296,20 @@ export function OutlineView() {
             </div>
           )}
           <div className={cards ? `outline-cards ${cardFlow}` : undefined}>
-          {act.chapterIds.map((id, chapterIndex) => {
+          {slide.fill(act.chapterIds, (id) => id, spot?.kind === "chapter" && spot.actId === act.id ? spot.index : null, (id, chapterIndex) => {
             const chapter = project.chapters.find((item) => item.id === id);
             if (!chapter) return null;
             const tag = project.colorTags.find((item) => item.id === chapter.colorTagId);
             if (cards) {
               return (
-                <div key={id}>
-                  {drop?.kind === "chapter" && drop.actId === act.id && drop.index === chapterIndex && (
-                    <div className="drop-line" aria-hidden="true" />
-                  )}
+                <div key={id} data-slide="" className={slide.away(id)}>
                   <article
                     data-outline-chapter={id}
-                    className={dragging?.kind === "chapter" && dragging.id === id ? "index-card dragging" : "index-card"}
+                    className="index-card"
                     style={{ borderTopColor: tag?.hex ?? "var(--line)" }}
                     draggable={!byTags}
-                    onDragStart={() => {
-                      const item = { kind: "chapter" as const, id };
-                      drag.current = item;
-                      setDragging(item);
-                    }}
-                    onDragEnd={finishDrag}
-                    onDragOver={(event) => {
-                      event.preventDefault();
-                      event.stopPropagation();
-                      const item = drag.current;
-                      if (!item || item.kind !== "chapter") return;
-                      const rect = event.currentTarget.getBoundingClientRect();
-                      const after = cardFlow === "down" ? event.clientY > rect.top + rect.height / 2 : event.clientX > rect.left + rect.width / 2;
-                      showDrop({ kind: "chapter", actId: act.id, index: after ? chapterIndex + 1 : chapterIndex });
-                    }}
-                    onDrop={(event) => {
-                      event.preventDefault();
-                      event.stopPropagation();
-                      const item = drag.current;
-                      const spot = dropRef.current;
-                      if (item?.kind === "chapter" && spot?.kind === "chapter") {
-                        studio.changeProject((current) => placeChapterAt(current, item.id, spot.actId, spot.index));
-                      }
-                      finishDrag();
-                    }}
+                    onDragStart={(event) => slide.start(event, id, { kind: "chapter", actId: act.id, index: chapterIndex })}
+                    onDragEnd={slide.cancel}
                   >
                     <TagPicker
                       tag={tag}
@@ -402,41 +338,8 @@ export function OutlineView() {
               );
             }
             return (
-              <div key={id}>
-                {drop?.kind === "chapter" && drop.actId === act.id && drop.index === chapterIndex && (
-                  <div className="drop-line" aria-hidden="true" />
-                )}
-              <div
-                data-outline-chapter={id}
-                className={dragging?.kind === "chapter" && dragging.id === id ? "outline-chapter dragging" : "outline-chapter"}
-                onDragOver={(event) => {
-                  event.preventDefault();
-                  event.stopPropagation();
-                  const item = drag.current;
-                  if (!item) return;
-                  if (item.kind === "section") {
-                    const rect = event.currentTarget.closest("section")?.getBoundingClientRect();
-                    const after = rect ? event.clientY > rect.top + rect.height / 2 : false;
-                    showDrop({ kind: "act", index: after ? actIndex + 1 : actIndex });
-                    return;
-                  }
-                  const rect = event.currentTarget.getBoundingClientRect();
-                  const after = event.clientY > rect.top + rect.height / 2;
-                  showDrop({ kind: "chapter", actId: act.id, index: after ? chapterIndex + 1 : chapterIndex });
-                }}
-                onDrop={(event) => {
-                  event.preventDefault();
-                  event.stopPropagation();
-                  const item = drag.current;
-                  const spot = dropRef.current;
-                  if (item?.kind === "chapter" && spot?.kind === "chapter") {
-                    studio.changeProject((current) => placeChapterAt(current, item.id, spot.actId, spot.index));
-                  } else if (item?.kind === "section" && spot?.kind === "act") {
-                    studio.changeProject((current) => placeActAt(current, item.id, spot.index));
-                  }
-                  finishDrag();
-                }}
-              >
+              <div key={id} data-slide="" className={slide.away(id)}>
+              <div data-outline-chapter={id} className="outline-chapter">
                 {/* Grouped by tags, the order is the book's own, so there is nothing to move here. */}
                 <div className="chapter-arrows" style={byTags ? { visibility: "hidden" } : undefined}>
                   <button
@@ -448,12 +351,8 @@ export function OutlineView() {
                   </button>
                   <DragHandle
                     label={chapter.title}
-                    onDragStart={() => {
-                      const item = { kind: "chapter" as const, id };
-                      drag.current = item;
-                      setDragging(item);
-                    }}
-                    onDragEnd={finishDrag}
+                    onDragStart={(event) => slide.start(event, id, { kind: "chapter", actId: act.id, index: chapterIndex }, { element: event.currentTarget.closest<HTMLElement>(".outline-chapter")! })}
+                    onDragEnd={slide.cancel}
                   />
                   <button
                     type="button"
@@ -551,13 +450,9 @@ export function OutlineView() {
             );
           })}
           </div>
-          {drop?.kind === "chapter" && drop.actId === act.id && drop.index === act.chapterIds.length && (
-            <div className="drop-line" aria-hidden="true" />
-          )}
         </section>
         </div>
       ))}
-      {drop?.kind === "act" && drop.index === groups.length && <div className="drop-line" aria-hidden="true" />}
       </div>
       )}
     </div>
@@ -574,7 +469,7 @@ function ReorderButtons({
   label: string;
   onUp: () => void;
   onDown: () => void;
-  onDragStart: () => void;
+  onDragStart: (event: DragEvent<HTMLElement>) => void;
   onDragEnd: () => void;
 }) {
   return (
@@ -596,7 +491,7 @@ function DragHandle({
   onDragEnd,
 }: {
   label: string;
-  onDragStart: () => void;
+  onDragStart: (event: DragEvent<HTMLElement>) => void;
   onDragEnd: () => void;
 }) {
   return (
@@ -607,9 +502,8 @@ function DragHandle({
       aria-label={`Drag ${label}`}
       draggable
       onDragStart={(event) => {
-        event.dataTransfer.effectAllowed = "move";
         event.dataTransfer.setData("text/plain", label);
-        onDragStart();
+        onDragStart(event);
       }}
       onDragEnd={onDragEnd}
     >

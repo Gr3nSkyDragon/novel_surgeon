@@ -195,7 +195,7 @@ export function ReadAloud({ onExport, onTableRead }: { onExport: () => void; onT
           >
             {table?.on ? "Table read: change the voices" : "Table read: a voice for each character"}
           </button>
-          {table?.on && !natural && <p className="muted small">The computer’s own voice reads everyone. Choose a natural voice to hear the table read.</p>}
+          {table?.on && !natural && <p className="muted small">The table read needs a natural voice.</p>}
           <button
             type="button"
             className="ghost"

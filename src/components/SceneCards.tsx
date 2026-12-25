@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState, type CSSProperties, type ReactNode, type RefObject } from "react";
+import { useMemo, useRef, useState, type CSSProperties, type DragEvent, type ReactNode, type RefObject } from "react";
 import { bible, byName } from "../model/bible";
 import { cardShows, chapterCards, sceneLines, withBeat, type CardFilter, type SceneCard, type SceneSpot } from "../model/corkboard";
 import { LINE_COLORS, plotting } from "../model/plotting";
@@ -8,6 +8,7 @@ import type { Project } from "../model/types";
 import { keepSettings } from "../state/keptSettings";
 import { useStudio } from "../state/studio";
 import { useDragScroll } from "./dragScroll";
+import { placeAt, useDragSlide } from "./dragSlide";
 import { ScenePanel } from "./SceneDetails";
 
 const COLORS = [
@@ -21,6 +22,8 @@ const KEY = "novel-surgeon.sceneColors";
 
 const STATUS_HEX: Record<string, string> = { idea: "#94897a", draft: "#c9a227", revised: "#3d7cc9", done: "#4f9a5a" };
 
+const cardId = (card: SceneCard) => `${card.chapterId}:${card.index}`;
+
 /** The Outline's corkboard: a card for every scene, under its chapter, to drag anywhere in the book. */
 export function SceneCards({ groups, flow, scroller, topCover, tools }: { groups: TagGroup[]; flow: "across" | "down"; scroller: RefObject<HTMLElement | null>; topCover: RefObject<HTMLElement | null>; tools: ReactNode }) {
   const studio = useStudio();
@@ -28,12 +31,20 @@ export function SceneCards({ groups, flow, scroller, topCover, tools }: { groups
   const [filter, setFilter] = useState<CardFilter>({});
   const [colorBy, setColorBy] = useState<ColorBy>(() => COLORS.find((item) => item.id === localStorage.getItem(KEY))?.id ?? "status");
   const [open, setOpen] = useState<string | null>(null);
-  const [dragging, setDragging] = useState<SceneCard | null>(null);
-  const [drop, setDrop] = useState<SceneSpot | null>(null);
   const row = useRef<HTMLDivElement>(null);
   const down = flow === "down";
-  useDragScroll(scroller, !!dragging, { topCover });
-  useDragScroll(row, !!dragging && down, { axis: "x" });
+  const slide = useDragSlide<SceneSpot>(row, (id, spot, home) => {
+    const from = shown(home.chapterId)[home.index];
+    if (!from) return;
+    // Before the card shown there, or after the last one shown: a filter may be hiding others.
+    const rest = shown(spot.chapterId).filter((card) => cardId(card) !== id);
+    const next = rest[spot.index];
+    const last = rest.at(-1);
+    studio.moveScene(from, { chapterId: spot.chapterId, index: next ? next.index : last ? last.index + 1 : (cards.get(spot.chapterId)?.length ?? 0) });
+  });
+  const spot = slide.drag?.spot;
+  useDragScroll(scroller, !!slide.drag, { topCover });
+  useDragScroll(row, !!slide.drag && down, { axis: "x" });
 
   const cards = useMemo(() => new Map(groups.flatMap((group) => group.chapterIds).map((id) => [id, chapterCards(project, id, studio.texts[id] ?? "")])), [groups, project, studio.texts]);
   const all = [...cards.values()].flat();
@@ -57,15 +68,6 @@ export function SceneCards({ groups, flow, scroller, topCover, tools }: { groups
     return at < 0 ? undefined : LINE_COLORS[at % LINE_COLORS.length];
   };
 
-  const finish = () => {
-    setDragging(null);
-    setDrop(null);
-  };
-  const point = (spot: SceneSpot) => setDrop((old) => (old?.chapterId === spot.chapterId && old.index === spot.index ? old : spot));
-  const land = () => {
-    if (dragging && drop) studio.moveScene(dragging, drop);
-    finish();
-  };
   const pick = (label: string, value: string | undefined, options: { id: string; label: string }[], onPick: (id: string | undefined) => void) => (
     <label className="field-inline small">
       {label}
@@ -117,60 +119,45 @@ export function SceneCards({ groups, flow, scroller, topCover, tools }: { groups
         </span>
       </div>
       {filtering && !count && <p className="muted scene-board-empty">No scenes match.</p>}
-      <div ref={row} className={`scene-board-acts ${flow}`}>
+      <div ref={row} className={`scene-board-acts ${flow}`} {...slide.area}>
         {groups.map((group) => {
           const chapterIds = filtering ? group.chapterIds.filter((id) => shown(id).length) : group.chapterIds;
           if (!chapterIds.length) return null;
           return (
-            <section key={group.id} className="scene-board-act" aria-label={group.title}>
+            <section key={group.id} className="scene-board-act" data-slide="" aria-label={group.title}>
               <h3>{group.title}</h3>
               <div className="scene-board-chapters">
                 {chapterIds.map((id) => {
                   const chapter = project.chapters.find((item) => item.id === id);
                   if (!chapter) return null;
                   const here = shown(id);
-                  const end = cards.get(id)?.at(-1);
-                  const last = end ? end.index + 1 : 0;
                   return (
                     <div
                       key={id}
-                      className={dragging && drop?.chapterId === id ? "scene-board-chapter over" : "scene-board-chapter"}
-                      onDragOver={(event) => {
-                        if (!dragging) return;
-                        event.preventDefault();
-                        point({ chapterId: id, index: last });
-                      }}
-                      onDrop={(event) => {
-                        event.preventDefault();
-                        land();
-                      }}
+                      className="scene-board-chapter"
+                      data-slide=""
+                      onDragOver={(event) => slide.over(event, { chapterId: id, index: placeAt(event.currentTarget, ".scene-card", event, down ? "down" : "grid") })}
                     >
                       <button type="button" className="scene-board-title" title="Open this chapter" onClick={() => studio.selectChapter(id, { scroll: true })}>
                         {chapter.title || "Untitled chapter"}
                       </button>
                       <div className="scene-board-cards">
-                        {here.map((card, at) => {
-                          const side = drop?.chapterId !== id || !dragging ? "" : drop.index === card.index ? " drop-before" : at === here.length - 1 && drop.index > card.index ? " drop-after" : "";
-                          return (
+                        {slide.fill(here, cardId, spot?.chapterId === id ? spot.index : null, (card, at) => (
                             <Card
                               key={card.beat?.id ?? `${id}:${card.index}`}
                               project={project}
                               card={card}
                               color={colorOf(card)}
-                              className={`${side}${dragging?.chapterId === id && dragging.index === card.index ? " dragging" : ""}`}
+                              className={slide.away(cardId(card))}
                               open={!!card.beat && open === card.beat.id}
                               onOpen={(beatId) => setOpen((old) => (old === beatId ? null : beatId))}
-                              onDragStart={() => setDragging(card)}
-                              onDragEnd={finish}
-                              onOver={(after) => dragging && point({ chapterId: id, index: card.index + (after ? 1 : 0) })}
-                              onDrop={land}
-                              down={down}
+                              onDragStart={(event) => slide.start(event, cardId(card), { chapterId: id, index: at })}
+                              onDragEnd={slide.cancel}
                               groups={groups}
                               last={(chapterId) => (cards.get(chapterId)?.at(-1)?.index ?? -1) + 1}
                             />
-                          );
-                        })}
-                        {!here.length && <p className="muted small scene-board-none">No scenes yet</p>}
+                        ))}
+                        {!here.length && spot?.chapterId !== id && <p className="muted small scene-board-none">No scenes yet</p>}
                       </div>
                     </div>
                   );
@@ -190,28 +177,22 @@ function Card({
   color,
   className,
   open,
-  down,
   groups,
   last,
   onOpen,
   onDragStart,
   onDragEnd,
-  onOver,
-  onDrop,
 }: {
   project: Project;
   card: SceneCard;
   color?: string;
   className: string;
   open: boolean;
-  down: boolean;
   groups: TagGroup[];
   last: (chapterId: string) => number;
   onOpen: (beatId: string) => void;
-  onDragStart: () => void;
+  onDragStart: (event: DragEvent<HTMLElement>) => void;
   onDragEnd: () => void;
-  onOver: (after: boolean) => void;
-  onDrop: () => void;
 }) {
   const studio = useStudio();
   const { chapterId, index, beat } = card;
@@ -224,24 +205,13 @@ function Card({
     <article
       className={`scene-card${open ? " open" : ""}${className}`}
       style={{ "--card": color ?? "var(--line)" } as CSSProperties}
+      data-slide=""
       draggable
       onDragStart={(event) => {
-        event.dataTransfer.effectAllowed = "move";
         event.dataTransfer.setData("text/plain", beat?.text || card.opening);
-        onDragStart();
+        onDragStart(event);
       }}
       onDragEnd={onDragEnd}
-      onDragOver={(event) => {
-        event.preventDefault();
-        event.stopPropagation();
-        const box = event.currentTarget.getBoundingClientRect();
-        onOver(down ? event.clientY > box.top + box.height / 2 : event.clientX > box.left + box.width / 2);
-      }}
-      onDrop={(event) => {
-        event.preventDefault();
-        event.stopPropagation();
-        onDrop();
-      }}
     >
       <textarea
         aria-label={`Scene ${index + 1}`}

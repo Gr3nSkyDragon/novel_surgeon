@@ -25,9 +25,6 @@
 .scene-number { color: var(--faint); min-width: 1.3rem; font-variant-numeric: tabular-nums; }
 .scene-name { flex: 1; min-width: 0; line-height: 1.3; overflow-wrap: anywhere; }
 .scene-length { color: var(--muted); white-space: nowrap; font-variant-numeric: tabular-nums; }
-.script-desk .dragging { opacity: 0.45; }
-.script-scenes .drop-before::before, .script-scenes .drop-after::before { content: ""; position: absolute; left: 0.3rem; right: 0.3rem; height: 2px; background: var(--accent); top: -1px; }
-.script-scenes .drop-after::before { top: auto; bottom: -1px; }
 .script-elements { border-top: 1px solid var(--line); padding: 0 0.4rem 0.5rem; }
 .script-elements h2 { padding-left: 0.5rem; }
 .script-elements button { width: 100%; display: flex; justify-content: space-between; border: 0; background: none; padding: 0.22rem 0.5rem; font-size: 0.82rem; border-radius: 7px; }
@@ -100,8 +97,6 @@
 .script-card.add { background: none; box-shadow: none; border: 1.5px dashed var(--line-strong); cursor: default; }
 .script-card.add button { flex: 1; border: 0; background: none; color: var(--muted); justify-content: center; }
 .script-card.add button:hover { color: var(--text); }
-.script-card.drop-before::before, .script-card.drop-after::before { content: ""; position: absolute; top: 0; bottom: 0; width: 3px; border-radius: 2px; background: var(--accent); left: -0.68rem; }
-.script-card.drop-after::before { left: auto; right: -0.68rem; }
 .script-omitted { margin-top: 2rem; color: var(--muted); }
 .script-omitted pre { white-space: pre-wrap; font-family: "Courier Prime", monospace; font-size: 0.86rem; background: var(--panel); padding: 0.8rem; border-radius: 8px; }
 

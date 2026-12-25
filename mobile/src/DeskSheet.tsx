@@ -39,7 +39,7 @@ function wordsOf(doc: Doc, whole: boolean): string {
 
 /** Only what nobody would guess. */
 function arrives(doc: Doc, whole: boolean): string {
-  if (whole) return "The book with its scenes, notes, scratchpad, boards, Story Bible, and snapshots. If you changed the outline, it goes along for you to look over on the desktop.";
+  if (whole) return "Outline changes wait for your OK on the desktop.";
   if (doc.mode === "write") return "Adds a new chapter. To update one, send the whole project.";
   if (doc.mode === "outline") return landing(doc);
   if (doc.mode === "notes" && doc.notes.some((note) => note.recordings.length)) return "Recordings stay on this phone.";
@@ -160,7 +160,7 @@ export function DeskSheet({ doc, book, docs, onImport, importing, problem, onClo
       )}
       <section className="way" aria-labelledby="import-way">
         <h3 id="import-way">Receive from desktop</h3>
-        <p className="hint">Gets the whole project that is open there: its book, notes, scratchpad, outline, boards, and Story Bible. Keeps what you wrote here.</p>
+        <p className="hint">Brings the project open there. Keeps what you wrote here.</p>
         <div className="actions">
           {native && <button type="button" className="primary" disabled={working} onClick={() => route("import")}>{importing ? "Working…" : "Receive over Wi-Fi"}</button>}
           <label className={working ? "pick busy" : "pick"}>

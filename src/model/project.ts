@@ -365,7 +365,7 @@ export type ChapterSpot = { kind: "act"; actId: string; index: number } | { kind
 
 /**
  * Drop a chapter at a spot, given as "insert before index" in the list it is
- * dropped on (as the drop line shows it). Handles moves within and between
+ * dropped on. Handles moves within and between
  * acts and Cut Content.
  */
 export function dropChapter(project: Project, chapterId: string, spot: ChapterSpot): Project {

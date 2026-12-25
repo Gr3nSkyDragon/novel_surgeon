@@ -17,7 +17,7 @@ export function ScriptTitlePage({ title, info, onTitle, onChange }: { title: str
     <div className="script-title-page">
       <div className="script-title-tools">
         <label><input type="checkbox" checked={info.showTitlePage} onChange={(event) => onChange({ showTitlePage: event.target.checked })} /> Include the title page in exports</label>
-        <span className="muted small">Your name and contact details are filled in on your next script.</span>
+        <span className="muted small">Kept for your next script.</span>
         {reusable && <button type="button" className="ghost small" onClick={() => onChange({ titlePage: { ...titlePage, ...saved } })}>Use my saved details</button>}
       </div>
       <div className={info.showTitlePage ? "title-sheet" : "title-sheet off"}>

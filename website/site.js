@@ -30,3 +30,18 @@ for (const feature of document.querySelectorAll(".feature")) {
   feature.addEventListener("pointerover", load, { once: true });
   feature.addEventListener("focusin", load, { once: true });
 }
+
+// The download buttons get the newest file of their kind, whose name changes with
+// every version. Until this answers, or if it can't, they open the releases page.
+const files = document.querySelectorAll("[data-file]");
+fetch("https://api.github.com/repos/Gr3nSkyDragon/novel_surgeon/releases?per_page=5")
+  .then((answer) => (answer.ok ? answer.json() : []))
+  .then((releases) => {
+    // A new release gets its phone app last, so the one before may still have the newest.
+    const assets = releases.filter((release) => !release.draft && !release.prerelease).flatMap((release) => release.assets);
+    for (const link of files) {
+      const file = assets.find((asset) => asset.name.endsWith(link.dataset.file));
+      if (file) link.href = file.browser_download_url;
+    }
+  })
+  .catch(() => {});

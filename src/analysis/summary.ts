@@ -28,7 +28,7 @@ export const FICTION_NAME = `published fiction (${FICTION_YEARS})`;
 export type InsightsTab = "overview" | "words" | "filters" | "style" | "rhythm" | "structure" | "balance" | "dialogue" | "continuity" | "notes" | "history";
 
 /** A pattern worth a look. The text marks its key words with **two stars**. */
-export type Callout = { key: string; text: string; detail: string; terms?: string[]; label?: string; tab?: InsightsTab };
+export type Callout = { key: string; text: string; detail?: string; terms?: string[]; label?: string; tab?: InsightsTab };
 
 /** The story's own loose ends, first among what is worth a look. The rest are on the Continuity tab. */
 export function storyCallouts(project: Project, texts: Record<string, string>): Callout[] {
@@ -125,7 +125,6 @@ export function buildCallouts(stats: BookStats, hidden: Set<string>): Callout[] 
     list.push({
       key: `phrase-${phrase.phrase}`,
       text: `The phrase **“${phrase.phrase}”** appears ${phrase.count} times.`,
-      detail: `${phrase.count} uses.`,
       terms: [phrase.phrase],
       tab: "style",
     });

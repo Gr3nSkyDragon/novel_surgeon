@@ -36,8 +36,7 @@ export function Milestones({ words, today }: { words: number; today: string }) {
           <PlusIcon /> Add a milestone
         </button>
       </header>
-      {rows.some((row) => row.milestone.target?.of === "chapters") && <p className="muted small">A chapter is finished once all its scenes are marked done, or once you say so in Web Serial.</p>}
-      {rows.length === 0 && <p className="muted small">Points on the way to a finished book, such as “First draft done”, with a date and a target if you like.</p>}
+      {rows.some((row) => row.milestone.target?.of === "chapters") && <p className="muted small">Finished means every scene is marked done.</p>}
       <datalist id="milestone-ideas">
         {IDEAS.map((idea) => <option key={idea} value={idea} />)}
       </datalist>

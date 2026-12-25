@@ -3,18 +3,22 @@ import type { ScriptScene } from "../../model/screenplay";
 import { eighthsText } from "../../model/scriptPages";
 import { lendTyping } from "../../state/caret";
 import { PlusIcon, TrashIcon } from "../Icons";
-import { useDragOrder } from "./ScriptDesk";
+import { useDragScroll } from "../dragScroll";
+import { insertBefore, placeAt, useDragSlide } from "../dragSlide";
 import type { ScriptSession } from "./session";
 
 /** The script as index cards: move a card and its scene moves. */
 export function ScriptCards({ session, scenes, lengths, omitted, onOpen, onMove, onRemove }: { session: ScriptSession; scenes: ScriptScene[]; lengths: number[]; omitted: string[]; onOpen: (index: number) => void; onMove: (from: number, before: number) => void; onRemove: (index: number) => void }) {
-  const drag = useDragOrder(scenes.length, onMove, true);
+  const page = useRef<HTMLDivElement>(null);
+  const list = useRef<HTMLOListElement>(null);
+  const slide = useDragSlide<number>(list, (_, place, from) => onMove(from, insertBefore(place, from)));
+  useDragScroll(page, !!slide.drag);
   const [fresh, setFresh] = useState<number | null>(null);
   return (
-    <div className="script-cards-page">
-      <ol className="script-cards">
-        {scenes.map((scene, index) => (
-          <li key={index} className={["script-card", drag.mark(index), drag.from === index ? "dragging" : ""].filter(Boolean).join(" ")} {...drag.props(index)}>
+    <div ref={page} className="script-cards-page">
+      <ol ref={list} className="script-cards" {...slide.area} onDragOver={(event) => slide.over(event, placeAt(event.currentTarget, ".script-card:not(.add)", event, "grid"))}>
+        {slide.fill(scenes, (scene) => String(scenes.indexOf(scene)), slide.drag?.spot, (scene, index) => (
+          <li key={index} className={`script-card${slide.away(String(index))}`} data-slide="" draggable onDragStart={(event) => (event.dataTransfer.setData("text/plain", scene.heading), slide.start(event, String(index), index))} onDragEnd={slide.cancel}>
             <header>
               <span className="scene-number">{index + 1}</span>
               <Field key={`h-${scene.heading}`} label={`Heading of scene ${index + 1}`} value={scene.heading} focus={fresh === index} onDone={(heading) => session.setHeading(index, heading)} />
@@ -27,8 +31,8 @@ export function ScriptCards({ session, scenes, lengths, omitted, onOpen, onMove,
               <button type="button" className="icon-button" aria-label={`Delete scene ${index + 1}`} onClick={() => onRemove(index)}><TrashIcon size={14} /></button>
             </footer>
           </li>
-        ))}
-        <li className="script-card add">
+        ), "li")}
+        <li className="script-card add" data-slide="">
           <button type="button" onClick={() => { setFresh(scenes.length); session.addScene(); }}>
             <PlusIcon /> {scenes.length ? "Add a card" : "Start with a card"}
           </button>

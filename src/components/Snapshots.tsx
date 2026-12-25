@@ -102,7 +102,7 @@ export function SnapshotsDialog({ id, onClose }: { id: string; onClose: () => vo
       {snapshots === null ? (
         <p className="muted">Opening…</p>
       ) : snapshots.length === 0 ? (
-        <p className="muted">Save the chapter as it is now, then revise freely. You can compare the two word by word, or go back.</p>
+        <p className="muted">No snapshots yet.</p>
       ) : (
         <div className="snapshots">
           <ul className="snapshot-list" aria-label="Snapshots">

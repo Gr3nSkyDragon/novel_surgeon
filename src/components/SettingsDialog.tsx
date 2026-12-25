@@ -206,13 +206,12 @@ function DeskSection() {
           checked={appearance.suggestNames}
           onChange={(suggestNames) => setAppearance({ suggestNames })}
           label="Suggest Story Bible names"
-          hint="As you type one. Tab takes it, Esc closes the list."
+          hint="Tab accepts one."
         />
         <Toggle
           checked={appearance.footnotes}
           onChange={(footnotes) => setAppearance({ footnotes })}
           label="Footnotes under each chapter"
-          hint="When off, click a number to read one."
         />
         <Toggle
           checked={appearance.spellcheck}
@@ -236,7 +235,7 @@ function DeskSection() {
           checked={appearance.vimKeys}
           onChange={(vimKeys) => setAppearance({ vimKeys })}
           label="Vim keys"
-          hint="Esc to move, i to write. See Shortcuts."
+          hint="Esc to move, i to write."
         />
       </Group>
       <Group title="Dictation">
@@ -258,7 +257,7 @@ function DeskSection() {
           checked={appearance.sprintDash}
           onChange={(sprintDash) => setAppearance({ sprintDash })}
           label="Sprint dashboard mode"
-          hint="At the top of the notes panel. Drag the cards to reorder."
+          hint="At the top of the notes panel."
         />
       </Group>
       <Group title="Daily mood log">
@@ -266,7 +265,7 @@ function DeskSection() {
           checked={appearance.moodLog}
           onChange={(moodLog) => setAppearance({ moodLog })}
           label="Ask about my mood each day"
-          hint="Once a day, when you open a book. See Tools > Mood Log."
+          hint="Once a day, when you open a book."
         />
       </Group>
       <UpdatesGroup />
@@ -955,7 +954,7 @@ function BookSection({ onClose, onBackups }: { onClose: () => void; onBackups: (
             checked={autoNumbers(studio.project)}
             onChange={studio.setAutoNumber}
             label="Number chapters automatically"
-            hint="Keeps titles like “Chapter 12” in order. Other titles don’t change."
+            hint="Only titles like “Chapter 12”."
           />
         </Group>
       )}

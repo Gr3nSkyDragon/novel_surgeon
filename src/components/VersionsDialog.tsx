@@ -73,7 +73,7 @@ export function VersionsDialog({ id, beatId, onClose }: { id: string; beatId?: s
         </button>
       </div>
       {!versions.length ? (
-        <p className="muted">Write it another way without losing this one. You can compare the two and swap them as often as you like.</p>
+        <p className="muted">Write it another way, then compare or swap.</p>
       ) : (
         <div className="snapshots">
           <ul className="snapshot-list" aria-label="Versions">
@@ -129,11 +129,11 @@ export function VersionsDialog({ id, beatId, onClose }: { id: string; beatId?: s
                 )}
               </div>
               {current.onPage ? (
-                <p className="muted small">This is the one in the book. Choose another to compare it with.</p>
+                <p className="muted small">In the book now. Choose another to compare.</p>
               ) : editing ? (
                 <>
                   <textarea className="version-text" value={current.prose} aria-label={`Words of ${current.name}`} placeholder="Write it another way." onChange={(event) => studio.changeProject((book) => updateVersion(book, current.id, { prose: event.target.value }), { label: "a version", coalesce: `version:${current.id}` })} />
-                  <p className="muted small">A blank line starts a paragraph. *italic*, **bold**{scene >= 0 ? ". A scene break is left out: this is one scene." : ", --- scene break."}</p>
+                  <p className="muted small">*italic*, **bold**{scene >= 0 ? "" : ", --- scene break"}</p>
                 </>
               ) : (
                 <CompareText before={pageWords(project, studio.texts, spot)} after={current.prose} from="From the page to this version" whole="All of it" />

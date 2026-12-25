@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type DragEvent } from "react";
+import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { ELEMENTS, parseFountain, scenesOf, type ScriptInfo, type ScriptScene } from "../../model/screenplay";
 import { eighthsText, runtime, sceneLengths } from "../../model/scriptPages";
 import type { Project } from "../../model/types";
@@ -11,6 +11,8 @@ import { ScriptCards } from "./ScriptCards";
 import { layoutOf } from "./scriptDoc";
 import { ScriptTitlePage } from "./ScriptTitlePage";
 import { ScriptSession } from "./session";
+import { useDragScroll } from "../dragScroll";
+import { insertBefore, placeAt, useDragSlide } from "../dragSlide";
 import "./script.css";
 
 const MOD = /Mac|iPhone|iPad/.test(navigator.platform) ? "⌘" : "Ctrl+";
@@ -179,41 +181,10 @@ function ScriptPage({ session, pages }: { session: ScriptSession; pages: number 
   );
 }
 
-/** Dragging something along a list: which one, and which it would go before. */
-export function useDragOrder(count: number, onMove: (from: number, before: number) => void, across = false) {
-  const [from, setFrom] = useState<number | null>(null);
-  const [before, setBefore] = useState<number | null>(null);
-  const end = () => {
-    setFrom(null);
-    setBefore(null);
-  };
-  const props = (index: number) => ({
-    draggable: true,
-    onDragStart: (event: DragEvent) => {
-      event.dataTransfer.effectAllowed = "move";
-      event.dataTransfer.setData("text/plain", "");
-      setFrom(index);
-    },
-    onDragOver: (event: DragEvent) => {
-      if (from === null) return;
-      event.preventDefault();
-      const box = event.currentTarget.getBoundingClientRect();
-      setBefore(index + ((across ? event.clientX > box.left + box.width / 2 : event.clientY > box.top + box.height / 2) ? 1 : 0));
-    },
-    onDrop: (event: DragEvent) => {
-      event.preventDefault();
-      if (from !== null && before !== null) onMove(from, before);
-      end();
-    },
-    onDragEnd: end,
-  });
-  const mark = (index: number) => (from === null || before === null || before === from || before === from + 1 ? "" : before === index ? "drop-before" : before === count && index === count - 1 ? "drop-after" : "");
-  return { props, mark, from };
-}
-
 function SceneList({ scenes, lengths, current, onOpen, onMove }: { scenes: ScriptScene[]; lengths: number[]; current: ScriptScene | null; onOpen: (index: number) => void; onMove: (from: number, before: number) => void }) {
-  const drag = useDragOrder(scenes.length, onMove);
   const list = useRef<HTMLOListElement>(null);
+  const slide = useDragSlide<number>(list, (_, place, from) => onMove(from, insertBefore(place, from)));
+  useDragScroll(list, !!slide.drag);
   const at = current ? scenes.indexOf(current) : -1;
   useEffect(() => {
     list.current?.children[at]?.scrollIntoView({ block: "nearest" });
@@ -222,9 +193,9 @@ function SceneList({ scenes, lengths, current, onOpen, onMove }: { scenes: Scrip
     <nav className="script-scenes" aria-label="Scenes">
       <h2>Scenes</h2>
       {scenes.length === 0 && <p className="muted small">Type INT. or EXT. to start one.</p>}
-      <ol ref={list}>
-        {scenes.map((scene, index) => (
-          <li key={index} className={[index === at ? "on" : "", drag.mark(index), drag.from === index ? "dragging" : ""].filter(Boolean).join(" ")} {...drag.props(index)}>
+      <ol ref={list} {...slide.area} onDragOver={(event) => slide.over(event, placeAt(event.currentTarget, "li[data-slide]", event))}>
+        {slide.fill(scenes, (scene) => String(scenes.indexOf(scene)), slide.drag?.spot, (scene, index) => (
+          <li key={index} className={(index === at ? "on" : "") + slide.away(String(index))} data-slide="" draggable onDragStart={(event) => (event.dataTransfer.setData("text/plain", ""), slide.start(event, String(index), index))} onDragEnd={slide.cancel}>
             <button
               type="button"
               title="Drag to move, or press Alt+Up or Alt+Down"
@@ -244,7 +215,7 @@ function SceneList({ scenes, lengths, current, onOpen, onMove }: { scenes: Scrip
               <span className="scene-length" title="Eighths of a page">{eighthsText(lengths[index])}</span>
             </button>
           </li>
-        ))}
+        ), "li")}
       </ol>
     </nav>
   );

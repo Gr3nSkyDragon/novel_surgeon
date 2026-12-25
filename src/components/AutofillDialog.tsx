@@ -182,7 +182,7 @@ function AutofillDialog({ onClose }: { onClose: () => void }) {
   const found = groups.some((group) => group.rows.length);
   return (
     <Dialog title="Fill in from the manuscript" className="stack-dialog split-dialog rename-dialog" onClose={onClose}>
-      <p className="muted small">Found in what you’ve written, on this computer. Untick what’s wrong. Anything you have already filled in stays as it is.</p>
+      <p className="muted small">Untick what’s wrong. What you’ve filled in stays.</p>
       <div className="rename-places">
         {!names || !rest ? (
           <p className="muted small">Reading the manuscript…</p>

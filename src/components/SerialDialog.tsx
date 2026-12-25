@@ -60,7 +60,7 @@ export function SerialDialog({ onClose }: { onClose: () => void }) {
           })}
         </div>
         <label className="field-inline">from <input type="date" value={from} onChange={(event) => event.target.value && setFrom(event.target.value)} /></label>
-        <button type="button" className="ghost" disabled={!serialNow.days.length || !unposted} title="Gives every chapter not posted yet the next posting day, in order. Dates they have now are replaced." onClick={() => change((current) => fillDates(current, from), "posting dates")}>Fill in dates</button>
+        <button type="button" className="ghost" disabled={!serialNow.days.length || !unposted} title="Replaces the dates of unposted chapters" onClick={() => change((current) => fillDates(current, from), "posting dates")}>Fill in dates</button>
         <button type="button" className="ghost" aria-expanded={settings} onClick={() => setSettings(!settings)}>How chapters are copied</button>
       </div>
 
@@ -102,7 +102,7 @@ export function SerialDialog({ onClose }: { onClose: () => void }) {
           </tbody>
         </table>
       </div>
-      <p className="muted small">A chapter counts as finished when all its scenes are marked done, or when you tick it here.</p>
+      <p className="muted small">Finished ticks itself when every scene is marked done.</p>
     </Dialog>
   );
 }
@@ -117,13 +117,13 @@ function runway(short: SerialRow | undefined, ready: number, today: string): str
 
 function say(plan: NonNullable<ReturnType<typeof serialPlan>>, target: number): string {
   if (!plan.next) return "Every chapter is posted.";
-  const { next, short, ready, reserve } = plan;
+  const { next, short, reserve } = plan;
   const name = (row: SerialRow) => row.chapter.title.trim() || "the next chapter";
-  const parts = [next.post.date ? `Next up: ${name(next)}, ${next.late ? `was due ${shortDate(next.post.date)}` : shortDate(next.post.date)}.` : `Next up: ${name(next)}.`];
+  const parts = [`Next: ${name(next)}${next.late ? ", late" : next.post.date ? `, ${shortDate(next.post.date)}` : ""}.`];
   if (!short) parts.push("Everything left is finished.");
-  else if (short === next) parts.push("It isn’t finished yet.");
-  else parts.push(`You are covered for ${many(ready, "post")}${short.post.date ? `, until ${name(short)} is due ${shortDate(short.post.date)}` : `, up to ${name(short)}`}.`);
-  if (target && reserve < target) parts.push(`${reserve || "None"} waiting, ${target - reserve} fewer than you like to have.`);
+  else if (short === next) parts.push("Not finished yet.");
+  else parts.push(`${name(short)} isn’t finished${short.post.date ? `, due ${shortDate(short.post.date)}` : ""}.`);
+  if (target && reserve < target) parts.push(`${target - reserve} short of your reserve.`);
   return parts.join(" ");
 }
 

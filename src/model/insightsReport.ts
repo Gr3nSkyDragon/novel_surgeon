@@ -122,7 +122,7 @@ function overview(stats: BookStats, project: Project, texts: Record<string, stri
     },
     ...heading(2, "Worth a look"),
     callouts.length
-      ? { type: "list", items: callouts.map((item) => [...emphasis(item.text), ` ${item.detail}`]) }
+      ? { type: "list", items: callouts.map((item) => [...emphasis(item.text), ...(item.detail ? [` ${item.detail}`] : [])]) }
       : { type: "text", text: "Nothing stands out." },
   ];
 }

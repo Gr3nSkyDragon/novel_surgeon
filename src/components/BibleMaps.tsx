@@ -87,7 +87,7 @@ export function BibleMaps({ onOpen }: { onOpen: (entryId: string) => void }) {
   if (!map) {
     return (
       <div className="bible-column map-empty">
-        <p className="muted">Add a picture of your world, then put pins on its places. It can also be printed at the front of the book.</p>
+        <p className="muted">Add a picture of your world, then pin its places.</p>
         <FileButton className="primary" label={<><ImageIcon size={15} /> Add a map</>} onPick={(file) => void add(file)} />
       </div>
     );
@@ -160,7 +160,7 @@ function MapEditor({ project, map, count, at, onOpen }: { project: Project; map:
           <PinForm project={project} map={map} pin={pin} change={change} onOpen={onOpen} onClose={() => setPicked(null)} />
         ) : (
           <>
-            <p className="muted small">Click the map to add a pin. Drag a pin to move it.</p>
+            <p className="muted small">Click to pin. Drag to move.</p>
             {waiting.length > 0 && (
               <section>
                 <h3>Not on this map yet</h3>
@@ -171,7 +171,7 @@ function MapEditor({ project, map, count, at, onOpen }: { project: Project; map:
                       type="button"
                       className="bible-chip map-place"
                       draggable
-                      title="Drag onto the map, or click to put it in the middle"
+                      title="Drag onto the map"
                       onDragStart={(event) => event.dataTransfer.setData("text/x-map-place", entry.id)}
                       onClick={() => drop({ x: 0.5, y: 0.5 }, entry.id)}
                     >

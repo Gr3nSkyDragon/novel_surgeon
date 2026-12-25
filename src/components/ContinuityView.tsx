@@ -53,7 +53,7 @@ export function ContinuityView({ project }: { project: Project }) {
       </Card>
       <Card title="Setups and payoffs" wide>
         {setups.length === 0 ? (
-          <p className="muted">Add one from a scene’s details, in the Outline.</p>
+          <p className="muted">Add one from a scene’s details.</p>
         ) : (
           <ul className="setup-list">
             {setups.map((item) => (

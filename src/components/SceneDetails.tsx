@@ -74,7 +74,7 @@ export function ScenePanel({ project, chapterId, beat }: { project: Project; cha
         <input value={beat.scene?.when ?? ""} maxLength={300} placeholder="Day 3, dawn" onChange={(event) => set({ when: event.target.value }, "scene-when")} />
       </label>
       <div className="scene-field">
-        <span title="Why it is out of the order things happen in. It shows on the Timeline.">Time</span>
+        <span title="Shows on the Timeline">Time</span>
         <TimeLabelPick project={project} value={beat.scene?.label} of="this scene" onChange={(label) => set({ label })} />
       </div>
       <label className="scene-field">
