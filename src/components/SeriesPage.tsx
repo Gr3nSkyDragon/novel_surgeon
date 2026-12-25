@@ -1,4 +1,7 @@
-import { useEffect, useMemo, useRef, useState, type CSSProperties, type DragEvent } from "react";
+import { useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
+import { useDragScroll } from "./dragScroll";
+import { placeAt, useDragSlide } from "./dragSlide";
+import { moved } from "./TimelineView";
 import { entryAppearance, LONG_GAP, type Appearance } from "../model/appearances";
 import { entriesOf, ENTRY_KINDS, FULL_SHEET, KIND_FIELDS, type EntryKind } from "../model/bible";
 import { bookText, entryMentions, entryNames } from "../model/bibleMentions";
@@ -487,8 +490,10 @@ function SeriesFieldRow({ desk, group, field }: { desk: Desk; group: SharedEntry
 function SeriesTimeline({ desk }: { desk: Desk }) {
   const { books, shelf } = desk;
   const [lanes, setLanes] = useState(true);
-  const [dragging, setDragging] = useState<string | null>(null);
-  const [over, setOver] = useState<number | null>(null);
+  const scroller = useRef<HTMLDivElement>(null);
+  const grid = useRef<HTMLDivElement>(null);
+  const slide = useDragSlide<number>(grid, (id, column) => move(id, column));
+  useDragScroll(scroller, !!slide.drag, { axis: "x" });
   const [adding, setAdding] = useState(false);
   const addRef = useRef<HTMLSpanElement>(null);
   useDismiss(adding, () => setAdding(false), addRef);
@@ -500,21 +505,7 @@ function SeriesTimeline({ desk }: { desk: Desk }) {
     const { order: next, change } = moveInSeries(books, order, id, to);
     if (!same(next)) desk.setStory(next, change, "the story order");
   };
-  const drop = (event: DragEvent, column: number) => {
-    event.preventDefault();
-    const id = event.dataTransfer.getData("text/x-story-item") || dragging;
-    setDragging(null);
-    setOver(null);
-    if (id) move(id, column);
-  };
-  const landing = (column: number) => ({
-    onDragOver: (event: DragEvent) => {
-      if (!dragging) return;
-      event.preventDefault();
-      setOver(column);
-    },
-    onDrop: (event: DragEvent) => drop(event, column),
-  });
+  const placed = slide.drag ? moved(order, slide.drag.id, slide.drag.spot) : order;
   const card = (item: string, column: number) => {
     const { bookId, id } = fromSeriesId(item);
     const book = books.find((one) => one.id === bookId)!;
@@ -524,18 +515,15 @@ function SeriesTimeline({ desk }: { desk: Desk }) {
     const change = (recipe: (project: Project) => Project, label: string, key?: string) => desk.change(new Map([[bookId, recipe]]), label, key);
     return (
       <div
-        className={["story-card", event ? "story-event" : "", dragging === item ? "dragging" : ""].filter(Boolean).join(" ")}
+        className={["story-card", event ? "story-event" : "", slide.drag?.id === item ? "dragging" : ""].filter(Boolean).join(" ")}
         style={{ "--plot": color(books, bookId) } as CSSProperties}
         draggable
         onDragStart={(drag) => {
-          drag.dataTransfer.setData("text/x-story-item", item);
-          drag.dataTransfer.effectAllowed = "move";
-          setDragging(item);
+          drag.dataTransfer.setData("text/plain", "");
+          slide.start(drag, item, order.indexOf(item));
         }}
-        onDragEnd={() => {
-          setDragging(null);
-          setOver(null);
-        }}
+        onDragEnd={slide.cancel}
+        data-slide=""
       >
         <div className="story-card-top">
           <span className="story-badge">{event ? "Event" : book.title}</span>
@@ -618,11 +606,11 @@ function SeriesTimeline({ desk }: { desk: Desk }) {
           </button>
         )}
       </div>
-      <div className="timeline-scroll">
-        <div className={lanes ? "timeline" : "timeline one-line"} style={{ "--story-columns": order.length } as CSSProperties}>
+      <div ref={scroller} className="timeline-scroll">
+        <div ref={grid} {...slide.area} onDragOver={(event) => slide.over(event, placeAt(event.currentTarget, ".timeline-slot[data-step]", event, "across"))} className={lanes ? "timeline" : "timeline one-line"} style={{ "--story-columns": order.length } as CSSProperties}>
           <div className="timeline-corner" style={{ gridColumn: 1, gridRow: 1 }} />
           {order.map((id, column) => (
-            <div key={id} style={{ gridColumn: column + 2, gridRow: 1 }} className={["timeline-tick", column === 0 ? "first" : "", column === order.length - 1 ? "last" : "", over === column ? "drop" : ""].filter(Boolean).join(" ")} {...landing(column)}>
+            <div key={id} style={{ gridColumn: column + 2, gridRow: 1 }} className={["timeline-tick", column === 0 ? "first" : "", column === order.length - 1 ? "last" : ""].filter(Boolean).join(" ")}>
               <span className="timeline-dot" />
               <span className="timeline-number">{column + 1}</span>
             </div>
@@ -633,7 +621,7 @@ function SeriesTimeline({ desk }: { desk: Desk }) {
                 {book?.title}
               </div>
               {order.map((id, column) => (
-                <div key={id} style={{ gridColumn: column + 2, gridRow: row + 2 }} className={over === column ? "timeline-slot drop" : "timeline-slot"} {...landing(column)}>
+                <div key={id} style={{ gridColumn: placed.indexOf(id) + 2, gridRow: row + 2 }} className="timeline-slot" data-step={row === 0 && slide.drag?.id !== id ? "" : undefined}>
                   {(!book || fromSeriesId(id).bookId === book.id) && card(id, column)}
                 </div>
               ))}

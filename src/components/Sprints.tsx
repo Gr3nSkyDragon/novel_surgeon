@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState, type DragEvent, type KeyboardEvent } from "react";
+import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
 import { manuscriptOrder } from "../model/project";
 import { DASH_CARDS, DEFAULT_LAYOUT, MAX_MINUTES, SPRINT_LENGTHS, addSprint, clock, placeCard, removeSprint, sprintPace, summarize, type DashCard, type SprintRecord } from "../model/sprints";
 import { cachedWordCount } from "../model/wordcache";
@@ -17,6 +17,7 @@ import {
   useSprint,
   type Running,
 } from "../state/sprint";
+import { placeAt, useDragSlide } from "./dragSlide";
 import { useStudio } from "../state/studio";
 import { CloseIcon, GripIcon, TimerIcon } from "./Icons";
 import { GoalsBox } from "./GoalsDash";
@@ -400,31 +401,15 @@ export function Dashboard() {
   const { desk } = useSprint();
   const layout = desk.layout;
   const shown = layout.filter((id) => (DASH_CARDS.find((card) => card.id === id)!.sprint ? sprintDash : goalsDash));
-  const [dragging, setDragging] = useState<DashCard | null>(null);
-  /** The card the dragged one would land before; null for the end. */
-  const [dropBefore, setDropBefore] = useState<DashCard | null | undefined>(undefined);
   const armed = useRef<DashCard | null>(null);
   const slots = useRef(new Map<DashCard, HTMLElement>());
 
+  const place = (id: DashCard, before: DashCard | null) => setDeskSprints({ layout: placeCard(sprintState().desk.layout, id, before, shown) });
+  const scope = useRef<HTMLDivElement>(null);
+  const slide = useDragSlide<number>(scope, (id, at) => place(id as DashCard, shown.filter((card) => card !== id)[at] ?? null));
+
   if (shown.length === 0) return null;
 
-  const place = (id: DashCard, before: DashCard | null) => setDeskSprints({ layout: placeCard(sprintState().desk.layout, id, before, shown) });
-  const finish = () => {
-    setDragging(null);
-    setDropBefore(undefined);
-    armed.current = null;
-  };
-  const over = (event: DragEvent<HTMLDivElement>) => {
-    if (!dragging) return;
-    event.preventDefault();
-    event.dataTransfer.dropEffect = "move";
-    // The gap nearest the pointer, between the cards' middles.
-    const before = shown.find((id) => {
-      const box = slots.current.get(id)?.getBoundingClientRect();
-      return box ? event.clientY < box.top + box.height / 2 : false;
-    });
-    setDropBefore(before ?? null);
-  };
   const keys = (id: DashCard) => (event: KeyboardEvent<HTMLButtonElement>) => {
     const at = shown.indexOf(id);
     if (event.key === "ArrowUp" && at > 0) place(id, shown[at - 1]);
@@ -441,17 +426,11 @@ export function Dashboard() {
       className="dash-cards"
       role="region"
       aria-label="Dashboard"
-      onDragOver={over}
-      onDragLeave={(event) => {
-        if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setDropBefore(undefined);
-      }}
-      onDrop={(event) => {
-        event.preventDefault();
-        if (dragging && dropBefore !== undefined) place(dragging, dropBefore);
-        finish();
-      }}
+      ref={scope}
+      {...slide.area}
+      onDragOver={(event) => slide.over(event, placeAt(event.currentTarget, ".dash-slot", event))}
     >
-      {shown.map((id) => {
+      {slide.fill(shown, (id) => id, slide.drag?.spot, (id, index) => {
         const label = DASH_CARDS.find((card) => card.id === id)!.label;
         // One card alone has nowhere to move.
         const grip = shown.length > 1 && (
@@ -474,7 +453,8 @@ export function Dashboard() {
               if (element) slots.current.set(id, element);
               else slots.current.delete(id);
             }}
-            className={dragging === id ? "dash-slot dragging" : "dash-slot"}
+            className={`dash-slot${slide.away(id)}`}
+            data-slide=""
             draggable
             onDragStart={(event) => {
               // Only the handle picks a card up, so its buttons and text still work.
@@ -482,13 +462,14 @@ export function Dashboard() {
                 event.preventDefault();
                 return;
               }
-              event.dataTransfer.effectAllowed = "move";
-              event.dataTransfer.setData("text/plain", id);
-              setDragging(id);
+              event.dataTransfer.setData("text/plain", label);
+              slide.start(event, id, index);
             }}
-            onDragEnd={finish}
+            onDragEnd={() => {
+              armed.current = null;
+              slide.cancel();
+            }}
           >
-            {dragging && dropBefore === id && <div className="drop-line dash-drop" aria-hidden="true" />}
             {id === "goals" ? (
               <GoalsBox grip={grip} />
             ) : (
@@ -508,7 +489,6 @@ export function Dashboard() {
           </div>
         );
       })}
-      {dragging && dropBefore === null && <div className="drop-line dash-drop" aria-hidden="true" />}
       {moved && shown.length > 1 && (
         <button type="button" className="link-button small dash-reset" onClick={() => setDeskSprints({ layout: DEFAULT_LAYOUT })}>
           Reset the card order

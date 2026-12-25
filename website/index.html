@@ -4,10 +4,10 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Novel Surgeon: Plan, Write, Edit, and Publish Your Novel in One App</title>
-  <meta name="description" content="Novel Surgeon keeps your chapters, outline, characters, and notes together. Use it as a plain page to write on, or turn on the tools you want.">
+  <meta name="description" content="Novel Surgeon keeps your chapters, outline, characters, and notes in one place. Use it as a plain page, or turn on the tools you want.">
   <meta property="og:type" content="website">
   <meta property="og:title" content="Novel Surgeon">
-  <meta property="og:description" content="Plan, write, edit, and publish your novel in one app, for Windows and Mac.">
+  <meta property="og:description" content="Your chapters, outline, characters, and notes in one place. Use it as a plain page, or turn on the tools you want.">
   <link rel="canonical" href="https://novelsurgeon.com/">
   <meta property="og:url" content="https://novelsurgeon.com/">
   <meta property="og:image" content="https://novelsurgeon.com/images/share.jpg">
@@ -37,10 +37,8 @@
     <div class="links">
       <a href="#philosophy">Philosophy</a>
       <a href="#minimal">Minimal Mode</a>
-      <a href="#planning">Planning</a>
-      <a href="#writing">Writing</a>
-      <a href="#editing">Editing</a>
-      <a href="#publishing">Publishing</a>
+      <a href="#tools">Tools</a>
+      <a href="#screenplays">Screenplays</a>
       <a href="#accessibility">Accessibility</a>
       <a href="#apprentice">Apprentice</a>
     </div>
@@ -54,12 +52,9 @@
   <div class="hero-art"><img src="images/art-desk.webp" alt=""></div>
   <div class="wrap">
     <h1>Plan, Write, Edit, and Publish Your Novel in One App</h1>
-    <p class="lead">Novel Surgeon keeps your chapters, outline, characters, and notes together. Use it as a plain page to write on, or turn on the tools you want.</p>
-    <div class="downloads">
-      <a class="button main" href="https://github.com/Gr3nSkyDragon/novel_surgeon/releases/latest">Download for Windows</a>
-      <a class="button" href="https://github.com/Gr3nSkyDragon/novel_surgeon/releases/latest">Download for Mac</a>
-    </div>
-    <p class="note">There’s no account and no cloud. Your book is saved on your own computer, as ordinary files you can open without the app.</p>
+    <p class="lead">Your chapters, outline, characters, and notes in one place. Use it as a plain page, or turn on the tools you want.</p>
+    <p class="note">No account, no cloud. Your book stays on your computer, in files you can open without the app.</p>
+    <p class="note">Already started? Bring your book in from Word, Google Docs, Scrivener, or Markdown apps like Obsidian.</p>
     <div class="frame">
       <img class="shot wide" src="images/hero.webp" width="2200" height="1238" alt="Novel Surgeon showing the writing page">
     </div>
@@ -72,18 +67,18 @@
     <div class="principles">
       <div class="principle">
         <img src="images/art-study.webp" loading="lazy" alt="" style="object-position: 50% 62%">
-        <h3>Modal Design</h3>
-        <p>Adapt it to the task at hand. Simplify the design to reduce distractions. No matter the stage, bring the story from first cut to final copy with a single suite of tools.</p>
+        <h3>From First Cut to Final Copy</h3>
+        <p>One set of tools for every stage of the book.</p>
       </div>
       <div class="principle">
         <img src="images/art-hands.webp" loading="lazy" alt="" style="object-position: 50% 50%">
         <h3>Surgical Precision</h3>
-        <p>Tailor the app to your own needs. Toggle each feature to show what you need and hide the rest.</p>
+        <p>Turn on the tools you need. Hide the rest.</p>
       </div>
       <div class="principle">
         <img src="images/art-printers.webp" loading="lazy" alt="" style="object-position: 50% 42%">
         <h3>For Pantsers and Plotters</h3>
-        <p>Bleed out on the page and clean it up after, or set down the story from a structured regimen. The tools support both directions.</p>
+        <p>Bleed on the page and clean it up later, or plan every cut first.</p>
       </div>
     </div>
     <div class="ways">
@@ -93,8 +88,8 @@
           <button type="button" data-tab="way:pantser" aria-pressed="true"><span>Pantser: Write First</span></button>
           <button type="button" data-tab="way:plotter" aria-pressed="false"><span>Plotter: Plan First</span></button>
         </div>
-        <p data-view="way:pantser">Start writing. Each chapter you add also appears in the Outline and the Plot Grid, so you can tag it, add notes, and sort out the structure whenever you’re ready.</p>
-        <p data-view="way:plotter" hidden>Paste in an outline, or open one from a Markdown, text, or Word file. Novel Surgeon sets up the acts and empty chapters for you. If the outline changes later, you can update the manuscript to match without losing anything you’ve written.</p>
+        <p data-view="way:pantser">Start writing. Your chapters appear in the Outline and Plot Grid, ready to sort out later. When you want a Story Bible, fill in your characters, places, and world from what you’ve already written.</p>
+        <p data-view="way:plotter" hidden>Start from a story structure or your own outline. It sets up your acts, chapters, and scenes as a template to fill in when you’re ready. Change the plan later without losing a word.</p>
       </div>
       <div class="ways-order">
         <div class="step">
@@ -115,7 +110,8 @@
   <div class="feature">
     <div class="feature-text">
       <h2>Minimal Mode</h2>
-      <p>Hide everything except the page you’re writing on. Move the mouse and the controls come back. If you’d like to keep something in view, such as the word count or chapter titles, you can choose what stays.</p>
+      <p>Just the page. Move the mouse and the controls come back. You choose what stays in view.</p>
+      <p>Dim everything but the sentence or paragraph you’re writing.</p>
       <div class="cabinet" role="group" aria-label="Compare the two views">
         <button type="button" data-tab="m:minimal" aria-pressed="true"><span>Minimal Mode</span></button>
         <button type="button" data-tab="m:full" aria-pressed="false"><span>Normal View</span></button>
@@ -135,12 +131,12 @@
   </div>
 </section>
 
-<section class="instruments">
+<section class="instruments" id="tools">
   <div class="instruments-head">
     <img src="images/art-shelves.webp" loading="lazy" alt="">
     <div class="wrap">
       <h2>Instruments</h2>
-      <p>These are the extra tools for planning, writing, editing, and publishing. Click a button to see what each one does.</p>
+      <p>Tools for every stage. Use the ones you want.</p>
     </div>
   </div>
 
@@ -148,7 +144,7 @@
     <div class="feature">
       <div class="feature-text">
         <h3>Idea Garden</h3>
-        <p>Five places to work out your story. The Plot Grid, Plotlines, and Timeline share the same plotlines, so you only enter them once.</p>
+        <p>Five ways to work out your story. Plotlines are shared, so you enter them once.</p>
         <div class="cabinet" role="group" aria-label="Idea Garden pages">
           <button type="button" data-tab="g:board" aria-pressed="true"><span>Board</span></button>
           <button type="button" data-tab="g:grid" aria-pressed="false"><span>Plot Grid</span></button>
@@ -162,23 +158,23 @@
         <div class="frame">
           <div data-view="g:board">
             <img class="shot" src="images/board.webp" width="1800" height="1125" loading="lazy" alt="Novel Surgeon showing a Board">
-            <p>A place for loose ideas and pictures of the people, places, and atmosphere you have in mind. Connect them with lines, group them, and arrange them however you like.</p>
+            <p>Loose ideas and pictures. Connect them, group them, move them around.</p>
           </div>
           <div data-view="g:grid" hidden>
             <img class="shot" src="images/plot-grid.webp" width="1800" height="1125" loading="lazy" alt="Novel Surgeon showing the Plot Grid">
-            <p>A table with a row for each chapter and a column for each plotline. Each cell says what that plotline does in that chapter.</p>
+            <p>Chapters down the side, plotlines across the top. See what each one does, and where.</p>
           </div>
           <div data-view="g:lines" hidden>
             <img class="shot" src="images/plotlines.webp" width="1800" height="1125" loading="lazy" alt="Novel Surgeon showing the Plotlines map">
-            <p>The same plotlines drawn like a subway map, with a stop at every chapter they pass through. You can see where they meet and where one goes quiet for too long.</p>
+            <p>Your plotlines as a subway map. See where they meet and where they end.</p>
           </div>
           <div data-view="g:graph" hidden>
             <img class="shot" src="images/story-graph.webp" width="1800" height="1125" loading="lazy" alt="Novel Surgeon showing the Story Graph">
-            <p>Rate how each chapter leaves things, from Terrible to Amazing, and the graph draws the rise and fall of the whole novel.</p>
+            <p>Chart the rise and fall of each chapter to see the rhythm of the whole novel.</p>
           </div>
           <div data-view="g:time" hidden>
             <img class="shot" src="images/timeline.webp" width="1800" height="1125" loading="lazy" alt="Novel Surgeon showing the Timeline">
-            <p>Your chapters in the order the events happen, which can be different from the order they’re read. Flashbacks go where they belong, and you can add events that have no chapter.</p>
+            <p>Chapters in the order things happen, with flashbacks, dreams, and backstory labeled.</p>
           </div>
         </div>
       </div>
@@ -193,9 +189,12 @@
         <div class="cabinet" role="group" aria-label="Story Bible pages">
           <button type="button" data-tab="b:overview" aria-pressed="true"><span>Overview</span></button>
           <button type="button" data-tab="b:chars" aria-pressed="false"><span>Characters</span></button>
+          <button type="button" data-tab="b:relations" aria-pressed="false"><span>Relationships</span></button>
           <button type="button" data-tab="b:world" aria-pressed="false"><span>World</span></button>
+          <button type="button" data-tab="b:maps" aria-pressed="false"><span>Maps</span></button>
           <button type="button" data-tab="b:gloss" aria-pressed="false"><span>Glossary</span></button>
           <button type="button" data-tab="b:named" aria-pressed="false"><span>In the Manuscript</span></button>
+          <button type="button" data-tab="b:series" aria-pressed="false"><span>Series</span></button>
         </div>
       </div>
       <div class="feature-shots">
@@ -203,23 +202,32 @@
         <div class="frame">
           <div data-view="b:overview">
             <img class="shot" src="images/overview.webp" width="1800" height="1125" loading="lazy" alt="Novel Surgeon showing the Story Bible overview">
-            <p>The logline, premise, elevator pitch, central conflict, stakes, and ending, along with your themes, subplots, tone, and point of view.</p>
+            <p>Logline, premise, stakes, ending, themes, and tone.</p>
           </div>
           <div data-view="b:chars" hidden>
             <img class="shot" src="images/characters.webp" width="1800" height="1125" loading="lazy" alt="Novel Surgeon showing a character’s page">
-            <p>A page for each character. Use a short sheet (what they want, what they need, their flaw, and their arc) or a comprehensive one that adds looks, personality, backstory, and relationships. You can add your own fields or import a character sheet you already have.</p>
+            <p>A short sheet or a comprehensive one, with your own fields. Import sheets you already have.</p>
+          </div>
+          <div data-view="b:relations" hidden>
+            <p class="only">A map of who knows whom, and how.</p>
           </div>
           <div data-view="b:world" hidden>
             <img class="shot" src="images/world.webp" width="1800" height="1125" loading="lazy" alt="Novel Surgeon showing the World tab">
-            <p>Places, races, things, groups, and terms, each with questions that suit it.</p>
+            <p>Places, races, things, groups, and terms, each with its own questions.</p>
+          </div>
+          <div data-view="b:maps" hidden>
+            <p class="only">Pin your places to a map, and print it at the front of the book.</p>
           </div>
           <div data-view="b:gloss" hidden>
             <img class="shot" src="images/glossary.webp" width="1800" height="1125" loading="lazy" alt="Novel Surgeon showing the Glossary tab">
-            <p>Every entry from A to Z with a one-line definition. Choose which ones to print as a glossary at the back of the book.</p>
+            <p>Every entry from A to Z. Print the ones you choose at the back of the book.</p>
           </div>
           <div data-view="b:named" hidden>
             <img class="shot" src="images/in-the-manuscript.webp" width="1800" height="1125" loading="lazy" alt="Novel Surgeon showing where a character is named in the manuscript">
-            <p>Each entry lists the chapters that mention it and how often, and can highlight every mention. Names in the book that have no entry yet are suggested for you.</p>
+            <p>See every chapter that names an entry, and catch names with no entry yet.</p>
+          </div>
+          <div data-view="b:series" hidden>
+            <p class="only">One Story Bible and timeline for every book on a shelf.</p>
           </div>
         </div>
       </div>
@@ -238,6 +246,7 @@
           <button type="button" data-tab="w:cut" aria-pressed="false"><span>Cut Content</span></button>
           <button type="button" data-tab="w:scratch" aria-pressed="false"><span>Scratchpad</span></button>
           <button type="button" data-tab="w:sprints" aria-pressed="false"><span>Sprints and Goals</span></button>
+          <button type="button" data-tab="w:extras" aria-pressed="false"><span>Footnotes and Thesaurus</span></button>
         </div>
       </div>
       <div class="feature-shots">
@@ -245,19 +254,19 @@
         <div class="frame">
           <div data-view="w:chapters">
             <img class="shot" src="images/chapters.webp" width="1800" height="1125" loading="lazy" alt="Novel Surgeon showing the chapter list and a chapter’s menu">
-            <p>Add, move, split, and merge chapters. Titles like “Chapter 12” renumber themselves to match.</p>
+            <p>Add, move, split, and merge. Numbered titles renumber themselves. Write one at a time, or the whole book as one page.</p>
           </div>
           <div data-view="w:outline" hidden>
             <img class="shot" src="images/outline.webp" width="1800" height="1125" loading="lazy" alt="Novel Surgeon showing the Outline">
-            <p>Every chapter with its synopsis, beats, and colored tags. Group the chapters by act or by tag.</p>
+            <p>Synopsis, beats, and tags for every chapter. Drag scene cards to rearrange the book.</p>
           </div>
           <div data-view="w:notes" hidden>
             <img class="shot" src="images/notes.webp" width="1800" height="1125" loading="lazy" alt="Novel Surgeon showing notes beside the manuscript">
-            <p>Pin a note to a word or passage and it stays there as you edit around it. Notes are never included in the finished book.</p>
+            <p>Pin a note to a passage and it stays there as you edit. Notes never print.</p>
           </div>
           <div data-view="w:cut" hidden>
             <img class="shot" src="images/cut-content.webp" width="1800" height="1125" loading="lazy" alt="Novel Surgeon showing Cut Content">
-            <p>Passages you cut are saved instead of deleted. Put one back where it was, or insert it somewhere else.</p>
+            <p>Cuts are kept, not deleted. Put one back any time.</p>
           </div>
           <div data-view="w:scratch" hidden>
             <div class="switch" role="group" aria-label="Scratchpad view">
@@ -266,12 +275,11 @@
             </div>
             <div data-view="ws:panel">
               <img class="shot" src="images/scratchpad-sidebar.webp" width="1800" height="1125" loading="lazy" alt="Novel Surgeon showing the scratchpad beside a chapter">
-              <p>Open the scratchpad beside your chapter for anything that isn’t part of the book yet. It’s saved with the book and left out of your exports.</p>
             </div>
             <div data-view="ws:page" hidden>
               <img class="shot" src="images/scratchpad-page.webp" width="1800" height="1125" loading="lazy" alt="Novel Surgeon showing the scratchpad as a full page">
-              <p>Or open it as a full page and write in it as you would in the manuscript. When something is ready, turn it into a chapter.</p>
             </div>
+            <p>Loose writing beside your chapter or on a full page. Turn it into a chapter when it’s ready.</p>
           </div>
           <div data-view="w:sprints" hidden>
             <div class="switch" role="group" aria-label="Sprints and goals view">
@@ -281,16 +289,17 @@
             </div>
             <div data-view="wg:sprint">
               <img class="shot" src="images/sprint-window.webp" width="1800" height="1125" loading="lazy" alt="Novel Surgeon showing the Sprints window">
-              <p>Set a timer, save the lengths you use most, add a word target if you want one, and see how many words you wrote. Your recent and best sprints are listed here.</p>
             </div>
             <div data-view="wg:goals" hidden>
               <img class="shot" src="images/goals-window.webp" width="1800" height="1125" loading="lazy" alt="Novel Surgeon showing the Goals window">
-              <p>Set a daily word goal and a word goal for the whole book, and check your progress.</p>
             </div>
             <div data-view="wg:dash" hidden>
               <img class="shot" src="images/dashboard.webp" width="1800" height="1125" loading="lazy" alt="Novel Surgeon showing the sprint and goals boxes in the notes panel">
-              <p>Keep your progress in view while you write. Sprints and goals each have their own box above your notes, and you can turn on one, both, or neither.</p>
             </div>
+            <p>Time a sprint, set daily and book goals, and mark milestones along the way.</p>
+          </div>
+          <div data-view="w:extras" hidden>
+            <p class="only">Both built in. The thesaurus works offline.</p>
           </div>
         </div>
       </div>
@@ -301,14 +310,16 @@
     <div class="feature">
       <div class="feature-text">
         <h3>Editing</h3>
-        <p>Find out what’s in your manuscript, then fix what you don’t like.</p>
+        <p>See what’s in your manuscript, then fix what you don’t like.</p>
         <div class="cabinet" role="group" aria-label="Editing tools">
           <button type="button" data-tab="e:insights" aria-pressed="true"><span>Insights</span></button>
+          <button type="button" data-tab="e:revisions" aria-pressed="false"><span>Revisions</span></button>
           <button type="button" data-tab="e:line" aria-pressed="false"><span>Line Notes</span></button>
           <button type="button" data-tab="e:filter" aria-pressed="false"><span>Filter Words</span></button>
           <button type="button" data-tab="e:unique" aria-pressed="false"><span>Unique Words</span></button>
           <button type="button" data-tab="e:structure" aria-pressed="false"><span>Structure and Tags</span></button>
           <button type="button" data-tab="e:find" aria-pressed="false"><span>Find and Replace</span></button>
+          <button type="button" data-tab="e:balance" aria-pressed="false"><span>POV, Voices, and Continuity</span></button>
         </div>
       </div>
       <div class="feature-shots">
@@ -316,7 +327,10 @@
         <div class="frame">
           <div data-view="e:insights">
             <img class="shot" src="images/insights.webp" width="1800" height="1125" loading="lazy" alt="Novel Surgeon showing Insights">
-            <p>Charts and figures for your word choice, style, rhythm, and dialogue, compared with published fiction. You can save the report as Word or PDF.</p>
+            <p>Word choice, style, rhythm, and dialogue, compared with published fiction.</p>
+          </div>
+          <div data-view="e:revisions" hidden>
+            <p class="only">Color your changes by pass, then keep them or put them back. Write a scene two ways and swap them.</p>
           </div>
           <div data-view="e:line" hidden>
             <div class="switch" role="group" aria-label="Line Notes">
@@ -325,28 +339,30 @@
             </div>
             <div data-view="ln:linePage">
               <img class="shot" src="images/line-notes-page.webp" width="1800" height="1125" loading="lazy" alt="Novel Surgeon showing a line note open on the page">
-              <p>Repeated words, filter words, and other things worth a second look are highlighted as you read. Point at one to see why it was marked, or dismiss it.</p>
             </div>
             <div data-view="ln:lineNotes" hidden>
               <img class="shot" src="images/line-notes-list.webp" width="1800" height="1125" loading="lazy" alt="Novel Surgeon showing the list of line notes">
-              <p>See every line note in the book or in one chapter, and show or hide each kind: repetition, style, rhythm, dialogue, and narrative. Click a note to go to that line.</p>
             </div>
+            <p>Repeats, filter words, and more, highlighted on the page or in a list.</p>
           </div>
           <div data-view="e:filter" hidden>
             <img class="shot" src="images/filter-words.webp" width="1800" height="1125" loading="lazy" alt="Novel Surgeon showing the filter words list">
-            <p>Finds phrases like “she saw”, “he felt” and “seemed” in the narration and shows each one in its sentence.</p>
+            <p>Words that put distance between the reader and the scene, such as “saw,” “felt,” and “seemed.” See each one in its sentence and decide what stays.</p>
           </div>
           <div data-view="e:unique" hidden>
             <img class="shot" src="images/unique-words.webp" width="1800" height="1125" loading="lazy" alt="Novel Surgeon showing the unique words list">
-            <p>Lists the words you used only once in the whole book. It’s a good way to catch typos and names spelled two ways.</p>
+            <p>Words you used only once. Good for catching typos.</p>
           </div>
           <div data-view="e:structure" hidden>
             <img class="shot" src="images/structure.webp" width="1800" height="1125" loading="lazy" alt="Novel Surgeon showing the Structure and tags page">
-            <p>See how much of the book goes to each colored tag, such as a point of view or a plotline, and which chapters are much longer or shorter than the rest.</p>
+            <p>See how much of the book each tag gets, and which chapters run long or short.</p>
           </div>
           <div data-view="e:find" hidden>
             <img class="shot" src="images/find-and-replace.webp" width="1800" height="1125" loading="lazy" alt="Novel Surgeon showing find and replace">
-            <p>Search the whole book at once. If a Replace all goes wrong, one undo reverses it.</p>
+            <p>Search the whole book. Replace one match or all of them, and undo it if you change your mind.</p>
+          </div>
+          <div data-view="e:balance" hidden>
+            <p class="only">See who carries the book, how each character talks, and where the story contradicts itself.</p>
           </div>
         </div>
       </div>
@@ -365,6 +381,7 @@
           <button type="button" data-tab="p:matter" aria-pressed="false"><span>Front and Back Pages</span></button>
           <button type="button" data-tab="p:audio" aria-pressed="false"><span>Audiobook</span></button>
           <button type="button" data-tab="p:omnibus" aria-pressed="false"><span>Omnibus</span></button>
+          <button type="button" data-tab="p:serial" aria-pressed="false"><span>Web Serial</span></button>
         </div>
       </div>
       <div class="feature-shots">
@@ -372,7 +389,7 @@
         <div class="frame">
           <div data-view="p:export">
             <img class="shot" src="images/export.webp" width="1800" height="1125" loading="lazy" alt="Novel Surgeon showing the Export menu">
-            <p>Save the book as Word, EPUB, PDF, or Markdown, or as a paperback PDF for Amazon KDP in US and European sizes. Export the whole book or only the chapters you choose.</p>
+            <p>Word, EPUB, PDF, Markdown, or a KDP paperback. Include the whole book or select chapters. Standard Manuscript Format for agents and editors.</p>
           </div>
           <div data-view="p:cover" hidden>
             <div class="switch" role="group" aria-label="Cover Support">
@@ -382,35 +399,52 @@
             </div>
             <div data-view="pc:made">
               <img class="shot" src="images/cover-ebook-to-paperback.webp" width="1800" height="1125" loading="lazy" alt="Novel Surgeon showing a paperback cover made from an ebook cover">
-              <p>Turn your ebook cover into a full paperback cover. Your ebook cover becomes the front, and you choose the color and wording of the back and spine. The spine is sized to your page count.</p>
+              <p>Turn an ebook cover into a full paperback cover, with the spine sized for you.</p>
             </div>
             <div data-view="pc:ready" hidden>
               <img class="shot" src="images/cover-print-ready.webp" width="1800" height="1125" loading="lazy" alt="Novel Surgeon showing a finished paperback cover checked against the book">
-              <p>If you already have a print-ready paperback cover, add it as a PDF or a picture. Novel Surgeon checks that it’s the right size for your book.</p>
+              <p>Check a finished cover against your book’s size.</p>
             </div>
             <div data-view="pc:crop" hidden>
               <img class="shot" src="images/cover-paperback-to-ebook.webp" width="1800" height="1125" loading="lazy" alt="Novel Surgeon showing a paperback cover being cropped to an ebook cover">
-              <p>Crop a picture of your paperback cover down to the front, and it’s saved as an ebook cover at the size Kindle recommends.</p>
+              <p>Crop a paperback cover to a Kindle cover.</p>
             </div>
           </div>
           <div data-view="p:design" hidden>
             <img class="shot" src="images/book-design.webp" width="1800" height="1125" loading="lazy" alt="Novel Surgeon showing ornaments and drop caps">
-            <p>Choose chapter ornaments, scene break marks, and drop caps, or add your own.</p>
+            <p>Ornaments, scene breaks, and drop caps, or your own.</p>
           </div>
           <div data-view="p:matter" hidden>
             <img class="shot" src="images/front-and-back-pages.webp" width="1800" height="1125" loading="lazy" alt="Novel Surgeon showing a copyright page with a publisher logo">
-            <p>Add a copyright page with your publisher logo, a dedication, an about the author page, your other works, and a glossary.</p>
+            <p>Copyright, dedication, maps, glossary, almanac, and more.</p>
           </div>
           <div data-view="p:audio" hidden>
             <img class="shot" src="images/audiobook.webp" width="1800" height="1125" loading="lazy" alt="Novel Surgeon showing the MP3 audiobook window">
-            <p>Turn the book into MP3 files read by a computer voice, one per chapter or one for the whole book. It runs in the background while you write.</p>
+            <p>MP3s in a natural computer voice, or a different voice for each character.</p>
           </div>
           <div data-view="p:omnibus" hidden>
             <img class="shot" src="images/omnibus.webp" width="1800" height="1125" loading="lazy" alt="Novel Surgeon showing a shelf of books and the omnibus window">
-            <p>Combine several books from your library into one volume.</p>
+            <p>Combine several books into one volume.</p>
+          </div>
+          <div data-view="p:serial" hidden>
+            <p class="only">Copy a chapter ready to post, and plan your release dates.</p>
           </div>
         </div>
       </div>
+    </div>
+  </div>
+</section>
+
+<section class="wrap" id="screenplays">
+  <div class="feature">
+    <div class="feature-text">
+      <h2>Screenplays</h2>
+      <p>Scripts get their own page: real script layout, scene cards, and page counts.</p>
+      <p>Opens and saves PDF, Fountain, and Final Draft.</p>
+    </div>
+    <div class="feature-shots">
+      <!-- Stand-in until there is a screenshot of a script. -->
+      <div class="frame"><img class="shot wide" src="images/art-library.webp" loading="lazy" alt=""></div>
     </div>
   </div>
 </section>
@@ -419,7 +453,7 @@
   <div class="feature">
     <div class="feature-text">
       <h2>Accessibility</h2>
-      <p>Write by speaking, or listen to your book instead of reading it. Both run on your own computer, so your voice and your manuscript are never sent anywhere.</p>
+      <p>Speak your book or listen to it. Your voice and manuscript never leave your computer.</p>
       <div class="cabinet" role="group" aria-label="Accessibility tools">
         <button type="button" data-tab="a:dictation" aria-pressed="true"><span>Dictation</span></button>
         <button type="button" data-tab="a:read" aria-pressed="false"><span>Read Aloud</span></button>
@@ -431,15 +465,15 @@
       <div class="frame">
         <div data-view="a:dictation">
           <img class="shot" src="images/dictation.webp" width="1800" height="1125" loading="lazy" alt="Novel Surgeon showing dictating into a chapter">
-          <p>Speak and your words are typed at the cursor. You can dictate into chapters, notes, and the scratchpad. English only for now.</p>
+          <p>Speak, and your words appear at the cursor. English only for now.</p>
         </div>
         <div data-view="a:read" hidden>
           <img class="shot" src="images/read-aloud.webp" width="1800" height="1125" loading="lazy" alt="Novel Surgeon showing Read Aloud with a line highlighted">
-          <p>Listen to your book from any point, with each line highlighted as it’s read. You can change the voice and speed, and teach it how to say invented names, spelled out or in the International Phonetic Alphabet.</p>
+          <p>Listen from any point, with each line highlighted. Teach it how invented names are said.</p>
         </div>
         <div data-view="a:zoom" hidden>
           <img class="shot" src="images/page-zoom.webp" width="1800" height="1125" loading="lazy" alt="Novel Surgeon showing the page at a larger zoom">
-          <p>Make the writing page larger or smaller, from 50% to 250%.</p>
+          <p>From 50% to 250%.</p>
         </div>
       </div>
     </div>
@@ -450,8 +484,8 @@
   <div class="wrap feature">
     <div class="feature-text">
       <h2>Novel Surgeon Apprentice</h2>
-      <p>A lite studio for your phone, made for capturing notes and ideas while they’re fresh.</p>
-      <p>It isn’t the full Novel Surgeon suite. Editing, book design, and publishing stay on the desktop. What you capture on your phone goes there over your home network or as a file, with no account and no cloud.</p>
+      <p>A lite studio for your phone. Take the whole project with you, and send it back over Wi-Fi or as a file.</p>
+      <p>Editing tools, book design, and publishing stay on the desktop.</p>
       <div class="cabinet" role="group" aria-label="Apprentice pages">
         <button type="button" data-tab="ap:notes" aria-pressed="true"><span>Notes</span></button>
         <button type="button" data-tab="ap:board" aria-pressed="false"><span>Board</span></button>
@@ -460,35 +494,35 @@
         <button type="button" data-tab="ap:write" aria-pressed="false"><span>Write</span></button>
         <button type="button" data-tab="ap:bible" aria-pressed="false"><span>Story Bible</span></button>
       </div>
-      <a class="button main" href="https://github.com/Gr3nSkyDragon/novel_surgeon/releases/latest">Download for Android</a>
+      <a class="button main" data-file=".apk" href="https://github.com/Gr3nSkyDragon/novel_surgeon/releases/latest">Download for Android</a>
       <a class="button" href="altstore://source?url=https://novelsurgeon.com/altstore.json">Add to AltStore for iPhone</a>
-      <p class="note">Apprentice needs Android 8 or iOS 16, or newer. On an iPhone, set up <a href="https://faq.altstore.io/">AltStore Classic</a> first, which takes a computer, then tap the button on your phone. Refresh Apprentice in AltStore at least every 7 days, or it stops opening until you do.</p>
+      <p class="note">iPhone needs <a href="https://faq.altstore.io/">AltStore</a>.</p>
     </div>
     <div class="feature-shots">
       <div class="frame">
         <div data-view="ap:notes">
           <img class="shot phone" src="images/apprentice-notes.webp" width="975" height="2000" loading="lazy" alt="Novel Surgeon Apprentice showing a list of notes in different colors">
-          <p>Jot down a line, a question, or a scrap of dialogue. Give notes colors and drag them into order.</p>
+          <p>A line, a question, a scrap of dialogue. Color them and drag them into order.</p>
         </div>
         <div data-view="ap:board" hidden>
           <img class="shot phone" src="images/apprentice-board.webp" width="975" height="2000" loading="lazy" alt="Novel Surgeon Apprentice showing a board of connected ideas">
-          <p>Put ideas and pictures wherever you like, drag them around, and connect the ones that belong together.</p>
+          <p>Put ideas and pictures anywhere, and connect them.</p>
         </div>
         <div data-view="ap:scratchpad" hidden>
           <img class="shot phone" src="images/apprentice-scratchpad.webp" width="975" height="2000" loading="lazy" alt="Novel Surgeon Apprentice showing a page of loose writing">
-          <p>An empty page that’s ready to type on as soon as the app opens. Get it down now and sort it out later.</p>
+          <p>Opens ready to type. Organize it later.</p>
         </div>
         <div data-view="ap:outline" hidden>
           <img class="shot phone" src="images/apprentice-outline.webp" width="975" height="2000" loading="lazy" alt="Novel Surgeon Apprentice showing a numbered outline">
-          <p>Rough out a story as numbered points and sub-points, then send it to the desktop to set up or update your chapters.</p>
+          <p>Outline from scratch or from a story structure, then send it to the desktop.</p>
         </div>
         <div data-view="ap:write" hidden>
           <img class="shot phone" src="images/apprentice-write.webp" width="975" height="2000" loading="lazy" alt="Novel Surgeon Apprentice showing a chapter">
-          <p>A plain page for getting a scene down away from your desk. You can also bring your book along to read or add to.</p>
+          <p>Write away from your desk, plan with scene cards, or read the simulated book.</p>
         </div>
         <div data-view="ap:bible" hidden>
           <img class="shot phone" src="images/apprentice-bible.webp" width="975" height="2000" loading="lazy" alt="Novel Surgeon Apprentice showing a character’s page in the Story Bible">
-          <p>Fill in your characters, places, and themes wherever you are. It’s the same Story Bible you have on the desktop.</p>
+          <p>The same characters, places, and themes as on the desktop.</p>
         </div>
       </div>
     </div>
@@ -500,15 +534,19 @@
   <div class="wrap">
     <div class="download-text">
       <h2>Download Novel Surgeon</h2>
-      <p>Available for Windows and Mac, with Apprentice for Android and iPhone. On a computer, updates download on their own, but nothing is installed until you say so.</p>
-      <p class="note">The first time you open it, your computer may warn you that the app isn’t from a registered developer. On Windows, choose More info, then Run anyway. On a Mac, open System Settings, then Privacy &amp; Security, and choose Open Anyway. On Android, open the .apk file and allow your browser to install apps.</p>
+      <p>Updates download on their own and install when you say so.</p>
     </div>
     <div class="chest">
-      <a class="drawer main" href="https://github.com/Gr3nSkyDragon/novel_surgeon/releases/latest"><span>Windows</span><small>Installer</small></a>
-      <a class="drawer" href="https://github.com/Gr3nSkyDragon/novel_surgeon/releases/latest"><span>Windows, No Installation</span><small>Standalone App</small></a>
-      <a class="drawer" href="https://github.com/Gr3nSkyDragon/novel_surgeon/releases/latest"><span>Mac</span><small>Disk Image</small></a>
-      <a class="drawer" href="https://github.com/Gr3nSkyDragon/novel_surgeon/releases/latest"><span>Apprentice for Android</span><small>APK</small></a>
-      <a class="drawer" href="altstore://source?url=https://novelsurgeon.com/altstore.json"><span>Apprentice for iPhone</span><small>Through AltStore</small></a>
+      <a class="drawer main" data-file="-Windows-Setup.exe" href="https://github.com/Gr3nSkyDragon/novel_surgeon/releases/latest"><span>Windows</span><small>Installer</small></a>
+      <a class="drawer" data-file="-Windows.exe" href="https://github.com/Gr3nSkyDragon/novel_surgeon/releases/latest"><span>Windows</span><small>No Installation</small></a>
+      <p>If Windows warns you, choose More info, then Run anyway.</p>
+      <a class="drawer" data-file="-Mac-arm64.dmg" href="https://github.com/Gr3nSkyDragon/novel_surgeon/releases/latest"><span>Mac</span><small>Apple Silicon</small></a>
+      <a class="drawer" data-file="-Mac-x64.dmg" href="https://github.com/Gr3nSkyDragon/novel_surgeon/releases/latest"><span>Mac</span><small>Intel</small></a>
+      <p>If your Mac blocks it, open Privacy &amp; Security in System Settings and choose Open Anyway.</p>
+      <a class="drawer" data-file=".apk" href="https://github.com/Gr3nSkyDragon/novel_surgeon/releases/latest"><span>Apprentice</span><small>Android</small></a>
+      <p>Allow your browser to install apps when Android asks.</p>
+      <a class="drawer" href="altstore://source?url=https://novelsurgeon.com/altstore.json"><span>Apprentice</span><small>iPhone</small></a>
+      <p>Needs <a href="https://faq.altstore.io/">AltStore</a>. Tap the button on your phone.</p>
     </div>
   </div>
 </section>

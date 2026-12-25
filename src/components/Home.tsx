@@ -9,6 +9,7 @@ import { DeletedButton } from "./DeletedBin";
 import { CoverEditor, removeCover, setCoverHideShelfTitle } from "./CoverEditor";
 import { useDismiss } from "./useDismiss";
 import { openSeries } from "../state/series";
+import { placeAt, useDragSlide } from "./dragSlide";
 import { useStudio } from "../state/studio";
 import { ArrowRightIcon, BooksIcon, BulbIcon, ChartIcon, FolderIcon, ImageIcon, InfoIcon, ListIcon, PenIcon, PlusIcon, SearchIcon, SettingsIcon, SparkIcon, TrashIcon, UploadIcon } from "./Icons";
 import { SettingsDialog } from "./SettingsDialog";
@@ -356,10 +357,6 @@ function Shelves({
     .map((id) => byId.get(id))
     .filter((book): book is LibraryProject => !!book);
   const studio = useStudio();
-  const dragBook = useRef<string | null>(null);
-  const dragShelf = useRef<string | null>(null);
-  const [bookDrop, setBookDrop] = useState<{ shelfId: string; index: number } | null>(null);
-  const [shelfDrop, setShelfDrop] = useState<{ id: string; after: boolean } | null>(null);
   const [shelfMenu, setShelfMenu] = useState<{ x: number; y: number; id: string } | null>(null);
   const [omnibus, setOmnibus] = useState<{ id: string; name: string; books: LibraryProject[] } | null>(null);
   const shelfMenuRef = useRef<HTMLDivElement>(null);
@@ -382,21 +379,36 @@ function Shelves({
       ]
     : [{ id: "", name: "Your books", books: tidyOrder(order, books.map((book) => book.id)).map((id) => byId.get(id)).filter((book): book is LibraryProject => !!book) }];
 
-  const dropBook = (shelfId: string, beforeId?: string | null) => {
-    const bookId = dragBook.current;
-    dragBook.current = null;
-    setBookDrop(null);
-    if (!bookId) return;
-    if (!shelves.length) {
-      onShelves(shelves, placeInOrder(tidyOrder(order, books.map((book) => book.id)), bookId, beforeId));
+  const scope = useRef<HTMLElement>(null);
+  const slide = useDragSlide<HomeSpot>(scope, (id, spot) => {
+    if (spot.kind === "shelf") {
+      const rest = shelves.filter((shelf) => shelf.id !== id);
+      const next = rest[spot.index];
+      onShelves(moveShelf(shelves, id, (next ?? rest[rest.length - 1]).id, !next));
       return;
     }
-    const nextOrder = shelfId ? order.filter((id) => id !== bookId) : placeInOrder(order, bookId, beforeId);
-    onShelves(placeBook(shelves, bookId, shelfId || null, beforeId), nextOrder);
-  };
+    const beforeId = rows.find((row) => row.id === spot.shelfId)?.books.filter((book) => book.id !== id)[spot.index]?.id ?? null;
+    // Books the saved order has yet to hear of take their places in it as shown.
+    const looseOrder = [...order.filter((item) => !loose.some((book) => book.id === item)), ...loose.map((book) => book.id)];
+    if (!shelves.length) {
+      onShelves(shelves, placeInOrder(tidyOrder(order, books.map((book) => book.id)), id, beforeId));
+      return;
+    }
+    onShelves(placeBook(shelves, id, spot.shelfId || null, beforeId), spot.shelfId ? order.filter((item) => item !== id) : placeInOrder(looseOrder, id, beforeId));
+  });
+  const spot = slide.drag?.spot;
 
   return (
-    <section className="shelf" aria-label="Your books">
+    <section
+      ref={scope}
+      className="shelf"
+      aria-label="Your books"
+      {...slide.area}
+      onDragOver={(event) => {
+        if (spot?.kind === "shelf") slide.over(event, { kind: "shelf", index: placeAt(event.currentTarget, ".shelf-row[data-shelf]", event) });
+        else slide.area.onDragOver(event);
+      }}
+    >
       <div className="shelf-head">
         <h2>{shelves.length ? "Shelves" : "Your books"}</h2>
         <span className="muted">{projectCount}</span>
@@ -438,32 +450,14 @@ function Shelves({
           )}
         </div>
       </div>
-      {rows.map((row) => (
+      {slide.fill(rows, (row) => row.id, spot?.kind === "shelf" ? spot.index : null, (row, rowIndex) => (
         <div
           key={row.id || "all"}
-          className={[
-            "shelf-row",
-            shelfDrop?.id === row.id ? (shelfDrop.after ? "drop-after" : "drop-before") : "",
-          ].filter(Boolean).join(" ")}
+          data-slide=""
+          data-shelf={row.id || undefined}
+          className={`shelf-row${slide.away(row.id)}`}
           onDragOver={(event) => {
-            if (dragShelf.current && row.id) {
-              event.preventDefault();
-              const rect = event.currentTarget.getBoundingClientRect();
-              setShelfDrop({ id: row.id, after: event.clientY > rect.top + rect.height / 2 });
-              return;
-            }
-            if (dragBook.current) event.preventDefault();
-          }}
-          onDrop={(event) => {
-            event.preventDefault();
-            if (dragShelf.current && row.id && shelfDrop) {
-              onShelves(moveShelf(shelves, dragShelf.current, shelfDrop.id, shelfDrop.after));
-              dragShelf.current = null;
-              setShelfDrop(null);
-              return;
-            }
-            const beforeId = bookDrop && bookDrop.shelfId === row.id ? row.books[bookDrop.index]?.id ?? null : null;
-            dropBook(row.id, beforeId);
+            if (spot?.kind === "book") slide.over(event, { kind: "book", shelfId: row.id, index: placeAt(event.currentTarget, ".book-card:not(.new-book)", event, "grid") });
           }}
         >
           {shelves.length > 0 && (
@@ -471,14 +465,10 @@ function Shelves({
               className="shelf-row-head"
               draggable={!!row.id}
               onDragStart={(event) => {
-                event.dataTransfer.effectAllowed = "move";
-                event.dataTransfer.setData("text/plain", row.id);
-                dragShelf.current = row.id || null;
+                event.dataTransfer.setData("text/plain", row.name);
+                slide.start(event, row.id, { kind: "shelf", index: rowIndex }, { element: event.currentTarget.parentElement! });
               }}
-              onDragEnd={() => {
-                dragShelf.current = null;
-                setShelfDrop(null);
-              }}
+              onDragEnd={slide.cancel}
               onContextMenu={(event) => {
                 if (!row.id) return;
                 event.preventDefault();
@@ -505,35 +495,23 @@ function Shelves({
             </div>
           )}
           <div className="book-grid">
-            {row.books.map((book, index) => (
+            {slide.fill(row.books, (book) => book.id, spot?.kind === "book" && spot.shelfId === row.id ? spot.index : null, (book, index) => (
               <BookCard
                 key={book.id}
                 book={book}
                 draggable={canDrag}
-                mark={bookDrop?.shelfId === row.id ? (bookDrop.index === index ? "before" : bookDrop.index === index + 1 ? "after" : null) : null}
+                away={slide.away(book.id)}
                 onDragStart={(event) => {
-                  event.dataTransfer.effectAllowed = "move";
-                  event.dataTransfer.setData("text/plain", book.id);
-                  dragBook.current = book.id;
+                  event.dataTransfer.setData("text/plain", book.title);
+                  slide.start(event, book.id, { kind: "book", shelfId: row.id, index });
                 }}
-                onDragEnd={() => {
-                  dragBook.current = null;
-                  setBookDrop(null);
-                }}
-                onDragOver={(after) => {
-                  if (!dragBook.current) return;
-                  setBookDrop({ shelfId: row.id, index: index + (after ? 1 : 0) });
-                }}
-                onDrop={() => {
-                  const beforeId = bookDrop && bookDrop.shelfId === row.id ? row.books[bookDrop.index]?.id ?? null : book.id;
-                  dropBook(row.id, beforeId);
-                }}
+                onDragEnd={slide.cancel}
               />
             ))}
             {creating === (row.id || "all") ? (
               <NewBookForm shelfId={row.id || undefined} onDone={() => onCreating(null)} />
             ) : (
-              <button type="button" className="book-card new-book" onClick={() => onCreating(row.id || "all")}>
+              <button type="button" className="book-card new-book" data-slide="" onClick={() => onCreating(row.id || "all")}>
                 <span className="new-book-icon">
                   <PlusIcon size={26} />
                 </span>
@@ -587,22 +565,20 @@ function Shelves({
   );
 }
 
+type HomeSpot = { kind: "shelf"; index: number } | { kind: "book"; shelfId: string; index: number };
+
 function BookCard({
   book,
   draggable,
-  mark,
+  away = "",
   onDragStart,
   onDragEnd,
-  onDragOver,
-  onDrop,
 }: {
   book: LibraryProject;
   draggable?: boolean;
-  mark?: "before" | "after" | null;
+  away?: string;
   onDragStart?: (event: DragEvent<HTMLDivElement>) => void;
   onDragEnd?: () => void;
-  onDragOver?: (after: boolean) => void;
-  onDrop?: () => void;
 }) {
   const studio = useStudio();
   const { bookInfo } = useAppearance();
@@ -643,26 +619,11 @@ function BookCard({
   }
   return (
     <div
-      className={["book-card", mark ? `drop-${mark}` : "", !showShelfTitle ? "hide-shelf-title" : ""].filter(Boolean).join(" ")}
+      className={`book-card${showShelfTitle ? "" : " hide-shelf-title"}${away}`}
+      data-slide=""
       draggable={draggable && !renaming}
-      onDragStart={(event) => {
-        event.dataTransfer.effectAllowed = "move";
-        event.dataTransfer.setData("text/plain", book.id);
-        onDragStart?.(event);
-      }}
+      onDragStart={onDragStart}
       onDragEnd={onDragEnd}
-      onDragOver={(event) => {
-        if (!draggable) return;
-        event.preventDefault();
-        event.stopPropagation();
-        const rect = event.currentTarget.getBoundingClientRect();
-        onDragOver?.(event.clientX > rect.left + rect.width / 2);
-      }}
-      onDrop={(event) => {
-        event.preventDefault();
-        event.stopPropagation();
-        onDrop?.();
-      }}
       onContextMenu={(event) => {
         event.preventDefault();
         setMenu({ x: event.clientX, y: event.clientY });

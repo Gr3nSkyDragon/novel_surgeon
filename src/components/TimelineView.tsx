@@ -1,4 +1,6 @@
-import { useState, type CSSProperties, type DragEvent } from "react";
+import { useRef, useState, type CSSProperties, type DragEvent } from "react";
+import { useDragScroll } from "./dragScroll";
+import { placeAt, useDragSlide } from "./dragSlide";
 import { manuscriptOrder, placeInReading } from "../model/project";
 import { addEvent, chapterLines, chapterPlaces, placeInStory, plotting, removeEvent, resetStoryOrder, setLabel, setWhen, storyOrder, updateEvent, type Plotline } from "../model/plotting";
 import { setScene } from "../model/scenes";
@@ -36,6 +38,13 @@ function ordinal(n: number): string {
   return `${n}${["th", "st", "nd", "rd"][n % 10] ?? "th"}`;
 }
 
+/** The items with one of them put at a place, counted without it. */
+export function moved(items: string[], id: string, place: number): string[] {
+  const next = items.filter((item) => item !== id);
+  next.splice(place, 0, id);
+  return next;
+}
+
 /** Where no plotline is set: a lane of its own at the foot. */
 const OTHER: Plotline = { id: "", name: "No plotline", hex: "#8a8178" };
 
@@ -49,8 +58,10 @@ export function TimelineView() {
   const [reading, setReading] = useState(() => remembered(ORDER_KEY, "reading"));
   const [byLine, setByLine] = useState(() => remembered(LANES_KEY, "lines"));
   const [down, setDown] = useState(() => remembered(LAYOUT_KEY, "down"));
-  const [dragging, setDragging] = useState<string | null>(null);
-  const [over, setOver] = useState<number | null>(null);
+  const scroller = useRef<HTMLDivElement>(null);
+  const grid = useRef<HTMLDivElement>(null);
+  const slide = useDragSlide<number>(grid, (id, column) => move(id, column));
+  useDragScroll(scroller, !!slide.drag, { axis: down ? "y" : "x" });
   const [opened, setOpened] = useState<ReadonlySet<string>>(new Set());
   const project = studio.project;
   if (!project) return null;
@@ -63,6 +74,8 @@ export function TimelineView() {
   // Only worth offering when it would change something.
   const usual = storyOrder(resetStoryOrder(project));
   const reordered = story.some((id, index) => id !== usual[index]);
+  /** The order on the page, with a dragged card already where it would land. */
+  const placed = slide.drag ? moved(items, slide.drag.id, slide.drag.spot) : items;
   const lanes = byLine && lines.length ? [...lines, OTHER] : [null];
   const change = (recipe: (current: Project) => Project, label: string, coalesce?: string) => studio.changeProject(recipe, { label, coalesce });
 
@@ -88,14 +101,6 @@ export function TimelineView() {
     }
     focusSoon(`[data-event-title="${id}"]`, { scroll: true });
   };
-  const drop = (event: DragEvent, column: number) => {
-    event.preventDefault();
-    const id = event.dataTransfer.getData("text/x-story-item") || dragging;
-    setDragging(null);
-    setOver(null);
-    if (id) move(id, column);
-  };
-
   // A chapter's labelled scenes are always on its card; the rest are there to be labelled when asked for.
   const scenes = (id: string, beats: Beat[]) => {
     if (!beats.length) return null;
@@ -133,16 +138,13 @@ export function TimelineView() {
   const card = (id: string, column: number) => {
     const event = eventsById.get(id);
     const drag = {
+          "data-slide": "",
           draggable: true,
-          onDragStart: (dragEvent: DragEvent) => {
-            dragEvent.dataTransfer.setData("text/x-story-item", id);
-            dragEvent.dataTransfer.effectAllowed = "move";
-            setDragging(id);
+          onDragStart: (dragEvent: DragEvent<HTMLElement>) => {
+            dragEvent.dataTransfer.setData("text/plain", "");
+            slide.start(dragEvent, id, items.indexOf(id));
           },
-          onDragEnd: () => {
-            setDragging(null);
-            setOver(null);
-          },
+          onDragEnd: slide.cancel,
         };
     const where = reading ? "in the book" : "in the story";
     const arrows = (
@@ -158,7 +160,7 @@ export function TimelineView() {
     if (event) {
       const line = lines.find((item) => item.id === event.lineId);
       return (
-        <div className={dragging === id ? "story-card story-event dragging" : "story-card story-event"} style={{ "--plot": line?.hex ?? OTHER.hex } as CSSProperties} {...drag}>
+        <div className={slide.drag?.id === id ? "story-card story-event dragging" : "story-card story-event"} style={{ "--plot": line?.hex ?? OTHER.hex } as CSSProperties} {...drag}>
           <div className="story-card-top">
             <span className="story-badge">Event</span>
             {arrows}
@@ -207,7 +209,7 @@ export function TimelineView() {
     const tint = chapterLines(project, id)[0]?.hex;
     const label = labels[id];
     return (
-      <div className={["story-card", shifted ? "shifted" : "", dragging === id ? "dragging" : ""].filter(Boolean).join(" ")} style={tint ? ({ "--plot": tint } as CSSProperties) : undefined} {...drag}>
+      <div className={["story-card", shifted ? "shifted" : "", slide.drag?.id === id ? "dragging" : ""].filter(Boolean).join(" ")} style={tint ? ({ "--plot": tint } as CSSProperties) : undefined} {...drag}>
         <div className="story-card-top">
           <span className="story-badge" title={`Chapter ${place.read} in reading order`}>
             Ch {place.read}
@@ -334,20 +336,14 @@ export function TimelineView() {
           <p>No chapters yet. You can add events now.</p>
         </div>
       ) : (
-        <div className="timeline-scroll">
-          <div className={["timeline", lanes[0] ? "" : "one-line", down ? "down" : ""].filter(Boolean).join(" ")} style={{ "--story-columns": items.length, "--story-lanes": lanes.length } as CSSProperties}>
+        <div ref={scroller} className="timeline-scroll">
+          <div ref={grid} {...slide.area} onDragOver={(event) => slide.over(event, placeAt(event.currentTarget, ".timeline-slot[data-step]", event, down ? "down" : "across"))} className={["timeline", lanes[0] ? "" : "one-line", down ? "down" : ""].filter(Boolean).join(" ")} style={{ "--story-columns": items.length, "--story-lanes": lanes.length } as CSSProperties}>
             <div className="timeline-corner" style={at(0, 0)} />
             {items.map((id, column) => (
               <div
                 key={id}
                 style={at(column + 1, 0)}
-                className={["timeline-tick", column === 0 ? "first" : "", column === items.length - 1 ? "last" : "", over === column ? "drop" : ""].filter(Boolean).join(" ")}
-                onDragOver={(event) => {
-                  if (!dragging) return;
-                  event.preventDefault();
-                  setOver(column);
-                }}
-                onDrop={(event) => drop(event, column)}
+                className={["timeline-tick", column === 0 ? "first" : "", column === items.length - 1 ? "last" : ""].filter(Boolean).join(" ")}
               >
                 <span className="timeline-dot" />
                 <span className="timeline-number">{column + 1}</span>
@@ -364,14 +360,9 @@ export function TimelineView() {
                 {items.map((id, column) => (
                   <div
                     key={id}
-                    style={at(column + 1, row + 1)}
-                    className={over === column ? "timeline-slot drop" : "timeline-slot"}
-                    onDragOver={(event) => {
-                      if (!dragging) return;
-                      event.preventDefault();
-                      setOver(column);
-                    }}
-                    onDrop={(event) => drop(event, column)}
+                    style={at(placed.indexOf(id) + 1, row + 1)}
+                    className="timeline-slot"
+                    data-step={row === 0 && slide.drag?.id !== id ? "" : undefined}
                   >
                     {(!lane || linesOf(id).includes(lane.id)) && card(id, column)}
                   </div>
