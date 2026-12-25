@@ -14,7 +14,7 @@ const show = (next: boolean) => {
   open = next;
   for (const listener of listeners) listener();
 };
-/** Tools > Apprentice: the line to Novel Surgeon Apprentice, the phone app. */
+/** Tools > Apprentice, and on the projects page: the line to Novel Surgeon Apprentice, the phone app. */
 export const openPhone = () => show(true);
 
 export function PhoneDialog() {
@@ -136,7 +136,7 @@ function Waiting({ onClose }: { onClose: () => void }) {
   return (
     <Dialog title="Novel Surgeon Apprentice" className="phone-dialog" onClose={onClose}>
       {!link ? (
-        <p>Pairing needs the installed app. Here, share files from the phone and choose Import Files.</p>
+        <p>Pairing needs the installed app. Here, share files from the phone and import them.</p>
       ) : problem ? (
         <p className="danger-text">{problem}</p>
       ) : (

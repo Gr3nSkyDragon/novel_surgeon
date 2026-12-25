@@ -123,6 +123,8 @@ export function App() {
   return (
     <StudioProvider>
       <Shell />
+      {/* Outside the pages: a phone can open a book, and still waits for its answer. */}
+      <PhoneDialog />
     </StudioProvider>
   );
 }
@@ -236,7 +238,6 @@ function Shell() {
         </Suspense>
       </div>
       {notesOpen && (tab === "pad" ? <Scratchpad /> : tab === "reference" ? <ReferencePane /> : <NotesSidebar />)}
-      <PhoneDialog />
       <ChapterTools />
       <MoodPrompt />
       <SprintKeeper />

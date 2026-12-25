@@ -1,5 +1,5 @@
 import { readSnapshotFile } from "../storage/snapshots";
-import { hash } from "./phone";
+import { SNAPSHOTS, hash } from "./phone";
 import { weigh } from "./phoneBible";
 import type { PhoneMarks } from "./types";
 
@@ -7,8 +7,6 @@ import type { PhoneMarks } from "./types";
 export type SnapshotFiles = Record<string, string>;
 export const filesByPath = (files: { path: string; text: string }[]): SnapshotFiles => Object.fromEntries(files.map(({ path, text }) => [path, text]));
 
-/** Marks a book whose snapshots the phone has seen. */
-const SNAPSHOTS = "snapshots";
 const mark = (path: string) => `snapshot:${path.split("/").pop()!.replace(/\.md$/, "")}`;
 const nameOf = (path: string, text: string) => readSnapshotFile(path, text)?.name;
 

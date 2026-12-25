@@ -17,7 +17,7 @@ import { settle, toMarkdown, type Point } from "./outline";
  * beside it, and goes back as changes to that, so what the phone does not show
  * (a picture's shape, a bent line, a note's color or place) is still there.
  */
-export type Home = { title: string; chapters: string[]; base: PhoneMarks; notes?: ScratchNote[]; board?: Board; pad?: string; outline?: Outline };
+export type Home = { title: string; chapters: string[]; base: PhoneMarks; /** Which desktop it came from. */ desk?: string; notes?: ScratchNote[]; board?: Board; pad?: string; outline?: Outline };
 export type PageDoc = Exclude<Doc, WriteDoc>;
 
 /** The desktop's bubbles are wider than the phone's, so its boards are laid out wider by as much. */
@@ -162,7 +162,7 @@ const notesFrom = (doc: NotesDoc): ScratchNote[] =>
 /** A page as the file the desktop takes in. */
 export function pageFile(doc: PageDoc, name: string): Partial<PageFile> {
   const { home } = doc;
-  const file: Partial<PageFile> = home ? { book: { title: home.title, chapters: home.chapters }, base: home.base } : {};
+  const file: Partial<PageFile> = home ? { book: { title: home.title, chapters: home.chapters }, base: home.base, desk: home.desk } : {};
   if (doc.mode === "notes") return { ...file, notes: notesFrom(doc) };
   if (doc.mode === "scratch") return { ...file, pads: [home ? { id: PAD, text: doc.text, was: home.pad } : { id: doc.id, title: doc.title.trim(), text: doc.text }] };
   if (doc.mode === "board") return { ...file, boards: [boardFrom(doc.canvas, doc.id, name, home?.board)] };
@@ -234,7 +234,7 @@ export function spreadOut(book: Book & { id?: string }, desk: Book, docs: Doc[],
   const { project } = book;
   const mine = docs.filter((doc) => belongs(doc, book));
   const only = (...ids: string[]) => Object.fromEntries(ids.flatMap((id) => (base[id] ? [[id, base[id]]] : [])));
-  const from = { title: project.title, chapters: desk.project.chapters.map((chapter) => chapter.id) };
+  const from = { title: project.title, chapters: desk.project.chapters.map((chapter) => chapter.id), desk: desk.project.phone?.desk };
   const start = (mode: string) => ({ id: createId(mode), title: project.title, updatedAt: Date.now(), ...(book.id ? { book: book.id } : {}) });
   const out: PageDoc[] = [];
 

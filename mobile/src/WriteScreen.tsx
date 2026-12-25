@@ -15,7 +15,7 @@ import { addAfter, chapters, dropChapter, setAside, shiftChapter, splitAfter, ti
 import { ReadBar } from "./ReadBar";
 import { ReaderScreen } from "./ReaderScreen";
 import type { Bookmark } from "./readerTaste";
-import { currentSettings } from "./settings";
+import { currentSettings, useSettings } from "./settings";
 import { sceneStart } from "./model/scenes";
 import { ScenesScreen } from "./ScenesScreen";
 import { SnapshotsSheet } from "./SnapshotsSheet";
@@ -78,9 +78,9 @@ const EXTENSIONS = [
 /** Where the cursor was in each chapter, while the app is open. */
 const places = new Map<string, number>();
 
-type Props = { doc: WriteDoc; docs: Doc[]; change: (doc: Doc, key?: string) => void; turn: (doc: WriteDoc) => void; undo: () => void; voice: Voice; leave: (act: () => void) => void; reader: boolean; closeReader: () => void };
+type Props = { doc: WriteDoc; docs: Doc[]; change: (doc: Doc, key?: string) => void; turn: (doc: WriteDoc) => void; undo: () => void; voice: Voice; leave: (act: () => void) => void; reader: boolean; closeReader: () => void; /** Only the page shows. */ bare: boolean; setTyping: (typing: boolean) => void };
 
-export function WriteScreen({ doc, docs, change, turn, undo, voice, leave, reader, closeReader }: Props) {
+export function WriteScreen({ doc, docs, change, turn, undo, voice, leave, reader, closeReader, bare, setTyping }: Props) {
   const [listing, setListing] = useState(false);
   const [planning, setPlanning] = useState(false);
   const [snapping, setSnapping] = useState(false);
@@ -174,6 +174,8 @@ export function WriteScreen({ doc, docs, change, turn, undo, voice, leave, reade
         onTitle={(title) => change(titleChapter(latest.current, open.id, title), `title ${open.id}`)}
         onProse={(text, spoken) => change({ ...latest.current, texts: { ...latest.current.texts, [open.id]: text } }, spoken ? "" : `text ${open.id}`)}
         undo={undo}
+        bare={bare}
+        setTyping={setTyping}
         // Cut Content has no next chapter to go on to.
         onSplit={index < 0 ? undefined : (before, after) => leave(() => {
           stopReading();
@@ -255,9 +257,18 @@ export function WriteScreen({ doc, docs, change, turn, undo, voice, leave, reade
   );
 }
 
-type ChapterProps = { start: Bookmark | null; id: string; title: string; prose: string; onTitle: (title: string) => void; onProse: (prose: string, spoken: boolean) => void; undo: () => void; onSplit?: (before: string, after: string) => void; onRead: (block: number, at: number) => void; voice: Voice; after: React.ReactNode; chapterButton: React.ReactNode };
+/** How far down the page typewriter scrolling keeps the line being written, as on the desktop. */
+const TYPEWRITER_AT = 0.45;
+function center(view: Editor["view"]): void {
+  const page = view.dom.closest(".sheet-of-paper");
+  if (!page) return;
+  const box = page.getBoundingClientRect();
+  page.scrollTop += view.coordsAtPos(view.state.selection.head).top - box.top - box.height * TYPEWRITER_AT;
+}
 
-function Chapter({ start, id, title, prose, onTitle, onProse, undo, onSplit, onRead, voice, after, chapterButton }: ChapterProps) {
+type ChapterProps = { bare: boolean; setTyping: (typing: boolean) => void; start: Bookmark | null; id: string; title: string; prose: string; onTitle: (title: string) => void; onProse: (prose: string, spoken: boolean) => void; undo: () => void; onSplit?: (before: string, after: string) => void; onRead: (block: number, at: number) => void; voice: Voice; after: React.ReactNode; chapterButton: React.ReactNode };
+
+function Chapter({ bare, setTyping, start, id, title, prose, onTitle, onProse, undo, onSplit, onRead, voice, after, chapterButton }: ChapterProps) {
   const live = useRef({ onProse, undo, onSplit });
   live.current = { onProse, undo, onSplit };
   /** How many times Enter has just been pressed in a row, and the page as the last press left it: anything typed since starts the count again. */
@@ -299,6 +310,11 @@ function Chapter({ start, id, title, prose, onTitle, onProse, undo, onSplit, onR
       attributes: { "aria-label": "Chapter text", role: "textbox", "aria-multiline": "true", autocapitalize: "sentences", spellcheck: "true" },
       scrollMargin: { top: 24, bottom: 90, left: 0, right: 0 },
       scrollThreshold: { top: 24, bottom: 90, left: 0, right: 0 },
+      handleScrollToSelection: (view) => {
+        if (!currentSettings().typewriter) return false;
+        center(view);
+        return true;
+      },
       handleKeyDown: (_, event) => {
         // Phone keyboards that do not say which key it was still end up here as Enter.
         if (event.key === "Enter") return enter(page.current!, event);
@@ -314,7 +330,10 @@ function Chapter({ start, id, title, prose, onTitle, onProse, undo, onSplit, onR
       if (now === written.current || now === tidy.current) return;
       written.current = tidy.current = now;
       live.current.onProse(written.current, !!transaction.getMeta("step"));
+      if (page.isFocused && !transaction.getMeta("spoken")) bareAt.current.type();
     },
+    // Putting the keyboard away brings everything back.
+    onBlur: () => setTyping(false),
     onTransaction: ({ editor: now, transaction }) => {
       const run = enters.current;
       if (transaction.docChanged && run.count && !run.doc) enters.current = { count: run.count, doc: now.state.doc, at: now.state.selection.from };
@@ -323,6 +342,24 @@ function Chapter({ start, id, title, prose, onTitle, onProse, undo, onSplit, onR
   });
 
   page.current = editor;
+  const { typewriter } = useSettings();
+
+  /** The line being written stays where it is on the screen as the bars around the page go and come back. */
+  const caret = () => editor.view.coordsAtPos(editor.state.selection.head).top;
+  const bareAt = useRef<{ top: number | null; type: () => void }>({ top: null, type: () => {} });
+  bareAt.current.type = () => {
+    if (bare || !currentSettings().minimal) return;
+    bareAt.current.top = caret();
+    setTyping(true);
+  };
+  useLayoutEffect(() => {
+    const { top } = bareAt.current;
+    bareAt.current.top = null;
+    if (top !== null && bare && currentSettings().typewriter) center(editor.view);
+    else if (top !== null) editor.view.dom.closest(".sheet-of-paper")!.scrollTop += caret() - top;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [bare]);
+  useEffect(() => () => setTyping(false), [setTyping]);
 
   /** Where the footnote being written stands. */
   const [noteAt, setNoteAt] = useState<number | null>(null);
@@ -365,12 +402,18 @@ function Chapter({ start, id, title, prose, onTitle, onProse, undo, onSplit, onR
   useLayoutEffect(() => {
     if ((saying.getState(editor.state) ?? "") === partial) return;
     editor.view.dispatch(editor.state.tr.setMeta(saying, partial).setMeta("addToHistory", false));
-    if (partial) editor.view.dom.querySelector(".live-words")?.scrollIntoView({ block: "nearest" });
+    if (partial && currentSettings().typewriter) center(editor.view);
+    else if (partial) editor.view.dom.querySelector(".live-words")?.scrollIntoView({ block: "nearest" });
   }, [editor, partial]);
 
   return (
     <>
-      <div className="sheet-of-paper">
+      {bare && (
+        <button type="button" className="icon show-bars" aria-label="Show the menu" onPointerDown={(event) => event.preventDefault()} onMouseDown={(event) => event.preventDefault()} onClick={() => ((bareAt.current.top = caret()), setTyping(false))}>
+          <Icon name="down" />
+        </button>
+      )}
+      <div className={typewriter ? "sheet-of-paper typewriter" : "sheet-of-paper"}>
         <input id="chapter-title" aria-label="Chapter title" placeholder="Untitled chapter" autoComplete="off" value={title} onChange={(event) => onTitle(event.target.value)} onKeyDown={(event) => event.key === "Enter" && editor.commands.focus("start")} />
         {/* Caught as it is pressed: the cursor stays out of the text, and no keyboard slides the number away from under the finger. */}
         <div
@@ -516,5 +559,5 @@ function hear(editor: Editor, text: string): void {
     tr.insertText((before.trim() ? joinSpoken(before, part).slice(before.length) : part.trimStart()) + (/^[\p{L}\p{N}]/u.test(after) ? " " : ""));
   });
   // Each phrase is a step of its own to undo.
-  editor.view.dispatch(tr.setMeta("step", true).scrollIntoView());
+  editor.view.dispatch(tr.setMeta("step", true).setMeta("spoken", true).scrollIntoView());
 }

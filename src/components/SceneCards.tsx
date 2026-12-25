@@ -3,7 +3,7 @@ import { bible, byName } from "../model/bible";
 import { cardShows, chapterCards, sceneLines, withBeat, type CardFilter, type SceneCard, type SceneSpot } from "../model/corkboard";
 import { LINE_COLORS, plotting } from "../model/plotting";
 import { updateBeat, type TagGroup } from "../model/project";
-import { SCENE_STATUSES, sceneEntries } from "../model/scenes";
+import { SCENE_STATUSES, STATUS_HEX, sceneEntries } from "../model/scenes";
 import type { Project } from "../model/types";
 import { keepSettings } from "../state/keptSettings";
 import { useStudio } from "../state/studio";
@@ -19,8 +19,6 @@ const COLORS = [
 ] as const;
 type ColorBy = (typeof COLORS)[number]["id"];
 const KEY = "novel-surgeon.sceneColors";
-
-const STATUS_HEX: Record<string, string> = { idea: "#94897a", draft: "#c9a227", revised: "#3d7cc9", done: "#4f9a5a" };
 
 const cardId = (card: SceneCard) => `${card.chapterId}:${card.index}`;
 
@@ -61,7 +59,7 @@ export function SceneCards({ groups, flow, scroller, topCover, tools }: { groups
   const count = all.filter((card) => cardShows(project, card, active)).length;
 
   const colorOf = (card: SceneCard): string | undefined => {
-    if (colorBy === "status") return STATUS_HEX[card.beat?.scene?.status ?? ""];
+    if (colorBy === "status") return card.beat?.scene?.status && STATUS_HEX[card.beat.scene.status];
     if (colorBy === "line") return sceneLines(project, card.chapterId, card.beat)[0]?.hex;
     if (colorBy === "tag") return project.colorTags.find((tag) => tag.id === project.chapters.find((chapter) => chapter.id === card.chapterId)?.colorTagId)?.hex;
     const at = povs.findIndex((entry) => entry.id === card.beat?.scene?.pov);

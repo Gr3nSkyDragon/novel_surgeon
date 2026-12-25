@@ -11,6 +11,12 @@ export type Settings = {
   addRow: boolean;
   /** In Write, Enter twice for a scene break and three times for a new chapter. */
   enters: boolean;
+  /** In Write, the line being written stays in the middle of the page. */
+  typewriter: boolean;
+  /** In Write, only the page shows while typing. */
+  minimal: boolean;
+  /** The microphone's bar shows in Write. */
+  dictation: boolean;
   /** Dictated words show as they are said, not only at each pause. */
   liveWords: boolean;
   /** Every mode, in the order its tab goes, and the ones that have none. */
@@ -38,6 +44,9 @@ export function readSettings(found: Partial<Settings>): Settings {
   return {
     addRow: found.addRow === true,
     enters: found.enters !== false,
+    typewriter: found.typewriter === true,
+    minimal: found.minimal === true,
+    dictation: found.dictation !== false,
     liveWords: found.liveWords !== false,
     tabs: readTabs(found.tabs),
     hidden: readHidden(found.hidden),

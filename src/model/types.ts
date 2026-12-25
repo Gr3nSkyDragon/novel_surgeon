@@ -331,9 +331,10 @@ export type Project = {
   /**
    * For books that travel to the phone app (see model/phone): each chapter as
    * it was when the phone opened it, and as the phone last had it when its
-   * work was brought in.
+   * work was brought in. `desk` is the desktop that `base` came from, and
+   * `others` is how the phone last had the book from any other desktop.
    */
-  phone?: { base?: PhoneMarks; brought?: PhoneMarks };
+  phone?: { base?: PhoneMarks; brought?: PhoneMarks; desk?: string; others?: Record<string, PhoneMarks> };
 };
 
 /** A fingerprint of a chapter's words, and its title. */

@@ -22,7 +22,7 @@ import { sweepOrigins } from "./origins";
 import { sweepSnapshots } from "./snaps";
 import { sweepPictures } from "./pictures";
 import { sweepAudio } from "./voice/audioStore";
-import { stopDictation, usePartial } from "./voice/dictation";
+import { stopDictation, useDictation, usePartial } from "./voice/dictation";
 import { useLiveText } from "../../src/dictation/liveText";
 
 const nameOf = (book: WriteDoc) => book.title.trim() || "Untitled project";
@@ -43,7 +43,11 @@ export function App() {
   const [news, setNews] = useState("");
   /** Hidden tabs that the book just received has work in. */
   const [unseen, setUnseen] = useState<Mode[]>([]);
-  const { tabs, hidden, tabStyle } = useSettings();
+  const { tabs, hidden, tabStyle, minimal, dictation } = useSettings();
+  /** Words are being typed in Write, which in minimal mode leaves only the page. */
+  const [typing, setTyping] = useState(false);
+  const talking = useDictation().phase !== "idle";
+  const bare = minimal && typing && mode === "write" && !reader && !sheet && !talking;
   const shown = tabs.filter((id) => !hidden.includes(id));
   const [opening, setOpening] = useState(false);
   /** Which of an arriving book's pictures to bring in, waiting for an answer. Null is to stop. */
@@ -133,7 +137,7 @@ export function App() {
   }, []);
 
   return (
-    <div className="app">
+    <div className={bare ? "app only-page" : "app"}>
       <header>
         {shown.length > 1 && (
           <nav aria-label="Mode" className={tabStyle}>
@@ -175,13 +179,13 @@ export function App() {
 
       {doc.mode === "scratch" && <Scratch key={doc.id} doc={doc} change={change} voice={voice} />}
       {doc.mode === "notes" && <NotesScreen key={doc.id} doc={doc} change={change} voice={voice} />}
-      {doc.mode === "write" && <WriteScreen key={doc.id} doc={doc} docs={store.docs} change={change} turn={store.turn} undo={() => store.undo(doc.id)} voice={voice} leave={leave} reader={reader} closeReader={closeReader} />}
+      {doc.mode === "write" && <WriteScreen key={doc.id} doc={doc} docs={store.docs} change={change} turn={store.turn} undo={() => store.undo(doc.id)} voice={voice} leave={leave} reader={reader} closeReader={closeReader} bare={bare} setTyping={setTyping} />}
       {doc.mode === "outline" && <OutlineScreen key={doc.id} doc={doc} change={change} voice={voice} />}
       {doc.mode === "board" && <BoardScreen key={doc.id} doc={doc} bookId={bookId} change={change} voice={voice} />}
       {doc.mode === "bible" && <BibleScreen key={doc.id} doc={doc} bookId={bookId} change={change} voice={voice} />}
-      <VoiceBar mode={mode} voice={voice} />
+      {(dictation || mode !== "write" || talking) && <VoiceBar mode={mode} voice={voice} />}
 
-      {sheet === "pages" && (
+      {sheet === "pages" && !moving && !deleting && (
         <Sheet title="Projects" onClose={() => setSheet(null)}>
           {many && (
             <section>

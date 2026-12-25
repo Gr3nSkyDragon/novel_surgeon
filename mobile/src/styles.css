@@ -174,6 +174,11 @@ h2 { font-size: 20px; }
 
 .write { display: flex; flex-direction: column; background: var(--paper); color: var(--ink); }
 .sheet-of-paper { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 14px max(20px, calc(50% - 340px)) 30vh; }
+.sheet-of-paper.typewriter { padding-bottom: 58vh; }
+/* Minimal mode: only the page, while words are being typed. */
+.app.only-page { background: var(--paper); }
+.only-page > header, .only-page > .voice, .only-page .writing-tools { display: none; }
+.show-bars { position: absolute; z-index: 1; top: 0; right: 0; color: var(--paper-muted); }
 #chapter-title { width: 100%; min-height: 48px; border: 0; outline: 0; background: none; padding: 0; font: 650 23px/1.3 var(--serif); text-overflow: ellipsis; }
 #chapter-title::placeholder { color: var(--paper-muted); }
 .prose .tiptap { outline: 0; min-height: 34vh; font: 18px/1.65 var(--serif); caret-color: var(--paper-accent); overflow-wrap: break-word; }
@@ -346,10 +351,6 @@ h3 { grid-column: 1 / -1; margin: 6px 0 0; font-size: 16px; }
 .cards { display: grid; gap: 8px; margin-top: 8px; }
 .cards button { width: 100%; padding: 10px 12px; text-align: left; border-radius: 12px; background: var(--tint); border-left: 5px solid var(--edge); font: 17px/1.35 var(--serif); }
 .cards small { display: block; margin-top: 3px; color: var(--soft); font: 14px/1.4 var(--ui); }
-.cards [data-status="idea"] { border-left-color: #c4842d; }
-.cards [data-status="draft"] { border-left-color: #3d7ea6; }
-.cards [data-status="revised"] { border-left-color: #8a63a8; }
-.cards [data-status="done"] { border-left-color: #4f8f6a; }
 .cards .hearing { padding: 10px 12px; font: 17px/1.35 var(--serif); opacity: 0.6; }
 .opening { margin-top: 10px; font: italic 16px/1.5 var(--serif); color: var(--soft); }
 .chips { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }

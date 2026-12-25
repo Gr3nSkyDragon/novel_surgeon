@@ -14,6 +14,8 @@ import { useStudio } from "../state/studio";
 import { ArrowRightIcon, BooksIcon, BulbIcon, ChartIcon, FolderIcon, ImageIcon, InfoIcon, ListIcon, PenIcon, PlusIcon, SearchIcon, SettingsIcon, SparkIcon, TrashIcon, UploadIcon } from "./Icons";
 import { SettingsDialog } from "./SettingsDialog";
 import { ScrivenerDialog } from "./ScrivenerDialog";
+import { openPhone } from "./PhoneDialog";
+import { Dialog } from "./Dialog";
 import { OmnibusDialog } from "./OmnibusDialog";
 import { useAppearance } from "../state/appearance";
 import { keepSettings } from "../state/keptSettings";
@@ -98,6 +100,8 @@ function NovelsHome({ projects }: { projects: LibraryProject[] }) {
   const [sort, setSort] = useState<"recent" | "title">("recent");
   const [creating, setCreating] = useState<string | null>(null);
   const [scrivener, setScrivener] = useState(false);
+  /** A file that turned out to be a book already here. */
+  const [twin, setTwin] = useState<{ file: File; title: string; id: string; phone: boolean } | null>(null);
   const [shelves, setShelves] = useState<Shelf[]>([]);
   const [order, setOrder] = useState<string[]>([]);
   const [shelfName, setShelfName] = useState("");
@@ -205,10 +209,13 @@ function NovelsHome({ projects }: { projects: LibraryProject[] }) {
             onChange={(event) => {
               const file = event.target.files?.[0];
               event.target.value = "";
-              if (file) void studio.importProject(file);
+              if (file) void studio.findCopy(file).then((found) => (found ? setTwin({ file, ...found }) : studio.importProject(file)));
             }}
           />
         </label>
+        <button type="button" className="link-button" onClick={openPhone}>
+          <UploadIcon /> Import from Apprentice
+        </button>
         <button type="button" className="link-button" onClick={() => setScrivener(true)}>
           <UploadIcon /> Import from Scrivener
         </button>
@@ -220,6 +227,18 @@ function NovelsHome({ projects }: { projects: LibraryProject[] }) {
         </button>
       </section>
     {scrivener && <ScrivenerDialog onClose={() => setScrivener(false)} />}
+    {twin && (
+      <Dialog title={`“${twin.title}” is already here`} onClose={() => setTwin(null)}>
+        <div className="dialog-actions">
+          <button type="button" onClick={() => (setTwin(null), void studio.importProject(twin.file))}>Add as a separate copy</button>
+          {twin.phone ? (
+            <button type="button" className="primary" onClick={() => (setTwin(null), void studio.importFromPhone(twin.file))}>Bring in the phone's changes</button>
+          ) : (
+            <button type="button" className="primary" onClick={() => (setTwin(null), void studio.openLibraryProject(twin.id))}>Open the one here</button>
+          )}
+        </div>
+      </Dialog>
+    )}
     </>
   );
 }

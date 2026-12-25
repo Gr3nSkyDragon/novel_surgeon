@@ -38,7 +38,8 @@ function wordsOf(doc: Doc, whole: boolean): string {
 }
 
 /** Only what nobody would guess. */
-function arrives(doc: Doc, whole: boolean): string {
+function arrives(doc: Doc, whole: boolean, fresh: boolean): string {
+  if (whole && fresh) return "A book the desktop doesn't have yet is added there.";
   if (whole) return "Outline changes wait for your OK on the desktop.";
   if (doc.mode === "write") return "Adds a new chapter. To update one, send the whole project.";
   if (doc.mode === "outline") return landing(doc);
@@ -53,11 +54,12 @@ export function DeskSheet({ doc, book, docs, onImport, importing, problem, onClo
   const [said, setSaid] = useState("");
   const [wrong, setWrong] = useState(false);
   const [busy, setBusy] = useState(false);
-  const [whole, setWhole] = useState(!!book?.look);
+  const [whole, setWhole] = useState(!!book);
   /** What to go on with once paired with the desktop. */
   const [scanning, setScanning] = useState<"send" | "import" | null>(null);
   const [paired, setPaired] = useState(() => !!pairedDesk());
   const markdown = wordsOf(doc, whole);
+  const hint = arrives(doc, whole, !book?.look);
   const native = Capacitor.isNativePlatform();
   const tell = (text: string, bad = false) => (setSaid(text), setWrong(bad));
 
@@ -148,7 +150,7 @@ export function DeskSheet({ doc, book, docs, onImport, importing, problem, onClo
             </div>
           )}
           {doc.mode !== "board" && !(whole && doc.mode !== "write") && markdown && <pre tabIndex={0}>{doc.mode === "outline" ? toNumbered(doc.points) : markdown.length > 5000 ? `${markdown.slice(0, 5000)}…` : markdown}</pre>}
-          {arrives(doc, whole) && <p className="hint">{arrives(doc, whole)}</p>}
+          {hint && <p className="hint">{hint}</p>}
           <div className="actions">
             {native && <button type="button" className="primary" disabled={working || (!whole && isBlank(doc))} onClick={() => route("send")}>{busy ? "Working…" : "Send over Wi-Fi"}</button>}
             {native && <button type="button" disabled={working || (!whole && isBlank(doc))} onClick={share}>Send as a file</button>}

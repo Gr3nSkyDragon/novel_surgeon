@@ -10,6 +10,9 @@ export function SettingsSheet({ onClose }: { onClose: () => void }) {
   const accents = [{ name: "Match desktop", hex: "desk" }, ...ACCENT_PRESETS];
   return (
     <Sheet title="Settings" onClose={onClose}>
+      <Switch label="Minimal mode" hint="In Write, only the page while you type" on={now.minimal} onSet={(minimal) => setSettings({ minimal })} />
+      <Switch label="Typewriter scrolling" hint="Keeps your line in the middle of the page" on={now.typewriter} onSet={(typewriter) => setSettings({ typewriter })} />
+      <Switch label="Dictation bar in Write" on={now.dictation} onSet={(dictation) => setSettings({ dictation })} />
       <Switch label="Show words as you speak" hint="When off, words appear when you pause" on={now.liveWords} onSet={(liveWords) => setSettings({ liveWords })} />
       <Switch label="Enter, Enter, Enter in Write" hint="Paragraph, scene break, new chapter" on={now.enters} onSet={(enters) => setSettings({ enters })} />
       <Switch label="Add row in Outline" hint="Pick the level of each new point" on={now.addRow} onSet={(addRow) => setSettings({ addRow })} />
@@ -58,12 +61,12 @@ function FontPick({ id, label, value, onPick }: { id: string; label: string; val
   );
 }
 
-function Switch({ label, hint, on, onSet }: { label: string; hint: string; on: boolean; onSet: (on: boolean) => void }) {
+function Switch({ label, hint, on, onSet }: { label: string; hint?: string; on: boolean; onSet: (on: boolean) => void }) {
   return (
     <label className="switch">
       <span>
         {label}
-        <small>{hint}</small>
+        {hint && <small>{hint}</small>}
       </span>
       <input type="checkbox" role="switch" checked={on} onChange={(event) => onSet(event.target.checked)} />
     </label>
