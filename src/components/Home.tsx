@@ -35,7 +35,7 @@ const homePage = (): HomePage => (localStorage.getItem(HOME_PAGE) === "screenpla
 export function Home() {
   const studio = useStudio();
   const [page, setPage] = useState(homePage);
-  const [appearanceOpen, setAppearanceOpen] = useState(false);
+  const [settingsOpen, setSettingsOpen] = useState(false);
   const novels = useMemo(() => studio.projects.filter((book) => book.kind !== "screenplay"), [studio.projects]);
   const scripts = useMemo(() => studio.projects.filter((book) => book.kind === "screenplay"), [studio.projects]);
   const turnTo = (next: HomePage) => {
@@ -63,8 +63,8 @@ export function Home() {
           <div className="home-actions">
             <UpdateButton className="ghost small" />
             <DeletedButton refreshKey={studio.projects} />
-            <button type="button" className="ghost small" onClick={() => setAppearanceOpen(true)} title="Theme and accent color">
-              <SettingsIcon size={16} /> Appearance
+            <button type="button" className="ghost small" onClick={() => setSettingsOpen(true)}>
+              <SettingsIcon size={16} /> Settings
             </button>
           </div>
           <div className="home-switch" role="tablist" aria-label="Projects" data-page={page}>
@@ -73,7 +73,7 @@ export function Home() {
           </div>
         </div>
       </header>
-      {appearanceOpen && <SettingsDialog onClose={() => setAppearanceOpen(false)} />}
+      {settingsOpen && <SettingsDialog onClose={() => setSettingsOpen(false)} />}
       <main className="home-main" key={page}>
         {page === "screenplays" ? (
           <>

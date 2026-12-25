@@ -5,7 +5,7 @@
  */
 
 /** The settings worth keeping. Not what only says a download is done, or what was asked today. */
-export const KEPT_KEYS = ["novel-surgeon.appearance", "novel-surgeon.goals", "novel-surgeon.home-page", "novel-surgeon.script-contact", "novel-surgeon.reading", "novel-surgeon.outlineCards", "novel-surgeon.outlineCardFlow", "novel-surgeon.outlineByTags", "novel-surgeon.sprints", "novel-surgeon.ideaGarden", "novel-surgeon.timelineOrder", "novel-surgeon.timelineLanes", "novel-surgeon.bibleTab", "novel-surgeon.fieldTemplates", "novel-surgeon.plotlinesMode", "novel-surgeon.plotlinesHidden", "novel-surgeon.plotlinesNotes", "novel-surgeon.plotlinesLayout", "novel-surgeon.timelineLayout"];
+export const KEPT_KEYS = ["novel-surgeon.appearance", "novel-surgeon.goals", "novel-surgeon.home-page", "novel-surgeon.script-contact", "novel-surgeon.reading", "novel-surgeon.outlineCards", "novel-surgeon.outlineCardFlow", "novel-surgeon.outlineByTags", "novel-surgeon.sprints", "novel-surgeon.ideaGarden", "novel-surgeon.timelineOrder", "novel-surgeon.timelineLanes", "novel-surgeon.bibleTab", "novel-surgeon.fieldTemplates", "novel-surgeon.plotlinesMode", "novel-surgeon.plotlinesHidden", "novel-surgeon.plotlinesNotes", "novel-surgeon.plotlinesLayout", "novel-surgeon.timelineLayout", "novel-surgeon.tutorial"];
 /** When the settings in this window were last copied out. */
 const STAMP = "novel-surgeon.settings-at";
 const URL = "/api/library/settings";

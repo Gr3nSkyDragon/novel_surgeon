@@ -8,6 +8,7 @@ import type { Project } from "../model/types";
 import { keepSettings } from "../state/keptSettings";
 import { useStudio } from "../state/studio";
 import { useDragScroll } from "./dragScroll";
+import { typeWhereClicked } from "./cardText";
 import { placeAt, useDragSlide } from "./dragSlide";
 import { ScenePanel } from "./SceneDetails";
 
@@ -210,8 +211,10 @@ function Card({
         onDragStart(event);
       }}
       onDragEnd={onDragEnd}
+      onClick={typeWhereClicked}
     >
       <textarea
+        className="card-text"
         aria-label={`Scene ${index + 1}`}
         placeholder={card.opening ? `“${card.opening}”` : "What happens"}
         value={beat?.text ?? ""}

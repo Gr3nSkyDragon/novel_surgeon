@@ -4,6 +4,7 @@ import { Suspense, lazy, memo, useCallback, useEffect, useLayoutEffect, useMemo,
 import { lengthFlag, lengthNorm, type LengthFlag } from "./analysis/chapterLength";
 import { ChapterTools } from "./components/ChapterTools";
 import { Home } from "./components/Home";
+import { Puck } from "./components/Puck";
 import { insertBefore, placeAt, useDragSlide } from "./components/dragSlide";
 import { useDragScroll } from "./components/dragScroll";
 import {
@@ -81,6 +82,7 @@ import { keepSettings } from "./state/keptSettings";
 import { focusSoon } from "./components/focusSoon";
 import { pageDictating, stopPageDictation, togglePageDictation, usePageDictation } from "./state/pageDictation";
 import { askMood } from "./state/mood";
+import { bookMade } from "./state/bookMade";
 import { BookTurner } from "./components/BookTurner";
 import { COVER_OPENING, clampOpening, facingPages, lastOpening, openingOf } from "./model/spreads";
 import { canSavePdf, saveHtmlPdf, savePagesPdf } from "./state/pdfSave";
@@ -124,6 +126,7 @@ export function App() {
   return (
     <StudioProvider>
       <Shell />
+      <Puck />
       {/* Outside the pages: a phone can open a book, and still waits for its answer. */}
       <PhoneDialog />
     </StudioProvider>
@@ -1973,13 +1976,16 @@ function PrintDialog({ job, onClose }: { job: PrintJob; onClose: () => void }) {
     // KDP takes the cover as a file of its own, so it is saved beside the pages.
     if (saveWrap && measured) window.addEventListener("afterprint", () => void studio.exportPaperbackCover(wrap), { once: true });
     window.print();
+    madeBook();
   };
   const bookTitle = project?.title?.trim() || "Untitled";
   const pdfName =
     job.kind === "book" ? (mode === "regular" ? (part && project ? partTitle(onlyChapters(project, part.ids, part.pages)) : bookTitle) : `${bookTitle} paperback`) : `${bookTitle} ${job.kind === "outline" ? "outline" : "Insights report"}`;
+  const madeBook = () => job.kind === "book" && bookMade();
   const savePdf = async () => {
     try {
       const done = await savePagesPdf(pdfName);
+      if (done !== "canceled") madeBook();
       if (done === "printed") {
         // Only the print window can make a PDF here: it saves the cover itself once that closes, as Print does.
         if (saveWrap && measured) void studio.exportPaperbackCover(wrap);

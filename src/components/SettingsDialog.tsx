@@ -25,6 +25,7 @@ import { BackupsSection } from "./BackupPlace";
 import { HomeArtGroup } from "./HomeArt";
 import { CoverEditor, removeCover } from "./CoverEditor";
 import { useStudio } from "../state/studio";
+import { useTutorial } from "../state/tutorial";
 import { checkForUpdate, setAutoUpdate, useUpdates } from "../state/updates";
 import { UpdateButton } from "./Updates";
 import { CREDITS } from "../model/credits";
@@ -32,7 +33,7 @@ import { ColorField } from "./fields";
 import { CheckIcon, ChevronDownIcon, CloseIcon, PlusIcon } from "./Icons";
 import { useDismiss } from "./useDismiss";
 
-type Section = "desk" | "minimal" | "page" | "dropcap" | "ornaments" | "book" | "backups" | "credits";
+type Section = "desk" | "minimal" | "page" | "dropcap" | "ornaments" | "book" | "backups" | "tutorial" | "credits";
 
 const SECTIONS: { id: Section; label: string; needsBook: boolean }[] = [
   { id: "minimal", label: "Minimal mode", needsBook: false },
@@ -42,6 +43,7 @@ const SECTIONS: { id: Section; label: string; needsBook: boolean }[] = [
   { id: "ornaments", label: "Ornaments", needsBook: true },
   { id: "book", label: "This book", needsBook: true },
   { id: "backups", label: "Backups", needsBook: false },
+  { id: "tutorial", label: "Tutorial", needsBook: false },
   { id: "credits", label: "Credits", needsBook: false },
 ];
 
@@ -80,7 +82,7 @@ export function SettingsDialog({ onClose }: { onClose: () => void }) {
   }, [onClose]);
 
   // With a book open, minimal mode comes first; on the projects page the look of the desk does.
-  const sections = hasBook ? SECTIONS : (["desk", "minimal", "backups", "credits"] as const).map((id) => SECTIONS.find((item) => item.id === id)!);
+  const sections = hasBook ? SECTIONS : (["desk", "minimal", "backups", "tutorial", "credits"] as const).map((id) => SECTIONS.find((item) => item.id === id)!);
   return (
     <div className="modal-back" onMouseDown={(event) => event.target === event.currentTarget && onClose()}>
       <div ref={dialog} className="settings-dialog" role="dialog" aria-modal="true" aria-labelledby="settings-title">
@@ -106,6 +108,7 @@ export function SettingsDialog({ onClose }: { onClose: () => void }) {
             {section === "ornaments" && hasBook && <OrnamentSection />}
             {section === "book" && hasBook && <BookSection onClose={onClose} onBackups={() => setSection("backups")} />}
             {section === "backups" && <BackupsSection onClose={onClose} />}
+            {section === "tutorial" && <TutorialSection onClose={onClose} />}
             {section === "credits" && <CreditsSection />}
           </div>
         </div>
@@ -947,6 +950,22 @@ function PagePreview({ letter = "T", short }: { letter?: string; /** One line a 
 }
 
 /* ---------- Book ---------- */
+
+function TutorialSection({ onClose }: { onClose: () => void }) {
+  const studio = useStudio();
+  const { status, book } = useTutorial();
+  const begun = (status === "going" || status === "left") && studio.projects.some((item) => item.id === book);
+  const open = (id?: string) => {
+    onClose();
+    void studio.openTutorial(id);
+  };
+  return (
+    <div className="row">
+      {begun && <button type="button" className="primary" onClick={() => open(book)}>Continue the tutorial</button>}
+      <button type="button" className={begun ? "" : "primary"} onClick={() => open()}>{begun ? "Start over" : "Start the tutorial"}</button>
+    </div>
+  );
+}
 
 function CreditsSection() {
   return (

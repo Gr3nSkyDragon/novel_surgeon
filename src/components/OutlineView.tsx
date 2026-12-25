@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type DragEvent } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   addAct,
   addBeat,
@@ -33,6 +33,7 @@ import { useStudio } from "../state/studio";
 import { useDragScroll } from "./dragScroll";
 import { insertBefore, placeAt, useDragSlide } from "./dragSlide";
 import { ColorField } from "./fields";
+import { typeWhereClicked } from "./cardText";
 import { OutlineDialog } from "./OutlineDialog";
 import { phoneOutlineCount, setPhoneOutline, usePhoneOutline } from "../state/phoneOutline";
 import { keepSettings } from "../state/keptSettings";
@@ -264,16 +265,20 @@ export function OutlineView() {
               </span>
             </div>
           ) : (
-          <div className="section-head">
+          <div
+            className="section-head"
+            draggable
+            onDragStart={(event) => slide.start(event, act.id, { kind: "act", index: actIndex }, { element: event.currentTarget.closest<HTMLElement>(".act")!, image: event.currentTarget })}
+            onDragEnd={slide.cancel}
+            onClick={typeWhereClicked}
+          >
               <ReorderButtons
                 label={act.title}
                 onUp={() => studio.changeProject((current) => moveAct(current, act.id, -1))}
                 onDown={() => studio.changeProject((current) => moveAct(current, act.id, 1))}
-                onDragStart={(event) => slide.start(event, act.id, { kind: "act", index: actIndex }, { element: event.currentTarget.closest<HTMLElement>(".act")!, image: event.currentTarget.closest<HTMLElement>(".section-head")! })}
-                onDragEnd={slide.cancel}
               />
               <TitleInput
-                className="act-title"
+                className="act-title card-text"
                 aria-label="Act name"
                 value={act.title}
                 placeholder="Act name"
@@ -310,6 +315,7 @@ export function OutlineView() {
                     draggable={!byTags}
                     onDragStart={(event) => slide.start(event, id, { kind: "chapter", actId: act.id, index: chapterIndex })}
                     onDragEnd={slide.cancel}
+                    onClick={typeWhereClicked}
                   >
                     <TagPicker
                       tag={tag}
@@ -319,6 +325,7 @@ export function OutlineView() {
                       onEditTags={() => setTagsOpen(true)}
                     />
                     <TitleInput
+                      className="card-text"
                       aria-label="Chapter title"
                       value={chapter.title}
                       placeholder="Chapter title"
@@ -327,6 +334,7 @@ export function OutlineView() {
                       }
                     />
                     <textarea
+                      className="card-text"
                       aria-label="Synopsis"
                       placeholder="Synopsis"
                       value={chapter.synopsis}
@@ -349,11 +357,6 @@ export function OutlineView() {
                   >
                     ↑
                   </button>
-                  <DragHandle
-                    label={chapter.title}
-                    onDragStart={(event) => slide.start(event, id, { kind: "chapter", actId: act.id, index: chapterIndex }, { element: event.currentTarget.closest<HTMLElement>(".outline-chapter")! })}
-                    onDragEnd={slide.cancel}
-                  />
                   <button
                     type="button"
                     aria-label={`Move ${chapter.title} down`}
@@ -365,6 +368,10 @@ export function OutlineView() {
               <article
                 className="chapter-card"
                 style={{ borderLeftColor: tag?.hex ?? "var(--line)" }}
+                draggable={!byTags}
+                onDragStart={(event) => slide.start(event, id, { kind: "chapter", actId: act.id, index: chapterIndex }, { element: event.currentTarget.closest<HTMLElement>(".outline-chapter")! })}
+                onDragEnd={slide.cancel}
+                onClick={typeWhereClicked}
               >
                 <div className="chapter-row">
                   <TagPicker
@@ -375,6 +382,7 @@ export function OutlineView() {
                     onEditTags={() => setTagsOpen(true)}
                   />
                   <TitleInput
+                    className="card-text"
                     aria-label="Chapter title"
                     value={chapter.title}
                     placeholder="Chapter title"
@@ -388,6 +396,7 @@ export function OutlineView() {
                   </button>
                 </div>
                 <textarea
+                  className="card-text"
                   aria-label="Synopsis"
                   placeholder="Synopsis"
                   value={chapter.synopsis}
@@ -406,6 +415,7 @@ export function OutlineView() {
                         )}
                         <div className="beat-row">
                           <input
+                            className="card-text"
                             aria-label={`Beat ${scene + 1}`}
                             value={beat.text}
                             onChange={(event) =>
@@ -463,52 +473,20 @@ function ReorderButtons({
   label,
   onUp,
   onDown,
-  onDragStart,
-  onDragEnd,
 }: {
   label: string;
   onUp: () => void;
   onDown: () => void;
-  onDragStart: (event: DragEvent<HTMLElement>) => void;
-  onDragEnd: () => void;
 }) {
   return (
     <div className="reorder">
       <button type="button" aria-label={`Move ${label} up`} onClick={onUp}>
         ↑
       </button>
-      <DragHandle label={label} onDragStart={onDragStart} onDragEnd={onDragEnd} />
       <button type="button" aria-label={`Move ${label} down`} onClick={onDown}>
         ↓
       </button>
     </div>
-  );
-}
-
-function DragHandle({
-  label,
-  onDragStart,
-  onDragEnd,
-}: {
-  label: string;
-  onDragStart: (event: DragEvent<HTMLElement>) => void;
-  onDragEnd: () => void;
-}) {
-  return (
-    <span
-      className="drag-handle"
-      role="button"
-      tabIndex={0}
-      aria-label={`Drag ${label}`}
-      draggable
-      onDragStart={(event) => {
-        event.dataTransfer.setData("text/plain", label);
-        onDragStart(event);
-      }}
-      onDragEnd={onDragEnd}
-    >
-      ⋮⋮
-    </span>
   );
 }
 

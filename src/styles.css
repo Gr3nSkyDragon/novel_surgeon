@@ -940,12 +940,13 @@ button.footnote-number:hover { color: var(--ink); text-decoration: underline; }
 .act-title:hover { border-color: var(--line); }
 .reorder { display: flex; flex-direction: column; gap: 0.15rem; }
 .reorder button { border-radius: 6px; padding: 0.1rem 0.4rem; line-height: 1; min-width: 1.7rem; justify-content: center; }
-.drag-handle { cursor: grab; letter-spacing: -0.15em; display: inline-flex; align-items: center; justify-content: center; min-width: 1.7rem; padding: 0.15rem 0.4rem; border: 1px solid var(--line); border-radius: 6px; user-select: none; color: var(--muted); }
-.drag-handle:active { cursor: grabbing; }
+/* Cards dragged from anywhere: a text box is part of the card until it is typed in (see cardText). */
+.section-head[draggable="true"], .chapter-card[draggable="true"], .index-card[draggable="true"] { cursor: grab; }
+[draggable="true"] > .card-text:not(:focus), [draggable="true"] :is(.chapter-row, .beat-row) > .card-text:not(:focus) { pointer-events: none; }
 .outline-chapter { display: flex; align-items: stretch; gap: 0.4rem; margin: 0.7rem 0; }
 .outline-chapter .chapter-card { margin: 0; flex: 1; min-width: 0; border-left-width: 6px; }
 .chapter-arrows { display: flex; flex-direction: column; gap: 0.25rem; }
-.chapter-arrows button, .chapter-arrows .drag-handle { flex: 1; min-width: 2.2rem; justify-content: center; border-radius: 8px; padding: 0.3rem; }
+.chapter-arrows button { flex: 1; min-width: 2.2rem; justify-content: center; border-radius: 8px; padding: 0.3rem; }
 .chapter-row { display: flex; gap: 0.5rem; align-items: center; margin-bottom: 0.5rem; flex-wrap: wrap; }
 .chapter-row input[aria-label="Chapter title"] { flex: 1; font-family: var(--serif); font-size: 1.05rem; font-weight: 600; min-width: 10rem; }
 .chapter-row > span:not(.tag-splash) { color: var(--muted); font-size: 0.85rem; }

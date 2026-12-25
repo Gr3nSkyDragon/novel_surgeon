@@ -1,0 +1,33 @@
+/* Puck's dialogue box, at the bottom right. Under dialogs, over the page. */
+.puck {
+  position: fixed;
+  right: 1.5rem;
+  bottom: 1.2rem;
+  z-index: 46;
+  width: min(44rem, calc(100vw - 3rem));
+  padding: 0.9rem 1.2rem 1rem;
+  background: var(--raised);
+  color: var(--text);
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow);
+}
+.puck header, .puck.folded { display: flex; align-items: center; justify-content: space-between; }
+.puck strong { font-family: var(--serif); font-size: 1.1rem; }
+.puck-line { position: relative; min-height: 5.5rem; margin: 0.4rem 0 0.9rem; font-family: var(--serif); font-size: 1.15rem; line-height: 1.6; }
+.puck-line.short { min-height: 0; }
+.puck-answers { display: grid; grid-template-columns: repeat(auto-fit, minmax(12rem, 1fr)); gap: 0.5rem; margin-bottom: 0.7rem; }
+.puck-unsaid { visibility: hidden; }
+/* The whole line at once, for screen readers. */
+.puck-said { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+.puck footer { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 0.5rem; }
+.puck-name { display: flex; flex-wrap: wrap; gap: 0.5rem; }
+.puck-name input { flex: 1 1 14rem; font-family: var(--serif); font-size: 1.05rem; }
+.puck.folded { width: min(16rem, calc(100vw - 3rem)); padding: 0.55rem 1rem; cursor: pointer; }
+.puck.folded:hover, .puck.folded.ready { border-color: var(--accent); }
+.puck.folded span { font-size: 0.9rem; font-variant-numeric: tabular-nums; }
+.app.with-notes ~ .puck { right: calc(var(--notes-width) + 1.5rem); }
+/* Above the reading and dictation bars. */
+.app:has(.reader, .page-dictation) ~ .puck { bottom: 5.6rem; }
+.app:has(.reader-first) ~ .puck { bottom: 8.6rem; }
+body:has(.puck:not(.folded)) .toasts { bottom: auto; top: 4.5rem; }
