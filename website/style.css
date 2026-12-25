@@ -29,7 +29,6 @@ button:focus-visible, a:focus-visible { outline: 2px solid var(--link); outline-
 small { font-size: 14px; }
 
 .wrap { max-width: 1240px; margin: 0 auto; padding: 96px 32px; }
-.note { font-size: 15px; }
 .name { font: 500 24px/1.6 var(--serif); }
 
 /* The amber corner marks around every screenshot. */
@@ -174,5 +173,4 @@ footer div { max-width: 1240px; margin: 0 auto; padding: 32px; display: flex; fl
 footer .name { font-size: 20px; font-weight: 400; color: var(--light); }
 
 @media (max-width: 990px) { .enlarge { display: none; } }
-@media (max-width: 700px) { .top-bar nav { justify-content: space-between; row-gap: 4px; } .links { order: 1; flex-basis: 100%; } }
 @media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }
