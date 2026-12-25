@@ -9,58 +9,84 @@ export type AnalysisResult = {
 
 type Response = { id: number; findings?: Finding[]; note?: string | null; error?: string };
 
-let worker: Worker | null = null;
+type Job = { id: number; text: string; resolve: (result: AnalysisResult) => void; reject: (reason: Error) => void };
+type Reader = { worker: Worker; job: Job | null };
+
+/** Opening a book reads every chapter: a few readers share that. After it one stays, for the chapter being written. */
+const MOST_READERS = Math.max(1, Math.min(3, (navigator.hardwareConcurrency || 2) - 1));
+let readers: Reader[] = [];
+let queue: Job[] = [];
 let sequence = 0;
 
-function ensureWorker(): Worker {
-  if (worker) return worker;
-  const created = new Worker(new URL("./worker.ts", import.meta.url), { type: "module" });
-  worker = created;
-  created.addEventListener("error", () => {
-    if (worker === created) worker = null;
-    created.terminate();
+function addReader(): Reader {
+  const reader: Reader = { worker: new Worker(new URL("./worker.ts", import.meta.url), { type: "module" }), job: null };
+  reader.worker.addEventListener("message", ({ data }: MessageEvent<Response>) => {
+    const { job } = reader;
+    if (!job || data.id !== job.id) return;
+    reader.job = null;
+    if (data.error) job.reject(new Error(data.error));
+    else job.resolve({ findings: data.findings ?? [], note: data.note ?? null });
+    handOut();
   });
-  return created;
+  reader.worker.addEventListener("error", () => {
+    dismiss(reader);
+    // Whatever stopped it would likely stop the next one too: the rest waits for the next change.
+    const stopped = [...(reader.job ? [reader.job] : []), ...queue];
+    queue = [];
+    for (const job of stopped) job.reject(new Error("Blue Pencil stopped while reading this chapter."));
+  });
+  readers.push(reader);
+  return reader;
+}
+
+function dismiss(reader: Reader): void {
+  readers = readers.filter((item) => item !== reader);
+  reader.worker.terminate();
+}
+
+function handOut(): void {
+  while (queue.length) {
+    const reader = readers.find((item) => !item.job) ?? (readers.length < MOST_READERS ? addReader() : null);
+    if (!reader) return;
+    const job = queue.shift()!;
+    reader.job = job;
+    reader.worker.postMessage({ id: job.id, text: job.text });
+  }
+  for (const reader of readers.slice(1)) if (!reader.job) dismiss(reader);
 }
 
 export function analyzeProse(text: string): Promise<AnalysisResult> {
   if (!text.trim()) return Promise.resolve({ findings: [], note: null });
-  const current = ensureWorker();
-  const id = ++sequence;
   return new Promise((resolve, reject) => {
-    const onMessage = (event: MessageEvent<Response>) => {
-      if (event.data.id !== id) return;
-      current.removeEventListener("message", onMessage);
-      if (event.data.error) reject(new Error(event.data.error));
-      else resolve({ findings: event.data.findings ?? [], note: event.data.note ?? null });
-    };
-    current.addEventListener("message", onMessage);
-    current.addEventListener(
-      "error",
-      () => {
-        current.removeEventListener("message", onMessage);
-        reject(new Error("Blue Pencil stopped while reading this chapter."));
-      },
-      { once: true },
-    );
-    current.postMessage({ id, text });
+    queue.push({ id: ++sequence, text, resolve, reject });
+    handOut();
   });
 }
 
 // Results keyed by the chapter's exact text: editing one chapter re-reads only that chapter.
 const cache = new Map<string, AnalysisResult>();
-const CACHE_LIMIT = 400;
+const CACHE_LIMIT = 1000;
 
-async function analyzeCached(chapter: string): Promise<AnalysisResult> {
+/** Chapters being read now, so that an edit elsewhere in the meantime doesn't have them read twice. */
+const reading = new Map<string, Promise<AnalysisResult>>();
+
+function analyzeCached(chapter: string): Promise<AnalysisResult> {
   const text = withoutNotes(chapter);
   const hit = cache.get(text);
-  if (hit) return hit;
-  const result = await analyzeProse(text);
-  if (cache.size >= CACHE_LIMIT) {
-    const oldest = cache.keys().next().value;
-    if (oldest !== undefined) cache.delete(oldest);
-  }
-  cache.set(text, result);
+  if (hit) return Promise.resolve(hit);
+  const under = reading.get(text);
+  if (under) return under;
+  const result = analyzeProse(text)
+    .then((found) => {
+      if (cache.size >= CACHE_LIMIT) {
+        const oldest = cache.keys().next().value;
+        if (oldest !== undefined) cache.delete(oldest);
+      }
+      cache.set(text, found);
+      return found;
+    })
+    .finally(() => reading.delete(text));
+  reading.set(text, result);
   return result;
 }
 
@@ -69,8 +95,9 @@ export async function analyzeBook(
 ): Promise<AnalysisResult> {
   const findings: Finding[] = [];
   const notes: string[] = [];
-  for (const chapter of chapters) {
-    const result = await analyzeCached(chapter.prose);
+  const results = await Promise.all(chapters.map((chapter) => analyzeCached(chapter.prose)));
+  for (const [index, chapter] of chapters.entries()) {
+    const result = results[index];
     if (result.note) notes.push(`${chapter.title}: ${result.note}`);
     for (const finding of result.findings) {
       findings.push({

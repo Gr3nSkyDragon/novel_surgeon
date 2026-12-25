@@ -103,13 +103,13 @@ export function nextChapterTitle(project: Project): string {
 const PROLOGUE = /^prologue\b/i;
 
 /** The first chapter whose title is a prologue, however it is told apart ("First Prologue", "Book Two Prologue"). */
-export function prologueId(project: Project): string | null {
+export function prologueId(project: Pick<Project, "chapters" | "acts" | "cut">): string | null {
   const titles = new Map(project.chapters.map((chapter) => [chapter.id, chapter.title]));
   return manuscriptOrder(project).find((id) => isPrologueTitle(titles.get(id) ?? "")) ?? null;
 }
 
 /** The first chapter that uses up a number: chapter 1, once the book is counted. */
-export function firstCountedId(project: Project): string | null {
+export function firstCountedId(project: Pick<Project, "chapters" | "acts" | "cut">): string | null {
   const titles = new Map(project.chapters.map((chapter) => [chapter.id, chapter.title]));
   return manuscriptOrder(project).find((id) => !UNCOUNTED.test((titles.get(id) ?? "").trim()) && !isPrologueTitle(titles.get(id) ?? "")) ?? null;
 }

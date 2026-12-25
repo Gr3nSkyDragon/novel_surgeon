@@ -109,9 +109,14 @@ export function notesIn(markdown: string): string[] {
   return parseProse(markdown).flatMap((block) => (block.type === "scene" ? [] : block.inlines.flatMap((inline) => (inline.note === undefined ? [] : [inline.note]))));
 }
 
+/** The only characters that can mean something inside a paragraph: `*`, `\\` and `^`. Every other one is passed over. */
+const isMark = (code: number) => code === 42 || code === 92 || code === 94;
+const MARKS = /[*\\^]/;
+
 /** Where a closing mark is, passing over escaped characters and footnotes. */
 function markAt(input: string, mark: string, from: number): number {
   for (let at = from; at < input.length; at += 1) {
+    if (!isMark(input.charCodeAt(at))) continue;
     const note = noteSpan(input, at);
     if (note) at = note - 1;
     else if (isEscape(input, at)) at += 1;
@@ -127,6 +132,8 @@ function markAt(input: string, mark: string, from: number): number {
 type SourceInline = { inline: Inline; from: number; more?: boolean; /** Where a footnote ends. */ to?: number };
 
 function scanInlines(input: string): SourceInline[] {
+  // Most paragraphs are plain words.
+  if (!MARKS.test(input)) return input ? [{ inline: { text: input }, from: 0, more: false }] : [];
   const found: SourceInline[] = [];
   let plainFrom = 0;
   let index = 0;
@@ -134,6 +141,7 @@ function scanInlines(input: string): SourceInline[] {
     let start = from;
     let more = false;
     for (let at = from; at < to; at += 1) {
+      if (!isMark(input.charCodeAt(at))) continue;
       const end = noteSpan(input, at);
       if (end && end <= to) {
         if (at > start) found.push({ inline: { text: input.slice(start, at), ...style }, from: start, more });
@@ -165,6 +173,10 @@ function scanInlines(input: string): SourceInline[] {
     return true;
   };
   while (index < input.length) {
+    if (!isMark(input.charCodeAt(index))) {
+      index += 1;
+      continue;
+    }
     const note = noteSpan(input, index);
     if (note) {
       index = note;
@@ -383,13 +395,21 @@ export function serializeProse(blocks: ProseBlock[]): string {
 }
 
 export function wordCount(markdown: string): number {
-  const plain = parseProse(markdown)
-    .flatMap((block) => (block.type === "scene" ? [] : [inlinesText(block.inlines)]))
-    .join(" ")
-    .replace(/\u2060/g, "")
-    .trim();
-  if (!plain) return 0;
-  return plain.split(/\s+/).length;
+  let count = 0;
+  for (const block of parseProse(markdown)) {
+    if (block.type === "scene") continue;
+    let inWord = false;
+    for (const { text } of block.inlines) {
+      for (let at = 0; at < text.length; at += 1) {
+        const code = text.charCodeAt(at);
+        if (code === 0x2060) continue;
+        const space = code === 32 || (code < 33 ? code >= 9 && code <= 13 : code >= 0xa0 && /\s/.test(text[at]));
+        if (!space && !inWord) count += 1;
+        inWord = !space;
+      }
+    }
+  }
+  return count;
 }
 
 export function escapeHtml(text: string): string {

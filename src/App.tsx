@@ -430,6 +430,8 @@ const Sidebar = memo(function Sidebar({
   const norm = useMemo(() => lengthNorm(inBook.map((chapter) => cachedWordCount(texts[chapter.id] ?? ""))), [inBook, texts]);
   const byId = useMemo(() => new Map(chapters.map((chapter) => [chapter.id, chapter])), [chapters]);
   const tagById = useMemo(() => new Map(colorTags.map((tag) => [tag.id, tag])), [colorTags]);
+  const prologue = useMemo(() => prologueId({ chapters, acts, cut }), [chapters, acts, cut]);
+  const chapterOne = useMemo(() => firstCountedId({ chapters, acts, cut }), [chapters, acts, cut]);
   // Act names always show, so any act can be renamed (double-click) right here.
   const showActs = acts.length > 0;
   const [renamingAct, setRenamingAct] = useState<string | null>(null);
@@ -473,6 +475,10 @@ const Sidebar = memo(function Sidebar({
         id={id}
         title={chapter.title}
         tag={chapter.colorTagId ? tagById.get(chapter.colorTagId) : undefined}
+        tags={colorTags}
+        prologue={prologue === id}
+        chapterOne={chapterOne === id}
+        startsAct={acts.some((act) => act.chapterIds[0] === id)}
         words={cachedWordCount(texts[id] ?? "")}
         stray={isCutRow ? null : lengthFlag(cachedWordCount(texts[id] ?? ""), norm)}
         typical={norm?.typical ?? 0}
@@ -700,11 +706,32 @@ const Sidebar = memo(function Sidebar({
   );
 });
 
+/** On its own because it needs the whole book, which no row of the list should be drawn again for. */
+function OpenBeside({ id, onDone }: { id: string; onDone: () => void }) {
+  const { libraryId, project } = useStudio();
+  return (
+    <button
+      type="button"
+      role="menuitem"
+      onClick={() => {
+        onDone();
+        showBeside(bookKey(libraryId, project!), { kind: "chapter", id });
+      }}
+    >
+      Open beside the page
+    </button>
+  );
+}
+
 /** One chapter in the sidebar. Drag it anywhere in the list; the ⋯ menu closes when you click elsewhere. */
 function SidebarChapter({
   id,
   title,
   tag,
+  tags,
+  prologue,
+  chapterOne,
+  startsAct,
   words,
   stray,
   typical,
@@ -722,6 +749,11 @@ function SidebarChapter({
   id: string;
   title: string;
   tag?: ColorTag;
+  tags: ColorTag[];
+  /** The book's prologue, or the first chapter that is counted. */
+  prologue: boolean;
+  chapterOne: boolean;
+  startsAct: boolean;
   words: number;
   /** Set when the chapter is much shorter or longer than this book's usual chapter. */
   stray: LengthFlag | null;
@@ -737,25 +769,21 @@ function SidebarChapter({
   onDragStart: (event: DragEvent<HTMLDivElement>) => void;
   onDragEnd: () => void;
 }) {
-  const studio = useStudio();
-  const actions = studio;
+  const actions = useStudioActions();
   const menuRef = useRef<HTMLSpanElement>(null);
   useDismiss(menuOpen, () => onMenu(false), menuRef);
   // Named tag bubbles, which change the tag, or small dots that only show it (Settings > Desk > Sidebar).
   const { chapterTagNames } = useAppearance();
-  const prologue = studio.project ? prologueId(studio.project) : null;
-  const chapterOne = studio.project ? firstCountedId(studio.project) : null;
-  const startsAct = !!studio.project?.acts.some((act) => act.chapterIds[0] === id);
   const classes = ["chapter-link"];
   if (active) classes.push("active");
   if (cut) classes.push("is-cut");
   return (
     <div className={classes.join(" ") + away} data-slide="" draggable onDragStart={onDragStart} onDragEnd={onDragEnd}>
-      {chapterTagNames && studio.project && (
+      {chapterTagNames && (
         <TagPicker
           variant="chip"
           tag={tag}
-          tags={studio.project.colorTags}
+          tags={tags}
           label={title}
           onPick={(tagId) => actions.changeProject((project) => setChapterColor(project, id, tagId), { label: "chapter tag" })}
         />
@@ -816,7 +844,7 @@ function SidebarChapter({
                 <button type="button" role="menuitem" onClick={onNewAfter}>
                   New chapter after this
                 </button>
-                {prologue === id && (
+                {prologue && (
                   <button
                     type="button"
                     role="menuitem"
@@ -828,7 +856,7 @@ function SidebarChapter({
                     Make this Chapter 1
                   </button>
                 )}
-                {chapterOne === id && prologue !== id && (
+                {chapterOne && !prologue && (
                   <button
                     type="button"
                     role="menuitem"
@@ -853,16 +881,7 @@ function SidebarChapter({
                     New act from here
                   </button>
                 )}
-                <button
-                  type="button"
-                  role="menuitem"
-                  onClick={() => {
-                    onMenu(false);
-                    showBeside(bookKey(studio.libraryId, studio.project!), { kind: "chapter", id });
-                  }}
-                >
-                  Open beside the page
-                </button>
+                <OpenBeside id={id} onDone={() => onMenu(false)} />
                 {(["snapshots", "versions", "split", "merge", "export"] as const).map((kind) => (
                   <button
                     key={kind}

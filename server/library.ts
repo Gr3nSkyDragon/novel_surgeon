@@ -371,6 +371,47 @@ function documentsDir(): string {
   return path.join(os.homedir(), "Documents");
 }
 
+/**
+ * What was read from each file, kept until the file changes on disk. The
+ * library is listed at every launch, open and close, and reading every chapter
+ * of every book each time holds up everything else the app asks for.
+ */
+class FileFacts<T> {
+  private known = new Map<string, { stamp: string; fact: T }>();
+  read(file: string, work: (text: string) => T, stat = fs.statSync(file)): T {
+    const stamp = `${stat.mtimeMs}|${stat.ctimeMs}|${stat.size}`;
+    const hit = this.known.get(file);
+    if (hit?.stamp === stamp) return hit.fact;
+    const fact = work(fs.readFileSync(file, "utf8"));
+    if (this.known.size >= 20_000) this.known.clear();
+    this.known.set(file, { stamp, fact });
+    return fact;
+  }
+}
+
+const knownWords = new FileFacts<number>();
+const knownTitles = new FileFacts<Partial<Pick<ProjectListing, "title" | "kind" | "pages" | "scenes" | "author">>>();
+
+/** What the shelf shows from a project.json. Nothing when it can't be read. */
+function titleOf(raw: string): Partial<Pick<ProjectListing, "title" | "kind" | "pages" | "scenes" | "author">> {
+  try {
+    const parsed = JSON.parse(raw) as { title?: string; kind?: string; script?: { pages?: number; scenes?: number; titlePage?: { author?: string } } };
+    const title = parsed.title?.trim();
+    return parsed.kind === "screenplay" ? { title, kind: "screenplay", pages: parsed.script?.pages, scenes: parsed.script?.scenes, author: parsed.script?.titlePage?.author } : { title };
+  } catch {
+    return {};
+  }
+}
+
+function titleIn(projectFile: string): ReturnType<typeof titleOf> {
+  try {
+    return knownTitles.read(projectFile, titleOf);
+  } catch {
+    // Another program has it for a moment: the shelf still shows the book.
+    return {};
+  }
+}
+
 function listProjects(root: string): ProjectListing[] {
   return fs
     .readdirSync(root, { withFileTypes: true })
@@ -379,16 +420,8 @@ function listProjects(root: string): ProjectListing[] {
       const folder = path.join(root, entry.name);
       const projectFile = path.join(folder, "project.json");
       if (!fs.existsSync(projectFile)) return null;
-      let title = entry.name;
-      let script = {};
-      try {
-        const parsed = JSON.parse(fs.readFileSync(projectFile, "utf8")) as { title?: string; kind?: string; script?: { pages?: number; scenes?: number; titlePage?: { author?: string } } };
-        if (parsed.title?.trim()) title = parsed.title.trim();
-        if (parsed.kind === "screenplay") script = { kind: "screenplay", pages: parsed.script?.pages, scenes: parsed.script?.scenes, author: parsed.script?.titlePage?.author };
-      } catch {
-        title = entry.name;
-      }
-      return { id: entry.name, title, folder, ...projectSummary(folder, projectFile), ...script };
+      const { title, ...script } = titleIn(projectFile);
+      return { id: entry.name, title: title || entry.name, folder, ...projectSummary(folder, projectFile), ...script };
     })
     .filter((entry): entry is ProjectListing => Boolean(entry))
     .sort((left, right) => left.title.localeCompare(right.title));
@@ -406,9 +439,7 @@ function projectSummary(folder: string, projectFile: string): { updatedAt: numbe
       const stat = fs.statSync(file);
       updatedAt = Math.max(updatedAt, stat.mtimeMs);
       chapters += 1;
-      const body = fs.readFileSync(file, "utf8").replace(/<!--[\s\S]*?-->/g, " ").replace(/^\s*(\*\s*){3,}\s*$|^\s*-{3,}\s*$/gm, " ");
-      const matches = body.match(/[A-Za-z0-9\u00C0-\u024F'\u2019-]+/g);
-      words += matches ? matches.filter((word) => /[A-Za-z0-9\u00C0-\u024F]/.test(word)).length : 0;
+      words += knownWords.read(file, countWords, stat);
     }
   }
   const coverFile = path.join(folder, "assets", "cover.jpg");
@@ -471,10 +502,26 @@ function projectTitle(folder: string, fallback: string): string {
   }
 }
 
-function countWords(raw: string): number {
-  const body = raw.replace(/<!--[\s\S]*?-->/g, " ").replace(/^\s*(\*\s*){3,}\s*$|^\s*-{3,}\s*$/gm, " ");
-  const matches = body.match(/[A-Za-z0-9\u00C0-\u024F'\u2019-]+/g);
-  return matches ? matches.filter((word) => /[A-Za-z0-9\u00C0-\u024F]/.test(word)).length : 0;
+/** Words are runs of letters, digits, apostrophes and hyphens with a letter or digit in them. Comments don't count. */
+export function countWords(raw: string): number {
+  let count = 0;
+  let counted = false;
+  let comments = true;
+  for (let at = 0; at < raw.length; at += 1) {
+    const code = raw.charCodeAt(at);
+    if ((code >= 97 && code <= 122) || (code >= 65 && code <= 90) || (code >= 48 && code <= 57) || (code >= 0xc0 && code <= 0x24f)) {
+      if (!counted) count += 1;
+      counted = true;
+    } else if (code !== 0x27 && code !== 0x2019 && code !== 0x2d) {
+      counted = false;
+      if (code === 0x3c && comments && raw.startsWith("<!--", at)) {
+        const end = raw.indexOf("-->", at + 4);
+        if (end < 0) comments = false;
+        else at = end + 2;
+      }
+    }
+  }
+  return count;
 }
 
 const inUse = (reason: unknown) => ["EPERM", "EBUSY", "EACCES"].includes((reason as NodeJS.ErrnoException)?.code ?? "");
