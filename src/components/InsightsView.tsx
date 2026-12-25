@@ -9,11 +9,13 @@ import { ECHO_WINDOW, GROUP_COLORS, GROUP_LABELS, NAME_ECHO_WINDOW, explainNote,
 import { actShares, pacingStructure, turningPoints } from "../model/pacing";
 import { manuscriptOrder } from "../model/project";
 import type { Project } from "../model/types";
+import { insightsAtTab, useInsightsTab } from "../state/insightsNav";
 import { useStudio, useStudioActions } from "../state/studio";
 import { BarList, Columns, Donut, Meter, Spark, TooltipLayer, type BarRow, type ColumnBand, type Slice } from "./charts";
 import { Card, Tile } from "./cards";
 import { BalanceView } from "./BalanceView";
 import { DialogueView } from "./DialogueView";
+import { GroupedTabs, type TabGroup } from "./GroupedTabs";
 import { StructurePick } from "./StructurePick";
 import { ContinuityView } from "./ContinuityView";
 import { HistoryView } from "./HistoryView";
@@ -21,37 +23,42 @@ import { CloseIcon, EyeIcon, TableIcon } from "./Icons";
 
 type Tab = InsightsTab;
 
-const TABS: { id: Tab; label: string }[] = [
-  { id: "overview", label: "Overview" },
-  { id: "words", label: "Word choice" },
-  { id: "filters", label: "Filter words" },
-  { id: "style", label: "Style" },
-  { id: "rhythm", label: "Rhythm & dialogue" },
-  { id: "structure", label: "Structure & tags" },
-  { id: "balance", label: "POV & cast" },
-  { id: "dialogue", label: "Voices" },
-  { id: "continuity", label: "Continuity" },
-  { id: "notes", label: "Line notes" },
-  { id: "history", label: "History" },
+/** Its tabs, by what they look at. */
+const tabGroups = (noteCount: number): TabGroup<Tab>[] => [
+  { label: "Overview", tabs: [{ id: "overview", label: "Overview" }] },
+  {
+    label: "Prose",
+    tabs: [
+      { id: "words", label: "Word choice" },
+      { id: "filters", label: "Filter words" },
+      { id: "style", label: "Style" },
+      { id: "rhythm", label: "Rhythm & dialogue" },
+    ],
+  },
+  {
+    label: "Story",
+    tabs: [
+      { id: "structure", label: "Structure & tags" },
+      { id: "balance", label: "POV & cast" },
+      { id: "dialogue", label: "Voices" },
+      { id: "continuity", label: "Continuity" },
+    ],
+  },
+  { label: "Line notes", tabs: [{ id: "notes", label: "Line notes", count: noteCount }] },
+  { label: "History", tabs: [{ id: "history", label: "History" }] },
 ];
 
 const GROUPS: FindingGroup[] = ["repetition", "style", "rhythm", "dialogue", "narrative"];
 
-let lastTab: Tab = "overview";
-
 export function InsightsView() {
   const studio = useStudio();
-  const [tab, setTabState] = useState<Tab>(lastTab);
-  const setTab = (next: Tab) => {
-    lastTab = next;
-    setTabState(next);
-  };
+  const tab = useInsightsTab();
+  const setTab = insightsAtTab;
   const [scope, setScope] = useState<string>("book");
   // Arriving from a highlight's "See it in Line notes": open that tab.
   useEffect(() => {
     if (studio.noteFocus) {
-      lastTab = "notes";
-      setTabState("notes");
+      insightsAtTab("notes");
       setScope("book");
     }
   }, [studio.noteFocus]);
@@ -90,21 +97,7 @@ export function InsightsView() {
     <TooltipLayer>
       <div className="insights">
         <div className="insights-head">
-          <div className="tabs" role="tablist" aria-label="Insights sections">
-            {TABS.map((item) => (
-              <button
-                key={item.id}
-                type="button"
-                role="tab"
-                aria-selected={tab === item.id}
-                className={tab === item.id ? "tab active" : "tab"}
-                onClick={() => setTab(item.id)}
-              >
-                {item.label}
-                {item.id === "notes" && noteCount > 0 && <span className="count">{noteCount}</span>}
-              </button>
-            ))}
-          </div>
+          <GroupedTabs label="Insights sections" groups={tabGroups(noteCount)} value={tab} onChange={setTab} />
           {tab !== "history" && tab !== "continuity" && tab !== "balance" && (
           <label className="field-inline">
             Looking at

@@ -67,7 +67,7 @@ import { loadStudio, saveStudio } from "../storage/projectIO";
 import { filesByPath, takeSnapshots } from "../model/phoneSnapshots";
 import { SNAPSHOTS_DIR, saveSnapshot, snapshotFiles, type Snapshot } from "../storage/snapshots";
 import { createSaver, type SaveState, type Saver } from "../storage/saver";
-import { base64ToBytes, hashBytes, isTauri, type ProjectStore } from "../storage/store";
+import { base64ToBytes, hashBytes, type ProjectStore } from "../storage/store";
 import { loadBookArt, needsSceneFont, sceneFontUrl } from "../model/ornaments";
 import { canvasBytes } from "../model/raster";
 import { holdBook, loadCollection, useOwnArt } from "./ownArt";
@@ -609,7 +609,7 @@ export function StudioProvider({ children }: { children: ReactNode }) {
     const showWords = showRewrites;
 
     /** Rewrites chapters in place, as one step that can be undone. */
-    const rewrite = (chapters: Record<string, { text: string; back: ReturnType<typeof applyEdits>["back"] }>, label: string, change: (project: Project) => Project = (project) => project) => {
+    const rewrite = (chapters: Record<string, { text: string; back: ReturnType<typeof applyEdits>["back"] }>, label: string, change: (project: Project) => Project = (project) => project, revising?: boolean) => {
       const { project: book, texts: prose } = live.current;
       if (!book) return;
       let next: Project = { ...book };
@@ -620,7 +620,7 @@ export function StudioProvider({ children }: { children: ReactNode }) {
         nextTexts[id] = text;
         words.chapters[id] = { after: text, back };
       }
-      commit(change(next), nextTexts, { label, words });
+      commit(change(next), nextTexts, { label, words, revising });
       showWords(nextTexts);
     };
 
@@ -1490,7 +1490,8 @@ export function StudioProvider({ children }: { children: ReactNode }) {
         if (!count) return 0;
         const chapters = Object.fromEntries(Object.entries(edits).map(([id, list]) => [id, applyEdits(prose[id] ?? "", list)]));
         // Chapter files are named after their titles, which may have changed too.
-        rewrite(chapters, `renaming “${entry.name.trim()}”`, (project) => withFilenames(change(project)).project);
+        // What chapters said before each revision pass is renamed along with them, so the new name is not one of the pass's changes.
+        rewrite(chapters, `renaming “${entry.name.trim()}”`, (project) => withFilenames(change(project)).project, true);
         return count;
       },
       reviseWords: (change, label) => {
@@ -2156,11 +2157,6 @@ function fileName(title: string): string {
 }
 
 async function saveBytes(filename: string, bytes: Uint8Array, mime: string): Promise<void> {
-  if (isTauri()) {
-    const tauri = await import("../storage/tauri");
-    await tauri.saveTauriFile(filename, bytes);
-    return;
-  }
   saveBlob(filename, new Blob([bytes.slice()], { type: mime }));
 }
 
@@ -2192,12 +2188,6 @@ export function saveBlob(filename: string, blob: Blob): void {
 }
 
 async function openFolderStore(fallbackLabel: string): Promise<{ store: ProjectStore; label: string } | null> {
-  if (isTauri()) {
-    const tauri = await import("../storage/tauri");
-    const folder = await tauri.pickTauriFolder();
-    if (!folder) return null;
-    return { store: tauri.tauriFolderStore(folder), label: folder.split(/[\\/]/).pop() || fallbackLabel };
-  }
   const browser = await import("../storage/browser");
   const handle = await browser.pickBrowserFolder();
   return { store: browser.browserFolderStore(handle), label: handle.name || fallbackLabel };

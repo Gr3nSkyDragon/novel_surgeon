@@ -2,26 +2,34 @@ import { bible, updateEntry, type Entry, type StoryBible } from "./bible";
 import { bookMatches, plain, replaceEdits, type BookMatch } from "./find";
 import { parseProse } from "./markdown";
 import { cutOrder, manuscriptOrder } from "./project";
+import { sceneOf } from "./versions";
+import { isCustomLabel } from "./timeLabels";
 import type { Project } from "./types";
-import type { Edit } from "./words";
+import { applyEdits, type Edit } from "./words";
 
 /**
  * Renaming someone, or somewhere, everywhere at once: in the manuscript, the
- * outline, the plot grid, the Story Bible, and the boards and notes. Nothing
- * changes until the writer has seen every place and unticked what isn't it.
+ * outline, the plot grid, the Story Bible, the boards and notes, and the words
+ * kept to come back to: other versions, cut passages, and what chapters said
+ * before a revision pass. Nothing changes until the writer has seen every place
+ * and unticked what isn't it. The front and back pages are left alone, since the
+ * names there are real people's, and so are snapshots, which are a record of how
+ * a chapter was.
  */
 
 /** One spelling to look for and what goes in its place. */
 export type NamePair = { from: string; to: string };
 
-export type RenameGroup = "manuscript" | "outline" | "plot" | "bible" | "notes";
+export type RenameGroup = "manuscript" | "kept" | "outline" | "plot" | "bible" | "notes" | "cover";
 
 export const RENAME_GROUPS: { id: RenameGroup; label: string }[] = [
   { id: "manuscript", label: "Manuscript" },
+  { id: "kept", label: "Versions, cut passages and revisions" },
   { id: "outline", label: "Outline" },
   { id: "plot", label: "Plot Grid and Timeline" },
   { id: "bible", label: "Story Bible" },
   { id: "notes", label: "Boards and notes" },
+  { id: "cover", label: "Back cover" },
 ];
 
 export type RenameHit = { id: string; group: RenameGroup; where: string; before: string; found: string; to: string; after: string };
@@ -97,8 +105,8 @@ function find(text: string, { pattern, skip }: Finder): { at: number; length: nu
   return [...text.matchAll(pattern)].filter((match) => !not.some(([from, to]) => match.index >= from && match.index < to)).map((match) => ({ at: match.index, length: match[0].length }));
 }
 
-/** Runs every piece of writing that isn't a chapter's prose through `swap`, telling it where each one is. */
-type Swap = (group: RenameGroup, key: string, where: string, text: string) => string;
+/** Runs every piece of writing that isn't a chapter's prose through `swap`, telling it where each one is, and whether it is prose: Markdown, as chapters are. */
+type Swap = (group: RenameGroup, key: string, where: string, text: string, prose?: true) => string;
 
 function mapWriting(project: Project, swap: Swap): Project {
   /** An optional text stays absent when it is. */
@@ -115,7 +123,15 @@ function mapWriting(project: Project, swap: Swap): Project {
         beats: chapter.beats.map((beat, index) => ({
           ...beat,
           text: swap("outline", `beat:${beat.id}`, `${where}, beat ${index + 1}`, beat.text),
-          ...(beat.scene?.when ? { scene: { ...beat.scene, when: swap("outline", `when:${beat.id}`, `${where}, beat ${index + 1}, when`, beat.scene.when) } } : {}),
+          ...(beat.scene
+            ? {
+                scene: {
+                  ...beat.scene,
+                  ...maybe(beat.scene, "when", "outline", `when:${beat.id}`, `${where}, beat ${index + 1}, when`),
+                  ...(beat.scene.label && isCustomLabel(beat.scene.label) ? maybe(beat.scene, "label", "outline", `label:${beat.id}`, `${where}, beat ${index + 1}, label`) : {}),
+                },
+              }
+            : {}),
         })),
       };
     }),
@@ -132,7 +148,34 @@ function mapWriting(project: Project, swap: Swap): Project {
     }),
     ...(project.scratch ? { scratch: project.scratch.map((note) => ({ ...note, text: swap("notes", `note:${note.id}`, "Note", note.text) })) } : {}),
     ...maybe(project, "pad", "notes", "pad", "Scratchpad"),
+    ...(project.setups ? { setups: project.setups.map((setup) => ({ ...setup, text: swap("outline", `setup:${setup.id}`, "Setup", setup.text) })) } : {}),
   };
+  if (project.versions) {
+    next.versions = project.versions.map((version) => {
+      const home = (version.beatId && sceneOf(project, version.beatId)?.chapterId) || version.chapterId;
+      const where = `${title.get(home) ?? "Chapter"}, ${version.beatId ? "scene version" : "version"} “${version.name}”`;
+      return { ...version, name: swap("kept", `versionname:${version.id}`, "Version name", version.name), prose: swap("kept", `version:${version.id}`, where, version.prose, true) };
+    });
+  }
+  if (project.passages) {
+    next.passages = project.passages.map((passage) => ({
+      ...passage,
+      from: swap("kept", `passagefrom:${passage.id}`, "Cut passage, its chapter", passage.from),
+      text: swap("kept", `passage:${passage.id}`, `Cut from “${passage.from}”`, passage.text, true),
+    }));
+  }
+  if (project.revision) {
+    const { passes, bases } = project.revision;
+    const names = new Map(passes.map((pass) => [pass.id, pass.name]));
+    next.revision = {
+      ...project.revision,
+      passes: passes.map((pass) => ({ ...pass, name: swap("kept", `pass:${pass.id}`, "Revision pass", pass.name) })),
+      bases: Object.fromEntries(
+        Object.entries(bases).map(([id, list]) => [id, list.map((base) => ({ ...base, text: swap("kept", `base:${id}:${base.pass}`, `${title.get(id) ?? "Chapter"}, before “${names.get(base.pass)}”`, base.text, true) }))]),
+      ),
+    };
+  }
+  if (project.paperback) next.paperback = { ...project.paperback, back: { ...project.paperback.back, text: swap("cover", "backcover", "Back cover", project.paperback.back.text) } };
   if (project.plotting) {
     const { plotting: grid } = project;
     const lines = new Map(grid.lines.map((line) => [line.id, line.name || "Untitled"]));
@@ -146,6 +189,7 @@ function mapWriting(project: Project, swap: Swap): Project {
         }),
       ),
       ...(grid.when ? { when: Object.fromEntries(Object.entries(grid.when).map(([id, text]) => [id, swap("plot", `chapterwhen:${id}`, `${title.get(id) ?? "Chapter"}, when`, text)])) } : {}),
+      ...(grid.labels ? { labels: Object.fromEntries(Object.entries(grid.labels).map(([id, text]) => [id, isCustomLabel(text) ? swap("plot", `chapterlabel:${id}`, `${title.get(id) ?? "Chapter"}, label`, text) : text])) } : {}),
       ...(grid.events
         ? { events: grid.events.map((event) => ({ ...event, title: swap("plot", `event:${event.id}`, "Event", event.title), ...maybe(event, "when", "plot", `eventwhen:${event.id}`, `Event “${event.title}”`), ...maybe(event, "note", "plot", `eventnote:${event.id}`, `Event “${event.title}”`) })) }
         : {}),
@@ -202,10 +246,10 @@ function context(text: string, at: number, length: number): { before: string; fo
 /** The book's words, Cut Content included: a chapter put back should not bring the old name with it. */
 const proseOrder = (project: Project) => [...manuscriptOrder(project), ...cutOrder(project)];
 
-function proseHits(project: Project, texts: Record<string, string>, look: Finder): { id: string; match: BookMatch }[] {
+function proseHits(order: string[], texts: Record<string, string>, look: Finder): { id: string; match: BookMatch }[] {
   const kept: { id: string; match: BookMatch }[] = [];
   const inBlock = new Map<string, Set<number>>();
-  for (const match of bookMatches(proseOrder(project), texts, look.pattern)) {
+  for (const match of bookMatches(order, texts, look.pattern)) {
     const key = `${match.chapterId}:${match.block}`;
     if (!inBlock.has(key)) {
       const text = look.skip ? plain(parseProse(texts[match.chapterId] ?? "")[match.block]) : "";
@@ -216,18 +260,30 @@ function proseHits(project: Project, texts: Record<string, string>, look: Finder
   return kept;
 }
 
+/** The same for one piece of prose kept outside the chapters. */
+const keptHits = (key: string, text: string, look: Finder) => proseHits([key], { [key]: text }, look);
+
 /** Every place the names are, in reading order. */
 export function renameHits(project: Project, texts: Record<string, string>, entry: Entry, pairs: NamePair[]): RenameHit[] {
   const look = finder(project, entry, pairs);
   if (!look) return [];
   const chapters = new Map(project.chapters.map((chapter) => [chapter.id, chapter.title || "Untitled chapter"]));
   const blocks = new Map<string, string[]>();
-  const hits: RenameHit[] = proseHits(project, texts, look).map(({ id, match }) => {
+  const hits: RenameHit[] = proseHits(proseOrder(project), texts, look).map(({ id, match }) => {
     if (!blocks.has(match.chapterId)) blocks.set(match.chapterId, parseProse(texts[match.chapterId] ?? "").map(plain));
     const around = context(blocks.get(match.chapterId)![match.block], match.at, match.length);
     return { id, group: "manuscript", where: chapters.get(match.chapterId)!, ...around, to: look.swap(around.found) };
   });
-  mapWriting(project, (group, key, where, text) => {
+  mapWriting(project, (group, key, where, text, prose) => {
+    if (prose) {
+      const kept = keptHits(key, text, look);
+      const paragraphs = kept.length ? parseProse(text).map(plain) : [];
+      for (const { id, match } of kept) {
+        const around = context(paragraphs[match.block], match.at, match.length);
+        hits.push({ id, group, where, ...around, to: look.swap(around.found) });
+      }
+      return text;
+    }
     for (const { at, length } of find(text, look)) {
       const around = context(text, at, length);
       hits.push({ id: `${key}@${at}`, group, where, ...around, to: look.swap(around.found) });
@@ -241,18 +297,22 @@ export function renameHits(project: Project, texts: Record<string, string>, entr
 export function renameEverywhere(project: Project, texts: Record<string, string>, entry: Entry, pairs: NamePair[], skipped: Set<string>): { project: (current: Project) => Project; edits: Record<string, Edit[]>; count: number } {
   const look = finder(project, entry, pairs);
   if (!look) return { project: (current) => current, edits: {}, count: 0 };
-  const taken = proseHits(project, texts, look).filter(({ id }) => !skipped.has(id));
+  const taken = proseHits(proseOrder(project), texts, look).filter(({ id }) => !skipped.has(id));
   const edits: Record<string, Edit[]> = {};
   for (const chapterId of new Set(taken.map(({ match }) => match.chapterId))) {
     edits[chapterId] = replaceEdits(texts[chapterId] ?? "", taken.filter(({ match }) => match.chapterId === chapterId).map(({ match }) => match), look.swap);
   }
   let count = taken.length;
-  mapWriting(project, (_, key, _where, text) => {
-    count += find(text, look).filter(({ at }) => !skipped.has(`${key}@${at}`)).length;
+  mapWriting(project, (_, key, _where, text, prose) => {
+    count += prose ? keptHits(key, text, look).filter(({ id }) => !skipped.has(id)).length : find(text, look).filter(({ at }) => !skipped.has(`${key}@${at}`)).length;
     return text;
   });
   const change = (current: Project) => {
-    const renamed = mapWriting(current, (_, key, _where, text) => {
+    const renamed = mapWriting(current, (_, key, _where, text, prose) => {
+      if (prose) {
+        const matches = keptHits(key, text, look).filter(({ id }) => !skipped.has(id));
+        return matches.length ? applyEdits(text, replaceEdits(text, matches.map(({ match }) => match), look.swap)).text : text;
+      }
       let out = "";
       let from = 0;
       for (const { at, length } of find(text, look)) {

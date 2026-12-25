@@ -7,6 +7,7 @@ import { mapWaiting, onEntryRequest, onMapRequest, takeEntry } from "../state/bi
 import { keepSettings } from "../state/keptSettings";
 import { useStudio } from "../state/studio";
 import { AutofillButton } from "./AutofillDialog";
+import { GroupedTabs, type TabGroup } from "./GroupedTabs";
 import { References } from "./References";
 import { focusSoon } from "./focusSoon";
 import { BooksIcon, CloseIcon, PlusIcon } from "./Icons";
@@ -21,14 +22,24 @@ const BibleGlossary = lazy(() => import("./BibleGlossary").then((module) => ({ d
 
 export type BibleTab = "overview" | "characters" | "world" | "relationships" | "maps" | "appearances" | "glossary";
 
-const TABS: { id: BibleTab; label: string }[] = [
-  { id: "overview", label: "Overview" },
-  { id: "characters", label: "Characters" },
-  { id: "world", label: "World" },
-  { id: "relationships", label: "Relationships" },
-  { id: "maps", label: "Maps" },
-  { id: "appearances", label: "Appearances" },
-  { id: "glossary", label: "Glossary" },
+const TAB_GROUPS: TabGroup<BibleTab>[] = [
+  { label: "Overview", tabs: [{ id: "overview", label: "Overview" }] },
+  {
+    label: "Characters",
+    tabs: [
+      { id: "characters", label: "Profiles" },
+      { id: "relationships", label: "Relationships" },
+    ],
+  },
+  {
+    label: "World",
+    tabs: [
+      { id: "world", label: "Places and things" },
+      { id: "maps", label: "Maps" },
+      { id: "glossary", label: "Glossary" },
+    ],
+  },
+  { label: "Appearances", tabs: [{ id: "appearances", label: "Appearances" }] },
 ];
 
 export const BIBLE_TAB_KEY = "novel-surgeon.bibleTab";
@@ -36,7 +47,7 @@ export const BIBLE_TAB_KEY = "novel-surgeon.bibleTab";
 function rememberedTab(): BibleTab {
   try {
     const saved = localStorage.getItem(BIBLE_TAB_KEY);
-    return TABS.some((tab) => tab.id === saved) ? (saved as BibleTab) : "overview";
+    return TAB_GROUPS.some((group) => group.tabs.some((tab) => tab.id === saved)) ? (saved as BibleTab) : "overview";
   } catch {
     return "overview";
   }
@@ -45,7 +56,6 @@ function rememberedTab(): BibleTab {
 /**
  * The Story Bible: what the book is. Its overview (logline, premise, main plot,
  * themes, subplots), its characters, its world, and the glossary they make.
- * See docs/story-bible-plan.md.
  */
 export function StoryBibleView() {
   const studio = useStudio();
@@ -81,13 +91,7 @@ export function StoryBibleView() {
   return (
     <div className="bible-page">
       <div className="outline-top">
-        <div className="outline-tools bible-tabs" role="tablist" aria-label="Story Bible">
-          {TABS.map((item) => (
-            <button key={item.id} type="button" role="tab" aria-selected={tab === item.id} className={tab === item.id ? "on" : ""} onClick={() => setTab(item.id)}>
-              {item.label}
-            </button>
-          ))}
-        </div>
+        <GroupedTabs label="Story Bible" groups={TAB_GROUPS} value={tab} onChange={setTab} />
         {siblings && (
           <button type="button" className="ghost small bible-series" title="Every book on this shelf together" onClick={() => void toSeries(studio, siblings.shelf.id)}>
             <BooksIcon size={15} /> {siblings.shelf.name}

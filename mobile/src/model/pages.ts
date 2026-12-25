@@ -4,6 +4,7 @@ import { createId } from "../../../src/model/ids";
 import { outlineOf, parseOutline, type Outline } from "../../../src/model/outlinePlan";
 import { PAD, joinOutline, marksOf, outlineMarks, type PageFile } from "../../../src/model/phone";
 import { BIBLE } from "../../../src/model/phoneBible";
+import { structureOutline, type Structure } from "../../../src/model/structures";
 import type { Board, BoardNode, PhoneMarks, Project, ScratchNote } from "../../../src/model/types";
 import type { BibleDoc, BoardDoc, Doc, NotesDoc, OutlineDoc, ScratchDoc, WriteDoc } from "../store";
 import type { Book } from "./book";
@@ -136,6 +137,9 @@ export function pointsOf(outline: Outline, project?: Project): Point[] {
   return points.length ? points : [{ id: createId("point"), text: "", depth: 0 }];
 }
 
+/** A story structure as points to fill in: its parts, with a chapter for each beat and what the beat is for under it. */
+export const templatePoints = (structure: Structure): Point[] => pointsOf(structureOutline(structure).map((act) => ({ ...act, chapters: act.chapters.map((chapter) => ({ ...chapter, beats: [] })) })));
+
 export function outlineFrom(points: Point[], was: Outline): Outline {
   const synopses = new Map(was.flatMap((act) => act.chapters).map((chapter) => [chapter.id, chapter.synopsis]));
   const outline: Outline = [];
@@ -143,7 +147,7 @@ export function outlineFrom(points: Point[], was: Outline): Outline {
     const text = point.text.trim();
     const act = outline.at(-1);
     if (point.depth === 0) outline.push({ id: point.id, title: text, chapters: [] });
-    else if (point.depth === 1) act!.chapters.push({ id: point.id, title: text, synopsis: synopses.get(point.id) ?? "", beats: [] });
+    else if (point.depth === 1) act!.chapters.push({ id: point.id, title: text, synopsis: synopses.get(point.id) ?? point.note ?? "", beats: [] });
     else act!.chapters.at(-1)!.beats.push(text);
   }
   return outline;
@@ -164,6 +168,8 @@ export function pageFile(doc: PageDoc, name: string): Partial<PageFile> {
   if (doc.mode === "board") return { ...file, boards: [boardFrom(doc.canvas, doc.id, name, home?.board)] };
   if (doc.mode === "bible") return { ...file, bible: doc.bible };
   if (home?.outline) return { ...file, outline: { outline: outlineFrom(doc.points, home.outline), was: outlineMarks(home.outline) } };
+  // One started from a template has a line under each chapter, which plain Markdown points would lose.
+  if (doc.points.some((point) => point.note)) return { ...file, outline: { outline: outlineFrom(doc.points, []), was: {} } };
   return { ...file, outline: { outline: parseOutline(toMarkdown(doc.points)), was: {} } };
 }
 

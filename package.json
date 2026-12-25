@@ -15,12 +15,10 @@
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview",
     "test": "vitest run",
-    "tauri": "tauri",
     "desktop": "electron electron/main.cjs",
     "release": "npm run build && vite build --config server/vite.config.ts && electron-builder --publish never"
   },
   "devDependencies": {
-    "@tauri-apps/cli": "^2.13.1",
     "@types/react": "^19.3.4",
     "@types/react-dom": "^19.3.0",
     "@vitejs/plugin-react": "^6.3.1",
@@ -32,8 +30,6 @@
   },
   "dependencies": {
     "@huggingface/transformers": "^4.3.2",
-    "@tauri-apps/api": "^2.13.0",
-    "@tauri-apps/plugin-dialog": "^2.9.0",
     "@tiptap/core": "^3.35.2",
     "@tiptap/pm": "^3.35.2",
     "@tiptap/react": "^3.35.2",

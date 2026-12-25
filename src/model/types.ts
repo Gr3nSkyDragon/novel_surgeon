@@ -56,6 +56,8 @@ export type SceneDetails = {
   cast?: string[];
   /** When it happens in the story, in the writer's own words. */
   when?: string;
+  /** Why it is out of the story's order, such as a flashback (see model/timeLabels). */
+  label?: string;
   status?: SceneStatus;
   /** Plotlines this scene is on. With none of its own, it is on its chapter's. */
   lines?: string[];
@@ -117,12 +119,8 @@ export type BoardLink = {
 export type Board = {
   id: string;
   name: string;
-  /**
-   * Boards were once of two kinds, each with a page of its own. Nothing goes by
-   * it now, but it stays in the book as it was written: older copies of the app
-   * need it, and a change to it would look to the phone like a change to the board.
-   */
-  kind: "brainstorm" | "mood";
+  /** There is one kind now. It stays in the file because older copies of the app need it (see parseBoards for the other). */
+  kind: "brainstorm";
   nodes: BoardNode[];
   links?: BoardLink[];
   bends?: Record<string, { x: number; y: number }>;
@@ -214,7 +212,7 @@ export type OwnFont = {
 export type BookPageKind = FrontPageKind | BackPageKind;
 
 /** The parts of the desk that keep their own notes. Notes without one belong to the manuscript. */
-export type NotePage = "outline" | "brainstorm" | "mood" | "analysis" | "plotgrid" | "timeline" | "storygraph" | "plotlines" | "bible";
+export type NotePage = "outline" | "brainstorm" | "analysis" | "plotgrid" | "timeline" | "storygraph" | "plotlines" | "bible";
 
 /** The place in the manuscript a note belongs to (see model/notePins). */
 export type NotePin = {
@@ -320,11 +318,8 @@ export type Project = {
   analysisGenre?: string;
   /** The story structure whose turning points are drawn on the charts (see model/pacing). */
   pacing?: string;
-  /** The board that opens first, under `brainstorm`. A book from when boards were of two kinds may have a `mood` one too. */
-  defaultBoardIds?: {
-    brainstorm?: string;
-    mood?: string;
-  };
+  /** The board that opens first, under `brainstorm`. */
+  defaultBoardIds?: { brainstorm?: string };
   /** The Plot Grid, Plotlines and the Timeline in the Idea Garden (see model/plotting). */
   plotting?: Plotting;
   /** Things planted in one scene and paid off in another (see model/setups). */

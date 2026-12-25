@@ -8,6 +8,7 @@ import { otherEnd, relationKind, relationsOf } from "./relations";
 import { sceneIds } from "./scenes";
 import { placedSetups, type PlacedSetup } from "./setups";
 import { compareMoments, readMoment, type Moment } from "./storyTime";
+import { isPast } from "./timeLabels";
 import type { Beat, Project } from "./types";
 
 /**
@@ -47,7 +48,7 @@ export function storyChecks(project: Project, texts: Record<string, string>, ser
   /** Scenes in the order they happen, as the Timeline has the chapters. */
   const happening = storyOrder(project).flatMap((id) => byChapter.get(id) ?? []);
   return [
-    ...backFromLeaving(happening, person, chapter),
+    ...backFromLeaving(project, happening, person, chapter),
     ...twoPlaces(project, happening, person, chapter, series),
     ...backwards(project, byChapter, chapter, series),
     ...setupChecks(placedSetups(project), chapter),
@@ -61,9 +62,12 @@ const uniq = (ids: string[]) => [...new Set(ids)];
 const list = (items: string[]) => (items.length > 3 ? `${items.slice(0, 3).join(", ")} and ${items.length - 3} more` : items.join(", "));
 const people = (beat: Beat) => uniq([beat.scene?.pov, ...(beat.scene?.cast ?? [])].filter((id): id is string => !!id));
 
-function backFromLeaving(happening: Scene[], person: (id: string) => string, chapter: (id: string) => string): StoryCheck[] {
+function backFromLeaving(project: Project, happening: Scene[], person: (id: string) => string, chapter: (id: string) => string): StoryCheck[] {
   const left = new Map<string, { scene: Scene; after: Scene[] }>();
+  const { labels } = plotting(project);
   for (const scene of happening) {
+    // Seen again in a flashback or a dream, they haven't come back.
+    if (isPast(scene.beat.scene?.label ?? labels?.[scene.chapterId])) continue;
     for (const id of people(scene.beat)) left.get(id)?.after.push(scene);
     for (const id of scene.beat.scene?.leaves ?? []) if (!left.has(id)) left.set(id, { scene, after: [] });
   }
@@ -76,7 +80,7 @@ function backFromLeaving(happening: Scene[], person: (id: string) => string, cha
         about: [id],
         key: `story-exit-${id}-${after.length}`,
         text: `**${person(id)}** leaves the story in ${chapter(scene.chapterId)} but is in ${after.length === 1 ? "a scene" : `${after.length} scenes`} after that.`,
-        detail: `In ${list(chapters.map(chapter))}. If one is a flashback, move its chapter earlier on the Timeline.`,
+        detail: `In ${list(chapters.map(chapter))}. If one is a flashback, label it as one on the Timeline.`,
         chapterIds: uniq([scene.chapterId, ...chapters]),
       },
     ];
@@ -117,7 +121,8 @@ function backwards(project: Project, byChapter: Map<string, Scene[]>, chapter: (
   const stops = storyOrder(project).flatMap((id): { id: string; name: string; when: string; chapterId?: string }[] => {
     const event = events.find((item) => item.id === id);
     if (event) return event.when ? [{ id, name: `“${event.title.trim() || "Untitled event"}”`, when: event.when }] : [];
-    const scenes = (byChapter.get(id) ?? []).flatMap((scene) => (scene.beat.scene?.when ? [{ id: scene.beat.id, name: chapter(id), when: scene.beat.scene.when, chapterId: id }] : []));
+    const scenes = (byChapter.get(id) ?? []).flatMap((scene) => (scene.beat.scene?.when && !scene.beat.scene.label ? [{ id: scene.beat.id, name: chapter(id), when: scene.beat.scene.when, chapterId: id }] : []));
+    // A scene with a label of its own, such as a flashback, is meant to be out of its chapter's time.
     // The chapter's own date stands in for scenes that have none.
     return scenes.some((scene) => readMoment(scene.when)) ? scenes : when[id] ? [{ id, name: chapter(id), when: when[id], chapterId: id }] : [];
   });
@@ -136,7 +141,7 @@ function backwards(project: Project, byChapter: Map<string, Scene[]>, chapter: (
         text: inside
           ? `Time runs backwards inside **${stop.name}**: “${last.stop.when.trim()}”, then “${stop.when.trim()}”.`
           : `**${stop.name}** (“${stop.when.trim()}”) comes after ${last.stop.name} (“${last.stop.when.trim()}”) on the Timeline.`,
-        detail: inside ? "Fine for a flashback inside the chapter." : "One of the dates, or the order on the Timeline, may need changing.",
+        detail: inside ? "If one is a flashback, label its scene as one on the Timeline." : "One of the dates, or the order on the Timeline, may need changing.",
         chapterIds: uniq([last.stop.chapterId, stop.chapterId].filter((id): id is string => !!id)),
       });
     }

@@ -1,7 +1,6 @@
 import { CUSTOM_DESK, contrastOf, customTheme, deskTheme, type CustomDesk } from "../model/deskThemes";
 import { autoNumbers } from "../model/chapterNumbers";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { BackupsDialog } from "./Backups";
 import { createPortal } from "react-dom";
 import { setTheme } from "../model/project";
 import {
@@ -22,7 +21,7 @@ import { ACCENT_PRESETS, DESK_THEMES, MINIMAL_PARTS, setAppearance, setShowMarkd
 import { enterMinimal } from "../state/minimal";
 import { COVER_FILE, KINDLE, coverInExports } from "../model/cover";
 import { Choice, Group, Slider, Toggle } from "./controls";
-import { BackupPlaceSection } from "./BackupPlace";
+import { BackupsSection } from "./BackupPlace";
 import { CoverEditor, removeCover } from "./CoverEditor";
 import { useStudio } from "../state/studio";
 import { checkForUpdate, setAutoUpdate, useUpdates } from "../state/updates";
@@ -104,8 +103,8 @@ export function SettingsDialog({ onClose }: { onClose: () => void }) {
             {section === "page" && hasBook && <PageSection />}
             {section === "dropcap" && hasBook && <DropCapSection />}
             {section === "ornaments" && hasBook && <OrnamentSection />}
-            {section === "book" && hasBook && <BookSection onClose={onClose} />}
-            {section === "backups" && <BackupPlaceSection />}
+            {section === "book" && hasBook && <BookSection onClose={onClose} onBackups={() => setSection("backups")} />}
+            {section === "backups" && <BackupsSection onClose={onClose} />}
             {section === "credits" && <CreditsSection />}
           </div>
         </div>
@@ -944,13 +943,11 @@ function CreditsSection() {
   );
 }
 
-function BookSection({ onClose }: { onClose: () => void }) {
+function BookSection({ onClose, onBackups }: { onClose: () => void; onBackups: () => void }) {
   const studio = useStudio();
   const [confirm, setConfirm] = useState(false);
-  const [backups, setBackups] = useState(false);
   return (
     <div className="settings-stack">
-      {backups && studio.backupId && <BackupsDialog id={studio.backupId} title={studio.project?.title ?? "This book"} onClose={() => setBackups(false)} />}
       <BookCoverGroup onClose={onClose} />
       {studio.project && (
         <Group title="Chapters">
@@ -968,7 +965,7 @@ function BookSection({ onClose }: { onClose: () => void }) {
             Close this book
           </button>
           {studio.backupId && (
-            <button type="button" onClick={() => setBackups(true)}>
+            <button type="button" onClick={onBackups}>
               Backups
             </button>
           )}

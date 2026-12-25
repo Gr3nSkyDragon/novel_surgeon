@@ -347,6 +347,7 @@ export function bindSeries(books: SeriesBook[], saved: string[] = []): BoundSeri
   const lineBooks = new Map<string, Set<string>>();
   const cells: Record<string, string> = {};
   const when: Record<string, string> = {};
+  const labels: Record<string, string> = {};
   const events: StoryEvent[] = [];
   const stops: string[] = [];
   const moments: string[] = [];
@@ -378,6 +379,7 @@ export function bindSeries(books: SeriesBook[], saved: string[] = []): BoundSeri
     };
     for (const [key, text] of Object.entries(grid.cells)) cells[cell(key)] = text;
     for (const [id, text] of Object.entries(grid.when)) when[at(id)] = text;
+    for (const [id, label] of Object.entries(grid.labels ?? {})) labels[at(id)] = label;
     stops.push(...(grid.stops ?? []).map(cell));
     moments.push(...(grid.moments ?? []).map(cell));
     events.push(...grid.events.map((event) => ({ ...event, id: at(event.id), ...(event.lineId ? { lineId: lineIds.get(event.lineId) } : {}) })));
@@ -396,7 +398,7 @@ export function bindSeries(books: SeriesBook[], saved: string[] = []): BoundSeri
     cut: undefined,
     boards: [],
     setups,
-    plotting: { lines, cells, when, events, order: seriesOrder(books, saved), ...(stops.length ? { stops } : {}), ...(moments.length ? { moments } : {}) },
+    plotting: { lines, cells, when, ...(Object.keys(labels).length ? { labels } : {}), events, order: seriesOrder(books, saved), ...(stops.length ? { stops } : {}), ...(moments.length ? { moments } : {}) },
     bible: { overview: {}, themes: [], entries: shared.map(bindEntry), relations },
   };
   return { project, texts, shared, lines: lineBooks };

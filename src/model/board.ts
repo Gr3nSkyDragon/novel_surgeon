@@ -13,10 +13,12 @@ export type BoardEdge = {
   bend?: { x: number; y: number };
 };
 
+/** Boards were once of two kinds, brainstorm and mood, each with a page of its own. Older books still say so: a mood board is read as a board like any other. */
 export function parseBoards(value: unknown): Board[] {
   if (!Array.isArray(value)) return [];
   return (value as Board[]).map((board) => ({
     ...board,
+    ...((board.kind as string) === "mood" ? { kind: "brainstorm" as const } : {}),
     links: Array.isArray(board.links) ? board.links : [],
     bends: board.bends && typeof board.bends === "object" ? board.bends : {},
     nodes: (board.nodes ?? []).map((node) => ({ ...node, tagIds: node.tagIds ?? [] })),
@@ -70,8 +72,15 @@ export function boardEdges(
   return edges;
 }
 
-/** The one the writer starts on. Older books had one for each of two kinds of board. */
-export const defaultBoardId = (project: Pick<Project, "defaultBoardIds">): string | undefined => project.defaultBoardIds?.brainstorm ?? project.defaultBoardIds?.mood;
+/** Older books had a board to start on for each of the two kinds. */
+export function parseDefaultBoards(value: unknown): NonNullable<Project["defaultBoardIds"]> {
+  const raw = (value ?? {}) as { brainstorm?: unknown; mood?: unknown };
+  const id = [raw.brainstorm, raw.mood].find((item): item is string => typeof item === "string" && !!item);
+  return id ? { brainstorm: id } : {};
+}
+
+/** The one the writer starts on. */
+export const defaultBoardId = (project: Pick<Project, "defaultBoardIds">): string | undefined => project.defaultBoardIds?.brainstorm;
 
 /** The board last looked at, or the one the writer starts on, or one with something on it. */
 export function boardToOpen(boards: Board[], lastId: string | undefined, defaultId: string | undefined): Board | undefined {
@@ -94,7 +103,6 @@ export function removeBoard(project: Project, boardId: string): Project {
   const boards = project.boards.filter((board) => board.id !== boardId);
   const defaults = { ...project.defaultBoardIds };
   if (defaults.brainstorm === boardId) delete defaults.brainstorm;
-  if (defaults.mood === boardId) delete defaults.mood;
   return { ...project, boards, defaultBoardIds: defaults };
 }
 

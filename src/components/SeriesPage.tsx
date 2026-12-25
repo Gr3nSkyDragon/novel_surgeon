@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState, type CSSProperties, type DragEven
 import { entryAppearance, LONG_GAP, type Appearance } from "../model/appearances";
 import { entriesOf, ENTRY_KINDS, FULL_SHEET, KIND_FIELDS, type EntryKind } from "../model/bible";
 import { bookText, entryMentions, entryNames } from "../model/bibleMentions";
-import { addEvent, LINE_COLORS, plotting, removeEvent, setWhen, updateEvent } from "../model/plotting";
+import { addEvent, LINE_COLORS, plotting, removeEvent, setLabel, setWhen, updateEvent } from "../model/plotting";
 import { lineAppearance } from "../model/appearances";
 import { relationKind, relationsOf } from "../model/relations";
 import {
@@ -38,6 +38,7 @@ import { Toggle } from "./controls";
 import { focusSoon } from "./focusSoon";
 import { BooksIcon, ChevronLeftIcon, ChevronRightIcon, CloseIcon, MoreIcon, PlusIcon, SearchIcon, UndoIcon } from "./Icons";
 import { renameIn, RenamePlaces } from "./RenameDialog";
+import { TimeLabelPick } from "./TimeLabelPick";
 import { useDismiss } from "./useDismiss";
 
 type Tab = "bible" | "timeline" | "appearances" | "continuity";
@@ -517,7 +518,7 @@ function SeriesTimeline({ desk }: { desk: Desk }) {
   const card = (item: string, column: number) => {
     const { bookId, id } = fromSeriesId(item);
     const book = books.find((one) => one.id === bookId)!;
-    const { when, events } = plotting(book.project);
+    const { when, events, labels = {} } = plotting(book.project);
     const event = events.find((one) => one.id === id);
     const chapter = book.project.chapters.find((one) => one.id === id);
     const change = (recipe: (project: Project) => Project, label: string, key?: string) => desk.change(new Map([[bookId, recipe]]), label, key);
@@ -566,6 +567,7 @@ function SeriesTimeline({ desk }: { desk: Desk }) {
           aria-label={`When ${(event ? event.title : chapter?.title) || "this"} happens`}
           onChange={(input) => change((project) => (event ? updateEvent(project, id, { when: input.target.value || undefined }) : setWhen(project, id, input.target.value)), "when it happens", `when:${item}`)}
         />
+        {chapter && <TimeLabelPick project={book.project} value={labels[id]} of={chapter.title || "this chapter"} onChange={(label) => change((project) => setLabel(project, id, label), "the time label")} />}
       </div>
     );
   };

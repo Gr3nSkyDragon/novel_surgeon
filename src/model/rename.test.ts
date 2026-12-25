@@ -1,9 +1,14 @@
 import { describe, expect, it } from "vitest";
 import { addEntry, bible, entryById, parseBible, removeEntry, setValue, updateEntry } from "./bible";
-import { addLine, setCell } from "./plotting";
+import { cutPassage } from "./passages";
+import { addLine, setCell, setLabel } from "./plotting";
 import { addBeat, createEmptyProject, renameChapter, setSynopsis, updateBeat } from "./project";
 import { addRelation, clearMapPlaces, mapLayout, placeOnMap, relationsOf, updateRelation } from "./relations";
 import { renameEverywhere, renameHits, suggestPairs } from "./rename";
+import { chapterMarks, startPass, touch } from "./revisions";
+import { setScene } from "./scenes";
+import { addSetup } from "./setups";
+import { addVersion } from "./versions";
 import { applyEdits } from "./words";
 
 function book() {
@@ -75,6 +80,47 @@ describe("renaming someone everywhere", () => {
     const entry = entryById(project, rose.id)!;
     const { edits } = renameEverywhere(project, texts, entry, suggestPairs(project, entry, "Lily"), new Set());
     expect(applyEdits(texts[chapter], edits[chapter]).text).toBe("Lily rose early on Rose Street.");
+  });
+});
+
+describe("renaming in what is kept to come back to", () => {
+  function kept() {
+    const from = book();
+    let { project } = from;
+    const [chapter, beat] = [project.chapters[0].id, project.chapters[0].beats[0].id];
+    project = addSetup(project, beat, "Mara’s ring").project;
+    project = addVersion(project, { chapterId: chapter }, "Mara stays", "*Mara* Holt stayed.").project;
+    const cut = cutPassage("Rain.\n\nMara Holt ran, and **Mara** fell.", chapter, "Mara", { block: 1, at: 0 }, { block: 1, at: 99 })!;
+    project = { ...project, passages: [cut.passage] };
+    project = startPass(project, "Mara’s voice", 1);
+    project = touch(project, { [chapter]: "MARA HOLT came home. Tamara too." }, from.texts);
+    project = setScene(setLabel(project, chapter, "Mara’s memory"), chapter, beat, { label: "flashback" });
+    return { ...from, project };
+  }
+
+  it("changes setups, versions, cut passages, revision passes and labels", () => {
+    const from = kept();
+    const { project, count, hits } = rename(from, "Nora Vane");
+    expect(project.setups![0].text).toBe("Nora’s ring");
+    expect(project.versions!.find((version) => !version.onPage)).toMatchObject({ name: "Nora stays", prose: "*Nora Vane* stayed." });
+    expect(project.passages![0]).toMatchObject({ from: "Nora", text: "Nora Vane ran, and **Nora** fell." });
+    expect(project.revision!.passes[0].name).toBe("Nora’s voice");
+    expect(project.revision!.bases[from.chapter][0].text).toBe("NORA VANE came home. Tamara too.");
+    expect(project.plotting!.labels).toEqual({ [from.chapter]: "Nora’s memory" });
+    expect(project.chapters[0].beats[0].scene).toEqual({ label: "flashback" });
+    expect(JSON.stringify(project)).not.toMatch(/\bMara\b/);
+    expect(count).toBe(hits.length);
+    expect(new Set(hits.map((hit) => hit.id)).size).toBe(hits.length);
+  });
+
+  it("leaves those the writer unticked, and does not mark a rename as the pass's work", () => {
+    const from = kept();
+    const same = { ...from, project: { ...from.project, revision: { ...from.project.revision!, bases: { [from.chapter]: [{ pass: from.project.revision!.passes[0].id, text: from.texts[from.chapter] }] } } } };
+    const all = rename(same, "Nora Vane");
+    expect(chapterMarks(all.project, all.texts, from.chapter)).toEqual([]);
+    const skipped = all.hits.filter((hit) => hit.id.startsWith("prose:version:"));
+    expect(skipped).toHaveLength(1);
+    expect(rename(same, "Nora Vane", [skipped[0].id]).project.versions!.find((version) => !version.onPage)!.prose).toBe("*Mara* Holt stayed.");
   });
 });
 

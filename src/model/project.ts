@@ -1,5 +1,5 @@
 import { parseScriptInfo } from "./screenplay";
-import { parseBoards } from "./board";
+import { parseBoards, parseDefaultBoards } from "./board";
 import { parsePhone } from "./phone";
 import { parseSprints } from "./sprints";
 import { parsePlotting } from "./plotting";
@@ -609,7 +609,7 @@ export function parseProject(raw: string): Project {
     cut: Array.isArray(data.cut)
       ? data.cut.filter((id) => typeof id === "string" && data.chapters.some((chapter) => chapter.id === id) && !data.acts.some((act) => act.chapterIds.includes(id)))
       : [],
-    defaultBoardIds: data.defaultBoardIds ?? {},
+    defaultBoardIds: parseDefaultBoards(data.defaultBoardIds),
     plotting: parsePlotting(data.plotting, data.chapters.map((chapter) => chapter.id)),
     setups: parseSetups(data.setups, new Set(data.chapters.flatMap((chapter) => (Array.isArray(chapter.beats) ? chapter.beats : []).map((beat) => String(beat.id))))),
     storyGraph: parseStoryGraph(data.storyGraph, data.chapters.map((chapter) => chapter.id)),

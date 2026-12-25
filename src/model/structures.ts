@@ -44,6 +44,49 @@ export const STRUCTURES: Structure[] = [
     turns: [["The Inciting Incident", 12], ["The First Plot Point", 25], ["The First Pinch Point", 37], ["The Midpoint", 50], ["The Second Pinch Point", 62], ["The Second Plot Point", 75], ["The Climax", 90]],
   },
   {
+    id: "freytags-pyramid",
+    name: "Freytag’s Pyramid",
+    by: "Gustav Freytag",
+    acts: [
+      {
+        title: "Act One: Exposition",
+        beats: [
+          ["The World at Rest", "Who and where, and the balance that is about to be lost."],
+          ["The Exciting Force", "An event or a decision sets the conflict going."],
+        ],
+      },
+      {
+        title: "Act Two: Rising Action",
+        beats: [
+          ["The First Complication", "The hero acts, and what stands against them shows itself."],
+          ["The Stakes Climb", "Each step costs more than the last, and leaves fewer ways out."],
+        ],
+      },
+      {
+        title: "Act Three: Climax",
+        beats: [
+          ["The Climax", "The top of the pyramid: the struggle is at its height, and fortunes turn."],
+          ["The Tragic Force", "What was done at the height starts to work against the one who did it."],
+        ],
+      },
+      {
+        title: "Act Four: Falling Action",
+        beats: [
+          ["The Fall", "The consequences come, one bringing on the next."],
+          ["The Force of Last Suspense", "For a moment it looks as if the end could still be escaped."],
+        ],
+      },
+      {
+        title: "Act Five: Denouement",
+        beats: [
+          ["The Catastrophe", "The conflict ends for good. In a tragedy, with the hero’s ruin; in a comedy, with their happiness."],
+          ["The New Balance", "What is left, and who has to live with it."],
+        ],
+      },
+    ],
+    turns: [["The Exciting Force", 12], ["The Climax", 50], ["The Force of Last Suspense", 80], ["The Catastrophe", 90]],
+  },
+  {
     id: "save-the-cat",
     name: "Save the Cat",
     by: "Blake Snyder’s beat sheet",
@@ -264,8 +307,10 @@ export const STRUCTURES: Structure[] = [
 
 export const structureById = (id: string) => STRUCTURES.find((structure) => structure.id === id);
 
+export const beatCount = (structure: Structure) => structure.acts.reduce((sum, act) => sum + act.beats.length, 0);
+
+export const structureOutline = (structure: Structure): Outline =>
+  structure.acts.map((act) => ({ title: act.title, chapters: act.beats.map(([name, about]) => ({ title: name, synopsis: about, beats: [name] })) }));
+
 /** A structure as an outline to read, change and lay out. Reads back with parseOutline. */
-export function structureText(structure: Structure): string {
-  const outline: Outline = structure.acts.map((act) => ({ title: act.title, chapters: act.beats.map(([name, about]) => ({ title: name, synopsis: about, beats: [name] })) }));
-  return outlineText(outline);
-}
+export const structureText = (structure: Structure): string => outlineText(structureOutline(structure));

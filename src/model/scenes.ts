@@ -1,4 +1,5 @@
 import { entryById, type Entry } from "./bible";
+import { readTimeLabel, timeLabelName } from "./timeLabels";
 import type { Beat, Project, SceneDetails, SceneStatus } from "./types";
 
 /**
@@ -22,6 +23,7 @@ export function tidyScene(details: SceneDetails): SceneDetails | undefined {
   if (details.place) tidy.place = details.place;
   if (details.cast?.length) tidy.cast = [...new Set(details.cast)];
   if (details.when?.trim()) tidy.when = details.when;
+  if (details.label) tidy.label = details.label;
   if (details.status) tidy.status = details.status;
   if (details.lines?.length) tidy.lines = [...new Set(details.lines)];
   if (details.leaves?.length) tidy.leaves = [...new Set(details.leaves)];
@@ -62,14 +64,14 @@ export function sceneIds(scene: SceneDetails | undefined): string[] {
   return [...new Set([scene?.pov, scene?.place, ...(scene?.cast ?? []), ...(scene?.leaves ?? [])].filter((id): id is string => !!id))];
 }
 
-/** A scene in one line: "Mara, with Julian · The harbor · Day 3, dawn · Drafted". Empty when nothing is filled in. */
+/** A scene in one line: "Mara, with Julian · The harbor · Day 3, dawn · Flashback · Drafted". Empty when nothing is filled in. */
 export function sceneLine(project: Project, beat: Beat): string {
   const { pov, place, cast } = sceneEntries(project, beat);
   const name = (entry: Entry) => entry.name.trim() || "Unnamed";
   const others = cast.filter((entry) => entry.id !== pov?.id).map(name).join(", ");
   const people = pov ? (others ? `${name(pov)}, with ${others}` : name(pov)) : others;
   const status = SCENE_STATUSES.find((item) => item.id === beat.scene?.status)?.label;
-  return [people, place && name(place), beat.scene?.when?.trim(), status].filter(Boolean).join(" · ");
+  return [people, place && name(place), beat.scene?.when?.trim(), beat.scene?.label && timeLabelName(beat.scene.label), status].filter(Boolean).join(" · ");
 }
 
 export function parseScene(value: unknown): SceneDetails | undefined {
@@ -84,6 +86,7 @@ export function parseScene(value: unknown): SceneDetails | undefined {
     lines: ids(raw.lines),
     leaves: ids(raw.leaves),
     when: text(raw.when)?.slice(0, 300),
+    label: readTimeLabel(raw.label),
     status: SCENE_STATUSES.find((item) => item.id === raw.status)?.id,
   });
 }

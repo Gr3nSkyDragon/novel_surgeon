@@ -50,7 +50,7 @@ import { PhoneDialog, openPhone } from "./components/PhoneDialog";
 import { Scratchpad, ScratchpadPage, openScratchpad, toggleScratchpad } from "./components/Scratchpad";
 import { bookKey, ReferencePane } from "./components/ReferencePane";
 import { showBeside } from "./state/reference";
-import { ReviseButton } from "./components/RevisionBar";
+import { HistoryMenu } from "./components/HistoryMenu";
 import { PageMenu } from "./components/PageMenu";
 import { SeriesKeeper, useSeriesPlace } from "./state/series";
 import { SettingsDialog } from "./components/SettingsDialog";
@@ -888,7 +888,7 @@ function SidebarChapter({
                 >
                   Open beside the page
                 </button>
-                {(["snapshots", "split", "merge", "export"] as const).map((kind) => (
+                {(["snapshots", "versions", "split", "merge", "export"] as const).map((kind) => (
                   <button
                     key={kind}
                     type="button"
@@ -898,7 +898,7 @@ function SidebarChapter({
                       openChapterTool({ kind, id });
                     }}
                   >
-                    {kind === "snapshots" ? "Snapshots" : kind === "split" ? "Split into chapters" : kind === "merge" ? "Merge chapters" : "Export"}
+                    {kind === "snapshots" ? "Snapshots" : kind === "versions" ? "Versions" : kind === "split" ? "Split into chapters" : kind === "merge" ? "Merge chapters" : "Export"}
                   </button>
                 ))}
                 <button
@@ -1087,7 +1087,7 @@ function TopBar({ onAudio }: { onAudio: () => void }) {
       </div>
       <div className="top-actions">
         {studio.view === "manuscript" && <VimBadge />}
-        {studio.view === "manuscript" && <ReviseButton />}
+        <HistoryMenu />
         {studio.view === "manuscript" && <PageMenu />}
         <SaveIndicator />
         <button type="button" className="icon-button" aria-label="Find in book" title="Find in book (Ctrl+F)" onClick={() => studio.openFind()}>

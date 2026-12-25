@@ -12,7 +12,7 @@ import type { Project } from "./types";
  *
  * The ideas (kinds of entry, other names, the character sheet's sections)
  * follow StoryLine's Character and Codex models (see the README's credits);
- * the code here is Novel Surgeon's own. See docs/story-bible-plan.md.
+ * the code here is Novel Surgeon's own.
  */
 
 export type EntryKind = "character" | "place" | "race" | "thing" | "group" | "term";

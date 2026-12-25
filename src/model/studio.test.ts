@@ -10,7 +10,7 @@ import { buildPrintHtml } from "./exportPrint";
 import { previewSplit, splitBlocks } from "./importPlan";
 import { docToProse, joinChapterFile, parseProse, proseToDoc, serializeProse, splitChapterFile } from "./markdown";
 import { assignChapterNumbers, classifyTitle, parseEnglishNumber } from "./numbers";
-import { addAct, addChapter, createEmptyProject, filenameRenames, moveAct, moveChapter, placeAct, placeActAt, placeChapter, placeChapterAt, removeAct, setChapterColor, tagGroups } from "./project";
+import { addAct, addChapter, createEmptyProject, filenameRenames, moveAct, moveChapter, parseProject, placeAct, placeActAt, placeChapter, placeChapterAt, removeAct, setChapterColor, tagGroups } from "./project";
 import { createSample } from "./sample";
 import { upsertBluepencilToml } from "./toml";
 
@@ -259,17 +259,19 @@ describe("boards", () => {
     expect(boardEdges(cleared.boards[0].nodes, cleared.boards[0].links, cleared.boards[0].bends).some((item) => item.id === edge.id)).toBe(false);
   });
 
-  it("opens the last board, then the default, then one with something on it, whichever kind it was", () => {
+  it("opens the last board, then the default, then one with something on it", () => {
     const empty = { id: "empty", name: "Ideas", kind: "brainstorm" as const, nodes: [] };
-    const filled = { id: "filled", name: "People pictures", kind: "mood" as const, nodes: [{ id: "n", kind: "major" as const, label: "Mara", text: "", tagIds: [], x: 0, y: 0 }] };
+    const filled = { id: "filled", name: "People pictures", kind: "brainstorm" as const, nodes: [{ id: "n", kind: "major" as const, label: "Mara", text: "", tagIds: [], x: 0, y: 0 }] };
     expect(boardToOpen([empty, filled], undefined, undefined)?.id).toBe("filled");
     expect(boardToOpen([empty, filled], undefined, "empty")?.id).toBe("empty");
     expect(boardToOpen([empty, filled], "filled", "empty")?.id).toBe("filled");
     const sample = createSample();
     const removed = removeBoard(sample.project, sample.project.boards[0].id);
     expect(removed.boards).toHaveLength(0);
-    // Older books kept a default for each kind.
-    const old = { ...sample.project, boards: [empty, filled], defaultBoardIds: { mood: "filled" } };
+    // Older books had two kinds of board, and a default for each.
+    const old = parseProject(JSON.stringify({ ...sample.project, boards: [empty, { ...filled, kind: "mood" }], defaultBoardIds: { mood: "filled" }, scratch: [{ id: "note", text: "A face", createdAt: 1, page: "mood" }] }));
+    expect(old.boards.map((board) => board.kind)).toEqual(["brainstorm", "brainstorm"]);
+    expect(old.scratch![0].page).toBe("brainstorm");
     expect(defaultBoardId(old)).toBe("filled");
     expect(defaultBoardId(setDefaultBoard(old, "empty"))).toBe("empty");
     expect(defaultBoardId(removeBoard(old, "filled"))).toBeUndefined();

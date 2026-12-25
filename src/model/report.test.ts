@@ -129,7 +129,7 @@ describe("board pictures", () => {
 describe("notes for each page", () => {
   it("keeps every page's notes apart, through saving and loading", () => {
     const outline = addScratchNote(addScratchNote(project, "In the text").project, "About the shape", { page: "outline" });
-    const spoken = dictateIntoNote(outline.project, null, "A face", { page: "mood" });
+    const spoken = dictateIntoNote(outline.project, null, "A face", { page: "brainstorm" });
     const saved = parseScratch(JSON.parse(JSON.stringify(spoken.project.scratch)));
     const texts = (view: Parameters<typeof notesFor>[1]) => notesFor(saved, view).map((note) => note.text);
     expect(texts("manuscript")).toEqual(["In the text"]);

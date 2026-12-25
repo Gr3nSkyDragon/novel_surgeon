@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { addEntry, updateEntry } from "./bible";
 import { storyChecks } from "./continuity";
 import { outlineMarkdown, parseOutline, planFromOutline } from "./outlinePlan";
-import { addLine, placeInStory, setMoment, setStop, setWhen } from "./plotting";
+import { addLine, placeInStory, setMoment, setStop, setLabel, setWhen } from "./plotting";
 import { addChapter, createEmptyProject, manuscriptOrder } from "./project";
 import { addRelation } from "./relations";
 import { createSample } from "./sample";
@@ -62,6 +62,15 @@ describe("story checks", () => {
     const bad = put(project, { 1: { cast: [mara, julian], leaves: [julian] }, 3: { cast: [julian] } });
     expect(said(bad)).toEqual(["Julian leaves the story in “Chapter 2” but is in a scene after that."]);
     expect(said(placeInStory(bad, order[3], 0))).toEqual([]);
+  });
+
+  it("take a flashback label as the reason someone is back, or a date is early", () => {
+    const { project, order, put, mara, julian } = book();
+    const gone = { 1: { cast: [mara, julian], leaves: [julian] } };
+    expect(said(put(project, { ...gone, 3: { cast: [julian], label: "flashback" } }))).toEqual([]);
+    expect(said(setLabel(put(project, { ...gone, 3: { cast: [julian] } }), order[3], "dream"))).toEqual([]);
+    expect(said(put(project, { ...gone, 3: { cast: [julian], label: "parallel" } }))).toHaveLength(1);
+    expect(said(put(project, { 0: { when: "Day 4" }, 1: { when: "Day 2", label: "flashback" }, 2: { when: "Day 5" } }))).toEqual([]);
   });
 
   it("find one person in two places at once", () => {

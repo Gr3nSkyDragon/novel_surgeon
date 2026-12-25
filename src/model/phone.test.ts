@@ -121,6 +121,18 @@ describe("pages sent from the phone", () => {
     expect(project.boards.filter((item) => item.id === "b").map((item) => item.nodes[0].x)).toEqual([50]);
   });
 
+  it("takes in a board from when there were mood boards as an update, not as a second copy", () => {
+    const mood = (x: number) => ({ ...board("b", "Faces", x), kind: "mood" as Board["kind"] });
+    const base = pageMarks({ notes: [], boards: [mood(0)], pads: [] });
+    const desk = parseProject(JSON.stringify({ ...blank(), boards: [mood(0)] }));
+    const { project, news } = send(desk, { boards: [mood(50)], base });
+    expect(project.boards.map((item) => [item.id, item.kind, item.nodes[0].x])).toEqual([["b", "brainstorm", 50]]);
+    expect(news).toEqual(["board “Faces” updated"]);
+    // One the phone only looked at does not undo what was done here since.
+    const moved = { ...desk, boards: [{ ...desk.boards[0], nodes: [{ ...desk.boards[0].nodes[0], x: 9 }] }] };
+    expect(send(moved, { boards: [mood(0)], base }).news).toEqual([]);
+  });
+
   it("keeps both when the desktop has changed it too, and does not bring back what was deleted", () => {
     let { project } = send(blank(), { notes: [note("n", "One."), note("gone", "Old.")], boards: [board("b", "Ideas")] });
     project = { ...project, scratch: [note("n", "Desk.")], boards: [board("b", "Ideas", 99)] };

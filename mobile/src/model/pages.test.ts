@@ -10,7 +10,8 @@ import { parseBoards } from "../../../src/model/board";
 import { addIdea, emptyCanvas, patchIdeas, removeIdeas, toggleLink, withPicture, withoutPicture } from "./board";
 import { bookFile, catchUp, readBook } from "./book";
 import type { BoardDoc, NotesDoc, OutlineDoc, ScratchDoc } from "../store";
-import { boardFrom, canvasOf, foldIn, pageFile, spreadOut } from "./pages";
+import { STRUCTURES } from "../../../src/model/structures";
+import { boardFrom, canvasOf, foldIn, pageFile, spreadOut, templatePoints } from "./pages";
 
 /** A board using everything the desktop can put on one. */
 const board: Board = {
@@ -200,6 +201,22 @@ describe("a desktop book's pages", () => {
     const { outline } = readPages(writePages(pageFile(doc, "")))!;
     const plan = planFromOutline(project, {}, joinOutline(project, outline!));
     expect(plan.project.chapters.at(-1)).toMatchObject({ title: "The Ferry", beats: [{ text: "She pays" }] });
+  });
+
+  test("one started from a template takes its acts, chapters and what each is for to the desktop", () => {
+    const freytag = STRUCTURES.find((structure) => structure.id === "freytags-pyramid")!;
+    const points = templatePoints(freytag);
+    expect(points[0]).toMatchObject({ text: freytag.acts[0].title, depth: 0 });
+    expect(points[1]).toMatchObject({ text: freytag.acts[0].beats[0][0], note: freytag.acts[0].beats[0][1], depth: 1 });
+    expect(points.some((point) => point.depth > 1)).toBe(false);
+    const { project } = createEmptyProject("Another");
+    for (const home of [undefined, { title: "Another", chapters: project.chapters.map((chapter) => chapter.id), base: {}, outline: outlineOf(project) }]) {
+      const doc: OutlineDoc = { id: "o", title: "", updatedAt: 0, mode: "outline", points, ...(home ? { home } : {}) };
+      const { outline } = readPages(writePages(pageFile(doc, "")))!;
+      const next = planFromOutline(project, {}, joinOutline(project, outline!)).project;
+      for (const [name, about] of freytag.acts.flatMap((act) => act.beats)) expect(next.chapters.find((chapter) => chapter.title === name)?.synopsis).toBe(about);
+      expect(next.acts.map((act) => act.title)).toEqual(expect.arrayContaining(freytag.acts.map((act) => act.title)));
+    }
   });
 });
 

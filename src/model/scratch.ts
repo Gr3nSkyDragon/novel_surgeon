@@ -14,12 +14,11 @@ export const NOTE_COLORS: { name: string; hex: string }[] = [
 
 type NoteExtras = Pick<ScratchNote, "pin" | "color" | "page">;
 
-const NOTE_PAGES: NotePage[] = ["outline", "brainstorm", "mood", "analysis", "plotgrid", "timeline", "storygraph", "plotlines", "bible"];
+const NOTE_PAGES: NotePage[] = ["outline", "brainstorm", "analysis", "plotgrid", "timeline", "storygraph", "plotlines", "bible"];
 
 /** The notes that belong to one part of the desk. Every view but the manuscript is named in the note itself. */
 export function notesFor(notes: ScratchNote[], view: NotePage | "manuscript"): ScratchNote[] {
-  // The Mood Board was once a page of its own. Its notes are on the Board now.
-  return notes.filter((note) => (note.page === "mood" ? "brainstorm" : (note.page ?? "manuscript")) === view);
+  return notes.filter((note) => (note.page ?? "manuscript") === view);
 }
 
 export function addScratchNote(project: Project, text = "", extras: NoteExtras = {}, now = Date.now()): { project: Project; id: string } {
@@ -75,13 +74,15 @@ export function parseScratch(value: unknown): ScratchNote[] {
     .filter((note): note is ScratchNote => !!note && typeof note.id === "string" && typeof note.text === "string")
     .map((note) => {
       const pin = parsePin(note.pin);
+      // The Mood Board was once a page of its own. Its notes are on the Board now.
+      const page = (note.page as string) === "mood" ? "brainstorm" : note.page;
       return {
         id: note.id,
         text: note.text,
         createdAt: typeof note.createdAt === "number" ? note.createdAt : 0,
         ...(typeof note.color === "string" && /^#[0-9a-f]{6}$/i.test(note.color) ? { color: note.color } : {}),
         ...(pin ? { pin } : {}),
-        ...(!pin && note.page && NOTE_PAGES.includes(note.page) ? { page: note.page } : {}),
+        ...(!pin && page && NOTE_PAGES.includes(page) ? { page } : {}),
       };
     });
 }

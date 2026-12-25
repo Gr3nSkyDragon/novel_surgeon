@@ -1,5 +1,6 @@
 import { createId } from "./ids";
 import { manuscriptOrder } from "./project";
+import { readTimeLabel, type TimeLabel } from "./timeLabels";
 import type { Project } from "./types";
 
 /*
@@ -29,6 +30,8 @@ export type Plotting = {
   moments?: string[];
   /** When each chapter happens in the story, in the writer's own words ("Day 3, dawn", "Spring 1888"). */
   when: Record<string, string>;
+  /** Why a chapter is out of the story's order, such as a flashback (see model/timeLabels). */
+  labels?: Record<string, TimeLabel>;
   events: StoryEvent[];
   /**
    * Chapter and event ids in the order things happen in the story. A chapter
@@ -181,6 +184,15 @@ export function setWhen(project: Project, chapterId: string, when: string): Proj
   });
 }
 
+/** Says why a chapter is where it is in time, or stops saying so. */
+export function setLabel(project: Project, chapterId: string, label: TimeLabel | undefined): Project {
+  return withPlotting(project, ({ labels, ...current }) => {
+    const { [chapterId]: _, ...rest } = labels ?? {};
+    const next = label ? { ...rest, [chapterId]: label } : rest;
+    return Object.keys(next).length ? { ...current, labels: next } : current;
+  });
+}
+
 export function addEvent(project: Project, event: Omit<StoryEvent, "id"> = { title: "" }, before?: string): { project: Project; id: string } {
   const id = createId("event");
   const order = storyOrder(project);
@@ -275,6 +287,8 @@ export function parsePlotting(value: unknown, chapterIds: string[]): Plotting | 
     return chapters.has(chapter) && lineIds.has(line);
   });
   const when = record(raw.when, (key) => chapters.has(key));
+  const labels = Object.fromEntries(Object.entries(record(raw.labels, (key) => chapters.has(key))).flatMap(([id, item]) => (readTimeLabel(item) ? [[id, readTimeLabel(item)!]] : [])));
+  const labeled = Object.keys(labels).length > 0;
   const keys = (input: unknown) => {
     const list = (Array.isArray(input) ? input : []).filter((key): key is string => {
       if (typeof key !== "string") return false;
@@ -292,6 +306,6 @@ export function parsePlotting(value: unknown, chapterIds: string[]): Plotting | 
     return [{ id: event.id, title: text(event.title, 400) ?? "", ...(text(event.when, 200) ? { when: text(event.when, 200) } : {}), ...(text(event.note) ? { note: text(event.note) } : {}), ...(lineId ? { lineId } : {}) }];
   });
   const order = (Array.isArray(raw.order) ? raw.order : []).filter((id): id is string => typeof id === "string");
-  if (!lines.length && !events.length && !Object.keys(when).length && !order.length) return undefined;
-  return { lines, cells, when, events, order, ...(stops ? { stops } : {}), ...(moments ? { moments } : {}) };
+  if (!lines.length && !events.length && !Object.keys(when).length && !labeled && !order.length) return undefined;
+  return { lines, cells, when, ...(labeled ? { labels } : {}), events, order, ...(stops ? { stops } : {}), ...(moments ? { moments } : {}) };
 }

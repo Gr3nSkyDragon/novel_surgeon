@@ -1,9 +1,12 @@
 import { useLayoutEffect, useRef, useState } from "react";
 import { flushSync } from "react-dom";
+import { Sheet } from "./App";
 import { Icon } from "./Icon";
 import { addPoint, choices, numbering, pasteLines, pendingAt, pressBackspace, pressEnter, pressTo, removeBranch, reorder, shift, speakInto, type Pending, type Point, type Step } from "./model/outline";
+import { templatePoints } from "./model/pages";
 import { useSettings } from "./settings";
 import type { Doc, OutlineDoc } from "./store";
+import { STRUCTURES, beatCount } from "../../src/model/structures";
 import { typedAround, withLive } from "../../src/dictation/liveText";
 import { usePartial } from "./voice/dictation";
 import type { Voice } from "./VoiceBar";
@@ -11,6 +14,7 @@ import type { Voice } from "./VoiceBar";
 export function OutlineScreen({ doc, change, voice }: { doc: OutlineDoc; change: (doc: Doc, key?: string) => void; voice: Voice }) {
   const { points } = doc;
   const [active, setActive] = useState<string | null>(null);
+  const [templates, setTemplates] = useState(false);
   const pending = useRef<Pending | null>(null);
   const list = useRef<HTMLOListElement>(null);
   const field = (id: string) => list.current?.querySelector<HTMLTextAreaElement>(`[data-id="${id}"]`);
@@ -73,55 +77,87 @@ export function OutlineScreen({ doc, change, voice }: { doc: OutlineDoc; change:
   const speaking = points.find((point) => point.id === active) ?? points.at(-1)!;
   const marks = numbering(points);
   return (
-    <main className="outline">
-      <ol ref={list}>
-        {points.map((point) => (
-          <li key={point.id} style={{ "--depth": point.depth } as React.CSSProperties} className={`${point.depth === 0 ? "top" : ""} ${point.id === active ? "active" : ""}`}>
-            <div className="point">
-              <span className="mark" aria-hidden="true">
-                {marks.get(point.id)!.mark}.
-              </span>
-              <Field
-                point={point}
-                live={point === speaking ? partial : ""}
-                label={`Point ${marks.get(point.id)!.path}`}
-                placeholder={points.length === 1 ? "Your first point" : ""}
-                onFocus={() => setActive(point.id)}
-                onWrite={(box) => write(point.id, box)}
-                onType={(text) => change({ ...doc, points: points.map((item) => (item === point ? { ...item, text } : item)) }, `text:${point.id}`)}
-                onBackspace={() => {
-                  const step = pressBackspace(points, point.id, pending.current);
-                  take(step, "enter");
-                  return step !== null;
-                }}
-              />
-            </div>
-            {point.note && <p className="synopsis">{point.note}</p>}
-            {point.id === active && (
-              <Tools
-                points={points}
-                point={point}
-                pending={pending.current}
-                onAdd={() => take(addPoint(points, point.id))}
-                onPlace={(presses) => {
-                  const now = pendingAt(points, point.id, pending.current);
-                  const base = now ? { points, pending: now } : pressEnter(points, point.id, point.text, "", null);
-                  if (base.pending) take(pressTo(base.points, base.pending, presses));
-                }}
-                onIndent={(by) => ((pending.current = null), edit(shift(points, point.id, by), point.id))}
-                onMove={(by) => ((pending.current = null), edit(reorder(points, point.id, by), point.id))}
-                onRemove={() => {
-                  const at = points.findIndex((item) => item.id === point.id);
-                  const next = removeBranch(points, point.id);
-                  const near = next[Math.max(0, Math.min(at - 1, next.length - 1))];
-                  take({ points: next, focus: near.id, caret: near.text.length, pending: null });
-                }}
-              />
-            )}
-          </li>
-        ))}
-      </ol>
-    </main>
+    <>
+      <main className="outline">
+        <ol ref={list}>
+          {points.map((point) => (
+            <li key={point.id} style={{ "--depth": point.depth } as React.CSSProperties} className={`${point.depth === 0 ? "top" : ""} ${point.id === active ? "active" : ""}`}>
+              <div className="point">
+                <span className="mark" aria-hidden="true">
+                  {marks.get(point.id)!.mark}.
+                </span>
+                <Field
+                  point={point}
+                  live={point === speaking ? partial : ""}
+                  label={`Point ${marks.get(point.id)!.path}`}
+                  placeholder={points.length === 1 ? "Your first point" : ""}
+                  onFocus={() => setActive(point.id)}
+                  onWrite={(box) => write(point.id, box)}
+                  onType={(text) => change({ ...doc, points: points.map((item) => (item === point ? { ...item, text } : item)) }, `text:${point.id}`)}
+                  onBackspace={() => {
+                    const step = pressBackspace(points, point.id, pending.current);
+                    take(step, "enter");
+                    return step !== null;
+                  }}
+                />
+              </div>
+              {point.note && <p className="synopsis">{point.note}</p>}
+              {point.id === active && (
+                <Tools
+                  points={points}
+                  point={point}
+                  pending={pending.current}
+                  onAdd={() => take(addPoint(points, point.id))}
+                  onPlace={(presses) => {
+                    const now = pendingAt(points, point.id, pending.current);
+                    const base = now ? { points, pending: now } : pressEnter(points, point.id, point.text, "", null);
+                    if (base.pending) take(pressTo(base.points, base.pending, presses));
+                  }}
+                  onIndent={(by) => ((pending.current = null), edit(shift(points, point.id, by), point.id))}
+                  onMove={(by) => ((pending.current = null), edit(reorder(points, point.id, by), point.id))}
+                  onRemove={() => {
+                    const at = points.findIndex((item) => item.id === point.id);
+                    const next = removeBranch(points, point.id);
+                    const near = next[Math.max(0, Math.min(at - 1, next.length - 1))];
+                    take({ points: next, focus: near.id, caret: near.text.length, pending: null });
+                  }}
+                />
+              )}
+            </li>
+          ))}
+        </ol>
+        {points.every((point) => !point.text.trim()) && (
+          <button type="button" className="template" onClick={() => setTemplates(true)}>
+            Start from a template
+          </button>
+        )}
+      </main>
+      {templates && (
+        <Sheet title="Outline templates" onClose={() => setTemplates(false)}>
+          <p className="hint">Each beat becomes a chapter, with a line on what it is for. Rename, move or delete any of them.</p>
+          <ul className="pages">
+            {STRUCTURES.map((structure) => (
+              <li key={structure.id}>
+                <button
+                  type="button"
+                  onClick={() => {
+                    pending.current = null;
+                    setActive(null);
+                    setTemplates(false);
+                    change({ ...doc, points: templatePoints(structure) });
+                  }}
+                >
+                  {structure.name}
+                  <small>
+                    {beatCount(structure)} beats · {structure.by}
+                  </small>
+                </button>
+              </li>
+            ))}
+          </ul>
+        </Sheet>
+      )}
+    </>
   );
 }
 

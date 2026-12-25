@@ -1,11 +1,13 @@
 import { useState, type CSSProperties, type DragEvent } from "react";
 import { manuscriptOrder, placeInReading } from "../model/project";
-import { addEvent, chapterLines, chapterPlaces, placeInStory, plotting, removeEvent, resetStoryOrder, setWhen, storyOrder, updateEvent, type Plotline } from "../model/plotting";
-import type { Project } from "../model/types";
+import { addEvent, chapterLines, chapterPlaces, placeInStory, plotting, removeEvent, resetStoryOrder, setLabel, setWhen, storyOrder, updateEvent, type Plotline } from "../model/plotting";
+import { setScene } from "../model/scenes";
+import type { Beat, Project } from "../model/types";
 import { keepSettings } from "../state/keptSettings";
 import { useStudio } from "../state/studio";
 import { focusSoon } from "./focusSoon";
 import { ChevronDownIcon, ChevronLeftIcon, ChevronRightIcon, ChevronUpIcon, CloseIcon, PlusIcon } from "./Icons";
+import { TimeLabelPick } from "./TimeLabelPick";
 
 const ORDER_KEY = "novel-surgeon.timelineOrder";
 const LANES_KEY = "novel-surgeon.timelineLanes";
@@ -49,9 +51,10 @@ export function TimelineView() {
   const [down, setDown] = useState(() => remembered(LAYOUT_KEY, "down"));
   const [dragging, setDragging] = useState<string | null>(null);
   const [over, setOver] = useState<number | null>(null);
+  const [opened, setOpened] = useState<ReadonlySet<string>>(new Set());
   const project = studio.project;
   if (!project) return null;
-  const { lines, when, events } = plotting(project);
+  const { lines, when, events, labels = {} } = plotting(project);
   const chapters = new Map(project.chapters.map((chapter) => [chapter.id, chapter]));
   const eventsById = new Map(events.map((event) => [event.id, event]));
   const places = chapterPlaces(project);
@@ -91,6 +94,38 @@ export function TimelineView() {
     setDragging(null);
     setOver(null);
     if (id) move(id, column);
+  };
+
+  // A chapter's labelled scenes are always on its card; the rest are there to be labelled when asked for.
+  const scenes = (id: string, beats: Beat[]) => {
+    if (!beats.length) return null;
+    const open = opened.has(id);
+    const shown = open ? beats : beats.filter((beat) => beat.scene?.label);
+    const rest = beats.length - beats.filter((beat) => beat.scene?.label).length;
+    return (
+      <div className="story-scenes">
+        {shown.map((beat) => (
+          <div key={beat.id} className="story-scene">
+            <span title={beat.text}>{beat.text.trim() || "Untitled scene"}</span>
+            <TimeLabelPick project={project} value={beat.scene?.label} of={beat.text.trim() || "this scene"} onChange={(next) => change((current) => setScene(current, id, beat.id, { label: next }), "the scene’s time label")} />
+          </div>
+        ))}
+        {(rest > 0 || open) && (
+          <button
+            type="button"
+            className="story-scenes-more"
+            aria-expanded={open}
+            onClick={() => {
+              const next = new Set(opened);
+              if (!next.delete(id)) next.add(id);
+              setOpened(next);
+            }}
+          >
+            {open ? "Hide scenes" : shown.length ? `${rest} more` : `${rest} ${rest === 1 ? "scene" : "scenes"}`}
+          </button>
+        )}
+      </div>
+    );
   };
 
   // Where a cell sits: `step` along time (0 is the plotline names) and `lane` across it (0 is the time line itself).
@@ -170,6 +205,7 @@ export function TimelineView() {
     const place = places.get(id)!;
     const shifted = place.read !== place.happens;
     const tint = chapterLines(project, id)[0]?.hex;
+    const label = labels[id];
     return (
       <div className={["story-card", shifted ? "shifted" : "", dragging === id ? "dragging" : ""].filter(Boolean).join(" ")} style={tint ? ({ "--plot": tint } as CSSProperties) : undefined} {...drag}>
         <div className="story-card-top">
@@ -193,6 +229,8 @@ export function TimelineView() {
           aria-label={`When ${chapter.title || "this chapter"} happens`}
           onChange={(input) => change((current) => setWhen(current, id, input.target.value), "when the chapter happens", `when:${id}`)}
         />
+        <TimeLabelPick project={project} value={label} of={chapter.title || "this chapter"} onChange={(next) => change((current) => setLabel(current, id, next), "the time label")} />
+        {scenes(id, chapter.beats)}
       </div>
     );
   };

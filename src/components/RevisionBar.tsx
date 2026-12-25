@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { shownText } from "../model/markdown";
 import { manuscriptOrder } from "../model/project";
-import { activePass, chapterMarks, countMarks, finishPass, keepMarks, PASS_COLORS, PASS_IDEAS, passesOf, setActive, startPass, takeBack, updatePass, withoutPass, type Mark, type RevisionPass } from "../model/revisions";
+import { chapterMarks, countMarks, finishPass, keepMarks, PASS_COLORS, PASS_IDEAS, passesOf, setActive, startPass, takeBack, updatePass, withoutPass, type Mark, type RevisionPass } from "../model/revisions";
 import type { Project } from "../model/types";
 import { settleTyping } from "../state/caret";
 import { setRevising, useRevising } from "../state/revising";
@@ -42,18 +42,6 @@ export function useMarkActions() {
         return { project: next, texts: { [chapterId]: text } };
       }, "putting a change back"),
   };
-}
-
-/** Opens and closes the revision bar, and says which pass is being worked on. */
-export function ReviseButton() {
-  const { project } = useStudio();
-  const { shown } = useRevising();
-  const pass = activePass(project);
-  return (
-    <button type="button" className={shown ? "ghost notes-toggle on" : "ghost notes-toggle"} aria-pressed={shown} title={pass ? `Changes are marked as ${pass.name}` : "Revision passes: mark what you change"} onClick={() => setRevising({ shown: !shown })}>
-      {pass ? <i className="pass-dot" style={{ background: pass.color }} /> : <PenIcon size={15} />} <span className="top-label">{pass?.name ?? "Revise"}</span>
-    </button>
-  );
 }
 
 /** Across the top of the page: the passes, and every change one after another, to keep or put back. */

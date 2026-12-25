@@ -180,6 +180,8 @@ function plain(value: unknown): string {
   });
 }
 const boardPrint = ({ id: _, ...board }: Board) => hash(plain(board));
+/** What a phone or a book from when there were mood boards may have marked one of them with, now that it is read as a board like any other. */
+const moodPrint = (board: Board) => boardPrint({ ...board, kind: "mood" as Board["kind"] });
 const wordPrint = (text: string) => hash(text.trim());
 const notePrint = ({ text, color }: ScratchNote) => (color ? hash(`${text.trim()}\n${color}`) : wordPrint(text));
 
@@ -210,6 +212,15 @@ export function takePages(book: Project, pages: Pages, base: PhoneMarks): { proj
   const count = (many: number, thing: string) => `${many} ${thing}${many === 1 ? "" : "s"}`;
   const news: string[] = [];
 
+  // The old mark means the same as the new one, so a board nobody touched doesn't look changed.
+  const settled = new Map([...book.boards, ...pages.boards].map((board) => [moodPrint(board), boardPrint(board)]));
+  const known = { ...base };
+  for (const marks of [known, brought])
+    for (const board of pages.boards) {
+      const print = settled.get(marks[board.id]?.text);
+      if (print) marks[board.id] = { ...marks[board.id], text: print };
+    }
+
   /** Notes and boards alike: put each one in its place in the list, or beside the one here if both changed. */
   function take<T extends { id: string }>(here: T[], theirs: T[], print: (item: T) => string, merge: (mine: T, item: T) => T, second: (item: T) => T, title: (item: T) => string) {
     let list = [...here];
@@ -217,7 +228,7 @@ export function takePages(book: Project, pages: Pages, base: PhoneMarks): { proj
     for (const item of theirs) {
       const now = print(item);
       const mine = list.find((one) => one.id === item.id);
-      const verdict = judge(now, mine && print(mine), base[item.id]?.text, brought[item.id]?.text);
+      const verdict = judge(now, mine && print(mine), known[item.id]?.text, brought[item.id]?.text);
       if (verdict === "skip") continue;
       if (verdict === "add") added.push(item);
       if (verdict === "update") {
@@ -384,7 +395,7 @@ export function readPages(text: string): PageFile | null {
     base: parsePhone({ base: raw.base })?.base ?? {},
     notes: parseScratch(raw.notes),
     boards: parseBoards(raw.boards)
-      .filter((board) => words(board.id) && words(board.name) && (board.kind === "brainstorm" || board.kind === "mood"))
+      .filter((board) => words(board.id) && words(board.name) && board.kind === "brainstorm")
       .map((board) => ({ ...board, nodes: board.nodes.filter((node) => words(node.id) && words(node.label) && words(node.text) && spot(node.x) && spot(node.y)) })),
     pictures: Object.fromEntries(Object.entries(raw.pictures ?? {}).filter(([path, data]) => PICTURE_PATH.test(path) && words(data))),
     bible: parseBible(raw.bible, list(raw.book?.chapters).filter(words)),

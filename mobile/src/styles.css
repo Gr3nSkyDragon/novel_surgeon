@@ -43,6 +43,7 @@ main { flex: 1; min-height: 0; position: relative; }
 .scratch ::placeholder, .outline ::placeholder { color: var(--paper-muted); }
 
 .outline { background: var(--paper); color: var(--ink); overflow-y: auto; overscroll-behavior: contain; padding: 14px max(10px, calc(50% - 360px)) 60vh; }
+.outline .template { display: block; margin: 22px auto 0; min-height: 48px; padding: 0 20px; border: 1px solid currentColor; border-radius: 12px; color: var(--paper-muted); }
 .outline li { padding-left: calc(var(--depth) * clamp(14px, 6vw, 26px)); scroll-margin: 16px 0 130px; }
 .outline li.top { margin-top: 8px; }
 .point { display: flex; align-items: flex-start; font: 17px/1.45 var(--serif); }

@@ -1,17 +1,20 @@
 import { useEffect, useState } from "react";
 import { folderChooser } from "../state/pdfSave";
+import { BackupList } from "./Backups";
 import { Group } from "./controls";
 import { useStudio } from "../state/studio";
 import { backupPlace, chooseBackupPlace, listLibrary, makeBackup, type BackupPlace } from "../storage/library";
 
-/** Settings > Backups: where the automatic copies of every book go. */
-export function BackupPlaceSection() {
+/** Settings > Backups: the open book's copies, to go back to, and where the copies of every book go. */
+export function BackupsSection({ onClose }: { onClose: () => void }) {
   const studio = useStudio();
   const [place, setPlace] = useState<BackupPlace | null>(null);
   const [typed, setTyped] = useState<string | null>(null);
   const [problem, setProblem] = useState("");
   const [progress, setProgress] = useState("");
   const [working, setWorking] = useState(false);
+  /** Goes up when the copies may be others than those listed. */
+  const [round, setRound] = useState(0);
   useEffect(() => {
     backupPlace().then(setPlace, () => setProblem("The backup folder could not be read."));
   }, []);
@@ -21,6 +24,7 @@ export function BackupPlaceSection() {
     try {
       setPlace(await chooseBackupPlace(folder));
       setTyped(null);
+      setRound((now) => now + 1);
     } catch (reason) {
       setProblem(reason instanceof Error ? reason.message : "That folder could not be used.");
     }
@@ -53,6 +57,7 @@ export function BackupPlaceSection() {
       setProgress(copied ? `Backed up ${copied === 1 ? "1 book" : `${copied} books`}.` : failed.length ? "" : "Every book is already backed up.");
       if (failed.length) setProblem(`Could not back up ${failed.join(", ")}.`);
       setPlace(await backupPlace());
+      setRound((now) => now + 1);
     } catch {
       setProblem("The books could not be backed up.");
     } finally {
@@ -61,6 +66,11 @@ export function BackupPlaceSection() {
   };
   return (
     <div className="settings-stack">
+      {studio.project && (
+        <Group title={`Backups of “${studio.project.title}”`} hint={studio.backupId ? "Go back to a copy, or open one beside the book to look at first." : "Save this book to your library, and it is backed up from then on."}>
+          {studio.backupId && <BackupList key={round} id={studio.backupId} onDone={onClose} />}
+        </Group>
+      )}
       <Group title="Where backups go" hint="Every book is copied once a day and when you close it, if anything changed. A folder on another drive, or one that syncs, keeps those copies safe if this one fails.">
         <p className="place">{place ? (place.folder ?? "In your books folder") : ""}</p>
         {place && !place.found && (

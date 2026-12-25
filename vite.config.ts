@@ -38,7 +38,6 @@ export default defineConfig({
       "onnxruntime-web/webgpu": "onnxruntime-web/wasm",
     },
   },
-  envPrefix: ["VITE_", "TAURI_"],
   build: {
     target: "es2022",
     sourcemap: true,

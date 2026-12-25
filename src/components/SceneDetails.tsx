@@ -8,6 +8,7 @@ import { versionsOf } from "../model/versions";
 import { openChapterTool } from "../state/chapterTools";
 import { useStudioActions } from "../state/studio";
 import { CloseIcon, PlusIcon } from "./Icons";
+import { TimeLabelPick } from "./TimeLabelPick";
 
 const nameOf = (entry: Entry) => entry.name.trim() || "Unnamed";
 
@@ -72,6 +73,10 @@ export function ScenePanel({ project, chapterId, beat }: { project: Project; cha
         <span>When</span>
         <input value={beat.scene?.when ?? ""} maxLength={300} placeholder="Day 3, dawn" onChange={(event) => set({ when: event.target.value }, "scene-when")} />
       </label>
+      <div className="scene-field">
+        <span title="Why it is out of the order things happen in. It shows on the Timeline.">Time</span>
+        <TimeLabelPick project={project} value={beat.scene?.label} of="this scene" onChange={(label) => set({ label })} />
+      </div>
       <label className="scene-field">
         <span>Status</span>
         <select value={beat.scene?.status ?? ""} onChange={(event) => set({ status: (event.target.value || undefined) as SceneStatus | undefined })}>

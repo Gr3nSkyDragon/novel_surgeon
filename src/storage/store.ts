@@ -19,10 +19,6 @@ export type ProjectStore = {
   urlFor?(path: string): string;
 };
 
-export function isTauri(): boolean {
-  return typeof window !== "undefined" && "__TAURI_INTERNALS__" in window;
-}
-
 export async function applyRenames(store: ProjectStore, renames: { from: string; to: string }[]): Promise<void> {
   const staged: { tmp: string; to: string }[] = [];
   for (const [index, rename] of renames.entries()) {

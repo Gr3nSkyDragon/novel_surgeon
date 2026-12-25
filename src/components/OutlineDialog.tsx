@@ -1,6 +1,6 @@
 import { useMemo, useRef, useState } from "react";
 import { outlineMarkdown, outlineSourceFromHtml, outlineText, parseOutline, planFromOutline, withIds, type Outline } from "../model/outlinePlan";
-import { STRUCTURES, structureById, structureText } from "../model/structures";
+import { beatCount, STRUCTURES, structureById, structureText } from "../model/structures";
 import { useStudio } from "../state/studio";
 import { Dialog } from "./Dialog";
 
@@ -71,7 +71,7 @@ export function OutlineDialog({ from, onClose }: { from?: Outline; onClose: () =
           <option value="">Start from a story structure</option>
           {STRUCTURES.map((item) => (
             <option key={item.id} value={item.id}>
-              {item.name} ({item.acts.reduce((sum, act) => sum + act.beats.length, 0)} beats)
+              {item.name} ({beatCount(item)} beats)
             </option>
           ))}
         </select>

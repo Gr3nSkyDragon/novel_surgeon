@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { addChapter, createEmptyProject, cutChapter, manuscriptOrder, parseProject, placeInReading, setChapterColor } from "./project";
+import { addBeat, addChapter, createEmptyProject, cutChapter, manuscriptOrder, parseProject, placeInReading, setChapterColor } from "./project";
 import {
   addEvent,
   addLine,
@@ -18,10 +18,13 @@ import {
   removeLine,
   resetStoryOrder,
   setCell,
+  setLabel,
   setWhen,
   storyOrder,
   updateEvent,
 } from "./plotting";
+import { setScene } from "./scenes";
+import { customLabels, readTimeLabel } from "./timeLabels";
 import type { Project } from "./types";
 
 function book(chapters = 4): Project {
@@ -142,6 +145,26 @@ describe("timeline", () => {
     const project = setWhen(start, one, "Day 3, dawn");
     expect(plotting(project).when[one]).toBe("Day 3, dawn");
     expect(plotting(setWhen(project, one, "")).when).toEqual({});
+  });
+});
+
+describe("time labels", () => {
+  it("knows its own however they are typed, and keeps the writer's as they are", () => {
+    expect(["Flash forward", " FLASHBACK ", "dream", "Letter  home", "", 4].map(readTimeLabel)).toEqual(["flash-forward", "flashback", "dream", "Letter home", undefined, undefined]);
+  });
+
+  it("puts one on a chapter or a scene, reads them back, and leaves nothing when taken off", () => {
+    const start = book(2);
+    const [one, two] = manuscriptOrder(start);
+    let project = setLabel(setLabel(start, one, "flashback"), two, "Letter home");
+    project = addBeat(project, one);
+    const beat = project.chapters.find((chapter) => chapter.id === one)!.beats[0].id;
+    project = setScene(project, one, beat, { label: "Vision" });
+    const back = parseProject(JSON.stringify(project));
+    expect(back.plotting!.labels).toEqual({ [one]: "flashback", [two]: "Letter home" });
+    expect(back.chapters.find((chapter) => chapter.id === one)!.beats[0].scene).toEqual({ label: "Vision" });
+    expect(customLabels(back)).toEqual(["Letter home", "Vision"]);
+    expect(plotting(setLabel(setLabel(project, one, undefined), two, undefined))).not.toHaveProperty("labels");
   });
 });
 
