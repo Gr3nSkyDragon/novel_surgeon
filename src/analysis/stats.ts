@@ -1,6 +1,6 @@
 import { withoutNotes } from "../model/markdown";
 import { ECHO_WINDOW, NAME_ECHO_WINDOW } from "./types";
-import { FILTER_KINDS, MAX_FILTER_EXAMPLES, isFilter, findFilters, speechSpans, type FilterHit, type FilterKind } from "./filters";
+import { FILTER_KINDS, MAX_FILTER_EXAMPLES, isFilter, mayFilter, findFilters, speechSpans, type FilterHit, type FilterKind } from "./filters";
 import {
   BE_FORMS,
   CRUTCH_LABELS,
@@ -162,8 +162,6 @@ type Profile = {
   adverbs: Map<string, number>;
   passive: string[];
   filters: FilterHit[];
-  grams: Map<string, number>;
-  gramExamples: Map<string, string>;
   echoes: Map<string, string[]>;
   /** The same, where the repeat opens a sentence, so its capital does not say whether it is a name. */
   openingEchoes: Map<string, string[]>;
@@ -234,6 +232,50 @@ function nameKey(word: string): string {
   return word.replace(/'s$|'$/, "");
 }
 
+/** What there is to know about a word on its own. The same ones come up all through a book, so each is worked out once. */
+type WordFacts = {
+  word: string;
+  syllables: number;
+  lower: boolean;
+  /** Capitalized, other than "I" and its contractions. */
+  capital: boolean;
+  stop: boolean;
+  /** Worth noticing when it comes again soon after. */
+  echoes: boolean;
+  /** The name it would be, if it is one. */
+  name: string | null;
+  crutch: boolean;
+  adverb: boolean;
+  be: boolean;
+  filter: boolean;
+};
+
+const knownWords = new Map<string, WordFacts>();
+
+function factsOf(raw: string): WordFacts {
+  const known = knownWords.get(raw);
+  if (known) return known;
+  const word = normalizeWord(raw);
+  const stop = STOP_WORDS.has(word);
+  const key = nameKey(word);
+  const facts: WordFacts = {
+    word,
+    syllables: syllables(raw),
+    lower: /^\p{Ll}/u.test(raw),
+    capital: /^\p{Lu}/u.test(raw) && word !== "i" && !word.startsWith("i'"),
+    stop,
+    echoes: word.length >= 4 && !stop,
+    name: key.length >= 2 && !STOP_WORDS.has(key) ? key : null,
+    crutch: crutchSingles.has(word),
+    adverb: isAdverb(word),
+    be: BE_FORMS.has(word),
+    filter: mayFilter(word),
+  };
+  if (knownWords.size >= 50_000) knownWords.clear();
+  knownWords.set(raw, facts);
+  return facts;
+}
+
 /** Note an echo, keeping the first few examples. */
 function addEcho(echoes: Map<string, string[]>, word: string, sentence: string, start: number, length: number): void {
   const list = echoes.get(word) ?? [];
@@ -258,8 +300,6 @@ export function profileChapter(prose: string): Profile {
     adverbs: new Map(),
     passive: [],
     filters: [],
-    grams: new Map(),
-    gramExamples: new Map(),
     echoes: new Map(),
     openingEchoes: new Map(),
     capEchoes: new Map(),
@@ -278,10 +318,11 @@ export function profileChapter(prose: string): Profile {
     for (const quote of paragraph.matchAll(/[“"]([^”"]*)[”"]/g)) {
       profile.dialogueWords += (quote[1].match(WORD) ?? []).length;
     }
-    const spans = speechSpans(paragraph);
-    profile.filters.push(
-      ...findFilters(paragraph, [...paragraph.matchAll(WORD)].map((token) => ({ raw: token[0], word: normalizeWord(token[0]), at: token.index })), spans),
-    );
+    // Most paragraphs have none of these verbs, and need no closer look.
+    if (paragraph.match(WORD)?.some((raw) => factsOf(raw).filter)) {
+      const words = [...paragraph.matchAll(WORD)].map((token) => ({ raw: token[0], word: factsOf(token[0]).word, at: token.index }));
+      profile.filters.push(...findFilters(paragraph, words, speechSpans(paragraph)));
+    }
     // Dialogue tags just after a closing quote, or just before an opening one.
     for (const tag of paragraph.matchAll(
       /[”"][,.!?]?\s+(?:[\p{Lu}][\p{L}'’]*\s+|he\s+|she\s+|they\s+|i\s+|we\s+|you\s+)?([a-z]+)(?:\s+([a-z]+ly))?/giu,
@@ -297,36 +338,37 @@ export function profileChapter(prose: string): Profile {
     for (const sentenceText of splitSentences(paragraph)) {
       const tokens = [...sentenceText.matchAll(WORD)];
       if (tokens.length === 0) continue;
-      const lowered = tokens.map((token) => normalizeWord(token[0]));
+      const facts = tokens.map((token) => factsOf(token[0]));
+      const lowered = facts.map(({ word }) => word);
       profile.sentences.push({ text: sentenceText, words: tokens.length, first: lowered[0], firstRaw: tokens[0][0] });
       if (/\?["'”’)]*$/.test(sentenceText)) profile.questions += 1;
       if (/!["'”’)]*$/.test(sentenceText)) profile.exclamations += 1;
 
       tokens.forEach((token, index) => {
         const raw = token[0];
-        const word = lowered[index];
+        const fact = facts[index];
+        const { word, capital } = fact;
         profile.words += 1;
         profile.characters += raw.length;
-        profile.syllables += syllables(raw);
+        profile.syllables += fact.syllables;
         profile.lexicalTokens.push(word);
         bump(profile.counts, word);
         const start = token.index ?? 0;
-        const capital = /^\p{Lu}/u.test(raw) && word !== "i" && !word.startsWith("i'");
         // A capital that no sentence or line of speech required: almost always a name.
         const named = capital && index > 0 && !/(?:["“'‘(\[]|[—–:…]\s*)$/.test(sentenceText.slice(0, start));
         if (named) bump(profile.midCaps, word);
-        if (/^\p{Ll}/u.test(raw)) bump(profile.lowers, word);
-        if (crutchSingles.has(word)) bump(profile.crutch, word);
-        if (isAdverb(word)) bump(profile.adverbs, word);
+        if (fact.lower) bump(profile.lowers, word);
+        if (fact.crutch) bump(profile.crutch, word);
+        if (fact.adverb) bump(profile.adverbs, word);
 
         // Echoes: the same content word again within a short window.
-        if (word.length >= 4 && !STOP_WORDS.has(word) && !named) {
+        if (fact.echoes && !named) {
           const last = recent.get(word);
           if (last !== undefined && position - last <= ECHO_WINDOW) addEcho(capital ? profile.openingEchoes : profile.echoes, word, sentenceText, start, raw.length);
           recent.set(word, position);
         }
-        const key = nameKey(word);
-        if (capital && key.length >= 2 && !STOP_WORDS.has(key)) {
+        const key = fact.name;
+        if (capital && key) {
           const last = recentCaps.get(key);
           if (last !== undefined && position - last <= NAME_ECHO_WINDOW) addEcho(profile.capEchoes, key, sentenceText, start, raw.length);
           recentCaps.set(key, position);
@@ -334,7 +376,7 @@ export function profileChapter(prose: string): Profile {
         position += 1;
 
         // Passive voice: a form of "to be", maybe an adverb or "not", then a participle.
-        if (BE_FORMS.has(word)) {
+        if (fact.be) {
           let look = index + 1;
           if (lowered[look] === "not" || (lowered[look] && isAdverb(lowered[look]))) look += 1;
           const next = lowered[look];
@@ -360,30 +402,105 @@ export function profileChapter(prose: string): Profile {
           from = joined.indexOf(` ${phrase} `, from + phrase.length + 1);
         }
       }
-
-      // Repeated phrases: 3- and 4-word runs that are not all function words.
-      for (const size of [3, 4]) {
-        for (let index = 0; index + size <= lowered.length; index += 1) {
-          const slice = lowered.slice(index, index + size);
-          const content = slice.filter((word) => !STOP_WORDS.has(word)).length;
-          if (content === 0) continue;
-          const gram = slice.join(" ");
-          bump(profile.grams, gram);
-          if (!profile.gramExamples.has(gram)) {
-            const start = tokens[index].index ?? 0;
-            const last = tokens[index + size - 1];
-            profile.gramExamples.set(gram, excerptAround(sentenceText, start, (last.index ?? 0) + last[0].length, 40));
-          }
-        }
-      }
     }
   }
   return profile;
 }
 
+/** Every word of the book in order, as numbers, with where each chapter and sentence starts. */
+type BookWords = { ids: Int32Array; words: string[]; /** How often each word comes up. */ counts: number[]; sentenceStarts: number[]; chapterStarts: number[] };
+
+function bookWords(profiles: Profile[], counts: Map<string, number>): BookWords {
+  const idOf = new Map<string, number>();
+  for (const word of counts.keys()) idOf.set(word, idOf.size);
+  const ids = new Int32Array(profiles.reduce((sum, profile) => sum + profile.lexicalTokens.length, 0));
+  const sentenceStarts: number[] = [];
+  const chapterStarts: number[] = [];
+  let at = 0;
+  for (const profile of profiles) {
+    chapterStarts.push(at);
+    let start = at;
+    for (const sentence of profile.sentences) {
+      sentenceStarts.push(start);
+      start += sentence.words;
+    }
+    for (const word of profile.lexicalTokens) ids[at++] = idOf.get(word)!;
+  }
+  sentenceStarts.push(at);
+  chapterStarts.push(at);
+  return { ids, words: [...counts.keys()], counts: [...counts.values()], sentenceStarts, chapterStarts };
+}
+
+type Run = { phrase: string; count: number; /** Its first word in the book. */ at: number; sentence: number; size: number };
+
+/**
+ * Three- and four-word runs that come up at least `min` times and are not all
+ * function words, in the order they first appear. A run can't be more common
+ * than any part of it, so pairs are counted first, and longer runs only where
+ * every part is common enough: nearly all runs in a book appear once.
+ */
+function commonRuns({ ids, words, counts, sentenceStarts }: BookWords, min: number): Run[] {
+  const stop = words.map((word) => STOP_WORDS.has(word));
+  // Each pass numbers the runs of its size that are common, for the next pass to build on.
+  let shorter = new Int32Array(ids.length).fill(-1);
+  for (let at = 0; at < ids.length; at += 1) if (counts[ids[at]] >= min) shorter[at] = ids[at];
+  const found: Run[] = [];
+  for (const size of [2, 3, 4]) {
+    const seen = new Map<number, { number: number; count: number; at: number; sentence: number }>();
+    const here: ({ number: number; count: number } | undefined)[] = new Array(ids.length);
+    for (let sentence = 0; sentence + 1 < sentenceStarts.length; sentence += 1) {
+      const end = sentenceStarts[sentence + 1] - size;
+      for (let at = sentenceStarts[sentence]; at <= end; at += 1) {
+        if (shorter[at] < 0 || shorter[at + 1] < 0) continue;
+        // The run one word shorter, then the word that ends this one.
+        const key = shorter[at] * words.length + ids[at + size - 1];
+        let run = seen.get(key);
+        if (!run) seen.set(key, (run = { number: seen.size, count: 0, at, sentence }));
+        run.count += 1;
+        here[at] = run;
+      }
+    }
+    if (size > 2) {
+      for (const { count, at, sentence } of seen.values()) {
+        const run = ids.subarray(at, at + size);
+        if (count >= min && !run.every((id) => stop[id])) found.push({ phrase: Array.from(run, (id) => words[id]).join(" "), count, at, sentence, size });
+      }
+    }
+    const next = new Int32Array(ids.length).fill(-1);
+    here.forEach((run, at) => {
+      if (run && run.count >= min) next[at] = run.number;
+    });
+    shorter = next;
+  }
+  return found.sort((left, right) => left.sentence - right.sentence || left.size - right.size || left.at - right.at);
+}
+
+/** The words around the first place each of the first few chapters has a run. */
+function runExamples(run: Run, { ids, chapterStarts }: BookWords, chapters: StatsChapterInput[], profiles: Profile[], limit = 3): Example[] {
+  const wanted = ids.subarray(run.at, run.at + run.size);
+  const examples: Example[] = [];
+  for (let index = 0; index < profiles.length && examples.length < limit; index += 1) {
+    let from = chapterStarts[index];
+    search: for (const sentence of profiles[index].sentences) {
+      for (let at = 0; at + run.size <= sentence.words; at += 1) {
+        if (ids[from + at] !== wanted[0] || !wanted.every((id, step) => ids[from + at + step] === id)) continue;
+        const tokens = [...sentence.text.matchAll(WORD)];
+        const last = tokens[at + run.size - 1];
+        examples.push({ chapterId: chapters[index].id, text: excerptAround(sentence.text, tokens[at].index, last.index + last[0].length, 40) });
+        break search;
+      }
+      from += sentence.words;
+    }
+  }
+  return examples;
+}
+
 /* ------------------------------------------------------------------ */
 /* Book aggregation                                                    */
 /* ------------------------------------------------------------------ */
+
+/** Alphabetical order, with capitals and accents left aside. One collator for the whole list is many times faster than comparing strings by themselves. */
+const sameLetters = new Intl.Collator(undefined, { sensitivity: "base" });
 
 function per1k(count: number, words: number): number {
   return words > 0 ? (count / words) * 1000 : 0;
@@ -405,26 +522,17 @@ function readability(words: number, sentences: number, syllableCount: number): {
 }
 
 /** Moving-average type/token ratio: lexical variety that does not shrink as the book grows. */
-function mattr(tokens: string[], window = 500): number {
+function mattr(tokens: Int32Array, vocabulary: number, window = 500): number {
   if (tokens.length === 0) return 0;
   if (tokens.length <= window) return new Set(tokens).size / tokens.length;
-  const counts = new Map<string, number>();
+  const counts = new Int32Array(vocabulary);
   let unique = 0;
-  for (let index = 0; index < window; index += 1) {
-    const next = (counts.get(tokens[index]) ?? 0) + 1;
-    counts.set(tokens[index], next);
-    if (next === 1) unique += 1;
-  }
+  for (let index = 0; index < window; index += 1) if (counts[tokens[index]]++ === 0) unique += 1;
   let total = unique / window;
   let samples = 1;
   for (let index = window; index < tokens.length; index += 1) {
-    const out = tokens[index - window];
-    const outCount = (counts.get(out) ?? 0) - 1;
-    counts.set(out, outCount);
-    if (outCount === 0) unique -= 1;
-    const inCount = (counts.get(tokens[index]) ?? 0) + 1;
-    counts.set(tokens[index], inCount);
-    if (inCount === 1) unique += 1;
+    if (--counts[tokens[index - window]] === 0) unique -= 1;
+    if (counts[tokens[index]]++ === 0) unique += 1;
     total += unique / window;
     samples += 1;
   }
@@ -494,7 +602,6 @@ export function aggregate(chapters: StatsChapterInput[], profiles: Profile[]): B
   const lowers = new Map<string, number>();
   const crutch = new Map<string, number>();
   const adverbs = new Map<string, number>();
-  const grams = new Map<string, number>();
   const tags = new Map<string, number>();
   for (const profile of profiles) {
     for (const [word, count] of profile.counts) bump(counts, word, count);
@@ -502,7 +609,6 @@ export function aggregate(chapters: StatsChapterInput[], profiles: Profile[]): B
     for (const [word, count] of profile.lowers) bump(lowers, word, count);
     for (const [word, count] of profile.crutch) bump(crutch, word, count);
     for (const [word, count] of profile.adverbs) bump(adverbs, word, count);
-    for (const [gram, count] of profile.grams) bump(grams, gram, count);
     for (const [tag, count] of profile.tags) bump(tags, tag, count);
   }
 
@@ -556,7 +662,7 @@ export function aggregate(chapters: StatsChapterInput[], profiles: Profile[]): B
       word: isName(word) ? word.charAt(0).toUpperCase() + word.slice(1) : word,
       chapter: profiles.findIndex((profile) => profile.counts.has(word)),
     }))
-    .sort((left, right) => left.word.localeCompare(right.word, undefined, { sensitivity: "base" }));
+    .sort((left, right) => sameLetters.compare(left.word, right.word));
 
   const crutchRows: CrutchRow[] = [...crutch.entries()]
     .map(([word, count]) => {
@@ -599,19 +705,12 @@ export function aggregate(chapters: StatsChapterInput[], profiles: Profile[]): B
   });
 
   const phraseMin = Math.max(3, Math.round(totalWords / 20000));
-  const phrases: PhraseRow[] = [...grams.entries()]
-    .filter(([, count]) => count >= phraseMin)
-    .sort((left, right) => right[1] * right[0].split(" ").length - left[1] * left[0].split(" ").length)
-    .filter(([gram], index, list) => !list.slice(0, index).some(([other]) => other.includes(gram)))
+  const tokens = bookWords(profiles, counts);
+  const phrases: PhraseRow[] = commonRuns(tokens, phraseMin)
+    .sort((left, right) => right.count * right.size - left.count * left.size)
+    .filter(({ phrase }, index, list) => !list.slice(0, index).some((other) => other.phrase.includes(phrase)))
     .slice(0, 15)
-    .map(([phrase, count]) => {
-      const examples: Example[] = [];
-      profiles.forEach((profile, index) => {
-        const text = profile.gramExamples.get(phrase);
-        if (text && examples.length < 3) examples.push({ chapterId: chapters[index].id, text });
-      });
-      return { phrase, count, examples };
-    });
+    .map((run) => ({ phrase: run.phrase, count: run.count, examples: runExamples(run, tokens, chapters, profiles) }));
 
   const allSentences = profiles.flatMap((profile, index) => profile.sentences.map((sentence) => ({ ...sentence, chapterId: chapters[index].id })));
   const sentenceCount = allSentences.length;
@@ -747,7 +846,7 @@ export function aggregate(chapters: StatsChapterInput[], profiles: Profile[]): B
       syllablesPerWord: round(totalWords ? syllableTotal / totalWords : 0, 2),
       readingEase: round(Math.max(0, Math.min(100, bookReadability.ease))),
       grade: round(Math.max(0, bookReadability.grade)),
-      lexicalDiversity: round(mattr(profiles.flatMap((profile) => profile.lexicalTokens)) * 100),
+      lexicalDiversity: round(mattr(tokens.ids, counts.size) * 100),
       dialoguePct: round(totalWords ? (dialogueTotal / totalWords) * 100 : 0),
       questions: profiles.reduce((sum, profile) => sum + profile.questions, 0),
       exclamations: profiles.reduce((sum, profile) => sum + profile.exclamations, 0),
@@ -801,7 +900,7 @@ export function computeBookStats(chapters: StatsChapterInput[]): BookStats {
     const hit = profileCache.get(chapter.prose);
     if (hit) return hit;
     const profile = profileChapter(chapter.prose);
-    if (profileCache.size > 300) {
+    if (profileCache.size > 1000) {
       const oldest = profileCache.keys().next().value;
       if (oldest !== undefined) profileCache.delete(oldest);
     }

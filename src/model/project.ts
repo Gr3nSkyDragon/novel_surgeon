@@ -49,13 +49,13 @@ export function isCut(project: Project, chapterId: string): boolean {
   return (project.cut ?? []).includes(chapterId);
 }
 
-export function manuscriptOrder(project: Project): string[] {
+export function manuscriptOrder(project: Pick<Project, "chapters" | "acts" | "cut">): string[] {
   const seen = new Set<string>(project.cut ?? []);
+  const known = new Set(project.chapters.map((chapter) => chapter.id));
   const order: string[] = [];
   for (const act of project.acts) {
     for (const id of act.chapterIds) {
-      if (seen.has(id)) continue;
-      if (!project.chapters.some((chapter) => chapter.id === id)) continue;
+      if (seen.has(id) || !known.has(id)) continue;
       seen.add(id);
       order.push(id);
     }

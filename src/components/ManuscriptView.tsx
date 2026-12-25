@@ -160,7 +160,9 @@ export function ManuscriptView() {
     const by = new Map<string, Finding[]>();
     for (const finding of studio.findings) {
       if (!finding.chapterId || !studio.groups[finding.group] || (!continuous && finding.chapterId !== studio.activeChapterId)) continue;
-      by.set(finding.chapterId, [...(by.get(finding.chapterId) ?? []), finding]);
+      const list = by.get(finding.chapterId);
+      if (list) list.push(finding);
+      else by.set(finding.chapterId, [finding]);
     }
     return by;
   }, [studio.findings, studio.activeChapterId, studio.groups, continuous]);
@@ -168,6 +170,8 @@ export function ManuscriptView() {
   useEffect(() => lendNames(project ? suggestableNames(project) : []), [project?.bible]); // eslint-disable-line react-hooks/exhaustive-deps
   const chapterById = useMemo(() => new Map(project?.chapters.map((chapter) => [chapter.id, chapter]) ?? []), [project]);
   const tagById = useMemo(() => new Map(project?.colorTags.map((tag) => [tag.id, tag]) ?? []), [project]);
+  const prologue = useMemo(() => (project ? prologueId(project) : null), [project]);
+  const chapterOne = useMemo(() => (project ? firstCountedId(project) : null), [project]);
   const pattern = useMemo(() => spotlightPattern(studio.spotlight), [studio.spotlight]);
   const matches = useMemo(() => bookMatches(order, studio.texts, pattern, MAX_MATCHES), [order, studio.texts, pattern]);
   const [current, setCurrent] = useState<BookMatch | null>(null);
@@ -254,6 +258,9 @@ export function ManuscriptView() {
               title={chapter.title}
               tag={chapter.colorTagId ? tagById.get(chapter.colorTagId) : undefined}
               tags={project.colorTags}
+              prologue={prologue === id}
+              chapterOne={chapterOne === id}
+              versions={project.versions?.length ? versionsOf(project, { chapterId: id }).length : 0}
               prose={studio.texts[id] ?? ""}
               beats={chapter.beats}
               active={studio.activeChapterId === id}
@@ -291,6 +298,25 @@ function AddChapterButton({ afterId }: { afterId?: string }) {
   );
 }
 
+/** On its own because it needs the whole book, which no chapter on the page should be drawn again for. */
+function CopyForPosting({ chapterId, prose, onDone }: { chapterId: string; prose: string; onDone: () => void }) {
+  const studio = useStudio();
+  return (
+    <button
+      type="button"
+      role="menuitem"
+      title="Options are in Tools > Web Serial"
+      onClick={() => {
+        onDone();
+        const chapter = studio.project?.chapters.find((item) => item.id === chapterId);
+        if (chapter) void copyForPosting(studio.project!, chapter, prose, studio);
+      }}
+    >
+      Copy for posting
+    </button>
+  );
+}
+
 const ChapterBlock = memo(function ChapterBlock({
   id,
   index,
@@ -300,6 +326,9 @@ const ChapterBlock = memo(function ChapterBlock({
   title,
   tag,
   tags,
+  prologue,
+  chapterOne,
+  versions,
   prose,
   beats,
   active,
@@ -319,6 +348,11 @@ const ChapterBlock = memo(function ChapterBlock({
   title: string;
   tag?: ColorTag;
   tags: ColorTag[];
+  /** The book's prologue, or the first chapter that is counted. */
+  prologue: boolean;
+  chapterOne: boolean;
+  /** How many versions of the whole chapter there are. */
+  versions: number;
   prose: string;
   /** The chapter's beats from the outline; shown ones are guides in their empty scenes. */
   beats: Beat[];
@@ -330,8 +364,7 @@ const ChapterBlock = memo(function ChapterBlock({
   spotlight: Spotlight;
   current: BookMatch | null;
 }) {
-  const studio = useStudio();
-  const actions = studio;
+  const actions = useStudioActions();
   const [editingTitle, setEditingTitle] = useState(false);
   const [menu, setMenu] = useState(false);
   const menuRef = useRef<HTMLSpanElement>(null);
@@ -339,9 +372,6 @@ const ChapterBlock = memo(function ChapterBlock({
   const words = cachedWordCount(prose);
   const notes = useMemo(() => notesIn(prose), [prose]);
   const { showMarkdown } = useAppearance();
-  const prologue = studio.project ? prologueId(studio.project) : null;
-  const versions = studio.project ? versionsOf(studio.project, { chapterId: id }).length : 0;
-  const chapterOne = studio.project ? firstCountedId(studio.project) : null;
   const section = useRef<HTMLElement>(null);
   const near = useNearScreen(section, continuous);
   // A chapter written in stays open, so what was typed there can still be undone.
@@ -434,7 +464,7 @@ const ChapterBlock = memo(function ChapterBlock({
                   >
                     New chapter after this
                   </button>
-                  {prologue === id && (
+                  {prologue && (
                     <button
                       type="button"
                       role="menuitem"
@@ -446,7 +476,7 @@ const ChapterBlock = memo(function ChapterBlock({
                       Make this Chapter 1
                     </button>
                   )}
-                  {chapterOne === id && prologue !== id && (
+                  {chapterOne && !prologue && (
                     <button
                       type="button"
                       role="menuitem"
@@ -471,18 +501,7 @@ const ChapterBlock = memo(function ChapterBlock({
                       {kind === "snapshots" ? "Snapshots" : kind === "versions" ? "Versions" : kind === "split" ? "Split into chapters" : kind === "merge" ? "Merge chapters" : "Export"}
                     </button>
                   ))}
-                  <button
-                    type="button"
-                    role="menuitem"
-                    title="Options are in Tools > Web Serial"
-                    onClick={() => {
-                      setMenu(false);
-                      const chapter = studio.project?.chapters.find((item) => item.id === id);
-                      if (chapter) void copyForPosting(studio.project!, chapter, prose, actions);
-                    }}
-                  >
-                    Copy for posting
-                  </button>
+                  <CopyForPosting chapterId={id} prose={prose} onDone={() => setMenu(false)} />
                   <button
                     type="button"
                     role="menuitem"

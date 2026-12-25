@@ -366,7 +366,8 @@ export type StudioActions = {
 
 export type StudioValue = StudioState & StudioActions;
 
-const StateContext = createContext<StudioState | null>(null);
+/** The state with the actions beside it, put together once for everything that reads it. */
+const StateContext = createContext<StudioValue | null>(null);
 const ActionsContext = createContext<StudioActions | null>(null);
 
 /** A book's files as they are kept in a new place. What a phone remembers of other desktops stays with the phone. */
@@ -1152,9 +1153,8 @@ export function StudioProvider({ children }: { children: ReactNode }) {
           // The last book may still be telling this one what changed.
           await settleSeries();
           const nextStore = libraryStore(listing);
-          const loaded = await loadStudio(nextStore);
-          // Before today's first change. A book that can't be copied still opens.
-          await makeBackup(listing.id, "daily").catch(() => undefined);
+          // Copied before today's first change, while it is read. A book that can't be copied still opens.
+          const [loaded] = await Promise.all([loadStudio(nextStore), makeBackup(listing.id, "daily").catch(() => undefined)]);
           adopt(nextStore, loaded.project, loaded.texts, `Opened ${loaded.project.title}`);
           setLibraryId(listing.id);
         } catch (reason) {
@@ -1988,10 +1988,13 @@ export function StudioProvider({ children }: { children: ReactNode }) {
   }, [shapeKey, texts]);
 
   const wantsFindings = view === "manuscript" || view === "analysis";
+  /** The book whose first reading has begun. That one needn't wait for a pause in the typing. */
+  const readBefore = useRef<typeof store>(null);
   useEffect(() => {
     if (!wantsFindings || analysisInput.length === 0) return;
     let canceled = false;
     const timer = window.setTimeout(() => {
+      readBefore.current = store;
       setAnalyzing(true);
       void analyzeBook(analysisInput)
         .then((next) => {
@@ -2008,12 +2011,12 @@ export function StudioProvider({ children }: { children: ReactNode }) {
         .finally(() => {
           if (!canceled) setAnalyzing(false);
         });
-    }, 1100);
+    }, readBefore.current === store ? 1100 : 200);
     return () => {
       canceled = true;
       window.clearTimeout(timer);
     };
-  }, [analysisInput, wantsFindings]);
+  }, [analysisInput, wantsFindings, store]);
 
   useEffect(() => {
     if (view !== "analysis" || analysisInput.length === 0) return;
@@ -2046,8 +2049,9 @@ export function StudioProvider({ children }: { children: ReactNode }) {
     const dismissed = new Set(dismissedNotes);
     return findings.filter((finding) => !dismissed.has(noteKey(finding)));
   }, [findings, dismissedNotes]);
-  const state = useMemo<StudioState>(
+  const state = useMemo<StudioValue>(
     () => ({
+      ...actions,
       project,
       texts,
       view,
@@ -2084,6 +2088,7 @@ export function StudioProvider({ children }: { children: ReactNode }) {
       backupId: libraryId ?? outsideId,
     }),
     [
+      actions,
       project,
       texts,
       view,
@@ -2130,9 +2135,8 @@ export function StudioProvider({ children }: { children: ReactNode }) {
 /** Everything: state and actions. Re-renders on any state change. */
 export function useStudio(): StudioValue {
   const state = useContext(StateContext);
-  const actions = useContext(ActionsContext);
-  if (!state || !actions) throw new Error("Studio is not ready.");
-  return useMemo(() => ({ ...state, ...actions }), [state, actions]);
+  if (!state) throw new Error("Studio is not ready.");
+  return state;
 }
 
 /** Actions only. The object never changes, so memoized components stay put. */

@@ -67,6 +67,9 @@ export function isFilter(word: string): boolean {
   return FORMS.has(word);
 }
 
+/** Whether a word, in any form, could be one of these verbs. */
+export const mayFilter = (word: string): boolean => FORMS.has(word) || PLAIN.has(word);
+
 const SUBJECTS = new Set(["i", "he", "she", "they", "we", "you", "who", "everyone", "someone", "nobody", "everybody", "somebody"]);
 const PLAIN_SUBJECTS = new Set(["i", "we", "you", "they"]);
 const CAN = new Set(["could", "can"]);
