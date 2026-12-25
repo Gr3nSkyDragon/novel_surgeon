@@ -351,10 +351,6 @@ h3 { grid-column: 1 / -1; margin: 6px 0 0; font-size: 16px; }
 .cards { display: grid; gap: 8px; margin-top: 8px; }
 .cards button { width: 100%; padding: 10px 12px; text-align: left; border-radius: 12px; background: var(--tint); border-left: 5px solid var(--edge); font: 17px/1.35 var(--serif); }
 .cards small { display: block; margin-top: 3px; color: var(--soft); font: 14px/1.4 var(--ui); }
-.cards [data-status="idea"] { border-left-color: #c4842d; }
-.cards [data-status="draft"] { border-left-color: #3d7ea6; }
-.cards [data-status="revised"] { border-left-color: #8a63a8; }
-.cards [data-status="done"] { border-left-color: #4f8f6a; }
 .cards .hearing { padding: 10px 12px; font: 17px/1.35 var(--serif); opacity: 0.6; }
 .opening { margin-top: 10px; font: italic 16px/1.5 var(--serif); color: var(--soft); }
 .chips { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }

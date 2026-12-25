@@ -54,6 +54,8 @@ npm run release    # builds the apps for this computer, in release/
 
 Apprentice is in [mobile](mobile/README.md), with its own commands.
 
+Colors, shapes and wording follow [DESIGN.md](DESIGN.md).
+
 ### Releasing
 
 Raise the version in `package.json`, then push a tag with the same number. The tag needs its own push:

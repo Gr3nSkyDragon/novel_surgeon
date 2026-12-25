@@ -1,7 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { byName, type Entry, type EntryKind } from "../../src/model/bible";
 import { bookBeats, sceneName, type SceneCard } from "../../src/model/corkboard";
-import { SCENE_STATUSES, sceneEntries, sceneLine, setScene } from "../../src/model/scenes";
+import { SCENE_STATUSES, STATUS_HEX, sceneEntries, sceneLine, setScene } from "../../src/model/scenes";
 import { addSetup, placedSetups, removeSetup, updateSetup, type PlacedSetup } from "../../src/model/setups";
 import type { Project, SceneDetails } from "../../src/model/types";
 import { Fill, type Ear } from "./BibleScreen";
@@ -92,7 +92,7 @@ export function ScenesScreen({ doc, docs, change, voice, onWrite, onClose }: Pro
                     <ul className="cards">
                       {cards.map((item) => (
                         <li key={item.beat?.id ?? item.index}>
-                          <button type="button" data-status={item.beat?.scene?.status} onClick={() => show(item)}>
+                          <button type="button" style={{ borderLeftColor: item.beat?.scene?.status && STATUS_HEX[item.beat.scene.status] }} onClick={() => show(item)}>
                             {titleOf(item)}
                             {item.beat && sceneLine(book, item.beat) && <small>{sceneLine(book, item.beat)}</small>}
                             <small>{item.words ? `${item.words.toLocaleString()} ${item.words === 1 ? "word" : "words"}` : "Not written yet"}</small>

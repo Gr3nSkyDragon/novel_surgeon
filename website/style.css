@@ -55,9 +55,8 @@ small { font-size: 14px; }
 /* Top bar */
 .top-bar { border-bottom: 1px solid var(--line); }
 .top-bar nav { max-width: 1240px; margin: 0 auto; padding: 16px 32px; display: flex; flex-wrap: wrap; align-items: center; gap: 12px 40px; }
-.brand { display: flex; align-items: center; gap: 12px; text-decoration: none; }
+.brand { text-decoration: none; }
 .brand, .brand:hover { color: var(--light); }
-.logo { width: 42px; height: 42px; display: flex; align-items: center; justify-content: center; background: var(--accent); color: #1c140a; font: 500 21px/1 var(--serif); }
 .links { flex: 1 1 auto; display: flex; flex-wrap: wrap; gap: 4px 24px; font-size: 15px; }
 .links a { padding: 10px 0; color: var(--soft); text-decoration: none; }
 .links a:hover { color: #f1c587; }
@@ -174,4 +173,5 @@ footer div { max-width: 1240px; margin: 0 auto; padding: 32px; display: flex; fl
 footer .name { font-size: 20px; font-weight: 400; color: var(--light); }
 
 @media (max-width: 990px) { .enlarge { display: none; } }
+@media (max-width: 700px) { .top-bar nav { justify-content: space-between; row-gap: 4px; } .links { order: 1; flex-basis: 100%; } }
 @media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }

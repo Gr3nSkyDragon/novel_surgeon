@@ -15,6 +15,8 @@ export const SCENE_STATUSES: { id: SceneStatus; label: string }[] = [
   { id: "revised", label: "Revised" },
   { id: "done", label: "Done" },
 ];
+/** Each status's color, the same on the desktop and the phone (see DESIGN.md). */
+export const STATUS_HEX: Record<SceneStatus, string> = { idea: "#94897a", draft: "#c9a227", revised: "#3d7cc9", done: "#4f9a5a" };
 
 /** Drops what is empty, so a scene with nothing filled in carries nothing. */
 export function tidyScene(details: SceneDetails): SceneDetails | undefined {

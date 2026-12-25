@@ -185,7 +185,7 @@ export function App() {
       {doc.mode === "bible" && <BibleScreen key={doc.id} doc={doc} bookId={bookId} change={change} voice={voice} />}
       {(dictation || mode !== "write" || talking) && <VoiceBar mode={mode} voice={voice} />}
 
-      {sheet === "pages" && (
+      {sheet === "pages" && !moving && !deleting && (
         <Sheet title="Projects" onClose={() => setSheet(null)}>
           {many && (
             <section>
