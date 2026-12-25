@@ -166,6 +166,8 @@ h1 { max-width: 940px; font-size: clamp(40px, 5.2vw, 70px); line-height: 1.08; l
 .download-text { flex: 1 1 420px; min-width: 0; }
 .download-text p { max-width: 540px; margin-top: 20px; color: var(--soft); }
 .chest { flex: 1 1 380px; min-width: 0; }
+.chest h3 { margin: 10px 0; padding: 0 22px; color: var(--light); font: 500 24px/1.4 var(--serif); }
+.chest p + h3 { margin-top: 26px; }
 .chest p { padding: 4px 22px 14px; color: #cbb99c; font-size: 14px; line-height: 1.4; }
 
 footer { border-top: 1px solid var(--line); }
