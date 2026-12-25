@@ -151,13 +151,14 @@ function Waiting({ onClose }: { onClose: () => void }) {
               </div>
             </div>
           ) : (
-            <p>In Apprentice, tap the desktop button, then send or receive over Wi-Fi. Receiving puts this whole project on the phone: the book with its notes, scratchpad, outline, boards, and Story Bible. Your phone finds this computer by itself.</p>
+            <p>In Apprentice, tap the desktop button, then send or receive.</p>
           )}
           <details>
-            <summary>Phone can't find it? Scan a code</summary>
+            <summary>Phone can't find it?</summary>
+            <p className="muted small">Use the same home network, and allow Novel Surgeon through the firewall. Or scan this.</p>
             {code && <div className="phone-code" role="img" aria-label="Pairing code for Apprentice" data-code={code} dangerouslySetInnerHTML={{ __html: renderSVG(code, { border: 2 }) }} />}
           </details>
-          <p className="muted small">Keep this window open. The computer can use Wi-Fi or a cable, on the same home network as the phone. If the phone can't find it, allow Novel Surgeon through this computer's firewall.</p>
+          <p className="muted small">Keep this window open.</p>
           <ul className="phone-news" aria-live="polite">
             {news.length ? news.map((item, index) => <li key={news.length - index}>{item}</li>) : <li className="muted">Waiting for the phone…</li>}
           </ul>

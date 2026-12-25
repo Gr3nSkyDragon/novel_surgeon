@@ -230,6 +230,7 @@ input[type="color"] { padding: 0.1rem; width: 2.4rem; height: 2rem; }
 
 .modal-back { position: fixed; inset: 0; z-index: 60; background: rgba(0, 0, 0, 0.5); display: grid; place-items: center; padding: 1rem; animation: fade 120ms; }
 @keyframes fade { from { opacity: 0; } }
+.modal:focus-visible { outline: none; }
 .modal { background: var(--raised); border: 1px solid var(--line); border-radius: 16px; padding: 1.2rem 1.3rem; width: min(640px, 100%); box-shadow: var(--shadow); }
 .modal h2 { font-size: 1.15rem; margin-bottom: 0.35rem; }
 .modal-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.6rem; }

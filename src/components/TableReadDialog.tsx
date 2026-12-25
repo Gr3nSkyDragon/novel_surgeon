@@ -55,13 +55,13 @@ export function TableReadDialog({ onClose }: { onClose: () => void }) {
         <span className="switch" aria-hidden="true" />
         Read with a voice for each character
       </label>
-      <p className="muted small">Read Aloud and MP3s both use it. It needs the natural voices{voiceReady() ? "." : ", a 330 MB download the first time."}</p>
+      {!voiceReady() && <p className="muted small">Needs the natural voices, a 330 MB download.</p>}
 
       <section>
         <header className="table-read-head">
           <h3>Voices</h3>
           {speakers.some((speaker) => !table.voices[speaker.id]) && (
-            <button type="button" className="ghost small" title="A different voice for everyone without one, where there are enough" onClick={() => change((current) => ({ ...current, tableRead: { ...tableRead(current), on: true, voices: suggestVoices(speakers, tableRead(current).voices, narrator) } }), "casting voices")}>
+            <button type="button" className="ghost small" title="For everyone without one" onClick={() => change((current) => ({ ...current, tableRead: { ...tableRead(current), on: true, voices: suggestVoices(speakers, tableRead(current).voices, narrator) } }), "casting voices")}>
               Cast everyone
             </button>
           )}
@@ -80,7 +80,7 @@ export function TableReadDialog({ onClose }: { onClose: () => void }) {
             />
           ))}
         </div>
-        {!speakers.length && <p className="muted small">{table.cast.length ? "No speech found in quotation marks yet." : "Add your characters to the Story Bible first. Their names are how their lines are found."}</p>}
+        {!speakers.length && <p className="muted small">{table.cast.length ? "No speech found in quotation marks yet." : "Add your characters to the Story Bible first."}</p>}
         {silent.length > 0 && speakers.length > 0 && <p className="muted small">No lines found for {silent.slice(0, 8).map((person) => table.name(person.id)).join(", ")}{silent.length > 8 ? ` and ${silent.length - 8} more` : ""}.</p>}
       </section>
 
@@ -98,7 +98,7 @@ export function TableReadDialog({ onClose }: { onClose: () => void }) {
             <button type="button" className={unsure ? "" : "on"} aria-pressed={!unsure} onClick={() => setUnsure(false)}>All</button>
           </div>
         </header>
-        <p className="muted small">Lines without a “said Mara” are guesses from the lines around them. Change any that are wrong.</p>
+        <p className="muted small">These are guesses. Change any that are wrong.</p>
         {shown.length === 0 ? (
           <p className="muted">{speeches.length ? "Every line here is tagged or checked." : "Nobody speaks in this chapter."}</p>
         ) : (

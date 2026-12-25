@@ -1,3 +1,4 @@
+import { Dialog } from "./components/Dialog";
 import { WordExport } from "./components/WordExport";
 import { Suspense, lazy, memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type DragEvent, type KeyboardEvent as ReactKeyboardEvent, type MouseEvent as ReactMouseEvent, type ReactNode } from "react";
 import { lengthFlag, lengthNorm, type LengthFlag } from "./analysis/chapterLength";
@@ -1013,7 +1014,7 @@ function exportsFor(view: View, actions: StudioActions, onAudio: () => void, onW
   switch (view) {
     case "manuscript":
       return [
-        { name: "Word Document", hint: "The finished book, or Standard Manuscript Format", run: async () => onWord() },
+        { name: "Word Document", hint: "As designed, or for submission", run: async () => onWord() },
         { name: "EPUB E-Book", hint: "For Kindle Direct Publishing", run: actions.exportEpub },
         { name: "Markdown", hint: "The whole book as one .md file", run: actions.exportMarkdown },
         { name: "Regular PDF", hint: "Letter, A4, A5 or B5 pages", run: () => actions.openPrint(undefined, "page", "regular") },
@@ -1026,7 +1027,7 @@ function exportsFor(view: View, actions: StudioActions, onAudio: () => void, onW
           },
         },
         { name: "MP3 Audiobook", hint: "Whole book or selected chapters", run: async () => onAudio() },
-        { name: "Novel Surgeon Project", hint: "Everything, for another copy of the app", run: () => actions.exportProject() },
+        { name: "Novel Surgeon Project", hint: "Everything", run: () => actions.exportProject() },
       ];
     case "outline":
     case "analysis": {
@@ -1047,10 +1048,10 @@ function exportsFor(view: View, actions: StudioActions, onAudio: () => void, onW
     case "plotlines":
     case "bible":
       // Part of the book's planning: it goes wherever the book goes.
-      return [{ name: "Novel Surgeon Project", hint: "Everything, the planning pages included", run: () => actions.exportProject() }];
+      return [{ name: "Novel Surgeon Project", hint: "Everything", run: () => actions.exportProject() }];
     case "scratchpad":
       // Loose writing goes into the book, and out with it, only once it is a chapter.
-      return [{ name: "Novel Surgeon Project", hint: "Everything, scratchpad included", run: () => actions.exportProject() }];
+      return [{ name: "Novel Surgeon Project", hint: "Everything", run: () => actions.exportProject() }];
   }
 }
 
@@ -1828,23 +1829,17 @@ function ImportDialog() {
   const prompt = studio.importPrompt;
   if (!prompt) return null;
   return (
-    <div className="modal-back" role="dialog" aria-modal="true" aria-labelledby="import-title">
-      <div className="modal">
-        <h2 id="import-title">Where do your chapters start?</h2>
-        <p className="muted">Pick the headings that start each chapter.</p>
-        <div className="choices">
-          {prompt.preview.choices.map((choice) => (
-            <button key={choice.level} type="button" onClick={() => studio.confirmImport(choice.level)}>
-              <strong>{choice.label}</strong>
-              <span className="muted">{choice.titles.slice(0, 6).join(" · ")}</span>
-            </button>
-          ))}
-        </div>
-        <button type="button" className="ghost" onClick={studio.cancelImport}>
-          Cancel
-        </button>
+    <Dialog title="Where do your chapters start?" onClose={studio.cancelImport}>
+      <p className="muted">Pick the headings that start each chapter.</p>
+      <div className="choices">
+        {prompt.preview.choices.map((choice) => (
+          <button key={choice.level} type="button" onClick={() => studio.confirmImport(choice.level)}>
+            <strong>{choice.label}</strong>
+            <span className="muted">{choice.titles.slice(0, 6).join(" · ")}</span>
+          </button>
+        ))}
       </div>
-    </div>
+    </Dialog>
   );
 }
 
@@ -1854,25 +1849,19 @@ function NoteImportDialog() {
   const prompt = studio.notePrompt;
   if (!prompt) return null;
   return (
-    <div className="modal-back" role="dialog" aria-modal="true" aria-labelledby="import-notes-title">
-      <div className="modal">
-        <h2 id="import-notes-title">{prompt.count === 1 ? "There is a footnote" : `There are ${prompt.count.toLocaleString()} footnotes`}</h2>
-        <p className="muted">In {prompt.name}. Where should {prompt.count === 1 ? "it" : "they"} go?</p>
-        <div className="choices">
-          <button type="button" autoFocus onClick={() => prompt.choose("footnotes")}>
-            <strong>Keep as footnotes</strong>
-            <span className="muted">Numbered in the text, listed under each chapter, and part of what you export.</span>
-          </button>
-          <button type="button" onClick={() => prompt.choose("pinned")}>
-            <strong>Make them pinned notes</strong>
-            <span className="muted">Beside the text, only for you. They are never exported.</span>
-          </button>
-        </div>
-        <button type="button" className="ghost" onClick={studio.cancelImport}>
-          Cancel
+    <Dialog title={prompt.count === 1 ? "There is a footnote" : `There are ${prompt.count.toLocaleString()} footnotes`} onClose={studio.cancelImport}>
+      <p className="muted">In {prompt.name}. Where should {prompt.count === 1 ? "it" : "they"} go?</p>
+      <div className="choices">
+        <button type="button" autoFocus onClick={() => prompt.choose("footnotes")}>
+          <strong>Keep as footnotes</strong>
+          <span className="muted">Printed with the book.</span>
+        </button>
+        <button type="button" onClick={() => prompt.choose("pinned")}>
+          <strong>Make them pinned notes</strong>
+          <span className="muted">Only for you. Never exported.</span>
         </button>
       </div>
-    </div>
+    </Dialog>
   );
 }
 
@@ -2263,7 +2252,7 @@ function PrintDialog({ job, onClose }: { job: PrintJob; onClose: () => void }) {
             </label>
           )}
           {wrapReady && (
-            <label className="toggle-line small-toggle" title="KDP wants the cover as its own PDF. It saves after the pages.">
+            <label className="toggle-line small-toggle" title="A separate PDF, as KDP wants">
               <input
                 type="checkbox"
                 checked={saveWrap}
@@ -2294,7 +2283,7 @@ function PrintDialog({ job, onClose }: { job: PrintJob; onClose: () => void }) {
             </label>
           )}
           {mode === "kdp" && job.kind === "book" && (
-            <label className="field-inline" title="What runs along the top of each page. The first page of a chapter never has a header.">
+            <label className="field-inline" title="Never on a chapter’s first page">
               Headers
               <select
                 value={project?.print?.headers ?? "chapter"}

@@ -325,7 +325,7 @@ export function TimelineView() {
               Back to reading order
             </button>
           )}
-          <span>{reading ? `Drag a card, or use its arrows, to move the chapter in the manuscript${events.length ? ". Events show in story order" : ""}` : "Drag a card, or use its arrows, to move it in time"}</span>
+          {reading && <span>Moving a card moves the chapter in the book</span>}
         </div>
       </div>
       {!items.length ? (

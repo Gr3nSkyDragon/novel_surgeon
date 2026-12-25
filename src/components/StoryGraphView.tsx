@@ -53,7 +53,7 @@ export function StoryGraphView() {
         <>
           <div className="story-graph-tools">
             <StructurePick project={project} />
-            {structure && <span className="muted small">{turns.length ? "Placed by share of the words. Rules of thumb, not targets." : "They show once there are words to measure."}</span>}
+            {structure && !turns.length && <span className="muted small">No words to measure yet.</span>}
           </div>
           <GraphChart turns={turns} points={points} acts={acts} titles={titles} hover={hover} onHover={setHover} onPick={show} />
           <p className="story-graph-sum muted small">

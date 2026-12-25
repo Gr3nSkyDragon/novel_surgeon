@@ -67,15 +67,15 @@ export function BackupsSection({ onClose }: { onClose: () => void }) {
   return (
     <div className="settings-stack">
       {studio.project && (
-        <Group title={`Backups of “${studio.project.title}”`} hint={studio.backupId ? "Go back to a copy, or open one beside the book to look at first." : "Save this book to your library, and it is backed up from then on."}>
+        <Group title={`Backups of “${studio.project.title}”`} hint={studio.backupId ? undefined : "Save this book to your library to back it up."}>
           {studio.backupId && <BackupList key={round} id={studio.backupId} onDone={onClose} />}
         </Group>
       )}
-      <Group title="Where backups go" hint="Every book is copied once a day and when you close it, if anything changed. A folder on another drive, or one that syncs, keeps those copies safe if this one fails.">
+      <Group title="Where backups go" hint="Another drive or a synced folder is safest.">
         <p className="place">{place ? (place.folder ?? "In your books folder") : ""}</p>
         {place && !place.found && (
           <p className="danger-text small" role="alert">
-            That folder can’t be reached. Until it can, copies go in your books folder.
+            Can’t reach that folder. Using your books folder for now.
           </p>
         )}
         {typed !== null && (

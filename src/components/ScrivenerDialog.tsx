@@ -91,12 +91,12 @@ export function ScrivenerDialog({ onClose }: { onClose: () => void }) {
                 />
               </label>
             </div>
-            <p className="muted small">On a Mac, where the project looks like a single file, drop it here.</p>
+            <p className="muted small">On a Mac, drop the project here.</p>
           </>
         )}
       </div>
       {error && <p className="danger-text" role="alert">{error}</p>}
-      <p className="muted small">It becomes a new book, and the Scrivener project isn’t changed. Chapters, scenes, synopses and notes come along, characters and places go in the Story Bible, and research goes on the Scratchpad. Pictures and PDFs are left out. If the project is open in Scrivener, close it first so everything is saved.</p>
+      <p className="muted small">Close it in Scrivener first. Pictures and PDFs are left out.</p>
     </Dialog>
   );
 }

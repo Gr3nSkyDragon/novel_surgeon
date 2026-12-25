@@ -178,7 +178,7 @@ Books that belong together go on one shelf. *Series*, beside the shelf's name (o
 
 *Rename everywhere* covers the whole series, from here or from inside a book, and shows every place in every book first. Every book is backed up before it changes, and one Undo takes it all back.
 
-**Keep the books in step**, at the top of the page, is off until you turn it on. Then what you change about an entry while writing one book goes to the others that have it, a few seconds later. Only where they said the same thing, or nothing: words that differ on purpose stay different. Each book keeps a Story Bible of its own, so it can still be moved, exported or opened alone. *More in* the shelf, at the foot of the Characters and World lists, brings in people and places the other books already have, pictures and relationships included.
+**Keep entries the same in every book**, at the top of the page, is off until you turn it on. Then what you change about an entry while writing one book goes to the others that have it, a few seconds later. Only where they said the same thing, or nothing: words that differ on purpose stay different. Each book keeps a Story Bible of its own, so it can still be moved, exported or opened alone. *More in* the shelf, at the foot of the Characters and World lists, brings in people and places the other books already have, pictures and relationships included.
 
 ## Book design
 

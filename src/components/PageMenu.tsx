@@ -30,12 +30,12 @@ export function PageMenu() {
   const acts = project.acts.filter((act) => act.chapterIds.length);
   return (
     <div className="popover-wrap" ref={wrap}>
-      <button type="button" className={continuous ? "ghost notes-toggle on" : "ghost"} aria-expanded={open} title="Write chapter by chapter, or in one continuous page" onClick={() => setOpen(!open)}>
+      <button type="button" className={continuous ? "ghost notes-toggle on" : "ghost"} aria-expanded={open} title="Page view" onClick={() => setOpen(!open)}>
         {!continuous ? "By chapter" : some ? `${shown.length} of ${order.length} chapters` : "Whole book"} <ChevronDownIcon size={14} />
       </button>
       {open && (
         <div className="popover-menu right page-menu" role="dialog" aria-label="How the page is laid out">
-          <Toggle checked={continuous} onChange={(on) => setAppearance({ continuous: on })} label="Continuous page" hint="Every chapter open at once. The arrow keys go from one into the next." />
+          <Toggle checked={continuous} onChange={(on) => setAppearance({ continuous: on })} label="Continuous page" />
           {continuous && order.length > 1 && (
             <>
               {acts.length > 1 && (

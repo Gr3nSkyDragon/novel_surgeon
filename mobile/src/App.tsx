@@ -252,7 +252,7 @@ export function App() {
       )}
       {moving && (
         <Sheet title={`Move ${docName(moving)} to`} onClose={() => setMoving(null)}>
-          {moving.mode !== "board" && <p className="hint">It goes onto the end of the project's own page.</p>}
+          {moving.mode !== "board" && <p className="hint">Goes at the end of the project's page.</p>}
           <div className="options">
             {books.map((item) => <button key={item.id} type="button" onClick={() => leave(() => (store.moveDoc(moving, item), setMoving(null), setSheet(null)))}>{nameOf(item)}</button>)}
           </div>
@@ -260,7 +260,7 @@ export function App() {
       )}
       {deleting && (
         <Sheet title={`Delete ${nameOf(deleting)}?`} onClose={() => setDeleting(null)}>
-          <p className="hint">Its book, notes, scratchpad, outline, boards and Story Bible go from this phone. A copy on the desktop stays there, without anything you haven't sent. It is backed up here first.</p>
+          <p className="hint">It's backed up first. A copy on the desktop stays.</p>
           <div className="actions">
             <button type="button" className="primary" onClick={() => leave(() => (void backUp(latest.current, { now: true }).catch(() => {}), setGone({ name: nameOf(deleting), docs: store.removeProject(deleting.id) }), setDeleting(null)))}>Delete</button>
             <button type="button" onClick={() => setDeleting(null)}>Keep it</button>

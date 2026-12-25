@@ -289,7 +289,7 @@ function AlmanacEntries() {
         </section>
       ))}
       <p className="glossary-terms-note muted small">
-        {sections.length ? "From the Story Bible and the Timeline. Character sheets and notes are never printed." : "Nothing to print yet, so this page is left out. Add places, people or things in the Story Bible, or events in the Timeline."}
+        {sections.length ? "Character sheets and notes are never printed." : "Nothing to print yet, so it’s left out."}
       </p>
     </div>
   );

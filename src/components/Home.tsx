@@ -498,7 +498,7 @@ function Shelves({
                 <h3>{row.name}</h3>
               )}
               {row.id && (shelves.find((shelf) => shelf.id === row.id)?.bookIds.length ?? 0) > 1 && (
-                <button type="button" className="ghost small shelf-series" title="Its Story Bible, timeline, appearances and continuity, across every book" onClick={() => openSeries({ shelfId: row.id })}>
+                <button type="button" className="ghost small shelf-series" title="One Story Bible and timeline for these books" onClick={() => openSeries({ shelfId: row.id })}>
                   <BooksIcon size={15} /> Series
                 </button>
               )}

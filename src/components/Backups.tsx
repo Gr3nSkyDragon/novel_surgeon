@@ -8,7 +8,6 @@ const REASONS: Record<Backup["reason"], string> = { daily: "Daily", close: "On c
 export function BackupsDialog({ id, title, onClose }: { id: string; title: string; onClose: () => void }) {
   return (
     <Dialog title={`Backups of “${title}”`} className="stack-dialog backups-dialog" onClose={onClose}>
-      <p className="muted small">The whole book is copied once a day and when you close it, if anything changed. Older copies thin out to one a day, then one a week.</p>
       <BackupList id={id} onDone={onClose} showPlace />
     </Dialog>
   );

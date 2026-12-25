@@ -20,7 +20,7 @@ export function DialogueView({ project, scope }: { project: Project; scope: stri
     return (
       <div className="empty-state">
         <h2>Nobody has been heard yet</h2>
-        <p className="muted">Lines in quotation marks are matched to the characters in your Story Bible. Add the people who speak, and how they talk shows here.</p>
+        <p className="muted">Add the people who speak to the Story Bible.</p>
         <button type="button" className="primary" onClick={() => studio.setView("bible")}>Open the Story Bible</button>
       </div>
     );
@@ -35,7 +35,7 @@ export function DialogueView({ project, scope }: { project: Project; scope: stri
   );
   const top = (of: (one: Fingerprint) => number) => Math.max(0.01, ...speakers.map(of));
   const [mostQuestions, mostExclaims] = [top((one) => one.questions), top((one) => one.exclamations)];
-  const list = (uses: WordUse[]) => (uses.length ? uses.map((use) => <span key={use.word} className="voice-word">{use.word} <small className="muted">{use.count}</small></span>) : <span className="muted">Nothing stands out</span>);
+  const list = (uses: WordUse[]) => (uses.length ? uses.map((use) => <span key={use.word} className="voice-word">{use.word} <small className="muted">{use.count}</small></span>) : <span className="muted">–</span>);
   return (
     <div className="insights-body">
       <div className="tiles">
@@ -43,7 +43,7 @@ export function DialogueView({ project, scope }: { project: Project; scope: stri
         <Tile label="Characters heard" value={String(speakers.length)} note={`${name(speakers[0].id)} says the most`} />
         <Tile label="Speakers guessed" value={guessed.toLocaleString()} note="lines without a tag such as “said Mara”" />
       </div>
-      <Card title="How they talk" subtitle="Contractions are counted where one would fit: “don’t” against “do not”. Questions and exclamations are out of each character’s sentences." wide>
+      <Card title="How they talk" subtitle="Contractions: “don’t” where “do not” would fit." wide>
         <div className="table-scroll">
           <table className="data-table">
             <thead>
@@ -66,9 +66,9 @@ export function DialogueView({ project, scope }: { project: Project; scope: stri
             </tbody>
           </table>
         </div>
-        {speakers.some((one) => one.lines < FEW) && <p className="muted small">Paler rows have fewer than {FEW} lines, too few to go by.</p>}
+        {speakers.some((one) => one.lines < FEW) && <p className="muted small">Pale rows: under {FEW} lines, too few to go by.</p>}
       </Card>
-      <Card title="Their words" subtitle="What each says far more than the others do, and what they say most. Names and everyday words are left out." wide>
+      <Card title="Their words" subtitle="Names and everyday words left out." wide>
         <div className="table-scroll">
           <table className="data-table voice-words">
             <thead><tr><th scope="col">Character</th><th scope="col">Theirs alone, or nearly</th><th scope="col">Said most</th></tr></thead>
@@ -84,7 +84,7 @@ export function DialogueView({ project, scope }: { project: Project; scope: stri
           </table>
         </div>
       </Card>
-      {(guessed > 0 || report.unknown > 0) && <p className="muted small">If a line is given to the wrong person, put it right in Read Aloud, with a voice for each character. It counts here too.</p>}
+      {(guessed > 0 || report.unknown > 0) && <p className="muted small">Wrong speaker? Fix it in Read Aloud’s table read.</p>}
     </div>
   );
 }

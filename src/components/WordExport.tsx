@@ -19,11 +19,11 @@ export function WordLayoutFields({ layout, onLayout }: { layout: WordLayout; onL
       <div className="choices word-layouts" role="radiogroup" aria-label="Layout">
         <button type="button" role="radio" aria-checked={layout === "docx"} onClick={() => onLayout("docx")}>
           <strong>Finished book</strong>
-          <span className="muted">Your fonts, drop caps and ornaments, with the front and back pages.</span>
+          <span className="muted">As designed.</span>
         </button>
         <button type="button" role="radio" aria-checked={layout === "manuscript"} onClick={() => onLayout("manuscript")}>
           <strong>Standard Manuscript Format</strong>
-          <span className="muted">For agents and editors: double-spaced, one-inch margins, a title page, and a header on every page.</span>
+          <span className="muted">For agents and editors.</span>
         </button>
       </div>
       {layout === "manuscript" && (

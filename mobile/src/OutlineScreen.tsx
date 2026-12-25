@@ -134,7 +134,7 @@ export function OutlineScreen({ doc, change, voice }: { doc: OutlineDoc; change:
       </main>
       {templates && (
         <Sheet title="Outline templates" onClose={() => setTemplates(false)}>
-          <p className="hint">Each beat becomes a chapter, with a line on what it is for. Rename, move or delete any of them.</p>
+          <p className="hint">Each beat becomes a chapter.</p>
           <ul className="pages">
             {STRUCTURES.map((structure) => (
               <li key={structure.id}>

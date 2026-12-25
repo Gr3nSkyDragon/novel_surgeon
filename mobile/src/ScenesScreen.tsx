@@ -115,7 +115,7 @@ export function ScenesScreen({ doc, docs, change, voice, onWrite, onClose }: Pro
               </section>
             ))
           ) : (
-            <p className="away">Something set up in one scene, to pay off in a later one. Add one from a scene’s page.</p>
+            <p className="away">Add one from a scene’s page.</p>
           )}
         </>
       )}

@@ -148,7 +148,7 @@ export function OutlineView() {
         <button type="button" onClick={addChapter} title={activeAct ? `Add chapter at the end of “${activeAct.title}”` : undefined}>
           Add chapter
         </button>
-        <button type="button" onClick={() => setFromOutline(true)} title="Create or update acts and chapters from an outline or a story structure">
+        <button type="button" onClick={() => setFromOutline(true)} title="From an outline or a story structure">
           From an outline
         </button>
         <AutofillButton label="From the manuscript" />

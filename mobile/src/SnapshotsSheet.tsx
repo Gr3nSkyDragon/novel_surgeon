@@ -60,7 +60,7 @@ export function SnapshotsSheet({ bookId, chapterId, title, prose, onRestore, onC
         <button type="submit" disabled={!prose.trim()}>Save as it is now</button>
       </form>
       {trouble && <p role="alert">{trouble}</p>}
-      {list && !list.length && <p className="hint">A snapshot keeps the chapter's words as they are now, to compare or go back to.</p>}
+      {list && !list.length && <p className="hint">No snapshots yet.</p>}
       <ul className="pages">
         {list?.map((item) => (
           <li key={item.id}>

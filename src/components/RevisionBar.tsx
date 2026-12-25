@@ -150,7 +150,6 @@ function NewPass({ first }: { first: boolean }) {
           </button>
         ))}
       </div>
-      <p className="muted small">From now on, what you change is marked in the pass’s color. The book is backed up first.</p>
     </form>
   );
   if (first) return form;

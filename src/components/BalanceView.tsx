@@ -36,7 +36,7 @@ export function BalanceView({ project }: { project: Project }) {
     return (
       <div className="empty-state">
         <h2>No scenes to weigh yet</h2>
-        <p className="muted">Set the POV and cast in a scene’s details, in the Outline. The balance shows here.</p>
+        <p className="muted">Set a POV and cast in a scene’s details, in the Outline.</p>
         <button type="button" className="primary" onClick={() => studio.setView("outline")}>Open the Outline</button>
       </div>
     );
@@ -56,10 +56,10 @@ export function BalanceView({ project }: { project: Project }) {
             <Tile label="Switches" value={String(pov.switches.length)} note={within ? `${within} in the middle of a chapter` : pov.switches.length ? "all between chapters" : "one voice throughout"} />
             <Tile label="Scenes with a POV" value={`${pov.shares.reduce((sum, item) => sum + item.scenes, 0)}`} note={pov.unset.scenes ? `${pov.unset.scenes} written without one, ${percent(pov.unset.words / Math.max(1, total))} of the words` : "every written scene"} />
           </div>
-          <Card title="Share of the book" subtitle="Of the words in scenes that have a POV." wide>
+          <Card title="Share of the book" subtitle="Scenes with a POV." wide>
             <BarList rows={pov.shares.map((item) => ({ key: item.id, label: name(item.id), value: item.share, color: color(item.id), note: `${item.words.toLocaleString()} words in ${item.scenes} ${item.scenes === 1 ? "scene" : "scenes"}, ${item.chapters} ${item.chapters === 1 ? "chapter" : "chapters"}${item.away ? `. Longest stretch away: ${item.away.toLocaleString()} words` : ""}` }))} format={percent} max={1} />
           </Card>
-          <Card title="Where the POV switches" subtitle="The whole book from left to right, by words. Click a stretch to go there." wide>
+          <Card title="Where the POV switches" subtitle="Click a stretch to go there." wide>
             <div className="pov-strip" role="group" aria-label="Points of view through the book">
               {pov.runs.map((run) => (
                 <button
@@ -100,7 +100,7 @@ export function BalanceView({ project }: { project: Project }) {
         </>
       )}
       {cast.people.length > 0 && (
-        <Card title="Who shares scenes" subtitle="How many scenes each two are in together. Click a number to see which. An empty square means they never meet." wide>
+        <Card title="Who shares scenes" subtitle="Click a number to see which." wide>
           <div className="table-scroll">
             <table className="cast-grid">
               <thead>

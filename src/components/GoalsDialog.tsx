@@ -6,7 +6,7 @@ import { setAppearance, useAppearance } from "../state/appearance";
 import { setDeskGoals, useDeskGoals } from "../state/deskGoals";
 import { Milestones } from "./Milestones";
 import { useStudio } from "../state/studio";
-import { CloseIcon } from "./Icons";
+import { Dialog } from "./Dialog";
 
 const END_HOURS = [0, 1, 2, 3, 4, 5, 6];
 
@@ -33,82 +33,79 @@ export function GoalsDialog({ onClose }: { onClose: () => void }) {
     studio.changeProject((current) => ({ ...current, goals: { ...current.goals, wordGoal: wordGoal || undefined } }), { label: "book goal" });
   };
 
+  /** Leaving a field is what saves it, and Escape closes without leaving it. */
+  const close = () => {
+    if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
+    onClose();
+  };
+
   return (
-    <div className="modal-back" role="dialog" aria-modal="true" aria-labelledby="goals-title" onClick={onClose}>
-      <div className="modal goals-dialog" onClick={(event) => event.stopPropagation()}>
-        <div className="modal-head">
-          <h2 id="goals-title">Goals</h2>
-          <button type="button" className="icon-button" aria-label="Close" onClick={onClose}>
-            <CloseIcon />
-          </button>
+    <Dialog title="Goals" className="goals-dialog" onClose={close}>
+      {project && (
+        <div className="stats-nums">
+          <div>
+            <div className="big">{bookWords.toLocaleString()}</div>
+            <div className="lbl">total words</div>
+          </div>
+          <div>
+            <div className="big">{today.toLocaleString()}</div>
+            <div className="lbl">today</div>
+          </div>
+          <div>
+            <div className="big">{bookGoal ? `${bookPct}%` : "—"}</div>
+            <div className="lbl">of book goal</div>
+          </div>
         </div>
-        {project && (
-          <div className="stats-nums">
-            <div>
-              <div className="big">{bookWords.toLocaleString()}</div>
-              <div className="lbl">total words</div>
-            </div>
-            <div>
-              <div className="big">{today.toLocaleString()}</div>
-              <div className="lbl">today</div>
-            </div>
-            <div>
-              <div className="big">{bookGoal ? `${bookPct}%` : "—"}</div>
-              <div className="lbl">of book goal</div>
-            </div>
-          </div>
-        )}
-        <label className="front-field">
-          <span>Daily goal</span>
-          <input
-            inputMode="numeric"
-            value={daily}
-            placeholder="No daily goal"
-            onChange={(event) => setDaily(event.target.value)}
-            onBlur={saveDaily}
-          />
-        </label>
-        {desk.dailyGoal > 0 && (
-          <div className="goal-bar" aria-hidden="true">
-            <div style={{ width: `${dailyPct}%` }} />
-          </div>
-        )}
-        <label className="front-field">
-          <span>Book goal</span>
-          <input
-            inputMode="numeric"
-            value={book}
-            placeholder="No book goal"
-            onChange={(event) => setBook(event.target.value)}
-            onBlur={saveBook}
-          />
-        </label>
-        {bookGoal > 0 && (
-          <div className="goal-bar" aria-hidden="true">
-            <div style={{ width: `${bookPct}%` }} />
-          </div>
-        )}
-        {project && <Milestones words={bookWords} today={day} />}
-        {project && <GoalChart days={project.goals?.days} dayEndsAt={desk.dayEndsAt} dailyGoal={desk.dailyGoal} bookGoal={bookGoal} />}
-        <label className="front-field">
-          <span>Writing day ends at</span>
-          <select value={desk.dayEndsAt} onChange={(event) => setDeskGoals({ dayEndsAt: Number(event.target.value) })}>
-            {END_HOURS.map((hour) => (
-              <option key={hour} value={hour}>
-                {hourLabel(hour)}
-                {hour > 0 ? " (after midnight)" : ""}
-              </option>
-            ))}
-          </select>
-        </label>
-        <p className="muted small">Until this hour, words count toward yesterday.</p>
-        <label className="toggle-line small-toggle">
-          <input type="checkbox" checked={goalsDash} onChange={(event) => setAppearance({ goalsDash: event.target.checked })} />
-          <span className="switch" aria-hidden="true" />
-          Dashboard mode: a goals box at the top of the notes panel
-        </label>
-      </div>
-    </div>
+      )}
+      <label className="front-field">
+        <span>Daily goal</span>
+        <input
+          inputMode="numeric"
+          value={daily}
+          placeholder="No daily goal"
+          onChange={(event) => setDaily(event.target.value)}
+          onBlur={saveDaily}
+        />
+      </label>
+      {desk.dailyGoal > 0 && (
+        <div className="goal-bar" aria-hidden="true">
+          <div style={{ width: `${dailyPct}%` }} />
+        </div>
+      )}
+      <label className="front-field">
+        <span>Book goal</span>
+        <input
+          inputMode="numeric"
+          value={book}
+          placeholder="No book goal"
+          onChange={(event) => setBook(event.target.value)}
+          onBlur={saveBook}
+        />
+      </label>
+      {bookGoal > 0 && (
+        <div className="goal-bar" aria-hidden="true">
+          <div style={{ width: `${bookPct}%` }} />
+        </div>
+      )}
+      {project && <Milestones words={bookWords} today={day} />}
+      {project && <GoalChart days={project.goals?.days} dayEndsAt={desk.dayEndsAt} dailyGoal={desk.dailyGoal} bookGoal={bookGoal} />}
+      <label className="front-field">
+        <span>Writing day ends at</span>
+        <select value={desk.dayEndsAt} onChange={(event) => setDeskGoals({ dayEndsAt: Number(event.target.value) })}>
+          {END_HOURS.map((hour) => (
+            <option key={hour} value={hour}>
+              {hourLabel(hour)}
+              {hour > 0 ? " (after midnight)" : ""}
+            </option>
+          ))}
+        </select>
+      </label>
+      <label className="toggle-line small-toggle">
+        <input type="checkbox" checked={goalsDash} onChange={(event) => setAppearance({ goalsDash: event.target.checked })} />
+        <span className="switch" aria-hidden="true" />
+        Dashboard mode: a goals box at the top of the notes panel
+      </label>
+    </Dialog>
   );
 }
 

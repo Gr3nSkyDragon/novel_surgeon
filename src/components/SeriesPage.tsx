@@ -157,7 +157,7 @@ export function SeriesPage({ place }: { place: SeriesPlace }) {
           <button type="button" className="ghost icon-button" disabled={!undoLabel} aria-label={undoLabel ? `Undo ${undoLabel}` : "Undo"} title={undoLabel ? `Undo ${undoLabel} (Ctrl+Z)` : "Undo (Ctrl+Z)"} onClick={undo}>
             <UndoIcon size={17} />
           </button>
-          {shelf && <Toggle checked={!!shelf.synced} onChange={(synced) => save({ synced: synced || undefined })} label="Keep the books in step" hint="While you write, what changes about an entry goes to every book that has it." />}
+          {shelf && <Toggle checked={!!shelf.synced} onChange={(synced) => save({ synced: synced || undefined })} label="Keep entries the same in every book" />}
         </span>
       </header>
       <div className="outline-tools bible-tabs" role="tablist" aria-label="Series">
@@ -608,7 +608,7 @@ function SeriesTimeline({ desk }: { desk: Desk }) {
           )}
         </span>
         {!same(byDate) && (
-          <button type="button" title="Lays the books’ stories into each other by their dates. The order inside each book stays as it is." onClick={() => desk.setStory(byDate, new Map(), "the story order")}>
+          <button type="button" title="Each book keeps its own order" onClick={() => desk.setStory(byDate, new Map(), "the story order")}>
             Put in date order
           </button>
         )}
@@ -617,7 +617,6 @@ function SeriesTimeline({ desk }: { desk: Desk }) {
             One book after another
           </button>
         )}
-        <span>A move inside one book changes that book’s Timeline too</span>
       </div>
       <div className="timeline-scroll">
         <div className={lanes ? "timeline" : "timeline one-line"} style={{ "--story-columns": order.length } as CSSProperties}>
@@ -791,7 +790,7 @@ function SeriesContinuity({ desk }: { desk: Desk }) {
   };
   return (
     <div className="insights-body series-checks">
-      <Card title="Between the books" subtitle="What only shows with the books side by side. Slips inside one book are in its own Insights." wide>
+      <Card title="Between the books" subtitle="Slips inside one book are in its Insights." wide>
         {!checks.length ? (
           <p className="muted">The books don’t contradict each other.</p>
         ) : (

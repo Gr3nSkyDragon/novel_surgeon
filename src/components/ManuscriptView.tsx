@@ -474,7 +474,7 @@ const ChapterBlock = memo(function ChapterBlock({
                   <button
                     type="button"
                     role="menuitem"
-                    title="For web serial sites and forums. Tools > Web Serial has the choices."
+                    title="Options are in Tools > Web Serial"
                     onClick={() => {
                       setMenu(false);
                       const chapter = studio.project?.chapters.find((item) => item.id === id);

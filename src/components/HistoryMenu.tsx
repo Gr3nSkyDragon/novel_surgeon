@@ -40,7 +40,7 @@ export function HistoryMenu() {
       }}
     >
       {name}
-      <span className="muted">{hint}</span>
+      {hint && <span className="muted">{hint}</span>}
     </button>
   );
   return (
@@ -58,19 +58,19 @@ export function HistoryMenu() {
       {open && (
         <div className="popover-menu right wide history-menu" role="menu" aria-label="Revisions">
           <p className="menu-label">{chapter ? chapter.title || "Untitled chapter" : "Chapter"}</p>
-          {item("Snapshots", chapter ? "Copies of this chapter, to compare and go back to" : "Open a chapter first", () => openChapterTool({ kind: "snapshots", id: chapter!.id }), !chapter)}
-          {item("Versions", !chapter ? "Open a chapter first" : versions > 1 ? `${versions} ways it is written` : "Write it another way, and keep both", () => openChapterTool({ kind: "versions", id: chapter!.id }), !chapter)}
+          {item("Snapshots", chapter ? "Saved copies" : "Open a chapter first", () => openChapterTool({ kind: "snapshots", id: chapter!.id }), !chapter)}
+          {item("Versions", !chapter ? "Open a chapter first" : versions > 1 ? `${versions} versions` : "Write it another way", () => openChapterTool({ kind: "versions", id: chapter!.id }), !chapter)}
           <p className="menu-label">The whole book</p>
-          {item(marking ? "Hide revision passes" : "Revision passes", passes ? `${passes} ${passes === 1 ? "pass" : "passes"}, with each change to keep or put back` : "Mark what you change, in a color for each pass", () => {
+          {item(marking ? "Hide revision passes" : "Revision passes", passes ? `${passes} ${passes === 1 ? "pass" : "passes"}` : "Color what you change", () => {
             setRevising({ shown: !marking, current: null });
             if (!marking) studio.setView("manuscript");
           })}
-          {item("Cut Content", cuts ? `${cuts} set aside, in the sidebar` : "Chapters and passages set aside go here", () => {
+          {item("Cut Content", cuts ? `${cuts} set aside` : "", () => {
             setAppearance({ sidebar: "open", cutOpen: true });
             focusSoon(".cut-head", { scroll: true });
           })}
-          {backupId && item("Backups", "The whole book, as it was on another day", () => setBackups(true))}
-          {item("Writing history", "Words by day, in Insights", () => {
+          {backupId && item("Backups", "", () => setBackups(true))}
+          {item("Writing history", "", () => {
             insightsAtTab("history");
             studio.setView("analysis");
           })}

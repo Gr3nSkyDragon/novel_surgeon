@@ -147,7 +147,7 @@ export async function shareCopy(copy: Kept): Promise<void> {
 
 /** Where to look for them outside the app. */
 export function whereKept(list: Kept[]): string {
-  if (Capacitor.getPlatform() === "ios") return "They are in the Files app, under On My iPhone > Apprentice > Apprentice Backups. Deleting Apprentice deletes them too, so share one now and then to keep it somewhere else.";
-  if (list.some((copy) => copy.place === Directory.Documents) || !list.length) return "They are in this phone's Documents folder, in Apprentice Backups, and stay there if Apprentice is deleted. Share one now and then to keep it off this phone.";
-  return "They are inside the app on this phone, and go if Apprentice is deleted. Share one now and then to keep it somewhere else.";
+  if (Capacitor.getPlatform() === "ios") return "In Files > On My iPhone > Apprentice. Deleted with the app, so share one to keep it safe.";
+  if (list.some((copy) => copy.place === Directory.Documents) || !list.length) return "In Documents > Apprentice Backups.";
+  return "Kept inside the app. Deleted with it, so share one to keep it safe.";
 }

@@ -232,7 +232,7 @@ function Overview({ stats, project, book, onTab }: { stats: BookStats; project: 
               <li key={callout.key}>
                 <div>
                   <p>{callout.text.split("**").map((part, index) => (index % 2 ? <strong key={index}>{part}</strong> : part))}</p>
-                  <p className="muted small">{callout.detail}</p>
+                  {callout.detail && <p className="muted small">{callout.detail}</p>}
                 </div>
                 <div className="row">
                   {callout.terms && <ShowButton terms={callout.terms} label={callout.label ?? callout.terms[0]} />}
@@ -621,7 +621,7 @@ function Filters({ stats, titles }: { stats: BookStats; titles: string[] }) {
               </button>
             )}
             {counted > examples.length && examples.length <= shown && (
-              <p className="muted small">Very long chapters list their first {MAX_FILTER_EXAMPLES}. Pick a chapter at the top, or use Show, to see the rest.</p>
+              <p className="muted small">Long chapters list their first {MAX_FILTER_EXAMPLES}.</p>
             )}
           </Card>
           {titles.length > 1 && <PacingTable stats={stats} columns={["filtersPer1k", "dialoguePct"]} title="Filter words by chapter" />}
@@ -998,7 +998,7 @@ function ChapterLengths({ stats, project, tagHex }: { stats: BookStats; project:
       {structure && turns.length > 0 && (
         <>
           <h4>{structure.name}</h4>
-          <p className="muted small">Where each turning point would fall in this book, by its share of the words. These are rules of thumb, not targets.</p>
+          <p className="muted small">Rules of thumb, not targets.</p>
           <table className="data-table">
             <thead>
               <tr>

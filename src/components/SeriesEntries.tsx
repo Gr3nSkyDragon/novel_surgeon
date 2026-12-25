@@ -63,7 +63,7 @@ function BringDialog({ project, siblings, characters, onClose }: { project: Proj
   };
   return (
     <Dialog title={`From “${siblings.shelf.name}”`} className="stack-dialog series-bring" onClose={onClose}>
-      <p className="muted small">Each comes with its page as it is in the last book it was in.</p>
+      <p className="muted small">Their pages come from the last book they’re in.</p>
       <div className="series-bring-list">
         {ENTRY_KINDS.map((kind) => {
           const here = groups.filter((group) => group.kind === kind.id);
