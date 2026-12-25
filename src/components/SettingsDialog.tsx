@@ -22,13 +22,14 @@ import { enterMinimal } from "../state/minimal";
 import { COVER_FILE, KINDLE, coverInExports } from "../model/cover";
 import { Choice, Group, Slider, Toggle } from "./controls";
 import { BackupsSection } from "./BackupPlace";
+import { HomeArtGroup } from "./HomeArt";
 import { CoverEditor, removeCover } from "./CoverEditor";
 import { useStudio } from "../state/studio";
 import { checkForUpdate, setAutoUpdate, useUpdates } from "../state/updates";
 import { UpdateButton } from "./Updates";
 import { CREDITS } from "../model/credits";
 import { ColorField } from "./fields";
-import { CheckIcon, CloseIcon, PlusIcon } from "./Icons";
+import { CheckIcon, ChevronDownIcon, CloseIcon, PlusIcon } from "./Icons";
 import { useDismiss } from "./useDismiss";
 
 type Section = "desk" | "minimal" | "page" | "dropcap" | "ornaments" | "book" | "backups" | "credits";
@@ -120,21 +121,8 @@ function DeskSection() {
   const custom = !ACCENT_PRESETS.some((preset) => preset.hex.toLowerCase() === appearance.accent.toLowerCase());
   return (
     <div className="settings-stack">
-      <Group title="Theme" hint="Saved on this computer.">
-        {(["dark", "light"] as const).map((mode) => (
-          <div key={mode} className="theme-row">
-            <span className="theme-mode">{mode === "dark" ? "Dark" : "Light"}</span>
-            <div className="theme-grid" role="radiogroup" aria-label={`${mode} themes`}>
-              {DESK_THEMES.filter((theme) => theme.mode === mode).map((theme) => (
-                <ThemeCard key={theme.id} theme={theme} accent={appearance.accent} on={appearance.desk === theme.id} onPick={() => setAppearance({ desk: theme.id })} />
-              ))}
-              {mode === "light" && (
-                <ThemeCard theme={customTheme(appearance.customDesk)} accent={appearance.accent} on={appearance.desk === CUSTOM_DESK} onPick={() => setAppearance({ desk: CUSTOM_DESK })} />
-              )}
-            </div>
-          </div>
-        ))}
-        {appearance.desk === CUSTOM_DESK && <CustomColors />}
+      <Group title="Theme">
+        <ThemeRows />
       </Group>
       <Group title="Accent">
         <div className="swatches">
@@ -156,127 +144,170 @@ function DeskSection() {
           </span>
         </div>
       </Group>
-      <Group title="Sidebar">
-        <Toggle
-          checked={appearance.sidebar === "open"}
-          onChange={(open) => setAppearance({ sidebar: open ? "open" : "collapsed" })}
-          label="Show the chapter sidebar"
-        />
-        <Toggle
-          checked={appearance.chapterTagNames}
-          onChange={(chapterTagNames) => setAppearance({ chapterTagNames })}
-          label="Tag names in the chapter list"
-          hint="Show tag names in the sidebar. When off, a colored dot."
-        />
-      </Group>
-      <Group title="Projects">
-        <Toggle
-          checked={appearance.bookInfo}
-          onChange={(bookInfo) => setAppearance({ bookInfo })}
-          label="Show book details"
-          hint="Word count, chapters, and last edited."
-        />
-      </Group>
-      <Group title="Writing">
-        <Toggle
-          checked={appearance.enterFlow}
-          onChange={(enterFlow) => setAppearance({ enterFlow })}
-          label="Enter, Enter, Enter"
-          hint="Paragraph, scene break, new chapter."
-        />
-        <Toggle
-          checked={appearance.smartPunctuation}
-          onChange={(smartPunctuation) => setAppearance({ smartPunctuation })}
-          label="Smart punctuation"
-          hint="Curly quotes, em dashes, and ellipses. Backspace undoes one."
-        />
-        <Toggle
-          checked={appearance.typewriter}
-          onChange={(typewriter) => setAppearance({ typewriter })}
-          label="Typewriter scrolling"
-          hint="Keeps your line in the middle of the page."
-        />
-        <Choice
-          label="Focus on"
-          value={appearance.focusOn}
-          options={[["off", "Whole page"], ["paragraph", "Paragraph"], ["sentence", "Sentence"]]}
-          onChange={(focusOn) => setAppearance({ focusOn })}
-        />
-        <Toggle
-          checked={appearance.suggestNames}
-          onChange={(suggestNames) => setAppearance({ suggestNames })}
-          label="Suggest Story Bible names"
-          hint="Tab accepts one."
-        />
-        <Toggle
-          checked={appearance.footnotes}
-          onChange={(footnotes) => setAppearance({ footnotes })}
-          label="Footnotes under each chapter"
-        />
-        <Toggle
-          checked={appearance.spellcheck}
-          onChange={(spellcheck) => setAppearance({ spellcheck })}
-          label="Spellcheck"
-          hint="Minimal mode has its own switch."
-        />
-        <Toggle
-          checked={appearance.markdownMode}
-          onChange={(markdownMode) => setAppearance({ markdownMode })}
-          label="Markdown mode"
-          hint="*italic*, **bold**, > quote, and --- scene break."
-        />
-        <Toggle
-          checked={appearance.showMarkdown}
-          onChange={setShowMarkdown}
-          label="Show Markdown"
-          hint="Shows the symbols instead of the formatting."
-        />
-        <Toggle
-          checked={appearance.vimKeys}
-          onChange={(vimKeys) => setAppearance({ vimKeys })}
-          label="Vim keys"
-          hint="Esc to move, i to write."
-        />
-      </Group>
-      <Group title="Dictation">
-        <Toggle
-          checked={appearance.liveWords}
-          onChange={(liveWords) => setAppearance({ liveWords })}
-          label="Show words as you speak"
-          hint="When off, words appear when you pause."
-        />
-      </Group>
-      <Group title="Notes panel">
-        <Toggle
-          checked={appearance.goalsDash}
-          onChange={(goalsDash) => setAppearance({ goalsDash })}
-          label="Goals dashboard mode"
-          hint="At the top of the notes panel."
-        />
-        <Toggle
-          checked={appearance.sprintDash}
-          onChange={(sprintDash) => setAppearance({ sprintDash })}
-          label="Sprint dashboard mode"
-          hint="At the top of the notes panel."
-        />
-      </Group>
-      <Group title="Daily mood log">
-        <Toggle
-          checked={appearance.moodLog}
-          onChange={(moodLog) => setAppearance({ moodLog })}
-          label="Ask about my mood each day"
-          hint="Once a day, when you open a book."
-        />
-      </Group>
-      <UpdatesGroup />
+      <HomeArtGroup />
+      <div className="desk-groups">
+        <Group title="Sidebar">
+          <Toggle
+            checked={appearance.sidebar === "open"}
+            onChange={(open) => setAppearance({ sidebar: open ? "open" : "collapsed" })}
+            label="Show the chapter sidebar"
+          />
+          <Toggle
+            checked={appearance.chapterTagNames}
+            onChange={(chapterTagNames) => setAppearance({ chapterTagNames })}
+            label="Tag names in the chapter list"
+            hint="Show tag names in the sidebar. When off, a colored dot."
+          />
+        </Group>
+        <Group title="Notes panel">
+          <Toggle
+            checked={appearance.goalsDash}
+            onChange={(goalsDash) => setAppearance({ goalsDash })}
+            label="Goals dashboard mode"
+            hint="At the top of the notes panel."
+          />
+          <Toggle
+            checked={appearance.sprintDash}
+            onChange={(sprintDash) => setAppearance({ sprintDash })}
+            label="Sprint dashboard mode"
+            hint="At the top of the notes panel."
+          />
+        </Group>
+        <Group title="Writing" wide>
+          <Toggle
+            checked={appearance.enterFlow}
+            onChange={(enterFlow) => setAppearance({ enterFlow })}
+            label="Enter, Enter, Enter"
+            hint="Paragraph, scene break, new chapter."
+          />
+          <Toggle
+            checked={appearance.smartPunctuation}
+            onChange={(smartPunctuation) => setAppearance({ smartPunctuation })}
+            label="Smart punctuation"
+            hint="Curly quotes, em dashes, and ellipses. Backspace undoes one."
+          />
+          <Toggle
+            checked={appearance.typewriter}
+            onChange={(typewriter) => setAppearance({ typewriter })}
+            label="Typewriter scrolling"
+            hint="Keeps your line in the middle of the page."
+          />
+          <Toggle
+            checked={appearance.suggestNames}
+            onChange={(suggestNames) => setAppearance({ suggestNames })}
+            label="Suggest Story Bible names"
+            hint="Tab accepts one."
+          />
+          <Toggle
+            checked={appearance.footnotes}
+            onChange={(footnotes) => setAppearance({ footnotes })}
+            label="Footnotes under each chapter"
+          />
+          <Toggle
+            checked={appearance.spellcheck}
+            onChange={(spellcheck) => setAppearance({ spellcheck })}
+            label="Spellcheck"
+            hint="Minimal mode has its own switch."
+          />
+          <Toggle
+            checked={appearance.markdownMode}
+            onChange={(markdownMode) => setAppearance({ markdownMode })}
+            label="Markdown mode"
+            hint="*italic*, **bold**, > quote, and --- scene break."
+          />
+          <Toggle
+            checked={appearance.showMarkdown}
+            onChange={setShowMarkdown}
+            label="Show Markdown"
+            hint="Shows the symbols instead of the formatting."
+          />
+          <Toggle
+            checked={appearance.vimKeys}
+            onChange={(vimKeys) => setAppearance({ vimKeys })}
+            label="Vim keys"
+            hint="Esc to move, i to write."
+          />
+          <Choice
+            label="Focus on"
+            value={appearance.focusOn}
+            options={[["off", "Whole page"], ["paragraph", "Paragraph"], ["sentence", "Sentence"]]}
+            onChange={(focusOn) => setAppearance({ focusOn })}
+          />
+        </Group>
+        <Group title="Projects">
+          <Toggle
+            checked={appearance.bookInfo}
+            onChange={(bookInfo) => setAppearance({ bookInfo })}
+            label="Show book details"
+            hint="Word count, chapters, and last edited."
+          />
+        </Group>
+        <Group title="Dictation">
+          <Toggle
+            checked={appearance.liveWords}
+            onChange={(liveWords) => setAppearance({ liveWords })}
+            label="Show words as you speak"
+            hint="When off, words appear when you pause."
+          />
+        </Group>
+        <Group title="Daily mood log">
+          <Toggle
+            checked={appearance.moodLog}
+            onChange={(moodLog) => setAppearance({ moodLog })}
+            label="Ask about my mood each day"
+            hint="Once a day, when you open a book."
+          />
+        </Group>
+        <UpdatesGroup />
+      </div>
     </div>
   );
 }
 
-/** The writer's own scheme: three colors to pick, the rest follow. */
+const THEME_ROWS = [["dark", "Dark"], ["light", "Light"], ["custom", "Custom"]] as const;
+
+/** The themes, folded into a row for each kind. The row in use names its theme. */
+function ThemeRows() {
+  const appearance = useAppearance();
+  const [open, setOpen] = useState<(typeof THEME_ROWS)[number][0] | null>(null);
+  const current = deskTheme(appearance.desk, appearance.customDesk);
+  const kind = appearance.desk === CUSTOM_DESK ? "custom" : current.mode;
+  return (
+    <div className="theme-rows">
+      {THEME_ROWS.map(([id, label]) => (
+        <div key={id} className="theme-row">
+          <button type="button" className="theme-row-head" aria-expanded={open === id} onClick={() => setOpen(open === id ? null : id)}>
+            <strong>{label}</strong>
+            {kind === id && (
+              <span className="theme-row-now">
+                <i style={{ background: `linear-gradient(90deg, ${current.colors.panel} 50%, ${current.colors.raised} 50%)` }} aria-hidden="true" />
+                {id === "custom" ? "In use" : current.name}
+              </span>
+            )}
+            <ChevronDownIcon size={16} className={open === id ? "theme-caret open" : "theme-caret"} />
+          </button>
+          {open === id && (id === "custom" ? (
+            <div className="theme-row-body theme-custom">
+              <ThemeCard theme={customTheme(appearance.customDesk)} accent={appearance.accent} on={kind === "custom"} onPick={() => setAppearance({ desk: CUSTOM_DESK })} />
+              <CustomColors />
+            </div>
+          ) : (
+            <div className="theme-row-body theme-grid" role="radiogroup" aria-label={`${label} themes`}>
+              {DESK_THEMES.filter((theme) => theme.mode === id).map((theme) => (
+                <ThemeCard key={theme.id} theme={theme} accent={appearance.accent} on={appearance.desk === theme.id} onPick={() => setAppearance({ desk: theme.id })} />
+              ))}
+            </div>
+          ))}
+        </div>
+      ))}
+    </div>
+  );
+}
+
+/** The writer's own scheme: three colors to pick, the rest follow. Changing one puts it to use. */
 function CustomColors() {
   const { customDesk } = useAppearance();
-  const set = (patch: Partial<CustomDesk>) => setAppearance({ customDesk: { ...customDesk, ...patch } });
+  const set = (patch: Partial<CustomDesk>) => setAppearance({ desk: CUSTOM_DESK, customDesk: { ...customDesk, ...patch } });
   const faint = Math.min(contrastOf(customDesk.text, customDesk.bg), contrastOf(customDesk.text, customDesk.panel)) < 4.5;
   return (
     <div className="custom-desk">

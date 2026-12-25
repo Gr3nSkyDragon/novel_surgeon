@@ -31,6 +31,18 @@ export const CREDITS: { title: string; hint?: string; items: Credit[] }[] = [
     ],
   },
   {
+    title: "Backgrounds",
+    items: [
+      { name: "Scholar’s Table", by: "Evert Collier", href: "https://commons.wikimedia.org/wiki/File:Vanitas_Still_Life_MET_DP146494.jpg", what: "A vanitas still life, from the Metropolitan Museum of Art.", terms: "CC0" },
+      { name: "Drug Jars", by: "an unknown Italian painter", href: "https://commons.wikimedia.org/wiki/File:Alchemist_Filling_Wet_Drug_Jars_FA_2000.001.282.jpg", what: "An alchemist filling drug jars.", terms: "Public domain" },
+      { name: "Moonlit Thames", by: "John Atkinson Grimshaw", href: "https://commons.wikimedia.org/wiki/File:Reflections_on_the_Thames,_Westminster_-_Grimshaw,_John_Atkinson.jpg", what: "Reflections on the Thames, Westminster.", terms: "Public domain" },
+      { name: "Reading Room", by: "an unknown engraver", href: "https://commons.wikimedia.org/wiki/File:New_library_of_St._Genevi%C3%A8ve_-_Library_of_Congress.jpg", what: "The library of Sainte-Geneviève in Paris, from the Library of Congress.", terms: "Public domain" },
+      { name: "Abbey Ruins", by: "A. V. S. Anthony", href: "https://www.oldbookillustrations.com/illustrations/melrose-aright/", what: "Melrose Abbey, engraved for The Lay of the Last Minstrel, 1887. From Old Book Illustrations.", terms: "Public domain" },
+      { name: "World Map", by: "Willem Blaeu", href: "https://commons.wikimedia.org/wiki/File:Nova-totius-terrarum-orbis-geographica-ac-hydrographica-tabula.jpg", what: "Nova Totius Terrarum Orbis, a map of the world.", terms: "Public domain" },
+      { name: "Star Chart", by: "Andreas Cellarius", href: "https://commons.wikimedia.org/wiki/File:Cellarius_Harmonia_Macrocosmica_-_Planisphaerium_Ptolemaicum.jpg", what: "A plate from the star atlas Harmonia Macrocosmica.", terms: "Public domain" },
+    ],
+  },
+  {
     title: "Inspiration",
     hint: "Writing apps that shaped this one. None of their code is in it.",
     items: [

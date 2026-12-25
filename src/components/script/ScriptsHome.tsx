@@ -5,7 +5,9 @@ import { readScriptFile, SCRIPT_FILES } from "../../state/scriptFiles";
 import { useStudio } from "../../state/studio";
 import type { LibraryProject } from "../../storage/library";
 import { BackupsDialog } from "../Backups";
+import { DeleteBookDialog } from "../DeleteBookDialog";
 import { Dialog } from "../Dialog";
+import { FloatingMenu } from "../FloatingMenu";
 import { relativeTime } from "../Home";
 import { PlusIcon, TrashIcon, UploadIcon } from "../Icons";
 import { useDismiss } from "../useDismiss";
@@ -97,18 +99,6 @@ function ScriptTile({ script }: { script: LibraryProject }) {
     if (draft?.trim() && draft.trim() !== script.title) void studio.renameProject(draft, script.id);
     setDraft(null);
   };
-  if (asking) {
-    return (
-      <div className="script-tile" role="alertdialog" aria-label={`Delete ${script.title}?`}>
-        <strong>Delete “{script.title}”?</strong>
-        <span className="muted">You can restore it from Deleted.</span>
-        <div className="row">
-          <button type="button" className="danger" onClick={() => void studio.deleteProject(script.id)}>Move to Deleted</button>
-          <button type="button" className="ghost" autoFocus onClick={() => setAsking(false)}>Keep it</button>
-        </div>
-      </div>
-    );
-  }
   const pages = script.pages ?? 1;
   return (
     <div className="script-tile" onContextMenu={(event) => { event.preventDefault(); setMenu({ x: event.clientX, y: event.clientY }); }}>
@@ -125,16 +115,16 @@ function ScriptTile({ script }: { script: LibraryProject }) {
         </span>
         <button type="button" className="icon-button" aria-label={`More for ${script.title}`} aria-haspopup="menu" onClick={(event) => { const at = event.currentTarget.getBoundingClientRect(); setMenu({ x: at.left, y: at.bottom + 4 }); }}>⋯</button>
       </div>
-      {menu && createPortal(
-        <div ref={box} className="popover-menu book-menu-float" role="menu" style={{ top: menu.y, left: menu.x }}>
+      {menu && (
+        <FloatingMenu at={menu} box={box}>
           <button type="button" role="menuitem" onClick={choose(() => void studio.openLibraryProject(script.id))}>Open</button>
           <button type="button" role="menuitem" onClick={choose(() => setDraft(script.title))}>Rename</button>
           <button type="button" role="menuitem" onClick={choose(() => void studio.exportProject(script))}>Export project</button>
           <button type="button" role="menuitem" onClick={choose(() => setBackups(true))}>Backups</button>
           <button type="button" role="menuitem" className="danger-text" onClick={choose(() => setAsking(true))}><TrashIcon size={16} /> Delete</button>
-        </div>,
-        document.body,
+        </FloatingMenu>
       )}
+      {asking && <DeleteBookDialog id={script.id} title={script.title} onClose={() => setAsking(false)} />}
       {backups && createPortal(<BackupsDialog id={script.id} title={script.title} onClose={() => setBackups(false)} />, document.body)}
     </div>
   );

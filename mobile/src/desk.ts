@@ -32,8 +32,8 @@ export const unpair = () => localStorage.removeItem(KEY);
 /** Why the desktop could not be reached, as far as the phone can tell. */
 export function unreached(code?: string): string {
   if (code === "DENIED") return "Apprentice needs permission to reach your desktop. Allow Nearby devices for it in the phone's settings, then try again.";
-  if (code === "CLOSED") return "Found the computer, but it isn't waiting. Open Tools > Apprentice there, then try again.";
-  return "The desktop didn't answer. Open Tools > Apprentice there, on the same home network. If it is open, allow Novel Surgeon through the computer's firewall, or tap Forget this desktop and pair again.";
+  if (code === "CLOSED") return "Found the computer, but it isn't waiting. Click the phone button at the top there, then try again.";
+  return "The desktop didn't answer. Click the phone button at the top there, on the same home network. If it is open, allow Novel Surgeon through the computer's firewall, or tap Forget this desktop and pair again.";
 }
 
 type Came = { message: Message; file: Uint8Array<ArrayBuffer> };
@@ -59,7 +59,7 @@ const look = async (port: number): Promise<string[]> => (await Desktop.find({ po
   throw new Unreached(reason.code);
 })).hosts;
 
-/** Desktops on this network with Tools > Apprentice open. One without a name is too old to pair with by number. */
+/** Desktops on this network with Apprentice open. One without a name is too old to pair with by number. */
 export async function findDesks(): Promise<{ host: string; name: string | null }[]> {
   const found: { host: string; name: string | null }[] = [];
   for (const host of (await look(LINK_PORT)).slice(0, 8)) {

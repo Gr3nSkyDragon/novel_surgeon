@@ -168,7 +168,7 @@ async function handleLibrary(req: LibraryRequest): Promise<LibraryReply> {
     }
     if (req.method === "POST" && body.action === "purge") {
       for (const id of ids) {
-        fs.rmSync(binEntryFolder(root, id), { recursive: true, force: true });
+        fs.rmSync(binEntryFolder(root, id), { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
         purgeBackups(root, id);
       }
       return json(200, { ok: true });
@@ -221,15 +221,30 @@ async function handleLibrary(req: LibraryRequest): Promise<LibraryReply> {
     const id = decodeURIComponent(doomed[1]);
     if (isOutside(id)) return json(405, { error: "That book isn’t in the library." });
     const folder = projectFolder(root, id);
-    const summary = projectSummary(folder, path.join(folder, "project.json"));
-    const entry: BinEntry = { id: binId(), kind: "book", title: projectTitle(folder, id), bookId: id, deletedAt: Date.now(), words: summary.words };
-    const target = path.join(root, BIN, entry.id);
-    fs.mkdirSync(target, { recursive: true });
-    fs.renameSync(folder, path.join(target, "book"));
+    const target = path.join(root, BIN, binId());
+    const entry: BinEntry = { id: path.basename(target), kind: "book", title: id, bookId: id, deletedAt: Date.now(), words: 0 };
+    try {
+      await whenFree(() => {
+        entry.title = projectTitle(folder, id);
+        entry.words = projectSummary(folder, path.join(folder, "project.json")).words;
+        fs.mkdirSync(target, { recursive: true });
+        // Written first: a book in the bin without it could not be listed or restored.
+        fs.writeFileSync(path.join(target, "entry.json"), JSON.stringify(entry, null, 2));
+        fs.renameSync(folder, path.join(target, "book"));
+      });
+    } catch (reason) {
+      fs.rmSync(path.join(target, "entry.json"), { force: true });
+      if (fs.existsSync(target)) fs.rmdirSync(target);
+      if (!inUse(reason)) throw reason;
+      return json(409, { error: `Another program is using the folder of “${entry.title}”. Close it, then delete the book again.` });
+    }
     // Its backups go where it goes: back with it if it is restored, erased with it if the bin is emptied.
-    moveBackups(root, id, path.join(target, "backups"), entry.id);
+    try {
+      moveBackups(root, id, path.join(target, "backups"), entry.id);
+    } catch {
+      // Copies that are in use stay where they are. The book itself is safely in the bin.
+    }
     forgetSession(id);
-    fs.writeFileSync(path.join(target, "entry.json"), JSON.stringify(entry, null, 2));
     return json(200, { ok: true, entry });
   }
 
@@ -460,6 +475,20 @@ function countWords(raw: string): number {
   const body = raw.replace(/<!--[\s\S]*?-->/g, " ").replace(/^\s*(\*\s*){3,}\s*$|^\s*-{3,}\s*$/gm, " ");
   const matches = body.match(/[A-Za-z0-9\u00C0-\u024F'\u2019-]+/g);
   return matches ? matches.filter((word) => /[A-Za-z0-9\u00C0-\u024F]/.test(word)).length : 0;
+}
+
+const inUse = (reason: unknown) => ["EPERM", "EBUSY", "EACCES"].includes((reason as NodeJS.ErrnoException)?.code ?? "");
+
+/** Windows refuses to move a folder while a virus scan or OneDrive has a file in it open, which is usually over in a moment. */
+async function whenFree(run: () => void): Promise<void> {
+  for (let tries = 0; ; tries += 1) {
+    try {
+      return run();
+    } catch (reason) {
+      if (tries >= 8 || !inUse(reason)) throw reason;
+      await new Promise((resolve) => setTimeout(resolve, 150));
+    }
+  }
 }
 
 function binId(): string {

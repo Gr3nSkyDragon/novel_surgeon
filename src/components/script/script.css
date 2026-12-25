@@ -116,10 +116,10 @@
 .title-foot .sheet-draft { flex: 1; text-align: right; }
 
 /* The projects page: novels on one side, screenplays on the other. */
-.home-switch { position: relative; display: inline-grid; grid-template-columns: 1fr 1fr; padding: 3px; border-radius: 999px; border: 1px solid var(--line); background: var(--panel); margin-left: 1.2rem; }
-.home-switch::before { content: ""; position: absolute; inset: 3px 50% 3px 3px; border-radius: 999px; background: var(--raised); box-shadow: var(--shadow-soft); transition: transform 0.34s cubic-bezier(0.3, 0.8, 0.3, 1); view-transition-name: none; }
+.home-switch { position: relative; display: inline-grid; grid-template-columns: 1fr 1fr; padding: 3px; border-radius: 5px; border: 1px solid var(--line); background: var(--panel); }
+.home-switch::before { content: ""; position: absolute; inset: 3px 50% 3px 3px; border-radius: 3px; background: var(--raised); box-shadow: var(--shadow-soft); transition: transform 0.34s cubic-bezier(0.3, 0.8, 0.3, 1); view-transition-name: none; }
 .home-switch[data-page="screenplays"]::before { transform: translateX(100%); }
-.home-switch button { position: relative; border: 0; background: none; padding: 0.35rem 1rem; border-radius: 999px; color: var(--muted); transition: color 0.2s; }
+.home-switch button { position: relative; min-width: 7.8rem; justify-content: center; text-align: center; border: 0; background: none; padding: 0.35rem 1rem; border-radius: 3px; color: var(--muted); transition: color 0.2s; }
 .home-switch button[aria-selected="true"] { color: var(--text); font-weight: 600; }
 .home-main { view-transition-name: home-page; }
 .home-head { view-transition-name: home-head; }

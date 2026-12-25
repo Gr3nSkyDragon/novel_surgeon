@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
+import { createPortal } from "react-dom";
 import { listBin, purgeFromBin, restoreFromBin, type BinEntry } from "../storage/library";
 import { useStudio } from "../state/studio";
 import { BooksIcon, CloseIcon, NoteIcon, TrashIcon } from "./Icons";
@@ -59,6 +60,8 @@ export function DeletedBin({ onClose, onChanged }: { onClose: () => void; onChan
       if (failed.length) setMessage(failed[0].message ?? "Some items could not be restored.");
       onChanged();
       await load();
+    } catch (reason) {
+      setMessage(reason instanceof Error ? reason.message : "Could not restore that.");
     } finally {
       setBusy(false);
     }
@@ -66,19 +69,24 @@ export function DeletedBin({ onClose, onChanged }: { onClose: () => void; onChan
 
   const purge = async (ids: string[]) => {
     setBusy(true);
+    setMessage(null);
     try {
       await purgeFromBin(ids);
-      setConfirm(null);
       studio.notify(ids.length === 1 ? "Permanently deleted 1 item" : `Permanently deleted ${ids.length} items`);
-      await load();
+    } catch (reason) {
+      setMessage(reason instanceof Error ? reason.message : "Could not delete that.");
     } finally {
+      setConfirm(null);
+      onChanged();
+      await load();
       setBusy(false);
     }
   };
 
   const confirmItems = useMemo(() => (confirm && entries ? entries.filter((entry) => confirm.includes(entry.id)) : []), [confirm, entries]);
 
-  return (
+  // Outside the projects page: its header, where the button is, sits in a layer under the books.
+  return createPortal(
     <div className="modal-back" role="dialog" aria-modal="true" aria-labelledby="bin-title" onClick={onClose}>
       <div className="modal bin-dialog" onClick={(event) => event.stopPropagation()}>
         <div className="bin-head">
@@ -182,7 +190,8 @@ export function DeletedBin({ onClose, onChanged }: { onClose: () => void; onChan
           </div>
         )}
       </div>
-    </div>
+    </div>,
+    document.body,
   );
 }
 

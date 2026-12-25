@@ -303,18 +303,33 @@ function DonutSlice({ slice, total, radius, inner, start, end }: { slice: Slice;
 
 /* ------------------------------------------------------------------ */
 
+const SPARK_BARS = 20;
+
 /** Tiny per-chapter bars used inside table rows. */
 export function Spark({ values, labels, color }: { values: number[]; labels?: string[]; color?: string }) {
-  const top = Math.max(1, ...values);
   const tip = useTip();
+  // A long book's chapters share bars, a few to each, so the row keeps its width.
+  const each = Math.ceil(values.length / SPARK_BARS);
+  const bars = Array.from({ length: Math.ceil(values.length / each) || 0 }, (_, index) => {
+    const part = values.slice(index * each, (index + 1) * each);
+    const sum = part.reduce((total, value) => total + value, 0);
+    // Drawn as an average: the last bar can hold fewer chapters.
+    return { sum, height: sum / part.length };
+  });
+  const top = Math.max(1, ...bars.map((bar) => bar.height));
+  const nameOf = (index: number) => labels?.[index] ?? `Chapter ${index + 1}`;
+  const barName = (index: number) => {
+    const last = Math.min(values.length, (index + 1) * each) - 1;
+    return last > index * each ? `${nameOf(index * each)} to ${nameOf(last)}` : nameOf(last);
+  };
   return (
     <span className="spark" aria-hidden="true">
-      {values.map((value, index) => (
+      {bars.map(({ sum, height }, index) => (
         <span
           key={index}
           className="spark-bar"
-          style={{ height: `${Math.max(value > 0 ? 12 : 0, (value / top) * 100)}%`, background: color }}
-          onPointerMove={(event) => tip.show(event, <><strong>{labels?.[index] ?? `Chapter ${index + 1}`}</strong><span>{value}</span></>)}
+          style={{ height: `${Math.max(sum > 0 ? 12 : 0, (height / top) * 100)}%`, background: color }}
+          onPointerMove={(event) => tip.show(event, <><strong>{barName(index)}</strong><span>{sum}</span></>)}
           onPointerLeave={tip.hide}
         />
       ))}

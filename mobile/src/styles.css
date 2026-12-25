@@ -133,11 +133,26 @@ h2 { font-size: 20px; }
 .voice > .hint { grid-column: 1 / -1; padding: 8px 0; text-align: center; }
 .voice .side .hint { font-size: 14px; }
 .voice label { display: flex; align-items: center; gap: 8px; min-height: 44px; }
-/* A square that fills in with a check mark. */
-.voice input, .switch input { appearance: none; flex: none; width: 26px; height: 26px; margin: 0; border-radius: 7px; border: 2px solid var(--muted); display: grid; place-items: center; }
-.voice input::after, .switch input::after { content: ""; width: 6px; height: 12px; margin-top: -3px; border: solid var(--accent-ink); border-width: 0 2.5px 2.5px 0; rotate: 45deg; opacity: 0; }
-.voice input:checked, .switch input:checked { background: var(--accent); border-color: var(--accent); }
-.voice input:checked::after, .switch input:checked::after { opacity: 1; }
+/* A drawer like the website's. It slides open to the right to show its side. Ember has the website's own wood, paper and brass; every other theme has the same lights and darks in its own hue, or in gray when the theme is gray. */
+.voice input, .switch input {
+  --wood: #4b3120; --wood-hover: #5a3c28; --wood-open: #7a5233; --wood-edge: #6d4a31; --wood-line: #38220f; --cabinet: #170f09; --tag: #cdb78d; --tag-open: #fbf3df; --brass: #b98a3a; --brass-edge: #7a5620; --brass-open: #f0bf62; --side: #f3c08b;
+  --front: var(--wood); --edge: var(--wood-edge); --rail: var(--wood-line); --label: var(--tag); --knob: var(--brass);
+  appearance: none; flex: none; position: relative; overflow: hidden; width: 58px; height: 28px; margin: 0; border: 1px solid var(--edge); border-radius: 4px; background: var(--cabinet);
+}
+@supports (color: oklch(from red l c h)) {
+  :root:not([data-desk="ember"]) .voice input, :root:not([data-desk="ember"]) .switch input { --wood: oklch(from var(--panel) 0.34 min(0.05, c * 100) h); --wood-hover: oklch(from var(--panel) 0.386 min(0.055, c * 100) h); --wood-open: oklch(from var(--panel) 0.475 min(0.075, c * 100) h); --wood-edge: oklch(from var(--panel) 0.442 min(0.063, c * 100) h); --wood-line: oklch(from var(--panel) 0.275 min(0.046, c * 100) h); --cabinet: oklch(from var(--panel) 0.177 min(0.018, c * 100) h); --tag: oklch(from var(--panel) 0.788 min(0.062, c * 100) h); --tag-open: oklch(from var(--panel) 0.965 min(0.028, c * 100) h); --brass: oklch(from var(--panel) 0.665 min(0.11, c * 100) h); --brass-edge: oklch(from var(--panel) 0.48 min(0.085, c * 100) h); --brass-open: oklch(from var(--panel) 0.83 min(0.125, c * 100) h); --side: oklch(from var(--panel) 0.84 min(0.09, c * 100) h); }
+}
+/* Dark wood sinks into a dark desk, so where it isn't brown the knob is a brighter brass, to catch the eye. */
+:root[data-chrome="dark"]:not([data-desk="ember"], [data-desk="mocha"]) .voice input, :root[data-chrome="dark"]:not([data-desk="ember"], [data-desk="mocha"]) .switch input { --brass: #eda63a; --brass-edge: #7a4d12; --brass-open: #ffc95c; }
+.voice input:checked, .switch input:checked { --front: var(--wood-open); --edge: var(--accent); --rail: var(--accent); --label: var(--tag-open); --knob: var(--brass-open); }
+.voice input::before, .switch input::before, .voice input::after, .switch input::after { content: ""; position: absolute; top: 0; bottom: 0; transition: transform 160ms ease-out; }
+.voice input::before, .switch input::before { left: -26px; width: 26px; background: linear-gradient(90deg, transparent 65%, rgb(0 0 0 / 0.28)), linear-gradient(rgb(255 255 255 / 0.5) 0 2px, transparent 2px), var(--side); }
+.voice input::after, .switch input::after {
+  left: 0; width: 30px; border-radius: 1px; box-shadow: inset 0 0 0 2px var(--front), inset 0 0 0 3px var(--rail);
+  background: radial-gradient(circle at 15px 18.5px, var(--knob) 2.5px, var(--brass-edge) 2.9px 3.4px, transparent 3.8px), linear-gradient(var(--label), var(--label)) 7px 5px / 16px 7px no-repeat, var(--front);
+}
+.voice input:checked::before, .switch input:checked::before, .voice input:checked::after, .switch input:checked::after { transform: translateX(26px); }
+@media (prefers-reduced-motion: reduce) { .voice input::before, .switch input::before, .voice input::after, .switch input::after { transition: none; } }
 .switch input:disabled { opacity: 0.5; }
 .mic { width: 54px; height: 54px; border-radius: 50%; display: grid; place-items: center; background: var(--accent); color: var(--accent-ink); }
 .live .mic { background: #d9573f; color: #fff; box-shadow: 0 0 0 calc(var(--level, 0) * 12px) rgb(217 87 63 / 0.35); }

@@ -37,7 +37,7 @@ export function Pair({ onPaired }: { onPaired: () => void }) {
       const desks = await findDesks();
       if (!current()) return;
       if (desks.length === 1) return start(desks[0]);
-      setStep(desks.length ? { at: "choosing", desks } : { at: "stuck", why: "No desktop found. Open Tools > Apprentice there, on the same home network. If it is open, allow Novel Surgeon through the computer's firewall." });
+      setStep(desks.length ? { at: "choosing", desks } : { at: "stuck", why: "No desktop found. Click the phone button at the top there, on the same home network. If it is open, allow Novel Surgeon through the computer's firewall." });
     });
   const stop = () => {
     turn.current++;
@@ -62,7 +62,7 @@ export function Pair({ onPaired }: { onPaired: () => void }) {
   if (step.at === "scanning") return <Scanner onPaired={onPaired} />;
   return (
     <>
-      {step.at === "looking" && <p role="status">Looking for your desktop… Open Tools &gt; Apprentice there.</p>}
+      {step.at === "looking" && <p role="status">Looking for your desktop… Click the phone button at the top of Novel Surgeon there.</p>}
       {step.at === "choosing" && (
         <div className="actions">
           {step.desks.map((desk) => <button key={desk.host} type="button" onClick={() => void start(desk)}>{desk.name ?? desk.host}</button>)}

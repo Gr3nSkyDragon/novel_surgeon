@@ -15,7 +15,6 @@ import {
   SubwayIcon,
   TimelineIcon,
   OpenBookIcon,
-  CheckIcon,
   ChevronDownIcon,
   ChevronLeftIcon,
   ChevronRightIcon,
@@ -24,6 +23,7 @@ import {
   ListIcon,
   MoreIcon,
   PenIcon,
+  PhoneIcon,
   PlusIcon,
   ScissorsIcon,
   SearchIcon,
@@ -53,8 +53,9 @@ import { PhoneDialog, openPhone } from "./components/PhoneDialog";
 import { Scratchpad, ScratchpadPage, openScratchpad, toggleScratchpad } from "./components/Scratchpad";
 import { bookKey, ReferencePane } from "./components/ReferencePane";
 import { showBeside } from "./state/reference";
-import { HistoryMenu } from "./components/HistoryMenu";
-import { PageMenu } from "./components/PageMenu";
+import { BackupsDialog } from "./components/Backups";
+import { RevisionsMenu } from "./components/RevisionsMenu";
+import { PageViewDialog } from "./components/PageViewDialog";
 import { SeriesKeeper, useSeriesPlace } from "./state/series";
 import { SettingsDialog } from "./components/SettingsDialog";
 import { GoalsDialog } from "./components/GoalsDialog";
@@ -271,7 +272,7 @@ function appClass(collapsed: boolean, minimal: boolean, keep: MinimalPart[], not
 
 /**
  * What minimal mode puts on top of the page: the way out (always), plus the
- * word count and save note if the writer chose to keep them. The way out
+ * word count if the writer chose to keep it, and a word if saving fails. The way out
  * fades away while typing and comes back when the mouse moves.
  */
 function MinimalChrome({ keep }: { keep: MinimalPart[] }) {
@@ -299,7 +300,7 @@ function MinimalChrome({ keep }: { keep: MinimalPart[] }) {
   }, []);
   const spelling = keep.includes("spelling");
   const showCounts = keep.includes("counts");
-  const showSave = keep.includes("save") && !keep.includes("topbar");
+  const showTrouble = studio.saveState === "error" && !keep.includes("topbar");
   const chapterWords = studio.activeChapterId ? cachedWordCount(studio.texts[studio.activeChapterId] ?? "") : 0;
   const bookWords = useMemo(
     () => (showCounts && studio.project ? manuscriptOrder(studio.project).reduce((sum, id) => sum + cachedWordCount(studio.texts[id] ?? ""), 0) : 0),
@@ -325,14 +326,14 @@ function MinimalChrome({ keep }: { keep: MinimalPart[] }) {
       >
         {spelling ? "Spellcheck on" : "Spellcheck off"}
       </button>
-      {(showCounts || showSave) && (
+      {(showCounts || showTrouble) && (
         <div className="minimal-status" aria-live="off">
           {showCounts && (
             <span>
               {chapterWords.toLocaleString()} words in this chapter · {bookWords.toLocaleString()} in the book
             </span>
           )}
-          {showSave && <SaveIndicator />}
+          {showTrouble && <SaveTrouble />}
         </div>
       )}
     </>
@@ -1032,7 +1033,10 @@ function TopBar({ onAudio }: { onAudio: () => void }) {
   const [serialOpen, setSerialOpen] = useState(false);
   const [wordOpen, setWordOpen] = useState(false);
   const [toolsOpen, setToolsOpen] = useState(false);
-  const [exportOpen, setExportOpen] = useState(false);
+  /** The menu folded out beside Tools. */
+  const [flyout, setFlyout] = useState<"revisions" | "export" | null>(null);
+  const [pageViewOpen, setPageViewOpen] = useState(false);
+  const [backupsOpen, setBackupsOpen] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [goalsOpen, setGoalsOpen] = useState(false);
   const [sprintOpen, setSprintOpen] = useState(false);
@@ -1047,8 +1051,33 @@ function TopBar({ onAudio }: { onAudio: () => void }) {
   }, []);
   const closeTools = () => {
     setToolsOpen(false);
-    setExportOpen(false);
+    setFlyout(null);
   };
+  const tool = (name: string, run: () => void, title?: string) => (
+    <button
+      type="button"
+      role="menuitem"
+      title={title}
+      onMouseEnter={() => setFlyout(null)}
+      // The page keeps its cursor, for reading aloud from it.
+      onMouseDown={(event) => event.preventDefault()}
+      onClick={() => {
+        closeTools();
+        run();
+      }}
+    >
+      {name}
+    </button>
+  );
+  const folded = (id: "revisions" | "export", name: string, menu: ReactNode) => (
+    <div className="tools-export" onMouseEnter={() => setFlyout(id)} onMouseLeave={() => setFlyout(null)}>
+      <button type="button" role="menuitem" aria-haspopup="menu" aria-expanded={flyout === id} onClick={() => setFlyout(id)}>
+        {name} <ChevronRightIcon size={14} />
+      </button>
+      {flyout === id && menu}
+    </div>
+  );
+  const writing = studio.view === "manuscript";
   const current = VIEWS.find((item) => item.id === studio.view);
   const exports = exportsFor(studio.view, studio, onAudio, () => setWordOpen(true), studio.activeChapterId ?? studio.project?.chapters[0]?.id ?? null);
   return (
@@ -1058,9 +1087,7 @@ function TopBar({ onAudio }: { onAudio: () => void }) {
       </div>
       <div className="top-actions">
         {studio.view === "manuscript" && <VimBadge />}
-        <HistoryMenu />
-        {studio.view === "manuscript" && <PageMenu />}
-        <SaveIndicator />
+        <SaveTrouble />
         <button type="button" className="icon-button" aria-label="Find in book" title="Find in book (Ctrl+F)" onClick={() => studio.openFind()}>
           <SearchIcon />
         </button>
@@ -1110,7 +1137,12 @@ function TopBar({ onAudio }: { onAudio: () => void }) {
         >
           <StickyNoteIcon size={17} /> <span className="top-label">Notes</span>
         </button>
+        <button type="button" className="icon-button" aria-label="Apprentice" title="Apprentice: send to or receive from the phone" onClick={openPhone}>
+          <PhoneIcon />
+        </button>
         <SprintPill />
+        {pageViewOpen && <PageViewDialog onClose={() => setPageViewOpen(false)} />}
+        {backupsOpen && studio.backupId && studio.project && <BackupsDialog id={studio.backupId} title={studio.project.title} onClose={() => setBackupsOpen(false)} />}
         {wordOpen && <WordExport onClose={() => setWordOpen(false)} />}
         {serialOpen && <SerialDialog onClose={() => setSerialOpen(false)} />}
         {goalsOpen && <GoalsDialog onClose={() => setGoalsOpen(false)} />}
@@ -1125,157 +1157,62 @@ function TopBar({ onAudio }: { onAudio: () => void }) {
             title="Tools"
             onClick={() => {
               setToolsOpen((open) => !open);
-              setExportOpen(false);
+              setFlyout(null);
             }}
           >
             Tools <ChevronDownIcon size={14} />
           </button>
           {toolsOpen && (
             <Popover onClose={closeTools}>
-              <div className="popover-menu" role="menu">
-                <button
-                  type="button"
-                  role="menuitem"
-                  onMouseEnter={() => setExportOpen(false)}
-                  onClick={() => {
-                    closeTools();
-                    openScratchpad(studio.view);
-                  }}
-                >
-                  Scratchpad
-                </button>
-                {studio.view === "manuscript" && (
-                  <button
-                    type="button"
-                    role="menuitem"
-                    onMouseEnter={() => setExportOpen(false)}
-                    onMouseDown={(event) => event.preventDefault()}
-                    onClick={() => {
-                      closeTools();
-                      if (reading.open) stopReading();
-                      else toggleReading(reading, studio.activeChapterId);
-                    }}
-                  >
-                    {reading.open ? "Stop Reading" : "Read Aloud"}
-                  </button>
-                )}
-                {studio.view === "manuscript" && (
-                  <button
-                    type="button"
-                    role="menuitemcheckbox"
-                    aria-checked={dictatingPage}
-                    className="menu-check"
-                    title="Type by speaking (Ctrl+Shift+D)"
-                    onMouseEnter={() => setExportOpen(false)}
-                    onMouseDown={(event) => event.preventDefault()}
-                    onClick={() => {
-                      closeTools();
-                      togglePageDictation();
-                    }}
-                  >
-                    Dictate
-                    <span className="menu-check-mark" aria-hidden="true">{dictatingPage ? "✓" : ""}</span>
-                  </button>
-                )}
-                {studio.view === "manuscript" && (
-                  <button
-                    type="button"
-                    role="menuitem"
-                    title="Read the book as printed, two pages at a time"
-                    onMouseEnter={() => setExportOpen(false)}
-                    onClick={() => {
-                      closeTools();
-                      void studio.openPrint(undefined, "book", "kdp");
-                    }}
-                  >
-                    Book Preview
-                  </button>
-                )}
-                <button
-                  type="button"
-                  role="menuitem"
-                  onMouseEnter={() => setExportOpen(false)}
-                  onClick={() => {
-                    closeTools();
-                    setGoalsOpen(true);
-                  }}
-                >
-                  Goals
-                </button>
-                <button
-                  type="button"
-                  role="menuitem"
-                  onMouseEnter={() => setExportOpen(false)}
-                  onClick={() => {
-                    closeTools();
-                    setSprintOpen(true);
-                  }}
-                >
-                  Sprints
-                </button>
-                <button
-                  type="button"
-                  role="menuitem"
-                  onMouseEnter={() => setExportOpen(false)}
-                  onClick={() => {
-                    closeTools();
-                    setMoodOpen(true);
-                  }}
-                >
-                  Mood Log
-                </button>
-                <button
-                  type="button"
-                  role="menuitem"
-                  title="Post the book online a chapter at a time"
-                  onMouseEnter={() => setExportOpen(false)}
-                  onClick={() => {
-                    closeTools();
-                    setSerialOpen(true);
-                  }}
-                >
-                  Web Serial
-                </button>
-                {studio.view === "manuscript" && (
-                  <div className="menu-zoom" role="group" aria-label="Page zoom" onMouseEnter={() => setExportOpen(false)}>
-                    <span>Zoom</span>
-                    <button type="button" className="ghost small" aria-label="Zoom out (Ctrl+-)" title="Zoom out (Ctrl+-)" onClick={() => zoomPage(-1)}>
-                      −
+              <div className="popover-menu tools-menu" role="menu">
+                {writing && (
+                  <div role="group" aria-label="Page">
+                    <p className="menu-label">Page</p>
+                    {tool(reading.open ? "Stop Reading" : "Read Aloud", () => (reading.open ? stopReading() : toggleReading(reading, studio.activeChapterId)))}
+                    <button
+                      type="button"
+                      role="menuitemcheckbox"
+                      aria-checked={dictatingPage}
+                      className="menu-check"
+                      title="Type by speaking (Ctrl+Shift+D)"
+                      onMouseEnter={() => setFlyout(null)}
+                      onMouseDown={(event) => event.preventDefault()}
+                      onClick={() => {
+                        closeTools();
+                        togglePageDictation();
+                      }}
+                    >
+                      Dictate
+                      <span className="menu-check-mark" aria-hidden="true">{dictatingPage ? "✓" : ""}</span>
                     </button>
-                    <button type="button" className="ghost small" aria-label="Usual size (Ctrl+0)" title="Usual size (Ctrl+0)" onClick={() => zoomPage(0)}>
-                      {Math.round(pageZoom * 100)}%
-                    </button>
-                    <button type="button" className="ghost small" aria-label="Zoom in (Ctrl+=)" title="Zoom in (Ctrl+=)" onClick={() => zoomPage(1)}>
-                      +
-                    </button>
+                    {tool("Page View", () => setPageViewOpen(true))}
+                    <div className="menu-zoom" role="group" aria-label="Page zoom" onMouseEnter={() => setFlyout(null)}>
+                      <span>Zoom</span>
+                      <button type="button" className="ghost small" aria-label="Zoom out (Ctrl+-)" title="Zoom out (Ctrl+-)" onClick={() => zoomPage(-1)}>
+                        −
+                      </button>
+                      <button type="button" className="ghost small" aria-label="Usual size (Ctrl+0)" title="Usual size (Ctrl+0)" onClick={() => zoomPage(0)}>
+                        {Math.round(pageZoom * 100)}%
+                      </button>
+                      <button type="button" className="ghost small" aria-label="Zoom in (Ctrl+=)" title="Zoom in (Ctrl+=)" onClick={() => zoomPage(1)}>
+                        +
+                      </button>
+                    </div>
                   </div>
                 )}
-                <button
-                  type="button"
-                  role="menuitem"
-                  onMouseEnter={() => setExportOpen(false)}
-                  onClick={() => {
-                    closeTools();
-                    openPhone();
-                  }}
-                >
-                  Apprentice
-                </button>
-                <div
-                  className="tools-export"
-                  onMouseEnter={() => setExportOpen(true)}
-                  onMouseLeave={() => setExportOpen(false)}
-                >
-                  <button
-                    type="button"
-                    role="menuitem"
-                    aria-haspopup="menu"
-                    aria-expanded={exportOpen}
-                    onClick={() => setExportOpen(true)}
-                  >
-                    Export <ChevronRightIcon size={14} />
-                  </button>
-                  {exportOpen && (
+                <div role="group" aria-label="Writing">
+                  <p className="menu-label">Writing</p>
+                  {tool("Scratchpad", () => openScratchpad(studio.view))}
+                  {tool("Goals", () => setGoalsOpen(true))}
+                  {tool("Sprints", () => setSprintOpen(true))}
+                  {tool("Mood Log", () => setMoodOpen(true))}
+                </div>
+                <div role="group" aria-label="Book">
+                  <p className="menu-label">Book</p>
+                  {folded("revisions", "Revisions", <RevisionsMenu onPick={closeTools} onBackups={() => setBackupsOpen(true)} />)}
+                  {writing && tool("Book Preview", () => void studio.openPrint(undefined, "book", "kdp"), "Read the book as printed, two pages at a time")}
+                  {tool("Web Serial", () => setSerialOpen(true), "Post the book online a chapter at a time")}
+                  {folded("export", "Export", (
                     <div className="popover-menu export-flyout" role="menu">
                       {exports.map((item) => (
                         <button
@@ -1291,9 +1228,9 @@ function TopBar({ onAudio }: { onAudio: () => void }) {
                           {item.name}
                         </button>
                       ))}
-                      {studio.view === "manuscript" && <CoverChoice />}
+                      {writing && <CoverChoice />}
                     </div>
-                  )}
+                  ))}
                 </div>
               </div>
             </Popover>
@@ -1329,19 +1266,13 @@ function VimBadge() {
   );
 }
 
-function SaveIndicator() {
-  const studio = useStudio();
-  if (studio.inMemory) return <span className="save-state warn" title="The sample isn't saved">In memory only</span>;
-  const label =
-    studio.saveState === "saving" || studio.saveState === "pending"
-      ? "Saving…"
-      : studio.saveState === "error"
-        ? "Retrying save…"
-        : "Saved";
+/** Saving is quiet unless something is wrong. */
+function SaveTrouble() {
+  const { saveState, inMemory } = useStudio();
+  if (saveState !== "error" || inMemory) return null;
   return (
-    <span className={`save-state ${studio.saveState}`} role="status" aria-live="polite" title="Saves as you type">
-      {studio.saveState === "saved" && <CheckIcon size={14} />}
-      {label}
+    <span className="save-state error" role="status">
+      Can’t save. Trying again…
     </span>
   );
 }
@@ -1349,14 +1280,14 @@ function SaveIndicator() {
 /** The Board and the other pages for gathering ideas, kept under one heading so more planning pages can join them without crowding the list. */
 const GARDEN: View[] = ["brainstorm", "plotgrid", "plotlines", "storygraph", "timeline"];
 const GARDEN_KEY = "novel-surgeon.ideaGarden";
-/** The sidebar's order, which need not be the Ctrl+number order: the Story Bible sits by the Outline. */
-const NAV_ORDER: View[] = ["manuscript", "outline", "bible", ...GARDEN, "analysis"];
+/** The sidebar's order. */
+const NAV_ORDER: View[] = ["manuscript", "outline", ...GARDEN, "bible", "analysis"];
 /** The sidebar's top level, in order: Ctrl+1 to Ctrl+5. The Idea Garden's pages are reached from it with the arrow keys. */
 type TopItem = View | "garden";
-const TOP: TopItem[] = ["manuscript", "outline", "bible", "garden", "analysis"];
-/** Ctrl+4 asks the sidebar to take the keyboard to the Idea Garden; canceled when the sidebar is there to do it. */
+const TOP: TopItem[] = ["manuscript", "outline", "garden", "bible", "analysis"];
+/** Ctrl+3 asks the sidebar to take the keyboard to the Idea Garden; canceled when the sidebar is there to do it. */
 const GARDEN_EVENT = "novel-surgeon:idea-garden";
-/** The Idea Garden page opened last, which Ctrl+4 puts the keyboard on. */
+/** The Idea Garden page opened last, which Ctrl+3 puts the keyboard on. */
 let lastGarden: View = GARDEN[0];
 
 /** The number Ctrl goes with, for a top-level item; none for the Idea Garden's own pages. */
@@ -1385,7 +1316,7 @@ function navKeys(event: ReactKeyboardEvent<HTMLElement>, onOpenGarden: (open: bo
   }
 }
 
-/** The views: Write, Outline, the Story Bible, the Idea Garden (its pages folded under a caret), Insights. Ctrl+1 to Ctrl+5 go to each; the arrow keys go on from there. */
+/** The views: Write, Outline, the Idea Garden (its pages folded under a caret), the Story Bible, Insights. Ctrl+1 to Ctrl+5 go to each; the arrow keys go on from there. */
 function ViewNav({ view, onView, rail }: { view: View; onView: (view: View) => void; rail?: boolean }) {
   const inGarden = GARDEN.includes(view);
   if (inGarden) lastGarden = view;
@@ -1408,7 +1339,7 @@ function ViewNav({ view, onView, rail }: { view: View; onView: (view: View) => v
     }
     keepSettings();
   };
-  // Ctrl+4: open the Idea Garden and put the keyboard on the page last used there.
+  // Ctrl+3: open the Idea Garden and put the keyboard on the page last used there.
   const toggle = () => openGarden(!open);
   useEffect(() => {
     const onGarden = (event: Event) => {
@@ -1457,7 +1388,7 @@ function ViewNav({ view, onView, rail }: { view: View; onView: (view: View) => v
         aria-haspopup="menu"
         aria-expanded={flyout}
         data-nav="garden"
-        title="Idea Garden (Ctrl+4)"
+        title="Idea Garden (Ctrl+3)"
         onClick={() => setFlyout(!flyout)}
       >
         <SproutIcon />
@@ -1489,10 +1420,10 @@ function ViewNav({ view, onView, rail }: { view: View; onView: (view: View) => v
     </div>
   ) : (
     <div key="garden" className="nav-group" role="group" aria-label="Idea Garden">
-      <button type="button" data-nav="garden" className={inGarden && !open ? "nav-link active" : "nav-link"} aria-expanded={open} title="Idea Garden (Ctrl+4, then the arrow keys)" onClick={toggle}>
+      <button type="button" data-nav="garden" className={inGarden && !open ? "nav-link active" : "nav-link"} aria-expanded={open} title="Idea Garden (Ctrl+3, then the arrow keys)" onClick={toggle}>
         <SproutIcon />
         <span>Idea Garden</span>
-        <kbd>4</kbd>
+        <kbd>{shortcutOf("garden")}</kbd>
         <ChevronRightIcon size={14} className={open ? "nav-caret open" : "nav-caret"} />
       </button>
       {open && GARDEN.map((id) => item(id, true))}
@@ -1712,8 +1643,8 @@ function ShortcutsDialog({ onClose }: { onClose: () => void }) {
   }, [onClose]);
   const { vimKeys } = useAppearance();
   const rows: [string, string][] = [
-    ["Ctrl + 1 … 5", "Write, Outline, Story Bible, Idea Garden, Insights"],
-    ["↑ ↓ then Enter", "In the sidebar: move between pages, and open one (after Ctrl + 4, the Idea Garden's)"],
+    ["Ctrl + 1 … 5", "Write, Outline, Idea Garden, Story Bible, Insights"],
+    ["↑ ↓ then Enter", "In the sidebar: move between pages, and open one (after Ctrl + 3, the Idea Garden's)"],
     ["Ctrl + F", "Find in book"],
     ["Ctrl + H", "Find and replace"],
     ["Ctrl + Shift + X", "Move the selected words to Cut Content"],

@@ -182,7 +182,7 @@ export function DeskSheet({ doc, book, docs, onImport, importing, problem, onClo
         {problem && <p role="alert">{problem}</p>}
       </section>
       <p className="hint">
-        {native ? "For Wi-Fi, open Tools > Apprentice on the desktop. " : "Wi-Fi needs the phone app. "}
+        {native ? "For Wi-Fi, click the phone button at the top of the desktop app. " : "Wi-Fi needs the phone app. "}
         {"For a file, use Tools > Export > Novel Surgeon Project there."}
         {native && paired && <button type="button" className="link" onClick={() => (unpair(), setPaired(false))}>Forget this desktop</button>}
       </p>

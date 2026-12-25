@@ -1,9 +1,9 @@
 import type { ReactNode } from "react";
 
 /** The rows that settings are made of, shared by Settings and the paperback cover. */
-export function Group({ title, hint, children }: { title: string; hint?: string; children: ReactNode }) {
+export function Group({ title, hint, wide, children }: { title: string; hint?: string; /** Both columns, with its own controls in two. */ wide?: boolean; children: ReactNode }) {
   return (
-    <section className="settings-group">
+    <section className={wide ? "settings-group wide" : "settings-group"}>
       <h3>{title}</h3>
       {hint && <p className="muted small">{hint}</p>}
       <div className="settings-controls">{children}</div>

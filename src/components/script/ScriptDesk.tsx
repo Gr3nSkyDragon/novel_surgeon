@@ -5,7 +5,7 @@ import type { Project } from "../../model/types";
 import { lendTyping } from "../../state/caret";
 import { exportScript, type ScriptFormat } from "../../state/scriptFiles";
 import { useStudio } from "../../state/studio";
-import { ArrowRightIcon, CheckIcon } from "../Icons";
+import { ArrowRightIcon } from "../Icons";
 import { useDismiss } from "../useDismiss";
 import { ScriptCards } from "./ScriptCards";
 import { layoutOf } from "./scriptDoc";
@@ -141,10 +141,7 @@ export function ScriptDesk({ project }: { project: Project }) {
         <span>{page === "write" && sceneNow ? `Scene ${scenes.indexOf(sceneNow) + 1} of ${scenes.length}` : `${scenes.length} scene${scenes.length === 1 ? "" : "s"}`}</span>
         <span title="About a minute a page">{runtime(layout)}</span>
         <span className="spacer" />
-        <span className={`save-state ${studio.saveState}`} role="status">
-          {studio.saveState === "saved" && <CheckIcon size={14} />}
-          {studio.saveState === "error" ? "Retrying save…" : studio.saveState === "saved" ? "Saved" : "Saving…"}
-        </span>
+        {studio.saveState === "error" && <span className="save-state error" role="status">Can’t save. Trying again…</span>}
       </footer>
     </div>
   );

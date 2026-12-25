@@ -15,7 +15,10 @@ import { ArrowRightIcon, BooksIcon, BulbIcon, ChartIcon, FolderIcon, ImageIcon, 
 import { SettingsDialog } from "./SettingsDialog";
 import { ScrivenerDialog } from "./ScrivenerDialog";
 import { openPhone } from "./PhoneDialog";
+import { DeleteBookDialog } from "./DeleteBookDialog";
 import { Dialog } from "./Dialog";
+import { FloatingMenu } from "./FloatingMenu";
+import { HomeBackdrop } from "./HomeArt";
 import { OmnibusDialog } from "./OmnibusDialog";
 import { useAppearance } from "../state/appearance";
 import { keepSettings } from "../state/keptSettings";
@@ -50,21 +53,24 @@ export function Home() {
   };
   return (
     <div className="home">
+      <HomeBackdrop />
       <header className="home-head">
         <span className="logo">
           <span className="logo-mark" aria-hidden="true">N</span>
           Novel Surgeon
         </span>
-        <div className="home-switch" role="tablist" aria-label="Projects" data-page={page}>
-          <button type="button" role="tab" aria-selected={page === "novels"} onClick={() => turnTo("novels")}>Novels</button>
-          <button type="button" role="tab" aria-selected={page === "screenplays"} onClick={() => turnTo("screenplays")}>Screenplays</button>
-        </div>
-        <div className="home-actions">
-          <UpdateButton className="ghost small" />
-          <DeletedButton refreshKey={studio.projects} />
-          <button type="button" className="ghost small" onClick={() => setAppearanceOpen(true)} title="Theme and accent color">
-            <SettingsIcon size={16} /> Appearance
-          </button>
+        <div className="home-corner">
+          <div className="home-actions">
+            <UpdateButton className="ghost small" />
+            <DeletedButton refreshKey={studio.projects} />
+            <button type="button" className="ghost small" onClick={() => setAppearanceOpen(true)} title="Theme and accent color">
+              <SettingsIcon size={16} /> Appearance
+            </button>
+          </div>
+          <div className="home-switch" role="tablist" aria-label="Projects" data-page={page}>
+            <button type="button" role="tab" aria-selected={page === "novels"} onClick={() => turnTo("novels")}>Novels</button>
+            <button type="button" role="tab" aria-selected={page === "screenplays"} onClick={() => turnTo("screenplays")}>Screenplays</button>
+          </div>
         </div>
       </header>
       {appearanceOpen && <SettingsDialog onClose={() => setAppearanceOpen(false)} />}
@@ -541,8 +547,8 @@ function Shelves({
           </div>
         </div>
       ))}
-      {shelfMenu && createPortal(
-        <div ref={shelfMenuRef} className="popover-menu book-menu-float" role="menu" style={{ top: shelfMenu.y, left: shelfMenu.x }}>
+      {shelfMenu && (
+        <FloatingMenu at={shelfMenu} box={shelfMenuRef}>
           <button
             type="button"
             role="menuitem"
@@ -566,8 +572,7 @@ function Shelves({
           >
             Remove shelf
           </button>
-        </div>,
-        document.body,
+        </FloatingMenu>
       )}
       {omnibus && (
         <OmnibusDialog
@@ -620,22 +625,6 @@ function BookCard({
   const picture = coverUrl(book);
   const showShelfTitle = !picture || !book.hideShelfTitle;
   const showTitleOverlay = showShelfTitle || renaming;
-  if (confirming) {
-    return (
-      <div className="book-card confirm" role="alertdialog" aria-label={`Delete ${book.title}?`}>
-        <strong>Delete “{book.title}”?</strong>
-        <span className="muted">You can restore it from Deleted.</span>
-        <div className="row">
-          <button type="button" className="danger" onClick={() => void studio.deleteProject(book.id)}>
-            Move to Deleted
-          </button>
-          <button type="button" className="ghost" autoFocus onClick={() => setConfirming(false)}>
-            Keep it
-          </button>
-        </div>
-      </div>
-    );
-  }
   return (
     <div
       className={`book-card${showShelfTitle ? "" : " hide-shelf-title"}${away}`}
@@ -691,8 +680,8 @@ function BookCard({
         </button>
       ))}
       {bookInfo ? <BookInfo book={book} /> : null}
-      {menu && createPortal(
-        <div ref={menuRef} className="popover-menu book-menu-float" role="menu" style={{ top: menu.y, left: menu.x }}>
+      {menu && (
+        <FloatingMenu at={menu} box={menuRef}>
           <button type="button" role="menuitem" onClick={() => void studio.openLibraryProject(book.id)}>
             Open
           </button>
@@ -771,9 +760,9 @@ function BookCard({
           <button type="button" role="menuitem" className="danger-text" onClick={() => { setMenu(null); setConfirming(true); }}>
             <TrashIcon size={16} /> Delete
           </button>
-        </div>,
-        document.body,
+        </FloatingMenu>
       )}
+      {confirming && <DeleteBookDialog id={book.id} title={book.title} onClose={() => setConfirming(false)} />}
       {backupsOpen && createPortal(<BackupsDialog id={book.id} title={book.title} onClose={() => setBackupsOpen(false)} />, document.body)}
       {coverOpen && (
         <CoverEditor title={book.title} store={store} onClose={() => setCoverOpen(false)} onSaved={studio.refreshProjects} />

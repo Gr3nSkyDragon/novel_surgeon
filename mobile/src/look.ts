@@ -43,13 +43,14 @@ export function legible(color: string, text: string, behind: string): string {
 }
 
 /** Everything about the app's looks, as the stylesheet's variables. */
-export function lookOf(settings: Settings): { mode: "dark" | "light"; vars: Record<string, string> } {
-  const { mode, colors } = settings.theme === "desk" && settings.desk.custom ? customTheme(settings.desk.custom) : deskTheme(settings.theme === "desk" ? settings.desk.theme : settings.theme);
+export function lookOf(settings: Settings): { id: string; mode: "dark" | "light"; vars: Record<string, string> } {
+  const { id, mode, colors } = settings.theme === "desk" && settings.desk.custom ? customTheme(settings.desk.custom) : deskTheme(settings.theme === "desk" ? settings.desk.theme : settings.theme);
   const accent = settings.accent === "desk" ? settings.desk.accent : settings.accent;
   const paper = PAGES[settings.page];
   const red = mode === "dark" ? "#e8826f" : "#a8321c";
   const font = (id: string) => FONTS.find((item) => item.id === id) ?? FONTS[0];
   return {
+    id,
     mode,
     vars: {
       "--bg": colors.bg,
@@ -77,8 +78,10 @@ export function lookOf(settings: Settings): { mode: "dark" | "light"; vars: Reco
 }
 
 export function applyLook(settings: Settings): void {
-  const { mode, vars } = lookOf(settings);
+  const { id, mode, vars } = lookOf(settings);
   const root = document.documentElement;
+  root.dataset.desk = id;
+  root.dataset.chrome = mode;
   root.style.colorScheme = mode;
   for (const [name, value] of Object.entries(vars)) root.style.setProperty(name, value);
   document.querySelector('meta[name="theme-color"]')?.setAttribute("content", vars["--panel"]);

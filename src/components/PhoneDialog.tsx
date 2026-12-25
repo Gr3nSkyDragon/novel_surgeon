@@ -14,7 +14,7 @@ const show = (next: boolean) => {
   open = next;
   for (const listener of listeners) listener();
 };
-/** Tools > Apprentice, and on the projects page: the line to Novel Surgeon Apprentice, the phone app. */
+/** The phone button in the top bar, and on the projects page: the line to Novel Surgeon Apprentice, the phone app. */
 export const openPhone = () => show(true);
 
 export function PhoneDialog() {

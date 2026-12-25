@@ -12,12 +12,11 @@ import { parseMoves, type OrnamentMoves } from "../model/ornaments";
 export { ACCENT_PRESETS, DESK_THEMES, deskTheme, readableInk, type DeskTheme };
 
 /** Things minimal mode can be told to keep on screen. Minimal mode hides all of them by default. */
-export type MinimalPart = "sidebar" | "topbar" | "titles" | "counts" | "save" | "toolbar" | "notes" | "spelling";
+export type MinimalPart = "sidebar" | "topbar" | "titles" | "counts" | "toolbar" | "notes" | "spelling";
 
 export const MINIMAL_PARTS: { id: MinimalPart; label: string }[] = [
   { id: "titles", label: "Chapter titles" },
   { id: "counts", label: "Word counts" },
-  { id: "save", label: "Save status" },
   { id: "toolbar", label: "Formatting buttons" },
   { id: "notes", label: "Line note highlights" },
   { id: "spelling", label: "Spellcheck" },
@@ -76,6 +75,10 @@ export type Appearance = {
   tempUnit: "F" | "C";
   /** Show word count, chapters and last edited on the projects page. */
   bookInfo: boolean;
+  /** The picture behind the projects page: one of HOME_ART, "own" or "none". */
+  homeArt: string;
+  /** How plainly it shows, in percent. */
+  homeArtStrength: number;
   /** Dashboard mode: a goals box at the top of the notes panel, above the notes. */
   goalsDash: boolean;
   /** Sprint dashboard mode: the sprint timer and its cards at the top of the notes panel. */
@@ -93,7 +96,7 @@ export type Appearance = {
 const KEY = "novel-surgeon.appearance";
 /** Where choices were kept before the app was renamed. */
 const OLD_KEY = "bookplate.appearance";
-const DEFAULTS: Appearance = { desk: "ember", customDesk: DEFAULT_CUSTOM, accent: "#c4842d", sidebar: "open", frontOpen: false, backOpen: false, cutOpen: false, sidebarFold: true, minimal: false, minimalKeep: [], minimalFullscreen: true, migrated: false, enterFlow: false, liveWords: true, footnotes: true, suggestNames: false, focusOn: "off", smartPunctuation: false, markdownMode: true, spellcheck: true, showMarkdown: false, vimKeys: false, typewriter: false, continuous: false, moodLog: false, tempUnit: "F", bookInfo: true, goalsDash: false, sprintDash: false, chapterTagNames: false, pageZoom: 1, minimalZoom: 1, ornamentMoves: {} };
+const DEFAULTS: Appearance = { desk: "ember", customDesk: DEFAULT_CUSTOM, accent: "#c4842d", sidebar: "open", frontOpen: false, backOpen: false, cutOpen: false, sidebarFold: true, minimal: false, minimalKeep: [], minimalFullscreen: true, migrated: false, enterFlow: false, liveWords: true, footnotes: true, suggestNames: false, focusOn: "off", smartPunctuation: false, markdownMode: true, spellcheck: true, showMarkdown: false, vimKeys: false, typewriter: false, continuous: false, moodLog: false, tempUnit: "F", bookInfo: true, homeArt: "library", homeArtStrength: 30, goalsDash: false, sprintDash: false, chapterTagNames: false, pageZoom: 1, minimalZoom: 1, ornamentMoves: {} };
 
 /** The writing page's zoom levels, smallest to largest. Above `load`, which needs them as this file starts. */
 export const PAGE_ZOOMS = [0.5, 0.6, 0.7, 0.8, 0.9, 1, 1.1, 1.2, 1.3, 1.4, 1.5, 1.75, 2, 2.25, 2.5];
@@ -135,6 +138,8 @@ function load(): Appearance {
       moodLog: parsed.moodLog === true,
       tempUnit: parsed.tempUnit === "C" ? "C" : "F",
       bookInfo: parsed.bookInfo !== false,
+      homeArt: typeof parsed.homeArt === "string" ? parsed.homeArt : DEFAULTS.homeArt,
+      homeArtStrength: typeof parsed.homeArtStrength === "number" ? Math.min(100, Math.max(5, parsed.homeArtStrength)) : DEFAULTS.homeArtStrength,
       goalsDash: parsed.goalsDash === true,
       sprintDash: parsed.sprintDash === true,
       chapterTagNames: parsed.chapterTagNames === true,
