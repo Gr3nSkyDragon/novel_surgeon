@@ -130,7 +130,7 @@ export function OutlineView() {
         <button type="button" onClick={addChapter} title={activeAct ? `Add chapter at the end of “${activeAct.title}”` : undefined}>
           Add chapter
         </button>
-        <button type="button" onClick={() => setFromOutline(true)} title="From an outline or a story structure">
+        <button type="button" data-tour="from-outline" onClick={() => setFromOutline(true)} title="From an outline or a story structure">
           From an outline
         </button>
         <AutofillButton label="From the manuscript" />
@@ -140,6 +140,7 @@ export function OutlineView() {
         <button
           type="button"
           className={byTags ? "on" : ""}
+          data-tour="by-tags"
           aria-pressed={byTags}
           title={byTags ? "Back to the acts" : "Show chapters by tag. Your acts don’t change."}
           onClick={() => {
@@ -153,6 +154,7 @@ export function OutlineView() {
         </button>
         <button
           type="button"
+          data-tour="cards"
           className={cards ? "on" : ""}
           aria-pressed={cards}
           onClick={() => {
@@ -359,6 +361,7 @@ export function OutlineView() {
                   </button>
                   <button
                     type="button"
+                    data-tour="move-down"
                     aria-label={`Move ${chapter.title} down`}
                     onClick={() => studio.changeProject((current) => moveChapter(current, id, 1))}
                   >
@@ -438,7 +441,7 @@ export function OutlineView() {
                               Show in chapter
                             </label>
                           )}
-                          <button type="button" className="ghost small" aria-expanded={sceneOpen === beat.id} title="POV, place, who is there, when, and status" onClick={() => toggleScene(beat.id)}>
+                          <button type="button" data-tour="details" className="ghost small" aria-expanded={sceneOpen === beat.id} title="POV, place, who is there, when, and status" onClick={() => toggleScene(beat.id)}>
                             Details
                           </button>
                           <button type="button" onClick={() => studio.changeProject((current) => removeBeat(current, id, beat.id))}>
@@ -450,7 +453,7 @@ export function OutlineView() {
                       </div>
                     );
                   })}
-                  <button type="button" onClick={() => studio.changeProject((current) => addBeat(current, id))}>
+                  <button type="button" data-tour="add-beat" onClick={() => studio.changeProject((current) => addBeat(current, id))}>
                     Add beat
                   </button>
                 </div>

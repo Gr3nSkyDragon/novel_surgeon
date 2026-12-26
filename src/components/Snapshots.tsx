@@ -155,7 +155,7 @@ function Compare({ snapshot, prose, busy, onRename, onRestore }: { snapshot: Sna
           onBlur={(event) => event.target.value.trim() !== snapshot.name && onRename(event.target.value)}
           onKeyDown={(event) => event.key === "Enter" && event.currentTarget.blur()}
         />
-        <button type="button" disabled={busy || same} onClick={onRestore} title="The words there now are saved as a snapshot first">
+        <button type="button" data-tour="restore" disabled={busy || same} onClick={onRestore} title="The words there now are saved as a snapshot first">
           Restore
         </button>
       </div>

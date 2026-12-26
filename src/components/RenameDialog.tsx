@@ -108,7 +108,7 @@ export function RenamePlaces({ places, onRename, onClose, children }: { places: 
     <Dialog title={`Rename “${entry.name.trim()}” everywhere`} className="stack-dialog split-dialog rename-dialog" onClose={onClose}>
       <label className="front-field">
         <span>New name</span>
-        <input autoFocus value={name} maxLength={300} onFocus={(event) => event.target.select()} onChange={(event) => setName(event.target.value)} />
+        <input data-tour="new-name" autoFocus value={name} maxLength={300} onFocus={(event) => event.target.select()} onChange={(event) => setName(event.target.value)} />
       </label>
       {(suggested.length > 1 || added.length > 0) && (
         <div className="rename-pairs" role="group" aria-label="Other names">
@@ -157,7 +157,7 @@ export function RenamePlaces({ places, onRename, onClose, children }: { places: 
       </div>
       {entry.say && taken > 0 && <p className="muted small">Its pronunciation is cleared.</p>}
       <div className="row">
-        <button type="button" className="primary" disabled={!taken || !settled} onClick={rename}>
+        <button type="button" className="primary" data-tour="rename-go" disabled={!taken || !settled} onClick={rename}>
           {taken ? `Rename in ${taken === 1 ? "1 place" : `${taken.toLocaleString()} places`}` : "Rename"}
         </button>
         <button type="button" className="ghost" onClick={onClose}>

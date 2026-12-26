@@ -1933,7 +1933,8 @@ function applyCaret(editor: Editor, request: Exclude<CaretRequest, { kind: "inse
   }
 
   if (request.kind === "start") {
-    focusAt(1);
+    // A new chapter is still being named in the sidebar.
+    if (!document.activeElement?.matches(".chapter-rename")) focusAt(1);
     if (section) settleInto(section, "start");
     return 0;
   }

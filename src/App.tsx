@@ -82,7 +82,6 @@ import { keepSettings } from "./state/keptSettings";
 import { focusSoon } from "./components/focusSoon";
 import { pageDictating, stopPageDictation, togglePageDictation, usePageDictation } from "./state/pageDictation";
 import { askMood } from "./state/mood";
-import { bookMade } from "./state/bookMade";
 import { BookTurner } from "./components/BookTurner";
 import { COVER_OPENING, clampOpening, facingPages, lastOpening, openingOf } from "./model/spreads";
 import { canSavePdf, saveHtmlPdf, savePagesPdf } from "./state/pdfSave";
@@ -685,7 +684,7 @@ const Sidebar = memo(function Sidebar({
       <div className="sidebar-foot">
         <AudiobookButton className="foot-button" onOpen={onAudio} />
         <UpdateButton className="foot-button" />
-        <label className="foot-button" title="Import .docx, .md, .txt, .rtf, or Apprentice files">
+        <label className="foot-button" data-tour="import" title="Import .docx, .md, .txt, .rtf, or Apprentice files">
           <UploadIcon size={16} /> Import Files
           <input
             type="file"
@@ -778,7 +777,7 @@ function SidebarChapter({
   if (active) classes.push("active");
   if (cut) classes.push("is-cut");
   return (
-    <div className={classes.join(" ") + away} data-slide="" draggable onDragStart={onDragStart} onDragEnd={onDragEnd}>
+    <div className={classes.join(" ") + away} data-slide="" data-chapter-row={id} draggable onDragStart={onDragStart} onDragEnd={onDragEnd}>
       {chapterTagNames && (
         <TagPicker
           variant="chip"
@@ -887,6 +886,7 @@ function SidebarChapter({
                     key={kind}
                     type="button"
                     role="menuitem"
+                    data-tour={`chapter-${kind}`}
                     onClick={() => {
                       onMenu(false);
                       openChapterTool({ kind, id });
@@ -1075,10 +1075,11 @@ function TopBar({ onAudio }: { onAudio: () => void }) {
     setToolsOpen(false);
     setFlyout(null);
   };
-  const tool = (name: string, run: () => void, title?: string) => (
+  const tool = (name: string, run: () => void, title?: string, tour?: string) => (
     <button
       type="button"
       role="menuitem"
+      data-tour={tour}
       title={title}
       onMouseEnter={() => setFlyout(null)}
       // The page keeps its cursor, for reading aloud from it.
@@ -1093,7 +1094,7 @@ function TopBar({ onAudio }: { onAudio: () => void }) {
   );
   const folded = (id: "revisions" | "export", name: string, menu: ReactNode) => (
     <div className="tools-export" onMouseEnter={() => setFlyout(id)} onMouseLeave={() => setFlyout(null)}>
-      <button type="button" role="menuitem" aria-haspopup="menu" aria-expanded={flyout === id} onClick={() => setFlyout(id)}>
+      <button type="button" role="menuitem" data-tour={`menu-${id}`} aria-haspopup="menu" aria-expanded={flyout === id} onClick={() => setFlyout(id)}>
         {name} <ChevronRightIcon size={14} />
       </button>
       {flyout === id && menu}
@@ -1176,6 +1177,7 @@ function TopBar({ onAudio }: { onAudio: () => void }) {
             className={reading.open || toolsOpen ? "ghost notes-toggle on" : "ghost"}
             aria-expanded={toolsOpen}
             aria-haspopup="menu"
+            data-tour="tools"
             title="Tools"
             onClick={() => {
               setToolsOpen((open) => !open);
@@ -1232,7 +1234,7 @@ function TopBar({ onAudio }: { onAudio: () => void }) {
                 <div role="group" aria-label="Book">
                   <p className="menu-label">Book</p>
                   {folded("revisions", "Revisions", <RevisionsMenu onPick={closeTools} onBackups={() => setBackupsOpen(true)} />)}
-                  {writing && tool("Book Preview", () => void studio.openPrint(undefined, "book", "kdp"), "Read the book as printed, two pages at a time")}
+                  {writing && tool("Book Preview", () => void studio.openPrint(undefined, "book", "kdp"), "Read the book as printed, two pages at a time", "book-preview")}
                   {tool("Web Serial", () => setSerialOpen(true), "Post the book online a chapter at a time")}
                   {folded("export", "Export", (
                     <div className="popover-menu export-flyout" role="menu">
@@ -1995,16 +1997,13 @@ function PrintDialog({ job, onClose }: { job: PrintJob; onClose: () => void }) {
     // KDP takes the cover as a file of its own, so it is saved beside the pages.
     if (saveWrap && measured) window.addEventListener("afterprint", () => void studio.exportPaperbackCover(wrap), { once: true });
     window.print();
-    madeBook();
   };
   const bookTitle = project?.title?.trim() || "Untitled";
   const pdfName =
     job.kind === "book" ? (mode === "regular" ? (part && project ? partTitle(onlyChapters(project, part.ids, part.pages)) : bookTitle) : `${bookTitle} paperback`) : `${bookTitle} ${job.kind === "outline" ? "outline" : "Insights report"}`;
-  const madeBook = () => job.kind === "book" && bookMade();
   const savePdf = async () => {
     try {
       const done = await savePagesPdf(pdfName);
-      if (done !== "canceled") madeBook();
       if (done === "printed") {
         // Only the print window can make a PDF here: it saves the cover itself once that closes, as Print does.
         if (saveWrap && measured) void studio.exportPaperbackCover(wrap);
