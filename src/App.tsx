@@ -249,11 +249,12 @@ function Shell() {
       <PageDictation />
       <ZoomBadge />
       {studio.importPrompt && <ImportDialog />}
+      {studio.titlePrompt && <TitleImportDialog />}
       {studio.notePrompt && <NoteImportDialog />}
       {studio.print && <PrintDialog job={studio.print} onClose={studio.closePrint} />}
       {shortcutsOpen && <ShortcutsDialog onClose={() => setShortcutsOpen(false)} />}
       {minimal && <MinimalChrome keep={appearance.minimalKeep} />}
-      <ReadAloud onExport={openAudio} onTableRead={openTable} />
+      <ReadAloud onTableRead={openTable} />
       {audioOpen && <AudiobookDialog onClose={() => setAudioOpen(false)} onTableRead={openTable} />}
       {tableOpen && <TableReadDialog onClose={() => setTableOpen(false)} />}
       <Updates />
@@ -1771,6 +1772,25 @@ function ImportDialog() {
       <div className="choices">
         {prompt.preview.choices.map((choice) => (
           <button key={choice.level} type="button" onClick={() => studio.confirmImport(choice.level)}>
+            <strong>{choice.label}</strong>
+            <span className="muted">{choice.titles.slice(0, 6).join(" · ")}</span>
+          </button>
+        ))}
+      </div>
+    </Dialog>
+  );
+}
+
+/** What to call the chapters being imported. */
+function TitleImportDialog() {
+  const studio = useStudio();
+  const prompt = studio.titlePrompt;
+  if (!prompt) return null;
+  return (
+    <Dialog title={prompt.choices[0].titles.length === 1 ? "Chapter title" : "Chapter titles"} onClose={studio.cancelImport}>
+      <div className="choices">
+        {prompt.choices.map((choice, at) => (
+          <button key={choice.label} type="button" autoFocus={at === 0} onClick={choice.choose}>
             <strong>{choice.label}</strong>
             <span className="muted">{choice.titles.slice(0, 6).join(" · ")}</span>
           </button>

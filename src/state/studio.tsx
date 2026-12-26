@@ -22,7 +22,8 @@ import { finishedChapters } from "../model/serial";
 import { pagePlan } from "../model/pageNumbers";
 import { cachedWordCount } from "../model/wordcache";
 import { INK, buildPrintHtml, type PrintLayout, type TrimSize } from "../model/exportPrint";
-import { naturalOrder, pieceFromBlocks, previewSplit, splitBlocks, type ImportPiece, type SplitPreview } from "../model/importPlan";
+import { naturalOrder, oneChapterOnly, ownHeading, pieceFromBlocks, previewSplit, splitBlocks, titleFromFilename, type ImportPiece, type SplitPreview } from "../model/importPlan";
+import { nextChapterTitle } from "../model/chapterNumbers";
 import { FIRST, atHome, marksOf, partOf, type Part, type Start } from "../model/tutorial";
 import { createPracticeDraft } from "../model/practiceDraft";
 import { setTutorial, tutorial } from "./tutorial";
@@ -109,6 +110,9 @@ type ImportPrompt = {
 
 /** Files with footnotes are read, and wait here while the writer says what becomes of them. */
 export type NotePrompt = { name: string; count: number; choose: (how: "footnotes" | "pinned") => void };
+
+/** Imported chapters wait here while the writer says what to call them. */
+export type TitlePrompt = { choices: { label: string; titles: string[]; choose: () => void }[] };
 
 export type Toast = {
   id: number;
@@ -197,6 +201,7 @@ type StudioState = {
   redoLabel: string | null;
   importPrompt: ImportPrompt | null;
   notePrompt: NotePrompt | null;
+  titlePrompt: TitlePrompt | null;
   /** What the print preview is showing. */
   print: PrintJob | null;
   /** Line notes, without the ones the writer dismissed. */
@@ -410,6 +415,7 @@ export function StudioProvider({ children }: { children: ReactNode }) {
   const [undoStack, setUndoStack] = useState<UndoEntry[]>([]);
   const [redoStack, setRedoStack] = useState<UndoEntry[]>([]);
   const [notePrompt, setNotePrompt] = useState<NotePrompt | null>(null);
+  const [titlePrompt, setTitlePrompt] = useState<TitlePrompt | null>(null);
   const [importPrompt, setImportPrompt] = useState<ImportPrompt | null>(null);
   const [print, setPrint] = useState<PrintJob | null>(null);
   const [findings, setFindings] = useState<Finding[]>([]);
@@ -784,6 +790,37 @@ export function StudioProvider({ children }: { children: ReactNode }) {
     const settleNotes = <T extends { project: Project; texts: Record<string, string> }>(imported: T, before: Record<string, string>, how: "footnotes" | "pinned"): T =>
       how === "footnotes" ? imported : { ...imported, ...pinFootnotes(imported.project, imported.texts, Object.keys(imported.texts).filter((id) => imported.texts[id] !== before[id])) };
 
+    /** Asks what to call imported chapters, unless every answer is the same. */
+    const askTitles = (options: { label: string; titles: string[] }[], go: (titles: string[]) => void) => {
+      const different = options.filter((option, at) => options.findIndex((other) => other.titles.join("\n") === option.titles.join("\n")) === at);
+      if (different.length < 2) return go(options[0].titles);
+      setTitlePrompt({
+        choices: different.map((option) => ({
+          ...option,
+          choose: () => {
+            setTitlePrompt(null);
+            go(option.titles);
+          },
+        })),
+      });
+    };
+    const begun = () => Object.values(live.current.texts).some((text) => text.trim());
+
+    /** A document that is one chapter of a book already begun can be called after the document. */
+    const importDocument = (blocks: Block[], level: number, name: string) => {
+      const drafts = splitBlocks(blocks, level);
+      const book = live.current.project;
+      if (!book || drafts.length !== 1 || drafts[0].act || !begun()) return openFromImport(drafts, name);
+      const heading = ownHeading(blocks);
+      askTitles(
+        [
+          { label: "Document name", titles: [titleFromFilename(name)] },
+          heading ? { label: "Heading", titles: [heading] } : { label: "Next chapter", titles: [nextChapterTitle(book)] },
+        ],
+        ([title]) => openFromImport([{ ...drafts[0], title }], name),
+      );
+    };
+
     const openFromImport = (drafts: ReturnType<typeof splitBlocks>, source: string) => askNotes(drafts.map((draft) => draft.markdown), source, (how) => addDrafts(drafts, source, how));
     const addDrafts = (drafts: ReturnType<typeof splitBlocks>, source: string, how: "footnotes" | "pinned") => {
       const current = live.current;
@@ -959,12 +996,13 @@ export function StudioProvider({ children }: { children: ReactNode }) {
       cancelImport: () => {
         setImportPrompt(null);
         setNotePrompt(null);
+        setTitlePrompt(null);
       },
       confirmImport: (level) => {
         const prompt = live.current.importPrompt;
         if (!prompt) return;
         setImportPrompt(null);
-        openFromImport(splitBlocks(prompt.blocks, level), prompt.name);
+        importDocument(prompt.blocks, level, prompt.name);
       },
       closePrint: () => {
         setPrint(null);
@@ -1362,7 +1400,11 @@ export function StudioProvider({ children }: { children: ReactNode }) {
           const blocks = await blocksFromFile(file.name, await file.arrayBuffer());
           const preview = previewSplit(blocks);
           if (preview.auto && preview.choices[0]) {
-            openFromImport(splitBlocks(blocks, preview.choices[0].level), file.name);
+            importDocument(blocks, preview.choices[0].level, file.name);
+            return;
+          }
+          if (oneChapterOnly(blocks, preview)) {
+            importDocument(blocks, 0, file.name);
             return;
           }
           setImportPrompt({ name: file.name, blocks, preview });
@@ -1395,10 +1437,15 @@ export function StudioProvider({ children }: { children: ReactNode }) {
             }
           }),
         );
-        const pieces = read.filter((item): item is ImportPiece => typeof item !== "string");
+        const found = read.filter((item): item is ImportPiece => typeof item !== "string");
         const failed = read.filter((item): item is string => typeof item === "string");
         if (failed.length) setError(`Could not read ${failed.join(", ")}. The other files were imported.`);
-        if (pieces.length === 0) return;
+        if (found.length === 0) return;
+        const singles = found.filter((piece) => piece.kind === "chapter");
+        const headings = singles.map((piece) => piece.title);
+        const names = singles.map((piece) => titleFromFilename(piece.source));
+        askTitles(begun() ? [{ label: "Document names", titles: names }, { label: "Headings", titles: headings }] : [{ label: "Headings", titles: headings }], (titles) => {
+        const pieces = found.map((piece) => (piece.kind === "chapter" ? { ...piece, title: titles[singles.indexOf(piece)] } : piece));
         const chapters = pieces.flatMap((piece) => (piece.kind === "act" ? piece.chapters.map((chapter) => chapter.markdown) : [piece.markdown]));
         askNotes(chapters, `${pieces.length} files`, (how) => {
         const current = live.current;
@@ -1414,6 +1461,7 @@ export function StudioProvider({ children }: { children: ReactNode }) {
         const actNote = imported.acts ? `, ${imported.acts} as new act${imported.acts === 1 ? "" : "s"}` : "";
         notify(`Imported ${pieces.length} files: ${imported.chapters} chapter${imported.chapters === 1 ? "" : "s"}${actNote}`, {
           action: { label: "Undo", run: undo },
+        });
         });
         });
       },
@@ -2121,6 +2169,7 @@ export function StudioProvider({ children }: { children: ReactNode }) {
       redoLabel: redoStack[redoStack.length - 1]?.label ?? null,
       importPrompt,
       notePrompt,
+      titlePrompt,
       print,
       findings: visibleFindings,
       dismissedCount: findings.length - visibleFindings.length,
@@ -2157,6 +2206,7 @@ export function StudioProvider({ children }: { children: ReactNode }) {
       top,
       importPrompt,
       notePrompt,
+      titlePrompt,
       print,
       visibleFindings,
       findings,

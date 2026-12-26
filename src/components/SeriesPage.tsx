@@ -3,7 +3,7 @@ import { useDragScroll } from "./dragScroll";
 import { placeAt, useDragSlide } from "./dragSlide";
 import { moved } from "./TimelineView";
 import { entryAppearance, LONG_GAP, type Appearance } from "../model/appearances";
-import { entriesOf, ENTRY_KINDS, FULL_SHEET, KIND_FIELDS, type EntryKind } from "../model/bible";
+import { entriesOf, ENTRY_KINDS, FULL_SHEET, KIND_FIELDS, TIERS, type EntryKind } from "../model/bible";
 import { bookText, entryMentions, entryNames } from "../model/bibleMentions";
 import { addEvent, LINE_COLORS, plotting, removeEvent, setLabel, setWhen, updateEvent } from "../model/plotting";
 import { lineAppearance } from "../model/appearances";
@@ -206,13 +206,26 @@ function SeriesBible({ desk, start }: { desk: Desk; start?: SeriesPlace["entry"]
   const [chosen, setChosen] = useState(start ?? null);
   const [shown, setShown] = useState<(typeof SHOWN)[number]["id"]>("all");
   const [query, setQuery] = useState("");
+  /** One book's own Story Bible, or null for the whole series. */
+  const [only, setOnly] = useState<string | null>(null);
+  const book = books.find((item) => item.id === only);
+  const placeIn = (group: SharedEntry) => group.places.find((item) => item.bookId === book?.id) ?? group.places[0];
   const differs = useMemo(() => new Set(shared.filter((group) => group.places.length > 1 && compareFields(group).some((field) => field.state === "differs")).map((group) => group.key)), [shared]);
   const gaps = useMemo(() => shared.filter((group) => group.places.length > 1 && compareFields(group).some((field) => field.state === "gaps")), [shared]);
   const needle = query.trim().toLowerCase();
   const list = shared
+    .filter((group) => !book || group.places.some((item) => item.bookId === book.id))
     .filter((group) => (shown === "all" || (shown === "shared" ? group.places.length > 1 : differs.has(group.key))) && (!needle || group.places.some(({ entry }) => [entry.name, ...entry.aliases, entry.summary].some((text) => text.toLowerCase().includes(needle)))))
     .sort((a, b) => a.name.localeCompare(b.name));
   const current = shared.find((group) => group.places.some((item) => item.bookId === chosen?.bookId && item.entry.id === chosen.entryId)) ?? list[0];
+  const inView = current && (!book || current.places.some((item) => item.bookId === book.id)) ? current : list[0];
+  // One book's lists are as they are in the book: characters by tier, everything in its own order.
+  const sections = ENTRY_KINDS.flatMap((kind) => {
+    const here = list.filter((group) => group.kind === kind.id);
+    if (!book) return [{ title: kind.plural, groups: here }];
+    const own = entriesOf(book.project, kind.id).flatMap((entry) => here.find((group) => placeIn(group).entry.id === entry.id) ?? []);
+    return kind.id !== "character" ? [{ title: kind.plural, groups: own }] : TIERS.map((tier) => ({ title: `${tier.label} characters`, groups: own.filter((group) => (placeIn(group).entry.tier ?? "side") === tier.id) }));
+  });
   return (
     <div className="bible-entries">
       <aside className="bible-list" aria-label="Everyone and everything">
@@ -222,6 +235,14 @@ function SeriesBible({ desk, start }: { desk: Desk; start?: SeriesPlace["entry"]
             <input value={query} placeholder="Find" aria-label="Find by name" onChange={(event) => setQuery(event.target.value)} />
           </label>
         </div>
+        <select className="series-which" aria-label="Which book" value={book?.id ?? ""} onChange={(event) => setOnly(event.target.value || null)}>
+          <option value="">Every book</option>
+          {books.map((item) => (
+            <option key={item.id} value={item.id}>
+              {item.title}
+            </option>
+          ))}
+        </select>
         <div className="segmented series-shown" role="group" aria-label="Which entries">
           {SHOWN.map((item) => (
             <button key={item.id} type="button" className={shown === item.id ? "on" : ""} aria-pressed={shown === item.id} onClick={() => setShown(item.id)}>
@@ -229,7 +250,7 @@ function SeriesBible({ desk, start }: { desk: Desk; start?: SeriesPlace["entry"]
             </button>
           ))}
         </div>
-        {gaps.length > 0 && (
+        {!book && gaps.length > 0 && (
           <button
             type="button"
             className="link-button small series-fill"
@@ -243,15 +264,14 @@ function SeriesBible({ desk, start }: { desk: Desk; start?: SeriesPlace["entry"]
             Fill in what a book is missing, for {gaps.length} {gaps.length === 1 ? "entry" : "entries"}
           </button>
         )}
-        {ENTRY_KINDS.map((kind) => {
-          const here = list.filter((group) => group.kind === kind.id);
+        {sections.map(({ title, groups: here }) => {
           return here.length ? (
-            <div key={kind.id} className="bible-list-group">
-              <h3>{kind.plural}</h3>
+            <div key={title} className="bible-list-group">
+              <h3>{title}</h3>
               {here.map((group) => (
-                <button key={group.key} type="button" className={`bible-list-item${group === current ? " on" : ""}`} aria-current={group === current} onClick={() => setChosen({ bookId: group.places[0].bookId, entryId: group.places[0].entry.id })}>
+                <button key={group.key} type="button" className={`bible-list-item${group === inView ? " on" : ""}`} aria-current={group === inView} onClick={() => setChosen({ bookId: group.places[0].bookId, entryId: group.places[0].entry.id })}>
                   <span className="bible-list-name">
-                    {group.name}
+                    {placeIn(group).entry.name.trim() || group.name}
                     <span className="bible-list-count series-dots" aria-label={`In ${group.places.length} of ${books.length} books`}>
                       {differs.has(group.key) && <span title="The books say different things">≠</span>}
                       {books.map((book) => (
@@ -259,7 +279,7 @@ function SeriesBible({ desk, start }: { desk: Desk; start?: SeriesPlace["entry"]
                       ))}
                     </span>
                   </span>
-                  {group.places[0].entry.summary && <span className="bible-list-line">{group.places[0].entry.summary}</span>}
+                  {placeIn(group).entry.summary && <span className="bible-list-line">{placeIn(group).entry.summary}</span>}
                 </button>
               ))}
             </div>
@@ -267,12 +287,15 @@ function SeriesBible({ desk, start }: { desk: Desk; start?: SeriesPlace["entry"]
         })}
         {!list.length && <p className="muted bible-hint bible-list-empty">{shared.length ? "Nothing here." : "The books’ Story Bibles are empty."}</p>}
       </aside>
-      <div className="bible-entry-pane">{current && <SeriesEntry key={`${current.places[0].bookId}/${current.places[0].entry.id}`} desk={desk} group={current} shared={shared} />}</div>
+      <div className="bible-entry-pane">{inView && <SeriesEntry key={`${only}/${inView.places[0].bookId}/${inView.places[0].entry.id}`} desk={desk} group={inView} shared={shared} only={book?.id} />}</div>
     </div>
   );
 }
 
-function SeriesEntry({ desk, group, shared }: { desk: Desk; group: SharedEntry; shared: SharedEntry[] }) {
+/** `only`: as one book has it, and changed in that book alone. */
+function SeriesEntry({ desk, group: whole, shared, only }: { desk: Desk; group: SharedEntry; shared: SharedEntry[]; only?: string }) {
+  const mine = only ? whole.places.filter((item) => item.bookId === only) : whole.places;
+  const group: SharedEntry = only ? { ...whole, places: mine, name: mine[0].entry.name.trim() || whole.name } : whole;
   const { books } = desk;
   const [menu, setMenu] = useState(false);
   const [renaming, setRenaming] = useState(false);
@@ -282,14 +305,14 @@ function SeriesEntry({ desk, group, shared }: { desk: Desk; group: SharedEntry; 
   useDismiss(menu, () => setMenu(false), menuRef);
   const title = (id: string) => books.find((book) => book.id === id)?.title ?? "";
   const fields = compareFields(group);
-  const absent = books.filter((book) => !group.places.some((item) => item.bookId === book.id));
+  const absent = books.filter((book) => !whole.places.some((item) => item.bookId === book.id));
   const defs = (group.kind === "character" ? FULL_SHEET.flatMap((section) => section.fields) : KIND_FIELDS[group.kind]).map((field) => ({ key: `value:${field.key}`, label: field.label, long: true }));
   const options = [{ key: "summary", label: "In one line", long: true }, ...defs, { key: "page", label: "Notes", long: true }].filter((field) => !fields.some((item) => item.key === field.key) && !added.includes(field.key));
   const blank = added.filter((key) => !fields.some((field) => field.key === key)).flatMap((key): FieldState[] => {
     const field = [{ key: "summary", label: "In one line", long: true }, ...defs, { key: "page", label: "Notes", long: true }].find((item) => item.key === key);
     return field ? [{ ...field, values: group.places.map(() => ""), state: "same" }] : [];
   });
-  const others = shared.filter((other) => other.kind === group.kind && other !== group && joinEntries(group, other));
+  const others = only ? [] : shared.filter((other) => other.kind === group.kind && other !== whole && joinEntries(group, other));
   const ties = group.places.flatMap(({ bookId, entry }) => {
     const { project } = books.find((book) => book.id === bookId)!;
     return relationsOf(project, entry.id).map((relation) => ({ bookId, kind: relation.kind, name: project.bible!.entries.find((item) => item.id === (relation.from === entry.id ? relation.to : relation.from))?.name.trim() || "Unnamed" }));
@@ -300,10 +323,12 @@ function SeriesEntry({ desk, group, shared }: { desk: Desk; group: SharedEntry; 
     <article className="bible-entry series-entry">
       <header className="bible-entry-head">
         <h2>{group.name}</h2>
-        <button type="button" className="ghost small" onClick={() => setRenaming(true)}>
-          Rename everywhere
-        </button>
-        <span className="popover-wrap" ref={menuRef}>
+        {!only && (
+          <button type="button" className="ghost small" onClick={() => setRenaming(true)}>
+            Rename everywhere
+          </button>
+        )}
+        {!only && <span className="popover-wrap" ref={menuRef}>
           <button type="button" className="ghost icon-button" aria-label="More" title="More" aria-expanded={menu} onClick={() => setMenu(!menu)}>
             <MoreIcon size={16} />
           </button>
@@ -341,10 +366,10 @@ function SeriesEntry({ desk, group, shared }: { desk: Desk; group: SharedEntry; 
                 ))}
             </div>
           )}
-        </span>
+        </span>}
       </header>
       <p className="series-places">
-        {group.places.map(({ bookId }) => (
+        {whole.places.map(({ bookId }) => (
           <span key={bookId} className="series-book" style={{ "--plot": color(books, bookId) } as CSSProperties}>
             {title(bookId)}
           </span>
@@ -352,7 +377,7 @@ function SeriesEntry({ desk, group, shared }: { desk: Desk; group: SharedEntry; 
         {absent.length > 0 && <span className="muted small">Not in {absent.map((book) => book.title).join(", ")}</span>}
       </p>
       {[...fields.filter((field) => field.key !== "name" || field.state === "differs"), ...blank].map((field) => (
-        <SeriesFieldRow key={field.key} desk={desk} group={group} field={field} />
+        <SeriesFieldRow key={field.key} desk={desk} group={group} field={field} only={only} />
       ))}
       {lines.length > 0 && (
         <div className="bible-field">
@@ -414,9 +439,12 @@ function SeriesEntry({ desk, group, shared }: { desk: Desk; group: SharedEntry; 
 }
 
 /** One detail of an entry: a single box when the books agree, one for each when they don't. */
-function SeriesFieldRow({ desk, group, field }: { desk: Desk; group: SharedEntry; field: FieldState }) {
+function SeriesFieldRow({ desk, group, field, only }: { desk: Desk; group: SharedEntry; field: FieldState; only?: string }) {
   const title = (id: string) => desk.books.find((book) => book.id === id)?.title ?? "";
-  const everywhere = (value: string, key?: string) => desk.change(setEverywhere(group, field, value), field.label.toLowerCase(), key);
+  const everywhere = (value: string, key?: string) => {
+    const changes: SeriesChange = only ? new Map([[only, (project: Project) => writeField(project, group.places[0].entry.id, field.key, value, field.label)]]) : setEverywhere(group, field, value);
+    desk.change(changes, field.label.toLowerCase(), key);
+  };
   if (field.picture) {
     const pictures = group.places.map((item, index) => ({ ...item, path: field.values[index] })).filter((item) => item.path);
     return (
@@ -444,7 +472,7 @@ function SeriesFieldRow({ desk, group, field }: { desk: Desk; group: SharedEntry
       <div className="bible-field">
         <label>
           <span>{field.label}</span>
-          <textarea rows={1} data-series-field={field.key} value={value} onChange={(event) => everywhere(event.target.value, `series:${group.key}:${field.key}`)} />
+          <textarea rows={1} data-series-field={field.key} value={value} onChange={(event) => everywhere(event.target.value, `series:${only ?? ""}:${group.key}:${field.key}`)} />
         </label>
         {without.length > 0 && (
           <span className="muted small">

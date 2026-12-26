@@ -158,12 +158,18 @@ export function usePageMoves(measure: () => void): void {
   useEffect(() => request.current());
 }
 
-/** Where reading aloud begins: the sentence with the cursor if it is on screen, otherwise the first line on screen. Block -1 is a chapter's title. */
+/** The cursor's exact spot, to tell whether it has moved. */
+export function caretSpot(): string | null {
+  const caret = readCaret?.();
+  return caret ? `${caret.chapterId} ${caret.block} ${caret.from}` : null;
+}
+
+/** Where reading aloud begins: the sentence with the cursor, on screen or not. Before the writer has put it anywhere, the first line on screen. Block -1 is a chapter's title. */
 export function readingPlace(): { chapterId: string; block: number; at: number } | null {
   const page = pageScroller()?.getBoundingClientRect();
   if (!page) return null;
   const caret = readCaret?.();
-  if (caret && caret.top >= page.top && caret.top <= page.bottom) {
+  if (caret) {
     const { block, at } = makePin(caret.chapterId, caret.texts, caret.block, caret.from);
     // Right at the start of a chapter, its title comes first.
     return { chapterId: caret.chapterId, block: block === 0 && caret.from === 0 ? -1 : block, at: block === 0 && caret.from === 0 ? 0 : at };

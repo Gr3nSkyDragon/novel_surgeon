@@ -1,5 +1,7 @@
 import { useMemo, useRef } from "react";
-import { entryById } from "../model/bible";
+import { addEntry, entriesOf, entryById, updateEntry } from "../model/bible";
+import { bookText, entryMentions } from "../model/bibleMentions";
+import { tierFor, withNames, type NamePick } from "../model/autofill";
 import { castOf, chapterSpeeches, tableRead, type Cast, type Speech } from "../model/speakers";
 import type { Project } from "../model/types";
 import { VOICE_GROUPS, voiceById } from "../voice/voices";
@@ -29,7 +31,9 @@ export function useTableRead(project: Project | null, texts: Record<string, stri
   }, [project, texts, cast, read, wanted]); // eslint-disable-line react-hooks/exhaustive-deps
 }
 
-const ALL = VOICE_GROUPS.flatMap((group) => group.voices);
+const EVERY = VOICE_GROUPS.flatMap((group) => group.voices);
+// The rougher ones last, once the better ones are taken.
+const ALL = [...EVERY.filter((voice) => !voice.rough), ...EVERY.filter((voice) => voice.rough)];
 const isWoman = (id: string) => id[1] === "f";
 
 /**
@@ -46,4 +50,29 @@ export function suggestVoices(speakers: { id: string; gender?: string }[], voice
     next[id] = fits.reduce((best, voice) => (uses(voice.id) < uses(best.id) ? voice : best)).id;
   }
   return next;
+}
+
+/** Puts people the book names into the Story Bible, and gives each a voice, the most named first. */
+export function castNames(project: Project, texts: Record<string, string>, picks: NamePick[], narrator: string): Project {
+  const order = [...picks].sort((a, b) => b.found.count - a.found.count).map((pick) => pick.id);
+  return cast(withNames(project, picks, () => ({ kind: "character" })), texts, order, narrator);
+}
+
+/** The same for someone the writer named themselves. */
+export function castNew(project: Project, texts: Record<string, string>, name: string, narrator: string): Project {
+  const there = entriesOf(project, "character").find((entry) => entry.name.trim().toLowerCase() === name.toLowerCase());
+  if (there) return project;
+  const added = addEntry(project, "character", name);
+  return cast(added.project, texts, [added.id], narrator);
+}
+
+function cast(project: Project, texts: Record<string, string>, ids: string[], narrator: string): Project {
+  const book = bookText(project, texts);
+  const counts = new Map(entriesOf(project, "character").map((entry) => [entry.id, entryMentions(book, entry).count]));
+  const top = Math.max(1, ...counts.values());
+  const next = ids.reduce((now, id) => updateEntry(now, id, { tier: tierFor(counts.get(id) ?? 0, top) }), project);
+  const people = castOf(next, texts);
+  const read = tableRead(next);
+  const voices = suggestVoices(ids.map((id) => ({ id, gender: people.find((person) => person.id === id)?.gender })), read.voices, narrator);
+  return { ...next, tableRead: { ...read, on: true, voices } };
 }

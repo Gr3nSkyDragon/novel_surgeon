@@ -1,11 +1,15 @@
 import { useSyncExternalStore } from "react";
 import type { Speech } from "../model/speakers";
+import { bareText } from "../model/markdown";
+import { blockTexts } from "../model/notePins";
 import { chapterLines, type Line } from "../voice/lines";
 import type { Respelling } from "../voice/pronounce";
 import { VOICE_RATE } from "../voice/sound";
 import { cancelVoice, say, voiceReady } from "../voice/voice";
+import { missingVoices } from "../voice/voiceDownload";
 import { FIRST_VOICE, voiceById } from "../voice/voices";
 import { keepSettings } from "./keptSettings";
+import { caretSpot, readingPlace } from "./notePlaces";
 
 /**
  * Reads the manuscript aloud, a line at a time, from wherever the writer is.
@@ -15,8 +19,8 @@ import { keepSettings } from "./keptSettings";
 export type Spot = { chapterId: string; block: number; at: number };
 export type Reading = {
   open: boolean;
-  /** choosing: nothing is downloaded yet, so the writer picks which voices to use. waiting: the next line is being made. */
-  phase: "idle" | "choosing" | "waiting" | "playing" | "paused";
+  /** choosing: nothing is downloaded yet, so the writer picks which voices to use. missing: a table read, and some of its voices are not downloaded. waiting: the next line is being made. */
+  phase: "idle" | "choosing" | "missing" | "waiting" | "playing" | "paused";
   chapterId: string | null;
   line: Line | null;
   error: string | null;
@@ -104,7 +108,14 @@ function lineAt(spot: Spot): { chapterId: string; line: Line } | null {
   const lines = linesOf(spot.chapterId);
   const holding = [...lines].reverse().find((line) => !isAfter(line, spot));
   const line = holding && holding.block === spot.block && spot.at < holding.at + Math.max(1, holding.length) ? holding : lines.find((item) => isAfter(item, spot));
-  return line ? { chapterId: spot.chapterId, line } : firstOf(source.order.indexOf(spot.chapterId) + 1, 1);
+  return line ? { chapterId: spot.chapterId, line: line === holding ? startingAt(line, spot) : line } : firstOf(source.order.indexOf(spot.chapterId) + 1, 1);
+}
+
+/** Short sentences share a line; one begun at the cursor leaves out those before it. */
+function startingAt(line: Line, spot: Spot): Line {
+  if (line.block < 0 || spot.at <= line.at) return line;
+  const rest = (blockTexts(source.text(spot.chapterId))[line.block] ?? "").slice(spot.at, line.at + line.length);
+  return /[\p{L}\p{N}]/u.test(rest) ? { ...line, at: spot.at, length: rest.length, text: bareText(rest) } : line;
 }
 
 function firstOf(from: number, step: 1 | -1): { chapterId: string; line: Line } | null {
@@ -216,6 +227,15 @@ export async function readFrom(spot: Spot): Promise<void> {
     set({ open: true, phase: "choosing", chapterId: here.chapterId, line: here.line, error: null });
     return;
   }
+  if (!taste.voice.startsWith(SYSTEM) && source.cast) {
+    const missing = await missingVoices();
+    if (mine.signal.aborted) return;
+    if ([taste.voice, ...Object.values(source.cast.voices)].some((voice) => missing.includes(voice))) {
+      run = null;
+      set({ open: true, phase: "missing", chapterId: here.chapterId, line: here.line, error: null });
+      return;
+    }
+  }
   await readOn(here, mine);
 }
 
@@ -259,6 +279,13 @@ async function readOn(start: { chapterId: string; line: Line }, mine: AbortContr
   }
 }
 
+/** Carry on from the line that was waiting for its voices. Asks again if any it needs did not come. */
+export function readWaiting(): void {
+  const { chapterId, line, phase } = reading;
+  if (phase !== "missing" || !chapterId || !line) return;
+  void readFrom({ chapterId, block: line.block, at: line.at });
+}
+
 /** The writer agreed to the download: get the voice and begin. */
 export function chooseVoices(voice: string): void {
   const { chapterId, line } = reading;
@@ -270,8 +297,10 @@ export function chooseVoices(voice: string): void {
   void readOn({ chapterId, line }, mine);
 }
 
+let pausedWith: string | null = null;
 export function pauseReading(): void {
   if (reading.phase !== "playing" && reading.phase !== "waiting") return;
+  pausedWith = caretSpot();
   set({ phase: "paused" });
   if (taste.voice.startsWith(SYSTEM)) {
     // Computer voices do not reliably hold in mid-line, so stop, and say the line again on resuming.
@@ -282,6 +311,12 @@ export function pauseReading(): void {
 
 export function resumeReading(): void {
   if (reading.phase !== "paused") return;
+  // The writer has since put the cursor somewhere else: read from there.
+  const spot = caretSpot() === pausedWith ? null : readingPlace();
+  if (spot) {
+    void readFrom(spot);
+    return;
+  }
   const { chapterId, line } = reading;
   if (!run && chapterId && line) {
     void readFrom({ chapterId, block: line.block, at: line.at });
@@ -294,7 +329,7 @@ export function resumeReading(): void {
 /** To the next line, or the one before. */
 export function stepReading(step: 1 | -1): void {
   const { chapterId, line, phase } = reading;
-  if (!chapterId || !line || phase === "choosing") return;
+  if (!chapterId || !line || phase === "choosing" || phase === "missing") return;
   const spot = { chapterId, block: line.block, at: line.at };
   const to = step === 1 ? lineAfter(spot) : lineBefore(spot);
   if (to) void readFrom({ chapterId: to.chapterId, block: to.line.block, at: to.line.at });

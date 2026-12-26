@@ -26,7 +26,8 @@ https://github.com/google/fonts; `scripts/fetch_dropcap_fonts.sh` downloads them
 [Rapier gallery](https://rapier.website/gallery#letters), which dedicates its tracings to
 the public domain (CC0 1.0, `licenses/rapier-CC0.txt`, with its note on where the
 drawings come from). `scripts/build_ornaments.py` turns the outlines into fonts with
-capital letters only. Some alphabets never had every letter; a chapter that starts with
+capital letters only, and `scripts/clear_initials.py` then makes three of them easier to
+read. Sets that stay hard to read at the size of a drop cap are left out. Some alphabets never had every letter; a chapter that starts with
 a missing one gets a plain letter instead, and Settings says which are missing.
 
 After changing any font here, run `scripts/measure_dropcap_fonts.py`: it measures the

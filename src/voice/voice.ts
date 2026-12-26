@@ -1,5 +1,6 @@
 import { useSyncExternalStore } from "react";
 import type { Respelling } from "./pronounce";
+import { downloadVoices } from "./voiceDownload";
 import type { Engine, VoiceReply, VoiceRequest } from "./worker";
 
 /**
@@ -82,6 +83,8 @@ export function loadVoice(): Promise<void> {
         } catch {
           // Only means it is timed again next time.
         }
+        // The other voices come along with the first, so that none has to be fetched in the middle of a book.
+        if (!known) void downloadVoices();
         set({ phase: "ready", download: null, engine: reply.engine });
         resolve();
       } else if (reply.type === "failed") {

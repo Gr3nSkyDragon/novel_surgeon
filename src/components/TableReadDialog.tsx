@@ -1,16 +1,19 @@
-import { useMemo, useState } from "react";
-import { allSayings } from "../model/bibleMentions";
+import { useEffect, useMemo, useState } from "react";
+import { proposeNames, type NamePick } from "../model/autofill";
+import { allSayings, bookText } from "../model/bibleMentions";
 import { blockTexts } from "../model/notePins";
 import { manuscriptOrder } from "../model/project";
 import { fixSpeech, setVoice, tableRead, type Speech } from "../model/speakers";
 import type { Project } from "../model/types";
 import { SYSTEM, setReadingTaste, trySaying, useReadingTaste } from "../state/readAloud";
 import { useStudio } from "../state/studio";
-import { suggestVoices, useTableRead } from "../state/tableRead";
+import { castNames, castNew, suggestVoices, useTableRead } from "../state/tableRead";
 import { voiceReady } from "../voice/voice";
+import { missingVoices } from "../voice/voiceDownload";
 import { FIRST_VOICE, VOICE_GROUPS } from "../voice/voices";
 import { Dialog } from "./Dialog";
-import { PlayIcon } from "./Icons";
+import { PlayIcon, PlusIcon } from "./Icons";
+import { MissingVoices } from "./ReadAloud";
 
 const lines = (count: number) => `${count.toLocaleString()} ${count === 1 ? "line" : "lines"}`;
 
@@ -38,9 +41,24 @@ export function TableReadDialog({ onClose }: { onClose: () => void }) {
     }
     return [...found].map(([id, rest]) => ({ id, ...rest, gender: table.cast.find((person) => person.id === id)?.gender })).sort((a, b) => b.count - a.count);
   }, [order, texts, table]);
+  // People the book names who have no Story Bible entry. Looked for once the window shows, since a long book takes a moment.
+  const entries = project?.bible?.entries;
+  const [unlisted, setUnlisted] = useState<NamePick[] | null>(null);
+  useEffect(() => {
+    if (!project) return;
+    const timer = window.setTimeout(() => setUnlisted(proposeNames(project, bookText(project, texts)).filter((pick) => !pick.entry && (pick.found.kind === "character" || !pick.found.sure)).slice(0, 24)), 30);
+    return () => window.clearTimeout(timer);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [entries, texts]);
+  const [newName, setNewName] = useState("");
+  useEffect(() => {
+    if (voiceReady()) void missingVoices();
+  }, []);
   if (!project) return null;
 
   const change = (recipe: (current: Project) => Project, label: string) => studio.changeProject(recipe, { label });
+  const addPeople = (picks: NamePick[]) => change((current) => castNames(current, texts, picks, narrator), picks.length === 1 ? `adding ${picks[0].found.name}` : "adding characters");
+  const sure = (unlisted ?? []).filter((pick) => pick.found.sure);
   const own = allSayings(project) ?? [];
   const silent = table.cast.filter((person) => !speakers.some((speaker) => speaker.id === person.id));
   const speeches = chapterId ? table.speeches(chapterId) : [];
@@ -55,7 +73,8 @@ export function TableReadDialog({ onClose }: { onClose: () => void }) {
         <span className="switch" aria-hidden="true" />
         Read with a voice for each character
       </label>
-      {!voiceReady() && <p className="muted small">Needs the natural voices, a 330 MB download.</p>}
+      {!voiceReady() && <p className="muted small">Needs a 340 MB download.</p>}
+      {voiceReady() && <MissingVoices />}
 
       <section>
         <header className="table-read-head">
@@ -80,7 +99,38 @@ export function TableReadDialog({ onClose }: { onClose: () => void }) {
             />
           ))}
         </div>
-        {!speakers.length && <p className="muted small">{table.cast.length ? "No speech found in quotation marks yet." : "Add your characters to the Story Bible first."}</p>}
+        {!speakers.length && table.cast.length > 0 && <p className="muted small">No speech found in quotation marks.</p>}
+        {!!unlisted?.length && (
+          <div className="table-read-found">
+            <div className="table-read-head">
+              <span>Found in your book</span>
+              {sure.length > 1 && (
+                <button type="button" className={speakers.length ? "ghost small" : "primary small"} onClick={() => addPeople(sure)}>
+                  Add {sure.length === unlisted.length ? "everyone" : `the ${sure.length} likeliest`}
+                </button>
+              )}
+            </div>
+            <div className="bible-chips">
+              {unlisted.map((pick) => (
+                <button key={pick.id} type="button" className="bible-chip" onClick={() => addPeople([pick])}>
+                  <PlusIcon size={12} /> {pick.found.name}
+                </button>
+              ))}
+            </div>
+          </div>
+        )}
+        <form
+          className="table-read-add"
+          onSubmit={(event) => {
+            event.preventDefault();
+            const name = newName.trim();
+            if (name) change((current) => castNew(current, texts, name, narrator), `adding ${name}`);
+            setNewName("");
+          }}
+        >
+          <input aria-label="Character's name" placeholder="Add a character" value={newName} onChange={(event) => setNewName(event.target.value)} />
+          <button type="submit" className="ghost small" disabled={!newName.trim()}>Add</button>
+        </form>
         {silent.length > 0 && speakers.length > 0 && <p className="muted small">No lines found for {silent.slice(0, 8).map((person) => table.name(person.id)).join(", ")}{silent.length > 8 ? ` and ${silent.length - 8} more` : ""}.</p>}
       </section>
 
@@ -98,7 +148,6 @@ export function TableReadDialog({ onClose }: { onClose: () => void }) {
             <button type="button" className={unsure ? "" : "on"} aria-pressed={!unsure} onClick={() => setUnsure(false)}>All</button>
           </div>
         </header>
-        <p className="muted small">These are guesses. Change any that are wrong.</p>
         {shown.length === 0 ? (
           <p className="muted">{speeches.length ? "Every line here is tagged or checked." : "Nobody speaks in this chapter."}</p>
         ) : (

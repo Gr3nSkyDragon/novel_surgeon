@@ -278,7 +278,7 @@ export const STEPS: Record<SceneId, Step> = {
   },
   fillByHand: {
     typed: true,
-    lights: (now) => inView(now, "bible", [{ at: '.bible-entry-name[data-entry-name]', type: SHOWN.person }, { at: '[data-tour="add-character"]' }, { at: '[data-tab="characters"]' }, { at: '[data-tab-group="Characters"]' }]),
+    lights: (now) => inView(now, "bible", [{ at: '.bible-entry-name[data-entry-name]', type: SHOWN.person }, { at: '[data-tour="add-character"] + .bible-add-menu button' }, { at: '[data-tour="add-character"]' }, { at: '[data-tab="characters"]' }, { at: '[data-tab-group="Characters"]' }]),
     done: ({ marks }) => marks.people.length > 0,
     next: () => "sheetAsk",
     skip: () => "drag",

@@ -12,6 +12,7 @@ import {
   hiddenFields,
   moveExtra,
   parseTemplates,
+  placeEntry,
   removeEntry,
   removeExtra,
   removeTheme,
@@ -230,5 +231,27 @@ describe("saving", () => {
     const raw = { ...book(), bible: { entries: [{ id: "a", kind: "dragon", name: "Smoke", tier: "boss", values: { x: 3, want: "Gold" }, extra: [{ id: "f" }] }, { name: "no id" }], themes: "none" } };
     const entries = parseProject(JSON.stringify(raw)).bible!.entries;
     expect(entries).toEqual([{ id: "a", kind: "term", name: "Smoke", aliases: [], summary: "", page: "", values: { want: "Gold" }, extra: [] }]);
+  });
+});
+
+describe("the order of the lists", () => {
+  const names = (project: Project) => entriesOf(project, "character").map((entry) => `${entry.tier} ${entry.name}`);
+
+  it("goes by name until something is dragged, then keeps the writer's order, also when saved", () => {
+    let project = book();
+    for (const name of ["Ada", "Ben", "Cal"]) project = addEntry(project, "character", name).project;
+    expect(names(project)).toEqual(["side Ada", "side Ben", "side Cal"]);
+    const cal = entriesOf(project, "character")[2];
+    project = placeEntry(project, cal.id, 0, "side");
+    expect(names(project)).toEqual(["side Cal", "side Ada", "side Ben"]);
+    expect(names(parseProject(JSON.stringify(project)))).toEqual(["side Cal", "side Ada", "side Ben"]);
+    expect(names(addEntry(project, "character", "Abe").project).at(-1)).toBe("side Abe");
+  });
+
+  it("moves a character to another tier, and starts one where the writer asks", () => {
+    const first = addEntry(book(), "character", "Ada", "main");
+    const second = addEntry(first.project, "character", "Ben");
+    expect(names(second.project)).toEqual(["main Ada", "side Ben"]);
+    expect(names(placeEntry(second.project, second.id, 0, "main"))).toEqual(["main Ben", "main Ada"]);
   });
 });

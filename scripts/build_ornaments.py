@@ -14,6 +14,7 @@ Usage (needs the fonttools package; build_headpieces.py needs a few more):
   python scripts/build_headpieces.py
   python scripts/build_commons_ornaments.py
   python scripts/build_ornaments.py
+  python scripts/clear_initials.py
   python scripts/measure_dropcap_fonts.py
 """
 import gzip
@@ -112,15 +113,16 @@ OTHERS = {"printers-workshop": "Printer’s workshop", "muse-and-lamps": "Muse a
 OTHERS_BY_USE = [("quill-laurels", "Quill and laurels", "tail")] + [(f"commons-{slug}", name, use) for _, slug, name, use in PIECES_FROM_COMMONS]
 
 # Letter set: the name shown, and its era. Rapier has no drawing yet for some letters of some sets.
+# Its other sets were left out because their letters cannot be told apart at the size of a drop cap.
 LETTERS = {
-    "andrade": "Andrade", "arabesque-16th": "Arabesque, 16th century", "arabesque": "Arabesque", "baroque-1655": "Baroque 1655",
-    "baroque-1884": "Baroque 1884", "behrens-1908": "Behrens 1908", "cross-stitch": "Cross-stitch", "english-15th": "English, 15th century",
-    "english-decorative": "English decorative", "field": "Wildflowers", "fine-1532": "Oronce Fine 1532", "german-baroque": "German baroque",
+    "arabesque": "Arabesque", 
+    "behrens-1908": "Behrens 1908", "english-15th": "English, 15th century",
+    "field": "Wildflowers", "fine-1532": "Oronce Fine 1532", 
     "gothic-1880": "Gothic 1880", "gothic": "Gothic", "illuminated-1490": "Illuminated 1490", "late-gothic": "Late Gothic",
-    "leaf": "Leaf", "missale-1515": "Missal 1515", "neogothic": "Neo-Gothic", "nouveau-initials": "Art Nouveau", "relief": "Relief",
-    "renaissance-19th": "Renaissance revival", "renaissance-alphabet": "Renaissance", "schoeffer-1518": "Schöffer 1518",
-    "silhouette": "Silhouette 1889", "sugar": "Gingerbread 1890", "tendril-1900": "Tendril 1900", "tuscan-1845": "Tuscan 1845",
-    "versteegh": "Versteegh", "voskens-1654": "Voskens 1654", "walthari": "Walthari",
+    "leaf": "Leaf", "neogothic": "Neo-Gothic", "nouveau-initials": "Art Nouveau", "relief": "Relief",
+    
+    "sugar": "Gingerbread 1890", "tuscan-1845": "Tuscan 1845",
+    "versteegh": "Versteegh", "walthari": "Walthari",
 }
 
 # Everything here came over the network: only plain path data gets through.

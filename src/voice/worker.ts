@@ -6,6 +6,7 @@ import { loadGuesser } from "./guess";
 import { modelBytes } from "./modelFile";
 import { Pronouncer, type Respelling } from "./pronounce";
 import { trimSilence } from "./sound";
+import { SOURCE, voiceFile } from "./voiceFiles";
 import { voiceAccent } from "./voices";
 
 /**
@@ -14,9 +15,7 @@ import { voiceAccent } from "./voices";
  * goes nowhere.
  */
 const ort = runtime as typeof Ort;
-const SOURCE = "https://huggingface.co/onnx-community/Kokoro-82M-v1.0-ONNX/resolve/1939ad2a8e416c0acfeecc08a694d14ef25f2231";
 const MODEL = { address: `${SOURCE}/onnx/model.onnx`, name: "kokoro-v1.0.onnx", size: 325_532_232, sum: "8fbea51ea711f2af382e88c833d9e288c6dc82ce5e98421ea61c058ce21a34cb" };
-const VOICES = "novel-surgeon-voices-1";
 /** A voice file holds one style for each length of text, up to this many sounds. */
 const MOST_SOUNDS = 509;
 const STYLE = 256;
@@ -121,17 +120,7 @@ function sounds(samples: Float32Array): boolean {
 function style(voice: string): Promise<Float32Array> {
   let found = styles.get(voice);
   if (!found) {
-    found = (async () => {
-      const address = `${SOURCE}/voices/${voice}.bin`;
-      const kept = await caches.open(VOICES).catch(() => null);
-      let file = await kept?.match(address);
-      if (!file) {
-        file = await fetch(address);
-        if (!file.ok) throw new Error("This voice could not be downloaded.");
-        await kept?.put(address, file.clone()).catch(() => {});
-      }
-      return new Float32Array(await file.arrayBuffer());
-    })();
+    found = voiceFile(voice).then((bytes) => new Float32Array(bytes));
     styles.set(voice, found);
     found.catch(() => styles.delete(voice));
   }

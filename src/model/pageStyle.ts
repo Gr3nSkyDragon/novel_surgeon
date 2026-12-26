@@ -273,18 +273,11 @@ export const GENRE_FONTS: { id: string; label: string; fonts: FontChoice[] }[] =
       initials("gothic-1880", "Gothic 1880"),
       initials("late-gothic", "Late Gothic", "ST"),
       initials("arabesque", "Arabesque"),
-      initials("arabesque-16th", "Arabesque, 16th c."),
       initials("leaf", "Leaf"),
-      initials("tendril-1900", "Tendril 1900"),
       initials("behrens-1908", "Behrens 1908"),
       initials("nouveau-initials", "Art Nouveau"),
       initials("fine-1532", "Oronce Fine 1532"),
-      initials("missale-1515", "Missal 1515"),
-      initials("schoeffer-1518", "Schöffer 1518"),
-      initials("renaissance-19th", "Renaissance revival", "FZ"),
-      initials("voskens-1654", "Voskens 1654"),
       initials("versteegh", "Versteegh"),
-      initials("cross-stitch", "Cross-stitch", "JOUW"),
     ],
   },
   {
@@ -293,15 +286,8 @@ export const GENRE_FONTS: { id: string; label: string; fonts: FontChoice[] }[] =
     fonts: [
       initials("illuminated-1490", "Illuminated 1490"),
       initials("english-15th", "English, 15th c."),
-      initials("english-decorative", "English decorative"),
       initials("neogothic", "Neo-Gothic"),
       initials("walthari", "Walthari"),
-      initials("andrade", "Andrade"),
-      initials("german-baroque", "German baroque", "V"),
-      initials("baroque-1655", "Baroque 1655", "DIOQSUVWXYZ"),
-      initials("baroque-1884", "Baroque 1884", "KMNOPQRTUVWXYZ"),
-      initials("renaissance-alphabet", "Renaissance"),
-      initials("silhouette", "Silhouette 1889"),
       initials("sugar", "Gingerbread 1890"),
       initials("tuscan-1845", "Tuscan 1845"),
       initials("relief", "Relief"),
@@ -310,6 +296,12 @@ export const GENRE_FONTS: { id: string; label: string; fonts: FontChoice[] }[] =
 ];
 
 export const BUNDLED_FONTS: FontChoice[] = GENRE_FONTS.flatMap((group) => group.fonts);
+
+/** Alphabets that were too hard to read and are gone, and what a book that used one gets instead. */
+const RETIRED_FONTS = new Map<string, string>([
+  ...["arabesque-16th", "tendril-1900", "missale-1515", "schoeffer-1518", "renaissance-19th", "voskens-1654", "cross-stitch"].map((id): [string, string] => [`initials-${id}`, "initials-arabesque"]),
+  ...["english-decorative", "andrade", "german-baroque", "baroque-1655", "baroque-1884", "renaissance-alphabet", "silhouette"].map((id): [string, string] => [`initials-${id}`, "initials-illuminated-1490"]),
+]);
 
 let fontsRegistered = false;
 
@@ -425,6 +417,7 @@ export function resolvePage(page: Partial<PageStyle> | undefined): PageStyle {
   const merged = { ...DEFAULT_PAGE, ...(page ?? {}) };
   return {
     ...merged,
+    dropFont: RETIRED_FONTS.get(merged.dropFont) ?? merged.dropFont,
     size: clamp(merged.size, 13, 28),
     leading: clamp(merged.leading, 1.2, 2.2),
     indent: clamp(merged.indent, 0.5, 4),

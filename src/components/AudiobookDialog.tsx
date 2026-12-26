@@ -11,9 +11,10 @@ import { useTableRead } from "../state/tableRead";
 import { saveBlob, useStudio } from "../state/studio";
 import type { Respelling } from "../voice/pronounce";
 import { useVoice, voiceReady } from "../voice/voice";
+import { missingVoices } from "../voice/voiceDownload";
 import { FIRST_VOICE } from "../voice/voices";
 import { CloseIcon } from "./Icons";
-import { Sayings, SpeedSlider, VoicePicker } from "./ReadAloud";
+import { MissingVoices, Sayings, SpeedSlider, VoicePicker } from "./ReadAloud";
 
 const NONE: Respelling[] = [];
 
@@ -74,6 +75,10 @@ export function AudiobookDialog({ onClose, onTableRead }: { onClose: () => void;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [same, job.phase]);
+
+  useEffect(() => {
+    if (voiceReady()) void missingVoices();
+  }, []);
 
   if (!project || !audio) return null;
   const letters = ids.reduce((sum, id) => sum + (texts[id]?.length ?? 0), 0);
@@ -192,6 +197,7 @@ export function AudiobookDialog({ onClose, onTableRead }: { onClose: () => void;
               </label>
               <button type="button" className="ghost small" onClick={onTableRead}>Choose voices</button>
             </div>
+            {table?.on && voiceReady() && <MissingVoices />}
             <SpeedSlider value={taste.speed} onChange={(speed) => setReadingTaste({ speed })} />
             <Sayings own={own} voice={reader} actions={studio} texts={texts} order={order} />
             {ids.length > 1 && (
@@ -233,7 +239,7 @@ export function AudiobookDialog({ onClose, onTableRead }: { onClose: () => void;
               {ids.length === 0
                 ? "Pick at least one chapter."
                 : `${seconds < 50 ? "Under a minute" : `About ${duration(seconds)}`} of listening, ${Math.max(1, Math.round((seconds * 8) / 1000))} MB.${already === ids.length ? " Already read." : already ? ` ${already} of ${ids.length} chapters are already read.` : " Making it takes a while."}`}
-              {!voiceReady() && " Downloads the voices first (330 MB, once)."}
+              {!voiceReady() && " Downloads the voices first (340 MB, once)."}
             </p>
             <div className="row">
               <button type="button" className="ghost" onClick={onClose}>

@@ -156,3 +156,14 @@ export function pieceFromBlocks(name: string, blocks: Block[]): ImportPiece {
     markdown: blocksToMarkdown(prose.length ? prose : blocks),
   };
 }
+
+/** The heading an import would take as the only chapter's title. */
+export function ownHeading(blocks: Block[]): string | null {
+  const heading = blocks.find((block) => block.type === "heading");
+  return heading?.type === "heading" && heading.text.trim() ? heading.text : null;
+}
+
+/** Whether every way of splitting a document leaves it as one chapter, so there is nothing to ask. */
+export function oneChapterOnly(blocks: Block[], preview: SplitPreview): boolean {
+  return preview.choices.every((choice) => splitBlocks(blocks, choice.level).length === 1);
+}

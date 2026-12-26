@@ -8,6 +8,7 @@ import {
   chooseVoices,
   pauseReading,
   readFrom,
+  readWaiting,
   resumeReading,
   setReadingSource,
   setReadingTaste,
@@ -23,6 +24,8 @@ import { useStudio, useStudioActions, type StudioActions } from "../state/studio
 import { useAudiobook } from "../state/audiobook";
 import type { Respelling } from "../voice/pronounce";
 import { unsureWords, useVoice, voiceReady } from "../voice/voice";
+import { downloadVoices, useVoiceFiles } from "../voice/voiceDownload";
+import { megabytes } from "../voice/voiceFiles";
 import { FIRST_VOICE, VOICE_GROUPS, voiceById } from "../voice/voices";
 import { CloseIcon, LineBackIcon, LineNextIcon, PauseIcon, PlayIcon, PlusIcon, SpeakerIcon } from "./Icons";
 import { useDismiss } from "./useDismiss";
@@ -42,7 +45,7 @@ export function toggleReading(reading: Reading, fallback: string | null): void {
 }
 
 /** The player: a small bar over the page while the book is read aloud. */
-export function ReadAloud({ onExport, onTableRead }: { onExport: () => void; onTableRead: () => void }) {
+export function ReadAloud({ onTableRead }: { onTableRead: () => void }) {
   const studio = useStudio();
   const reading = useReading();
   const taste = useReadingTaste();
@@ -123,6 +126,8 @@ export function ReadAloud({ onExport, onTableRead }: { onExport: () => void; onT
     <div ref={dock} className="reader" role="region" aria-label="Read aloud">
       {phase === "choosing" ? (
         <FirstTime />
+      ) : phase === "missing" ? (
+        <VoicesMissing />
       ) : (
         <>
           <div className="reader-keys">
@@ -172,7 +177,7 @@ export function ReadAloud({ onExport, onTableRead }: { onExport: () => void; onT
               <span className="muted">Press play to read from here.</span>
             )}
           </div>
-          <button type="button" className="ghost reader-voice" aria-expanded={menu} title="Voice, speed, names and MP3" onClick={() => setMenu(!menu)}>
+          <button type="button" className="ghost reader-voice" aria-expanded={menu} title="Voice, speed, and names" onClick={() => setMenu(!menu)}>
             <SpeakerIcon size={16} /> {name}
           </button>
         </>
@@ -180,7 +185,7 @@ export function ReadAloud({ onExport, onTableRead }: { onExport: () => void; onT
       <button type="button" className="icon-button" aria-label="Stop reading" title="Stop reading" onClick={stopReading}>
         <CloseIcon size={16} />
       </button>
-      {menu && phase !== "choosing" && (
+      {menu && phase !== "choosing" && phase !== "missing" && (
         <div className="reader-menu" role="dialog" aria-label="Reading settings">
           <VoicePicker value={taste.voice} onChange={(next) => setReadingTaste({ voice: next })} own={heard} system />
           <SpeedSlider value={taste.speed} onChange={(speed) => setReadingTaste({ speed })} />
@@ -196,16 +201,6 @@ export function ReadAloud({ onExport, onTableRead }: { onExport: () => void; onT
             {table?.on ? "Table read: change the voices" : "Table read: a voice for each character"}
           </button>
           {table?.on && !natural && <p className="muted small">The table read needs a natural voice.</p>}
-          <button
-            type="button"
-            className="ghost"
-            onClick={() => {
-              setMenu(false);
-              onExport();
-            }}
-          >
-            Make an MP3 of the book
-          </button>
         </div>
       )}
     </div>
@@ -219,7 +214,7 @@ function FirstTime() {
     <div className="reader-first">
       <strong>Which voice should read to you?</strong>
       <p className="muted small">
-        Natural voices need a 330 MB download. The system voice is ready now.
+        Natural voices need a 340 MB download. The system voice is ready now.
       </p>
       <div className="row">
         <button type="button" className="primary" onClick={() => chooseVoices(FIRST_VOICE)}>
@@ -231,6 +226,36 @@ function FirstTime() {
           </button>
         )}
       </div>
+    </div>
+  );
+}
+
+/** The voices still to download, with the button that fetches them all. */
+export function MissingVoices({ onDone }: { onDone?: () => void }) {
+  const { missing, done, error } = useVoiceFiles();
+  if (done !== null) {
+    return (
+      <div className="voices-missing">
+        <span className="muted">Downloading the voices, {Math.floor(done * 100)}%</span>
+        <progress value={done} max={1} aria-label="Voice download" />
+      </div>
+    );
+  }
+  if (!missing?.length) return null;
+  return (
+    <div className="voices-missing">
+      {error && <span className="danger-text" role="alert">{error}</span>}
+      <button type="button" className="primary small" onClick={() => void downloadVoices().then(onDone)}>
+        {error ? "Try again" : `Download ${missing.length} ${missing.length === 1 ? "voice" : "voices"} (${megabytes(missing.length)} MB)`}
+      </button>
+    </div>
+  );
+}
+
+function VoicesMissing() {
+  return (
+    <div className="reader-first">
+      <MissingVoices onDone={readWaiting} />
     </div>
   );
 }

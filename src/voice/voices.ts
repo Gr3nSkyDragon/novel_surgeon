@@ -1,5 +1,5 @@
-/** The voices on offer, best first by the grades Kokoro's makers give them (those graded D or lower are left out). */
-export type Voice = { id: string; name: string; about: string };
+/** The voices on offer, best first by the grades Kokoro's makers give them (the two graded lowest are left out). */
+export type Voice = { id: string; name: string; about: string; /** Graded D: fine for a line here and there, tiring for a whole book. */ rough?: boolean };
 export type VoiceGroup = { label: string; voices: Voice[] };
 
 export const VOICE_GROUPS: VoiceGroup[] = [
@@ -12,9 +12,18 @@ export const VOICE_GROUPS: VoiceGroup[] = [
       { id: "af_sarah", name: "Sarah", about: "woman" },
       { id: "af_aoede", name: "Aoede", about: "woman" },
       { id: "af_kore", name: "Kore", about: "woman" },
+      { id: "af_alloy", name: "Alloy", about: "woman" },
+      { id: "af_nova", name: "Nova", about: "woman" },
+      { id: "af_sky", name: "Sky", about: "woman" },
       { id: "am_michael", name: "Michael", about: "man" },
       { id: "am_fenrir", name: "Fenrir", about: "man" },
       { id: "am_puck", name: "Puck", about: "man" },
+      { id: "af_jessica", name: "Jessica", about: "woman, rougher", rough: true },
+      { id: "af_river", name: "River", about: "woman, rougher", rough: true },
+      { id: "am_echo", name: "Echo", about: "man, rougher", rough: true },
+      { id: "am_eric", name: "Eric", about: "man, rougher", rough: true },
+      { id: "am_liam", name: "Liam", about: "man, rougher", rough: true },
+      { id: "am_onyx", name: "Onyx", about: "man, rougher", rough: true },
     ],
   },
   {
@@ -24,6 +33,10 @@ export const VOICE_GROUPS: VoiceGroup[] = [
       { id: "bf_isabella", name: "Isabella", about: "woman" },
       { id: "bm_george", name: "George", about: "man" },
       { id: "bm_fable", name: "Fable", about: "man" },
+      { id: "bf_alice", name: "Alice", about: "woman, rougher", rough: true },
+      { id: "bf_lily", name: "Lily", about: "woman, rougher", rough: true },
+      { id: "bm_daniel", name: "Daniel", about: "man, rougher", rough: true },
+      { id: "bm_lewis", name: "Lewis", about: "man, rougher", rough: true },
     ],
   },
 ];

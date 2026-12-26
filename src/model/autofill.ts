@@ -1,6 +1,6 @@
 import { speechSpans } from "../analysis/filters";
 import { SPEECH_VERBS } from "../analysis/lexicon";
-import { bible, entryById, newEntry, updateEntry, type Entry, type EntryKind, type OverviewKey } from "./bible";
+import { bible, entryById, newEntry, updateEntry, type Entry, type EntryKind, type OverviewKey, type Tier } from "./bible";
 import { entryNames, type BookText } from "./bibleMentions";
 import { plain } from "./find";
 import { createId } from "./ids";
@@ -65,6 +65,9 @@ const either = (names: string[]) => [...names].sort((a, b) => b.length - a.lengt
 
 const spokenAt = (text: string, at: number) => speechSpans(text).some(([from, to]) => at >= from && at < to);
 
+/** Main, side, or minor, by how often the book names someone beside whoever it names most. */
+export const tierFor = (count: number, top: number): Tier => (count >= top * 0.3 ? "main" : count >= Math.max(5, top * 0.04) ? "side" : "minor");
+
 /** The names the writer kept, put in the Story Bible. Nothing already written there is changed. */
 export function withNames(project: Project, picks: NamePick[], choice: (pick: NamePick) => NameChoice): Project {
   const chosen = new Map(picks.map((pick) => [pick.id, choice(pick)]));
@@ -83,7 +86,7 @@ export function withNames(project: Project, picks: NamePick[], choice: (pick: Na
       id: pick.id,
       aliases: pick.newAliases,
       ...(matchCase ? { matchCase: true } : {}),
-      ...(made.kind === "character" ? { tier: count >= top * 0.3 ? ("main" as const) : count >= Math.max(5, top * 0.04) ? ("side" as const) : ("minor" as const) } : {}),
+      ...(made.kind === "character" ? { tier: tierFor(count, top) } : {}),
     });
   }
   for (const pick of picks) {

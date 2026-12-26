@@ -60,6 +60,8 @@ export type Entry = {
   sheet?: Sheet;
   role?: string;
   tier?: Tier;
+  /** Its place in its list, once the writer has dragged that list into an order. The rest follow by name. */
+  place?: number;
   /** Its main picture, shown at the top of the page and in the list: a path inside the book's folder, such as "assets/1a2b….jpg". */
   picture?: string;
   /** Reference images, at the bottom of the page. */
@@ -335,12 +337,12 @@ export function toggleThemeChapter(project: Project, themeId: string, chapterId:
 
 /* Entries */
 
-export function newEntry(kind: EntryKind, name = ""): Entry {
-  return { id: createId("entry"), kind, name, aliases: [], summary: "", page: "", values: {}, extra: [], ...(kind === "character" ? { tier: "side" as const } : {}) };
+export function newEntry(kind: EntryKind, name = "", tier: Tier = "side"): Entry {
+  return { id: createId("entry"), kind, name, aliases: [], summary: "", page: "", values: {}, extra: [], ...(kind === "character" ? { tier } : {}) };
 }
 
-export function addEntry(project: Project, kind: EntryKind, name = ""): { project: Project; id: string } {
-  const entry = newEntry(kind, name);
+export function addEntry(project: Project, kind: EntryKind, name = "", tier?: Tier): { project: Project; id: string } {
+  const entry = newEntry(kind, name, tier);
   return { project: withBible(project, (current) => ({ ...current, entries: [...current.entries, entry] })), id: entry.id };
 }
 
@@ -435,12 +437,25 @@ export function addFields(project: Project, entryId: string, labels: string[]): 
   return fresh.length ? editExtra(project, entryId, (extra) => [...extra, ...fresh]) : project;
 }
 
-/** Entries of one kind, characters by tier then name, the rest by name. */
+/** Entries of one kind, characters by tier, then in the writer's own order, then by name. */
 export function entriesOf(project: Project, kind: EntryKind): Entry[] {
   const tierRank = (entry: Entry) => TIERS.findIndex((tier) => tier.id === (entry.tier ?? "side"));
   return bible(project)
     .entries.filter((entry) => entry.kind === kind)
-    .sort((a, b) => (kind === "character" ? tierRank(a) - tierRank(b) : 0) || byName(a, b));
+    .sort((a, b) => (kind === "character" ? tierRank(a) - tierRank(b) : 0) || (a.place ?? Infinity) - (b.place ?? Infinity) || byName(a, b));
+}
+
+/** Puts an entry somewhere in its list, or a character among the main, side, or minor ones. `index` counts the list without it. */
+export function placeEntry(project: Project, id: string, index: number, tier?: Tier): Project {
+  const moved = entryById(project, id);
+  if (!moved) return project;
+  const list = entriesOf(project, moved.kind).filter((entry) => entry.id !== id && (!tier || (entry.tier ?? "side") === tier));
+  list.splice(index, 0, moved);
+  const places = new Map(list.map((entry, place) => [entry.id, place]));
+  return withBible(project, (current) => ({
+    ...current,
+    entries: current.entries.map((entry) => (places.has(entry.id) ? { ...entry, place: places.get(entry.id), ...(entry.id === id && tier ? { tier } : {}) } : entry)),
+  }));
 }
 
 const collator = new Intl.Collator(undefined, { sensitivity: "base", numeric: true });
@@ -564,6 +579,7 @@ function parseEntry(value: unknown): Entry | null {
     if (typeof raw.role === "string" && raw.role.trim()) entry.role = raw.role.slice(0, 120);
     entry.tier = TIERS.some((tier) => tier.id === raw.tier) ? (raw.tier as Tier) : "side";
   }
+  if (typeof raw.place === "number" && Number.isFinite(raw.place)) entry.place = raw.place;
   if (typeof raw.picture === "string" && PICTURE_PATH.test(raw.picture)) entry.picture = raw.picture;
   const images = pictureList(raw.images);
   if (images.length) entry.images = images;
