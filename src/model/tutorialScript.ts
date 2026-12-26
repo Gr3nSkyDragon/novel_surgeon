@@ -1,6 +1,6 @@
 /**
  * Everything the tutorial says. These are plain words standing in for Puck's
- * own, so the story can be changed here without touching how anything works.
+ * own, so they can be changed here without touching how anything works.
  *
  * say: what Puck says. goal: what to do, in seven words or fewer; it stays up
  * until it is done. {person} is the character the reader named, {old} the name
@@ -9,7 +9,7 @@
 export type Lines = { say: string; goal?: string };
 
 /** The projects page, the first time the app opens. */
-export const OFFER = "Hello. I’m Puck. I’ve lost my story, and I need a draft to stay in until I find it. Will you help me build one?";
+export const OFFER = "Hello. I’m Puck. Want to see how Novel Surgeon works?";
 export const QUESTION = "Do you plan or write first? Or are you here to edit?";
 export const WHOSE = "Edit whose pages? There’s a practice draft with mistakes in it, or bring your own.";
 export const LEAVING = "Leave the tutorial? It stays in Settings > Tutorial, at the step you’re on.";
@@ -21,7 +21,7 @@ export const BADGE = { offer: "Tutorial", create: "Tutorial: Create", polish: "T
 
 export const SCRIPT = {
   /* ---------- Create: planning first ---------- */
-  planOutline: { say: "A draft starts with a frame.", goal: "Open the Outline" },
+  planOutline: { say: "The Outline is your plan, chapter by chapter.", goal: "Open the Outline" },
   planStructure: { say: "Story structures give you a chapter for each turning point.", goal: "Pick a story structure" },
   planBeat: { say: "A beat is one thing that happens. Write your own over the first one.", goal: "Say what happens first" },
   planShow: { say: "Beats can wait on the page until you write them.", goal: "Show it in the chapter" },
@@ -34,8 +34,8 @@ export const SCRIPT = {
   writeMinimal: { say: "Now, some quiet. This fills the screen, and Esc brings everything back.", goal: "Hide everything but the page" },
   writeMore: { say: "Keep going. Who is this about?", goal: "Write more. Name someone twice" },
   writeBack: { say: "Minimal mode is there whenever you want it.", goal: "Bring everything back" },
-  writeChapters: { say: "One room isn’t a draft. Name them if you like.", goal: "Add two more chapters" },
-  writeOutline: { say: "Your chapters have been busy elsewhere, too.", goal: "Open the Outline" },
+  writeChapters: { say: "Name them if you like.", goal: "Add two more chapters" },
+  writeOutline: { say: "Your chapters are in the Outline, too.", goal: "Open the Outline" },
   writeWhich: { say: "Your chapters come over by themselves. What happens in them is up to you. For the next one, which comes first?" },
   beatsBeat: { say: "A beat is one thing that happens.", goal: "Add a beat to an empty chapter" },
   beatsShow: { say: "Beats can wait on the page until you write them.", goal: "Show it in the chapter" },
@@ -44,7 +44,7 @@ export const SCRIPT = {
   wordsBeat: { say: "The Outline doesn’t read the chapter for you. A line will help you later.", goal: "In the Outline, say what happened there" },
 
   /* ---------- Create: everyone ---------- */
-  fill: { say: "The Story Bible can find who, where and when in your pages. The rest is yours to fill in.", goal: "Fill in the Story Bible" },
+  fill: { say: "The Story Bible can find who, where, and when in your pages. The rest is yours to fill in.", goal: "Fill in the Story Bible" },
   fillByHand: { say: "It takes a few mentions to be noticed. You can add people yourself.", goal: "Add a character by name" },
   sheetAsk: { say: "Make a sheet about {person}?" },
   sheet: { say: "Take your time. Fill in as much or as little as you like." },
@@ -55,7 +55,7 @@ export const SCRIPT = {
   line: { say: "A plotline is a thread that runs through the book.", goal: "Name one plotline" },
   stops: { say: "Each stop is a chapter that moves it along.", goal: "Give it stops in two chapters" },
   snapshot: { say: "A snapshot is a copy to come back to. Take one before anything drastic.", goal: "Save a snapshot of this chapter" },
-  createEnd: { say: "That’s a draft shelter. It’s yours to keep. What’s it called?" },
+  createEnd: { say: "This draft is yours to keep. What’s it called?" },
 
   /* ---------- Polish: the practice draft ---------- */
   which: { say: "This draft is finished, and it has things wrong with it. Where do we start?" },
@@ -70,8 +70,8 @@ export const SCRIPT = {
   ruined: { say: "Oh dear. A monkey got at this chapter. Good thing there’s a snapshot.", goal: "Get the old page back" },
 
   /* ---------- Polish: the reader's own writing ---------- */
-  ownImport: { say: "Word, Markdown, rich text and plain text all work. Your own file isn’t touched.", goal: "Import your writing" },
-  ownFill: { say: "Continuity checks what it knows, so start with who, where and when. Untick anything wrong.", goal: "Fill in from the manuscript" },
+  ownImport: { say: "Word, Markdown, rich text, and plain text all work. Your own file isn’t touched.", goal: "Import your writing" },
+  ownFill: { say: "Continuity checks what it knows, so start with who, where, and when. Untick anything wrong.", goal: "Fill in from the manuscript" },
   ownInsights: { say: "“Worth a look” is what stands out. Not all of it needs fixing.", goal: "Open Insights, and look around" },
   ownClash: { say: "If the plan contradicts itself, it says so here. If not, good.", goal: "Open Continuity" },
   ownSplitAsk: { say: "Is one of your chapters really two?" },
@@ -115,17 +115,4 @@ export const ANSWERS = {
   tryOwn: "Edit my own writing",
   keepWriting: "Keep writing",
   finish: "Finish",
-};
-
-/** What "Show me" types, and calls things. */
-export const SHOWN = {
-  sentence: "The door had been locked since spring.",
-  passage: " Ada tried the handle anyway. It turned, and Ada stepped into the dark with one candle and no plan.",
-  second: "By morning the house had moved three feet to the left, and nobody at breakfast would say so.",
-  beat: "Ada opens the locked door",
-  secondBeat: "The house moves in the night",
-  person: "Ada",
-  rename: "Wren",
-  line: "The locked door",
-  change: " And that was that.",
 };

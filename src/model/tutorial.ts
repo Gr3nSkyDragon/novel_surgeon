@@ -3,7 +3,7 @@ import { storyChecks } from "./continuity";
 import { lineStops, plotting } from "./plotting";
 import { PRACTICE } from "./practiceDraft";
 import { cutOrder, manuscriptOrder } from "./project";
-import { ANSWERS, SCRIPT, SHOWN, type Lines } from "./tutorialScript";
+import { ANSWERS, SCRIPT, type Lines } from "./tutorialScript";
 import type { Project } from "./types";
 import { cachedWordCount } from "./wordcache";
 
@@ -70,7 +70,7 @@ export type Now = { project: Project; texts: Record<string, string>; marks: Mark
 /** Something to light up: where it is, and what "Show me" does with it when that isn't a click. */
 export type Light = {
   at: string;
-  /** Types over what is there, or after it on the page. */
+  /** Types over what is there. */
   type?: string;
   choose?: string;
   /** Clicks this inside it instead. */
@@ -173,7 +173,7 @@ const garden = (view: string): Light[] => [nav(view), nav("garden")];
 const tools: Light = { at: '[data-tour="tools"]' };
 /** Out of minimal mode and on to a view, if it isn't open. */
 const inView = (now: Now, view: string, lights: Light[], way: Light[] = [nav(view)]): Light[] => (now.here.view === view ? lights : [...way]);
-const page = (id: string, type: string): Light => ({ at: `#chapter-${id} .ProseMirror`, type });
+const page = (id: string): Light => ({ at: `#chapter-${id} .ProseMirror`, theirs: true });
 /** Index cards and tag groups draw the Outline another way: back to the plain one. */
 const plainOutline: Light[] = [{ at: '[data-tour="by-tags"].on' }, { at: '[data-tour="cards"].on' }];
 const outline = (now: Now, lights: Light[]) => inView(now, "outline", [...lights, ...plainOutline]);
@@ -186,11 +186,11 @@ const settings = (...sections: string[]): Light[] => [...sections.map((section) 
 const fillIn: Light[] = [{ at: '.rename-dialog details:has([aria-label="All characters"]):not(:has(.autofill-row input:checked)) .autofill-row', press: "input" }, { at: '.rename-dialog [data-tour="fill-in"]:not(:disabled)' }, { at: ".autofill-row:has(input:not(:checked))", press: "input" }, { at: ".rename-dialog summary:has(input:not(:checked))", press: "input" }, { at: ".bible-autofill" }];
 const leaveMinimal: Light = { at: ".minimal-exit" };
 
-const beatStep = (chapter: (now: Now) => string, text: string, next: SceneId): Step => ({
+const beatStep = (chapter: (now: Now) => string, next: SceneId): Step => ({
   typed: true,
   lights: (now) => {
     const id = chapter(now);
-    return outline(now, [{ at: `${card(id)} .beat-row input.card-text`, type: text }, { at: `${card(id)} [data-tour="add-beat"]` }]);
+    return outline(now, [{ at: `${card(id)} .beat-row input.card-text`, theirs: true }, { at: `${card(id)} [data-tour="add-beat"]` }]);
   },
   done: (now) => (added(now)?.beats ?? 0) > 0,
   next: () => next,
@@ -207,9 +207,9 @@ const minimalStep = (next: SceneId, chapter: (now: Now) => string): Step => ({
   next: () => next,
 });
 const backStep = (next: SceneId): Step => ({ lights: () => [leaveMinimal], done: ({ here }) => !here.minimal, next: () => next });
-const writeStep = (next: SceneId, text: string, chapter: (now: Now) => string, enough: (now: Now) => boolean = () => true): Step => ({
+const writeStep = (next: SceneId, chapter: (now: Now) => string, enough: (now: Now) => boolean = () => true): Step => ({
   typed: true,
-  lights: (now) => inView(now, "manuscript", [page(chapter(now), text)]),
+  lights: (now) => inView(now, "manuscript", [page(chapter(now))]),
   done: (now) => {
     const more = added(now)?.words ?? 0;
     return more > 0 && (more >= PLENTY || endsSentence(now.texts[now.here.chapter ?? chapter(now)] ?? "")) && enough(now);
@@ -239,15 +239,15 @@ export const STEPS: Record<SceneId, Step> = {
     done: (now) => (added(now)?.chapters ?? 0) >= 2,
     next: () => "planBeat",
   },
-  planBeat: beatStep(({ project }) => inBook(project)[0], SHOWN.beat, "planShow"),
+  planBeat: beatStep(({ project }) => inBook(project)[0], "planShow"),
   planShow: showStep("planMinimal"),
   planMinimal: minimalStep("planWrite", beatChapter),
-  planWrite: writeStep("planBack", SHOWN.sentence + SHOWN.passage, beatChapter, named),
+  planWrite: writeStep("planBack", beatChapter, named),
   planBack: backStep("fill"),
 
-  writeLine: { ...writeStep("writeMinimal", SHOWN.sentence, ({ project }) => inBook(project)[0]), opens: ({ project }) => ({ chapter: inBook(project)[0] }) },
+  writeLine: { ...writeStep("writeMinimal", ({ project }) => inBook(project)[0]), opens: ({ project }) => ({ chapter: inBook(project)[0] }) },
   writeMinimal: minimalStep("writeMore", fullChapter),
-  writeMore: writeStep("writeBack", SHOWN.passage, fullChapter, named),
+  writeMore: writeStep("writeBack", fullChapter, named),
   writeBack: backStep("writeChapters"),
   writeChapters: {
     // Time to name them, for whoever wants to.
@@ -264,11 +264,11 @@ export const STEPS: Record<SceneId, Step> = {
     ],
     next: () => "fill",
   },
-  beatsBeat: beatStep(emptyChapter, SHOWN.secondBeat, "beatsShow"),
+  beatsBeat: beatStep(emptyChapter, "beatsShow"),
   beatsShow: showStep("beatsWrite"),
-  beatsWrite: { ...writeStep("fill", SHOWN.second, beatChapter), opens: (now) => ({ chapter: beatChapter(now) }) },
-  wordsWrite: { ...writeStep("wordsBeat", SHOWN.second, ({ project, here }) => here.chapter ?? inBook(project)[0]), opens: (now) => ({ chapter: emptyChapter(now) }) },
-  wordsBeat: beatStep(fullChapter, SHOWN.secondBeat, "fill"),
+  beatsWrite: { ...writeStep("fill", beatChapter), opens: (now) => ({ chapter: beatChapter(now) }) },
+  wordsWrite: { ...writeStep("wordsBeat", ({ project, here }) => here.chapter ?? inBook(project)[0]), opens: (now) => ({ chapter: emptyChapter(now) }) },
+  wordsBeat: beatStep(fullChapter, "fill"),
 
   fill: {
     lights: (now) => inView(now, "bible", fillIn),
@@ -278,7 +278,7 @@ export const STEPS: Record<SceneId, Step> = {
   },
   fillByHand: {
     typed: true,
-    lights: (now) => inView(now, "bible", [{ at: '.bible-entry-name[data-entry-name]', type: SHOWN.person }, { at: '[data-tour="add-character"] + .bible-add-menu button' }, { at: '[data-tour="add-character"]' }, { at: '[data-tab="characters"]' }, { at: '[data-tab-group="Characters"]' }]),
+    lights: (now) => inView(now, "bible", [{ at: '.bible-entry-name[data-entry-name]', theirs: true }, { at: '[data-tour="add-character"] + .bible-add-menu button' }, { at: '[data-tour="add-character"]' }, { at: '[data-tab="characters"]' }, { at: '[data-tab-group="Characters"]' }]),
     done: ({ marks }) => marks.people.length > 0,
     next: () => "sheetAsk",
     skip: () => "drag",
@@ -294,11 +294,7 @@ export const STEPS: Record<SceneId, Step> = {
   rename: {
     typed: true,
     opens: ({ run }) => ({ entry: run.person }),
-    lights: (now) => {
-      const { project, run } = now;
-      const name = entryById(project, run.person ?? "")?.name.trim();
-      return inView(now, "bible", [{ at: '.rename-dialog [data-tour="rename-go"]:not(:disabled)' }, { at: '.rename-dialog [data-tour="new-name"]', type: name === SHOWN.rename ? SHOWN.person : SHOWN.rename }, { at: '[data-tour="rename-everywhere"]' }, { at: '.bible-entry [aria-label="More"]' }]);
-    },
+    lights: (now) => inView(now, "bible", [{ at: '.rename-dialog [data-tour="rename-go"]:not(:disabled)' }, { at: '.rename-dialog [data-tour="new-name"]', theirs: true }, { at: '[data-tour="rename-everywhere"]' }, { at: '.bible-entry [aria-label="More"]' }]),
     done: (now) => {
       const old = nameBefore(now);
       return !!old && !!nameNow(now) && nameNow(now) !== old && !mentions(now.texts, old);
@@ -326,7 +322,7 @@ export const STEPS: Record<SceneId, Step> = {
   },
   line: {
     typed: true,
-    lights: (now) => inView(now, "plotlines", [{ at: ".plot-empty .primary" }, { at: "[data-plotline-name]", type: SHOWN.line }, { at: '[data-tour="add-plotline"]' }], garden("plotlines")),
+    lights: (now) => inView(now, "plotlines", [{ at: ".plot-empty .primary" }, { at: "[data-plotline-name]", theirs: true }, { at: '[data-tour="add-plotline"]' }], garden("plotlines")),
     done: ({ project }) => plotting(project).lines.some((line) => isOwnName(line.name)),
     next: () => "stops",
     skip: () => "snapshot",
@@ -449,7 +445,7 @@ export const STEPS: Record<SceneId, Step> = {
   ownSnapshot: { opens: (now) => ({ chapter: fullChapter(now) }), lights: () => saveSnapshot, done: ({ here }) => here.snapshots > 0, next: () => "ownChange", skip: () => "dress" },
   ownChange: {
     typed: true,
-    lights: (now) => inView(now, "manuscript", [page(now.run.spoiled?.id ?? fullChapter(now), SHOWN.change)]),
+    lights: (now) => inView(now, "manuscript", [page(now.run.spoiled?.id ?? fullChapter(now))]),
     done: ({ run, texts }) => !!run.spoiled && !isBack(run, texts),
     next: () => "ownRestore",
     skip: () => "dress",

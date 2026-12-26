@@ -41,25 +41,14 @@ function fill(element: HTMLInputElement | HTMLTextAreaElement | HTMLSelectElemen
   element.dispatchEvent(new Event(element instanceof HTMLSelectElement ? "change" : "input", { bubbles: true }));
 }
 
-const click = (element: Element, type = "click") => element.dispatchEvent(new MouseEvent(type, { bubbles: true, cancelable: true }));
+const click = (element: Element) => element.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true }));
 
 /** Does what a light asks for. */
 export function press({ element, light }: Lit): void {
   if (light.choose !== undefined) return fill(element as HTMLSelectElement, light.choose);
   if (light.type !== undefined) {
-    if (element instanceof HTMLInputElement || element instanceof HTMLTextAreaElement) {
-      fill(element, light.type);
-      // A name is kept when the field is left.
-      if (element.classList.contains("chapter-rename")) element.blur();
-      return;
-    }
-    (element as HTMLElement).focus();
-    const { lastElementChild: last } = element;
-    window.getSelection()?.selectAllChildren(last ?? element);
-    window.getSelection()?.collapseToEnd();
-    document.execCommand("insertText", false, light.type);
+    fill(element as HTMLInputElement | HTMLTextAreaElement, light.type);
     return;
   }
-  if (light.press === "dblclick") click(element, "dblclick");
-  else click((light.press && (element.querySelector(light.press) ?? element.closest(".outline-chapter")?.querySelector(light.press))) || element);
+  click((light.press && (element.querySelector(light.press) ?? element.closest(".outline-chapter")?.querySelector(light.press))) || element);
 }
