@@ -11,7 +11,7 @@ import { useDismiss } from "./useDismiss";
 import { openSeries } from "../state/series";
 import { placeAt, useDragSlide } from "./dragSlide";
 import { useStudio } from "../state/studio";
-import { ArrowRightIcon, BooksIcon, BulbIcon, ChartIcon, FolderIcon, ImageIcon, InfoIcon, ListIcon, PenIcon, PlusIcon, SearchIcon, SettingsIcon, SparkIcon, TrashIcon, UploadIcon } from "./Icons";
+import { ArrowRightIcon, BooksIcon, BulbIcon, ChartIcon, ChevronDownIcon, ImageIcon, InfoIcon, ListIcon, PenIcon, PhoneIcon, PlusIcon, SearchIcon, SettingsIcon, SparkIcon, TrashIcon, UploadIcon } from "./Icons";
 import { SettingsDialog } from "./SettingsDialog";
 import { ScrivenerDialog } from "./ScrivenerDialog";
 import { openPhone } from "./PhoneDialog";
@@ -62,6 +62,9 @@ export function Home() {
         <div className="home-corner">
           <div className="home-actions">
             <UpdateButton className="ghost small" />
+            <button type="button" className="ghost small" title="Send to or receive from the phone" onClick={openPhone}>
+              <PhoneIcon size={16} /> Apprentice
+            </button>
             <DeletedButton refreshKey={studio.projects} />
             <button type="button" className="ghost small" onClick={() => setSettingsOpen(true)}>
               <SettingsIcon size={16} /> Settings
@@ -207,27 +210,11 @@ function NovelsHome({ projects }: { projects: LibraryProject[] }) {
       )}
 
       <section className="home-more">
-        <label className="link-button import-project" title="A .novelsurgeon file, or a zipped book folder">
-          <UploadIcon /> Import a project
-          <input
-            type="file"
-            accept=".novelsurgeon,.zip"
-            onChange={(event) => {
-              const file = event.target.files?.[0];
-              event.target.value = "";
-              if (file) void studio.findCopy(file).then((found) => (found ? setTwin({ file, ...found }) : studio.importProject(file)));
-            }}
-          />
-        </label>
-        <button type="button" className="link-button" onClick={openPhone}>
-          <UploadIcon /> Import from Apprentice
-        </button>
-        <button type="button" className="link-button" onClick={() => setScrivener(true)}>
-          <UploadIcon /> Import from Scrivener
-        </button>
-        <button type="button" className="link-button" onClick={() => void studio.openProject()}>
-          <FolderIcon /> Open a book folder
-        </button>
+        <ImportMenu
+          onProject={(file) => void studio.findCopy(file).then((found) => (found ? setTwin({ file, ...found }) : studio.importProject(file)))}
+          onScrivener={() => setScrivener(true)}
+          onFolder={() => void studio.openProject()}
+        />
         <button type="button" className="link-button" onClick={studio.openSample}>
           <SparkIcon /> Open sample book
         </button>
@@ -246,6 +233,54 @@ function NovelsHome({ projects }: { projects: LibraryProject[] }) {
       </Dialog>
     )}
     </>
+  );
+}
+
+/** Every way to bring a book in. */
+function ImportMenu({ onProject, onScrivener, onFolder }: { onProject: (file: File) => void; onScrivener: () => void; onFolder: () => void }) {
+  const [open, setOpen] = useState(false);
+  const wrap = useRef<HTMLDivElement>(null);
+  const picker = useRef<HTMLInputElement>(null);
+  useDismiss(open, () => setOpen(false), wrap);
+  const item = (label: string, run: () => void, title?: string) => (
+    <button
+      type="button"
+      role="menuitem"
+      title={title}
+      onClick={() => {
+        setOpen(false);
+        run();
+      }}
+    >
+      {label}
+    </button>
+  );
+  return (
+    <div className="popover-wrap" ref={wrap}>
+      <button type="button" className="link-button" aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen(!open)}>
+        <UploadIcon /> Import <ChevronDownIcon size={14} />
+      </button>
+      {open && (
+        <div className="popover-menu home-import" role="menu" aria-label="Import">
+          {item("Novel Surgeon project", () => picker.current?.click(), "A .novelsurgeon file, or a zipped book folder")}
+          {item("Scrivener project", onScrivener)}
+          {item("Open a book folder", onFolder)}
+        </div>
+      )}
+      {/* Outside the menu, which closes as the file window opens. */}
+      <input
+        ref={picker}
+        type="file"
+        hidden
+        aria-label="Novel Surgeon project"
+        accept=".novelsurgeon,.zip"
+        onChange={(event) => {
+          const file = event.target.files?.[0];
+          event.target.value = "";
+          if (file) onProject(file);
+        }}
+      />
+    </div>
   );
 }
 

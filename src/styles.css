@@ -652,6 +652,8 @@ input.invalid { border-color: var(--danger); }
 .new-book.editing input { font-family: var(--serif); font-size: 1.05rem; }
 .shelf-empty { grid-column: 1 / -1; }
 .home-more { display: flex; gap: 1.6rem; flex-wrap: wrap; }
+/* At the foot of the page, so it opens upward. */
+.popover-menu.home-import { top: auto; bottom: calc(100% + 0.4rem); left: 0; right: auto; }
 .home-foot { padding: 1rem 2rem 1.4rem; font-size: 0.8rem; text-align: center; }
 
 /* ---------- Write ---------- */
