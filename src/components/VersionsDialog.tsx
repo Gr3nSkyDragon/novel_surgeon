@@ -117,6 +117,7 @@ export function VersionsDialog({ id, beatId, onClose }: { id: string; beatId?: s
                     <button
                       type="button"
                       className="primary"
+                      data-tour="put-on-page"
                       title="The words on the page now are kept as a version"
                       onClick={() => {
                         studio.swapVersion(current.id);

@@ -25,6 +25,8 @@ import { BackupsSection } from "./BackupPlace";
 import { HomeArtGroup } from "./HomeArt";
 import { CoverEditor, removeCover } from "./CoverEditor";
 import { useStudio } from "../state/studio";
+import type { Part, Start } from "../model/tutorial";
+import { ANSWERS } from "../model/tutorialScript";
 import { useTutorial } from "../state/tutorial";
 import { checkForUpdate, setAutoUpdate, useUpdates } from "../state/updates";
 import { UpdateButton } from "./Updates";
@@ -95,7 +97,7 @@ export function SettingsDialog({ onClose }: { onClose: () => void }) {
         <div className="settings-body">
           <nav className="settings-nav" aria-label="Settings sections">
             {sections.map((item) => (
-              <button key={item.id} type="button" className={section === item.id ? "on" : ""} aria-current={section === item.id} onClick={() => setSection(item.id)}>
+              <button key={item.id} type="button" data-tour={`settings-${item.id}`} className={section === item.id ? "on" : ""} aria-current={section === item.id} onClick={() => setSection(item.id)}>
                 <strong>{item.label}</strong>
               </button>
             ))}
@@ -953,16 +955,51 @@ function PagePreview({ letter = "T", short }: { letter?: string; /** One line a 
 
 function TutorialSection({ onClose }: { onClose: () => void }) {
   const studio = useStudio();
-  const { status, book } = useTutorial();
-  const begun = (status === "going" || status === "left") && studio.projects.some((item) => item.id === book);
-  const open = (id?: string) => {
-    onClose();
-    void studio.openTutorial(id);
+  const { runs } = useTutorial();
+  const start = (label: string, how: Start) => (
+    <button
+      type="button"
+      onClick={() => {
+        onClose();
+        void studio.openTutorial(how);
+      }}
+    >
+      {label}
+    </button>
+  );
+  const go = (part: Part) => {
+    const run = runs[part];
+    return (
+      run && run.status !== "done" && studio.projects.some((item) => item.id === run.book) && (
+        <button
+          type="button"
+          className="primary"
+          onClick={() => {
+            onClose();
+            void studio.resumeTutorial(part);
+          }}
+        >
+          Continue
+        </button>
+      )
+    );
   };
   return (
-    <div className="row">
-      {begun && <button type="button" className="primary" onClick={() => open(book)}>Continue the tutorial</button>}
-      <button type="button" className={begun ? "" : "primary"} onClick={() => open()}>{begun ? "Start over" : "Start the tutorial"}</button>
+    <div className="settings-stack">
+      <Group title="Create" hint="Plan and write, in a new book that’s yours to keep.">
+        <div className="row">
+          {go("create")}
+          {start(ANSWERS.plan, "plan")}
+          {start(ANSWERS.write, "write")}
+        </div>
+      </Group>
+      <Group title="Polish" hint="Edit and publish, with a practice draft or writing you import.">
+        <div className="row">
+          {go("polish")}
+          {start(ANSWERS.practice, "practice")}
+          {start(ANSWERS.own, "own")}
+        </div>
+      </Group>
     </div>
   );
 }
@@ -1080,7 +1117,7 @@ function BookCoverGroup({ onClose }: { onClose: () => void }) {
           <span className="cover-spine" />
         </span>
         <div className="settings-controls">
-          <button type="button" onClick={() => setEditing(true)}>
+          <button type="button" data-tour="add-cover" onClick={() => setEditing(true)}>
             {url ? "Change or crop the cover" : "Add a cover"}
           </button>
           {url && (

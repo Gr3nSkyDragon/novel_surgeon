@@ -127,7 +127,7 @@ function SplitDialog({ id }: { id: string }) {
           <p className="muted">Click between paragraphs to split there.</p>
           <div className="row">
             {scenes.length > 0 && (
-              <button type="button" className="small" onClick={() => setCuts(new Set([...chosen, ...scenes]))}>
+              <button type="button" className="small" data-tour="split-scenes" onClick={() => setCuts(new Set([...chosen, ...scenes]))}>
                 At every scene break ({scenes.length})
               </button>
             )}

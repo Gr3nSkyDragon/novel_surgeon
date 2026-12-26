@@ -469,7 +469,7 @@ function Shelves({
               </button>
             </form>
           ) : (
-            <button type="button" className="ghost small" onClick={() => onAddingShelf(true)}>
+            <button type="button" className="ghost small" data-tour="add-shelf" onClick={() => onAddingShelf(true)}>
               Add shelf
             </button>
           )}

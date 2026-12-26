@@ -197,11 +197,13 @@ input[type="color"] { padding: 0.1rem; width: 2.4rem; height: 2rem; }
 .popover-menu.wide button:disabled { opacity: 0.5; }
 .tools-menu > div + div { margin-top: 0.2rem; padding-top: 0.2rem; border-top: 1px solid var(--line); }
 .tools-menu > div > button { width: 100%; }
-.tools-menu .history-menu { top: auto; bottom: -0.3rem; min-width: 17rem; }
+.tools-menu .history-menu { min-width: 17rem; }
 .tools-menu .menu-label, .history-menu .menu-label { margin: 0; font-size: 0.72rem; text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted); padding: 0.5rem 0.65rem 0.2rem; max-width: 19rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .tools-export { position: relative; }
-.tools-export > button { display: flex; align-items: center; justify-content: space-between; width: 100%; gap: 1.2rem; }
-.export-flyout { top: 0; right: 100%; }
+.tools-export > button { display: flex; align-items: center; gap: 0; width: 100%; }
+/* In the margin, on the side its menu opens. */
+.tools-export > button > svg { flex: none; width: 0.8rem; margin-left: -0.8rem; }
+.export-flyout { top: 0; right: 100%; overflow-y: auto; }
 @keyframes pop { from { opacity: 0; transform: translateY(-4px); } to { opacity: 1; transform: none; } }
 
 .toasts { position: fixed; bottom: 1.2rem; left: 50%; transform: translateX(-50%); z-index: 80; display: flex; flex-direction: column; gap: 0.5rem; align-items: center; }

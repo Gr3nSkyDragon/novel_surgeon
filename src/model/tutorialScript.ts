@@ -1,166 +1,131 @@
 /**
- * Everything the tutorial says. Text in [brackets] is a stand-in for Puck's own words.
+ * Everything the tutorial says. These are plain words standing in for Puck's
+ * own, so the story can be changed here without touching how anything works.
  *
- * Each scene is a list of lines, shown one at a time. The last line of a scene
- * with something to do is the one the reader can open again while doing it.
- * {landlord} is the name the reader gave the landlord, {rent} their daily goal,
- * and {you} and {puck} the words each wrote in the race. {page} is the page
- * the reader called a forgery, and {tidied} the one Puck improved.
+ * say: what Puck says. goal: what to do, in seven words or fewer; it stays up
+ * until it is done. {person} is the character the reader named, {old} the name
+ * they had before Rename, and {word} the overused word.
  */
+export type Lines = { say: string; goal?: string };
+
+/** The projects page, the first time the app opens. */
+export const OFFER = "Hello. I’m Puck. I’ve lost my story, and I need a draft to stay in until I find it. Will you help me build one?";
+export const QUESTION = "Do you plan or write first? Or are you here to edit?";
+export const WHOSE = "Edit whose pages? There’s a practice draft with mistakes in it, or bring your own.";
+export const LEAVING = "Leave the tutorial? It stays in Settings > Tutorial, at the step you’re on.";
+/** A step is done, and a window it needed is still open. */
+export const CLOSE = "Done. Close this";
+
+/** Beside Puck's name, so it is plain what this is and when it is over. */
+export const BADGE = { offer: "Tutorial", create: "Tutorial: Create", polish: "Tutorial: Polish", createEnd: "Create complete", end: "Tutorial complete" };
+
 export const SCRIPT = {
-  // The projects page, the first time the app opens.
-  offer: ["[Puck introduces himself. He has lost his story and needs somewhere to stay.]", "[He asks for help. The tutorial is recommended.]"],
-  // Skip was pressed.
-  leave: ["[Leave the tutorial? Staying is recommended. It can be played later from Settings > Tutorial.]"],
+  /* ---------- Create: planning first ---------- */
+  planOutline: { say: "A draft starts with a frame.", goal: "Open the Outline" },
+  planStructure: { say: "Story structures give you a chapter for each turning point.", goal: "Pick a story structure" },
+  planBeat: { say: "A beat is one thing that happens. Write your own over the first one.", goal: "Say what happens first" },
+  planShow: { say: "Beats can wait on the page until you write them.", goal: "Show it in the chapter" },
+  planMinimal: { say: "Now, some quiet. This fills the screen, and Esc brings everything back.", goal: "Hide everything but the page" },
+  planWrite: { say: "The faded line is your beat. It goes as you write.", goal: "Write it. Name someone twice" },
+  planBack: { say: "Minimal mode is there whenever you want it.", goal: "Bring everything back" },
 
-  // What kind of writer?
-  kind: ["[Puck has moved in, and brought five loose pages.]", "[What kind of writer are you?]"],
-  which: ["[Which would you like to explore first?]"],
+  /* ---------- Create: writing first ---------- */
+  writeLine: { say: "Any first line will do.", goal: "Write one sentence" },
+  writeMinimal: { say: "Now, some quiet. This fills the screen, and Esc brings everything back.", goal: "Hide everything but the page" },
+  writeMore: { say: "Keep going. Who is this about?", goal: "Write more. Name someone twice" },
+  writeBack: { say: "Minimal mode is there whenever you want it.", goal: "Bring everything back" },
+  writeChapters: { say: "One room isn’t a draft. Name them if you like.", goal: "Add two more chapters" },
+  writeOutline: { say: "Your chapters have been busy elsewhere, too.", goal: "Open the Outline" },
+  writeWhich: { say: "Your chapters come over by themselves. What happens in them is up to you. For the next one, which comes first?" },
+  beatsBeat: { say: "A beat is one thing that happens.", goal: "Add a beat to an empty chapter" },
+  beatsShow: { say: "Beats can wait on the page until you write them.", goal: "Show it in the chapter" },
+  beatsWrite: { say: "The faded line is your beat. It goes as you write.", goal: "Write over the faded line" },
+  wordsWrite: { say: "An empty chapter, and no plan. Your favorite.", goal: "Write a sentence in an empty chapter" },
+  wordsBeat: { say: "The Outline doesn’t read the chapter for you. A line will help you later.", goal: "In the Outline, say what happened there" },
 
-  // Waypoint one: Plan.
-  outline: ["[Plan: find out what Puck remembers.]", "[Open the Outline, in the sidebar.]"],
-  sort: ["[These are Puck’s five pages, in no particular order.]", "[In the Outline, drag them into an order that makes a story. Any order works.]"],
-  sorted: ["[The chapters in the sidebar moved too. The plan and the book are the same thing.]"],
-  fill: ["[The plan can also come from the writing.]", "[In the Outline, press From the manuscript, and keep what looks right.]"],
-  filled: ["[The people, places, and scenes came from the pages.]"],
-  clue: ["[Puck has a clue about where his story went.]", "[Open the Board, in the Idea Garden, and add an idea.]"],
-  clued: ["[The clue is pinned.]"],
-  landlord: ["[The lodgings need a landlord.]", "[Open the Story Bible and add a character. Give them a name.]"],
-  named: ["[{landlord} is the landlord now.]"],
-  hub: ["[What next?]"],
-  planned: ["[Plan is finished. It is checked off under Milestones, in Tools > Goals.]"],
+  /* ---------- Create: everyone ---------- */
+  fill: { say: "The Story Bible can find who, where and when in your pages. The rest is yours to fill in.", goal: "Fill in the Story Bible" },
+  fillByHand: { say: "It takes a few mentions to be noticed. You can add people yourself.", goal: "Add a character by name" },
+  sheetAsk: { say: "Make a sheet about {person}?" },
+  sheet: { say: "Take your time. Fill in as much or as little as you like." },
+  rename: { say: "It’s easy to rename someone through the whole book, and just as easy to undo.", goal: "Rename {person} everywhere" },
+  renamed: { say: "{old} is {person} now, on the page too. Want to put it back?" },
+  drag: { say: "The plan and the book are the same thing. Move one, and the other follows.", goal: "Drag a chapter in the Outline" },
+  dragSide: { say: "It works from the sidebar, too.", goal: "Drag a chapter in the sidebar" },
+  line: { say: "A plotline is a thread that runs through the book.", goal: "Name one plotline" },
+  stops: { say: "Each stop is a chapter that moves it along.", goal: "Give it stops in two chapters" },
+  snapshot: { say: "A snapshot is a copy to come back to. Take one before anything drastic.", goal: "Save a snapshot of this chapter" },
+  createEnd: { say: "That’s a draft shelter. It’s yours to keep. What’s it called?" },
 
-  // Waypoint two: Write.
-  room: ["[Write: Puck’s room is empty.]", "[On the Write page, open The Room and describe it. Anything will do.]"],
-  roomed: ["[Puck moves in.]"],
-  race: ["[Puck bets that he can write more than you in five minutes.]", "[Start a five-minute sprint in Tools > Sprints. Ctrl+Shift+M hides everything but the page, and Esc brings it back.]"],
-  won: ["[You wrote {you} words and Puck wrote {puck}. You win.]"],
-  lost: ["[You wrote {you} words and Puck wrote {puck}. Puck wins.]"],
-  scrap: ["[Puck remembers a line of his story, and his hands are full.]", "[Take it down: “There was a road that only went one way, and I was on it.” Tools > Dictate types what you say, after an 80 MB download. Typing it works too.]"],
-  scrapped: ["[One line of the story is back.]"],
-  rent: ["[The rent is paid in words.]", "[Set a daily goal in Tools > Goals. It counts words in all your books.]"],
-  rented: ["[The rent is {rent} words a day.]"],
-  desk: ["[What next?]"],
-  written: ["[Write is finished. It is checked off under Milestones.]"],
+  /* ---------- Polish: the practice draft ---------- */
+  which: { say: "This draft is finished, and it has things wrong with it. Where do we start?" },
+  clash: { say: "Insights reads the whole book. Someone is in two places at once.", goal: "Open Continuity, in Insights" },
+  clashFix: { say: "Chapter 4 happens on 13 March at nine in the evening. Its details say otherwise.", goal: "Correct When, in chapter 4’s details" },
+  thread: { say: "Miss Davenport’s plotline stops at chapter 3. She’s back in chapter 7, but nobody told the map.", goal: "Give her a stop at Gibraltar" },
+  overused: { say: "Every writer has a word they lean on.", goal: "Find “{word}” in Insights" },
+  overusedCut: { say: "All five are in this chapter.", goal: "Take out two of them" },
+  opening: { say: "There’s another way to open this book. Versions keep both.", goal: "Swap in the other opening" },
+  split: { say: "This chapter is really two. The ⋯ beside its name can split it.", goal: "Split it at the scene break" },
+  splitAsk: { say: "Changed your mind?" },
+  ruined: { say: "Oh dear. A monkey got at this chapter. Good thing there’s a snapshot.", goal: "Get the old page back" },
 
-  // Waypoint three: Edit.
-  suspect: ["[Edit: one of Puck’s pages is a forgery.]", "[Open Insights, in the sidebar.]"],
-  accuse: [
-    "[Every writer has habits. The forger’s are easy to count.]",
-    "[Look in Filter words, Word choice, and Rhythm & dialogue, then open this box again to name the page.]",
-    "[Which page is the forgery?]",
-  ],
-  wrong: ["[{page} is real. The forger can’t describe a thing without someone seeing it, feeling it, or knowing it.]"],
-  caught: ["[{page} is the forgery.]", "[Insights finds habits in your own pages the same way.]", "[What should happen to it?]"],
-  bench: ["[What next?]"],
-  voice: ["[Puck has lost his voice.]", "[Open a page and press Tools > Read Aloud. One of the natural voices is Puck’s. They need a 340 MB download, and the computer’s own voices need none.]"],
-  voiced: ["[Hearing a page is a good way to find what the eye skips.]"],
-  tidy: ["[Puck has improved {tidied}. He saved a snapshot first.]", "[Put it back: Tools > Revisions > Snapshots shows what he changed, and Restore undoes it.]"],
-  tidied: ["[{tidied} is as it was.]"],
-  edited: ["[Edit is finished. It is checked off under Milestones.]"],
+  /* ---------- Polish: the reader's own writing ---------- */
+  ownImport: { say: "Word, Markdown, rich text and plain text all work. Your own file isn’t touched.", goal: "Import your writing" },
+  ownFill: { say: "Continuity checks what it knows, so start with who, where and when. Untick anything wrong.", goal: "Fill in from the manuscript" },
+  ownInsights: { say: "“Worth a look” is what stands out. Not all of it needs fixing.", goal: "Open Insights, and look around" },
+  ownClash: { say: "If the plan contradicts itself, it says so here. If not, good.", goal: "Open Continuity" },
+  ownSplitAsk: { say: "Is one of your chapters really two?" },
+  ownSplit: { say: "The ⋯ beside a chapter has Split into chapters.", goal: "Split a chapter in two" },
+  ownSnapshot: { say: "Now something drastic, safely.", goal: "Save a snapshot of this chapter" },
+  ownChange: { say: "Change anything you like. The snapshot has the old words.", goal: "Change a line on the page" },
+  ownRestore: { say: "And back.", goal: "Restore the snapshot" },
 
-  // Waypoint four: Publish.
-  pack: ["[Publish: the pages are whole again, and Puck can go. He needs them as a book.]"],
-  counter: ["[What next?]"],
-  dress: ["[Puck’s book looks plain.]", "[Dress it up in Settings, the gear at the top right: Drop cap for the first letter of each chapter, Ornaments for art above, below, and between scenes.]"],
-  dressed: ["[The book looks like one now.]"],
-  cover: ["[The book has no cover.]", "[Add any picture in Settings > This book > Add a cover.]"],
-  covered: ["[The book has a cover.]"],
-  guestbook: ["[Puck asks you to sign the guestbook.]", "[Open Tools > Mood Log and add today.]"],
-  signed: ["[The guestbook is signed. The Mood Log in Tools keeps one entry a day. It never goes out with a book.]"],
-  book: ["[Time to make the book.]", "[Tools > Book Preview shows it as it will print. From the Write page, Tools > Export makes a Word file, an e-book, or a PDF.]"],
-  booked: ["[Puck holds his book.]"],
-  farewell: ["[The story he lost is the one you have just made together. {landlord} waves from the door.]", "[Publish is finished. It is checked off under Milestones, and so is everything else.]"],
-  end: ["[The room is yours now. What is your book called?]"],
-} satisfies Record<string, string[]>;
+  /* ---------- Polish: publishing ---------- */
+  dress: { say: "Now, how it looks. Settings has ornaments and drop caps.", goal: "Choose an ornament or drop cap" },
+  cover: { say: "A cover needs a picture of yours. If you haven’t one yet, skip this.", goal: "Add a cover, or skip it" },
+  formats: { say: "Word, EPUB, PDF, paperback, audiobook.", goal: "See every format you can export" },
+  pages: { say: "Here it is as a book.", goal: "Turn the pages in Book Preview" },
+  series: { say: "Writing more than one? Books on a shelf can share a Story Bible, or become one big volume. Drag two onto a shelf, and Series appears beside its name." },
+  polishEnd: { say: "Want to try all this on your own writing?" },
+  ownEnd: { say: "That’s everything. It’s your book now." },
+} satisfies Record<string, Lines>;
 
-/** What the buttons say. */
 export const ANSWERS = {
-  start: "Help Puck",
-  planner: "I plan first",
-  planster: "A bit of both",
-  pantser: "I just write",
-  planning: "Planning",
-  writing: "Writing",
-  sort: "Put the pages in order",
-  fill: "Make a plan from the pages",
-  clue: "Pin up a clue",
-  landlord: "Name the landlord",
-  planned: "Finish planning",
-  race: "Race Puck",
-  scrap: "Take down a line",
-  rent: "Settle the rent",
-  written: "Finish writing",
-  keep: "Keep it anyway",
-  cut: "Move it to Cut Content",
-  voice: "Give Puck his voice",
-  tidy: "Let Puck tidy up",
-  edited: "Finish editing",
-  dress: "Dress it up",
-  cover: "Give it a cover",
-  guestbook: "Sign the guestbook",
-  book: "Make the book",
-  farewell: "Say goodbye",
-  begin: "Start writing",
-  later: "Not yet",
+  help: "Start the tutorial",
+  notNow: "Not now",
+  plan: "I plan first",
+  write: "I write first",
+  edit: "I’m here to edit",
+  practice: "The practice draft",
+  own: "My own writing",
+  beats: "Beats first",
+  words: "Words first",
+  sheetYes: "Make a sheet",
+  sheetDone: "I’m done",
+  putBack: "Put it back",
+  keepName: "Keep it",
+  plot: "Plot first",
+  prose: "Prose first",
+  join: "Join them again",
+  apart: "Keep them apart",
+  splitOne: "Split one",
+  stop: "Finish here and write",
+  toPolish: "Continue to Polish",
+  next: "Next",
+  tryOwn: "Edit my own writing",
+  keepWriting: "Keep writing",
+  finish: "Finish",
 };
 
-export const TUTORIAL_TITLE = "Puck’s Lodgings";
-export const WAYPOINTS = ["Plan", "Write", "Edit", "Publish"];
-
-/** What Puck does to a page when he tidies it. Swaps are whole words, in lower case. */
-export const TIDYING = {
-  snapshot: "Before Puck tidied",
-  first: "[Puck adds a grand opening here.]",
-  swaps: { room: "palace", bed: "throne", candle: "chandelier", window: "balcony", door: "gate", chair: "throne", floor: "marble", spoon: "scepter", button: "medal" } as Record<string, string>,
-  last: "[Puck adds a grand ending here.]",
+/** What "Show me" types, and calls things. */
+export const SHOWN = {
+  sentence: "The door had been locked since spring.",
+  passage: " Ada tried the handle anyway. It turned, and Ada stepped into the dark with one candle and no plan.",
+  second: "By morning the house had moved three feet to the left, and nobody at breakfast would say so.",
+  beat: "Ada opens the locked door",
+  secondBeat: "The house moves in the night",
+  person: "Ada",
+  rename: "Wren",
+  line: "The locked door",
+  change: " And that was that.",
 };
-
-export type PageKey = "room" | "search" | "door" | "pocket" | "storm";
-/** The page that Puck didn't write. */
-export const FORGERY: PageKey = "pocket";
-
-/**
- * The pages Puck brings, out of order. From the manuscript reads the names in them.
- *
- * Puck’s own pages are plain: short sentences, and nobody “saw” or “felt”
- * anything. The forgery is full of filter words, “very”, and long sentences, so
- * that Insights can tell. The tests check that it still can.
- */
-export const PAGES: { key: PageKey; title: string; synopsis: string; prose: string }[] = [
-  {
-    key: "room",
-    title: "The Room",
-    synopsis: "[Puck sees his room.]",
-    // Left for the reader to write.
-    prose: "",
-  },
-  {
-    key: "search",
-    title: "The Search",
-    synopsis: "[Puck and Moth look for the story.]",
-    prose:
-      "In the morning, Puck and Moth searched Thistle Lane from one end to the other. They looked under the carts. They looked in the well. They turned out every bin.\n\nThey found a button, a spoon, and no story.\n\n“It was longer than a spoon,” said Puck.\n\n“Most are,” said Moth.\n\nPuck kept the button. Moth kept the spoon. The baker wanted to know who would pay for the bins.",
-  },
-  {
-    key: "door",
-    title: "The Door",
-    synopsis: "[Puck knocks and Moth answers.]",
-    prose:
-      "It was late when Puck came to Thistle Lane. Rain ran down his neck. He knocked until Moth opened the door.\n\n“We’re full,” said Moth.\n\n“You’re empty,” said Puck. “I looked in the window.”\n\nMoth held the candle higher. Water dripped from Puck’s hat onto the step.\n\n“It’s one night,” said Puck.\n\n“It’s never one night,” said Moth, and let him in.",
-  },
-  {
-    key: "pocket",
-    title: "The Empty Pocket",
-    synopsis: "[Puck finds that his story is gone.]",
-    prose:
-      "That night, Puck felt very tired, and he noticed that his coat seemed very light, and he wondered whether he had left something behind. He reached into the pocket and felt nothing there, and he realized that his very own story was gone. He saw Moth in the doorway, and he knew that Moth had seen his face.\n\n“I am very sorry to hear of it,” said Moth. “When did you last have it?”\n\n“I do not know,” said Puck. “I believe that it was in the storm.”\n\nHe heard the rain on the roof, and he felt that it was very sad.",
-  },
-  {
-    key: "storm",
-    title: "The Storm",
-    synopsis: "[Puck runs through a storm with his story.]",
-    prose:
-      "The storm followed Puck over the hill. It took a fence, two hats, and most of a barn. Puck held his story inside his coat with both hands.\n\n“You can’t have it,” he told the wind.\n\nThe wind took his hat instead. Puck ran after it, down the hill and through a ditch. At the bottom, he needed one hand for the hat.\n\nHe caught it on the third try.",
-  },
-];

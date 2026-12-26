@@ -14,8 +14,8 @@ export function GroupedTabs<T extends string>({ label, groups, value, onChange }
     const last = lastIn.get(keyOf(group));
     onChange(holds(group, last) ? (last as T) : group.tabs[0].id);
   };
-  const tab = (key: string, name: string, on: boolean, run: () => void, count = 0) => (
-    <button key={key} type="button" role="tab" aria-selected={on} className={on ? "tab active" : "tab"} onClick={run}>
+  const tab = (key: string, name: string, on: boolean, run: () => void, count = 0, top = false) => (
+    <button key={key} data-tab={top ? undefined : key} data-tab-group={top ? key : undefined} type="button" role="tab" aria-selected={on} className={on ? "tab active" : "tab"} onClick={run}>
       {name}
       {count > 0 && <span className="count">{count}</span>}
     </button>
@@ -23,7 +23,7 @@ export function GroupedTabs<T extends string>({ label, groups, value, onChange }
   return (
     <div className="grouped-tabs">
       <div className="tabs" role="tablist" aria-label={label}>
-        {groups.map((group) => tab(group.label, group.label, group === open, () => enter(group), group.tabs.length === 1 ? group.tabs[0].count : 0))}
+        {groups.map((group) => tab(group.label, group.label, group === open, () => enter(group), group.tabs.length === 1 ? group.tabs[0].count : 0, true))}
       </div>
       {open.tabs.length > 1 && (
         <div className="tabs sub" role="tablist" aria-label={open.label}>

@@ -124,7 +124,7 @@ export function PlotlinesView() {
     <div className="plotlines-page">
       <div className="outline-top">
         <div className="outline-tools">
-          <button type="button" onClick={add}>
+          <button type="button" data-tour="add-plotline" onClick={add}>
             <PlusIcon size={15} /> Add plotline
           </button>
           <button type="button" disabled={!tagsLeft} onClick={() => change(linesFromTags, "plotlines from tags")} title={tagsLeft ? "A plotline for each chapter tag" : "Every tag already has a plotline"}>
@@ -176,7 +176,7 @@ export function PlotlinesView() {
             </div>
           )}
           <div className="segmented" role="group" aria-label="View">
-            <button type="button" className={mode === "map" ? "on" : ""} aria-pressed={mode === "map"} onClick={() => setMode("map")}>
+            <button type="button" data-tour="subway-map" className={mode === "map" ? "on" : ""} aria-pressed={mode === "map"} onClick={() => setMode("map")}>
               Subway map
             </button>
             <button type="button" className={mode === "list" ? "on" : ""} aria-pressed={mode === "list"} onClick={() => setMode("list")}>
@@ -471,7 +471,7 @@ function SubwayMap({
               return (
                 <g
                   key={`${line.id}|${id}`}
-                  data-stop
+                  data-stop={`${line.id}|${id}`}
                   className={on ? "subway-stop" : "subway-spot"}
                   role="button"
                   tabIndex={0}

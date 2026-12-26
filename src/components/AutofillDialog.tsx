@@ -189,11 +189,11 @@ function AutofillDialog({ onClose }: { onClose: () => void }) {
         ) : found ? (
           groups.map((group) => (group.rows.length ? <Group key={group.id} {...group} onToggle={toggle} /> : null))
         ) : (
-          <p className="muted small">Nothing new to fill in.</p>
+          <p className="muted small" data-tour="nothing-found">Nothing new to fill in.</p>
         )}
       </div>
       <div className="row">
-        <button type="button" className="primary" disabled={!taken || settled !== choices} onClick={apply}>
+        <button type="button" className="primary" data-tour="fill-in" disabled={!taken || settled !== choices} onClick={apply}>
           {taken ? `Fill in ${taken.toLocaleString()} ${taken === 1 ? "thing" : "things"}` : "Fill in"}
         </button>
         <button type="button" className="ghost" onClick={onClose}>

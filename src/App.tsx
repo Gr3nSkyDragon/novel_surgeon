@@ -2,6 +2,7 @@ import { Dialog } from "./components/Dialog";
 import { WordExport } from "./components/WordExport";
 import { Suspense, lazy, memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type DragEvent, type KeyboardEvent as ReactKeyboardEvent, type MouseEvent as ReactMouseEvent, type ReactNode } from "react";
 import { lengthFlag, lengthNorm, type LengthFlag } from "./analysis/chapterLength";
+import { useFitBeside, useSafeHover } from "./components/flyout";
 import { ChapterTools } from "./components/ChapterTools";
 import { Home } from "./components/Home";
 import { Puck } from "./components/Puck";
@@ -82,7 +83,6 @@ import { keepSettings } from "./state/keptSettings";
 import { focusSoon } from "./components/focusSoon";
 import { pageDictating, stopPageDictation, togglePageDictation, usePageDictation } from "./state/pageDictation";
 import { askMood } from "./state/mood";
-import { bookMade } from "./state/bookMade";
 import { BookTurner } from "./components/BookTurner";
 import { COVER_OPENING, clampOpening, facingPages, lastOpening, openingOf } from "./model/spreads";
 import { canSavePdf, saveHtmlPdf, savePagesPdf } from "./state/pdfSave";
@@ -685,7 +685,7 @@ const Sidebar = memo(function Sidebar({
       <div className="sidebar-foot">
         <AudiobookButton className="foot-button" onOpen={onAudio} />
         <UpdateButton className="foot-button" />
-        <label className="foot-button" title="Import .docx, .md, .txt, .rtf, or Apprentice files">
+        <label className="foot-button" data-tour="import" title="Import .docx, .md, .txt, .rtf, or Apprentice files">
           <UploadIcon size={16} /> Import Files
           <input
             type="file"
@@ -778,7 +778,7 @@ function SidebarChapter({
   if (active) classes.push("active");
   if (cut) classes.push("is-cut");
   return (
-    <div className={classes.join(" ") + away} data-slide="" draggable onDragStart={onDragStart} onDragEnd={onDragEnd}>
+    <div className={classes.join(" ") + away} data-slide="" data-chapter-row={id} draggable onDragStart={onDragStart} onDragEnd={onDragEnd}>
       {chapterTagNames && (
         <TagPicker
           variant="chip"
@@ -887,6 +887,7 @@ function SidebarChapter({
                     key={kind}
                     type="button"
                     role="menuitem"
+                    data-tour={`chapter-${kind}`}
                     onClick={() => {
                       onMenu(false);
                       openChapterTool({ kind, id });
@@ -1057,6 +1058,7 @@ function TopBar({ onAudio }: { onAudio: () => void }) {
   const [toolsOpen, setToolsOpen] = useState(false);
   /** The menu folded out beside Tools. */
   const [flyout, setFlyout] = useState<"revisions" | "export" | null>(null);
+  const pointAt = useSafeHover(flyout, setFlyout, ".tools-menu", ".tools-menu .export-flyout");
   const [pageViewOpen, setPageViewOpen] = useState(false);
   const [backupsOpen, setBackupsOpen] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
@@ -1075,12 +1077,13 @@ function TopBar({ onAudio }: { onAudio: () => void }) {
     setToolsOpen(false);
     setFlyout(null);
   };
-  const tool = (name: string, run: () => void, title?: string) => (
+  const tool = (name: string, run: () => void, title?: string, tour?: string) => (
     <button
       type="button"
       role="menuitem"
+      data-tour={tour}
       title={title}
-      onMouseEnter={() => setFlyout(null)}
+      onMouseEnter={() => pointAt(null)}
       // The page keeps its cursor, for reading aloud from it.
       onMouseDown={(event) => event.preventDefault()}
       onClick={() => {
@@ -1092,9 +1095,9 @@ function TopBar({ onAudio }: { onAudio: () => void }) {
     </button>
   );
   const folded = (id: "revisions" | "export", name: string, menu: ReactNode) => (
-    <div className="tools-export" onMouseEnter={() => setFlyout(id)} onMouseLeave={() => setFlyout(null)}>
-      <button type="button" role="menuitem" aria-haspopup="menu" aria-expanded={flyout === id} onClick={() => setFlyout(id)}>
-        {name} <ChevronRightIcon size={14} />
+    <div className="tools-export" onMouseEnter={() => pointAt(id)}>
+      <button type="button" role="menuitem" data-tour={`menu-${id}`} aria-haspopup="menu" aria-expanded={flyout === id} onClick={() => setFlyout(id)}>
+        <ChevronLeftIcon size={14} /> {name}
       </button>
       {flyout === id && menu}
     </div>
@@ -1176,6 +1179,7 @@ function TopBar({ onAudio }: { onAudio: () => void }) {
             className={reading.open || toolsOpen ? "ghost notes-toggle on" : "ghost"}
             aria-expanded={toolsOpen}
             aria-haspopup="menu"
+            data-tour="tools"
             title="Tools"
             onClick={() => {
               setToolsOpen((open) => !open);
@@ -1197,7 +1201,7 @@ function TopBar({ onAudio }: { onAudio: () => void }) {
                       aria-checked={dictatingPage}
                       className="menu-check"
                       title="Type by speaking (Ctrl+Shift+D)"
-                      onMouseEnter={() => setFlyout(null)}
+                      onMouseEnter={() => pointAt(null)}
                       onMouseDown={(event) => event.preventDefault()}
                       onClick={() => {
                         closeTools();
@@ -1208,7 +1212,7 @@ function TopBar({ onAudio }: { onAudio: () => void }) {
                       <span className="menu-check-mark" aria-hidden="true">{dictatingPage ? "✓" : ""}</span>
                     </button>
                     {tool("Page View", () => setPageViewOpen(true))}
-                    <div className="menu-zoom" role="group" aria-label="Page zoom" onMouseEnter={() => setFlyout(null)}>
+                    <div className="menu-zoom" role="group" aria-label="Page zoom" onMouseEnter={() => pointAt(null)}>
                       <span>Zoom</span>
                       <button type="button" className="ghost small" aria-label="Zoom out (Ctrl+-)" title="Zoom out (Ctrl+-)" onClick={() => zoomPage(-1)}>
                         −
@@ -1232,10 +1236,10 @@ function TopBar({ onAudio }: { onAudio: () => void }) {
                 <div role="group" aria-label="Book">
                   <p className="menu-label">Book</p>
                   {folded("revisions", "Revisions", <RevisionsMenu onPick={closeTools} onBackups={() => setBackupsOpen(true)} />)}
-                  {writing && tool("Book Preview", () => void studio.openPrint(undefined, "book", "kdp"), "Read the book as printed, two pages at a time")}
+                  {writing && tool("Book Preview", () => void studio.openPrint(undefined, "book", "kdp"), "Read the book as printed, two pages at a time", "book-preview")}
                   {tool("Web Serial", () => setSerialOpen(true), "Post the book online a chapter at a time")}
                   {folded("export", "Export", (
-                    <div className="popover-menu export-flyout" role="menu">
+                    <ExportFlyout>
                       {exports.map((item) => (
                         <button
                           key={item.name}
@@ -1251,7 +1255,7 @@ function TopBar({ onAudio }: { onAudio: () => void }) {
                         </button>
                       ))}
                       {writing && <CoverChoice />}
-                    </div>
+                    </ExportFlyout>
                   ))}
                 </div>
               </div>
@@ -1456,6 +1460,16 @@ function ViewNav({ view, onView, rail }: { view: View; onView: (view: View) => v
     <nav className={rail ? "rail-nav" : "nav"} aria-label="Views" onKeyDown={(event) => navKeys(event, rail ? setFlyout : openGarden)}>
       {items}
     </nav>
+  );
+}
+
+function ExportFlyout({ children }: { children: ReactNode }) {
+  const menu = useRef<HTMLDivElement>(null);
+  useFitBeside(menu);
+  return (
+    <div ref={menu} className="popover-menu export-flyout" role="menu" aria-label="Export">
+      {children}
+    </div>
   );
 }
 
@@ -1995,16 +2009,13 @@ function PrintDialog({ job, onClose }: { job: PrintJob; onClose: () => void }) {
     // KDP takes the cover as a file of its own, so it is saved beside the pages.
     if (saveWrap && measured) window.addEventListener("afterprint", () => void studio.exportPaperbackCover(wrap), { once: true });
     window.print();
-    madeBook();
   };
   const bookTitle = project?.title?.trim() || "Untitled";
   const pdfName =
     job.kind === "book" ? (mode === "regular" ? (part && project ? partTitle(onlyChapters(project, part.ids, part.pages)) : bookTitle) : `${bookTitle} paperback`) : `${bookTitle} ${job.kind === "outline" ? "outline" : "Insights report"}`;
-  const madeBook = () => job.kind === "book" && bookMade();
   const savePdf = async () => {
     try {
       const done = await savePagesPdf(pdfName);
-      if (done !== "canceled") madeBook();
       if (done === "printed") {
         // Only the print window can make a PDF here: it saves the cover itself once that closes, as Print does.
         if (saveWrap && measured) void studio.exportPaperbackCover(wrap);

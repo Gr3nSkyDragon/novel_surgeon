@@ -23,9 +23,9 @@ import { pagePlan } from "../model/pageNumbers";
 import { cachedWordCount } from "../model/wordcache";
 import { INK, buildPrintHtml, type PrintLayout, type TrimSize } from "../model/exportPrint";
 import { naturalOrder, pieceFromBlocks, previewSplit, splitBlocks, type ImportPiece, type SplitPreview } from "../model/importPlan";
-import { NEW_TUTORIAL, createTutorialBook } from "../model/tutorial";
+import { FIRST, atHome, marksOf, partOf, type Part, type Start } from "../model/tutorial";
+import { createPracticeDraft } from "../model/practiceDraft";
 import { setTutorial, tutorial } from "./tutorial";
-import { bookMade } from "./bookMade";
 import {
   addChapter,
   createEmptyProject,
@@ -258,8 +258,10 @@ export type StudioActions = {
   updateFind: (patch: Partial<Pick<NonNullable<Spotlight>, "query" | "caseSensitive" | "wholeWord" | "replace">>) => void;
   openSample: () => void;
   newProject: (title: string, shelfId?: string) => Promise<void>;
-  /** Puck's tutorial, in a new book or in the one it was left in. */
-  openTutorial: (id?: string) => Promise<void>;
+  /** A part of Puck's tutorial, in a new book. */
+  openTutorial: (start: Start) => Promise<void>;
+  /** A part of the tutorial, in the book it was left in. */
+  resumeTutorial: (part: Part) => Promise<void>;
   /** Bind these books, in this order, into a new omnibus on the same shelf. */
   bundleShelf: (title: string, bookIds: string[], shelfId?: string) => Promise<void>;
   renameProject: (title: string, id?: string) => Promise<void>;
@@ -447,6 +449,18 @@ export function StudioProvider({ children }: { children: ReactNode }) {
     };
 
     /** Save a book that came from outside as a folder of its own, and open it. */
+    /** Finishes with the open book before another takes its place. False if the writer would rather keep it. */
+    const putAway = async (): Promise<boolean> => {
+      const open = live.current;
+      if (!open.project) return true;
+      if (open.store?.kind === "memory" && !window.confirm("This book is only in memory. Close it without saving?")) return false;
+      settleTyping();
+      await settleSeries();
+      await saver.current?.flush();
+      await recorder.current?.flush();
+      if (open.backupId) await makeBackup(open.backupId, "close").catch(() => undefined);
+      return true;
+    };
     const addBook = async (title: string, files: BookFile["files"], said: (title: string) => string) => {
       const createdFolder = await createLibraryProject(title);
       const nextStore = libraryStore(createdFolder);
@@ -879,7 +893,6 @@ export function StudioProvider({ children }: { children: ReactNode }) {
           const { buildMarkdown } = await import("../model/exportMarkdown");
           const markdown = buildMarkdown(project, current.texts);
           await saveBytes(`${slug}.md`, new TextEncoder().encode(markdown), "text/markdown");
-          bookMade();
           notify("Exported a Markdown file");
           return;
         }
@@ -896,7 +909,6 @@ export function StudioProvider({ children }: { children: ReactNode }) {
           const bytes = await buildDocx(project.title, book, submission ? { submission } : { front, back, design, cover });
           await saveBytes(kind === "docx" ? `${slug}.docx` : `${slug}-manuscript.docx`, bytes, DOCX_TYPE);
         }
-        bookMade();
         notify(kind === "epub" ? (part ? "Exported an EPUB" : "Exported an EPUB for KDP") : kind === "manuscript" ? "Exported a Word file in Standard Manuscript Format" : "Exported a Word file");
       } catch (reason) {
         fail(reason, "Could not export.");
@@ -1067,30 +1079,38 @@ export function StudioProvider({ children }: { children: ReactNode }) {
           fail(reason, "Could not create a project.");
         }
       },
-      openTutorial: async (id) => {
+      openTutorial: async (start) => {
         try {
-          const open = live.current;
-          if (open.project) {
-            if (open.store?.kind === "memory" && !window.confirm("This book is only in memory. Close it without saving?")) return;
-            settleTyping();
-            await settleSeries();
-            await saver.current?.flush();
-            await recorder.current?.flush();
-            if (open.backupId) await makeBackup(open.backupId, "close").catch(() => undefined);
-          }
-          if (id) {
-            if (open.libraryId !== id) await actions.openLibraryProject(id);
-            if (live.current.project?.createdAt === tutorial().made) setTutorial({ ...tutorial(), status: "going" });
-            return;
-          }
-          const created = createTutorialBook();
+          if (!(await putAway())) return;
+          const created = start === "practice" ? createPracticeDraft() : createEmptyProject(start === "own" ? "My Manuscript" : "My Draft");
           const createdFolder = await createLibraryProject(created.project.title);
           const nextStore = libraryStore(createdFolder);
           await saveStudio(nextStore, created.project, created.texts);
           adopt(nextStore, created.project, created.texts, `Created ${created.project.title}.`);
           setLibraryId(createdFolder.id);
-          setTutorial({ ...NEW_TUTORIAL, status: "going", made: created.project.createdAt, book: createdFolder.id });
+          const { runs } = tutorial();
+          setTutorial({ offered: true, runs: { ...runs, [partOf(start)]: { status: "going", start, made: created.project.createdAt, book: createdFolder.id, scene: FIRST[start], before: marksOf(created.project, created.texts) } } });
           refreshProjects();
+        } catch (reason) {
+          fail(reason, "Could not open the tutorial.");
+        }
+      },
+      resumeTutorial: async (part) => {
+        const run = tutorial().runs[part];
+        if (!run?.book) return;
+        try {
+          if (atHome(run.scene)) {
+            if (live.current.project) await actions.closeProject();
+            const { offered, runs } = tutorial();
+            return setTutorial({ offered, runs: { ...runs, [part]: { ...run, status: "going" } } });
+          }
+          if (live.current.libraryId !== run.book) {
+            if (!(await putAway())) return;
+            await actions.openLibraryProject(run.book);
+          }
+          if (live.current.project?.createdAt !== run.made) return;
+          const { offered, runs } = tutorial();
+          setTutorial({ offered, runs: { ...runs, [part]: { ...run, status: "going" } } });
         } catch (reason) {
           fail(reason, "Could not open the tutorial.");
         }

@@ -96,7 +96,7 @@ export function BibleEntries({ group, initial }: { group: Group; initial?: strin
             <input value={query} placeholder="Find" aria-label="Find by name" onChange={(event) => setQuery(event.target.value)} />
           </label>
           {group === "characters" ? (
-            <button type="button" className="primary small" onClick={() => add("character")}>
+            <button type="button" className="primary small" data-tour="add-character" onClick={() => add("character")}>
               <PlusIcon size={14} /> Character
             </button>
           ) : (
@@ -262,7 +262,7 @@ function EntryPage({ entry, project, book, change, onRemoved }: { entry: Entry; 
           </button>
           {menu && (
             <div className="popover-menu right" role="menu" onClick={() => setMenu(false)}>
-              <button type="button" role="menuitem" disabled={!entry.name.trim()} onClick={() => setRenaming(true)}>
+              <button type="button" role="menuitem" data-tour="rename-everywhere" disabled={!entry.name.trim()} onClick={() => setRenaming(true)}>
                 Rename everywhere
               </button>
               <button type="button" role="menuitem" onClick={() => showBeside(bookKey(studio.libraryId, project), { kind: "entry", id: entry.id })}>
