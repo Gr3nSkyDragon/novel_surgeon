@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { PRACTICE } from "../model/practiceDraft";
-import { STEPS, enter, hasChapter, isSpoiled, linesOf, marksOf, partOf, skipTo, splitPair, type Answer, type Here, type Now, type Run, type SceneId, type Start } from "../model/tutorial";
-import { ANSWERS, CLOSE, LEAVING, OFFER, QUESTION, WHOSE } from "../model/tutorialScript";
+import { STEPS, atHome, enter, hasChapter, isLast, isSpoiled, linesOf, marksOf, partOf, skipTo, splitPair, type Answer, type Here, type Now, type Run, type SceneId, type Start } from "../model/tutorial";
+import { ANSWERS, BADGE, CLOSE, LEAVING, OFFER, QUESTION, SCRIPT, WHOSE } from "../model/tutorialScript";
 import { useAppearance } from "../state/appearance";
 import { requestEntry, bibleAtTab } from "../state/bibleNav";
 import { useHasCover } from "../state/coverPicture";
@@ -36,12 +36,53 @@ export function Puck() {
   const { offered, runs } = useTutorial();
   const { project } = studio;
   if (!project) {
+    const ending = Object.values(runs).find((item) => item.status === "going" && atHome(item.scene));
+    if (ending) return <Ending key={ending.scene} run={ending} />;
     // Offered once, to someone with nothing here yet.
     if (offered || !studio.projectsLoaded || studio.projects.length || studio.error) return null;
     return <Offer />;
   }
-  const run = Object.values(runs).find((item) => item.status === "going" && item.made === project.createdAt);
+  const run = Object.values(runs).find((item) => item.status === "going" && item.made === project.createdAt && !atHome(item.scene));
   return run ? <Scene key={`${run.made}:${run.scene}`} run={run} /> : null;
+}
+
+/** Puck's name, and what he is here for. */
+function Name({ badge }: { badge: string }) {
+  return (
+    <span className="puck-name">
+      <strong>Puck</strong> <span className="muted">{badge}</span>
+    </span>
+  );
+}
+
+/** The last of it, on the projects page. */
+function Ending({ run }: { run: Run }) {
+  const studio = useStudio();
+  const { scene } = run;
+  /** The reader's own book: the one they edited, or the draft from Create. */
+  const mine = run.start === "own" ? run.book : tutorial().runs.create?.book;
+  const hasMine = studio.projects.some((item) => item.id === mine);
+  const latest = useRef(null);
+  const { spot, corner } = useSpotlight(latest, false, scene);
+  const keep = (next: Run) => setTutorial({ ...tutorial(), runs: { ...tutorial().runs, [partOf(next.start)]: next } });
+  const pick = ({ to, does }: Answer) => {
+    if (to) return keep({ ...run, scene: to });
+    keep({ ...run, status: "done" });
+    if (does === "ownWriting") void studio.openTutorial("own");
+    if (does === "keepWriting" && mine) void studio.openLibraryProject(mine);
+  };
+  return (
+    <>
+      <div ref={spot} className="puck-light" aria-hidden="true" hidden />
+      <section className={["puck", corner].filter(Boolean).join(" ")} aria-label="Puck">
+        <header>
+          <Name badge={isLast(scene) ? BADGE.end : BADGE.polish} />
+        </header>
+        <Said line={SCRIPT[scene].say} />
+        <Answers answers={STEPS[scene].answers!({ run }).filter(({ does }) => does !== "keepWriting" || hasMine).map((answer) => ({ label: answer.label, run: () => pick(answer) }))} />
+      </section>
+    </>
+  );
 }
 
 function Offer() {
@@ -63,7 +104,7 @@ function Offer() {
   return (
     <section className="puck" aria-label="Puck">
       <header>
-        <strong>Puck</strong>
+        <Name badge={BADGE.offer} />
       </header>
       <Said key={at} line={{ offer: OFFER, question: QUESTION, whose: WHOSE }[at]} />
       <Answers answers={answers} busy={busy} />
@@ -98,7 +139,10 @@ function Scene({ run }: { run: Run }) {
   const [leaving, setLeaving] = useState(false);
 
   const keep = (next: Run) => setTutorial({ ...tutorial(), runs: { ...tutorial().runs, [partOf(next.start)]: next } });
-  const go = (scene: SceneId, patch: Partial<Run> = {}) => keep(enter(latest.current, scene, patch));
+  const go = (scene: SceneId, patch: Partial<Run> = {}) => {
+    keep(enter(latest.current, scene, patch));
+    if (atHome(scene)) void studio.closeProject();
+  };
   /** What was done to the page for a lesson never outlasts it. */
   const putBack = () => {
     const { spoiled } = run;
@@ -160,7 +204,7 @@ function Scene({ run }: { run: Run }) {
     if (!done) return;
     const goOn = () => {
       // What it asks for next is behind the window.
-      if (topWindow()) timer = window.setTimeout(goOn, LOOK_MS);
+      if (topWindow() || document.activeElement?.classList.contains("chapter-rename")) timer = window.setTimeout(goOn, LOOK_MS);
       else onward.current();
     };
     let timer = window.setTimeout(goOn, step.typed ? SETTLED : DONE);
@@ -177,22 +221,17 @@ function Scene({ run }: { run: Run }) {
       const pair = splitPair(latest.current);
       if (pair) studio.mergeChapters(pair, true);
     },
-    keepWriting: () => keep({ ...run, status: "done" }),
+    stop: () => keep({ ...run, status: "done" }),
     toPolish: () => {
       keep({ ...run, status: "done" });
       void studio.openTutorial("practice");
     },
-    ownWriting: () => {
-      keep({ ...run, status: "done" });
-      void studio.openTutorial("own");
-    },
-    finish: () => keep({ ...run, status: "done" }),
   };
   const [title, setTitle] = useState("");
   const naming = run.scene === "createEnd";
   const pick = async ({ to, run: patch, does }: Answer) => {
     if (naming && title.trim()) await studio.renameProject(title.trim());
-    if (does) doing[does]();
+    if (does && does in doing) doing[does as keyof typeof doing]();
     if (to) go(to, patch);
   };
 
@@ -247,7 +286,7 @@ function Scene({ run }: { run: Run }) {
       {light}
       <section className={["puck", lines.goal && "task", corner].filter(Boolean).join(" ")} aria-label="Puck" onPointerDown={quiet} onMouseDown={quiet}>
         <header>
-          <strong>Puck</strong>
+          <Name badge={naming ? BADGE.createEnd : BADGE[partOf(run.start)]} />
           <button type="button" className="icon-button" aria-label="Fold Puck away" aria-expanded={true} onClick={() => setFolded(true)}>
             <ChevronDownIcon />
           </button>
@@ -330,7 +369,7 @@ function useSeen(): typeof NOTHING_SEEN {
 }
 
 /** Keeps the light on what to press next, wherever it goes, and counts how long there has been no progress. */
-function useSpotlight(latest: { current: Now }, done: boolean, scene: SceneId | null) {
+function useSpotlight(latest: { current: Now | null }, done: boolean, scene: SceneId | null) {
   const spot = useRef<HTMLDivElement>(null);
   const lit = useRef<Lit | null>(null);
   const [stuck, setStuck] = useState(0);
@@ -349,7 +388,7 @@ function useSpotlight(latest: { current: Now }, done: boolean, scene: SceneId | 
       let found: Lit | null = null;
       if (isDone.current) found = findClose();
       else if (step.lights && !(step.unlit && time - began < STUCK && !topWindow() && !document.querySelector(".tools-menu"))) {
-        const { lit: next, blocked } = findLit(step.lights(latest.current));
+        const { lit: next, blocked } = findLit(step.lights(latest.current!));
         found = next;
         lostAt = next || !blocked ? 0 : lostAt || time;
         // The wrong window is open, or it has nothing left to do in it.

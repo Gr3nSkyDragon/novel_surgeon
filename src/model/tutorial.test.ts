@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { addEntry } from "./bible";
 import { createPracticeDraft } from "./practiceDraft";
-import { addBeat, addChapter, createEmptyProject, renameChapter, updateBeat } from "./project";
+import { addBeat, addChapter, createEmptyProject, updateBeat } from "./project";
 import { FIRST, NEW_TUTORIAL, STEPS, enter, isBack, isLast, isSpoiled, linesOf, marksOf, namesSomeone, parseTutorial, skipTo, type Here, type Now, type Run, type SceneId, type Start } from "./tutorial";
 import { SCRIPT } from "./tutorialScript";
 import type { Project } from "./types";
@@ -34,7 +34,7 @@ describe("the tutorial", () => {
       expect(say).toBeTruthy();
       const step = STEPS[scene];
       // Something to do, or something to answer.
-      expect([!!step.done, !!step.lights, !!goal]).toEqual(step.answers ? [false, false, false] : [true, true, true]);
+      expect([!!step.done, !!step.lights, !!goal]).toEqual(step.answers ? [false, scene === "series", false] : [true, true, true]);
       if (goal) expect(goal.split(/\s+/).length, goal).toBeLessThanOrEqual(7);
     }
   });
@@ -72,15 +72,21 @@ describe("the tutorial", () => {
     for (const scene of ["clash", "clashFix", "thread", "overused", "overusedCut", "opening", "split", "dress"] as const) expect(STEPS[scene].done!(at("practice", scene)), scene).toBe(false);
   });
 
-  it("wants two new chapters, with names of their own", () => {
+  it("wants two new chapters, named or not", () => {
     const { before } = at("write", "writeChapters").run;
     const one = addChapter(empty.project);
     const two = addChapter(one.project);
     const done = (project: Project) => STEPS.writeChapters.done!(now("write", "writeChapters", project, empty.texts, { before }));
-    expect(done(two.project)).toBe(false);
-    const half = renameChapter(two.project, one.id, "The Moving House");
-    expect(done(half)).toBe(false);
-    expect(done(renameChapter(half, two.id, "The Candle"))).toBe(true);
+    expect(done(one.project)).toBe(false);
+    expect(done(two.project)).toBe(true);
+  });
+
+  it("takes any finished sentence, or plenty of words", () => {
+    const { before } = at("write").run;
+    const [{ id }] = empty.project.chapters;
+    const done = (prose: string) => STEPS.writeLine.done!(now("write", "writeLine", empty.project, { [id]: prose }, { before }));
+    for (const prose of ["It rained.", "“Run!”", "*Why?*", "It rained all night and the river came up"]) expect(done(prose), prose).toBe(true);
+    for (const prose of ["", "It rained"]) expect(done(prose), prose).toBe(false);
   });
 
   it("counts a beat once it says something", () => {
@@ -89,8 +95,8 @@ describe("the tutorial", () => {
     const added = addBeat(empty.project, id);
     const beat = added.chapters[0].beats[0].id;
     const done = (text: string) => STEPS.planBeat.done!(now("plan", "planBeat", updateBeat(added, id, beat, text), empty.texts, { before }));
-    expect(done("Ada opens")).toBe(false);
-    expect(done("Ada opens the door")).toBe(true);
+    expect(done(" ")).toBe(false);
+    expect(done("Ada opens")).toBe(true);
   });
 
   it("knows when someone is named twice", () => {

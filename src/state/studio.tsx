@@ -23,7 +23,7 @@ import { pagePlan } from "../model/pageNumbers";
 import { cachedWordCount } from "../model/wordcache";
 import { INK, buildPrintHtml, type PrintLayout, type TrimSize } from "../model/exportPrint";
 import { naturalOrder, pieceFromBlocks, previewSplit, splitBlocks, type ImportPiece, type SplitPreview } from "../model/importPlan";
-import { FIRST, marksOf, partOf, type Part, type Start } from "../model/tutorial";
+import { FIRST, atHome, marksOf, partOf, type Part, type Start } from "../model/tutorial";
 import { createPracticeDraft } from "../model/practiceDraft";
 import { setTutorial, tutorial } from "./tutorial";
 import {
@@ -1099,6 +1099,11 @@ export function StudioProvider({ children }: { children: ReactNode }) {
         const run = tutorial().runs[part];
         if (!run?.book) return;
         try {
+          if (atHome(run.scene)) {
+            if (live.current.project) await actions.closeProject();
+            const { offered, runs } = tutorial();
+            return setTutorial({ offered, runs: { ...runs, [part]: { ...run, status: "going" } } });
+          }
           if (live.current.libraryId !== run.book) {
             if (!(await putAway())) return;
             await actions.openLibraryProject(run.book);

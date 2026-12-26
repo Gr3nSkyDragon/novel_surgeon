@@ -16,6 +16,9 @@ export const LEAVING = "Leave the tutorial? It stays in Settings > Tutorial, at 
 /** A step is done, and a window it needed is still open. */
 export const CLOSE = "Done. Close this";
 
+/** Beside Puck's name, so it is plain what this is and when it is over. */
+export const BADGE = { offer: "Tutorial", create: "Tutorial: Create", polish: "Tutorial: Polish", createEnd: "Create complete", end: "Tutorial complete" };
+
 export const SCRIPT = {
   /* ---------- Create: planning first ---------- */
   planOutline: { say: "A draft starts with a frame.", goal: "Open the Outline" },
@@ -31,23 +34,24 @@ export const SCRIPT = {
   writeMinimal: { say: "Now, some quiet. This fills the screen, and Esc brings everything back.", goal: "Hide everything but the page" },
   writeMore: { say: "Keep going. Who is this about?", goal: "Write more. Name someone twice" },
   writeBack: { say: "Minimal mode is there whenever you want it.", goal: "Bring everything back" },
-  writeChapters: { say: "One room isn’t a draft.", goal: "Add and name two more chapters" },
+  writeChapters: { say: "One room isn’t a draft. Name them if you like.", goal: "Add two more chapters" },
   writeOutline: { say: "Your chapters have been busy elsewhere, too.", goal: "Open the Outline" },
   writeWhich: { say: "Your chapters come over by themselves. What happens in them is up to you. For the next one, which comes first?" },
   beatsBeat: { say: "A beat is one thing that happens.", goal: "Add a beat to an empty chapter" },
   beatsShow: { say: "Beats can wait on the page until you write them.", goal: "Show it in the chapter" },
   beatsWrite: { say: "The faded line is your beat. It goes as you write.", goal: "Write over the faded line" },
-  wordsWrite: { say: "An empty chapter, and no plan. Your favorite.", goal: "Write in an empty chapter" },
-  wordsBeat: { say: "The Outline doesn’t read the chapter for you. A line will help you later.", goal: "Add a beat: what happened there?" },
+  wordsWrite: { say: "An empty chapter, and no plan. Your favorite.", goal: "Write a sentence in an empty chapter" },
+  wordsBeat: { say: "The Outline doesn’t read the chapter for you. A line will help you later.", goal: "In the Outline, say what happened there" },
 
   /* ---------- Create: everyone ---------- */
-  fill: { say: "The Story Bible can find who, where and when in your pages. The rest is yours to fill in.", goal: "See who the app found" },
+  fill: { say: "The Story Bible can find who, where and when in your pages. The rest is yours to fill in.", goal: "Fill in the Story Bible" },
   fillByHand: { say: "It takes a few mentions to be noticed. You can add people yourself.", goal: "Add a character by name" },
   sheetAsk: { say: "Make a sheet about {person}?" },
   sheet: { say: "Take your time. Fill in as much or as little as you like." },
   rename: { say: "It’s easy to rename someone through the whole book, and just as easy to undo.", goal: "Rename {person} everywhere" },
   renamed: { say: "{old} is {person} now, on the page too. Want to put it back?" },
-  drag: { say: "The plan and the book are the same thing. Move one, and the other follows.", goal: "Drag a chapter somewhere new" },
+  drag: { say: "The plan and the book are the same thing. Move one, and the other follows.", goal: "Drag a chapter in the Outline" },
+  dragSide: { say: "It works from the sidebar, too.", goal: "Drag a chapter in the sidebar" },
   line: { say: "A plotline is a thread that runs through the book.", goal: "Name one plotline" },
   stops: { say: "Each stop is a chapter that moves it along.", goal: "Give it stops in two chapters" },
   snapshot: { say: "A snapshot is a copy to come back to. Take one before anything drastic.", goal: "Save a snapshot of this chapter" },
@@ -81,12 +85,13 @@ export const SCRIPT = {
   cover: { say: "A cover needs a picture of yours. If you haven’t one yet, skip this.", goal: "Add a cover, or skip it" },
   formats: { say: "Word, EPUB, PDF, paperback, audiobook.", goal: "See every format you can export" },
   pages: { say: "Here it is as a book.", goal: "Turn the pages in Book Preview" },
-  polishEnd: { say: "Writing more than one? Books on a shelf can share a Story Bible, or become one big volume. Want to try all this on your own writing?" },
-  ownEnd: { say: "Writing more than one? Books on a shelf can share a Story Bible, or become one big volume. That’s everything. It’s your book now." },
+  series: { say: "Writing more than one? Books on a shelf can share a Story Bible, or become one big volume. Drag two onto a shelf, and Series appears beside its name." },
+  polishEnd: { say: "Want to try all this on your own writing?" },
+  ownEnd: { say: "That’s everything. It’s your book now." },
 } satisfies Record<string, Lines>;
 
 export const ANSWERS = {
-  help: "I’ll help",
+  help: "Start the tutorial",
   notNow: "Not now",
   plan: "I plan first",
   write: "I write first",
@@ -104,8 +109,11 @@ export const ANSWERS = {
   join: "Join them again",
   apart: "Keep them apart",
   splitOne: "Split one",
+  stop: "Finish here and write",
+  toPolish: "Continue to Polish",
+  next: "Next",
+  tryOwn: "Edit my own writing",
   keepWriting: "Keep writing",
-  toPolish: "Go to Polish",
   finish: "Finish",
 };
 
@@ -116,7 +124,6 @@ export const SHOWN = {
   second: "By morning the house had moved three feet to the left, and nobody at breakfast would say so.",
   beat: "Ada opens the locked door",
   secondBeat: "The house moves in the night",
-  chapters: ["The Locked Door", "The Moving House", "The Candle"],
   person: "Ada",
   rename: "Wren",
   line: "The locked door",

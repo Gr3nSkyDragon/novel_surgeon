@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import { useRef, type ReactNode } from "react";
 import { cutOrder } from "../model/project";
 import { passesOf } from "../model/revisions";
 import { versionsOf } from "../model/versions";
@@ -7,11 +7,14 @@ import { openChapterTool } from "../state/chapterTools";
 import { insightsAtTab } from "../state/insightsNav";
 import { setRevising, useRevising } from "../state/revising";
 import { useStudio } from "../state/studio";
+import { useFitBeside } from "./flyout";
 import { focusSoon } from "./focusSoon";
 
 /** Tools > Revisions. Every way back to how the book was, in one menu: this chapter's snapshots and versions, and the book's passes, cuts and backups. */
 export function RevisionsMenu({ onPick, onBackups }: { onPick: () => void; onBackups: () => void }) {
   const studio = useStudio();
+  const menu = useRef<HTMLDivElement>(null);
+  useFitBeside(menu);
   const { shown } = useRevising();
   const { project, backupId } = studio;
   if (!project) return null;
@@ -37,7 +40,7 @@ export function RevisionsMenu({ onPick, onBackups }: { onPick: () => void; onBac
     </button>
   );
   return (
-    <div className="popover-menu wide export-flyout history-menu" role="menu" aria-label="Revisions">
+    <div ref={menu} className="popover-menu wide export-flyout history-menu" role="menu" aria-label="Revisions">
       <p className="menu-label">{chapter ? chapter.title || "Untitled chapter" : "Chapter"}</p>
       {item("Snapshots", chapter ? "Saved copies" : "Open a chapter first", () => openChapterTool({ kind: "snapshots", id: chapter!.id }), !chapter, "revisions-snapshots")}
       {item("Versions", !chapter ? "Open a chapter first" : versions > 1 ? `${versions} versions` : "Write it another way", () => openChapterTool({ kind: "versions", id: chapter!.id }), !chapter, "revisions-versions")}

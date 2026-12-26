@@ -81,7 +81,7 @@ export type Light = {
 
 /** What a scene does to the window as it begins. */
 export type Opening = { chapter?: string; entry?: string; spoil?: string; /** Takes the last highlight off the page. */ unmark?: true };
-export type Answer = { label: string; to?: SceneId; run?: Partial<Run>; does?: "unrename" | "join" | "keepWriting" | "toPolish" | "ownWriting" | "finish" };
+export type Answer = { label: string; to?: SceneId; run?: Partial<Run>; does?: "unrename" | "join" | "stop" | "keepWriting" | "toPolish" | "ownWriting" | "finish" };
 
 type Step = {
   /** Deepest first: the first one on the screen is lit. */
@@ -94,7 +94,7 @@ type Step = {
   /** "Show me" can't do it by clicking. */
   shows?: "cutWords";
   opens?: (now: Now) => Opening;
-  answers?: (now: Now) => Answer[];
+  answers?: (now: Pick<Now, "run">) => Answer[];
   next: (now: Now) => SceneId;
   /** Where Skip goes, when not to `next`. */
   skip?: (now: Now) => SceneId;
@@ -102,15 +102,11 @@ type Step = {
 
 /* ---------- Reading the book ---------- */
 
-/** Not one of the names the app gives a chapter. */
-const isNamed = (title: string) => !!title.trim() && !/^(chapter\b|untitled)/i.test(title.trim());
 /** Not what the app calls a new plotline. */
 const isOwnName = (name: string) => !!name.trim() && !/^new plotline$/i.test(name.trim());
-const LONG_BEAT = 3;
-const longBeats = (project: Project) => project.chapters.flatMap((chapter) => chapter.beats).filter((beat) => beat.text.trim().split(/\s+/).length >= LONG_BEAT);
+const filledBeats = (project: Project) => project.chapters.flatMap((chapter) => chapter.beats).filter((beat) => beat.text.trim());
 const written = (texts: Record<string, string>, id: string) => cachedWordCount(texts[id] ?? "");
 const inBook = (project: Project) => manuscriptOrder(project);
-const titleOf = (project: Project, id: string) => project.chapters.find((chapter) => chapter.id === id)?.title ?? "";
 const beatsOf = (project: Project, id: string) => project.chapters.find((chapter) => chapter.id === id)?.beats ?? [];
 
 export function marksOf(project: Project, texts: Record<string, string>): Marks {
@@ -120,13 +116,18 @@ export function marksOf(project: Project, texts: Record<string, string>): Marks 
     order: inBook(project).join(" "),
     chapters: inBook(project).length,
     words: inBook(project).reduce((sum, id) => sum + written(texts, id), 0),
-    beats: longBeats(project).map((beat) => beat.text),
+    beats: filledBeats(project).map((beat) => beat.text),
     shown: beats.filter((beat) => beat.show).length,
     filled: entries.length + beats.filter((beat) => beat.scene).length,
     people: entries.filter((entry) => entry.kind === "character" && entry.name.trim()).map(({ id, name }) => ({ id, name: name.trim() })),
     look: JSON.stringify(project.theme.page ?? {}),
   };
 }
+
+/** Whether the page stops at the end of a sentence, however short. */
+export const endsSentence = (prose: string): boolean => /[.!?…][\p{P}\s]*$/u.test(prose);
+/** Words that count as a sentence without its full stop. */
+const PLENTY = 8;
 
 /** Capitalized words that open a sentence so often that they are no one's name. */
 const NOT_NAMES = new Set("I A An And As At But By Do For From He Her His How If In Is It Its My No Not Now Of On Once One Or Our She So Some That The Their Then There They This To We What When Where Who Why With You Your".split(" "));
@@ -147,7 +148,7 @@ const added = ({ run, marks }: Now) => run.before && { words: marks.words - run.
 /** The chapter whose beat was written last, or else the first with one. */
 const beatChapter = ({ project }: Now) => {
   const holds = (test: (beat: { text: string; show?: boolean }) => boolean) => inBook(project).find((id) => beatsOf(project, id).some(test));
-  return holds((beat) => !!beat.show) ?? holds((beat) => beat.text.trim().split(/\s+/).length >= LONG_BEAT) ?? inBook(project)[0];
+  return holds((beat) => !!beat.show) ?? holds((beat) => !!beat.text.trim()) ?? inBook(project)[0];
 };
 /** The first chapter with nothing on its page. */
 const emptyChapter = ({ project, texts }: Now) => inBook(project).find((id) => !written(texts, id)) ?? inBook(project).at(-1)!;
@@ -181,6 +182,8 @@ const revisions = (item: string): Light[] => [{ at: `[data-tour="revisions-${ite
 const saveSnapshot: Light[] = [{ at: ".snapshot-new .primary:not(:disabled)" }, ...revisions("snapshots")];
 const restoreSnapshot: Light[] = [{ at: '.snapshots-dialog [data-tour="restore"]:not(:disabled)' }, { at: '.snapshots-dialog ul[aria-label="Snapshots"] .snapshot-pick' }, ...revisions("snapshots")];
 const settings = (...sections: string[]): Light[] => [...sections.map((section) => ({ at: `[data-tour="settings-${section}"]:not(.on)` })), { at: '.topbar [aria-label="Settings"]' }];
+/** Names the app isn't sure of start unticked: someone has to be ticked before it is worth filling in. */
+const fillIn: Light[] = [{ at: '.rename-dialog details:has([aria-label="All characters"]):not(:has(.autofill-row input:checked)) .autofill-row', press: "input" }, { at: '.rename-dialog [data-tour="fill-in"]:not(:disabled)' }, { at: ".autofill-row:has(input:not(:checked))", press: "input" }, { at: ".rename-dialog summary:has(input:not(:checked))", press: "input" }, { at: ".bible-autofill" }];
 const leaveMinimal: Light = { at: ".minimal-exit" };
 
 const beatStep = (chapter: (now: Now) => string, text: string, next: SceneId): Step => ({
@@ -204,10 +207,13 @@ const minimalStep = (next: SceneId, chapter: (now: Now) => string): Step => ({
   next: () => next,
 });
 const backStep = (next: SceneId): Step => ({ lights: () => [leaveMinimal], done: ({ here }) => !here.minimal, next: () => next });
-const writeStep = (next: SceneId, text: string, chapter: (now: Now) => string, words: number, enough: (now: Now) => boolean = () => true): Step => ({
+const writeStep = (next: SceneId, text: string, chapter: (now: Now) => string, enough: (now: Now) => boolean = () => true): Step => ({
   typed: true,
   lights: (now) => inView(now, "manuscript", [page(chapter(now), text)]),
-  done: (now) => (added(now)?.words ?? 0) >= words && enough(now),
+  done: (now) => {
+    const more = added(now)?.words ?? 0;
+    return more > 0 && (more >= PLENTY || endsSentence(now.texts[now.here.chapter ?? chapter(now)] ?? "")) && enough(now);
+  },
   next: () => next,
 });
 const named = (now: Now) => namesSomeone(inBook(now.project).map((id) => now.texts[id] ?? "").join("\n\n"));
@@ -224,6 +230,8 @@ const otherHalf = (half: "plot" | "prose") => ({ run }: Now): SceneId => {
   return run.proseFirst ? "clash" : "split";
 };
 
+const endOf = ({ start }: Run): SceneId => (start === "own" ? "ownEnd" : "polishEnd");
+
 export const STEPS: Record<SceneId, Step> = {
   planOutline: { lights: () => [nav("outline")], done: ({ here }) => here.view === "outline", next: () => "planStructure" },
   planStructure: {
@@ -234,23 +242,18 @@ export const STEPS: Record<SceneId, Step> = {
   planBeat: beatStep(({ project }) => inBook(project)[0], SHOWN.beat, "planShow"),
   planShow: showStep("planMinimal"),
   planMinimal: minimalStep("planWrite", beatChapter),
-  planWrite: writeStep("planBack", SHOWN.sentence + SHOWN.passage, beatChapter, 15, named),
+  planWrite: writeStep("planBack", SHOWN.sentence + SHOWN.passage, beatChapter, named),
   planBack: backStep("fill"),
 
-  writeLine: { ...writeStep("writeMinimal", SHOWN.sentence, ({ project }) => inBook(project)[0], 5), opens: ({ project }) => ({ chapter: inBook(project)[0] }) },
+  writeLine: { ...writeStep("writeMinimal", SHOWN.sentence, ({ project }) => inBook(project)[0]), opens: ({ project }) => ({ chapter: inBook(project)[0] }) },
   writeMinimal: minimalStep("writeMore", fullChapter),
-  writeMore: writeStep("writeBack", SHOWN.passage, fullChapter, 10, named),
+  writeMore: writeStep("writeBack", SHOWN.passage, fullChapter, named),
   writeBack: backStep("writeChapters"),
   writeChapters: {
+    // Time to name them, for whoever wants to.
     typed: true,
-    lights: ({ project, run }) => {
-      const order = inBook(project);
-      const unnamed = order.slice(1).find((id) => !isNamed(titleOf(project, id)));
-      const title = SHOWN.chapters[Math.max(1, unnamed ? order.indexOf(unnamed) : order.length - 1)] ?? SHOWN.chapters[2];
-      const more = order.length - (run.before?.chapters ?? 1) < 2;
-      return [{ at: ".chapter-rename:not(.act-rename)", type: title }, ...(unnamed ? [{ at: `[data-chapter-row="${unnamed}"] .chapter-link-open`, press: "dblclick" }] : []), ...(more ? [{ at: '.sidebar [aria-label="New chapter"]' }] : [])];
-    },
-    done: (now) => (added(now)?.chapters ?? 0) >= 2 && inBook(now.project).filter((id) => isNamed(titleOf(now.project, id))).length >= 2,
+    lights: () => [{ at: '.sidebar [aria-label="New chapter"]' }],
+    done: (now) => (added(now)?.chapters ?? 0) >= 2,
     next: () => "writeOutline",
   },
   writeOutline: { lights: () => [nav("outline")], done: ({ here }) => here.view === "outline", next: () => "writeWhich" },
@@ -263,12 +266,12 @@ export const STEPS: Record<SceneId, Step> = {
   },
   beatsBeat: beatStep(emptyChapter, SHOWN.secondBeat, "beatsShow"),
   beatsShow: showStep("beatsWrite"),
-  beatsWrite: { ...writeStep("fill", SHOWN.second, beatChapter, 10), opens: (now) => ({ chapter: beatChapter(now) }) },
-  wordsWrite: { ...writeStep("wordsBeat", SHOWN.second, ({ project, here }) => here.chapter ?? inBook(project)[0], 10), opens: (now) => ({ chapter: emptyChapter(now) }) },
+  beatsWrite: { ...writeStep("fill", SHOWN.second, beatChapter), opens: (now) => ({ chapter: beatChapter(now) }) },
+  wordsWrite: { ...writeStep("wordsBeat", SHOWN.second, ({ project, here }) => here.chapter ?? inBook(project)[0]), opens: (now) => ({ chapter: emptyChapter(now) }) },
   wordsBeat: beatStep(fullChapter, SHOWN.secondBeat, "fill"),
 
   fill: {
-    lights: (now) => inView(now, "bible", [{ at: '.rename-dialog [data-tour="fill-in"]:not(:disabled)' }, { at: ".bible-autofill" }]),
+    lights: (now) => inView(now, "bible", fillIn),
     done: (now) => (added(now)?.filled ?? 0) > 0 || now.here.nothingFound,
     next: ({ marks }) => (marks.people.length ? "sheetAsk" : "fillByHand"),
     skip: ({ marks }) => (marks.people.length ? "drag" : "fillByHand"),
@@ -314,6 +317,11 @@ export const STEPS: Record<SceneId, Step> = {
   drag: {
     lights: (now) => outline(now, [{ at: ".chapter-card", press: '[data-tour="move-down"]' }]),
     done: ({ run, marks }) => !!run.before && marks.order !== run.before.order,
+    next: () => "dragSide",
+  },
+  dragSide: {
+    lights: () => [{ at: ".sidebar [data-chapter-row]", theirs: true }, { at: '.sidebar [aria-label="Show the sidebar"]' }],
+    done: ({ run, marks }) => !!run.before && marks.order !== run.before.order,
     next: () => "line",
   },
   line: {
@@ -336,7 +344,7 @@ export const STEPS: Record<SceneId, Step> = {
   },
   createEnd: {
     answers: () => [
-      { label: ANSWERS.keepWriting, does: "keepWriting" },
+      { label: ANSWERS.stop, does: "stop" },
       { label: ANSWERS.toPolish, does: "toPolish" },
     ],
     next: () => "createEnd",
@@ -414,7 +422,7 @@ export const STEPS: Record<SceneId, Step> = {
     next: () => "ownFill",
   },
   ownFill: {
-    lights: (now) => inView(now, "bible", [{ at: '.rename-dialog [data-tour="fill-in"]:not(:disabled)' }, { at: ".bible-autofill" }]),
+    lights: (now) => inView(now, "bible", fillIn),
     done: (now) => (added(now)?.filled ?? 0) > 0 || now.here.nothingFound,
     next: () => "ownInsights",
   },
@@ -469,20 +477,41 @@ export const STEPS: Record<SceneId, Step> = {
     typed: true,
     lights: (now) => [{ at: '.book-turner [aria-label="Next pages"]' }, ...inView(now, "manuscript", [{ at: '[data-tour="book-preview"]' }, tools])],
     done: ({ here }) => here.turned,
-    next: ({ run }) => (run.start === "own" ? "ownEnd" : "polishEnd"),
+    next: () => "series",
+  },
+  series: {
+    lights: () => [
+      { at: ".shelf-series", theirs: true },
+      { at: ".shelf-add", theirs: true },
+      { at: ".shelf:has([data-shelf]) .shelf-row:not([data-shelf]) .book-card:not(.new-book)", theirs: true },
+      { at: "[data-shelf] .new-book", theirs: true },
+      { at: '[data-tour="add-shelf"]', theirs: true },
+    ],
+    answers: ({ run }) => [{ label: ANSWERS.next, to: endOf(run) }],
+    next: ({ run }) => endOf(run),
   },
   polishEnd: {
     answers: () => [
-      { label: ANSWERS.own, does: "ownWriting" },
+      { label: ANSWERS.tryOwn, does: "ownWriting" },
+      { label: ANSWERS.keepWriting, does: "keepWriting" },
       { label: ANSWERS.finish, does: "finish" },
     ],
     next: () => "polishEnd",
   },
-  ownEnd: { answers: () => [{ label: ANSWERS.finish, does: "finish" }], next: () => "ownEnd" },
+  ownEnd: {
+    answers: () => [
+      { label: ANSWERS.keepWriting, does: "keepWriting" },
+      { label: ANSWERS.finish, does: "finish" },
+    ],
+    next: () => "ownEnd",
+  },
 };
 
 /** Asks rather than tells: nothing goes on until one is picked. */
 export const isLast = (scene: SceneId) => scene === "createEnd" || scene === "polishEnd" || scene === "ownEnd";
+
+/** Played on the projects page, with no book open. */
+export const atHome = (scene: SceneId) => scene === "series" || scene === "polishEnd" || scene === "ownEnd";
 
 /** Where skipping goes. Null at the end. */
 export const skipTo = (now: Now): SceneId | null => (isLast(now.run.scene) ? null : (STEPS[now.run.scene].skip ?? STEPS[now.run.scene].next)(now));

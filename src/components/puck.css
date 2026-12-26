@@ -6,15 +6,17 @@
   z-index: 96;
   width: min(30rem, calc(100vw - 3rem));
   padding: 0.8rem 1.1rem 0.9rem;
-  background: var(--raised);
+  /* A little of the accent, so that he isn't taken for one of the desk's own windows. */
+  background: color-mix(in srgb, var(--accent) 16%, var(--raised));
   color: var(--text);
-  border: 1px solid var(--line-strong);
+  border: 1px solid color-mix(in srgb, var(--accent) 60%, var(--raised));
   border-radius: var(--radius-lg);
   box-shadow: var(--shadow);
 }
 .puck.task { width: min(22rem, calc(100vw - 3rem)); }
 .puck header { display: flex; align-items: center; justify-content: space-between; }
-.puck header strong, .puck.slim > strong { font-family: var(--serif); font-size: 1.05rem; }
+.puck-name strong, .puck.slim > strong { font-family: var(--serif); font-size: 1.05rem; }
+.puck-name .muted { color: color-mix(in srgb, var(--text) 75%, transparent); margin-left: 0.35rem; font-size: 0.82rem; }
 .puck-line { position: relative; margin: 0.3rem 0 0.8rem; font-family: var(--serif); font-size: 1.1rem; line-height: 1.5; }
 .puck.task .puck-line { font-size: 1rem; }
 .puck-goal { display: flex; align-items: center; gap: 0.5rem; margin: 0 0 0.6rem; }
@@ -31,7 +33,7 @@
 /* Only the goal: folded away, or beside the page in minimal mode. */
 .puck.slim { display: flex; align-items: center; justify-content: space-between; gap: 0.6rem; width: auto; max-width: min(24rem, calc(100vw - 3rem)); padding: 0.4rem 0.9rem; }
 .puck.slim .puck-goal { margin: 0; }
-.puck.bare { border-color: var(--line); box-shadow: none; color: var(--muted); }
+.puck.bare { background: var(--raised); border-color: var(--line); box-shadow: none; color: var(--muted); }
 .app.with-notes ~ .puck:not(.left) { right: calc(var(--notes-width) + 1.5rem); }
 /* Above the reading and dictation bars. */
 .app:has(.reader, .page-dictation) ~ .puck:not(.top) { bottom: 5.6rem; }

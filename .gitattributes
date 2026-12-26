@@ -1,3 +1,6 @@
 # Read as data by the app: never rewrite their line endings.
 public/voice/*.txt -text
 public/voice/*.bin binary
+
+# The tutorial draft: a Windows checkout must not turn these into CRLF, or its chapters no longer split.
+src/model/practice/*.md text eol=lf
