@@ -211,7 +211,7 @@ export const MORE_STRUCTURES: Structure[] = [
         ],
       },
       {
-        title: "Act Two: Confrontation",
+        title: "Act Two: The Way Down",
         beats: [
           ["Illusory Boon of Success", "She achieves outward success but feels empty."],
           ["Strong Women Can Say No", "Awakening: she recognizes the emptiness and begins to say no."],
@@ -246,7 +246,7 @@ export const MORE_STRUCTURES: Structure[] = [
         ],
       },
       {
-        title: "Act Two: Confrontation",
+        title: "Act Two: Two Lives",
         beats: [
           ["Secret World", "They practice being themselves in secret while appeasing the community."],
           ["No Longer Fits Her World", "Growing confidence makes the old role impossible to keep."],
@@ -280,7 +280,7 @@ export const MORE_STRUCTURES: Structure[] = [
         ],
       },
       {
-        title: "Act Two: Confrontation",
+        title: "Act Two: The Inner Story",
         beats: [
           ["Entry into the Inner Story", "Move into the inner story, marking the shift in voice or time."],
           ["Inner Story Rising", "The inner story develops its own conflict."],
@@ -312,7 +312,7 @@ export const MORE_STRUCTURES: Structure[] = [
         ],
       },
       {
-        title: "Act Two: Confrontation",
+        title: "Act Two: The Accounts",
         beats: [
           ["Second Account", "Another character’s version contradicts the first in key details."],
           ["Third Account", "A further version adds new contradictions or motives."],
@@ -579,7 +579,7 @@ export const MORE_STRUCTURES: Structure[] = [
         ],
       },
       {
-        title: "Act Two: Confrontation",
+        title: "Act Two: More Than Friends",
         beats: [
           ["Noticing", "Small moments of attraction they try to explain away."],
           ["Outside Interest", "A rival love interest or life change stirs jealousy."],
@@ -613,7 +613,7 @@ export const MORE_STRUCTURES: Structure[] = [
         ],
       },
       {
-        title: "Act Two: Confrontation",
+        title: "Act Two: Together Again",
         beats: [
           ["Old Wounds", "Hurt and resentment resurface."],
           ["Unresolved Feelings", "Attraction and familiarity return despite the history."],
@@ -647,7 +647,7 @@ export const MORE_STRUCTURES: Structure[] = [
         ],
       },
       {
-        title: "Act Two: Confrontation",
+        title: "Act Two: Keeping Up the Act",
         beats: [
           ["Public Performance", "They act the part for family, friends, or the public."],
           ["Private Moments", "Off-stage, they learn who the other really is."],
@@ -716,7 +716,7 @@ export const MORE_STRUCTURES: Structure[] = [
         ],
       },
       {
-        title: "Act Two: Confrontation",
+        title: "Act Two: The Investigation",
         beats: [
           ["Suspects and Motives", "Each suspect’s motive, means, and opportunity come out."],
           ["Clues and Red Herrings", "Plant fair clues alongside misleading ones."],
@@ -750,7 +750,7 @@ export const MORE_STRUCTURES: Structure[] = [
         ],
       },
       {
-        title: "Act Two: Confrontation",
+        title: "Act Two: The Investigation",
         beats: [
           ["First Interviews", "Witnesses and suspects are questioned."],
           ["Lab Results and Records", "Evidence, phone records, or footage narrow the field."],
@@ -815,7 +815,7 @@ export const MORE_STRUCTURES: Structure[] = [
         ],
       },
       {
-        title: "Act Two: Confrontation",
+        title: "Act Two: Deeper In",
         beats: [
           ["Violence", "The detective is threatened, beaten, or framed."],
           ["Hidden Connections", "The case links to powerful, corrupt figures."],
@@ -848,7 +848,7 @@ export const MORE_STRUCTURES: Structure[] = [
         ],
       },
       {
-        title: "Act Two: Confrontation",
+        title: "Act Two: Doubt",
         beats: [
           ["Small Contradictions", "Details don’t add up, hinting the narrator may be wrong or lying."],
           ["Isolation", "The narrator loses allies or credibility."],
@@ -914,7 +914,7 @@ export const MORE_STRUCTURES: Structure[] = [
         ],
       },
       {
-        title: "Act Two: Confrontation",
+        title: "Act Two: The Job",
         beats: [
           ["The Plan", "Lay out the plan and how it should work."],
           ["Execution Begins", "The plan starts cleanly and the crew works in sync."],
@@ -946,7 +946,7 @@ export const MORE_STRUCTURES: Structure[] = [
         ],
       },
       {
-        title: "Act Two: Confrontation",
+        title: "Act Two: The Trial",
         beats: [
           ["Opposition Revealed", "The opposing counsel and their strategy appear."],
           ["Pretrial Maneuvering", "Motions, deals, and pressure to settle."],
@@ -980,7 +980,7 @@ export const MORE_STRUCTURES: Structure[] = [
         ],
       },
       {
-        title: "Act Two: Confrontation",
+        title: "Act Two: The Quest",
         beats: [
           ["Gathering the Fellowship", "Characters meet and form a group."],
           ["Journey and Trials", "Travel brings dangers and tests."],
@@ -1015,7 +1015,7 @@ export const MORE_STRUCTURES: Structure[] = [
         ],
       },
       {
-        title: "Act Two: Confrontation",
+        title: "Act Two: The Other World",
         beats: [
           ["Guide or Ally", "Someone helps them survive and explains the world."],
           ["Learning the Rules", "They gain skills or knowledge and adapt."],
@@ -1048,7 +1048,7 @@ export const MORE_STRUCTURES: Structure[] = [
         ],
       },
       {
-        title: "Act Two: Confrontation",
+        title: "Act Two: The Climb",
         beats: [
           ["Training and First Gains", "They train and earn their first levels or abilities."],
           ["New Goal", "A larger goal or rival sets the direction."],
@@ -1148,7 +1148,7 @@ export const MORE_STRUCTURES: Structure[] = [
         ],
       },
       {
-        title: "Act Two: Confrontation",
+        title: "Act Two: The Loop",
         beats: [
           ["Experimentation", "They test the loop’s rules."],
           ["Using Knowledge", "They use knowledge from earlier loops to change outcomes."],
@@ -1245,7 +1245,7 @@ export const MORE_STRUCTURES: Structure[] = [
         ],
       },
       {
-        title: "Act Two: Confrontation",
+        title: "Act Two: The Descent",
         beats: [
           ["First Glimpse", "A partial encounter with the incomprehensible."],
           ["Obsession", "They dig deeper despite warnings."],
@@ -1277,7 +1277,7 @@ export const MORE_STRUCTURES: Structure[] = [
         ],
       },
       {
-        title: "Act Two: Confrontation",
+        title: "Act Two: Among Them",
         beats: [
           ["Warnings Ignored", "Hints of danger are dismissed."],
           ["Isolation", "The outsider cannot easily leave."],
@@ -1309,7 +1309,7 @@ export const MORE_STRUCTURES: Structure[] = [
         ],
       },
       {
-        title: "Act Two: Confrontation",
+        title: "Act Two: Complications",
         beats: [
           ["First Lie", "A character lies to cover up, making things worse."],
           ["Complications Multiply", "More characters get involved with conflicting aims."],
@@ -1341,7 +1341,7 @@ export const MORE_STRUCTURES: Structure[] = [
         ],
       },
       {
-        title: "Act Two: Confrontation",
+        title: "Act Two: Stuck Together",
         beats: [
           ["Clash with Partner", "They are paired with someone very different."],
           ["Comic Failures", "Attempts to fit in go wrong humorously."],
@@ -1373,7 +1373,7 @@ export const MORE_STRUCTURES: Structure[] = [
         ],
       },
       {
-        title: "Act Two: Confrontation",
+        title: "Act Two: Adventures",
         beats: [
           ["The First Society", "An adventure exposes the follies of one social group."],
           ["New Masters", "They serve or trick new people, revealing more satire."],
@@ -1405,7 +1405,7 @@ export const MORE_STRUCTURES: Structure[] = [
         ],
       },
       {
-        title: "Act Two: Confrontation",
+        title: "Act Two: Everyday Troubles",
         beats: [
           ["Small Disruption", "A minor problem or newcomer arrives."],
           ["Community Response", "Neighbors and friends get involved."],
@@ -1437,7 +1437,7 @@ export const MORE_STRUCTURES: Structure[] = [
         ],
       },
       {
-        title: "Act Two: Confrontation",
+        title: "Act Two: Out in the World",
         beats: [
           ["New Experiences", "They encounter new people and ideas."],
           ["Mentor or Influence", "A mentor or influence shapes them."],
@@ -1469,7 +1469,7 @@ export const MORE_STRUCTURES: Structure[] = [
         ],
       },
       {
-        title: "Act Two: Confrontation",
+        title: "Act Two: The Arc",
         beats: [
           ["Rising Arc Conflict", "The arc’s problem develops through episodic chapters."],
           ["Mid-Arc Twist", "A twist changes the arc’s direction."],
@@ -1500,7 +1500,7 @@ export const MORE_STRUCTURES: Structure[] = [
         ],
       },
       {
-        title: "Act Two: Confrontation",
+        title: "Act Two: The Cases",
         beats: [
           ["Case Investigation", "The case is investigated and resolved within the episode."],
           ["Myth-Arc Clue", "A small clue or event advances the season mystery."],
