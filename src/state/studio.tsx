@@ -35,10 +35,12 @@ import {
   onlyChapters,
   removeChapter,
   importPiecesIntoProject,
+  addLoosePage,
   cutChapter,
   restoreChapter,
   dropChapter,
   isCut,
+  isLoose,
   type ChapterSpot,
   renameChapter,
   withFilenames,
@@ -301,6 +303,8 @@ export type StudioActions = {
   createChapter: (afterId?: string, actId?: string) => string | null;
   /** A new chapter holding this text, after the open one when it is in the manuscript. */
   createChapterFromText: (text: string, afterId?: string) => string | null;
+  /** A page of its own outside the manuscript. It isn't opened. */
+  createLoosePage: (text: string, title: string) => string | null;
   /** Turn a prologue into chapter 1, and recount the numbered titles after it. */
   makePrologueChapter: (id: string) => void;
   /** Turn chapter 1 into a prologue, and recount the numbered titles after it. */
@@ -340,7 +344,7 @@ export type StudioActions = {
   cutChapter: (id: string) => void;
   /** Bring a chapter back from Cut Content to the end of the manuscript. */
   restoreChapter: (id: string) => void;
-  /** Drag and drop: put a chapter at a spot in an act or in Cut Content. */
+  /** Drag and drop: put a chapter at a spot in an act, in Cut Content, or among the loose pages. */
   dropChapter: (id: string, spot: ChapterSpot) => void;
   /** Open a front or back page, adding it to the book if it is not there yet. */
   openBookPage: (kind: BookPageKind) => void;
@@ -1543,6 +1547,13 @@ export function StudioProvider({ children }: { children: ReactNode }) {
         activate(added.id);
         return added.id;
       },
+      createLoosePage: (text, title) => {
+        const current = live.current;
+        if (!current.project) return null;
+        const added = addLoosePage(current.project, title);
+        commit(added.project, { ...current.texts, [added.id]: text.trim() }, { label: "new loose page" });
+        return added.id;
+      },
       makePrologueChapter: (id) => {
         const current = live.current.project;
         if (!current) return;
@@ -1750,7 +1761,7 @@ export function StudioProvider({ children }: { children: ReactNode }) {
       },
       cutChapter: (id) => {
         const current = live.current.project;
-        if (!current || isCut(current, id)) return;
+        if (!current || (isCut(current, id) && !isLoose(current, id))) return;
         const title = current.chapters.find((chapter) => chapter.id === id)?.title ?? "Chapter";
         commit(cutChapter(current, id), undefined, { label: `cutting ${title}` });
         notify(`Moved “${title}” to Cut Content`, { action: { label: "Undo", run: undo } });
@@ -1760,7 +1771,7 @@ export function StudioProvider({ children }: { children: ReactNode }) {
         if (!current || !isCut(current, id)) return;
         const title = current.chapters.find((chapter) => chapter.id === id)?.title ?? "Chapter";
         commit(restoreChapter(current, id), undefined, { label: `restoring ${title}` });
-        notify(`Put “${title}” back at the end of the manuscript`, { action: { label: "Undo", run: undo } });
+        notify(`Put “${title}”${isLoose(current, id) ? "" : " back"} at the end of the manuscript`, { action: { label: "Undo", run: undo } });
       },
       dropChapter: (id, spot) => {
         const current = live.current.project;

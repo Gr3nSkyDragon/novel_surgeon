@@ -263,6 +263,8 @@ export type Project = {
    * exports, word counts or Insights.
    */
   cut?: string[];
+  /** Those of `cut` that are loose pages: writing with no place in the book yet, such as a page from Scribe. */
+  loose?: string[];
   /** Passages cut out of chapters, newest first (see model/passages). */
   passages?: Passage[];
   /** Revision passes, and what each chapter said before them (see model/revisions). */

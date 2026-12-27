@@ -1,5 +1,5 @@
 import { useRef, type ReactNode } from "react";
-import { cutOrder } from "../model/project";
+import { cutOrder, looseOrder } from "../model/project";
 import { passesOf } from "../model/revisions";
 import { versionsOf } from "../model/versions";
 import { setAppearance } from "../state/appearance";
@@ -22,7 +22,7 @@ export function RevisionsMenu({ onPick, onBackups }: { onPick: () => void; onBac
   const cut = new Set(cutOrder(project));
   const chapter = project.chapters.find((item) => item.id === studio.activeChapterId && !cut.has(item.id));
   const versions = chapter ? versionsOf(project, { chapterId: chapter.id }).length : 0;
-  const cuts = cut.size + (project.passages?.length ?? 0);
+  const cuts = cut.size - looseOrder(project).length + (project.passages?.length ?? 0);
   const passes = passesOf(project).length;
   const item = (name: ReactNode, hint: string, run: () => void, disabled = false, tour?: string) => (
     <button

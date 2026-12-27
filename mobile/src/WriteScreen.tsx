@@ -5,8 +5,9 @@ import { Decoration, DecorationSet } from "@tiptap/pm/view";
 import type { Editor } from "@tiptap/react";
 import { EditorContent, useEditor, useEditorState } from "@tiptap/react";
 import StarterKit from "@tiptap/starter-kit";
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { Fragment, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { docToProse, proseToDoc, wordCount, type EditorDoc } from "../../src/model/markdown";
+import { isLoose } from "../../src/model/project";
 import { splitDoc } from "../../src/model/splitChapter";
 import { joinSpoken } from "../../src/model/scratch";
 import { Sheet } from "./App";
@@ -193,9 +194,9 @@ export function WriteScreen({ doc, docs, change, turn, undo, voice, leave, reade
           </button>
         }
         chapterButton={
-          <button type="button" className="which" aria-label={index < 0 ? "Chapters. One from Cut Content open" : `Chapters. Chapter ${index + 1} of ${list.length} open`} onClick={() => setListing(true)}>
+          <button type="button" className="which" aria-label={index < 0 ? `Chapters. ${isLoose(doc.project, open.id) ? "A loose page" : "One from Cut Content"} open` : `Chapters. Chapter ${index + 1} of ${list.length} open`} onClick={() => setListing(true)}>
             <Icon name="pages" />
-            {index < 0 ? "Cut" : `${index + 1}/${list.length}`}
+            {index < 0 ? (isLoose(doc.project, open.id) ? "Loose" : "Cut") : `${index + 1}/${list.length}`}
           </button>
         }
       />
@@ -220,12 +221,19 @@ export function WriteScreen({ doc, docs, change, turn, undo, voice, leave, reade
                 </button>
               </li>
             ))}
-            {aside.length > 0 && <li className="aside">Cut Content</li>}
-            {aside.map((chapter) => (
-              <li key={chapter.id} className={chapter.id === doc.at ? "current" : ""}>
-                {entry(chapter)}
-              </li>
-            ))}
+            {[true, false].map((loose) => {
+              const some = aside.filter((chapter) => isLoose(doc.project, chapter.id) === loose);
+              return some.length > 0 && (
+                <Fragment key={String(loose)}>
+                  <li className="aside">{loose ? "Loose Pages" : "Cut Content"}</li>
+                  {some.map((chapter) => (
+                    <li key={chapter.id} className={chapter.id === doc.at ? "current" : ""}>
+                      {entry(chapter)}
+                    </li>
+                  ))}
+                </Fragment>
+              );
+            })}
           </ul>
           <div className="actions">
             <button type="button" className="primary" onClick={() => (setListing(false), add())}>

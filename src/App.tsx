@@ -206,6 +206,7 @@ function Shell() {
         title={studio.project.title}
         acts={studio.project.acts}
         cut={studio.project.cut}
+        loose={studio.project.loose}
         passages={studio.project.passages}
         chapters={studio.project.chapters}
         colorTags={studio.project.colorTags}
@@ -388,6 +389,7 @@ const Sidebar = memo(function Sidebar({
   title,
   acts,
   cut,
+  loose,
   passages = NO_PASSAGES,
   chapters,
   colorTags,
@@ -404,6 +406,7 @@ const Sidebar = memo(function Sidebar({
   title: string;
   acts: Act[];
   cut: string[] | undefined;
+  loose: string[] | undefined;
   passages: Passage[] | undefined;
   chapters: Chapter[];
   colorTags: ColorTag[];
@@ -418,14 +421,15 @@ const Sidebar = memo(function Sidebar({
   onAudio: () => void;
 }) {
   const actions = useStudioActions();
-  const { cutOpen } = useAppearance();
+  const { cutOpen, looseOpen } = useAppearance();
   const [renaming, setRenaming] = useState<string | null>(null);
   const [menuFor, setMenuFor] = useState<string | null>(null);
-  const cutIds = useMemo(() => {
+  const { cutIds, looseIds } = useMemo(() => {
     const ids = new Set(chapters.map((chapter) => chapter.id));
-    return (cut ?? []).filter((id) => ids.has(id));
-  }, [cut, chapters]);
-  const inBook = useMemo(() => chapters.filter((chapter) => !cutIds.includes(chapter.id)), [chapters, cutIds]);
+    const aside = (cut ?? []).filter((id) => ids.has(id));
+    return { cutIds: aside.filter((id) => !loose?.includes(id)), looseIds: aside.filter((id) => loose?.includes(id)) };
+  }, [cut, loose, chapters]);
+  const inBook = useMemo(() => chapters.filter((chapter) => !cut?.includes(chapter.id)), [chapters, cut]);
   const total = useMemo(() => inBook.reduce((sum, chapter) => sum + cachedWordCount(texts[chapter.id] ?? ""), 0), [inBook, texts]);
   // What a usual chapter is for this book; null (no flags) until there is enough of it.
   const norm = useMemo(() => lengthNorm(inBook.map((chapter) => cachedWordCount(texts[chapter.id] ?? ""))), [inBook, texts]);
@@ -439,7 +443,7 @@ const Sidebar = memo(function Sidebar({
 
   const list = useRef<HTMLDivElement>(null);
   const slide = useDragSlide<ChapterSpot>(list, (id, spot) => {
-    const ids = spot.kind === "cut" ? cutIds : (acts.find((act) => act.id === spot.actId)?.chapterIds ?? []);
+    const ids = spot.kind === "cut" ? cutIds : spot.kind === "loose" ? looseIds : (acts.find((act) => act.id === spot.actId)?.chapterIds ?? []);
     actions.dropChapter(id, { ...spot, index: insertBefore(spot.index, ids.indexOf(id)) });
   });
   useDragScroll(list, !!slide.drag);
@@ -448,7 +452,7 @@ const Sidebar = memo(function Sidebar({
   const row = (id: string, spot: ChapterSpot) => {
     const chapter = byId.get(id);
     if (!chapter) return null;
-    const isCutRow = spot.kind === "cut";
+    const aside = spot.kind !== "act";
     if (renaming === id) {
       return (
         <input
@@ -481,10 +485,10 @@ const Sidebar = memo(function Sidebar({
         chapterOne={chapterOne === id}
         startsAct={acts.some((act) => act.chapterIds[0] === id)}
         words={cachedWordCount(texts[id] ?? "")}
-        stray={isCutRow ? null : lengthFlag(cachedWordCount(texts[id] ?? ""), norm)}
+        stray={aside ? null : lengthFlag(cachedWordCount(texts[id] ?? ""), norm)}
         typical={norm?.typical ?? 0}
         active={id === activeChapterId && view === "manuscript" && !bookPage}
-        cut={isCutRow}
+        aside={spot.kind === "act" ? undefined : spot.kind}
         menuOpen={menuFor === id}
         away={slide.away(id)}
         onMenu={(open) => setMenuFor(open ? id : null)}
@@ -648,6 +652,20 @@ const Sidebar = memo(function Sidebar({
         <div data-slide="">
           <PagesList kind="back" pages={back} open={view === "manuscript" ? bookPage : null} />
         </div>
+        {looseIds.length > 0 && (
+          <div
+            data-slide=""
+            className={["cut-section", slide.drag && !looseIds.includes(slide.drag.id) ? "drag-target" : "", spot?.kind === "loose" ? "drop-active" : ""].filter(Boolean).join(" ")}
+            onDragOver={(event) => slide.over(event, { kind: "loose", index: looseOpen ? placeAt(event.currentTarget, ".chapter-link", event) : looseIds.length })}
+          >
+            <button type="button" className="cut-head loose-head" aria-expanded={looseOpen} onClick={() => setAppearance({ looseOpen: !looseOpen })}>
+              <ChevronDownIcon size={14} className={looseOpen ? "" : "turned"} />
+              <span>Loose Pages</span>
+              <span className="cut-count">{looseIds.length}</span>
+            </button>
+            {looseOpen && slide.fill(looseIds, (id) => id, spot?.kind === "loose" ? spot.index : null, (id, index) => row(id, { kind: "loose", index }))}
+          </div>
+        )}
         <div
           data-slide=""
           className={["cut-section", slide.drag && !cutIds.includes(slide.drag.id) ? "drag-target" : "", spot?.kind === "cut" ? "drop-active" : ""].filter(Boolean).join(" ")}
@@ -737,7 +755,7 @@ function SidebarChapter({
   stray,
   typical,
   active,
-  cut,
+  aside,
   menuOpen,
   away,
   onMenu,
@@ -760,7 +778,8 @@ function SidebarChapter({
   stray: LengthFlag | null;
   typical: number;
   active: boolean;
-  cut: boolean;
+  /** Set when it is outside the manuscript. */
+  aside?: "cut" | "loose";
   menuOpen: boolean;
   away: string;
   onMenu: (open: boolean) => void;
@@ -777,7 +796,7 @@ function SidebarChapter({
   const { chapterTagNames } = useAppearance();
   const classes = ["chapter-link"];
   if (active) classes.push("active");
-  if (cut) classes.push("is-cut");
+  if (aside === "cut") classes.push("is-cut");
   return (
     <div className={classes.join(" ") + away} data-slide="" data-chapter-row={id} draggable onDragStart={onDragStart} onDragEnd={onDragEnd}>
       {chapterTagNames && (
@@ -798,7 +817,7 @@ function SidebarChapter({
           event.preventDefault();
           onMenu(true);
         }}
-        title={cut ? "Cut Content" : undefined}
+        title={aside === "cut" ? "Cut Content" : undefined}
       >
         {!chapterTagNames && <span className="tag-dot" style={{ background: tag?.hex ?? "transparent" }} title={tag?.name ?? "No tag"} />}
         <span className="chapter-name">{title || "Untitled chapter"}</span>
@@ -829,7 +848,7 @@ function SidebarChapter({
             >
               Read aloud
             </button>
-            {cut ? (
+            {aside ? (
               <button
                 type="button"
                 role="menuitem"
@@ -838,7 +857,7 @@ function SidebarChapter({
                   actions.restoreChapter(id);
                 }}
               >
-                Put back in the manuscript
+                {aside === "cut" ? "Put back in the manuscript" : "Put in the manuscript"}
               </button>
             ) : (
               <>

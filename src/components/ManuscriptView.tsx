@@ -21,7 +21,7 @@ import { joinSpoken } from "../model/scratch";
 import { useSelectScroll } from "./selectScroll";
 import { splitDoc } from "../model/splitChapter";
 import { firstCountedId, prologueId } from "../model/chapterNumbers";
-import { isCut, manuscriptOrder, setChapterColor } from "../model/project";
+import { isCut, isLoose, manuscriptOrder, setChapterColor } from "../model/project";
 import type { Beat, ColorTag } from "../model/types";
 import { cachedWordCount } from "../model/wordcache";
 import { currentAppearance, useAppearance } from "../state/appearance";
@@ -147,6 +147,7 @@ export function ManuscriptView() {
   const order = useMemo(() => (project ? manuscriptOrder(project) : []), [project]);
   // A chapter from Cut Content opens on a page of its own, apart from the manuscript.
   const cutId = project && studio.activeChapterId && isCut(project, studio.activeChapterId) ? studio.activeChapterId : null;
+  const loose = !!cutId && isLoose(project!, cutId);
   const { typewriter, focusOn, continuous: whole } = useAppearance();
   const continuous = whole && !cutId;
   const range = usePageRange();
@@ -226,11 +227,11 @@ export function ManuscriptView() {
       {cutId && (
         <div className="cut-banner" role="note">
           <div>
-            <strong>Cut Content</strong>
+            <strong>{loose ? "Loose Page" : "Cut Content"}</strong>
             <span className="muted">Not part of the book.</span>
           </div>
           <button type="button" className="ghost small" onClick={() => studio.restoreChapter(cutId)}>
-            Put back in the manuscript
+            {loose ? "Put in the manuscript" : "Put back in the manuscript"}
           </button>
           <button type="button" className="ghost small" onClick={() => studio.selectChapter(order[0] ?? cutId, { scroll: true })} disabled={order.length === 0}>
             Back to the manuscript
@@ -255,6 +256,7 @@ export function ManuscriptView() {
               continuous={continuous}
               tools={tools}
               cut={!!cutId}
+              loose={loose}
               title={chapter.title}
               tag={chapter.colorTagId ? tagById.get(chapter.colorTagId) : undefined}
               tags={project.colorTags}
@@ -323,6 +325,7 @@ const ChapterBlock = memo(function ChapterBlock({
   continuous,
   tools,
   cut,
+  loose,
   title,
   tag,
   tags,
@@ -345,6 +348,8 @@ const ChapterBlock = memo(function ChapterBlock({
   /** Where the formatting buttons go on a continuous page, which has one set for every chapter. */
   tools: HTMLElement | null;
   cut: boolean;
+  /** Outside the manuscript, as `cut` is, but a loose page. */
+  loose: boolean;
   title: string;
   tag?: ColorTag;
   tags: ColorTag[];
@@ -383,7 +388,7 @@ const ChapterBlock = memo(function ChapterBlock({
       <div className={cut ? "chapter-top" : "chapter-top with-art"}>
       {!cut && <div className="chapter-headpiece before" aria-hidden="true" />}
       <header className="chapter-head">
-        <span className="chapter-number" title={cut ? "Cut Content" : undefined}>{cut ? "✂" : index + 1}</span>
+        <span className="chapter-number" title={cut && !loose ? "Cut Content" : undefined}>{loose ? "¶" : cut ? "✂" : index + 1}</span>
         <div className="chapter-title">
         {editingTitle ? (
           <input
@@ -449,7 +454,7 @@ const ChapterBlock = memo(function ChapterBlock({
                     actions.restoreChapter(id);
                   }}
                 >
-                  Put back in the manuscript
+                  {loose ? "Put in the manuscript" : "Put back in the manuscript"}
                 </button>
               ) : (
                 <>

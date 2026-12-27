@@ -235,7 +235,7 @@ export function NotesSidebar() {
       {follow ? (
         <FollowingNotes notes={notes} keep={busy || dictation.phase === "finishing" ? panel.chosen : null} shown={shown} show={show} />
       ) : (
-        <AllNotes notes={notes} empty={page && PAGE_NOTES[page].empty} order={project ? [...manuscriptOrder(project), ...(project.cut ?? [])] : []} cut={project?.cut ?? []} titles={chapterTitles} show={show} />
+        <AllNotes notes={notes} empty={page && PAGE_NOTES[page].empty} order={project ? [...manuscriptOrder(project), ...(project.cut ?? [])] : []} cut={(project?.cut ?? []).filter((id) => !project?.loose?.includes(id))} titles={chapterTitles} show={show} />
       )}
     </aside>
   );

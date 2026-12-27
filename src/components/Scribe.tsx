@@ -5,6 +5,7 @@ import { everyWay, linesOf, WAYS, type Lines, type Read } from "../scribe/lines"
 import { cut, jpegOf, KEPT, openPhoto, rowsOf, snap, turn, type Found } from "../scribe/photo";
 import { dropPage, getModel, keepPage, keepWords, listPages, lookAtReader, PAGES_CAME, photoOf, readPage, removeModel, sortPage, Stopped, stopReader, useReader, type ModelId, type Page } from "../scribe/reader";
 import { turned, wholeOf } from "../scribe/shape";
+import { proseOf } from "../scribe/prose";
 import { putInStack, stacksOf, type Moved, type Stacked } from "../scribe/stacks";
 import { applyFix, nameFixes, tidy } from "../scribe/tidy";
 import { useStudio } from "../state/studio";
@@ -30,8 +31,8 @@ type Cutting = Found & { photo: HTMLCanvasElement; id?: string };
 type Spot = { stack: string; index: number };
 const UNSORTED = "Unsorted";
 
-/** Loose pages in their stacks, to sort, read, and use: a part of the Apprentice window. @param onOutline Lays pages' outlines out in the book. */
-export function Scribe({ onOutline }: { onOutline: (text: string) => void }) {
+/** Loose pages in their stacks, to sort, read, and use: a part of the Apprentice window. @param onOutline Opens pages as an outline. @param onLeave Closes the window. */
+export function Scribe({ onOutline, onLeave }: { onOutline: (text: string) => void; onLeave: () => void }) {
   const studio = useStudio();
   const reader = useReader();
   const [pages, setPages] = useState<Page[] | null>(null);
@@ -157,6 +158,18 @@ export function Scribe({ onOutline }: { onOutline: (text: string) => void }) {
   const grid = useRef<HTMLDivElement>(null);
   const slide = useDragSlide<Spot>(grid, (id, spot) => sort(putInStack(pages ?? [], id, spot.stack, spot.index)));
 
+  const makePage = (text: string, way: Lines, stack: string) => {
+    // Photos start in a stack named for their book, which says nothing about the page.
+    const id = studio.createLoosePage(proseOf(text, way), stack === studio.project?.title.trim() ? "" : stack);
+    if (!id) return;
+    const open = () => {
+      onLeave();
+      studio.setView("manuscript");
+      studio.selectChapter(id, { scroll: true });
+    };
+    studio.notify("Added to the book's Loose Pages", { action: { label: "Open", run: open } });
+  };
+
   const reading = batch && (
     <span className="scribe-batch" role="status">
       Reading {batch.done + 1} of {batch.total}…
@@ -206,7 +219,7 @@ export function Scribe({ onOutline }: { onOutline: (text: string) => void }) {
               </div>
               <Photo key={page.id} address={photoOf(page)} />
             </div>
-            <Words key={`words ${page.id}`} page={page} onOutline={onOutline} still={busy || !!batch} onTrouble={setTrouble} onWords={(words) => withWords(page.id, words)} />
+            <Words key={`words ${page.id}`} page={page} onOutline={onOutline} onPage={(text, way) => makePage(text, way, page.stack ?? "")} still={busy || !!batch} onTrouble={setTrouble} onWords={(words) => withWords(page.id, words)} />
           </div>
         </>
       ) : (
@@ -244,7 +257,8 @@ export function Scribe({ onOutline }: { onOutline: (text: string) => void }) {
                     {read.length > 0 && studio.project && (
                       <>
                         <button type="button" className="ghost small" onClick={() => toScratchpad(studio, wordsOf(savedTaste().lines))}>Add to scratchpad</button>
-                        <button type="button" className="ghost small" onClick={() => onOutline(wordsOf("outline"))}>Build chapters</button>
+                        <button type="button" className="ghost small" onClick={() => makePage(wordsOf(savedTaste().lines), savedTaste().lines, name)}>Make page</button>
+                        <button type="button" className="ghost small" onClick={() => onOutline(wordsOf("outline"))}>Make outline</button>
                       </>
                     )}
                     {!some.length && <button type="button" className="ghost small" onClick={() => setEmpty((names) => names.filter((item) => item !== name))}>Remove</button>}
@@ -321,7 +335,7 @@ const MODELS: Record<ModelId, { name: string; about: string }> = {
   careful: { name: "Careful", about: "Slower, more accurate" },
 };
 
-function Words({ page, still, onWords, onTrouble, onOutline }: { page: Page; onOutline: (text: string) => void; still: boolean; onWords: (words: Read) => void; onTrouble: (said: string) => void }) {
+function Words({ page, still, onWords, onTrouble, onOutline, onPage }: { page: Page; onPage: (text: string, way: Lines) => void; onOutline: (text: string) => void; still: boolean; onWords: (words: Read) => void; onTrouble: (said: string) => void }) {
   const studio = useStudio();
   const reader = useReader();
   const [taste, setTaste] = useState(savedTaste);
@@ -457,8 +471,9 @@ function Words({ page, still, onWords, onTrouble, onOutline }: { page: Page; onO
       <textarea className="writing-surface" aria-label="Words" value={words[lines]} onChange={(event) => change({ ...words, [lines]: event.target.value })} />
       <div className="dialog-actions">
         <button type="button" disabled={!text} onClick={() => void navigator.clipboard.writeText(text).then(() => studio.notify("Copied"))}>Copy</button>
-        <button type="button" className={lines === "outline" ? "" : "primary"} disabled={!text || !studio.project} title={studio.project ? undefined : "Open a book first"} onClick={() => toScratchpad(studio, text)}>Add to scratchpad</button>
-        {lines === "outline" && <button type="button" className="primary" disabled={!text || !studio.project} title={studio.project ? undefined : "Open a book first"} onClick={() => (save(), onOutline(text))}>Build chapters</button>}
+        <button type="button" disabled={!text || !studio.project} title={studio.project ? undefined : "Open a book first"} onClick={() => toScratchpad(studio, text)}>Add to scratchpad</button>
+        <button type="button" className={lines === "outline" ? "" : "primary"} disabled={!text || !studio.project} title={studio.project ? undefined : "Open a book first"} onClick={() => onPage(text, lines)}>Make page</button>
+        {lines === "outline" && <button type="button" className="primary" disabled={!text || !studio.project} title={studio.project ? undefined : "Open a book first"} onClick={() => (save(), onOutline(text))}>Make outline</button>}
       </div>
     </div>
   );

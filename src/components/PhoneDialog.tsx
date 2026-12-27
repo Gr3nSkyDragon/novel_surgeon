@@ -172,7 +172,7 @@ function Waiting({ first, onClose, onOutline }: { first: Tab; onClose: () => voi
       )}
       {scribe && (
         <div className="scribe-tab" role="tabpanel" aria-label="Scribe" hidden={tab !== "scribe"}>
-          <Scribe onOutline={onOutline} />
+          <Scribe onOutline={onOutline} onLeave={onClose} />
         </div>
       )}
       {tab === "projects" && (

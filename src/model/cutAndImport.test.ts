@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { Block } from "./blocks";
 import { naturalOrder, pieceFromBlocks, titleFromFilename } from "./importPlan";
-import { addAct, addChapter, createEmptyProject, cutChapter, cutOrder, dropChapter, importPiecesIntoProject, manuscriptOrder, parseProject, restoreChapter } from "./project";
+import { addAct, addChapter, addLoosePage, createEmptyProject, cutChapter, cutOrder, dropChapter, importPiecesIntoProject, isLoose, looseOrder, manuscriptOrder, parseProject, restoreChapter } from "./project";
 import type { Project } from "./types";
 
 function bookWith(titles: string[]): Project {
@@ -13,6 +13,40 @@ function bookWith(titles: string[]): Project {
 
 const ids = (project: Project) => manuscriptOrder(project).map((id) => project.chapters.find((chapter) => chapter.id === id)?.title);
 const cutTitles = (project: Project) => cutOrder(project).map((id) => project.chapters.find((chapter) => chapter.id === id)?.title);
+
+describe("Loose Pages", () => {
+  const looseTitles = (project: Project) => looseOrder(project).map((id) => project.chapters.find((chapter) => chapter.id === id)?.title);
+
+  it("are outside the manuscript, apart from Cut Content, and survive a save and load", () => {
+    const book = bookWith(["One", "Two"]);
+    let next = addLoosePage(cutChapter(book, book.chapters[0].id), "").project;
+    next = addLoosePage(next, "").project;
+    next = addLoosePage(next, "Harbor").project;
+    const again = parseProject(JSON.stringify(next))!;
+    expect(ids(again)).toEqual(["Two"]);
+    expect(looseTitles(again)).toEqual(["Loose Page", "Loose Page 2", "Harbor"]);
+    expect(cutTitles(again)).toEqual(["One", "Loose Page", "Loose Page 2", "Harbor"]);
+  });
+
+  it("drag into the book, into Cut Content, and among themselves", () => {
+    const book = bookWith(["One", "Two"]);
+    const { project: first, id: a } = addLoosePage(book, "A");
+    const { project: both, id: b } = addLoosePage(first, "B");
+    expect(looseTitles(dropChapter(both, b, { kind: "loose", index: 0 }))).toEqual(["B", "A"]);
+    expect(dropChapter(both, a, { kind: "loose", index: 0 })).toBe(both);
+
+    const placed = dropChapter(both, a, { kind: "act", actId: "act-1", index: 1 });
+    expect(ids(placed)).toEqual(["One", "A", "Two"]);
+    expect(looseTitles(placed)).toEqual(["B"]);
+    // Cut later, it is Cut Content like any other chapter.
+    expect(isLoose(cutChapter(placed, a), a)).toBe(false);
+
+    const cut = dropChapter(both, a, { kind: "cut", index: 0 });
+    expect(looseTitles(cut)).toEqual(["B"]);
+    expect(cutTitles(cut)).toEqual(["A", "B"]);
+    expect(looseTitles(dropChapter(both, both.chapters[0].id, { kind: "loose", index: 1 }))).toEqual(["A", "One", "B"]);
+  });
+});
 
 describe("Cut Content", () => {
   it("takes a chapter out of the manuscript and keeps it", () => {

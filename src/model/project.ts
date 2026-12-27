@@ -39,10 +39,19 @@ import {
   type ThemeSettings,
 } from "./types";
 
-/** Chapters in Cut Content, in order (only ones that still exist). */
+/** Chapters outside the manuscript, in order (only ones that still exist): Cut Content and loose pages. */
 export function cutOrder(project: Project): string[] {
   const ids = new Set(project.chapters.map((chapter) => chapter.id));
   return [...new Set(project.cut ?? [])].filter((id) => ids.has(id));
+}
+
+export function looseOrder(project: Project): string[] {
+  const loose = new Set(project.loose ?? []);
+  return cutOrder(project).filter((id) => loose.has(id));
+}
+
+export function isLoose(project: Project, chapterId: string): boolean {
+  return isCut(project, chapterId) && (project.loose ?? []).includes(chapterId);
 }
 
 export function isCut(project: Project, chapterId: string): boolean {
@@ -339,12 +348,34 @@ export function addChapter(project: Project, title?: string, actId?: string): { 
 
 /** Move a chapter out of the manuscript into Cut Content (at `index`, default the end). */
 export function cutChapter(project: Project, chapterId: string, index?: number): Project {
+  return setAside(project, chapterId, "cut", index);
+}
+
+/** Take a chapter out of the manuscript, or a page out of Cut Content, to be a loose page (at `index`, default the end). */
+export function loosenChapter(project: Project, chapterId: string, index?: number): Project {
+  return setAside(project, chapterId, "loose", index);
+}
+
+/** A new loose page. A title that is taken gets a number. */
+export function addLoosePage(project: Project, title: string): { project: Project; id: string } {
+  const base = title.trim() || "Loose Page";
+  const taken = new Set(project.chapters.map((chapter) => chapter.title));
+  let name = base;
+  for (let count = 2; taken.has(name); count++) name = `${base} ${count}`;
+  const added = addChapter(project, name);
+  return { project: loosenChapter(added.project, added.id), id: added.id };
+}
+
+function setAside(project: Project, chapterId: string, where: "cut" | "loose", index?: number): Project {
   if (!project.chapters.some((chapter) => chapter.id === chapterId)) return project;
-  const cut = cutOrder(project).filter((id) => id !== chapterId);
-  cut.splice(Math.max(0, Math.min(index ?? cut.length, cut.length)), 0, chapterId);
+  const loose = looseOrder(project).filter((id) => id !== chapterId);
+  const cut = cutOrder(project).filter((id) => id !== chapterId && !loose.includes(id));
+  const list = where === "cut" ? cut : loose;
+  list.splice(Math.max(0, Math.min(index ?? list.length, list.length)), 0, chapterId);
   return withFilenames({
     ...project,
-    cut,
+    cut: [...cut, ...loose],
+    loose,
     acts: project.acts.map((act) => ({ ...act, chapterIds: act.chapterIds.filter((id) => id !== chapterId) })),
   }).project;
 }
@@ -352,7 +383,7 @@ export function cutChapter(project: Project, chapterId: string, index?: number):
 /** Put a cut chapter back in the manuscript: into `actId` at `index`, or the end of the last act. */
 export function restoreChapter(project: Project, chapterId: string, actId?: string, index?: number): Project {
   if (!project.chapters.some((chapter) => chapter.id === chapterId)) return project;
-  const next = { ...project, cut: cutOrder(project).filter((id) => id !== chapterId) };
+  const next = { ...project, cut: cutOrder(project).filter((id) => id !== chapterId), loose: looseOrder(project).filter((id) => id !== chapterId) };
   const target = (actId && next.acts.find((act) => act.id === actId)) ?? next.acts[next.acts.length - 1];
   if (!target) {
     return withFilenames({ ...next, acts: [{ id: createId("act"), title: "Draft", chapterIds: [chapterId] }] }).project;
@@ -360,8 +391,8 @@ export function restoreChapter(project: Project, chapterId: string, actId?: stri
   return placeChapter(next, chapterId, target.id, index ?? Number.MAX_SAFE_INTEGER);
 }
 
-/** Where a dragged chapter can land: a spot in an act, or a spot in Cut Content. */
-export type ChapterSpot = { kind: "act"; actId: string; index: number } | { kind: "cut"; index: number };
+/** Where a dragged chapter can land: a spot in an act, in Cut Content, or among the loose pages. */
+export type ChapterSpot = { kind: "act"; actId: string; index: number } | { kind: "cut"; index: number } | { kind: "loose"; index: number };
 
 /**
  * Drop a chapter at a spot, given as "insert before index" in the list it is
@@ -370,11 +401,11 @@ export type ChapterSpot = { kind: "act"; actId: string; index: number } | { kind
  */
 export function dropChapter(project: Project, chapterId: string, spot: ChapterSpot): Project {
   const wasCut = isCut(project, chapterId);
-  if (spot.kind === "cut") {
-    const cut = cutOrder(project);
-    const from = cut.indexOf(chapterId);
+  if (spot.kind !== "act") {
+    const loose = looseOrder(project);
+    const from = (spot.kind === "loose" ? loose : cutOrder(project).filter((id) => !loose.includes(id))).indexOf(chapterId);
     if (from >= 0 && (spot.index === from || spot.index === from + 1)) return project;
-    return cutChapter(project, chapterId, from >= 0 && from < spot.index ? spot.index - 1 : spot.index);
+    return setAside(project, chapterId, spot.kind, from >= 0 && from < spot.index ? spot.index - 1 : spot.index);
   }
   if (wasCut) return restoreChapter(project, chapterId, spot.actId, spot.index);
   return placeChapterAt(project, chapterId, spot.actId, spot.index);
@@ -384,6 +415,7 @@ export function removeChapter(project: Project, chapterId: string): Project {
   return withFilenames({
     ...project,
     cut: (project.cut ?? []).filter((id) => id !== chapterId),
+    loose: project.loose?.filter((id) => id !== chapterId),
     chapters: project.chapters.filter((chapter) => chapter.id !== chapterId),
     acts: project.acts.map((act) => ({ ...act, chapterIds: act.chapterIds.filter((id) => id !== chapterId) })),
   }).project;
@@ -609,6 +641,7 @@ export function parseProject(raw: string): Project {
     cut: Array.isArray(data.cut)
       ? data.cut.filter((id) => typeof id === "string" && data.chapters.some((chapter) => chapter.id === id) && !data.acts.some((act) => act.chapterIds.includes(id)))
       : [],
+    loose: Array.isArray(data.loose) ? data.loose.filter((id) => typeof id === "string") : undefined,
     defaultBoardIds: parseDefaultBoards(data.defaultBoardIds),
     plotting: parsePlotting(data.plotting, data.chapters.map((chapter) => chapter.id)),
     setups: parseSetups(data.setups, new Set(data.chapters.flatMap((chapter) => (Array.isArray(chapter.beats) ? chapter.beats : []).map((beat) => String(beat.id))))),
