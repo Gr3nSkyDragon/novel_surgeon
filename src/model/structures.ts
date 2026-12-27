@@ -2,7 +2,7 @@ import { MORE_STRUCTURES } from "./moreStructures";
 import { outlineText, type Outline } from "./outlinePlan";
 
 /** Universal first, then by genre. */
-export const STRUCTURE_GROUPS = ["Universal", "Character Arcs", "Romance", "Mystery and Thriller", "Fantasy and Science Fiction", "Horror", "Comedy and Coming-of-Age", "Serials"] as const;
+export const STRUCTURE_GROUPS = ["Universal", "Journeys", "Character Arcs", "Romance", "Mystery and Thriller", "Fantasy and Science Fiction", "Horror", "Comedy and Coming-of-Age", "Unusual Shapes", "Serials"] as const;
 export type StructureGroup = (typeof STRUCTURE_GROUPS)[number];
 
 /**
@@ -136,7 +136,7 @@ export const STRUCTURES: Structure[] = [
     id: "heros-journey",
     name: "The Hero’s Journey",
     by: "Joseph Campbell, in Christopher Vogler’s twelve stages",
-    group: "Universal",
+    group: "Journeys",
     acts: [
       {
         title: "Act One: Departure",

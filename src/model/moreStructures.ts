@@ -76,7 +76,7 @@ export const MORE_STRUCTURES: Structure[] = [
     id: "kishotenketsu",
     name: "Kishōtenketsu",
     by: "the East Asian four-part form",
-    group: "Universal",
+    group: "Unusual Shapes",
     acts: [
       {
         title: "Part One: Introduction",
@@ -200,7 +200,7 @@ export const MORE_STRUCTURES: Structure[] = [
     id: "heroines-journey",
     name: "The Heroine’s Journey",
     by: "Maureen Murdock",
-    group: "Universal",
+    group: "Journeys",
     acts: [
       {
         title: "Act One: Setup",
@@ -234,7 +234,7 @@ export const MORE_STRUCTURES: Structure[] = [
     id: "virgins-promise",
     name: "The Virgin’s Promise",
     by: "Kim Hudson",
-    group: "Universal",
+    group: "Journeys",
     acts: [
       {
         title: "Act One: Setup",
@@ -270,7 +270,7 @@ export const MORE_STRUCTURES: Structure[] = [
   {
     id: "frame-narrative",
     name: "Frame Narrative",
-    group: "Universal",
+    group: "Unusual Shapes",
     acts: [
       {
         title: "Act One: Setup",
@@ -302,7 +302,7 @@ export const MORE_STRUCTURES: Structure[] = [
     id: "conflicting-accounts",
     name: "Conflicting Accounts",
     by: "after Rashomon",
-    group: "Universal",
+    group: "Unusual Shapes",
     acts: [
       {
         title: "Act One: Setup",
