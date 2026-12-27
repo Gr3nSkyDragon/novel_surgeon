@@ -6,7 +6,7 @@ Plan, write, edit, and publish a novel in one app, for Windows and Mac. No accou
 
 ## What it does
 
-- **Plan:** outline and scene cards, eight story structures, a Story Bible with maps and relationships, idea boards, Plot Grid, Plotlines, Timeline, and Story Graph. A shelf of books can share one series.
+- **Plan:** outline and scene cards, more than 60 story structures, a Story Bible with maps and relationships, idea boards, Plot Grid, Plotlines, Timeline, and Story Graph. A shelf of books can share one series.
 - **Write:** one chapter at a time or the whole book as one page, with notes, footnotes, a thesaurus, dictation, sprints, goals, and a minimal mode.
 - **Revise:** revision passes, alternate versions, snapshots, and Insights into word choice, pacing, dialogue, and continuity.
 - **Publish:** Word (with Standard Manuscript Format), EPUB, PDF, KDP paperbacks with covers, MP3 audiobooks, and web serial posts.
@@ -84,7 +84,7 @@ The app lists these too, under *Settings > Credits*.
 - [pdf.js](https://github.com/mozilla/pdf.js) by Mozilla (Apache 2.0): reads scripts from PDFs.
 - [Fountain](https://fountain.io): the format scripts are saved in.
 - Ornaments, drop caps, and symbols: see [ornaments](public/ornaments/README.md), [drop caps](public/fonts/dropcaps/README.md), and [symbols](public/fonts/symbols/README.md).
-- Story structures: Gustav Freytag (Freytag's Pyramid), Blake Snyder (*Save the Cat!*), Joseph Campbell and Christopher Vogler (the Hero's Journey), Dan Wells (Seven-Point Structure), Dan Harmon (the Story Circle), Gwen Hayes (*Romancing the Beat*), Kenn Adams (the Story Spine), John Gardner (the Fichtean Curve), Kat O'Keeffe (the 27-Chapter Method), Lester Dent (the Pulp Formula), Maureen Murdock (the Heroine's Journey), Kim Hudson (the Virgin's Promise), and K. M. Weiland (the change, flat, disillusionment, fall, and corruption arcs). The descriptions are Novel Surgeon's own.
+- Story structures: Gustav Freytag (Freytag's Pyramid), Blake Snyder (*Save the Cat!*), Joseph Campbell and Christopher Vogler (the Hero's Journey), Dan Wells (Seven-Point Structure), Dan Harmon (the Story Circle), Gwen Hayes (*Romancing the Beat*), Kenn Adams (the Story Spine), John Gardner (the Fichtean Curve), Kat O'Keeffe (the 27-Chapter Method), Frank Daniel (the Eight-Sequence Structure), Lester Dent (the Pulp Formula), Maureen Murdock (the Heroine's Journey), Kim Hudson (the Virgin's Promise), and K. M. Weiland (the change, flat, disillusionment, fall, and corruption arcs). The descriptions are Novel Surgeon's own.
 
 Inspiration, with none of their code used:
 

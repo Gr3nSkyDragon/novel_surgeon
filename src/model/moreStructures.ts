@@ -1520,4 +1520,270 @@ export const MORE_STRUCTURES: Structure[] = [
     ],
     turns: [["Episode Case", 10], ["Midseason Reveal", 50], ["Cases Connect", 70], ["Season Climax", 88]],
   },
+  {
+    id: "eight-sequence",
+    name: "Eight-Sequence Structure",
+    by: "taught by Frank Daniel",
+    group: "Universal",
+    acts: [
+      {
+        title: "Act One: Setup",
+        beats: [
+          ["The World and the Spark", "Show the hero’s life, then the event that disturbs it."],
+          ["Locked In", "They try to avoid the problem, until there is no way out but through."],
+        ],
+      },
+      {
+        title: "Act Two: Confrontation",
+        beats: [
+          ["The First Obstacle", "The simplest solution is tried, and fails."],
+          ["The First Culmination", "A bigger attempt brings a glimpse of how it could all end, well or badly."],
+          ["The Subplot Takes Over", "The aftermath plays out, and relationships and side stories come forward."],
+          ["The Main Culmination", "The last obstacle of the original problem, won or lost for good."],
+        ],
+      },
+      {
+        title: "Act Three: Resolution",
+        beats: [
+          ["The New Tension", "That result has a consequence nobody planned for, and the stakes turn."],
+          ["The Final Resolution", "The last question is answered, and life settles into its new shape."],
+        ],
+      },
+    ],
+    turns: [["Locked In", 25], ["The First Culmination", 50], ["The Main Culmination", 75], ["The New Tension", 80]],
+  },
+  {
+    id: "romantasy",
+    name: "Romantasy",
+    group: "Romance",
+    acts: [
+      {
+        title: "Act One: Setup",
+        beats: [
+          ["A World with Teeth", "Show the magic, who holds power, and what the heroine or hero lacks."],
+          ["Pulled In", "A bargain, trial, or summons takes them into a more dangerous world."],
+          ["The Dangerous One", "They meet the person they should stay away from."],
+        ],
+      },
+      {
+        title: "Act Two: Heart and Power",
+        beats: [
+          ["Bound Together", "Magic, duty, or a shared enemy keeps the two side by side."],
+          ["Power Wakes", "A hidden gift or heritage begins to show."],
+          ["The Line Is Crossed", "Attraction wins, and it changes what each will risk."],
+          ["The Larger War", "The threat to the world turns out to run through their love."],
+          ["The Secret Between Them", "A lie or an old loyalty comes out and splits them."],
+        ],
+      },
+      {
+        title: "Act Three: Resolution",
+        beats: [
+          ["The Price of Power", "One must give up power, freedom, or safety for the other."],
+          ["Side by Side", "They face the enemy as equals, each using what the other taught them."],
+          ["A Throne or a Home", "The world has changed, and so has their place in it."],
+        ],
+      },
+    ],
+    turns: [["Pulled In", 12], ["Bound Together", 25], ["The Line Is Crossed", 50], ["The Secret Between Them", 75], ["Side by Side", 88]],
+  },
+  {
+    id: "cozy-mystery",
+    name: "Cozy Mystery",
+    group: "Mystery and Thriller",
+    acts: [
+      {
+        title: "Act One: Setup",
+        beats: [
+          ["A Place to Love", "Introduce the town, the shop or hobby, and the amateur who knows everyone."],
+          ["An Unpopular Victim", "Someone quarrels with half the town."],
+          ["The Body", "The victim is found, off the page or without gore."],
+          ["A Reason to Meddle", "The amateur or someone they love falls under suspicion."],
+        ],
+      },
+      {
+        title: "Act Two: The Snooping",
+        beats: [
+          ["Gossip and Motives", "Friendly visits turn up grudges the police missed."],
+          ["Help and Hindrance", "A sidekick, a pet, or a wary detective joins in or gets in the way."],
+          ["The Wrong Suspect", "The best theory falls apart."],
+          ["A Warning", "The culprit lets the amateur know they are too close."],
+          ["The Small Detail", "Something ordinary, noticed only by someone who belongs there, makes sense of it."],
+        ],
+      },
+      {
+        title: "Act Three: Resolution",
+        beats: [
+          ["Alone with the Culprit", "The amateur is cornered, and gets out by wit or with the town’s help."],
+          ["Order Restored", "The town gathers, and life is comfortable again."],
+        ],
+      },
+    ],
+    turns: [["The Body", 12], ["A Reason to Meddle", 22], ["The Wrong Suspect", 50], ["The Small Detail", 75], ["Alone with the Culprit", 88]],
+  },
+  {
+    id: "spy-thriller",
+    name: "Spy Thriller",
+    group: "Mystery and Thriller",
+    acts: [
+      {
+        title: "Act One: Setup",
+        beats: [
+          ["A Mission Goes Wrong", "Open on an operation that fails, and leaves a question behind."],
+          ["The Assignment", "The agent is sent in, and not told everything."],
+          ["The Cover", "They take on a false life and enter enemy ground."],
+        ],
+      },
+      {
+        title: "Act Two: Enemy Ground",
+        beats: [
+          ["The Contact", "They win over a source who has much to lose."],
+          ["The Trail", "Each secret points higher than the last."],
+          ["Nobody Is Who They Seem", "The mission turns out to be something else."],
+          ["The Mole", "Someone on their own side is working against them."],
+          ["Burned", "The cover is blown, and the agency cuts them loose."],
+        ],
+      },
+      {
+        title: "Act Three: Resolution",
+        beats: [
+          ["Off the Books", "With no backing, they set a trap of their own."],
+          ["The Unmasking", "The traitor and the true plan are exposed."],
+          ["What It Cost", "The agent counts who was used, and whether it was worth it."],
+        ],
+      },
+    ],
+    turns: [["The Assignment", 12], ["The Cover", 22], ["Nobody Is Who They Seem", 50], ["Burned", 75], ["The Unmasking", 88]],
+  },
+  {
+    id: "revenge",
+    name: "Revenge",
+    group: "Mystery and Thriller",
+    acts: [
+      {
+        title: "Act One: Setup",
+        beats: [
+          ["What They Had", "Show the life or the person that is about to be taken."],
+          ["The Wrong", "It is destroyed, and those responsible walk away."],
+          ["The Vow", "The law or the world offers no justice, so they decide to take it."],
+        ],
+      },
+      {
+        title: "Act Two: The Hunt",
+        beats: [
+          ["Becoming the Weapon", "They train, plan, or take on a new name."],
+          ["The First Name", "The first of the guilty falls, and it feels like justice."],
+          ["The Cost Shows", "Someone innocent is hurt, or a friend no longer knows them."],
+          ["The Hunted Hits Back", "The enemy learns who is coming, and strikes first."],
+          ["A Way Out", "Love, mercy, or a new life offers them a chance to stop."],
+        ],
+      },
+      {
+        title: "Act Three: Resolution",
+        beats: [
+          ["Face to Face", "They reach the one they wanted most, and must choose."],
+          ["What Is Left", "Revenge is taken or let go, and they live with what it made them."],
+        ],
+      },
+    ],
+    turns: [["The Wrong", 10], ["The Vow", 20], ["The Cost Shows", 50], ["A Way Out", 75], ["Face to Face", 88]],
+  },
+  {
+    id: "gothic",
+    name: "Gothic",
+    group: "Horror",
+    acts: [
+      {
+        title: "Act One: Setup",
+        beats: [
+          ["The House", "A newcomer arrives at a grand, decaying place with a past."],
+          ["Its Master", "They meet someone magnetic who won’t explain."],
+          ["The Forbidden Room", "There is a rule, a locked door, or a name nobody will say."],
+        ],
+      },
+      {
+        title: "Act Two: The Secret",
+        beats: [
+          ["Things in the Night", "Sounds, figures, or letters suggest that something is wrong."],
+          ["Drawn In", "Fascination or love makes it harder to leave."],
+          ["The One Before", "They learn of someone who came before them, and how it ended."],
+          ["Trapped", "Weather, marriage, money, or doubt in their own mind keeps them there."],
+          ["The Door Opens", "The secret is found, and it is worse for being human."],
+        ],
+      },
+      {
+        title: "Act Three: Resolution",
+        beats: [
+          ["The House Falls", "Fire, flood, or truth brings the place down."],
+          ["Out into the Light", "The survivor leaves, not quite free of it."],
+        ],
+      },
+    ],
+    turns: [["The Forbidden Room", 20], ["The One Before", 50], ["The Door Opens", 75], ["The House Falls", 88]],
+  },
+  {
+    id: "dual-timeline",
+    name: "Dual Timeline",
+    group: "Unusual Shapes",
+    acts: [
+      {
+        title: "Act One: Setup",
+        beats: [
+          ["Now: The Discovery", "In the present, an object, a death, or a return raises a question about the past."],
+          ["Then: Before It Happened", "In the past, show the life that is about to change."],
+          ["Now: The Search Begins", "Someone in the present needs the answer, for a reason of their own."],
+        ],
+      },
+      {
+        title: "Act Two: Closer Together",
+        beats: [
+          ["Then: The First Mistake", "A choice is made that can’t be taken back."],
+          ["Now: The Wrong Answer", "The present thinks it understands, and the reader begins to doubt it."],
+          ["The Echo", "The same choice or image appears in both times, and links them."],
+          ["Then: Everything Closes In", "The past nears the event the present has been asking about."],
+          ["Now: What Was Hidden", "Someone still living has been keeping it secret."],
+        ],
+      },
+      {
+        title: "Act Three: Resolution",
+        beats: [
+          ["Then: What Really Happened", "The past reaches its event, and the truth is seen whole."],
+          ["Now: What It Means", "The present acts on the truth, and does what the past could not."],
+        ],
+      },
+    ],
+    turns: [["Now: The Discovery", 3], ["Now: The Search Begins", 20], ["The Echo", 50], ["Now: What Was Hidden", 75], ["Then: What Really Happened", 85]],
+  },
+  {
+    id: "family-saga",
+    name: "Family Saga",
+    group: "Unusual Shapes",
+    acts: [
+      {
+        title: "Part One: The Founders",
+        beats: [
+          ["Where It Starts", "A couple, a journey, or a piece of land begins the family."],
+          ["The First Bargain", "What they build rests on a sacrifice, a wrong, or a lie."],
+          ["The House Is Built", "The family has a name, a place, and something to lose."],
+        ],
+      },
+      {
+        title: "Part Two: The Children",
+        beats: [
+          ["The Inheritance", "The next generation grows up under what the first one wanted."],
+          ["The Break", "A marriage, a war, or a quarrel splits the family."],
+          ["The World Changes", "History reaches the house, and the old way of living won’t hold."],
+          ["The Loss", "Someone dies or leaves, and takes part of the story with them."],
+        ],
+      },
+      {
+        title: "Part Three: The Grandchildren",
+        beats: [
+          ["What Nobody Told Them", "The youngest find the bargain it all rested on."],
+          ["The Gathering", "A funeral, a wedding, or a sale brings everyone under one roof."],
+          ["What Is Passed On", "They choose what to keep of the family, and what ends with them."],
+        ],
+      },
+    ],
+    turns: [["The First Bargain", 12], ["The Inheritance", 33], ["The Break", 45], ["What Nobody Told Them", 72], ["The Gathering", 85]],
+  },
 ];
