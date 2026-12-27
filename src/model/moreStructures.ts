@@ -916,7 +916,7 @@ export const MORE_STRUCTURES: Structure[] = [
       {
         title: "Act Two: The Job",
         beats: [
-          ["The Plan", "Lay out the plan and how it should work."],
+          ["The Plan", "Lay out how it should work, but keep one part from the reader."],
           ["Execution Begins", "The plan starts cleanly and the crew works in sync."],
           ["Complication", "Something goes wrong and the crew improvises."],
           ["Betrayal or Twist", "An inside threat or hidden detail changes everything."],
@@ -925,6 +925,7 @@ export const MORE_STRUCTURES: Structure[] = [
       {
         title: "Act Three: Resolution",
         beats: [
+          ["The Hidden Plan", "Reveal the part the reader wasn’t told, and how the trouble was allowed for all along."],
           ["The Outcome", "The job succeeds, fails, or succeeds in an unexpected way."],
           ["Fallout", "Show who got away, who was caught, and what it cost the crew."],
         ],
