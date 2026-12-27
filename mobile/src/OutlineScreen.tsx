@@ -2,7 +2,8 @@ import { useLayoutEffect, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import { Sheet } from "./App";
 import { Icon } from "./Icon";
-import { addPoint, choices, numbering, pasteLines, pendingAt, pressBackspace, pressEnter, pressTo, removeBranch, reorder, shift, speakInto, type Pending, type Point, type Step } from "./model/outline";
+import { addPoint, choices, numbering, pasteLines, pendingAt, placePoints, pressBackspace, pressEnter, pressTo, removeBranch, reorder, shift, speakInto, type Pending, type Point, type Step } from "./model/outline";
+import { pointsOf } from "../../src/scribe/points";
 import { templatePoints } from "./model/pages";
 import { useSettings } from "./settings";
 import type { Doc, OutlineDoc } from "./store";
@@ -48,6 +49,13 @@ export function OutlineScreen({ doc, change, voice }: { doc: OutlineDoc; change:
         // Keep the keyboard as it was: up if they were typing, away if not.
         if (list.current?.contains(document.activeElement)) return take(step);
         pending.current = step.pending;
+        change({ ...doc, points: step.points });
+        setActive(step.focus);
+        requestAnimationFrame(() => field(step.focus)?.closest("li")?.scrollIntoView({ block: "nearest" }));
+      },
+      points: (text) => {
+        const step = placePoints(points, active, pointsOf(text));
+        pending.current = null;
         change({ ...doc, points: step.points });
         setActive(step.focus);
         requestAnimationFrame(() => field(step.focus)?.closest("li")?.scrollIntoView({ block: "nearest" }));

@@ -1,17 +1,24 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { createId } from "../model/ids";
 import { Crop } from "../scribe/Crop";
-import { bothWays, type Lines, type Read } from "../scribe/lines";
-import { cut, jpegOf, KEPT, openPhoto, snap, turn, type Found } from "../scribe/photo";
+import { everyWay, linesOf, WAYS, type Lines, type Read } from "../scribe/lines";
+import { cut, jpegOf, KEPT, openPhoto, rowsOf, snap, turn, type Found } from "../scribe/photo";
 import { dropPage, getModel, keepPage, keepWords, listPages, lookAtReader, PAGES_CAME, photoOf, readPage, removeModel, Stopped, stopReader, useReader, type ModelId, type Page } from "../scribe/reader";
 import { turned, wholeOf } from "../scribe/shape";
 import { applyFix, nameFixes, tidy } from "../scribe/tidy";
 import { useStudio } from "../state/studio";
 import { Dialog } from "./Dialog";
+import { OutlineDialog } from "./OutlineDialog";
 import { PlusIcon } from "./Icons";
 
 let open = false;
 const listeners = new Set<() => void>();
+/** An outline from a page, on its way into the book. */
+let outline = "";
+const layOut = (text: string) => {
+  outline = text;
+  show(false);
+};
 const show = (next: boolean) => {
   open = next;
   listeners.forEach((listener) => listener());
@@ -20,7 +27,8 @@ const show = (next: boolean) => {
 export const openScribe = () => show(true);
 
 export function Scribe() {
-  const shown = useSyncExternalStore((listener) => (listeners.add(listener), () => void listeners.delete(listener)), () => open);
+  const shown = useSyncExternalStore((listener) => (listeners.add(listener), () => void listeners.delete(listener)), () => outline || open);
+  if (outline) return <OutlineDialog text={outline} onClose={() => layOut("")} />;
   return shown ? <Desk onClose={() => show(false)} /> : null;
 }
 
@@ -29,7 +37,7 @@ type Taste = { lines: Lines; model: ModelId };
 function savedTaste(): Taste {
   try {
     const { lines, model } = JSON.parse(localStorage.getItem(KEY) ?? "{}") as Partial<Taste>;
-    return { lines: lines === "written" ? "written" : "joined", model: model === "careful" ? "careful" : "quick" };
+    return { lines: linesOf(lines), model: model === "careful" ? "careful" : "quick" };
   } catch {
     return { lines: "joined", model: "quick" };
   }
@@ -215,10 +223,11 @@ function Words({ page, still, onWords, onTrouble }: { page: Page; still: boolean
     setNow(Date.now());
     reading.current = true;
     try {
-      const text = tidy(await readPage(taste.model, await (await fetch(photoOf(page))).blob()));
+      const jpeg = await (await fetch(photoOf(page))).blob();
+      const text = tidy(await readPage(taste.model, jpeg));
       if (!text) throw new Error("No words found on that page.");
       if (!here.current) return;
-      change(bothWays(text));
+      change(everyWay(text, await rowsOf(jpeg).catch(() => [])));
       setAgain(false);
     } catch (reason) {
       if (here.current) onTrouble(why(reason));
@@ -282,23 +291,23 @@ function Words({ page, still, onWords, onTrouble }: { page: Page; still: boolean
     <div className="scribe-words">
       <div className="scribe-tools">
         <div className="segmented" role="group" aria-label="Lines">
-          <button type="button" aria-pressed={lines === "joined"} className={lines === "joined" ? "on" : ""} onClick={() => choose({ lines: "joined" })}>Join sentences</button>
-          <button type="button" aria-pressed={lines === "written"} className={lines === "written" ? "on" : ""} onClick={() => choose({ lines: "written" })}>Lines as written</button>
+          {WAYS.map(([way, name]) => <button key={way} type="button" aria-pressed={lines === way} className={lines === way ? "on" : ""} onClick={() => choose({ lines: way })}>{name}</button>)}
         </div>
         <button type="button" className="ghost small" onClick={() => setAgain(true)}>Read again</button>
       </div>
       {fixes.length > 0 && (
         <div className="scribe-fixes" role="group" aria-label="Names from your book">
-          {fixes.map((fix) => <button key={fix.from} type="button" className="small" onClick={() => change({ written: applyFix(words.written, fix), joined: applyFix(words.joined, fix) })}>{fix.from} → {fix.to}</button>)}
+          {fixes.map((fix) => <button key={fix.from} type="button" className="small" onClick={() => change({ written: applyFix(words.written, fix), joined: applyFix(words.joined, fix), outline: applyFix(words.outline, fix) })}>{fix.from} → {fix.to}</button>)}
         </div>
       )}
       <textarea className="writing-surface" aria-label="Words" value={words[lines]} onChange={(event) => change({ ...words, [lines]: event.target.value })} />
       <div className="dialog-actions">
         <button type="button" disabled={!text} onClick={() => void navigator.clipboard.writeText(text).then(() => studio.notify("Copied"))}>Copy</button>
-        <button type="button" className="primary" disabled={!text || !studio.project} title={studio.project ? undefined : "Open a book first"} onClick={() => {
+        <button type="button" className={lines === "outline" ? "" : "primary"} disabled={!text || !studio.project} title={studio.project ? undefined : "Open a book first"} onClick={() => {
           studio.changeProject((project) => ({ ...project, pad: [project.pad?.trimEnd(), text].filter(Boolean).join("\n\n") }), { label: "adding a handwritten page" });
           studio.notify("Added to the scratchpad");
         }}>Add to scratchpad</button>
+        {lines === "outline" && <button type="button" className="primary" disabled={!text || !studio.project} title={studio.project ? undefined : "Open a book first"} onClick={() => (save(), layOut(text))}>Build chapters</button>}
       </div>
     </div>
   );

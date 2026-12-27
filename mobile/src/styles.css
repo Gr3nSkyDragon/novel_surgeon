@@ -212,6 +212,7 @@ h2 { font-size: 20px; }
 .writing-tools > [aria-pressed="true"] { background: var(--ink); color: var(--paper); }
 .writing-tools span { margin-left: auto; font-size: 14px; color: var(--soft); white-space: nowrap; font-variant-numeric: tabular-nums; }
 .choice { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; padding: 4px; border-radius: 12px; background: var(--bg); }
+.choice.three { grid-template-columns: 1fr 1fr 1fr; }
 .choice button { min-height: 44px; border-radius: 9px; }
 .choice [aria-pressed="true"] { background: var(--raised); font-weight: 650; }
 .icon svg { flex: none; }

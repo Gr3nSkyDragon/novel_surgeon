@@ -9,8 +9,8 @@ import type { LibraryReply } from "./library.ts";
 const HOME = "Handwritten Pages";
 const NAME = /^[\w-]{1,80}$/;
 
-/** The words both ways: with the page's own lines, and with its sentences joined. */
-type Note = { at: number; words?: { written: string; joined: string } };
+/** The words each way (see src/scribe/lines.ts). */
+type Note = { at: number; words?: { written: string; joined: string; outline?: string } };
 
 const reply = (status: number, body: unknown): LibraryReply => ({ status, headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
 
@@ -57,7 +57,7 @@ export async function answerPages(root: string, method: string, id: string, body
     } else if (!fs.existsSync(photo)) return reply(404, { error: "That page is gone." });
     const old = readNote(about);
     const kept = words ?? old?.words;
-    write(about, JSON.stringify({ at: old?.at ?? (typeof at === "number" ? at : Date.now()), ...(kept ? { words: { written: String(kept.written), joined: String(kept.joined) } } : {}) }));
+    write(about, JSON.stringify({ at: old?.at ?? (typeof at === "number" ? at : Date.now()), ...(kept ? { words: { written: String(kept.written), joined: String(kept.joined), ...(kept.outline === undefined ? {} : { outline: String(kept.outline) }) } } : {}) }));
     return reply(200, { ok: true });
   }
   if (method === "DELETE") {

@@ -8,7 +8,7 @@ import { saveAudio } from "./voice/audioStore";
 import { startDictation, stopDictation, useDictation } from "./voice/dictation";
 
 /** How the page on screen takes dictation. Each screen fills this in. */
-export type Voice = RefObject<{ hear: (text: string) => void; start?: () => void; keep?: (recording: Recording) => void; end?: () => void } | null>;
+export type Voice = RefObject<{ hear: (text: string) => void; /** A nested list, for an outline. */ points?: (text: string) => void; start?: () => void; keep?: (recording: Recording) => void; end?: () => void } | null>;
 
 const KEEP = "novel-surgeon-mobile.keepRecordings";
 

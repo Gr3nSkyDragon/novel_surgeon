@@ -1,6 +1,6 @@
 import { useSyncExternalStore } from "react";
 import { bytesToBase64 } from "../storage/store";
-import type { Read } from "./lines";
+import { everyWay, type Read } from "./lines";
 
 /** The handwritten pages on this computer, and reading them. The reading is done by electron/scribe.cjs, so only in the installed app. */
 export type ModelId = "quick" | "careful";
@@ -71,7 +71,7 @@ async function call<T>(path: string, method = "GET", body?: object): Promise<T> 
   if (!reply.ok) throw new Error(said.error ?? "The handwritten pages couldn't be reached.");
   return said;
 }
-export const listPages = async () => (await call<{ pages: Page[] }>("")).pages;
+export const listPages = async () => (await call<{ pages: Page[] }>("")).pages.map((page) => (page.words ? { ...page, words: { ...everyWay(page.words.written), ...page.words } } : page));
 export const PAGES_CAME = "novel-surgeon:pages";
 /** Keeps a page. One with the same id takes the place of the old photo. */
 export async function keepPage(id: string, jpeg: Uint8Array, at = Date.now()): Promise<void> {

@@ -185,7 +185,7 @@ export function App() {
       {doc.mode === "outline" && <OutlineScreen key={doc.id} doc={doc} change={change} voice={voice} />}
       {doc.mode === "board" && <BoardScreen key={doc.id} doc={doc} bookId={bookId} change={change} voice={voice} />}
       {doc.mode === "bible" && <BibleScreen key={doc.id} doc={doc} bookId={bookId} change={change} voice={voice} />}
-      {(dictation || mode !== "write" || talking) && <VoiceBar mode={mode} voice={voice} onPage={mode === "scratch" || mode === "write" ? () => leave(() => setSheet("transcribe")) : undefined} />}
+      {(dictation || mode !== "write" || talking) && <VoiceBar mode={mode} voice={voice} onPage={mode === "scratch" || mode === "write" || mode === "outline" ? () => leave(() => setSheet("transcribe")) : undefined} />}
 
       {sheet === "pages" && !moving && !deleting && (
         <Sheet title="Projects" onClose={() => setSheet(null)}>
@@ -279,12 +279,14 @@ export function App() {
       {returning && <RestoreSheet copy={returning} docs={store.docs} onRestore={() => restore(returning)} onClose={() => setReturning(null)} />}
       {sheet === "transcribe" && (
         <PageSheet
+          outline={mode === "outline"}
           project={store.project}
           names={store.docs.flatMap((item) => (item.mode === "bible" && projectOf(item) === store.project ? item.bible.entries.flatMap((entry) => [entry.name, ...entry.aliases]) : []))}
           onClose={closeSheet}
           onInsert={(text) => {
             // On a line of its own, wherever the cursor is.
-            voice.current?.hear(`\n\n${text}`);
+            if (voice.current?.points) voice.current.points(text);
+            else voice.current?.hear(`\n\n${text}`);
             setSheet(null);
           }}
         />

@@ -1,7 +1,7 @@
 import { useSyncExternalStore } from "react";
 import { ACCENT_PRESETS, DESK_THEMES, parseCustomDesk } from "../../src/model/deskThemes";
 import type { DeskLook } from "../../src/model/link";
-import type { Lines } from "../../src/scribe/lines";
+import { linesOf, type Lines } from "../../src/scribe/lines";
 import { FONTS } from "./look";
 import type { Mode } from "./store";
 import { readHidden, readTabs } from "./tabs";
@@ -51,7 +51,7 @@ export function readSettings(found: Partial<Settings>): Settings {
     minimal: found.minimal === true,
     dictation: found.dictation !== false,
     liveWords: found.liveWords !== false,
-    lines: found.lines === "written" ? "written" : "joined",
+    lines: linesOf(found.lines),
     tabs: readTabs(found.tabs),
     hidden: readHidden(found.hidden),
     tabStyle: found.tabStyle === "text" ? "text" : "icons",

@@ -1,4 +1,5 @@
 import { findPage, LOOK } from "./find";
+import { findRows, ROWS_LOOK, type Row } from "./rows";
 import { flatSize, flatten, wholeOf, type Corners } from "./shape";
 
 /** The photo is kept larger than a reader needs, so a page that fills only part of it stays sharp. */
@@ -57,4 +58,17 @@ export async function cut({ photo, corners }: { photo: HTMLCanvasElement; corner
   paper.data.set(flat.data);
   pen.putImageData(paper, 0, 0);
   return jpegOf(canvas);
+}
+
+/** Where the rows of writing are on a flat page. */
+export async function rowsOf(page: Blob): Promise<Row[]> {
+  const image = await createImageBitmap(page);
+  const canvas = document.createElement("canvas");
+  canvas.width = ROWS_LOOK;
+  canvas.height = Math.round((image.height * ROWS_LOOK) / image.width);
+  const pen = canvas.getContext("2d", { willReadFrequently: true })!;
+  pen.imageSmoothingQuality = "high";
+  pen.drawImage(image, 0, 0, canvas.width, canvas.height);
+  image.close();
+  return findRows(pen.getImageData(0, 0, canvas.width, canvas.height));
 }

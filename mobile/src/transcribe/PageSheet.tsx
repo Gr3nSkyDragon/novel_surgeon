@@ -8,8 +8,8 @@ import { dropPage, keepPage, markSent, savedPages, sharePages, type SavedPage } 
 import { pairedDesk, sendPage } from "../desk";
 import { Pair } from "../Pair";
 import { Crop } from "../../../src/scribe/Crop";
-import { bothWays, type Lines, type Read } from "../../../src/scribe/lines";
-import { cut, jpegOf, KEPT, openPhoto, snap, turn, type Found } from "../../../src/scribe/photo";
+import { everyWay, WAYS, type Lines, type Read } from "../../../src/scribe/lines";
+import { cut, jpegOf, KEPT, openPhoto, rowsOf, snap, turn, type Found } from "../../../src/scribe/photo";
 import { turned, wholeOf } from "../../../src/scribe/shape";
 import { applyFix, nameFixes, tidy } from "../../../src/scribe/tidy";
 import { setSettings, useSettings } from "../settings";
@@ -32,9 +32,10 @@ const why = (reason: unknown) => (wasStopped(reason) ? "" : reason instanceof Er
  * desktop. One with the right chip can also turn a page into words itself.
  * `names` are those in the book, for the ones it misreads.
  */
-export function PageSheet({ names, project, onInsert, onClose }: { names: string[]; project: string; onInsert: (text: string) => void; onClose: () => void }) {
+export function PageSheet({ outline, names, project, onInsert, onClose }: { /** For the Outline tab. */ outline: boolean; names: string[]; project: string; onInsert: (text: string) => void; onClose: () => void }) {
   const { able, ready } = usePageReader();
-  const { lines } = useSettings();
+  const { lines: usual } = useSettings();
+  const [lines, setLines] = useState<Lines>(outline ? "outline" : usual);
   /** The model comes first, unless the writer would rather only save pages for now. */
   const [later, setLater] = useState(false);
   const [step, setStep] = useState<Step>({ at: "photo" });
@@ -65,7 +66,7 @@ export function PageSheet({ names, project, onInsert, onClose }: { names: string
       const text = tidy(await readPage(await toBase64(jpeg)));
       if (!here.current) return;
       if (!text) throw new Error("No words found on that page.");
-      setStep({ at: "check", ...page, page: URL.createObjectURL(jpeg), text: bothWays(text) });
+      setStep({ at: "check", ...page, page: URL.createObjectURL(jpeg), text: everyWay(text, await rowsOf(jpeg).catch(() => [])) });
     } catch (reason) {
       if (!here.current) return;
       setStep({ at: "crop", ...page, busy: "" });
@@ -130,7 +131,11 @@ export function PageSheet({ names, project, onInsert, onClose }: { names: string
           {(step.busy || !step.found) && <p className="hint" role="status">{step.busy || "Drag the corners to the page."}</p>}
         </>
       ) : (
-        <Check page={step.page} text={step.text} lines={lines} names={names} onText={(text) => setStep({ ...step, text })}>
+        <Check page={step.page} text={step.text} lines={lines} onLines={(next) => {
+            setLines(next);
+            // The Outline tab always starts with an outline.
+            if (!outline) setSettings({ lines: next });
+          }} names={names} onText={(text) => setStep({ ...step, text })}>
           <button type="button" onClick={() => go({ ...step, at: "crop", busy: "" })}>Back</button>
           <button type="button" className="primary" disabled={!step.text[lines].trim()} onClick={() => onInsert(step.text[lines].trim())}>Insert</button>
         </Check>
@@ -274,7 +279,7 @@ function Download({ onReady, onUnable, onLater }: { onReady: () => void; onUnabl
 }
 
 /** The page over its words. The reader can write something believable that isn't there, so both are always shown. */
-function Check({ page, text, lines, names, onText, children }: { page: string; text: Read; lines: Lines; names: string[]; onText: (text: Read) => void; children: React.ReactNode }) {
+function Check({ page, text, lines, onLines, names, onText, children }: { page: string; text: Read; lines: Lines; onLines: (lines: Lines) => void; names: string[]; onText: (text: Read) => void; children: React.ReactNode }) {
   const [near, setNear] = useState(false);
   const fixes = nameFixes(text[lines], names);
   return (
@@ -287,13 +292,12 @@ function Check({ page, text, lines, names, onText, children }: { page: string; t
       {fixes.length > 0 && (
         <div className="fixes" role="group" aria-label="Names from your book">
           {fixes.map((fix) => (
-            <button key={fix.from} type="button" onClick={() => onText({ written: applyFix(text.written, fix), joined: applyFix(text.joined, fix) })}>{fix.from} → {fix.to}</button>
+            <button key={fix.from} type="button" onClick={() => onText({ written: applyFix(text.written, fix), joined: applyFix(text.joined, fix), outline: applyFix(text.outline, fix) })}>{fix.from} → {fix.to}</button>
           ))}
         </div>
       )}
-      <div className="choice" role="group" aria-label="Lines">
-        <button type="button" aria-pressed={lines === "joined"} onClick={() => setSettings({ lines: "joined" })}>Join sentences</button>
-        <button type="button" aria-pressed={lines === "written"} onClick={() => setSettings({ lines: "written" })}>Lines as written</button>
+      <div className="choice three" role="group" aria-label="Lines">
+        {WAYS.map(([way, name]) => <button key={way} type="button" aria-pressed={lines === way} onClick={() => onLines(way)}>{name}</button>)}
       </div>
       <textarea className="page-words" aria-label="Words" value={text[lines]} onChange={(event) => onText({ ...text, [lines]: event.target.value })} />
       <div className="actions">{children}</div>
