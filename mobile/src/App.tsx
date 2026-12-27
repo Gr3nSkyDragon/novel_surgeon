@@ -8,6 +8,8 @@ import { NotesScreen } from "./NotesScreen";
 import { OutlineScreen } from "./OutlineScreen";
 import { DeskSheet } from "./DeskSheet";
 import { SettingsSheet } from "./SettingsSheet";
+import { PageSheet } from "./transcribe/PageSheet";
+import { usePageReader } from "./transcribe/reader";
 import { setSettings, useSettings } from "./settings";
 import { tabOf } from "./tabs";
 import type { PageDoc } from "./model/pages";
@@ -32,7 +34,7 @@ const listed = new Intl.ListFormat("en-US");
 export function App() {
   const store = useStore();
   const { doc, mode, change } = store;
-  const [sheet, setSheet] = useState<"pages" | "desk" | "settings" | "backups" | null>(null);
+  const [sheet, setSheet] = useState<"pages" | "desk" | "settings" | "backups" | "transcribe" | null>(null);
   /** Just deleted, and still able to come back. */
   const [gone, setGone] = useState<{ name: string; docs: Doc[] } | null>(null);
   /** A backup waiting for a yes before it is put back. */
@@ -42,6 +44,7 @@ export function App() {
   const [reader, setReader] = useState(false);
   const [news, setNews] = useState("");
   /** Hidden tabs that the book just received has work in. */
+  const { able } = usePageReader();
   const [unseen, setUnseen] = useState<Mode[]>([]);
   const { tabs, hidden, tabStyle, minimal, dictation } = useSettings();
   /** Words are being typed in Write, which in minimal mode leaves only the page. */
@@ -99,6 +102,7 @@ export function App() {
     document.addEventListener("visibilitychange", check);
     return () => document.removeEventListener("visibilitychange", check);
   }, []);
+  const closeSheet = useCallback(() => setSheet(null), []);
   const closeReader = useCallback(() => setReader(false), []);
   const { page } = tabOf(mode);
   const { book } = store;
@@ -183,7 +187,7 @@ export function App() {
       {doc.mode === "outline" && <OutlineScreen key={doc.id} doc={doc} change={change} voice={voice} />}
       {doc.mode === "board" && <BoardScreen key={doc.id} doc={doc} bookId={bookId} change={change} voice={voice} />}
       {doc.mode === "bible" && <BibleScreen key={doc.id} doc={doc} bookId={bookId} change={change} voice={voice} />}
-      {(dictation || mode !== "write" || talking) && <VoiceBar mode={mode} voice={voice} />}
+      {(dictation || mode !== "write" || talking) && <VoiceBar mode={mode} voice={voice} onPage={able && mode === "scratch" ? () => leave(() => setSheet("transcribe")) : undefined} />}
 
       {sheet === "pages" && !moving && !deleting && (
         <Sheet title="Projects" onClose={() => setSheet(null)}>
@@ -275,6 +279,17 @@ export function App() {
       {sheet === "desk" && !asking && <DeskSheet key={`desk-${doc.id}`} doc={doc} book={book} docs={store.docs} onImport={openBook} importing={opening} problem={news} onClose={() => setSheet(null)} />}
       {sheet === "backups" && !returning && <BackupsSheet project={store.project} docs={store.docs} onRestore={setReturning} onClose={() => setSheet(null)} />}
       {returning && <RestoreSheet copy={returning} docs={store.docs} onRestore={() => restore(returning)} onClose={() => setReturning(null)} />}
+      {sheet === "transcribe" && (
+        <PageSheet
+          names={store.docs.flatMap((item) => (item.mode === "bible" && projectOf(item) === store.project ? item.bible.entries.flatMap((entry) => [entry.name, ...entry.aliases]) : []))}
+          onClose={closeSheet}
+          onInsert={(text) => {
+            // On a line of its own, wherever the cursor is.
+            voice.current?.hear(`\n\n${text}`);
+            setSheet(null);
+          }}
+        />
+      )}
       {sheet === "settings" && <SettingsSheet onClose={() => setSheet(null)} />}
       {(news || unseen.length > 0) && !sheet && (
         <div className="toast" role="status">

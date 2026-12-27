@@ -3,6 +3,7 @@ import { Sheet } from "./App";
 import { FONTS, PAGES } from "./look";
 import { TabsSetting } from "./TabsSetting";
 import { setSettings, useSettings, type Settings } from "./settings";
+import { removeModel, usePageReader } from "./transcribe/reader";
 
 export function SettingsSheet({ onClose }: { onClose: () => void }) {
   const now = useSettings();
@@ -16,6 +17,7 @@ export function SettingsSheet({ onClose }: { onClose: () => void }) {
       <Switch label="Show words as you speak" hint="When off, words appear when you pause" on={now.liveWords} onSet={(liveWords) => setSettings({ liveWords })} />
       <Switch label="Enter, Enter, Enter in Write" hint="Paragraph, scene break, new chapter" on={now.enters} onSet={(enters) => setSettings({ enters })} />
       <Switch label="Add row in Outline" hint="Pick the level of each new point" on={now.addRow} onSet={(addRow) => setSettings({ addRow })} />
+      <PageReader />
       <TabsSetting />
       <div className="themes pages-of" role="group" aria-label="Page color">
         <h3>Page color</h3>
@@ -45,6 +47,18 @@ export function SettingsSheet({ onClose }: { onClose: () => void }) {
         ))}
       </div>
     </Sheet>
+  );
+}
+
+/** The model for handwritten pages takes a lot of room, so it can go. */
+function PageReader() {
+  const { ready } = usePageReader();
+  if (!ready) return null;
+  return (
+    <div className="setting">
+      <span>Page reader, 1.4 GB</span>
+      <button type="button" onClick={() => void removeModel()}>Delete</button>
+    </div>
   );
 }
 

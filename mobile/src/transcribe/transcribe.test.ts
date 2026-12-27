@@ -1,0 +1,44 @@
+import { expect, it } from "vitest";
+import { flatSize, flatten, placeIn, sound, turned, wholeOf, type Corners } from "./shape";
+import { applyFix, nameFixes, tidy } from "./tidy";
+
+const tilted: Corners = [{ x: 10, y: 20 }, { x: 90, y: 5 }, { x: 100, y: 130 }, { x: 0, y: 110 }];
+
+it("finds each corner of a tilted page, and knows its order", () => {
+  const place = placeIn(tilted);
+  [[0, 0], [1, 0], [1, 1], [0, 1]].forEach(([across, down], index) => {
+    expect(place(across, down).x).toBeCloseTo(tilted[index].x);
+    expect(place(across, down).y).toBeCloseTo(tilted[index].y);
+  });
+  expect(sound(tilted)).toBe(true);
+  expect(sound([tilted[1], tilted[0], tilted[2], tilted[3]])).toBe(false);
+  expect(sound([{ x: 80, y: 100 }, tilted[1], tilted[2], tilted[3]])).toBe(false);
+});
+
+it("turns the corners with the photo, back to the start after four", () => {
+  expect(turned(wholeOf(40, 30), 30)).toEqual(wholeOf(30, 40));
+  expect([30, 40, 30, 40].reduce(turned, wholeOf(40, 30) as Corners)).toEqual(wholeOf(40, 30));
+  expect(flatSize(wholeOf(4000, 3000), 1600)).toEqual({ width: 1600, height: 1200 });
+  expect(flatSize(wholeOf(400, 300), 1600)).toEqual({ width: 400, height: 300 });
+});
+
+it("leaves a page that is already flat as it was, and cuts out a part", () => {
+  const data = Uint8ClampedArray.from({ length: 4 * 4 * 4 }, (_, index) => (index % 4 === 3 ? 255 : index * 3));
+  const photo = { data, width: 4, height: 4 };
+  expect(flatten(photo, wholeOf(4, 4), photo).data).toEqual(data);
+  const part = flatten(photo, [{ x: 2, y: 2 }, { x: 4, y: 2 }, { x: 4, y: 4 }, { x: 2, y: 4 }], { width: 2, height: 2 });
+  expect([...part.data.slice(0, 4)]).toEqual([...data.slice(40, 44)]);
+});
+
+it("takes out what the notebook printed, and nothing written", () => {
+  expect(tidy("DATE: Part. 2\n\n- The ship\n12\n1066\n\n\n- Sails\n\n14\n\n勇敢坚毅真正之才智乃刚毅之志向")).toBe("Part. 2\n\n- The ship\n12\n1066\n\n- Sails");
+  expect(tidy("- Tattoo reads 勇敢\n- Meets 3 thieves")).toBe("- Tattoo reads 勇敢\n- Meets 3 thieves");
+  expect(tidy("勇敢坚毅")).toBe("勇敢坚毅");
+});
+
+it("offers the book's names for words a letter off", () => {
+  const names = ["Orsival", "ThaeLor", "Wicken Tarrow", "Tom"];
+  expect(nameFixes("- Orsiwal her crew\nThaelur, Wicken and Tim. Orsiwal's\nrelax", names)).toEqual([{ from: "Orsiwal", to: "Orsival" }, { from: "Thaelur", to: "ThaeLor" }]);
+  expect(nameFixes("Marin", ["Maren", "Marlin"])).toEqual([]);
+  expect(applyFix("Orsiwal, Orsiwal's Orsiwala", { from: "Orsiwal", to: "Orsival" })).toBe("Orsival, Orsival's Orsiwala");
+});

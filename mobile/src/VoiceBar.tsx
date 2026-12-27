@@ -12,7 +12,7 @@ export type Voice = RefObject<{ hear: (text: string) => void; start?: () => void
 
 const KEEP = "novel-surgeon-mobile.keepRecordings";
 
-export function VoiceBar({ mode, voice }: { mode: Mode; voice: Voice }) {
+export function VoiceBar({ mode, voice, onPage }: { mode: Mode; voice: Voice; /** Opens the reader of handwritten pages, on a phone that can. */ onPage?: () => void }) {
   const { source, phase, level, seconds, error } = useDictation();
   const [keep, setKeep] = useState(() => {
     try {
@@ -67,6 +67,10 @@ export function VoiceBar({ mode, voice }: { mode: Mode; voice: Voice }) {
               }} />
             Keep recording
           </label>
+        ) : onPage ? (
+          <button type="button" className="icon" aria-label="Transcribe a page" disabled={busy} onClick={onPage}>
+            <Icon name="camera" />
+          </button>
         ) : (
           mode === "board" && source !== "none" && <span className="hint">Pause for a new idea</span>
         )}

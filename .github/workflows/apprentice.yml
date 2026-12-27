@@ -74,6 +74,11 @@ jobs:
           path: mobile/node_modules/.cache/speech
           key: speech-${{ hashFiles('mobile/scripts/fetch-speech.sh') }}
       - run: npm run speech
+      - uses: actions/cache@v5
+        with:
+          path: mobile/node_modules/.cache/reader/*.tar.gz
+          key: reader-${{ hashFiles('mobile/scripts/fetch-reader.sh') }}
+      - run: npm run reader
       # An app only updates one signed with the same key, so a release has to have it.
       - name: Take out the key
         env:

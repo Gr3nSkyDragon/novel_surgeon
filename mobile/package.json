@@ -10,7 +10,8 @@
     "test": "vitest run",
     "android": "npm run build && cap sync android",
     "ios": "npm run build && cap sync ios",
-    "speech": "bash scripts/fetch-speech.sh"
+    "speech": "bash scripts/fetch-speech.sh",
+    "reader": "bash scripts/fetch-reader.sh"
   },
   "dependencies": {
     "@capacitor/android": "^9.2.1",
