@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState } from "react";
+import { useMemo, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { parseFountain } from "../../model/screenplay";
 import { readScriptFile, SCRIPT_FILES } from "../../state/scriptFiles";
@@ -13,7 +13,7 @@ import { PlusIcon, TrashIcon, UploadIcon } from "../Icons";
 import { useDismiss } from "../useDismiss";
 
 /** The Screenplays side of the projects page. */
-export function ScriptsHome({ scripts }: { scripts: LibraryProject[] }) {
+export function ScriptsHome({ scripts, rowEnd }: { scripts: LibraryProject[]; rowEnd: ReactNode }) {
   const studio = useStudio();
   const [naming, setNaming] = useState(false);
   const [title, setTitle] = useState("");
@@ -58,6 +58,7 @@ export function ScriptsHome({ scripts }: { scripts: LibraryProject[] }) {
           }} />
         </label>
         <button type="button" className="link-button" onClick={() => setPasting(true)}><UploadIcon /> Paste Fountain text</button>
+        {rowEnd}
       </section>
       {pasting && <PasteDialog onClose={() => setPasting(false)} />}
     </>

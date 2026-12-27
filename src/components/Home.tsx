@@ -1,9 +1,10 @@
 import { UpdateButton } from "./Updates";
-import { useEffect, useMemo, useRef, useState, type DragEvent } from "react";
+import { useEffect, useMemo, useRef, useState, type DragEvent, type ReactNode } from "react";
 import { createPortal, flushSync } from "react-dom";
 import { createId } from "../model/ids";
 import { moveShelf, placeBook, placeInOrder, tidyOrder, tidyShelves, unshelvedIds, type Shelf } from "../model/shelves";
 import { coverUrl, libraryStore, listShelfState, saveShelfState, type LibraryProject } from "../storage/library";
+import { Apothecary } from "./Apothecary";
 import { BackupsDialog } from "./Backups";
 import { DeletedButton } from "./DeletedBin";
 import { CoverEditor, removeCover, setCoverHideShelfTitle } from "./CoverEditor";
@@ -11,7 +12,7 @@ import { useDismiss } from "./useDismiss";
 import { openSeries } from "../state/series";
 import { placeAt, useDragSlide } from "./dragSlide";
 import { useStudio } from "../state/studio";
-import { ArrowRightIcon, BooksIcon, BulbIcon, ChartIcon, ChevronDownIcon, ImageIcon, InfoIcon, ListIcon, PenIcon, PhoneIcon, PlusIcon, SearchIcon, SettingsIcon, SparkIcon, TrashIcon, UploadIcon } from "./Icons";
+import { ArrowRightIcon, BooksIcon, BulbIcon, ChartIcon, ChevronDownIcon, ImageIcon, InfoIcon, ListIcon, MortarIcon, PenIcon, PhoneIcon, PlusIcon, SearchIcon, SettingsIcon, SparkIcon, TrashIcon, UploadIcon } from "./Icons";
 import { SettingsDialog } from "./SettingsDialog";
 import { ScrivenerDialog } from "./ScrivenerDialog";
 import { openPhone, openScribe } from "./PhoneDialog";
@@ -36,6 +37,7 @@ export function Home() {
   const studio = useStudio();
   const [page, setPage] = useState(homePage);
   const [settingsOpen, setSettingsOpen] = useState(false);
+  const [apothecary, setApothecary] = useState(false);
   const novels = useMemo(() => studio.projects.filter((book) => book.kind !== "screenplay"), [studio.projects]);
   const scripts = useMemo(() => studio.projects.filter((book) => book.kind === "screenplay"), [studio.projects]);
   const turnTo = (next: HomePage) => {
@@ -51,6 +53,16 @@ export function Home() {
     if (!document.startViewTransition || window.matchMedia("(prefers-reduced-motion: reduce)").matches) setPage(next);
     else document.startViewTransition(() => flushSync(() => setPage(next)));
   };
+  /** The other end of the row with Import. */
+  const rowEnd = (
+    <div className="home-more-end">
+      <DeletedButton refreshKey={studio.projects} />
+      <button type="button" className="link-button" onClick={() => setSettingsOpen(true)}>
+        <SettingsIcon /> Settings
+      </button>
+    </div>
+  );
+  if (apothecary) return <Apothecary onClose={() => setApothecary(false)} />;
   return (
     <div className="home">
       <HomeBackdrop />
@@ -65,9 +77,8 @@ export function Home() {
             <button type="button" className="ghost small" title="Send to or receive from the phone" onClick={openPhone}>
               <PhoneIcon size={16} /> Apprentice
             </button>
-            <DeletedButton refreshKey={studio.projects} />
-            <button type="button" className="ghost small" onClick={() => setSettingsOpen(true)}>
-              <SettingsIcon size={16} /> Settings
+            <button type="button" className="ghost small" onClick={() => setApothecary(true)}>
+              <MortarIcon size={16} /> Apothecary
             </button>
           </div>
           <div className="home-switch" role="tablist" aria-label="Projects" data-page={page}>
@@ -76,17 +87,17 @@ export function Home() {
           </div>
         </div>
       </header>
-      {settingsOpen && <SettingsDialog onClose={() => setSettingsOpen(false)} />}
       <main className="home-main" key={page}>
         {page === "screenplays" ? (
           <>
             {studio.error && <HomeError />}
-            <ScriptsHome scripts={scripts} />
+            <ScriptsHome scripts={scripts} rowEnd={rowEnd} />
           </>
         ) : (
-          <NovelsHome projects={novels} />
+          <NovelsHome projects={novels} rowEnd={rowEnd} />
         )}
       </main>
+      {settingsOpen && <SettingsDialog onClose={() => setSettingsOpen(false)} />}
     </div>
   );
 }
@@ -103,7 +114,7 @@ function HomeError() {
   );
 }
 
-function NovelsHome({ projects }: { projects: LibraryProject[] }) {
+function NovelsHome({ projects, rowEnd }: { projects: LibraryProject[]; rowEnd: ReactNode }) {
   const studio = useStudio();
   const [query, setQuery] = useState("");
   const [sort, setSort] = useState<"recent" | "title">("recent");
@@ -218,6 +229,7 @@ function NovelsHome({ projects }: { projects: LibraryProject[] }) {
         <button type="button" className="link-button" onClick={studio.openSample}>
           <SparkIcon /> Open sample book
         </button>
+        {rowEnd}
       </section>
     {scrivener && <ScrivenerDialog onClose={() => setScrivener(false)} />}
     {twin && (

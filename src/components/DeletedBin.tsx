@@ -210,8 +210,8 @@ export function DeletedButton({ refreshKey }: { refreshKey: unknown }) {
   if (count === null) return null;
   return (
     <>
-      <button type="button" className="ghost small" onClick={() => setOpen(true)} title="Deleted books and chapters">
-        <TrashIcon size={16} /> Deleted{count > 0 ? <span className="bin-count">{count}</span> : null}
+      <button type="button" className="link-button" onClick={() => setOpen(true)} title="Deleted books and chapters">
+        <TrashIcon /> Deleted{count > 0 ? <span className="bin-count">{count}</span> : null}
       </button>
       {open && (
         <DeletedBin
