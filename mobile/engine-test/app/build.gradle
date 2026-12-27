@@ -9,8 +9,8 @@ android {
         // The same as Apprentice: what an app may do depends on these.
         minSdkVersion 26
         targetSdkVersion 37
-        versionCode 1
-        versionName "1"
+        versionCode 2
+        versionName "2"
         ndk { abiFilters "arm64-v8a" }
     }
     // A well-known test key, kept here so a newer test installs over an older one and keeps its model.

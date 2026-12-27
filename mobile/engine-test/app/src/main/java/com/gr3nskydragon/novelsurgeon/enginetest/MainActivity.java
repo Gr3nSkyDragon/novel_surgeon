@@ -43,6 +43,8 @@ public class MainActivity extends Activity {
     private Page page;
     private boolean busy;
     private long told;
+    /** Counts the seconds, so a slow start does not look stuck. */
+    private Runnable clock;
     private String report = "";
 
     private TextView model;
@@ -50,7 +52,7 @@ public class MainActivity extends Activity {
     private TextView results;
     private ProgressBar bar;
     private ImageView preview;
-    private CheckBox cpu;
+    private CheckBox every;
     private Button download;
     private Button bringIn;
     private Button choose;
@@ -91,17 +93,17 @@ public class MainActivity extends Activity {
         sample = button("Sample", view -> put(Page.sample()));
         column.addView(row(choose, turn, sample));
 
-        cpu = new CheckBox(this);
-        cpu.setText("Also try the CPU (slow)");
-        column.addView(cpu);
+        every = new CheckBox(this);
+        every.setText("Try every chip (slow)");
+        column.addView(every);
         test = button("Run test", view -> {
             if (busy) {
                 stop.set(true);
                 state.setText("Stopping…");
             } else {
-                boolean slow = cpu.isChecked();
+                boolean all = every.isChecked();
                 Page now = page;
-                begin(() -> run(now, slow));
+                begin(() -> run(now, all));
             }
         });
         column.addView(test);
@@ -137,7 +139,7 @@ public class MainActivity extends Activity {
         model.setText(ready ? "Model ready" : "GLM-OCR model: " + gigabytes(models.missing()) + " to download");
         download.setVisibility(ready ? View.GONE : View.VISIBLE);
         bringIn.setVisibility(ready ? View.GONE : View.VISIBLE);
-        for (View one : new View[] { download, bringIn, choose, turn, sample, cpu }) one.setEnabled(!busy);
+        for (View one : new View[] { download, bringIn, choose, turn, sample, every }) one.setEnabled(!busy);
         test.setText(busy ? "Stop" : "Run test");
         test.setEnabled(busy || ready);
         bar.setVisibility(busy ? View.VISIBLE : View.GONE);
@@ -172,6 +174,7 @@ public class MainActivity extends Activity {
             String said = end;
             runOnUiThread(() -> {
                 busy = false;
+                state.removeCallbacks(clock);
                 state.setText(said);
                 getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
                 show();
@@ -193,23 +196,36 @@ public class MainActivity extends Activity {
     }
 
     private void tell(String doing) {
+        long begun = SystemClock.elapsedRealtime();
         runOnUiThread(() -> {
             bar.setIndeterminate(true);
-            if (!stop.get()) state.setText(doing);
+            state.removeCallbacks(clock);
+            clock = new Runnable() {
+                @Override
+                public void run() {
+                    if (!busy || stop.get()) return;
+                    state.setText(doing + " " + (SystemClock.elapsedRealtime() - begun) / 1000 + " s");
+                    state.postDelayed(this, 1000);
+                }
+            };
+            clock.run();
         });
     }
 
-    /** Each chip is tried inside the app first, and as a separate program only if that fails. */
-    private void run(Page now, boolean slow) throws Exception {
+    /** Stops at the first chip that works, unless all are wanted. Each is tried inside the app, then as a separate program if that fails. */
+    private void run(Page now, boolean all) throws Exception {
         StringBuilder seen = new StringBuilder();
-        StringBuilder sent = new StringBuilder("Scribe Test 1\n" + phone() + "\n" + (now.words == null ? "Own photo" : "Sample page") + "\n");
+        StringBuilder sent = new StringBuilder("Scribe Test 2\n" + phone() + "\n" + (now.words == null ? "Own photo" : "Sample page") + "\n");
         publish(seen, sent);
         byte[] jpeg = now.jpeg();
         for (Engine.Chip chip : Engine.Chip.values()) {
-            if (chip == Engine.Chip.CPU && !slow) continue;
+            if (chip == Engine.Chip.CPU && !all) continue;
+            boolean worked = false;
             for (Engine.Way way : Engine.Way.values()) {
-                if (attempt(chip, way, now, jpeg, seen, sent)) break;
+                worked = attempt(chip, way, now, jpeg, seen, sent);
+                if (worked) break;
             }
+            if (worked && !all) return;
         }
     }
 
@@ -217,7 +233,7 @@ public class MainActivity extends Activity {
         String name = chip.label + ", " + way.label;
         try (Engine engine = new Engine(this, stop::get)) {
             try {
-                tell(name + ": starting…");
+                tell(name + ": starting" + (chip == Engine.Chip.GRAPHICS ? " (can take 2 minutes)…" : "…"));
                 long free = free();
                 long begun = SystemClock.elapsedRealtime();
                 engine.start(chip, way, models);
