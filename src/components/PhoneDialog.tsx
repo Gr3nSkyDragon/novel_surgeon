@@ -6,7 +6,9 @@ import { LINK_PORT, newKey, pairingText, seal, unseal, type Message } from "../m
 import { currentAppearance } from "../state/appearance";
 import { phoneLink } from "../state/phoneLink";
 import { useStudio } from "../state/studio";
+import { keepPage } from "../scribe/reader";
 import { Dialog } from "./Dialog";
+import { openScribe } from "./Scribe";
 
 let open = false;
 const listeners = new Set<() => void>();
@@ -50,6 +52,8 @@ function Waiting({ onClose }: { onClose: () => void }) {
   const [key, setKey] = useState(savedKey);
   const [code, setCode] = useState("");
   const [problem, setProblem] = useState("");
+  /** Handwritten pages that came in while this was open. */
+  const [pages, setPages] = useState(0);
   const [news, setNews] = useState<string[]>([]);
   /** A phone that wants to pair, with the number it should be showing. */
   const [asking, setAsking] = useState<{ number: string; answer: (yes: boolean) => void } | null>(null);
@@ -66,6 +70,11 @@ function Waiting({ onClose }: { onClose: () => void }) {
         if (!book) return { reply: { type: "done", ok: false, said: "Open a book on the desktop first." } };
         tell(`Sent the whole project “${book.name}” to the phone.`);
         return { reply: { type: "book", name: book.name }, file: book.bytes };
+      }
+      if (message.type === "page") {
+        await keepPage(message.id, file, message.at);
+        if (live) setPages((count) => count + 1);
+        return { reply: { type: "done", ok: true, said: "It's in Scribe." } };
       }
       if (message.type !== "send") return { reply: { type: "done", ok: false, said: "Update both apps, then try again." } };
       const came = new File([file], message.name);
@@ -159,6 +168,11 @@ function Waiting({ onClose }: { onClose: () => void }) {
             {code && <div className="phone-code" role="img" aria-label="Pairing code for Apprentice" data-code={code} dangerouslySetInnerHTML={{ __html: renderSVG(code, { border: 2 }) }} />}
           </details>
           <p className="muted small">Keep this window open.</p>
+          {pages > 0 && (
+            <button type="button" className="primary phone-pages" onClick={() => (onClose(), openScribe())}>
+              Open {pages === 1 ? "page" : `${pages} pages`} in Scribe
+            </button>
+          )}
           <ul className="phone-news" aria-live="polite">
             {news.length ? news.map((item, index) => <li key={news.length - index}>{item}</li>) : <li className="muted">Waiting for the phone…</li>}
           </ul>

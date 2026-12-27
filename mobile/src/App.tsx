@@ -185,7 +185,7 @@ export function App() {
       {doc.mode === "outline" && <OutlineScreen key={doc.id} doc={doc} change={change} voice={voice} />}
       {doc.mode === "board" && <BoardScreen key={doc.id} doc={doc} bookId={bookId} change={change} voice={voice} />}
       {doc.mode === "bible" && <BibleScreen key={doc.id} doc={doc} bookId={bookId} change={change} voice={voice} />}
-      {(dictation || mode !== "write" || talking) && <VoiceBar mode={mode} voice={voice} onPage={mode === "scratch" ? () => leave(() => setSheet("transcribe")) : undefined} />}
+      {(dictation || mode !== "write" || talking) && <VoiceBar mode={mode} voice={voice} onPage={mode === "scratch" || mode === "write" ? () => leave(() => setSheet("transcribe")) : undefined} />}
 
       {sheet === "pages" && !moving && !deleting && (
         <Sheet title="Projects" onClose={() => setSheet(null)}>

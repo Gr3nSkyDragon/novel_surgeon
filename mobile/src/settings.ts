@@ -1,6 +1,7 @@
 import { useSyncExternalStore } from "react";
 import { ACCENT_PRESETS, DESK_THEMES, parseCustomDesk } from "../../src/model/deskThemes";
 import type { DeskLook } from "../../src/model/link";
+import type { Lines } from "../../src/scribe/lines";
 import { FONTS } from "./look";
 import type { Mode } from "./store";
 import { readHidden, readTabs } from "./tabs";
@@ -19,6 +20,8 @@ export type Settings = {
   dictation: boolean;
   /** Dictated words show as they are said, not only at each pause. */
   liveWords: boolean;
+  /** Words read from a handwritten page run on, or keep the lines they had there. */
+  lines: Lines;
   /** Every mode, in the order its tab goes, and the ones that have none. */
   tabs: Mode[];
   hidden: Mode[];
@@ -48,6 +51,7 @@ export function readSettings(found: Partial<Settings>): Settings {
     minimal: found.minimal === true,
     dictation: found.dictation !== false,
     liveWords: found.liveWords !== false,
+    lines: found.lines === "written" ? "written" : "joined",
     tabs: readTabs(found.tabs),
     hidden: readHidden(found.hidden),
     tabStyle: found.tabStyle === "text" ? "text" : "icons",

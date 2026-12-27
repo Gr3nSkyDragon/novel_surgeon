@@ -4,6 +4,7 @@ const fs = require("node:fs/promises");
 const http = require("node:http");
 const path = require("node:path");
 const { createLink } = require("./link.cjs");
+const { createScribe } = require("./scribe.cjs");
 const { createUpdater, installedAt } = require("./updates.cjs");
 
 /*
@@ -298,6 +299,35 @@ function answerPhones(window) {
   window.on("closed", () => void link.stop());
 }
 
+/* ---------- Handwritten pages ---------- */
+
+let scribe;
+
+function answerScribe(window) {
+  const ours = (event) => event.sender === window.webContents && event.senderFrame?.url.startsWith(url);
+  scribe = createScribe({
+    folder: path.join(app.getPath("userData"), "scribe"),
+    fetch: (address, options) => net.fetch(address, options),
+    tell: (news) => !window.isDestroyed() && window.webContents.send("scribe:progress", news),
+  });
+  // Problems are part of the answer: Electron puts its own words around an error it passes on.
+  const answer = (name, act) =>
+    ipcMain.handle(`scribe:${name}`, async (event, ...given) => {
+      if (!ours(event)) return null;
+      try {
+        return { ok: true, value: await act(...given) };
+      } catch (reason) {
+        return { ok: false, stopped: reason.name === "AbortError", said: reason.message };
+      }
+    });
+  answer("status", () => scribe.status());
+  answer("download", (model) => scribe.download(model));
+  answer("read", (model, jpeg) => scribe.read(model, Buffer.from(jpeg)));
+  answer("stop", () => scribe.stop());
+  answer("remove", (model) => scribe.remove(model));
+  window.on("closed", () => scribe.close());
+}
+
 let vite;
 
 app.whenReady().then(async () => {
@@ -347,6 +377,7 @@ app.whenReady().then(async () => {
   answerPdfs(window);
   answerFolders(window);
   answerPhones(window);
+  answerScribe(window);
   await window.loadURL(url);
 });
 

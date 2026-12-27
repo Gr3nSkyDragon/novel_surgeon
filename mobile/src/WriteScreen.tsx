@@ -550,8 +550,10 @@ function show(editor: Editor, prose: string): void {
 /** Spoken words go in at the cursor, in place of anything selected. */
 function hear(editor: Editor, text: string): void {
   const tr = editor.state.tr.deleteSelection();
-  text.split(/\n+/).forEach((part, index) => {
-    if (index) tr.split(tr.selection.from);
+  text.split(/\n+/).forEach((part, index, parts) => {
+    // Words that want a paragraph of their own take an empty one that is there.
+    const there = index === 1 && !parts[0] && part && !tr.selection.$from.parent.content.size;
+    if (index && !there) tr.split(tr.selection.from);
     if (!part) return;
     const { $from } = tr.selection;
     const before = $from.parent.textBetween(0, $from.parentOffset);

@@ -1,80 +1,31 @@
 import { Capacitor } from "@capacitor/core";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Sheet } from "../App";
 import { PictureButton } from "../PictureSheet";
 import { toBase64 } from "../voice/wav";
 import { detailsOf, downloadModel, gigabytes, isUnable, readPage, stopReader, usePageReader, wasStopped } from "./reader";
-import { dropPage, keepPage, savedPages, sharePages, type SavedPage } from "./saved";
-import { findPage, LOOK } from "./find";
-import { flatSize, flatten, sound, turned, wholeOf, type Corners, type Spot } from "./shape";
-import { applyFix, nameFixes, tidy } from "./tidy";
+import { dropPage, keepPage, markSent, savedPages, sharePages, type SavedPage } from "./saved";
+import { pairedDesk, sendPage } from "../desk";
+import { Pair } from "../Pair";
+import { Crop } from "../../../src/scribe/Crop";
+import { bothWays, type Lines, type Read } from "../../../src/scribe/lines";
+import { cut, jpegOf, KEPT, openPhoto, snap, turn, type Found } from "../../../src/scribe/photo";
+import { turned, wholeOf } from "../../../src/scribe/shape";
+import { applyFix, nameFixes, tidy } from "../../../src/scribe/tidy";
+import { setSettings, useSettings } from "../settings";
 
-/** The photo is kept larger than the reader needs, so a page that fills only part of it stays sharp. */
-const PHOTO = 2800;
+/** As large as the reader on the phone can use. */
 const PAGE = 1600;
 
-/** Saved for the desktop, which may have a sharper reader than the phone's. */
-const KEPT = 2400;
-
-type Cropping = { photo: HTMLCanvasElement; corners: Corners; /** The corners were found, not just those of the photo. */ found?: boolean; /** The saved page it came from. */ from?: string };
+type Cropping = Found & { photo: HTMLCanvasElement; /** The saved page it came from. */ from?: string };
 type Step =
   | { at: "photo" }
+  | { at: "pair" }
   | ({ at: "crop"; busy: "" | "Reading…" | "Saving…" } & Cropping)
   | ({ at: "model" } & Cropping)
-  | ({ at: "check"; page: string; text: string } & Cropping);
+  | ({ at: "check"; page: string; text: Read } & Cropping);
 
 const why = (reason: unknown) => (wasStopped(reason) ? "" : reason instanceof Error ? reason.message : "Something went wrong. Try again.");
-
-function sheetOf(width: number, height: number): [HTMLCanvasElement, CanvasRenderingContext2D] {
-  const canvas = Object.assign(document.createElement("canvas"), { width, height });
-  return [canvas, canvas.getContext("2d", { willReadFrequently: true })!];
-}
-
-async function open(file: Blob): Promise<HTMLCanvasElement> {
-  const found = await createImageBitmap(file).catch(() => {
-    throw new Error("Couldn't open that picture. Try another.");
-  });
-  const shrink = Math.min(1, PHOTO / Math.max(found.width, found.height));
-  const [canvas, pen] = sheetOf(Math.max(1, Math.round(found.width * shrink)), Math.max(1, Math.round(found.height * shrink)));
-  pen.drawImage(found, 0, 0, canvas.width, canvas.height);
-  found.close();
-  return canvas;
-}
-
-/** Puts the corners on the page, if it can be made out. */
-function snap(photo: HTMLCanvasElement): Pick<Cropping, "corners" | "found"> {
-  const shrink = Math.min(1, LOOK / Math.max(photo.width, photo.height));
-  const [canvas, pen] = sheetOf(Math.max(3, Math.round(photo.width * shrink)), Math.max(3, Math.round(photo.height * shrink)));
-  pen.imageSmoothingQuality = "high";
-  pen.drawImage(photo, 0, 0, canvas.width, canvas.height);
-  const page = findPage(pen.getImageData(0, 0, canvas.width, canvas.height));
-  if (!page) return { corners: wholeOf(photo.width, photo.height) };
-  return { corners: page.map(({ x, y }) => ({ x: (x * photo.width) / canvas.width, y: (y * photo.height) / canvas.height })) as Corners, found: true };
-}
-
-function turn(photo: HTMLCanvasElement): HTMLCanvasElement {
-  const [canvas, pen] = sheetOf(photo.height, photo.width);
-  pen.translate(photo.height, 0);
-  pen.rotate(Math.PI / 2);
-  pen.drawImage(photo, 0, 0);
-  return canvas;
-}
-
-async function jpegOf(canvas: HTMLCanvasElement): Promise<Blob> {
-  const jpeg = await new Promise<Blob | null>((done) => canvas.toBlob(done, "image/jpeg", 0.9));
-  if (!jpeg) throw new Error("Couldn't keep that page. Try again.");
-  return jpeg;
-}
-
-async function cut({ photo, corners }: Cropping, longest: number): Promise<Blob> {
-  const size = flatSize(corners, longest);
-  const flat = flatten(photo.getContext("2d", { willReadFrequently: true })!.getImageData(0, 0, photo.width, photo.height), corners, size);
-  const [canvas, pen] = sheetOf(size.width, size.height);
-  const paper = pen.createImageData(size.width, size.height);
-  paper.data.set(flat.data);
-  pen.putImageData(paper, 0, 0);
-  return jpegOf(canvas);
-}
 
 /**
  * Handwritten pages. Any phone can photograph them and save them for the
@@ -83,6 +34,7 @@ async function cut({ photo, corners }: Cropping, longest: number): Promise<Blob>
  */
 export function PageSheet({ names, project, onInsert, onClose }: { names: string[]; project: string; onInsert: (text: string) => void; onClose: () => void }) {
   const { able, ready } = usePageReader();
+  const { lines } = useSettings();
   /** The model comes first, unless the writer would rather only save pages for now. */
   const [later, setLater] = useState(false);
   const [step, setStep] = useState<Step>({ at: "photo" });
@@ -103,7 +55,7 @@ export function PageSheet({ names, project, onInsert, onClose }: { names: string
   const pick = (file: Blob | undefined, from?: string) => {
     if (!file) return;
     setTrouble(null);
-    open(file).then((photo) => here.current && go({ at: "crop", photo, ...(from ? { corners: wholeOf(photo.width, photo.height) } : snap(photo)), from, busy: "" }), fail);
+    openPhoto(file).then((photo) => here.current && go({ at: "crop", photo, ...(from ? { corners: wholeOf(photo.width, photo.height) } : snap(photo)), from, busy: "" }), fail);
   };
   const read = async ({ photo, corners, found, from }: Cropping) => {
     const page = { photo, corners, found, from };
@@ -113,7 +65,7 @@ export function PageSheet({ names, project, onInsert, onClose }: { names: string
       const text = tidy(await readPage(await toBase64(jpeg)));
       if (!here.current) return;
       if (!text) throw new Error("No words found on that page.");
-      setStep({ at: "check", ...page, page: URL.createObjectURL(jpeg), text });
+      setStep({ at: "check", ...page, page: URL.createObjectURL(jpeg), text: bothWays(text) });
     } catch (reason) {
       if (!here.current) return;
       setStep({ at: "crop", ...page, busy: "" });
@@ -144,7 +96,7 @@ export function PageSheet({ names, project, onInsert, onClose }: { names: string
   };
 
   return (
-    <Sheet title={step.at === "check" ? "Check the words" : "Handwritten pages"} onClose={onClose}>
+    <Sheet title={step.at === "check" ? "Check the words" : step.at === "pair" ? "Pair with your desktop" : "Handwritten pages"} onClose={step.at === "pair" ? () => go({ at: "photo" }) : onClose}>
       {step.at === "photo" && able && !ready && !later ? (
         <Download onReady={() => setTrouble(null)} onUnable={fail} onLater={() => setLater(true)} />
       ) : step.at === "photo" ? (
@@ -153,8 +105,10 @@ export function PageSheet({ names, project, onInsert, onClose }: { names: string
             <PictureButton label="Take a picture" icon="camera" capture onPick={(file) => pick(file)} />
             <PictureButton label="Choose a picture" icon="picture" onPick={(file) => pick(file)} />
           </div>
-          <SavedPages onOpen={pick} onTrouble={fail} />
+          <SavedPages onOpen={pick} onTrouble={fail} onPair={() => go({ at: "pair" })} />
         </>
+      ) : step.at === "pair" ? (
+        <Pair onPaired={() => go({ at: "photo" })} />
       ) : step.at === "model" ? (
         <Download onReady={() => void read(step)} onUnable={(reason) => (setStep({ ...step, at: "crop", busy: "" }), fail(reason))} />
       ) : step.at === "crop" ? (
@@ -173,12 +127,12 @@ export function PageSheet({ names, project, onInsert, onClose }: { names: string
               </>
             )}
           </div>
-          <p className="hint" role="status">{step.busy || (step.found ? "Drag a corner if it's off." : "Drag the corners to the edges of the page.")}</p>
+          {(step.busy || !step.found) && <p className="hint" role="status">{step.busy || "Drag the corners to the page."}</p>}
         </>
       ) : (
-        <Check page={step.page} text={step.text} names={names} onText={(text) => setStep({ ...step, text })}>
+        <Check page={step.page} text={step.text} lines={lines} names={names} onText={(text) => setStep({ ...step, text })}>
           <button type="button" onClick={() => go({ ...step, at: "crop", busy: "" })}>Back</button>
-          <button type="button" className="primary" disabled={!step.text.trim()} onClick={() => onInsert(step.text.trim())}>Insert</button>
+          <button type="button" className="primary" disabled={!step.text[lines].trim()} onClick={() => onInsert(step.text[lines].trim())}>Insert</button>
         </Check>
       )}
       {trouble && (
@@ -197,37 +151,82 @@ function DeletePage({ onDelete }: { onDelete: () => void }) {
   return <button type="button" onClick={() => (sure ? onDelete() : setSure(true))}>{sure ? "Tap to delete" : "Delete"}</button>;
 }
 
-/** Pages waiting to go to the desktop. */
-function SavedPages({ onOpen, onTrouble }: { onOpen: (page: Blob, id: string) => void; onTrouble: (reason: unknown) => void }) {
+/** Pages kept on the phone, to send to the desktop. */
+function SavedPages({ onOpen, onTrouble, onPair }: { onOpen: (page: Blob, id: string) => void; onTrouble: (reason: unknown) => void; onPair: () => void }) {
   const [pages, setPages] = useState<(SavedPage & { address: string })[]>([]);
+  const [busy, setBusy] = useState(false);
+  const [said, setSaid] = useState("");
+  const made = useRef<string[]>([]);
+  const here = useRef(true);
+  const look = async () => {
+    const found = await savedPages();
+    if (!here.current) return;
+    made.current.forEach((address) => URL.revokeObjectURL(address));
+    const shown = found.map((page) => ({ ...page, address: URL.createObjectURL(page.jpeg) }));
+    made.current = shown.map(({ address }) => address);
+    setPages(shown);
+  };
   useEffect(() => {
-    let made: string[] = [];
-    let gone = false;
-    const drop = () => made.forEach((address) => URL.revokeObjectURL(address));
-    savedPages().then((found) => {
-      if (gone) return;
-      const shown = found.map((page) => ({ ...page, address: URL.createObjectURL(page.jpeg) }));
-      made = shown.map(({ address }) => address);
-      setPages(shown);
-    }, onTrouble);
-    return () => ((gone = true), drop());
+    here.current = true;
+    look().catch(onTrouble);
+    return () => {
+      here.current = false;
+      made.current.forEach((address) => URL.revokeObjectURL(address));
+    };
   }, []);
-  if (!pages.length) return null;
+  if (!pages.length) return said ? <p role="status">{said}</p> : null;
+  const waiting = pages.filter((page) => !page.sent);
+  const run = async (act: () => Promise<string>) => {
+    setBusy(true);
+    setSaid("");
+    try {
+      const news = await act();
+      if (here.current) setSaid(news);
+    } catch (reason) {
+      if (here.current && !/cancel/i.test(String(reason))) onTrouble(reason);
+    } finally {
+      if (here.current) {
+        setBusy(false);
+        await look().catch(onTrouble);
+      }
+    }
+  };
+  const send = (some: SavedPage[]) => {
+    if (!pairedDesk()) return onPair();
+    void run(async () => {
+      for (const [index, page] of some.entries()) {
+        if (some.length > 1) setSaid(`Sending ${index + 1} of ${some.length}…`);
+        await sendPage(page);
+        await markSent(page.id);
+      }
+      return "Sent to Scribe.";
+    });
+  };
   return (
     <section className="way" aria-labelledby="saved-pages">
       <h3 id="saved-pages">Saved pages</h3>
       <div className="saved-pages">
-        {pages.map(({ id, at, jpeg, address }) => (
-          <button key={id} type="button" aria-label={`Page saved ${new Date(at).toLocaleString()}`} onClick={() => onOpen(jpeg, id)}>
+        {pages.map(({ id, at, jpeg, address, sent }) => (
+          <button key={id} type="button" disabled={busy} aria-label={`Page saved ${new Date(at).toLocaleString()}${sent ? ", sent" : ""}`} onClick={() => onOpen(jpeg, id)}>
             <img src={address} alt="" />
+            {sent && <small>Sent</small>}
           </button>
         ))}
       </div>
       {Capacitor.isNativePlatform() && (
         <div className="actions">
-          <button type="button" onClick={() => void sharePages(pages).catch((reason) => !/cancel/i.test(String(reason)) && onTrouble(new Error("Couldn't open sharing.")))}>{pages.length === 1 ? "Send as a file" : "Send as files"}</button>
+          {waiting.length > 0 ? (
+            <button type="button" disabled={busy} onClick={() => send(waiting)}>{busy ? "Working…" : waiting.length === 1 ? "Send 1 to desktop" : `Send ${waiting.length} to desktop`}</button>
+          ) : (
+            <>
+              <button type="button" disabled={busy} onClick={() => send(pages)}>Send again</button>
+              <button type="button" disabled={busy} onClick={() => void run(async () => (await Promise.all(pages.map(({ id }) => dropPage(id))), "Deleted from this phone."))}>Delete sent pages</button>
+            </>
+          )}
+          <button type="button" disabled={busy} onClick={() => void run(async () => (await sharePages(pages).catch((reason) => { throw /cancel/i.test(String(reason)) ? reason : new Error("Couldn't open sharing."); }), ""))}>{pages.length === 1 ? "Send as a file" : "Send as files"}</button>
         </div>
       )}
+      {said && <p role="status">{said}</p>}
     </section>
   );
 }
@@ -251,14 +250,14 @@ function Download({ onReady, onUnable, onLater }: { onReady: () => void; onUnabl
       .then(() => here.current && onReady())
       .catch((reason) => {
         // Known to the sheet first, which may have put this away already.
-        if (isUnable(reason)) onUnable(new Error("This phone can't read pages, but it can save them for the desktop."));
+        if (isUnable(reason)) onUnable(new Error("This phone can only save pages."));
         else if (here.current) setTrouble(why(reason));
       })
       .finally(() => (setBusy(false), void lock?.then((held) => held?.release())));
   };
   return (
     <>
-      <p>Pages are read on this phone, with a one-time {gigabytes(missing)} download.</p>
+      <p>One-time download, {gigabytes(missing)}</p>
       {busy && <progress aria-label="Download" max={all.current} value={left === null ? undefined : left < 0 ? undefined : all.current - left} />}
       <div className="actions">
         {busy ? <button type="button" onClick={stopReader}>Stop</button> : (
@@ -268,63 +267,16 @@ function Download({ onReady, onUnable, onLater }: { onReady: () => void; onUnabl
           </>
         )}
       </div>
-      {busy && <p className="hint" role="status">{left === null ? "Checking this phone…" : left < 0 ? "Checking the download…" : `${gigabytes(left)} left. Keep Apprentice open.`}</p>}
+      {busy && <p className="hint" role="status">{left === null ? "Checking this phone…" : left < 0 ? "Checking the download…" : `${gigabytes(left)} left. Keep the app open.`}</p>}
       {trouble && <p role="alert">{trouble}</p>}
     </>
   );
 }
 
-const CORNERS = ["Top left", "Top right", "Bottom right", "Bottom left"];
-const STEPS: Record<string, Spot> = { ArrowLeft: { x: -1, y: 0 }, ArrowRight: { x: 1, y: 0 }, ArrowUp: { x: 0, y: -1 }, ArrowDown: { x: 0, y: 1 } };
-
-function Crop({ photo, corners, still, onMove }: { photo: HTMLCanvasElement; corners: Corners; still: boolean; onMove: (corners: Corners) => void }) {
-  const frame = useRef<HTMLDivElement>(null);
-  const { width, height } = photo;
-  const show = useCallback((canvas: HTMLCanvasElement | null) => {
-    if (canvas) canvas.getContext("2d")!.drawImage(photo, 0, 0, canvas.width, canvas.height);
-  }, [photo]);
-  const move = (index: number, { x, y }: Spot) => {
-    const next = corners.with(index, { x: Math.min(Math.max(x, 0), width), y: Math.min(Math.max(y, 0), height) }) as Corners;
-    if (sound(next)) onMove(next);
-  };
-  const shrink = Math.min(1, 1200 / Math.max(width, height));
-  return (
-    <div className="crop" style={{ "--shape": width / height } as React.CSSProperties}>
-      <div ref={frame} className="photo">
-        <canvas key={`${width} ${height}`} ref={show} width={Math.round(width * shrink)} height={Math.round(height * shrink)} />
-        <svg viewBox={`0 0 ${width} ${height}`} preserveAspectRatio="none" aria-hidden="true">
-          <path d={`M0 0H${width}V${height}H0zM${corners.map(({ x, y }) => `${x} ${y}`).join("L")}z`} />
-          <polygon points={corners.map(({ x, y }) => `${x},${y}`).join(" ")} />
-        </svg>
-        {!still && corners.map((corner, index) => (
-          <button
-            key={CORNERS[index]}
-            type="button"
-            aria-label={`${CORNERS[index]} corner`}
-            style={{ left: `${(corner.x / width) * 100}%`, top: `${(corner.y / height) * 100}%` }}
-            onPointerDown={(event) => event.currentTarget.setPointerCapture(event.pointerId)}
-            onPointerMove={(event) => {
-              if (!event.currentTarget.hasPointerCapture(event.pointerId)) return;
-              const box = frame.current!.getBoundingClientRect();
-              move(index, { x: ((event.clientX - box.left) / box.width) * width, y: ((event.clientY - box.top) / box.height) * height });
-            }}
-            onKeyDown={(event) => {
-              const by = STEPS[event.key];
-              if (!by) return;
-              event.preventDefault();
-              move(index, { x: corner.x + (by.x * width) / 100, y: corner.y + (by.y * height) / 100 });
-            }}
-          />
-        ))}
-      </div>
-    </div>
-  );
-}
-
 /** The page over its words. The reader can write something believable that isn't there, so both are always shown. */
-function Check({ page, text, names, onText, children }: { page: string; text: string; names: string[]; onText: (text: string) => void; children: React.ReactNode }) {
+function Check({ page, text, lines, names, onText, children }: { page: string; text: Read; lines: Lines; names: string[]; onText: (text: Read) => void; children: React.ReactNode }) {
   const [near, setNear] = useState(false);
-  const fixes = nameFixes(text, names);
+  const fixes = nameFixes(text[lines], names);
   return (
     <>
       <div className={near ? "page-photo near" : "page-photo"}>
@@ -335,11 +287,15 @@ function Check({ page, text, names, onText, children }: { page: string; text: st
       {fixes.length > 0 && (
         <div className="fixes" role="group" aria-label="Names from your book">
           {fixes.map((fix) => (
-            <button key={fix.from} type="button" onClick={() => onText(applyFix(text, fix))}>{fix.from} → {fix.to}</button>
+            <button key={fix.from} type="button" onClick={() => onText({ written: applyFix(text.written, fix), joined: applyFix(text.joined, fix) })}>{fix.from} → {fix.to}</button>
           ))}
         </div>
       )}
-      <textarea className="page-words" aria-label="Words" value={text} onChange={(event) => onText(event.target.value)} />
+      <div className="choice" role="group" aria-label="Lines">
+        <button type="button" aria-pressed={lines === "joined"} onClick={() => setSettings({ lines: "joined" })}>Join sentences</button>
+        <button type="button" aria-pressed={lines === "written"} onClick={() => setSettings({ lines: "written" })}>Lines as written</button>
+      </div>
+      <textarea className="page-words" aria-label="Words" value={text[lines]} onChange={(event) => onText({ ...text, [lines]: event.target.value })} />
       <div className="actions">{children}</div>
     </>
   );

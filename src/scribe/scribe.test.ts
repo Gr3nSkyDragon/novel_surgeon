@@ -1,6 +1,7 @@
 import { expect, it } from "vitest";
 import { flatSize, flatten, placeIn, sound, turned, wholeOf, type Corners } from "./shape";
 import { findPage } from "./find";
+import { joinLines } from "./lines";
 import { applyFix, nameFixes, tidy } from "./tidy";
 
 const tilted: Corners = [{ x: 10, y: 20 }, { x: 90, y: 5 }, { x: 100, y: 130 }, { x: 0, y: 110 }];
@@ -67,4 +68,21 @@ it("snaps to the page, not to the next one or to a shadow", () => {
   near(findPage(photo(page, (x) => (x < 120 ? 0.6 : 1))), wanted);
   expect(findPage(photo(() => true))).toBeNull();
   expect(findPage(photo(() => false))).toBeNull();
+});
+
+it("joins lines the paper broke, and leaves points, headings and paragraphs alone", () => {
+  expect(joinLines("Part 2\n\n- The ships and all their captains arrive\nin search of the old harbor\n\n- Orsival and her crew weakened by storms\ndriven back\n\n- Allied with former rivals?")).toBe(
+    "Part 2\n\n- The ships and all their captains arrive in search of the old harbor\n- Orsival and her crew weakened by storms driven back\n- Allied with former rivals?",
+  );
+  expect(joinLines("The lamps went out one after another along\nthe quay. Nobody spoke. Maren had the brass\nkey in her glove, and it was cold.\n\nBy morning the tide had taken the last of the\npost-\nboxes with it.")).toBe(
+    "The lamps went out one after another along the quay. Nobody spoke. Maren had the brass key in her glove, and it was cold.\n\nBy morning the tide had taken the last of the post-boxes with it.",
+  );
+  expect(joinLines("1. First thing to do\n2. Second thing to do")).toBe("1. First thing to do\n2. Second thing to do");
+  expect(joinLines("- The ships and all their captains arrive\nIn search of the harbor and the Old\nQuarter beyond it, where the lamps are\nWho do they leave in charge?")).toBe(
+    "- The ships and all their captains arrive\nIn search of the harbor and the Old Quarter beyond it, where the lamps are\nWho do they leave in charge?",
+  );
+  expect(joinLines(tidy("- Storms drive them back\n  \\ seeks a harbor for their\n    own safety\n\n- Allied with rivals?"))).toBe("- Storms drive them back\n  └ seeks a harbor for their own safety\n- Allied with rivals?");
+  // A reader that puts a space between all lines.
+  expect(joinLines("She counted the stairs in the dark and\n\nlost count at nine.")).toBe("She counted the stairs in the dark and lost count at nine.");
+  expect(joinLines("")).toBe("");
 });

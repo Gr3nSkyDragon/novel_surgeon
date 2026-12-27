@@ -160,7 +160,7 @@ export function findPage({ data, width, height }: Pixels): Corners | null {
   for (const far of [12, 6, 3, 1]) {
     for (let side = 0; side < 4; side += 1) {
       for (const [x, y] of [[-far, 0], [far, 0], [0, -far], [0, far]]) {
-        const moved = corners.with(side, { x: corners[side].x + x, y: corners[side].y + y }) as Corners;
+        const moved = corners.map((at, index) => (index === side ? { x: at.x + x, y: at.y + y } : at)) as Corners;
         const better = inside(moved[side]) && sound(moved) ? total(sidesOf(moved)) : 0;
         if (better > fit + 0.02) [corners, fit] = [moved, better];
       }

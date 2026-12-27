@@ -2,11 +2,11 @@
 
 const PRINTED = /^[\p{Script=Han}\p{P}\s]+$/u;
 
-/** Takes out what the notebook had printed on the page already: "DATE:", the page number, and a motto in Chinese. */
+/** Takes out what the notebook had printed on the page already: "DATE:", the page number, and a motto in Chinese. A reader without the sign for a corner writes \\. */
 export function tidy(read: string): string {
   const lines = read.replace(/\r/g, "").split("\n").map((line) => line.trimEnd());
   const english = /[a-z]{3}/i.test(read);
-  const written = lines.map((line) => line.replace(/^\s*DATE\s*[:：]\s*/, ""));
+  const written = lines.map((line) => line.replace(/^\s*DATE\s*[:：]\s*/, "").replace(/^(\s*)\\ (?=\S)/, "$1└ "));
   const filled = written.flatMap((line, index) => (line.trim() ? [index] : []));
   // Only at the edges of the page, so a year or a number among the notes stays.
   const edges = new Set([...filled.slice(0, 2), ...filled.slice(-2)]);

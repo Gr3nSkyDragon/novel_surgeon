@@ -52,6 +52,7 @@ import { TagPicker } from "./components/TagPicker";
 import { usePageZoom, useWheelZoom, useZoomFlash, zoomPage } from "./components/pageZoom";
 import { SPRINT_EVENT, SprintDialog, SprintKeeper, SprintPill } from "./components/Sprints";
 import { PhoneDialog, openPhone } from "./components/PhoneDialog";
+import { Scribe, openScribe } from "./components/Scribe";
 import { Scratchpad, ScratchpadPage, openScratchpad, toggleScratchpad } from "./components/Scratchpad";
 import { bookKey, ReferencePane } from "./components/ReferencePane";
 import { showBeside } from "./state/reference";
@@ -129,6 +130,7 @@ export function App() {
       <Puck />
       {/* Outside the pages: a phone can open a book, and still waits for its answer. */}
       <PhoneDialog />
+      <Scribe />
     </StudioProvider>
   );
 }
@@ -1230,6 +1232,7 @@ function TopBar({ onAudio }: { onAudio: () => void }) {
                 <div role="group" aria-label="Writing">
                   <p className="menu-label">Writing</p>
                   {tool("Scratchpad", () => openScratchpad(studio.view))}
+                  {tool("Scribe", openScribe, "Read handwritten pages")}
                   {tool("Goals", () => setGoalsOpen(true))}
                   {tool("Sprints", () => setSprintOpen(true))}
                   {tool("Mood Log", () => setMoodOpen(true))}

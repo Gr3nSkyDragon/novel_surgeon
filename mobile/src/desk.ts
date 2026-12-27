@@ -113,6 +113,13 @@ export async function sendToDesk(name: string, file: Uint8Array): Promise<string
   return `Sent. ${message.said}`;
 }
 
+/** A photo of a handwritten page, for Scribe. One sent again takes the place of the first. */
+export async function sendPage({ id, at, jpeg }: { id: string; at: number; jpeg: Blob }): Promise<void> {
+  const { message } = await talk({ type: "page", id, at }, new Uint8Array(await jpeg.arrayBuffer()));
+  if (message.type !== "done") throw new Error("Update both apps, then try again.");
+  if (!message.ok) throw new Error(message.said);
+}
+
 /** The book that is open on the desktop. */
 export async function bookFromDesk(): Promise<File> {
   const { message, file } = await talk({ type: "fetch" });

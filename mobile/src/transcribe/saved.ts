@@ -4,7 +4,7 @@ import { createId } from "../../../src/model/ids";
 import { toBase64 } from "../voice/wav";
 
 /** Photos of handwritten pages, cut out and kept on this phone until the writer deletes them. */
-export type SavedPage = { id: string; at: number; /** The project that was open. */ project: string; jpeg: Blob };
+export type SavedPage = { id: string; at: number; /** The project that was open. */ project: string; jpeg: Blob; /** The desktop has it as it is now. */ sent?: boolean };
 
 function run<T>(mode: IDBTransactionMode, act: (store: IDBObjectStore) => IDBRequest<T>): Promise<T> {
   return new Promise((resolve, reject) => {
@@ -27,9 +27,13 @@ export const savedPages = async (): Promise<SavedPage[]> => (await run<SavedPage
 export async function keepPage(jpeg: Blob, project: string, id?: string): Promise<void> {
   const old = id && (await run<SavedPage | undefined>("readonly", (store) => store.get(id)));
   await navigator.storage?.persist?.().catch(() => false);
-  await run("readwrite", (store) => store.put({ ...(old || { id: createId("page"), at: Date.now(), project }), jpeg })).catch(() => {
+  await run("readwrite", (store) => store.put({ ...(old || { id: createId("page"), at: Date.now(), project }), jpeg, sent: false })).catch(() => {
     throw new Error("Not enough room on this phone for that page.");
   });
+}
+export async function markSent(id: string): Promise<void> {
+  const page = await run<SavedPage | undefined>("readonly", (store) => store.get(id));
+  if (page) await run("readwrite", (store) => store.put({ ...page, sent: true }));
 }
 export const dropPage = (id: string) => run("readwrite", (store) => store.delete(id));
 
