@@ -7,7 +7,7 @@ export type StructureGroup = (typeof STRUCTURE_GROUPS)[number];
 
 /**
  * Story structures to start an outline from: a chapter for each beat, with what
- * usually happens there as its synopsis and the beat's name as its first scene.
+ * usually happens there as its synopsis. Its scenes are left to the writer.
  * The descriptions are Novel Surgeon's own words; whose structure each one is
  * is said in `by` (and in the README's credits).
  */
@@ -327,7 +327,7 @@ export const structureById = (id: string) => STRUCTURES.find((structure) => stru
 export const beatCount = (structure: Structure) => structure.acts.reduce((sum, act) => sum + act.beats.length, 0);
 
 export const structureOutline = (structure: Structure): Outline =>
-  structure.acts.map((act) => ({ title: act.title, chapters: act.beats.map(([name, about]) => ({ title: name, synopsis: about, beats: [name] })) }));
+  structure.acts.map((act) => ({ title: act.title, chapters: act.beats.map(([name, about]) => ({ title: name, synopsis: about, beats: [] })) }));
 
 /** A structure as an outline to read, change and lay out. Reads back with parseOutline. */
 export const structureText = (structure: Structure): string => outlineText(structureOutline(structure));

@@ -122,9 +122,9 @@ describe("story structures", () => {
     const outline = parseOutline(structureText(structure), "New");
     expect(outline.map((act) => [act.title, act.chapters.map((chapter) => [chapter.title, chapter.synopsis])])).toEqual(structure.acts.map((act) => [act.title, act.beats]));
     const plan = planFromOutline(project, texts, outline, "idea");
-    const beats = plan.project.chapters.flatMap((chapter) => chapter.beats);
-    expect(beats).toHaveLength(structure.acts.flatMap((act) => act.beats).length);
-    expect(beats.every((beat) => beat.scene?.status === "idea")).toBe(true);
+    // Each beat is a chapter, and its scenes are left to the writer.
+    expect(plan.project.chapters.filter((chapter) => chapter.synopsis)).toHaveLength(structure.acts.flatMap((act) => act.beats).length);
+    expect(plan.project.chapters.flatMap((chapter) => chapter.beats)).toEqual([]);
     expect(plan.cut).toEqual([]);
   });
 
