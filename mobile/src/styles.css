@@ -212,6 +212,7 @@ h2 { font-size: 20px; }
 .writing-tools > [aria-pressed="true"] { background: var(--ink); color: var(--paper); }
 .writing-tools span { margin-left: auto; font-size: 14px; color: var(--soft); white-space: nowrap; font-variant-numeric: tabular-nums; }
 .choice { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; padding: 4px; border-radius: 12px; background: var(--bg); }
+.choice.three { grid-template-columns: 1fr 1fr 1fr; }
 .choice button { min-height: 44px; border-radius: 9px; }
 .choice [aria-pressed="true"] { background: var(--raised); font-weight: 650; }
 .icon svg { flex: none; }
@@ -392,3 +393,27 @@ article[data-chapter] p.footnote.first { margin-top: 2em; padding-top: 0.7em; bo
 textarea.note-words { width: 100%; padding: 10px 12px; font: inherit; color: inherit; background: var(--bg); border: 1px solid var(--line-strong); border-radius: 10px; resize: none; }
 .note-ends { margin-top: 12px; }
 .note-ends button + button { background: none; color: inherit; border: 1px solid var(--line-strong); }
+
+/* Handwritten pages */
+.voice .side .icon { margin: 0; }
+.crop { flex: none; padding: 14px; }
+.crop .photo { position: relative; aspect-ratio: var(--shape); width: min(100%, 50vh * var(--shape)); margin: 0 auto; touch-action: none; user-select: none; }
+.crop canvas, .crop svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+.crop svg { overflow: visible; }
+.crop path { fill: rgb(0 0 0 / 0.5); fill-rule: evenodd; }
+.crop polygon { fill: none; stroke: var(--accent); stroke-width: 2; vector-effect: non-scaling-stroke; }
+.crop .photo button { position: absolute; width: 48px; height: 48px; margin: -24px 0 0 -24px; display: grid; place-items: center; touch-action: none; }
+.crop .photo button::before { content: ""; width: 28px; height: 28px; border-radius: 50%; border: 3px solid var(--accent); box-shadow: 0 0 0 1.5px rgb(0 0 0 / 0.5), inset 0 0 0 1.5px rgb(0 0 0 / 0.5); }
+.saved-pages { display: grid; grid-template-columns: repeat(auto-fill, minmax(84px, 1fr)); gap: 8px; }
+.saved-pages button { position: relative; aspect-ratio: 3 / 4; padding: 0; overflow: hidden; border: 1px solid var(--line); border-radius: 8px; background: #000; }
+.saved-pages small { position: absolute; inset: auto 0 0; padding: 2px 0; background: rgb(0 0 0 / 0.65); color: #fff; font-size: 12px; }
+.saved-pages img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.page-photo { flex: none; height: 32vh; overflow: auto; border-radius: 12px; background: #000; }
+.page-photo button { display: block; width: 100%; }
+.page-photo.near button { width: 200%; }
+.page-photo img { display: block; width: 100%; }
+.fixes { flex: none; display: flex; flex-wrap: wrap; gap: 8px; }
+.fixes button { min-height: 44px; padding: 0 14px; border-radius: 22px; border: 1px solid var(--accent); color: var(--accent-text); }
+.page-words { flex: none; width: 100%; height: 26vh; padding: 12px; border: 1px solid var(--line); border-radius: 12px; background: var(--raised); line-height: 1.5; resize: none; }
+.setting > button { min-height: 44px; margin-left: auto; padding: 0 16px; border-radius: 10px; background: var(--raised); }
+.scrim progress { flex: none; width: 100%; accent-color: var(--accent); }

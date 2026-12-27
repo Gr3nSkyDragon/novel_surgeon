@@ -2,6 +2,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { backUp, backupsFolder, forgetSession, isReserved, listBackups, moveBackups, purgeBackups, restoreBackup, touched, type BackupReason } from "./backups.ts";
+import { answerPages } from "./pages.ts";
 import { backupPlace, bookFolder, choosePlace, isOutside, openOutside } from "./places.ts";
 
 type ProjectListing = {
@@ -121,6 +122,8 @@ async function handleLibrary(req: LibraryRequest): Promise<LibraryReply> {
     }
     return json(405, { error: "That projects request is not allowed." });
   }
+
+  if (url.pathname.startsWith("/api/library/pages")) return answerPages(root, req.method, decodeURIComponent(url.pathname.slice("/api/library/pages".length + 1)), () => readJson(req));
 
   // The writer's mood log sits beside the books, not in any one of them.
   if (url.pathname === "/api/library/mood-log") {

@@ -2981,3 +2981,45 @@ button.series-book:hover { background: var(--hover); }
 .drag-gap { flex: none; border-radius: 8px; background: var(--hover); }
 /* The page must not scroll by itself as the gap moves. */
 [data-sliding] { overflow-anchor: none; }
+
+/* ---------- Scribe: handwritten pages ---------- */
+.modal.scribe { width: min(1180px, 100%); height: min(860px, calc(100vh - 2rem)); display: flex; flex-direction: column; overflow: hidden; }
+.scribe > .modal-head { flex: none; }
+.scribe-desk { flex: 1; min-height: 0; display: grid; grid-template-columns: 116px minmax(0, 1fr) minmax(0, 1fr); gap: 1rem; }
+.scribe-pages { display: flex; flex-direction: column; gap: 0.6rem; overflow-y: auto; padding: 3px; }
+.scribe-pages button { position: relative; flex: none; aspect-ratio: 3 / 4; padding: 0; overflow: hidden; border: 1px solid var(--line-strong); border-radius: 8px; background: var(--bg); }
+.scribe-pages button[aria-current] { outline: 2px solid var(--accent); outline-offset: 1px; }
+.scribe-pages img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.scribe-pages small { position: absolute; inset: auto 0 0; padding: 0.15rem 0; background: rgb(0 0 0 / 0.65); color: #fff; text-align: center; }
+.scribe-add { position: relative; flex: none; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 0.3rem; min-height: 72px; border: 1px dashed var(--line-strong); border-radius: 8px; font-size: 0.85rem; cursor: pointer; }
+.scribe-add:hover { border-color: var(--accent); }
+.scribe-add:focus-within { outline: 2px solid var(--accent); outline-offset: 1px; }
+.scribe-add input { position: absolute; inset: 0; opacity: 0; cursor: pointer; }
+.scribe-empty { grid-column: 2 / -1; place-self: center; }
+.scribe-photo, .scribe-words { min-height: 0; display: flex; flex-direction: column; gap: 0.7rem; }
+.scribe-words p { margin: 0; }
+.scribe-words > button { align-self: flex-start; }
+.scribe-tools { flex: none; min-height: 34px; display: flex; align-items: center; gap: 0.4rem; }
+.scribe-words .scribe-tools { justify-content: space-between; }
+.scribe-page { flex: 1; min-height: 0; overflow: auto; border-radius: 10px; background: var(--bg); }
+.scribe-page button { display: block; width: 100%; padding: 0; border: 0; border-radius: 0; background: none; cursor: zoom-in; }
+.scribe-page.near button { width: 190%; cursor: zoom-out; }
+.scribe-page img { display: block; width: 100%; }
+.scribe-words textarea { flex: 1; min-height: 0; resize: none; padding: 0.9rem 1.1rem; border: 1px solid var(--line); border-radius: 10px; background: var(--paper); color: var(--ink); font-family: var(--serif); font-size: 1.05rem; line-height: 1.6; }
+.scribe .dialog-actions { flex: none; margin: 0; align-items: center; }
+.scribe .dialog-actions > span { margin-right: auto; }
+.scribe-fixes { flex: none; display: flex; flex-wrap: wrap; gap: 0.4rem; }
+.scribe-fixes button { border-color: var(--accent); }
+.scribe-models { display: grid; grid-template-columns: 1fr 1fr; gap: 0.6rem; }
+.scribe-models button { display: flex; flex-direction: column; align-items: flex-start; gap: 0.2rem; padding: 0.7rem 0.9rem; text-align: left; }
+.scribe-models [aria-checked="true"] { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); }
+.scribe progress { width: 100%; accent-color: var(--accent); }
+.scribe .crop { flex: 1; min-height: 0; padding: 14px; container-type: size; display: grid; place-items: center; }
+.crop .photo { position: relative; aspect-ratio: var(--shape); width: min(100cqw, 100cqh * var(--shape)); touch-action: none; user-select: none; }
+.crop canvas, .crop svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+.crop svg { overflow: visible; }
+.crop path { fill: rgb(0 0 0 / 0.5); fill-rule: evenodd; }
+.crop polygon { fill: none; stroke: var(--accent); stroke-width: 2; vector-effect: non-scaling-stroke; }
+.crop .photo button { position: absolute; width: 40px; height: 40px; margin: -20px 0 0 -20px; padding: 0; display: grid; place-items: center; border: 0; border-radius: 50%; background: none; touch-action: none; cursor: grab; }
+.crop .photo button::before { content: ""; width: 24px; height: 24px; border-radius: 50%; border: 3px solid var(--accent); box-shadow: 0 0 0 1.5px rgb(0 0 0 / 0.5), inset 0 0 0 1.5px rgb(0 0 0 / 0.5); }
+.phone-dialog .phone-pages { margin-bottom: 0.75rem; }

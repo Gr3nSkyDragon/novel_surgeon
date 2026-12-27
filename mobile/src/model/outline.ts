@@ -180,6 +180,17 @@ export function pasteLines(points: Point[], id: string, value: string): Step {
   return { points: [...kept.slice(0, at), ...made, ...kept.slice(at)], focus: last.id, caret: last.text.length, pending: null };
 }
 
+/** A nested list put in after a point and its branch, on its level. A blank point gives its place to it. */
+export function placePoints(points: Point[], id: string | null, list: { text: string; depth: number }[]): Step {
+  const index = Math.max(0, id ? points.findIndex((point) => point.id === id) : points.findLastIndex((point) => point.depth === 0));
+  if (!list.length) return { points, focus: points[index].id, caret: 0, pending: null };
+  const { depth, text } = points[index];
+  const end = branchEnd(points, index);
+  const blank = !text.trim() && end === index + 1;
+  const made = list.map((point) => newPoint(point.text, depth + point.depth));
+  return { points: settle([...points.slice(0, blank ? index : end), ...made, ...points.slice(end)]), focus: made[0].id, caret: 0, pending: null };
+}
+
 function letters(count: number): string {
   let left = count;
   let out = "";

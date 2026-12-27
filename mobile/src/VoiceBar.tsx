@@ -8,11 +8,11 @@ import { saveAudio } from "./voice/audioStore";
 import { startDictation, stopDictation, useDictation } from "./voice/dictation";
 
 /** How the page on screen takes dictation. Each screen fills this in. */
-export type Voice = RefObject<{ hear: (text: string) => void; start?: () => void; keep?: (recording: Recording) => void; end?: () => void } | null>;
+export type Voice = RefObject<{ hear: (text: string) => void; /** A nested list, for an outline. */ points?: (text: string) => void; start?: () => void; keep?: (recording: Recording) => void; end?: () => void } | null>;
 
 const KEEP = "novel-surgeon-mobile.keepRecordings";
 
-export function VoiceBar({ mode, voice }: { mode: Mode; voice: Voice }) {
+export function VoiceBar({ mode, voice, onPage }: { mode: Mode; voice: Voice; /** Opens the handwritten pages. */ onPage?: () => void }) {
   const { source, phase, level, seconds, error } = useDictation();
   const [keep, setKeep] = useState(() => {
     try {
@@ -67,6 +67,10 @@ export function VoiceBar({ mode, voice }: { mode: Mode; voice: Voice }) {
               }} />
             Keep recording
           </label>
+        ) : onPage ? (
+          <button type="button" className="icon" aria-label="Handwritten pages" disabled={busy} onClick={onPage}>
+            <Icon name="camera" />
+          </button>
         ) : (
           mode === "board" && source !== "none" && <span className="hint">Pause for a new idea</span>
         )}

@@ -12,6 +12,7 @@ public class MainActivity extends BridgeActivity {
         registerPlugin(SpeechPlugin.class);
         registerPlugin(ReaderPlugin.class);
         registerPlugin(DesktopPlugin.class);
+        registerPlugin(PagesPlugin.class);
         super.onCreate(savedInstanceState);
         EdgeToEdge.enable(this);
         // Back closes whatever is open on top, as Escape does. With nothing open, it leaves the app.

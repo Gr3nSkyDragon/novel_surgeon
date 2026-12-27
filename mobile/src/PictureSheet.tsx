@@ -55,7 +55,7 @@ export function PictureSheet({ title = "Picture", many, trouble, onPick, onRemov
 
 type Pick = (file: File | undefined, all: File[]) => void;
 
-function PictureButton({ label, icon, capture, many, onPick }: { label: string; icon: "camera" | "picture"; capture?: boolean; many?: boolean; onPick: Pick }) {
+export function PictureButton({ label, icon, capture, many, onPick }: { label: string; icon: "camera" | "picture"; capture?: boolean; many?: boolean; onPick: Pick }) {
   return (
     <label className="pick from">
       <span><Icon name={icon} /> {label}</span>

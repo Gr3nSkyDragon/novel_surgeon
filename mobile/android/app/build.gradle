@@ -24,6 +24,14 @@ android {
             ignoreAssetsPattern = '!.svn:!.git:!.ds_store:!*.scc:.*:!CVS:!thumbs.db:!picasa.ini:!*~'
         }
     }
+    packaging {
+        jniLibs {
+            // The AI chip needs real files on the phone.
+            useLegacyPackaging = true
+            // Made small in fetch-reader.sh already. The AI chip's own files are not for the build's tool.
+            keepDebugSymbols += ["**/libggml*.so", "**/libllama*.so", "**/libmtmd.so", "**/libinside.so"]
+        }
+    }
     // The app's own key, from the build machine. Without it, a copy is signed with a test key.
     def key = System.getenv("APPRENTICE_KEY")
     signingConfigs {

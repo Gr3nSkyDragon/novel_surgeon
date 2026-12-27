@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { parseOutline } from "../../../src/model/outlinePlan";
-import { addPoint, choices, mark, newPoint, numbering, pressBackspace, pressEnter, reorder, settle, shift, toMarkdown, toNumbered, type Point, type Step } from "./outline";
+import { addPoint, choices, mark, newPoint, numbering, placePoints, pressBackspace, pressEnter, reorder, settle, shift, toMarkdown, toNumbered, type Point, type Step } from "./outline";
 
 const make = (...rows: [number, string][]): Point[] => rows.map(([depth, text]) => ({ id: text, text, depth }));
 const show = (points: Point[]) => points.map((point) => `${numbering(points).get(point.id)!.path} ${point.text}`.trim());
@@ -127,4 +127,11 @@ describe("the outline", () => {
     ]);
     expect(toNumbered(points).split("\n")[2]).toBe("        i. Mara pays twice");
   });
+});
+
+it("puts a list from a page after the point it was asked at, or in place of a blank one", () => {
+  const list = [{ text: "x", depth: 0 }, { text: "y", depth: 1 }];
+  expect(show(placePoints([newPoint()], null, list).points)).toEqual(["1 x", "1.a y"]);
+  expect(show(placePoints(make([0, "a"], [1, "b"], [0, "c"]), "a", list).points)).toEqual(["1 a", "1.a b", "2 x", "2.a y", "3 c"]);
+  expect(show(placePoints(make([0, "a"], [1, "b"], [0, "c"]), "b", list).points)).toEqual(["1 a", "1.a b", "1.b x", "1.b.i y", "2 c"]);
 });

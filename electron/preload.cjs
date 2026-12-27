@@ -11,6 +11,19 @@ contextBridge.exposeInMainWorld("novelSurgeonDesk", {
   savePdfFromHtml: (name, html) => ipcRenderer.invoke("pdf:save-html", String(name), String(html)),
   /** Asks for a folder. Its path, or null when the writer closed the window. */
   chooseFolder: (title) => ipcRenderer.invoke("folder:choose", String(title)),
+  /** Reading handwritten pages on this computer (see scribe.cjs). */
+  scribe: {
+    status: () => ipcRenderer.invoke("scribe:status"),
+    download: (model) => ipcRenderer.invoke("scribe:download", String(model)),
+    read: (model, jpeg) => ipcRenderer.invoke("scribe:read", String(model), jpeg),
+    stop: () => ipcRenderer.invoke("scribe:stop"),
+    remove: (model) => ipcRenderer.invoke("scribe:remove", String(model)),
+    onProgress: (hear) => {
+      const pass = (_event, news) => hear(news);
+      ipcRenderer.on("scribe:progress", pass);
+      return () => ipcRenderer.off("scribe:progress", pass);
+    },
+  },
   /** The line to the phone app, open only while Apprentice is (see link.cjs). */
   phone: {
     listen: (port, hello) => ipcRenderer.invoke("phone:listen", port, hello),

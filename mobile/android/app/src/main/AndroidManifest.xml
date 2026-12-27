@@ -25,6 +25,11 @@
 
         </activity>
 
+        <!-- Reads handwritten pages, apart from the rest of the app. The libraries are the phone's own ways to its AI chip and graphics chip. -->
+        <uses-native-library android:name="libcdsprpc.so" android:required="false" />
+        <uses-native-library android:name="libOpenCL.so" android:required="false" />
+        <service android:name=".PageEngineService" android:exported="false" android:process=":pages" />
+
         <provider
             android:name="androidx.core.content.FileProvider"
             android:authorities="${applicationId}.fileprovider"
@@ -57,7 +62,7 @@
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
     <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />
     <uses-feature android:name="android.hardware.microphone" android:required="false" />
-    <!-- Scanning the desktop's code, and pictures for a board. -->
+    <!-- Scanning the desktop's code, pictures for a board, and pages to read. -->
     <uses-permission android:name="android.permission.CAMERA" />
     <uses-feature android:name="android.hardware.camera" android:required="false" />
 </manifest>

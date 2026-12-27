@@ -21,11 +21,13 @@ async function readOutlineFile(file: File): Promise<string> {
  * changed one. Shows everything that will happen first; the writing is never
  * changed, and chapters with words the outline leaves out go to Cut Content.
  */
-/** @param from An outline that has come from the phone, to look over and lay out. */
-export function OutlineDialog({ from, onClose }: { from?: Outline; onClose: () => void }) {
+/** @param from An outline that has come from the phone, to look over and lay out. @param text One to start from. */
+export function OutlineDialog({ from, text = "", onClose }: { from?: Outline; text?: string; onClose: () => void }) {
   const studio = useStudio();
   const project = studio.project;
-  const [source, setSource] = useState(() => (from ? outlineText(from) : ""));
+  // A book with writing in it keeps its chapters, and what is added goes after them.
+  const afterBook = (added: string) => (added && project && Object.values(studio.texts).some((words) => words.trim()) ? `${outlineMarkdown(project)}\n${added.replace(/^- /gm, "## ")}` : added);
+  const [source, setSource] = useState(() => (from ? outlineText(from) : afterBook(text)));
   const [problem, setProblem] = useState<string | null>(null);
   /** The story structure put in, whose scenes start out as ideas. */
   const [structure, setStructure] = useState("");
