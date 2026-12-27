@@ -1,5 +1,6 @@
 import { expect, it } from "vitest";
 import { flatSize, flatten, placeIn, sound, turned, wholeOf, type Corners } from "./shape";
+import { findPage } from "./find";
 import { applyFix, nameFixes, tidy } from "./tidy";
 
 const tilted: Corners = [{ x: 10, y: 20 }, { x: 90, y: 5 }, { x: 100, y: 130 }, { x: 0, y: 110 }];
@@ -41,4 +42,29 @@ it("offers the book's names for words a letter off", () => {
   expect(nameFixes("- Orsiwal her crew\nThaelur, Wicken and Tim. Orsiwal's\nrelax", names)).toEqual([{ from: "Orsiwal", to: "Orsival" }, { from: "Thaelur", to: "ThaeLor" }]);
   expect(nameFixes("Marin", ["Maren", "Marlin"])).toEqual([]);
   expect(applyFix("Orsiwal, Orsiwal's Orsiwala", { from: "Orsiwal", to: "Orsival" })).toBe("Orsival, Orsival's Orsiwala");
+});
+
+/** A photo with paper where `paper` says, and rows of writing. `shade` is how light it is there. */
+function photo(paper: (x: number, y: number) => boolean, shade: (x: number) => number = () => 1) {
+  const [width, height] = [240, 320];
+  const data = new Uint8ClampedArray(width * height * 4);
+  for (let y = 0; y < height; y += 1) {
+    for (let x = 0; x < width; x += 1) {
+      const word = y % 12 === 0 && x > 50 && x < 190 && x % 9 < 6 && y > 100 && y < 280;
+      const color = paper(x, y) ? (word ? [60, 60, 70] : [235, 232, 220]) : [150, 95, 60];
+      data.set([...color.map((part) => part * shade(x)), 255], (y * width + x) * 4);
+    }
+  }
+  return { data, width, height };
+}
+const near = (found: Corners | null, wanted: number[][]) => wanted.forEach(([x, y], index) => expect(Math.hypot(found![index].x - x, found![index].y - y)).toBeLessThan(7));
+
+it("snaps to the page, not to the next one or to a shadow", () => {
+  const page = (x: number, y: number) => x > 30 + y / 20 && x < 212 && y > 80 && y < 300;
+  const wanted = [[34, 80], [212, 80], [212, 300], [45, 300]];
+  near(findPage(photo(page)), wanted);
+  near(findPage(photo((x, y) => page(x, y) || (y < 72 && x > 34 && x < 212))), wanted);
+  near(findPage(photo(page, (x) => (x < 120 ? 0.6 : 1))), wanted);
+  expect(findPage(photo(() => true))).toBeNull();
+  expect(findPage(photo(() => false))).toBeNull();
 });

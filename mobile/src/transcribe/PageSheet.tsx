@@ -5,6 +5,7 @@ import { PictureButton } from "../PictureSheet";
 import { toBase64 } from "../voice/wav";
 import { detailsOf, downloadModel, gigabytes, isUnable, readPage, stopReader, usePageReader, wasStopped } from "./reader";
 import { dropPage, keepPage, savedPages, sharePages, type SavedPage } from "./saved";
+import { findPage, LOOK } from "./find";
 import { flatSize, flatten, sound, turned, wholeOf, type Corners, type Spot } from "./shape";
 import { applyFix, nameFixes, tidy } from "./tidy";
 
@@ -15,7 +16,7 @@ const PAGE = 1600;
 /** Saved for the desktop, which may have a sharper reader than the phone's. */
 const KEPT = 2400;
 
-type Cropping = { photo: HTMLCanvasElement; corners: Corners; /** The saved page it came from. */ from?: string };
+type Cropping = { photo: HTMLCanvasElement; corners: Corners; /** The corners were found, not just those of the photo. */ found?: boolean; /** The saved page it came from. */ from?: string };
 type Step =
   | { at: "photo" }
   | ({ at: "crop"; busy: "" | "Reading…" | "Saving…" } & Cropping)
@@ -38,6 +39,17 @@ async function open(file: Blob): Promise<HTMLCanvasElement> {
   pen.drawImage(found, 0, 0, canvas.width, canvas.height);
   found.close();
   return canvas;
+}
+
+/** Puts the corners on the page, if it can be made out. */
+function snap(photo: HTMLCanvasElement): Pick<Cropping, "corners" | "found"> {
+  const shrink = Math.min(1, LOOK / Math.max(photo.width, photo.height));
+  const [canvas, pen] = sheetOf(Math.max(3, Math.round(photo.width * shrink)), Math.max(3, Math.round(photo.height * shrink)));
+  pen.imageSmoothingQuality = "high";
+  pen.drawImage(photo, 0, 0, canvas.width, canvas.height);
+  const page = findPage(pen.getImageData(0, 0, canvas.width, canvas.height));
+  if (!page) return { corners: wholeOf(photo.width, photo.height) };
+  return { corners: page.map(({ x, y }) => ({ x: (x * photo.width) / canvas.width, y: (y * photo.height) / canvas.height })) as Corners, found: true };
 }
 
 function turn(photo: HTMLCanvasElement): HTMLCanvasElement {
@@ -67,6 +79,8 @@ async function cut({ photo, corners }: Cropping, longest: number): Promise<Blob>
  */
 export function PageSheet({ names, project, onInsert, onClose }: { names: string[]; project: string; onInsert: (text: string) => void; onClose: () => void }) {
   const { able, ready } = usePageReader();
+  /** The model comes first, unless the writer would rather only save pages for now. */
+  const [later, setLater] = useState(false);
   const [step, setStep] = useState<Step>({ at: "photo" });
   const [trouble, setTrouble] = useState<{ said: string; details?: string } | null>(null);
   const here = useRef(true);
@@ -85,10 +99,10 @@ export function PageSheet({ names, project, onInsert, onClose }: { names: string
   const pick = (file: Blob | undefined, from?: string) => {
     if (!file) return;
     setTrouble(null);
-    open(file).then((photo) => here.current && go({ at: "crop", photo, corners: wholeOf(photo.width, photo.height), from, busy: "" }), fail);
+    open(file).then((photo) => here.current && go({ at: "crop", photo, ...(from ? { corners: wholeOf(photo.width, photo.height) } : snap(photo)), from, busy: "" }), fail);
   };
-  const read = async ({ photo, corners, from }: Cropping) => {
-    const page = { photo, corners, from };
+  const read = async ({ photo, corners, found, from }: Cropping) => {
+    const page = { photo, corners, found, from };
     go({ at: "crop", ...page, busy: "Reading…" });
     try {
       const jpeg = await cut(page, PAGE);
@@ -102,8 +116,8 @@ export function PageSheet({ names, project, onInsert, onClose }: { names: string
       fail(reason);
     }
   };
-  const save = async ({ photo, corners, from }: Cropping) => {
-    const page = { photo, corners, from };
+  const save = async ({ photo, corners, found, from }: Cropping) => {
+    const page = { photo, corners, found, from };
     go({ at: "crop", ...page, busy: "Saving…" });
     try {
       await keepPage(await cut(page, KEPT), project, from);
@@ -117,7 +131,9 @@ export function PageSheet({ names, project, onInsert, onClose }: { names: string
 
   return (
     <Sheet title={step.at === "check" ? "Check the words" : "Handwritten pages"} onClose={onClose}>
-      {step.at === "photo" ? (
+      {step.at === "photo" && able && !ready && !later ? (
+        <Download onReady={() => setTrouble(null)} onUnable={fail} onLater={() => setLater(true)} />
+      ) : step.at === "photo" ? (
         <>
           <div className="actions">
             <PictureButton label="Take a picture" icon="camera" capture onPick={(file) => pick(file)} />
@@ -143,7 +159,7 @@ export function PageSheet({ names, project, onInsert, onClose }: { names: string
               </>
             )}
           </div>
-          <p className="hint" role="status">{step.busy || "Drag the corners to the edges of the page."}</p>
+          <p className="hint" role="status">{step.busy || (step.found ? "Drag a corner if it's off." : "Drag the corners to the edges of the page.")}</p>
         </>
       ) : (
         <Check page={step.page} text={step.text} names={names} onText={(text) => setStep({ ...step, text })}>
@@ -202,8 +218,8 @@ function SavedPages({ onOpen, onTrouble }: { onOpen: (page: Blob, id: string) =>
   );
 }
 
-/** The model is too large to come with the app, so it is fetched when it is first wanted. */
-function Download({ onReady, onUnable }: { onReady: () => void; onUnable: (reason: unknown) => void }) {
+/** The model is too large to come with the app, so it is fetched the first time. */
+function Download({ onReady, onUnable, onLater }: { onReady: () => void; onUnable: (reason: unknown) => void; onLater?: () => void }) {
   const { missing } = usePageReader();
   const [left, setLeft] = useState<number | null>(null);
   const [trouble, setTrouble] = useState("");
@@ -219,7 +235,11 @@ function Download({ onReady, onUnable }: { onReady: () => void; onUnable: (reaso
     const lock = navigator.wakeLock?.request("screen").catch(() => null);
     downloadModel(setLeft)
       .then(() => here.current && onReady())
-      .catch((reason) => here.current && (isUnable(reason) ? onUnable(new Error("This phone can't read pages. Save it for the desktop instead.")) : setTrouble(why(reason))))
+      .catch((reason) => {
+        // Known to the sheet first, which may have put this away already.
+        if (isUnable(reason)) onUnable(new Error("This phone can't read pages, but it can save them for the desktop."));
+        else if (here.current) setTrouble(why(reason));
+      })
       .finally(() => (setBusy(false), void lock?.then((held) => held?.release())));
   };
   return (
@@ -227,7 +247,12 @@ function Download({ onReady, onUnable }: { onReady: () => void; onUnable: (reaso
       <p>Pages are read on this phone, with a one-time {gigabytes(missing)} download.</p>
       {busy && <progress aria-label="Download" max={all.current} value={left === null ? undefined : left < 0 ? undefined : all.current - left} />}
       <div className="actions">
-        {busy ? <button type="button" onClick={stopReader}>Stop</button> : <button type="button" className="primary" onClick={start}>Download</button>}
+        {busy ? <button type="button" onClick={stopReader}>Stop</button> : (
+          <>
+            {onLater && <button type="button" onClick={onLater}>Only save pages</button>}
+            <button type="button" className="primary" onClick={start}>Download</button>
+          </>
+        )}
       </div>
       {busy && <p className="hint" role="status">{left === null ? "Checking this phone…" : left < 0 ? "Checking the download…" : `${gigabytes(left)} left. Keep Apprentice open.`}</p>}
       {trouble && <p role="alert">{trouble}</p>}
