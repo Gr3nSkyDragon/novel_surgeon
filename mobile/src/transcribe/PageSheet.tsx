@@ -60,6 +60,12 @@ function turn(photo: HTMLCanvasElement): HTMLCanvasElement {
   return canvas;
 }
 
+async function jpegOf(canvas: HTMLCanvasElement): Promise<Blob> {
+  const jpeg = await new Promise<Blob | null>((done) => canvas.toBlob(done, "image/jpeg", 0.9));
+  if (!jpeg) throw new Error("Couldn't keep that page. Try again.");
+  return jpeg;
+}
+
 async function cut({ photo, corners }: Cropping, longest: number): Promise<Blob> {
   const size = flatSize(corners, longest);
   const flat = flatten(photo.getContext("2d", { willReadFrequently: true })!.getImageData(0, 0, photo.width, photo.height), corners, size);
@@ -67,9 +73,7 @@ async function cut({ photo, corners }: Cropping, longest: number): Promise<Blob>
   const paper = pen.createImageData(size.width, size.height);
   paper.data.set(flat.data);
   pen.putImageData(paper, 0, 0);
-  const jpeg = await new Promise<Blob | null>((done) => canvas.toBlob(done, "image/jpeg", 0.9));
-  if (!jpeg) throw new Error("Couldn't cut out that page. Try again.");
-  return jpeg;
+  return jpegOf(canvas);
 }
 
 /**
@@ -120,13 +124,23 @@ export function PageSheet({ names, project, onInsert, onClose }: { names: string
     const page = { photo, corners, found, from };
     go({ at: "crop", ...page, busy: "Saving…" });
     try {
-      await keepPage(await cut(page, KEPT), project, from);
+      const jpeg = await cut(page, KEPT);
+      await turning.current;
+      await keepPage(jpeg, project, from);
       if (here.current) setStep({ at: "photo" });
     } catch (reason) {
       if (!here.current) return;
       setStep({ at: "crop", ...page, busy: "" });
       fail(reason);
     }
+  };
+
+  /** A saved page stays the way it was turned. One turn after another, so the last is the one kept. */
+  const turning = useRef<Promise<unknown>>(Promise.resolve());
+  const rotate = (page: Extract<Step, { at: "crop" }>) => {
+    const photo = turn(page.photo);
+    go({ ...page, photo, corners: turned(page.corners, page.photo.height) });
+    if (page.from) turning.current = turning.current.then(async () => keepPage(await jpegOf(photo), project, page.from)).catch(fail);
   };
 
   return (
@@ -151,9 +165,9 @@ export function PageSheet({ names, project, onInsert, onClose }: { names: string
               step.busy === "Reading…" && <button type="button" onClick={stopReader}>Stop</button>
             ) : (
               <>
-                <button type="button" onClick={() => go({ at: "photo" })}>Back</button>
-                <button type="button" onClick={() => setStep({ ...step, photo: turn(step.photo), corners: turned(step.corners, step.photo.height) })}>Rotate</button>
-                {step.from && <DeletePage key={step.from} onDelete={() => void dropPage(step.from!).then(() => go({ at: "photo" }), fail)} />}
+                <button type="button" onClick={() => void turning.current.then(() => go({ at: "photo" }))}>Back</button>
+                <button type="button" onClick={() => rotate(step)}>Rotate</button>
+                {step.from && <DeletePage key={step.from} onDelete={() => void turning.current.then(() => dropPage(step.from!)).then(() => go({ at: "photo" }), fail)} />}
                 <button type="button" className={able ? "" : "primary"} onClick={() => void save(step)}>Save</button>
                 {able && <button type="button" className="primary" onClick={() => (ready ? void read(step) : go({ ...step, at: "model" }))}>Read</button>}
               </>
