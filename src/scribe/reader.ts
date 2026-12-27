@@ -1,6 +1,7 @@
 import { useSyncExternalStore } from "react";
 import { bytesToBase64 } from "../storage/store";
 import { everyWay, type Read } from "./lines";
+import type { Moved } from "./stacks";
 
 /** The handwritten pages on this computer, and reading them. The reading is done by electron/scribe.cjs, so only in the installed app. */
 export type ModelId = "quick" | "careful";
@@ -61,7 +62,7 @@ export const readPage = async (id: ModelId, jpeg: Blob) => settle(bridge()!.read
 
 /* ---------- The pages ---------- */
 
-export type Page = { id: string; at: number; /** When the photo last changed. */ changed: number; words?: Read };
+export type Page = { id: string; at: number; /** When the photo last changed. */ changed: number; words?: Read; stack?: string; order?: number };
 const AT = "/api/library/pages";
 export const photoOf = ({ id, changed }: Page) => `${AT}/${encodeURIComponent(id)}?${Math.round(changed)}`;
 
@@ -74,9 +75,10 @@ async function call<T>(path: string, method = "GET", body?: object): Promise<T> 
 export const listPages = async () => (await call<{ pages: Page[] }>("")).pages.map((page) => (page.words ? { ...page, words: { ...everyWay(page.words.written), ...page.words } } : page));
 export const PAGES_CAME = "novel-surgeon:pages";
 /** Keeps a page. One with the same id takes the place of the old photo. */
-export async function keepPage(id: string, jpeg: Uint8Array, at = Date.now()): Promise<void> {
-  await call(`/${encodeURIComponent(id)}`, "PUT", { jpeg: bytesToBase64(jpeg), at });
+export async function keepPage(id: string, jpeg: Uint8Array, at = Date.now(), stack = ""): Promise<void> {
+  await call(`/${encodeURIComponent(id)}`, "PUT", { jpeg: bytesToBase64(jpeg), at, stack });
   window.dispatchEvent(new Event(PAGES_CAME));
 }
 export const keepWords = (id: string, words: Read) => call(`/${encodeURIComponent(id)}`, "PUT", { words });
+export const sortPage = ({ id, ...where }: Moved) => call(`/${encodeURIComponent(id)}`, "PUT", where);
 export const dropPage = (id: string) => call(`/${encodeURIComponent(id)}`, "DELETE");

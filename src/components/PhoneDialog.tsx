@@ -8,16 +8,20 @@ import { phoneLink } from "../state/phoneLink";
 import { useStudio } from "../state/studio";
 import { keepPage } from "../scribe/reader";
 import { Dialog } from "./Dialog";
-import { openScribe } from "./Scribe";
+import { OutlineDialog } from "./OutlineDialog";
+import { Scribe } from "./Scribe";
 
-let open = false;
+type Tab = "projects" | "scribe";
+let open: Tab | null = null;
 const listeners = new Set<() => void>();
-const show = (next: boolean) => {
+const show = (next: Tab | null) => {
   open = next;
   for (const listener of listeners) listener();
 };
-/** The phone button in the top bar, and on the projects page: the line to Novel Surgeon Apprentice, the phone app. */
-export const openPhone = () => show(true);
+/** The Apprentice button in the top bar, and on the projects page: the line to the phone app, and the handwritten pages. */
+export const openPhone = () => show("projects");
+/** The same window, at the loose pages. */
+export const openScribe = () => show("scribe");
 
 export function PhoneDialog() {
   const shown = useSyncExternalStore(
@@ -27,7 +31,10 @@ export function PhoneDialog() {
     },
     () => open,
   );
-  return shown ? <Waiting onClose={() => show(false)} /> : null;
+  /** An outline from a handwritten page, on its way into the book. */
+  const [outline, setOutline] = useState("");
+  if (outline) return <OutlineDialog text={outline} onClose={() => setOutline("")} />;
+  return shown ? <Waiting first={shown} onClose={() => show(null)} onOutline={(text) => (show(null), setOutline(text))} /> : null;
 }
 
 /** The key stays the same from day to day, so a phone scans it once. */
@@ -45,15 +52,20 @@ function savedKey(fresh = false): string {
 }
 
 /** The desktop listens for the phone only while this is open. */
-function Waiting({ onClose }: { onClose: () => void }) {
+function Waiting({ first, onClose, onOutline }: { first: Tab; onClose: () => void; onOutline: (text: string) => void }) {
   const studio = useStudio();
   const latest = useRef(studio);
   latest.current = studio;
   const [key, setKey] = useState(savedKey);
   const [code, setCode] = useState("");
   const [problem, setProblem] = useState("");
-  /** Handwritten pages that came in while this was open. */
-  const [pages, setPages] = useState(0);
+  const [tab, setTab] = useState(first);
+  /** Once opened, Scribe stays while the other tab is looked at, so a page being read or cut out isn't lost. */
+  const [scribe, setScribe] = useState(first === "scribe");
+  const turnTo = (next: Tab) => {
+    if (next === "scribe") setScribe(true);
+    setTab(next);
+  };
   const [news, setNews] = useState<string[]>([]);
   /** A phone that wants to pair, with the number it should be showing. */
   const [asking, setAsking] = useState<{ number: string; answer: (yes: boolean) => void } | null>(null);
@@ -72,8 +84,8 @@ function Waiting({ onClose }: { onClose: () => void }) {
         return { reply: { type: "book", name: book.name }, file: book.bytes };
       }
       if (message.type === "page") {
-        await keepPage(message.id, file, message.at);
-        if (live) setPages((count) => count + 1);
+        await keepPage(message.id, file, message.at, message.stack);
+        if (live) turnTo("scribe");
         return { reply: { type: "done", ok: true, said: "It's in Scribe." } };
       }
       if (message.type !== "send") return { reply: { type: "done", ok: false, said: "Update both apps, then try again." } };
@@ -143,43 +155,50 @@ function Waiting({ onClose }: { onClose: () => void }) {
   }, [link, key]);
 
   return (
-    <Dialog title="Novel Surgeon Apprentice" className="phone-dialog" onClose={onClose}>
-      {!link ? (
-        <p>Pairing needs the installed app. Here, share files from the phone and import them.</p>
-      ) : problem ? (
-        <p className="danger-text">{problem}</p>
-      ) : (
-        <>
-          {asking ? (
-            <div className="phone-asking" role="alertdialog" aria-label="A phone wants to pair">
-              <p>A phone wants to pair. Allow it if it shows this number:</p>
-              <strong>{asking.number}</strong>
-              <div className="dialog-actions">
-                <button type="button" onClick={() => asking.answer(false)}>Don't allow</button>
-                <button type="button" className="primary" onClick={() => asking.answer(true)}>Allow</button>
-              </div>
-            </div>
+    <Dialog title="Novel Surgeon Apprentice" className={tab === "scribe" ? "scribe" : "phone-dialog"} onClose={onClose}>
+      <div className="segmented apprentice-tabs" role="tablist" aria-label="Apprentice">
+        <button type="button" role="tab" aria-selected={tab === "projects"} className={tab === "projects" ? "on" : ""} onClick={() => turnTo("projects")}>Projects</button>
+        <button type="button" role="tab" aria-selected={tab === "scribe"} className={tab === "scribe" ? "on" : ""} onClick={() => turnTo("scribe")}>Scribe</button>
+      </div>
+      {asking && (
+        <div className="phone-asking" role="alertdialog" aria-label="A phone wants to pair">
+          <p>A phone wants to pair. Allow it if it shows this number:</p>
+          <strong>{asking.number}</strong>
+          <div className="dialog-actions">
+            <button type="button" onClick={() => asking.answer(false)}>Don't allow</button>
+            <button type="button" className="primary" onClick={() => asking.answer(true)}>Allow</button>
+          </div>
+        </div>
+      )}
+      {scribe && (
+        <div className="scribe-tab" role="tabpanel" aria-label="Scribe" hidden={tab !== "scribe"}>
+          <Scribe onOutline={onOutline} />
+        </div>
+      )}
+      {tab === "projects" && (
+        <div role="tabpanel" aria-label="Projects">
+          {!link ? (
+            <p>Pairing needs the installed app. Here, share files from the phone and import them.</p>
+          ) : problem ? (
+            <p className="danger-text">{problem}</p>
           ) : (
-            <p>In Apprentice, tap the desktop button, then send or receive.</p>
+            <>
+              {!asking && <p>In Apprentice, tap the desktop button, then send or receive.</p>}
+              <details>
+                <summary>Phone can't find it?</summary>
+                <p className="muted small">Use the same home network, and allow Novel Surgeon through the firewall. Or scan this.</p>
+                {code && <div className="phone-code" role="img" aria-label="Pairing code for Apprentice" data-code={code} dangerouslySetInnerHTML={{ __html: renderSVG(code, { border: 2 }) }} />}
+              </details>
+              <p className="muted small">Keep this window open.</p>
+              <ul className="phone-news" aria-live="polite">
+                {news.length ? news.map((item, index) => <li key={news.length - index}>{item}</li>) : <li className="muted">Waiting for the phone…</li>}
+              </ul>
+              <button type="button" className="ghost" onClick={() => (setCode(""), setKey(savedKey(true)))} title="Each phone has to pair again">
+                Forget paired phones
+              </button>
+            </>
           )}
-          <details>
-            <summary>Phone can't find it?</summary>
-            <p className="muted small">Use the same home network, and allow Novel Surgeon through the firewall. Or scan this.</p>
-            {code && <div className="phone-code" role="img" aria-label="Pairing code for Apprentice" data-code={code} dangerouslySetInnerHTML={{ __html: renderSVG(code, { border: 2 }) }} />}
-          </details>
-          <p className="muted small">Keep this window open.</p>
-          {pages > 0 && (
-            <button type="button" className="primary phone-pages" onClick={() => (onClose(), openScribe())}>
-              Open {pages === 1 ? "page" : `${pages} pages`} in Scribe
-            </button>
-          )}
-          <ul className="phone-news" aria-live="polite">
-            {news.length ? news.map((item, index) => <li key={news.length - index}>{item}</li>) : <li className="muted">Waiting for the phone…</li>}
-          </ul>
-          <button type="button" className="ghost" onClick={() => (setCode(""), setKey(savedKey(true)))} title="Each phone has to pair again">
-            Forget paired phones
-          </button>
-        </>
+        </div>
       )}
     </Dialog>
   );

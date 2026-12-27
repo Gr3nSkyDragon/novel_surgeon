@@ -10,7 +10,7 @@ const HOME = "Handwritten Pages";
 const NAME = /^[\w-]{1,80}$/;
 
 /** The words each way (see src/scribe/lines.ts). */
-type Note = { at: number; words?: { written: string; joined: string; outline?: string } };
+type Note = { at: number; words?: { written: string; joined: string; outline?: string }; /** The stack it is sorted into, and its place there (see src/scribe/stacks.ts). */ stack?: string; order?: number };
 
 const reply = (status: number, body: unknown): LibraryReply => ({ status, headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
 
@@ -37,9 +37,9 @@ export async function answerPages(root: string, method: string, id: string, body
     const pages = names.map((name) => {
       const stat = fs.statSync(path.join(home, name));
       const note = readNote(path.join(home, `${name.slice(0, -4)}.json`));
-      return { id: name.slice(0, -4), at: note?.at ?? stat.mtimeMs, changed: stat.mtimeMs, words: note?.words };
+      return { id: name.slice(0, -4), at: note?.at ?? stat.mtimeMs, changed: stat.mtimeMs, words: note?.words, stack: note?.stack, order: note?.order };
     });
-    return reply(200, { pages: pages.sort((a, b) => a.at - b.at) });
+    return reply(200, { pages: pages.sort((a, b) => (a.order ?? a.at) - (b.order ?? b.at)) });
   }
   if (!NAME.test(id)) return reply(400, { error: "That is not a page." });
   const [photo, about] = [path.join(home, `${id}.jpg`), path.join(home, `${id}.json`)];
@@ -48,7 +48,7 @@ export async function answerPages(root: string, method: string, id: string, body
     return { status: 200, headers: { "Content-Type": "image/jpeg", "Cache-Control": "no-store" }, body: fs.readFileSync(photo) };
   }
   if (method === "PUT") {
-    const { jpeg, at, words } = (await body()) as { jpeg?: string; at?: number; words?: Note["words"] };
+    const { jpeg, at, words, stack, order } = (await body()) as { jpeg?: string } & Partial<Note>;
     fs.mkdirSync(home, { recursive: true });
     if (typeof jpeg === "string") {
       const bytes = Buffer.from(jpeg, "base64");
@@ -57,7 +57,9 @@ export async function answerPages(root: string, method: string, id: string, body
     } else if (!fs.existsSync(photo)) return reply(404, { error: "That page is gone." });
     const old = readNote(about);
     const kept = words ?? old?.words;
-    write(about, JSON.stringify({ at: old?.at ?? (typeof at === "number" ? at : Date.now()), ...(kept ? { words: { written: String(kept.written), joined: String(kept.joined), ...(kept.outline === undefined ? {} : { outline: String(kept.outline) }) } } : {}) }));
+    // A photo sent again stays where the writer sorted it.
+    const [pile, spot] = typeof jpeg === "string" && old ? [old.stack, old.order] : [typeof stack === "string" ? stack.trim().slice(0, 120) : old?.stack, typeof order === "number" ? order : old?.order];
+    write(about, JSON.stringify({ at: old?.at ?? (typeof at === "number" ? at : Date.now()), ...(kept ? { words: { written: String(kept.written), joined: String(kept.joined), ...(kept.outline === undefined ? {} : { outline: String(kept.outline) }) } } : {}), ...(pile ? { stack: pile } : {}), ...(spot === undefined ? {} : { order: spot }) }));
     return reply(200, { ok: true });
   }
   if (method === "DELETE") {

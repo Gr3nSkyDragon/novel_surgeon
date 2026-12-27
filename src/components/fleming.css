@@ -1,0 +1,58 @@
+/* Fleming's panel, at the bottom right. Over dialogs too: the goal stays in sight while it is done. */
+.fleming {
+  position: fixed;
+  right: 1.5rem;
+  bottom: 1.2rem;
+  z-index: 96;
+  width: min(30rem, calc(100vw - 3rem));
+  padding: 0.8rem 1.1rem 0.9rem;
+  /* A little of the accent, so that it isn't taken for one of the desk's own windows. */
+  background: color-mix(in srgb, var(--accent) 16%, var(--raised));
+  color: var(--text);
+  border: 1px solid color-mix(in srgb, var(--accent) 60%, var(--raised));
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow);
+}
+.fleming.task { width: min(22rem, calc(100vw - 3rem)); }
+.fleming header { display: flex; align-items: center; justify-content: space-between; }
+.fleming-name strong, .fleming.slim > strong { font-family: var(--serif); font-size: 1.05rem; }
+.fleming-name .muted { color: color-mix(in srgb, var(--text) 75%, transparent); margin-left: 0.35rem; font-size: 0.82rem; }
+.fleming-line { margin: 0.3rem 0 0.8rem; font-family: var(--serif); font-size: 1.1rem; line-height: 1.5; }
+.fleming.task .fleming-line { font-size: 1rem; }
+.fleming-goal { display: flex; align-items: center; gap: 0.5rem; margin: 0 0 0.6rem; }
+.fleming-goal svg { flex: none; padding: 1px; border: 1.5px solid var(--muted); border-radius: 50%; color: transparent; }
+.fleming-goal.done svg { background: var(--accent); border-color: var(--accent); color: var(--raised); }
+.fleming-answers { display: grid; grid-template-columns: repeat(auto-fit, minmax(8.5rem, 1fr)); gap: 0.5rem; margin-bottom: 0.6rem; }
+.fleming footer { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 0.4rem; }
+.fleming > input { width: 100%; margin-bottom: 0.6rem; font-family: var(--serif); font-size: 1.05rem; }
+.fleming.left { right: auto; left: 1.5rem; }
+.fleming.top { bottom: auto; top: 4.5rem; }
+/* Only the goal: folded away, or beside the page in minimal mode. */
+.fleming.slim { display: flex; align-items: center; justify-content: space-between; gap: 0.6rem; width: auto; max-width: min(24rem, calc(100vw - 3rem)); padding: 0.4rem 0.9rem; }
+.fleming.slim .fleming-goal { margin: 0; }
+.fleming.bare { background: var(--raised); border-color: var(--line); box-shadow: none; color: var(--muted); }
+.app.with-notes ~ .fleming:not(.left) { right: calc(var(--notes-width) + 1.5rem); }
+/* Above the reading and dictation bars. */
+.app:has(.reader, .page-dictation) ~ .fleming:not(.top) { bottom: 5.6rem; }
+.app:has(.reader-first) ~ .fleming:not(.top) { bottom: 8.6rem; }
+/* Messages keep clear of the panel. */
+body:has(.fleming) .toasts { left: 36%; }
+
+/* The light: a ring around what to press next, and the rest a little darker. Clicks go through it. */
+.fleming-light {
+  position: fixed;
+  z-index: 95;
+  pointer-events: none;
+  border: 2px solid var(--accent);
+  border-radius: 10px;
+  box-shadow: 0 0 0 4px color-mix(in srgb, var(--accent) 35%, transparent), 0 0 0 200vmax rgba(0, 0, 0, 0.26);
+}
+.fleming-light[hidden] { display: none; }
+/* Around the page itself, nothing else goes dark. */
+.fleming-light.open { border-color: color-mix(in srgb, var(--accent) 60%, transparent); box-shadow: none; }
+.fleming-light.calling { animation: fleming-call 1.1s ease-in-out infinite; }
+@keyframes fleming-call { 50% { border-width: 5px; } }
+@media (prefers-reduced-motion: reduce) { .fleming-light.calling { animation: none; border-width: 4px; } }
+/* The way out of minimal mode stays in sight while it is being pointed at. */
+body:has(.fleming.bare) .minimal-exit.quiet:not(.minimal-spelling) { opacity: 1; }
+@media print { .fleming, .fleming-light { display: none !important; } }

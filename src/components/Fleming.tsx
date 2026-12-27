@@ -11,7 +11,7 @@ import { setTutorial, tutorial, useTutorial } from "../state/tutorial";
 import { saveSnapshot } from "../storage/snapshots";
 import { CheckIcon, ChevronDownIcon, ChevronUpIcon } from "./Icons";
 import { findClose, findLit, press, topWindow, type Lit } from "./tour";
-import "./puck.css";
+import "./fleming.css";
 
 /** How long the book has to be left alone before going on, so that someone still typing isn't interrupted. */
 const SETTLED = 2500;
@@ -25,13 +25,12 @@ const STUCK = 10_000;
 const LOST = 30_000;
 /** Between one press and the next when showing. */
 const SHOW_MS = 900;
-const LETTER_MS = 14;
-/** The panel to the edge of the window, as in puck.css. */
+/** The panel to the edge of the window, as in fleming.css. */
 const EDGE = 24;
-const SNAPSHOT_NAME = "Before the monkey";
+const SNAPSHOT_NAME = "The full chapter";
 
-/** Puck: the offer on the projects page, and the tutorial in its own book. */
-export function Puck() {
+/** Fleming: the offer on the projects page, and the tutorial in its own book. */
+export function Fleming() {
   const studio = useStudio();
   const { offered, runs } = useTutorial();
   const { project } = studio;
@@ -46,11 +45,11 @@ export function Puck() {
   return run ? <Scene key={`${run.made}:${run.scene}`} run={run} /> : null;
 }
 
-/** Puck's name, and what he is here for. */
+/** Fleming's name, and what the panel is for. */
 function Name({ badge }: { badge: string }) {
   return (
-    <span className="puck-name">
-      <strong>Puck</strong> <span className="muted">{badge}</span>
+    <span className="fleming-name">
+      <strong>Fleming</strong> <span className="muted">{badge}</span>
     </span>
   );
 }
@@ -73,8 +72,8 @@ function Ending({ run }: { run: Run }) {
   };
   return (
     <>
-      <div ref={spot} className="puck-light" aria-hidden="true" hidden />
-      <section className={["puck", corner].filter(Boolean).join(" ")} aria-label="Puck">
+      <div ref={spot} className="fleming-light" aria-hidden="true" hidden />
+      <section className={["fleming", corner].filter(Boolean).join(" ")} aria-label="Fleming">
         <header>
           <Name badge={isLast(scene) ? BADGE.end : BADGE.polish} />
         </header>
@@ -102,7 +101,7 @@ function Offer() {
     whose: [start(ANSWERS.practice, "practice"), start(ANSWERS.own, "own")],
   }[at];
   return (
-    <section className="puck" aria-label="Puck">
+    <section className="fleming" aria-label="Fleming">
       <header>
         <Name badge={BADGE.offer} />
       </header>
@@ -117,7 +116,7 @@ function Offer() {
   );
 }
 
-const NOTHING_SEEN = { snapshots: 0, nothingFound: false, formats: false, turned: false };
+const NOTHING_SEEN = { snapshots: 0, nothingFound: false, formats: false, turned: false, scribe: false };
 
 function Scene({ run }: { run: Run }) {
   const studio = useStudio();
@@ -149,7 +148,7 @@ function Scene({ run }: { run: Run }) {
     if (spoiled && isSpoiled(run, studio.texts)) studio.reviseWords((current) => ({ project: { ...current }, texts: { [spoiled.id]: spoiled.before } }), "putting a page back");
   };
 
-  /** The monkey gets at a page, once it is safe in a snapshot. */
+  /** Most of a page is deleted, once it is safe in a snapshot. */
   const spoil = async (id: string) => {
     const { store } = studio;
     const before = studio.texts[id] ?? "";
@@ -169,7 +168,7 @@ function Scene({ run }: { run: Run }) {
       changed = texts[id] === before;
       // A new object, so that it is a step that can be undone.
       return { project: { ...current }, texts: changed ? { [id]: PRACTICE.ruined } : {} };
-    }, "a monkey");
+    }, "the tutorial’s damage");
     if (!changed) return go(skipTo(latest.current)!);
     keep({ ...latest.current.run, spoiled: { id, before, after: PRACTICE.ruined } });
     studio.selectChapter(id, { scroll: true });
@@ -258,22 +257,22 @@ function Scene({ run }: { run: Run }) {
   const skip = skipTo(now);
   const closing = done && !!topWindow();
   const goal = lines.goal && (
-    <p className={done ? "puck-goal done" : "puck-goal"} aria-live="polite">
+    <p className={done ? "fleming-goal done" : "fleming-goal"} aria-live="polite">
       <CheckIcon size={15} />
       <strong>{closing ? CLOSE : lines.goal}</strong>
     </p>
   );
-  const light = <div ref={spot} className={["puck-light", stuck >= STUCK && "calling"].filter(Boolean).join(" ")} aria-hidden="true" />;
+  const light = <div ref={spot} className={["fleming-light", stuck >= STUCK && "calling"].filter(Boolean).join(" ")} aria-hidden="true" />;
   // Kept from the page underneath: a press here doesn't close the menu that is lit.
   const quiet = (event: { stopPropagation: () => void }) => event.stopPropagation();
   if (minimal || folded) {
     return (
       <>
         {light}
-        <section className={minimal ? "puck slim bare" : "puck slim"} aria-label="Puck" onPointerDown={quiet} onMouseDown={quiet}>
-          {goal || <strong>Puck</strong>}
+        <section className={minimal ? "fleming slim bare" : "fleming slim"} aria-label="Fleming" onPointerDown={quiet} onMouseDown={quiet}>
+          {goal || <strong>Fleming</strong>}
           {folded && !minimal && (
-            <button type="button" className="icon-button" aria-label="Open Puck" aria-expanded={false} onClick={() => setFolded(false)}>
+            <button type="button" className="icon-button" aria-label="Open Fleming" aria-expanded={false} onClick={() => setFolded(false)}>
               <ChevronUpIcon />
             </button>
           )}
@@ -284,10 +283,10 @@ function Scene({ run }: { run: Run }) {
   return (
     <>
       {light}
-      <section className={["puck", lines.goal && "task", corner].filter(Boolean).join(" ")} aria-label="Puck" onPointerDown={quiet} onMouseDown={quiet}>
+      <section className={["fleming", lines.goal && "task", corner].filter(Boolean).join(" ")} aria-label="Fleming" onPointerDown={quiet} onMouseDown={quiet}>
         <header>
           <Name badge={naming ? BADGE.createEnd : BADGE[partOf(run.start)]} />
-          <button type="button" className="icon-button" aria-label="Fold Puck away" aria-expanded={true} onClick={() => setFolded(true)}>
+          <button type="button" className="icon-button" aria-label="Fold Fleming away" aria-expanded={true} onClick={() => setFolded(true)}>
             <ChevronDownIcon />
           </button>
         </header>
@@ -359,6 +358,7 @@ function useSeen(): typeof NOTHING_SEEN {
           nothingFound: old.nothingFound || !!document.querySelector('[data-tour="nothing-found"]'),
           formats: old.formats || !!document.querySelector(".tools-menu .export-flyout:not(.history-menu)"),
           turned: old.turned || turned,
+          scribe: old.scribe || !!document.querySelector(".scribe-tab:not([hidden])"),
         };
         return Object.keys(next).every((key) => next[key as keyof typeof next] === old[key as keyof typeof old]) ? old : next;
       });
@@ -427,8 +427,8 @@ function useSpotlight(latest: { current: Now | null }, done: boolean, scene: Sce
       box.classList.toggle("open", writing);
       Object.assign(box.style, { top: `${top}px`, left: `${left}px`, width: `${right - left}px`, height: `${bottom - top}px` });
       if (time === looked && !writing) {
-        // Puck moves out of the way of what he is pointing at, and of the menu it is in.
-        const panel = document.querySelector(".puck")?.getBoundingClientRect();
+        // Fleming moves out of the way of what is lit, and of the menu it is in.
+        const panel = document.querySelector(".fleming")?.getBoundingClientRect();
         if (!panel) return;
         const kept = [{ top, left, right, bottom }, ...[...document.querySelectorAll(".popover-menu")].map((menu) => menu.getBoundingClientRect())];
         const free = (x: number, y: number) => kept.every((item) => item.right < x || item.left > x + panel.width || item.bottom < y || item.top > y + panel.height);
@@ -447,7 +447,7 @@ function useSpotlight(latest: { current: Now | null }, done: boolean, scene: Sce
 
 function Answers({ answers, busy }: { answers: { label: string; run: () => void }[]; busy?: boolean }) {
   return (
-    <div className="puck-answers">
+    <div className="fleming-answers">
       {answers.map(({ label, run }) => (
         <button key={label} type="button" disabled={busy} onClick={run}>
           {label}
@@ -457,21 +457,7 @@ function Answers({ answers, busy }: { answers: { label: string; run: () => void 
   );
 }
 
-/** A line typed out letter by letter. A click shows the rest at once. */
+/** Read out as it changes. */
 function Said({ line }: { line: string }) {
-  const [shown, setShown] = useState(() => (window.matchMedia("(prefers-reduced-motion: reduce)").matches ? line.length : 0));
-  useEffect(() => {
-    if (shown >= line.length) return;
-    const timer = window.setTimeout(() => setShown(shown + 1), LETTER_MS);
-    return () => window.clearTimeout(timer);
-  }, [line, shown]);
-  return (
-    <p className="puck-line" onClick={() => setShown(line.length)}>
-      <span className="puck-said" aria-live="polite">{line}</span>
-      <span aria-hidden="true">
-        {line.slice(0, shown)}
-        <span className="puck-unsaid">{line.slice(shown)}</span>
-      </span>
-    </p>
-  );
+  return <p className="fleming-line" aria-live="polite">{line}</p>;
 }

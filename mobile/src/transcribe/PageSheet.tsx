@@ -1,6 +1,7 @@
 import { Capacitor } from "@capacitor/core";
 import { useEffect, useRef, useState } from "react";
 import { Sheet } from "../App";
+import { Icon } from "../Icon";
 import { PictureButton } from "../PictureSheet";
 import { toBase64 } from "../voice/wav";
 import { detailsOf, downloadModel, gigabytes, isUnable, readPage, stopReader, usePageReader, wasStopped } from "./reader";
@@ -17,7 +18,7 @@ import { setSettings, useSettings } from "../settings";
 /** As large as the reader on the phone can use. */
 const PAGE = 1600;
 
-type Cropping = Found & { photo: HTMLCanvasElement; /** The saved page it came from. */ from?: string };
+type Cropping = Found & { photo: HTMLCanvasElement; /** The loose page it came from. */ from?: string; /** The project it goes with. */ project: string };
 type Step =
   | { at: "photo" }
   | { at: "pair" }
@@ -28,18 +29,21 @@ type Step =
 const why = (reason: unknown) => (wasStopped(reason) ? "" : reason instanceof Error ? reason.message : "Something went wrong. Try again.");
 
 /**
- * Handwritten pages. Any phone can photograph them and save them for the
- * desktop. One with the right chip can also turn a page into words itself.
+ * Two things done with a handwritten page. Loose Pages is a stack kept on the
+ * phone, to send to the desktop; any phone can. One with the right chip can
+ * also turn a page into words itself, for the page being written.
  * `names` are those in the book, for the ones it misreads.
  */
-export function PageSheet({ outline, names, project, onInsert, onClose }: { /** For the Outline tab. */ outline: boolean; names: string[]; project: string; onInsert: (text: string) => void; onClose: () => void }) {
+export function PageSheet({ stack, outline, names, project, books, onInsert, onClose }: { /** Opens the stack, not a page to read. */ stack: boolean; /** For the Outline tab. */ outline: boolean; names: string[]; project: string; /** Every project's name, by its id. */ books: Map<string, string>; /** Missing where there is nowhere to put words. */ onInsert?: (text: string) => void; onClose: () => void }) {
   const { able, ready } = usePageReader();
   const { lines: usual } = useSettings();
   const [lines, setLines] = useState<Lines>(outline ? "outline" : usual);
-  /** The model comes first, unless the writer would rather only save pages for now. */
-  const [later, setLater] = useState(false);
+  const [asked, setLoose] = useState(stack);
+  const loose = asked || !able;
   const [step, setStep] = useState<Step>({ at: "photo" });
   const [trouble, setTrouble] = useState<{ said: string; details?: string } | null>(null);
+  /** Chosen together, and cut out one after another. */
+  const waiting = useRef<Blob[]>([]);
   const here = useRef(true);
   useEffect(() => {
     here.current = true;
@@ -53,13 +57,13 @@ export function PageSheet({ outline, names, project, onInsert, onClose }: { /** 
   const fail = (reason: unknown) => here.current && setTrouble(why(reason) ? { said: why(reason), details: detailsOf(reason) } : null);
   const go = (next: Step) => (setTrouble(null), setStep(next));
 
-  const pick = (file: Blob | undefined, from?: string) => {
-    if (!file) return;
+  const pick = (file: Blob | undefined, from?: SavedPage) => {
+    if (!file) return go({ at: "photo" });
     setTrouble(null);
-    openPhoto(file).then((photo) => here.current && go({ at: "crop", photo, ...(from ? { corners: wholeOf(photo.width, photo.height) } : snap(photo)), from, busy: "" }), fail);
+    openPhoto(file).then((photo) => here.current && go({ at: "crop", photo, ...(from ? { corners: wholeOf(photo.width, photo.height) } : snap(photo)), from: from?.id, project: from ? from.project : project, busy: "" }), fail);
   };
-  const read = async ({ photo, corners, found, from }: Cropping) => {
-    const page = { photo, corners, found, from };
+  const read = async ({ photo, corners, found, from, project }: Cropping) => {
+    const page = { photo, corners, found, from, project };
     go({ at: "crop", ...page, busy: "Reading…" });
     try {
       const jpeg = await cut(page, PAGE);
@@ -73,14 +77,16 @@ export function PageSheet({ outline, names, project, onInsert, onClose }: { /** 
       fail(reason);
     }
   };
-  const save = async ({ photo, corners, found, from }: Cropping) => {
-    const page = { photo, corners, found, from };
+  const save = async ({ photo, corners, found, from, project }: Cropping) => {
+    const page = { photo, corners, found, from, project };
     go({ at: "crop", ...page, busy: "Saving…" });
     try {
       const jpeg = await cut(page, KEPT);
       await turning.current;
       await keepPage(jpeg, project, from);
-      if (here.current) setStep({ at: "photo" });
+      if (!here.current) return;
+      setLoose(true);
+      pick(waiting.current.shift());
     } catch (reason) {
       if (!here.current) return;
       setStep({ at: "crop", ...page, busy: "" });
@@ -93,20 +99,20 @@ export function PageSheet({ outline, names, project, onInsert, onClose }: { /** 
   const rotate = (page: Extract<Step, { at: "crop" }>) => {
     const photo = turn(page.photo);
     go({ ...page, photo, corners: turned(page.corners, page.photo.height) });
-    if (page.from) turning.current = turning.current.then(async () => keepPage(await jpegOf(photo), project, page.from)).catch(fail);
+    if (page.from) turning.current = turning.current.then(async () => keepPage(await jpegOf(photo), page.project, page.from)).catch(fail);
   };
 
   return (
-    <Sheet title={step.at === "check" ? "Check the words" : step.at === "pair" ? "Pair with your desktop" : "Handwritten pages"} onClose={step.at === "pair" ? () => go({ at: "photo" }) : onClose}>
-      {step.at === "photo" && able && !ready && !later ? (
-        <Download onReady={() => setTrouble(null)} onUnable={fail} onLater={() => setLater(true)} />
+    <Sheet title={step.at === "check" ? "Check the words" : step.at === "pair" ? "Pair with your desktop" : loose ? "Loose Pages" : "Read a page"} onClose={step.at === "pair" ? () => go({ at: "photo" }) : onClose}>
+      {step.at === "photo" && !loose && !ready ? (
+        <Download onReady={() => setTrouble(null)} onUnable={fail} onLater={() => setLoose(true)} />
       ) : step.at === "photo" ? (
         <>
           <div className="actions">
-            <PictureButton label="Take a picture" icon="camera" capture onPick={(file) => pick(file)} />
-            <PictureButton label="Choose a picture" icon="picture" onPick={(file) => pick(file)} />
+            <PictureButton label="Take a picture" icon="camera" capture onPick={(file) => file && pick(file)} />
+            <PictureButton label={loose ? "Choose pictures" : "Choose a picture"} icon="picture" many={loose} onPick={(file, all) => file && ((waiting.current = all.slice(1)), pick(file))} />
           </div>
-          <SavedPages onOpen={pick} onTrouble={fail} onPair={() => go({ at: "pair" })} />
+          {loose ? <SavedPages books={books} onOpen={(page) => pick(page.jpeg, page)} onTrouble={fail} onPair={() => go({ at: "pair" })} /> : <button type="button" className="to-settings" onClick={() => setLoose(true)}><Icon name="pages" /> Loose Pages</button>}
         </>
       ) : step.at === "pair" ? (
         <Pair onPaired={() => go({ at: "photo" })} />
@@ -115,16 +121,25 @@ export function PageSheet({ outline, names, project, onInsert, onClose }: { /** 
       ) : step.at === "crop" ? (
         <>
           <Crop photo={step.photo} corners={step.corners} still={!!step.busy} onMove={(corners) => setStep({ ...step, corners })} />
+          {loose && books.size > 0 && (
+            <label className="setting">
+              Goes with
+              <select value={books.has(step.project) ? step.project : ""} disabled={!!step.busy} onChange={(event) => setStep({ ...step, project: event.target.value })}>
+                <option value="">No project</option>
+                {[...books].map(([id, name]) => <option key={id} value={id}>{name}</option>)}
+              </select>
+            </label>
+          )}
           <div className="actions">
             {step.busy ? (
               step.busy === "Reading…" && <button type="button" onClick={stopReader}>Stop</button>
             ) : (
               <>
-                <button type="button" onClick={() => void turning.current.then(() => go({ at: "photo" }))}>Back</button>
+                <button type="button" onClick={() => ((waiting.current = []), void turning.current.then(() => go({ at: "photo" })))}>Back</button>
                 <button type="button" onClick={() => rotate(step)}>Rotate</button>
                 {step.from && <DeletePage key={step.from} onDelete={() => void turning.current.then(() => dropPage(step.from!)).then(() => go({ at: "photo" }), fail)} />}
-                <button type="button" className={able ? "" : "primary"} onClick={() => void save(step)}>Save</button>
-                {able && <button type="button" className="primary" onClick={() => (ready ? void read(step) : go({ ...step, at: "model" }))}>Read</button>}
+                <button type="button" className={loose ? "primary" : ""} onClick={() => void save(step)}>{step.from ? "Save" : "Add to Loose Pages"}</button>
+                {able && onInsert && (!loose || step.from) && <button type="button" className={loose ? "" : "primary"} onClick={() => (ready ? void read(step) : go({ ...step, at: "model" }))}>Read</button>}
               </>
             )}
           </div>
@@ -137,7 +152,7 @@ export function PageSheet({ outline, names, project, onInsert, onClose }: { /** 
             if (!outline) setSettings({ lines: next });
           }} names={names} onText={(text) => setStep({ ...step, text })}>
           <button type="button" onClick={() => go({ ...step, at: "crop", busy: "" })}>Back</button>
-          <button type="button" className="primary" disabled={!step.text[lines].trim()} onClick={() => onInsert(step.text[lines].trim())}>Insert</button>
+          <button type="button" className="primary" disabled={!step.text[lines].trim()} onClick={() => onInsert?.(step.text[lines].trim())}>Insert</button>
         </Check>
       )}
       {trouble && (
@@ -156,8 +171,8 @@ function DeletePage({ onDelete }: { onDelete: () => void }) {
   return <button type="button" onClick={() => (sure ? onDelete() : setSure(true))}>{sure ? "Tap to delete" : "Delete"}</button>;
 }
 
-/** Pages kept on the phone, to send to the desktop. */
-function SavedPages({ onOpen, onTrouble, onPair }: { onOpen: (page: Blob, id: string) => void; onTrouble: (reason: unknown) => void; onPair: () => void }) {
+/** The stack kept on the phone, to send to the desktop. */
+function SavedPages({ books, onOpen, onTrouble, onPair }: { books: Map<string, string>; onOpen: (page: SavedPage) => void; onTrouble: (reason: unknown) => void; onPair: () => void }) {
   const [pages, setPages] = useState<(SavedPage & { address: string })[]>([]);
   const [busy, setBusy] = useState(false);
   const [said, setSaid] = useState("");
@@ -181,6 +196,7 @@ function SavedPages({ onOpen, onTrouble, onPair }: { onOpen: (page: Blob, id: st
   }, []);
   if (!pages.length) return said ? <p role="status">{said}</p> : null;
   const waiting = pages.filter((page) => !page.sent);
+  const groups = [...new Set(pages.map((page) => books.get(page.project) ?? ""))].map((name) => [name, pages.filter((page) => (books.get(page.project) ?? "") === name)] as const);
   const run = async (act: () => Promise<string>) => {
     setBusy(true);
     setSaid("");
@@ -201,27 +217,31 @@ function SavedPages({ onOpen, onTrouble, onPair }: { onOpen: (page: Blob, id: st
     void run(async () => {
       for (const [index, page] of some.entries()) {
         if (some.length > 1) setSaid(`Sending ${index + 1} of ${some.length}…`);
-        await sendPage(page);
+        await sendPage(page, books.get(page.project) ?? "");
         await markSent(page.id);
       }
-      return "Sent to Scribe.";
+      return "Sent. They're in Scribe on the desktop.";
     });
   };
   return (
-    <section className="way" aria-labelledby="saved-pages">
-      <h3 id="saved-pages">Saved pages</h3>
-      <div className="saved-pages">
-        {pages.map(({ id, at, jpeg, address, sent }) => (
-          <button key={id} type="button" disabled={busy} aria-label={`Page saved ${new Date(at).toLocaleString()}${sent ? ", sent" : ""}`} onClick={() => onOpen(jpeg, id)}>
-            <img src={address} alt="" />
-            {sent && <small>Sent</small>}
-          </button>
-        ))}
-      </div>
+    <section className="way" aria-label="Loose Pages">
+      {groups.map(([name, some]) => (
+        <div key={name}>
+          {(groups.length > 1 || name) && <h3>{name || "No project"}</h3>}
+          <div className="saved-pages">
+            {some.map((page) => (
+              <button key={page.id} type="button" disabled={busy} aria-label={`Page saved ${new Date(page.at).toLocaleString()}${page.sent ? ", sent" : ""}`} onClick={() => onOpen(page)}>
+                <img src={page.address} alt="" />
+                {page.sent && <small>Sent</small>}
+              </button>
+            ))}
+          </div>
+        </div>
+      ))}
       {Capacitor.isNativePlatform() && (
         <div className="actions">
           {waiting.length > 0 ? (
-            <button type="button" disabled={busy} onClick={() => send(waiting)}>{busy ? "Working…" : waiting.length === 1 ? "Send 1 to desktop" : `Send ${waiting.length} to desktop`}</button>
+            <button type="button" className="primary" disabled={busy} onClick={() => send(waiting)}>{busy ? "Working…" : waiting.length === 1 ? "Send 1 to desktop" : `Send ${waiting.length} to desktop`}</button>
           ) : (
             <>
               <button type="button" disabled={busy} onClick={() => send(pages)}>Send again</button>

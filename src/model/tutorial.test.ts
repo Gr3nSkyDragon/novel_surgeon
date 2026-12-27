@@ -6,7 +6,7 @@ import { FIRST, NEW_TUTORIAL, STEPS, enter, isBack, isLast, isSpoiled, linesOf, 
 import { SCRIPT } from "./tutorialScript";
 import type { Project } from "./types";
 
-const HERE: Here = { view: "manuscript", minimal: false, tab: "overview", marked: [], covered: false, snapshots: 0, nothingFound: false, formats: false, turned: false, chapter: null };
+const HERE: Here = { view: "manuscript", minimal: false, tab: "overview", marked: [], covered: false, snapshots: 0, nothingFound: false, formats: false, turned: false, scribe: false, chapter: null };
 const empty = createEmptyProject("Mine");
 const now = (start: Start, scene: SceneId, project: Project, texts: Record<string, string>, more: Partial<Run> = {}, here: Partial<Here> = {}): Now => {
   const marks = marksOf(project, texts);

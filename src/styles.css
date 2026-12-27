@@ -1887,7 +1887,8 @@ strong.caption + p.caption { margin-top: 0; }
 .outline-acts.columns .section-head { flex-wrap: wrap; }
 .outline-acts.columns .act-title { min-width: 8rem; }
 .outline-cards.down { display: flex; flex-direction: column; gap: 0.8rem; padding: 0.8rem 0 0; }
-.index-card { display: grid; gap: 0.4rem; min-height: 150px; padding: 0.7rem; border: 1px solid var(--line); border-top: 4px solid var(--line); border-radius: 10px; background: var(--panel); }
+.index-card { display: grid; gap: 0.4rem; min-height: 150px; padding: 0.7rem; border: 1px solid color-mix(in srgb, var(--accent) 60%, var(--raised)); border-top-width: 4px; border-radius: 10px; background: color-mix(in srgb, var(--accent) 16%, var(--raised)); }
+.index-card ::placeholder, .scene-card ::placeholder { color: color-mix(in srgb, var(--text) 65%, transparent); opacity: 1; }
 .index-card textarea { min-height: 4.5rem; resize: vertical; }
 .shelf-row { position: relative; margin: 0 0 1.4rem; }
 .shelf-row-head { display: flex; align-items: center; gap: 0.6rem; margin: 0 0 0.7rem; cursor: grab; }
@@ -2657,7 +2658,7 @@ polygon.subway-node { stroke-width: 2; }
 .scene-board-acts.down .scene-board-chapters { display: flex; align-items: flex-start; gap: 0.6rem; }
 .scene-board-acts.down .scene-board-chapter { width: 250px; background: color-mix(in srgb, var(--line) 25%, transparent); }
 .scene-board-acts.down .scene-board-cards { display: flex; flex-direction: column; }
-.scene-card { position: relative; display: flex; flex-direction: column; gap: 0.35rem; min-width: 0; padding: 0.6rem 0.7rem 0.45rem; border: 1px solid var(--line); border-top: 4px solid var(--card); border-radius: 10px; background: var(--panel); cursor: grab; }
+.scene-card { position: relative; display: flex; flex-direction: column; gap: 0.35rem; min-width: 0; padding: 0.6rem 0.7rem 0.45rem; border: 1px solid color-mix(in srgb, var(--accent) 60%, var(--raised)); border-top: 4px solid var(--card); border-radius: 10px; background: color-mix(in srgb, var(--accent) 16%, var(--raised)); cursor: grab; }
 .scene-card.open { grid-column: 1 / -1; cursor: default; }
 .scene-card textarea { min-height: 3.6rem; padding: 0.2rem 0.3rem; border-color: transparent; background: transparent; resize: none; field-sizing: content; max-height: 14rem; }
 .scene-card textarea:hover { border-color: var(--line); }
@@ -2989,13 +2990,24 @@ button.series-book:hover { background: var(--hover); }
 .scribe-pages { display: flex; flex-direction: column; gap: 0.6rem; overflow-y: auto; padding: 3px; }
 .scribe-pages button { position: relative; flex: none; aspect-ratio: 3 / 4; padding: 0; overflow: hidden; border: 1px solid var(--line-strong); border-radius: 8px; background: var(--bg); }
 .scribe-pages button[aria-current] { outline: 2px solid var(--accent); outline-offset: 1px; }
-.scribe-pages img { display: block; width: 100%; height: 100%; object-fit: cover; }
-.scribe-pages small { position: absolute; inset: auto 0 0; padding: 0.15rem 0; background: rgb(0 0 0 / 0.65); color: #fff; text-align: center; }
-.scribe-add { position: relative; flex: none; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 0.3rem; min-height: 72px; border: 1px dashed var(--line-strong); border-radius: 8px; font-size: 0.85rem; cursor: pointer; }
-.scribe-add:hover { border-color: var(--accent); }
+.scribe-pages img, .scribe-page-card img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.scribe-pages small, .scribe-page-card small { position: absolute; inset: auto 0 0; padding: 0.15rem 0; background: rgb(0 0 0 / 0.65); color: #fff; text-align: center; }
+.scribe-add { position: relative; display: inline-flex; align-items: center; gap: 0.35rem; padding: 0.4rem 0.8rem; border-radius: 9px; background: var(--accent); color: var(--accent-ink, #1b1206); font-size: 0.9rem; cursor: pointer; }
+.scribe-add:hover { filter: brightness(1.08); }
 .scribe-add:focus-within { outline: 2px solid var(--accent); outline-offset: 1px; }
 .scribe-add input { position: absolute; inset: 0; opacity: 0; cursor: pointer; }
-.scribe-empty { grid-column: 2 / -1; place-self: center; }
+.scribe-empty { margin: auto; }
+.scribe-head { margin-bottom: 0.7rem; }
+.scribe-head h3 { margin: 0 auto 0 0; font-size: 1.05rem; }
+.scribe-head > .scribe-batch { margin-left: auto; }
+.scribe-head h3 + .scribe-batch { margin-left: 0; }
+.scribe-batch { display: inline-flex; align-items: center; gap: 0.6rem; font-variant-numeric: tabular-nums; }
+.scribe-stacks { flex: 1; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: 1.2rem; padding: 3px; }
+.scribe-stacks h4 { margin: 0; padding: 0.3rem 0; font-size: 1rem; }
+.scribe-stack { display: grid; grid-template-columns: repeat(auto-fill, 118px); gap: 0.7rem; min-height: 90px; margin-top: 0.4rem; padding: 0.7rem; border: 1px solid var(--line); border-radius: 10px; background: var(--panel); }
+.scribe-page-card { position: relative; width: 118px; aspect-ratio: 3 / 4; padding: 0; overflow: hidden; border: 1px solid var(--line-strong); border-radius: 8px; background: var(--bg); cursor: grab; }
+.scribe-page-card:hover { border-color: var(--accent); }
+.scribe-photo .scribe-tools select { max-width: 12rem; }
 .scribe-photo, .scribe-words { min-height: 0; display: flex; flex-direction: column; gap: 0.7rem; }
 .scribe-words p { margin: 0; }
 .scribe-words > button { align-self: flex-start; }
@@ -3022,4 +3034,6 @@ button.series-book:hover { background: var(--hover); }
 .crop polygon { fill: none; stroke: var(--accent); stroke-width: 2; vector-effect: non-scaling-stroke; }
 .crop .photo button { position: absolute; width: 40px; height: 40px; margin: -20px 0 0 -20px; padding: 0; display: grid; place-items: center; border: 0; border-radius: 50%; background: none; touch-action: none; cursor: grab; }
 .crop .photo button::before { content: ""; width: 24px; height: 24px; border-radius: 50%; border: 3px solid var(--accent); box-shadow: 0 0 0 1.5px rgb(0 0 0 / 0.5), inset 0 0 0 1.5px rgb(0 0 0 / 0.5); }
-.phone-dialog .phone-pages { margin-bottom: 0.75rem; }
+.apprentice-tabs { flex: none; align-self: flex-start; margin-bottom: 0.9rem; }
+.scribe-tab { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+.scribe-tab[hidden] { display: none; }

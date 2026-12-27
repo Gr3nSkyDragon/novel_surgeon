@@ -313,7 +313,7 @@ export function OutlineView() {
                   <article
                     data-outline-chapter={id}
                     className="index-card"
-                    style={{ borderTopColor: tag?.hex ?? "var(--line)" }}
+                    style={{ borderTopColor: tag?.hex }}
                     draggable={!byTags}
                     onDragStart={(event) => slide.start(event, id, { kind: "chapter", actId: act.id, index: chapterIndex })}
                     onDragEnd={slide.cancel}

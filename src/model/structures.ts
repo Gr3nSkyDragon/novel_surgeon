@@ -1,4 +1,9 @@
+import { MORE_STRUCTURES } from "./moreStructures";
 import { outlineText, type Outline } from "./outlinePlan";
+
+/** Universal first, then by genre. */
+export const STRUCTURE_GROUPS = ["Universal", "Character Arcs", "Romance", "Mystery and Thriller", "Fantasy and Science Fiction", "Horror", "Comedy and Coming-of-Age", "Serials"] as const;
+export type StructureGroup = (typeof STRUCTURE_GROUPS)[number];
 
 /**
  * Story structures to start an outline from: a chapter for each beat, with what
@@ -6,13 +11,14 @@ import { outlineText, type Outline } from "./outlinePlan";
  * The descriptions are Novel Surgeon's own words; whose structure each one is
  * is said in `by` (and in the README's credits).
  */
-export type Structure = { id: string; name: string; by: string; acts: { title: string; beats: [name: string, about: string][] }[]; /** Its turning points, and about how far into the book each falls, in percent of its words. Rules of thumb. */ turns: [name: string, at: number][] };
+export type Structure = { id: string; name: string; by?: string; group: StructureGroup; acts: { title: string; beats: [name: string, about: string][] }[]; /** Its turning points, and about how far into the book each falls, in percent of its words. Rules of thumb. */ turns: [name: string, at: number][] };
 
 export const STRUCTURES: Structure[] = [
   {
     id: "three-act",
     name: "Three-Act Structure",
     by: "the classic shape",
+    group: "Universal",
     acts: [
       {
         title: "Act One: Setup",
@@ -47,6 +53,7 @@ export const STRUCTURES: Structure[] = [
     id: "freytags-pyramid",
     name: "Freytag’s Pyramid",
     by: "Gustav Freytag",
+    group: "Universal",
     acts: [
       {
         title: "Act One: Exposition",
@@ -90,6 +97,7 @@ export const STRUCTURES: Structure[] = [
     id: "save-the-cat",
     name: "Save the Cat",
     by: "Blake Snyder’s beat sheet",
+    group: "Universal",
     acts: [
       {
         title: "Act One",
@@ -128,6 +136,7 @@ export const STRUCTURES: Structure[] = [
     id: "heros-journey",
     name: "The Hero’s Journey",
     by: "Joseph Campbell, in Christopher Vogler’s twelve stages",
+    group: "Universal",
     acts: [
       {
         title: "Act One: Departure",
@@ -163,6 +172,7 @@ export const STRUCTURES: Structure[] = [
     id: "seven-point",
     name: "Seven-Point Structure",
     by: "popularized by Dan Wells",
+    group: "Universal",
     acts: [
       {
         title: "Act One: Beginning",
@@ -193,6 +203,7 @@ export const STRUCTURES: Structure[] = [
     id: "story-circle",
     name: "The Story Circle",
     by: "Dan Harmon",
+    group: "Universal",
     acts: [
       {
         title: "Part One: The Familiar World",
@@ -224,6 +235,7 @@ export const STRUCTURES: Structure[] = [
     id: "romancing-the-beat",
     name: "Romancing the Beat",
     by: "Gwen Hayes",
+    group: "Romance",
     acts: [
       {
         title: "Part One: Setup",
@@ -272,6 +284,7 @@ export const STRUCTURES: Structure[] = [
     id: "story-spine",
     name: "The Story Spine",
     by: "Kenn Adams",
+    group: "Universal",
     acts: [
       {
         title: "The Beginning",
@@ -303,7 +316,11 @@ export const STRUCTURES: Structure[] = [
     ],
     turns: [["But One Day", 20], ["Because of That, Again", 50], ["Until Finally", 80]],
   },
+  ...MORE_STRUCTURES,
 ];
+
+/** The structures under their headings, for choosing one. */
+export const structuresByGroup = STRUCTURE_GROUPS.map((group) => ({ group, structures: STRUCTURES.filter((structure) => structure.group === group) }));
 
 export const structureById = (id: string) => STRUCTURES.find((structure) => structure.id === id);
 

@@ -13,7 +13,7 @@ Plan, write, edit, and publish a novel in one app, for Windows and Mac. No accou
 - **Screenplays:** a script editor that opens and saves PDF, Fountain, and Final Draft files.
 - **Import:** Word, Markdown, RTF, plain text, and Scrivener projects.
 - **[Apprentice](mobile/README.md):** a lite studio for Android and iPhone that trades whole projects with the desktop over Wi-Fi or as a file.
-- **Scribe:** photos of handwritten pages, sent from Apprentice or added on the desktop, read into words by a model on your own computer.
+- **Scribe:** Loose Pages, photos of handwritten pages sent from Apprentice or added on the desktop, sorted into stacks and read into words by a model on your own computer.
 
 ## Install
 
@@ -84,7 +84,7 @@ The app lists these too, under *Settings > Credits*.
 - [pdf.js](https://github.com/mozilla/pdf.js) by Mozilla (Apache 2.0): reads scripts from PDFs.
 - [Fountain](https://fountain.io): the format scripts are saved in.
 - Ornaments, drop caps, and symbols: see [ornaments](public/ornaments/README.md), [drop caps](public/fonts/dropcaps/README.md), and [symbols](public/fonts/symbols/README.md).
-- Story structures: Gustav Freytag (Freytag's Pyramid), Blake Snyder (*Save the Cat!*), Joseph Campbell and Christopher Vogler (the Hero's Journey), Dan Wells (Seven-Point Structure), Dan Harmon (the Story Circle), Gwen Hayes (*Romancing the Beat*), and Kenn Adams (the Story Spine). The descriptions are Novel Surgeon's own.
+- Story structures: Gustav Freytag (Freytag's Pyramid), Blake Snyder (*Save the Cat!*), Joseph Campbell and Christopher Vogler (the Hero's Journey), Dan Wells (Seven-Point Structure), Dan Harmon (the Story Circle), Gwen Hayes (*Romancing the Beat*), Kenn Adams (the Story Spine), John Gardner (the Fichtean Curve), Kat O'Keeffe (the 27-Chapter Method), Lester Dent (the Pulp Formula), Maureen Murdock (the Heroine's Journey), Kim Hudson (the Virgin's Promise), and K. M. Weiland (the change, flat, disillusionment, fall, and corruption arcs). The descriptions are Novel Surgeon's own.
 
 Inspiration, with none of their code used:
 

@@ -7,7 +7,7 @@ import { pointsOf } from "../../src/scribe/points";
 import { templatePoints } from "./model/pages";
 import { useSettings } from "./settings";
 import type { Doc, OutlineDoc } from "./store";
-import { STRUCTURES, beatCount } from "../../src/model/structures";
+import { beatCount, structuresByGroup } from "../../src/model/structures";
 import { typedAround, withLive } from "../../src/dictation/liveText";
 import { usePartial } from "./voice/dictation";
 import type { Voice } from "./VoiceBar";
@@ -143,26 +143,31 @@ export function OutlineScreen({ doc, change, voice }: { doc: OutlineDoc; change:
       {templates && (
         <Sheet title="Outline templates" onClose={() => setTemplates(false)}>
           <p className="hint">Each beat becomes a chapter.</p>
-          <ul className="pages">
-            {STRUCTURES.map((structure) => (
-              <li key={structure.id}>
-                <button
-                  type="button"
-                  onClick={() => {
-                    pending.current = null;
-                    setActive(null);
-                    setTemplates(false);
-                    change({ ...doc, points: templatePoints(structure) });
-                  }}
-                >
-                  {structure.name}
-                  <small>
-                    {beatCount(structure)} beats · {structure.by}
-                  </small>
-                </button>
-              </li>
-            ))}
-          </ul>
+          {structuresByGroup.map(({ group, structures }) => (
+            <section key={group}>
+              <h3>{group}</h3>
+              <ul className="pages">
+                {structures.map((structure) => (
+                  <li key={structure.id}>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        pending.current = null;
+                        setActive(null);
+                        setTemplates(false);
+                        change({ ...doc, points: templatePoints(structure) });
+                      }}
+                    >
+                      {structure.name}
+                      <small>
+                        {[`${beatCount(structure)} beats`, structure.by].filter(Boolean).join(" · ")}
+                      </small>
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            </section>
+          ))}
         </Sheet>
       )}
     </>

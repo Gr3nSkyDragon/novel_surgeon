@@ -1,4 +1,4 @@
-import { STRUCTURES } from "../model/structures";
+import { structuresByGroup } from "../model/structures";
 import type { Project } from "../model/types";
 import { useStudioActions } from "../state/studio";
 
@@ -16,10 +16,14 @@ export function StructurePick({ project }: { project: Project }) {
         }}
       >
         <option value="">Don’t show</option>
-        {STRUCTURES.map((structure) => (
-          <option key={structure.id} value={structure.id}>
-            {structure.name}
-          </option>
+        {structuresByGroup.map(({ group, structures }) => (
+          <optgroup key={group} label={group}>
+            {structures.map((structure) => (
+              <option key={structure.id} value={structure.id}>
+                {structure.name}
+              </option>
+            ))}
+          </optgroup>
         ))}
       </select>
     </label>

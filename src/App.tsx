@@ -5,7 +5,7 @@ import { lengthFlag, lengthNorm, type LengthFlag } from "./analysis/chapterLengt
 import { useFitBeside, useSafeHover } from "./components/flyout";
 import { ChapterTools } from "./components/ChapterTools";
 import { Home } from "./components/Home";
-import { Puck } from "./components/Puck";
+import { Fleming } from "./components/Fleming";
 import { insertBefore, placeAt, useDragSlide } from "./components/dragSlide";
 import { useDragScroll } from "./components/dragScroll";
 import {
@@ -51,8 +51,7 @@ import { PageDictation } from "./components/PageDictation";
 import { TagPicker } from "./components/TagPicker";
 import { usePageZoom, useWheelZoom, useZoomFlash, zoomPage } from "./components/pageZoom";
 import { SPRINT_EVENT, SprintDialog, SprintKeeper, SprintPill } from "./components/Sprints";
-import { PhoneDialog, openPhone } from "./components/PhoneDialog";
-import { Scribe, openScribe } from "./components/Scribe";
+import { PhoneDialog, openPhone, openScribe } from "./components/PhoneDialog";
 import { Scratchpad, ScratchpadPage, openScratchpad, toggleScratchpad } from "./components/Scratchpad";
 import { bookKey, ReferencePane } from "./components/ReferencePane";
 import { showBeside } from "./state/reference";
@@ -127,10 +126,9 @@ export function App() {
   return (
     <StudioProvider>
       <Shell />
-      <Puck />
+      <Fleming />
       {/* Outside the pages: a phone can open a book, and still waits for its answer. */}
       <PhoneDialog />
-      <Scribe />
     </StudioProvider>
   );
 }
@@ -1232,7 +1230,7 @@ function TopBar({ onAudio }: { onAudio: () => void }) {
                 <div role="group" aria-label="Writing">
                   <p className="menu-label">Writing</p>
                   {tool("Scratchpad", () => openScratchpad(studio.view))}
-                  {tool("Scribe", openScribe, "Read handwritten pages")}
+                  {tool("Scribe", openScribe, "Handwritten pages", "scribe")}
                   {tool("Goals", () => setGoalsOpen(true))}
                   {tool("Sprints", () => setSprintOpen(true))}
                   {tool("Mood Log", () => setMoodOpen(true))}

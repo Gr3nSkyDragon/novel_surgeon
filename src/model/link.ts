@@ -12,8 +12,8 @@ export type Message =
   /** From the phone: take this file in, or let me have the open book. */
   | { type: "send"; name: string }
   | { type: "fetch" }
-  /** From the phone: a photo of a handwritten page, for Scribe. */
-  | { type: "page"; id: string; at: number }
+  /** From the phone: a loose page, for Scribe, and the stack it goes in. */
+  | { type: "page"; id: string; at: number; stack?: string }
   /** From the desktop: what came of it, or the book. Either brings the desk's colors, for the phone to match. */
   | { type: "done"; ok: boolean; said: string; desk?: DeskLook }
   | { type: "book"; name: string; desk?: DeskLook }

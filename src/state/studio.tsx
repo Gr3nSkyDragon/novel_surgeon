@@ -263,7 +263,7 @@ export type StudioActions = {
   updateFind: (patch: Partial<Pick<NonNullable<Spotlight>, "query" | "caseSensitive" | "wholeWord" | "replace">>) => void;
   openSample: () => void;
   newProject: (title: string, shelfId?: string) => Promise<void>;
-  /** A part of Puck's tutorial, in a new book. */
+  /** A part of Fleming's tutorial, in a new book. */
   openTutorial: (start: Start) => Promise<void>;
   /** A part of the tutorial, in the book it was left in. */
   resumeTutorial: (part: Part) => Promise<void>;

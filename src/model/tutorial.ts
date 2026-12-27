@@ -8,7 +8,7 @@ import type { Project } from "./types";
 import { cachedWordCount } from "./wordcache";
 
 /**
- * Puck's tutorial: what comes after what, what to light up, and how the app
+ * Fleming's tutorial: what comes after what, what to light up, and how the app
  * knows a thing was done. It looks at the book itself, so any way of doing it
  * counts. The words are in tutorialScript.
  *
@@ -57,11 +57,12 @@ export type Here = {
   /** Words highlighted on the page. */
   marked: string[];
   covered: boolean;
-  /** Seen in this scene: snapshots listed, a list with nothing to fill in, the export menu, a page turned. */
+  /** Seen in this scene: snapshots listed, a list with nothing to fill in, the export menu, a page turned, Scribe. */
   snapshots: number;
   nothingFound: boolean;
   formats: boolean;
   turned: boolean;
+  scribe: boolean;
   /** The chapter that is open. */
   chapter: string | null;
 };
@@ -336,8 +337,9 @@ export const STEPS: Record<SceneId, Step> = {
     opens: (now) => ({ chapter: fullChapter(now) }),
     lights: () => saveSnapshot,
     done: ({ here }) => here.snapshots > 0,
-    next: () => "createEnd",
+    next: () => "scribe",
   },
+  scribe: { lights: () => [{ at: '[data-tour="scribe"]' }, tools], done: ({ here }) => here.scribe, next: () => "createEnd" },
   createEnd: {
     answers: () => [
       { label: ANSWERS.stop, does: "stop" },
@@ -512,7 +514,7 @@ export const atHome = (scene: SceneId) => scene === "series" || scene === "polis
 /** Where skipping goes. Null at the end. */
 export const skipTo = (now: Now): SceneId | null => (isLast(now.run.scene) ? null : (STEPS[now.run.scene].skip ?? STEPS[now.run.scene].next)(now));
 
-/** What Puck says, with the names in it. */
+/** What Fleming says, with the names in it. */
 export function linesOf(now: Now): Lines {
   const lines: Lines = SCRIPT[now.run.scene];
   const said: Record<string, string> = { person: nameNow(now) || "them", old: nameBefore(now) || "The old name", word: PRACTICE.word };

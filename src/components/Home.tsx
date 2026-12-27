@@ -14,7 +14,7 @@ import { useStudio } from "../state/studio";
 import { ArrowRightIcon, BooksIcon, BulbIcon, ChartIcon, ChevronDownIcon, ImageIcon, InfoIcon, ListIcon, PenIcon, PhoneIcon, PlusIcon, SearchIcon, SettingsIcon, SparkIcon, TrashIcon, UploadIcon } from "./Icons";
 import { SettingsDialog } from "./SettingsDialog";
 import { ScrivenerDialog } from "./ScrivenerDialog";
-import { openPhone } from "./PhoneDialog";
+import { openPhone, openScribe } from "./PhoneDialog";
 import { DeleteBookDialog } from "./DeleteBookDialog";
 import { Dialog } from "./Dialog";
 import { FloatingMenu } from "./FloatingMenu";
@@ -265,6 +265,7 @@ function ImportMenu({ onProject, onScrivener, onFolder }: { onProject: (file: Fi
           {item("Novel Surgeon project", () => picker.current?.click(), "A .novelsurgeon file, or a zipped book folder")}
           {item("Scrivener project", onScrivener)}
           {item("Open a book folder", onFolder)}
+          {item("Handwritten pages", openScribe)}
         </div>
       )}
       {/* Outside the menu, which closes as the file window opens. */}
@@ -435,7 +436,8 @@ function Shelves({
           name: shelf.name,
           books: shelf.bookIds.map((id) => byId.get(id)).filter((book): book is LibraryProject => !!book),
         })),
-        ...(loose.length ? [{ id: "", name: "Unshelved", books: loose }] : []),
+        // Always here, so a book can be started on no shelf, or taken off one.
+        { id: "", name: "Unshelved", books: loose },
       ]
     : [{ id: "", name: "Your books", books: tidyOrder(order, books.map((book) => book.id)).map((id) => byId.get(id)).filter((book): book is LibraryProject => !!book) }];
 

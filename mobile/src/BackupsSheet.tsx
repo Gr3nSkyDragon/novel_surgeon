@@ -10,6 +10,9 @@ type Opened = NonNullable<Awaited<ReturnType<typeof readCopy>>>;
 const when = (at: number) => new Date(at).toLocaleString(undefined, { weekday: "short", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
 const much = ({ count, of }: Kept) => `${count.toLocaleString()} ${of}`;
 
+/** Backups of work outside any project keep the name they always had. */
+const named = (title: string) => (title === "Loose pages" ? "No project" : title);
+
 /** Earlier copies of each project: look through them, put one back, or send one somewhere safe. */
 export function BackupsSheet({ project, docs, onRestore, onClose }: { project: string; docs: Doc[]; onRestore: (copy: Opened) => void; onClose: () => void }) {
   const [list, setList] = useState<Kept[] | null>(null);
@@ -62,7 +65,7 @@ export function BackupsSheet({ project, docs, onRestore, onClose }: { project: s
         </button>
       </div>
       <p role={wrong ? "alert" : "status"}>{said}</p>
-      <h3>{shown[0]?.title ?? titleOf(docs, project)}</h3>
+      <h3>{named(shown[0]?.title ?? titleOf(docs, project))}</h3>
       {list && !shown.length && <p className="hint">No backups yet.</p>}
       <ul className="pages">
         {shown.map((copy) => (
@@ -82,7 +85,7 @@ export function BackupsSheet({ project, docs, onRestore, onClose }: { project: s
             {others.map((copy) => (
               <li key={copy.folder}>
                 <button type="button" onClick={() => setFolder(copy.folder)}>
-                  {copy.title}
+                  {named(copy.title)}
                   <small>Last backed up {when(copy.at)}</small>
                 </button>
                 <Icon name="next" />
@@ -100,7 +103,7 @@ export function BackupsSheet({ project, docs, onRestore, onClose }: { project: s
 export function RestoreSheet({ copy, docs, onRestore, onClose }: { copy: Opened; docs: Doc[]; onRestore: () => void; onClose: () => void }) {
   const here = docs.some((doc) => (doc.mode === "write" ? doc.id : (doc.book ?? "loose")) === copy.project);
   return (
-    <Sheet title={`Restore ${copy.title}?`} onClose={onClose}>
+    <Sheet title={`Restore ${named(copy.title)}?`} onClose={onClose}>
       <p className="hint">
         {here ? `Every tab goes back to ${when(copy.at)}. What's here now is backed up first.` : `From ${when(copy.at)}.`}
       </p>

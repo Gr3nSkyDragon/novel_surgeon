@@ -1,6 +1,6 @@
 import { useMemo, useRef, useState } from "react";
 import { outlineMarkdown, outlineSourceFromHtml, outlineText, parseOutline, planFromOutline, withIds, type Outline } from "../model/outlinePlan";
-import { beatCount, STRUCTURES, structureById, structureText } from "../model/structures";
+import { beatCount, structureById, structuresByGroup, structureText } from "../model/structures";
 import { useStudio } from "../state/studio";
 import { Dialog } from "./Dialog";
 
@@ -71,10 +71,14 @@ export function OutlineDialog({ from, text = "", onClose }: { from?: Outline; te
           }}
         >
           <option value="">Start from a story structure</option>
-          {STRUCTURES.map((item) => (
-            <option key={item.id} value={item.id}>
-              {item.name} ({beatCount(item)} beats)
-            </option>
+          {structuresByGroup.map(({ group, structures }) => (
+            <optgroup key={group} label={group}>
+              {structures.map((item) => (
+                <option key={item.id} value={item.id}>
+                  {item.name} ({beatCount(item)} beats)
+                </option>
+              ))}
+            </optgroup>
           ))}
         </select>
         <input
@@ -106,7 +110,7 @@ export function OutlineDialog({ from, text = "", onClose }: { from?: Outline; te
       />
       {structureById(structure) && (
         <p className="muted small">
-          {structureById(structure)!.name}: {structureById(structure)!.by}. One chapter for each beat; rename, reorder, add, or delete them here or later.
+          {[structureById(structure)!.name, structureById(structure)!.by].filter(Boolean).join(": ")}. One chapter for each beat; rename, reorder, add, or delete them here or later.
         </p>
       )}
       {problem && <p className="danger-text small">{problem}</p>}

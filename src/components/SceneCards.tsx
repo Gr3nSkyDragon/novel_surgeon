@@ -203,7 +203,7 @@ function Card({
   return (
     <article
       className={`scene-card${open ? " open" : ""}${className}`}
-      style={{ "--card": color ?? "var(--line)" } as CSSProperties}
+      style={{ "--card": color ?? "color-mix(in srgb, var(--accent) 60%, var(--raised))" } as CSSProperties}
       data-slide=""
       draggable
       onDragStart={(event) => {

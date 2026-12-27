@@ -9,6 +9,7 @@ import { OutlineScreen } from "./OutlineScreen";
 import { DeskSheet } from "./DeskSheet";
 import { SettingsSheet } from "./SettingsSheet";
 import { PageSheet } from "./transcribe/PageSheet";
+import { savedPages } from "./transcribe/saved";
 import { setSettings, useSettings } from "./settings";
 import { tabOf } from "./tabs";
 import type { PageDoc } from "./model/pages";
@@ -33,7 +34,7 @@ const listed = new Intl.ListFormat("en-US");
 export function App() {
   const store = useStore();
   const { doc, mode, change } = store;
-  const [sheet, setSheet] = useState<"pages" | "desk" | "settings" | "backups" | "transcribe" | null>(null);
+  const [sheet, setSheet] = useState<"pages" | "desk" | "settings" | "backups" | "transcribe" | "loose" | null>(null);
   /** Just deleted, and still able to come back. */
   const [gone, setGone] = useState<{ name: string; docs: Doc[] } | null>(null);
   /** A backup waiting for a yes before it is put back. */
@@ -117,7 +118,7 @@ export function App() {
   }, [mode, tabStyle]);
 
   // A hidden tab can't stay open.
-  // Loose pages have no book, so nothing to write in.
+  // Outside a project there is nothing to write in.
   const open = shown.filter((id) => book || id !== "write");
   const stray = open.length ? !open.includes(mode) : !book && mode !== "scratch";
   useEffect(() => {
@@ -156,7 +157,7 @@ export function App() {
             <Icon name="pages" />
           </button>
           <div className="named-in">
-            {many && <small>{book ? nameOf(book) : "Loose pages"}</small>}
+            {many && <small>{book ? nameOf(book) : "No project"}</small>}
             <input id="title" aria-label={many ? "Title" : "Project title"} placeholder={many ? `Untitled ${page}` : "Untitled project"} value={titled.title} autoComplete="off" onChange={(event) => change({ ...titled, title: event.target.value }, "title")} />
           </div>
           {doc.mode === "write" && (
@@ -237,14 +238,14 @@ export function App() {
             })}
             <li className={book ? "" : "current"}>
               <button type="button" onClick={() => leave(() => (store.openProject(LOOSE), setSheet(null)))}>
-                Loose pages
-                <small>Not in any project</small>
+                No project
               </button>
             </li>
           </ul>
           <button type="button" className="to-settings" onClick={() => leave(() => (store.addProject(), setSheet(null)))}>
             <Icon name="plus" /> New project
           </button>
+          <LooseButton onOpen={() => leave(() => setSheet("loose"))} />
           <button type="button" className="to-settings" onClick={() => (tell(""), setSheet("desk"))}>
             <Icon name="desk" /> Send or receive
           </button>
@@ -277,13 +278,15 @@ export function App() {
       {sheet === "desk" && !asking && <DeskSheet key={`desk-${doc.id}`} doc={doc} book={book} docs={store.docs} onImport={openBook} importing={opening} problem={news} onClose={() => setSheet(null)} />}
       {sheet === "backups" && !returning && <BackupsSheet project={store.project} docs={store.docs} onRestore={setReturning} onClose={() => setSheet(null)} />}
       {returning && <RestoreSheet copy={returning} docs={store.docs} onRestore={() => restore(returning)} onClose={() => setReturning(null)} />}
-      {sheet === "transcribe" && (
+      {(sheet === "transcribe" || sheet === "loose") && (
         <PageSheet
+          stack={sheet === "loose"}
+          books={new Map(books.map((item) => [item.id, nameOf(item)]))}
           outline={mode === "outline"}
           project={store.project}
           names={store.docs.flatMap((item) => (item.mode === "bible" && projectOf(item) === store.project ? item.bible.entries.flatMap((entry) => [entry.name, ...entry.aliases]) : []))}
           onClose={closeSheet}
-          onInsert={(text) => {
+          onInsert={mode !== "scratch" && mode !== "write" && mode !== "outline" ? undefined : (text) => {
             // On a line of its own, wherever the cursor is.
             if (voice.current?.points) voice.current.points(text);
             else voice.current?.hear(`\n\n${text}`);
@@ -314,6 +317,17 @@ export function App() {
         </div>
       )}
     </div>
+  );
+}
+
+/** The way to the pages kept for the desktop. */
+function LooseButton({ onOpen }: { onOpen: () => void }) {
+  const [unsent, setUnsent] = useState(0);
+  useEffect(() => void savedPages().then((pages) => setUnsent(pages.filter((page) => !page.sent).length)).catch(() => {}), []);
+  return (
+    <button type="button" className="to-settings" onClick={onOpen}>
+      <Icon name="camera" /> Loose Pages {unsent > 0 && <small>{unsent} to send</small>}
+    </button>
   );
 }
 
