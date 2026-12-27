@@ -1,10 +1,13 @@
-import { useState } from "react";
+import { useMemo, useState, type ReactNode } from "react";
+import { chapterCards, withBeat, type SceneCard } from "../model/corkboard";
 import { pacingStructure, turningPoints, type TurningPoint } from "../model/pacing";
-import { manuscriptOrder } from "../model/project";
-import { graphPath, graphPoints, graphSummary, RATINGS, ratingOf, setRating, setTurn, TURNS, type GraphPoint, type Rating, type Turn } from "../model/storyGraph";
+import { manuscriptOrder, updateBeat } from "../model/project";
+import { arcPath, chapterArc, graphPath, graphPoints, graphSummary, HEADINGS, PARTS, RATINGS, ratingOf, scenePart, setRating, setSceneMark, storyGraph, type Arc, type GraphPoint, type Part, type Rating } from "../model/storyGraph";
 import type { Project } from "../model/types";
 import { cachedWordCount } from "../model/wordcache";
 import { useStudio } from "../state/studio";
+import { focusSoon } from "./focusSoon";
+import { ChevronLeftIcon, ChevronRightIcon, PlusIcon } from "./Icons";
 import { StructurePick } from "./StructurePick";
 
 /** "+2", "−1", "0": the running total as it reads on the graph. */
@@ -12,17 +15,29 @@ const signed = (value: number) => (value > 0 ? `+${value}` : value < 0 ? `−${-
 
 const TONE: Record<Rating, string> = { 1: "terrible", 2: "bad", 3: "mixed", 4: "good", 5: "amazing" };
 
+/** The chapter whose graph is open, kept while the writer is on another page of the desk. */
+let lastChapter: string | null = null;
+
 /**
- * Idea Garden > Story Graph: each chapter rated from Terrible to Amazing, and
- * marked Ascending or Descending, drawn as the running rise and fall of good
- * and bad through the whole novel.
+ * Idea Garden > Story Graph: the running rise and fall of good and bad through
+ * the whole novel, and a graph for each chapter and its scenes that it is
+ * built from.
  */
 export function StoryGraphView() {
   const studio = useStudio();
   const [hover, setHover] = useState<string | null>(null);
+  const [opened, setOpenedState] = useState(lastChapter);
   const project = studio.project;
+  const chapters = project?.chapters;
+  const cards = useMemo(() => new Map(project ? manuscriptOrder(project).map((id) => [id, chapterCards(project, id, studio.texts[id] ?? "")]) : []), [chapters, project?.acts, studio.texts]);
   if (!project) return null;
-  const points = graphPoints(project);
+  const setOpened = (id: string | null) => {
+    lastChapter = id;
+    setOpenedState(id);
+    setHover(null);
+  };
+  const points = graphPoints(project, (id) => sceneIds(cards.get(id)));
+  const chapterId = points.some((point) => point.chapterId === opened) ? opened : null;
   const summary = graphSummary(points);
   const titles = new Map(project.chapters.map((chapter) => [chapter.id, chapter.title.trim() || "Untitled chapter"]));
   const change = (recipe: (current: Project) => Project, label: string) => studio.changeProject(recipe, { label });
@@ -33,18 +48,27 @@ export function StoryGraphView() {
   const turns = structure ? turningPoints(structure, project, reading.map((id) => ({ id, words: cachedWordCount(studio.texts[id] ?? "") }))) : [];
   const byId = new Map(points.map((point) => [point.chapterId, point]));
 
-  const show = (chapterId: string) => {
-    document.querySelector(`[data-graph-row="${chapterId}"]`)?.scrollIntoView({ block: "nearest", behavior: "smooth" });
-    setHover(chapterId);
+  const show = (id: string) => {
+    document.querySelector(`[data-graph-row="${id}"]`)?.scrollIntoView({ block: "nearest", behavior: "smooth" });
+    setHover(id);
   };
+  const levels = (
+    <div className="segmented" role="group" aria-label="Graph">
+      <button type="button" className={chapterId ? "" : "on"} aria-pressed={!chapterId} onClick={() => setOpened(null)}>
+        Novel
+      </button>
+      <button type="button" className={chapterId ? "on" : ""} aria-pressed={!!chapterId} onClick={() => setOpened(chapterId ?? reading[0])}>
+        Chapters
+      </button>
+    </div>
+  );
+  if (chapterId) return <ChapterGraph key={chapterId} project={project} chapterId={chapterId} reading={reading} titles={titles} cards={cards.get(chapterId) ?? []} levels={levels} onOpen={setOpened} />;
 
   return (
     <div className="story-graph-page">
       <header className="garden-head">
         <h2>Story Graph</h2>
-        <p className="muted">
-          Rate how each chapter ends, from Terrible (−2) to Amazing (+2), and whether things are looking up or down. The line adds them up.
-        </p>
+        <p className="muted">Rate how each chapter ends, from Terrible (−2) to Amazing (+2). The line adds them up.</p>
       </header>
 
       {!points.length ? (
@@ -52,6 +76,7 @@ export function StoryGraphView() {
       ) : (
         <>
           <div className="story-graph-tools">
+            {levels}
             <StructurePick project={project} />
             {structure && !turns.length && <span className="muted small">No words to measure yet.</span>}
           </div>
@@ -81,7 +106,8 @@ export function StoryGraphView() {
               <tr>
                 <th className="num">#</th>
                 <th>Chapter</th>
-                <th>How it leaves things</th>
+                <th>Graph</th>
+                <th>How it ends</th>
                 <th>Heading</th>
                 <th className="num">Total</th>
               </tr>
@@ -90,7 +116,7 @@ export function StoryGraphView() {
               <tbody key={act.id}>
                 {acts.length > 1 && (
                   <tr className="story-graph-act">
-                    <th colSpan={5}>{act.title.trim() || "Untitled section"}</th>
+                    <th colSpan={6}>{act.title.trim() || "Untitled section"}</th>
                   </tr>
                 )}
                 {act.chapterIds.map((id) => {
@@ -104,37 +130,28 @@ export function StoryGraphView() {
                         </button>
                       </td>
                       <td>
-                        <div className="segmented story-graph-rating" role="group" aria-label={`How ${titles.get(id)} leaves things`}>
+                        <button type="button" className="story-graph-open" aria-label={`Graph of ${titles.get(id)}`} title="Open this chapter’s graph" onClick={() => setOpened(id)}>
+                          <ArcLine arc={point.arc} />
+                        </button>
+                      </td>
+                      <td>
+                        <div className="segmented story-graph-rating" role="group" aria-label={`How ${titles.get(id)} ends`} title={point.fromScenes ? "Set by its scenes" : undefined}>
                           {RATINGS.map((rating) => (
                             <button
                               key={rating.value}
                               type="button"
                               className={point.rating === rating.value ? `on ${TONE[rating.value]}` : undefined}
                               aria-pressed={point.rating === rating.value}
-                              title={`${rating.label}: ${signed(rating.delta)} to the total${point.rating === rating.value ? ". Click again to clear." : ""}`}
-                              onClick={() => change((current) => setRating(current, id, point.rating === rating.value ? undefined : rating.value), "a chapter's rating")}
+                              disabled={point.fromScenes}
+                              title={point.fromScenes ? undefined : `${rating.label}: ${signed(rating.delta)} to the total${point.rating === rating.value ? ". Click again to clear." : ""}`}
+                              onClick={() => change((current) => setRating(current, id, "end", point.rating === rating.value ? undefined : rating.value), "a chapter's rating")}
                             >
                               {rating.label} <span className="story-graph-delta">{signed(rating.delta)}</span>
                             </button>
                           ))}
                         </div>
                       </td>
-                      <td>
-                        <div className="segmented story-graph-turn" role="group" aria-label={`Which way ${titles.get(id)} is heading`}>
-                          {TURNS.map((turn) => (
-                            <button
-                              key={turn.value}
-                              type="button"
-                              className={point.turn === turn.value ? "on" : undefined}
-                              aria-pressed={point.turn === turn.value}
-                              title={`${turn.label}: things are getting ${turn.value === "up" ? "better" : "worse"} as the chapter ends${point.turn === turn.value ? ". Click again to clear." : ""}`}
-                              onClick={() => change((current) => setTurn(current, id, point.turn === turn.value ? undefined : (turn.value as Turn)), "which way a chapter is heading")}
-                            >
-                              {turn.value === "up" ? "↗" : "↘"} {turn.label}
-                            </button>
-                          ))}
-                        </div>
-                      </td>
+                      <td className="story-graph-heading">{point.heading && HEADINGS[point.heading]}</td>
                       <td className={`num story-graph-total ${point.after > 0 ? "up" : point.after < 0 ? "down" : ""}`}>{point.rating ? signed(point.after) : <span className="muted">{signed(point.after)}</span>}</td>
                     </tr>
                   );
@@ -144,6 +161,191 @@ export function StoryGraphView() {
           </table>
         </>
       )}
+    </div>
+  );
+}
+
+const sceneIds = (cards: SceneCard[] = []) => cards.map((card) => card.beat?.id);
+
+/** One chapter's graph, over the graphs of its scenes. */
+function ChapterGraph({
+  project,
+  chapterId,
+  reading,
+  titles,
+  cards,
+  levels,
+  onOpen,
+}: {
+  project: Project;
+  chapterId: string;
+  reading: string[];
+  titles: Map<string, string>;
+  cards: SceneCard[];
+  levels: ReactNode;
+  onOpen: (chapterId: string) => void;
+}) {
+  const studio = useStudio();
+  const ids = sceneIds(cards);
+  const { arc, from, heading } = chapterArc(project, chapterId, ids);
+  const at = reading.indexOf(chapterId);
+  const title = titles.get(chapterId)!;
+  /** Changes a scene, giving one that is only written its beat first. */
+  const changeScene = (index: number, recipe: (current: Project, beatId: string) => Project, label: string, coalesce?: string) =>
+    studio.changeProject(
+      (current) => {
+        const made = withBeat(current, chapterId, index);
+        return recipe(made.project, made.beatId);
+      },
+      { label, coalesce },
+    );
+  const next = (cards.at(-1)?.index ?? -1) + 1;
+
+  return (
+    <div className="story-graph-page">
+      <header className="garden-head">
+        <h2>Story Graph</h2>
+      </header>
+      <div className="story-graph-tools">
+        {levels}
+        <div className="story-graph-chapters">
+          <button type="button" className="ghost small" aria-label="Previous chapter" disabled={at === 0} onClick={() => onOpen(reading[at - 1])}>
+            <ChevronLeftIcon size={16} />
+          </button>
+          <select aria-label="Chapter" value={chapterId} onChange={(event) => onOpen(event.target.value)}>
+            {reading.map((id, index) => (
+              <option key={id} value={id}>
+                {index + 1}. {titles.get(id)}
+              </option>
+            ))}
+          </select>
+          <button type="button" className="ghost small" aria-label="Next chapter" disabled={at === reading.length - 1} onClick={() => onOpen(reading[at + 1])}>
+            <ChevronRightIcon size={16} />
+          </button>
+        </div>
+        <button type="button" className="link-button" onClick={() => studio.selectChapter(chapterId, { scroll: true })}>
+          Open in Write
+        </button>
+        {heading && <span className="story-graph-heading">{HEADINGS[heading]}</span>}
+      </div>
+      <ArcGrid
+        name={title}
+        arc={arc}
+        from={from}
+        onRate={(part, rating) => studio.changeProject((current) => setRating(current, chapterId, part, rating), { label: "a chapter's rating" })}
+      />
+
+      <div className="story-graph-scenes-head">
+        <h3>Scenes</h3>
+        {cards.length > 0 && <p className="muted small">How a scene ends rates its part of the chapter.</p>}
+        <button
+          type="button"
+          className="small"
+          onClick={() => {
+            studio.changeProject((current) => withBeat(current, chapterId, next).project, { label: "a scene" });
+            focusSoon(`[data-graph-scene="${next}"]`, { scroll: true });
+          }}
+        >
+          <PlusIcon size={14} /> Add scene
+        </button>
+      </div>
+      <div className="story-graph-scenes">
+        {cards.map((card, order) => {
+          const mark = (card.beat && storyGraph(project).scenes?.[card.beat.id]) || {};
+          const name = `Scene ${order + 1}`;
+          return (
+            <section key={card.index} className="story-graph-scene" aria-label={name}>
+              <header>
+                <h4>{name}</h4>
+                <select
+                  aria-label={`${name}: part of the chapter`}
+                  value={scenePart(project, ids, order)}
+                  onChange={(event) => {
+                    const part = event.target.value as Part;
+                    changeScene(card.index, (current, beatId) => setSceneMark(current, beatId, { part }), "a scene's part of the chapter");
+                  }}
+                >
+                  {PARTS.map((part) => (
+                    <option key={part.id} value={part.id}>
+                      {part.label}
+                    </option>
+                  ))}
+                </select>
+              </header>
+              <textarea
+                rows={2}
+                data-graph-scene={card.index}
+                aria-label={`${name}: what happens`}
+                placeholder={card.opening ? `“${card.opening}”` : "What happens"}
+                value={card.beat?.text ?? ""}
+                onChange={(event) => {
+                  const text = event.target.value;
+                  changeScene(card.index, (current, beatId) => updateBeat(current, chapterId, beatId, text), "beat", `story-graph:${chapterId}:${card.index}`);
+                }}
+              />
+              <ArcGrid small name={name} arc={mark} onRate={(part, rating) => changeScene(card.index, (current, beatId) => setSceneMark(current, beatId, { [part]: rating }), "a scene's rating")} />
+            </section>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
+
+/** The line through the rated parts, drawn to fill whatever holds it. */
+function ArcLine({ arc }: { arc: Arc }) {
+  return (
+    <svg className="arc-line" viewBox="0 0 3 5" preserveAspectRatio="none" aria-hidden="true">
+      <line x1={0} x2={3} y1={2.5} y2={2.5} />
+      <path d={arcPath(arc)} />
+      {PARTS.map(({ id }, at) => {
+        const rating = arc[id];
+        // A line with no length and round ends: a dot that stays round when the box is stretched.
+        return rating && <path key={id} className={`arc-dot ${TONE[rating]}`} d={`M${at + 0.5},${5.5 - rating}h0.0001`} />;
+      })}
+    </svg>
+  );
+}
+
+/** A graph that is rated by clicking on it: beginning, middle and end across, Terrible to Amazing up. */
+function ArcGrid({ name, arc, from, small, onRate }: { name: string; arc: Arc; from?: Record<Part, number>; small?: boolean; onRate: (part: Part, rating: Rating | undefined) => void }) {
+  return (
+    <div className={small ? "arc small" : "arc"}>
+      <div className="arc-scale" aria-hidden="true">
+        {[...RATINGS].reverse().map((rating) => (
+          <span key={rating.value}>{small ? signed(rating.delta) : `${rating.label} ${signed(rating.delta)}`}</span>
+        ))}
+      </div>
+      <div className="arc-plot">
+        <ArcLine arc={arc} />
+        {PARTS.map(({ id, label }) => (
+          <div key={id} className="arc-part" role="group" aria-label={`${name}, ${label.toLowerCase()}`} title={from?.[id] ? "Set by its scenes" : undefined}>
+            {[...RATINGS].reverse().map((rating) => {
+              const on = arc[id] === rating.value;
+              return (
+                <button
+                  key={rating.value}
+                  type="button"
+                  className={on ? "on" : undefined}
+                  aria-label={`${rating.label} ${signed(rating.delta)}`}
+                  aria-pressed={on}
+                  disabled={!!from?.[id]}
+                  title={from?.[id] ? undefined : `${rating.label} ${signed(rating.delta)}${on ? ". Click again to clear." : ""}`}
+                  onClick={() => onRate(id, on ? undefined : rating.value)}
+                />
+              );
+            })}
+          </div>
+        ))}
+      </div>
+      <div className="arc-parts">
+        {PARTS.map(({ id, label }) => (
+          <span key={id}>
+            {label}
+            {!!from?.[id] && <small>{from[id] === 1 ? "1 scene" : `${from[id]} scenes`}</small>}
+          </span>
+        ))}
+      </div>
     </div>
   );
 }
@@ -239,7 +441,7 @@ function GraphChart({
             onClick={() => onPick(point.chapterId)}
           >
             <title>
-              {`${at + 1}. ${titles.get(point.chapterId)}: ${point.rating ? ratingOf(point.rating)!.label : "not rated"}${point.turn ? `, ${point.turn === "up" ? "ascending" : "descending"}` : ""}. Total ${signed(point.after)}.`}
+              {`${at + 1}. ${titles.get(point.chapterId)}: ${point.rating ? ratingOf(point.rating)!.label : "not rated"}${point.heading ? `, ${HEADINGS[point.heading].slice(2).toLowerCase()}` : ""}. Total ${signed(point.after)}.`}
             </title>
           </circle>
         </g>

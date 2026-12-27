@@ -326,7 +326,7 @@ export type Project = {
   plotting?: Plotting;
   /** Things planted in one scene and paid off in another (see model/setups). */
   setups?: Setup[];
-  /** Idea Garden > Story Graph: each chapter rated good or bad, and which way it turns. */
+  /** Idea Garden > Story Graph: scenes and chapters rated good or bad (see model/storyGraph). */
   storyGraph?: StoryGraph;
   /** The Story Bible: overview, themes, characters and the world (see model/bible). */
   bible?: StoryBible;

@@ -2437,7 +2437,7 @@ strong.caption + p.caption { margin-top: 0; }
 .story-graph-act th { padding-top: 1rem; color: var(--accent); }
 .story-graph-title { border: 0; background: none; padding: 0; text-align: left; font-weight: 600; }
 .story-graph-title:hover { color: var(--accent); background: none; }
-.story-graph-rating button, .story-graph-turn button { font-size: 0.8rem; padding: 0.2rem 0.5rem; white-space: nowrap; }
+.story-graph-rating button { font-size: 0.8rem; padding: 0.2rem 0.5rem; white-space: nowrap; }
 .story-graph-rating button.on.terrible { background: #c0392b; color: #fff; }
 .story-graph-rating button.on.bad { background: #e07b53; color: #fff; }
 .story-graph-rating button.on.mixed { background: #b9a16b; color: #fff; }
@@ -2916,9 +2916,57 @@ button.series-book:hover { background: var(--hover); }
 .column-mark.low { top: -1.2rem; }
 .column-mark span { position: absolute; top: 0; left: 0.3rem; font-size: 0.72rem; line-height: 1; color: var(--muted); white-space: nowrap; pointer-events: auto; }
 .column-mark.left span { left: auto; right: 0.3rem; }
-.story-graph-tools { display: flex; align-items: center; gap: 1rem; flex-wrap: wrap; }
+.story-graph-tools { margin-bottom: 0.7rem; display: flex; align-items: center; gap: 1rem; flex-wrap: wrap; }
 .story-graph-turn-line { stroke: var(--muted); stroke-width: 1.5; stroke-dasharray: 5 4; }
 .story-graph-turn-label { fill: var(--muted); font-size: 12px; }
+.story-graph-rating button:disabled { opacity: 0.6; }
+.story-graph-rating button.on:disabled { opacity: 1; }
+.story-graph-heading { color: var(--muted); font-size: 0.88rem; white-space: nowrap; }
+.story-graph-open { display: block; width: 4.5rem; height: 2rem; padding: 0; background: var(--panel); }
+.story-graph-chapters { display: flex; align-items: center; gap: 0.2rem; min-width: 0; }
+.story-graph-chapters select { max-width: 20rem; }
+.story-graph-page .garden-head + .story-graph-tools { margin-top: 0.7rem; }
+.story-graph-scenes-head { display: flex; align-items: center; gap: 0.3rem 1rem; flex-wrap: wrap; margin: 1.4rem 0 0.7rem; }
+.story-graph-scenes-head h3, .story-graph-scenes-head p { margin: 0; }
+.story-graph-scenes-head button { margin-left: auto; }
+.story-graph-scenes { display: grid; grid-template-columns: repeat(auto-fill, minmax(17rem, 1fr)); gap: 0.9rem; }
+.story-graph-scene { min-width: 0; padding: 0.7rem; background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius-lg); }
+.story-graph-scene header { display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; }
+.story-graph-scene h4 { margin: 0; font-size: 0.9rem; }
+.story-graph-scene select { padding: 0.2rem 0.4rem; font-size: 0.84rem; }
+.story-graph-scene textarea { display: block; width: 100%; margin: 0.5rem 0; font-family: var(--serif); resize: vertical; }
+
+/* A chapter's or scene's graph, rated by clicking on it. */
+.arc { --arc-row: 2.9rem; display: grid; grid-template-columns: auto 1fr; gap: 0.35rem 0.6rem; color: var(--muted); font-size: 0.8rem; }
+.arc.small { --arc-row: 1.55rem; font-size: 0.75rem; }
+.arc-scale { display: grid; grid-auto-rows: var(--arc-row); align-items: center; text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.arc-plot { position: relative; display: grid; grid-template-columns: repeat(3, 1fr); overflow: hidden; border: 1px solid var(--line); border-radius: var(--radius); background: linear-gradient(color-mix(in srgb, #4f9d69 9%, transparent) 50%, color-mix(in srgb, #c0503b 9%, transparent) 50%), var(--panel); }
+.arc.small .arc-plot { border-radius: 4px; }
+.arc-part { display: grid; grid-auto-rows: var(--arc-row); }
+.arc-part + .arc-part { border-left: 1px solid var(--line); }
+.arc-part button { position: relative; padding: 0; border: 0; border-radius: 0; background: none; }
+.arc-part button:disabled { opacity: 1; }
+.arc-part button::before { content: ""; position: absolute; inset: 0; margin: auto; width: 5px; height: 5px; border-radius: 50%; background: var(--line-strong); transition: scale 120ms; }
+.arc-part button.on::before, .arc-part button:disabled::before { opacity: 0; }
+.arc-part button:not(.on, :disabled):hover::before { scale: 2; background: var(--accent); }
+.arc-part button:focus-visible { outline: 2px solid var(--accent); outline-offset: -3px; }
+.arc-parts { grid-column: 2; display: grid; grid-template-columns: repeat(3, 1fr); text-align: center; }
+.arc-parts small { display: block; }
+.arc-line { width: 100%; height: 100%; display: block; }
+.arc-plot .arc-line { position: absolute; inset: 0; z-index: 1; pointer-events: none; }
+.arc-line line, .arc-line path { fill: none; vector-effect: non-scaling-stroke; }
+.arc-line line { stroke: var(--line-strong); stroke-width: 1; }
+.arc-line path { stroke: var(--accent); stroke-width: 2.5; stroke-linecap: round; }
+.arc-line .arc-dot { stroke-width: 14; }
+.arc.small .arc-dot { stroke-width: 11; }
+.story-graph-open .arc-line path { stroke-width: 1.5; }
+.story-graph-open .arc-line .arc-dot { stroke-width: 6; }
+.arc-line .terrible { stroke: #c0392b; }
+.arc-line .bad { stroke: #e07b53; }
+.arc-line .mixed { stroke: #b9a16b; }
+.arc-line .good { stroke: #6aa86a; }
+.arc-line .amazing { stroke: #2e8b57; }
+@media (prefers-reduced-motion: reduce) { .arc-part button::before { transition: none; } }
 
 /* ---------- Table read ---------- */
 

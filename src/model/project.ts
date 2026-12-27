@@ -645,7 +645,11 @@ export function parseProject(raw: string): Project {
     defaultBoardIds: parseDefaultBoards(data.defaultBoardIds),
     plotting: parsePlotting(data.plotting, data.chapters.map((chapter) => chapter.id)),
     setups: parseSetups(data.setups, new Set(data.chapters.flatMap((chapter) => (Array.isArray(chapter.beats) ? chapter.beats : []).map((beat) => String(beat.id))))),
-    storyGraph: parseStoryGraph(data.storyGraph, data.chapters.map((chapter) => chapter.id)),
+    storyGraph: parseStoryGraph(
+      data.storyGraph,
+      data.chapters.map((chapter) => chapter.id),
+      data.chapters.flatMap((chapter) => (Array.isArray(chapter.beats) ? chapter.beats : []).map((beat) => String(beat.id))),
+    ),
     bible: parseBible(data.bible, data.chapters.map((chapter) => chapter.id)),
     chapters: data.chapters.map((chapter) => ({
       ...chapter,
