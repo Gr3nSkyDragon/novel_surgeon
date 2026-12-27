@@ -8,6 +8,9 @@ import android.net.LocalSocket;
 import android.net.LocalSocketAddress;
 import android.os.IBinder;
 import android.os.SystemClock;
+import android.system.ErrnoException;
+import android.system.Os;
+import android.system.OsConstants;
 import java.io.ByteArrayOutputStream;
 import java.io.File;
 import java.io.IOException;
@@ -76,7 +79,7 @@ final class PageEngine implements AutoCloseable {
         if (!context.bindService(service, link, Context.BIND_AUTO_CREATE | Context.BIND_IMPORTANT)) throw new IOException("The page reader did not start.");
     }
 
-    /** Which chips the engine can use on this phone. Needs no model. */
+    /** Which chips the engine can use on this phone. Needs no model. Null if it never said. */
     List<String> chips(long limit) throws IOException {
         run("--list-devices");
         long until = SystemClock.elapsedRealtime() + limit;
@@ -85,6 +88,7 @@ final class PageEngine implements AutoCloseable {
             SystemClock.sleep(100);
         }
         String said = tail(log, 100000);
+        if (!said.contains("Available devices:")) return null;
         List<String> found = new ArrayList<>();
         for (String chip : CHIPS) if (Pattern.compile("(?m)^\\s*" + chip + ":").matcher(said).find()) found.add(chip);
         return found;
@@ -133,10 +137,25 @@ final class PageEngine implements AutoCloseable {
         }
     }
 
+    /** Asked with a signal that does nothing. Outside debug builds, /proc shows an app none of its other processes. */
+    private static boolean alive(int process) {
+        try {
+            Os.kill(process, 0);
+            return true;
+        } catch (ErrnoException problem) {
+            return problem.errno != OsConstants.ESRCH;
+        }
+    }
+
+    /** The end of what the engine said, for finding out what went wrong. It never has the words of a page in it. */
+    String said() {
+        return tail(log, 3000);
+    }
+
     boolean dead() {
         int inside = number();
         // Android does not always say so when it ends early.
-        return gone || (inside > 0 && !new File("/proc/" + inside).exists());
+        return gone || (inside > 0 && !alive(inside));
     }
 
     private void going() throws IOException {
@@ -192,7 +211,7 @@ final class PageEngine implements AutoCloseable {
         int inside = number();
         if (inside > 0 && !dead()) android.os.Process.killProcess(inside);
         // Its memory has to be back before another one starts.
-        for (int wait = 0; wait < 30 && inside > 0 && new File("/proc/" + inside).exists(); wait++) SystemClock.sleep(100);
+        for (int wait = 0; wait < 30 && inside > 0 && alive(inside); wait++) SystemClock.sleep(100);
         socket.delete();
     }
 }

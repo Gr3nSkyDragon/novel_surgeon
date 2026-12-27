@@ -1,8 +1,10 @@
+import { Capacitor } from "@capacitor/core";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Sheet } from "../App";
 import { PictureButton } from "../PictureSheet";
 import { toBase64 } from "../voice/wav";
-import { downloadModel, gigabytes, readPage, stopReader, usePageReader, wasStopped } from "./reader";
+import { detailsOf, downloadModel, gigabytes, isUnable, readPage, stopReader, usePageReader, wasStopped } from "./reader";
+import { dropPage, keepPage, savedPages, sharePages, type SavedPage } from "./saved";
 import { flatSize, flatten, sound, turned, wholeOf, type Corners, type Spot } from "./shape";
 import { applyFix, nameFixes, tidy } from "./tidy";
 
@@ -10,10 +12,15 @@ import { applyFix, nameFixes, tidy } from "./tidy";
 const PHOTO = 2800;
 const PAGE = 1600;
 
+/** Saved for the desktop, which may have a sharper reader than the phone's. */
+const KEPT = 2400;
+
+type Cropping = { photo: HTMLCanvasElement; corners: Corners; /** The saved page it came from. */ from?: string };
 type Step =
   | { at: "photo" }
-  | { at: "crop"; photo: HTMLCanvasElement; corners: Corners; reading: boolean }
-  | { at: "check"; photo: HTMLCanvasElement; corners: Corners; page: string; text: string };
+  | ({ at: "crop"; busy: "" | "Reading…" | "Saving…" } & Cropping)
+  | ({ at: "model" } & Cropping)
+  | ({ at: "check"; page: string; text: string } & Cropping);
 
 const why = (reason: unknown) => (wasStopped(reason) ? "" : reason instanceof Error ? reason.message : "Something went wrong. Try again.");
 
@@ -22,7 +29,7 @@ function sheetOf(width: number, height: number): [HTMLCanvasElement, CanvasRende
   return [canvas, canvas.getContext("2d", { willReadFrequently: true })!];
 }
 
-async function open(file: File): Promise<HTMLCanvasElement> {
+async function open(file: Blob): Promise<HTMLCanvasElement> {
   const found = await createImageBitmap(file).catch(() => {
     throw new Error("Couldn't open that picture. Try another.");
   });
@@ -41,8 +48,8 @@ function turn(photo: HTMLCanvasElement): HTMLCanvasElement {
   return canvas;
 }
 
-async function cut(photo: HTMLCanvasElement, corners: Corners): Promise<Blob> {
-  const size = flatSize(corners, PAGE);
+async function cut({ photo, corners }: Cropping, longest: number): Promise<Blob> {
+  const size = flatSize(corners, longest);
   const flat = flatten(photo.getContext("2d", { willReadFrequently: true })!.getImageData(0, 0, photo.width, photo.height), corners, size);
   const [canvas, pen] = sheetOf(size.width, size.height);
   const paper = pen.createImageData(size.width, size.height);
@@ -53,11 +60,15 @@ async function cut(photo: HTMLCanvasElement, corners: Corners): Promise<Blob> {
   return jpeg;
 }
 
-/** Turns a photo of a handwritten page into words. `names` are those in the book, for the ones it misreads. */
-export function PageSheet({ names, onInsert, onClose }: { names: string[]; onInsert: (text: string) => void; onClose: () => void }) {
-  const { ready } = usePageReader();
+/**
+ * Handwritten pages. Any phone can photograph them and save them for the
+ * desktop. One with the right chip can also turn a page into words itself.
+ * `names` are those in the book, for the ones it misreads.
+ */
+export function PageSheet({ names, project, onInsert, onClose }: { names: string[]; project: string; onInsert: (text: string) => void; onClose: () => void }) {
+  const { able, ready } = usePageReader();
   const [step, setStep] = useState<Step>({ at: "photo" });
-  const [trouble, setTrouble] = useState("");
+  const [trouble, setTrouble] = useState<{ said: string; details?: string } | null>(null);
   const here = useRef(true);
   useEffect(() => {
     here.current = true;
@@ -68,74 +79,138 @@ export function PageSheet({ names, onInsert, onClose }: { names: string[]; onIns
   }, []);
   const shown = step.at === "check" ? step.page : "";
   useEffect(() => () => URL.revokeObjectURL(shown), [shown]);
+  const fail = (reason: unknown) => here.current && setTrouble(why(reason) ? { said: why(reason), details: detailsOf(reason) } : null);
+  const go = (next: Step) => (setTrouble(null), setStep(next));
 
-  const pick = (file: File | undefined) => {
+  const pick = (file: Blob | undefined, from?: string) => {
     if (!file) return;
-    setTrouble("");
-    open(file).then(
-      (photo) => here.current && setStep({ at: "crop", photo, corners: wholeOf(photo.width, photo.height), reading: false }),
-      (reason) => here.current && setTrouble(why(reason)),
-    );
+    setTrouble(null);
+    open(file).then((photo) => here.current && go({ at: "crop", photo, corners: wholeOf(photo.width, photo.height), from, busy: "" }), fail);
   };
-  const read = async (photo: HTMLCanvasElement, corners: Corners) => {
-    setTrouble("");
-    setStep({ at: "crop", photo, corners, reading: true });
+  const read = async ({ photo, corners, from }: Cropping) => {
+    const page = { photo, corners, from };
+    go({ at: "crop", ...page, busy: "Reading…" });
     try {
-      const jpeg = await cut(photo, corners);
+      const jpeg = await cut(page, PAGE);
       const text = tidy(await readPage(await toBase64(jpeg)));
       if (!here.current) return;
       if (!text) throw new Error("No words found on that page.");
-      setStep({ at: "check", photo, corners, page: URL.createObjectURL(jpeg), text });
+      setStep({ at: "check", ...page, page: URL.createObjectURL(jpeg), text });
     } catch (reason) {
       if (!here.current) return;
-      setTrouble(why(reason));
-      setStep({ at: "crop", photo, corners, reading: false });
+      setStep({ at: "crop", ...page, busy: "" });
+      fail(reason);
+    }
+  };
+  const save = async ({ photo, corners, from }: Cropping) => {
+    const page = { photo, corners, from };
+    go({ at: "crop", ...page, busy: "Saving…" });
+    try {
+      await keepPage(await cut(page, KEPT), project, from);
+      if (here.current) setStep({ at: "photo" });
+    } catch (reason) {
+      if (!here.current) return;
+      setStep({ at: "crop", ...page, busy: "" });
+      fail(reason);
     }
   };
 
   return (
-    <Sheet title={step.at === "check" ? "Check the words" : "Transcribe a page"} onClose={onClose}>
-      {!ready ? (
-        <Download />
-      ) : step.at === "photo" ? (
-        <div className="actions">
-          <PictureButton label="Take a picture" icon="camera" capture onPick={pick} />
-          <PictureButton label="Choose a picture" icon="picture" onPick={pick} />
-        </div>
+    <Sheet title={step.at === "check" ? "Check the words" : "Handwritten pages"} onClose={onClose}>
+      {step.at === "photo" ? (
+        <>
+          <div className="actions">
+            <PictureButton label="Take a picture" icon="camera" capture onPick={(file) => pick(file)} />
+            <PictureButton label="Choose a picture" icon="picture" onPick={(file) => pick(file)} />
+          </div>
+          <SavedPages onOpen={pick} onTrouble={fail} />
+        </>
+      ) : step.at === "model" ? (
+        <Download onReady={() => void read(step)} onUnable={(reason) => (setStep({ ...step, at: "crop", busy: "" }), fail(reason))} />
       ) : step.at === "crop" ? (
         <>
-          <Crop photo={step.photo} corners={step.corners} still={step.reading} onMove={(corners) => setStep({ ...step, corners })} />
+          <Crop photo={step.photo} corners={step.corners} still={!!step.busy} onMove={(corners) => setStep({ ...step, corners })} />
           <div className="actions">
-            {step.reading ? (
-              <button type="button" onClick={stopReader}>Stop</button>
+            {step.busy ? (
+              step.busy === "Reading…" && <button type="button" onClick={stopReader}>Stop</button>
             ) : (
               <>
-                <button type="button" onClick={() => setStep({ at: "photo" })}>Another picture</button>
+                <button type="button" onClick={() => go({ at: "photo" })}>Back</button>
                 <button type="button" onClick={() => setStep({ ...step, photo: turn(step.photo), corners: turned(step.corners, step.photo.height) })}>Rotate</button>
-                <button type="button" className="primary" onClick={() => void read(step.photo, step.corners)}>Read</button>
+                {step.from && <DeletePage key={step.from} onDelete={() => void dropPage(step.from!).then(() => go({ at: "photo" }), fail)} />}
+                <button type="button" className={able ? "" : "primary"} onClick={() => void save(step)}>Save</button>
+                {able && <button type="button" className="primary" onClick={() => (ready ? void read(step) : go({ ...step, at: "model" }))}>Read</button>}
               </>
             )}
           </div>
-          <p className="hint" role="status">{step.reading ? "Reading…" : "Drag the corners to the edges of the page."}</p>
+          <p className="hint" role="status">{step.busy || "Drag the corners to the edges of the page."}</p>
         </>
       ) : (
         <Check page={step.page} text={step.text} names={names} onText={(text) => setStep({ ...step, text })}>
-          <button type="button" onClick={() => setStep({ at: "crop", photo: step.photo, corners: step.corners, reading: false })}>Back</button>
+          <button type="button" onClick={() => go({ ...step, at: "crop", busy: "" })}>Back</button>
           <button type="button" className="primary" disabled={!step.text.trim()} onClick={() => onInsert(step.text.trim())}>Insert</button>
         </Check>
       )}
-      {trouble && <p role="alert">{trouble}</p>}
+      {trouble && (
+        <p role="alert">
+          {trouble.said}
+          {trouble.details && <> <button type="button" className="link" onClick={() => void navigator.clipboard.writeText(trouble.details!)}>Copy details</button></>}
+        </p>
+      )}
     </Sheet>
   );
 }
 
+/** Nothing brings a page back, so it takes a second tap. */
+function DeletePage({ onDelete }: { onDelete: () => void }) {
+  const [sure, setSure] = useState(false);
+  return <button type="button" onClick={() => (sure ? onDelete() : setSure(true))}>{sure ? "Tap to delete" : "Delete"}</button>;
+}
+
+/** Pages waiting to go to the desktop. */
+function SavedPages({ onOpen, onTrouble }: { onOpen: (page: Blob, id: string) => void; onTrouble: (reason: unknown) => void }) {
+  const [pages, setPages] = useState<(SavedPage & { address: string })[]>([]);
+  useEffect(() => {
+    let made: string[] = [];
+    let gone = false;
+    const drop = () => made.forEach((address) => URL.revokeObjectURL(address));
+    savedPages().then((found) => {
+      if (gone) return;
+      const shown = found.map((page) => ({ ...page, address: URL.createObjectURL(page.jpeg) }));
+      made = shown.map(({ address }) => address);
+      setPages(shown);
+    }, onTrouble);
+    return () => ((gone = true), drop());
+  }, []);
+  if (!pages.length) return null;
+  return (
+    <section className="way" aria-labelledby="saved-pages">
+      <h3 id="saved-pages">Saved pages</h3>
+      <div className="saved-pages">
+        {pages.map(({ id, at, jpeg, address }) => (
+          <button key={id} type="button" aria-label={`Page saved ${new Date(at).toLocaleString()}`} onClick={() => onOpen(jpeg, id)}>
+            <img src={address} alt="" />
+          </button>
+        ))}
+      </div>
+      {Capacitor.isNativePlatform() && (
+        <div className="actions">
+          <button type="button" onClick={() => void sharePages(pages).catch((reason) => !/cancel/i.test(String(reason)) && onTrouble(new Error("Couldn't open sharing.")))}>{pages.length === 1 ? "Send as a file" : "Send as files"}</button>
+        </div>
+      )}
+    </section>
+  );
+}
+
 /** The model is too large to come with the app, so it is fetched when it is first wanted. */
-function Download() {
+function Download({ onReady, onUnable }: { onReady: () => void; onUnable: (reason: unknown) => void }) {
   const { missing } = usePageReader();
   const [left, setLeft] = useState<number | null>(null);
   const [trouble, setTrouble] = useState("");
   const [busy, setBusy] = useState(false);
   const all = useRef(missing);
+  const here = useRef(true);
+  useEffect(() => ((here.current = true), () => void (here.current = false)), []);
   const start = () => {
     setBusy(true);
     setTrouble("");
@@ -143,7 +218,8 @@ function Download() {
     all.current = Math.max(all.current, missing);
     const lock = navigator.wakeLock?.request("screen").catch(() => null);
     downloadModel(setLeft)
-      .catch((reason) => setTrouble(why(reason)))
+      .then(() => here.current && onReady())
+      .catch((reason) => here.current && (isUnable(reason) ? onUnable(new Error("This phone can't read pages. Save it for the desktop instead.")) : setTrouble(why(reason))))
       .finally(() => (setBusy(false), void lock?.then((held) => held?.release())));
   };
   return (

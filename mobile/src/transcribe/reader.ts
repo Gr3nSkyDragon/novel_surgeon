@@ -40,4 +40,8 @@ export const readPage = async (jpeg: string): Promise<string> => (await Pages.re
 export const stopReader = () => void Pages.stop().catch(() => {});
 export const removeModel = () => Pages.remove().then(look);
 export const wasStopped = (reason: unknown) => (reason as { code?: string } | null)?.code === "STOPPED";
+/** It has no chip that can. */
+export const isUnable = (reason: unknown) => (reason as { code?: string } | null)?.code === "UNABLE";
+/** What the engine said, for a report. */
+export const detailsOf = (reason: unknown) => (reason as { data?: { details?: string } } | null)?.data?.details;
 export const gigabytes = (bytes: number) => `${(Math.max(bytes, 1e7) / 1e9).toFixed(bytes < 1e9 ? 2 : 1)} GB`;

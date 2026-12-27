@@ -30,6 +30,8 @@ public class PagesPlugin extends Plugin {
     private final AtomicBoolean stop = new AtomicBoolean();
     private PageModel model;
     private long told;
+    /** What the engine said about the last page it failed at. */
+    private String heard = "";
 
     @Override
     public void load() {
@@ -76,12 +78,14 @@ public class PagesPlugin extends Plugin {
         call.resolve(reply);
     }
 
+    /** The chip to use, or empty when there is none. A check that comes to nothing rules nothing out: then both are tried. */
     private String chip() throws IOException {
         if (!checked()) {
             List<String> found;
             try (PageEngine look = new PageEngine(getContext(), stop)) {
                 found = look.chips(120000);
             }
+            if (found == null) return PageEngine.CHIPS[0];
             kept().edit().putString(TRIED, now()).putString(CHIP, found.isEmpty() ? "" : found.get(0)).apply();
         }
         return kept().getString(CHIP, "");
@@ -129,6 +133,7 @@ public class PagesPlugin extends Plugin {
         }
         stop.set(false);
         work.execute(() -> {
+            heard = "";
             try {
                 if (chip().equals(PageEngine.CHIPS[0])) {
                     try {
@@ -144,7 +149,9 @@ public class PagesPlugin extends Plugin {
             } catch (PageModel.Stopped stopped) {
                 call.reject("Stopped.", "STOPPED");
             } catch (Throwable problem) {
-                call.reject("Couldn't read that page. Close other apps and try again.");
+                JSObject more = new JSObject();
+                more.put("details", Build.MODEL + ", " + Build.SOC_MODEL + ", Android " + Build.VERSION.RELEASE + "\n" + heard + problem);
+                call.reject("Couldn't read that page. Close other apps and try again.", null, null, more);
             }
         });
     }
@@ -152,10 +159,15 @@ public class PagesPlugin extends Plugin {
     /** The model takes about 2 GB of memory and starts in seconds, so it is let go after each page. */
     private void read(String chip, String jpeg, PluginCall call) throws Exception {
         try (PageEngine engine = new PageEngine(getContext(), stop)) {
-            engine.start(chip, model, 300000);
-            JSObject reply = new JSObject();
-            reply.put("text", engine.read(jpeg, 120000));
-            call.resolve(reply);
+            try {
+                engine.start(chip, model, 300000);
+                JSObject reply = new JSObject();
+                reply.put("text", engine.read(jpeg, 120000));
+                call.resolve(reply);
+            } catch (Exception problem) {
+                heard += chip + ": " + problem + "\n" + engine.said() + "\n";
+                throw problem;
+            }
         }
     }
 

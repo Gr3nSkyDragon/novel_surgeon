@@ -9,7 +9,6 @@ import { OutlineScreen } from "./OutlineScreen";
 import { DeskSheet } from "./DeskSheet";
 import { SettingsSheet } from "./SettingsSheet";
 import { PageSheet } from "./transcribe/PageSheet";
-import { usePageReader } from "./transcribe/reader";
 import { setSettings, useSettings } from "./settings";
 import { tabOf } from "./tabs";
 import type { PageDoc } from "./model/pages";
@@ -44,7 +43,6 @@ export function App() {
   const [reader, setReader] = useState(false);
   const [news, setNews] = useState("");
   /** Hidden tabs that the book just received has work in. */
-  const { able } = usePageReader();
   const [unseen, setUnseen] = useState<Mode[]>([]);
   const { tabs, hidden, tabStyle, minimal, dictation } = useSettings();
   /** Words are being typed in Write, which in minimal mode leaves only the page. */
@@ -187,7 +185,7 @@ export function App() {
       {doc.mode === "outline" && <OutlineScreen key={doc.id} doc={doc} change={change} voice={voice} />}
       {doc.mode === "board" && <BoardScreen key={doc.id} doc={doc} bookId={bookId} change={change} voice={voice} />}
       {doc.mode === "bible" && <BibleScreen key={doc.id} doc={doc} bookId={bookId} change={change} voice={voice} />}
-      {(dictation || mode !== "write" || talking) && <VoiceBar mode={mode} voice={voice} onPage={able && mode === "scratch" ? () => leave(() => setSheet("transcribe")) : undefined} />}
+      {(dictation || mode !== "write" || talking) && <VoiceBar mode={mode} voice={voice} onPage={mode === "scratch" ? () => leave(() => setSheet("transcribe")) : undefined} />}
 
       {sheet === "pages" && !moving && !deleting && (
         <Sheet title="Projects" onClose={() => setSheet(null)}>
@@ -281,6 +279,7 @@ export function App() {
       {returning && <RestoreSheet copy={returning} docs={store.docs} onRestore={() => restore(returning)} onClose={() => setReturning(null)} />}
       {sheet === "transcribe" && (
         <PageSheet
+          project={store.project}
           names={store.docs.flatMap((item) => (item.mode === "bible" && projectOf(item) === store.project ? item.bible.entries.flatMap((entry) => [entry.name, ...entry.aliases]) : []))}
           onClose={closeSheet}
           onInsert={(text) => {
