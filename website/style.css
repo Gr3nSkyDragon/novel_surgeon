@@ -55,7 +55,7 @@ small { font-size: 14px; }
 .top-bar { border-bottom: 1px solid var(--line); }
 .top-bar nav { max-width: 1240px; margin: 0 auto; padding: 16px 32px; display: flex; flex-wrap: wrap; align-items: center; gap: 12px 40px; }
 .brand { display: flex; align-items: center; gap: 12px; text-decoration: none; }
-.brand img { width: 46px; height: 41px; flex: none; object-fit: contain; }
+.brand img { width: 38px; height: 44px; flex: none; object-fit: contain; }
 .brand .name { white-space: nowrap; }
 .brand, .brand:hover { color: var(--light); }
 .links { flex: 1 1 auto; display: flex; flex-wrap: wrap; gap: 4px 24px; font-size: 15px; }
@@ -172,6 +172,7 @@ h1 { max-width: 940px; font-size: clamp(40px, 5.2vw, 70px); line-height: 1.08; l
 
 footer { border-top: 1px solid var(--line); }
 footer div { max-width: 1240px; margin: 0 auto; padding: 32px; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px 32px; font-size: 14px; color: #a99d8d; }
+footer .brand img { width: 26px; height: 30px; }
 footer .name { font-size: 20px; font-weight: 400; color: var(--light); }
 
 @media (max-width: 990px) { .enlarge { display: none; } }

@@ -347,7 +347,7 @@ app.whenReady().then(async () => {
     minWidth: 1100,
     minHeight: 720,
     title: "Novel Surgeon",
-    backgroundColor: "#231f20",
+    backgroundColor: "#1c1916",
     autoHideMenuBar: true,
     webPreferences: {
       contextIsolation: true,
