@@ -6,14 +6,14 @@ Plan, write, edit, and publish a novel in one app, for Windows and Mac. No accou
 
 ## What it does
 
-- **Plan:** outline and scene cards, more than 60 story structures, a Story Bible with maps and relationships, idea boards, Plot Grid, Plotlines, Timeline, and Story Graph. A shelf of books can share one series.
-- **Write:** one chapter at a time or the whole book as one page, with notes, footnotes, a thesaurus, dictation, sprints, goals, and a minimal mode.
-- **Revise:** revision passes, alternate versions, snapshots, and Insights into word choice, pacing, dialogue, and continuity.
+- **Plan:** outline and scene cards, more than 60 story structures and your own, a Story Bible with maps and relationships, idea boards, Plot Grid, Plotlines, Timeline with a calendar you can invent, and Story Graph. A research library keeps links, pictures, and files with the book. A shelf of books can share one series.
+- **Write:** one chapter at a time or the whole book as one page, with notes, footnotes, a thesaurus, dictation, sprints, goals, and a minimal mode. *Ctrl+P* goes to anything, does anything, and searches every book.
+- **Revise:** revision passes, alternate versions, snapshots, comments and tracked changes brought in from Word, and Insights into word choice, pacing, dialogue, and continuity.
 - **Publish:** Word (with Standard Manuscript Format), EPUB, PDF, KDP paperbacks with covers, MP3 audiobooks, and web serial posts.
-- **Screenplays:** a script editor that opens and saves PDF, Fountain, and Final Draft files.
-- **Import:** Word, Markdown, RTF, plain text, and Scrivener projects.
-- **[Apprentice](mobile/README.md):** a lite studio for Android and iPhone that trades whole projects with the desktop over Wi-Fi or as a file.
-- **Scribe:** Missives, photos of handwritten pages sent from Apprentice or added on the desktop. Those taken together make a stack. A model on your own computer reads one, or a whole stack, and each can be saved as a loose page, a chapter, or an outline.
+- **Screenplays:** a script editor that opens and saves PDF, Fountain, and Final Draft files, with snapshots, revision passes, a Story Bible, and Read Aloud. One can start from a novel's scenes.
+- **Import:** Word, Markdown, RTF, plain text, Scrivener projects, and notes from Obsidian or a folder of Markdown.
+- **[Apprentice](mobile/README.md):** a lite studio for Android and iPhone that trades whole projects with the desktop over Wi-Fi or as a file, or keeps in step by itself.
+- **Scribe:** Missives, photos of handwritten pages sent from Apprentice or added on the desktop, scanned PDFs too. Those taken together make a stack. A model on your own computer reads one, or a whole stack, and each can be saved as a loose page, a chapter, or an outline.
 
 ## Install
 
