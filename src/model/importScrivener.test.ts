@@ -58,7 +58,7 @@ describe("importing a Scrivener project", () => {
     expect(project.scratch!.map((note) => note.text)).toEqual(["Arrival\nMake it colder."]);
     expect(project.pad).toBe("Research › Tides\n\nHigh water at noon.");
     expect(JSON.stringify([project, texts])).not.toContain("Thrown away");
-    expect(report).toEqual({ chapters: 2, scenes: 4, cut: 1, entries: 2, notes: 1, pages: 1, skipped: 1, unread: [] });
+    expect(report).toEqual({ chapters: 2, scenes: 4, cut: 1, entries: 2, notes: 1, pages: 1, research: 0, skipped: 1, unread: [] });
     // It is a book like any other once saved.
     expect(manuscriptOrder(parseProject(JSON.stringify(project)))).toEqual(manuscriptOrder(project));
   });

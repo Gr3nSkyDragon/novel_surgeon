@@ -14,7 +14,9 @@ import { openSeries } from "../state/series";
 import { placeAt, useDragSlide } from "./dragSlide";
 import { useStudio } from "../state/studio";
 import { ArrowRightIcon, BooksIcon, BulbIcon, ChartIcon, ChevronDownIcon, ImageIcon, InfoIcon, ListIcon, MortarIcon, PenIcon, PhoneIcon, PlusIcon, SearchIcon, SettingsIcon, SparkIcon, TrashIcon, UploadIcon } from "./Icons";
+import { Palette } from "./Palette";
 import { SettingsDialog } from "./SettingsDialog";
+import { NotesImportDialog } from "./NotesImportDialog";
 import { ScrivenerDialog } from "./ScrivenerDialog";
 import { openPhone, openScribe } from "./PhoneDialog";
 import { DeleteBookDialog } from "./DeleteBookDialog";
@@ -99,6 +101,15 @@ export function Home() {
         )}
       </main>
       {settingsOpen && <SettingsDialog onClose={() => setSettingsOpen(false)} />}
+      <Palette
+        commands={[
+          { name: "Novels", keys: "Page", run: () => turnTo("novels") },
+          { name: "Screenplays", keys: "Page", run: () => turnTo("screenplays") },
+          { name: "Apprentice", also: "phone send receive", run: openPhone },
+          { name: "Apothecary", run: () => setApothecary(true) },
+          { name: "Settings", run: () => setSettingsOpen(true) },
+        ]}
+      />
     </div>
   );
 }
@@ -121,6 +132,7 @@ function NovelsHome({ projects, rowEnd }: { projects: LibraryProject[]; rowEnd: 
   const [sort, setSort] = useState<"recent" | "title">("recent");
   const [creating, setCreating] = useState<string | null>(null);
   const [scrivener, setScrivener] = useState(false);
+  const [notes, setNotes] = useState(false);
   /** A file that turned out to be a book already here. */
   const [twin, setTwin] = useState<{ file: File; title: string; id: string; phone: boolean } | null>(null);
   const [shelves, setShelves] = useState<Shelf[]>([]);
@@ -225,6 +237,7 @@ function NovelsHome({ projects, rowEnd }: { projects: LibraryProject[]; rowEnd: 
         <ImportMenu
           onProject={(file) => void studio.findCopy(file).then((found) => (found ? setTwin({ file, ...found }) : studio.importProject(file)))}
           onScrivener={() => setScrivener(true)}
+          onNotes={() => setNotes(true)}
           onFolder={() => void studio.openProject()}
         />
         <button type="button" className="link-button" onClick={studio.openSample}>
@@ -232,6 +245,7 @@ function NovelsHome({ projects, rowEnd }: { projects: LibraryProject[]; rowEnd: 
         </button>
         {rowEnd}
       </section>
+    {notes && <NotesImportDialog into="new" onClose={() => setNotes(false)} />}
     {scrivener && <ScrivenerDialog onClose={() => setScrivener(false)} />}
     {twin && (
       <Dialog title={`“${twin.title}” is already here`} onClose={() => setTwin(null)}>
@@ -250,7 +264,7 @@ function NovelsHome({ projects, rowEnd }: { projects: LibraryProject[]; rowEnd: 
 }
 
 /** Every way to bring a book in. */
-function ImportMenu({ onProject, onScrivener, onFolder }: { onProject: (file: File) => void; onScrivener: () => void; onFolder: () => void }) {
+function ImportMenu({ onProject, onScrivener, onNotes, onFolder }: { onProject: (file: File) => void; onScrivener: () => void; onNotes: () => void; onFolder: () => void }) {
   const [open, setOpen] = useState(false);
   const wrap = useRef<HTMLDivElement>(null);
   const picker = useRef<HTMLInputElement>(null);
@@ -277,6 +291,7 @@ function ImportMenu({ onProject, onScrivener, onFolder }: { onProject: (file: Fi
         <div className="popover-menu home-import" role="menu" aria-label="Import">
           {item("Novel Surgeon project", () => picker.current?.click(), "A .novelsurgeon file, or a zipped book folder")}
           {item("Scrivener project", onScrivener)}
+          {item("Obsidian or Markdown folder", onNotes)}
           {item("Open a book folder", onFolder)}
           {item("Missives", openScribe)}
         </div>

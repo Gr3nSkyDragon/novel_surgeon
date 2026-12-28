@@ -79,6 +79,8 @@ export type Entry = {
   exclude?: string[];
   /** What is different about it from some chapter on (see model/changes). */
   changes?: EntryChange[];
+  /** Entries and chapters its notes link to without naming them. */
+  links?: string[];
 };
 
 export type Theme = {
@@ -371,6 +373,15 @@ export function updateEntry(project: Project, entryId: string, patch: Partial<Om
   }));
 }
 
+function withoutLink({ links = [], ...entry }: Entry, id: string): Entry {
+  const left = links.filter((link) => link !== id);
+  return left.length ? { ...entry, links: left } : entry;
+}
+
+/** Takes the link between two entries, or an entry and a chapter, away from both ends. */
+export const unlink = (project: Project, one: string, other: string): Project =>
+  withBible(project, (current) => ({ ...current, entries: current.entries.map((entry) => (entry.id === one ? withoutLink(entry, other) : entry.id === other ? withoutLink(entry, one) : entry)) }));
+
 export function removeEntry(project: Project, entryId: string): Project {
   return withBible(forgetInScenes(project, entryId), (current) => {
     const { relations = [], spots = {}, ...rest } = current;
@@ -379,7 +390,8 @@ export function removeEntry(project: Project, entryId: string): Project {
     // Its pins stay on the maps, under the name it had: the place is still drawn there.
     const name = rest.entries.find((entry) => entry.id === entryId)?.name.trim();
     const maps = rest.maps?.map((map) => ({ ...map, pins: map.pins.map((pin) => (pin.entryId === entryId ? { id: pin.id, x: pin.x, y: pin.y, ...(pin.label || name ? { label: pin.label || name } : {}) } : pin)) }));
-    return { ...rest, entries: rest.entries.filter((entry) => entry.id !== entryId), ...(links.length ? { relations: links } : {}), ...(Object.keys(places).length ? { spots: places } : {}), ...(maps ? { maps } : {}) };
+    const entries = rest.entries.filter((entry) => entry.id !== entryId).map((entry) => (entry.links?.includes(entryId) ? withoutLink(entry, entryId) : entry));
+    return { ...rest, entries, ...(links.length ? { relations: links } : {}), ...(Object.keys(places).length ? { spots: places } : {}), ...(maps ? { maps } : {}) };
   });
 }
 
@@ -594,6 +606,8 @@ function parseEntry(value: unknown, chapterIds: Set<string>): Entry | null {
   if (exclude.length) entry.exclude = exclude;
   const changes = parseChanges(raw.changes, chapterIds);
   if (changes) entry.changes = changes;
+  const links = words(raw.links);
+  if (links.length) entry.links = links;
   return entry;
 }
 

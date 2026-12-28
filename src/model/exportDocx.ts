@@ -1,5 +1,6 @@
 import {
   AlignmentType,
+  Bookmark,
   Document,
   DropCapType,
   ExternalHyperlink,
@@ -21,7 +22,7 @@ import {
   VerticalPositionRelativeFrom,
   type ParagraphChild,
 } from "docx";
-import type { BookChapter } from "./book";
+import { chapterMark, type BookChapter } from "./book";
 import { COVER_RATIO } from "./cover";
 import { INK, printLeading } from "./exportPrint";
 import { logoInches, type BookPage } from "./frontPages";
@@ -53,13 +54,15 @@ export type DocxOptions = {
   submission?: Submission;
   /** The ebook cover, a JPEG at Kindle's size, set on a page of its own at the front. */
   cover?: Uint8Array;
+  /** A copy for readers to mark up: it turns on tracked changes, and each chapter carries its id so it can be found again when the file comes back. */
+  review?: boolean;
 };
 
 /** Body text size of a designed book, in points, and the height of an ordinary serif's capitals at that size. */
 const POINTS = 11;
 const CAPITAL = 0.68 * POINTS;
 
-export async function buildDocx(title: string, chapters: BookChapter[], { front = [], back = [], design, cover, submission }: DocxOptions = {}): Promise<Uint8Array> {
+export async function buildDocx(title: string, chapters: BookChapter[], { front = [], back = [], design, cover, submission, review }: DocxOptions = {}): Promise<Uint8Array> {
   if (submission) return standardManuscript(title, chapters, submission);
   const children: Paragraph[] = [];
   const notes: Notes = [];
@@ -103,13 +106,14 @@ export async function buildDocx(title: string, chapters: BookChapter[], { front 
   const book = design ? await designed(design, notes) : null;
   for (const [index, chapter] of chapters.entries()) {
     const afterFront = front.length > 0 && index === 0;
-    children.push(...(book ? await book.chapter(chapter, afterFront || index > 0) : manuscriptChapter(chapter, afterFront, notes)));
+    children.push(...(book ? await book.chapter(chapter, afterFront || index > 0) : manuscriptChapter(chapter, afterFront, notes, review)));
   }
   for (const page of back) children.push(...backPage(page, !!book));
   const { styles, ...rest } = book?.document ?? {};
   const document = new Document({
     title,
     ...rest,
+    ...(review ? { features: { trackRevisions: true } } : {}),
     ...(notes.length ? { footnotes: footnotes(notes) } : {}),
     styles: { ...styles, paragraphStyles: NAMED_STYLES },
     sections: [...(cover ? [coverSection(cover, title)] : []), { children }],
@@ -190,13 +194,13 @@ async function standardManuscript(title: string, chapters: BookChapter[], { auth
 
 const wordsIn = (inlines: Inline[]) => bareText(inlinesText(inlines)).split(/\s+/).filter(Boolean).length;
 
-function manuscriptChapter(chapter: BookChapter, newPage: boolean, notes: Notes): Paragraph[] {
+function manuscriptChapter(chapter: BookChapter, newPage: boolean, notes: Notes, marked = false): Paragraph[] {
   return [
     new Paragraph({
       pageBreakBefore: newPage,
       heading: HeadingLevel.HEADING_1,
       spacing: { before: 360, after: 240 },
-      children: [new TextRun(chapter.title)],
+      children: marked ? [new Bookmark({ id: chapterMark(chapter.id), children: [new TextRun(chapter.title)] })] : [new TextRun(chapter.title)],
     }),
     ...chapter.blocks.map((block, at) =>
       block.type === "scene"

@@ -9,6 +9,8 @@ import type { ProjectStore } from "./store";
  * project.json: undo never removes one, and a big book saves as fast as ever.
  */
 export const SNAPSHOTS_DIR = "snapshots";
+/** The name of the ones taken when a copy goes out for review. */
+export const REVIEW_SNAPSHOT = "Sent for review";
 
 export type Snapshot = { id: string; name: string; /** Milliseconds since the epoch. */ at: number; words: number; prose: string };
 
@@ -56,13 +58,15 @@ export async function saveSnapshot(store: ProjectStore, chapterId: string, name:
   return snapshot;
 }
 
-/** Saves several chapters at once, leaving out empty ones and any whose newest snapshot already says the same. Returns how many were saved. */
-export async function snapshotChapters(store: ProjectStore, texts: Record<string, string>, chapterIds: string[], name: string): Promise<number> {
+/** Saves several chapters at once, leaving out empty ones and any whose newest snapshot already says the same. Returns how many were saved. `always` saves one under this name even where another says the same. */
+export async function snapshotChapters(store: ProjectStore, texts: Record<string, string>, chapterIds: string[], name: string, always = false): Promise<number> {
   const at = Date.now();
   const saved = await Promise.all(
     chapterIds.map(async (id) => {
       const prose = (texts[id] ?? "").trim();
-      if (!prose || (await listSnapshots(store, id))[0]?.prose === prose) return 0;
+      if (!prose) return 0;
+      const last = (await listSnapshots(store, id))[0];
+      if (last?.prose === prose && (!always || last.name === name)) return 0;
       await saveSnapshot(store, id, name, prose, at);
       return 1;
     }),

@@ -5,6 +5,7 @@ import { createId } from "./ids";
 import { inlinesText } from "./markdown";
 import { writtenScenes } from "./beats";
 import { createEmptyProject, withFilenames } from "./project";
+import { researchKind } from "./research";
 import { addScratchNote } from "./scratch";
 import type { Beat, Chapter, Project, SceneStatus } from "./types";
 import { kidOf, kidsOf, parseXml, textOf, type XmlNode } from "./xml";
@@ -30,12 +31,14 @@ export type ScrivenerReport = {
   notes: number;
   /** Research and other documents, on the Scratchpad. */
   pages: number;
-  /** Pictures, PDFs and web pages, which can't come along. */
+  /** Pictures, PDFs and web pages, kept as research. */
+  research: number;
+  /** Sounds, films and the like, which can't come along. */
   skipped: number;
   /** Documents whose file could not be read. */
   unread: string[];
 };
-export type ScrivenerBook = { title: string; project: Project; texts: Record<string, string>; report: ScrivenerReport };
+export type ScrivenerBook = { title: string; project: Project; texts: Record<string, string>; report: ScrivenerReport; /** Its pictures, PDFs and web pages, each with the name it goes by there. */ research: { name: string; read: () => Promise<ArrayBuffer> }[] };
 
 type Item = { id: string; type: string; title: string; included: boolean; label: string; status: string; kids: Item[]; prose: string; words: string; synopsis: string; notes: string[] };
 type Scene = { title: string; synopsis: string; prose: string; status?: SceneStatus; label: string; notes: string[] };
@@ -72,7 +75,8 @@ export async function readScrivener(files: ScrivenerFiles, fallbackTitle = "Unti
   const names = (settings: string, name: string) => new Map(deep(kidOf(book, settings), name).map((node) => [node.at.ID ?? "", textOf(node).trim()]));
   const labels = names("LabelSettings", "Label");
   const statuses = names("StatusSettings", "Status");
-  const report: ScrivenerReport = { chapters: 0, scenes: 0, cut: 0, entries: 0, notes: 0, pages: 0, skipped: 0, unread: [] };
+  const report: ScrivenerReport = { chapters: 0, scenes: 0, cut: 0, entries: 0, notes: 0, pages: 0, research: 0, skipped: 0, unread: [] };
+  const research: ScrivenerBook["research"] = [];
 
   const load = async (node: XmlNode): Promise<Item> => {
     const id = node.at.UUID ?? node.at.ID ?? "";
@@ -88,7 +92,13 @@ export async function readScrivener(files: ScrivenerFiles, fallbackTitle = "Unti
     };
     // What was thrown away in Scrivener stays there.
     if (/^trash/i.test(type)) return item;
-    if (MEDIA.test(type)) report.skipped += 1;
+    if (MEDIA.test(type)) {
+      const extension = textOf(kidOf(meta, "FileExtension")).trim().toLowerCase();
+      const own = (extension: string) => byPath.get(`${root}files/data/${id}/content.${extension}`.toLowerCase()) ?? byPath.get(`${root}files/docs/${id}.${extension}`.toLowerCase());
+      const kind = [extension, "pdf", "webarchive", "jpg", "jpeg", "png", "html", "mht", "mhtml", "gif"].find((one) => one && researchKind(`.${one}`) && own(one));
+      if (kind) research.push({ name: `${(item.title || "Untitled").replace(/\//g, "-").replace(new RegExp(`\\.${kind}$`, "i"), "")}.${kind}`, read: own(kind)! });
+      else report.skipped += 1;
+    }
     else if (/^[\w-]+$/.test(id)) {
       try {
         const rtf = await read(`Data/${id}/content.rtf`, `Data/${id}/content.rtfd/TXT.rtf`, `Docs/${id}.rtf`, `Docs/${id}.rtfd/TXT.rtf`);
@@ -218,7 +228,7 @@ export async function readScrivener(files: ScrivenerFiles, fallbackTitle = "Unti
     report.pages = loose.length;
     project = { ...project, pad: loose.map((item) => [item.title || "Untitled", item.synopsis, item.words, ...item.notes].filter(Boolean).join("\n\n")).join("\n\n\n") };
   }
-  return { title, project: withFilenames(project).project, texts, report };
+  return { title, project: withFilenames(project).project, texts, report, research };
 }
 
 function deep(node: XmlNode | undefined, name: string): XmlNode[] {

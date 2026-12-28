@@ -64,6 +64,7 @@ import {
   type NodePatch,
 } from "../model/board";
 import { inkForPaper, type Board, type BoardGroup, type BoardNode, type Project } from "../model/types";
+import { onBoardRequest, takeBoard } from "../state/boardNav";
 import { useStudio, useStudioActions } from "../state/studio";
 import { focusSoon } from "./focusSoon";
 import { BulbIcon, CloseIcon, FitIcon, ImageIcon, LinkIcon, MoreIcon, NoteIcon, PlusIcon, StarIcon, TopicIcon, TrashIcon } from "./Icons";
@@ -83,6 +84,15 @@ export function BoardView() {
     lastBoard = id;
     setBoardIdState(id);
   };
+  // Asked for from somewhere else.
+  useEffect(() => {
+    const open = () => {
+      const id = takeBoard();
+      if (id) setBoardId(id);
+    };
+    open();
+    return onBoardRequest(open);
+  }, []);
   if (!project) return null;
   const { boards } = project;
   const defaultId = defaultBoardId(project);

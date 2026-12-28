@@ -53,6 +53,10 @@ import { TagPicker } from "./components/TagPicker";
 import { usePageZoom, useWheelZoom, useZoomFlash, zoomPage } from "./components/pageZoom";
 import { SPRINT_EVENT, SprintDialog, SprintKeeper, SprintPill } from "./components/Sprints";
 import { PhoneDialog, openPhone, openScribe } from "./components/PhoneDialog";
+import { NotesImportDialog } from "./components/NotesImportDialog";
+import { Palette, openPalette, type Command } from "./components/Palette";
+import { pickFile } from "./components/pickFile";
+import { setRevising } from "./state/revising";
 import { Scratchpad, ScratchpadPage, openScratchpad, toggleScratchpad } from "./components/Scratchpad";
 import { bookKey, ReferencePane } from "./components/ReferencePane";
 import { showBeside } from "./state/reference";
@@ -1089,6 +1093,7 @@ function TopBar({ onAudio }: { onAudio: () => void }) {
   const dictatingPage = usePageDictation();
   const pageZoom = usePageZoom();
   const [moodOpen, setMoodOpen] = useState(false);
+  const [notesImport, setNotesImport] = useState(false);
   // The sprint dashboard, the top-bar timer and the sprint messages open the sprint window too.
   useEffect(() => {
     const sprint = () => setSprintOpen(true);
@@ -1126,6 +1131,36 @@ function TopBar({ onAudio }: { onAudio: () => void }) {
   );
   const writing = studio.view === "manuscript";
   const current = VIEWS.find((item) => item.id === studio.view);
+  const activeId = studio.activeChapterId ?? studio.project?.chapters[0]?.id ?? null;
+  const beside = (kind: "research" | "outline") => studio.project && showBeside(bookKey(studio.libraryId, studio.project), { kind });
+  const commands: Command[] = [
+    ...NAV_ORDER.map((id) => ({ name: VIEWS.find((item) => item.id === id)!.label, keys: shortcutOf(id) ? `Ctrl+${shortcutOf(id)}` : "Page", run: () => studio.setView(id) })),
+    { name: "New chapter", run: () => { const id = studio.createChapter(studio.activeChapterId ?? undefined); if (id) studio.selectChapter(id, { scroll: true }); } },
+    { name: "New note", keys: "Ctrl+Shift+L", run: () => setNotesPanel({ open: true, tab: "notes", add: notesPanel().add + 1 }) },
+    { name: "Find in book", keys: "Ctrl+F", run: () => studio.openFind() },
+    { name: "Find and replace", keys: "Ctrl+H", run: () => studio.openFind(undefined, true) },
+    { name: "Scratchpad", keys: "Ctrl+Shift+K", run: () => openScratchpad(studio.view) },
+    { name: "Research", also: "reference files links pdf", run: () => beside("research") },
+    { name: "Outline beside the page", also: "reference", run: () => beside("outline") },
+    { name: "Minimal mode", keys: "Ctrl+Shift+M", also: "focus", run: () => { studio.setView("manuscript"); enterMinimal(); } },
+    { name: reading.open ? "Stop reading" : "Read aloud", keys: "Ctrl+Shift+Space", run: () => (reading.open ? stopReading() : toggleReading(reading, studio.activeChapterId)) },
+    { name: "Page view", also: "font size width", run: () => { studio.setView("manuscript"); setPageViewOpen(true); } },
+    ...(activeId ? [{ name: "Snapshots", also: "history versions", run: () => openChapterTool({ kind: "snapshots", id: activeId }) }, { name: "Versions", also: "draft alternative", run: () => openChapterTool({ kind: "versions", id: activeId }) }] : []),
+    { name: "Revision passes", also: "track changes", run: () => { studio.setView("manuscript"); setRevising({ shown: true, current: null }); } },
+    { name: "Bring in a review", also: "word comments import tracked changes", run: () => pickFile(".docx", (file) => void studio.importReview(file)) },
+    { name: "Import notes", also: "obsidian markdown folder", run: () => setNotesImport(true) },
+    { name: "Goals", run: () => setGoalsOpen(true) },
+    { name: "Sprints", also: "timer", run: () => setSprintOpen(true) },
+    { name: "Mood Log", run: () => setMoodOpen(true) },
+    { name: "Scribe", also: "handwriting missives", run: openScribe },
+    { name: "Apprentice", also: "phone send receive", run: openPhone },
+    { name: "Web Serial", run: () => setSerialOpen(true) },
+    { name: "Book Preview", run: () => void studio.openPrint(undefined, "book", "kdp") },
+    ...(studio.backupId ? [{ name: "Backups", run: () => setBackupsOpen(true) }] : []),
+    ...exportsFor("manuscript", studio, onAudio, () => setWordOpen(true), () => setEpubOpen(true), activeId).map((item) => ({ name: item.name, keys: "Export", also: `export ${item.name}`, run: () => void item.run() })),
+    { name: "Settings", run: () => setSettingsOpen(true) },
+    { name: "Back to the library", also: "close book home shelf", run: () => void studio.closeProject() },
+  ];
   const exports = exportsFor(studio.view, studio, onAudio, () => setWordOpen(true), () => setEpubOpen(true), studio.activeChapterId ?? studio.project?.chapters[0]?.id ?? null);
   return (
     <header className="topbar">
@@ -1195,6 +1230,8 @@ function TopBar({ onAudio }: { onAudio: () => void }) {
         {serialOpen && <SerialDialog onClose={() => setSerialOpen(false)} />}
         {goalsOpen && <GoalsDialog onClose={() => setGoalsOpen(false)} />}
         {sprintOpen && <SprintDialog onClose={() => setSprintOpen(false)} />}
+        {notesImport && <NotesImportDialog into="open" onClose={() => setNotesImport(false)} />}
+        <Palette commands={commands} />
         {moodOpen && <MoodLogDialog onClose={() => setMoodOpen(false)} />}
         <div className="popover-wrap">
           <button
@@ -1249,6 +1286,7 @@ function TopBar({ onAudio }: { onAudio: () => void }) {
                     </div>
                   </div>
                 )}
+                {tool("Go to Anything", openPalette, "Ctrl+P")}
                 <div role="group" aria-label="Writing">
                   <p className="menu-label">Writing</p>
                   {tool("Scratchpad", () => openScratchpad(studio.view))}
@@ -1262,6 +1300,7 @@ function TopBar({ onAudio }: { onAudio: () => void }) {
                   {folded("revisions", "Revisions", <RevisionsMenu onPick={closeTools} onBackups={() => setBackupsOpen(true)} />)}
                   {writing && tool("Book Preview", () => void studio.openPrint(undefined, "book", "kdp"), "Read the book as printed, two pages at a time", "book-preview")}
                   {tool("Web Serial", () => setSerialOpen(true), "Post the book online a chapter at a time")}
+                  {tool("Import Notes", () => setNotesImport(true), "An Obsidian vault, or a folder of Markdown")}
                   {folded("export", "Export", (
                     <ExportFlyout>
                       {exports.map((item) => (
@@ -1705,6 +1744,7 @@ function ShortcutsDialog({ onClose }: { onClose: () => void }) {
   const rows: [string, string][] = [
     ["Ctrl + 1 … 5", "Write, Outline, Idea Garden, Story Bible, Insights"],
     ["↑ ↓ then Enter", "In the sidebar: move between pages, and open one (after Ctrl + 3, the Idea Garden's)"],
+    ["Ctrl + P", "Go to anything, or find words in every book"],
     ["Ctrl + F", "Find in book"],
     ["Ctrl + H", "Find and replace"],
     ["Ctrl + Shift + X", "Move the selected words to Cut Content"],

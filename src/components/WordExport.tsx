@@ -5,7 +5,7 @@ import { savedContact } from "../state/scriptContact";
 import { useStudio } from "../state/studio";
 import { Dialog } from "./Dialog";
 
-export type WordLayout = "docx" | "manuscript";
+export type WordLayout = "docx" | "manuscript" | "review";
 
 /** Which kind of Word file, and what the standard manuscript has at its top. */
 export function WordLayoutFields({ layout, onLayout }: { layout: WordLayout; onLayout: (layout: WordLayout) => void }) {
@@ -24,6 +24,10 @@ export function WordLayoutFields({ layout, onLayout }: { layout: WordLayout; onL
         <button type="button" role="radio" aria-checked={layout === "manuscript"} onClick={() => onLayout("manuscript")}>
           <strong>Standard Manuscript Format</strong>
           <span className="muted">For agents and editors.</span>
+        </button>
+        <button type="button" role="radio" aria-checked={layout === "review"} onClick={() => onLayout("review")}>
+          <strong>Review copy</strong>
+          <span className="muted">Tracks changes. Bring it back from Tools › Revisions.</span>
         </button>
       </div>
       {layout === "manuscript" && (
@@ -75,7 +79,7 @@ export function WordExport({ onClose }: { onClose: () => void }) {
   const run = async () => {
     setBusy(true);
     lastLayout = layout;
-    await (layout === "docx" ? studio.exportDocx() : studio.exportManuscript());
+    await (layout === "docx" ? studio.exportDocx() : layout === "manuscript" ? studio.exportManuscript() : studio.exportReview());
     onClose();
   };
   return (

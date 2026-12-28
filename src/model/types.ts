@@ -335,6 +335,8 @@ export type Project = {
   defaultBoardIds?: { brainstorm?: string };
   /** The story's own months, weeks and eras (see model/calendar). */
   calendar?: import("./calendar").StoryCalendar;
+  /** Files, saved pages and links gathered for the book (see model/research). */
+  research?: import("./research").ResearchItem[];
   /** The Plot Grid, Plotlines and the Timeline in the Idea Garden (see model/plotting). */
   plotting?: Plotting;
   /** Things planted in one scene and paid off in another (see model/setups). */

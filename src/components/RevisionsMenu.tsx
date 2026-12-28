@@ -9,6 +9,7 @@ import { setRevising, useRevising } from "../state/revising";
 import { useStudio } from "../state/studio";
 import { useFitBeside } from "./flyout";
 import { focusSoon } from "./focusSoon";
+import { pickFile } from "./pickFile";
 
 /** Tools > Revisions. Every way back to how the book was, in one menu: this chapter's snapshots and versions, and the book's passes, cuts and backups. */
 export function RevisionsMenu({ onPick, onBackups }: { onPick: () => void; onBackups: () => void }) {
@@ -49,6 +50,7 @@ export function RevisionsMenu({ onPick, onBackups }: { onPick: () => void; onBac
         setRevising({ shown: !marking, current: null });
         if (!marking) studio.setView("manuscript");
       })}
+      {item("Bring in a review", "Comments and changes from Word", () => pickFile(".docx", (file) => void studio.importReview(file)))}
       {item("Cut Content", cuts ? `${cuts} set aside` : "", () => {
         setAppearance({ sidebar: "open", cutOpen: true });
         focusSoon(".cut-head", { scroll: true });

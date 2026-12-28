@@ -15,6 +15,9 @@ export type BookChapter = {
   blocks: BookBlock[];
 };
 
+/** A chapter's id as the name of a place in a Word file, which may only have letters, digits and underscores. */
+export const chapterMark = (id: string) => `ch_${id.replace(/\W/g, "_")}`.slice(0, 40);
+
 export function bookFromProject(project: Project, texts: Record<string, string>): BookChapter[] {
   return manuscriptOrder(project).map((id) => {
     const chapter = project.chapters.find((item) => item.id === id);

@@ -1,4 +1,4 @@
-import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
@@ -41,6 +41,30 @@ describe("automatic backups", () => {
     expect(newest.words).toBe(3);
     // The backups are not books on the shelf.
     expect((await call("GET", "")).body.projects.map((book: { id: string }) => book.id)).toEqual(["Ferry"]);
+  });
+
+  it("shares research that has not changed between copies, and gives it back whole", async () => {
+    const file = "research/0123456789abcdef01234567.pdf";
+    await call("PUT", "/Ferry/bytes", { path: file, contents: btoa("chart") });
+    await call("POST", "/Ferry/backups", { action: "make" });
+    await write("Later words");
+    await call("POST", "/Ferry/backups", { action: "make" });
+    const copies = (await backups()).map(({ stamp }) => join(root, "Backups", "Ferry", stamp, "book", file));
+    expect(copies.map((copy) => readFileSync(copy, "utf8"))).toEqual(["chart", "chart"]);
+    expect(statSync(copies[0]).ino).toBe(statSync(copies[1]).ino);
+    expect(statSync(join(root, "Ferry", file)).ino).not.toBe(statSync(copies[0]).ino);
+    rmSync(join(root, "Ferry", file));
+    await call("POST", "/Ferry/backups", { action: "restore", stamp: (await backups())[0].stamp });
+    expect(readFileSync(join(root, "Ferry", file), "utf8")).toBe("chart");
+  });
+
+  it("finds the books that have some words", async () => {
+    await call("PUT", "/Ferry/text", { path: "chapters/02.md", contents: "The *lan*tern\nswung. Don’t." });
+    const search = async (query: string, but = "") => (await call("GET", `/search?q=${encodeURIComponent(query)}&but=${but}`)).body.books.map((book: { id: string; chapters: object }) => [book.id, Object.keys(book.chapters)]);
+    expect(await search("lantern swung")).toEqual([["Ferry", ["02.md"]]]);
+    expect(await search("don't")).toEqual([["Ferry", ["02.md"]]]);
+    expect(await search("lantern", "Ferry")).toEqual([]);
+    expect(await search("nowhere")).toEqual([]);
   });
 
   it("restores a copy, keeping what was there as a backup of its own", async () => {

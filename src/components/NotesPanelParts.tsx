@@ -15,7 +15,7 @@ export function PanelHead() {
         <button type="button" className={tab === "pad" ? "on" : ""} aria-pressed={tab === "pad"} title="Ctrl+Shift+K" onClick={() => setNotesPanel({ tab: "pad" })}>
           Scratchpad
         </button>
-        <button type="button" className={tab === "reference" ? "on" : ""} aria-pressed={tab === "reference"} title="A chapter, Story Bible entry, outline or board to look at while you write" onClick={() => setNotesPanel({ tab: "reference" })}>
+        <button type="button" className={tab === "reference" ? "on" : ""} aria-pressed={tab === "reference"} title="A chapter, Story Bible entry, outline, board or research to look at while you write" onClick={() => setNotesPanel({ tab: "reference" })}>
           Reference
         </button>
       </div>

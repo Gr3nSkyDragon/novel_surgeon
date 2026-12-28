@@ -91,6 +91,11 @@ async function handleLibrary(req: LibraryRequest): Promise<LibraryReply> {
     return json(200, { root, projects: listProjects(root) });
   }
 
+  // The words in every book but the open one, a few from each.
+  if (req.method === "GET" && url.pathname === "/api/library/search") {
+    return json(200, { books: searchLibrary(root, url.searchParams.get("q") ?? "", url.searchParams.get("but") ?? "") });
+  }
+
   if (req.method === "POST" && url.pathname === "/api/library") {
     const body = (await readJson(req)) as { title?: string };
     const created = createProjectFolder(root, body.title ?? "Untitled");
@@ -428,6 +433,36 @@ function listProjects(root: string): ProjectListing[] {
     })
     .filter((entry): entry is ProjectListing => Boolean(entry))
     .sort((left, right) => left.title.localeCompare(right.title));
+}
+
+/** The books that have these words somewhere, as they are saved, with the chapters that have them. The window reads them and says where. */
+function searchLibrary(root: string, query: string, but: string): { id: string; title: string; project: string; chapters: Record<string, string> }[] {
+  // Without the marks of bold and italics, which may stand inside a word, and with one kind of quotation mark.
+  const bare = (text: string) => text.replace(/\\?["“”]/g, '"').replace(/[*_\\]/g, "").replace(/[‘’]/g, "'").replace(/\s+/g, " ").normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
+  const sought = bare(query).trim();
+  if (sought.length < 2) return [];
+  // A name may be typed by parts of its words, so the plan of the book only has to have each of them.
+  const parts = sought.split(" ");
+  const found: { id: string; title: string; project: string; chapters: Record<string, string> }[] = [];
+  for (const { id, title, kind } of listProjects(root)) {
+    if (id === but || kind === "screenplay") continue;
+    try {
+      const folder = projectFolder(root, id);
+      const project = fs.readFileSync(path.join(folder, "project.json"), "utf8");
+      const names = fs.existsSync(path.join(folder, "chapters")) ? fs.readdirSync(path.join(folder, "chapters")) : [];
+      const chapters: Record<string, string> = {};
+      for (const name of [...names.filter((name) => name.endsWith(".md")), ...(names.includes("cut") ? fs.readdirSync(path.join(folder, "chapters", "cut")).map((name) => `cut/${name}`) : [])]) {
+        const text = fs.readFileSync(path.join(folder, "chapters", name), "utf8");
+        if (bare(text).includes(sought)) chapters[name] = text;
+      }
+      const plan = bare(project);
+      if (Object.keys(chapters).length || parts.every((part) => plan.includes(part))) found.push({ id, title, project, chapters });
+    } catch {
+      // A book that can't be read is no reason not to look in the others.
+    }
+    if (found.length >= 40) break;
+  }
+  return found;
 }
 
 function projectSummary(folder: string, projectFile: string): { updatedAt: number; words: number; chapters: number; cover?: number; hideShelfTitle?: boolean } {

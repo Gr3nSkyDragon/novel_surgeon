@@ -1,3 +1,6 @@
+import { splitChapterFile } from "../model/markdown";
+import { parseProject } from "../model/project";
+import { findNames, findWords, type Hit } from "../model/searchAll";
 import type { Shelf } from "../model/shelves";
 import { base64ToBytes, bytesToBase64, type ProjectStore } from "./store";
 
@@ -32,6 +35,22 @@ export type LibraryListing = {
 
 export async function listLibrary(): Promise<LibraryListing> {
   return request<LibraryListing>("/api/library");
+}
+
+/** Looks for names and words in every book but one: a few answers from each. */
+export async function searchLibrary(query: string, but: string | null, signal?: AbortSignal): Promise<{ id: string; title: string; hits: Hit[] }[]> {
+  const { books } = await request<{ books: { id: string; title: string; project: string; chapters: Record<string, string> }[] }>(`/api/library/search?q=${encodeURIComponent(query)}&but=${encodeURIComponent(but ?? "")}`, { signal });
+  return books.flatMap(({ id, title, project: raw, chapters }) => {
+    try {
+      const project = parseProject(raw);
+      const texts = Object.fromEntries(project.chapters.map((chapter) => [chapter.id, splitChapterFile(chapters[chapter.filename] ?? "").prose]));
+      const names = findNames(project, query).filter((hit) => hit.score >= 65).slice(0, 3).map(({ score: _, ...hit }): Hit => hit);
+      const hits = [...names, ...findWords(project, texts, query, 8)].slice(0, 6);
+      return hits.length ? [{ id, title, hits }] : [];
+    } catch {
+      return [];
+    }
+  });
 }
 
 export type LibraryShelf = Shelf;

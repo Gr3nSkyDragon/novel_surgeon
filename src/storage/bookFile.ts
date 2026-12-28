@@ -1,6 +1,7 @@
 import { parseProject } from "../model/project";
 import { HISTORY_FILE } from "../model/history";
 import { ASSETS_DIR, BLUEPENCIL_FILE, CHAPTERS_DIR, PROJECT_FILE, type Project } from "../model/types";
+import { RESEARCH_DIR, researchOf } from "../model/research";
 import { SNAPSHOTS_DIR, snapshotFiles } from "./snapshots";
 import type { ProjectStore } from "./store";
 
@@ -11,7 +12,7 @@ import type { ProjectStore } from "./store";
 export const BOOK_FILE_EXTENSION = ".novelsurgeon";
 
 /** The only files a book has. Anything else in a zip is left out. */
-const BELONGS = new RegExp(`^(?:${[PROJECT_FILE, BLUEPENCIL_FILE, HISTORY_FILE].map((name) => name.replace(".", "\\.")).join("|")}|${CHAPTERS_DIR}/(?:cut/)?[^/\\\\:]+\\.md|${ASSETS_DIR}/[^/\\\\:]+|${SNAPSHOTS_DIR}/[\\w-]+/[\\w-]+\\.md)$`);
+const BELONGS = new RegExp(`^(?:${[PROJECT_FILE, BLUEPENCIL_FILE, HISTORY_FILE].map((name) => name.replace(".", "\\.")).join("|")}|${CHAPTERS_DIR}/(?:cut/)?[^/\\\\:]+\\.md|${ASSETS_DIR}/[^/\\\\:]+|${SNAPSHOTS_DIR}/[\\w-]+/[\\w-]+\\.md|${RESEARCH_DIR}/[0-9a-f]{24}\\.[a-z0-9]+)$`);
 
 const TOO_BIG = 2 * 1024 * 1024 * 1024;
 
@@ -32,6 +33,12 @@ export async function packBook(store: ProjectStore, project: Project, { phone = 
     if (contents !== null) zip.file(path, contents);
   }
   for (const { path, text } of await snapshotFiles(store, project.chapters.map((chapter) => chapter.id))) if (BELONGS.test(path)) zip.file(path, text);
+  if (!phone) {
+    for (const { file } of researchOf(project)) {
+      const bytes = file ? await store.readBytes(file) : null;
+      if (bytes) zip.file(file!, bytes);
+    }
+  }
   return zip.generateAsync({ type: "uint8array", compression: "DEFLATE" });
 }
 
@@ -77,7 +84,7 @@ export async function writeBook(store: ProjectStore, files: BookFile["files"]): 
   // The project file goes last: until then the folder does not count as a book.
   const ordered = [...files].sort((left, right) => Number(left.path === PROJECT_FILE) - Number(right.path === PROJECT_FILE));
   for (const { path, bytes } of ordered) {
-    if (path.startsWith(`${ASSETS_DIR}/`)) await store.writeBytes(path, bytes);
+    if (path.startsWith(`${ASSETS_DIR}/`) || path.startsWith(`${RESEARCH_DIR}/`)) await store.writeBytes(path, bytes);
     else await store.writeText(path, new TextDecoder().decode(bytes));
   }
 }

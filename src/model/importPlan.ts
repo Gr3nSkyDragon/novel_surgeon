@@ -103,7 +103,7 @@ export function splitBlocks(blocks: Block[], level: number): NumberedDraft[] {
   return assignChapterNumbers(drafts);
 }
 
-function blocksToMarkdown(blocks: Block[]): string {
+export function blocksToMarkdown(blocks: Block[]): string {
   return blocks
     .map((block) => {
       if (block.type === "heading") return paragraphMarkdown([{ text: block.text }], true);

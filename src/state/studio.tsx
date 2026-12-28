@@ -67,13 +67,17 @@ import { memoryStore } from "../storage/memory";
 import { CHAPTERS_DIR, PROJECT_FILE } from "../model/types";
 import { joinChapterFile } from "../model/markdown";
 import type { ScrivenerFiles } from "../model/importScrivener";
+import type { FolderUse, Vault } from "../model/importNotes";
+import { notesSaid } from "../components/NotesImportDialog";
 import { layOut } from "../model/scriptPages";
 import { buildFountain, emptyTitlePage, scenesOf, type ReadScript } from "../model/screenplay";
 import { scrivenerSaid } from "../components/ScrivenerDialog";
 import { BOOK_FILE_EXTENSION, packBook, unpackBook, writeBook, type BookFile } from "../storage/bookFile";
 import { loadStudio, saveStudio } from "../storage/projectIO";
 import { filesByPath, takeSnapshots } from "../model/phoneSnapshots";
-import { SNAPSHOTS_DIR, saveSnapshot, snapshotChapters, snapshotFiles, type Snapshot } from "../storage/snapshots";
+import { addResearch, researchKind, type ResearchItem } from "../model/research";
+import { asResearch, keepResearch } from "../storage/research";
+import { REVIEW_SNAPSHOT, SNAPSHOTS_DIR, listSnapshots, saveSnapshot, snapshotChapters, snapshotFiles, type Snapshot } from "../storage/snapshots";
 import { createSaver, type SaveState, type Saver } from "../storage/saver";
 import { base64ToBytes, hashBytes, type ProjectStore } from "../storage/store";
 import { loadBookArt, needsSceneFont, sceneFontUrl } from "../model/ornaments";
@@ -82,7 +86,9 @@ import { holdBook, loadCollection, useOwnArt } from "./ownArt";
 import { dropFontUrl, dropLetter, pageStyleVars, resolvePage, type PageStyle } from "../model/pageStyle";
 import { adoptLegacyTheme, currentAppearance } from "./appearance";
 import { deskGoals } from "./deskGoals";
-import { carryBases, touch } from "../model/revisions";
+import { setNotesPanel } from "./notesPanel";
+import { setRevising } from "./revising";
+import { carryBases, chapterMarks, touch } from "../model/revisions";
 import { swapVersion } from "../model/versions";
 import { requestCaret, settleTyping, showRewrites } from "./caret";
 import { settleSeries } from "./series";
@@ -165,7 +171,7 @@ export type ChangeOptions = {
 };
 
 /** A document in the print preview: the book, or a report about it. */
-export type ChapterFormat = "docx" | "manuscript" | "epub" | "markdown" | "pdf";
+export type ChapterFormat = "docx" | "manuscript" | "review" | "epub" | "markdown" | "pdf";
 /** Some of the book's chapters, with or without its front and back pages. */
 export type BookPart = { ids: string[]; pages: boolean };
 
@@ -367,6 +373,10 @@ export type StudioActions = {
   exportChapters: (ids: string[], kind: ChapterFormat, pages: boolean) => Promise<void>;
   /** The book as a plain Word manuscript. */
   exportManuscript: () => Promise<void>;
+  /** A Word file with tracked changes on, and a snapshot of each chapter as it was sent. */
+  exportReview: () => Promise<void>;
+  /** Brings a marked-up Word copy back: its changes as a revision pass, its comments as pinned notes. */
+  importReview: (file: File) => Promise<void>;
   exportEpub: () => Promise<void>;
   /** The book as one Markdown file. */
   exportMarkdown: () => Promise<void>;
@@ -380,6 +390,8 @@ export type StudioActions = {
   findCopy: (file: File) => Promise<{ title: string; id: string; phone: boolean } | null>;
   /** A Scrivener project as a new book. Resolves to what went wrong, if anything did. */
   importScrivener: (files: ScrivenerFiles) => Promise<string | null>;
+  /** A folder of notes, as a new book or into the open one. What went wrong, or null. */
+  importNotes: (vault: Vault, uses: Map<string, FolderUse>, asBook: boolean) => Promise<string | null>;
   /** Without a size, the one this book last used for this kind of PDF. */
   openPrint: (trim?: TrimSize, layout?: PrintLayout, mode?: "regular" | "kdp", onCover?: boolean, part?: BookPart) => Promise<void>;
   /** Save the paperback's cover as the separate PDF that KDP asks for. */
@@ -389,6 +401,9 @@ export type StudioActions = {
   /** The board that is open, whole. */
   exportBoard: (format: "png" | "pdf") => Promise<void>;
   storeImage: (bytes: Uint8Array, mime: string) => Promise<string | null>;
+  /** Keeps files with the book as research. Returns the ids of what was added; what can't be shown is left out, and said. */
+  addResearchFiles: (files: File[]) => Promise<string[]>;
+  readFile: (path: string) => Promise<Uint8Array | null>;
 };
 
 export type StudioValue = StudioState & StudioActions;
@@ -417,6 +432,7 @@ const DEFAULT_GROUPS: Record<FindingGroup, boolean> = {
 };
 
 const UNDO_LIMIT = 60;
+const RESEARCH_LIMIT = 200 * 1024 * 1024;
 const COALESCE_MS = 1200;
 
 export function StudioProvider({ children }: { children: ReactNode }) {
@@ -497,6 +513,23 @@ export function StudioProvider({ children }: { children: ReactNode }) {
       adopt(nextStore, loaded.project, loaded.texts, said(loaded.project.title));
       setLibraryId(createdFolder.id);
       refreshProjects();
+    };
+    const bookFiles = (book: Project, words: Record<string, string>): BookFile["files"] => {
+      const encode = (text: string) => new TextEncoder().encode(text);
+      return [{ path: PROJECT_FILE, bytes: encode(JSON.stringify(book, null, 2)) }, ...book.chapters.map((chapter) => ({ path: `${CHAPTERS_DIR}/${chapter.filename}`, bytes: encode(joinChapterFile(chapter.id, words[chapter.id] ?? "")) }))];
+    };
+    /** A book with files put in its research, and the files to be saved with it. Any that can't be shown are left out. */
+    const gathered = async (book: Project, sources: { name: string; read: () => Promise<ArrayBuffer> }[]) => {
+      let next = book;
+      const files: BookFile["files"] = [];
+      for (const { name, read } of sources) {
+        const bytes = researchKind(name) ? new Uint8Array(await read()) : null;
+        const item = bytes && bytes.length <= RESEARCH_LIMIT ? await asResearch(name, bytes).catch(() => null) : null;
+        if (!item) continue;
+        next = addResearch(next, item).project;
+        files.push({ path: item.file!, bytes: bytes! });
+      }
+      return { project: next, files };
     };
     /** Opens the one book in the library that fits, unless it is open already. Says what is wrong when there are several. */
     const openMatching = async (fits: (book: Project) => boolean): Promise<"open" | "none" | "many"> => {
@@ -960,10 +993,12 @@ export function StudioProvider({ children }: { children: ReactNode }) {
           const { buildDocx } = await import("../model/exportDocx");
           const design = kind === "docx" ? { page, accent, art, dropFont: await loadDropFont(page), sceneFont: await loadSceneFont(page) } : undefined;
           const submission = kind === "manuscript" ? submissionOf(whole, bookAuthor(whole), savedContact().contact) : undefined;
-          const bytes = await buildDocx(project.title, book, submission ? { submission } : { front, back, design, cover });
-          await saveBytes(kind === "docx" ? `${slug}.docx` : `${slug}-manuscript.docx`, bytes, DOCX_TYPE);
+          const bytes = await buildDocx(project.title, book, submission ? { submission } : kind === "review" ? { review: true } : { front, back, design, cover });
+          // What was sent, so that what comes back can be told from work done since.
+          if (kind === "review" && current.store) await snapshotChapters(current.store, current.texts, book.map((chapter) => chapter.id), REVIEW_SNAPSHOT, true);
+          await saveBytes(kind === "docx" ? `${slug}.docx` : `${slug}-${kind}.docx`, bytes, DOCX_TYPE);
         }
-        notify(kind === "epub" ? (part ? "Exported an EPUB" : "Exported an EPUB for KDP") : kind === "manuscript" ? "Exported a Word file in Standard Manuscript Format" : "Exported a Word file");
+        notify(kind === "epub" ? (part ? "Exported an EPUB" : "Exported an EPUB for KDP") : kind === "manuscript" ? "Exported a Word file in Standard Manuscript Format" : kind === "review" ? "Exported a review copy" : "Exported a Word file");
       } catch (reason) {
         fail(reason, "Could not export.");
       }
@@ -1855,6 +1890,43 @@ export function StudioProvider({ children }: { children: ReactNode }) {
         await (kind === "pdf" ? layOutBook(undefined, "page", "regular", false, part) : downloadBook(kind, part));
       },
       exportManuscript: () => downloadBook("manuscript"),
+      exportReview: () => downloadBook("review"),
+      importReview: async (file) => {
+        settleTyping();
+        const { store: home, project: opened } = live.current;
+        if (!home || !opened) return;
+        try {
+          const { applyReview, matchParts, readReview, sentVersion, withReview } = await import("../model/reviewDocx");
+          const review = await readReview(await file.arrayBuffer());
+          const sent: Record<string, string> = {};
+          const homes = matchParts(opened, live.current.texts, review.parts);
+          for (const [index, id] of homes.entries()) {
+            const version = id && sentVersion(review.parts[index], await listSnapshots(home, id));
+            if (id && version !== undefined && version !== null) sent[id] = version;
+          }
+          // Reading takes a moment, and the writer may have gone on, or left the book.
+          settleTyping();
+          const { project: book, texts: before } = live.current;
+          if (!book || live.current.store !== home) return;
+          const result = applyReview(book, before, review, sent);
+          const changed = Object.keys(result.texts);
+          const lost = result.lost.length ? ` Not found in this book: ${result.lost.slice(0, 3).join(", ")}${result.lost.length > 3 ? ` and ${result.lost.length - 3} more` : ""}.` : "";
+          if (!changed.length && !result.notes.length) return notify(lost ? `Nothing was brought in.${lost}` : "That file has no comments or changes.");
+          if (changed.length) await snapshotChapters(home, before, changed, "Before the review");
+          const by = review.authors.length > 0 && review.authors.length < 3 ? `${review.authors.join(" and ")}’s review` : "Review";
+          recorder.current?.imported(before, { ...before, ...result.texts });
+          rewrite(Object.fromEntries(changed.map((id) => [id, applyEdits(before[id] ?? "", [diffEdit(before[id] ?? "", result.texts[id])])])), "bringing in a review", (project) => withReview(project, before, result.texts, result, by), true);
+          const after = live.current;
+          const marks = changed.reduce((sum, id) => sum + (after.project ? chapterMarks(after.project, after.texts, id).length : 0), 0);
+          if (live.current.view !== "manuscript") setViewState("manuscript");
+          if (changed.length) setRevising({ shown: true, current: null });
+          if (result.notes.length) setNotesPanel({ open: true, tab: "notes", mode: "all" });
+          const said = [marks ? `${marks.toLocaleString()} ${marks === 1 ? "change" : "changes"}` : "", result.comments ? `${result.comments.toLocaleString()} ${result.comments === 1 ? "comment" : "comments"}` : ""].filter(Boolean).join(" and ");
+          notify(`${by}: ${said || "suggestions in the notes"}.${result.clashes ? ` ${result.clashes} met your own changes and ${result.clashes === 1 ? "is" : "are"} in the notes.` : ""}${lost}`, { action: { label: "Undo", run: undo } });
+        } catch (reason) {
+          fail(reason, "That file could not be read.");
+        }
+      },
       exportEpub: () => downloadBook("epub"),
       exportMarkdown: () => downloadBook("markdown"),
       exportProject: async (listed) => {
@@ -1983,16 +2055,50 @@ export function StudioProvider({ children }: { children: ReactNode }) {
       importScrivener: async (source) => {
         try {
           const { readScrivener } = await import("../model/importScrivener");
-          const { title, project: book, texts: words, report } = await readScrivener(source);
-          const encode = (text: string) => new TextEncoder().encode(text);
-          const files = [
-            { path: PROJECT_FILE, bytes: encode(JSON.stringify(book, null, 2)) },
-            ...book.chapters.map((chapter) => ({ path: `${CHAPTERS_DIR}/${chapter.filename}`, bytes: encode(joinChapterFile(chapter.id, words[chapter.id] ?? "")) })),
-          ];
-          await addBook(title, files, () => scrivenerSaid(title, report));
+          const { title, project: book, texts: words, report, research } = await readScrivener(source);
+          const kept = await gathered(book, research);
+          report.research = kept.files.length;
+          report.skipped += research.length - kept.files.length;
+          await addBook(title, [...bookFiles(kept.project, words), ...kept.files], () => scrivenerSaid(title, report));
           return null;
         } catch (reason) {
           return reason instanceof Error ? reason.message : "Could not import that project.";
+        }
+      },
+      importNotes: async (vault, uses, asBook) => {
+        try {
+          const { importNotes, researchFrom, withPictures } = await import("../model/importNotes");
+          settleTyping();
+          const { store: home, project: open, texts: before } = live.current;
+          if (!asBook && (!home || !open)) return "There is no book open.";
+          const read = await importNotes(vault, uses, asBook ? null : { project: open!, texts: before });
+          const files: BookFile["files"] = [];
+          const pictures: { note: string; path: string }[] = [];
+          for (const { note, name, bytes } of read.pictures) {
+            const path = `${ASSETS_DIR}/${await hashBytes(bytes)}.${/\.(png|webp|gif)$/i.exec(name)?.[1].toLowerCase() ?? "jpg"}`;
+            files.push({ path, bytes });
+            pictures.push({ note, path });
+          }
+          const kept = await gathered(withPictures(read.project, pictures), researchFrom(vault, uses));
+          files.push(...kept.files);
+          read.report.research = kept.files.length;
+          const said = notesSaid(vault.name, read.report);
+          if (asBook) {
+            await addBook(vault.name, [...bookFiles(kept.project, read.texts), ...files], () => said);
+            return null;
+          }
+          await writeBook(home!, files);
+          // Reading takes a moment. Anything written meanwhile would be lost under it.
+          settleTyping();
+          if (live.current.store !== home) return "Another book was opened meanwhile, so nothing was imported.";
+          if (live.current.project !== open || live.current.texts !== before) return "The book changed meanwhile, so nothing was imported. Try again.";
+          recorder.current?.imported(before, read.texts);
+          commit(kept.project, read.texts, { label: "importing notes" });
+          void refreshAssets(home!, kept.project, setAssetUrls);
+          notify(said, { action: { label: "Undo", run: undo } });
+          return null;
+        } catch (reason) {
+          return reason instanceof Error ? reason.message : "Could not import those notes.";
         }
       },
       findCopy: async (file) => {
@@ -2072,6 +2178,34 @@ export function StudioProvider({ children }: { children: ReactNode }) {
         setAssetUrls((currentUrls) => ({ ...currentUrls, [path]: url }));
         return path;
       },
+      addResearchFiles: async (files) => {
+        const home = live.current.store;
+        if (!home) return [];
+        const kept: Omit<ResearchItem, "id" | "at">[] = [];
+        const left: string[] = [];
+        for (const file of files) {
+          try {
+            const item = researchKind(file.name) && file.size <= RESEARCH_LIMIT ? await keepResearch(home, file.name, new Uint8Array(await file.arrayBuffer())) : null;
+            if (item) kept.push(item);
+            else left.push(file.name);
+          } catch {
+            left.push(file.name);
+          }
+        }
+        if (live.current.store !== home || !live.current.project) return [];
+        const ids: string[] = [];
+        actions.changeProject((project) => {
+          ids.length = 0;
+          return kept.reduce((next, item) => {
+            const added = addResearch(next, item);
+            ids.push(added.id);
+            return added.project;
+          }, project);
+        }, { label: kept.length === 1 ? "adding research" : `adding ${kept.length} files` });
+        if (left.length) notify(`Could not add ${left.slice(0, 3).join(", ")}${left.length > 3 ? ` and ${left.length - 3} more` : ""}.`);
+        return ids;
+      },
+      readFile: async (path) => (await live.current.store?.readBytes(path)) ?? null,
     };
   }, []);
 

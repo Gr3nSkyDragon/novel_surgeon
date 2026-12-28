@@ -94,6 +94,22 @@ export function mentionContext(first: NonNullable<Mentions["first"]>, room = 70)
   };
 }
 
+/** Everything an entry's own page says, as one text. */
+const saidBy = (entry: Entry) => [entry.summary, entry.page, ...Object.values(entry.values), ...entry.extra.map((field) => field.value)].filter(Boolean).join("\n");
+
+/** What an entry has to do with others: those its page names, those whose pages name it, and those it was linked with. */
+export function linkedWith(project: Project, entry: Entry): { entries: { entry: Entry; tied: boolean }[]; chapterIds: string[] } {
+  const own = saidBy(entry);
+  const pattern = entryPattern(entry);
+  const entries = bible(project).entries.flatMap((other) => {
+    if (other.id === entry.id) return [];
+    const tied = !!entry.links?.includes(other.id) || !!other.links?.includes(entry.id);
+    return tied || (own && entryPattern(other)?.test(own)) || (pattern && new RegExp(pattern.source, pattern.flags).test(saidBy(other))) ? [{ entry: other, tied }] : [];
+  });
+  const chapters = new Set(entry.links ?? []);
+  return { entries, chapterIds: manuscriptOrder(project).filter((id) => chapters.has(id)) };
+}
+
 /**
  * Names the book uses (as Insights finds them) that no entry covers. A name
  * counts as covered when it is an entry's name or other name, or one of the

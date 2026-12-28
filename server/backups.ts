@@ -138,6 +138,28 @@ export function backUp(root: string, id: string, reason: BackupReason, about: Ab
   return shelves.includes(beside) ? backUpTo(beside, folder, reason, about, now) : null;
 }
 
+/**
+ * Research can be large and never changes: its files are named by their
+ * contents. One that is in the last copy too is shared with it, not kept twice.
+ */
+const RESEARCH = "research";
+function copyResearch(folder: string, to: string, last: string | undefined): void {
+  const from = path.join(folder, RESEARCH);
+  if (!fs.existsSync(from)) return;
+  fs.mkdirSync(path.join(to, RESEARCH), { recursive: true });
+  for (const entry of fs.readdirSync(from, { withFileTypes: true })) {
+    if (!entry.isFile()) continue;
+    const [source, target] = [path.join(from, entry.name), path.join(to, RESEARCH, entry.name)];
+    try {
+      const twin = path.join(last ?? "", RESEARCH, entry.name);
+      if (!last || fs.statSync(twin).size !== fs.statSync(source).size) throw new Error("Not in the last copy");
+      fs.linkSync(twin, target);
+    } catch {
+      fs.copyFileSync(source, target);
+    }
+  }
+}
+
 function backUpTo(shelf: string, folder: string, reason: BackupReason, about: About, now: number): Backup | null {
   const [latest] = copiesIn(shelf);
   if (reason === "daily" && latest && dayOf(latest.at) === dayOf(now)) return null;
@@ -148,7 +170,8 @@ function backUpTo(shelf: string, folder: string, reason: BackupReason, about: Ab
   // Copied under another name first, so a crash never leaves half a backup that looks whole.
   const partial = path.join(shelf, `.partial-${stamp}`);
   try {
-    fs.cpSync(folder, path.join(partial, "book"), { recursive: true });
+    fs.cpSync(folder, path.join(partial, "book"), { recursive: true, filter: (from) => from !== path.join(folder, RESEARCH) });
+    copyResearch(folder, path.join(partial, "book"), latest && path.join(shelf, latest.stamp, "book"));
     const backup: Backup = { stamp, title: about.title, at: now, reason, words: about.words, chapters: about.chapters, print };
     fs.writeFileSync(path.join(partial, "backup.json"), `${JSON.stringify(backup, null, 2)}\n`);
     fs.renameSync(partial, path.join(shelf, stamp));

@@ -23,6 +23,7 @@ import {
   type EntryKind,
   type Sheet,
   type Tier,
+  unlink,
 } from "../model/bible";
 import { tierFor } from "../model/autofill";
 import type { Project } from "../model/types";
@@ -30,7 +31,7 @@ import { useStudio } from "../state/studio";
 import { placeAt, useDragSlide } from "./dragSlide";
 import { focusSoon } from "./focusSoon";
 import { ChevronDownIcon, ChevronUpIcon, CloseIcon, MoreIcon, PlusIcon, SearchIcon } from "./Icons";
-import { entryMentions, type BookText } from "../model/bibleMentions";
+import { entryMentions, linkedWith, type BookText } from "../model/bibleMentions";
 import { EntryMentions, UnlistedNames, useBookText } from "./BibleMentions";
 import { EntryChanges } from "./EntryChanges";
 import { EntryRelations } from "./BibleRelations";
@@ -39,7 +40,7 @@ import { RenameDialog } from "./RenameDialog";
 import { AlsoIn, FromTheSeries } from "./SeriesEntries";
 import { useDismiss } from "./useDismiss";
 import { mapsWith } from "../model/maps";
-import { requestMap } from "../state/bibleNav";
+import { requestEntry, requestMap } from "../state/bibleNav";
 import { showBeside } from "../state/reference";
 import { Portrait } from "./Portrait";
 import { References } from "./References";
@@ -174,6 +175,34 @@ export function BibleEntries({ group, initial }: { group: Group; initial?: strin
         )}
       </div>
     </div>
+  );
+}
+
+/** Entries its page names, or that name it, and what it was linked with in the notes it came from. */
+function EntryLinks({ entry, project, change }: { entry: Entry; project: Project; change: (recipe: (draft: Project) => Project, label: string) => void }) {
+  const { selectChapter } = useStudio();
+  const { entries, chapterIds } = useMemo(() => linkedWith(project, entry), [project, entry]);
+  if (!entries.length && !chapterIds.length) return null;
+  const chip = (id: string, name: string, open: () => void, tied: boolean) => (
+    <span key={id} className="bible-chip link-chip">
+      <button type="button" onClick={open}>
+        {name}
+      </button>
+      {tied && (
+        <button type="button" aria-label={`Remove the link to ${name}`} title="Remove the link" onClick={() => change((draft) => unlink(draft, entry.id, id), "a link")}>
+          <CloseIcon size={11} />
+        </button>
+      )}
+    </span>
+  );
+  return (
+    <section className="bible-entry-section">
+      <h3>Linked</h3>
+      <div className="bible-chips">
+        {entries.map(({ entry: other, tied }) => chip(other.id, other.name.trim() || "Unnamed", () => requestEntry(other.id), tied))}
+        {chapterIds.map((id) => chip(id, project.chapters.find((chapter) => chapter.id === id)?.title.trim() || "Untitled chapter", () => selectChapter(id, { scroll: true }), true))}
+      </div>
+    </section>
   );
 }
 
@@ -447,6 +476,7 @@ function EntryPage({ entry, project, book, change, onRemoved }: { entry: Entry; 
         <textarea className="bible-entry-page" rows={6} value={entry.page} placeholder="Anything else: history, notes, scraps of dialogue." onChange={(event) => set({ page: event.target.value }, "the page", "page")} />
       </section>
 
+      <EntryLinks entry={entry} project={project} change={change} />
       <EntryMentions entry={entry} project={project} book={book} change={change} />
       <References entryId={entry.id} images={entry.images} of={entry.name.trim() || "this entry"} change={change} />
     </article>

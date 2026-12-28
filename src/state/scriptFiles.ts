@@ -1,4 +1,5 @@
 import { buildFountain, parseFountain, plainText, type ReadScript, type ScriptInfo, type ScriptLine } from "../model/screenplay";
+import { loadPdfjs, pdfTrouble } from "./pdfjs";
 import { saveBlob } from "./studio";
 
 /** Scripts coming in from other apps, and going out to them. */
@@ -11,10 +12,9 @@ export async function readScriptFile(file: File): Promise<ReadScript> {
   let script: ReadScript;
   if (kind === "fdx") script = (await import("../model/scriptFdx")).parseFdx(await file.text());
   else if (kind === "pdf") {
-    const [pdfjs, { default: worker }, { pdfPages }, { readScriptPdf }] = await Promise.all([import("pdfjs-dist/legacy/build/pdf.mjs"), import("pdfjs-dist/legacy/build/pdf.worker.min.mjs?url"), import("../model/pdfWords"), import("../model/importScriptPdf")]);
-    pdfjs.GlobalWorkerOptions.workerSrc = worker;
+    const [pdfjs, { pdfPages }, { readScriptPdf }] = await Promise.all([loadPdfjs(), import("../model/pdfWords"), import("../model/importScriptPdf")]);
     const pages = await pdfPages(pdfjs, new Uint8Array(await file.arrayBuffer())).catch((reason: { name?: string; message?: string }) => {
-      throw new Error(reason.name === "PasswordException" ? "That PDF is locked with a password." : reason.name === "InvalidPDFException" ? "That file is not a PDF that can be read." : (reason.message ?? "That PDF could not be read."));
+      throw new Error(pdfTrouble(reason));
     });
     script = readScriptPdf(pages);
   } else if (kind && ["fountain", "spmd", "txt", "md"].includes(kind)) script = parseFountain(await file.text());

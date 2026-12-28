@@ -13,6 +13,7 @@ import { parseEbook } from "./ebook";
 import { parseBible } from "./bible";
 import { parseScene } from "./scenes";
 import { parseCalendar } from "./calendar";
+import { parseResearch } from "./research";
 import { parseSetups } from "./setups";
 import { nextChapterTitle } from "./chapterNumbers";
 import { parsePassages } from "./passages";
@@ -651,6 +652,7 @@ export function parseProject(raw: string): Project {
     defaultBoardIds: parseDefaultBoards(data.defaultBoardIds),
     plotting: parsePlotting(data.plotting, data.chapters.map((chapter) => chapter.id)),
     calendar: parseCalendar(data.calendar),
+    research: parseResearch(data.research),
     setups: parseSetups(data.setups, new Set(data.chapters.flatMap((chapter) => (Array.isArray(chapter.beats) ? chapter.beats : []).map((beat) => String(beat.id))))),
     storyGraph: parseStoryGraph(
       data.storyGraph,

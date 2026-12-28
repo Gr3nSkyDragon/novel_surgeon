@@ -1,5 +1,6 @@
 import { joinChapterFile, splitChapterFile } from "../model/markdown";
 import { parseProject } from "../model/project";
+import { researchOf } from "../model/research";
 import { upsertBluepencilToml } from "../model/toml";
 import { ASSETS_DIR, BLUEPENCIL_FILE, CHAPTERS_DIR, PROJECT_FILE, type Project, type Rename } from "../model/types";
 import { applyRenames, type ProjectStore } from "./store";
@@ -65,5 +66,9 @@ export async function copyProject(
   for (const name of assets) {
     const bytes = await from.readBytes(`${ASSETS_DIR}/${name}`);
     if (bytes) await to.writeBytes(`${ASSETS_DIR}/${name}`, bytes);
+  }
+  for (const { file } of researchOf(project)) {
+    const bytes = file ? await from.readBytes(file) : null;
+    if (bytes) await to.writeBytes(file!, bytes);
   }
 }

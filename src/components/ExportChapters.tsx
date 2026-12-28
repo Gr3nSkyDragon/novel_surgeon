@@ -88,7 +88,7 @@ export function ExportChapters({ id, onClose }: { id: string; onClose: () => voi
         </select>
       </label>
       {format === "docx" && <WordLayoutFields layout={layout} onLayout={setLayout} />}
-      {hasPages && !(format === "docx" && layout === "manuscript") && (
+      {hasPages && !(format === "docx" && layout !== "docx") && (
         <label className="toggle-line small-toggle">
           <input type="checkbox" checked={pages} onChange={(event) => setPages(event.target.checked)} />
           <span className="switch" aria-hidden="true" />

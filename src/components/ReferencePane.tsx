@@ -1,23 +1,26 @@
 import { lazy, Suspense, useEffect, useMemo, useRef } from "react";
 import { bible, byName, entryById, visibleFields, type Entry } from "../model/bible";
 import { entryAt, relationAt } from "../model/changes";
-import { inlinesToHtml, parseProse } from "../model/markdown";
+import { parseProse } from "../model/markdown";
 import { storyOrder } from "../model/plotting";
 import { manuscriptOrder } from "../model/project";
 import { otherEnd, relationKind, relationsOf } from "../model/relations";
+import { researchOf } from "../model/research";
 import { sceneLine } from "../model/scenes";
 import type { Project } from "../model/types";
 import { requestEntry } from "../state/bibleNav";
 import { parseReference, pinReference, referenceKey, useReference, type Reference } from "../state/reference";
 import { useStudio } from "../state/studio";
 import { PanelHead } from "./NotesPanelParts";
+import { ProseView } from "./ProseView";
+import { ResearchList, ResearchView } from "./Research";
 
 const ReferenceBoard = lazy(() => import("./ReferenceBoard").then((module) => ({ default: module.ReferenceBoard })));
 
 /** Which book a pinned page belongs to. */
 export const bookKey = (libraryId: string | null, project: Project) => libraryId ?? project.title;
 
-/** Something to look at while writing: another chapter, a Story Bible entry with its pictures, the outline, or a board. */
+/** Something to look at while writing: another chapter, a Story Bible entry with its pictures, the outline, a board, or the research. */
 export function ReferencePane() {
   const studio = useStudio();
   const project = studio.project!;
@@ -33,11 +36,12 @@ export function ReferencePane() {
     if (shown.kind === "chapter") studio.selectChapter(shown.id, { scroll: true });
     else if (shown.kind === "outline") studio.setView("outline");
     else if (shown.kind === "board") studio.setView("brainstorm");
-    else {
+    else if (shown.kind === "entry") {
       requestEntry(shown.id);
       studio.setView("bible");
     }
   };
+  const research = researchOf(project);
   const chapters = new Map(project.chapters.map((chapter) => [chapter.id, chapter]));
   const entries = [...bible(project).entries].filter((entry) => entry.name.trim()).sort(byName);
   return (
@@ -47,6 +51,8 @@ export function ReferencePane() {
         <select value={key} aria-label="Show beside the manuscript" onChange={(event) => pin(parseReference(event.target.value))}>
           <option value="">Choose what to show</option>
           <option value="outline">Outline</option>
+          <option value="research">{research.length ? `Research (${research.length})` : "Research"}</option>
+          {shown?.kind === "item" && <option value={key}>{research.find((item) => item.id === shown.id)!.title || "Research"}</option>}
           {entries.length > 0 && (
             <optgroup label="Story Bible">
               {entries.map((entry) => (
@@ -78,10 +84,17 @@ export function ReferencePane() {
             })}
           </optgroup>
         </select>
-        {shown && (
-          <button type="button" className="ghost small" onClick={open}>
-            Open
+        {shown?.kind === "item" ? (
+          <button type="button" className="ghost small" onClick={() => pin({ kind: "research" })}>
+            All research
           </button>
+        ) : (
+          shown &&
+          shown.kind !== "research" && (
+            <button type="button" className="ghost small" onClick={open}>
+              Open
+            </button>
+          )
         )}
       </div>
       {shown?.kind === "board" ? (
@@ -93,6 +106,8 @@ export function ReferencePane() {
           {!shown && <p className="muted">Choose something to keep beside the page.</p>}
           {shown?.kind === "chapter" && <ChapterPage prose={studio.texts[shown.id] ?? ""} />}
           {shown?.kind === "entry" && <EntryCard entry={entryById(project, shown.id)!} project={project} chapterId={studio.activeChapterId} assetUrls={studio.assetUrls} onShow={(id) => pin({ kind: "entry", id })} />}
+          {shown?.kind === "research" && <ResearchList onShow={(id) => pin({ kind: "item", id })} />}
+          {shown?.kind === "item" && <ResearchView key={shown.id} item={research.find((item) => item.id === shown.id)!} onList={() => pin({ kind: "research" })} />}
           {shown?.kind === "outline" && <OutlinePage project={project} />}
         </div>
       )}
@@ -101,7 +116,8 @@ export function ReferencePane() {
 }
 
 function exists(project: Project, reference: Reference): boolean {
-  if (reference.kind === "outline") return true;
+  if (reference.kind === "outline" || reference.kind === "research") return true;
+  if (reference.kind === "item") return researchOf(project).some((item) => item.id === reference.id);
   if (reference.kind === "chapter") return project.chapters.some((chapter) => chapter.id === reference.id);
   if (reference.kind === "board") return project.boards.some((board) => board.id === reference.id);
   return !!entryById(project, reference.id);
@@ -110,16 +126,7 @@ function exists(project: Project, reference: Reference): boolean {
 function ChapterPage({ prose }: { prose: string }) {
   const blocks = useMemo(() => parseProse(prose), [prose]);
   if (!blocks.length) return <p className="muted">Nothing written yet.</p>;
-  return (
-    <div className="split-text reference-prose">
-      {blocks.map((block, index) => {
-        if (block.type === "scene") return <p key={index} className="compare-scene">* * *</p>;
-        const html = { __html: inlinesToHtml(block.inlines) };
-        if (block.type === "verse") return <p key={index} className={block.stanza ? "verse-line stanza" : "verse-line"} dangerouslySetInnerHTML={html} />;
-        return block.type === "quote" ? <blockquote key={index} dangerouslySetInnerHTML={html} /> : <p key={index} dangerouslySetInnerHTML={html} />;
-      })}
-    </div>
-  );
+  return <ProseView blocks={blocks} />;
 }
 
 /** An entry as it is in the chapter being written. */

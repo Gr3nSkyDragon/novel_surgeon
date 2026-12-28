@@ -48,12 +48,13 @@ export function diffList(before: string[], after: string[]): { op: Op; old: numb
   return steps;
 }
 
-const keyOf = (inline: Inline) => `${inline.bold ? "b" : ""}${inline.italic ? "i" : ""}\u0001${inline.text}${inline.note ?? ""}`;
+/** What makes two words the same: how they are set, too. */
+export const keyOf = (inline: Inline) => `${inline.bold ? "b" : ""}${inline.italic ? "i" : ""}\u0001${inline.text}${inline.note ?? ""}`;
 const stanzaOf = (block: ProseBlock) => (block.type === "verse" && block.stanza ? { stanza: true as const } : {});
 const inlinesOf = (block: ProseBlock): Inline[] => (block.type === "scene" ? [] : block.inlines);
 
 /** A paragraph as words, spaces and marks, each with its bold and italics. */
-function wordsOf(block: ProseBlock): Inline[] {
+export function wordsOf(block: ProseBlock): Inline[] {
   return inlinesOf(block).flatMap(({ text, ...style }) => (text.match(/[\p{L}\p{N}\p{M}]+(?:['’][\p{L}\p{N}\p{M}]+)*|\s+|[^\p{L}\p{N}\p{M}\s]/gu) ?? []).map((word) => ({ ...style, text: word })));
 }
 
