@@ -179,7 +179,7 @@ public class PagesPlugin extends Plugin {
             } catch (Throwable problem) {
                 JSObject more = new JSObject();
                 more.put("details", Build.MODEL + ", " + Build.SOC_MODEL + ", Android " + Build.VERSION.RELEASE + "\n" + heard + problem);
-                call.reject("Couldn't read that page. Close other apps and try again.", null, null, more);
+                call.reject("Couldn't read that missive. Close other apps and try again.", null, null, more);
             } finally {
                 stayLit(false);
             }

@@ -56,6 +56,19 @@ function writeLike(model: Pick<Numbered, "number" | "style">, value: number): st
   return text.replace(/[a-z]+/g, (word) => word[0].toUpperCase() + word.slice(1));
 }
 
+const counts = (title: string) => !UNCOUNTED.test(title.trim()) && !isPrologueTitle(title);
+
+/** How many chapters of the book use up a number. */
+export function countedChapters(project: Project): number {
+  const titles = new Map(project.chapters.map((chapter) => [chapter.id, chapter.title]));
+  return manuscriptOrder(project).filter((id) => counts(titles.get(id) ?? "")).length;
+}
+
+/** "Chapter One" or "Chapter 1". Null for a title that takes no number, such as a prologue. */
+export function chapterLabel(value: number, style: "word" | "digit", title = ""): string | null {
+  return counts(title) ? `Chapter ${writeLike({ number: "One", style }, value)}` : null;
+}
+
 /** The book with its numbered titles counted afresh. The same object when they were already right. */
 export function numberChapters(project: Project): Project {
   const titles = new Map(project.chapters.map((chapter) => [chapter.id, chapter.title]));
@@ -63,7 +76,7 @@ export function numberChapters(project: Project): Project {
   let count = 0;
   for (const id of manuscriptOrder(project)) {
     const title = titles.get(id) ?? "";
-    if (UNCOUNTED.test(title.trim()) || isPrologueTitle(title)) continue;
+    if (!counts(title)) continue;
     count += 1;
     const numbered = readNumber(title);
     if (numbered && numbered.value !== count) renamed.set(id, numbered.lead + writeLike(numbered, count) + numbered.rest);

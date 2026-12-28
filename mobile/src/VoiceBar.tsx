@@ -68,7 +68,7 @@ export function VoiceBar({ mode, voice, onPage }: { mode: Mode; voice: Voice; /*
             Keep recording
           </label>
         ) : onPage ? (
-          <button type="button" className="icon" aria-label="Handwritten pages" disabled={busy} onClick={onPage}>
+          <button type="button" className="icon" aria-label="Missives" disabled={busy} onClick={onPage}>
             <Icon name="camera" />
           </button>
         ) : (

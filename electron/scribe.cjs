@@ -128,8 +128,8 @@ function createScribe({ folder, fetch, tell = () => {}, platform = process.platf
     const tar = platform === "win32" ? path.join(process.env.SystemRoot ?? "C:\\Windows", "System32", "tar.exe") : "tar";
     return new Promise((resolve, reject) => {
       const unpacking = spawn(tar, ["-xf", archive, "-C", into], { windowsHide: true, stdio: "ignore" });
-      unpacking.once("error", () => reject(new Error("Couldn't unpack the page reader.")));
-      unpacking.once("exit", (code) => (code === 0 ? resolve() : reject(new Error("Couldn't unpack the page reader."))));
+      unpacking.once("error", () => reject(new Error("Couldn't unpack the reader.")));
+      unpacking.once("exit", (code) => (code === 0 ? resolve() : reject(new Error("Couldn't unpack the reader."))));
     });
   }
 
@@ -139,7 +139,7 @@ function createScribe({ folder, fetch, tell = () => {}, platform = process.platf
     await get({ url: engineAt(engine.file), ...engine }, archive, signal, onBytes);
     await unpack(archive, engineHome);
     const found = fs.readdirSync(engineHome, { recursive: true }).find((name) => path.basename(String(name)) === program);
-    if (!found) throw new Error("Couldn't unpack the page reader.");
+    if (!found) throw new Error("Couldn't unpack the reader.");
     fs.writeFileSync(path.join(engineHome, "ready"), String(found));
     fs.rmSync(archive);
   }
@@ -147,7 +147,7 @@ function createScribe({ folder, fetch, tell = () => {}, platform = process.platf
   function download(id) {
     return only(async (signal) => {
       const model = models[id];
-      if (!engine || !model) throw new Error("This computer can't read pages.");
+      if (!engine || !model) throw new Error("This computer can't read missives.");
       const parts = [...(programAt() ? [] : [{ size: engine.size, run: (onBytes) => getEngine(signal, onBytes) }]), ...model.files.map((file) => ({ size: file.size, run: (onBytes) => get(file, fileOf(file), signal, onBytes) }))];
       const total = parts.reduce((sum, part) => sum + part.size, 0);
       fs.mkdirSync(folder, { recursive: true });
@@ -228,21 +228,21 @@ function createScribe({ folder, fetch, tell = () => {}, platform = process.platf
       }
       if (server.ended !== null) {
         // Windows' own code for a missing library.
-        if (server.ended === 3221225781) throw new Error("The page reader needs the Microsoft Visual C++ Redistributable. Install it from Microsoft, then try again.");
+        if (server.ended === 3221225781) throw new Error("The reader needs the Microsoft Visual C++ Redistributable. Install it from Microsoft, then try again.");
         console.error(server.said);
-        throw new Error("The page reader couldn't start. Close other apps and try again.");
+        throw new Error("The reader couldn't start. Close other apps and try again.");
       }
       if (await ask(server, "GET", "/health", "", signal).then(({ code }) => code === 200, () => false)) return server;
       await new Promise((done) => setTimeout(done, 200));
     }
     letGo();
-    throw new Error("The page reader took too long to start.");
+    throw new Error("The reader took too long to start.");
   }
 
   function read(id, jpeg) {
     return only(async (signal) => {
       const model = models[id];
-      if (!engine || !model || !hasModel(model) || !programAt()) throw new Error("Download the page reader first.");
+      if (!engine || !model || !hasModel(model) || !programAt()) throw new Error("Download the reader first.");
       const server = await start(id, signal);
       const body = JSON.stringify({
         messages: [{ role: "user", content: [{ type: "image_url", image_url: { url: `data:image/jpeg;base64,${jpeg.toString("base64")}` } }, { type: "text", text: model.ask }] }],
@@ -253,9 +253,9 @@ function createScribe({ folder, fetch, tell = () => {}, platform = process.platf
       const answer = await ask(server, "POST", "/v1/chat/completions", body, signal).catch((reason) => {
         // Hanging up doesn't always stop it.
         letGo();
-        throw reason.name === "AbortError" ? reason : new Error("The page reader stopped. Close other apps and try again.");
+        throw reason.name === "AbortError" ? reason : new Error("The reader stopped. Close other apps and try again.");
       });
-      if (answer.code !== 200) throw new Error("Couldn't read that page. Try again.");
+      if (answer.code !== 200) throw new Error("Couldn't read that missive. Try again.");
       return JSON.parse(answer.body).choices[0].message.content;
     });
   }

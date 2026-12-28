@@ -72,7 +72,7 @@ export const photoOf = ({ id, changed }: Page) => `${AT}/${encodeURIComponent(id
 async function call<T>(path: string, method = "GET", body?: object): Promise<T> {
   const reply = await fetch(`${AT}${path}`, { method, headers: body ? { "Content-Type": "application/json" } : undefined, body: body && JSON.stringify(body) });
   const said = (await reply.json().catch(() => ({}))) as T & { error?: string };
-  if (!reply.ok) throw new Error(said.error ?? "The handwritten pages couldn't be reached.");
+  if (!reply.ok) throw new Error(said.error ?? "The missives couldn't be reached.");
   return said;
 }
 export const listPages = async () => (await call<{ pages: Page[] }>("")).pages.map((page) => (page.words ? { ...page, words: { ...everyWay(page.words.written), ...page.words } } : page));

@@ -358,7 +358,7 @@ function useSeen(): typeof NOTHING_SEEN {
           nothingFound: old.nothingFound || !!document.querySelector('[data-tour="nothing-found"]'),
           formats: old.formats || !!document.querySelector(".tools-menu .export-flyout:not(.history-menu)"),
           turned: old.turned || turned,
-          scribe: old.scribe || !!document.querySelector(".scribe-tab:not([hidden])"),
+          scribe: old.scribe || !!document.querySelector(".modal.scribe"),
         };
         return Object.keys(next).every((key) => next[key as keyof typeof next] === old[key as keyof typeof old]) ? old : next;
       });

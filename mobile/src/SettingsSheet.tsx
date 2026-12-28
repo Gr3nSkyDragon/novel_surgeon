@@ -56,7 +56,7 @@ function PageReader() {
   if (!ready) return null;
   return (
     <div className="setting">
-      <span>Page reader, 1.4 GB</span>
+      <span>Missive reader, 1.4 GB</span>
       <button type="button" onClick={() => void removeModel()}>Delete</button>
     </div>
   );

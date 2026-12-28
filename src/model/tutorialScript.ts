@@ -55,7 +55,7 @@ export const SCRIPT = {
   line: { say: "A plotline is a thread that runs through the book.", goal: "Name one plotline" },
   stops: { say: "Each stop is a chapter where the plotline appears.", goal: "Give it stops in two chapters" },
   snapshot: { say: "A snapshot saves a copy of a chapter. Take one before a big change.", goal: "Save a snapshot of this chapter" },
-  scribe: { say: "Scribe turns photos of handwritten pages into text. Apprentice, on your phone, can send them.", goal: "Open Scribe, in Tools" },
+  scribe: { say: "Scribe turns missives, photos of your handwriting, into text. Apprentice, on your phone, can send them.", goal: "Open Scribe, in Tools" },
   createEnd: { say: "This book is yours to keep. What’s its title?" },
 
   /* ---------- Polish: the practice draft ---------- */

@@ -41,10 +41,10 @@ export async function answerPages(root: string, method: string, id: string, body
     });
     return reply(200, { pages: pages.sort((a, b) => (a.order ?? a.at) - (b.order ?? b.at)) });
   }
-  if (!NAME.test(id)) return reply(400, { error: "That is not a page." });
+  if (!NAME.test(id)) return reply(400, { error: "That is not a missive." });
   const [photo, about] = [path.join(home, `${id}.jpg`), path.join(home, `${id}.json`)];
   if (method === "GET") {
-    if (!fs.existsSync(photo)) return reply(404, { error: "That page is gone." });
+    if (!fs.existsSync(photo)) return reply(404, { error: "That missive is gone." });
     return { status: 200, headers: { "Content-Type": "image/jpeg", "Cache-Control": "no-store" }, body: fs.readFileSync(photo) };
   }
   if (method === "PUT") {
@@ -54,7 +54,7 @@ export async function answerPages(root: string, method: string, id: string, body
       const bytes = Buffer.from(jpeg, "base64");
       if (bytes[0] !== 0xff || bytes[1] !== 0xd8) return reply(400, { error: "That is not a photo." });
       write(photo, bytes);
-    } else if (!fs.existsSync(photo)) return reply(404, { error: "That page is gone." });
+    } else if (!fs.existsSync(photo)) return reply(404, { error: "That missive is gone." });
     const old = readNote(about);
     const kept = words ?? old?.words;
     // A photo sent again stays where the writer sorted it.

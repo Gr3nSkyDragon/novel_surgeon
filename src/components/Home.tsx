@@ -1,6 +1,6 @@
 import { UpdateButton } from "./Updates";
 import logo from "../assets/logo.svg";
-import { useEffect, useMemo, useRef, useState, type DragEvent, type ReactNode } from "react";
+import { useEffect, useMemo, useRef, useState, type CSSProperties, type DragEvent, type ReactNode } from "react";
 import { createPortal, flushSync } from "react-dom";
 import { createId } from "../model/ids";
 import { moveShelf, placeBook, placeInOrder, tidyOrder, tidyShelves, unshelvedIds, type Shelf } from "../model/shelves";
@@ -13,7 +13,7 @@ import { useDismiss } from "./useDismiss";
 import { openSeries } from "../state/series";
 import { placeAt, useDragSlide } from "./dragSlide";
 import { useStudio } from "../state/studio";
-import { ArrowRightIcon, BooksIcon, BulbIcon, ChartIcon, ChevronDownIcon, ImageIcon, InfoIcon, ListIcon, MortarIcon, PenIcon, PhoneIcon, PlusIcon, SearchIcon, SettingsIcon, SparkIcon, TrashIcon, UploadIcon } from "./Icons";
+import { ArrowRightIcon, BooksIcon, BulbIcon, ChartIcon, ChevronDownIcon, ImageIcon, InfoIcon, ListIcon, MortarIcon, PenIcon, PhoneIcon, PlusIcon, QuillIcon, SearchIcon, SettingsIcon, SparkIcon, TrashIcon, UploadIcon } from "./Icons";
 import { Palette } from "./Palette";
 import { SettingsDialog } from "./SettingsDialog";
 import { NotesImportDialog } from "./NotesImportDialog";
@@ -80,6 +80,9 @@ export function Home() {
             <button type="button" className="ghost small" title="Send to or receive from the phone" onClick={openPhone}>
               <PhoneIcon size={16} /> Apprentice
             </button>
+            <button type="button" className="ghost small" title="Read handwritten missives" onClick={openScribe}>
+              <QuillIcon size={16} /> Scribe
+            </button>
             <button type="button" className="ghost small" onClick={() => setApothecary(true)}>
               <MortarIcon size={16} /> Apothecary
             </button>
@@ -106,6 +109,7 @@ export function Home() {
           { name: "Novels", keys: "Page", run: () => turnTo("novels") },
           { name: "Screenplays", keys: "Page", run: () => turnTo("screenplays") },
           { name: "Apprentice", also: "phone send receive", run: openPhone },
+          { name: "Scribe", also: "handwriting missives", run: openScribe },
           { name: "Apothecary", run: () => setApothecary(true) },
           { name: "Settings", run: () => setSettingsOpen(true) },
         ]}
@@ -502,6 +506,27 @@ function Shelves({
       <div className="shelf-head">
         <h2>{shelves.length ? "Shelves" : "Your books"}</h2>
         <span className="muted">{projectCount}</span>
+        {addingShelf ? (
+          <form
+            className="shelf-add"
+            onSubmit={(event) => {
+              event.preventDefault();
+              addShelf();
+            }}
+          >
+            <input aria-label="Shelf name" placeholder="Shelf name" value={shelfName} autoFocus onChange={(event) => onShelfName(event.target.value)} />
+            <button type="submit" className="primary small">
+              Add
+            </button>
+            <button type="button" className="ghost small" onClick={() => onAddingShelf(false)}>
+              Cancel
+            </button>
+          </form>
+        ) : (
+          <button type="button" className="ghost small" data-tour="add-shelf" onClick={() => onAddingShelf(true)}>
+            Add shelf
+          </button>
+        )}
         <div className="shelf-tools">
           {projectCount > 4 && (
             <label className="search">
@@ -517,27 +542,6 @@ function Shelves({
               A–Z
             </button>
           </div>
-          {addingShelf ? (
-            <form
-              className="shelf-add"
-              onSubmit={(event) => {
-                event.preventDefault();
-                addShelf();
-              }}
-            >
-              <input aria-label="Shelf name" placeholder="Shelf name" value={shelfName} autoFocus onChange={(event) => onShelfName(event.target.value)} />
-              <button type="submit" className="primary small">
-                Add
-              </button>
-              <button type="button" className="ghost small" onClick={() => onAddingShelf(false)}>
-                Cancel
-              </button>
-            </form>
-          ) : (
-            <button type="button" className="ghost small" data-tour="add-shelf" onClick={() => onAddingShelf(true)}>
-              Add shelf
-            </button>
-          )}
         </div>
       </div>
       {slide.fill(rows, (row) => row.id, spot?.kind === "shelf" ? spot.index : null, (row, rowIndex) => (
@@ -566,22 +570,24 @@ function Shelves({
               }}
               title={row.id ? "Drag to reorder this shelf. Right-click for shelf options." : undefined}
             >
-              {row.id ? (
-                <input
-                  className="shelf-name"
-                  aria-label="Shelf name"
-                  value={row.name}
-                  onChange={(event) => onShelves(shelves.map((shelf) => (shelf.id === row.id ? { ...shelf, name: event.target.value } : shelf)))}
-                  onMouseDown={(event) => event.stopPropagation()}
-                />
-              ) : (
-                <h3>{row.name}</h3>
-              )}
-              {row.id && (shelves.find((shelf) => shelf.id === row.id)?.bookIds.length ?? 0) > 1 && (
-                <button type="button" className="ghost small shelf-series" title="One Story Bible and timeline for these books" onClick={() => openSeries({ shelfId: row.id })}>
-                  <BooksIcon size={15} /> Series
-                </button>
-              )}
+              <div className="shelf-row-line" style={{ "--books": row.books.length } as CSSProperties}>
+                {row.id ? (
+                  <input
+                    className="shelf-name"
+                    aria-label="Shelf name"
+                    value={row.name}
+                    onChange={(event) => onShelves(shelves.map((shelf) => (shelf.id === row.id ? { ...shelf, name: event.target.value } : shelf)))}
+                    onMouseDown={(event) => event.stopPropagation()}
+                  />
+                ) : (
+                  <h3>{row.name}</h3>
+                )}
+                {row.id && (shelves.find((shelf) => shelf.id === row.id)?.bookIds.length ?? 0) > 1 && (
+                  <button type="button" className="ghost small shelf-series" title="One Story Bible and timeline for these books" onClick={() => openSeries({ shelfId: row.id })}>
+                    <BooksIcon size={15} /> Series
+                  </button>
+                )}
+              </div>
             </div>
           )}
           <div className="book-grid">

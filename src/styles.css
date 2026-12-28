@@ -667,7 +667,7 @@ input.invalid { border-color: var(--danger); }
   line-height: 1.35;
 }
 .book-info:hover .book-info-tip, .book-info:focus-within .book-info-tip { display: block; }
-.popover-menu.book-menu-float { position: fixed; right: auto; left: 0; z-index: 50; }
+.popover-menu.book-menu-float { position: fixed; right: auto; left: 0; z-index: 70; }
 /* Opened from inside Settings, so it sits above the dialog. */
 .popover-menu.ornament-menu { position: fixed; right: auto; z-index: 70; }
 .ornament-menu-name { padding: 6px 10px 4px; font-size: 12px; opacity: 0.7; }
@@ -1922,6 +1922,11 @@ strong.caption + p.caption { margin-top: 0; }
 .shelf-row { position: relative; margin: 0 0 1.4rem; }
 .shelf-row-head { display: flex; align-items: center; gap: 0.6rem; margin: 0 0 0.7rem; cursor: grab; }
 .shelf-row-head:active { cursor: grabbing; }
+/* As wide as the books under it (the columns of .book-grid), so Series ends where the last one does. A longer name pushes it on. */
+.shelf-row-line { display: flex; align-items: center; justify-content: space-between; gap: 0.6rem; width: min(var(--books) * 7.2rem - 0.7rem, round(down, 100% + 0.7rem, 7.2rem) - 0.7rem); min-width: fit-content; }
+.shelf-row-line .shelf-name { field-sizing: content; min-width: 6rem; max-width: 30rem; }
+/* Its word ends at the book, not its unseen edge. */
+.shelf-series { margin-right: calc(-0.55rem - 1px); }
 .shelf-name { font-size: 1.05rem; font-weight: 600; background: transparent; border-color: transparent; cursor: text; }
 .book-card[draggable="true"] { cursor: grab; }
 .shelf-add { display: flex; gap: 0.4rem; align-items: center; }
@@ -2835,7 +2840,6 @@ button.series-book:hover { background: var(--hover); }
 .appearances-books th:first-child { border-left: 0; }
 .appearances-books + tr th { top: 1.9rem !important; }
 .appearances-grid .book-start { border-left: 1px solid var(--line-strong); }
-.shelf-series { margin-left: 0.6rem; }
 .also-in, .from-series { display: flex; flex-wrap: wrap; align-items: center; gap: 0.35rem; }
 .also-in { margin: -0.4rem 0 0.8rem; }
 .from-series { margin: 0.9rem 0.4rem 0; text-align: left; }
@@ -3090,6 +3094,11 @@ button.series-book:hover { background: var(--hover); }
 .scribe-words p { margin: 0; }
 .scribe-words > button { align-self: flex-start; }
 .scribe-tools[hidden] { display: none; }
+.outline-as { display: inline-flex; flex-wrap: wrap; gap: 0.4rem; }
+.outline-as select { width: auto; }
+.scribe-tools > .outline-as { margin-left: auto; flex-wrap: nowrap; color: var(--muted); font-size: 0.85rem; }
+.outline-as + .scribe-want { margin-left: 0; }
+.scribe-stacks .scribe-tools button { white-space: nowrap; }
 .scribe-want { margin-left: auto; display: inline-flex; align-items: center; gap: 0.4rem; color: var(--muted); font-size: 0.85rem; white-space: nowrap; }
 .scribe-tools { flex: none; min-height: 34px; display: flex; align-items: center; gap: 0.4rem; }
 .scribe-words .scribe-tools { justify-content: space-between; }
@@ -3114,9 +3123,6 @@ button.series-book:hover { background: var(--hover); }
 .crop polygon { fill: none; stroke: var(--accent); stroke-width: 2; vector-effect: non-scaling-stroke; }
 .crop .photo button { position: absolute; width: 40px; height: 40px; margin: -20px 0 0 -20px; padding: 0; display: grid; place-items: center; border: 0; border-radius: 50%; background: none; touch-action: none; cursor: grab; }
 .crop .photo button::before { content: ""; width: 24px; height: 24px; border-radius: 50%; border: 3px solid var(--accent); box-shadow: 0 0 0 1.5px rgb(0 0 0 / 0.5), inset 0 0 0 1.5px rgb(0 0 0 / 0.5); }
-.apprentice-tabs { flex: none; align-self: flex-start; margin-bottom: 0.9rem; }
-.scribe-tab { flex: 1; min-height: 0; display: flex; flex-direction: column; }
-.scribe-tab[hidden] { display: none; }
 
 /* ---------- Turning points, put on chapters ---------- */
 

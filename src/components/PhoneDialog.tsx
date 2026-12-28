@@ -11,16 +11,16 @@ import { Dialog } from "./Dialog";
 import { OutlineDialog } from "./OutlineDialog";
 import { Scribe } from "./Scribe";
 
-type Tab = "projects" | "scribe";
-let open: Tab | null = null;
+type Shown = "apprentice" | "scribe";
+let open: Shown | null = null;
 const listeners = new Set<() => void>();
-const show = (next: Tab | null) => {
+const show = (next: Shown | null) => {
   open = next;
   for (const listener of listeners) listener();
 };
-/** The Apprentice button in the top bar, and on the projects page: the line to the phone app, and the missives. */
-export const openPhone = () => show("projects");
-/** The same window, at the missives. */
+/** The Apprentice button in the top bar, and on the projects page: the line to the phone app. */
+export const openPhone = () => show("apprentice");
+/** The missives, in a window of their own. */
 export const openScribe = () => show("scribe");
 
 export function PhoneDialog() {
@@ -31,13 +31,19 @@ export function PhoneDialog() {
     },
     () => open,
   );
-  /** An outline from a handwritten page, on its way into the book. */
+  /** An outline from a missive, on its way into the book. */
   const [outline, setOutline] = useState("");
   const studio = useStudio();
   const [auto, setAuto] = useState(savedAuto);
-  const line = useLine(studio, !!shown, auto);
+  const line = useLine(studio, shown, auto);
   if (outline) return <OutlineDialog text={outline} onClose={() => setOutline("")} />;
-  return shown ? <Waiting first={shown} line={line} auto={auto} onAuto={(on) => (keepAuto(on), setAuto(on))} onClose={() => show(null)} onOutline={(text) => (show(null), setOutline(text))} /> : null;
+  if (shown === "scribe")
+    return (
+      <Dialog title="Scribe" className="scribe" onClose={() => show(null)}>
+        <Scribe onOutline={(text) => (show(null), setOutline(text))} onLeave={() => show(null)} />
+      </Dialog>
+    );
+  return shown ? <Waiting line={line} auto={auto} onAuto={(on) => (keepAuto(on), setAuto(on))} onClose={() => show(null)} /> : null;
 }
 
 /** The key stays the same from day to day, so a phone scans it once. */
@@ -59,24 +65,26 @@ const AUTO = "novel-surgeon.phone-sync";
 const savedAuto = () => localStorage.getItem(AUTO) === "on";
 const keepAuto = (on: boolean) => localStorage.setItem(AUTO, on ? "on" : "off");
 
-type Line = { code: string; problem: string; news: string[]; asking: { number: string; answer: (yes: boolean) => void } | null; forget: () => void };
+type Line = { code: string; problem: string; news: string[]; /** Missives that came while the window was open. */ missives: number; asking: { number: string; answer: (yes: boolean) => void } | null; forget: () => void };
 
-/** The line to the phone. The desktop listens while this window is open, or all the time once phones keep in step by themselves. */
-function useLine(studio: ReturnType<typeof useStudio>, shown: boolean, auto: boolean): Line {
+/** The line to the phone. The desktop listens while this window or Scribe is open, or all the time once phones keep in step by themselves. */
+function useLine(studio: ReturnType<typeof useStudio>, shownNow: Shown | null, auto: boolean): Line {
+  const shown = shownNow === "apprentice";
   const latest = useRef(studio);
   latest.current = studio;
-  const here = useRef(shown);
-  here.current = shown;
+  const here = useRef(shownNow);
+  here.current = shownNow;
   const wanted = useRef(auto);
   wanted.current = auto;
   const [key, setKey] = useState(savedKey);
   const [code, setCode] = useState("");
   const [problem, setProblem] = useState("");
   const [news, setNews] = useState<string[]>([]);
+  const [missives, setMissives] = useState(0);
   /** A phone that wants to pair, with the number it should be showing. */
   const [asking, setAsking] = useState<Line["asking"]>(null);
   const link = phoneLink();
-  const on = shown || auto;
+  const on = !!shownNow || auto;
   const asked = useRef(asking);
   asked.current = asking;
   useEffect(() => {
@@ -84,6 +92,7 @@ function useLine(studio: ReturnType<typeof useStudio>, shown: boolean, auto: boo
     return () => {
       asked.current?.answer(false);
       setNews([]);
+      setMissives(0);
     };
   }, [shown]);
 
@@ -102,8 +111,8 @@ function useLine(studio: ReturnType<typeof useStudio>, shown: boolean, auto: boo
       }
       if (message.type === "page") {
         await keepPage(message.id, file, message.at, message.stack);
-        if (live && here.current) openScribe();
-        else latest.current.notify("A page from the phone is in Scribe.", { action: { label: "Open", run: openScribe } });
+        if (here.current === "apprentice") setMissives((count) => count + 1);
+        else if (!here.current) latest.current.notify("A missive from the phone is in Scribe.", { action: { label: "Open", run: openScribe } });
         return { reply: { type: "done", ok: true, said: "It's in Scribe." } };
       }
       if (message.type !== "send") return { reply: { type: "done", ok: false, said: "Update both apps, then try again." } };
@@ -136,7 +145,7 @@ function useLine(studio: ReturnType<typeof useStudio>, shown: boolean, auto: boo
     let at: { port: number; hosts: string[]; name?: string } | null = null;
     const approve = (number: string) =>
       new Promise<boolean>((resolve) => {
-        if (!live || !here.current) return resolve(false);
+        if (!live || here.current !== "apprentice") return resolve(false);
         // The phone waits a minute and a half at most.
         const late = window.setTimeout(() => decide(false), 80_000);
         decide = (yes) => {
@@ -155,7 +164,7 @@ function useLine(studio: ReturnType<typeof useStudio>, shown: boolean, auto: boo
       hello = next;
       const came = new Uint8Array(sealed);
       // A phone can only introduce itself while the window is open.
-      const reply = !isMeeting(came) ? answer(came, mine) : meeting && here.current ? meeting(came, mine) : Promise.resolve(new Uint8Array());
+      const reply = !isMeeting(came) ? answer(came, mine) : meeting && here.current === "apprentice" ? meeting(came, mine) : Promise.resolve(new Uint8Array());
       await link.answer(await reply.catch(() => new Uint8Array()), next);
     });
     void link.listen(LINK_PORT, hello).then((found) => {
@@ -174,25 +183,13 @@ function useLine(studio: ReturnType<typeof useStudio>, shown: boolean, auto: boo
       void link.stop();
     };
   }, [link, key, on]);
-  return { code, problem, news, asking, forget: () => (setCode(""), setKey(savedKey(true))) };
+  return { code, problem, news, missives, asking, forget: () => (setCode(""), setKey(savedKey(true))) };
 }
 
-function Waiting({ first, line: { code, problem, news, asking, forget }, auto, onAuto, onClose, onOutline }: { first: Tab; line: Line; auto: boolean; onAuto: (on: boolean) => void; onClose: () => void; onOutline: (text: string) => void }) {
-  const [tab, setTab] = useState(first);
-  /** Once opened, Scribe stays while the other tab is looked at, so a page being read or cut out isn't lost. */
-  const [scribe, setScribe] = useState(first === "scribe");
-  const turnTo = (next: Tab) => {
-    if (next === "scribe") setScribe(true);
-    setTab(next);
-  };
-  useEffect(() => turnTo(first), [first]);
+function Waiting({ line: { code, problem, news, missives, asking, forget }, auto, onAuto, onClose }: { line: Line; auto: boolean; onAuto: (on: boolean) => void; onClose: () => void }) {
   const link = phoneLink();
   return (
-    <Dialog title="Novel Surgeon Apprentice" className={tab === "scribe" ? "scribe" : "phone-dialog"} onClose={onClose}>
-      <div className="segmented apprentice-tabs" role="tablist" aria-label="Apprentice">
-        <button type="button" role="tab" aria-selected={tab === "projects"} className={tab === "projects" ? "on" : ""} onClick={() => turnTo("projects")}>Projects</button>
-        <button type="button" role="tab" aria-selected={tab === "scribe"} className={tab === "scribe" ? "on" : ""} onClick={() => turnTo("scribe")}>Scribe</button>
-      </div>
+    <Dialog title="Novel Surgeon Apprentice" className="phone-dialog" onClose={onClose}>
       {asking && (
         <div className="phone-asking" role="alertdialog" aria-label="A phone wants to pair">
           <p>A phone wants to pair. Allow it if it shows this number:</p>
@@ -203,37 +200,30 @@ function Waiting({ first, line: { code, problem, news, asking, forget }, auto, o
           </div>
         </div>
       )}
-      {scribe && (
-        <div className="scribe-tab" role="tabpanel" aria-label="Scribe" hidden={tab !== "scribe"}>
-          <Scribe onOutline={onOutline} onLeave={onClose} />
-        </div>
-      )}
-      {tab === "projects" && (
-        <div role="tabpanel" aria-label="Projects">
-          {!link ? (
-            <p>Pairing needs the installed app. Here, share files from the phone and import them.</p>
-          ) : problem ? (
-            <p className="danger-text">{problem}</p>
-          ) : (
-            <>
-              {!asking && <p>In Apprentice, tap the desktop button{auto ? " to pair, send or receive" : ", then send or receive"}.</p>}
-              <details>
-                <summary>Phone can't find it?</summary>
-                <p className="muted small">Use the same home network, and allow Novel Surgeon through the firewall. Or scan this.</p>
-                {code && <div className="phone-code" role="img" aria-label="Pairing code for Apprentice" data-code={code} dangerouslySetInnerHTML={{ __html: renderSVG(code, { border: 2 }) }} />}
-              </details>
-              <label className="phone-auto">
-                <input type="checkbox" checked={auto} onChange={(event) => onAuto(event.target.checked)} /> Sync paired phones automatically
-              </label>
-              <ul className="phone-news" aria-live="polite">
-                {news.length ? news.map((item, index) => <li key={news.length - index}>{item}</li>) : <li className="muted">Waiting for the phone…</li>}
-              </ul>
-              <button type="button" className="ghost" onClick={forget} title="Each phone has to pair again">
-                Forget paired phones
-              </button>
-            </>
-          )}
-        </div>
+      {!link ? (
+        <p>Pairing needs the installed app. Here, share files from the phone and import them.</p>
+      ) : problem ? (
+        <p className="danger-text">{problem}</p>
+      ) : (
+        <>
+          {!asking && <p>In Apprentice, tap the desktop button{auto ? " to pair, send or receive" : ", then send or receive"}.</p>}
+          <details>
+            <summary>Phone can't find it?</summary>
+            <p className="muted small">Use the same home network, and allow Novel Surgeon through the firewall. Or scan this.</p>
+            {code && <div className="phone-code" role="img" aria-label="Pairing code for Apprentice" data-code={code} dangerouslySetInnerHTML={{ __html: renderSVG(code, { border: 2 }) }} />}
+          </details>
+          <label className="phone-auto">
+            <input type="checkbox" checked={auto} onChange={(event) => onAuto(event.target.checked)} /> Sync paired phones automatically
+          </label>
+          <ul className="phone-news" aria-live="polite">
+            {missives > 0 && <li>{missives === 1 ? "A missive" : `${missives} missives`} came in. <button type="button" className="small" onClick={openScribe}>Open Scribe</button></li>}
+            {news.map((item, index) => <li key={news.length - index}>{item}</li>)}
+            {!news.length && !missives && <li className="muted">Waiting for the phone…</li>}
+          </ul>
+          <button type="button" className="ghost" onClick={forget} title="Each phone has to pair again">
+            Forget paired phones
+          </button>
+        </>
       )}
     </Dialog>
   );

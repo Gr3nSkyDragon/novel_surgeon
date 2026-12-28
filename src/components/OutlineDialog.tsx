@@ -1,4 +1,5 @@
 import { useMemo, useRef, useState } from "react";
+import { outlineDraft } from "../model/keepAs";
 import { manuscriptOrder } from "../model/project";
 import { outlineMarkdown, outlineSourceFromHtml, outlineText, parseOutline, planFromOutline, withIds, type Outline } from "../model/outlinePlan";
 import { structureById, structureText } from "../model/structures";
@@ -7,6 +8,8 @@ import { overlayStructure } from "../model/pacing";
 import { cachedWordCount } from "../model/wordcache";
 import { forgetStructure, keepStructure, readStructureFile, useOwnStructures } from "../state/ownStructures";
 import { saveBlob, useStudio } from "../state/studio";
+import { useOutlineAs } from "../state/outlineAs";
+import { OutlineAsPick } from "./OutlineAsPick";
 import { StructureOptions } from "./StructurePick";
 import { Dialog } from "./Dialog";
 
@@ -31,9 +34,11 @@ async function readOutlineFile(file: File): Promise<string> {
 export function OutlineDialog({ from, text = "", onClose }: { from?: Outline; text?: string; onClose: () => void }) {
   const studio = useStudio();
   const project = studio.project;
-  // A book with writing in it keeps its chapters, and what is added goes after them.
-  const afterBook = (added: string) => (added && project && Object.values(studio.texts).some((words) => words.trim()) ? `${outlineMarkdown(project)}\n${added.replace(/^- /gm, "## ")}` : added);
-  const [source, setSource] = useState(() => (from ? outlineText(from) : afterBook(text)));
+  const as = useOutlineAs();
+  /** A missive's outline as it comes, until the writer changes it. */
+  const draft = useMemo(() => (text && project ? outlineDraft(project, studio.texts, text, as) : ""), [text, project, studio.texts, as]);
+  const [typed, setSource] = useState<string | null>(from ? outlineText(from) : null);
+  const source = typed ?? draft;
   const [problem, setProblem] = useState<string | null>(null);
   /** The story structure put in, whose scenes start out as ideas. */
   const [structure, setStructure] = useState("");
@@ -132,6 +137,7 @@ export function OutlineDialog({ from, text = "", onClose }: { from?: Outline; te
           }}
         />
       </div>
+      {text && <OutlineAsPick disabled={typed !== null && typed !== draft} />}
       <textarea
         className="outline-dialog-text"
         aria-label="Outline"

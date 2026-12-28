@@ -46,7 +46,7 @@ export function turn(photo: HTMLCanvasElement): HTMLCanvasElement {
 
 export async function jpegOf(canvas: HTMLCanvasElement): Promise<Blob> {
   const jpeg = await new Promise<Blob | null>((done) => canvas.toBlob(done, "image/jpeg", 0.9));
-  if (!jpeg) throw new Error("Couldn't keep that page. Try again.");
+  if (!jpeg) throw new Error("Couldn't keep that missive. Try again.");
   return jpeg;
 }
 

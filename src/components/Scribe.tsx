@@ -12,7 +12,10 @@ import { applyFix, nameFixes, tidy } from "../scribe/tidy";
 import { titleFrom, type KeepKind } from "../model/keepAs";
 import { useStudio } from "../state/studio";
 import { placeAt, useDragSlide } from "./dragSlide";
+import { FloatingMenu } from "./FloatingMenu";
 import { PlusIcon } from "./Icons";
+import { OutlineAsPick } from "./OutlineAsPick";
+import { useDismiss } from "./useDismiss";
 
 const KEY = "novel-surgeon.scribe";
 type Taste = { lines: Lines; model: ModelId };
@@ -36,14 +39,14 @@ const UNSORTED = "Unsorted";
 /** What to do with each missive of a stack once it is read, or with the whole stack as one. */
 type Want = "ask" | KeepKind | "read" | "onePage" | "oneOutline" | "pad";
 const EACH: [Want, string][] = [["ask", "Ask after each"], ["loose", "Loose pages"], ["chapter", "Chapters"], ["outline", "Outlines"]];
-const TOGETHER: [Want, string][] = [["onePage", "One loose page"], ["oneOutline", "One outline"], ["pad", "Scratchpad"]];
+const TOGETHER: [Want, string][] = [["pad", "Scratchpad"], ["onePage", "One loose page"], ["oneOutline", "One outline"]];
 const COUNTED: Record<KeepKind, [string, string]> = { loose: ["loose page", "loose pages"], chapter: ["chapter", "chapters"], outline: ["outline", "outlines"] };
 /** The writer's answer about one missive. Its words come as they are shown. */
 type Answer = "stop" | "skip" | { kind: KeepKind; text: string; way: Lines };
 /** An outline has no use for run-on lines, and prose none for bullets. */
 const proseWay = (way: Lines): Lines => (way === "outline" ? "joined" : way);
 
-/** Missives, the photos of handwritten pages, in their stacks, to sort, read, and use: a part of the Apprentice window. @param onOutline Opens pages as an outline. @param onLeave Closes the window. */
+/** Missives, the photos of handwritten pages, in their stacks, to sort, read, and use. @param onOutline Opens pages as an outline. @param onLeave Closes the window. */
 export function Scribe({ onOutline, onLeave }: { onOutline: (text: string) => void; onLeave: () => void }) {
   const studio = useStudio();
   const reader = useReader();
@@ -67,6 +70,9 @@ export function Scribe({ onOutline, onLeave }: { onOutline: (text: string) => vo
   const [want, setWant] = useState<Want>("ask");
   /** The stack that photos chosen together go in. */
   const session = useRef("");
+  /** The last stack made here, which is where new missives are meant to go. */
+  const made = useRef("");
+  const [menu, setMenu] = useState<{ x: number; y: number; id: string } | null>(null);
   const fail = (reason: unknown) => setTrouble(why(reason));
   const look = async () => {
     const found = await listPages();
@@ -96,14 +102,14 @@ export function Scribe({ onOutline, onLeave }: { onOutline: (text: string) => vo
     setCutting(null);
     if (files[0]) openPhoto(files[0]).then((photo) => setCutting({ photo, ...snap(photo) }), (reason) => (fail(reason), next(files.slice(1))));
   };
-  /** Scans are flat already, so their pages go straight in a stack named after the file. */
-  const addScans = async (files: File[]) => {
+  /** Scans are flat already, so their pages go straight in a stack: the one just made, or one named after the file. */
+  const addScans = async (files: File[], into: string) => {
     going.current = true;
     const at = Date.now();
     let count = 0;
     const troubles: string[] = [];
     for (const file of files) {
-      const stack = file.name.replace(/\.pdf$/i, "").trim().slice(0, 60);
+      const stack = into || file.name.replace(/\.pdf$/i, "").trim().slice(0, 60);
       try {
         await pagesOfPdf(file, async (jpeg, done, total) => {
           if (!going.current) return false;
@@ -151,6 +157,7 @@ export function Scribe({ onOutline, onLeave }: { onOutline: (text: string) => vo
   const rename = (from: string, to: string) => {
     const name = to.trim();
     if (!name || name === from) return;
+    if (made.current === from) made.current = name;
     setEmpty((names) => [...new Set(names.map((item) => (item === from ? name : item)))]);
     let all: Stacked[] = pages ?? [];
     const moved = new Map<string, Moved>();
@@ -166,6 +173,24 @@ export function Scribe({ onOutline, onLeave }: { onOutline: (text: string) => vo
     for (let count = 2; stacks.some((stack) => stack.name === name); count++) name = `New stack ${count}`;
     setEmpty((names) => [...names, name]);
     setFresh(name);
+    made.current = name;
+  };
+  const removeStack = (name: string, some: Page[]) => {
+    if (made.current === name) made.current = "";
+    setEmpty((names) => names.filter((item) => item !== name));
+    if (some.length)
+      run(async () => {
+        try {
+          for (const { id } of some) await dropPage(id);
+        } finally {
+          await look();
+        }
+      });
+  };
+  const remove = (id: string) => run(async () => (await dropPage(id), look()));
+  const menuFor = (id: string) => (event: React.MouseEvent) => {
+    event.preventDefault();
+    if (!busy && !batch && !asked) setMenu({ x: event.clientX, y: event.clientY, id });
   };
 
   const openPage = (id: string) => () => {
@@ -233,7 +258,7 @@ export function Scribe({ onOutline, onLeave }: { onOutline: (text: string) => vo
         if (kept) saved[one.kind] += 1;
         last = open ?? last;
       }
-      if (blank) setTrouble(`No words found on ${blank === 1 ? "one page" : `${blank} pages`}.`);
+      if (blank) setTrouble(`No words found in ${blank === 1 ? "one missive" : `${blank} missives`}.`);
     } catch (reason) {
       fail(reason);
     } finally {
@@ -270,7 +295,7 @@ export function Scribe({ onOutline, onLeave }: { onOutline: (text: string) => vo
             <span className="muted small">{waiting.length > 0 && `${waiting.length} more`}</span>
             <button type="button" disabled={busy} onClick={() => next(waiting)}>{waiting.length ? "Skip" : "Cancel"}</button>
             <button type="button" disabled={busy} onClick={() => setCutting({ ...cutting, photo: turn(cutting.photo), corners: turned(cutting.corners, cutting.photo.height) })}>Rotate</button>
-            <button type="button" className="primary" disabled={busy} onClick={keepCut}>{cutting.id ? "Crop" : "Add page"}</button>
+            <button type="button" className="primary" disabled={busy} onClick={keepCut}>{cutting.id ? "Crop" : "Add missive"}</button>
           </div>
         </>
       ) : page ? (
@@ -289,7 +314,7 @@ export function Scribe({ onOutline, onLeave }: { onOutline: (text: string) => vo
           <div className="scribe-desk">
             <nav className="scribe-pages" aria-label="Missives in this stack">
               {stacks.find((stack) => stack.name === (page.stack ?? ""))?.pages.map((item) => (
-                <button key={item.id} type="button" aria-label={labelOf(item)} aria-current={item.id === chosen || undefined} disabled={!!asked} onClick={() => (setTrouble(""), setChosen(item.id))}>{thumb(item)}</button>
+                <button key={item.id} type="button" aria-label={labelOf(item)} aria-current={item.id === chosen || undefined} disabled={!!asked} onContextMenu={menuFor(item.id)} onClick={() => (setTrouble(""), setChosen(item.id))}>{thumb(item)}</button>
               ))}
             </nav>
             <div className="scribe-photo">
@@ -299,7 +324,7 @@ export function Scribe({ onOutline, onLeave }: { onOutline: (text: string) => vo
                 </select>
                 <button type="button" className="ghost small" disabled={busy} onClick={() => run(async () => (await keepPage(page.id, await bytesOf(await jpegOf(turn(await photoAgain(page))))), look()))}>Rotate</button>
                 <button type="button" className="ghost small" disabled={busy} onClick={() => run(async () => { const photo = await photoAgain(page); setCutting({ photo, corners: wholeOf(photo.width, photo.height), id: page.id }); })}>Crop</button>
-                <DeletePage key={page.id} disabled={busy} onDelete={() => run(async () => (await dropPage(page.id), look()))} />
+                <Delete key={page.id} disabled={busy} onDelete={() => remove(page.id)} />
               </div>
               <Photo key={page.id} address={photoOf(page)} />
             </div>
@@ -313,20 +338,20 @@ export function Scribe({ onOutline, onLeave }: { onOutline: (text: string) => vo
             {reading}
             <button type="button" className="ghost small" onClick={addStack}>Add stack</button>
             <label className="scribe-add">
-              <PlusIcon size={16} /> Add pages
+              <PlusIcon size={16} /> Add missives
               <input type="file" accept="image/*,application/pdf,.pdf" multiple disabled={!!batch} aria-label="Add photos or PDFs" onChange={(event) => {
                 const files = [...(event.target.files ?? [])];
                 event.target.value = "";
                 setTrouble("");
-                session.current = stackName(Date.now(), studio.project?.title);
+                session.current = made.current || stackName(Date.now(), studio.project?.title);
                 const scans = files.filter(isPdf);
                 next(files.filter((file) => !scans.includes(file)));
-                if (scans.length) void addScans(scans);
+                if (scans.length) void addScans(scans, made.current);
               }} />
             </label>
           </div>
           <div ref={grid} className="scribe-stacks" {...slide.area}>
-            {pages && !stacks.length && <p className="muted scribe-empty">Add photos or PDFs of handwritten pages, or send them from Apprentice.</p>}
+            {pages && !stacks.length && <p className="muted scribe-empty">Add photos or PDFs, or send them from Apprentice.</p>}
             {stacks.map(({ name, pages: some }) => {
               const unread = some.filter((item) => !item.words);
               const read = some.filter((item) => item.words);
@@ -349,9 +374,9 @@ export function Scribe({ onOutline, onLeave }: { onOutline: (text: string) => vo
                 >
                   <div className="scribe-tools">
                     {name ? <StackName name={name} fresh={name === fresh} onName={(to) => (setFresh(""), rename(name, to))} /> : <h4>{UNSORTED}</h4>}
-                    <span className="muted small">{some.length}</span>
                     {some.length > 0 && !batch && (studio.project ? (
                       <>
+                        {pick === "outline" && <OutlineAsPick />}
                         <label className="scribe-want">
                           Save as
                           <select value={pick} onChange={(event) => setWant(event.target.value as Want)}>
@@ -368,7 +393,7 @@ export function Scribe({ onOutline, onLeave }: { onOutline: (text: string) => vo
                     ) : (
                       unread.length > 0 && reader.able && <button type="button" className="small" onClick={() => void goThrough(unread, "read")}>{read.length ? `Read ${unread.length} more` : "Read stack"}</button>
                     ))}
-                    {!some.length && <button type="button" className="ghost small" onClick={() => setEmpty((names) => names.filter((item) => item !== name))}>Remove</button>}
+                    {some.length ? !batch && <Delete count={some.length} disabled={busy} onDelete={() => removeStack(name, some)} /> : <button type="button" className="ghost small" onClick={() => removeStack(name, some)}>Delete</button>}
                   </div>
                   <div className="scribe-stack">
                     {slide.fill(some, (item) => item.id, slide.drag?.spot.stack === name ? slide.drag.spot.index : null, (item, index) => (
@@ -381,6 +406,7 @@ export function Scribe({ onOutline, onLeave }: { onOutline: (text: string) => vo
                         aria-label={labelOf(item)}
                         onDragStart={(event) => slide.start(event, item.id, { stack: name, index })}
                         onDragEnd={slide.cancel}
+                        onContextMenu={menuFor(item.id)}
                         onClick={() => (setTrouble(""), setChosen(item.id))}
                       >
                         {thumb(item)}
@@ -393,13 +419,14 @@ export function Scribe({ onOutline, onLeave }: { onOutline: (text: string) => vo
           </div>
         </>
       )}
+      {menu && <PageMenu key={menu.id} at={menu} onClose={() => setMenu(null)} onDelete={() => (setMenu(null), remove(menu.id))} />}
       {trouble && <p className="danger-text small" role="alert">{trouble}</p>}
     </>
   );
 }
 
 function toScratchpad(studio: ReturnType<typeof useStudio>, text: string) {
-  studio.changeProject((project) => ({ ...project, pad: [project.pad?.trimEnd(), text].filter(Boolean).join("\n\n") }), { label: "adding handwritten pages" });
+  studio.changeProject((project) => ({ ...project, pad: [project.pad?.trimEnd(), text].filter(Boolean).join("\n\n") }), { label: "adding missives" });
   studio.notify("Added to the scratchpad");
 }
 
@@ -425,16 +452,33 @@ function Photo({ address }: { address: string }) {
   return (
     <div className={near ? "scribe-page near" : "scribe-page"}>
       <button type="button" aria-label={near ? "See the whole width" : "See it larger"} onClick={() => setNear(!near)}>
-        <img src={address} alt="The page" />
+        <img src={address} alt="The missive" />
       </button>
     </div>
   );
 }
 
-/** Nothing brings a page back, so it takes a second click. */
-function DeletePage({ disabled, onDelete }: { disabled: boolean; onDelete: () => void }) {
+/** Nothing brings a missive back, so it takes a second click. */
+function Delete({ disabled, count, role, onDelete }: { disabled?: boolean; /** Of a stack. */ count?: number; role?: string; onDelete: () => void }) {
   const [sure, setSure] = useState(false);
-  return <button type="button" className={sure ? "ghost small danger-text" : "ghost small"} disabled={disabled} onBlur={() => setSure(false)} onClick={() => (sure ? onDelete() : setSure(true))}>{sure ? "Click to delete" : "Delete"}</button>;
+  const look = role ? "" : "ghost small";
+  return <button type="button" role={role} className={sure ? `${look} danger-text` : look} disabled={disabled} onBlur={() => setSure(false)} onClick={() => (sure ? (setSure(false), onDelete()) : setSure(true))}>{sure ? `Click to delete${count ? ` ${count}` : ""}` : "Delete"}</button>;
+}
+
+function PageMenu({ at, onClose, onDelete }: { at: { x: number; y: number }; onClose: () => void; onDelete: () => void }) {
+  const box = useRef<HTMLDivElement>(null);
+  useDismiss(true, onClose, box);
+  // Escape would close all of Scribe, which hears it first.
+  useEffect(() => {
+    const onKey = (event: KeyboardEvent) => event.key === "Escape" && (event.stopPropagation(), onClose());
+    window.addEventListener("keydown", onKey, true);
+    return () => window.removeEventListener("keydown", onKey, true);
+  });
+  return (
+    <FloatingMenu at={at} box={box}>
+      <Delete role="menuitem" onDelete={onDelete} />
+    </FloatingMenu>
+  );
 }
 
 const MODELS: Record<ModelId, { name: string; about: string }> = {
@@ -501,7 +545,7 @@ function Words({ page, still, queued, onWords, onTrouble, onSave, onSkip }: { pa
     try {
       const jpeg = await (await fetch(photoOf(page))).blob();
       const text = tidy(await readPage(taste.model, jpeg));
-      if (!text) throw new Error("No words found on that page.");
+      if (!text) throw new Error("No words found in that missive.");
       if (!here.current) return;
       change(everyWay(text, await rowsOf(jpeg).catch(() => [])));
       setAgain(false);
@@ -524,7 +568,7 @@ function Words({ page, still, queued, onWords, onTrouble, onSave, onSkip }: { pa
   if (!words || again) {
     const model = reader.models.find((item) => item.id === taste.model) ?? reader.models[0];
     const { getting } = reader;
-    if (reader.able === false) return <div className="scribe-words"><p className="muted">{"novelSurgeonDesk" in window ? "This computer can't read pages." : "Reading needs the installed app."}</p></div>;
+    if (reader.able === false) return <div className="scribe-words"><p className="muted">{"novelSurgeonDesk" in window ? "This computer can't read missives." : "Reading needs the installed app."}</p></div>;
     if (!model) return <div className="scribe-words" />;
     return (
       <div className="scribe-words">
@@ -551,9 +595,9 @@ function Words({ page, still, queued, onWords, onTrouble, onSave, onSkip }: { pa
           {getting ? (
             <button type="button" onClick={stopReader}>Stop</button>
           ) : model.ready ? (
-            <button type="button" className="primary" disabled={still} onClick={() => void read()}>Read this page</button>
+            <button type="button" className="primary" disabled={still} onClick={() => void read()}>Read missive</button>
           ) : (
-            <button type="button" className="primary" onClick={() => void getModel(model.id)}>Download page reader, {gigabytes(model.size)}</button>
+            <button type="button" className="primary" onClick={() => void getModel(model.id)}>Download reader, {gigabytes(model.size)}</button>
           )}
         </div>
         {reader.trouble && <p className="danger-text small" role="alert">{reader.trouble}</p>}
@@ -586,13 +630,14 @@ function Words({ page, still, queued, onWords, onTrouble, onSave, onSkip }: { pa
         </div>
       )}
       <textarea className="writing-surface" aria-label="Words" value={words[lines]} onChange={(event) => change({ ...words, [lines]: event.target.value })} />
+      {queued && lines === "outline" && <OutlineAsPick />}
       <div className="dialog-actions">
         {queued && <button type="button" onClick={onSkip}>Skip</button>}
         <span className="muted small">Save to</span>
         {!queued && <button type="button" {...ready} onClick={() => toScratchpad(studio, text)}>Scratchpad</button>}
+        <button type="button" {...ready} className={lines === "outline" ? "" : "primary"} onClick={() => as("loose")}>Loose Pages</button>
         <button type="button" {...ready} onClick={() => as("chapter")}>Chapters</button>
         <button type="button" {...ready} className={lines === "outline" ? "primary" : ""} onClick={() => as("outline")}>Outline</button>
-        <button type="button" {...ready} className={lines === "outline" ? "" : "primary"} onClick={() => as("loose")}>Loose Pages</button>
       </div>
     </div>
   );

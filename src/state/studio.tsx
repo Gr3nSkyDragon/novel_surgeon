@@ -1,3 +1,4 @@
+import { outlineAs } from "./outlineAs";
 import { outlineOf } from "../model/outlinePlan";
 import { createContext, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { analyzeBook } from "../analysis/client";
@@ -1622,7 +1623,7 @@ export function StudioProvider({ children }: { children: ReactNode }) {
       appendOutline: (list) => {
         const current = live.current;
         if (!current.project) return false;
-        const kept = keepOutline(current.project, current.texts, list);
+        const kept = keepOutline(current.project, current.texts, list, outlineAs());
         if (kept.project === current.project) return false;
         commit(kept.project, kept.texts, { label: "adding to the outline" });
         // The blank chapter that made way may have been the open one.

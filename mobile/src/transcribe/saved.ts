@@ -31,7 +31,7 @@ export async function keepPage(jpeg: Blob, project: string, id?: string): Promis
   const now = Date.now();
   const made = old || { id: createId("page"), at: now, session: sessionFor(await savedPages(), project, now) };
   await run("readwrite", (store) => store.put({ ...made, project, jpeg, sent: false })).catch(() => {
-    throw new Error("Not enough room on this phone for that page.");
+    throw new Error("Not enough room on this phone for that missive.");
   });
 }
 export async function markSent(id: string): Promise<void> {
@@ -43,5 +43,5 @@ export const dropPage = (id: string) => run("readwrite", (store) => store.delete
 export async function sharePages(pages: SavedPage[]): Promise<void> {
   const files: string[] = [];
   for (const [index, { jpeg }] of pages.entries()) files.push((await Filesystem.writeFile({ path: `Page ${index + 1}.jpg`, data: await toBase64(jpeg), directory: Directory.Cache })).uri);
-  await Share.share({ title: "Handwritten pages", files });
+  await Share.share({ title: "Missives", files });
 }

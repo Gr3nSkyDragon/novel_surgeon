@@ -1,5 +1,6 @@
 import { expect, it } from "vitest";
-import { keepOutline, keepProse, titleFrom, turnPad } from "./keepAs";
+import { keepOutline, keepProse, outlineDraft, shapeOutline, titleFrom, turnPad, type OutlineAs } from "./keepAs";
+import { parseOutline } from "./outlinePlan";
 import { bringHome, marksOf } from "./phone";
 import { createEmptyProject, looseOrder, manuscriptOrder } from "./project";
 import type { Project } from "./types";
@@ -56,4 +57,22 @@ it("saves a chapter at the end of the book", () => {
   const kept = keepProse(project, texts, "chapter", " Words. ");
   expect(manuscriptOrder(kept.project).at(-1)).toBe(kept.id);
   expect(kept.texts[kept.id!]).toBe("Words.");
+});
+
+it("makes chapter titles or beats of a missive's lines, with numbers in words or digits", () => {
+  const list = "- Prologue\n- The Ferry\n    - Mara crosses\n- Chapter 2: The Bank\n- The Letter";
+  const made = (as: OutlineAs) => shapeOutline(parseOutline(list), as).flatMap((act) => act.chapters.map(({ title, beats }) => [title, ...beats].join(" | ")));
+  expect(made({ lines: "titles", numbers: "none" })).toEqual(["Prologue", "The Ferry | Mara crosses", "Chapter 2: The Bank", "The Letter"]);
+  expect(made({ lines: "titles", numbers: "digit" })).toEqual(["Prologue", "Chapter 1: The Ferry | Mara crosses", "Chapter 2: The Bank", "Chapter 3: The Letter"]);
+  expect(made({ lines: "beats", numbers: "word" })).toEqual(["Prologue", "Chapter One | The Ferry | Mara crosses", "Chapter 2: The Bank", "Chapter Three | The Letter"]);
+});
+
+it("goes on counting after the chapters already in the book", () => {
+  const start = createEmptyProject("Book");
+  const first = keepOutline(start.project, start.texts, "- The Ferry", { lines: "beats", numbers: "word" });
+  const second = keepOutline(first.project, first.texts, "- The Bank\n- The Hill", { lines: "beats", numbers: "word" });
+  expect(second.project.chapters.map((chapter) => chapter.title)).toEqual(["Chapter One", "Chapter Two", "Chapter Three"]);
+  const written = { ...first.texts, [first.project.chapters[0].id]: "Words." };
+  const chapters = parseOutline(outlineDraft(first.project, written, "- The Bank", { lines: "titles", numbers: "digit" }), "Book").flatMap((act) => act.chapters);
+  expect(chapters.map(({ title, beats }) => [title, ...beats])).toEqual([["Chapter One", "The Ferry"], ["Chapter 2: The Bank"]]);
 });

@@ -61,7 +61,7 @@ export function joinLines(text: string): string {
 }
 
 /** What each is called in the apps. */
-export const WAYS: [Lines, string][] = [["joined", "Sentences"], ["written", "Lines"], ["outline", "Outline"]];
+export const WAYS: [Lines, string][] = [["written", "Lines"], ["joined", "Sentences"], ["outline", "Outline"]];
 export const linesOf = (kept: unknown): Lines => (kept === "written" || kept === "outline" ? kept : "joined");
 
 /** The words each way. What is changed in one stays there when looking at another. */

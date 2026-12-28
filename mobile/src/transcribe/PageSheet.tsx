@@ -74,7 +74,7 @@ export function PageSheet({ stack, outline, names, project, books, onInsert, onL
       const jpeg = await cut(page, PAGE);
       const text = tidy(await readPage(await toBase64(jpeg)));
       if (!here.current) return;
-      if (!text) throw new Error("No words found on that page.");
+      if (!text) throw new Error("No words found in that missive.");
       setStep({ at: "check", ...page, page: URL.createObjectURL(jpeg), text: everyWay(text, await rowsOf(jpeg).catch(() => [])) });
     } catch (reason) {
       if (!here.current) return;
@@ -114,7 +114,7 @@ export function PageSheet({ stack, outline, names, project, books, onInsert, onL
   };
 
   return (
-    <Sheet title={step.at === "check" ? "Check the words" : step.at === "pair" ? "Pair with your desktop" : loose ? "Missives" : "Read a page"} onClose={step.at === "pair" ? () => go({ at: "photo" }) : onClose}>
+    <Sheet title={step.at === "check" ? "Check the words" : step.at === "pair" ? "Pair with your desktop" : loose ? "Missives" : "Read a missive"} onClose={step.at === "pair" ? () => go({ at: "photo" }) : onClose}>
       {step.at === "photo" && !loose && !ready ? (
         <Download onReady={() => setTrouble(null)} onUnable={fail} onLater={() => setLoose(true)} />
       ) : step.at === "photo" ? (
@@ -324,7 +324,7 @@ function Check({ page, text, lines, onLines, names, onText, extra, children }: {
     <>
       <div className={near ? "page-photo near" : "page-photo"}>
         <button type="button" aria-label={near ? "See the whole width" : "See it larger"} onClick={() => setNear(!near)}>
-          <img src={page} alt="The page" />
+          <img src={page} alt="The missive" />
         </button>
       </div>
       {fixes.length > 0 && (

@@ -13,7 +13,7 @@ Plan, write, edit, and publish a novel in one app, for Windows and Mac. No accou
 - **Screenplays:** a script editor that opens and saves PDF, Fountain, and Final Draft files, with snapshots, revision passes, a Story Bible, and Read Aloud. One can start from a novel's scenes.
 - **Import:** Word, Markdown, RTF, plain text, Scrivener projects, and notes from Obsidian or a folder of Markdown.
 - **[Apprentice](mobile/README.md):** a lite studio for Android and iPhone that trades whole projects with the desktop over Wi-Fi or as a file, or keeps in step by itself.
-- **Scribe:** Missives, photos of handwritten pages sent from Apprentice or added on the desktop, scanned PDFs too. Those taken together make a stack. A model on your own computer reads one, or a whole stack, and each can be saved as a loose page, a chapter, or an outline.
+- **Scribe:** Missives, photos of handwriting sent from Apprentice or added on the desktop, scanned PDFs too. Those taken together make a stack. A model on your own computer reads one, or a whole stack, and each can be saved as a loose page, a chapter, or an outline whose lines name chapters or are their beats.
 
 ## Install
 
