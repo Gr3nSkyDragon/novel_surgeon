@@ -1,5 +1,9 @@
 import { emptyBible, type StoryBible } from "../../../src/model/bible";
-import { isBlank, MODES, newDoc, type BoardDoc, type Doc, type Mode, type WriteDoc } from "./docs";
+import { keepProse, titleFrom } from "../../../src/model/keepAs";
+import { looseOrder } from "../../../src/model/project";
+import type { Lines } from "../../../src/scribe/lines";
+import { proseOf } from "../../../src/scribe/prose";
+import { isBlank, MODES, newDoc, type BoardDoc, type Doc, type Mode, type ScratchDoc, type WriteDoc } from "./docs";
 import { settle } from "./outline";
 import { belongs, spreadOut, type PageDoc } from "./pages";
 
@@ -86,6 +90,16 @@ function joinBibles(here: StoryBible, more: StoryBible): StoryBible {
     ...(relations.length ? { relations } : {}),
   };
 }
+
+/** Words as a loose page: in a project, one of its book's, and in none, a scratchpad page. */
+export function addLoose(docs: Doc[], text: string, lines: Lines, book?: WriteDoc): Doc[] {
+  if (!text.trim()) return docs;
+  if (!book) return [{ ...(newPage("scratch") as ScratchDoc), text: text.trim() }, ...docs];
+  const { project, texts } = keepProse(book.project, book.texts, "loose", proseOf(text, lines), titleFrom(text));
+  return docs.map((doc) => (doc.id === book.id ? { ...book, project, texts, updatedAt: Date.now() } : doc));
+}
+/** A project's loose pages, for its scratchpad to list. */
+export const looseIn = (book: WriteDoc) => looseOrder(book.project).flatMap((id) => book.project.chapters.find((chapter) => chapter.id === id) ?? []);
 
 /** A loose page put into a project: a board as it is, and anything else onto the end of the project's own page. */
 export function moveInto(docs: Doc[], page: PageDoc, book: WriteDoc): Doc[] {

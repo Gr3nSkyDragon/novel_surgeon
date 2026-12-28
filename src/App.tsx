@@ -1249,7 +1249,7 @@ function TopBar({ onAudio }: { onAudio: () => void }) {
                 <div role="group" aria-label="Writing">
                   <p className="menu-label">Writing</p>
                   {tool("Scratchpad", () => openScratchpad(studio.view))}
-                  {tool("Scribe", openScribe, "Handwritten pages", "scribe")}
+                  {tool("Scribe", openScribe, "Read handwritten missives", "scribe")}
                   {tool("Goals", () => setGoalsOpen(true))}
                   {tool("Sprints", () => setSprintOpen(true))}
                   {tool("Mood Log", () => setMoodOpen(true))}

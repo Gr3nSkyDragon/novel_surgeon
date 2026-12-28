@@ -9,7 +9,7 @@ import { addIdea, patchIdeas } from "./board";
 import { readBook } from "./book";
 import { newDoc, type BoardDoc, type Doc, type Mode, type NotesDoc, type OutlineDoc, type ScratchDoc, type WriteDoc } from "./docs";
 import { foldIn, outlineChanged, spreadOut } from "./pages";
-import { arrange, LOOSE, moveInto, newPage, projectOf, settled, type Shelf } from "./projects";
+import { addLoose, arrange, looseIn, LOOSE, moveInto, newPage, projectOf, settled, type Shelf } from "./projects";
 
 async function fromDesk(title: string, pad = ""): Promise<{ doc: WriteDoc; pages: Doc[] }> {
   const { project, texts } = createEmptyProject(title);
@@ -93,4 +93,14 @@ test("a loose page moves into a project without losing anything", async () => {
   expect((docs.find((item) => item.mode === "scratch") as ScratchDoc).text).toBe("Gulls\n\nBus\n\nA boat");
   expect((docs.find((item) => item.mode === "notes") as NotesDoc).notes).toEqual(notes.notes);
   expect(docs.some((item) => item.id === board.id)).toBe(true);
+});
+
+test("words kept as a loose page go in the project's book, or stay a page of their own", async () => {
+  const { doc, pages } = await fromDesk("River");
+  const docs = addLoose([doc, ...pages], "Gulls over the pier", "joined", doc);
+  const book = docs.find((item) => item.id === doc.id) as WriteDoc;
+  expect(looseIn(book).map(({ title }) => title)).toEqual(["Gulls over the pier"]);
+  expect(bringHome({ project: doc.project, texts: doc.texts }, foldIn(book, docs)).project.loose).toHaveLength(1);
+  const [page] = addLoose([doc], "Milk", "joined");
+  expect([page.mode, projectOf(page), (page as ScratchDoc).text]).toEqual(["scratch", LOOSE, "Milk"]);
 });

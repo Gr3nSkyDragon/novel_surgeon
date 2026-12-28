@@ -12,8 +12,9 @@ import { PageSheet } from "./transcribe/PageSheet";
 import { savedPages } from "./transcribe/saved";
 import { setSettings, useSettings } from "./settings";
 import { tabOf } from "./tabs";
+import { chapters } from "./model/book";
 import type { PageDoc } from "./model/pages";
-import { LOOSE, booksIn, docName, hasMany, isBlank, projectOf, useStore, type Doc, type Mode, type ScratchDoc, type WriteDoc } from "./store";
+import { LOOSE, booksIn, docName, hasMany, isBlank, looseIn, projectOf, useStore, type Doc, type Mode, type ScratchDoc, type WriteDoc } from "./store";
 import { PicturesSheet, picturesOffered, withChoice, type Choice, type Offer } from "./BookPictures";
 import { WriteScreen } from "./WriteScreen";
 import { VoiceBar, type Voice } from "./VoiceBar";
@@ -37,6 +38,8 @@ export function App() {
   const [sheet, setSheet] = useState<"pages" | "desk" | "settings" | "backups" | "transcribe" | "loose" | null>(null);
   /** Just deleted, and still able to come back. */
   const [gone, setGone] = useState<{ name: string; docs: Doc[] } | null>(null);
+  /** The scratchpad page just put with the loose ones, and still able to come back. */
+  const [turned, setTurned] = useState<{ before: Doc[]; after: Doc[] } | null>(null);
   /** A backup waiting for a yes before it is put back. */
   const [returning, setReturning] = useState<Awaited<ReturnType<typeof readCopy>>>(null);
   const [moving, setMoving] = useState<PageDoc | null>(null);
@@ -125,6 +128,27 @@ export function App() {
     if (stray) leave(() => store.setMode(open[0] ?? "scratch"));
   }, [stray]);
 
+  /** The scratchpad's one page in a project makes way for a clean one. */
+  const pad = book && doc.mode === "scratch" ? doc : null;
+  const newPad = () => leave(() => {
+    const now = latest.current.find((item): item is ScratchDoc => item.id === pad?.id && item.mode === "scratch");
+    if (now?.text.trim()) setTurned(store.turnPad(now));
+  });
+  const readLoose = (id: string) => leave(() => {
+    const now = booksIn(latest.current).find((item) => item.id === bookId);
+    if (!now) return;
+    store.turn({ ...now, at: id });
+    if (hidden.includes("write")) setSettings({ hidden: hidden.filter((item) => item !== "write") });
+    store.setMode("write");
+    setSheet(null);
+  });
+  const loosePages = pad && book ? looseIn(book) : [];
+  useEffect(() => {
+    if (!turned) return;
+    const timer = setTimeout(() => setTurned(null), 6000);
+    return () => clearTimeout(timer);
+  }, [turned]);
+
   useEffect(() => {
     if (!gone) return;
     const timer = setTimeout(() => setGone(null), 6000);
@@ -171,6 +195,11 @@ export function App() {
           <button type="button" className="icon" aria-label="Desktop: send or receive" onClick={() => (tell(""), setSheet("desk"))}>
             <Icon name="desk" />
           </button>
+          {pad && (
+            <button type="button" className="icon" aria-label="New page" disabled={isBlank(pad)} onClick={newPad}>
+              <Icon name="plus" />
+            </button>
+          )}
           {many && (
             <button type="button" className="icon" aria-label={`New ${page}`} onClick={() => leave(() => store.addDoc(mode as PageDoc["mode"]))}>
               <Icon name="plus" />
@@ -190,9 +219,22 @@ export function App() {
 
       {sheet === "pages" && !moving && !deleting && (
         <Sheet title="Projects" onClose={() => setSheet(null)}>
+          {loosePages.length > 0 && (
+            <section>
+              <h3>Loose Pages in {nameOf(book!)}</h3>
+              <ul className="pages">
+                {loosePages.map((chapter) => (
+                  <li key={chapter.id}>
+                    <button type="button" onClick={() => readLoose(chapter.id)}>{chapter.title || "Untitled page"}</button>
+                  </li>
+                ))}
+              </ul>
+              <h3>All projects</h3>
+            </section>
+          )}
           {many && (
             <section>
-              <h3>{book ? `Boards in ${nameOf(book)}` : `Loose ${page}s`}</h3>
+              <h3>{book ? `Boards in ${nameOf(book)}` : mode === "scratch" ? "Loose Pages" : `Loose ${page}s`}</h3>
               <ul className="pages">
                 {here.map((item) => (
                   <li key={item.id} className={item.id === doc.id ? "current" : ""}>
@@ -220,7 +262,7 @@ export function App() {
           <ul className="pages">
             {books.map((item) => {
               const boards = store.docs.filter((other) => other.mode === "board" && projectOf(other) === item.id && !isBlank(other)).length;
-              const { length } = item.project.chapters;
+              const { length } = chapters(item);
               return (
                 <li key={item.id} className={item === book ? "current" : ""}>
                   <button type="button" className="covered" onClick={() => leave(() => (store.openProject(item.id), setSheet(null)))}>
@@ -245,7 +287,7 @@ export function App() {
           <button type="button" className="to-settings" onClick={() => leave(() => (store.addProject(), setSheet(null)))}>
             <Icon name="plus" /> New project
           </button>
-          <LooseButton onOpen={() => leave(() => setSheet("loose"))} />
+          <MissivesButton onOpen={() => leave(() => setSheet("loose"))} />
           <button type="button" className="to-settings" onClick={() => (tell(""), setSheet("desk"))}>
             <Icon name="desk" /> Send or receive
           </button>
@@ -286,6 +328,11 @@ export function App() {
           project={store.project}
           names={store.docs.flatMap((item) => (item.mode === "bible" && projectOf(item) === store.project ? item.bible.entries.flatMap((entry) => [entry.name, ...entry.aliases]) : []))}
           onClose={closeSheet}
+          onLoose={(text, lines) => {
+            store.keepLoose(text, lines);
+            setSheet(null);
+            tell("Saved in Loose Pages.");
+          }}
           onInsert={mode !== "scratch" && mode !== "write" && mode !== "outline" ? undefined : (text) => {
             // On a line of its own, wherever the cursor is.
             if (voice.current?.points) voice.current.points(text);
@@ -308,6 +355,15 @@ export function App() {
           </button>
         </div>
       )}
+      {/* Putting it back is only safe until something else changes. */}
+      {turned && !sheet && turned.after.every((item) => store.docs.includes(item)) && (
+        <div className="toast" role="status">
+          <span>The last page is in Loose Pages</span>
+          <button type="button" onClick={() => (turned.before.forEach((item) => change(item)), setTurned(null))}>
+            Undo
+          </button>
+        </div>
+      )}
       {gone && (
         <div className="toast" role="status">
           <span>Deleted {gone.name}</span>
@@ -320,13 +376,13 @@ export function App() {
   );
 }
 
-/** The way to the pages kept for the desktop. */
-function LooseButton({ onOpen }: { onOpen: () => void }) {
+/** The way to the photos kept for the desktop. */
+function MissivesButton({ onOpen }: { onOpen: () => void }) {
   const [unsent, setUnsent] = useState(0);
   useEffect(() => void savedPages().then((pages) => setUnsent(pages.filter((page) => !page.sent).length)).catch(() => {}), []);
   return (
     <button type="button" className="to-settings" onClick={onOpen}>
-      <Icon name="camera" /> Loose Pages {unsent > 0 && <small>{unsent} to send</small>}
+      <Icon name="camera" /> Missives {unsent > 0 && <small>{unsent} to send</small>}
     </button>
   );
 }

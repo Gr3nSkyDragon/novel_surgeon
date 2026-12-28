@@ -2,9 +2,10 @@ import { Directory, Filesystem } from "@capacitor/filesystem";
 import { Share } from "@capacitor/share";
 import { createId } from "../../../src/model/ids";
 import { toBase64 } from "../voice/wav";
+import { sessionFor } from "./sessions";
 
-/** Loose Pages: photos of handwritten pages, cut out and kept on this phone until the writer deletes them. */
-export type SavedPage = { id: string; at: number; /** The project it goes with. */ project: string; jpeg: Blob; /** The desktop has it as it is now. */ sent?: boolean };
+/** Missives: photos of handwritten pages, cut out and kept on this phone until the writer deletes them. */
+export type SavedPage = { id: string; at: number; /** The project it goes with. */ project: string; /** The stack it was taken in (see sessions.ts). */ session?: number; jpeg: Blob; /** The desktop has it as it is now. */ sent?: boolean };
 
 function run<T>(mode: IDBTransactionMode, act: (store: IDBObjectStore) => IDBRequest<T>): Promise<T> {
   return new Promise((resolve, reject) => {
@@ -27,7 +28,9 @@ export const savedPages = async (): Promise<SavedPage[]> => (await run<SavedPage
 export async function keepPage(jpeg: Blob, project: string, id?: string): Promise<void> {
   const old = id && (await run<SavedPage | undefined>("readonly", (store) => store.get(id)));
   await navigator.storage?.persist?.().catch(() => false);
-  await run("readwrite", (store) => store.put({ ...(old || { id: createId("page"), at: Date.now() }), project, jpeg, sent: false })).catch(() => {
+  const now = Date.now();
+  const made = old || { id: createId("page"), at: now, session: sessionFor(await savedPages(), project, now) };
+  await run("readwrite", (store) => store.put({ ...made, project, jpeg, sent: false })).catch(() => {
     throw new Error("Not enough room on this phone for that page.");
   });
 }

@@ -6,8 +6,9 @@ import { cut, jpegOf, KEPT, openPhoto, rowsOf, snap, turn, type Found } from "..
 import { dropPage, getModel, keepPage, keepWords, listPages, lookAtReader, PAGES_CAME, photoOf, readPage, removeModel, sortPage, Stopped, stopReader, useReader, type ModelId, type Page } from "../scribe/reader";
 import { turned, wholeOf } from "../scribe/shape";
 import { proseOf } from "../scribe/prose";
-import { putInStack, stacksOf, type Moved, type Stacked } from "../scribe/stacks";
+import { putInStack, stackName, stacksOf, type Moved, type Stacked } from "../scribe/stacks";
 import { applyFix, nameFixes, tidy } from "../scribe/tidy";
+import { titleFrom, type KeepKind } from "../model/keepAs";
 import { useStudio } from "../state/studio";
 import { placeAt, useDragSlide } from "./dragSlide";
 import { PlusIcon } from "./Icons";
@@ -31,7 +32,17 @@ type Cutting = Found & { photo: HTMLCanvasElement; id?: string };
 type Spot = { stack: string; index: number };
 const UNSORTED = "Unsorted";
 
-/** Loose pages in their stacks, to sort, read, and use: a part of the Apprentice window. @param onOutline Opens pages as an outline. @param onLeave Closes the window. */
+/** What to do with each missive of a stack once it is read, or with the whole stack as one. */
+type Want = "ask" | KeepKind | "read" | "onePage" | "oneOutline" | "pad";
+const EACH: [Want, string][] = [["ask", "Ask after each"], ["loose", "Loose pages"], ["chapter", "Chapters"], ["outline", "Outlines"]];
+const TOGETHER: [Want, string][] = [["onePage", "One loose page"], ["oneOutline", "One outline"], ["pad", "Scratchpad"]];
+const COUNTED: Record<KeepKind, [string, string]> = { loose: ["loose page", "loose pages"], chapter: ["chapter", "chapters"], outline: ["outline", "outlines"] };
+/** The writer's answer about one missive. Its words come as they are shown. */
+type Answer = "stop" | "skip" | { kind: KeepKind; text: string; way: Lines };
+/** An outline has no use for run-on lines, and prose none for bullets. */
+const proseWay = (way: Lines): Lines => (way === "outline" ? "joined" : way);
+
+/** Missives, the photos of handwritten pages, in their stacks, to sort, read, and use: a part of the Apprentice window. @param onOutline Opens pages as an outline. @param onLeave Closes the window. */
 export function Scribe({ onOutline, onLeave }: { onOutline: (text: string) => void; onLeave: () => void }) {
   const studio = useStudio();
   const reader = useReader();
@@ -49,6 +60,12 @@ export function Scribe({ onOutline, onLeave }: { onOutline: (text: string) => vo
   /** Reading several, one after another. */
   const [batch, setBatch] = useState<{ done: number; total: number } | null>(null);
   const going = useRef(false);
+  /** The missive just read, waiting to hear what it should be saved as. */
+  const [asked, setAsked] = useState<{ id: string; done: number; total: number } | null>(null);
+  const answer = useRef<(said: Answer) => void>(() => {});
+  const [want, setWant] = useState<Want>("ask");
+  /** The stack that photos chosen together go in. */
+  const session = useRef("");
   const fail = (reason: unknown) => setTrouble(why(reason));
   const look = async () => {
     const found = await listPages();
@@ -67,6 +84,7 @@ export function Scribe({ onOutline, onLeave }: { onOutline: (text: string) => vo
       window.removeEventListener(PAGES_CAME, came);
       if (going.current) stopReader();
       going.current = false;
+      answer.current("stop");
     };
   }, []);
 
@@ -85,7 +103,7 @@ export function Scribe({ onOutline, onLeave }: { onOutline: (text: string) => vo
   const photoAgain = async (from: Page) => openPhoto(await (await fetch(photoOf(from))).blob());
   const keepCut = () =>
     run(async () => {
-      await keepPage(cutting!.id ?? createId("page"), await bytesOf(await cut(cutting!, KEPT)), undefined, studio.project?.title.trim());
+      await keepPage(cutting!.id ?? createId("page"), await bytesOf(await cut(cutting!, KEPT)), undefined, session.current);
       await look();
       next(waiting);
     });
@@ -123,28 +141,70 @@ export function Scribe({ onOutline, onLeave }: { onOutline: (text: string) => vo
     setFresh(name);
   };
 
-  const readAll = async (some: Page[]) => {
-    const { model } = savedTaste();
+  const openPage = (id: string) => () => {
+    onLeave();
+    studio.setView("manuscript");
+    studio.selectChapter(id, { scroll: true });
+  };
+  /** Saves words in the book. Says whether there was anything to save. */
+  const saveAs = (kind: KeepKind, text: string, way: Lines, title = ""): { done: boolean; open?: () => void } => {
+    if (kind === "outline") return { done: studio.appendOutline(text) };
+    const prose = proseOf(text, way);
+    const id = kind === "chapter" ? studio.appendChapter(prose) : studio.createLoosePage(prose, title || titleFrom(text));
+    return { done: !!id, open: id ? openPage(id) : undefined };
+  };
+  const saveOne = (kind: KeepKind, text: string, way: Lines, title?: string) => {
+    if (kind === "outline") return onOutline(text);
+    const { open } = saveAs(kind, text, way, title);
+    if (open) studio.notify(kind === "chapter" ? "Saved as the last chapter" : "Saved in Loose Pages", { action: { label: "Open", run: open } });
+  };
+
+  /** Goes through a stack one missive at a time: reads it if it hasn't been, then saves it or asks. */
+  const goThrough = async (some: Page[], want: Want) => {
+    const { model, lines } = savedTaste();
     const ready = reader.models.filter((item) => item.ready);
     const by = ready.find((item) => item.id === model) ?? ready[0];
+    const unread = some.find((item) => !item.words);
     // The page itself offers the download.
-    if (!by) return setChosen(some[0].id);
+    if (!by && unread) return setChosen(unread.id);
     going.current = true;
     setTrouble("");
     let blank = 0;
+    const saved: Record<KeepKind, number> = { loose: 0, chapter: 0, outline: 0 };
+    let last: (() => void) | undefined;
     try {
       for (const [done, item] of some.entries()) {
         if (!going.current) break;
-        setBatch({ done, total: some.length });
-        const jpeg = await (await fetch(photoOf(item))).blob();
-        const text = tidy(await readPage(by.id, jpeg));
-        if (!text) {
-          blank += 1;
-          continue;
+        let { words } = item;
+        if (!words) {
+          setBatch({ done, total: some.length });
+          const jpeg = await (await fetch(photoOf(item))).blob();
+          const text = tidy(await readPage(by!.id, jpeg));
+          if (!text) {
+            blank += 1;
+            continue;
+          }
+          words = everyWay(text, await rowsOf(jpeg).catch(() => []));
+          await keepWords(item.id, words);
+          withWords(item.id, words);
         }
-        const words = everyWay(text, await rowsOf(jpeg).catch(() => []));
-        await keepWords(item.id, words);
-        withWords(item.id, words);
+        if (!going.current) break;
+        let one: Answer = "skip";
+        if (want === "ask") {
+          setBatch(null);
+          setCutting(null);
+          setChosen(item.id);
+          setAsked({ id: item.id, done, total: some.length });
+          one = await new Promise<Answer>((resolve) => (answer.current = resolve));
+          setAsked(null);
+          setChosen("");
+        } else if (want === "outline") one = { kind: want, text: words.outline, way: "outline" };
+        else if (want === "loose" || want === "chapter") one = { kind: want, text: words[proseWay(lines)], way: proseWay(lines) };
+        if (one === "stop") break;
+        if (one === "skip" || !one.text.trim()) continue;
+        const { done: kept, open } = saveAs(one.kind, one.text, one.way);
+        if (kept) saved[one.kind] += 1;
+        last = open ?? last;
       }
       if (blank) setTrouble(`No words found on ${blank === 1 ? "one page" : `${blank} pages`}.`);
     } catch (reason) {
@@ -152,23 +212,13 @@ export function Scribe({ onOutline, onLeave }: { onOutline: (text: string) => vo
     } finally {
       going.current = false;
       setBatch(null);
+      const list = (Object.keys(saved) as KeepKind[]).filter((kind) => saved[kind]).map((kind) => `${saved[kind]} ${COUNTED[kind][saved[kind] === 1 ? 0 : 1]}`);
+      if (list.length) studio.notify(`Saved ${list.join(", ")}`, last && { action: { label: "Open", run: last } });
     }
   };
 
   const grid = useRef<HTMLDivElement>(null);
   const slide = useDragSlide<Spot>(grid, (id, spot) => sort(putInStack(pages ?? [], id, spot.stack, spot.index)));
-
-  const makePage = (text: string, way: Lines, stack: string) => {
-    // Photos start in a stack named for their book, which says nothing about the page.
-    const id = studio.createLoosePage(proseOf(text, way), stack === studio.project?.title.trim() ? "" : stack);
-    if (!id) return;
-    const open = () => {
-      onLeave();
-      studio.setView("manuscript");
-      studio.selectChapter(id, { scroll: true });
-    };
-    studio.notify("Added to the book's Loose Pages", { action: { label: "Open", run: open } });
-  };
 
   const reading = batch && (
     <span className="scribe-batch" role="status">
@@ -182,7 +232,7 @@ export function Scribe({ onOutline, onLeave }: { onOutline: (text: string) => vo
       {item.words && <small>Read</small>}
     </>
   );
-  const labelOf = (item: Page) => `Page from ${new Date(item.at).toLocaleString()}${item.words ? ", read" : ""}`;
+  const labelOf = (item: Page) => `Missive from ${new Date(item.at).toLocaleString()}${item.words ? ", read" : ""}`;
 
   return (
     <>
@@ -199,19 +249,26 @@ export function Scribe({ onOutline, onLeave }: { onOutline: (text: string) => vo
       ) : page ? (
         <>
           <div className="scribe-tools scribe-head">
-            <button type="button" className="ghost small" onClick={() => (setTrouble(""), setChosen(""))}>← Loose Pages</button>
+            {asked ? (
+              <span className="scribe-batch" role="status">
+                Missive {asked.done + 1} of {asked.total}
+                <button type="button" className="small" onClick={() => answer.current("stop")}>Stop</button>
+              </span>
+            ) : (
+              <button type="button" className="ghost small" onClick={() => (setTrouble(""), setChosen(""))}>← Missives</button>
+            )}
             {reading}
           </div>
           <div className="scribe-desk">
-            <nav className="scribe-pages" aria-label="Pages">
+            <nav className="scribe-pages" aria-label="Missives in this stack">
               {stacks.find((stack) => stack.name === (page.stack ?? ""))?.pages.map((item) => (
-                <button key={item.id} type="button" aria-label={labelOf(item)} aria-current={item.id === chosen || undefined} onClick={() => (setTrouble(""), setChosen(item.id))}>{thumb(item)}</button>
+                <button key={item.id} type="button" aria-label={labelOf(item)} aria-current={item.id === chosen || undefined} disabled={!!asked} onClick={() => (setTrouble(""), setChosen(item.id))}>{thumb(item)}</button>
               ))}
             </nav>
             <div className="scribe-photo">
-              <div className="scribe-tools">
+              <div className="scribe-tools" hidden={!!asked}>
                 <select aria-label="Stack" value={page.stack ?? ""} disabled={busy} onChange={(event) => sort(putInStack(pages ?? [], page.id, event.target.value))}>
-                  {[...new Set(["", ...stacks.map((stack) => stack.name), ...(studio.project?.title.trim() ? [studio.project.title.trim()] : [])])].map((name) => <option key={name} value={name}>{name || UNSORTED}</option>)}
+                  {[...new Set(["", ...stacks.map((stack) => stack.name)])].map((name) => <option key={name} value={name}>{name || UNSORTED}</option>)}
                 </select>
                 <button type="button" className="ghost small" disabled={busy} onClick={() => run(async () => (await keepPage(page.id, await bytesOf(await jpegOf(turn(await photoAgain(page))))), look()))}>Rotate</button>
                 <button type="button" className="ghost small" disabled={busy} onClick={() => run(async () => { const photo = await photoAgain(page); setCutting({ photo, corners: wholeOf(photo.width, photo.height), id: page.id }); })}>Crop</button>
@@ -219,13 +276,13 @@ export function Scribe({ onOutline, onLeave }: { onOutline: (text: string) => vo
               </div>
               <Photo key={page.id} address={photoOf(page)} />
             </div>
-            <Words key={`words ${page.id}`} page={page} onOutline={onOutline} onPage={(text, way) => makePage(text, way, page.stack ?? "")} still={busy || !!batch} onTrouble={setTrouble} onWords={(words) => withWords(page.id, words)} />
+            <Words key={`words ${page.id}`} page={page} queued={!!asked} onSkip={() => answer.current("skip")} onSave={(kind, text, way) => (asked ? answer.current({ kind, text, way }) : saveOne(kind, text, way))} still={busy || !!batch} onTrouble={setTrouble} onWords={(words) => withWords(page.id, words)} />
           </div>
         </>
       ) : (
         <>
           <div className="scribe-tools scribe-head">
-            <h3>Loose Pages</h3>
+            <h3>Missives</h3>
             {reading}
             <button type="button" className="ghost small" onClick={addStack}>Add stack</button>
             <label className="scribe-add">
@@ -234,16 +291,27 @@ export function Scribe({ onOutline, onLeave }: { onOutline: (text: string) => vo
                 const files = [...(event.target.files ?? [])];
                 event.target.value = "";
                 setTrouble("");
+                session.current = stackName(Date.now(), studio.project?.title);
                 next(files);
               }} />
             </label>
           </div>
           <div ref={grid} className="scribe-stacks" {...slide.area}>
-            {pages && !stacks.length && <p className="muted scribe-empty">Add photos, or send Loose Pages from Apprentice.</p>}
+            {pages && !stacks.length && <p className="muted scribe-empty">Add photos of handwritten pages, or send them from Apprentice.</p>}
             {stacks.map(({ name, pages: some }) => {
               const unread = some.filter((item) => !item.words);
               const read = some.filter((item) => item.words);
+              const pick = [...EACH, ...(unread.length ? [["read"]] : TOGETHER)].some(([id]) => id === want) ? want : "ask";
+              const option = ([id, label]: [Want, string]) => <option key={id} value={id}>{label}</option>;
               const wordsOf = (way: Lines) => read.map((item) => item.words![way].trim()).filter(Boolean).join("\n\n");
+              const saveStack = () => {
+                const way = proseWay(savedTaste().lines);
+                if (pick === "pad") return toScratchpad(studio, wordsOf(way));
+                if (pick === "oneOutline") return onOutline(wordsOf("outline"));
+                // A stack's own name is the page's too, unless it only says when the photos were taken.
+                if (pick === "onePage") return saveOne("loose", wordsOf(way), way, /\d[:.]\d\d/.test(name) || name === studio.project?.title.trim() ? "" : name);
+                void goThrough(some, pick);
+              };
               return (
                 <section
                   key={name}
@@ -253,14 +321,24 @@ export function Scribe({ onOutline, onLeave }: { onOutline: (text: string) => vo
                   <div className="scribe-tools">
                     {name ? <StackName name={name} fresh={name === fresh} onName={(to) => (setFresh(""), rename(name, to))} /> : <h4>{UNSORTED}</h4>}
                     <span className="muted small">{some.length}</span>
-                    {unread.length > 0 && reader.able && !batch && <button type="button" className="ghost small" onClick={() => void readAll(unread)}>{read.length ? `Read ${unread.length} more` : "Read all"}</button>}
-                    {read.length > 0 && studio.project && (
+                    {some.length > 0 && !batch && (studio.project ? (
                       <>
-                        <button type="button" className="ghost small" onClick={() => toScratchpad(studio, wordsOf(savedTaste().lines))}>Add to scratchpad</button>
-                        <button type="button" className="ghost small" onClick={() => makePage(wordsOf(savedTaste().lines), savedTaste().lines, name)}>Make page</button>
-                        <button type="button" className="ghost small" onClick={() => onOutline(wordsOf("outline"))}>Make outline</button>
+                        <label className="scribe-want">
+                          Save as
+                          <select value={pick} onChange={(event) => setWant(event.target.value as Want)}>
+                            <optgroup label="Each on its own">{EACH.map(option)}</optgroup>
+                            {unread.length ? option(["read", "Don't save yet"]) : <optgroup label="All together">{TOGETHER.map(option)}</optgroup>}
+                          </select>
+                        </label>
+                        {unread.length ? (
+                          reader.able && <button type="button" className="small" onClick={() => void goThrough(unread, pick)}>{read.length ? `Read ${unread.length} more` : "Read stack"}</button>
+                        ) : (
+                          <button type="button" className="small" onClick={() => saveStack()}>Save stack</button>
+                        )}
                       </>
-                    )}
+                    ) : (
+                      unread.length > 0 && reader.able && <button type="button" className="small" onClick={() => void goThrough(unread, "read")}>{read.length ? `Read ${unread.length} more` : "Read stack"}</button>
+                    ))}
                     {!some.length && <button type="button" className="ghost small" onClick={() => setEmpty((names) => names.filter((item) => item !== name))}>Remove</button>}
                   </div>
                   <div className="scribe-stack">
@@ -335,7 +413,7 @@ const MODELS: Record<ModelId, { name: string; about: string }> = {
   careful: { name: "Careful", about: "Slower, more accurate" },
 };
 
-function Words({ page, still, onWords, onTrouble, onOutline, onPage }: { page: Page; onPage: (text: string, way: Lines) => void; onOutline: (text: string) => void; still: boolean; onWords: (words: Read) => void; onTrouble: (said: string) => void }) {
+function Words({ page, still, queued, onWords, onTrouble, onSave, onSkip }: { page: Page; /** One of a stack being gone through, waiting for an answer. */ queued: boolean; onSave: (kind: KeepKind, text: string, way: Lines) => void; onSkip: () => void; still: boolean; onWords: (words: Read) => void; onTrouble: (said: string) => void }) {
   const studio = useStudio();
   const reader = useReader();
   const [taste, setTaste] = useState(savedTaste);
@@ -455,13 +533,22 @@ function Words({ page, still, onWords, onTrouble, onOutline, onPage }: { page: P
   const names = (studio.project?.bible?.entries ?? []).flatMap((entry) => [entry.name, ...(entry.aliases ?? [])]);
   const fixes = nameFixes(words[lines], names);
   const text = words[lines].trim();
+  const ready = { disabled: !text || !studio.project, title: studio.project ? undefined : "Open a book first" };
+  const as = (kind: KeepKind) => {
+    save();
+    const way = kind === "outline" ? "outline" : proseWay(lines);
+    onSave(kind, words[way].trim(), way);
+  };
   return (
     <div className="scribe-words">
       <div className="scribe-tools">
         <div className="segmented" role="group" aria-label="Lines">
           {WAYS.map(([way, name]) => <button key={way} type="button" aria-pressed={lines === way} className={lines === way ? "on" : ""} onClick={() => choose({ lines: way })}>{name}</button>)}
         </div>
-        <button type="button" className="ghost small" onClick={() => setAgain(true)}>Read again</button>
+        <span>
+          <button type="button" className="ghost small" disabled={!text} onClick={() => void navigator.clipboard.writeText(text).then(() => studio.notify("Copied"))}>Copy</button>
+          {!queued && <button type="button" className="ghost small" onClick={() => setAgain(true)}>Read again</button>}
+        </span>
       </div>
       {fixes.length > 0 && (
         <div className="scribe-fixes" role="group" aria-label="Names from your book">
@@ -470,10 +557,12 @@ function Words({ page, still, onWords, onTrouble, onOutline, onPage }: { page: P
       )}
       <textarea className="writing-surface" aria-label="Words" value={words[lines]} onChange={(event) => change({ ...words, [lines]: event.target.value })} />
       <div className="dialog-actions">
-        <button type="button" disabled={!text} onClick={() => void navigator.clipboard.writeText(text).then(() => studio.notify("Copied"))}>Copy</button>
-        <button type="button" disabled={!text || !studio.project} title={studio.project ? undefined : "Open a book first"} onClick={() => toScratchpad(studio, text)}>Add to scratchpad</button>
-        <button type="button" className={lines === "outline" ? "" : "primary"} disabled={!text || !studio.project} title={studio.project ? undefined : "Open a book first"} onClick={() => onPage(text, lines)}>Make page</button>
-        {lines === "outline" && <button type="button" className="primary" disabled={!text || !studio.project} title={studio.project ? undefined : "Open a book first"} onClick={() => (save(), onOutline(text))}>Make outline</button>}
+        {queued && <button type="button" onClick={onSkip}>Skip</button>}
+        <span className="muted small">Save to</span>
+        {!queued && <button type="button" {...ready} onClick={() => toScratchpad(studio, text)}>Scratchpad</button>}
+        <button type="button" {...ready} onClick={() => as("chapter")}>Chapters</button>
+        <button type="button" {...ready} className={lines === "outline" ? "primary" : ""} onClick={() => as("outline")}>Outline</button>
+        <button type="button" {...ready} className={lines === "outline" ? "" : "primary"} onClick={() => as("loose")}>Loose Pages</button>
       </div>
     </div>
   );

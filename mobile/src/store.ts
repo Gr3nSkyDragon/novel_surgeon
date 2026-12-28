@@ -1,14 +1,15 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { firstSeen, homecomingText } from "../../src/model/phone";
 import { catchUp, isSameBook, readBook } from "./model/book";
-import { hasWork, isBlank, MODES, newDoc, type Doc, type Mode, type WriteDoc } from "./model/docs";
+import { hasWork, isBlank, MODES, newDoc, type Doc, type Mode, type ScratchDoc, type WriteDoc } from "./model/docs";
 import { agree, foldIn, spreadOut, type PageDoc } from "./model/pages";
-import { arrange, booksIn, moveInto, newPage, projectOf, settled, type Shelf } from "./model/projects";
+import { addLoose, arrange, booksIn, moveInto, newPage, projectOf, settled, type Shelf } from "./model/projects";
 import { keepOrigin } from "./origins";
 import { bringSnapshots } from "./snaps";
+import type { Lines } from "../../src/scribe/lines";
 
 export * from "./model/docs";
-export { LOOSE, booksIn, hasMany, projectOf } from "./model/projects";
+export { LOOSE, booksIn, hasMany, looseIn, projectOf } from "./model/projects";
 
 type Saved = Shelf & { version: 1 };
 
@@ -156,6 +157,29 @@ export function useStore() {
     },
     [apply, openDoc],
   );
+  /** Words as a loose page of the open project, or a page of their own in none. */
+  const keepLoose = useCallback(
+    (text: string, lines: Lines) => {
+      const { docs, project } = latest.current;
+      const book = booksIn(docs).find((item) => item.id === project);
+      const next = addLoose(docs, text, lines, book);
+      if (book) change(next.find((item) => item.id === book.id)!);
+      else apply({ ...latest.current, docs: next });
+    },
+    [apply, change],
+  );
+  /** A clean scratchpad page in a project. The one that was there goes to its loose pages. Gives back what changed, before and after, for undoing. */
+  const turnPad = useCallback(
+    (doc: ScratchDoc): { before: Doc[]; after: Doc[] } => {
+      const ids = [doc.id, projectOf(doc)];
+      const now = () => latest.current.docs.filter((item) => ids.includes(item.id));
+      const before = now();
+      keepLoose(doc.text, "joined");
+      change({ ...doc, text: "" });
+      return { before, after: now() };
+    },
+    [change, keepLoose],
+  );
   const removeDoc = useCallback((doc: Doc) => settle({ ...latest.current, docs: latest.current.docs.filter((item) => item.id !== doc.id) }), [settle]);
   /** Everything in a project, gone from this phone. Gives back what went, for undoing. */
   const removeProject = useCallback(
@@ -184,5 +208,5 @@ export function useStore() {
   const open = state.opens[state.project] ?? {};
   const doc = state.docs.find((item) => item.id === open[state.mode])!;
   const book = booksIn(state.docs).find((item) => item.id === state.project);
-  return { ...state, doc, book, saved, canUndo: (past.current.get(doc.id)?.docs.length ?? 0) > 0, change, turn, undo, openBook, setMode, openDoc, openProject, addProject, addDoc, removeDoc, removeProject, restoreDocs, returnProject, moveDoc };
+  return { ...state, doc, book, saved, canUndo: (past.current.get(doc.id)?.docs.length ?? 0) > 0, change, turn, undo, openBook, setMode, openDoc, openProject, addProject, addDoc, keepLoose, turnPad, removeDoc, removeProject, restoreDocs, returnProject, moveDoc };
 }

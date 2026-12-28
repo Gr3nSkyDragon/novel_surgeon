@@ -1967,6 +1967,7 @@ strong.caption + p.caption { margin-top: 0; }
 .scratchpad-page-nav button { display: inline-flex; align-items: center; gap: 0.35rem; }
 .scratchpad-page { display: flex; flex-direction: column; gap: 0.8rem; }
 .scratchpad-page-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 1rem; }
+.scratchpad-page-tools { display: flex; gap: 0.5rem; }
 .scratchpad-page-head h2 { margin: 0 0 0.2rem; font-family: var(--page-font, var(--serif)); font-size: 1.55rem; font-weight: 600; color: var(--ink); }
 .scratchpad-page-head p { margin: 0; color: var(--paper-muted); }
 .scratchpad-page .notes-status { color: var(--paper-muted); }
@@ -3088,6 +3089,8 @@ button.series-book:hover { background: var(--hover); }
 .scribe-photo, .scribe-words { min-height: 0; display: flex; flex-direction: column; gap: 0.7rem; }
 .scribe-words p { margin: 0; }
 .scribe-words > button { align-self: flex-start; }
+.scribe-tools[hidden] { display: none; }
+.scribe-want { margin-left: auto; display: inline-flex; align-items: center; gap: 0.4rem; color: var(--muted); font-size: 0.85rem; white-space: nowrap; }
 .scribe-tools { flex: none; min-height: 34px; display: flex; align-items: center; gap: 0.4rem; }
 .scribe-words .scribe-tools { justify-content: space-between; }
 .scribe-page { flex: 1; min-height: 0; overflow: auto; border-radius: 10px; background: var(--bg); }

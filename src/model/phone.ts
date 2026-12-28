@@ -2,7 +2,7 @@ import { parseProse, serializeProse } from "./markdown";
 import { PICTURE_PATH, parseBible, type StoryBible } from "./bible";
 import { parseBoards } from "./board";
 import { outlineOf, type Outline, type OutlineChapter } from "./outlinePlan";
-import { withFilenames } from "./project";
+import { isLoose, withFilenames } from "./project";
 import { BIBLE, bibleMarks, takeBible } from "./phoneBible";
 import { SCENES, sceneMarks, scenesTouched, takeScenes } from "./phoneScenes";
 import { parseScratch } from "./scratch";
@@ -112,8 +112,9 @@ export function bringHome(desk: Copy, phone: Copy, at?: string): Copy & { report
     texts[chapter.id] = text;
     report.updated.push(chapter.title);
   };
-  const add = (chapter: Chapter, text: string, after: string | undefined, cut: boolean) => {
+  const add = (chapter: Chapter, text: string, after: string | undefined, cut: boolean, loose = false) => {
     project = insert(project, chapter, after, cut);
+    if (loose) project = { ...project, loose: [...(project.loose ?? []), chapter.id] };
     texts[chapter.id] = text;
   };
 
@@ -131,7 +132,7 @@ export function bringHome(desk: Copy, phone: Copy, at?: string): Copy & { report
       // Deleted here, and nothing new was written in it since.
       if ((now.text === was?.text || now.text === had?.text) && !scenesTouched(theirs, seen, brought, hash)) continue;
       // Its scenes are put in below, with everyone else's.
-      add(seen[SCENES] ? { ...theirs, beats: [] } : theirs, text, before, cut);
+      add(seen[SCENES] ? { ...theirs, beats: [] } : theirs, text, before, cut, isLoose(phone.project, id));
       report.added.push(theirs.title);
       brought[id] = now;
     } else {
@@ -164,7 +165,10 @@ export function bringHome(desk: Copy, phone: Copy, at?: string): Copy & { report
   for (const id of Object.keys(base)) if (!order.includes(id) && find(id)) report.kept.push(find(id)!.title);
   const planned = takeScenes(desk.project, project, phone.project, clashed, seen, brought, hash);
   const home = withFilenames({ ...planned.project, phone: { brought } }).project;
-  const pages = takePages(home, { notes: phone.project.scratch ?? [], boards: phone.project.boards, pads: phone.project.pad ? [{ id: PAD, text: phone.project.pad }] : [], bible: seen[BIBLE] && phone.project.bible }, seen);
+  // An empty scratchpad is only news if there was something on it: its page may have gone to the loose ones.
+  const pad = phone.project.pad ?? "";
+  const pads = pad || seen[PAD] ? [{ id: PAD, text: pad }] : [];
+  const pages = takePages(home, { notes: phone.project.scratch ?? [], boards: phone.project.boards, pads, bible: seen[BIBLE] && phone.project.bible }, seen);
   return { project: pages.project, texts, report: { ...report, also: [...planned.news, ...pages.news] } };
 }
 

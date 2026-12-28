@@ -18,9 +18,9 @@ const show = (next: Tab | null) => {
   open = next;
   for (const listener of listeners) listener();
 };
-/** The Apprentice button in the top bar, and on the projects page: the line to the phone app, and the handwritten pages. */
+/** The Apprentice button in the top bar, and on the projects page: the line to the phone app, and the missives. */
 export const openPhone = () => show("projects");
-/** The same window, at the loose pages. */
+/** The same window, at the missives. */
 export const openScribe = () => show("scribe");
 
 export function PhoneDialog() {

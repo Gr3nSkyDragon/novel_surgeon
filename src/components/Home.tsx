@@ -278,7 +278,7 @@ function ImportMenu({ onProject, onScrivener, onFolder }: { onProject: (file: Fi
           {item("Novel Surgeon project", () => picker.current?.click(), "A .novelsurgeon file, or a zipped book folder")}
           {item("Scrivener project", onScrivener)}
           {item("Open a book folder", onFolder)}
-          {item("Handwritten pages", openScribe)}
+          {item("Missives", openScribe)}
         </div>
       )}
       {/* Outside the menu, which closes as the file window opens. */}

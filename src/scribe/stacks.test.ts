@@ -20,3 +20,7 @@ it("moves a page between stacks and within one, and what comes later goes last",
   expect(shown(after(sorted, "b", ""))).toEqual([["", "db"], ["Harbor", "ac"]]);
   expect(putInStack(sorted, "gone", "Harbor")).toEqual([]);
 });
+
+it("shows the newest stack first", () => {
+  expect(shown([{ id: "a", at: 10, stack: "Attic" }, { id: "b", at: 20, stack: "Harbor" }, { id: "c", at: 5 }])).toEqual([["", "c"], ["Harbor", "b"], ["Attic", "a"]]);
+});

@@ -113,7 +113,7 @@ export async function sendToDesk(name: string, file: Uint8Array): Promise<string
   return `Sent. ${message.said}`;
 }
 
-/** A loose page, for Scribe, and the stack it goes in. One sent again takes the place of the first. */
+/** A missive, for Scribe, and the stack it goes in. One sent again takes the place of the first. */
 export async function sendPage({ id, at, jpeg }: { id: string; at: number; jpeg: Blob }, stack: string): Promise<void> {
   const { message } = await talk({ type: "page", id, at, stack }, new Uint8Array(await jpeg.arrayBuffer()));
   if (message.type !== "done") throw new Error("Update both apps, then try again.");

@@ -35,7 +35,6 @@ import {
   onlyChapters,
   removeChapter,
   importPiecesIntoProject,
-  addLoosePage,
   cutChapter,
   restoreChapter,
   dropChapter,
@@ -45,6 +44,7 @@ import {
   renameChapter,
   withFilenames,
 } from "../model/project";
+import { keepOutline, keepProse, turnPad } from "../model/keepAs";
 import { chapterToPrologue, keepNumbered, numberChapters, prologueToChapter, respectNumbers } from "../model/chapterNumbers";
 import { bundleOmnibus } from "../model/omnibus";
 import { bookMatches, matchCase, replaceEdits, type BookMatch } from "../model/find";
@@ -305,6 +305,12 @@ export type StudioActions = {
   createChapterFromText: (text: string, afterId?: string) => string | null;
   /** A page of its own outside the manuscript. It isn't opened. */
   createLoosePage: (text: string, title: string) => string | null;
+  /** Prose from elsewhere as a chapter at the end of the book. It isn't opened. */
+  appendChapter: (text: string) => string | null;
+  /** A nested list onto the end of the outline, as chapters with beats. False when there was nothing in it. */
+  appendOutline: (list: string) => boolean;
+  /** Puts the scratchpad's page with the loose ones, for a clean one. */
+  newPadPage: () => string | null;
   /** Turn a prologue into chapter 1, and recount the numbered titles after it. */
   makePrologueChapter: (id: string) => void;
   /** Turn chapter 1 into a prologue, and recount the numbered titles after it. */
@@ -1550,9 +1556,34 @@ export function StudioProvider({ children }: { children: ReactNode }) {
       createLoosePage: (text, title) => {
         const current = live.current;
         if (!current.project) return null;
-        const added = addLoosePage(current.project, title);
-        commit(added.project, { ...current.texts, [added.id]: text.trim() }, { label: "new loose page" });
-        return added.id;
+        const kept = keepProse(current.project, current.texts, "loose", text, title);
+        commit(kept.project, kept.texts, { label: "new loose page" });
+        return kept.id!;
+      },
+      appendChapter: (text) => {
+        const current = live.current;
+        if (!current.project) return null;
+        const kept = keepProse(current.project, current.texts, "chapter", text);
+        commit(kept.project, kept.texts, { label: "new chapter" });
+        return kept.id!;
+      },
+      appendOutline: (list) => {
+        const current = live.current;
+        if (!current.project) return false;
+        const kept = keepOutline(current.project, current.texts, list);
+        if (kept.project === current.project) return false;
+        commit(kept.project, kept.texts, { label: "adding to the outline" });
+        // The blank chapter that made way may have been the open one.
+        const { activeChapterId } = live.current;
+        if (activeChapterId && !kept.project.chapters.some((chapter) => chapter.id === activeChapterId)) activate(manuscriptOrder(kept.project)[0]);
+        return true;
+      },
+      newPadPage: () => {
+        const current = live.current;
+        const kept = current.project && turnPad(current.project, current.texts);
+        if (!kept) return null;
+        commit(kept.project, kept.texts, { label: "a new scratchpad page" });
+        return kept.id!;
       },
       makePrologueChapter: (id) => {
         const current = live.current.project;

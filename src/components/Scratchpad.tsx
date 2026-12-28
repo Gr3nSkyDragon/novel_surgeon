@@ -7,7 +7,7 @@ import { useAppearance } from "../state/appearance";
 import { requestCaret } from "../state/caret";
 import { carriedOut, notesPanel, setNotesPanel, useNotesPanel } from "../state/notesPanel";
 import { VIEWS, useStudio, type View } from "../state/studio";
-import { ChevronLeftIcon, FitIcon, ShrinkIcon } from "./Icons";
+import { ChevronLeftIcon, FitIcon, PlusIcon, ShrinkIcon } from "./Icons";
 import { DictateButton, DictationStatus, PanelHead } from "./NotesPanelParts";
 
 /** Where the full page goes back to: wherever the writer was when they opened it. */
@@ -88,7 +88,10 @@ export function ScratchpadPage() {
             <h2>Scratchpad</h2>
             <p className="muted small">Saved with the book, but not part of it.</p>
           </div>
-          <DictateButton onToggle={pad.toggle} what="to the scratchpad" />
+          <div className="scratchpad-page-tools">
+            <NewPage pad={pad} />
+            <DictateButton onToggle={pad.toggle} what="to the scratchpad" />
+          </div>
         </header>
         <DictationStatus />
         <textarea
@@ -116,6 +119,7 @@ export function Scratchpad() {
       <PanelHead />
       <div className="notes-actions">
         <DictateButton onToggle={pad.toggle} what="to the scratchpad" />
+        <NewPage pad={pad} />
         <button type="button" className="pad-full" title="Open the scratchpad as a full page" onMouseDown={(event) => event.preventDefault()} onClick={places.fullPage}>
           <FitIcon size={16} /> Full page
         </button>
@@ -135,6 +139,31 @@ export function Scratchpad() {
 }
 
 type Pad = ReturnType<typeof usePad>;
+
+/** A clean page. The one that was here goes to Loose Pages, in the sidebar. */
+function NewPage({ pad }: { pad: Pad }) {
+  const studio = useStudio();
+  return (
+    <button
+      type="button"
+      className="pad-new"
+      disabled={!pad.text.trim()}
+      title="Start a new page. This one goes to Loose Pages."
+      onMouseDown={(event) => event.preventDefault()}
+      onClick={() => {
+        const id = studio.newPadPage();
+        if (!id) return;
+        const open = () => {
+          studio.setView("manuscript");
+          studio.selectChapter(id, { scroll: true });
+        };
+        studio.notify("The last page is in Loose Pages", { action: { label: "Open", run: open } });
+      }}
+    >
+      <PlusIcon size={16} /> New page
+    </button>
+  );
+}
 
 /** What both scratchpads do: keep the words, and take dictation at the cursor. */
 function usePad(field: RefObject<HTMLTextAreaElement | null>, shortcut: "dictate" | "padDictate") {
