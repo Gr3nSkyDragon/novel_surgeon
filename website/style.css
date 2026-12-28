@@ -55,7 +55,7 @@ small { font-size: 14px; }
 .top-bar { border-bottom: 1px solid var(--line); }
 .top-bar nav { max-width: 1240px; margin: 0 auto; padding: 16px 32px; display: flex; flex-wrap: wrap; align-items: center; gap: 12px 40px; }
 .brand { display: flex; align-items: center; gap: 12px; text-decoration: none; }
-.brand img { width: 41px; flex: none; }
+.brand img { width: 46px; height: 41px; flex: none; object-fit: contain; }
 .brand .name { white-space: nowrap; }
 .brand, .brand:hover { color: var(--light); }
 .links { flex: 1 1 auto; display: flex; flex-wrap: wrap; gap: 4px 24px; font-size: 15px; }
