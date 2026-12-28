@@ -52,6 +52,9 @@ import { PageDictation } from "./components/PageDictation";
 import { TagPicker } from "./components/TagPicker";
 import { usePageZoom, useWheelZoom, useZoomFlash, zoomPage } from "./components/pageZoom";
 import { SPRINT_EVENT, SprintDialog, SprintKeeper, SprintPill } from "./components/Sprints";
+import { ClashesDialog } from "./components/ClashesDialog";
+import { openClashes } from "./state/clashesOpen";
+import { clashesOf } from "./model/clashes";
 import { PhoneDialog, openPhone, openScribe } from "./components/PhoneDialog";
 import { NotesImportDialog } from "./components/NotesImportDialog";
 import { Palette, openPalette, type Command } from "./components/Palette";
@@ -134,6 +137,7 @@ export function App() {
       <Fleming />
       {/* Outside the pages: a phone can open a book, and still waits for its answer. */}
       <PhoneDialog />
+      <ClashesDialog />
     </StudioProvider>
   );
 }
@@ -1148,6 +1152,7 @@ function TopBar({ onAudio }: { onAudio: () => void }) {
     ...(activeId ? [{ name: "Snapshots", also: "history versions", run: () => openChapterTool({ kind: "snapshots", id: activeId }) }, { name: "Versions", also: "draft alternative", run: () => openChapterTool({ kind: "versions", id: activeId }) }] : []),
     { name: "Revision passes", also: "track changes", run: () => { studio.setView("manuscript"); setRevising({ shown: true, current: null }); } },
     { name: "Bring in a review", also: "word comments import tracked changes", run: () => pickFile(".docx", (file) => void studio.importReview(file)) },
+    ...(studio.project && clashesOf(studio.project).length ? [{ name: "Desktop or phone", also: "compare conflicts sync", run: openClashes }] : []),
     { name: "Import notes", also: "obsidian markdown folder", run: () => setNotesImport(true) },
     { name: "Goals", run: () => setGoalsOpen(true) },
     { name: "Sprints", also: "timer", run: () => setSprintOpen(true) },

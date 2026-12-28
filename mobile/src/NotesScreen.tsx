@@ -71,6 +71,7 @@ export function NotesScreen({ doc, change, voice }: { doc: NotesDoc; change: (do
               }}
               onWrite={(text) => put(patchNote(notes, note.id, () => ({ text })), `text:${note.id}`)}
             />
+            {note.pin && <p className="pinned">“{note.pin.quote}”</p>}
             {note.recordings.map((recording) => (
               <Player key={recording.id} recording={recording} onRemove={() => put(patchNote(notes, note.id, (now) => ({ recordings: now.recordings.filter((item) => item !== recording) })))} />
             ))}

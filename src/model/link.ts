@@ -12,13 +12,22 @@ export type Message =
   /** From the phone: take this file in, or let me have the open book. */
   | { type: "send"; name: string }
   | { type: "fetch" }
+  /** From the phone, by itself: what it knows of this book, and with it a file of what changed there, if anything did (see state/phoneSync). */
+  | SyncAsk
   /** From the phone: a missive, for Scribe, and the stack it goes in. */
   | { type: "page"; id: string; at: number; stack?: string }
   /** From the desktop: what came of it, or the book. Either brings the desk's colors, for the phone to match. */
   | { type: "done"; ok: boolean; said: string; desk?: DeskLook }
   | { type: "book"; name: string; desk?: DeskLook }
+  /** To a sync: nothing to do, the newer copy, or why not now. */
+  | { type: "synced"; state: string; file: boolean; assets: string[]; desk?: DeskLook }
+  | { type: "wait"; why: "off" | "busy" | "closed" }
   /** From the desktop, to a phone it has just met (see meet.ts): what the QR code says. */
   | { type: "paired"; code: string };
+/** `state` is the desktop's book as the phone last had it, and `assets` the pictures and fonts it has no need of. */
+export type SyncAsk = { type: "sync"; book: BookKey; state: string; assets: string[]; name?: string; /** Someone is writing on the phone, so nothing should come back yet. */ hold?: boolean };
+/** Enough to tell whether two copies are one book (see model/phone's sameBook). */
+export type BookKey = { createdAt?: number; chapters: string[] };
 /** With a scheme of the writer's own, `theme` is the nearest built-in one, for a phone that doesn't know `custom` yet. */
 export type DeskLook = { theme: string; accent: string; custom?: CustomDesk };
 

@@ -2,7 +2,10 @@ import { Capacitor, SystemBars } from "@capacitor/core";
 import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { stanzaEnds, verseClass, verseInlines } from "../../src/model/book";
 import { NOTE_MARK, inlinesText, noteInlines, notesIn, parseProse, wordCount, type Inline } from "../../src/model/markdown";
+import { plain } from "../../src/model/find";
+import type { NotePin } from "../../src/model/types";
 import { Sheet } from "./App";
+import type { Note } from "./model/notes";
 import { COVER_FILE } from "../../src/model/cover";
 import { Icon } from "./Icon";
 import { usePictures } from "./PictureSheet";
@@ -17,7 +20,9 @@ import { canRead, readFrom, stopReading, useReading } from "./voice/reading";
  * a place in the text, so it holds when the pages change size.
  */
 type Shown = { id: string; title: string; prose: string };
-type Props = { bookId: string; title: string; chapters: Shown[]; writing: string; onClose: () => void; onEdit: (place: Bookmark) => void };
+type Props = { bookId: string; title: string; chapters: Shown[]; writing: string; /** Notes pinned to these chapters. */ notes: Note[]; onNote: (note: Pick<Note, "text"> & Partial<Note>) => void; onClose: () => void; onEdit: (place: Bookmark) => void };
+/** The note being written: one that is there already, or a new one for a place. */
+type Noting = { id?: string; pin: NotePin; text: string };
 
 const TOP = { block: -1, at: 0 };
 /** Space beside the text. */
@@ -27,7 +32,7 @@ const BAR = 58;
 /** The screen stays lit this long after a page is turned. */
 const AWAKE = 5 * 60_000;
 
-export function ReaderScreen({ bookId, title, chapters, writing, onClose, onEdit }: Props) {
+export function ReaderScreen({ bookId, title, chapters, writing, notes, onNote, onClose, onEdit }: Props) {
   const taste = useReaderTaste();
   const { phase, chapterId: readId, line } = useReading();
   const [place, setPlace] = useState<Bookmark>(() => {
@@ -37,6 +42,7 @@ export function ReaderScreen({ bookId, title, chapters, writing, onClose, onEdit
   const [page, setPage] = useState({ at: 0, of: 1 });
   const [bars, setBars] = useState(true);
   const [sheet, setSheet] = useState<"contents" | "look" | null>(null);
+  const [noting, setNoting] = useState<Noting | null>(null);
   const cover = usePictures([COVER_FILE], bookId).pictures[COVER_FILE];
   // The cover comes before the first page. A book already begun opens at its bookmark.
   const [closed, setClosed] = useState(() => chapters[0].id === place.chapterId && place.block <= 0 && place.at === 0);
@@ -190,9 +196,30 @@ export function ReaderScreen({ bookId, title, chapters, writing, onClose, onEdit
   /* ---------- Touch ---------- */
 
   const held = useRef<{ id: number; x: number; y: number; at: number; moved: boolean } | null>(null);
+  /** Runs out when a finger stays put: a note goes there. */
+  const holding = useRef(0);
+  useEffect(() => () => clearTimeout(holding.current), []);
+  /** A note for the sentence at a place, or the one already there. */
+  const write = ({ chapterId, block, at }: Bookmark) => {
+    const pin = pinAt(chapters.find((chapter) => chapter.id === chapterId)!, block, at);
+    if (!pin) return;
+    const there = notes.find((note) => note.pin?.chapterId === chapterId && note.pin.block === pin.block && note.pin.at < pin.at + pin.length && note.pin.at + note.pin.length > pin.at);
+    setNoting(there ? { id: there.id, pin: there.pin!, text: there.text } : { pin, text: "" });
+  };
+  const noted = useMemo(() => new Map(chapters.map(({ id }) => [id, new Set(notes.flatMap(({ pin }) => (pin?.chapterId === id ? pin.block : [])))])), [chapters, notes]);
   const press = (event: React.PointerEvent) => {
     if (held.current || event.button) return;
     held.current = { id: event.pointerId, x: event.clientX, y: event.clientY, at: event.timeStamp, moved: false };
+    const { clientX, clientY } = event;
+    clearTimeout(holding.current);
+    holding.current = window.setTimeout(() => {
+      const start = held.current;
+      const touched = start && !start.moved && !onCover && placeUnder(clientX, clientY);
+      if (!touched) return;
+      held.current = null;
+      navigator.vibrate?.(10);
+      write(touched);
+    }, 500);
     event.currentTarget.setPointerCapture(event.pointerId);
   };
   const drag = (event: React.PointerEvent) => {
@@ -201,6 +228,7 @@ export function ReaderScreen({ bookId, title, chapters, writing, onClose, onEdit
     const by = event.clientX - start.x;
     if (onCover) return void (start.moved ||= Math.abs(by) >= 10);
     if (!start.moved && Math.abs(by) < 10) return;
+    clearTimeout(holding.current);
     start.moved = true;
     // The ends of the book give a little, and no more.
     const end = by > 0 ? index === 0 && page.at === 0 : index === chapters.length - 1 && page.at === page.of - 1;
@@ -210,6 +238,7 @@ export function ReaderScreen({ bookId, title, chapters, writing, onClose, onEdit
     const start = held.current;
     if (start?.id !== event.pointerId) return;
     held.current = null;
+    clearTimeout(holding.current);
     if (event.type === "pointercancel") return turn(0);
     const by = event.clientX - start.x;
     if (start.moved) {
@@ -238,7 +267,7 @@ export function ReaderScreen({ bookId, title, chapters, writing, onClose, onEdit
       <div className={bars ? "leaf under" : "leaf"} ref={view} onPointerDown={press} onPointerMove={drag} onPointerUp={release} onPointerCancel={release}>
         <div className="strip" ref={strip}>
           {near.map((chapter) => (
-            <Pages key={chapter.id} chapter={chapter} hidden={chapter.id !== open.id} lit={phase !== "idle" && readId === chapter.id ? line : null} />
+            <Pages key={chapter.id} chapter={chapter} noted={noted.get(chapter.id)!} hidden={chapter.id !== open.id} lit={phase !== "idle" && readId === chapter.id ? line : null} />
           ))}
         </div>
         {cover && <img className={onCover ? "front" : "front turned"} src={cover} alt={onCover ? `The cover of ${title || "the book"}` : ""} draggable={false} />}
@@ -254,6 +283,7 @@ export function ReaderScreen({ bookId, title, chapters, writing, onClose, onEdit
           {canRead && phase === "idle" && (
             <button type="button" className="icon" aria-label="Read aloud" disabled={!total} onClick={() => (setBars(false), readFrom(place))}><Icon name="speaker" /></button>
           )}
+          <button type="button" className="icon" aria-label="Write a note here" disabled={onCover} onClick={() => write(place)}><Icon name="note" /></button>
           <button type="button" className="icon" aria-label="Edit here" onClick={() => onEdit(place)}><Icon name="edit" /></button>
           <button type="button" className="icon" aria-label="Text and page color" onClick={() => setSheet("look")}>Aa</button>
         </div>
@@ -271,6 +301,25 @@ export function ReaderScreen({ bookId, title, chapters, writing, onClose, onEdit
               </li>
             ))}
           </ul>
+        </Sheet>
+      )}
+      {noting && (
+        <Sheet title="Note" onClose={() => setNoting(null)}>
+          <form
+            className="pinned-note"
+            onSubmit={(event) => {
+              event.preventDefault();
+              onNote(noting);
+              setNoting(null);
+            }}
+          >
+            <blockquote>{noting.pin.quote}</blockquote>
+            <textarea autoFocus rows={4} aria-label="Note" autoCapitalize="sentences" value={noting.text} onChange={(event) => setNoting({ ...noting, text: event.target.value })} />
+            <div className="actions">
+              <button type="submit" className="primary" disabled={!noting.id && !noting.text.trim()}>Save</button>
+              {noting.id && <button type="button" onClick={() => (onNote({ ...noting, text: "" }), setNoting(null))}>Delete</button>}
+            </div>
+          </form>
         </Sheet>
       )}
       {sheet === "look" && (
@@ -299,16 +348,17 @@ function Choice<T extends string>({ label, value, options, onPick }: { label: st
 }
 
 /** One chapter's pages. */
-const Pages = memo(function Pages({ chapter, hidden, lit }: { chapter: Shown; hidden: boolean; lit: { block: number; at: number; length: number } | null }) {
+const Pages = memo(function Pages({ chapter, noted, hidden, lit }: { chapter: Shown; /** The paragraphs with notes. */ noted: Set<number>; hidden: boolean; lit: { block: number; at: number; length: number } | null }) {
   const blocks = useMemo(() => parseProse(chapter.prose), [chapter.prose]);
   return (
     <article data-chapter={chapter.id} aria-hidden={hidden}>
       <h2 data-block={-1}>{lit?.block === -1 ? <span className="read">{chapter.title}</span> : chapter.title}</h2>
       {blocks.map((block, at) => {
         if (block.type === "scene") return <p key={at} data-block={at} className="scene-break">* * *</p>;
-        if (block.type === "verse") return <p key={at} data-block={at} className={verseClass(stanzaEnds(blocks, at))}><Words inlines={verseInlines(block.inlines)} lit={lit?.block === at ? lit : null} /></p>;
+        const mark = noted.has(at) ? "noted" : undefined;
+        if (block.type === "verse") return <p key={at} data-block={at} className={[verseClass(stanzaEnds(blocks, at)), mark].filter(Boolean).join(" ")}><Words inlines={verseInlines(block.inlines)} lit={lit?.block === at ? lit : null} /></p>;
         const text = <Words inlines={block.inlines} lit={lit?.block === at ? lit : null} />;
-        return block.type === "quote" ? <blockquote key={at} data-block={at}>{text}</blockquote> : <p key={at} data-block={at}>{text}</p>;
+        return block.type === "quote" ? <blockquote key={at} data-block={at} className={mark}>{text}</blockquote> : <p key={at} data-block={at} className={mark}>{text}</p>;
       })}
       {notesIn(chapter.prose).map((note, at) => <p key={`note${at}`} className={at ? "footnote" : "footnote first"}>{at + 1}. {inlinesText(noteInlines(note))}</p>)}
     </article>
@@ -329,6 +379,30 @@ function Words({ inlines, lit }: { inlines: Inline[]; lit: { at: number; length:
 }
 
 /* ---------- Places and pages ---------- */
+
+/** The words under a finger. */
+function placeUnder(x: number, y: number): Bookmark | null {
+  const range = document.caretRangeFromPoint?.(x, y);
+  const block = range?.startContainer.parentElement?.closest("[data-block]");
+  const chapterId = block?.closest<HTMLElement>("[data-chapter]")?.dataset.chapter;
+  if (!range || !block || !chapterId) return null;
+  const before = document.createRange();
+  before.setStart(block, 0);
+  before.setEnd(range.startContainer, range.startOffset);
+  return { chapterId, block: Number((block as HTMLElement).dataset.block), at: before.toString().length };
+}
+
+/** The sentence at a place, for a note to hold on to. From a title or a scene break, the first one after it. */
+function pinAt(chapter: Shown, block: number, at: number): NotePin | null {
+  const blocks = parseProse(chapter.prose);
+  const index = blocks.findIndex((item, place) => place >= block && item.type !== "scene" && plain(item).trim());
+  if (index < 0) return null;
+  const text = plain(blocks[index]);
+  const spot = index === block ? Math.min(at, text.length - 1) : 0;
+  const { index: start, segment } = new Intl.Segmenter("en", { granularity: "sentence" }).segment(text).containing(spot)!;
+  const quote = segment.trim().slice(0, 200);
+  return { chapterId: chapter.id, block: index, at: start + segment.indexOf(quote), length: quote.length, quote };
+}
 
 /** The box of one letter. */
 function letter(block: Element, at: number): DOMRect {

@@ -17,7 +17,7 @@ const BELONGS = new RegExp(`^(?:${[PROJECT_FILE, BLUEPENCIL_FILE, HISTORY_FILE].
 const TOO_BIG = 2 * 1024 * 1024 * 1024;
 
 /** Reads everything the book has saved. Save it first. A copy for the phone goes without what only the desktop has a use for. `desk` is the desktop it leaves from. */
-export async function packBook(store: ProjectStore, project: Project, { phone = false, desk }: { phone?: boolean; desk?: string } = {}): Promise<Uint8Array> {
+export async function packBook(store: ProjectStore, project: Project, { phone = false, desk, without = [] }: { phone?: boolean; desk?: string; /** Pictures and fonts not to send. */ without?: string[] } = {}): Promise<Uint8Array> {
   const { default: JSZip } = await import("jszip");
   const zip = new JSZip();
   const texts = [PROJECT_FILE, BLUEPENCIL_FILE, HISTORY_FILE, ...project.chapters.map((chapter) => `${CHAPTERS_DIR}/${chapter.filename}`)];
@@ -28,7 +28,7 @@ export async function packBook(store: ProjectStore, project: Project, { phone = 
   }
   for (const name of await store.list(ASSETS_DIR)) {
     const path = `${ASSETS_DIR}/${name}`;
-    if (!BELONGS.test(path)) continue;
+    if (!BELONGS.test(path) || without.includes(path)) continue;
     const contents = (await store.readBytes(path)) ?? (await store.readText(path));
     if (contents !== null) zip.file(path, contents);
   }

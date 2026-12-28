@@ -1,10 +1,11 @@
 import { createId } from "../../../src/model/ids";
 import { joinSpoken } from "../../../src/model/scratch";
+import type { NotePin } from "../../../src/model/types";
 
 /** The sound a note was dictated from. The audio itself is in the phone's audio store under this id. */
 export type Recording = { id: string; seconds: number; createdAt: number };
 /** Like the desktop's sidebar notes, with any recordings the writer chose to keep. Newest first. */
-export type Note = { id: string; text: string; createdAt: number; recordings: Recording[]; color?: string };
+export type Note = { id: string; text: string; createdAt: number; recordings: Recording[]; color?: string; /** Its place in the book. */ pin?: NotePin };
 
 export function addNote(notes: Note[], text = "", now = Date.now()): { notes: Note[]; id: string } {
   const note: Note = { id: createId("note"), text, createdAt: now, recordings: [] };

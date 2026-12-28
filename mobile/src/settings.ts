@@ -33,6 +33,8 @@ export type Settings = {
   page: "paper" | "white" | "dark";
   appFont: string;
   textFont: string;
+  /** Work goes to and from the desktop by itself while both apps are open. */
+  sync: boolean;
   /** The desktop's own colors, as it last sent them. */
   desk: DeskLook;
 };
@@ -52,6 +54,7 @@ export function readSettings(found: Partial<Settings>): Settings {
     dictation: found.dictation !== false,
     liveWords: found.liveWords !== false,
     lines: linesOf(found.lines),
+    sync: found.sync === true,
     tabs: readTabs(found.tabs),
     hidden: readHidden(found.hidden),
     tabStyle: found.tabStyle === "text" ? "text" : "icons",

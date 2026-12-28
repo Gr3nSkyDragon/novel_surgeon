@@ -1,15 +1,18 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { firstSeen, homecomingText } from "../../src/model/phone";
-import { catchUp, isSameBook, readBook } from "./model/book";
+import { catchUp, isSameBook, readBook, startOf } from "./model/book";
 import { hasWork, isBlank, MODES, newDoc, type Doc, type Mode, type ScratchDoc, type WriteDoc } from "./model/docs";
-import { agree, foldIn, spreadOut, type PageDoc } from "./model/pages";
+import { agree, foldIn, holdPins, spreadOut, type PageDoc } from "./model/pages";
 import { addLoose, arrange, booksIn, moveInto, newPage, projectOf, settled, type Shelf } from "./model/projects";
-import { keepOrigin } from "./origins";
+import { keepOrigin, originOf } from "./origins";
 import { bringSnapshots } from "./snaps";
 import type { Lines } from "../../src/scribe/lines";
 
 export * from "./model/docs";
 export { LOOSE, booksIn, hasMany, looseIn, projectOf } from "./model/projects";
+
+/** A page without what is only about where it came from. */
+const written = (doc: Doc) => JSON.stringify({ ...doc, updatedAt: 0, at: "", home: undefined, look: "", ...(doc.mode === "write" ? { project: { ...doc.project, phone: undefined } } : {}) });
 
 type Saved = Shelf & { version: 1 };
 
@@ -78,7 +81,7 @@ export function useStore() {
       const same = key && key === history.key && now - history.at < 1500 && now - history.began < 5000;
       past.current.set(doc.id, { docs: same ? history.docs : [...history.docs.slice(-199), before], key, at: now, began: same ? history.began : now });
       const next = { ...doc, updatedAt: now };
-      apply({ ...latest.current, docs: agree(latest.current.docs.map((item) => (item.id === doc.id ? next : item)), next) });
+      apply({ ...latest.current, docs: holdPins(agree(latest.current.docs.map((item) => (item.id === doc.id ? next : item)), next), before, next) });
     },
     [apply],
   );
@@ -103,7 +106,7 @@ export function useStore() {
       const { snapshots, ...book } = await readBook(file);
       const title = book.project.title;
       const here = latest.current.docs.find((item): item is WriteDoc => item.mode === "write" && isSameBook(item, book));
-      const caught = here && catchUp(foldIn(here, latest.current.docs), book);
+      const caught = here && catchUp(foldIn(here, latest.current.docs), book, await originOf(here.id).then(startOf).catch(() => ({})));
       const doc: WriteDoc = caught ? { ...caught.book, title } : { ...(newDoc("write") as WriteDoc), ...book, title };
       const pages = spreadOut(doc, book, latest.current.docs);
       const fresh = new Set([doc, ...pages].map((item) => item.id));
@@ -112,7 +115,10 @@ export function useStore() {
       await keepOrigin(doc.id, file);
       await bringSnapshots(doc.id, snapshots, here && firstSeen(here.project, book.project, book.project.phone?.desk), { ...book.project.phone?.brought });
       for (const item of [doc, ...pages]) {
-        if (latest.current.docs.some((old) => old.id === item.id)) change(item);
+        const old = latest.current.docs.find((page) => page.id === item.id);
+        // One with nothing new on it only takes note of what the desktop has.
+        if (old && written(old) === written(item)) turn(item);
+        else if (old) change(item);
         else apply({ ...latest.current, docs: [item, ...latest.current.docs] });
       }
       // The project is open in every tab, just as it was on the desktop.
@@ -122,11 +128,11 @@ export function useStore() {
       settle({ ...latest.current, docs: all.filter((item) => !empty.has(projectOf(item))), project: doc.id });
       const modes = MODES.filter((mode) => [doc, ...pages].some((item) => item.mode === mode && hasWork(item)));
       if (!caught) return { said: `Opened “${title}”: its book, and its own page in every tab.`, modes };
-      const { updated, added, both, also } = caught.report;
-      const said = updated.length + added.length + both.length + also.length ? `Up to date with the desktop. From this phone: ${homecomingText(caught.report)}` : "Up to date with the desktop.";
+      const { updated, added, both, clashes, also } = caught.report;
+      const said = updated.length + added.length + both.length + clashes + also.length ? `Up to date with the desktop. From this phone: ${homecomingText(caught.report)}` : "Up to date with the desktop.";
       return { said, modes };
     },
-    [apply, change],
+    [apply, change, turn, settle],
   );
 
   const setMode = useCallback((mode: Mode) => apply({ ...latest.current, mode }), [apply]);
@@ -180,7 +186,12 @@ export function useStore() {
     },
     [change, keepLoose],
   );
-  const removeDoc = useCallback((doc: Doc) => settle({ ...latest.current, docs: latest.current.docs.filter((item) => item.id !== doc.id) }), [settle]);
+  const removeDoc = useCallback((doc: Doc) => {
+    const board = doc.mode === "board" ? doc.home?.board?.id : undefined;
+    // Out of its book as well, so that the desktop hears of it.
+    const without = (item: Doc): Doc => (board && item.mode === "write" && item.id === projectOf(doc) ? { ...item, project: { ...item.project, boards: item.project.boards.filter((other) => other.id !== board) } } : item);
+    settle({ ...latest.current, docs: latest.current.docs.filter((item) => item.id !== doc.id).map(without) });
+  }, [settle]);
   /** Everything in a project, gone from this phone. Gives back what went, for undoing. */
   const removeProject = useCallback(
     (project: string) => {

@@ -265,7 +265,7 @@ function folded(rows: CompareRow[]): Folded[] {
 
 const Skipped = ({ count }: { count: number }) => <p className="compare-skipped">{many(count, "paragraph")} unchanged</p>;
 
-function Row({ row }: { row: CompareRow }) {
+export function Row({ row }: { row: CompareRow }) {
   if (row.type === "scene") {
     const mark = <span aria-label="Scene break">* * *</span>;
     return <p className="compare-scene">{row.op === "gone" ? <del>{mark}</del> : row.op === "new" ? <ins>{mark}</ins> : mark}</p>;

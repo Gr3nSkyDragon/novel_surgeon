@@ -54,8 +54,10 @@ import { drawMap } from "./mapArt";
 import { renameEverywhere, type NamePair } from "../model/rename";
 import { cutPassage, returnPassage, type Spot } from "../model/passages";
 import { cutAt, joinProse, mergeProject, splitProject, textsAfterUndo, type SplitPart } from "../model/splitChapter";
-import { PICTURE_PATH, bringHome, firstSeen, homecomingText, joinOutline, pagesFirstSeen, sameOutline, readPages, sameBook, takePages } from "../model/phone";
+import { PICTURE_PATH, bringHome, firstSeen, homecomingText, joinOutline, pagesFirstSeen, sameOutline, readPages, sameBook, stateOf, takePages } from "../model/phone";
 import { deskId } from "./deskId";
+import type { Message, SyncAsk } from "../model/link";
+import { openClashes } from "./clashesOpen";
 import { setPhoneOutline } from "./phoneOutline";
 import { applyEdits, carryPins, diffEdit, type WordsChange } from "../model/words";
 import { notesIn, parseProse } from "../model/markdown";
@@ -384,6 +386,8 @@ export type StudioActions = {
   exportProject: (book?: LibraryProject) => Promise<void>;
   /** The open book as a file, for the phone app to fetch. */
   bookForPhone: () => Promise<{ name: string; bytes: Uint8Array } | null>;
+  /** What the phone gets when it asks by itself for the news of a book: nothing new, the book, or why not now. What it sends comes in first. */
+  syncPhone: (ask: SyncAsk, file: Uint8Array<ArrayBuffer>) => Promise<{ reply: Message; file?: Uint8Array }>;
   /** Add an exported project to the library and open it. */
   importProject: (file: File) => Promise<void>;
   /** The book already here that this file is a copy of, and whether the file comes from the phone. */
@@ -1955,6 +1959,27 @@ export function StudioProvider({ children }: { children: ReactNode }) {
         const { store: from, project: book } = live.current;
         return from && book ? { name: book.title, bytes: await packBook(from, book, { phone: true, desk: deskId() }) } : null;
       },
+      syncPhone: async (ask, file) => {
+        const open = () => {
+          const { project: book } = live.current;
+          return book && sameBook(book, { createdAt: ask.book.createdAt, chapters: ask.book.chapters.map((id) => ({ id })) }) ? book : null;
+        };
+        if (!open()) return { reply: { type: "wait", why: "closed" } };
+        // Never under the writer's hands.
+        if (Date.now() - lastProseAt.current < 4000) return { reply: { type: "wait", why: "busy" } };
+        if (file.length && !(await actions.importFromPhone(new File([file], ask.name ?? "phone.novelsurgeon"))).ok) return { reply: { type: "wait", why: "busy" } };
+        settleTyping();
+        if (!open()) return { reply: { type: "wait", why: "closed" } };
+        if (ask.hold || stateOf({ project: open()!, texts: live.current.texts }) === ask.state) return { reply: { type: "synced", state: ask.state, file: false, assets: [] } };
+        await saver.current?.flush();
+        await recorder.current?.flush();
+        const { store: from, project: book, texts: words } = live.current;
+        if (!from || !book || !open()) return { reply: { type: "wait", why: "closed" } };
+        const bytes = await packBook(from, book, { phone: true, desk: deskId(), without: ask.assets });
+        // Written on while it was being packed: the next round has all of it.
+        if (live.current.project !== book || live.current.texts !== words) return { reply: { type: "wait", why: "busy" } };
+        return { reply: { type: "synced", state: stateOf({ project: book, texts: words }), file: true, assets: (await from.list(ASSETS_DIR)).map((name) => `${ASSETS_DIR}/${name}`) }, file: bytes };
+      },
       importFromPhone: async (file) => {
         /** Board pictures this book does not have yet. Their names come from their contents, so one that does not match is left out. */
         const bringPictures = async (pictures: { path: string; bytes: Uint8Array }[]) => {
@@ -1991,7 +2016,7 @@ export function StudioProvider({ children }: { children: ReactNode }) {
               setPhoneOutline(outline);
               setViewState("outline");
             }
-            const report = { updated: [], added: [], both: [], kept: [], also: news };
+            const report = { updated: [], added: [], both: [], kept: [], removed: [], clashes: 0, also: news };
             const said = reviewing ? "The outline is ready to review on the desktop." : homecomingText(report);
             if (!reviewing) notify(said, news.length ? { action: { label: "Undo", run: undo } } : {});
             return { ok: true, said };
@@ -2037,7 +2062,7 @@ export function StudioProvider({ children }: { children: ReactNode }) {
             next = { ...next, phone: { ...next.phone, brought } };
             report.also.push(...took.news);
           }
-          const news = report.updated.length + report.added.length + report.both.length + report.also.length > 0;
+          const news = report.updated.length + report.added.length + report.both.length + report.removed.length + report.clashes + report.also.length > 0;
           if (news) {
             const shown = new Set(bookPictures(next));
             await bringPictures(files.filter((item) => shown.has(item.path)));
@@ -2045,7 +2070,7 @@ export function StudioProvider({ children }: { children: ReactNode }) {
             commit(next, nextTexts, { label: "bringing in work from the phone" });
             showWords(nextTexts);
           }
-          notify(homecomingText(report), news ? { action: { label: "Undo", run: undo } } : {});
+          notify(homecomingText(report), report.clashes ? { action: { label: "Compare", run: openClashes } } : news ? { action: { label: "Undo", run: undo } } : {});
           return { ok: true, said: homecomingText(report) };
         } catch (reason) {
           fail(reason, `Could not read ${file.name}.`);

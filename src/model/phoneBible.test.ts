@@ -62,9 +62,13 @@ describe("the Story Bible coming home from the phone", () => {
     expect(second.project.bible!.entries).toHaveLength(2);
   });
 
-  it("never deletes here, and does not bring back what was deleted here", () => {
+  it("deletes what was deleted there, unless it was worked on here, and does not bring back what was deleted here", () => {
     const { project, id, send } = start();
-    expect(entry(send(project, removeEntry(project, id)).project, id).name).toBe("Mara");
+    const { project: after, news } = send(project, removeEntry(project, id));
+    expect([bible(after).entries, news]).toEqual([[], ["1 Story Bible entry deleted"]]);
+    const worked = send(setValue(project, id, "flaw", "New."), removeEntry(project, id));
+    expect(entry(worked.project, id).values.flaw).toBe("New.");
+    expect(worked.news).toEqual([]);
     expect(bible(send(removeEntry(project, id), project).project).entries).toEqual([]);
   });
 

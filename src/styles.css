@@ -3231,3 +3231,15 @@ button.series-book:hover { background: var(--hover); }
 .link-chip button:hover { color: var(--accent); }
 .palette-list .menu-label { font-size: 0.72rem; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); }
 .notes-folders + .row { justify-content: flex-end; margin-top: 1.1rem; }
+
+/* ---------- Written differently on the desktop and the phone ---------- */
+.clashes-dialog { width: min(820px, 100%); }
+.clashes { list-style: none; margin: 0; padding: 0; display: grid; gap: 1.2rem; }
+.clash-head { display: flex; align-items: center; justify-content: space-between; min-height: 2rem; margin-bottom: 0.3rem; }
+.clash-sides { display: grid; grid-template-columns: 1fr 1fr; gap: 0.7rem; }
+.clash-side { display: flex; flex-direction: column; align-items: stretch; justify-content: flex-start; gap: 0.35rem; padding: 0.7rem 0.9rem; border: 1px solid var(--line); border-radius: 12px; background: var(--panel); text-align: left; font-weight: inherit; white-space: normal; }
+.clash-side:hover, .clash-side:focus-visible { border-color: var(--accent); }
+.clash-side .compare-text { padding: 0; border: 0; background: none; max-height: none; }
+.clash-side p { margin: 0; }
+.phone-auto { display: flex; align-items: center; gap: 0.5rem; margin: 0.8rem 0; }
+@media (max-width: 640px) { .clash-sides { grid-template-columns: 1fr; } }

@@ -1,9 +1,11 @@
 import { useRef, type ReactNode } from "react";
+import { clashesOf } from "../model/clashes";
 import { cutOrder, looseOrder } from "../model/project";
 import { passesOf } from "../model/revisions";
 import { versionsOf } from "../model/versions";
 import { setAppearance } from "../state/appearance";
 import { openChapterTool } from "../state/chapterTools";
+import { openClashes } from "../state/clashesOpen";
 import { insightsAtTab } from "../state/insightsNav";
 import { setRevising, useRevising } from "../state/revising";
 import { useStudio } from "../state/studio";
@@ -24,6 +26,7 @@ export function RevisionsMenu({ onPick, onBackups }: { onPick: () => void; onBac
   const chapter = project.chapters.find((item) => item.id === studio.activeChapterId && !cut.has(item.id));
   const versions = chapter ? versionsOf(project, { chapterId: chapter.id }).length : 0;
   const cuts = cut.size - looseOrder(project).length + (project.passages?.length ?? 0);
+  const clashes = clashesOf(project).length;
   const passes = passesOf(project).length;
   const item = (name: ReactNode, hint: string, run: () => void, disabled = false, tour?: string) => (
     <button
@@ -50,6 +53,7 @@ export function RevisionsMenu({ onPick, onBackups }: { onPick: () => void; onBac
         setRevising({ shown: !marking, current: null });
         if (!marking) studio.setView("manuscript");
       })}
+      {clashes > 0 && item("Desktop or phone", `${clashes} ${clashes === 1 ? "paragraph" : "paragraphs"} to choose`, openClashes)}
       {item("Bring in a review", "Comments and changes from Word", () => pickFile(".docx", (file) => void studio.importReview(file)))}
       {item("Cut Content", cuts ? `${cuts} set aside` : "", () => {
         setAppearance({ sidebar: "open", cutOpen: true });

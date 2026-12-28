@@ -34,6 +34,31 @@ describe("scenes from the phone", () => {
     expect(home.project.setups).toEqual(desk.project.setups);
   });
 
+  it("brings in a time label given or taken off there, and leaves it alone for a phone too old to know of them", () => {
+    const desk = book();
+    const [one] = desk.project.chapters.map((chapter) => chapter.id);
+    const phone = out(desk);
+    phone.project = setScene(phone.project, one, "b", { label: "flashback" });
+    const home = bringHome(desk, phone);
+    expect(beats(home.project, 0)[1].scene?.label).toBe("flashback");
+    const off = out(home);
+    off.project = setScene(off.project, one, "b", { label: undefined });
+    expect(beats(bringHome(home, off).project, 0)[1].scene?.label).toBeUndefined();
+    const old = out(desk);
+    old.project.phone!.base!.scenes = { text: "1", title: "" };
+    old.project = setScene(old.project, one, "b", { status: "done" });
+    expect(beats(bringHome({ ...desk, project: setScene(desk.project, one, "b", { label: "dream" }) }, old).project, 0)[1].scene).toMatchObject({ label: "dream", status: "done" });
+  });
+
+  it("puts a note pinned there on the same words here", () => {
+    const desk = book();
+    const phone = out(desk);
+    const [one] = desk.project.chapters.map((chapter) => chapter.id);
+    phone.project = { ...phone.project, scratch: [{ id: "n", text: "Slow?", createdAt: 1, pin: { chapterId: one, block: 2, at: 0, length: 4, quote: "Two." } }] };
+    const here = { ...desk, texts: { ...desk.texts, [one]: `New first.\n\n${desk.texts[one]}` } };
+    expect(bringHome(here, phone).project.scratch?.[0].pin).toMatchObject({ chapterId: one, block: 3, quote: "Two." });
+  });
+
   it("brings in each field changed there, beside those changed here", () => {
     const desk = book();
     const phone = out(desk);

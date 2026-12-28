@@ -1,8 +1,10 @@
 import { parseProse, serializeProse } from "./markdown";
-import { PICTURE_PATH, parseBible, type StoryBible } from "./bible";
+import { PICTURE_PATH, emptyBible, parseBible, removeEntry, type StoryBible } from "./bible";
+import { moveNotePins } from "./notePins";
+import { mergeProse } from "./mergeText";
 import { parseBoards } from "./board";
 import { outlineOf, type Outline, type OutlineChapter } from "./outlinePlan";
-import { isLoose, withFilenames } from "./project";
+import { cutChapter, isCut, isLoose, manuscriptOrder, removeChapter, withFilenames } from "./project";
 import { BIBLE, bibleMarks, takeBible } from "./phoneBible";
 import { SCENES, sceneMarks, scenesTouched, takeScenes } from "./phoneScenes";
 import { parseScratch } from "./scratch";
@@ -13,9 +15,12 @@ import { carryPins } from "./words";
 /**
  * A book that has been out on the phone, coming home. Each chapter is
  * compared with how it was when it left, so only what the phone changed comes
- * in. Nothing here is ever deleted, and a chapter rewritten in both places
- * keeps both versions: the one here stays in the book, and the phone's goes in
- * Cut Content, where it changes no chapter numbers or word counts.
+ * in. A chapter written in on both sides is joined paragraph by paragraph;
+ * where both changed the same words, the ones here stay in the book and the
+ * phone's wait to be chosen (see clashes). Where nobody knows what the two
+ * started from, the phone's whole chapter goes in Cut Content instead. What was
+ * deleted on the phone goes here too, if nothing was done to it here since; a
+ * chapter only goes as far as Cut Content.
  */
 export type Copy = { project: Project; texts: Record<string, string> };
 export type Homecoming = {
@@ -23,8 +28,12 @@ export type Homecoming = {
   added: string[];
   /** Changed in both places: the phone's version was put in Cut Content. */
   both: string[];
-  /** Deleted on the phone, still here. */
+  /** Deleted on the phone, still here because it was changed here. */
   kept: string[];
+  /** Deleted on the phone, and out of the book here. */
+  removed: string[];
+  /** Paragraphs changed in both places, waiting for a choice. */
+  clashes: number;
   /** What came in besides chapters, each said in a few words. */
   also: string[];
 };
@@ -53,11 +62,18 @@ export function marksOf({ project, texts }: Copy): PhoneMarks {
   };
 }
 
+type BookLike = { createdAt?: number; chapters: { id: string }[] };
 /** Whether these are two copies of one book: made at the same moment or, for books too old to know when that was, with a chapter in common. */
-export function sameBook(left: Project, right: Project): boolean {
+export function sameBook(left: BookLike, right: BookLike): boolean {
   if (left.createdAt && right.createdAt) return left.createdAt === right.createdAt;
   const ids = new Set(left.chapters.map((chapter) => chapter.id));
   return right.chapters.some((chapter) => ids.has(chapter.id));
+}
+
+/** Says whether a book has changed in anything the phone gets, in a few letters. */
+export function stateOf({ project, texts }: Copy): string {
+  const { revision: _, versions: _versions, phone: _phone, ...rest } = project;
+  return hash(JSON.stringify([rest, project.chapters.map((chapter) => texts[chapter.id] ?? "")]));
 }
 
 /** Marks a book whose snapshots the phone has seen. */
@@ -96,12 +112,32 @@ export function rememberDesks(before: Project["phone"], now: Project["phone"]): 
   return { ...now, others: others.length ? Object.fromEntries(others) : undefined };
 }
 
-/** The desktop's book with the phone's work brought into it. `at` is which desktop that is. */
-export function bringHome(desk: Copy, phone: Copy, at?: string): Copy & { report: Homecoming } {
+const clashMark = (id: string) => `clash:${id}`;
+const goneMark = (id: string) => `gone:${id}`;
+
+/** Before a book is compared with a desktop's: the words that its changed chapters started from, out of the copy it came in, so that both sides' work can be joined. */
+export function withStart({ project, texts }: Copy, start: Record<string, string>): Project {
+  const { base, brought } = project.phone ?? {};
+  if (!base) return project;
+  const marks = { ...base };
+  for (const { id } of project.chapters) {
+    const [mark, words] = [base[id], start[id]];
+    if (!mark || words === undefined || printOf(words) !== mark.text) continue;
+    marks[id] = { ...mark, after: brought?.[id]?.text ?? "", ...(printOf(texts[id] ?? "") === mark.text ? {} : { words }) };
+  }
+  return { ...project, phone: { ...project.phone, base: marks } };
+}
+
+/**
+ * The desktop's book with the phone's work brought into it. `at` is which
+ * desktop that is. `onPhone` is for the phone, taking a newer copy in: there a
+ * chapter that was deleted is gone.
+ */
+export function bringHome(desk: Copy, phone: Copy, at?: string, onPhone = false): Copy & { report: Homecoming } {
   const brought: PhoneMarks = { ...desk.project.phone?.brought };
   const seen = firstSeen(phone.project, desk.project, at);
   const base = fromElsewhere(phone.project.phone?.desk, at) ? seen : phone.project.phone?.base ?? {};
-  const report: Homecoming = { updated: [], added: [], both: [], kept: [], also: [] };
+  const report: Homecoming = { updated: [], added: [], both: [], kept: [], removed: [], clashes: 0, also: [] };
   const texts = { ...desk.texts };
   let project = desk.project;
   /** Chapters whose words were changed in both places just now. */
@@ -128,23 +164,44 @@ export function bringHome(desk: Copy, phone: Copy, at?: string): Copy & { report
     const [was, had] = [base[id], brought[id]];
     const ours = find(id);
     const cut = !!phone.project.cut?.includes(id);
+    delete brought[goneMark(id)];
+    // Whether the phone sent this chapter after it last got a copy. An older phone app doesn't say.
+    const later = had && was?.after !== undefined && had.text !== was.after;
+    const changed = was?.after === undefined ? now.text !== was?.text && now.text !== had?.text : now.text !== (later ? had : was).text;
+    /** To be told what changes next time. Once the phone has a new copy, that says it. */
+    const sent: PhoneMark = now.text === was?.text ? now : { ...now, words: text };
     if (!ours) {
       // Deleted here, and nothing new was written in it since.
       if ((now.text === was?.text || now.text === had?.text) && !scenesTouched(theirs, seen, brought, hash)) continue;
       // Its scenes are put in below, with everyone else's.
       add(seen[SCENES] ? { ...theirs, beats: [] } : theirs, text, before, cut, isLoose(phone.project, id));
       report.added.push(theirs.title);
-      brought[id] = now;
+      brought[id] = sent;
     } else {
       const mine = printOf(texts[id] ?? "");
       if (theirs.title !== ours.title && [was?.title, had?.title].includes(ours.title) && ![was?.title, had?.title].includes(theirs.title)) {
         project = { ...project, chapters: project.chapters.map((chapter) => (chapter.id === id ? { ...chapter, title: theirs.title } : chapter)) };
         if (now.text === mine || now.text === was?.text || now.text === had?.text) report.updated.push(theirs.title);
       }
-      if (now.text === mine) brought[id] = now;
-      else if (now.text !== was?.text && now.text !== had?.text) {
+      // Sent back just as it came, a chapter leaves only its mark here; the phone still has the words.
+      const start = later && had.text !== was.text ? had.words : was?.words;
+      if (now.text === mine) brought[id] = sent;
+      else if (changed) {
         if (mine === was?.text || mine === had?.text) update(find(id)!, text);
-        else {
+        else if (start !== undefined) {
+          const { blocks, clashes } = mergeProse(parseProse(start), parseProse(texts[id] ?? ""), parseProse(text));
+          const merged = serializeProse(blocks);
+          if (printOf(merged) !== mine) update(find(id)!, merged);
+          const words = (block: ReturnType<typeof parseProse>[number] | null) => (block ? serializeProse([block]) : "");
+          for (const clash of clashes) {
+            const [ours, other] = [words(clash.mine), words(clash.theirs)];
+            const key = hash(`${id}\n${ours}\n${other}`);
+            if (brought[clashMark(key)]) continue;
+            brought[clashMark(key)] = { text: "1", title: "" };
+            project = { ...project, clashes: [...(project.clashes ?? []), { id: key, chapterId: id, block: clash.block, mine: ours, theirs: other }] };
+            report.clashes += 1;
+          }
+        } else {
           // Later versions from the phone go to the same second copy, until that one is changed here too.
           const second = find(`${id}-phone`);
           const free = second && printOf(texts[second.id] ?? "") === brought[second.id]?.text;
@@ -155,22 +212,56 @@ export function bringHome(desk: Copy, phone: Copy, at?: string): Copy & { report
           report.both.push(theirs.title);
           clashed.add(id);
         }
-        brought[id] = now;
+        brought[id] = sent;
       } else if (now.text === was?.text && !had) {
         // Untouched on the phone: this one stands.
-      } else brought[id] = { text: now.text, title: theirs.title };
+      } else brought[id] = now.text === had?.text ? { ...sent, words: sent.words && (had.words ?? sent.words) } : sent;
     }
     if (!cut) before = id;
   }
-  for (const id of Object.keys(base)) if (!order.includes(id) && find(id)) report.kept.push(find(id)!.title);
+  // Found on the phone the last time, and met with a choice there: those not settled here yet.
+  for (const clash of phone.project.clashes ?? []) {
+    if (brought[clashMark(clash.id)] || !find(clash.chapterId)) continue;
+    brought[clashMark(clash.id)] = { text: "1", title: "" };
+    project = { ...project, clashes: [...(project.clashes ?? []), clash] };
+    report.clashes += 1;
+  }
+  for (const id of Object.keys(base)) {
+    const ours = find(id);
+    if (!ours || order.includes(id)) continue;
+    const mine = printOf(texts[id] ?? "");
+    const put = project.cut?.includes(id) && !isLoose(project, id);
+    // Taken out here once already, so if it is in the book now, it was put back.
+    const back = brought[goneMark(id)] && !put;
+    if (back || (mine !== base[id].text && mine !== brought[id]?.text)) {
+      if (!put) report.kept.push(ours.title);
+      continue;
+    }
+    if (onPhone) {
+      if (!isCut(project, id) && manuscriptOrder(project).length < 2) continue;
+      project = removeChapter(project, id);
+      delete texts[id];
+      continue;
+    }
+    brought[goneMark(id)] = { text: "1", title: "" };
+    if (put) continue;
+    project = cutChapter(project, id);
+    report.removed.push(ours.title);
+  }
   const planned = takeScenes(desk.project, project, phone.project, clashed, seen, brought, hash);
   const home = withFilenames({ ...planned.project, phone: { brought } }).project;
+  // New notes are pinned to the phone's words, which may read differently here.
+  const known = new Set((desk.project.scratch ?? []).map((note) => note.id));
+  const pinned = new Set((phone.project.scratch ?? []).flatMap((note) => (note.pin && !known.has(note.id) ? note.pin.chapterId : [])));
+  const scratch = [...pinned].reduce((notes, id) => (texts[id] === undefined ? notes.map((note) => (note.pin?.chapterId === id ? unpinned(note) : note)) : moveNotePins(notes, id, phone.texts[id] ?? "", texts[id])), phone.project.scratch ?? []);
   // An empty scratchpad is only news if there was something on it: its page may have gone to the loose ones.
   const pad = phone.project.pad ?? "";
   const pads = pad || seen[PAD] ? [{ id: PAD, text: pad }] : [];
-  const pages = takePages(home, { notes: phone.project.scratch ?? [], boards: phone.project.boards, pads, bible: seen[BIBLE] && phone.project.bible }, seen);
+  const pages = takePages(home, { notes: scratch, boards: phone.project.boards, pads, bible: seen[BIBLE] ? phone.project.bible ?? emptyBible() : undefined }, seen);
   return { project: pages.project, texts, report: { ...report, also: [...planned.news, ...pages.news] } };
 }
+
+const unpinned = ({ pin: _, ...note }: ScratchNote): ScratchNote => note;
 
 /** A chapter put in after another one, wherever that is, or at the front of the book. */
 function insert(project: Project, chapter: Chapter, after: string | undefined, cut: boolean): Project {
@@ -188,13 +279,15 @@ function insert(project: Project, chapter: Chapter, after: string | undefined, c
 }
 
 /** What happened, in a sentence or two. */
-export function homecomingText({ updated, added, both, kept, also }: Homecoming): string {
+export function homecomingText({ updated, added, both, kept, removed, clashes, also }: Homecoming): string {
   const count = (list: string[]) => `${list.length} chapter${list.length === 1 ? "" : "s"}`;
   const parts: string[] = [];
   if (updated.length) parts.push(`${count(updated)} updated`);
   if (added.length) parts.push(`${count(added)} added`);
   if (both.length) parts.push(`${count(both)} changed in both places, so the phone's version is in Cut Content as “${both[0]} (from phone)”${both.length > 1 ? " and so on" : ""}`);
+  if (removed.length) parts.push(`${count(removed)} deleted there ${removed.length === 1 ? "is" : "are"} in Cut Content`);
   parts.push(...also);
+  if (clashes) parts.push(`${clashes} paragraph${clashes === 1 ? "" : "s"} changed in both places`);
   if (!parts.length) parts.push("Nothing new from the phone");
   const said = `${sentence(parts)}.`;
   return kept.length ? `${said} ${count(kept)} deleted on the phone ${kept.length === 1 ? "is" : "are"} still here.` : said;
@@ -257,8 +350,11 @@ export function takePages(book: Project, pages: Pages, base: PhoneMarks): { proj
     }
 
   /** Notes and boards alike: put each one in its place in the list, or beside the one here if both changed. */
-  function take<T extends { id: string }>(here: T[], theirs: T[], print: (item: T) => string, merge: (mine: T, item: T) => T, second: (item: T) => T, title: (item: T) => string) {
-    let list = [...here];
+  function take<T extends { id: string }>(here: T[], theirs: T[], print: (item: T) => string, merge: (mine: T, item: T) => T, second: (item: T) => T, title: (item: T) => string, blank: (item: T) => boolean = () => false) {
+    // Deleted on the phone, and still as the phone had it.
+    const isGone = (item: T) => !!known[item.id] && !blank(item) && !theirs.some((other) => other.id === item.id) && [known[item.id].text, brought[item.id]?.text].includes(print(item));
+    let list = here.filter((item) => !isGone(item));
+    const removed = here.filter(isGone);
     const [added, updated, both]: T[][] = [[], [], []];
     for (const item of theirs) {
       const now = print(item);
@@ -282,18 +378,20 @@ export function takePages(book: Project, pages: Pages, base: PhoneMarks): { proj
       }
       brought[item.id] = { text: now, title: title(item) };
     }
-    return { list, added, updated, both };
+    return { list, added, updated, both, removed };
   }
 
   const notes = take(
     book.scratch ?? [],
-    pages.notes.filter((note) => note.text.trim()),
+    pages.notes.filter((note) => note.text.trim()).map((note) => (note.pin && !book.chapters.some((chapter) => chapter.id === note.pin!.chapterId) ? unpinned(note) : note)),
     notePrint,
     ({ color: _, ...mine }, note) => ({ ...mine, text: note.text, ...(note.color ? { color: note.color } : {}) }),
     (note) => ({ id: `${note.id}-phone`, text: note.text, createdAt: note.createdAt, ...(note.color ? { color: note.color } : {}), ...(note.page ? { page: note.page } : {}) }),
     () => "",
+    (note) => !note.text.trim(),
   );
   if (notes.added.length) news.push(`${count(notes.added.length, "note")} added`);
+  if (notes.removed.length) news.push(`${count(notes.removed.length, "note")} deleted`);
   if (notes.updated.length) news.push(`${count(notes.updated.length, "note")} updated`);
   if (notes.both.length) news.push(`${count(notes.both.length, "note")} changed in both places, so both versions are kept`);
 
@@ -307,6 +405,7 @@ export function takePages(book: Project, pages: Pages, base: PhoneMarks): { proj
   );
   const named = (list: Board[]) => list.map((board) => `“${board.name}”`).join(" and ");
   if (boards.added.length) news.push(`board ${named(boards.added)} added`);
+  if (boards.removed.length) news.push(`board ${named(boards.removed)} deleted`);
   if (boards.updated.length) news.push(`board ${named(boards.updated)} updated`);
   if (boards.both.length) news.push(`board ${named(boards.both)} changed in both places, so the phone's version is beside it`);
 
@@ -346,8 +445,9 @@ export function takePages(book: Project, pages: Pages, base: PhoneMarks): { proj
   if (story) news.push(...story.news);
 
   const scratch = notes.added.length ? [...notes.added, ...notes.list] : notes.list;
+  const next: Project = { ...book, ...(story?.news.length ? { bible: story.bible } : {}) };
   return {
-    project: { ...book, ...(book.scratch || scratch.length ? { scratch } : {}), boards: [...boards.list, ...boards.added], ...(padded ? { pad } : {}), ...(story?.news.length ? { bible: story.bible } : {}), phone: { ...book.phone, brought } },
+    project: { ...(story?.gone ?? []).reduce(removeEntry, next), ...(book.scratch || scratch.length ? { scratch } : {}), boards: [...boards.list, ...boards.added], ...(padded ? { pad } : {}), phone: { ...book.phone, brought } },
     news,
   };
 }

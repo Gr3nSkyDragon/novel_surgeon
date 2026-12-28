@@ -1,3 +1,4 @@
+import type { Clash } from "./clashes";
 import type { ScriptInfo } from "./screenplay";
 import type { Revision } from "./revisions";
 import type { Version } from "./versions";
@@ -345,6 +346,8 @@ export type Project = {
   storyGraph?: StoryGraph;
   /** The Story Bible: overview, themes, characters and the world (see model/bible). */
   bible?: StoryBible;
+  /** Paragraphs changed both here and on the phone, waiting for a choice (see model/clashes). */
+  clashes?: Clash[];
   /**
    * For books that travel to the phone app (see model/phone): each chapter as
    * it was when the phone opened it, and as the phone last had it when its
@@ -358,8 +361,10 @@ export type Project = {
 export type PhoneMark = {
   text: string;
   title: string;
-  /** A scratchpad page as it was put in, to find it again when a later version comes. */
+  /** The words themselves, where a later version has to be set against them: a scratchpad page as it was put in, or a chapter as both last had it. */
   words?: string;
+  /** What the phone had last sent of a chapter when it got this copy, so it is known which came later. */
+  after?: string;
 };
 export type PhoneMarks = Record<string, PhoneMark>;
 

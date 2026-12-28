@@ -1,4 +1,4 @@
-import { bringHome, marksOf, rememberDesks, sameBook, type Homecoming } from "../../../src/model/phone";
+import { bringHome, marksOf, rememberDesks, sameBook, withStart, type Homecoming } from "../../../src/model/phone";
 import { filesByPath, snapshotMarks, type SnapshotFiles } from "../../../src/model/phoneSnapshots";
 import { snapshotFiles } from "../../../src/storage/snapshots";
 import { keepNumbered } from "../../../src/model/chapterNumbers";
@@ -99,18 +99,21 @@ export function bookMarkdown(book: Book, title: string, id?: string): string {
 /**
  * The whole book as a file for the desktop. `origin` is the file it was opened
  * from, whose pictures and writing history go back as they came; `pictures` are those added here. The marks let
- * the desktop tell what changed here (see the desktop's model/phone).
+ * the desktop tell what changed here (see the desktop's model/phone). `light`
+ * leaves out what the desktop has already.
  */
-export async function bookFile(book: Book, title: string, origin?: Blob | null, pictures: { path: string; bytes: Uint8Array }[] = [], snapshots: SnapshotFiles = {}): Promise<Uint8Array<ArrayBuffer>> {
+export async function bookFile(book: Book, title: string, origin?: Blob | null, pictures: { path: string; bytes: Uint8Array }[] = [], snapshots: SnapshotFiles = {}, light = false): Promise<Uint8Array<ArrayBuffer>> {
   const store = memoryStore();
   let { look } = book;
+  let { phone } = book.project;
   if (origin) {
     const came = await unpackBook(await origin.arrayBuffer());
     look ??= lookOf(came.project);
-    await writeBook(store, came.files);
+    phone = withStart(book, await chapterTexts(came.files)).phone;
+    if (!light) await writeBook(store, came.files);
   }
   for (const { path, bytes } of pictures) await store.writeBytes(path, bytes);
-  const project: Project = { ...dressed(book.project, look), title, phone: { ...book.project.phone, brought: { ...marksOf(book), ...snapshotMarks(snapshots) } } };
+  const project: Project = { ...dressed(book.project, look), title, phone: { ...phone, brought: { ...marksOf(book), ...snapshotMarks(snapshots) } } };
   await saveStudio(store, project, book.texts);
   for (const [path, text] of Object.entries(snapshots)) await store.writeText(path, text);
   return new Uint8Array(await packBook(store, project));
@@ -128,9 +131,17 @@ export async function readBook(file: Blob): Promise<Book & { snapshots: Snapshot
 
 export const isSameBook = (left: Book, right: Book) => sameBook(left.project, right.project);
 
-/** A newer copy from the desktop, with the work done here since brought into it. */
-export function catchUp<T extends Book>(here: T, desk: Book): { book: T; report: Homecoming } {
-  const { project, texts, report } = bringHome(desk, here, desk.project.phone?.desk);
+async function chapterTexts(files: { path: string; bytes: Uint8Array }[]): Promise<Record<string, string>> {
+  const store = memoryStore();
+  await writeBook(store, files.filter(({ path }) => !/^(assets|snapshots)\//.test(path)));
+  return (await loadStudio(store)).texts;
+}
+/** Each chapter as it was in the file a book was opened from. */
+export const startOf = async (origin: Blob | null | undefined): Promise<Record<string, string>> => (origin ? chapterTexts((await unpackBook(await origin.arrayBuffer())).files) : {});
+
+/** A newer copy from the desktop, with the work done here since brought into it. `start` is the chapters as the last copy had them (see startOf). */
+export function catchUp<T extends Book>(here: T, desk: Book, start: Record<string, string> = {}): { book: T; report: Homecoming } {
+  const { project, texts, report } = bringHome(desk, { project: withStart(here, start), texts: here.texts }, desk.project.phone?.desk, true);
   const at = project.chapters.some((chapter) => chapter.id === here.at) ? here.at : desk.at;
   return { book: { ...here, look: desk.look, project: keepNumbered(desk.project, { ...project, phone: rememberDesks(here.project.phone, desk.project.phone) }), texts, at }, report };
 }

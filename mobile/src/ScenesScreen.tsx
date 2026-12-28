@@ -3,6 +3,7 @@ import { byName, type Entry, type EntryKind } from "../../src/model/bible";
 import { bookBeats, sceneName, type SceneCard } from "../../src/model/corkboard";
 import { SCENE_STATUSES, STATUS_HEX, sceneEntries, sceneLine, setScene } from "../../src/model/scenes";
 import { addSetup, placedSetups, removeSetup, updateSetup, type PlacedSetup } from "../../src/model/setups";
+import { TIME_LABELS, customLabels, timeLabelColor, timeLabelName } from "../../src/model/timeLabels";
 import type { Project, SceneDetails } from "../../src/model/types";
 import { Fill, type Ear } from "./BibleScreen";
 import { Icon } from "./Icon";
@@ -59,7 +60,7 @@ export function ScenesScreen({ doc, docs, change, voice, onWrite, onClose }: Pro
   }, [!card, onClose]);
 
   const ear = (first: string): Ear => ({ voice, at: tapped || first, tap: setTapped });
-  const heading = (setup: PlacedSetup) => ({ open: "Not paid off yet", gone: "Its payoff was cut", early: "Paid off before it is set up", paid: "Paid off" })[setup.state];
+  const heading = (setup: PlacedSetup) => ({ open: "Not paid off yet", elsewhere: "Paid off in another book", gone: "Its payoff was cut", early: "Paid off before it is set up", paid: "Paid off" })[setup.state];
   return (
     <div className="bible scenes" ref={page}>
       {card ? (
@@ -94,6 +95,7 @@ export function ScenesScreen({ doc, docs, change, voice, onWrite, onClose }: Pro
                         <li key={item.beat?.id ?? item.index}>
                           <button type="button" style={{ borderLeftColor: item.beat?.scene?.status && STATUS_HEX[item.beat.scene.status] }} onClick={() => show(item)}>
                             {titleOf(item)}
+                            {item.beat?.scene?.label && <small className="time-label" style={{ color: timeLabelColor(item.beat.scene.label) }}>{timeLabelName(item.beat.scene.label)}</small>}
                             {item.beat && sceneLine(book, item.beat) && <small>{sceneLine(book, item.beat)}</small>}
                             <small>{item.words ? `${item.words.toLocaleString()} ${item.words === 1 ? "word" : "words"}` : "Not written yet"}</small>
                           </button>
@@ -174,6 +176,13 @@ function ScenePage({ card, doc, docs, book, setups, change, ear, onShow, onWrite
         </div>
       </div>
       <Fill id="scene-when" label="When" placeholder="Day 3, dawn" value={beat?.scene?.when ?? ""} ear={ear} onWrite={(when) => patch({ when }, "when")} />
+      <label className="fill">
+        <span>Out of order</span>
+        <select value={beat?.scene?.label ?? ""} onChange={(event) => patch({ label: event.target.value || undefined })}>
+          <option value="">No</option>
+          {[...TIME_LABELS.map((item) => item.id), ...customLabels(doc.project)].map((label) => <option key={label} value={label}>{timeLabelName(label)}</option>)}
+        </select>
+      </label>
       <h3>Setups and payoffs</h3>
       {planted.map((item) => <SetupFields key={item.setup.id} item={item} doc={doc} change={change} ear={ear} label="Set up here" />)}
       {paid.map(({ setup }) => (
@@ -248,8 +257,8 @@ function SetupFields({ item: { setup, state }, doc, change, ear, label }: { item
       </div>
       <label className="fill">
         <span>Pays off in</span>
-        <select value={state === "gone" ? "" : (setup.to ?? "")} onChange={(event) => change({ ...doc, project: updateSetup(doc.project, setup.id, { to: event.target.value || null }) })}>
-          <option value="">{state === "gone" ? "A scene that was cut" : "Not yet"}</option>
+        <select value={state === "gone" || state === "elsewhere" ? "" : (setup.to ?? "")} onChange={(event) => change({ ...doc, project: updateSetup(doc.project, setup.id, { to: event.target.value || null }) })}>
+          <option value="">{state === "gone" ? "A scene that was cut" : state === "elsewhere" ? "Another book" : "Not yet"}</option>
           {bookBeats(doc.project).filter((scene) => scene.beat.id !== setup.from).map((scene) => <option key={scene.beat.id} value={scene.beat.id}>{sceneName(doc.project, scene)}</option>)}
         </select>
       </label>

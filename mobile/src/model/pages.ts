@@ -4,6 +4,7 @@ import { createId } from "../../../src/model/ids";
 import { outlineOf, parseOutline, type Outline } from "../../../src/model/outlinePlan";
 import { PAD, joinOutline, marksOf, outlineMarks, type PageFile } from "../../../src/model/phone";
 import { BIBLE } from "../../../src/model/phoneBible";
+import { moveNotePins } from "../../../src/model/notePins";
 import { structureOutline, type Structure } from "../../../src/model/structures";
 import type { Board, BoardNode, PhoneMarks, Project, ScratchNote } from "../../../src/model/types";
 import type { BibleDoc, BoardDoc, Doc, NotesDoc, OutlineDoc, ScratchDoc, WriteDoc } from "../store";
@@ -154,8 +155,8 @@ export function outlineFrom(points: Point[], was: Outline): Outline {
 }
 
 const notesFrom = (doc: NotesDoc): ScratchNote[] =>
-  doc.notes.filter((note) => note.text.trim()).map(({ id, createdAt, text, color }) => {
-    const { color: _, ...old } = doc.home?.notes?.find((note) => note.id === id) ?? { id, createdAt };
+  doc.notes.filter((note) => note.text.trim()).map(({ id, createdAt, text, color, pin }) => {
+    const { color: _, ...old }: Omit<ScratchNote, "text"> = doc.home?.notes?.find((note) => note.id === id) ?? { id, createdAt, ...(pin ? { pin } : {}) };
     return { ...old, text, ...(color ? { color } : {}) };
   });
 
@@ -207,6 +208,17 @@ export function agree(docs: Doc[], changed: Doc): Doc[] {
   return matched(book, { ...book, project: { ...book.project, chapters: book.project.chapters.map((chapter) => (chapter.beats.some(differs) ? { ...chapter, beats: chapter.beats.map((beat) => (differs(beat) ? { ...beat, text: words.get(beat.id)! } : beat)) } : chapter)) } });
 }
 
+/** Notes hold their places in a chapter while its words are written around them. */
+export function holdPins(docs: Doc[], before: Doc, after: Doc): Doc[] {
+  if (before.mode !== "write" || after.mode !== "write" || before.texts === after.texts) return docs;
+  return docs.map((doc) => {
+    if (doc.mode !== "notes" || !belongs(doc, after)) return doc;
+    const places = new Set(doc.notes.flatMap((note) => note.pin?.chapterId ?? []));
+    const notes = [...places].reduce((list, id) => (after.texts[id] === undefined ? list : moveNotePins(list, id, before.texts[id] ?? "", after.texts[id])), doc.notes);
+    return notes === doc.notes ? doc : { ...doc, notes };
+  });
+}
+
 /** The book with what was done on its pages put into it. Its outline goes on its own, since that moves chapters and is looked over first. */
 export function foldIn<T extends Book>(book: T, docs: Doc[]): T {
   let project = book.project;
@@ -242,7 +254,7 @@ export function spreadOut(book: Book & { id?: string }, desk: Book, docs: Doc[],
   const oldNotes = mine.find((doc): doc is NotesDoc => doc.mode === "notes");
   {
     const kept = new Map(oldNotes?.notes.map((note) => [note.id, note]));
-    const list = notes.map(({ id, text, createdAt, color }) => ({ id, text, createdAt, recordings: kept.get(id)?.recordings ?? [], ...(color ? { color } : {}) }));
+    const list = notes.map(({ id, text, createdAt, color, pin }) => ({ id, text, createdAt, recordings: kept.get(id)?.recordings ?? [], ...(color ? { color } : {}), ...(pin ? { pin } : {}) }));
     // A recording is only here, so it stays whatever became of its words.
     const spoken = (oldNotes?.notes ?? []).filter((note) => note.recordings.length && !notes.some((item) => item.id === note.id));
     // In the order they were put in here, with new ones on top.

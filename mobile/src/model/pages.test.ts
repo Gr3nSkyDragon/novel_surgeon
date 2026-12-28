@@ -150,7 +150,7 @@ describe("a desktop book's pages", () => {
       expect(takePages(desk.project, file, file.base).news).toEqual([]);
     }
     const home = bringHome(desk, await opened(await bookFile(foldIn(book, pages), "The Crossing", desk.file)));
-    expect(home.report).toEqual({ updated: [], added: [], both: [], kept: [], also: [] });
+    expect(home.report).toEqual({ updated: [], added: [], both: [], kept: [], removed: [], clashes: 0, also: [] });
   });
 
   test("changes reach the desktop, alone or with the book, and a newer copy keeps them", async () => {

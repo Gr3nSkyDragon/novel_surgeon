@@ -20,7 +20,8 @@ import { currentSettings, useSettings } from "./settings";
 import { sceneStart } from "./model/scenes";
 import { ScenesScreen } from "./ScenesScreen";
 import { SnapshotsSheet } from "./SnapshotsSheet";
-import type { Doc, WriteDoc } from "./store";
+import { addNote, dropEmpty, patchNote, type Note } from "./model/notes";
+import { projectOf, type Doc, type NotesDoc, type WriteDoc } from "./store";
 import { footnote } from "../../src/components/footnote";
 import { verse } from "../../src/components/verse";
 import type { Voice } from "./VoiceBar";
@@ -136,11 +137,20 @@ export function WriteScreen({ doc, docs, change, turn, undo, voice, leave, reade
   /** A place to open the chapter at, from the reader. */
   const [start, setStart] = useState<Bookmark | null>(null);
   const shut = useCallback(() => (stopReading(), setStart(null), closeReader()), [closeReader]);
+  const notes = docs.find((item): item is NotesDoc => item.mode === "notes" && projectOf(item) === doc.id);
+  const pinned = useMemo(() => (notes?.notes ?? []).filter((item) => item.pin), [notes]);
+  /** From the reader. With no words left, it goes. */
+  const note = ({ id, text, pin }: Pick<Note, "text"> & Partial<Note>) => {
+    if (!notes) return;
+    const added = id ? null : addNote(notes.notes, text);
+    const list = added ? patchNote(added.notes, added.id, () => ({ pin })) : patchNote(notes.notes, id!, () => ({ text }));
+    change({ ...notes, notes: id ? dropEmpty(list, id) : list });
+  };
   if (reader) {
     const edit = (place: Bookmark) => (stopReading(), setStart(place), turn({ ...latest.current, at: place.chapterId }), closeReader());
     return (
       <main className="write">
-        <ReaderScreen bookId={doc.id} title={doc.title} chapters={book} writing={open.id} onClose={shut} onEdit={edit} />
+        <ReaderScreen bookId={doc.id} title={doc.title} chapters={book} notes={pinned} onNote={note} writing={open.id} onClose={shut} onEdit={edit} />
       </main>
     );
   }

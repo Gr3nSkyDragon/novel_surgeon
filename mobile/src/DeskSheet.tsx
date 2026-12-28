@@ -14,6 +14,8 @@ import { lacks, originOf } from "./origins";
 import { snapshotsToSend } from "./snaps";
 import { pictureBytes, pictureText } from "./pictures";
 import { settle, toMarkdown, toNumbered } from "./model/outline";
+import { setSettings, useSettings } from "./settings";
+import { useSyncSaid } from "./sync";
 import { Pair } from "./Pair";
 import { docName, isBlank, projectOf, type Doc, type OutlineDoc, type WriteDoc } from "./store";
 import { toBase64 } from "./voice/wav";
@@ -58,6 +60,8 @@ export function DeskSheet({ doc, book, docs, onImport, importing, problem, onClo
   /** What to go on with once paired with the desktop. */
   const [scanning, setScanning] = useState<"send" | "import" | null>(null);
   const [paired, setPaired] = useState(() => !!pairedDesk());
+  const { sync } = useSettings();
+  const syncing = useSyncSaid();
   const markdown = wordsOf(doc, whole);
   const hint = arrives(doc, whole, !book?.look);
   const native = Capacitor.isNativePlatform();
@@ -181,6 +185,15 @@ export function DeskSheet({ doc, book, docs, onImport, importing, problem, onClo
         </div>
         {problem && <p role="alert">{problem}</p>}
       </section>
+      {native && paired && (
+        <section className="way">
+          <label className="switch">
+            <span>Sync automatically</span>
+            <input type="checkbox" role="switch" checked={sync} onChange={(event) => setSettings({ sync: event.target.checked })} />
+          </label>
+          <p className="hint" role="status">{sync ? syncing : "Turn it on in the desktop’s phone window too."}</p>
+        </section>
+      )}
       <p className="hint">
         {native ? "For Wi-Fi, click the phone button at the top of the desktop app. " : "Wi-Fi needs the phone app. "}
         {"For a file, use Tools > Export > Novel Surgeon Project there."}

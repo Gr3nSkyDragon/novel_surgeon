@@ -1,5 +1,5 @@
 import { registerPlugin } from "@capacitor/core";
-import { LINK_PORT, pairingText, readPairing, seal, unseal, type Message, type Pairing } from "../../src/model/link";
+import { LINK_PORT, pairingText, readPairing, seal, unseal, type Message, type Pairing, type SyncAsk } from "../../src/model/link";
 import { askName, meet } from "../../src/model/meet";
 import { setSettings } from "./settings";
 import { base64ToBytes, bytesToBase64 } from "../../src/storage/store";
@@ -78,6 +78,9 @@ export async function findDesks(): Promise<{ host: string; name: string | null }
 export const meetDesk = (host: string, onNumber: (number: string) => void) => meet((bytes) => exchange([host], LINK_PORT, () => bytes), onNumber);
 export const hangUp = () => void Desktop.hangUp().catch(() => {});
 
+/** When the network was last gone through for a desktop that has moved. A sync does that only now and then. */
+let searched = 0;
+
 async function talk(message: Message, file?: Uint8Array): Promise<Came> {
   const desk = pairedDesk();
   if (!desk) throw new Error("Pair with the desktop first.");
@@ -89,6 +92,8 @@ async function talk(message: Message, file?: Uint8Array): Promise<Came> {
   };
   const came = await ask(desk.hosts).catch(async (reason) => {
     if (!(reason instanceof Unreached) || reason.why === "DENIED") throw reason;
+    if (message.type === "sync" && Date.now() - searched < 5 * 60_000) throw reason;
+    searched = Date.now();
     // Home networks hand out new addresses now and then, so look for it. Any other desktop can't read this.
     for (const host of (await look(desk.port).catch(() => [])).filter((host) => !desk.hosts.includes(host))) {
       try {
@@ -101,9 +106,12 @@ async function talk(message: Message, file?: Uint8Array): Promise<Came> {
     }
     throw reason;
   });
-  if ((came.message.type === "done" || came.message.type === "book") && came.message.desk) setSettings({ desk: came.message.desk });
+  if ((came.message.type === "done" || came.message.type === "book" || came.message.type === "synced") && came.message.desk) setSettings({ desk: came.message.desk });
   return came;
 }
+
+/** Sends what changed here and hears what changed there (see sync). */
+export const syncWithDesk = (ask: SyncAsk, file?: Uint8Array): Promise<Came> => talk(ask, file);
 
 /** What the desktop says came of it. */
 export async function sendToDesk(name: string, file: Uint8Array): Promise<string> {

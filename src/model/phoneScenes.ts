@@ -15,11 +15,13 @@ const sceneMark = (id: string, field?: string) => `scene:${id}${field ? `:${fiel
 const layoutMark = (chapterId: string) => `${SCENES}:${chapterId}`;
 const setupMark = (id: string, field?: string) => `setup:${id}${field ? `:${field}` : ""}`;
 
-const DETAILS = ["pov", "place", "cast", "when", "status"] as const;
+const DETAILS = ["pov", "place", "cast", "when", "label", "status"] as const;
+/** The mark says how much of a scene the phone kept a record of. The first apps left its time label out. */
+const WITH_LABELS = "2";
 type Placed = { chapterId: string; beat: Beat };
 
 const filled = (fields: Record<string, string | undefined>): Fields => Object.fromEntries(Object.entries(fields).filter((pair): pair is [string, string] => !!pair[1]?.trim()));
-const beatFields = ({ text, scene }: Beat): Fields => filled({ text, pov: scene?.pov, place: scene?.place, cast: [...(scene?.cast ?? [])].sort().join(","), when: scene?.when, status: scene?.status });
+const beatFields = ({ text, scene }: Beat): Fields => filled({ text, pov: scene?.pov, place: scene?.place, cast: [...(scene?.cast ?? [])].sort().join(","), when: scene?.when, label: scene?.label, status: scene?.status });
 const setupFields = ({ text, from, to }: Setup): Fields => filled({ text, from, to });
 const layoutOf = (beats: Beat[]) => beats.map((beat) => beat.id).join(" ");
 
@@ -39,18 +41,24 @@ function marksFor(mark: (id: string, field?: string) => string, items: { id: str
 
 export function sceneMarks(project: Project, print: Print): PhoneMarks {
   return {
-    [SCENES]: { text: "1", title: "" },
+    [SCENES]: { text: WITH_LABELS, title: "" },
     ...Object.fromEntries(project.chapters.map((chapter) => [layoutMark(chapter.id), { text: print(layoutOf(chapter.beats)), title: "" }])),
     ...marksFor(sceneMark, project.chapters.flatMap((chapter) => chapter.beats.map((beat) => ({ id: beat.id, fields: { ...beatFields(beat), in: chapter.id } }))), print),
     ...marksFor(setupMark, (project.setups ?? []).map((setup) => ({ id: setup.id, fields: setupFields(setup) })), print),
   };
 }
 
+const recorded = (base: PhoneMarks) => (beat: Beat): Fields => {
+  const { label, ...rest } = beatFields(beat);
+  return base[SCENES]?.text === WITH_LABELS && label ? { ...rest, label } : rest;
+};
+
 /** Whether a chapter's scenes were worked on since the phone had them, and that work has not been here before. */
 export function scenesTouched(chapter: { id: string; beats: Beat[] }, base: PhoneMarks, brought: PhoneMarks, print: Print): boolean {
   if (!base[SCENES]) return false;
+  const fieldsOf = recorded(base);
   const known = (mark: string, now: string) => base[mark]?.text === now || brought[mark]?.text === now;
-  return !known(layoutMark(chapter.id), print(layoutOf(chapter.beats))) || chapter.beats.some((beat) => !known(sceneMark(beat.id), print(whole({ ...beatFields(beat), in: chapter.id }))));
+  return !known(layoutMark(chapter.id), print(layoutOf(chapter.beats))) || chapter.beats.some((beat) => !known(sceneMark(beat.id), print(whole({ ...fieldsOf(beat), in: chapter.id }))));
 }
 
 /** One list's order, with what only the other has put in after whatever it follows there. */
@@ -73,6 +81,7 @@ const scenes = (count: number) => `${count} scene${count === 1 ? "" : "s"}`;
  */
 export function takeScenes(desk: Project, project: Project, phone: Project, clashed: Set<string>, base: PhoneMarks, brought: PhoneMarks, print: Print): { project: Project; news: string[] } {
   if (!base[SCENES]) return { project, news: [] };
+  const fieldsOf = recorded(base);
   const placed = (book: Project) => new Map(book.chapters.flatMap((chapter) => chapter.beats.map((beat): [string, Placed] => [beat.id, { chapterId: chapter.id, beat }])));
   const mine = placed(desk);
   const theirs = placed(phone);
@@ -84,7 +93,7 @@ export function takeScenes(desk: Project, project: Project, phone: Project, clas
   const seen = (mark: string, words: string) => void (brought[mark] = { text: print(words), title: "" });
 
   for (const [id, { chapterId, beat }] of theirs) {
-    const now = { ...beatFields(beat), in: chapterId };
+    const now = { ...fieldsOf(beat), in: chapterId };
     const old = mine.get(id);
     if (!old) {
       const known = [base[sceneMark(id)]?.text, brought[sceneMark(id)]?.text].includes(print(whole(now)));
@@ -97,7 +106,7 @@ export function takeScenes(desk: Project, project: Project, phone: Project, clas
       Object.assign(brought, marksFor(sceneMark, [{ id, fields: now }], print));
       continue;
     }
-    const ours: Fields = { ...beatFields(old.beat), in: old.chapterId };
+    const ours: Fields = { ...fieldsOf(old.beat), in: old.chapterId };
     let [updated, both] = [false, false];
     let next = old.beat;
     for (const field of ["text", ...DETAILS, "in"]) {
@@ -118,7 +127,7 @@ export function takeScenes(desk: Project, project: Project, phone: Project, clas
         updated = true;
       }
       // Of two choices, the one here stands.
-      if (verdict !== "both" || !value.trim() || ["pov", "place", "status"].includes(field)) continue;
+      if (verdict !== "both" || !value.trim() || ["pov", "place", "label", "status"].includes(field)) continue;
       both = true;
       if (field === "cast") next = withDetail(next, field, [...new Set([...(old.beat.scene?.cast ?? []), ...(beat.scene?.cast ?? [])])].join(","));
       else {

@@ -5,7 +5,8 @@ import type { PhoneMarks } from "./types";
 /**
  * The Story Bible coming home from the phone, one field at a time: a new flaw
  * written on the phone and a new age written here both stay. A field changed
- * in both places keeps both versions, and nothing here is ever deleted.
+ * in both places keeps both versions. An entry deleted there goes here too, if
+ * nothing was done to it here since.
  */
 export type Fields = Record<string, string>;
 type Item = { id: string; fields: Fields };
@@ -150,7 +151,7 @@ const CHOICES = ["kind", "tier", "picture", "sheet", "inGlossary", "matchCase"];
 const FROM = "From the phone";
 
 /** `brought` is added to: it remembers what the phone has sent, so that the same file twice changes nothing. */
-export function takeBible(here: StoryBible | undefined, theirs: StoryBible, base: PhoneMarks, brought: PhoneMarks, print: Print): { bible: StoryBible; news: string[] } {
+export function takeBible(here: StoryBible | undefined, theirs: StoryBible, base: PhoneMarks, brought: PhoneMarks, print: Print): { bible: StoryBible; news: string[]; /** Entries deleted on the phone, still to be taken out of the book. */ gone: string[] } {
   let bible: StoryBible = here ?? { overview: {}, themes: [], entries: [] };
   const mine = items(bible);
   const phone = items(theirs);
@@ -243,6 +244,14 @@ export function takeBible(here: StoryBible | undefined, theirs: StoryBible, base
     }, () => {});
   }
 
+  // Deleted there, and still as the phone had it.
+  const left = (list: Item[], there: { id: string }[]) => list.filter((item) => base[mark(item.id)] && !there.some((other) => other.id === item.id) && gone(item)).map((item) => item.id);
+  const [entriesGone, themesGone] = [left(mine.entries, theirs.entries), left(mine.themes, theirs.themes)];
+  if (themesGone.length) {
+    bible = { ...bible, themes: bible.themes.filter((theme) => !themesGone.includes(theme.id)) };
+    themesChanged = true;
+  }
+
   const relations = takeRelations(bible, theirs, base, brought, print);
   if (relations) {
     const { relations: _, ...rest } = bible;
@@ -254,7 +263,8 @@ export function takeBible(here: StoryBible | undefined, theirs: StoryBible, base
   if (entryCount.added) news.push(`${many(entryCount.added)} added`);
   if (entryCount.updated) news.push(`${many(entryCount.updated)} updated`);
   if (entryCount.both) news.push(`${many(entryCount.both)} changed in both places, so both versions are kept`);
+  if (entriesGone.length) news.push(`${many(entriesGone.length)} deleted`);
   if (overviewChanged || themesChanged) news.push(`Story Bible ${[overviewChanged && "overview", themesChanged && "themes"].filter(Boolean).join(" and ")} updated`);
   if (relations) news.push("relationships updated");
-  return { bible: news.length ? bible : here ?? bible, news };
+  return { bible: news.length ? bible : here ?? bible, news, gone: entriesGone };
 }

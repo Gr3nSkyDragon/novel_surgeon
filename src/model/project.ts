@@ -1,5 +1,6 @@
 import { parseScriptInfo } from "./screenplay";
 import { parseBoards, parseDefaultBoards } from "./board";
+import { parseClashes } from "./clashes";
 import { parsePhone } from "./phone";
 import { parseSprints } from "./sprints";
 import { parsePlotting } from "./plotting";
@@ -635,6 +636,7 @@ export function parseProject(raw: string): Project {
     autoNumber: typeof data.autoNumber === "boolean" ? data.autoNumber : undefined,
     sayings: Array.isArray(data.sayings) ? data.sayings.filter((item) => typeof item?.word === "string" && typeof item?.as === "string") : undefined,
     phone: parsePhone(data.phone),
+    clashes: parseClashes(data.clashes, new Set(data.chapters.map((chapter) => chapter.id))),
     submission: parseSubmission(data.submission),
     ebook: parseEbook(data.ebook),
     serial: parseSerial(data.serial, new Set(data.chapters.map((chapter) => chapter.id))),

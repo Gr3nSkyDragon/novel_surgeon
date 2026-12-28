@@ -22,6 +22,7 @@ import { backUp, returnRest } from "./backups";
 import { BackupsSheet, RestoreSheet } from "./BackupsSheet";
 import { readCopy } from "./model/copies";
 import { sweepOrigins } from "./origins";
+import { useSync } from "./sync";
 import { sweepSnapshots } from "./snaps";
 import { sweepPictures } from "./pictures";
 import { sweepAudio } from "./voice/audioStore";
@@ -110,6 +111,7 @@ export function App() {
   const { book } = store;
   /** The desktop file a project came in has its pictures. */
   const bookId = book?.id;
+  useSync(latest, { project: bookId, free: (!sheet || sheet === "desk") && !opening && !asking && !returning && !moving && !deleting && !talking && !reader, writing: typing, open: async (file) => void (await store.openBook(file)) });
   const books = booksIn(store.docs).sort((a, b) => b.updatedAt - a.updatedAt);
   const many = hasMany(store.project, mode);
   const here = store.docs.filter((item) => item.mode === mode && projectOf(item) === store.project).sort((a, b) => b.updatedAt - a.updatedAt);
