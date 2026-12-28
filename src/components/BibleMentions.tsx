@@ -3,7 +3,10 @@ import { analyzeStats } from "../analysis/statsClient";
 import { ignoreName, updateEntry, type Entry } from "../model/bible";
 import { bibleSayings, bookText, entryMentions, entryNames, mentionContext, namesWithoutEntry, sayingFits, type BookText } from "../model/bibleMentions";
 import { manuscriptOrder } from "../model/project";
+import { parseFountain } from "../model/screenplay";
+import { entryScenes, unlistedSpeakers } from "../model/scriptBible";
 import type { Project } from "../model/types";
+import { requestCaret } from "../state/caret";
 import { useStudio } from "../state/studio";
 import { CloseIcon, PlayIcon, PlusIcon } from "./Icons";
 import { IpaKeys } from "./IpaKeys";
@@ -36,6 +39,7 @@ export function EntryMentions({ entry, project, book, change }: { entry: Entry; 
   // Once the voices are on this computer, a saying can be heard without starting a big download.
   useVoice();
   const canHear = voiceReady() && !!entry.say?.trim() && !!entry.name.trim() && sayingFits(entry);
+  const script = project.kind === "screenplay" ? project.chapters[0].id : null;
   const names = entryNames(entry);
   const first = mentions.first ? mentionContext(mentions.first) : null;
   const longName = entry.name.trim().split(/\s+/).length > 1;
@@ -44,8 +48,8 @@ export function EntryMentions({ entry, project, book, change }: { entry: Entry; 
 
   return (
     <section className="bible-entry-section bible-mentions">
-      <h3>In the manuscript</h3>
-      {!names.length ? (
+      <h3>{script ? "In the script" : "In the manuscript"}</h3>
+      {script ? <ScriptMentions entry={entry} chapterId={script} /> : !names.length ? (
         <p className="muted small">Give it a name to find it in the manuscript.</p>
       ) : mentions.count === 0 ? (
         <p className="muted small">
@@ -119,6 +123,22 @@ export function EntryMentions({ entry, project, book, change }: { entry: Entry; 
   );
 }
 
+/** The scenes of a screenplay that name an entry. Each opens the script there. */
+function ScriptMentions({ entry, chapterId }: { entry: Entry; chapterId: string }) {
+  const { texts } = useStudio();
+  const scenes = useMemo(() => entryScenes(entry, parseFountain(texts[chapterId] ?? "").lines), [entry, texts, chapterId]);
+  if (!scenes.length) return <p className="muted small">Not named in the script yet.</p>;
+  return (
+    <div className="bible-chips">
+      {scenes.map(({ heading, count, ...match }) => (
+        <button key={match.block} type="button" className="bible-chip" title="Go to this scene" onClick={() => requestCaret(chapterId, { kind: "match", ...match })}>
+          {heading} <span className="muted">{count}</span>
+        </button>
+      ))}
+    </div>
+  );
+}
+
 /**
  * Names the book uses (found the way Insights finds them) that have no entry:
  * each one can be added in a click, or set aside for good.
@@ -128,6 +148,7 @@ export function UnlistedNames({ project, adds, onAdd }: { project: Project; adds
   const [found, setFound] = useState<string[]>([]);
   const order = manuscriptOrder(project).join("|");
   useEffect(() => {
+    if (project.kind === "screenplay") return setFound(adds === "a character" ? unlistedSpeakers(project, parseFountain(studio.texts[project.chapters[0].id] ?? "").lines) : []);
     let canceled = false;
     const timer = window.setTimeout(() => {
       const chapters = manuscriptOrder(project).map((id) => {
@@ -151,7 +172,7 @@ export function UnlistedNames({ project, adds, onAdd }: { project: Project; adds
   if (!names.length) return null;
   return (
     <div className="bible-unlisted">
-      <h3>Named in the book, no entry yet</h3>
+      <h3>{project.kind === "screenplay" ? "Speaks in the script, no entry yet" : "Named in the book, no entry yet"}</h3>
       <div className="bible-chips">
         {names.map((name) => (
           <span key={name} className="bible-chip bible-unlisted-chip">

@@ -1,9 +1,11 @@
 import { Fragment, Schema, type Node } from "@tiptap/pm/model";
-import { EditorState, Plugin, TextSelection, type Transaction } from "@tiptap/pm/state";
+import { EditorState, Plugin, PluginKey, TextSelection, type Transaction } from "@tiptap/pm/state";
 import { closeHistory, history } from "@tiptap/pm/history";
 import { Decoration, DecorationSet } from "@tiptap/pm/view";
-import { continued, runsOf, sceneMove, textOfRuns, type Element, type Run, type ScriptLine } from "../../model/screenplay";
+import { buildFountain, continued, parseFountain, runsOf, sceneMove, textOfRuns, type Element, type Run, type ScriptLine } from "../../model/screenplay";
+import { diffList } from "../../model/compare";
 import { layOut, type ScriptLayout } from "../../model/scriptPages";
+import { goneElement, markClasses, type ShownMark } from "../revisionMarks";
 
 /** The script while it is open: a document whose every paragraph is one line of the script. */
 export const scriptSchema = new Schema({
@@ -78,6 +80,68 @@ export function posOf(doc: Node, index: number): number {
   return pos;
 }
 
+const places = new WeakMap<Node, number[]>();
+/** Which line of the document each saved line is. Empty lines are not saved, so the two counts differ. */
+export function savedPlaces(doc: Node): number[] {
+  let found = places.get(doc);
+  if (!found) {
+    const key = (line: ScriptLine) => line.text.toUpperCase().replace(/\s+/g, " ").trim();
+    const lines = linesOf(doc);
+    found = [];
+    for (const { op, old, now } of diffList(parseFountain(buildFountain(lines)).lines.map(key), lines.map(key))) if (op === "same") found[old] = now;
+    places.set(doc, found);
+  }
+  return found;
+}
+
+/** What is drawn over the script and never part of it: what the revision passes changed, and the words being read aloud. */
+type Over = { marks: ShownMark[]; current: string | null; reading: { line: number; from: number; to: number } | null };
+const overKey = new PluginKey<{ over: Over; drawn: DecorationSet }>("scriptOver");
+const NOTHING: Over = { marks: [], current: null, reading: null };
+
+export const overOf = (state: EditorState): Over => overKey.getState(state)?.over ?? NOTHING;
+export const drawOver = (state: EditorState, patch: Partial<Over>): Transaction => state.tr.setMeta(overKey, { ...overOf(state), ...patch }).setMeta("addToHistory", false);
+
+function drawn(doc: Node, { marks, current, reading }: Over): DecorationSet {
+  const out: Decoration[] = [];
+  const saved = marks.length || reading ? savedPlaces(doc) : [];
+  marks.forEach((mark, index) => {
+    const on = mark.id === current;
+    const line = saved[mark.block];
+    const key = `gone:${mark.id}:${mark.color}:${on}`;
+    if (mark.whole === "gone") {
+      if (line === undefined && mark.block < saved.length) return;
+      out.push(Decoration.widget(line === undefined ? doc.content.size : posOf(doc, line), () => goneElement(mark, on), { side: -1000 + index, key, ignoreSelection: true }));
+      return;
+    }
+    if (line === undefined) return;
+    const start = posOf(doc, line) + 1;
+    const size = doc.child(line).content.size;
+    const from = start + Math.min(mark.at, size);
+    if (mark.gone.length) out.push(Decoration.widget(from, () => goneElement(mark, on), { side: -1, key, ignoreSelection: true }));
+    if (mark.length) out.push(Decoration.inline(from, start + Math.min(mark.at + mark.length, size), { class: markClasses("rev-new", on), style: `--pass: ${mark.color}`, "data-mark": mark.id }, { inclusiveEnd: true }));
+  });
+  const line = reading ? saved[reading.line] : undefined;
+  if (reading && line !== undefined) {
+    const start = posOf(doc, line) + 1;
+    const size = doc.child(line).content.size;
+    out.push(Decoration.inline(start + Math.min(reading.from, size), start + Math.min(reading.to, size), { class: "script-read" }));
+  }
+  return DecorationSet.create(doc, out);
+}
+
+const over = new Plugin({
+  key: overKey,
+  state: {
+    init: () => ({ over: NOTHING, drawn: DecorationSet.empty }),
+    apply(tr, old) {
+      const next = tr.getMeta(overKey) as Over | undefined;
+      return next ? { over: next, drawn: drawn(tr.doc, next) } : tr.docChanged ? { ...old, drawn: old.drawn.map(tr.mapping, tr.doc) } : old;
+    },
+  },
+  props: { decorations: (state) => overKey.getState(state)?.drawn },
+});
+
 /** The foot of one sheet and the head of the next. */
 function gap(page: number, spare: number, speaker: string | undefined, inside: boolean): HTMLElement {
   const box = document.createElement(inside ? "span" : "div");
@@ -132,7 +196,7 @@ function decorate(state: EditorState): DecorationSet {
 export function openScript(lines: ScriptLine[]): EditorState {
   return EditorState.create({
     doc: scriptSchema.nodes.doc.create(null, lines.length ? lines.map(lineNode) : [lineNode({ type: "scene", text: "" })]),
-    plugins: [history({ newGroupDelay: 700 }), new Plugin({ props: { decorations: decorate } })],
+    plugins: [history({ newGroupDelay: 700 }), new Plugin({ props: { decorations: decorate } }), over],
   });
 }
 
@@ -173,3 +237,18 @@ export function removeLinesTr(state: EditorState, from: number, to: number): Tra
 }
 
 export const linesFragment = (lines: ScriptLine[]) => Fragment.from(lines.map(lineNode));
+
+/** Puts other lines in place of those there now, touching only what differs. */
+export function loadLinesTr(state: EditorState, lines: ScriptLine[]): Transaction | null {
+  const now = linesOf(state.doc).map((line) => JSON.stringify(line));
+  const next = lines.map((line) => JSON.stringify(line));
+  let start = 0;
+  while (start < now.length && start < next.length && now[start] === next[start]) start += 1;
+  let end = 0;
+  while (end < now.length - start && end < next.length - start && now[now.length - 1 - end] === next[next.length - 1 - end]) end += 1;
+  if (start === now.length && start === next.length) return null;
+  const fresh = lines.slice(start, lines.length - end);
+  const [from, to] = [posOf(state.doc, start), posOf(state.doc, now.length - end)];
+  if (!fresh.length && start + end === 0) fresh.push({ type: "scene", text: "" });
+  return closeHistory(state.tr).replaceWith(from, to, linesFragment(fresh));
+}

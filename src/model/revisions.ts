@@ -1,6 +1,7 @@
 import { lineUp } from "./compare";
 import { createId } from "./ids";
-import { inlinesText, parseProse, serializeProse, type Inline, type ProseBlock } from "./markdown";
+import { inlinesText, type Inline, type ProseBlock } from "./markdown";
+import { paperOf, PROSE, type Paper } from "./paper";
 import type { Project } from "./types";
 
 /**
@@ -48,7 +49,7 @@ export const PASS_IDEAS = ["Structure", "Character", "Scenes", "Dialogue", "Line
 
 const inlinesOf = (block: ProseBlock): Inline[] => (block.type === "scene" ? [] : block.inlines);
 const textOf = (block: ProseBlock) => inlinesText(inlinesOf(block));
-const print = (block: ProseBlock) => serializeProse([block]);
+const print = (block: ProseBlock) => JSON.stringify(block);
 
 /* ---------- Passes ---------- */
 
@@ -117,15 +118,15 @@ export function carryBases(restored: Project, current: Project, texts: Record<st
 /* ---------- What each pass changed ---------- */
 
 /** Everything the passes changed in a chapter, in reading order. A word belongs to the latest pass that put it there. */
-export function marksIn(bases: Base[], current: string): Mark[] {
-  const now = parseProse(current);
+export function marksIn(bases: Base[], current: string, { read }: Paper = PROSE): Mark[] {
+  const now = read(current);
   /** Whose each character is, or a scene break as a whole. */
   const owners = now.map((block) => new Array<string | undefined>(Math.max(1, textOf(block).length)));
   const marks: Mark[] = [];
   for (const { pass, text } of [...bases].reverse()) {
     const later = [...marks];
     let next = 0;
-    for (const { from, to, op, pieces } of lineUp(parseProse(text), now)) {
+    for (const { from, to, op, pieces } of lineUp(read(text), now)) {
       const block = next;
       if (to) next += 1;
       if (op === "same") continue;
@@ -201,7 +202,7 @@ export function chapterMarks(project: Project, texts: Record<string, string>, ch
   const text = texts[chapterId] ?? "";
   const hit = memory.get(chapterId);
   if (hit && hit.bases === bases && hit.text === text) return hit.marks;
-  const marks = marksIn(bases, text);
+  const marks = marksIn(bases, text, paperOf(project));
   memory.set(chapterId, { bases, text, marks });
   return marks;
 }
@@ -209,10 +210,10 @@ export function chapterMarks(project: Project, texts: Record<string, string>, ch
 /* ---------- Keeping and putting back ---------- */
 
 /** What the chapter said before, with some changes written into it, so that they are no longer marked. `others` are the marks that stay. */
-function settleBase(base: string, now: ProseBlock[], kept: Mark[], others: Mark[]): string {
+function settleBase(base: string, now: ProseBlock[], kept: Mark[], others: Mark[], { read, write }: Paper): string {
   const out: ProseBlock[] = [];
   let next = 0;
-  for (const { from, to, op, pieces } of lineUp(parseProse(base), now)) {
+  for (const { from, to, op, pieces } of lineUp(read(base), now)) {
     const block = next;
     if (to) next += 1;
     if (op === "same") {
@@ -252,7 +253,7 @@ function settleBase(base: string, now: ProseBlock[], kept: Mark[], others: Mark[
     }
     if (from || inlinesText(inlines).trim()) out.push({ ...to, inlines: joined(inlines) });
   }
-  return serializeProse(out);
+  return write(out);
 }
 
 /** Neighbors in one style, as one run: reading and writing Markdown needs them so. */
@@ -260,7 +261,7 @@ function joined(inlines: Inline[]): Inline[] {
   const out: Inline[] = [];
   for (const inline of inlines) {
     const last = out[out.length - 1];
-    if (last && last.note === undefined && inline.note === undefined && !!last.bold === !!inline.bold && !!last.italic === !!inline.italic) last.text += inline.text;
+    if (last && last.note === undefined && inline.note === undefined && !!last.bold === !!inline.bold && !!last.italic === !!inline.italic && !!last.underline === !!inline.underline) last.text += inline.text;
     else if (inline.text) out.push({ ...inline });
   }
   return out;
@@ -271,18 +272,19 @@ export function keepMarks(project: Project, chapterId: string, text: string, mar
   const { revision } = project;
   const list = revision?.bases[chapterId];
   if (!revision || !list || !marks.length) return project;
-  const now = parseProse(text);
-  const whole = serializeProse(now);
+  const paper = paperOf(project);
+  const now = paper.read(text);
+  const whole = paper.write(now);
   const kept = new Set(marks.map((mark) => mark.id));
-  const others = marksIn(list, text).filter((mark) => !kept.has(mark.id));
-  const next = list.map((base) => ({ ...base, text: settleBase(base.text, now, marks, others) })).filter((base) => base.text !== whole);
+  const others = marksIn(list, text, paper).filter((mark) => !kept.has(mark.id));
+  const next = list.map((base) => ({ ...base, text: settleBase(base.text, now, marks, others, paper) })).filter((base) => base.text !== whole);
   const { [chapterId]: _old, ...rest } = revision.bases;
   return { ...project, revision: { ...revision, bases: next.length ? { ...rest, [chapterId]: next } : rest } };
 }
 
 /** The chapter with these changes taken back: words that came go, and words that went return. */
-export function putBack(text: string, marks: Mark[]): string {
-  const blocks: (ProseBlock | null)[][] = [...parseProse(text).map((block) => [block]), []];
+export function putBack(text: string, marks: Mark[], { read, write }: Paper = PROSE): string {
+  const blocks: (ProseBlock | null)[][] = [...read(text).map((block) => [block]), []];
   for (const mark of [...marks].reverse()) {
     const spot = blocks[Math.min(mark.block, blocks.length - 1)];
     if (mark.whole === "gone") {
@@ -299,7 +301,7 @@ export function putBack(text: string, marks: Mark[]): string {
     if (block.type === "scene") continue;
     spot[index] = { ...block, inlines: joined([...cut(block.inlines, 0, mark.at), ...mark.gone, ...cut(block.inlines, mark.at + mark.length)]) };
   }
-  return serializeProse(blocks.flat().filter((block): block is ProseBlock => !!block && (block.type === "scene" || !!textOf(block).trim())));
+  return write(blocks.flat().filter((block): block is ProseBlock => !!block && (block.type === "scene" || !!textOf(block).trim())));
 }
 
 function cut(inlines: Inline[], from: number, to = Infinity): Inline[] {
@@ -313,9 +315,9 @@ function cut(inlines: Inline[], from: number, to = Infinity): Inline[] {
 }
 
 /** The same change, placed in what the chapter said before a later pass, where its words still stand. */
-function placedIn(base: string, now: ProseBlock[], mark: Mark): Mark | null {
+function placedIn(base: string, now: ProseBlock[], mark: Mark, { read }: Paper): Mark | null {
   let [old, next] = [0, 0];
-  for (const { from, to, pieces } of lineUp(parseProse(base), now)) {
+  for (const { from, to, pieces } of lineUp(read(base), now)) {
     if (to && next === mark.block) {
       if (mark.whole === "gone") return { ...mark, block: old };
       if (!from) return null;
@@ -335,15 +337,16 @@ function placedIn(base: string, now: ProseBlock[], mark: Mark): Mark | null {
 
 /** Takes changes back out of a chapter, and out of what later passes found there, so that it is not marked as their doing. */
 export function takeBack(project: Project, chapterId: string, text: string, marks: Mark[]): { project: Project; text: string } {
-  const after = putBack(text, marks);
+  const paper = paperOf(project);
+  const after = putBack(text, marks, paper);
   const { revision } = project;
   const list = revision?.bases[chapterId];
   if (!revision || !list) return { project, text: after };
   const order = revision.passes.map((pass) => pass.id);
-  const now = parseProse(text);
+  const now = paper.read(text);
   const next = list.map((base) => {
-    const earlier = marks.filter((mark) => order.indexOf(mark.pass) < order.indexOf(base.pass)).flatMap((mark) => placedIn(base.text, now, mark) ?? []);
-    return earlier.length ? { ...base, text: putBack(base.text, earlier) } : base;
+    const earlier = marks.filter((mark) => order.indexOf(mark.pass) < order.indexOf(base.pass)).flatMap((mark) => placedIn(base.text, now, mark, paper) ?? []);
+    return earlier.length ? { ...base, text: putBack(base.text, earlier, paper) } : base;
   });
   return { project: { ...project, revision: { ...revision, bases: { ...revision.bases, [chapterId]: next } } }, text: after };
 }
@@ -352,7 +355,7 @@ export function takeBack(project: Project, chapterId: string, text: string, mark
 export function finishPass(project: Project, texts: Record<string, string>, id: string): Project {
   let next = project;
   for (const chapterId of Object.keys(project.revision?.bases ?? {})) {
-    const marks = marksIn(project.revision!.bases[chapterId], texts[chapterId] ?? "").filter((mark) => mark.pass === id);
+    const marks = marksIn(project.revision!.bases[chapterId], texts[chapterId] ?? "", paperOf(project)).filter((mark) => mark.pass === id);
     next = keepMarks(next, chapterId, texts[chapterId] ?? "", marks);
   }
   return dropPass(next, id);
@@ -365,7 +368,7 @@ export function withoutPass(project: Project, texts: Record<string, string>, id:
   for (const [chapterId, bases] of Object.entries(project.revision?.bases ?? {})) {
     const text = texts[chapterId];
     if (text === undefined) continue;
-    const marks = marksIn(bases, text).filter((mark) => mark.pass === id);
+    const marks = marksIn(bases, text, paperOf(project)).filter((mark) => mark.pass === id);
     if (!marks.length) continue;
     const last = bases[bases.length - 1];
     if (last.pass === id) out[chapterId] = last.text; // Nothing on top of it: the chapter simply goes back to what it said.
@@ -397,7 +400,7 @@ export function splitBases(project: Project, id: string, added: string[], before
   for (const base of list) {
     const shares: ProseBlock[][] = ids.map(() => []);
     let next = 0;
-    for (const { from, to } of lineUp(parseProse(base.text), whole)) {
+    for (const { from, to } of lineUp(PROSE.read(base.text), whole)) {
       let part = 0;
       starts.forEach((start, index) => {
         if (next >= start.from) part = index + 1;
@@ -408,8 +411,8 @@ export function splitBases(project: Project, id: string, added: string[], before
       if (from && !glue) shares[part].push(from);
     }
     ids.forEach((chapterId, index) => {
-      const text = serializeProse(shares[index]);
-      if (text !== serializeProse(parseProse(texts[index]))) bases[chapterId] = [...(bases[chapterId] ?? []), { pass: base.pass, text }];
+      const text = PROSE.write(shares[index]);
+      if (text !== PROSE.write(PROSE.read(texts[index]))) bases[chapterId] = [...(bases[chapterId] ?? []), { pass: base.pass, text }];
     });
   }
   return { ...project, revision: { ...revision, bases } };

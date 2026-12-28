@@ -1,7 +1,11 @@
+import type { ScriptLine } from "./screenplay";
+
 export type Inline = {
   text: string;
   bold?: boolean;
   italic?: boolean;
+  /** In a screenplay only (see model/paper). */
+  underline?: boolean;
   /** A footnote, whose words are Markdown of their own. Its `text` is NOTE_MARK, so that it takes up one place in the paragraph. */
   note?: string;
 };
@@ -12,7 +16,8 @@ export const NOTE_MARK = "\u2060";
 export const bareText = (text: string) => text.replace(/\u2060/g, "");
 
 export type ProseBlock =
-  | { type: "paragraph"; inlines: Inline[] }
+  /** `line` is what a screenplay's line is (see model/paper). */
+  | { type: "paragraph"; inlines: Inline[]; line?: Omit<ScriptLine, "text"> }
   | { type: "quote"; inlines: Inline[] }
   /** One line of a poem. `stanza` means there is a gap above it. */
   | { type: "verse"; inlines: Inline[]; stanza?: true }

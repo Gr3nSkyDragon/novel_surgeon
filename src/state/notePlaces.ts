@@ -158,14 +158,26 @@ export function usePageMoves(measure: () => void): void {
   useEffect(() => request.current());
 }
 
+let deskPlace: (() => { chapterId: string; block: number; at: number }) | null = null;
+
+/** The screenplay page lends its cursor; returns how to take it back. */
+export function lendPlace(reader: NonNullable<typeof deskPlace>): () => void {
+  deskPlace = reader;
+  return () => {
+    if (deskPlace === reader) deskPlace = null;
+  };
+}
+
 /** The cursor's exact spot, to tell whether it has moved. */
 export function caretSpot(): string | null {
+  if (deskPlace) return JSON.stringify(deskPlace());
   const caret = readCaret?.();
   return caret ? `${caret.chapterId} ${caret.block} ${caret.from}` : null;
 }
 
 /** Where reading aloud begins: the sentence with the cursor, on screen or not. Before the writer has put it anywhere, the first line on screen. Block -1 is a chapter's title. */
 export function readingPlace(): { chapterId: string; block: number; at: number } | null {
+  if (deskPlace) return deskPlace();
   const page = pageScroller()?.getBoundingClientRect();
   if (!page) return null;
   const caret = readCaret?.();

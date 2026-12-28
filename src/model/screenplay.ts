@@ -115,6 +115,9 @@ const CONTD = /\s*\((?:CONT['’]?D|CONTINUED|CONT\.?|MORE)\)\s*$/i;
 /** "MARA (V.O.)" is Mara. */
 export const speakerOf = (text: string) => plainText(text).replace(/\([^)]*\)?/g, " ").replace(/\s+/g, " ").trim().toUpperCase();
 
+/** "MARA HOLT" as "Mara Holt". */
+export const calm = (text: string) => text.toLowerCase().replace(/(^|[\s\-–—(“"])(\p{Ll})/gu, (_, before: string, letter: string) => before + letter.toUpperCase());
+
 /** The lines whose speaker spoke last too, with only action between: their names take (CONT'D). */
 export function continued(lines: ScriptLine[]): Set<number> {
   const found = new Set<number>();

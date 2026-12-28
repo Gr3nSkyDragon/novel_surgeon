@@ -1,7 +1,10 @@
 import { useEffect, useMemo, useState } from "react";
 import { proposeNames, type NamePick } from "../model/autofill";
 import { allSayings, bookText } from "../model/bibleMentions";
-import { blockTexts } from "../model/notePins";
+import { createId } from "../model/ids";
+import { paperTexts } from "../model/paper";
+import { unlistedSpeakers } from "../model/scriptBible";
+import { parseFountain } from "../model/screenplay";
 import { manuscriptOrder } from "../model/project";
 import { fixSpeech, setVoice, tableRead, type Speech } from "../model/speakers";
 import type { Project } from "../model/types";
@@ -25,12 +28,13 @@ export function TableReadDialog({ onClose }: { onClose: () => void }) {
   const table = useTableRead(project, texts, true)!;
   const order = useMemo(() => (project ? manuscriptOrder(project) : []), [project]);
   const [chapterId, setChapterId] = useState(() => (studio.activeChapterId && order.includes(studio.activeChapterId) ? studio.activeChapterId : (order[0] ?? "")));
+  const script = project?.kind === "screenplay";
   const [unsure, setUnsure] = useState(true);
   const narrator = taste.voice.startsWith(SYSTEM) ? FIRST_VOICE : taste.voice;
   const speakers = useMemo(() => {
     const found = new Map<string, { count: number; sample: string }>();
     for (const id of order) {
-      const blocks = blockTexts(texts[id] ?? "");
+      const blocks = paperTexts(project!, texts[id] ?? "");
       for (const { who, block, from, to } of table.speeches(id)) {
         if (!who) continue;
         const said = blocks[block].slice(from, to);
@@ -46,7 +50,7 @@ export function TableReadDialog({ onClose }: { onClose: () => void }) {
   const [unlisted, setUnlisted] = useState<NamePick[] | null>(null);
   useEffect(() => {
     if (!project) return;
-    const timer = window.setTimeout(() => setUnlisted(proposeNames(project, bookText(project, texts)).filter((pick) => !pick.entry && (pick.found.kind === "character" || !pick.found.sure)).slice(0, 24)), 30);
+    const timer = window.setTimeout(() => setUnlisted(script ? scriptPicks(project, texts[order[0]] ?? "") : proposeNames(project, bookText(project, texts)).filter((pick) => !pick.entry && (pick.found.kind === "character" || !pick.found.sure)).slice(0, 24)), 30);
     return () => window.clearTimeout(timer);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [entries, texts]);
@@ -62,7 +66,7 @@ export function TableReadDialog({ onClose }: { onClose: () => void }) {
   const own = allSayings(project) ?? [];
   const silent = table.cast.filter((person) => !speakers.some((speaker) => speaker.id === person.id));
   const speeches = chapterId ? table.speeches(chapterId) : [];
-  const blocks = blockTexts(texts[chapterId] ?? "");
+  const blocks = paperTexts(project, texts[chapterId] ?? "");
   const shown = speeches.map((speech, index) => ({ speech, index })).filter(({ speech }) => !unsure || !speech.sure);
   const titleOf = (id: string) => project.chapters.find((chapter) => chapter.id === id)?.title.trim() || "Untitled chapter";
 
@@ -99,11 +103,11 @@ export function TableReadDialog({ onClose }: { onClose: () => void }) {
             />
           ))}
         </div>
-        {!speakers.length && table.cast.length > 0 && <p className="muted small">No speech found in quotation marks.</p>}
+        {!speakers.length && table.cast.length > 0 && <p className="muted small">{script ? "Nobody speaks yet." : "No speech found in quotation marks."}</p>}
         {!!unlisted?.length && (
           <div className="table-read-found">
             <div className="table-read-head">
-              <span>Found in your book</span>
+              <span>{script ? "Not in the Story Bible" : "Found in your book"}</span>
               {sure.length > 1 && (
                 <button type="button" className={speakers.length ? "ghost small" : "primary small"} onClick={() => addPeople(sure)}>
                   Add {sure.length === unlisted.length ? "everyone" : `the ${sure.length} likeliest`}
@@ -134,7 +138,7 @@ export function TableReadDialog({ onClose }: { onClose: () => void }) {
         {silent.length > 0 && speakers.length > 0 && <p className="muted small">No lines found for {silent.slice(0, 8).map((person) => table.name(person.id)).join(", ")}{silent.length > 8 ? ` and ${silent.length - 8} more` : ""}.</p>}
       </section>
 
-      <section>
+      {!script && <section>
         <header className="table-read-head">
           <h3>Who says what</h3>
           <select aria-label="Chapter" value={chapterId} onChange={(event) => setChapterId(event.target.value)}>
@@ -157,10 +161,16 @@ export function TableReadDialog({ onClose }: { onClose: () => void }) {
             ))}
           </ul>
         )}
-      </section>
+      </section>}
     </Dialog>
   );
 }
+
+/** A screenplay's speakers with no Story Bible entry, as names to add. */
+const scriptPicks = (project: Project, script: string): NamePick[] => {
+  const { lines } = parseFountain(script);
+  return unlistedSpeakers(project, lines).map((name, index) => ({ id: createId("entry"), newAliases: [], found: { name, aliases: [], kind: "character", count: lines.length - index, chapters: 1, sure: true, matchCase: false, first: { chapterId: "", text: "", at: 0, length: 0 } } }));
+};
 
 function VoiceRow({ name, note, value, narrator, onChange, onHear }: { name: string; note: string; value: string; /** Offers the narrator's voice too. */ narrator?: boolean; onChange: (voice: string) => void; onHear: () => void }) {
   return (

@@ -388,11 +388,11 @@ function EntryPage({ entry, project, book, change, onRemoved }: { entry: Entry; 
             }
           />
         </label>
-        <label className="toggle-line small-toggle" title="Print it in the book's glossary">
+        {project.kind !== "screenplay" && <label className="toggle-line small-toggle" title="Print it in the book's glossary">
           <input type="checkbox" checked={!!entry.inGlossary} onChange={(event) => set({ inGlossary: event.target.checked || undefined }, "the printed glossary")} />
           <span className="switch" aria-hidden="true" />
           <span>In the printed glossary</span>
-        </label>
+        </label>}
       </div>
 
       {sheetSections(project, entry).map((section) => (
@@ -454,7 +454,7 @@ function EntryPage({ entry, project, book, change, onRemoved }: { entry: Entry; 
         <TemplateMenu entry={entry} project={project} change={change} />
       </div>
 
-      <EntryChanges entry={entry} project={project} change={change} />
+      {project.kind !== "screenplay" && <EntryChanges entry={entry} project={project} change={change} />}
 
       <EntryRelations entry={entry} project={project} />
 

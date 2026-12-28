@@ -119,7 +119,7 @@ function PaletteBox({ commands, onClose }: { commands: Command[]; onClose: () =>
     const best = named.filter((item) => item.score > 30).sort((left, right) => right.score - left.score).slice(0, 9).map((item) => item.row);
     return [
       { name: "", rows: best },
-      { name: project ? "In this book" : "", rows: project ? findWords(project, texts, sought, 30).map(row) : [] },
+      { name: project ? (project.kind === "screenplay" ? "In this script" : "In this book") : "", rows: project ? findWords(project, texts, sought, 30).map(row) : [] },
       // What the last word found stays until the next is looked for, unless it can't be right.
       ...(others.query === sought ? others.books : []).map((other) => ({ name: other.title, rows: other.hits.map((hit) => ({ ...row(hit), key: `${other.id}:${JSON.stringify(hit.place)}`, run: () => openBook(other.id, hit) })) })),
     ];

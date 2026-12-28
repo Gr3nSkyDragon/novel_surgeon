@@ -34,13 +34,20 @@ export const marksOf = (by: Map<string, ShownMark[]>, chapterId: string): ShownM
 /** Keeping a change, or putting it back. */
 export function useMarkActions() {
   const studio = useStudio();
+  // A screenplay's own Undo only knows what was typed.
+  const undoable = (said: string) => studio.project?.kind === "screenplay" && studio.notify(said, { action: { label: "Undo", run: studio.undo } });
   return {
-    keep: (chapterId: string, mark: Mark) => studio.reviseWords((project, texts) => ({ project: keepMarks(project, chapterId, texts[chapterId] ?? "", [mark]), texts: {} }), "keeping a change"),
-    back: (chapterId: string, mark: Mark) =>
+    keep: (chapterId: string, mark: Mark) => {
+      studio.reviseWords((project, texts) => ({ project: keepMarks(project, chapterId, texts[chapterId] ?? "", [mark]), texts: {} }), "keeping a change");
+      undoable("Kept the change");
+    },
+    back: (chapterId: string, mark: Mark) => {
       studio.reviseWords((project, texts) => {
         const { project: next, text } = takeBack(project, chapterId, texts[chapterId] ?? "", [mark]);
         return { project: next, texts: { [chapterId]: text } };
-      }, "putting a change back"),
+      }, "putting a change back");
+      undoable("Put the change back");
+    },
   };
 }
 

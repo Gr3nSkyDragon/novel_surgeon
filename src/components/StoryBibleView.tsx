@@ -42,6 +42,9 @@ const TAB_GROUPS: TabGroup<BibleTab>[] = [
   { label: "Appearances", tabs: [{ id: "appearances", label: "Appearances" }] },
 ];
 
+/** A screenplay has no chapters to follow a name through, and prints no glossary. */
+const SCRIPT_GROUPS = TAB_GROUPS.map((group) => ({ ...group, tabs: group.tabs.filter((tab) => tab.id !== "appearances" && tab.id !== "glossary") })).filter((group) => group.tabs.length);
+
 export const BIBLE_TAB_KEY = "novel-surgeon.bibleTab";
 
 function rememberedTab(): BibleTab {
@@ -59,7 +62,10 @@ function rememberedTab(): BibleTab {
  */
 export function StoryBibleView() {
   const studio = useStudio();
-  const [tab, setTabState] = useState<BibleTab>(rememberedTab);
+  const script = studio.project?.kind === "screenplay";
+  const groups = script ? SCRIPT_GROUPS : TAB_GROUPS;
+  const [remembered, setTabState] = useState<BibleTab>(rememberedTab);
+  const tab = script && (remembered === "appearances" || remembered === "glossary") ? "overview" : remembered;
   const siblings = useSiblings();
   const [opened, setOpened] = useState<{ id: string; at: number } | null>(null);
   const setTab = (next: BibleTab) => {
@@ -91,13 +97,13 @@ export function StoryBibleView() {
   return (
     <div className="bible-page">
       <div className="outline-top">
-        <GroupedTabs label="Story Bible" groups={TAB_GROUPS} value={tab} onChange={setTab} />
+        <GroupedTabs label="Story Bible" groups={groups} value={tab} onChange={setTab} />
         {siblings && (
           <button type="button" className="ghost small bible-series" title="Every book on this shelf together" onClick={() => void toSeries(studio, siblings.shelf.id)}>
             <BooksIcon size={15} /> {siblings.shelf.name}
           </button>
         )}
-        <AutofillButton className="ghost small bible-autofill" label="Fill in from the manuscript" />
+        {!script && <AutofillButton className="ghost small bible-autofill" label="Fill in from the manuscript" />}
       </div>
       <div className="bible-scroll">
         <Suspense fallback={<div className="view-loading">Opening…</div>}>
@@ -136,6 +142,7 @@ function BibleOverview() {
   const { overview, themes } = bible(project);
   const { lines } = plotting(project);
   const reading = manuscriptOrder(project);
+  const script = project.kind === "screenplay";
   const chapters = new Map(project.chapters.map((chapter) => [chapter.id, chapter]));
   const change = (recipe: (current: Project) => Project, label: string, coalesce?: string) => studio.changeProject(recipe, { label, coalesce });
   const field = (key: OverviewKey) => {
@@ -209,7 +216,7 @@ function BibleOverview() {
               placeholder="Images, choices and turns that carry it."
               onChange={(value) => change((current) => updateTheme(current, theme.id, { shows: value }), "how the theme shows", `theme-shows:${theme.id}`)}
             />
-            <div className="bible-chips" aria-label="Chapters where it is strongest">
+            {!script && <div className="bible-chips" aria-label="Chapters where it is strongest">
               <span className="muted small">Strongest in</span>
               {theme.chapterIds
                 .filter((id) => chapters.has(id))
@@ -234,12 +241,12 @@ function BibleOverview() {
                     </option>
                   ))}
               </select>
-            </div>
+            </div>}
           </div>
         ))}
       </section>
 
-      <section className="bible-section">
+      {!script && <section className="bible-section">
         <div className="bible-section-head">
           <h2>Subplots</h2>
           <button type="button" className="ghost small" onClick={newSubplot}>
@@ -275,7 +282,7 @@ function BibleOverview() {
             />
           </div>
         ))}
-      </section>
+      </section>}
 
       <section className="bible-section">
         <h2>{GROUPS[2].title}</h2>

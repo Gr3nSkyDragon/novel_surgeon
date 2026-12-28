@@ -1,4 +1,6 @@
-import { parseProse, serializeProse, type Inline, type ProseBlock } from "./markdown";
+import type { Inline, ProseBlock } from "./markdown";
+import { PROSE, type Paper } from "./paper";
+import type { Element } from "./screenplay";
 
 /**
  * Two versions of a chapter, word by word. Paragraphs are lined up first, so
@@ -6,7 +8,7 @@ import { parseProse, serializeProse, type Inline, type ProseBlock } from "./mark
  * only there is shown whole.
  */
 export type Piece = Inline & { op: "same" | "gone" | "new" };
-export type CompareRow = { type: ProseBlock["type"]; op: "same" | "changed" | "gone" | "new"; pieces: Piece[]; /** A line of poetry with a gap above it. */ stanza?: true };
+export type CompareRow = { type: ProseBlock["type"]; op: "same" | "changed" | "gone" | "new"; pieces: Piece[]; /** A line of poetry with a gap above it. */ stanza?: true; /** What a screenplay's line is. */ line?: Element };
 export type Comparison = { rows: CompareRow[]; added: number; removed: number };
 
 /** Past this many word pairs a paragraph is shown replaced rather than searched word by word. */
@@ -49,8 +51,9 @@ export function diffList(before: string[], after: string[]): { op: Op; old: numb
 }
 
 /** What makes two words the same: how they are set, too. */
-export const keyOf = (inline: Inline) => `${inline.bold ? "b" : ""}${inline.italic ? "i" : ""}\u0001${inline.text}${inline.note ?? ""}`;
+export const keyOf = (inline: Inline) => `${inline.bold ? "b" : ""}${inline.italic ? "i" : ""}${inline.underline ? "u" : ""}\u0001${inline.text}${inline.note ?? ""}`;
 const stanzaOf = (block: ProseBlock) => (block.type === "verse" && block.stanza ? { stanza: true as const } : {});
+const lineOf = (block: ProseBlock) => (block.type === "paragraph" ? block.line : undefined);
 const inlinesOf = (block: ProseBlock): Inline[] => (block.type === "scene" ? [] : block.inlines);
 
 /** A paragraph as words, spaces and marks, each with its bold and italics. */
@@ -65,7 +68,7 @@ function join(pieces: Piece[]): Piece[] {
   const joined: Piece[] = [];
   for (const piece of pieces) {
     const last = joined.at(-1);
-    if (last && last.note === undefined && piece.note === undefined && last.op === piece.op && !!last.bold === !!piece.bold && !!last.italic === !!piece.italic) last.text += piece.text;
+    if (last && last.note === undefined && piece.note === undefined && last.op === piece.op && !!last.bold === !!piece.bold && !!last.italic === !!piece.italic && !!last.underline === !!piece.underline) last.text += piece.text;
     else joined.push({ ...piece });
   }
   return joined;
@@ -122,7 +125,7 @@ function pairUp(before: ProseBlock[], after: ProseBlock[]): [ProseBlock | null, 
       counts.set(word, (counts.get(word) ?? 0) + 1);
       size += 1;
     }
-    return { counts, size, type: block.type };
+    return { counts, size, type: block.type, line: lineOf(block)?.type };
   };
   const [old, now] = [before.map(bag), after.map(bag)];
   const width = now.length + 1;
@@ -131,7 +134,9 @@ function pairUp(before: ProseBlock[], after: ProseBlock[]): [ProseBlock | null, 
   for (let r = old.length - 1; r >= 0; r -= 1) {
     for (let c = now.length - 1; c >= 0; c -= 1) {
       const scenes = old[r].type === "scene" || now[c].type === "scene";
-      const like = scenes ? 0 : alike(old[r].counts, now[c].counts, old[r].size + now[c].size);
+      const shared = scenes ? 0 : alike(old[r].counts, now[c].counts, old[r].size + now[c].size);
+      // In a screenplay, a name and a line that says it are not one line rewritten.
+      const like = old[r].line === now[c].line || shared > 0.9 ? shared : 0;
       score[r * now.length + c] = like >= ALIKE ? like : 0;
       best[r * width + c] = Math.max(best[(r + 1) * width + c], best[r * width + c + 1], like >= ALIKE ? like + best[(r + 1) * width + c + 1] : 0);
     }
@@ -154,7 +159,7 @@ export type LinedUp = { from: ProseBlock | null; to: ProseBlock | null; op: Comp
 
 /** Two versions paragraph by paragraph, each with its words compared. */
 export function lineUp(old: ProseBlock[], now: ProseBlock[]): LinedUp[] {
-  const print = (block: ProseBlock) => `${block.type}${stanzaOf(block).stanza ? "+" : ""}\u0002${inlinesOf(block).map(keyOf).join("\u0003")}`;
+  const print = (block: ProseBlock) => `${block.type}${stanzaOf(block).stanza ? "+" : ""}${lineOf(block) ? JSON.stringify(lineOf(block)) : ""}\u0002${inlinesOf(block).map(keyOf).join("\u0003")}`;
   const rows: LinedUp[] = [];
   const whole = (block: ProseBlock, op: Op) => ({ op, pieces: inlinesOf(block).map((inline) => ({ ...inline, op })) });
   let [gone, fresh]: ProseBlock[][] = [[], []];
@@ -182,13 +187,13 @@ export function lineUp(old: ProseBlock[], now: ProseBlock[]): LinedUp[] {
  * put back to what the earlier one says: rewritten paragraphs as they were,
  * ones that went back in their place, and ones that came taken out.
  */
-export function putBackRows(before: string, after: string, rows: Iterable<number>): string {
+export function putBackRows(before: string, after: string, rows: Iterable<number>, { read, write }: Paper = PROSE): string {
   const chosen = new Set(rows);
-  return serializeProse(lineUp(parseProse(before), parseProse(after)).flatMap(({ from, to }, index) => (chosen.has(index) ? from : to) ?? []));
+  return write(lineUp(read(before), read(after)).flatMap(({ from, to }, index) => (chosen.has(index) ? from : to) ?? []));
 }
 
-export function compareProse(before: string, after: string): Comparison {
-  const rows = lineUp(parseProse(before), parseProse(after)).map(({ from, to, op, pieces }): CompareRow => ({ type: (to ?? from)!.type, ...stanzaOf((to ?? from)!), op, pieces }));
+export function compareProse(before: string, after: string, { read }: Paper = PROSE): Comparison {
+  const rows = lineUp(read(before), read(after)).map(({ from, to, op, pieces }): CompareRow => ({ type: (to ?? from)!.type, ...stanzaOf((to ?? from)!), ...(lineOf((to ?? from)!) ? { line: lineOf((to ?? from)!)!.type } : {}), op, pieces }));
   const count = (op: Op) => rows.reduce((sum, row) => sum + row.pieces.reduce((words, piece) => words + (piece.op === op ? (piece.text.match(/[\p{L}\p{N}\p{M}]+(?:['’][\p{L}\p{N}\p{M}]+)*/gu)?.length ?? 0) : 0), 0), 0);
   return { rows, added: count("new"), removed: count("gone") };
 }

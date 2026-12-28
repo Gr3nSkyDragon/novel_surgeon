@@ -155,12 +155,13 @@ function MapEditor({ project, map, count, at, onOpen }: { project: Project; map:
   const { lines } = plotting(project);
   const entryName = (id: string) => project.bible?.entries.find((entry) => entry.id === id)?.name.trim() || "Unnamed";
   const routeColor = (who?.kind === "line" && lines.find((line) => line.id === who.id)?.hex) || "#c0392b";
-  const printed = isPrinted(project, map);
+  const script = project.kind === "screenplay";
+  const printed = !script && isPrinted(project, map);
   return (
     <div className="map-editor">
       <div className="map-side">
         <input className="bible-entry-name map-name" aria-label="Name of the map" placeholder="Name of the map" value={map.name} onChange={(event) => change((draft) => updateMap(draft, map.id, { name: event.target.value }), "the map's name", `map:${map.id}`)} />
-        <Toggle label="Print at the front of the book" checked={printed} onChange={(on) => change((draft) => printMap(draft, map.id, on), on ? "printing the map" : "leaving out the map")} />
+        {!script && <Toggle label="Print at the front of the book" checked={printed} onChange={(on) => change((draft) => printMap(draft, map.id, on), on ? "printing the map" : "leaving out the map")} />}
         {printed && <Toggle label="Print the pins" checked={!map.bare} onChange={(on) => change((draft) => updateMap(draft, map.id, { bare: !on }), "the printed pins")} />}
         {printed && (
           <button type="button" className="link-button" onClick={() => studio.openBookPage("maps")}>

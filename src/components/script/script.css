@@ -148,3 +148,29 @@
 .script-tile.new .script-sheet { background: none; box-shadow: none; border: 1.5px dashed var(--line-strong); color: var(--muted); justify-content: center; padding: 1rem; font-family: var(--sans); font-size: 0.9rem; }
 .script-tile.new .script-sheet::before, .script-tile.new .script-sheet::after { display: none; }
 .script-paste textarea { width: 100%; min-height: 16rem; font-family: "Courier Prime", monospace; }
+
+/* Tools shared with the novel side */
+.script-export .popover-menu [role="menuitem"] { display: flex; justify-content: space-between; gap: 1.6rem; white-space: nowrap; }
+.script-links { border-top: 1px solid var(--line); padding: 0 0.9rem 0.7rem; max-height: 9.5rem; overflow-y: auto; }
+.script-links h2 { padding: 0.6rem 0 0.4rem; }
+.script-links .bible-chip.missing { border-style: dashed; color: var(--muted); }
+.script-scroll > .revision-bar { top: -1rem; width: 816px; margin: -0.6rem auto 1rem; }
+.script-read { background: color-mix(in srgb, var(--accent) 34%, transparent); }
+.script-desk .reader { --left: 17rem; }
+.script-desk:has(.reader) ~ .toasts { bottom: 5.6rem; }
+.script-desk:has(.reader-first) ~ .toasts { bottom: 11rem; }
+.compare-line { font-family: "Courier Prime", monospace; white-space: pre-wrap; }
+.compare-line:is(.scene, .character, .transition, .shot) { text-transform: uppercase; }
+.compare-line.scene { font-weight: 700; text-align: left; letter-spacing: normal; }
+.compare-line.character { margin-left: 30%; }
+.compare-line.parenthetical { margin-left: 22%; }
+.compare-line.dialogue { margin: 0 18% 0 14%; }
+.compare-line.transition { text-align: right; }
+
+/* A script begun from a novel */
+.adapt-dialog { width: min(640px, 94vw); }
+.adapt-scenes { max-height: 46vh; overflow-y: auto; border: 1px solid var(--line); border-radius: 8px; padding: 0.3rem 0.8rem 0.6rem; }
+.adapt-scenes label { display: flex; gap: 0.6rem; align-items: baseline; padding: 0.25rem 0; font-size: 0.9rem; }
+.adapt-scenes .adapt-chapter { font-weight: 600; padding-top: 0.6rem; }
+.adapt-scenes .adapt-scene { padding-left: 1.6rem; }
+.adapt-scenes .adapt-scene span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

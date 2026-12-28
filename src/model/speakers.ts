@@ -3,6 +3,8 @@ import { entryNames } from "./bibleMentions";
 import { bareText } from "./markdown";
 import { blockTexts } from "./notePins";
 import { manuscriptOrder } from "./project";
+import { paperTexts } from "./paper";
+import { parseFountain, speakerOf } from "./screenplay";
 import type { Project } from "./types";
 
 /**
@@ -211,8 +213,31 @@ export function speechesIn(prose: string, cast: Cast, scenes: SceneHint[] = []):
 /** Enough of a speech to know it by, after the words around it change. */
 const opening = (text: string) => text.replace(/[“”"]/g, "").replace(/\s+/g, " ").trim().slice(0, 80);
 
+/** In a screenplay the name is over the words, so there is nothing to guess. */
+function scriptSpeeches(project: Project, prose: string): Speech[] {
+  const { lines } = parseFountain(prose);
+  const texts = paperTexts(project, prose);
+  let who: string | null = null;
+  return lines.flatMap((line, block): Speech[] => {
+    if (line.type === "character") who = speakerEntry(project, speakerOf(line.text))?.id ?? null;
+    return line.type === "dialogue" ? [{ block, from: 0, to: texts[block].length, who, sure: true }] : [];
+  });
+}
+
+/** Who in the Story Bible a screenplay means by "MARA": her whole name, another of her names, or a part no one else has. */
+export function speakerEntry(project: Project, speaker: string): Entry | undefined {
+  const name = speaker.toUpperCase();
+  if (!name) return undefined;
+  const people = bible(project).entries.filter((entry) => entry.kind === "character");
+  const named = people.find((entry) => entryNames(entry).some((other) => other.toUpperCase() === name));
+  if (named) return named;
+  const partly = people.filter((entry) => entryNames(entry).some((other) => other.toUpperCase().split(/\s+/).includes(name)));
+  return partly.length === 1 ? partly[0] : undefined;
+}
+
 /** A chapter's speeches, with the writer's own corrections. */
 export function chapterSpeeches(project: Project, chapterId: string, prose: string, cast: Cast): Speech[] {
+  if (project.kind === "screenplay") return scriptSpeeches(project, prose);
   const beats = project.chapters.find((chapter) => chapter.id === chapterId)?.beats ?? [];
   const found = speechesIn(prose, cast, beats.map((beat) => ({ pov: beat.scene?.pov, cast: [...new Set([...(beat.scene?.pov ? [beat.scene.pov] : []), ...(beat.scene?.cast ?? [])])] })));
   const fixes = (project.tableRead?.fixes ?? []).filter((fix) => fix.chapterId === chapterId);

@@ -5,7 +5,9 @@ import { TextSelection, type EditorState, type Transaction } from "@tiptap/pm/st
 import { EditorView } from "@tiptap/pm/view";
 import { Slice } from "@tiptap/pm/model";
 import { AFTER, ELEMENTS, ENTER_EMPTY, SCENE_START, TAB_AFTER, TAB_EMPTY, buildFountain, headingParts, knownWords, parseFountain, recentSpeakers, scenesOf, suggestions, type Element, type ScriptLine } from "../../model/screenplay";
-import { addAfter, lineNode, linesFragment, linesOf, moveSceneTr, openScript, posOf, removeLinesTr, scriptSchema, setType } from "./scriptDoc";
+import { addAfter, drawOver, lineNode, linesFragment, linesOf, loadLinesTr, moveSceneTr, openScript, overOf, posOf, removeLinesTr, savedPlaces, scriptSchema, setType } from "./scriptDoc";
+
+import type { ShownMark } from "../revisionMarks";
 
 export type SuggestMenu = { options: string[]; index: number; /** The arrow keys have been used, so Enter means this one. */ chosen: boolean; left: number; top: number };
 
@@ -24,8 +26,8 @@ export class ScriptSession {
   private timer = 0;
   private closed = false;
 
-  constructor(lines: ScriptLine[], private save: (text: string) => void) {
-    this.state = openScript(lines);
+  constructor(private text: string, private save: (text: string) => void) {
+    this.state = openScript(parseFountain(text).lines);
     this.kept = this.state.doc;
   }
 
@@ -49,7 +51,18 @@ export class ScriptSession {
     window.clearTimeout(this.timer);
     if (this.kept === this.state.doc) return;
     this.kept = this.state.doc;
-    this.save(buildFountain(this.lines).trim());
+    this.text = buildFountain(this.lines).trim();
+    this.save(this.text);
+  };
+
+  /** The script was changed from outside the page: a snapshot restored, a change put back, or one of those undone. */
+  load = (text: string) => {
+    if (text === this.text) return;
+    const tr = loadLinesTr(this.state, parseFountain(text).lines);
+    if (tr) this.dispatch(tr);
+    window.clearTimeout(this.timer);
+    this.text = text;
+    this.kept = this.state.doc;
   };
 
   get lines(): ScriptLine[] {
@@ -135,6 +148,56 @@ export class ScriptSession {
     const box = scroller.getBoundingClientRect();
     if (top < box.top + 80) scroller.scrollTop -= box.top + 120 - top;
     else if (bottom > box.bottom - 90) scroller.scrollTop += bottom - box.bottom + 140;
+  }
+
+  /** Colors what the revision passes changed. */
+  showMarks(marks: ShownMark[], current: string | null) {
+    const { marks: before, current: at } = overOf(this.state);
+    if (marks === before && current === at) return;
+    this.dispatch(drawOver(this.state, { marks, current }));
+    const mark = marks.find((item) => item.id === current);
+    if (mark && current !== at) this.bringUp(savedPlaces(this.state.doc)[mark.block] ?? this.state.doc.childCount - 1, mark.at);
+  }
+
+  /** Lights the words being read aloud, and keeps up with them unless the writer has scrolled away. */
+  showReading(reading: { line: number; from: number; to: number } | null, follow = false) {
+    const before = overOf(this.state).reading;
+    if (!reading && !before) return;
+    const near = follow || !before || this.inView(savedPlaces(this.state.doc)[before.line]);
+    this.dispatch(drawOver(this.state, { reading }));
+    const line = reading && savedPlaces(this.state.doc)[reading.line];
+    if (typeof line === "number" && near && (follow || !this.inView(line, 60))) this.bringUp(line, reading!.from);
+  }
+
+  /** Where the cursor is, counted as the saved script counts its lines. */
+  savedSpot(): { block: number; at: number } {
+    const { at } = this;
+    const saved = savedPlaces(this.state.doc);
+    const block = saved.findIndex((line) => line >= at);
+    return { block: block < 0 ? saved.length : block, at: saved[block] === at ? this.state.selection.$from.parentOffset : 0 };
+  }
+  /** Puts the cursor on some words, given as the saved script counts them. */
+  select(block: number, at: number, length: number) {
+    const line = savedPlaces(this.state.doc)[block];
+    if (line === undefined) return;
+    const start = posOf(this.state.doc, line) + 1;
+    this.dispatch(this.state.tr.setSelection(TextSelection.create(this.state.doc, start + at, start + at + length)));
+    this.bringUp(line, at);
+    this.view?.focus();
+  }
+
+  private inView(line: number | undefined, margin = 0): boolean {
+    const box = this.view?.dom.closest(".script-scroll")?.getBoundingClientRect();
+    if (!box || line === undefined || line >= this.state.doc.childCount) return true;
+    const { top, bottom } = this.view!.coordsAtPos(posOf(this.state.doc, line) + 1);
+    return bottom > box.top + margin && top < box.bottom - margin * 2;
+  }
+  private bringUp(line: number, at = 0) {
+    const scroller = this.view?.dom.closest(".script-scroll");
+    if (!scroller) return;
+    const box = scroller.getBoundingClientRect();
+    const size = this.state.doc.child(line).content.size;
+    scroller.scrollTop += this.view!.coordsAtPos(posOf(this.state.doc, line) + 1 + Math.min(at, size)).top - box.top - box.height * 0.3;
   }
 
   goTo(line: number) {

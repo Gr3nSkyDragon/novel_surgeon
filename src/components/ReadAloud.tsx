@@ -22,6 +22,8 @@ import {
 import { useTableRead } from "../state/tableRead";
 import { useStudio, useStudioActions, type StudioActions } from "../state/studio";
 import { useAudiobook } from "../state/audiobook";
+import type { Line } from "../voice/lines";
+import { scriptLines } from "../voice/scriptLines";
 import type { Respelling } from "../voice/pronounce";
 import { unsureWords, useVoice, voiceReady } from "../voice/voice";
 import { downloadVoices, useVoiceFiles } from "../voice/voiceDownload";
@@ -44,14 +46,18 @@ export function toggleReading(reading: Reading, fallback: string | null): void {
   }
 }
 
-/** The player: a small bar over the page while the book is read aloud. */
-export function ReadAloud({ onTableRead }: { onTableRead: () => void }) {
+/** Lights a line on the screenplay's page. `follow` goes to it even if the writer has scrolled away. */
+export type ShowLine = (line: Line | null, follow?: boolean) => void;
+
+/** The player: a small bar over the page while the book is read aloud. `onLine` is for a screenplay, whose page is its own. */
+export function ReadAloud({ onTableRead, onLine }: { onTableRead: () => void; onLine?: ShowLine }) {
   const studio = useStudio();
   const reading = useReading();
   const taste = useReadingTaste();
   const voice = useVoice();
   const dictation = useDictation();
   const { project, texts } = studio;
+  const { chapterId, line, phase } = reading;
   const own = project?.sayings ?? NONE;
   // What is read: the Story Bible's sayings for its names, with the writer's own here on top.
   const heard = useMemo(() => allSayings(project) ?? NONE, [project]);
@@ -61,9 +67,14 @@ export function ReadAloud({ onTableRead }: { onTableRead: () => void }) {
 
   const titles = useMemo(() => new Map(project?.chapters.map((chapter) => [chapter.id, chapter.title]) ?? []), [project?.chapters]);
   const table = useTableRead(project, texts, false);
+  const script = project?.kind === "screenplay" ? project.chapters[0].id : null;
+  const cast = table?.on && !taste.voice.startsWith(SYSTEM) ? table : null;
+  const cues = useMemo(() => (script ? scriptLines(texts[script] ?? "", cast?.speeches(script), cast?.voices) : null), [script, script && texts[script], cast]);
+  useEffect(() => onLine?.(script ? line : null), [script, line]);
+  useEffect(() => () => onLine?.(null), []);
   useEffect(() => {
-    setReadingSource({ order: project ? manuscriptOrder(project) : [], title: (id) => titles.get(id) ?? "", text: (id) => texts[id] ?? "", own: heard, cast: table?.on ? table : undefined });
-  }, [project, titles, texts, heard, table]);
+    setReadingSource({ ...(cues ? { lines: () => cues } : {}), order: project ? manuscriptOrder(project) : [], title: (id) => titles.get(id) ?? "", text: (id) => texts[id] ?? "", own: heard, cast: table?.on ? table : undefined });
+  }, [project, titles, texts, heard, table, cues]);
   // Closing the book ends it, and the microphone should not hear it.
   useEffect(() => stopReading, []);
   const dictating = dictation.phase !== "idle";
@@ -71,8 +82,7 @@ export function ReadAloud({ onTableRead }: { onTableRead: () => void }) {
     if (dictating) pauseReading();
   }, [dictating]);
 
-  const { chapterId, line, phase } = reading;
-  const onPage = studio.view === "manuscript" && !studio.bookPage;
+  const onPage = !script && studio.view === "manuscript" && !studio.bookPage;
   const pin = useMemo(() => (chapterId && line && line.block >= 0 && onPage ? { chapterId, block: line.block, at: line.at, length: line.length, quote: line.text.slice(0, 120) } : null), [chapterId, line, onPage]);
   /** Whether the line being read is on screen. If the writer scrolls away from it, the page is left alone. */
   const seen = useRef(true);
@@ -165,12 +175,13 @@ export function ReadAloud({ onTableRead }: { onTableRead: () => void }) {
                 className="reader-line"
                 title="Show this line on the page"
                 onClick={() => {
+                  if (onLine) return onLine(line, true);
                   studio.selectChapter(chapterId);
                   studio.setView("manuscript");
                   requestAnimationFrame(goTo);
                 }}
               >
-                <span className="muted">{line.who && table ? table.name(line.who) : titles.get(chapterId)}</span>
+                <span className="muted">{line.who && table ? table.name(line.who) : script ? "" : titles.get(chapterId)}</span>
                 <span>{line.text}</span>
               </button>
             ) : (

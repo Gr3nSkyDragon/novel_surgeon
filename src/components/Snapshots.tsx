@@ -1,6 +1,7 @@
 import { shownText } from "../model/markdown";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { compareProse, putBackRows, type CompareRow } from "../model/compare";
+import { paperOf, PROSE, type Paper } from "../model/paper";
 import { deleteSnapshot, listSnapshots, renameSnapshot, saveSnapshot, type Snapshot } from "../storage/snapshots";
 import { settleTyping } from "../state/caret";
 import { useStudio } from "../state/studio";
@@ -19,6 +20,7 @@ export function SnapshotsDialog({ id, onClose }: { id: string; onClose: () => vo
   useEffect(settleTyping, []);
   const prose = studio.texts[id] ?? "";
   const title = studio.project!.chapters.find((chapter) => chapter.id === id)?.title || "Untitled chapter";
+  const shown = studio.project!.kind === "screenplay" ? studio.project!.title : title;
   const [snapshots, setSnapshots] = useState<Snapshot[] | null>(null);
   const [chosen, setChosen] = useState<string | null>(null);
   const [name, setName] = useState("");
@@ -81,7 +83,7 @@ export function SnapshotsDialog({ id, onClose }: { id: string; onClose: () => vo
     }, "The snapshot could not be deleted.");
 
   return (
-    <Dialog title={`Snapshots of “${title}”`} className="stack-dialog snapshots-dialog" onClose={onClose}>
+    <Dialog title={`Snapshots of “${shown}”`} className="stack-dialog snapshots-dialog" onClose={onClose}>
       <form
         className="snapshot-new"
         onSubmit={(event) => {
@@ -147,11 +149,13 @@ function Compare({ id, snapshot, others, prose, busy, onRename, onRestore }: { i
   const studio = useStudio();
   const [againstId, setAgainst] = useState("");
   const against = others.find((item) => item.id === againstId);
-  const same = useMemo(() => compareProse(snapshot.prose, prose).rows.every((row) => row.op === "same"), [snapshot.prose, prose]);
+  const paper = paperOf(studio.project);
+  const whole = paper === PROSE ? "Whole chapter" : "Whole script";
+  const same = useMemo(() => compareProse(snapshot.prose, prose, paper).rows.every((row) => row.op === "same"), [snapshot.prose, prose]);
   // Whichever is older is what it said before.
   const [older, newer] = against && against.at < snapshot.at ? [against, snapshot] : [snapshot, against];
   const putBack = (rows: number[]) => {
-    studio.rewriteChapter(id, putBackRows(snapshot.prose, prose, rows), "restoring a passage");
+    studio.rewriteChapter(id, putBackRows(snapshot.prose, prose, rows, paper), "restoring a passage");
     studio.notify("Restored the passage", { action: { label: "Undo", run: studio.undo } });
   };
   return (
@@ -181,18 +185,18 @@ function Compare({ id, snapshot, others, prose, busy, onRename, onRestore }: { i
         </button>
       </div>
       {against ? (
-        <CompareText before={older.prose} after={newer!.prose} from={`From “${label(older)}” to “${label(newer!)}”`} whole="Whole chapter" />
+        <CompareText before={older.prose} after={newer!.prose} from={`From “${label(older)}” to “${label(newer!)}”`} whole={whole} paper={paper} />
       ) : (
-        <CompareText before={snapshot.prose} after={prose} from="Since then" whole="Whole chapter" onPutBack={putBack} />
+        <CompareText before={snapshot.prose} after={prose} from="Since then" whole={whole} paper={paper} onPutBack={putBack} />
       )}
     </div>
   );
 }
 
 /** Two versions of some words, with what changed between them marked. With `onPutBack`, each change can be put back on its own. */
-export function CompareText({ before, after, from, whole, onPutBack }: { before: string; after: string; from: string; whole: string; onPutBack?: (rows: number[]) => void }) {
+export function CompareText({ before, after, from, whole, paper = PROSE, onPutBack }: { before: string; after: string; from: string; whole: string; paper?: Paper; onPutBack?: (rows: number[]) => void }) {
   const [all, setAll] = useState(false);
-  const { rows, added, removed } = useMemo(() => compareProse(before, after), [before, after]);
+  const { rows, added, removed } = useMemo(() => compareProse(before, after, paper), [before, after, paper]);
   const same = rows.every((row) => row.op === "same");
   /** Changed paragraphs one after another are a passage, put back together from its first. */
   const passage = (index: number): number[] => {
@@ -219,7 +223,7 @@ export function CompareText({ before, after, from, whole, onPutBack }: { before:
       </div>
       <div className="split-text compare-text" tabIndex={0} role="region" aria-label="What changed">
         {(same || all ? rows.map((row, index) => ({ row, index })) : folded(rows)).map((item, key) => {
-          if (!("row" in item)) return <Skipped key={key} count={item.skipped} />;
+          if (!("row" in item)) return <Skipped key={key} count={item.skipped} what={paper === PROSE ? "paragraph" : "line"} />;
           if (!onPutBack || item.row.op === "same") return <Row key={key} row={item.row} />;
           const run = passage(item.index);
           return (
@@ -263,7 +267,7 @@ function folded(rows: CompareRow[]): Folded[] {
   return out;
 }
 
-const Skipped = ({ count }: { count: number }) => <p className="compare-skipped">{many(count, "paragraph")} unchanged</p>;
+const Skipped = ({ count, what }: { count: number; what: string }) => <p className="compare-skipped">{many(count, what)} unchanged</p>;
 
 export function Row({ row }: { row: CompareRow }) {
   if (row.type === "scene") {
@@ -272,9 +276,10 @@ export function Row({ row }: { row: CompareRow }) {
   }
   const words = row.pieces.map((piece, index) => {
     const styled = piece.italic ? <em>{piece.text}</em> : shownText(piece);
-    const text = piece.bold ? <strong>{styled}</strong> : styled;
+    const text = piece.underline ? <u>{piece.bold ? <strong>{styled}</strong> : styled}</u> : piece.bold ? <strong>{styled}</strong> : styled;
     return piece.op === "gone" ? <del key={index}>{text}</del> : piece.op === "new" ? <ins key={index}>{text}</ins> : <span key={index}>{text}</span>;
   });
+  if (row.line) return <p className={`compare-line ${row.line}`}>{words}</p>;
   if (row.type === "verse") return <p className={row.stanza ? "verse-line stanza" : "verse-line"}>{words}</p>;
   return row.type === "quote" ? <blockquote>{words}</blockquote> : <p>{words}</p>;
 }

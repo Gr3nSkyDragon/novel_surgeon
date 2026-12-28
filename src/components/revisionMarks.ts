@@ -37,11 +37,11 @@ export function setRevisionMarks(editor: Editor, marks: ShownMark[], current: st
   editor.view.dispatch(editor.state.tr.setMeta(marksKey, { marks, current }).setMeta("addToHistory", false).setMeta("preventUpdate", true));
 }
 
-const classes = (base: string, on: boolean) => (on ? `rev-mark ${base} rev-current` : `rev-mark ${base}`);
+export const markClasses = (base: string, on: boolean) => (on ? `rev-mark ${base} rev-current` : `rev-mark ${base}`);
 
-function goneElement(mark: ShownMark, on: boolean): HTMLElement {
+export function goneElement(mark: ShownMark, on: boolean): HTMLElement {
   const element = document.createElement(mark.whole ? "div" : "span");
-  element.className = classes(mark.whole ? "rev-gone rev-gone-block" : "rev-gone", on);
+  element.className = markClasses(mark.whole ? "rev-gone rev-gone-block" : "rev-gone", on);
   element.style.setProperty("--pass", mark.color);
   element.contentEditable = "false";
   element.dataset.mark = mark.id;
@@ -67,13 +67,13 @@ function decorate(doc: PmNode, marks: ShownMark[], current: string | null): Deco
     const attributes = { style: `--pass: ${mark.color}`, "data-mark": mark.id };
     const words = blockText(doc, mark.block, blocks);
     if (block.node.type.name === "horizontalRule" || !words) {
-      out.push(Decoration.node(block.pos, block.pos + block.node.nodeSize, { ...attributes, class: classes("rev-new", on) }));
+      out.push(Decoration.node(block.pos, block.pos + block.node.nodeSize, { ...attributes, class: markClasses("rev-new", on) }));
       return;
     }
     const from = words.posAt(mark.at);
     if (mark.gone.length) out.push(Decoration.widget(from, () => goneElement(mark, on), { side: -1, key: `gone:${mark.id}:${mark.color}:${on}`, ignoreSelection: true }));
     // Typing on at the end of a change is more of the same change.
-    if (mark.length) out.push(Decoration.inline(from, words.posAt(mark.at + mark.length), { ...attributes, class: classes("rev-new", on) }, { inclusiveEnd: true }));
+    if (mark.length) out.push(Decoration.inline(from, words.posAt(mark.at + mark.length), { ...attributes, class: markClasses("rev-new", on) }, { inclusiveEnd: true }));
   });
   return DecorationSet.create(doc, out);
 }

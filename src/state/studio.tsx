@@ -92,6 +92,7 @@ import { setNotesPanel } from "./notesPanel";
 import { setRevising } from "./revising";
 import { carryBases, chapterMarks, touch } from "../model/revisions";
 import { swapVersion } from "../model/versions";
+import { broughtAlong } from "../model/adapt";
 import { requestCaret, settleTyping, showRewrites } from "./caret";
 import { settleSeries } from "./series";
 import { HistoryRecorder } from "./historyRecorder";
@@ -292,7 +293,7 @@ export type StudioActions = {
   deleteProject: (id: string) => Promise<void>;
   refreshProjects: () => void;
   /** Starts a screenplay, empty or from a script that was read in. */
-  newScript: (title: string, source?: ReadScript) => Promise<void>;
+  newScript: (title: string, source?: ReadScript, /** The novel it is made from. */ novel?: { project: Project; store: ProjectStore }) => Promise<void>;
   closeProject: () => Promise<void>;
   saveNow: () => Promise<void>;
   /** Write everything that is still waiting. False if it could not be saved. */
@@ -1209,7 +1210,7 @@ export function StudioProvider({ children }: { children: ReactNode }) {
           fail(reason, "Could not open the tutorial.");
         }
       },
-      newScript: async (title, source) => {
+      newScript: async (title, source, novel) => {
         try {
           const name = (source?.titlePage.title ?? title).replace(/\s+/g, " ").trim() || "Untitled";
           const createdFolder = await createLibraryProject(name);
@@ -1218,11 +1219,16 @@ export function StudioProvider({ children }: { children: ReactNode }) {
           const { title: _title, ...page } = source?.titlePage ?? {};
           // A script that came with a title page keeps to it; a new one starts with the writer's own details.
           const titlePage = { ...emptyTitlePage(name), ...(source ? {} : savedContact()), ...page };
-          const project: Project = { ...created.project, kind: "screenplay", chapters: [{ ...chapter, title: "Script", filename: "001-script.md" }], script: { titlePage, showTitlePage: true, ...(source ? { pages: layOut(source.lines).pages.length, scenes: scenesOf(source.lines).length } : {}), ...(source?.omitted.length ? { omitted: source.omitted } : {}) } };
+          const along = novel && broughtAlong(novel.project);
+          const project: Project = { ...created.project, ...along?.more, kind: "screenplay", chapters: [{ ...chapter, title: "Script", filename: "001-script.md" }], script: { titlePage, showTitlePage: true, ...(source ? { pages: layOut(source.lines).pages.length, scenes: scenesOf(source.lines).length } : {}), ...(source?.omitted.length ? { omitted: source.omitted } : {}) } };
           const nextStore = libraryStore(createdFolder);
           const words = { [chapter.id]: source ? buildFountain(source.lines).trim() : "" };
+          for (const path of along?.pictures ?? []) {
+            const bytes = await novel!.store.readBytes(path).catch(() => null);
+            if (bytes) await nextStore.writeBytes(path, bytes);
+          }
           await saveStudio(nextStore, project, words);
-          adopt(nextStore, project, words, source ? `Imported ${name}` : `Created ${name}`);
+          adopt(nextStore, project, words, source && !novel ? `Imported ${name}` : `Created ${name}`);
           setLibraryId(createdFolder.id);
           refreshProjects();
         } catch (reason) {

@@ -1,7 +1,7 @@
 import type { View } from "../state/studio";
 import { bible, ENTRY_KINDS, OVERVIEW_FIELDS, visibleFields } from "./bible";
 import { plain } from "./find";
-import { parseProse } from "./markdown";
+import { paperOf } from "./paper";
 import { hostOf, KIND_NAMES, researchOf } from "./research";
 import type { Project } from "./types";
 
@@ -86,12 +86,14 @@ export function findWords(project: Project, texts: Record<string, string>, query
     // A quick look first: most chapters don't have it. Marks inside the words can hide it, so only plain-looking ones are passed over.
     const prose = texts[id] ?? "";
     if (pattern.test(prose) || /[*_\\]/.test(prose)) {
-      for (const [block, item] of parseProse(prose).entries()) {
+      let title = chapter.title;
+      for (const [block, item] of paperOf(project).read(prose).entries()) {
+        if (item.type === "paragraph" && item.line?.type === "scene") title = plain(item);
         const text = plain(item);
         const match = pattern.exec(text);
         if (!match) continue;
-        look({ kind: "chapter", id, block, at: match.index, length: match[0].length }, chapter.title, cut.includes(id) ? "Cut" : "Chapter", text);
-        if ((found += 1) >= 3) break;
+        look({ kind: "chapter", id, block, at: match.index, length: match[0].length }, title, cut.includes(id) ? "Cut" : project.kind === "screenplay" ? "Script" : "Chapter", text);
+        if ((found += 1) >= (project.kind === "screenplay" ? 12 : 3)) break;
       }
     }
     look({ kind: "outline", id }, chapter.title, "Outline", [chapter.synopsis, ...chapter.beats.map((beat) => beat.text)].filter(Boolean).join("\n"));

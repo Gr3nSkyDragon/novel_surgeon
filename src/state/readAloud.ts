@@ -28,7 +28,7 @@ export type Reading = {
 /** What to read. The desk keeps this current. */
 /** A table read: each chapter's speeches, and the voice for whoever says them. */
 export type ReadingCast = { speeches: (chapterId: string) => Speech[]; voices: Record<string, string> };
-export type ReadingSource = { cast?: ReadingCast; order: string[]; title: (id: string) => string; text: (id: string) => string; own: Respelling[] };
+export type ReadingSource = { /** For a screenplay, which is cut into lines its own way. */ lines?: (chapterId: string) => Line[]; cast?: ReadingCast; order: string[]; title: (id: string) => string; text: (id: string) => string; own: Respelling[] };
 export type ReadingTaste = { voice: string; speed: number };
 
 const TASTE_KEY = "novel-surgeon.reading";
@@ -90,6 +90,7 @@ export function setReadingSource(next: ReadingSource): void {
 
 const cut = new Map<string, { title: string; text: string; speeches?: Speech[]; lines: Line[] }>();
 function linesOf(chapterId: string): Line[] {
+  if (source.lines) return source.lines(chapterId);
   const [title, text] = [source.title(chapterId), source.text(chapterId)];
   // The computer's own voices read everything themselves.
   const speeches = taste.voice.startsWith(SYSTEM) ? undefined : source.cast?.speeches(chapterId);
@@ -113,7 +114,7 @@ function lineAt(spot: Spot): { chapterId: string; line: Line } | null {
 
 /** Short sentences share a line; one begun at the cursor leaves out those before it. */
 function startingAt(line: Line, spot: Spot): Line {
-  if (line.block < 0 || spot.at <= line.at) return line;
+  if (line.block < 0 || spot.at <= line.at || source.lines) return line;
   const rest = (blockTexts(source.text(spot.chapterId))[line.block] ?? "").slice(spot.at, line.at + line.length);
   return /[\p{L}\p{N}]/u.test(rest) ? { ...line, at: spot.at, length: rest.length, text: bareText(rest) } : line;
 }

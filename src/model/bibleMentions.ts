@@ -1,7 +1,7 @@
 import { sayingParts } from "../voice/ipa";
 import { bible, type Entry } from "./bible";
 import { plain } from "./find";
-import { parseProse } from "./markdown";
+import { paperOf } from "./paper";
 import { manuscriptOrder } from "./project";
 import type { Project } from "./types";
 
@@ -17,7 +17,7 @@ import type { Project } from "./types";
 export type BookText = { chapterId: string; text: string }[];
 
 export function bookText(project: Project, texts: Record<string, string>): BookText {
-  return manuscriptOrder(project).flatMap((chapterId) => parseProse(texts[chapterId] ?? "").map((block) => ({ chapterId, text: plain(block) })).filter((block) => block.text));
+  return manuscriptOrder(project).flatMap((chapterId) => paperOf(project).read(texts[chapterId] ?? "").map((block) => ({ chapterId, text: plain(block) })).filter((block) => block.text));
 }
 
 const escape = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");

@@ -5,11 +5,12 @@ import { readScriptFile, SCRIPT_FILES } from "../../state/scriptFiles";
 import { useStudio } from "../../state/studio";
 import type { LibraryProject } from "../../storage/library";
 import { BackupsDialog } from "../Backups";
+import { AdaptDialog } from "./AdaptDialog";
 import { DeleteBookDialog } from "../DeleteBookDialog";
 import { Dialog } from "../Dialog";
 import { FloatingMenu } from "../FloatingMenu";
 import { relativeTime } from "../Home";
-import { PlusIcon, TrashIcon, UploadIcon } from "../Icons";
+import { BooksIcon, PlusIcon, TrashIcon, UploadIcon } from "../Icons";
 import { useDismiss } from "../useDismiss";
 
 /** The Screenplays side of the projects page. */
@@ -18,7 +19,9 @@ export function ScriptsHome({ scripts, rowEnd }: { scripts: LibraryProject[]; ro
   const [naming, setNaming] = useState(false);
   const [title, setTitle] = useState("");
   const [pasting, setPasting] = useState(false);
+  const [adapting, setAdapting] = useState(false);
   const [busy, setBusy] = useState(false);
+  const novels = useMemo(() => studio.projects.filter((item) => item.kind !== "screenplay"), [studio.projects]);
   const sorted = useMemo(() => [...scripts].sort((left, right) => (right.updatedAt ?? 0) - (left.updatedAt ?? 0)), [scripts]);
   const bring = async (file: File) => {
     setBusy(true);
@@ -58,8 +61,10 @@ export function ScriptsHome({ scripts, rowEnd }: { scripts: LibraryProject[]; ro
           }} />
         </label>
         <button type="button" className="link-button" onClick={() => setPasting(true)}><UploadIcon /> Paste Fountain text</button>
+        {novels.length > 0 && <button type="button" className="link-button" onClick={() => setAdapting(true)}><BooksIcon size={16} /> Adapt a novel</button>}
         {rowEnd}
       </section>
+      {adapting && <AdaptDialog novels={novels} onClose={() => setAdapting(false)} />}
       {pasting && <PasteDialog onClose={() => setPasting(false)} />}
     </>
   );
