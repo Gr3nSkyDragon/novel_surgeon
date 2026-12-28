@@ -4,6 +4,7 @@ import android.content.Context;
 import android.content.SharedPreferences;
 import android.os.Build;
 import android.os.SystemClock;
+import android.view.WindowManager;
 import com.getcapacitor.JSObject;
 import com.getcapacitor.Plugin;
 import com.getcapacitor.PluginCall;
@@ -28,6 +29,8 @@ public class PagesPlugin extends Plugin {
     /** One thing at a time: a check, the download, or a page. */
     private final ExecutorService work = Executors.newSingleThreadExecutor();
     private final AtomicBoolean stop = new AtomicBoolean();
+    /** Out of sight, Android may freeze the app before it can put the engine away, so the engine is only used on screen. */
+    private volatile boolean away;
     private PageModel model;
     private long told;
     /** What the engine said about the last page it failed at. */
@@ -37,6 +40,28 @@ public class PagesPlugin extends Plugin {
     public void load() {
         // Not among what Android backs up: at this size it would push the writing out.
         model = new PageModel(new File(getContext().getNoBackupFilesDir(), "pages"));
+    }
+
+    @Override
+    protected void handleOnStart() {
+        away = false;
+    }
+
+    @Override
+    protected void handleOnStop() {
+        away = true;
+    }
+
+    private PageEngine engine() {
+        return new PageEngine(getContext(), () -> stop.get() || away);
+    }
+
+    /** The screen going dark would stop the page being read. */
+    private void stayLit(boolean lit) {
+        getActivity().runOnUiThread(() -> {
+            if (lit) getActivity().getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+            else getActivity().getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+        });
     }
 
     private SharedPreferences kept() {
@@ -82,7 +107,7 @@ public class PagesPlugin extends Plugin {
     private String chip() throws IOException {
         if (!checked()) {
             List<String> found;
-            try (PageEngine look = new PageEngine(getContext(), stop)) {
+            try (PageEngine look = engine()) {
                 found = look.chips(120000);
             }
             if (found == null) return PageEngine.CHIPS[0];
@@ -117,7 +142,8 @@ public class PagesPlugin extends Plugin {
                 });
                 call.resolve();
             } catch (PageModel.Stopped stopped) {
-                call.reject("Stopped.", "STOPPED");
+                if (stop.get()) call.reject("Stopped.", "STOPPED");
+                else call.reject("Keep the app open, then try again.");
             } catch (Throwable problem) {
                 call.reject("The download stopped. Try again to go on from there.");
             }
@@ -134,6 +160,7 @@ public class PagesPlugin extends Plugin {
         stop.set(false);
         work.execute(() -> {
             heard = "";
+            stayLit(true);
             try {
                 if (chip().equals(PageEngine.CHIPS[0])) {
                     try {
@@ -147,18 +174,21 @@ public class PagesPlugin extends Plugin {
                 }
                 read(PageEngine.CHIPS[1], jpeg, call);
             } catch (PageModel.Stopped stopped) {
-                call.reject("Stopped.", "STOPPED");
+                if (stop.get()) call.reject("Stopped.", "STOPPED");
+                else call.reject("Reading stops when you leave the app. Try again.");
             } catch (Throwable problem) {
                 JSObject more = new JSObject();
                 more.put("details", Build.MODEL + ", " + Build.SOC_MODEL + ", Android " + Build.VERSION.RELEASE + "\n" + heard + problem);
                 call.reject("Couldn't read that page. Close other apps and try again.", null, null, more);
+            } finally {
+                stayLit(false);
             }
         });
     }
 
     /** The model takes about 2 GB of memory and starts in seconds, so it is let go after each page. */
     private void read(String chip, String jpeg, PluginCall call) throws Exception {
-        try (PageEngine engine = new PageEngine(getContext(), stop)) {
+        try (PageEngine engine = engine()) {
             try {
                 engine.start(chip, model, 300000);
                 JSObject reply = new JSObject();

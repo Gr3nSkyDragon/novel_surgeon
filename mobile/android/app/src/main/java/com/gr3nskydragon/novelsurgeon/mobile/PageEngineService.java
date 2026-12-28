@@ -38,6 +38,16 @@ public class PageEngineService extends Service {
         return new Binder();
     }
 
+    /**
+     * Nobody is waiting for a page any more: the app closed the engine, or was closed itself.
+     * The engine holds the AI chip awake for as long as it is loaded, which heats the phone, so it must never outlive the app.
+     */
+    @Override
+    public boolean onUnbind(Intent intent) {
+        Process.killProcess(Process.myPid());
+        return false;
+    }
+
     private static void write(String path, String text, boolean add) {
         try (FileOutputStream out = new FileOutputStream(path, add)) {
             out.write(text.getBytes(StandardCharsets.UTF_8));

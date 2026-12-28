@@ -22,7 +22,7 @@ import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
-import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.function.BooleanSupplier;
 import java.util.regex.Pattern;
 import org.json.JSONArray;
 import org.json.JSONObject;
@@ -34,14 +34,14 @@ final class PageEngine implements AutoCloseable {
     static final String[] CHIPS = { "HTP0", "GPUOpenCL" };
 
     private final Context context;
-    private final AtomicBoolean stop;
+    private final BooleanSupplier stop;
     private final File log;
     private final File socket;
     private final File pid;
     private ServiceConnection link;
     private volatile boolean gone;
 
-    PageEngine(Context context, AtomicBoolean stop) {
+    PageEngine(Context context, BooleanSupplier stop) {
         this.context = context;
         this.stop = stop;
         File home = context.getNoBackupFilesDir();
@@ -59,6 +59,8 @@ final class PageEngine implements AutoCloseable {
             log.getPath(),
             "ADSP_LIBRARY_PATH", libraries,
             "GGML_HEXAGON_LIBHTP_DIR", libraries,
+            // Left alone, the engine holds the AI chip at its very top speed the whole time, even between steps.
+            "GGML_HEXAGON_POWER_MODE", "sustained_high_performance",
             "HOME", cache,
             // What the graphics chip compiles the first time is kept here.
             "TMPDIR", cache));
@@ -84,7 +86,7 @@ final class PageEngine implements AutoCloseable {
         run("--list-devices");
         long until = SystemClock.elapsedRealtime() + limit;
         while (!dead() && SystemClock.elapsedRealtime() < until) {
-            if (stop.get()) throw new PageModel.Stopped();
+            if (stop.getAsBoolean()) throw new PageModel.Stopped();
             SystemClock.sleep(100);
         }
         String said = tail(log, 100000);
@@ -159,7 +161,7 @@ final class PageEngine implements AutoCloseable {
     }
 
     private void going() throws IOException {
-        if (stop.get()) throw new PageModel.Stopped();
+        if (stop.getAsBoolean()) throw new PageModel.Stopped();
         if (dead()) throw new IOException("The page reader ended.");
     }
 
@@ -206,10 +208,12 @@ final class PageEngine implements AutoCloseable {
     @Override
     public void close() {
         if (link == null) return;
+        // Stopped at once, it may not have said its number yet.
+        for (int wait = 0; wait < 20 && !gone && number() == 0; wait++) SystemClock.sleep(100);
         context.unbindService(link);
         link = null;
         int inside = number();
-        if (inside > 0 && !dead()) android.os.Process.killProcess(inside);
+        if (inside > 0 && alive(inside)) android.os.Process.killProcess(inside);
         // Its memory has to be back before another one starts.
         for (int wait = 0; wait < 30 && inside > 0 && alive(inside); wait++) SystemClock.sleep(100);
         socket.delete();
