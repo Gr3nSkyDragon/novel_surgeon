@@ -91,12 +91,14 @@ function joinBibles(here: StoryBible, more: StoryBible): StoryBible {
   };
 }
 
-/** Words as a loose page: in a project, one of its book's, and in none, a scratchpad page. */
-export function addLoose(docs: Doc[], text: string, lines: Lines, book?: WriteDoc): Doc[] {
-  if (!text.trim()) return docs;
-  if (!book) return [{ ...(newPage("scratch") as ScratchDoc), text: text.trim() }, ...docs];
-  const { project, texts } = keepProse(book.project, book.texts, "loose", proseOf(text, lines), titleFrom(text));
-  return docs.map((doc) => (doc.id === book.id ? { ...book, project, texts, updatedAt: Date.now() } : doc));
+/** Words as a loose page: in a project, one of its book's, and in none, a scratchpad page. With the new page's id. */
+export function addLoose(docs: Doc[], text: string, lines: Lines, book?: WriteDoc): { docs: Doc[]; id: string } {
+  if (!book) {
+    const page = { ...(newPage("scratch") as ScratchDoc), text: text.trim() };
+    return { docs: [page, ...docs], id: page.id };
+  }
+  const { project, texts, id } = keepProse(book.project, book.texts, "loose", proseOf(text, lines), titleFrom(text));
+  return { docs: docs.map((doc) => (doc.id === book.id ? { ...book, project, texts, updatedAt: Date.now() } : doc)), id: id! };
 }
 /** A project's loose pages, for its scratchpad to list. */
 export const looseIn = (book: WriteDoc) => looseOrder(book.project).flatMap((id) => book.project.chapters.find((chapter) => chapter.id === id) ?? []);

@@ -12,11 +12,12 @@ import { PageSheet } from "./transcribe/PageSheet";
 import { savedPages } from "./transcribe/saved";
 import { setSettings, useSettings } from "./settings";
 import { tabOf } from "./tabs";
-import { chapters } from "./model/book";
+import { chapters, dropChapter, titleChapter } from "./model/book";
 import type { PageDoc } from "./model/pages";
 import { LOOSE, booksIn, docName, hasMany, isBlank, looseIn, projectOf, useStore, type Doc, type Mode, type ScratchDoc, type WriteDoc } from "./store";
 import { PicturesSheet, picturesOffered, withChoice, type Choice, type Offer } from "./BookPictures";
-import { WriteScreen } from "./WriteScreen";
+import { Chapter, WriteScreen } from "./WriteScreen";
+import { LooseButton, LooseSheet } from "./LooseSheet";
 import { VoiceBar, type Voice } from "./VoiceBar";
 import { backUp, returnRest } from "./backups";
 import { BackupsSheet, RestoreSheet } from "./BackupsSheet";
@@ -38,8 +39,13 @@ export function App() {
   const [sheet, setSheet] = useState<"pages" | "desk" | "settings" | "backups" | "transcribe" | "loose" | null>(null);
   /** Just deleted, and still able to come back. */
   const [gone, setGone] = useState<{ name: string; docs: Doc[] } | null>(null);
-  /** The scratchpad page just put with the loose ones, and still able to come back. */
-  const [turned, setTurned] = useState<{ before: Doc[]; after: Doc[] } | null>(null);
+  /** What was just done to the loose pages, while it can still be taken back. */
+  const [turned, setTurned] = useState<{ said: string; before: Doc[]; after: Doc[] } | null>(null);
+  /** The loose page open in a project's Scratchpad, in place of its own page. */
+  const [leafId, setLeafId] = useState("");
+  /** A loose page just made from a photo, to go to. */
+  const [kept, setKept] = useState("");
+  const [paging, setPaging] = useState(false);
   /** A backup waiting for a yes before it is put back. */
   const [returning, setReturning] = useState<Awaited<ReturnType<typeof readCopy>>>(null);
   const [moving, setMoving] = useState<PageDoc | null>(null);
@@ -130,19 +136,41 @@ export function App() {
 
   /** The scratchpad's one page in a project makes way for a clean one. */
   const pad = book && doc.mode === "scratch" ? doc : null;
+  const loosePages = pad && book ? looseIn(book) : [];
+  const leaf = loosePages.find(({ id }) => id === leafId);
   const newPad = () => leave(() => {
     const now = latest.current.find((item): item is ScratchDoc => item.id === pad?.id && item.mode === "scratch");
-    if (now?.text.trim()) setTurned(store.turnPad(now));
+    if (now?.text.trim()) setTurned({ said: "The last page is in Loose Pages", ...store.turnPad(now) });
+    setLeafId("");
   });
-  const readLoose = (id: string) => leave(() => {
-    const now = booksIn(latest.current).find((item) => item.id === bookId);
-    if (!now) return;
-    store.turn({ ...now, at: id });
-    if (hidden.includes("write")) setSettings({ hidden: hidden.filter((item) => item !== "write") });
-    store.setMode("write");
-    setSheet(null);
+  /** The open book as it is this moment. */
+  const bookNow = () => booksIn(latest.current).find((item) => item.id === bookId)!;
+  /** Any page the Scratchpad can show: the project's own, one of its loose ones, or one in no project. */
+  const openPage = (id: string) => leave(() => {
+    if (hidden.includes("scratch")) setSettings({ hidden: hidden.filter((item) => item !== "scratch") });
+    const page = latest.current.find((item) => item.id === id);
+    if (page) store.openDoc(page);
+    setLeafId(page ? "" : id);
+    store.setMode("scratch");
+    setPaging(false);
+    setKept("");
   });
-  const loosePages = pad && book ? looseIn(book) : [];
+  const dropPage = (id: string, name: string) => leave(() => {
+    const said = `Deleted ${name}`;
+    const page = latest.current.find((item) => item.id === id);
+    if (page) return void (store.removeDoc(page), setGone(isBlank(page) ? null : { name, docs: [page] }));
+    const before = bookNow();
+    store.change(dropChapter(before, id));
+    setTurned({ said, before: [before], after: [store.now(before.id)] });
+  });
+  const pageRows = mode !== "scratch" ? [] : pad ? [{ id: pad.id, name: "Scratchpad", about: pad.text.trim().split("\n")[0] }, ...loosePages.map(({ id, title }) => ({ id, name: title || "Untitled page", about: "" }))] : here.map((item) => ({ id: item.id, name: docName(item), about: when(item.updatedAt) }));
+  const pagesButton = pageRows.length > 1 && <LooseButton at={leaf?.id ?? doc.id} rows={pageRows} onOpen={() => setPaging(true)} />;
+  const undoes = leaf && book ? book.id : doc.id;
+  useEffect(() => {
+    if (!kept) return;
+    const timer = setTimeout(() => setKept(""), 6000);
+    return () => clearTimeout(timer);
+  }, [kept]);
   useEffect(() => {
     if (!turned) return;
     const timer = setTimeout(() => setTurned(null), 6000);
@@ -189,14 +217,14 @@ export function App() {
               <Icon name="book" />
             </button>
           )}
-          <button type="button" className="icon" aria-label="Undo" disabled={!store.canUndo} onPointerDown={(event) => event.preventDefault()} onClick={() => store.undo(doc.id)}>
+          <button type="button" className="icon" aria-label="Undo" disabled={!store.canUndo(undoes)} onPointerDown={(event) => event.preventDefault()} onClick={() => store.undo(undoes)}>
             <Icon name="undo" />
           </button>
           <button type="button" className="icon" aria-label="Desktop: send or receive" onClick={() => (tell(""), setSheet("desk"))}>
             <Icon name="desk" />
           </button>
           {pad && (
-            <button type="button" className="icon" aria-label="New page" disabled={isBlank(pad)} onClick={newPad}>
+            <button type="button" className="icon" aria-label="New page" disabled={!leaf && isBlank(pad)} onClick={newPad}>
               <Icon name="plus" />
             </button>
           )}
@@ -209,7 +237,24 @@ export function App() {
         {!store.saved && <p className="warning" role="alert">Can't save on this phone. Copy anything you want to keep.</p>}
       </header>
 
-      {doc.mode === "scratch" && <Scratch key={doc.id} doc={doc} change={change} voice={voice} />}
+      {doc.mode === "scratch" && !leaf && <Scratch key={doc.id} doc={doc} change={change} voice={voice} pages={pagesButton} />}
+      {leaf && book && (
+        <main className="write">
+          <Chapter
+            key={leaf.id}
+            noun="page"
+            id={leaf.id}
+            title={leaf.title}
+            prose={book.texts[leaf.id] ?? ""}
+            onTitle={(title) => change(titleChapter(bookNow(), leaf.id, title), `title ${leaf.id}`)}
+            onProse={(text, spoken) => change({ ...bookNow(), texts: { ...bookNow().texts, [leaf.id]: text } }, spoken ? "" : `text ${leaf.id}`)}
+            undo={() => store.undo(book.id)}
+            voice={voice}
+            chapterButton={pagesButton}
+          />
+        </main>
+      )}
+      {paging && <LooseSheet at={leaf?.id ?? doc.id} rows={pageRows} keep={pad?.id} onOpen={openPage} onDrop={(id, name) => (setPaging(false), dropPage(id, name))} onClose={() => setPaging(false)} />}
       {doc.mode === "notes" && <NotesScreen key={doc.id} doc={doc} change={change} voice={voice} />}
       {doc.mode === "write" && <WriteScreen key={doc.id} doc={doc} docs={store.docs} change={change} turn={store.turn} undo={() => store.undo(doc.id)} voice={voice} leave={leave} reader={reader} closeReader={closeReader} bare={bare} setTyping={setTyping} />}
       {doc.mode === "outline" && <OutlineScreen key={doc.id} doc={doc} change={change} voice={voice} />}
@@ -219,19 +264,6 @@ export function App() {
 
       {sheet === "pages" && !moving && !deleting && (
         <Sheet title="Projects" onClose={() => setSheet(null)}>
-          {loosePages.length > 0 && (
-            <section>
-              <h3>Loose Pages in {nameOf(book!)}</h3>
-              <ul className="pages">
-                {loosePages.map((chapter) => (
-                  <li key={chapter.id}>
-                    <button type="button" onClick={() => readLoose(chapter.id)}>{chapter.title || "Untitled page"}</button>
-                  </li>
-                ))}
-              </ul>
-              <h3>All projects</h3>
-            </section>
-          )}
           {many && (
             <section>
               <h3>{book ? `Boards in ${nameOf(book)}` : mode === "scratch" ? "Loose Pages" : `Loose ${page}s`}</h3>
@@ -329,10 +361,11 @@ export function App() {
           names={store.docs.flatMap((item) => (item.mode === "bible" && projectOf(item) === store.project ? item.bible.entries.flatMap((entry) => [entry.name, ...entry.aliases]) : []))}
           onClose={closeSheet}
           onLoose={(text, lines) => {
-            store.keepLoose(text, lines);
+            tell("");
+            setKept(store.keepLoose(text, lines));
             setSheet(null);
-            tell("Saved in Loose Pages.");
           }}
+          onPhoto={(photo) => void photo.catch(() => tell("The words are saved. The photo couldn't be."))}
           onInsert={mode !== "scratch" && mode !== "write" && mode !== "outline" ? undefined : (text) => {
             // On a line of its own, wherever the cursor is.
             if (voice.current?.points) voice.current.points(text);
@@ -358,9 +391,17 @@ export function App() {
       {/* Putting it back is only safe until something else changes. */}
       {turned && !sheet && turned.after.every((item) => store.docs.includes(item)) && (
         <div className="toast" role="status">
-          <span>The last page is in Loose Pages</span>
+          <span>{turned.said}</span>
           <button type="button" onClick={() => (turned.before.forEach((item) => change(item)), setTurned(null))}>
             Undo
+          </button>
+        </div>
+      )}
+      {kept && !sheet && !news && (
+        <div className="toast" role="status">
+          <span>Saved in Loose Pages</span>
+          <button type="button" onClick={() => openPage(kept)}>
+            Open
           </button>
         </div>
       )}
@@ -410,7 +451,7 @@ export function Sheet({ title, onClose, children }: { title: string; onClose: ()
   );
 }
 
-function Scratch({ doc, change, voice }: { doc: ScratchDoc; change: (doc: Doc, key?: string) => void; voice: Voice }) {
+function Scratch({ doc, change, voice, pages }: { doc: ScratchDoc; change: (doc: Doc, key?: string) => void; voice: Voice; /** The way to the other pages, if there are any. */ pages: React.ReactNode }) {
   const pad = useRef<HTMLTextAreaElement>(null);
   const live = useLiveText(pad, doc.text, usePartial(), (text) => change({ ...doc, text }, "text"));
   /** Where the cursor goes after words are put in by voice. */
@@ -439,6 +480,7 @@ function Scratch({ doc, change, voice }: { doc: ScratchDoc; change: (doc: Doc, k
   return (
     <main className="scratch">
       <textarea id="pad" ref={start} aria-label="Scratchpad" placeholder="Get it down. Sort it out later." autoCapitalize="sentences" value={live.value} onChange={(event) => live.onChange(event.target.value)} />
+      {pages && <div className="writing-tools" onMouseDown={(event) => event.preventDefault()}>{pages}</div>}
     </main>
   );
 }

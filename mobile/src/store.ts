@@ -46,7 +46,13 @@ export function useStore() {
       setSaved(false);
     }
   }, []);
+  /** The next change is saved as soon as it is on screen, not at the next pause. */
+  const urgent = useRef(false);
   useEffect(() => {
+    if (urgent.current) {
+      urgent.current = false;
+      return save();
+    }
     const timer = setTimeout(save, 250);
     return () => clearTimeout(timer);
   }, [state, save]);
@@ -129,6 +135,8 @@ export function useStore() {
     [apply, change],
   );
 
+  /** A page as it is this moment. */
+  const now = useCallback((id: string) => latest.current.docs.find((item) => item.id === id)!, []);
   const setMode = useCallback((mode: Mode) => apply({ ...latest.current, mode }), [apply]);
   /** Opens a page, and the project it is in. */
   const openDoc = useCallback(
@@ -157,14 +165,16 @@ export function useStore() {
     },
     [apply, openDoc],
   );
-  /** Words as a loose page of the open project, or a page of their own in none. */
+  /** Words as a loose page of the open project, or a page of their own in none. Gives back its id. */
   const keepLoose = useCallback(
-    (text: string, lines: Lines) => {
+    (text: string, lines: Lines): string => {
       const { docs, project } = latest.current;
       const book = booksIn(docs).find((item) => item.id === project);
-      const next = addLoose(docs, text, lines, book);
+      const { docs: next, id } = addLoose(docs, text, lines, book);
+      urgent.current = true;
       if (book) change(next.find((item) => item.id === book.id)!);
       else apply({ ...latest.current, docs: next });
+      return id;
     },
     [apply, change],
   );
@@ -208,5 +218,5 @@ export function useStore() {
   const open = state.opens[state.project] ?? {};
   const doc = state.docs.find((item) => item.id === open[state.mode])!;
   const book = booksIn(state.docs).find((item) => item.id === state.project);
-  return { ...state, doc, book, saved, canUndo: (past.current.get(doc.id)?.docs.length ?? 0) > 0, change, turn, undo, openBook, setMode, openDoc, openProject, addProject, addDoc, keepLoose, turnPad, removeDoc, removeProject, restoreDocs, returnProject, moveDoc };
+  return { ...state, doc, book, saved, canUndo: (id: string) => (past.current.get(id)?.docs.length ?? 0) > 0, now, change, turn, undo, openBook, setMode, openDoc, openProject, addProject, addDoc, keepLoose, turnPad, removeDoc, removeProject, restoreDocs, returnProject, moveDoc };
 }

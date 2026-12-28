@@ -274,9 +274,11 @@ function center(view: Editor["view"]): void {
   page.scrollTop += view.coordsAtPos(view.state.selection.head).top - box.top - box.height * TYPEWRITER_AT;
 }
 
-type ChapterProps = { bare: boolean; setTyping: (typing: boolean) => void; start: Bookmark | null; id: string; title: string; prose: string; onTitle: (title: string) => void; onProse: (prose: string, spoken: boolean) => void; undo: () => void; onSplit?: (before: string, after: string) => void; onRead: (block: number, at: number) => void; voice: Voice; after: React.ReactNode; chapterButton: React.ReactNode };
+type ChapterProps = { bare?: boolean; setTyping?: (typing: boolean) => void; start?: Bookmark | null; /** What the page is called. */ noun?: string; id: string; title: string; prose: string; onTitle: (title: string) => void; onProse: (prose: string, spoken: boolean) => void; undo: () => void; onSplit?: (before: string, after: string) => void; /** Without it, there is no reading aloud. */ onRead?: (block: number, at: number) => void; voice: Voice; after?: React.ReactNode; chapterButton: React.ReactNode };
+const NO_TYPING = () => {};
 
-function Chapter({ bare, setTyping, start, id, title, prose, onTitle, onProse, undo, onSplit, onRead, voice, after, chapterButton }: ChapterProps) {
+/** One page of the book to write on. The Scratchpad shows loose pages with it too. */
+export function Chapter({ bare = false, setTyping = NO_TYPING, start = null, noun = "chapter", id, title, prose, onTitle, onProse, undo, onSplit, onRead, voice, after, chapterButton }: ChapterProps) {
   const live = useRef({ onProse, undo, onSplit });
   live.current = { onProse, undo, onSplit };
   /** How many times Enter has just been pressed in a row, and the page as the last press left it: anything typed since starts the count again. */
@@ -315,7 +317,7 @@ function Chapter({ bare, setTyping, start, id, title, prose, onTitle, onProse, u
     extensions: EXTENSIONS,
     content: proseToDoc(prose),
     editorProps: {
-      attributes: { "aria-label": "Chapter text", role: "textbox", "aria-multiline": "true", autocapitalize: "sentences", spellcheck: "true" },
+      attributes: { "aria-label": noun === "chapter" ? "Chapter text" : "Page text", role: "textbox", "aria-multiline": "true", autocapitalize: "sentences", spellcheck: "true" },
       scrollMargin: { top: 24, bottom: 90, left: 0, right: 0 },
       scrollThreshold: { top: 24, bottom: 90, left: 0, right: 0 },
       handleScrollToSelection: (view) => {
@@ -393,7 +395,7 @@ function Chapter({ bare, setTyping, start, id, title, prose, onTitle, onProse, u
     const { block, at } = placeOf(editor);
     // The keyboard would cover what is being read.
     editor.commands.blur();
-    onRead(block, at);
+    onRead?.(block, at);
   };
 
   useLayoutEffect(() => {
@@ -422,7 +424,7 @@ function Chapter({ bare, setTyping, start, id, title, prose, onTitle, onProse, u
         </button>
       )}
       <div className={typewriter ? "sheet-of-paper typewriter" : "sheet-of-paper"}>
-        <input id="chapter-title" aria-label="Chapter title" placeholder="Untitled chapter" autoComplete="off" value={title} onChange={(event) => onTitle(event.target.value)} onKeyDown={(event) => event.key === "Enter" && editor.commands.focus("start")} />
+        <input id="chapter-title" aria-label={noun === "chapter" ? "Chapter title" : "Page title"} placeholder={`Untitled ${noun}`} autoComplete="off" value={title} onChange={(event) => onTitle(event.target.value)} onKeyDown={(event) => event.key === "Enter" && editor.commands.focus("start")} />
         {/* Caught as it is pressed: the cursor stays out of the text, and no keyboard slides the number away from under the finger. */}
         <div
           onMouseDownCapture={(event) => {
@@ -434,7 +436,7 @@ function Chapter({ bare, setTyping, start, id, title, prose, onTitle, onProse, u
             setNoteAt([at, at - 1].find((pos) => pos >= 0 && editor.state.doc.nodeAt(pos)?.type.name === "footnote") ?? null);
           }}
         >
-          <EditorContent editor={editor} className={prose ? "prose" : "prose bare"} />
+          <EditorContent editor={editor} className={prose || noun !== "chapter" ? "prose" : "prose bare"} />
         </div>
         {after}
       </div>
@@ -444,7 +446,7 @@ function Chapter({ bare, setTyping, start, id, title, prose, onTitle, onProse, u
         if (!editor.state.doc.resolve(to).parent.isTextblock) return;
         editor.commands.insertContentAt(to, { type: "footnote", attrs: { text: "" } });
         setNoteAt(to);
-      }} words={wordCount(prose)} onRead={readAloud} chapterButton={chapterButton} /> : <ReadBar />}
+      }} words={wordCount(prose)} onRead={onRead && readAloud} chapterButton={chapterButton} /> : <ReadBar />}
     </>
   );
 }
@@ -476,7 +478,7 @@ function NoteSheet({ editor, pos, onClose }: { editor: Editor; pos: number; onCl
   );
 }
 
-function Tools({ editor, onNote, words, onRead, chapterButton }: { editor: Editor; onNote: () => void; words: number; onRead: () => void; chapterButton: React.ReactNode }) {
+function Tools({ editor, onNote, words, onRead, chapterButton }: { editor: Editor; onNote: () => void; words: number; onRead?: () => void; chapterButton: React.ReactNode }) {
   const { bold, italic } = useEditorState({ editor, selector: ({ editor: page }) => ({ bold: page.isActive("bold"), italic: page.isActive("italic") }) });
   return (
     // A tap here must not take the cursor, and the keyboard with it, off the page.
@@ -495,7 +497,7 @@ function Tools({ editor, onNote, words, onRead, chapterButton }: { editor: Edito
         <Icon name="footnote" />
       </button>
       <span>{words.toLocaleString()} {words === 1 ? "word" : "words"}</span>
-      {canRead && (
+      {canRead && onRead && (
         <button type="button" className="icon" aria-label="Read aloud" disabled={!words} onClick={onRead}>
           <Icon name="speaker" />
         </button>
