@@ -97,10 +97,12 @@ test("a loose page moves into a project without losing anything", async () => {
 
 test("words kept as a loose page go in the project's book, or stay a page of their own", async () => {
   const { doc, pages } = await fromDesk("River");
-  const docs = addLoose([doc, ...pages], "Gulls over the pier", "joined", doc);
+  const { docs, id } = addLoose([doc, ...pages], "Gulls over the pier", "joined", doc);
   const book = docs.find((item) => item.id === doc.id) as WriteDoc;
-  expect(looseIn(book).map(({ title }) => title)).toEqual(["Gulls over the pier"]);
+  expect(looseIn(book).map((page) => [page.id, page.title])).toEqual([[id, "Gulls over the pier"]]);
   expect(bringHome({ project: doc.project, texts: doc.texts }, foldIn(book, docs)).project.loose).toHaveLength(1);
-  const [page] = addLoose([doc], "Milk", "joined");
+  const none = addLoose([doc], "Milk", "joined");
+  const [page] = none.docs;
+  expect(page.id).toBe(none.id);
   expect([page.mode, projectOf(page), (page as ScratchDoc).text]).toEqual(["scratch", LOOSE, "Milk"]);
 });

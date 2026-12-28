@@ -37,7 +37,7 @@ const why = (reason: unknown) => (wasStopped(reason) ? "" : reason instanceof Er
  * as a loose page.
  * `names` are those in the book, for the ones it misreads.
  */
-export function PageSheet({ stack, outline, names, project, books, onInsert, onLoose, onClose }: { /** Opens the missives, not a page to read. */ stack: boolean; /** For the Outline tab. */ outline: boolean; names: string[]; project: string; /** Every project's name, by its id. */ books: Map<string, string>; /** Missing where there is nowhere to put words. */ onInsert?: (text: string) => void; /** Words to keep as a loose page. */ onLoose: (text: string, lines: Lines) => void; onClose: () => void }) {
+export function PageSheet({ stack, outline, names, project, books, onInsert, onLoose, onPhoto, onClose }: { /** Opens the missives, not a page to read. */ stack: boolean; /** For the Outline tab. */ outline: boolean; names: string[]; project: string; /** Every project's name, by its id. */ books: Map<string, string>; /** Missing where there is nowhere to put words. */ onInsert?: (text: string) => void; /** Words to keep as a loose page. */ onLoose: (text: string, lines: Lines) => void; /** The photo on its way into Missives, after this has closed. */ onPhoto: (kept: Promise<void>) => void; onClose: () => void }) {
   const { able, ready } = usePageReader();
   const { lines: usual } = useSettings();
   const [lines, setLines] = useState<Lines>(outline ? "outline" : usual);
@@ -99,19 +99,11 @@ export function PageSheet({ stack, outline, names, project, books, onInsert, onL
     }
   };
 
-  /** Words on their way out of here, and the photo they came from into Missives. */
-  const finish = async (page: Extract<Step, { at: "check" }>, use: (text: string) => void) => {
-    setFinishing(true);
-    try {
-      if (keep && !page.from) await keepPage(await cut(page, KEPT), page.project);
-      use(page.text[lines].trim());
-    } catch (reason) {
-      fail(reason);
-    } finally {
-      if (here.current) setFinishing(false);
-    }
+  /** Words on their way out of here, which closes this. The photo follows once they are safe: it takes a lot of the phone's memory. */
+  const finish = (page: Extract<Step, { at: "check" }>, use: (text: string) => void) => {
+    use(page.text[lines].trim());
+    if (keep && !page.from) onPhoto(new Promise((done) => setTimeout(done, 300)).then(async () => keepPage(await cut(page, KEPT), page.project)));
   };
-  const [finishing, setFinishing] = useState(false);
 
   /** A saved page stays the way it was turned. One turn after another, so the last is the one kept. */
   const turning = useRef<Promise<unknown>>(Promise.resolve());
@@ -175,9 +167,9 @@ export function PageSheet({ stack, outline, names, project, books, onInsert, onL
               <input type="checkbox" role="switch" checked={keep} onChange={(event) => setKeep(event.target.checked)} />
             </label>
           )}>
-          <button type="button" disabled={finishing} onClick={() => go({ ...step, at: "crop", busy: "" })}>Back</button>
-          {onInsert && <button type="button" disabled={finishing || !step.text[lines].trim()} onClick={() => void finish(step, onInsert)}>Insert here</button>}
-          <button type="button" className="primary" disabled={finishing || !step.text[lines].trim()} onClick={() => void finish(step, (text) => onLoose(text, lines))}>Save as loose page</button>
+          <button type="button" onClick={() => go({ ...step, at: "crop", busy: "" })}>Back</button>
+          {onInsert && <button type="button" disabled={!step.text[lines].trim()} onClick={() => finish(step, onInsert)}>Insert here</button>}
+          <button type="button" className="primary" disabled={!step.text[lines].trim()} onClick={() => finish(step, (text) => onLoose(text, lines))}>Save as loose page</button>
         </Check>
       )}
       {trouble && (

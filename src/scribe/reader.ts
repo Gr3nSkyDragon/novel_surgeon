@@ -59,7 +59,7 @@ export async function getModel(id: ModelId): Promise<void> {
 }
 export const stopReader = () => void bridge()?.stop();
 /** Lets the model go, once nothing more is to be read. */
-export const restReader = () => void bridge()?.rest();
+export const restReader = () => void bridge()?.rest?.();
 export const removeModel = (id: ModelId) => settle(bridge()!.remove(id)).then(lookAtReader);
 export const readPage = async (id: ModelId, jpeg: Blob) => settle(bridge()!.read(id, new Uint8Array(await jpeg.arrayBuffer())));
 
