@@ -498,6 +498,7 @@ input.invalid { border-color: var(--danger); }
 .cabinet button::after { content: ""; width: 14px; height: 14px; border: 2px solid var(--brass-edge); border-radius: 50%; background: var(--brass); }
 .cabinet button[aria-pressed="true"]::after { background: var(--brass-open); }
 .apothecary h2 { margin-bottom: 0.4rem; font-size: 1rem; }
+.apothecary-note { margin: 0; color: var(--muted); font-size: 0.92rem; text-align: center; }
 /* The same paper as the drawers' labels, to stand out from any desk. */
 .apothecary ul { margin: 0; padding: 0; list-style: none; background: var(--tag); color: #2b2416; border-radius: 3px; overflow: hidden; }
 .apothecary li + li { border-top: 1px solid color-mix(in srgb, var(--wood) 30%, transparent); }

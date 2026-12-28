@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { DRAWERS } from "./apothecary";
+import { readFileSync } from "node:fs";
+import { fileURLToPath } from "node:url";
+import { BOOKS_PAGE, DRAWERS } from "./apothecary";
 
 describe("the Apothecary", () => {
   const sources = DRAWERS.flatMap((drawer) => drawer.shelves.flatMap((shelf) => shelf.sources));
@@ -20,11 +22,45 @@ describe("the Apothecary", () => {
   it("carries no tracking or referral data", () => {
     // Only what a page needs to open: which YouTube video or playlist, and where in it to start.
     const needed = ["v", "list", "t"];
-    for (const { url } of sources) {
+    for (const { url, isbn } of sources) {
       const { hostname, hash, pathname, searchParams } = new URL(url);
       expect([...searchParams.keys()].filter((key) => hostname !== "www.youtube.com" || !needed.includes(key)), url).toEqual([]);
-      expect(hash, url).toBe("");
+      // A book on the website's Books page is found there by its ISBN, and nothing else.
+      expect(hash, url).toBe(isbn ? `#${isbn}` : "");
       if (hostname === "www.amazon.com") expect(pathname, url).toMatch(/^\/dp\/\w{10}$/);
     }
+  });
+});
+
+describe("the website's Books page", () => {
+  const page = readFileSync(fileURLToPath(new URL("../../website/books.html", import.meta.url)), "utf8");
+  const books = DRAWERS.flatMap((drawer) => drawer.shelves.flatMap((shelf) => shelf.sources)).filter((source) => source.isbn);
+
+  it("is where the Apothecary's books go", () => {
+    expect(books.length).toBeGreaterThan(0);
+    for (const book of books) expect(book.url, book.title).toBe(`${BOOKS_PAGE}#${book.isbn}`);
+  });
+
+  it("has an entry and a Bookshop.org link for each of those books", () => {
+    for (const book of books) {
+      expect(page, book.title).toContain(`id="${book.isbn}"`);
+      expect(page, book.title).toMatch(new RegExp(`href="https://bookshop\\.org/a/[^/"]+/${book.isbn}"`));
+    }
+  });
+
+  it("uses one affiliate ID, and marks every bookseller link as paid", () => {
+    const links = [...page.matchAll(/<a [^>]*href="(https:\/\/bookshop\.org\/[^"]*)"[^>]*>([^<]*)<\/a>/g)];
+    expect(links.length).toBe(books.length);
+    expect(new Set(links.map(([, href]) => href.split("/")[4])).size).toBe(1);
+    for (const [, href, text] of links) {
+      expect(href).toMatch(/^https:\/\/bookshop\.org\/a\/[^/]+\/\d{13}$/);
+      expect(text, href).toContain("paid link");
+    }
+  });
+
+  it("says that the links earn a commission before the first one", () => {
+    const disclosure = page.indexOf("I get a commission");
+    expect(disclosure).toBeGreaterThan(-1);
+    expect(disclosure).toBeLessThan(page.indexOf("https://bookshop.org/"));
   });
 });

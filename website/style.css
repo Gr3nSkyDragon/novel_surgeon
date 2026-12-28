@@ -170,6 +170,18 @@ h1 { max-width: 940px; font-size: clamp(40px, 5.2vw, 70px); line-height: 1.08; l
 .chest p + h3 { margin-top: 26px; }
 .chest p { padding: 4px 22px 14px; color: #cbb99c; font-size: 14px; line-height: 1.4; }
 
+/* Books on Writing page */
+.books { max-width: 860px; }
+.books .disclosure { max-width: 660px; margin-top: 20px; padding: 14px 18px; border-left: 2px solid var(--accent); background: var(--shelf); color: var(--soft); font-size: 16px; }
+.books .shelf { margin-top: 56px; }
+.books h2 { font-size: clamp(28px, 3vw, 36px); }
+.books ul { margin: 18px 0 0; padding: 0; list-style: none; border-top: 1px solid var(--line); }
+.books li { padding: 14px 4px; display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 16px; border-bottom: 1px solid var(--line); scroll-margin-top: 24px; }
+.books li:target { background: var(--shelf); box-shadow: inset 2px 0 var(--accent); }
+.books .title { font: 500 21px/1.35 var(--serif); }
+.books .by { color: var(--soft); font-size: 15px; }
+.books li a { margin-left: auto; font-size: 15px; }
+
 footer { border-top: 1px solid var(--line); }
 footer div { max-width: 1240px; margin: 0 auto; padding: 32px; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px 32px; font-size: 14px; color: #a99d8d; }
 footer .brand img { width: 26px; height: 30px; }

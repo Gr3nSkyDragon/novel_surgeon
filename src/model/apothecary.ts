@@ -1,11 +1,16 @@
 /** The Apothecary: where to read, watch, and look things up. */
-export type Source = { title: string; by?: string; url: string; kind?: string };
-export type Drawer = { name: string; shelves: { title?: string; sources: Source[] }[] };
+export type Source = { title: string; by?: string; url: string; kind?: string; isbn?: string };
+export type Drawer = { name: string; note?: string; shelves: { title?: string; sources: Source[] }[] };
+
+/** The website's Books page, which holds the bookseller links, so the app itself carries none. */
+export const BOOKS_PAGE = "https://novelsurgeon.com/books";
 
 const read = (title: string, by: string, url: string): Source => ({ title, by, url, kind: "Article" });
 const watch = (title: string, by: string, length: string, url: string): Source => ({ title, by, url, kind: `Video, ${length}` });
 const use = (title: string, by: string | undefined, url: string): Source => ({ title, by, url, kind: "Reference" });
 const book = (title: string, by: string, url: string): Source => ({ title, by, url });
+/** A book on the website's Books page, found there by its ISBN. */
+const shop = (title: string, by: string, isbn: string): Source => ({ title, by, url: `${BOOKS_PAGE}#${isbn}`, isbn });
 
 export const DRAWERS: Drawer[] = [
   {
@@ -129,6 +134,7 @@ export const DRAWERS: Drawer[] = [
   },
   {
     name: "Books",
+    note: "Most of these open the Books page on the Novel Surgeon website, which has paid links to Bookshop.org.",
     shelves: [
       {
         title: "Free to Read",
@@ -142,66 +148,66 @@ export const DRAWERS: Drawer[] = [
       {
         title: "Prose",
         sources: [
-          book("Steering the Craft", "Ursula K. Le Guin", "https://www.amazon.com/dp/0544611616"),
-          book("Several Short Sentences About Writing", "Verlyn Klinkenborg", "https://www.amazon.com/dp/0307279413"),
+          shop("Steering the Craft", "Ursula K. Le Guin", "9780544611610"),
+          shop("Several Short Sentences About Writing", "Verlyn Klinkenborg", "9780307279415"),
           book("The Writer’s Options, 7th Edition", "Max Morenberg and Jeff Sommers", "https://www.amazon.com/dp/032107226X"),
-          book("Reading Like a Writer", "Francine Prose", "https://www.amazon.com/dp/0060777052"),
-          book("Why I Write", "George Orwell", "https://www.amazon.com/dp/0143036351"),
+          shop("Reading Like a Writer", "Francine Prose", "9780060777050"),
+          shop("Why I Write", "George Orwell", "9780143036357"),
         ],
       },
       {
         title: "General Craft",
         sources: [
-          book("Writing Fiction", "Janet Burroway", "https://press.uchicago.edu/ucp/books/book/chicago/W/bo36156857.html"),
-          book("On Writing", "Stephen King", "https://www.amazon.com/dp/1982159375"),
-          book("On Teaching and Writing Fiction", "Wallace Stegner", "https://www.penguinrandomhouse.com/books/286428/on-teaching-and-writing-fiction-by-wallace-stegner/"),
-          book("Consider This", "Chuck Palahniuk", "https://www.hachettebookgroup.com/titles/chuck-palahniuk/consider-this/9781538717974/"),
-          book("Craft in the Real World", "Matthew Salesses", "https://books.catapult.co/books/craft-in-the-real-world/"),
+          shop("Writing Fiction", "Janet Burroway", "9780226616698"),
+          shop("On Writing", "Stephen King", "9781982159375"),
+          shop("On Teaching and Writing Fiction", "Wallace Stegner", "9780142001479"),
+          shop("Consider This", "Chuck Palahniuk", "9781538717974"),
+          shop("Craft in the Real World", "Matthew Salesses", "9781948226806"),
         ],
       },
       {
         title: "Structure",
         sources: [
-          book("A Swim in a Pond in the Rain", "George Saunders", "https://www.penguinrandomhouse.com/books/609280/a-swim-in-a-pond-in-the-rain-by-george-saunders/"),
-          book("Techniques of the Selling Writer", "Dwight V. Swain", "https://www.oupress.com/9780806111919/techniques-of-the-selling-writer/"),
-          book("The Anatomy of Story", "John Truby", "https://us.macmillan.com/books/9780865479937/theanatomyofstory/"),
-          book("Into the Woods", "John Yorke", "https://www.abramsbooks.com/product/into-the-woods_9781468310948/"),
-          book("The Story Grid", "Shawn Coyne", "https://shop.storygrid.com/product-details/product/the-story-grid-store"),
-          book("Meander, Spiral, Explode", "Jane Alison", "https://books.catapult.co/books/meander-spiral-explode/"),
+          shop("A Swim in a Pond in the Rain", "George Saunders", "9781984856036"),
+          shop("Techniques of the Selling Writer", "Dwight V. Swain", "9780806111919"),
+          shop("The Anatomy of Story", "John Truby", "9780865479937"),
+          shop("Into the Woods", "John Yorke", "9781468310948"),
+          shop("The Story Grid", "Shawn Coyne", "9781936891351"),
+          shop("Meander, Spiral, Explode", "Jane Alison", "9781948226134"),
         ],
       },
       {
         title: "Character",
         sources: [
-          book("The Art of Subtext", "Charles Baxter", "https://www.amazon.com/dp/1555974732"),
-          book("The Emotional Craft of Fiction", "Donald Maass", "https://www.penguinrandomhouse.com/books/633863/the-emotional-craft-of-fiction-by-donald-maass/"),
+          shop("The Art of Subtext", "Charles Baxter", "9781555974732"),
+          shop("The Emotional Craft of Fiction", "Donald Maass", "9781440348372"),
           book("Writing the Other", "Nisi Shawl and Cynthia Ward", "https://www.aqueductpress.com/books/978-1-933500-00-3.php"),
         ],
       },
       {
         title: "Worldbuilding",
         sources: [
-          book("Wonderbook, Revised and Expanded", "Jeff VanderMeer", "https://store.abramsbooks.com/products/wonderbook-revised-and-expanded"),
+          shop("Wonderbook, Revised and Expanded", "Jeff VanderMeer", "9781419729669"),
         ],
       },
       {
         title: "Drafting",
         sources: [
-          book("Writing into the Dark", "Dean Wesley Smith", "https://wmgbooks.com/products/writing-into-the-dark"),
+          shop("Writing into the Dark", "Dean Wesley Smith", "9781561466337"),
           book("5,000 Words Per Hour", "Chris Fox", "https://www.amazon.com/dp/1548182494"),
         ],
       },
       {
         title: "Revision",
         sources: [
-          book("Self-Editing for Fiction Writers", "Renni Browne and Dave King", "https://www.amazon.com/dp/0060545690"),
-          book("Refuse to Be Done", "Matt Bell", "https://sohopress.com/books/refuse-to-be-done-how-to-write-and-rewrite-a-novel-in-three-drafts/"),
+          shop("Self-Editing for Fiction Writers", "Renni Browne and Dave King", "9780060545697"),
+          shop("Refuse to Be Done", "Matt Bell", "9781641293419"),
         ],
       },
       {
         title: "Publishing",
         sources: [
-          book("The Business of Being a Writer, 2nd Edition", "Jane Friedman", "https://press.uchicago.edu/ucp/books/book/chicago/B/bo243423439.html"),
+          shop("The Business of Being a Writer, 2nd Edition", "Jane Friedman", "9780226838656"),
         ],
       },
     ],
