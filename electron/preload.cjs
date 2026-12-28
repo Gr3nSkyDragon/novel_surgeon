@@ -17,6 +17,7 @@ contextBridge.exposeInMainWorld("novelSurgeonDesk", {
     download: (model) => ipcRenderer.invoke("scribe:download", String(model)),
     read: (model, jpeg) => ipcRenderer.invoke("scribe:read", String(model), jpeg),
     stop: () => ipcRenderer.invoke("scribe:stop"),
+    rest: () => ipcRenderer.invoke("scribe:rest"),
     remove: (model) => ipcRenderer.invoke("scribe:remove", String(model)),
     onProgress: (hear) => {
       const pass = (_event, news) => hear(news);

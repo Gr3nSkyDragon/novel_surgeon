@@ -12,7 +12,8 @@ const { Readable } = require("node:stream");
  * and the model are downloaded when they are first wanted, and checked against
  * the checksums below. The engine runs as a program of its own, answers only
  * this computer and only to a password made up for each start, and is let go
- * when it has had nothing to read for a while.
+ * when Scribe is closed or has had nothing to read for a while. Should the app
+ * crash and leave it behind, it puts the model down by itself.
  */
 const BUILD = "b13721";
 const ENGINES = {
@@ -24,7 +25,7 @@ const ENGINES = {
 const engineAt = (file) => `https://github.com/ggml-org/llama.cpp/releases/download/${BUILD}/llama-${BUILD}-bin-${file}`;
 
 const MODELS = require("./scribeModels.cjs");
-const IDLE = 5 * 60 * 1000;
+const IDLE = 2 * 60 * 1000;
 
 const stopped = () => Object.assign(new Error("Stopped."), { name: "AbortError" });
 
@@ -203,8 +204,10 @@ function createScribe({ folder, fetch, tell = () => {}, platform = process.platf
     const [reader, eyes] = model.files.map(fileOf);
     const at = path.join(engineHome, programAt());
     const server = { id, port: await freePort(), key: crypto.randomBytes(24).toString("hex"), ended: null, said: "", child: null };
+    // Closed while the port was being found: nothing would ever stop it after this.
+    if (signal.aborted) throw stopped();
     // The graphics card is used when there is one, as far as its memory goes.
-    server.child = spawn(at, ["-m", reader, "--mmproj", eyes, "--host", "127.0.0.1", "--port", String(server.port), "-c", String(model.context), "-np", "1", "--no-ui", "--offline"], {
+    server.child = spawn(at, ["-m", reader, "--mmproj", eyes, "--host", "127.0.0.1", "--port", String(server.port), "-c", String(model.context), "-np", "1", "--no-ui", "--offline", "--sleep-idle-seconds", String(Math.ceil(idle / 1000) + 60)], {
       cwd: path.dirname(at),
       env: { ...process.env, LLAMA_API_KEY: server.key },
       windowsHide: true,
@@ -262,6 +265,10 @@ function createScribe({ folder, fetch, tell = () => {}, platform = process.platf
     download,
     read,
     stop: () => job?.abort(),
+    /** Scribe was closed: nothing more to read for now. */
+    rest() {
+      if (!job) letGo();
+    },
     remove(id) {
       if (job) throw new Error("Scribe is still busy with something else.");
       if (running?.id === id) letGo();

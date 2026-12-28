@@ -3,7 +3,7 @@ import { createId } from "../model/ids";
 import { Crop } from "../scribe/Crop";
 import { everyWay, linesOf, WAYS, type Lines, type Read } from "../scribe/lines";
 import { cut, jpegOf, KEPT, openPhoto, rowsOf, snap, turn, type Found } from "../scribe/photo";
-import { dropPage, getModel, keepPage, keepWords, listPages, lookAtReader, PAGES_CAME, photoOf, readPage, removeModel, sortPage, Stopped, stopReader, useReader, type ModelId, type Page } from "../scribe/reader";
+import { dropPage, getModel, keepPage, keepWords, listPages, lookAtReader, PAGES_CAME, photoOf, readPage, removeModel, restReader, sortPage, Stopped, stopReader, useReader, type ModelId, type Page } from "../scribe/reader";
 import { turned, wholeOf } from "../scribe/shape";
 import { proseOf } from "../scribe/prose";
 import { putInStack, stackName, stacksOf, type Moved, type Stacked } from "../scribe/stacks";
@@ -85,6 +85,7 @@ export function Scribe({ onOutline, onLeave }: { onOutline: (text: string) => vo
       if (going.current) stopReader();
       going.current = false;
       answer.current("stop");
+      restReader();
     };
   }, []);
 

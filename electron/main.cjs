@@ -324,6 +324,7 @@ function answerScribe(window) {
   answer("download", (model) => scribe.download(model));
   answer("read", (model, jpeg) => scribe.read(model, Buffer.from(jpeg)));
   answer("stop", () => scribe.stop());
+  answer("rest", () => scribe.rest());
   answer("remove", (model) => scribe.remove(model));
   window.on("closed", () => scribe.close());
 }
