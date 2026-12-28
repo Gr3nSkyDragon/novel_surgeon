@@ -79,6 +79,9 @@ The app lists these too, under *Settings > Credits*.
 - [Blue Pencil](https://github.com/writerslogic/bluepencil) by David Condrey, WritersLogic (Apache 2.0): the analysis behind Insights and line notes.
 - [Kokoro-82M](https://huggingface.co/hexgrad/Kokoro-82M) by hexgrad (Apache 2.0), [converted by onnx-community](https://huggingface.co/onnx-community/Kokoro-82M-v1.0-ONNX): the natural voices. Pronunciation lists and the MP3 encoder are credited in [public/voice](public/voice/README.md).
 - [Whisper](https://github.com/openai/whisper) by OpenAI (MIT): dictation.
+- [llama.cpp](https://github.com/ggml-org/llama.cpp) by Georgi Gerganov and the ggml authors (MIT): the engine that runs Scribe.
+- [GLM-OCR](https://huggingface.co/zai-org/GLM-OCR) by Z.ai (MIT), [converted by ggml-org](https://huggingface.co/ggml-org/GLM-OCR-GGUF): Scribe's Quick reader, and the one on the phone.
+- [Qwen3.5 9B](https://huggingface.co/Qwen/Qwen3.5-9B) by the Qwen team at Alibaba (Apache 2.0), [converted by Unsloth](https://huggingface.co/unsloth/Qwen3.5-9B-GGUF): Scribe's Careful reader.
 - [WordNet 3.1](https://wordnet.princeton.edu) by Princeton University ([WordNet License](public/thesaurus/LICENSE.txt)): the thesaurus.
 - [Courier Prime](https://quoteunquoteapps.com/courierprime/) (SIL Open Font License): the screenplay typeface.
 - [pdf.js](https://github.com/mozilla/pdf.js) by Mozilla (Apache 2.0): reads scripts from PDFs.

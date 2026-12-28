@@ -19,6 +19,15 @@ export const CREDITS: { title: string; hint?: string; items: Credit[] }[] = [
     ],
   },
   {
+    title: "Scribe",
+    hint: "All of it runs on this computer.",
+    items: [
+      { name: "llama.cpp", by: "Georgi Gerganov and the ggml authors", href: "https://github.com/ggml-org/llama.cpp", what: "The engine that runs both readers.", terms: "MIT" },
+      { name: "GLM-OCR", by: "Z.ai", href: "https://huggingface.co/zai-org/GLM-OCR", what: "The Quick reader, as converted by ggml-org.", terms: "MIT" },
+      { name: "Qwen3.5 9B", by: "the Qwen team at Alibaba", href: "https://huggingface.co/Qwen/Qwen3.5-9B", what: "The Careful reader, as converted by Unsloth.", terms: "Apache 2.0" },
+    ],
+  },
+  {
     title: "Thesaurus",
     items: [{ name: "WordNet 3.1", by: "Princeton University", href: "https://wordnet.princeton.edu", what: "The other words and their meanings.", terms: "WordNet License" }],
   },
