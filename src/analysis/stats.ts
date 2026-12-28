@@ -1,5 +1,6 @@
 import { withoutNotes } from "../model/markdown";
 import { ECHO_WINDOW, NAME_ECHO_WINDOW } from "./types";
+import { findEmotions, mayTell } from "./emotions";
 import { FILTER_KINDS, MAX_FILTER_EXAMPLES, isFilter, mayFilter, findFilters, speechSpans, type FilterHit, type FilterKind } from "./filters";
 import {
   BE_FORMS,
@@ -115,6 +116,8 @@ export type BookStats = {
     /** Where each one is, in order. Long books keep the first MAX_FILTER_EXAMPLES of each chapter. */
     examples: FilterExample[];
   };
+  /** Feelings named in the narration (see analysis/emotions). Apart from the filter words, whose rate is compared with novels counted without these. */
+  emotions: { count: number; per1k: number; words: FilterRow[]; examples: FilterExample[] };
   adverbs: { count: number; per1k: number; top: WordRow[] };
   passive: { count: number; per1k: number; examples: Example[] };
   phrases: PhraseRow[];
@@ -162,6 +165,7 @@ type Profile = {
   adverbs: Map<string, number>;
   passive: string[];
   filters: FilterHit[];
+  emotions: FilterHit[];
   echoes: Map<string, string[]>;
   /** The same, where the repeat opens a sentence, so its capital does not say whether it is a name. */
   openingEchoes: Map<string, string[]>;
@@ -248,6 +252,7 @@ type WordFacts = {
   adverb: boolean;
   be: boolean;
   filter: boolean;
+  emotion: boolean;
 };
 
 const knownWords = new Map<string, WordFacts>();
@@ -270,6 +275,7 @@ function factsOf(raw: string): WordFacts {
     adverb: isAdverb(word),
     be: BE_FORMS.has(word),
     filter: mayFilter(word),
+    emotion: mayTell(word),
   };
   if (knownWords.size >= 50_000) knownWords.clear();
   knownWords.set(raw, facts);
@@ -300,6 +306,7 @@ export function profileChapter(prose: string): Profile {
     adverbs: new Map(),
     passive: [],
     filters: [],
+    emotions: [],
     echoes: new Map(),
     openingEchoes: new Map(),
     capEchoes: new Map(),
@@ -318,10 +325,12 @@ export function profileChapter(prose: string): Profile {
     for (const quote of paragraph.matchAll(/[“"]([^”"]*)[”"]/g)) {
       profile.dialogueWords += (quote[1].match(WORD) ?? []).length;
     }
-    // Most paragraphs have none of these verbs, and need no closer look.
+    // Most paragraphs have none of these words, and need no closer look.
+    const told = paragraph.match(WORD)?.some((raw) => factsOf(raw).emotion) ? findEmotions(paragraph) : [];
+    profile.emotions.push(...told);
     if (paragraph.match(WORD)?.some((raw) => factsOf(raw).filter)) {
       const words = [...paragraph.matchAll(WORD)].map((token) => ({ raw: token[0], word: factsOf(token[0]).word, at: token.index }));
-      profile.filters.push(...findFilters(paragraph, words, speechSpans(paragraph)));
+      profile.filters.push(...findFilters(paragraph, words, speechSpans(paragraph), told.map((hit) => hit.span)));
     }
     // Dialogue tags just after a closing quote, or just before an opening one.
     for (const tag of paragraph.matchAll(
@@ -549,12 +558,12 @@ function narration(profile: Profile): number {
   return Math.max(0, profile.words - profile.dialogueWords);
 }
 
-function filterStats(chapters: StatsChapterInput[], profiles: Profile[]): BookStats["filters"] {
-  const narrationWords = profiles.reduce((sum, profile) => sum + narration(profile), 0);
+/** Hits counted under the word each is listed by. */
+function tally(chapters: StatsChapterInput[], profiles: Profile[], narrationWords: number, from: "filters" | "emotions"): BookStats["emotions"] {
   const verbs = new Map<string, { kind: FilterKind; byChapter: number[]; phrases: Set<string> }>();
   const examples: FilterExample[] = [];
   profiles.forEach((profile, index) => {
-    profile.filters.forEach((hit, at) => {
+    profile[from].forEach((hit, at) => {
       const entry = verbs.get(hit.verb) ?? { kind: hit.kind, byChapter: profiles.map(() => 0), phrases: new Set<string>() };
       entry.byChapter[index] += 1;
       entry.phrases.add(hit.phrase.toLowerCase());
@@ -572,17 +581,19 @@ function filterStats(chapters: StatsChapterInput[], profiles: Profile[]): BookSt
     })
     .sort((left, right) => right.count - left.count || left.word.localeCompare(right.word));
   const count = words.reduce((sum, row) => sum + row.count, 0);
-  return {
-    count,
-    narrationWords,
-    per1k: round(per1k(count, narrationWords)),
-    words,
-    kinds: (Object.keys(FILTER_KINDS) as FilterKind[]).map((kind) => {
+  return { count, per1k: round(per1k(count, narrationWords)), words, examples };
+}
+
+function filterStats(chapters: StatsChapterInput[], profiles: Profile[]): Pick<BookStats, "filters" | "emotions"> {
+  const narrationWords = profiles.reduce((sum, profile) => sum + narration(profile), 0);
+  const { words, ...filters } = tally(chapters, profiles, narrationWords, "filters");
+  const kinds = (Object.keys(FILTER_KINDS) as FilterKind[])
+    .filter((kind) => kind !== "emotion")
+    .map((kind) => {
       const found = words.filter((row) => row.kind === kind).reduce((sum, row) => sum + row.count, 0);
       return { kind, count: found, per1k: round(per1k(found, narrationWords)) };
-    }),
-    examples,
-  };
+    });
+  return { filters: { ...filters, narrationWords, words, kinds }, emotions: tally(chapters, profiles, narrationWords, "emotions") };
 }
 
 const HISTOGRAM = [
@@ -858,7 +869,7 @@ export function aggregate(chapters: StatsChapterInput[], profiles: Profile[]): B
     names,
     crutch: crutchRows,
     crutchByCategory,
-    filters: filterStats(chapters, profiles),
+    ...filterStats(chapters, profiles),
     adverbs: {
       count: adverbTotal,
       per1k: round(per1k(adverbTotal, totalWords), 1),

@@ -21,7 +21,7 @@ export type Heading = Turn | "level";
 export type ChapterMark = { beginning?: Rating; middle?: Rating; rating?: Rating; turn?: Turn };
 /** A scene's ratings, by the id of its beat, and the part of the chapter it was put in. */
 export type SceneMark = Arc & { part?: Part };
-export type StoryGraph = { marks: Record<string, ChapterMark>; scenes?: Record<string, SceneMark> };
+export type StoryGraph = { marks: Record<string, ChapterMark>; scenes?: Record<string, SceneMark>; /** One of Vonnegut's shapes, drawn behind the line to compare it with. */ shape?: StoryShapeId };
 
 export const PARTS: { id: Part; label: string }[] = [
   { id: "beginning", label: "Beginning" },
@@ -36,6 +36,23 @@ export const RATINGS: { value: Rating; label: string; delta: number }[] = [
   { value: 4, label: "Good", delta: 1 },
   { value: 5, label: "Amazing", delta: 2 },
 ];
+
+export type StoryShapeId = "man-in-a-hole" | "boy-meets-girl" | "cinderella" | "bad-to-worse" | "creation" | "old-testament" | "new-testament" | "which-way";
+/** `points` are how far through the story, 0 to 1, and how good or bad things are, 1 to -1. */
+export type StoryShape = { id: StoryShapeId; name: string; about: string; points: [t: number, v: number][] };
+
+/** Kurt Vonnegut's shapes of stories. */
+export const STORY_SHAPES: StoryShape[] = [
+  { id: "man-in-a-hole", name: "Man in a Hole", about: "Falls into trouble, and climbs out better off.", points: [[0, 0.1], [0.35, -0.8], [0.7, 0], [1, 0.7]] },
+  { id: "boy-meets-girl", name: "Boy Meets Girl", about: "Finds something wonderful, loses it, and gets it back.", points: [[0, 0], [0.3, 0.7], [0.65, -0.7], [1, 0.85]] },
+  { id: "cinderella", name: "Cinderella", about: "Rises from misery, loses it all at midnight, then wins for good.", points: [[0, -0.8], [0.25, -0.4], [0.55, 0.65], [0.75, -0.85], [1, 1]] },
+  { id: "bad-to-worse", name: "From Bad to Worse", about: "Starts low and keeps sinking.", points: [[0, -0.2], [0.35, -0.45], [0.7, -0.75], [1, -1]] },
+  { id: "creation", name: "Creation Story", about: "Rises steadily from nothing.", points: [[0, -0.9], [0.33, -0.3], [0.66, 0.35], [1, 0.9]] },
+  { id: "old-testament", name: "Old Testament", about: "Rises steadily, then falls for good.", points: [[0, -0.7], [0.4, 0.2], [0.65, 0.85], [0.8, -0.75], [1, -0.9]] },
+  { id: "new-testament", name: "New Testament", about: "Rises, falls suddenly, then climbs higher than ever.", points: [[0, -0.7], [0.35, 0.2], [0.55, 0.75], [0.72, -0.8], [1, 1]] },
+  { id: "which-way", name: "Which Way Is Up?", about: "Never says what is good news and what is bad.", points: [[0, 0], [0.25, 0.12], [0.5, -0.1], [0.75, 0.1], [1, 0]] },
+];
+export const storyShape = (id: unknown): StoryShape | undefined => STORY_SHAPES.find((shape) => shape.id === id);
 
 export const HEADINGS: Record<Heading, string> = { up: "↗ Ascending", down: "↘ Descending", level: "→ Level" };
 
@@ -54,9 +71,17 @@ function patched<T extends object>(marks: Record<string, T>, id: string, patch: 
   return Object.keys(next).length ? { ...rest, [id]: next } : rest;
 }
 
-function withGraph(project: Project, { marks, scenes = {} }: StoryGraph): Project {
+/** The graph without its empty parts, or nothing when all of it is. */
+function trimmed({ marks, scenes = {}, shape }: StoryGraph): StoryGraph | undefined {
   const some = Object.keys(scenes).length > 0;
-  return { ...project, storyGraph: some || Object.keys(marks).length ? { marks, ...(some ? { scenes } : {}) } : undefined };
+  return some || shape || Object.keys(marks).length ? { marks, ...(some ? { scenes } : {}), ...(shape ? { shape } : {}) } : undefined;
+}
+
+const withGraph = (project: Project, graph: StoryGraph): Project => ({ ...project, storyGraph: trimmed(graph) });
+
+/** Chooses the shape drawn behind the line, or none. The ratings stay as they are. */
+export function setStoryShape(project: Project, shape: StoryShapeId | undefined): Project {
+  return withGraph(project, { ...storyGraph(project), shape });
 }
 
 /** Rates one part of a chapter by hand, or clears it. */
@@ -183,6 +208,31 @@ export function graphPath(points: GraphPoint[], x: (index: number) => number, y:
   return parts.join(" ");
 }
 
+/**
+ * A story shape as one smooth SVG path from `x0` to `x1`, with the best of
+ * fortune at `yTop` and the worst at `yBottom`. The line levels off at each
+ * peak and low, so it never swings past them.
+ */
+export function shapePath({ points }: StoryShape, x0: number, x1: number, yTop: number, yBottom: number): string {
+  const round = (value: number) => Math.round(value * 100) / 100;
+  const x = (t: number) => round(x0 + t * (x1 - x0));
+  const y = (v: number) => round(yTop + ((1 - v) / 2) * (yBottom - yTop));
+  const slopes = points.slice(1).map(([t, v], at) => (v - points[at][1]) / (t - points[at][0]));
+  // Between two slopes the same way, one no steeper than either allows; at a turn, level.
+  const lean = points.map((_, at) => {
+    const [before, after] = [slopes[at - 1] ?? slopes[at], slopes[at] ?? slopes[at - 1]];
+    return before * after > 0 ? (2 * before * after) / (before + after) : 0;
+  });
+  return points
+    .map(([t, v], at) => {
+      if (!at) return `M${x(t)},${y(v)}`;
+      const [t0, v0] = points[at - 1];
+      const third = (t - t0) / 3;
+      return `C${x(t0 + third)},${y(v0 + lean[at - 1] * third)} ${x(t - third)},${y(v - lean[at] * third)} ${x(t)},${y(v)}`;
+    })
+    .join(" ");
+}
+
 /** The line through a chapter's or a scene's rated parts, three across and five up, as an SVG path in a 3 by 5 box. */
 export function arcPath(arc: Arc): string {
   const spots = PARTS.flatMap(({ id }, at) => (arc[id] ? [[at + 0.5, 5.5 - arc[id]]] : []));
@@ -199,7 +249,7 @@ export function arcPath(arc: Arc): string {
 /** Read the Story Graph back from project.json, keeping only marks on chapters and scenes the book has. */
 export function parseStoryGraph(value: unknown, chapterIds: string[], beatIds: string[] = []): StoryGraph | undefined {
   if (!value || typeof value !== "object") return undefined;
-  const raw = value as { marks?: unknown; scenes?: unknown };
+  const raw = value as { marks?: unknown; scenes?: unknown; shape?: unknown };
   const rating = (item: unknown) => RATINGS.find((entry) => entry.value === item)?.value;
   const read = <T extends object>(from: unknown, ids: string[], one: (item: Record<string, unknown>) => T): Record<string, T> => {
     const known = new Set(ids);
@@ -221,6 +271,5 @@ export function parseStoryGraph(value: unknown, chapterIds: string[], beatIds: s
     end: rating(item.end),
     part: PARTS.find((part) => part.id === item.part)?.id,
   }));
-  const some = Object.keys(scenes).length > 0;
-  return some || Object.keys(marks).length ? { marks, ...(some ? { scenes } : {}) } : undefined;
+  return trimmed({ marks, scenes, shape: storyShape(raw.shape)?.id });
 }

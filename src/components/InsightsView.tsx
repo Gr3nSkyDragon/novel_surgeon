@@ -518,14 +518,17 @@ const FILTER_PAGE = 40;
 
 function Filters({ stats, titles }: { stats: BookStats; titles: string[] }) {
   const actions = useStudioActions();
-  const { filters } = stats;
+  const { filters, emotions } = stats;
+  const all = filters.count + emotions.count;
   const [kind, setKind] = useState<FilterKind | "all">("all");
   const [shown, setShown] = useState(FILTER_PAGE);
   const spread = novelSpread("filtersPer1k");
   const titleOf = new Map(stats.chapters.map((chapter) => [chapter.id, chapter.title]));
-  const words = filters.words.filter((row) => kind === "all" || row.kind === kind);
-  const examples = filters.examples.filter((hit) => kind === "all" || hit.kind === kind);
-  const counted = kind === "all" ? filters.count : filters.kinds.find((item) => item.kind === kind)?.count ?? 0;
+  const kinds = [...filters.kinds, { kind: "emotion" as const, count: emotions.count }];
+  const place = new Map(stats.chapters.map((chapter, index) => [chapter.id, index]));
+  const words = [...filters.words, ...emotions.words].filter((row) => kind === "all" || row.kind === kind).sort((left, right) => right.count - left.count);
+  const examples = [...filters.examples, ...emotions.examples].filter((hit) => kind === "all" || hit.kind === kind).sort((left, right) => place.get(left.chapterId)! - place.get(right.chapterId)!);
+  const counted = kind === "all" ? all : kinds.find((item) => item.kind === kind)?.count ?? 0;
   const busiest = [...stats.chapters].sort((left, right) => right.filtersPer1k - left.filtersPer1k)[0];
   const pick = (next: FilterKind | "all") => {
     setKind(next);
@@ -544,16 +547,17 @@ function Filters({ stats, titles }: { stats: BookStats; titles: string[] }) {
           <Tile label="Per 1,000 words of narration" value={fmt(filters.per1k)} note={spread ? `novels: ${fmt(spread.p25)} to ${fmt(spread.p75)}` : undefined} />
           <Tile label="Used most" value={filters.words[0] ? `“${filters.words[0].word}”` : "None"} note={filters.words[0] ? filters.words[0].count === 1 ? "once" : `${filters.words[0].count.toLocaleString()} times` : undefined} />
           {titles.length > 1 && busiest && busiest.filtersPer1k > 0 && <Tile label="Most in" value={busiest.title} note={`${fmt(busiest.filtersPer1k)} per 1,000 words of narration`} />}
+          <Tile label="Telling emotions" value={emotions.count.toLocaleString()} note={emotions.words[0] ? `${fmt(emotions.per1k)} per 1,000; most often “${emotions.words[0].word}”` : undefined} />
         </div>
         {spread && <p className="muted small">{spreadSentence(spread, " per 1,000 words of narration")}</p>}
       </Card>
-      {filters.count > 0 && (
+      {all > 0 && (
         <>
           <div className="chip-row" role="group" aria-label="Kind of filter word">
             <button type="button" className={kind === "all" ? "chip on" : "chip"} aria-pressed={kind === "all"} onClick={() => pick("all")}>
-              All <span className="count">{filters.count.toLocaleString()}</span>
+              All <span className="count">{all.toLocaleString()}</span>
             </button>
-            {filters.kinds.map((item) => (
+            {kinds.map((item) => (
               <button key={item.kind} type="button" className={kind === item.kind ? "chip on" : "chip"} aria-pressed={kind === item.kind} disabled={item.count === 0} onClick={() => pick(item.kind)}>
                 {FILTER_KINDS[item.kind].label} <span className="count">{item.count.toLocaleString()}</span>
               </button>
@@ -561,14 +565,15 @@ function Filters({ stats, titles }: { stats: BookStats; titles: string[] }) {
           </div>
           {kind !== "all" && (
             <Card title={FILTER_KINDS[kind].label} subtitle={FILTER_KINDS[kind].tip} wide>
-              <p className="rewrite"><span className="muted">Filtered</span> {FILTER_KINDS[kind].before}</p>
-              <p className="rewrite"><span className="muted">Direct</span> {FILTER_KINDS[kind].after}</p>
+              <p className="rewrite"><span className="muted">{kind === "emotion" ? "Told" : "Filtered"}</span> {FILTER_KINDS[kind].before}</p>
+              <p className="rewrite"><span className="muted">{kind === "emotion" ? "Shown" : "Direct"}</span> {FILTER_KINDS[kind].after}</p>
             </Card>
           )}
           <Card
             title="By word"
-            subtitle="Each verb with all its forms."
+            subtitle={kind === "emotion" ? undefined : "Each verb with all its forms."}
             wide
+            action={kind === "emotion" ? <ShowButton terms={emotions.words.flatMap((row) => row.phrases)} label="telling emotions" /> : undefined}
           >
             <table className="data-table">
               <thead>
@@ -577,7 +582,7 @@ function Filters({ stats, titles }: { stats: BookStats; titles: string[] }) {
                   <th>Kind</th>
                   <th className="num">Uses</th>
                   <th className="num">Per 1,000</th>
-                  <th>Against fiction</th>
+                  {kind !== "emotion" && <th>Against fiction</th>}
                   {titles.length > 1 && <th>Across chapters</th>}
                   <th />
                 </tr>
@@ -589,14 +594,19 @@ function Filters({ stats, titles }: { stats: BookStats; titles: string[] }) {
                     <td className="muted">{FILTER_KINDS[row.kind].label}</td>
                     <td className="num">{row.count}</td>
                     <td className="num">{fmt(row.per1k, 2)}</td>
-                    <td>
-                      <span className="meter-cell">
-                        <Meter value={row.per1k} typical={row.norm} label={`${fmt(row.per1k, 2)} per 1,000; published fiction ${row.norm}`} />
-                        <span className={row.ratio >= 1.5 && row.count >= 3 ? "ratio over" : "ratio"}>{fmt(row.ratio)}×</span>
-                      </span>
-                    </td>
+                    {/* How often fiction uses "angry" at all says nothing about how often it tells. */}
+                    {kind !== "emotion" && (
+                      <td>
+                        {row.kind !== "emotion" && (
+                          <span className="meter-cell">
+                            <Meter value={row.per1k} typical={row.norm} label={`${fmt(row.per1k, 2)} per 1,000; published fiction ${row.norm}`} />
+                            <span className={row.ratio >= 1.5 && row.count >= 3 ? "ratio over" : "ratio"}>{fmt(row.ratio)}×</span>
+                          </span>
+                        )}
+                      </td>
+                    )}
                     {titles.length > 1 && <td><Spark values={row.byChapter} labels={titles} /></td>}
-                    <td><ShowButton terms={row.phrases} label={`“${row.word}” as a filter`} /></td>
+                    <td><ShowButton terms={row.phrases} label={row.kind === "emotion" ? `“${row.word}” told` : `“${row.word}” as a filter`} /></td>
                   </tr>
                 ))}
               </tbody>

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { addBeat, addChapter, createEmptyProject, parseProject } from "./project";
-import { averageRating, chapterArc, graphPath, graphPoints, graphSummary, parseStoryGraph, scenePart, setRating, setSceneMark, type Rating } from "./storyGraph";
+import { averageRating, chapterArc, graphPath, graphPoints, graphSummary, parseStoryGraph, scenePart, setRating, setSceneMark, setStoryShape, shapePath, STORY_SHAPES, type Rating } from "./storyGraph";
 
 function book() {
   let project = createEmptyProject("The River Road").project;
@@ -85,5 +85,36 @@ describe("the Story Graph", () => {
 
   it("rounds a half up", () => {
     expect([averageRating([1, 2]), averageRating([4, 5, 4]), averageRating([])]).toEqual([2, 4, undefined]);
+  });
+});
+
+describe("Vonnegut's story shapes", () => {
+  it("is kept with the book, and leaves the ratings alone", () => {
+    const { project, ids } = book();
+    const rated = setRating(project, ids[0], "end", 4);
+    const shaped = setStoryShape(rated, "cinderella");
+    expect(shaped.storyGraph).toEqual({ ...rated.storyGraph, shape: "cinderella" });
+    expect(graphPoints(shaped)).toEqual(graphPoints(rated));
+    expect(parseProject(JSON.stringify(shaped)).storyGraph).toEqual(shaped.storyGraph);
+    expect(setRating(shaped, ids[0], "end", undefined).storyGraph).toEqual({ marks: {}, shape: "cinderella" });
+    expect(setStoryShape(shaped, undefined).storyGraph).toEqual(rated.storyGraph);
+    expect(setStoryShape(setStoryShape(project, "creation"), undefined).storyGraph).toBeUndefined();
+    expect(parseStoryGraph({ shape: "spiral" }, ids)).toBeUndefined();
+  });
+
+  it("draws each one through its points, from edge to edge, and never past its highest and lowest", () => {
+    expect(STORY_SHAPES).toHaveLength(8);
+    for (const shape of STORY_SHAPES) {
+      const path = shapePath(shape, 40, 240, 10, 210);
+      const pairs = [...path.matchAll(/(-?[\d.]+),(-?[\d.]+)/g)].map((match) => [Number(match[1]), Number(match[2])]);
+      const ends = pairs.filter((_, at) => at % 3 === 0);
+      shape.points.forEach(([t, v], at) => {
+        expect(ends[at][0]).toBeCloseTo(40 + t * 200, 1);
+        expect(ends[at][1]).toBeCloseTo(110 - v * 100, 1);
+      });
+      expect(ends).toHaveLength(shape.points.length);
+      const [low, high] = [Math.min(...ends.map(([, y]) => y)), Math.max(...ends.map(([, y]) => y))];
+      for (const [, y] of pairs) expect(y >= low && y <= high).toBe(true);
+    }
   });
 });

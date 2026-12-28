@@ -166,7 +166,7 @@ function wordChoice(stats: BookStats): ReportBlock[] {
 }
 
 function filterWords(stats: BookStats): ReportBlock[] {
-  const { filters } = stats;
+  const { filters, emotions } = stats;
   const spread = novelSpread("filtersPer1k");
   const blocks: ReportBlock[] = [
     ...heading(1, "Filter words", "Saw, heard, felt, and knew put the character between the reader and the scene."),
@@ -193,6 +193,13 @@ function filterWords(stats: BookStats): ReportBlock[] {
     ),
     ...heading(2, "How to take one out"),
     { type: "list", items: filters.kinds.filter((item) => item.count > 0).map(({ kind, count }) => [{ text: `${FILTER_KINDS[kind].label} (${whole(count)}): `, bold: true }, `${FILTER_KINDS[kind].tip} `, { text: FILTER_KINDS[kind].before, italic: true }, " becomes ", { text: FILTER_KINDS[kind].after, italic: true }]) },
+    ...heading(2, FILTER_KINDS.emotion.label, FILTER_KINDS.emotion.tip),
+    withPlaces(
+      stats,
+      [WORD, USES, { label: "Per 1,000", number: true, width: 0.8 }],
+      emotions.words.map((row) => ({ row, cells: [{ text: row.word, bold: true }, whole(row.count), fmt(row.per1k, 2)] })),
+      "None found.",
+    ),
   );
   return blocks;
 }

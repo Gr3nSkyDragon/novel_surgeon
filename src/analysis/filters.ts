@@ -7,7 +7,7 @@ export const MAX_FILTER_EXAMPLES = 300;
  * since people are free to say "I saw" aloud, and a word only counts where it
  * looks like a verb with someone doing it ("a thought" and "a felt hat" don't).
  */
-export type FilterKind = "sight" | "sound" | "touch" | "thought" | "seeming";
+export type FilterKind = "sight" | "sound" | "touch" | "thought" | "seeming" | "emotion";
 
 export const FILTER_KINDS: Record<FilterKind, { label: string; tip: string; before: string; after: string }> = {
   sight: { label: "Seeing", tip: "Show what is there.", before: "She saw the lamp go out across the river.", after: "Across the river, the lamp went out." },
@@ -15,6 +15,7 @@ export const FILTER_KINDS: Record<FilterKind, { label: string; tip: string; befo
   touch: { label: "Feeling, smelling, tasting", tip: "Give the sensation itself.", before: "She felt the cold come through her coat.", after: "The cold came through her coat." },
   thought: { label: "Thinking and knowing", tip: "The thought can stand on its own.", before: "He wondered if she would come back.", after: "Would she come back?" },
   seeming: { label: "Seeming", tip: "Commit to it, unless the doubt is the point.", before: "The house seemed to lean toward the water.", after: "The house leaned toward the water." },
+  emotion: { label: "Telling emotions", tip: "Show the physical reaction, gesture, or action instead of naming the feeling.", before: "She was furious at what he had done.", after: "Her knuckles went white around the mug." },
 };
 
 type FilterVerb = {
@@ -104,12 +105,12 @@ export function speechSpans(paragraph: string): [number, number][] {
 
 type Token = { raw: string; word: string; at: number };
 
-/** The filter words of one paragraph's narration. */
-export function findFilters(paragraph: string, tokens: Token[], spans = speechSpans(paragraph)): FilterHit[] {
+/** The filter words of one paragraph's narration, but for any in `taken`, which another check reports (see emotions.ts). */
+export function findFilters(paragraph: string, tokens: Token[], spans = speechSpans(paragraph), taken: [number, number][] = []): FilterHit[] {
   const hits: FilterHit[] = [];
   const spoken = (at: number) => spans.some(([from, to]) => at >= from && at < to);
   tokens.forEach((token, index) => {
-    if (spoken(token.at)) return;
+    if (spoken(token.at) || taken.some(([from, to]) => token.at >= from && token.at < to)) return;
     // A word in another sentence, or on the far side of a quotation, says nothing about this one.
     const near = (from: number): Token | undefined => {
       const other = tokens[from];
@@ -137,18 +138,22 @@ export function findFilters(paragraph: string, tokens: Token[], spans = speechSp
     const first = subject && (SUBJECTS.has(subject.word) || /^\p{Lu}/u.test(subject.raw)) ? start : before ? index - 1 : index;
     const end = token.at + token.raw.length;
     const [from, to] = [able ? before.at : token.at, end];
-    const left = sentenceStart(paragraph, from);
-    const right = sentenceEnd(paragraph, end);
     hits.push({
       verb: SAME[found.name] ?? found.name,
       kind: found.kind,
       phrase: paragraph.slice(tokens[first].at, end),
-      text: `${left.cut ? "…" : ""}${paragraph.slice(left.at, right.at)}${right.cut ? "…" : ""}`,
-      from: from - left.at + (left.cut ? 1 : 0),
-      to: to - left.at + (left.cut ? 1 : 0),
+      ...inItsSentence(paragraph, from, to),
     });
   });
   return hits;
+}
+
+/** The sentence around [from, to) of a paragraph, and where in it those words are. */
+export function inItsSentence(paragraph: string, from: number, to: number): Pick<FilterHit, "text" | "from" | "to"> {
+  const left = sentenceStart(paragraph, from);
+  const right = sentenceEnd(paragraph, to);
+  const moved = left.at - (left.cut ? 1 : 0);
+  return { text: `${left.cut ? "…" : ""}${paragraph.slice(left.at, right.at)}${right.cut ? "…" : ""}`, from: from - moved, to: to - moved };
 }
 
 const REACH = 110;

@@ -41,3 +41,27 @@ describe("filter words", () => {
     expect(hit.text.slice(hit.from, hit.to)).toBe("saw");
   });
 });
+
+describe("telling emotions", () => {
+  const told = (prose: string) => stats(prose).emotions.examples.map((hit) => hit.text.slice(hit.from, hit.to));
+
+  it("finds a feeling named by a verb, in narration", () => {
+    expect(told("She was furiously angry. He felt a sudden wave of dread. Mara seemed nervous.")).toEqual(["was furiously angry", "felt a sudden wave of dread", "seemed nervous"]);
+    expect(told("They were a little afraid. I feel guilty. He was filled with relief.")).toEqual(["were a little afraid", "feel guilty", "filled with relief"]);
+    expect(told("Hal grew bitter. She was bitter about it.")).toEqual(["grew bitter", "was bitter"]);
+  });
+
+  it("leaves dialogue, descriptions, tastes, and names alone", () => {
+    expect(told("“I was furious,” she said. \"You looked so sad,\" he told her.")).toEqual([]);
+    expect(told("The angry sea rose. She gave a nervous laugh. It was an anxious hour. The coffee was bitter. It was bitter. He felt Joy take his hand.")).toEqual([]);
+  });
+
+  it("counts each once, by feeling, and apart from the filter words", () => {
+    const { filters, emotions, chapters } = stats("She felt angry. He seemed angry. She felt the cold. Fear came.");
+    expect(emotions.words.map((row) => [row.word, row.kind, row.count, row.phrases])).toEqual([["angry", "emotion", 2, ["felt angry", "seemed angry"]]]);
+    expect(filters.words.map((row) => [row.word, row.count])).toEqual([["felt", 1]]);
+    expect(filters.kinds.map((item) => item.kind)).not.toContain("emotion");
+    expect(emotions.per1k).toBeCloseTo(2000 / 12, 0);
+    expect(chapters[0].filtersPer1k).toBeCloseTo(1000 / 12, 0);
+  });
+});

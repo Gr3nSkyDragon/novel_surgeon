@@ -2,7 +2,7 @@ import { useMemo, useState, type ReactNode } from "react";
 import { chapterCards, sceneStarts, withBeat, type SceneCard } from "../model/corkboard";
 import { pacingStructure, turningPoints, type TurningPoint } from "../model/pacing";
 import { manuscriptOrder, updateBeat } from "../model/project";
-import { arcPath, chapterArc, graphPath, graphPoints, graphSummary, HEADINGS, PARTS, RATINGS, ratingOf, scenePart, setRating, setSceneMark, storyGraph, type Arc, type GraphPoint, type Part, type Rating } from "../model/storyGraph";
+import { arcPath, chapterArc, graphPath, graphPoints, graphSummary, HEADINGS, PARTS, RATINGS, ratingOf, scenePart, setRating, setSceneMark, setStoryShape, shapePath, STORY_SHAPES, storyGraph, storyShape, type Arc, type GraphPoint, type Part, type Rating, type StoryShape } from "../model/storyGraph";
 import type { Project } from "../model/types";
 import { cachedWordCount } from "../model/wordcache";
 import { useStudio } from "../state/studio";
@@ -46,6 +46,7 @@ export function StoryGraphView() {
   const acts = project.acts.map((act) => ({ ...act, chapterIds: act.chapterIds.filter((id) => reading.includes(id)) })).filter((act) => act.chapterIds.length);
   const structure = pacingStructure(project);
   const turns = structure ? turningPoints(structure, project, reading.map((id) => ({ id, words: cachedWordCount(studio.texts[id] ?? "") })), sceneStarts(studio.texts)) : [];
+  const shape = storyShape(storyGraph(project).shape);
   const byId = new Map(points.map((point) => [point.chapterId, point]));
 
   const show = (id: string) => {
@@ -78,9 +79,18 @@ export function StoryGraphView() {
           <div className="story-graph-tools">
             {levels}
             <StructurePick project={project} />
+            <label className="field-inline small">
+              Shape
+              <select value={shape?.id ?? ""} onChange={(event) => change((current) => setStoryShape(current, storyShape(event.target.value)?.id), "the story shape")}>
+                <option value="">None</option>
+                <optgroup label="Kurt Vonnegut">
+                  {STORY_SHAPES.map(({ id, name }) => <option key={id} value={id}>{name}</option>)}
+                </optgroup>
+              </select>
+            </label>
             {structure && !turns.length && <span className="muted small">No words to measure yet.</span>}
           </div>
-          <GraphChart turns={turns} points={points} acts={acts} titles={titles} hover={hover} onHover={setHover} onPick={show} />
+          <GraphChart shape={shape} turns={turns} points={points} acts={acts} titles={titles} hover={hover} onHover={setHover} onPick={show} />
           <p className="story-graph-sum muted small">
             {summary.rated === 0
               ? "Rate a chapter below to start the line."
@@ -100,6 +110,12 @@ export function StoryGraphView() {
               </>
             )}
           </p>
+          {shape && (
+            <p className="story-graph-key muted small">
+              <svg width="28" height="8" aria-hidden="true"><path className="story-graph-shape" strokeDasharray="6 5" d="M0,4H28" /></svg>
+              <span><strong>{shape.name}:</strong> {shape.about}</span>
+            </p>
+          )}
 
           <table className="story-graph-table">
             <thead>
@@ -355,6 +371,7 @@ const HEIGHT = 300;
 const PAD = { left: 44, right: 16, top: 26, bottom: 30 };
 
 function GraphChart({
+  shape,
   turns,
   points,
   acts,
@@ -363,6 +380,7 @@ function GraphChart({
   onHover,
   onPick,
 }: {
+  shape: StoryShape | undefined;
   turns: TurningPoint[];
   points: GraphPoint[];
   acts: { id: string; title: string; chapterIds: string[] }[];
@@ -373,8 +391,9 @@ function GraphChart({
 }) {
   const totals = points.flatMap((point) => [point.before, point.after]);
   // Room for the bends, and always the zero line.
-  const top = Math.max(2, ...totals) + 1;
-  const bottom = Math.min(-2, ...totals) - 1;
+  const least = shape && !points.some((point) => point.rating) ? 3 : 2;
+  const top = Math.max(least, ...totals) + 1;
+  const bottom = Math.min(-least, ...totals) - 1;
   const span = top - bottom;
   const x = (index: number) => PAD.left + (index / points.length) * (WIDTH - PAD.left - PAD.right);
   const y = (total: number) => PAD.top + ((top - total) / span) * (HEIGHT - PAD.top - PAD.bottom);
@@ -424,6 +443,7 @@ function GraphChart({
         );
       })}
       {hover && index.has(hover) && <rect className="story-graph-hover" x={x(index.get(hover)!)} y={PAD.top} width={x(1) - x(0)} height={HEIGHT - PAD.top - PAD.bottom} />}
+      {shape && <path className="story-graph-shape" strokeDasharray="6 5" pointerEvents="none" d={shapePath(shape, x(0), x(points.length), y(top), y(bottom))} />}
       <path className="story-graph-line" d={path} />
       {points.map((point, at) => (
         <g key={point.chapterId}>
