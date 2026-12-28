@@ -508,7 +508,7 @@ input.invalid { border-color: var(--danger); }
 .apothecary li span, .apothecary li small { color: #4d4129; font-size: 0.88rem; }
 .apothecary li small { margin-left: auto; }
 .logo { display: inline-flex; gap: 0.6rem; align-items: center; font-weight: 650; letter-spacing: 0.02em; }
-.logo-mark { width: 1.9rem; height: 1.9rem; border-radius: 8px; background: var(--accent); color: var(--accent-ink); display: grid; place-items: center; font-family: var(--serif); font-size: 1.15rem; font-weight: 700; }
+.logo-mark { height: 1.9rem; width: auto; }
 .home-main { width: 100%; padding: 1rem 1.5rem 3rem 2.25rem; flex: 1; display: flex; flex-direction: column; gap: 2.2rem; }
 .eyebrow { letter-spacing: 0.14em; text-transform: uppercase; color: var(--accent); font-size: 0.76rem; font-weight: 650; margin-bottom: 0.5rem; }
 .home-hero h1, .first-book h1 { font-family: var(--serif); font-size: clamp(2rem, 4vw, 2.9rem); font-weight: 600; line-height: 1.1; margin-bottom: 1.2rem; }

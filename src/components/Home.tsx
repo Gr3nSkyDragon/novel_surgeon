@@ -1,4 +1,5 @@
 import { UpdateButton } from "./Updates";
+import logo from "../assets/logo.svg";
 import { useEffect, useMemo, useRef, useState, type DragEvent, type ReactNode } from "react";
 import { createPortal, flushSync } from "react-dom";
 import { createId } from "../model/ids";
@@ -68,7 +69,7 @@ export function Home() {
       <HomeBackdrop />
       <header className="home-head">
         <span className="logo">
-          <span className="logo-mark" aria-hidden="true">N</span>
+          <img className="logo-mark" src={logo} alt="" />
           Novel Surgeon
         </span>
         <div className="home-corner">
