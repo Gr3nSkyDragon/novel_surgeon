@@ -1,6 +1,9 @@
 import { useEffect, useRef, useState, type CSSProperties, type KeyboardEvent, type PointerEvent } from "react";
 import { addEntry, entriesOf } from "../model/bible";
 import { addMap, addPin, isPrinted, maps, moveMap, pinName, printMap, removeMap, removePin, unpinned, updateMap, updatePin, type MapPin, type WorldMap } from "../model/maps";
+import { sceneName } from "../model/corkboard";
+import { plotting } from "../model/plotting";
+import { legPath, routeOn, scenesAt, travellers, type RouteScene } from "../model/routes";
 import type { Project } from "../model/types";
 import { onMapRequest, takeMap } from "../state/bibleNav";
 import { useStudio } from "../state/studio";
@@ -116,6 +119,8 @@ function MapEditor({ project, map, count, at, onOpen }: { project: Project; map:
   const [picked, setPicked] = useState<string | null>(null);
   /** A pin being dragged, and where it is now. It is put down in the book only when let go. */
   const [drag, setDrag] = useState<{ id: string; x: number; y: number; moved: boolean } | null>(null);
+  /** Whose route is drawn. */
+  const [shownRoute, setShownRoute] = useState("");
   const url = studio.assetUrls[map.image];
   const change = (recipe: (draft: Project) => Project, label: string, coalesce?: string) => studio.changeProject(recipe, { label, coalesce });
   const pin = map.pins.find((item) => item.id === picked);
@@ -144,6 +149,12 @@ function MapEditor({ project, map, count, at, onOpen }: { project: Project; map:
     } else if (event.key === "Escape") setPicked(null);
   };
   const waiting = unpinned(project, map);
+  const going = travellers(project, map);
+  const who = going.find((item) => `${item.kind}:${item.id}` === shownRoute);
+  const route = who && routeOn(project, map, who);
+  const { lines } = plotting(project);
+  const entryName = (id: string) => project.bible?.entries.find((entry) => entry.id === id)?.name.trim() || "Unnamed";
+  const routeColor = (who?.kind === "line" && lines.find((line) => line.id === who.id)?.hex) || "#c0392b";
   const printed = isPrinted(project, map);
   return (
     <div className="map-editor">
@@ -156,8 +167,40 @@ function MapEditor({ project, map, count, at, onOpen }: { project: Project; map:
             See the maps page
           </button>
         )}
+        {going.length > 0 && (
+          <label className="map-route-pick">
+            <span>Route</span>
+            <select value={who ? shownRoute : ""} onChange={(event) => (setShownRoute(event.target.value), setPicked(null))}>
+              <option value="">None</option>
+              {(["entry", "line"] as const).map((kind) => {
+                const some = going.filter((item) => item.kind === kind);
+                return some.length ? (
+                  <optgroup key={kind} label={kind === "entry" ? "Characters" : "Plotlines"}>
+                    {some.map((item) => (
+                      <option key={item.id} value={`${kind}:${item.id}`}>
+                        {kind === "entry" ? entryName(item.id) : lines.find((line) => line.id === item.id)?.name || "Untitled"}
+                      </option>
+                    ))}
+                  </optgroup>
+                ) : null;
+              })}
+            </select>
+          </label>
+        )}
         {pin ? (
           <PinForm project={project} map={map} pin={pin} change={change} onOpen={onOpen} onClose={() => setPicked(null)} />
+        ) : route ? (
+          <section aria-label="Stops along the route">
+            <ol className="map-stops">
+              {route.stops.map((stop, index) => (
+                <li key={index}>
+                  <strong>{entryName(stop.entryId)}</strong>
+                  <SceneLinks project={project} scenes={stop.scenes} />
+                </li>
+              ))}
+            </ol>
+            {route.missing.length > 0 && <p className="muted small">Not on this map: {route.missing.map(entryName).join(", ")}</p>}
+          </section>
         ) : (
           <>
             <p className="muted small">Click to pin. Drag to move.</p>
@@ -227,6 +270,18 @@ function MapEditor({ project, map, count, at, onOpen }: { project: Project; map:
           }}
         >
           {url ? <img src={url} alt={map.name.trim() || "Map"} draggable={false} /> : <span className="muted">This map’s picture is missing.</span>}
+          {route && (
+            <svg className="map-route" viewBox={`0 0 ${map.w} ${map.h}`} aria-hidden="true" style={{ "--route": routeColor } as CSSProperties}>
+              <defs>
+                <marker id={`route-${map.id}`} viewBox="0 0 10 10" refX="16" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse">
+                  <path d="M 0 0 L 10 5 L 0 10 z" fill={routeColor} />
+                </marker>
+              </defs>
+              {route.stops.slice(1).map((_, index) => (
+                <path key={index} d={legPath(route.stops, index, map.w, map.h)} markerEnd={`url(#route-${map.id})`} />
+              ))}
+            </svg>
+          )}
           {map.pins.map((item) => {
             const here = drag?.id === item.id ? drag : item;
             return (
@@ -259,7 +314,10 @@ function MapEditor({ project, map, count, at, onOpen }: { project: Project; map:
                 onClick={(event) => event.detail === 0 && setPicked(item.id)}
               >
                 <i />
-                <span>{pinName(project, item) || "?"}</span>
+                <span>
+                  {pinName(project, item) || "?"}
+                  {route && item.entryId && <em>{route.stops.flatMap((stop, index) => (stop.entryId === item.entryId ? [index + 1] : [])).join(", ")}</em>}
+                </span>
               </button>
             );
           })}
@@ -269,10 +327,25 @@ function MapEditor({ project, map, count, at, onOpen }: { project: Project; map:
   );
 }
 
+/** Scenes by name, each opening its chapter. */
+function SceneLinks({ project, scenes }: { project: Project; scenes: RouteScene[] }) {
+  const studio = useStudio();
+  return (
+    <span className="map-scenes">
+      {scenes.map((scene) => (
+        <button key={scene.beat.id} type="button" className="link-button" onClick={() => studio.selectChapter(scene.chapterId, { scroll: true })}>
+          {sceneName(project, scene)}
+        </button>
+      ))}
+    </span>
+  );
+}
+
 /** What a pin stands for: a place in the Story Bible, a new one, or only some words. */
 function PinForm({ project, map, pin, change, onOpen, onClose }: { project: Project; map: WorldMap; pin: MapPin; change: (recipe: (draft: Project) => Project, label: string, coalesce?: string) => void; onOpen: (entryId: string) => void; onClose: () => void }) {
   const places = entriesOf(project, "place");
   const linked = project.bible?.entries.find((entry) => entry.id === pin.entryId);
+  const here = linked ? scenesAt(project, linked.id) : [];
   const [naming, setNaming] = useState(false);
   const [name, setName] = useState("");
   const link = (value: string) => {
@@ -327,6 +400,12 @@ function PinForm({ project, map, pin, change, onOpen, onClose }: { project: Proj
         <span>{linked ? "Words on the map, if not its name" : "Words on the map"}</span>
         <input value={pin.label ?? ""} maxLength={200} placeholder={linked?.name ?? "Here be dragons"} onChange={(event) => change((draft) => updatePin(draft, map.id, pin.id, { label: event.target.value }), "a pin's words", `pinlabel:${pin.id}`)} />
       </label>
+      {here.length > 0 && (
+        <div className="bible-field">
+          <span>Scenes here</span>
+          <SceneLinks project={project} scenes={here} />
+        </div>
+      )}
       {linked?.summary && <p className="muted small">{linked.summary}</p>}
       <div className="map-actions">
         {linked && (

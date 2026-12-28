@@ -27,7 +27,8 @@ const spaced = (name: string) => escape(name.trim()).replace(/\s+/g, "\\s+");
 /** The names an entry goes by, longest first so "Mara Holt" is found before "Mara". */
 export function entryNames(entry: Entry): string[] {
   const seen = new Set<string>();
-  return [entry.name, ...entry.aliases]
+  const later = (entry.changes ?? []).flatMap((change) => (change.key === "name" ? change.value : []));
+  return [entry.name, ...entry.aliases, ...later]
     .map((name) => name.trim())
     .filter((name) => name && !seen.has(name.toLowerCase()) && seen.add(name.toLowerCase()))
     .sort((left, right) => right.length - left.length);

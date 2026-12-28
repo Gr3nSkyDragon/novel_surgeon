@@ -3,12 +3,15 @@ import { bookBeats, sceneName, setSceneLines } from "../model/corkboard";
 import { plotting } from "../model/plotting";
 import { SCENE_STATUSES, sceneEntries, sceneLine, setScene } from "../model/scenes";
 import { addSetup, placedSetups, removeSetup, updateSetup, type PlacedSetup } from "../model/setups";
+import { fromSeriesId, seriesId } from "../model/series";
 import type { Beat, Project, SceneDetails as Details, SceneStatus } from "../model/types";
 import { versionsOf } from "../model/versions";
 import { openChapterTool } from "../state/chapterTools";
-import { useStudioActions } from "../state/studio";
+import { useSiblings } from "../state/series";
+import { useStudio, useStudioActions } from "../state/studio";
 import { CloseIcon, PlusIcon } from "./Icons";
 import { TimeLabelPick } from "./TimeLabelPick";
+import { WhenInput } from "./WhenInput";
 
 const nameOf = (entry: Entry) => entry.name.trim() || "Unnamed";
 
@@ -71,7 +74,7 @@ export function ScenePanel({ project, chapterId, beat }: { project: Project; cha
       {pick("Place", place?.id, places, "No places yet", (id) => set({ place: id }))}
       <label className="scene-field">
         <span>When</span>
-        <input data-tour="when" value={beat.scene?.when ?? ""} maxLength={300} placeholder="Day 3, dawn" onChange={(event) => set({ when: event.target.value }, "scene-when")} />
+        <WhenInput calendar={project.calendar} data-tour="when" value={beat.scene?.when ?? ""} maxLength={300} placeholder="Day 3, dawn" onChange={(when) => set({ when }, "scene-when")} />
       </label>
       <div className="scene-field">
         <span title="Shows on the Timeline">Time</span>
@@ -130,6 +133,9 @@ export function ScenePanel({ project, chapterId, beat }: { project: Project; cha
 function SceneSetups({ project, beat }: { project: Project; beat: Beat }) {
   const actions = useStudioActions();
   const all = placedSetups(project);
+  const { libraryId } = useStudio();
+  /** What other books of the series set up and this scene pays off. */
+  const promised = (useSiblings()?.books ?? []).flatMap((book) => (book.project.setups ?? []).filter((setup) => setup.toBook === libraryId && setup.to === beat.id).map((setup) => ({ setup, title: book.title })));
   const planted = all.filter((item) => item.setup.from === beat.id);
   const paid = all.filter((item) => item.setup.to === beat.id);
   const waiting = all.filter((item) => item.state === "open" && item.setup.from !== beat.id);
@@ -146,6 +152,11 @@ function SceneSetups({ project, beat }: { project: Project; beat: Beat }) {
             <CloseIcon size={12} />
           </button>
         </div>
+      ))}
+      {promised.map(({ setup, title }) => (
+        <span key={setup.id} className="setup-paid">
+          Pays off “{setup.text.trim() || "Untitled setup"}” from {title}
+        </span>
       ))}
       <div className="setup-add">
         <button type="button" className="ghost small" onClick={() => actions.changeProject((current) => addSetup(current, beat.id).project, { label: "new setup" })}>
@@ -166,9 +177,17 @@ function SceneSetups({ project, beat }: { project: Project; beat: Beat }) {
   );
 }
 
+/** A payoff as a list of scenes gives it: a scene of this book, or a book and a scene of it. */
+export function payoffFrom(value: string): { to: string | null; toBook?: string } {
+  const { bookId, id } = fromSeriesId(value);
+  return bookId ? { to: id, toBook: bookId } : { to: value || null };
+}
+
 /** One setup: what is planted, and the scene that answers it. */
 export function SetupRow({ project, item: { setup, state } }: { project: Project; item: PlacedSetup }) {
   const actions = useStudioActions();
+  const others = useSiblings()?.books ?? [];
+  const away = setup.toBook ? others.find((book) => book.id === setup.toBook) : undefined;
   const scenes = bookBeats(project).filter((scene) => scene.beat.id !== setup.from);
   return (
     <div className="setup-row">
@@ -183,9 +202,9 @@ export function SetupRow({ project, item: { setup, state } }: { project: Project
       />
       <select
         aria-label="Paid off in"
-        className={state === "paid" ? undefined : "setup-open"}
-        value={state === "gone" ? "" : (setup.to ?? "")}
-        onChange={(event) => actions.changeProject((current) => updateSetup(current, setup.id, { to: event.target.value || null }), { label: "payoff" })}
+        className={state === "paid" || state === "elsewhere" ? undefined : "setup-open"}
+        value={state === "gone" ? "" : setup.toBook ? seriesId(setup.toBook, setup.to!) : (setup.to ?? "")}
+        onChange={(event) => actions.changeProject((current) => updateSetup(current, setup.id, payoffFrom(event.target.value)), { label: "payoff" })}
       >
         <option value="">Not paid off yet</option>
         {scenes.map((scene) => (
@@ -193,6 +212,16 @@ export function SetupRow({ project, item: { setup, state } }: { project: Project
             {sceneName(project, scene)}
           </option>
         ))}
+        {others.map((book) => (
+          <optgroup key={book.id} label={book.title}>
+            {bookBeats(book.project).map((scene) => (
+              <option key={scene.beat.id} value={seriesId(book.id, scene.beat.id)}>
+                {sceneName(book.project, scene)}
+              </option>
+            ))}
+          </optgroup>
+        ))}
+        {setup.toBook && !(away && bookBeats(away.project).some((scene) => scene.beat.id === setup.to)) && <option value={seriesId(setup.toBook, setup.to!)}>In another book</option>}
       </select>
       <button type="button" className="icon-button small" aria-label="Remove this setup" title="Remove this setup" onClick={() => actions.changeProject((current) => removeSetup(current, setup.id), { label: "removing a setup" })}>
         <CloseIcon size={12} />

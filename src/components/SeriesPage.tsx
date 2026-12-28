@@ -19,6 +19,7 @@ import {
   moveInSeries,
   orderByDates,
   partEntry,
+  seriesCalendar,
   seriesChecks,
   seriesId,
   seriesOrder,
@@ -31,6 +32,8 @@ import {
   type SeriesChange,
   type SharedEntry,
 } from "../model/series";
+import { updateSetup } from "../model/setups";
+import { bookBeats, sceneName } from "../model/corkboard";
 import type { Shelf } from "../model/shelves";
 import type { Project } from "../model/types";
 import { BookDesk, closeSeries, patchShelf, settleSeries, shelfOf, type BookChange, type SeriesPlace } from "../state/series";
@@ -40,8 +43,10 @@ import { Card } from "./cards";
 import { Toggle } from "./controls";
 import { focusSoon } from "./focusSoon";
 import { BooksIcon, ChevronLeftIcon, ChevronRightIcon, CloseIcon, MoreIcon, PlusIcon, SearchIcon, UndoIcon } from "./Icons";
+import { payoffFrom } from "./SceneDetails";
 import { renameIn, RenamePlaces } from "./RenameDialog";
 import { TimeLabelPick } from "./TimeLabelPick";
+import { WhenInput } from "./WhenInput";
 import { useDismiss } from "./useDismiss";
 
 type Tab = "bible" | "timeline" | "appearances" | "continuity";
@@ -576,12 +581,13 @@ function SeriesTimeline({ desk }: { desk: Desk }) {
             {chapter?.title || "Untitled"}
           </button>
         )}
-        <input
+        <WhenInput
+          calendar={seriesCalendar(books, bookId)}
           className="story-when"
           value={(event ? event.when : when[id]) ?? ""}
           placeholder="When"
           aria-label={`When ${(event ? event.title : chapter?.title) || "this"} happens`}
-          onChange={(input) => change((project) => (event ? updateEvent(project, id, { when: input.target.value || undefined }) : setWhen(project, id, input.target.value)), "when it happens", `when:${item}`)}
+          onChange={(when) => change((project) => (event ? updateEvent(project, id, { when: when || undefined }) : setWhen(project, id, when)), "when it happens", `when:${item}`)}
         />
         {chapter && <TimeLabelPick project={book.project} value={labels[id]} of={chapter.title || "this chapter"} onChange={(label) => change((project) => setLabel(project, id, label), "the time label")} />}
       </div>
@@ -840,6 +846,59 @@ function SeriesContinuity({ desk }: { desk: Desk }) {
           </p>
         )}
       </Card>
+      <SeriesSetups desk={desk} />
     </div>
+  );
+}
+
+/** Every setup of every book, with the scene that answers it in any of them. */
+function SeriesSetups({ desk }: { desk: Desk }) {
+  const { books } = desk;
+  const rows = books.flatMap((book) => {
+    const scenes = new Map(bookBeats(book.project).map((scene) => [scene.beat.id, scene]));
+    return (book.project.setups ?? []).flatMap((setup) => (scenes.has(setup.from) ? [{ book, setup, from: scenes.get(setup.from)! }] : []));
+  });
+  const all = new Set(books.flatMap((book) => bookBeats(book.project).map((scene) => seriesId(book.id, scene.beat.id))));
+  if (!rows.length) return null;
+  return (
+    <Card title="Setups and payoffs" wide>
+      <ul className="setup-list">
+        {rows.map(({ book, setup, from }) => {
+          const paid = setup.to ? seriesId(setup.toBook ?? book.id, setup.to) : "";
+          return (
+            <li key={seriesId(book.id, setup.id)}>
+              <div className="setup-row">
+                <strong>{setup.text.trim() || "Untitled setup"}</strong>
+                <select
+                  aria-label={`Where ${setup.text.trim() || "it"} is paid off`}
+                  className={all.has(paid) ? undefined : "setup-open"}
+                  value={all.has(paid) ? paid : ""}
+                  onChange={(event) => {
+                    const { to, toBook } = payoffFrom(event.target.value);
+                    desk.change(new Map([[book.id, (project: Project) => updateSetup(project, setup.id, { to, toBook: toBook === book.id ? undefined : toBook })]]), "a payoff");
+                  }}
+                >
+                  <option value="">Not paid off yet</option>
+                  {books.map((other) => (
+                    <optgroup key={other.id} label={other.title}>
+                      {bookBeats(other.project)
+                        .filter((scene) => other !== book || scene.beat.id !== setup.from)
+                        .map((scene) => (
+                          <option key={scene.beat.id} value={seriesId(other.id, scene.beat.id)}>
+                            {sceneName(other.project, scene)}
+                          </option>
+                        ))}
+                    </optgroup>
+                  ))}
+                </select>
+              </div>
+              <span className="muted small">
+                Set up in {sceneName(book.project, from)}, {book.title}
+              </span>
+            </li>
+          );
+        })}
+      </ul>
+    </Card>
   );
 }

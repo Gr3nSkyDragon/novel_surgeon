@@ -1,11 +1,12 @@
 import { addEntry, bible, entryById, FULL_SHEET, KIND_FIELDS, removeExtra, setExtra, setValue, updateEntry, type Entry, type EntryKind } from "./bible";
+import type { StoryCalendar } from "./calendar";
 import { storyChecks, type StoryCheck } from "./continuity";
 import { createId } from "./ids";
 import { cellKey, placeInStory, plotting, storyOrder, type Plotline, type StoryEvent } from "./plotting";
 import { manuscriptOrder } from "./project";
 import { addRelation, relationKind, relationsOf, updateRelation, type Relation } from "./relations";
 import type { Setup } from "./setups";
-import { readMoment } from "./storyTime";
+import { momentRank, readMoment } from "./storyTime";
 import type { Beat, Chapter, Project, SceneDetails } from "./types";
 
 /**
@@ -32,6 +33,9 @@ export function fromSeriesId(value: string): { bookId: string; id: string } {
   const at = value.lastIndexOf("~");
   return { bookId: value.slice(0, Math.max(0, at)), id: value.slice(at + 1) };
 }
+
+/** The calendar a book goes by: its own, or the first one on the shelf. */
+export const seriesCalendar = (books: SeriesBook[], bookId: string): StoryCalendar | undefined => books.find((book) => book.id === bookId)?.project.calendar ?? books.find((book) => book.project.calendar)?.project.calendar;
 
 const tidy = (text: string) => text.trim().replace(/\s+/g, " ").toLowerCase();
 
@@ -203,7 +207,8 @@ export function partEntry(shared: SharedEntry, bookId: string): SeriesChange {
 export function bringEntry(project: Project, from: Project, source: Entry, tie: string): { project: Project; id: string } {
   const there = counterpart({ ...source, seriesId: tie }, project);
   if (there) return { project: tied(project, there.id, tie), id: there.id };
-  const { id: _, extra, inGlossary: __, ...rest } = source;
+  // What changes, and when, is told by the chapters of its own book.
+  const { id: _, extra, inGlossary: __, changes: ___, ...rest } = source;
   const added = addEntry(project, source.kind, source.name);
   let next = updateEntry(added.project, added.id, { ...rest, seriesId: tie });
   next = updateExtras(next, added.id, extra.map((field) => ({ ...field, id: createId("field") })));
@@ -296,12 +301,12 @@ export function moveInSeries(books: SeriesBook[], order: string[], id: string, i
 }
 
 /** When a chapter or event happens, as the writer put it: a chapter with no date goes by its first scene that has one. */
-export function whenOf(project: Project, id: string): string {
+export function whenOf(project: Project, id: string, calendar = project.calendar): string {
   const { when, events } = plotting(project);
   const event = events.find((item) => item.id === id);
   if (event) return event.when ?? "";
   if (when[id]) return when[id];
-  return project.chapters.find((chapter) => chapter.id === id)?.beats.find((beat) => readMoment(beat.scene?.when)?.year !== undefined)?.scene?.when ?? "";
+  return project.chapters.find((chapter) => chapter.id === id)?.beats.find((beat) => readMoment(beat.scene?.when, calendar)?.year !== undefined)?.scene?.when ?? "";
 }
 
 /**
@@ -311,12 +316,12 @@ export function whenOf(project: Project, id: string): string {
 export function orderByDates(books: SeriesBook[]): string[] {
   let latest = -Infinity;
   const queues = books.map((book) => {
-    const items = storyOrder(book.project).map((id) => ({ id: seriesId(book.id, id), moment: readMoment(whenOf(book.project, id)) }));
+    const calendar = seriesCalendar(books, book.id);
+    const items = storyOrder(book.project).map((id) => ({ id: seriesId(book.id, id), moment: readMoment(whenOf(book.project, id, calendar), calendar) }));
     const first = items.find((item) => item.moment?.year !== undefined)?.moment;
-    const at = (moment: typeof first) => moment!.year! * 372 + (moment!.month ?? 0) * 31 + (moment!.date ?? 0);
     // A book with no dates at all follows the one before it on the shelf.
-    let last = first ? at(first) : latest;
-    const dated = items.map(({ id, moment }) => ({ id, at: (last = moment?.year !== undefined ? at(moment) : last) }));
+    let last = first ? momentRank(first) : latest;
+    const dated = items.map(({ id, moment }) => ({ id, at: (last = moment?.year !== undefined ? momentRank(moment) : last) }));
     latest = Math.max(latest, last);
     return dated;
   });
@@ -383,7 +388,7 @@ export function bindSeries(books: SeriesBook[], saved: string[] = []): BoundSeri
     stops.push(...(grid.stops ?? []).map(cell));
     moments.push(...(grid.moments ?? []).map(cell));
     events.push(...grid.events.map((event) => ({ ...event, id: at(event.id), ...(event.lineId ? { lineId: lineIds.get(event.lineId) } : {}) })));
-    setups.push(...(book.project.setups ?? []).map((setup) => ({ ...setup, id: at(setup.id), from: at(setup.from), ...(setup.to ? { to: at(setup.to) } : {}) })));
+    setups.push(...(book.project.setups ?? []).map((setup) => ({ ...setup, id: at(setup.id), from: at(setup.from), ...(setup.to ? { to: seriesId(setup.toBook ?? book.id, setup.to) } : {}), toBook: undefined })));
     for (const relation of relationsOf(book.project)) {
       const [from, to] = [who(relation.from), who(relation.to)];
       if (from !== to && !relations.some((item) => item.kind === relation.kind && [item.from, item.to].includes(from) && [item.from, item.to].includes(to))) relations.push({ ...relation, id: at(relation.id), from, to });
@@ -448,7 +453,7 @@ const NOT_FACTS = new Set(["name", "picture", "aliases", "summary", "role", "pag
 export function seriesChecks(books: SeriesBook[], bound: BoundSeries): StoryCheck[] {
   const inSeveral = (key: string) => (bound.shared.find((group) => group.key === key)?.places.length ?? 0) > 1;
   const bookOf = (id: string) => fromSeriesId(id).bookId;
-  const between = storyChecks(bound.project, bound.texts, { bookOf }).filter(({ kind, about = [], chapterIds }) => {
+  const between = storyChecks(bound.project, bound.texts, { bookOf, calendarOf: (id) => seriesCalendar(books, bookOf(id)) }).filter(({ kind, about = [], chapterIds }) => {
     if (kind === "open") return true;
     if (kind === "line") return about.some((id) => (bound.lines.get(id)?.size ?? 0) > 1);
     if (kind === "vanished" || kind === "apart") return about.every(inSeveral);

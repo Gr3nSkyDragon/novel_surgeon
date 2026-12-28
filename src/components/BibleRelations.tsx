@@ -20,14 +20,17 @@ import "@xyflow/react/dist/style.css";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { bible, byName, entryById, type Entry } from "../model/bible";
 import { addRelation, clearMapPlaces, mapEntries, mapLayout, otherEnd, placeOnMap, RELATION_KINDS, relationKind, relationsOf, removeRelation, updateRelation, type Relation, type RelationKind } from "../model/relations";
+import { addRelationChange, entryAt, inOrder, relationAt, relationTurns, removeRelationChange, updateRelationChange, type RelationChange } from "../model/changes";
+import { storyOrder } from "../model/plotting";
 import type { Project } from "../model/types";
 import { useStudio, useStudioActions } from "../state/studio";
+import { ChapterOptions } from "./EntryChanges";
 import { CloseIcon } from "./Icons";
 
 const nameOf = (entry: Entry | undefined) => entry?.name.trim() || "Unnamed";
 
 /** One link's kind and note, changed in place. */
-export function RelationFields({ relation, label }: { relation: Relation; label: string }) {
+export function RelationFields({ project, relation, label }: { project: Project; relation: Relation; label: string }) {
   const actions = useStudioActions();
   return (
     <div className="relation-row">
@@ -56,7 +59,39 @@ export function RelationFields({ relation, label }: { relation: Relation; label:
       <button type="button" className="ghost icon-button" aria-label={`Remove the link with ${label}`} title="Remove" onClick={() => actions.changeProject((current) => removeRelation(current, relation.id), { label: "a relationship" })}>
         <CloseIcon size={13} />
       </button>
+      {inOrder(project, relation.changes ?? []).map((change) => (
+        <RelationTurn key={change.id} project={project} relation={relation} change={change} label={label} />
+      ))}
+      <select className="bible-chip-add relation-turn-add" value="" aria-label={`Changes with ${label}, from a chapter on`} onChange={(event) => event.target.value && actions.changeProject((current) => addRelationChange(current, relation.id, event.target.value), { label: "how a relationship turns" })}>
+        <option value="">Changes in…</option>
+        <ChapterOptions project={project} />
+      </select>
     </div>
+  );
+}
+
+/** How a link stands from a chapter on. */
+function RelationTurn({ project, relation, change, label }: { project: Project; relation: Relation; change: RelationChange; label: string }) {
+  const actions = useStudioActions();
+  const set = (patch: Partial<RelationChange>, coalesce?: string) => actions.changeProject((current) => updateRelationChange(current, relation.id, change.id, patch), { label: "how a relationship turns", coalesce });
+  return (
+    <>
+      <select className="relation-turn-from" value={change.chapterId} aria-label={`When it changes with ${label}`} onChange={(event) => set({ chapterId: event.target.value })}>
+        {!storyOrder(project).includes(change.chapterId) && <option value={change.chapterId}>Chapter no longer in the book</option>}
+        <ChapterOptions project={project} />
+      </select>
+      <select value={change.kind} aria-label={`Relationship with ${label} from then on`} style={{ borderColor: relationKind(change.kind).hex }} onChange={(event) => set({ kind: event.target.value as RelationKind })}>
+        {RELATION_KINDS.map((kind) => (
+          <option key={kind.id} value={kind.id}>
+            {kind.label}
+          </option>
+        ))}
+      </select>
+      <input value={change.note ?? ""} maxLength={500} placeholder="What happened" aria-label={`About ${label} from then on`} onChange={(event) => set({ note: event.target.value }, `turn:${change.id}`)} />
+      <button type="button" className="ghost icon-button" aria-label={`Remove this change with ${label}`} title="Remove" onClick={() => actions.changeProject((current) => removeRelationChange(current, relation.id, change.id), { label: "how a relationship turns" })}>
+        <CloseIcon size={13} />
+      </button>
+    </>
   );
 }
 
@@ -72,7 +107,7 @@ export function EntryRelations({ entry, project }: { entry: Entry; project: Proj
     <section className="bible-entry-section">
       <h3>Who they know</h3>
       {links.map((relation) => (
-        <RelationFields key={relation.id} relation={relation} label={nameOf(entryById(project, otherEnd(relation, entry.id)))} />
+        <RelationFields key={relation.id} project={project} relation={relation} label={nameOf(entryById(project, otherEnd(relation, entry.id)))} />
       ))}
       <select className="bible-chip-add" value="" aria-label="Add someone they know" onChange={(event) => event.target.value && actions.changeProject((current) => addRelation(current, entry.id, event.target.value).project, { label: "a relationship" })}>
         <option value="">Add someone</option>
@@ -151,6 +186,8 @@ export function RelationshipMap({ onOpen }: { onOpen: (id: string) => void }) {
 function MapCanvas({ project, onOpen }: { project: Project; onOpen: (id: string) => void }) {
   const studio = useStudio();
   const [chosen, setChosen] = useState<string | null>(null);
+  /** The chapter to see everyone in, or the start. */
+  const [asOf, setAsOf] = useState<string | null>(null);
   const [nodes, setNodes] = useState<PersonNode[]>([]);
   const book = project.bible;
   const { assetUrls } = studio;
@@ -158,7 +195,7 @@ function MapCanvas({ project, onOpen }: { project: Project; onOpen: (id: string)
     const spots = mapLayout(project);
     setNodes((old) => {
       const before = new Map(old.map((node) => [node.id, node]));
-      return mapEntries(project).map((entry) => ({
+      return mapEntries(project).map((own) => entryAt(project, own, asOf).entry).map((entry) => ({
         id: entry.id,
         type: "person",
         position: spots.get(entry.id)!,
@@ -169,9 +206,9 @@ function MapCanvas({ project, onOpen }: { project: Project; onOpen: (id: string)
     });
     // Only the Story Bible is on the map; typing in a chapter leaves it alone.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [book, assetUrls]);
+  }, [book, assetUrls, asOf]);
   const edges = useMemo<LinkEdge[]>(() => {
-    const links = book?.relations ?? [];
+    const links = (book?.relations ?? []).map((relation) => relationAt(project, relation, asOf));
     const pair = (item: Relation) => [item.from, item.to].sort().join("|");
     return links.map((relation) => {
       const together = links.filter((item) => pair(item) === pair(relation));
@@ -179,9 +216,11 @@ function MapCanvas({ project, onOpen }: { project: Project; onOpen: (id: string)
       const [source, target] = [relation.from, relation.to].sort();
       return { id: relation.id, source, target, type: "link", selected: relation.id === chosen, data: { relation, lane: together.indexOf(relation) - (together.length - 1) / 2 } };
     });
-  }, [book?.relations, chosen]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [book?.relations, project.plotting, project.acts, chosen, asOf]);
   const onNodesChange = useCallback<OnNodesChange<PersonNode>>((changes) => setNodes((current) => changes.applyTo(current)), []);
   const current = relationsOf(project).find((item) => item.id === chosen);
+  const turns = relationTurns(project);
   return (
     <div className="relation-map">
       <ReactFlow<PersonNode, LinkEdge>
@@ -223,7 +262,7 @@ function MapCanvas({ project, onOpen }: { project: Project; onOpen: (id: string)
         <Controls showInteractive={false} />
         {current && (
           <Panel position="top-center" className="relation-edit">
-            <RelationFields relation={current} label={`${nameOf(entryById(project, current.from))} & ${nameOf(entryById(project, current.to))}`} />
+            <RelationFields project={project} relation={current} label={`${nameOf(entryById(project, current.from))} & ${nameOf(entryById(project, current.to))}`} />
           </Panel>
         )}
         <Panel position="bottom-center" className="relation-legend">
@@ -238,6 +277,16 @@ function MapCanvas({ project, onOpen }: { project: Project; onOpen: (id: string)
             ))
           ) : (
             <span>Drag from a dot on one person to another to link them.</span>
+          )}
+          {turns.length > 0 && (
+            <select value={asOf && turns.includes(asOf) ? asOf : ""} aria-label="As things stand in" onChange={(event) => setAsOf(event.target.value || null)}>
+              <option value="">At the start</option>
+              {turns.map((id) => (
+                <option key={id} value={id}>
+                  From {project.chapters.find((chapter) => chapter.id === id)?.title.trim() || "Untitled chapter"}
+                </option>
+              ))}
+            </select>
           )}
           {book?.spots && (
             <button type="button" className="link-button" onClick={() => studio.changeProject(clearMapPlaces, { label: "arranging the map" })}>

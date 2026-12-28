@@ -71,6 +71,7 @@ export const InfoIcon = make(<><circle cx="12" cy="12" r="9" /><path d="M12 11v6
 export const EyeIcon = make(<><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12Z" /><circle cx="12" cy="12" r="3" /></>, "EyeIcon");
 export const SwapWordIcon = make(<><path d="M4 8h14" /><path d="m15 5 3 3-3 3" /><path d="M20 16H6" /><path d="m9 13-3 3 3 3" /></>, "SwapWordIcon");
 export const OpenBookIcon = make(<><path d="M2 5.5A1.5 1.5 0 0 1 3.5 4H9a3 3 0 0 1 3 3v13a2.5 2.5 0 0 0-2.5-2.5H2Z" /><path d="M22 5.5A1.5 1.5 0 0 0 20.5 4H15a3 3 0 0 0-3 3v13a2.5 2.5 0 0 1 2.5-2.5H22Z" /></>, "OpenBookIcon");
+export const CalendarIcon = make(<><rect x="3" y="5" width="18" height="16" rx="2" /><path d="M3 10h18M8 3v4M16 3v4" /></>, "CalendarIcon");
 export const TimelineIcon = make(<><path d="M3 12h18" /><circle cx="6" cy="12" r="2" /><circle cx="13" cy="12" r="2" /><path d="M6 5v3M13 16v3M19 5v3" /><circle cx="19" cy="12" r="2" /></>, "TimelineIcon");
 export const SubwayIcon = make(<><path d="M3 7h18M3 17h18" /><circle cx="8" cy="7" r="2" /><circle cx="16" cy="17" r="2" /><path d="M8 9v6l8 2" /></>, "SubwayIcon");
 export const GraphIcon = make(<><path d="M3 20h18" /><path d="M3 15c2.5 0 3.5-7 6.5-7s3 6 6 6 3.5-5 5.5-5" /></>, "GraphIcon");

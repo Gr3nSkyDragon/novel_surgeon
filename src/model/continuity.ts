@@ -1,3 +1,4 @@
+import type { StoryCalendar } from "./calendar";
 import { entryAppearance, LONG_GAP } from "./appearances";
 import { bible, entryById } from "./bible";
 import { bookText, entryMentions } from "./bibleMentions";
@@ -35,7 +36,7 @@ type Scene = { chapterId: string; index: number; beat: Beat };
  * Which book an id is from, when several are read as one. "Day 3" and "June" start
  * over in each book, so between two books only dates with a year are compared.
  */
-export type SeriesReading = { bookOf: (id: string) => string };
+export type SeriesReading = { bookOf: (id: string) => string; /** The calendar its book goes by. */ calendarOf: (id: string) => StoryCalendar | undefined };
 
 export function storyChecks(project: Project, texts: Record<string, string>, series?: SeriesReading): StoryCheck[] {
   const order = manuscriptOrder(project);
@@ -89,11 +90,12 @@ function backFromLeaving(project: Project, happening: Scene[], person: (id: stri
 
 /** The same person in two places at one moment. A part of the day is only a clash between chapters: an evening has room for two places. */
 function twoPlaces(project: Project, happening: Scene[], person: (id: string) => string, chapter: (id: string) => string, series?: SeriesReading): StoryCheck[] {
+  const calendarOf = series?.calendarOf ?? (() => project.calendar);
   const found: StoryCheck[] = [];
   const seen = new Map<string, { scene: Scene; moment: Moment }[]>();
   for (const scene of happening) {
     const { when, place } = scene.beat.scene ?? {};
-    const moment = readMoment(when);
+    const moment = readMoment(when, calendarOf(scene.beat.id));
     if (!place || !entryById(project, place) || !moment?.dated || moment.time === undefined) continue;
     const key = when!.trim().toLowerCase().replace(/[^\p{L}\p{N}:]+/gu, " ");
     const others = seen.get(key) ?? [];
@@ -117,6 +119,7 @@ function twoPlaces(project: Project, happening: Scene[], person: (id: string) =>
 
 /** Story order says one thing comes after another, and their dates say the reverse. */
 function backwards(project: Project, byChapter: Map<string, Scene[]>, chapter: (id: string) => string, series?: SeriesReading): StoryCheck[] {
+  const calendarOf = series?.calendarOf ?? (() => project.calendar);
   const { when, events } = plotting(project);
   const stops = storyOrder(project).flatMap((id): { id: string; name: string; when: string; chapterId?: string }[] => {
     const event = events.find((item) => item.id === id);
@@ -124,12 +127,12 @@ function backwards(project: Project, byChapter: Map<string, Scene[]>, chapter: (
     const scenes = (byChapter.get(id) ?? []).flatMap((scene) => (scene.beat.scene?.when && !scene.beat.scene.label ? [{ id: scene.beat.id, name: chapter(id), when: scene.beat.scene.when, chapterId: id }] : []));
     // A scene with a label of its own, such as a flashback, is meant to be out of its chapter's time.
     // The chapter's own date stands in for scenes that have none.
-    return scenes.some((scene) => readMoment(scene.when)) ? scenes : when[id] ? [{ id, name: chapter(id), when: when[id], chapterId: id }] : [];
+    return scenes.some((scene) => readMoment(scene.when, calendarOf(scene.id))) ? scenes : when[id] ? [{ id, name: chapter(id), when: when[id], chapterId: id }] : [];
   });
   const found: StoryCheck[] = [];
   let last: { stop: (typeof stops)[number]; moment: Moment } | null = null;
   for (const stop of stops) {
-    const moment = readMoment(stop.when);
+    const moment = readMoment(stop.when, calendarOf(stop.id));
     if (!moment) continue;
     const apart = !!last && !!series && series.bookOf(last.stop.id) !== series.bookOf(stop.id);
     if (last && !(apart && (moment.year === undefined || last.moment.year === undefined)) && compareMoments(moment, last.moment) < 0) {
@@ -157,9 +160,9 @@ function setupChecks(setups: PlacedSetup[], chapter: (id: string) => string): St
   return [
     ...setups.flatMap((item): StoryCheck[] =>
       item.state === "early"
-        ? [{ kind: "early", key: `story-early-${item.setup.id}`, text: `**${name(item)}** is paid off before it is set up.`, detail: `Set up in ${chapter(item.from.chapterId)}, paid off in ${chapter(item.to!.chapterId)}.`, chapterIds: uniq([item.from.chapterId, item.to!.chapterId]) }]
+        ? [{ kind: "early", about: [item.setup.from, item.setup.to!], key: `story-early-${item.setup.id}`, text: `**${name(item)}** is paid off before it is set up.`, detail: `Set up in ${chapter(item.from.chapterId)}, paid off in ${chapter(item.to!.chapterId)}.`, chapterIds: uniq([item.from.chapterId, item.to!.chapterId]) }]
         : item.state === "gone"
-          ? [{ kind: "gone", key: `story-gone-${item.setup.id}`, text: `**${name(item)}** was paid off in a scene that is no longer in the book.`, detail: `Set up in ${chapter(item.from.chapterId)}.`, chapterIds: [item.from.chapterId] }]
+          ? [{ kind: "gone", about: [item.setup.from, item.setup.to!], key: `story-gone-${item.setup.id}`, text: `**${name(item)}** was paid off in a scene that is no longer in the book.`, detail: `Set up in ${chapter(item.from.chapterId)}.`, chapterIds: [item.from.chapterId] }]
           : [],
     ),
     ...(open.length

@@ -1,4 +1,5 @@
 import { bible, byName, type Entry, type StoryBible } from "./bible";
+import { parseRelationChanges, type RelationChange } from "./changes";
 import { createId } from "./ids";
 import type { Project } from "./types";
 
@@ -9,7 +10,7 @@ import type { Project } from "./types";
  */
 export type RelationKind = "ally" | "enemy" | "family" | "romance" | "knows";
 
-export type Relation = { id: string; from: string; to: string; kind: RelationKind; note?: string };
+export type Relation = { id: string; from: string; to: string; kind: RelationKind; note?: string; /** How it turns from some chapter on (see model/changes). */ changes?: RelationChange[] };
 
 /** Each kind has its own dash as well as its color, so the map can be read without telling the colors apart. */
 export const RELATION_KINDS: { id: RelationKind; label: string; hex: string; dash?: string }[] = [
@@ -125,13 +126,14 @@ export function mapLayout(project: Project): Map<string, { x: number; y: number 
 
 /* Reading it back */
 
-export function parseRelations(value: unknown, entryIds: Set<string>): Relation[] {
+export function parseRelations(value: unknown, entryIds: Set<string>, chapterIds: Set<string>): Relation[] {
   return (Array.isArray(value) ? value : []).flatMap((item): Relation[] => {
     const raw = item as Record<string, unknown> | null;
     if (!raw || typeof raw.id !== "string" || typeof raw.from !== "string" || typeof raw.to !== "string") return [];
     if (raw.from === raw.to || !entryIds.has(raw.from) || !entryIds.has(raw.to)) return [];
     const kind = RELATION_KINDS.find((option) => option.id === raw.kind)?.id ?? "knows";
-    return [{ id: raw.id, from: raw.from, to: raw.to, kind, ...(typeof raw.note === "string" && raw.note ? { note: raw.note.slice(0, 500) } : {}) }];
+    const changes = parseRelationChanges(raw.changes, chapterIds, RELATION_KINDS);
+    return [{ id: raw.id, from: raw.from, to: raw.to, kind, ...(typeof raw.note === "string" && raw.note ? { note: raw.note.slice(0, 500) } : {}), ...(changes ? { changes } : {}) }];
   });
 }
 

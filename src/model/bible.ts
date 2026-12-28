@@ -1,3 +1,4 @@
+import { parseChanges, type EntryChange } from "./changes";
 import { createId } from "./ids";
 import { parseMaps, type WorldMap } from "./maps";
 import { parseRelations, parseSpots, type Relation } from "./relations";
@@ -76,6 +77,8 @@ export type Entry = {
   matchCase?: boolean;
   /** Phrases with the name in them that aren't it ("Dawnguard Saint" in a "Saint" entry). */
   exclude?: string[];
+  /** What is different about it from some chapter on (see model/changes). */
+  changes?: EntryChange[];
 };
 
 export type Theme = {
@@ -561,7 +564,7 @@ const words = (value: unknown, max = 200): string[] =>
         .filter(Boolean)
     : [];
 
-function parseEntry(value: unknown): Entry | null {
+function parseEntry(value: unknown, chapterIds: Set<string>): Entry | null {
   const raw = value as Record<string, unknown> | null;
   if (!raw || typeof raw.id !== "string") return null;
   const kind = ENTRY_KINDS.some((item) => item.id === raw.kind) ? (raw.kind as EntryKind) : "term";
@@ -589,6 +592,8 @@ function parseEntry(value: unknown): Entry | null {
   if (raw.matchCase === true) entry.matchCase = true;
   const exclude = words(raw.exclude);
   if (exclude.length) entry.exclude = exclude;
+  const changes = parseChanges(raw.changes, chapterIds);
+  if (changes) entry.changes = changes;
   return entry;
 }
 
@@ -604,13 +609,13 @@ export function parseBible(value: unknown, chapterIds: string[]): StoryBible | u
     if (!theme || typeof theme.id !== "string") return [];
     return [{ id: theme.id, statement: text(theme.statement, 2000), shows: text(theme.shows), chapterIds: words(theme.chapterIds).filter((id) => chapters.has(id)) }];
   });
-  const entries = (Array.isArray(raw.entries) ? raw.entries : []).map(parseEntry).filter((entry): entry is Entry => !!entry);
+  const entries = (Array.isArray(raw.entries) ? raw.entries : []).map((item) => parseEntry(item, chapters)).filter((entry): entry is Entry => !!entry);
   const sheet = raw.sheet === "full" ? ("full" as const) : undefined;
   const ignoredNames = words(raw.ignoredNames).slice(0, 500);
   const images = pictureList(raw.images);
   const known = new Set(entries.map((entry) => entry.id));
   // Links and places mean nothing without their entries, so on their own they are no Story Bible.
-  const relations = parseRelations(raw.relations, known);
+  const relations = parseRelations(raw.relations, known, chapters);
   const spots = parseSpots(raw.spots, known);
   const maps = parseMaps(raw.maps, known);
   if (!Object.keys(overview).length && !themes.length && !entries.length && !sheet && !ignoredNames.length && !images.length && !maps) return undefined;

@@ -32,6 +32,7 @@ import { focusSoon } from "./focusSoon";
 import { ChevronDownIcon, ChevronUpIcon, CloseIcon, MoreIcon, PlusIcon, SearchIcon } from "./Icons";
 import { entryMentions, type BookText } from "../model/bibleMentions";
 import { EntryMentions, UnlistedNames, useBookText } from "./BibleMentions";
+import { EntryChanges } from "./EntryChanges";
 import { EntryRelations } from "./BibleRelations";
 import { bookKey } from "./ReferencePane";
 import { RenameDialog } from "./RenameDialog";
@@ -423,6 +424,8 @@ function EntryPage({ entry, project, book, change, onRemoved }: { entry: Entry; 
         </button>
         <TemplateMenu entry={entry} project={project} change={change} />
       </div>
+
+      <EntryChanges entry={entry} project={project} change={change} />
 
       <EntryRelations entry={entry} project={project} />
 

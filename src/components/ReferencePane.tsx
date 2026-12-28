@@ -1,6 +1,8 @@
 import { lazy, Suspense, useEffect, useMemo, useRef } from "react";
 import { bible, byName, entryById, visibleFields, type Entry } from "../model/bible";
+import { entryAt, relationAt } from "../model/changes";
 import { inlinesToHtml, parseProse } from "../model/markdown";
+import { storyOrder } from "../model/plotting";
 import { manuscriptOrder } from "../model/project";
 import { otherEnd, relationKind, relationsOf } from "../model/relations";
 import { sceneLine } from "../model/scenes";
@@ -90,7 +92,7 @@ export function ReferencePane() {
         <div ref={scroll} className="reference-body" tabIndex={0} role="region" aria-label="Reference page">
           {!shown && <p className="muted">Choose something to keep beside the page.</p>}
           {shown?.kind === "chapter" && <ChapterPage prose={studio.texts[shown.id] ?? ""} />}
-          {shown?.kind === "entry" && <EntryCard entry={entryById(project, shown.id)!} project={project} assetUrls={studio.assetUrls} onShow={(id) => pin({ kind: "entry", id })} />}
+          {shown?.kind === "entry" && <EntryCard entry={entryById(project, shown.id)!} project={project} chapterId={studio.activeChapterId} assetUrls={studio.assetUrls} onShow={(id) => pin({ kind: "entry", id })} />}
           {shown?.kind === "outline" && <OutlinePage project={project} />}
         </div>
       )}
@@ -120,24 +122,31 @@ function ChapterPage({ prose }: { prose: string }) {
   );
 }
 
-function EntryCard({ entry, project, assetUrls, onShow }: { entry: Entry; project: Project; assetUrls: Record<string, string>; onShow: (id: string) => void }) {
+/** An entry as it is in the chapter being written. */
+function EntryCard({ entry: own, project, chapterId, assetUrls, onShow }: { entry: Entry; project: Project; chapterId: string | null; assetUrls: Record<string, string>; onShow: (id: string) => void }) {
+  const { entry, changed } = entryAt(project, own, chapterId);
   const pictures = [...(entry.picture ? [entry.picture] : []), ...(entry.images ?? [])].flatMap((path) => assetUrls[path] ?? []);
-  const links = relationsOf(project, entry.id);
+  const links = relationsOf(project, entry.id).map((relation) => relationAt(project, relation, chapterId));
+  const timed = own.changes?.length || relationsOf(project, entry.id).some((relation) => relation.changes?.length);
+  const now = timed && storyOrder(project).includes(chapterId ?? "") && project.chapters.find((chapter) => chapter.id === chapterId);
+  /** What has changed by now is marked, so it isn’t taken for how things were. */
+  const mark = (key: string) => (changed.has(key) ? "entry-changed" : undefined);
   return (
     <article className="reference-entry">
       {pictures.map((url) => (
         <img key={url} src={url} alt={entry.name} />
       ))}
-      <h2>{entry.name.trim() || "Unnamed"}</h2>
+      <h2 className={mark("name")}>{entry.name.trim() || "Unnamed"}</h2>
+      {now && <p className="muted small">As of {now.title.trim() || "this chapter"}</p>}
       {(entry.role || entry.aliases.length > 0) && <p className="muted small">{[entry.role, entry.aliases.join(", ")].filter(Boolean).join(" · ")}</p>}
-      {entry.summary && <p>{entry.summary}</p>}
+      {entry.summary && <p className={mark("summary")}>{entry.summary}</p>}
       <dl>
         {visibleFields(project, entry)
           .filter((field) => field.value.trim())
           .map((field) => (
             <div key={field.key}>
               <dt>{field.label}</dt>
-              <dd>{field.value}</dd>
+              <dd className={mark(`${field.extra ? "extra" : "value"}:${field.key}`)}>{field.value}</dd>
             </div>
           ))}
         {links.length > 0 && (

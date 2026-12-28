@@ -8,8 +8,10 @@ import type { Beat, Project } from "../model/types";
 import { keepSettings } from "../state/keptSettings";
 import { useStudio } from "../state/studio";
 import { focusSoon } from "./focusSoon";
-import { ChevronDownIcon, ChevronLeftIcon, ChevronRightIcon, ChevronUpIcon, CloseIcon, PlusIcon } from "./Icons";
+import { ChevronDownIcon, ChevronLeftIcon, ChevronRightIcon, CalendarIcon, ChevronUpIcon, CloseIcon, PlusIcon } from "./Icons";
+import { CalendarDialog } from "./CalendarDialog";
 import { TimeLabelPick } from "./TimeLabelPick";
+import { WhenInput } from "./WhenInput";
 
 const ORDER_KEY = "novel-surgeon.timelineOrder";
 const LANES_KEY = "novel-surgeon.timelineLanes";
@@ -63,6 +65,7 @@ export function TimelineView() {
   const slide = useDragSlide<number>(grid, (id, column) => move(id, column));
   useDragScroll(scroller, !!slide.drag, { axis: down ? "y" : "x" });
   const [opened, setOpened] = useState<ReadonlySet<string>>(new Set());
+  const [calendar, setCalendar] = useState(false);
   const project = studio.project;
   if (!project) return null;
   const { lines, when, events, labels = {} } = plotting(project);
@@ -177,12 +180,13 @@ export function TimelineView() {
             aria-label="What happens"
             onChange={(input) => change((current) => updateEvent(current, id, { title: input.target.value }), "the event", `event-title:${id}`)}
           />
-          <input
+          <WhenInput
+            calendar={project.calendar}
             className="story-when"
             value={event.when ?? ""}
             placeholder="When"
             aria-label="When it happens"
-            onChange={(input) => change((current) => updateEvent(current, id, { when: input.target.value || undefined }), "when the event happens", `event-when:${id}`)}
+            onChange={(when) => change((current) => updateEvent(current, id, { when: when || undefined }), "when the event happens", `event-when:${id}`)}
           />
           {lines.length > 0 && (
             <select
@@ -224,12 +228,13 @@ export function TimelineView() {
         <button type="button" className="story-title" onClick={() => studio.selectChapter(id, { scroll: true })} title={chapter.synopsis || "Open in Write"}>
           {chapter.title || "Untitled"}
         </button>
-        <input
+        <WhenInput
+          calendar={project.calendar}
           className="story-when"
           value={when[id] ?? ""}
           placeholder="When"
           aria-label={`When ${chapter.title || "this chapter"} happens`}
-          onChange={(input) => change((current) => setWhen(current, id, input.target.value), "when the chapter happens", `when:${id}`)}
+          onChange={(when) => change((current) => setWhen(current, id, when), "when the chapter happens", `when:${id}`)}
         />
         <TimeLabelPick project={project} value={label} of={chapter.title || "this chapter"} onChange={(next) => change((current) => setLabel(current, id, next), "the time label")} />
         {scenes(id, chapter.beats)}
@@ -239,6 +244,7 @@ export function TimelineView() {
 
   return (
     <div className="timeline-page">
+      {calendar && <CalendarDialog project={project} onClose={() => setCalendar(false)} />}
       <div className="outline-top">
         <div className="outline-tools">
           <div className="segmented" role="group" aria-label="Order">
@@ -321,6 +327,9 @@ export function TimelineView() {
           </div>
           <button type="button" onClick={() => newEvent()} title="A story event without a chapter, such as backstory">
             <PlusIcon size={15} /> Add event
+          </button>
+          <button type="button" title="The story’s own months, weeks and eras" onClick={() => setCalendar(true)}>
+            <CalendarIcon size={15} /> Calendar
           </button>
           {!reading && reordered && (
             <button type="button" onClick={() => change(resetStoryOrder, "the story order")} title="Put chapters back in reading order. Events go to the start.">
