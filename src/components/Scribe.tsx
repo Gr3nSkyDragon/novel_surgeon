@@ -5,6 +5,7 @@ import { everyWay, linesOf, WAYS, type Lines, type Read } from "../scribe/lines"
 import { cut, jpegOf, KEPT, openPhoto, rowsOf, snap, turn, type Found } from "../scribe/photo";
 import { dropPage, getModel, keepPage, keepWords, listPages, lookAtReader, PAGES_CAME, photoOf, readPage, removeModel, restReader, sortPage, Stopped, stopReader, useReader, type ModelId, type Page } from "../scribe/reader";
 import { turned, wholeOf } from "../scribe/shape";
+import { isPdf, pagesOfPdf } from "../scribe/pdf";
 import { proseOf } from "../scribe/prose";
 import { putInStack, stackName, stacksOf, type Moved, type Stacked } from "../scribe/stacks";
 import { applyFix, nameFixes, tidy } from "../scribe/tidy";
@@ -57,8 +58,8 @@ export function Scribe({ onOutline, onLeave }: { onOutline: (text: string) => vo
   const [cutting, setCutting] = useState<Cutting | null>(null);
   const [trouble, setTrouble] = useState("");
   const [busy, setBusy] = useState(false);
-  /** Reading several, one after another. */
-  const [batch, setBatch] = useState<{ done: number; total: number } | null>(null);
+  /** Reading several, or taking them out of a PDF, one after another. */
+  const [batch, setBatch] = useState<{ done: number; total: number; adding?: boolean } | null>(null);
   const going = useRef(false);
   /** The missive just read, waiting to hear what it should be saved as. */
   const [asked, setAsked] = useState<{ id: string; done: number; total: number } | null>(null);
@@ -94,6 +95,31 @@ export function Scribe({ onOutline, onLeave }: { onOutline: (text: string) => vo
     setWaiting(files.slice(1));
     setCutting(null);
     if (files[0]) openPhoto(files[0]).then((photo) => setCutting({ photo, ...snap(photo) }), (reason) => (fail(reason), next(files.slice(1))));
+  };
+  /** Scans are flat already, so their pages go straight in a stack named after the file. */
+  const addScans = async (files: File[]) => {
+    going.current = true;
+    const at = Date.now();
+    let count = 0;
+    const troubles: string[] = [];
+    for (const file of files) {
+      const stack = file.name.replace(/\.pdf$/i, "").trim().slice(0, 60);
+      try {
+        await pagesOfPdf(file, async (jpeg, done, total) => {
+          if (!going.current) return false;
+          setBatch({ done: done - 1, total, adding: true });
+          await keepPage(createId("page"), await bytesOf(jpeg), at + count++, stack);
+          return going.current;
+        });
+      } catch (reason) {
+        troubles.push(files.length > 1 ? `${file.name}: ${why(reason)}` : why(reason));
+      }
+      if (!going.current) break;
+    }
+    going.current = false;
+    setBatch(null);
+    setTrouble(troubles.join(" "));
+    await look().catch(fail);
   };
   const run = (act: () => Promise<unknown>) => {
     setBusy(true);
@@ -223,7 +249,7 @@ export function Scribe({ onOutline, onLeave }: { onOutline: (text: string) => vo
 
   const reading = batch && (
     <span className="scribe-batch" role="status">
-      Reading {batch.done + 1} of {batch.total}…
+      {batch.adding ? "Adding" : "Reading"} {batch.done + 1} of {batch.total}…
       <button type="button" className="small" onClick={() => ((going.current = false), stopReader())}>Stop</button>
     </span>
   );
@@ -287,18 +313,20 @@ export function Scribe({ onOutline, onLeave }: { onOutline: (text: string) => vo
             {reading}
             <button type="button" className="ghost small" onClick={addStack}>Add stack</button>
             <label className="scribe-add">
-              <PlusIcon size={16} /> Add photos
-              <input type="file" accept="image/*" multiple aria-label="Add photos" onChange={(event) => {
+              <PlusIcon size={16} /> Add pages
+              <input type="file" accept="image/*,application/pdf,.pdf" multiple disabled={!!batch} aria-label="Add photos or PDFs" onChange={(event) => {
                 const files = [...(event.target.files ?? [])];
                 event.target.value = "";
                 setTrouble("");
                 session.current = stackName(Date.now(), studio.project?.title);
-                next(files);
+                const scans = files.filter(isPdf);
+                next(files.filter((file) => !scans.includes(file)));
+                if (scans.length) void addScans(scans);
               }} />
             </label>
           </div>
           <div ref={grid} className="scribe-stacks" {...slide.area}>
-            {pages && !stacks.length && <p className="muted scribe-empty">Add photos of handwritten pages, or send them from Apprentice.</p>}
+            {pages && !stacks.length && <p className="muted scribe-empty">Add photos or PDFs of handwritten pages, or send them from Apprentice.</p>}
             {stacks.map(({ name, pages: some }) => {
               const unread = some.filter((item) => !item.words);
               const read = some.filter((item) => item.words);
