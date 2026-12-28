@@ -19,7 +19,7 @@ type Taste = { lines: Lines; model: ModelId };
 function savedTaste(): Taste {
   try {
     const { lines, model } = JSON.parse(localStorage.getItem(KEY) ?? "{}") as Partial<Taste>;
-    return { lines: linesOf(lines), model: model === "careful" ? "careful" : "quick" };
+    return { lines: linesOf(lines), model: model && model in MODELS ? model : "quick" };
   } catch {
     return { lines: "joined", model: "quick" };
   }
@@ -438,6 +438,7 @@ function DeletePage({ disabled, onDelete }: { disabled: boolean; onDelete: () =>
 }
 
 const MODELS: Record<ModelId, { name: string; about: string }> = {
+  light: { name: "Light", about: "Fastest, runs lines together" },
   quick: { name: "Quick", about: "Same as the phone" },
   careful: { name: "Careful", about: "Slower, more accurate" },
 };

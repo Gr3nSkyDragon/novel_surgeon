@@ -4,7 +4,7 @@ import { everyWay, type Read } from "./lines";
 import type { Moved } from "./stacks";
 
 /** The handwritten pages on this computer, and reading them. The reading is done by electron/scribe.cjs, so only in the installed app. */
-export type ModelId = "quick" | "careful";
+export type ModelId = "light" | "quick" | "careful";
 export type ModelState = { id: ModelId; ready: boolean; size: number; memory: number };
 type Answer<T> = { ok: true; value: T } | { ok: false; stopped: boolean; said: string } | null;
 type Bridge = {

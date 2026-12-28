@@ -18,6 +18,11 @@ export function tidy(read: string): string {
     })
     .join("\n")
     .replace(/\n{3,}/g, "\n\n")
+    // Some readers set marks apart: "it 's", "( so )", quotes with a space inside.
+    .replace(/(\p{L}) (['’](?:s|t|re|ve|ll|d|m))(?!\p{L})/gu, "$1$2")
+    .replace(/\( (?=\S)/g, "(")
+    .replace(/(\S) \)/g, "$1)")
+    .replace(/(^|\s)" ([^"\n]+?) "(?=[\s.,;:!?)]|$)/gm, '$1"$2"')
     .trim();
 }
 

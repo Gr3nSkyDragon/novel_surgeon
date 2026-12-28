@@ -36,6 +36,7 @@ it("takes out what the notebook printed, and nothing written", () => {
   expect(tidy("DATE: Part. 2\n\n- The ship\n12\n1066\n\n\n- Sails\n\n14\n\n勇敢坚毅真正之才智乃刚毅之志向")).toBe("Part. 2\n\n- The ship\n12\n1066\n\n- Sails");
   expect(tidy("- Tattoo reads 勇敢\n- Meets 3 thieves")).toBe("- Tattoo reads 勇敢\n- Meets 3 thieves");
   expect(tidy("勇敢坚毅")).toBe("勇敢坚毅");
+  expect(tidy('He wrote " My September Love " ( 1956 ), it \'s fine. "Go" he said "now" (so)')).toBe('He wrote "My September Love" (1956), it\'s fine. "Go" he said "now" (so)');
 });
 
 it("offers the book's names for words a letter off", () => {
