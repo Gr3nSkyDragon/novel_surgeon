@@ -22,6 +22,7 @@ import {
   updateColorTag,
 } from "../model/project";
 import { writtenScenes } from "../model/beats";
+import { chapterTurns } from "../model/pacing";
 import { AutofillButton } from "./AutofillDialog";
 import { SceneCards } from "./SceneCards";
 import { SceneLine, ScenePanel } from "./SceneDetails";
@@ -93,6 +94,7 @@ export function OutlineView() {
     if (activeAct) setChosenAct(activeAct.id);
     if (id) requestAnimationFrame(() => document.querySelector(`[data-outline-chapter="${id}"]`)?.scrollIntoView({ block: "nearest", behavior: "smooth" }));
   };
+  const turns = chapterTurns(project);
   const rowToggle = (
     <div className="segmented" role="group" aria-label="Card rows">
       <button
@@ -342,6 +344,7 @@ export function OutlineView() {
                       value={chapter.synopsis}
                       onChange={(event) => studio.changeProject((current) => setSynopsis(current, id, event.target.value), { label: "synopsis", coalesce: `syn:${id}` })}
                     />
+                    <TurnChips names={turns.get(id)} />
                     <span className="muted small">{cachedWordCount(studio.texts[id] ?? "").toLocaleString()} words</span>
                   </article>
                 </div>
@@ -393,6 +396,7 @@ export function OutlineView() {
                       studio.changeProject((current) => renameChapter(current, id, title), { label: "chapter rename", coalesce: `rename:${id}` })
                     }
                   />
+                  <TurnChips names={turns.get(id)} />
                   <span>{cachedWordCount(studio.texts[id] ?? "").toLocaleString()}</span>
                   <button type="button" onClick={() => studio.deleteChapter(id)}>
                     Remove
@@ -470,6 +474,15 @@ export function OutlineView() {
       )}
     </div>
   );
+}
+
+/** The turning points pinned to a chapter. */
+function TurnChips({ names }: { names: string[] | undefined }) {
+  return names?.map((name) => (
+    <span key={name} className="turn-chip">
+      {name}
+    </span>
+  ));
 }
 
 function ReorderButtons({

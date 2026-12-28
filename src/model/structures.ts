@@ -2,7 +2,7 @@ import { MORE_STRUCTURES } from "./moreStructures";
 import { outlineText, type Outline } from "./outlinePlan";
 
 /** Universal first, then by genre. */
-export const STRUCTURE_GROUPS = ["Universal", "Journeys", "Character Arcs", "Romance", "Mystery and Thriller", "Fantasy and Science Fiction", "Horror", "Comedy and Coming-of-Age", "Unusual Shapes", "Serials"] as const;
+export const STRUCTURE_GROUPS = ["Universal", "Journeys", "Character Arcs", "Romance", "Mystery and Thriller", "Fantasy and Science Fiction", "Horror", "Comedy and Coming-of-Age", "Unusual Shapes", "Serials", "Yours"] as const;
 export type StructureGroup = (typeof STRUCTURE_GROUPS)[number];
 
 /**
@@ -320,7 +320,7 @@ export const STRUCTURES: Structure[] = [
 ];
 
 /** The structures under their headings, for choosing one. */
-export const structuresByGroup = STRUCTURE_GROUPS.map((group) => ({ group, structures: STRUCTURES.filter((structure) => structure.group === group) }));
+export const structuresByGroup = STRUCTURE_GROUPS.map((group) => ({ group, structures: STRUCTURES.filter((structure) => structure.group === group) })).filter(({ structures }) => structures.length);
 
 export const structureById = (id: string) => STRUCTURES.find((structure) => structure.id === id);
 

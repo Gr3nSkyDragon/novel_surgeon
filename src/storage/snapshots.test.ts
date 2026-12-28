@@ -3,7 +3,7 @@ import { createEmptyProject } from "../model/project";
 import { packBook, unpackBook, writeBook } from "./bookFile";
 import { memoryStore } from "./memory";
 import { saveStudio } from "./projectIO";
-import { deleteSnapshot, listSnapshots, readSnapshotFile, renameSnapshot, saveSnapshot, writeSnapshotFile } from "./snapshots";
+import { deleteSnapshot, listSnapshots, readSnapshotFile, renameSnapshot, saveSnapshot, snapshotChapters, writeSnapshotFile } from "./snapshots";
 
 describe("chapter snapshots", () => {
   it("keeps each one's words, newest first, and leaves other chapters' alone", async () => {
@@ -46,4 +46,12 @@ describe("chapter snapshots", () => {
     const phone = await unpackBook(await packBook(store, project, { phone: true }));
     expect(phone.files.some((file) => file.path.startsWith("snapshots/"))).toBe(true);
   });
+});
+
+it("saves many chapters at once, but not empty or unchanged ones", async () => {
+  const store = memoryStore();
+  await saveSnapshot(store, "b", "Old", "Same.", 1);
+  expect(await snapshotChapters(store, { a: "New words.", b: "Same.", c: " " }, ["a", "b", "c"], "Before “Line edit”")).toBe(1);
+  expect((await listSnapshots(store, "a"))[0]).toMatchObject({ name: "Before “Line edit”", prose: "New words." });
+  expect(await listSnapshots(store, "b")).toHaveLength(1);
 });

@@ -1,5 +1,5 @@
 import { useMemo, useState, type ReactNode } from "react";
-import { chapterCards, withBeat, type SceneCard } from "../model/corkboard";
+import { chapterCards, sceneStarts, withBeat, type SceneCard } from "../model/corkboard";
 import { pacingStructure, turningPoints, type TurningPoint } from "../model/pacing";
 import { manuscriptOrder, updateBeat } from "../model/project";
 import { arcPath, chapterArc, graphPath, graphPoints, graphSummary, HEADINGS, PARTS, RATINGS, ratingOf, scenePart, setRating, setSceneMark, storyGraph, type Arc, type GraphPoint, type Part, type Rating } from "../model/storyGraph";
@@ -45,7 +45,7 @@ export function StoryGraphView() {
   const reading = manuscriptOrder(project);
   const acts = project.acts.map((act) => ({ ...act, chapterIds: act.chapterIds.filter((id) => reading.includes(id)) })).filter((act) => act.chapterIds.length);
   const structure = pacingStructure(project);
-  const turns = structure ? turningPoints(structure, project, reading.map((id) => ({ id, words: cachedWordCount(studio.texts[id] ?? "") }))) : [];
+  const turns = structure ? turningPoints(structure, project, reading.map((id) => ({ id, words: cachedWordCount(studio.texts[id] ?? "") })), sceneStarts(studio.texts)) : [];
   const byId = new Map(points.map((point) => [point.chapterId, point]));
 
   const show = (id: string) => {
@@ -410,14 +410,15 @@ function GraphChart({
           );
         })}
       {turns.map((turn, at) => {
-        const left = turn.index + turn.into > points.length * 0.85;
-        const across = x(turn.index + turn.into);
+        const place = turn.own ?? turn;
+        const left = place.index + place.into > points.length * 0.85;
+        const across = x(place.index + place.into);
         return (
           <g key={turn.name}>
             <line className="story-graph-turn-line" x1={across} x2={across} y1={PAD.top} y2={HEIGHT - PAD.bottom} />
             <text className="story-graph-turn-label" x={across + (left ? -5 : 5)} y={HEIGHT - PAD.bottom - (at % 2 ? 20 : 6)} textAnchor={left ? "end" : "start"}>
               {turn.name}
-              <title>{`About ${turn.at}% of the way through`}</title>
+              <title>{turn.own ? `${Math.round(turn.own.at)}% of the way through, usually about ${turn.at}%` : `Usually about ${turn.at}% of the way through`}</title>
             </text>
           </g>
         );

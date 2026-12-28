@@ -14,6 +14,7 @@ import { bookFromProject } from "../model/book";
 import { addBookPage, backPages, bookPageLabel, hasBookPage, removeBookPage } from "../model/backPages";
 import { settleBeats } from "../model/beats";
 import { moveScene, type SceneSpot } from "../model/corkboard";
+import { withIdentifier } from "../model/ebook";
 import { bookAuthor, frontPages, type BookPage } from "../model/frontPages";
 import { COVER_FILE, coverInExports } from "../model/cover";
 import type { CoverSize } from "../model/kdpCover";
@@ -72,7 +73,7 @@ import { scrivenerSaid } from "../components/ScrivenerDialog";
 import { BOOK_FILE_EXTENSION, packBook, unpackBook, writeBook, type BookFile } from "../storage/bookFile";
 import { loadStudio, saveStudio } from "../storage/projectIO";
 import { filesByPath, takeSnapshots } from "../model/phoneSnapshots";
-import { SNAPSHOTS_DIR, saveSnapshot, snapshotFiles, type Snapshot } from "../storage/snapshots";
+import { SNAPSHOTS_DIR, saveSnapshot, snapshotChapters, snapshotFiles, type Snapshot } from "../storage/snapshots";
 import { createSaver, type SaveState, type Saver } from "../storage/saver";
 import { base64ToBytes, hashBytes, type ProjectStore } from "../storage/store";
 import { loadBookArt, needsSceneFont, sceneFontUrl } from "../model/ornaments";
@@ -331,6 +332,10 @@ export type StudioActions = {
   replaceAll: (pattern: RegExp, replacement: string, keepCase: boolean) => void;
   /** Give a Story Bible entry new names everywhere but in the places skipped, as one step. Returns how many places changed. */
   renameEntry: (entryId: string, pairs: NamePair[], skipped: Set<string>) => number;
+  /** A snapshot of every chapter that has changed since its last one. */
+  snapshotBook: (name: string) => Promise<void>;
+  /** New words for one chapter, as one step that can be undone. Notes keep their places. */
+  rewriteChapter: (chapterId: string, prose: string, label: string, change?: (project: Project) => Project) => void;
   /** Put a chapter back to a snapshot. The words there now are saved as a snapshot first. False if that could not be done, and nothing changed. */
   restoreSnapshot: (chapterId: string, snapshot: Snapshot) => Promise<boolean>;
   /** Settle changes of a revision pass: a new book, and the new words of the chapters that change. One step that can be undone. */
@@ -397,7 +402,9 @@ function asNew(files: BookFile["files"], { phone, createdAt }: Project): BookFil
   return files.map((file) => {
     if (file.path !== PROJECT_FILE) return file;
     const raw = JSON.parse(new TextDecoder().decode(file.bytes)) as Project;
-    return { ...file, bytes: new TextEncoder().encode(JSON.stringify({ ...raw, createdAt, phone: phone?.brought && { brought: phone.brought } }, null, 2)) };
+    // A second copy is another book, so it can't share the first one's identifier.
+    const ebook = createdAt === raw.createdAt ? raw.ebook : { ...raw.ebook, id: undefined };
+    return { ...file, bytes: new TextEncoder().encode(JSON.stringify({ ...raw, ebook, createdAt, phone: phone?.brought && { brought: phone.brought } }, null, 2)) };
   });
 }
 
@@ -947,7 +954,7 @@ export function StudioProvider({ children }: { children: ReactNode }) {
         const cover = part && !part.pages ? undefined : await exportCover(project, current.store);
         if (kind === "epub") {
           const { buildEpub } = await import("../model/exportEpub");
-          const bytes = await buildEpub(project.title, book, { front, back, author: bookAuthor(whole), page, accent, art, dropFont: await loadDropFont(page), sceneFont: await loadSceneFont(page), cover });
+          const bytes = await buildEpub(project.title, book, { info: part ? { ...whole.ebook, id: undefined } : whole.ebook, front, back, author: bookAuthor(whole), page, accent, art, dropFont: await loadDropFont(page), sceneFont: await loadSceneFont(page), cover });
           await saveBytes(`${slug}.epub`, bytes, "application/epub+zip");
         } else {
           const { buildDocx } = await import("../model/exportDocx");
@@ -1708,6 +1715,23 @@ export function StudioProvider({ children }: { children: ReactNode }) {
         rewrite({ [swap.chapterId]: applyEdits(before, [diffEdit(before, swap.prose)]) }, "swapping versions", (project) => ({ ...project, versions: swap.project.versions }));
         notify("Swapped", { action: { label: "Undo", run: undo } });
       },
+      snapshotBook: async (name) => {
+        settleTyping();
+        const { store: home, project: book, texts: prose } = live.current;
+        if (!home || !book) return;
+        try {
+          await snapshotChapters(home, prose, manuscriptOrder(book), name);
+        } catch (reason) {
+          fail(reason, "The chapters’ snapshots could not be saved.");
+        }
+      },
+      rewriteChapter: (chapterId, prose, label, change) => {
+        settleTyping();
+        const before = live.current.texts[chapterId];
+        if (before === undefined) return;
+        recorder.current?.imported({ [chapterId]: before }, { [chapterId]: prose });
+        rewrite({ [chapterId]: applyEdits(before, [diffEdit(before, prose)]) }, label, change);
+      },
       restoreSnapshot: async (chapterId, snapshot) => {
         settleTyping();
         const { store: home } = live.current;
@@ -2381,7 +2405,7 @@ function bookWords(project: Project, texts: Record<string, string>): number {
 }
 
 function seedGoals(project: Project, texts: Record<string, string>): Project {
-  return withDayCount(project, texts, true);
+  return withIdentifier(withDayCount(project, texts, true));
 }
 
 function withDayCount(project: Project, texts: Record<string, string>, seed = false): Project {

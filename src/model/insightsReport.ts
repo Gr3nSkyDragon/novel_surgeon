@@ -9,6 +9,7 @@ import { emphasis, type Cell, type Report, type ReportBlock, type ReportColumn }
 import { dialogueReport } from "./dialogue";
 import { balanceScenes, castReport, povReport } from "./balance";
 import { entryById } from "./bible";
+import { sceneStarts } from "./corkboard";
 import { actShares, pacingStructure, turningPoints } from "./pacing";
 import type { Project } from "./types";
 
@@ -42,7 +43,7 @@ export function insightsReport(input: InsightsInput): Report {
       ...filterWords(stats),
       ...style(stats),
       ...rhythm(stats),
-      ...structure(stats, project),
+      ...structure(stats, project, input.texts ?? {}),
       ...balance(project, input.texts ?? {}),
       ...voices(project, input.texts ?? {}),
       ...lineNotes(input),
@@ -255,7 +256,7 @@ function rhythm(stats: BookStats): ReportBlock[] {
   return blocks;
 }
 
-function structure(stats: BookStats, project: Project): ReportBlock[] {
+function structure(stats: BookStats, project: Project, texts: Record<string, string>): ReportBlock[] {
   const tagOf = (id: string | null) => project.colorTags.find((tag) => tag.id === id);
   const groups = tagGroups(stats, project);
   const total = Math.max(1, stats.totals.words);
@@ -320,8 +321,8 @@ function structure(stats: BookStats, project: Project): ReportBlock[] {
     blocks.push(
       ...heading(2, shape.name, "Where each turning point would fall in this book, by its share of the words. These are rules of thumb, not targets."),
       table(
-        [{ label: "Turning point", width: 1.6 }, { label: "Usually at", number: true, width: 0.7 }, { label: "Word", number: true, width: 0.7 }, { label: "In this book", width: 2 }],
-        turningPoints(shape, project, stats.chapters).map((turn) => [turn.name, `${turn.at}%`, whole(turn.word), chapterName(stats, turn.index)]),
+        [{ label: "Turning point", width: 1.6 }, { label: "Usually at", number: true, width: 0.7 }, { label: "Word", number: true, width: 0.7 }, { label: "Falls in", width: 1.8 }, { label: "Yours", width: 1.8 }],
+        turningPoints(shape, project, stats.chapters, sceneStarts(texts)).map((turn) => [turn.name, `${turn.at}%`, whole(turn.word), chapterName(stats, turn.index), turn.own ? `${Math.round(turn.own.at)}%, ${chapterName(stats, turn.own.index)}` : ""]),
       ),
     );
   const acts = actShares(project, new Map(stats.chapters.map((chapter) => [chapter.id, chapter.words])));

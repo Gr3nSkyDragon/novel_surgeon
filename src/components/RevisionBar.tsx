@@ -127,6 +127,7 @@ function NewPass({ first }: { first: boolean }) {
   const begin = (called: string) => {
     settleTyping();
     studio.changeProject((project) => startPass(project, called), { label: "starting a pass" });
+    void studio.snapshotBook(`Before “${called.trim() || `Pass ${used.length + 1}`}”`);
     if (studio.backupId) void studio.makeBackup(studio.backupId);
     setName("");
     setOpen(false);

@@ -16,7 +16,9 @@ import { Card, Tile } from "./cards";
 import { BalanceView } from "./BalanceView";
 import { DialogueView } from "./DialogueView";
 import { GroupedTabs, type TabGroup } from "./GroupedTabs";
+import { sceneStarts } from "../model/corkboard";
 import { StructurePick } from "./StructurePick";
+import { TurnPick } from "./TurnPick";
 import { ContinuityView } from "./ContinuityView";
 import { HistoryView } from "./HistoryView";
 import { CloseIcon, EyeIcon, TableIcon } from "./Icons";
@@ -920,6 +922,7 @@ function TagBreakdown({ stats, project, compact }: { stats: BookStats; project: 
  */
 function ChapterLengths({ stats, project, tagHex }: { stats: BookStats; project: Project; tagHex: (id: string | null) => string }) {
   const actions = useStudioActions();
+  const { texts } = useStudio();
   const words = stats.chapters.map((chapter) => chapter.words);
   const own = quartiles(words.filter((value) => value >= STARTED_WORDS));
   const genreId = project.analysisGenre && genreSummary(project.analysisGenre) ? project.analysisGenre : "";
@@ -929,7 +932,7 @@ function ChapterLengths({ stats, project, tagHex }: { stats: BookStats; project:
   const norm = lengthNorm(words);
 
   const structure = pacingStructure(project);
-  const turns = structure ? turningPoints(structure, project, stats.chapters) : [];
+  const turns = structure ? turningPoints(structure, project, stats.chapters, sceneStarts(texts)) : [];
   const acts = actShares(project, new Map(stats.chapters.map((chapter) => [chapter.id, chapter.words])));
   const flags = lengthRows(stats.chapters, genre).filter((flag) => flag.book || flag.genre);
 
@@ -968,7 +971,7 @@ function ChapterLengths({ stats, project, tagHex }: { stats: BookStats; project:
       <Columns
         caption="Words per chapter"
         height={210}
-        marks={turns.map((turn) => ({ key: turn.name, label: turn.name, at: turn.index + turn.into, title: `${turn.name}: about ${turn.at}% of the way through` }))}
+        marks={turns.map((turn) => ({ key: turn.name, label: turn.name, at: (turn.own ?? turn).index + (turn.own ?? turn).into, title: turn.own ? `${turn.name}: ${fmt(turn.own.at, 0)}% of the way through, usually about ${turn.at}%` : `${turn.name}: usually about ${turn.at}% of the way through` }))}
         bands={bands}
         items={stats.chapters.map((chapter, index) => ({
           key: chapter.id,
@@ -1005,8 +1008,9 @@ function ChapterLengths({ stats, project, tagHex }: { stats: BookStats; project:
                 <th>Turning point</th>
                 <th className="num">Usually at</th>
                 <th className="num">Word</th>
-                <th>In this book</th>
-                {turns.some((turn) => turn.own) && <th>Yours</th>}
+                <th>Falls in</th>
+                <th className="num">Yours</th>
+                <th>Where</th>
               </tr>
             </thead>
             <tbody>
@@ -1021,15 +1025,16 @@ function ChapterLengths({ stats, project, tagHex }: { stats: BookStats; project:
                     </button>{" "}
                     <span className="muted">{turn.into < 0.34 ? "early on" : turn.into > 0.66 ? "near the end" : "in the middle"}</span>
                   </td>
-                  {turns.some((item) => item.own) && (
-                    <td>
-                      {turn.own && (
-                        <button type="button" className="link-button" title="The chapter that has it by name" onClick={() => actions.selectChapter(turn.own!.chapterId, { scroll: true })}>
-                          {fmt(turn.own.at, 0)}%
-                        </button>
-                      )}
-                    </td>
-                  )}
+                  <td className="num">
+                    {turn.own && (
+                      <button type="button" className="link-button" onClick={() => actions.selectChapter(turn.own!.chapterId, { scroll: true })}>
+                        {fmt(turn.own.at, 0)}%
+                      </button>
+                    )}
+                  </td>
+                  <td>
+                    <TurnPick project={project} structureId={structure.id} turn={turn} />
+                  </td>
                 </tr>
               ))}
             </tbody>

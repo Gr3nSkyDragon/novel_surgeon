@@ -4,10 +4,12 @@ import { parsePhone } from "./phone";
 import { parseSprints } from "./sprints";
 import { parsePlotting } from "./plotting";
 import { parseStoryGraph } from "./storyGraph";
-import { parsePacing } from "./pacing";
+import { parsePacing, parseTurnPins } from "./pacing";
+import { parseStructure } from "./ownStructures";
 import { parseTableRead } from "./speakers";
 import { parseSerial } from "./serial";
 import { parseSubmission } from "./submission";
+import { parseEbook } from "./ebook";
 import { parseBible } from "./bible";
 import { parseScene } from "./scenes";
 import { parseSetups } from "./setups";
@@ -632,11 +634,14 @@ export function parseProject(raw: string): Project {
     sayings: Array.isArray(data.sayings) ? data.sayings.filter((item) => typeof item?.word === "string" && typeof item?.as === "string") : undefined,
     phone: parsePhone(data.phone),
     submission: parseSubmission(data.submission),
+    ebook: parseEbook(data.ebook),
     serial: parseSerial(data.serial, new Set(data.chapters.map((chapter) => chapter.id))),
     kind: data.kind === "screenplay" ? "screenplay" : undefined,
     script: data.kind === "screenplay" ? parseScriptInfo(data.script, String(data.title ?? "")) : undefined,
     tableRead: parseTableRead(data.tableRead, new Set(data.chapters.map((chapter) => chapter.id))),
-    pacing: parsePacing(data.pacing),
+    pacing: parsePacing(data.pacing, parseStructure(data.ownStructure)),
+    ownStructure: parseStructure(data.ownStructure) ?? undefined,
+    turnPins: parseTurnPins(data.turnPins),
     analysisGenre: typeof data.analysisGenre === "string" ? data.analysisGenre : undefined,
     cut: Array.isArray(data.cut)
       ? data.cut.filter((id) => typeof id === "string" && data.chapters.some((chapter) => chapter.id === id) && !data.acts.some((act) => act.chapterIds.includes(id)))

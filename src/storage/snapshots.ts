@@ -56,6 +56,20 @@ export async function saveSnapshot(store: ProjectStore, chapterId: string, name:
   return snapshot;
 }
 
+/** Saves several chapters at once, leaving out empty ones and any whose newest snapshot already says the same. Returns how many were saved. */
+export async function snapshotChapters(store: ProjectStore, texts: Record<string, string>, chapterIds: string[], name: string): Promise<number> {
+  const at = Date.now();
+  const saved = await Promise.all(
+    chapterIds.map(async (id) => {
+      const prose = (texts[id] ?? "").trim();
+      if (!prose || (await listSnapshots(store, id))[0]?.prose === prose) return 0;
+      await saveSnapshot(store, id, name, prose, at);
+      return 1;
+    }),
+  );
+  return saved.reduce<number>((sum, one) => sum + one, 0);
+}
+
 export async function renameSnapshot(store: ProjectStore, chapterId: string, snapshot: Snapshot, name: string): Promise<Snapshot> {
   const next = { ...snapshot, name: name.trim() };
   await store.writeText(snapshotPath(chapterId, snapshot.id), writeSnapshotFile(next));

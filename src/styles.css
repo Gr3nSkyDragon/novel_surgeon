@@ -3117,3 +3117,18 @@ button.series-book:hover { background: var(--hover); }
 .apprentice-tabs { flex: none; align-self: flex-start; margin-bottom: 0.9rem; }
 .scribe-tab { flex: 1; min-height: 0; display: flex; flex-direction: column; }
 .scribe-tab[hidden] { display: none; }
+
+/* ---------- Turning points, put on chapters ---------- */
+
+.turn-pick { max-width: 16rem; font-size: 0.85rem; padding: 0.2rem 0.4rem; }
+.turn-chip { flex: none; padding: 0.05rem 0.5rem; border: 1px solid var(--accent); border-radius: 99px; color: var(--accent); font-size: 0.74rem; white-space: nowrap; }
+.index-card .turn-chip { align-self: flex-start; }
+.outline-structure { align-items: center; flex-wrap: wrap; }
+
+/* ---------- Putting back one change of a snapshot ---------- */
+
+.snapshot-compare-head select { flex: none; width: auto; max-width: 14rem; }
+.compare-change { position: relative; }
+.compare-put { position: absolute; top: -0.2rem; right: 0; display: flex; gap: 0.3rem; opacity: 0; }
+.compare-put button { background: var(--raised); color: var(--text); border: 1px solid var(--line); }
+.compare-change:hover .compare-put, .compare-put:focus-within { opacity: 1; }

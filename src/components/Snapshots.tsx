@@ -1,6 +1,6 @@
 import { shownText } from "../model/markdown";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { compareProse, type CompareRow } from "../model/compare";
+import { compareProse, putBackRows, type CompareRow } from "../model/compare";
 import { deleteSnapshot, listSnapshots, renameSnapshot, saveSnapshot, type Snapshot } from "../storage/snapshots";
 import { settleTyping } from "../state/caret";
 import { useStudio } from "../state/studio";
@@ -124,7 +124,9 @@ export function SnapshotsDialog({ id, onClose }: { id: string; onClose: () => vo
           {current && (
             <Compare
               key={current.id}
+              id={id}
               snapshot={current}
+              others={snapshots.filter((item) => item !== current)}
               prose={prose}
               busy={busy}
               onRename={(next) => void run(() => renameSnapshot(store!, id, current, next), "The snapshot could not be renamed.")}
@@ -141,8 +143,17 @@ export function SnapshotsDialog({ id, onClose }: { id: string; onClose: () => vo
   );
 }
 
-function Compare({ snapshot, prose, busy, onRename, onRestore }: { snapshot: Snapshot; prose: string; busy: boolean; onRename: (name: string) => void; onRestore: () => void }) {
+function Compare({ id, snapshot, others, prose, busy, onRename, onRestore }: { id: string; snapshot: Snapshot; others: Snapshot[]; prose: string; busy: boolean; onRename: (name: string) => void; onRestore: () => void }) {
+  const studio = useStudio();
+  const [againstId, setAgainst] = useState("");
+  const against = others.find((item) => item.id === againstId);
   const same = useMemo(() => compareProse(snapshot.prose, prose).rows.every((row) => row.op === "same"), [snapshot.prose, prose]);
+  // Whichever is older is what it said before.
+  const [older, newer] = against && against.at < snapshot.at ? [against, snapshot] : [snapshot, against];
+  const putBack = (rows: number[]) => {
+    studio.rewriteChapter(id, putBackRows(snapshot.prose, prose, rows), "restoring a passage");
+    studio.notify("Restored the passage", { action: { label: "Undo", run: studio.undo } });
+  };
   return (
     <div className="snapshot-compare">
       <div className="snapshot-compare-head">
@@ -155,20 +166,41 @@ function Compare({ snapshot, prose, busy, onRename, onRestore }: { snapshot: Sna
           onBlur={(event) => event.target.value.trim() !== snapshot.name && onRename(event.target.value)}
           onKeyDown={(event) => event.key === "Enter" && event.currentTarget.blur()}
         />
+        {others.length > 0 && (
+          <select aria-label="Compare with" value={against?.id ?? ""} onChange={(event) => setAgainst(event.target.value)}>
+            <option value="">Compare with now</option>
+            {others.map((item) => (
+              <option key={item.id} value={item.id}>
+                {label(item)}
+              </option>
+            ))}
+          </select>
+        )}
         <button type="button" data-tour="restore" disabled={busy || same} onClick={onRestore} title="The words there now are saved as a snapshot first">
           Restore
         </button>
       </div>
-      <CompareText before={snapshot.prose} after={prose} from="Since then" whole="Whole chapter" />
+      {against ? (
+        <CompareText before={older.prose} after={newer!.prose} from={`From “${label(older)}” to “${label(newer!)}”`} whole="Whole chapter" />
+      ) : (
+        <CompareText before={snapshot.prose} after={prose} from="Since then" whole="Whole chapter" onPutBack={putBack} />
+      )}
     </div>
   );
 }
 
-/** Two versions of some words, with what changed between them marked. */
-export function CompareText({ before, after, from, whole }: { before: string; after: string; from: string; whole: string }) {
+/** Two versions of some words, with what changed between them marked. With `onPutBack`, each change can be put back on its own. */
+export function CompareText({ before, after, from, whole, onPutBack }: { before: string; after: string; from: string; whole: string; onPutBack?: (rows: number[]) => void }) {
   const [all, setAll] = useState(false);
   const { rows, added, removed } = useMemo(() => compareProse(before, after), [before, after]);
   const same = rows.every((row) => row.op === "same");
+  /** Changed paragraphs one after another are a passage, put back together from its first. */
+  const passage = (index: number): number[] => {
+    if (rows[index - 1] && rows[index - 1].op !== "same") return [];
+    let end = index;
+    while (rows[end] && rows[end].op !== "same") end += 1;
+    return Array.from({ length: end - index }, (_, at) => index + at);
+  };
   return (
     <>
       <div className="snapshot-sum small">
@@ -186,15 +218,36 @@ export function CompareText({ before, after, from, whole }: { before: string; af
         )}
       </div>
       <div className="split-text compare-text" tabIndex={0} role="region" aria-label="What changed">
-        {(same || all ? rows.map((row) => ({ row })) : folded(rows)).map((item, index) => ("row" in item ? <Row key={index} row={item.row} /> : <Skipped key={index} count={item.skipped} />))}
+        {(same || all ? rows.map((row, index) => ({ row, index })) : folded(rows)).map((item, key) => {
+          if (!("row" in item)) return <Skipped key={key} count={item.skipped} />;
+          if (!onPutBack || item.row.op === "same") return <Row key={key} row={item.row} />;
+          const run = passage(item.index);
+          return (
+            <div key={key} className="compare-change">
+              <Row row={item.row} />
+              <span className="compare-put">
+                {run.length > 1 && (
+                  <button type="button" className="ghost small" onClick={() => onPutBack(run)}>
+                    Restore all {run.length}
+                  </button>
+                )}
+                <button type="button" className="ghost small" aria-label="Restore this paragraph" onClick={() => onPutBack([item.index])}>
+                  Restore
+                </button>
+              </span>
+            </div>
+          );
+        })}
       </div>
     </>
   );
 }
 
+type Folded = { row: CompareRow; index: number } | { skipped: number };
+
 /** Only what changed, with a paragraph on either side to place it. */
-function folded(rows: CompareRow[]): ({ row: CompareRow } | { skipped: number })[] {
-  const out: ({ row: CompareRow } | { skipped: number })[] = [];
+function folded(rows: CompareRow[]): Folded[] {
+  const out: Folded[] = [];
   let skipped = 0;
   const flush = () => {
     if (skipped) out.push({ skipped });
@@ -203,7 +256,7 @@ function folded(rows: CompareRow[]): ({ row: CompareRow } | { skipped: number })
   rows.forEach((row, index) => {
     if ([index - 1, index, index + 1].some((at) => rows[at] && rows[at].op !== "same")) {
       flush();
-      out.push({ row });
+      out.push({ row, index });
     } else skipped += 1;
   });
   flush();

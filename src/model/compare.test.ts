@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { compareProse, diffList, type Comparison } from "./compare";
+import { compareProse, putBackRows, diffList, type Comparison } from "./compare";
 
 const side = ({ rows }: Comparison, without: "gone" | "new") =>
   rows
@@ -84,5 +84,23 @@ describe("poetry", () => {
     const { rows, added, removed } = compareProse("Before.\n\n| The river ran cold\n\n| and slow\n\n|\n\n| to the sea", "Before.\n\n| The river ran dark\n\n| and slow\n\n|\n\n| to the sea");
     expect(rows.map((row) => [row.type, row.op, !!row.stanza])).toEqual([["paragraph", "same", false], ["verse", "changed", false], ["verse", "same", false], ["verse", "same", true]]);
     expect([added, removed]).toEqual([1, 1]);
+  });
+});
+
+describe("putting some of it back", () => {
+  const before = "One stays.\n\nTwo was here before.\n\nThree went away.\n\nFour stays.";
+  const after = "One stays.\n\nTwo was here after.\n\nFour stays.\n\nFive is new.";
+  const rows = compareProse(before, after).rows.map((row) => row.op);
+
+  it("takes only the paragraphs asked for", () => {
+    expect(rows).toEqual(["same", "changed", "gone", "same", "new"]);
+    expect(putBackRows(before, after, [1])).toBe("One stays.\n\nTwo was here before.\n\nFour stays.\n\nFive is new.");
+    expect(putBackRows(before, after, [2])).toBe("One stays.\n\nTwo was here after.\n\nThree went away.\n\nFour stays.\n\nFive is new.");
+    expect(putBackRows(before, after, [4])).toBe("One stays.\n\nTwo was here after.\n\nFour stays.");
+  });
+
+  it("is all of one or the other at the ends", () => {
+    expect(putBackRows(before, after, [])).toBe(after);
+    expect(putBackRows(before, after, rows.keys())).toBe(before);
   });
 });

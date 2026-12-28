@@ -1,4 +1,5 @@
 import { escapeHtml, inlinesText, inlinesToHtml, parseProse, type Inline } from "./markdown";
+import { createId } from "./ids";
 import { noteCounter, stanzaEnds, verseInlines } from "./book";
 import { manuscriptOrder } from "./project";
 import type { Chapter, Project } from "./types";
@@ -23,21 +24,63 @@ export type SerialPost = {
   /** The writer's own word on whether it is finished. Without it, it is once every scene is marked done. */
   finished?: boolean;
 };
-export type Serial = {
-  /** Weekdays to post on, 0 for Sunday. */
-  days: number[];
+/** How chapters are copied for one site. */
+export type PostStyle = {
   format: CopyFormat;
   /** Copy the chapter's title above it. Most sites have a box of their own for that. */
   title?: boolean;
   /** Added above and below every chapter copied. */
   before?: string;
   after?: string;
+};
+export type SerialSite = PostStyle & { id: string; name: string };
+/** Sites writers often post to, to choose from. Any other can be typed. */
+export const SITE_IDEAS = ["Royal Road", "Wattpad", "Scribble Hub", "Patreon", "Substack", "Ream", "Tapas", "Archive of Our Own"];
+
+/** Its own style is for every site that has none of its own. */
+export type Serial = PostStyle & {
+  /** Weekdays to post on, 0 for Sunday. */
+  days: number[];
+  sites?: SerialSite[];
+  /** The site chapters are copied for now. */
+  site?: string;
   /** How many finished chapters the writer likes to have waiting. */
   reserve?: number;
   posts: Record<string, SerialPost>;
 };
 
 export const serial = (project: Project): Serial => project.serial ?? { days: [1, 4], format: "rich", posts: {} };
+
+/* ---------- Sites ---------- */
+
+/** The site chapters are being copied for, if one is chosen. */
+export const siteOf = (plan: Serial): SerialSite | undefined => plan.sites?.find((site) => site.id === plan.site);
+export const postStyle = (plan: Serial): PostStyle => siteOf(plan) ?? plan;
+
+/** Changes how chapters are copied for the chosen site, or for all the others. */
+export function setPostStyle(project: Project, patch: Partial<PostStyle>): Project {
+  const plan = serial(project);
+  const site = siteOf(plan);
+  return setSerial(project, site ? { sites: plan.sites!.map((item) => (item === site ? { ...item, ...patch } : item)) } : patch);
+}
+
+/** A site of its own, starting from how chapters are copied now, and chosen. One of the same name is only chosen. */
+export function addSite(project: Project, name: string): Project {
+  const called = name.trim().slice(0, 80);
+  if (!called) return project;
+  const plan = serial(project);
+  const there = plan.sites?.find((site) => site.name.toLowerCase() === called.toLowerCase());
+  if (there) return setSerial(project, { site: there.id });
+  const { format, title, before, after } = postStyle(plan);
+  const site: SerialSite = { id: createId("site"), name: called, format, title, before, after };
+  return setSerial(project, { sites: [...(plan.sites ?? []), site], site: site.id });
+}
+
+export function removeSite(project: Project, id: string): Project {
+  const plan = serial(project);
+  const sites = (plan.sites ?? []).filter((site) => site.id !== id);
+  return setSerial(project, { sites: sites.length ? sites : undefined, site: plan.site === id ? undefined : plan.site });
+}
 
 /* ---------- Copying ---------- */
 
@@ -46,7 +89,7 @@ export type PostText = { html: string; text: string };
 const BREAK = "* * *";
 
 /** Plain tags only, with nothing a site's editor would strip or trip over. */
-export function chapterForPosting(chapter: { title: string }, prose: string, { title, before, after }: Pick<Serial, "title" | "before" | "after"> = {}): PostText {
+export function chapterForPosting(chapter: { title: string }, prose: string, { title, before, after }: Pick<PostStyle, "title" | "before" | "after"> = {}): PostText {
   const html: string[] = [];
   const text: string[] = [];
   const note = (words: string | undefined, end: boolean) => {
@@ -185,22 +228,79 @@ export function serialPlan(project: Project, words: (id: string) => number, toda
   };
 }
 
+/* ---------- Calendar ---------- */
+
+const calendarText = (text: string) => text.replace(/\\/g, "\\\\").replace(/;/g, "\\;").replace(/,/g, "\\,").replace(/\r?\n/g, "\\n");
+
+/** Calendar lines hold 75 bytes. The rest goes on lines of its own, each begun with a space, without cutting a letter in two. */
+function fold(line: string): string {
+  const bytes = new TextEncoder();
+  const lines: string[] = [];
+  let part = "";
+  let size = 0;
+  for (const letter of line) {
+    const length = bytes.encode(letter).length;
+    if (size + length > 75) {
+      lines.push(part);
+      part = " ";
+      size = 1;
+    }
+    part += letter;
+    size += length;
+  }
+  return [...lines, part].join("\r\n");
+}
+
+/** The days still to come as a calendar file: an all-day event for each chapter. Imported again, it moves the events it made before. */
+export function serialCalendar(project: Project, now = new Date()): { text: string; count: number } {
+  const plan = serial(project);
+  const site = siteOf(plan)?.name;
+  const stamp = now.toISOString().replace(/[-:]|\.\d+/g, "");
+  const events = manuscriptOrder(project).flatMap((id) => {
+    const { date, posted } = plan.posts[id] ?? {};
+    if (!date || posted) return [];
+    const title = project.chapters.find((chapter) => chapter.id === id)?.title.trim() || "Untitled chapter";
+    return [[
+      "BEGIN:VEVENT",
+      `UID:${id}-${project.createdAt ?? 0}@novel-surgeon`,
+      `DTSTAMP:${stamp}`,
+      // Of two copies of an event, calendars keep the one with the higher number.
+      `SEQUENCE:${Math.floor(now.getTime() / 1000) - 1_700_000_000}`,
+      `DTSTART;VALUE=DATE:${date.replace(/-/g, "")}`,
+      `DTEND;VALUE=DATE:${addDays(date, 1).replace(/-/g, "")}`,
+      `SUMMARY:${calendarText(`Post ${title}`)}`,
+      `DESCRIPTION:${calendarText([project.title.trim() || "Untitled", site].filter(Boolean).join(", "))}`,
+      "TRANSP:TRANSPARENT",
+      "END:VEVENT",
+    ]];
+  });
+  const lines = ["BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//Novel Surgeon//Web Serial//EN", "CALSCALE:GREGORIAN", `X-WR-CALNAME:${calendarText(project.title.trim() || "Untitled")}`, ...events.flat(), "END:VCALENDAR"];
+  return { text: `${lines.map(fold).join("\r\n")}\r\n`, count: events.length };
+}
+
 const isDay = (value: unknown): value is string => typeof value === "string" && /^\d{4}-\d{2}-\d{2}$/.test(value) && !Number.isNaN(dateOf(value).getTime());
+
+const parseStyle = (raw: Record<string, unknown>): PostStyle => ({
+  format: COPY_FORMATS.find((format) => format.id === raw.format)?.id ?? "rich",
+  ...(raw.title === true ? { title: true } : {}),
+  ...(typeof raw.before === "string" && raw.before ? { before: raw.before } : {}),
+  ...(typeof raw.after === "string" && raw.after ? { after: raw.after } : {}),
+});
 
 export function parseSerial(value: unknown, chapterIds: Set<string>): Serial | undefined {
   if (!value || typeof value !== "object") return undefined;
   const raw = value as Record<string, unknown>;
   const posts: Serial["posts"] = {};
+  const sites = (Array.isArray(raw.sites) ? raw.sites : []).flatMap((item: Record<string, unknown> | null): SerialSite[] => (item && typeof item.id === "string" && typeof item.name === "string" && item.name ? [{ id: item.id, name: item.name, ...parseStyle(item) }] : []));
   for (const [id, item] of Object.entries((raw.posts && typeof raw.posts === "object" ? raw.posts : {}) as Record<string, SerialPost | null>)) {
     if (!chapterIds.has(id) || !item) continue;
     posts[id] = { ...(isDay(item.date) ? { date: item.date } : {}), ...(isDay(item.posted) ? { posted: item.posted } : {}), ...(typeof item.finished === "boolean" ? { finished: item.finished } : {}) };
   }
   return {
     days: [...new Set((Array.isArray(raw.days) ? raw.days : []).filter((day): day is number => Number.isInteger(day) && day >= 0 && day <= 6))].sort(),
-    format: COPY_FORMATS.find((format) => format.id === raw.format)?.id ?? "rich",
-    ...(raw.title === true ? { title: true } : {}),
-    ...(typeof raw.before === "string" && raw.before ? { before: raw.before } : {}),
-    ...(typeof raw.after === "string" && raw.after ? { after: raw.after } : {}),
+    ...parseStyle(raw),
+    ...(sites.length ? { sites } : {}),
+    ...(sites.some((site) => site.id === raw.site) ? { site: raw.site as string } : {}),
     ...(typeof raw.reserve === "number" && raw.reserve > 0 ? { reserve: Math.round(raw.reserve) } : {}),
     posts,
   };

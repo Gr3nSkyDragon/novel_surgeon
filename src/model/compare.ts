@@ -1,4 +1,4 @@
-import { parseProse, type Inline, type ProseBlock } from "./markdown";
+import { parseProse, serializeProse, type Inline, type ProseBlock } from "./markdown";
 
 /**
  * Two versions of a chapter, word by word. Paragraphs are lined up first, so
@@ -174,6 +174,16 @@ export function lineUp(old: ProseBlock[], now: ProseBlock[]): LinedUp[] {
   }
   settle();
   return rows;
+}
+
+/**
+ * The later version with some of its rows, by their place in the comparison,
+ * put back to what the earlier one says: rewritten paragraphs as they were,
+ * ones that went back in their place, and ones that came taken out.
+ */
+export function putBackRows(before: string, after: string, rows: Iterable<number>): string {
+  const chosen = new Set(rows);
+  return serializeProse(lineUp(parseProse(before), parseProse(after)).flatMap(({ from, to }, index) => (chosen.has(index) ? from : to) ?? []));
 }
 
 export function compareProse(before: string, after: string): Comparison {

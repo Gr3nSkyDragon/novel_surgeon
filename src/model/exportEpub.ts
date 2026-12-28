@@ -6,6 +6,7 @@ import { mapAlt } from "./maps";
 import { escapeHtml, inlinesText, inlinesToHtml } from "./markdown";
 import { titledArt } from "./headings";
 import { SCENE_FONT, artPng, needsSceneFont, sceneText, type Art, type BookArt, type OrnamentUse } from "./ornaments";
+import { DEFAULT_ACCESSIBILITY, isSeriesNumber, type EbookInfo } from "./ebook";
 import { DEFAULT_PAGE, dropLetter, dropSpace, fontById, initialOf, type PageStyle } from "./pageStyle";
 
 /** Line height of the body text, in em. The drop cap is measured against it. */
@@ -59,6 +60,8 @@ export type EpubOptions = {
   /** About the author, website, other works: placed after the last chapter. */
   back?: BookPage[];
   author?: string;
+  /** Its identifier, language, description and series. */
+  info?: EbookInfo;
   /** The book's page style: its drop cap and scene breaks carry over. */
   page?: PageStyle;
   /** Accent color, for drop caps set to use it. */
@@ -80,10 +83,13 @@ p.scene { font-family: "${SCENE_FONT.family}", serif; }
 `;
 
 type Picture = { file: string; html: string };
+type Page = (title: string, body: string) => string;
 type Parts = { pictures: Partial<Record<OrnamentUse, Picture>>; scene: string; dropCap: boolean; /** Titles drawn onto their headpieces, by chapter. */ titles: Map<string, string>; above: boolean };
 
 export async function buildEpub(title: string, chapters: BookChapter[], options: EpubOptions = {}): Promise<Uint8Array> {
   const { front = [], back = [], author = "", art = {}, dropFont, sceneFont, cover, draw = artPng } = options;
+  const info = options.info ?? {};
+  const xhtml = (name: string, body: string) => xhtmlPage(name, body, info.language || "en");
   const page = options.page ?? { ...DEFAULT_PAGE, dropCap: "drop" as const };
   const zip = new JSZip();
   zip.file("mimetype", "application/epub+zip", { compression: "STORE" });
@@ -123,7 +129,7 @@ export async function buildEpub(title: string, chapters: BookChapter[], options:
 
   oebps.file("style.css", STYLE + (page.headAlign === "center" ? "" : `h1.chapter-title { text-align: ${page.headAlign}; }\n`) + dropCapCss(page, letters, !!embedded, options.accent) + (marks ? SCENE_CSS : ""));
   oebps.file("title.xhtml", xhtml("title", `<h1>${escapeHtml(title)}</h1>`));
-  oebps.file("nav.xhtml", navDocument(title, chapters, front, back));
+  oebps.file("nav.xhtml", navDocument(title, chapters, front, back, xhtml));
   for (const item of front) {
     const body = item.contents
       ? `<h1>${escapeHtml(item.contents.heading)}</h1>\n${item.contents.acts
@@ -162,7 +168,7 @@ export async function buildEpub(title: string, chapters: BookChapter[], options:
     return `<p class="logo"><img class="logo" src="${file}" alt="${escapeHtml(item.logo.name)}" style="width: ${width}em"/></p>`;
   }
   chapters.forEach((chapter, index) => {
-    oebps.file(`${chapterFile(index)}.xhtml`, chapterDocument(chapter, parts));
+    oebps.file(`${chapterFile(index)}.xhtml`, chapterDocument(chapter, parts, xhtml));
   });
   for (const item of back) {
     const body = [
@@ -174,7 +180,7 @@ export async function buildEpub(title: string, chapters: BookChapter[], options:
     ].filter(Boolean);
     oebps.file(`${item.id}.xhtml`, xhtml(item.title, `<div class="back-page ${item.id}">\n${body.join("\n")}\n</div>`));
   }
-  oebps.file("content.opf", opf(title, chapters, front, back, author, images, { drop: !!embedded, scene: !!marks }, !!cover));
+  oebps.file("content.opf", opf(title, chapters, front, back, author, info, images, { drop: !!embedded, scene: !!marks }, !!cover));
   return zip.generateAsync({
     type: "uint8array",
     compression: "DEFLATE",
@@ -225,7 +231,7 @@ ${rules.join("\n")}
 ${page.leadIn ? "p.chapter-open::first-line { font-variant: small-caps; }\n" : ""}`;
 }
 
-function chapterDocument(chapter: BookChapter, { pictures, scene, dropCap, titles, above }: Parts): string {
+function chapterDocument(chapter: BookChapter, { pictures, scene, dropCap, titles, above }: Parts, xhtml: Page): string {
   const letter = dropCap ? openingLetter(chapter) : "";
   const { notes, mark } = noteCounter((number) => `<sup><a class="note-ref" epub:type="noteref" id="ref-${number}" href="#note-${number}">${number}</a></sup>`);
   const parts = chapter.blocks.map((block) => {
@@ -269,9 +275,9 @@ function chapterFile(index: number): string {
   return `chapter-${String(index + 1).padStart(3, "0")}`;
 }
 
-function xhtml(title: string, body: string): string {
+function xhtmlPage(title: string, body: string, language: string): string {
   return `<?xml version="1.0" encoding="utf-8"?>
-<html xmlns="http://www.w3.org/1999/xhtml" xmlns:epub="http://www.idpf.org/2007/ops" xml:lang="en" lang="en">
+<html xmlns="http://www.w3.org/1999/xhtml" xmlns:epub="http://www.idpf.org/2007/ops" xml:lang="${escapeHtml(language)}" lang="${escapeHtml(language)}">
 <head>
   <title>${escapeHtml(title)}</title>
   <link rel="stylesheet" type="text/css" href="style.css"/>
@@ -283,7 +289,7 @@ ${body}
 `;
 }
 
-function navDocument(title: string, chapters: BookChapter[], front: BookPage[], back: BookPage[]): string {
+function navDocument(title: string, chapters: BookChapter[], front: BookPage[], back: BookPage[], xhtml: Page): string {
   const item = (file: string, name: string) => `<li><a href="${file}.xhtml">${escapeHtml(name)}</a></li>`;
   const items = [
     item("title", title),
@@ -294,7 +300,7 @@ function navDocument(title: string, chapters: BookChapter[], front: BookPage[], 
   return xhtml("Contents", `<nav epub:type="toc" id="toc"><h1>Contents</h1><ol>\n${items.join("\n")}\n</ol></nav>`);
 }
 
-function opf(title: string, chapters: BookChapter[], front: BookPage[], back: BookPage[], author: string, images: string[], fonts: { drop: boolean; scene: boolean }, cover: boolean): string {
+function opf(title: string, chapters: BookChapter[], front: BookPage[], back: BookPage[], author: string, info: EbookInfo, images: string[], fonts: { drop: boolean; scene: boolean }, cover: boolean): string {
   const text = (id: string, file: string) => `<item id="${id}" href="${file}.xhtml" media-type="application/xhtml+xml"/>`;
   const manifest = [
     `<item id="style" href="style.css" media-type="text/css"/>`,
@@ -314,9 +320,10 @@ function opf(title: string, chapters: BookChapter[], front: BookPage[], back: Bo
   return `<?xml version="1.0" encoding="utf-8"?>
 <package xmlns="http://www.idpf.org/2007/opf" unique-identifier="bookid" version="3.0">
   <metadata xmlns:dc="http://purl.org/dc/elements/1.1/">
-    <dc:identifier id="bookid">urn:uuid:${crypto.randomUUID()}</dc:identifier>
+    <dc:identifier id="bookid">urn:uuid:${info.id ?? crypto.randomUUID()}</dc:identifier>
     <dc:title>${escapeHtml(title)}</dc:title>
-${author ? `    <dc:creator>${escapeHtml(author)}</dc:creator>\n` : ""}    <dc:language>en</dc:language>
+${author ? `    <dc:creator>${escapeHtml(author)}</dc:creator>\n` : ""}    <dc:language>${escapeHtml(info.language || "en")}</dc:language>
+${details(info, images.length > 0 || cover)}
     <meta property="dcterms:modified">${new Date().toISOString().replace(/\.\d+Z$/, "Z")}</meta>${cover ? `\n    <meta name="cover" content="cover-image"/>` : ""}
   </metadata>
   <manifest>
@@ -327,6 +334,33 @@ ${author ? `    <dc:creator>${escapeHtml(author)}</dc:creator>\n` : ""}    <dc:l
   </spine>
 </package>
 `;
+}
+
+/** The blurb, the series, and what a reader using assistive technology can expect. */
+function details({ description, series, number = "", accessibility }: EbookInfo, pictures: boolean): string {
+  const place = isSeriesNumber(number) ? number.trim() : "";
+  const access = (property: string, value: string) => `<meta property="schema:${property}">${escapeHtml(value)}</meta>`;
+  return [
+    ...(description?.trim() ? [`<dc:description>${escapeHtml(description.trim())}</dc:description>`] : []),
+    ...(series?.trim()
+      ? [
+          `<meta property="belongs-to-collection" id="series">${escapeHtml(series.trim())}</meta>`,
+          `<meta refines="#series" property="collection-type">series</meta>`,
+          ...(place ? [`<meta refines="#series" property="group-position">${place}</meta>`] : []),
+          // Calibre, and the readers that follow it, look here instead.
+          `<meta name="calibre:series" content="${escapeHtml(series.trim())}"/>`,
+          ...(place ? [`<meta name="calibre:series_index" content="${place}"/>`] : []),
+        ]
+      : []),
+    access("accessMode", "textual"),
+    ...(pictures ? [access("accessMode", "visual")] : []),
+    access("accessModeSufficient", "textual"),
+    ...["displayTransformability", "readingOrder", "structuralNavigation", "tableOfContents"].map((feature) => access("accessibilityFeature", feature)),
+    access("accessibilityHazard", "none"),
+    access("accessibilitySummary", accessibility?.trim() || DEFAULT_ACCESSIBILITY),
+  ]
+    .map((line) => `    ${line}`)
+    .join("\n");
 }
 
 function containerXml(): string {

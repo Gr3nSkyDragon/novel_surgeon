@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { addChapter, createEmptyProject, manuscriptOrder } from "./project";
-import { addDays, chapterForPosting, daysBetween, fillDates, parseSerial, serial, serialPlan, setPost, setSerial } from "./serial";
+import { addDays, addSite, chapterForPosting, daysBetween, fillDates, parseSerial, postStyle, removeSite, serial, serialCalendar, serialPlan, setPost, setPostStyle, setSerial } from "./serial";
 
 function book(count: number) {
   let { project } = createEmptyProject("Test");
@@ -59,5 +59,37 @@ describe("the posting plan", () => {
     expect(daysBetween("2026-10-20", "2026-11-05")).toBe(16);
     expect(parseSerial({ days: [9, 1, 1, "x"], format: "odd", posts: { a: { date: "soon", posted: "2026-01-02" }, gone: {} } }, new Set(["a"]))).toEqual({ days: [1], format: "rich", posts: { a: { posted: "2026-01-02" } } });
     expect(parseSerial(undefined, new Set())).toBeUndefined();
+  });
+});
+
+describe("sites", () => {
+  it("each keep a format and notes of their own", () => {
+    let { project } = book(1);
+    project = setPostStyle(project, { before: "Hello" });
+    project = addSite(project, "Royal Road");
+    expect(postStyle(serial(project))).toMatchObject({ before: "Hello", format: "rich" });
+    project = setPostStyle(project, { before: "Rate it!", format: "html" });
+    project = addSite(project, "royal road");
+    expect(serial(project).sites).toHaveLength(1);
+    const saved = parseSerial(JSON.parse(JSON.stringify(serial(project))), new Set())!;
+    expect(postStyle(saved)).toMatchObject({ name: "Royal Road", before: "Rate it!", format: "html" });
+    project = setSerial(project, { site: undefined });
+    expect(postStyle(serial(project)).before).toBe("Hello");
+    expect(serial(removeSite(project, saved.site!)).sites).toBeUndefined();
+  });
+});
+
+describe("the calendar", () => {
+  it("has an all-day event for each date to come, and lines no calendar refuses", () => {
+    let { project, ids } = book(3);
+    project = { ...project, title: "Rain, and; more", chapters: project.chapters.map((chapter) => (chapter.id === ids[1] ? { ...chapter, title: `Chapter 2: ${"né ".repeat(60)}` } : chapter)) };
+    project = fillDates(setPost(project, ids[0], { date: "2026-02-26", posted: "2026-02-26" }), "2026-02-28");
+    const { text, count } = serialCalendar(project, new Date("2026-02-27T10:00:00Z"));
+    expect(count).toBe(2);
+    expect(text).toContain("DTSTART;VALUE=DATE:20260302\r\nDTEND;VALUE=DATE:20260303\r\n");
+    expect(text).toContain("X-WR-CALNAME:Rain\\, and\\; more");
+    expect(text).toContain("DTSTAMP:20260227T100000Z");
+    expect(text.split("\r\n").every((line) => new TextEncoder().encode(line).length <= 75)).toBe(true);
+    expect(text.replace(/\r\n /g, "")).toContain(`SUMMARY:Post Chapter 2: ${"né ".repeat(60).trim()}`);
   });
 });

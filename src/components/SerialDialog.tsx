@@ -1,8 +1,8 @@
 import { useMemo, useState } from "react";
-import { useStudio, type StudioActions } from "../state/studio";
+import { saveBlob, useStudio, type StudioActions } from "../state/studio";
 import type { Chapter, Project } from "../model/types";
 import { cachedWordCount } from "../model/wordcache";
-import { COPY_FORMATS, chapterForPosting, dateOf, dayOf, daysBetween, fillDates, serial, serialPlan, setPost, setSerial, type SerialRow } from "../model/serial";
+import { COPY_FORMATS, SITE_IDEAS, addSite, chapterForPosting, dateOf, dayOf, daysBetween, fillDates, postStyle, removeSite, serial, serialCalendar, serialPlan, setPost, setPostStyle, setSerial, siteOf, type SerialRow } from "../model/serial";
 import { Dialog } from "./Dialog";
 
 const DAYS = [1, 2, 3, 4, 5, 6, 0];
@@ -13,17 +13,18 @@ const many = (count: number, one: string, more = `${one}s`) => `${count.toLocale
 /** One click: the chapter is on the clipboard the way the writer's site takes it, and can be marked as posted from the note that says so. */
 export async function copyForPosting(project: Project, chapter: Chapter, prose: string, actions: Pick<StudioActions, "notify" | "changeProject">): Promise<void> {
   const plan = serial(project);
-  const { html, text } = chapterForPosting(chapter, prose, plan);
+  const style = postStyle(plan);
+  const { html, text } = chapterForPosting(chapter, prose, style);
   const name = chapter.title.trim() || "Chapter";
   if (!text.trim()) return actions.notify(`${name} has no words yet`);
   try {
-    if (plan.format === "rich") await navigator.clipboard.write([new ClipboardItem({ "text/html": new Blob([html], { type: "text/html" }), "text/plain": new Blob([text], { type: "text/plain" }) })]);
-    else await navigator.clipboard.writeText(plan.format === "html" ? html : text);
+    if (style.format === "rich") await navigator.clipboard.write([new ClipboardItem({ "text/html": new Blob([html], { type: "text/html" }), "text/plain": new Blob([text], { type: "text/plain" }) })]);
+    else await navigator.clipboard.writeText(style.format === "html" ? html : text);
   } catch {
     return actions.notify("The chapter couldn’t be copied. Click on the page and try again.", { tone: "error" });
   }
-  const kind = COPY_FORMATS.find((format) => format.id === plan.format)!.label;
-  actions.notify(`Copied ${name} for posting (${kind})`, plan.posts[chapter.id]?.posted ? {} : { action: { label: "Mark as posted", run: () => markPosted(chapter.id, actions, true) } });
+  const kind = COPY_FORMATS.find((format) => format.id === style.format)!.label;
+  actions.notify(`Copied ${name} for ${siteOf(plan)?.name ?? "posting"} (${kind})`, plan.posts[chapter.id]?.posted ? {} : { action: { label: "Mark as posted", run: () => markPosted(chapter.id, actions, true) } });
 }
 
 const markPosted = (id: string, actions: Pick<StudioActions, "changeProject">, on: boolean) => actions.changeProject((current) => setPost(current, id, { posted: on ? dayOf(new Date()) : undefined }), { label: on ? "marking a chapter posted" : "marking a chapter not posted" });
@@ -41,6 +42,14 @@ export function SerialDialog({ onClose }: { onClose: () => void }) {
   const change = (recipe: (current: Project) => Project, label: string) => studio.changeProject(recipe, { label });
   const unposted = plan.rows.length - plan.posted;
   const target = serialNow.reserve ?? 0;
+  const style = postStyle(serialNow);
+  const site = siteOf(serialNow);
+  const dated = plan.rows.some((row) => row.post.date && !row.post.posted);
+  const saveCalendar = () => {
+    const { text, count } = serialCalendar(project);
+    saveBlob(`${project.title.replace(/[\\/:*?"<>|]+/g, " ").trim() || "Serial"} schedule.ics`, new Blob([text], { type: "text/calendar" }));
+    studio.notify(`Saved ${many(count, "posting day")} as a calendar file`);
+  };
 
   return (
     <Dialog title="Web serial" className="serial" onClose={onClose}>
@@ -61,22 +70,24 @@ export function SerialDialog({ onClose }: { onClose: () => void }) {
         </div>
         <label className="field-inline">from <input type="date" value={from} onChange={(event) => event.target.value && setFrom(event.target.value)} /></label>
         <button type="button" className="ghost" disabled={!serialNow.days.length || !unposted} title="Replaces the dates of unposted chapters" onClick={() => change((current) => fillDates(current, from), "posting dates")}>Fill in dates</button>
+        <button type="button" className="ghost" disabled={!dated} title={dated ? "The dates still to come, as an .ics file" : "Fill in dates first"} onClick={saveCalendar}>Export calendar</button>
         <button type="button" className="ghost" aria-expanded={settings} onClick={() => setSettings(!settings)}>How chapters are copied</button>
       </div>
 
       {settings && (
         <div className="serial-settings">
+          <SitePick key={site?.id ?? ""} />
           <div className="segmented" role="group" aria-label="Copied as">
-            {COPY_FORMATS.map((format) => <button key={format.id} type="button" className={serialNow.format === format.id ? "on" : ""} aria-pressed={serialNow.format === format.id} onClick={() => change((current) => setSerial(current, { format: format.id }), "how chapters are copied")}>{format.label}</button>)}
+            {COPY_FORMATS.map((format) => <button key={format.id} type="button" className={style.format === format.id ? "on" : ""} aria-pressed={style.format === format.id} onClick={() => change((current) => setPostStyle(current, { format: format.id }), "how chapters are copied")}>{format.label}</button>)}
           </div>
-          <p className="muted small">{COPY_FORMATS.find((format) => format.id === serialNow.format)!.about}.</p>
+          <p className="muted small">{COPY_FORMATS.find((format) => format.id === style.format)!.about}.</p>
           <label className="toggle-line small-toggle">
-            <input type="checkbox" checked={!!serialNow.title} onChange={(event) => { const title = event.target.checked || undefined; change((current) => setSerial(current, { title }), "how chapters are copied"); }} />
+            <input type="checkbox" checked={!!style.title} onChange={(event) => { const title = event.target.checked || undefined; change((current) => setPostStyle(current, { title }), "how chapters are copied"); }} />
             <span className="switch" aria-hidden="true" />
             Put the chapter’s title above it
           </label>
-          <NoteField label="Above every chapter" value={serialNow.before} placeholder="Nothing" onSave={(before) => change((current) => setSerial(current, { before }), "the note above chapters")} />
-          <NoteField label="Below every chapter" value={serialNow.after} placeholder="Thanks for reading! New chapters on Mondays." onSave={(after) => change((current) => setSerial(current, { after }), "the note below chapters")} />
+          <NoteField key={`before ${site?.id}`} label="Above every chapter" value={style.before} placeholder="Nothing" onSave={(before) => change((current) => setPostStyle(current, { before }), "the note above chapters")} />
+          <NoteField key={`after ${site?.id}`} label="Below every chapter" value={style.after} placeholder="Thanks for reading! New chapters on Mondays." onSave={(after) => change((current) => setPostStyle(current, { after }), "the note below chapters")} />
           <label className="field-inline">Warn me below <input type="number" min={0} max={99} value={target || ""} placeholder="0" onChange={(event) => { const reserve = Math.max(0, Math.round(Number(event.target.value))) || undefined; change((current) => setSerial(current, { reserve }), "the reserve"); }} /> finished chapters waiting</label>
         </div>
       )}
@@ -104,6 +115,45 @@ export function SerialDialog({ onClose }: { onClose: () => void }) {
       </div>
       <p className="muted small">Finished ticks itself when every scene is marked done.</p>
     </Dialog>
+  );
+}
+
+/** Which site chapters are copied for. Each keeps its own format and notes. */
+function SitePick() {
+  const studio = useStudio();
+  const [adding, setAdding] = useState<string | null>(null);
+  const plan = serial(studio.project!);
+  const site = siteOf(plan);
+  const change = (recipe: (current: Project) => Project) => studio.changeProject(recipe, { label: "the site chapters are copied for" });
+  if (adding !== null) {
+    return (
+      <form
+        className="row"
+        onSubmit={(event) => {
+          event.preventDefault();
+          change((current) => addSite(current, adding));
+          setAdding(null);
+        }}
+      >
+        <input autoFocus value={adding} maxLength={80} list="serial-sites" aria-label="Site" placeholder="Site" onChange={(event) => setAdding(event.target.value)} />
+        <datalist id="serial-sites">{SITE_IDEAS.map((name) => <option key={name} value={name} />)}</datalist>
+        <button type="submit" className="primary small" disabled={!adding.trim()}>Add</button>
+        <button type="button" className="ghost small" onClick={() => setAdding(null)}>Cancel</button>
+      </form>
+    );
+  }
+  return (
+    <div className="row">
+      <label className="field-inline">
+        Copy for{" "}
+        <select value={site?.id ?? ""} onChange={(event) => { const id = event.target.value || undefined; change((current) => setSerial(current, { site: id })); }}>
+          <option value="">Any site</option>
+          {plan.sites?.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}
+        </select>
+      </label>
+      <button type="button" className="ghost small" onClick={() => setAdding("")}>Add a site</button>
+      {site && <button type="button" className="ghost small" onClick={() => change((current) => removeSite(current, site.id))}>Remove {site.name}</button>}
+    </div>
   );
 }
 

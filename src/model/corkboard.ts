@@ -33,6 +33,15 @@ export function sceneTexts(prose: string): string[] {
   return [...scenes, text.slice(from).trim()];
 }
 
+/** How far into its chapter a scene begins, 0 to 1, by its words. */
+export const sceneStarts =
+  (texts: Record<string, string>) =>
+  (chapterId: string, scene: number): number => {
+    const words = sceneTexts(texts[chapterId] ?? "").map((text) => (text ? cachedWordCount(text) : 0));
+    const total = words.reduce((sum, count) => sum + count, 0);
+    return total ? words.slice(0, scene).reduce((sum, count) => sum + count, 0) / total : 0;
+  };
+
 function joinScenes(scenes: string[]): string {
   let last = scenes.length;
   // A break with nothing after it says nothing.

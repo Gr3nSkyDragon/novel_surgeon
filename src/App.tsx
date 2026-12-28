@@ -1,4 +1,5 @@
 import { Dialog } from "./components/Dialog";
+import { EpubExport } from "./components/EpubExport";
 import { WordExport } from "./components/WordExport";
 import { Suspense, lazy, memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type DragEvent, type KeyboardEvent as ReactKeyboardEvent, type MouseEvent as ReactMouseEvent, type ReactNode } from "react";
 import { lengthFlag, lengthNorm, type LengthFlag } from "./analysis/chapterLength";
@@ -1024,12 +1025,12 @@ function shortCount(value: number): string {
 /* ------------------------------------------------------------------ */
 
 /** What Tools > Export offers: always the page the writer is looking at. `hint` shows only when the mouse rests on one. */
-function exportsFor(view: View, actions: StudioActions, onAudio: () => void, onWord: () => void, chapterId: string | null): { name: string; hint: string; run: () => Promise<void> }[] {
+function exportsFor(view: View, actions: StudioActions, onAudio: () => void, onWord: () => void, onEpub: () => void, chapterId: string | null): { name: string; hint: string; run: () => Promise<void> }[] {
   switch (view) {
     case "manuscript":
       return [
         { name: "Word Document", hint: "As designed, or for submission", run: async () => onWord() },
-        { name: "EPUB E-Book", hint: "For Kindle Direct Publishing", run: actions.exportEpub },
+        { name: "EPUB E-Book", hint: "For Kindle Direct Publishing", run: async () => onEpub() },
         { name: "Markdown", hint: "The whole book as one .md file", run: actions.exportMarkdown },
         { name: "Regular PDF", hint: "Letter, A4, A5 or B5 pages", run: () => actions.openPrint(undefined, "page", "regular") },
         { name: "Paperback for KDP", hint: "Trim size, preview, and the cover", run: () => actions.openPrint(undefined, "book", "kdp") },
@@ -1075,6 +1076,7 @@ function TopBar({ onAudio }: { onAudio: () => void }) {
   const studio = useStudio();
   const [serialOpen, setSerialOpen] = useState(false);
   const [wordOpen, setWordOpen] = useState(false);
+  const [epubOpen, setEpubOpen] = useState(false);
   const [toolsOpen, setToolsOpen] = useState(false);
   /** The menu folded out beside Tools. */
   const [flyout, setFlyout] = useState<"revisions" | "export" | null>(null);
@@ -1124,7 +1126,7 @@ function TopBar({ onAudio }: { onAudio: () => void }) {
   );
   const writing = studio.view === "manuscript";
   const current = VIEWS.find((item) => item.id === studio.view);
-  const exports = exportsFor(studio.view, studio, onAudio, () => setWordOpen(true), studio.activeChapterId ?? studio.project?.chapters[0]?.id ?? null);
+  const exports = exportsFor(studio.view, studio, onAudio, () => setWordOpen(true), () => setEpubOpen(true), studio.activeChapterId ?? studio.project?.chapters[0]?.id ?? null);
   return (
     <header className="topbar">
       <div className="view-title">
@@ -1189,6 +1191,7 @@ function TopBar({ onAudio }: { onAudio: () => void }) {
         {pageViewOpen && <PageViewDialog onClose={() => setPageViewOpen(false)} />}
         {backupsOpen && studio.backupId && studio.project && <BackupsDialog id={studio.backupId} title={studio.project.title} onClose={() => setBackupsOpen(false)} />}
         {wordOpen && <WordExport onClose={() => setWordOpen(false)} />}
+        {epubOpen && <EpubExport onClose={() => setEpubOpen(false)} />}
         {serialOpen && <SerialDialog onClose={() => setSerialOpen(false)} />}
         {goalsOpen && <GoalsDialog onClose={() => setGoalsOpen(false)} />}
         {sprintOpen && <SprintDialog onClose={() => setSprintOpen(false)} />}

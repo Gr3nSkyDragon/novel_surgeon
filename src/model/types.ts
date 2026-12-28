@@ -4,6 +4,8 @@ import type { Version } from "./versions";
 import type { TableRead } from "./speakers";
 import type { Serial } from "./serial";
 import type { Submission } from "./submission";
+import type { EbookInfo } from "./ebook";
+import type { Structure } from "./structures";
 import type { SprintRecord } from "./sprints";
 import type { PageStyle } from "./pageStyle";
 import type { PaperbackCover } from "./paperback";
@@ -249,6 +251,9 @@ export type Passage = {
   pin: NotePin;
 };
 
+/** Where the book has a turning point: a chapter, or one of its scenes by its beat. */
+export type TurnPin = { chapterId: string; beatId?: string };
+
 export type Project = {
   version: 1;
   title: string;
@@ -309,6 +314,8 @@ export type Project = {
   serial?: Serial;
   /** The title page and header of a Standard Manuscript Format file, where the writer changed them. */
   submission?: Partial<Submission>;
+  /** What an EPUB says about the book (see model/ebook). */
+  ebook?: EbookInfo;
   /** Line notes the writer dismissed, by noteKey(). */
   dismissedNotes?: string[];
   /**
@@ -320,6 +327,10 @@ export type Project = {
   analysisGenre?: string;
   /** The story structure whose turning points are drawn on the charts (see model/pacing). */
   pacing?: string;
+  /** The writer's own structure, when `pacing` is one, so the book has it wherever it goes. */
+  ownStructure?: Structure;
+  /** Turning points put on a chapter or scene by hand: by structure, then by the turning point's name. */
+  turnPins?: Record<string, Record<string, TurnPin>>;
   /** The board that opens first, under `brainstorm`. */
   defaultBoardIds?: { brainstorm?: string };
   /** The Plot Grid, Plotlines and the Timeline in the Idea Garden (see model/plotting). */

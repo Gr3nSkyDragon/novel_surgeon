@@ -1,7 +1,13 @@
 import { useMemo, useRef, useState } from "react";
+import { manuscriptOrder } from "../model/project";
 import { outlineMarkdown, outlineSourceFromHtml, outlineText, parseOutline, planFromOutline, withIds, type Outline } from "../model/outlinePlan";
-import { beatCount, structureById, structuresByGroup, structureText } from "../model/structures";
-import { useStudio } from "../state/studio";
+import { structureById, structureText } from "../model/structures";
+import { STRUCTURE_FILE, structureFile, structureFromBook } from "../model/ownStructures";
+import { overlayStructure } from "../model/pacing";
+import { cachedWordCount } from "../model/wordcache";
+import { forgetStructure, keepStructure, readStructureFile, useOwnStructures } from "../state/ownStructures";
+import { saveBlob, useStudio } from "../state/studio";
+import { StructureOptions } from "./StructurePick";
 import { Dialog } from "./Dialog";
 
 const count = (value: number, unit: string) => `${value.toLocaleString()} ${unit}${value === 1 ? "" : "s"}`;
@@ -32,6 +38,11 @@ export function OutlineDialog({ from, text = "", onClose }: { from?: Outline; te
   /** The story structure put in, whose scenes start out as ideas. */
   const [structure, setStructure] = useState("");
   const picker = useRef<HTMLInputElement>(null);
+  const structurePicker = useRef<HTMLInputElement>(null);
+  const own = useOwnStructures();
+  const chosen = own.find((item) => item.id === structure) ?? structureById(structure);
+  const words = (id: string) => cachedWordCount(studio.texts[id] ?? "");
+  const begun = Object.values(studio.texts).some((text) => text.trim());
   const plan = useMemo(() => {
     if (!project || !source.trim()) return null;
     const outline = !from ? parseOutline(source, project.title) : source === outlineText(from) ? from : withIds(parseOutline(source, project.title), from);
@@ -39,6 +50,7 @@ export function OutlineDialog({ from, text = "", onClose }: { from?: Outline; te
     return planFromOutline(project, studio.texts, outline, structure ? "idea" : undefined);
   }, [project, studio.texts, source, from, structure]);
   if (!project) return null;
+  const order = manuscriptOrder(project);
 
   const cutWords = plan?.cut.reduce((sum, item) => sum + item.words, 0) ?? 0;
   const action = !plan ? "Lay out the manuscript" : !plan.hasWriting ? `Create ${count(plan.counts.chapters, "chapter")}` : plan.cut.length ? `Update, and move ${plan.cut.length} to Cut Content` : "Update the manuscript";
@@ -62,25 +74,45 @@ export function OutlineDialog({ from, text = "", onClose }: { from?: Outline; te
           aria-label="Start from a story structure"
           value={structure}
           onChange={(event) => {
-            const chosen = structureById(event.target.value);
-            setStructure(chosen?.id ?? "");
-            if (!chosen) return;
+            const next = own.find((item) => item.id === event.target.value) ?? structureById(event.target.value);
+            setStructure(next?.id ?? "");
+            if (!next) return;
             // A book with writing in it keeps its chapters, and the structure goes after them.
-            const started = Object.values(studio.texts).some((text) => text.trim());
-            setSource(`${started ? `${outlineMarkdown(project)}\n` : ""}${structureText(chosen)}`);
+            setSource(`${begun ? `${outlineMarkdown(project)}\n` : ""}${structureText(next)}`);
           }}
         >
           <option value="">Start from a story structure</option>
-          {structuresByGroup.map(({ group, structures }) => (
-            <optgroup key={group} label={group}>
-              {structures.map((item) => (
-                <option key={item.id} value={item.id}>
-                  {item.name} ({beatCount(item)} beats)
-                </option>
-              ))}
-            </optgroup>
-          ))}
+          <StructureOptions own={own} beats />
         </select>
+        <button type="button" className="ghost" onClick={() => structurePicker.current?.click()}>
+          Import a structure
+        </button>
+        <button
+          type="button"
+          className="ghost"
+          title="Reuse this book’s acts, chapters and synopses in other books"
+          onClick={() => {
+            const made = structureFromBook(project, words);
+            if (made) studio.notify(`Saved “${keepStructure(made).name}” with your structures`);
+          }}
+        >
+          Save this book’s outline as a structure
+        </button>
+        <input
+          ref={structurePicker}
+          type="file"
+          accept=".json,.md,.markdown,.txt,.docx"
+          hidden
+          onChange={(event) => {
+            const file = event.target.files?.[0];
+            event.target.value = "";
+            if (!file) return;
+            setProblem(null);
+            readStructureFile(file)
+              .catch(() => null)
+              .then((read) => (read ? studio.notify(`Added “${keepStructure(read).name}” to your structures`) : setProblem(`No structure was found in ${file.name}.`)));
+          }}
+        />
         <input
           ref={picker}
           type="file"
@@ -108,10 +140,42 @@ export function OutlineDialog({ from, text = "", onClose }: { from?: Outline; te
         value={source}
         onChange={(event) => setSource(event.target.value)}
       />
-      {structureById(structure) && (
-        <p className="muted small">
-          {[structureById(structure)!.name, structureById(structure)!.by].filter(Boolean).join(": ")}. One chapter for each beat; rename, reorder, add, or delete them here or later.
-        </p>
+      {chosen && (
+        <div className="row outline-structure">
+          <span className="muted small">{[chosen.name, chosen.by].filter(Boolean).join(": ")}. One chapter for each beat.</span>
+          {!from && order.length > 1 && chosen.turns.length > 0 && (
+            <button
+              type="button"
+              className="small"
+              title="Marks where each turning point falls, and adds no chapters. Move them in Insights > Chapter lengths."
+              onClick={() => {
+                studio.changeProject((current) => overlayStructure(current, chosen, words), { label: "laying a structure over the book" });
+                studio.notify(`Marked ${count(chosen.turns.length, "turning point")} on your chapters`, { action: { label: "Undo", run: studio.undo } });
+                onClose();
+              }}
+            >
+              Mark it on my chapters instead
+            </button>
+          )}
+          {chosen.group === "Yours" && (
+            <>
+              <button type="button" className="ghost small" onClick={() => saveBlob(`${chosen.name.replace(/[\\/:*?"<>|]+/g, " ").trim() || "Structure"}${STRUCTURE_FILE}`, new Blob([structureFile(chosen)], { type: "application/json" }))}>
+                Export it
+              </button>
+              <button
+                type="button"
+                className="ghost small danger-text"
+                onClick={() => {
+                  forgetStructure(chosen.id);
+                  setStructure("");
+                  studio.notify(`Removed “${chosen.name}”`, { action: { label: "Undo", run: () => void keepStructure(chosen) } });
+                }}
+              >
+                Remove it
+              </button>
+            </>
+          )}
+        </div>
       )}
       {problem && <p className="danger-text small">{problem}</p>}
       {source.trim() && !plan && <p className="muted small">No chapters found. Give each its own heading, list item, or line.</p>}
