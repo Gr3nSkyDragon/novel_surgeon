@@ -100,3 +100,23 @@ it("leaves a book whose name begins with pages alone", async () => {
   const { id } = (await call("POST", "/api/library", { title: "pages of summer" })).body;
   expect((await call("GET", `/api/library/${encodeURIComponent(id)}/text?path=project.json`)).body).toEqual({ text: null });
 });
+
+it("keeps the order, groups and stacks, through renames, the bin and the backup folder", async () => {
+  await call("PUT", "/api/library/backup-place", { folder: drive });
+  for (const [name, contents] of [["a.png", "1"], ["b.png", "2"], ["c.png", "3"]]) await add(name, contents);
+  const arrangement = { loose: [["c.png"]], groups: [{ id: "g", name: "Trilogy", stacks: [["b.png", "a.png"]] }] };
+  expect((await call("PUT", covers, { arrangement })).status).toBe(200);
+  const arranged = async () => (await call("GET", covers)).body.arrangement;
+  expect(await arranged()).toEqual(arrangement);
+  await call("PUT", at("a.png"), { title: "Alt" });
+  expect((await arranged()).groups[0].stacks).toEqual([["b.png", "Alt.png"]]);
+  const { entry } = (await call("DELETE", at("b.png"))).body;
+  expect((await arranged()).groups[0].stacks).toEqual([["Alt.png"]]);
+  await call("POST", "/api/library/bin", { action: "restore", ids: [entry.id] });
+  expect((await arranged()).groups[0].stacks).toEqual([["b.png", "Alt.png"]]);
+  expect(readFileSync(join(copies(), "arrangement.json"), "utf8")).toBe(readFileSync(join(folder(), "arrangement.json"), "utf8"));
+  await add("new.png", "4");
+  expect((await arranged()).loose).toEqual([["c.png"], ["new.png"]]);
+  writeFileSync(join(folder(), "arrangement.json"), "{broken");
+  expect((await arranged()).loose.flat()).toEqual(["Alt.png", "b.png", "c.png", "new.png"]);
+});

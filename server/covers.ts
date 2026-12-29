@@ -1,6 +1,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import type { LibraryReply } from "./library.ts";
+import { arrangeCovers, parseArrangement, renameInArrangement, type Arrangement } from "../src/model/spareCovers.ts";
 import { chosenHomes } from "./places.ts";
 
 /**
@@ -9,6 +10,9 @@ import { chosenHomes } from "./places.ts";
  * folder by hand show up too.
  */
 const HOME = "Spare Covers";
+
+/** The order, groups and stacks, in the same folder. */
+const ARRANGEMENT = "arrangement.json";
 
 const MIME: Record<string, string> = { ".png": "image/png", ".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".webp": "image/webp", ".gif": "image/gif" };
 
@@ -65,10 +69,29 @@ function mirror(root: string, name: string): void {
   place(copy, (temp) => fs.copyFileSync(from, temp));
 }
 
+function readArrangement(folder: string): Arrangement {
+  try {
+    return parseArrangement(JSON.parse(fs.readFileSync(path.join(folder, ARRANGEMENT), "utf8")));
+  } catch {
+    // None yet, or damaged: the covers are all still there, by name.
+    return parseArrangement(null);
+  }
+}
+
+function writeArrangement(root: string, arrangement: Arrangement): void {
+  place(path.join(home(root), ARRANGEMENT), (temp) => fs.writeFileSync(temp, `${JSON.stringify(arrangement, null, 2)}\n`));
+  try {
+    mirror(root, ARRANGEMENT);
+  } catch {
+    // Copied when the app closes.
+  }
+}
+
 /** Copies every cover that has no copy yet to the backup folder. One that can't be copied never stops the rest. */
 export function backUpCovers(root: string): void {
   if (!mirrorOf(root)) return;
-  for (const name of coversIn(home(root))) {
+  const arranged = fs.existsSync(path.join(home(root), ARRANGEMENT)) ? [ARRANGEMENT] : [];
+  for (const name of [...coversIn(home(root)), ...arranged]) {
     try {
       mirror(root, name);
     } catch {
@@ -134,7 +157,12 @@ export async function answerCovers(root: string, method: string, name: string, b
         const stat = fs.statSync(path.join(folder, file));
         return { name: file, at: Math.round(stat.mtimeMs), book: worn.get(file) };
       });
-      return reply(200, { covers: covers.sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true, sensitivity: "base" })) });
+      covers.sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true, sensitivity: "base" }));
+      return reply(200, { covers, arrangement: arrangeCovers(covers.map((cover) => cover.name), readArrangement(folder)) });
+    }
+    if (method === "PUT") {
+      writeArrangement(root, parseArrangement(((await body()) as { arrangement?: unknown }).arrangement));
+      return reply(200, { ok: true });
     }
     if (method === "POST") {
       const { name: wanted, contents } = (await body()) as { name?: string; contents?: string };
@@ -163,6 +191,7 @@ export async function answerCovers(root: string, method: string, name: string, b
     if (next === name) return reply(200, { name });
     fs.renameSync(file, path.join(folder, next));
     books.renamed(name, next);
+    if (fs.existsSync(path.join(folder, ARRANGEMENT))) writeArrangement(root, renameInArrangement(readArrangement(folder), name, next));
     try {
       const copies = mirrorOf(root);
       if (copies && fs.existsSync(path.join(copies, name))) fs.renameSync(path.join(copies, name), path.join(copies, next));

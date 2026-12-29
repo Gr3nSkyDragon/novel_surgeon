@@ -119,7 +119,7 @@ export function CoverEditor({ title, store, onClose, onSaved }: { title: string;
   useEffect(() => {
     let live = true;
     // A book outside the library, in a browser, has nowhere to look.
-    listSpareCovers().then((all) => live && setSpares(all.filter((cover) => !cover.book)), () => undefined);
+    listSpareCovers().then(({ covers }) => live && setSpares(covers.filter((cover) => !cover.book)), () => undefined);
     return () => {
       live = false;
     };

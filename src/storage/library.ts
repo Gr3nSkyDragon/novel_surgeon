@@ -2,6 +2,7 @@ import { splitChapterFile } from "../model/markdown";
 import { parseProject } from "../model/project";
 import { findNames, findWords, type Hit } from "../model/searchAll";
 import type { Shelf } from "../model/shelves";
+import type { Arrangement } from "../model/spareCovers";
 import { base64ToBytes, bytesToBase64, type ProjectStore } from "./store";
 
 export type LibraryProject = {
@@ -125,7 +126,9 @@ export const spareCoverUrl = ({ name, at }: SpareCover): string => `${coverAt(na
 /** The name without what kind of file it is. */
 export const spareCoverTitle = ({ name }: Pick<SpareCover, "name">): string => name.replace(/\.\w+$/, "");
 
-export const listSpareCovers = async (): Promise<SpareCover[]> => (await request<{ covers: SpareCover[] }>("/api/library-covers")).covers;
+export const listSpareCovers = (): Promise<{ covers: SpareCover[]; arrangement: Arrangement }> => request("/api/library-covers");
+
+export const arrangeSpareCovers = (arrangement: Arrangement): Promise<unknown> => request("/api/library-covers", sendJson("PUT", { arrangement }));
 
 /** Keeps a picture as it is. `known` when the same one is already there. */
 export const addSpareCover = (name: string, bytes: Uint8Array): Promise<{ name: string; known?: boolean }> => request("/api/library-covers", sendJson("POST", { name, contents: bytesToBase64(bytes) }));

@@ -1,30 +1,49 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState, type DragEvent } from "react";
+import { createId } from "../model/ids";
+import { dropGroup, moveGroup, moveStack, putOnTop, stackOnto, stacksIn, unstack, type Arrangement } from "../model/spareCovers";
 import { decodePicture, mimeFor } from "../state/coverPicture";
 import { useStudio } from "../state/studio";
-import { addSpareCover, deleteSpareCover, listSpareCovers, renameSpareCover, restoreFromBin, spareCoverTitle, spareCoverUrl, type SpareCover } from "../storage/library";
+import { addSpareCover, arrangeSpareCovers, deleteSpareCover, listSpareCovers, renameSpareCover, restoreFromBin, spareCoverTitle, spareCoverUrl, type SpareCover } from "../storage/library";
 import { wearSpareCover } from "./CoverEditor";
 import { Dialog } from "./Dialog";
-import { BooksIcon, ChevronLeftIcon, ImageIcon, SearchIcon } from "./Icons";
+import { placeAt, useDragSlide } from "./dragSlide";
+import { BooksIcon, ChevronLeftIcon, ImageIcon, SearchIcon, TrashIcon } from "./Icons";
 
 const KINDS = ".jpg,.jpeg,.png,.webp,.gif";
 const many = (count: number, one = "cover") => (count === 1 ? `1 ${one}` : `${count} ${one}s`);
+
+/** "" is outside the groups, and WORN the covers there that are on a book. */
+const WORN = "worn";
+type Spot = { kind: "group"; index: number } | { kind: "cover"; section: string; index: number; /** The top of the stack it would join. */ onto?: string };
 
 /** Covers that wait for a book, in place of the projects. The files are kept as they came (see server/covers.ts). */
 export function SpareCovers({ onClose }: { onClose: () => void }) {
   const studio = useStudio();
   const [covers, setCovers] = useState<SpareCover[] | null>(null);
   const [query, setQuery] = useState("");
-  const [open, setOpen] = useState<SpareCover | null>(null);
+  const [arrangement, setArrangement] = useState<Arrangement>({ loose: [], groups: [] });
+  const [open, setOpen] = useState("");
+  const [named, setNamed] = useState("");
   const [progress, setProgress] = useState("");
   const [problem, setProblem] = useState("");
-  const [over, setOver] = useState(false);
+  const [dropping, setDropping] = useState(false);
 
+  // One at a time, so that the last change is the one that stays.
+  const saving = useRef<Promise<unknown>>(Promise.resolve());
   const load = () =>
-    listSpareCovers().then(setCovers, () => {
+    saving.current.then(listSpareCovers).then((now) => {
+      setCovers(now.covers);
+      setArrangement(now.arrangement);
+    }, () => {
       setCovers((now) => now ?? []);
       setProblem("The covers could not be read.");
     });
   useEffect(() => void load(), []);
+
+  const arrange = (next: Arrangement) => {
+    setArrangement(next);
+    saving.current = saving.current.then(() => arrangeSpareCovers(next)).catch(() => setProblem("The arrangement could not be saved."));
+  };
 
   const add = async (files: File[]) => {
     if (!files.length || progress) return;
@@ -50,7 +69,7 @@ export function SpareCovers({ onClose }: { onClose: () => void }) {
   };
 
   const remove = async (cover: SpareCover) => {
-    setOpen(null);
+    setOpen("");
     try {
       const entry = await deleteSpareCover(cover.name);
       studio.notify(`Deleted ${spareCoverTitle(cover)}`, { action: { label: "Undo", run: () => void restoreFromBin([entry]).then(load) } });
@@ -60,25 +79,86 @@ export function SpareCovers({ onClose }: { onClose: () => void }) {
     await load();
   };
 
+  const byName = new Map((covers ?? []).map((cover) => [cover.name, cover]));
   const needle = query.trim().toLowerCase();
-  const shown = (covers ?? []).filter((cover) => !needle || `${cover.name} ${cover.book ?? ""}`.toLowerCase().includes(needle));
-  const [spare, used] = [shown.filter((cover) => !cover.book), shown.filter((cover) => cover.book)];
+  const matches = (name: string) => `${name} ${byName.get(name)?.book ?? ""}`.toLowerCase().includes(needle);
+  const wornIn = (stack: string[]) => stack.map((name) => byName.get(name)?.book).find(Boolean);
+  const shown = (section: string): string[][] =>
+    stacksIn(arrangement, section === WORN ? "" : section)
+      .filter((stack) => stack.some((name) => byName.has(name)) && (!needle || stack.some(matches)))
+      .filter((stack) => (section && section !== WORN) || !!wornIn(stack) === (section === WORN));
+  const groups = arrangement.groups.filter((group) => !needle || group.name.toLowerCase().includes(needle) || shown(group.id).length);
+
+  const scope = useRef<HTMLElement>(null);
+  const slide = useDragSlide<Spot>(scope, (id, spot) => {
+    if (spot.kind === "group") arrange(moveGroup(arrangement, id, spot.index));
+    else if (spot.onto) arrange(stackOnto(arrangement, id, spot.onto));
+    else arrange(moveStack(arrangement, id, spot.section, shown(spot.section).filter(([top]) => top !== id)[spot.index]?.[0]));
+  });
+  const spot = slide.drag?.spot;
+  const wornDrag = !!slide.drag && !!wornIn([...arrangement.loose, ...arrangement.groups.flatMap((group) => group.stacks)].find(([top]) => top === slide.drag!.id) ?? []);
+  /** Over the middle of a cover, it would join the stack. Anywhere else, it would go between. */
+  const over = (event: DragEvent, section: string) => {
+    if (spot?.kind !== "cover") return;
+    const tile = (event.target as Element).closest<HTMLElement>("[data-stack]");
+    const box = tile?.getBoundingClientRect();
+    const across = box ? (event.clientX - box.left) / box.width : 0;
+    if (tile && across > 0.25 && across < 0.75) return slide.over(event, { ...spot, onto: tile.dataset.stack });
+    // Whether a cover outside the groups is with those on a book isn't for the writer to say.
+    if ((section === WORN) !== wornDrag && (section === WORN || !section)) return slide.over(event, slide.drag!.home);
+    slide.over(event, { kind: "cover", section, index: placeAt(event.currentTarget, "[data-stack]", event, "grid") });
+  };
   const picker = <input type="file" accept={KINDS} multiple disabled={!!progress} aria-label="Add covers" onChange={(event) => {
     const files = [...(event.target.files ?? [])];
     event.target.value = "";
     void add(files);
   }} />;
-  const grid = (list: SpareCover[]) => (
-    <div className="spare-grid">
-      {list.map((cover) => (
-        <button key={cover.name} type="button" className="spare-cover" onClick={() => setOpen(cover)}>
-          <img src={spareCoverUrl(cover)} alt="" loading="lazy" decoding="async" draggable={false} />
-          <span>{spareCoverTitle(cover)}</span>
-          {cover.book && <span className="muted">{cover.book}</span>}
-        </button>
-      ))}
-    </div>
-  );
+  const grid = (section: string) => {
+    const at = spot?.kind === "cover" && spot.section === section ? spot.index : null;
+    return (
+      <div className="spare-grid" onDragOver={(event) => over(event, section)}>
+        {slide.fill(shown(section), ([top]) => top, at, (stack, index) => {
+          const [top] = stack;
+          const book = wornIn(stack);
+          return (
+            <button
+              key={top}
+              type="button"
+              data-slide=""
+              data-stack={top}
+              className={`spare-cover${slide.away(top)}${spot?.kind === "cover" && spot.onto === top ? " onto" : ""}`}
+              draggable={!needle}
+              onDragStart={(event) => {
+                event.dataTransfer.setData("text/plain", spareCoverTitle({ name: top }));
+                slide.start(event, top, { kind: "cover", section, index });
+              }}
+              onDragEnd={slide.cancel}
+              onClick={() => setOpen((needle && stack.find(matches)) || top)}
+            >
+              <span className={`spare-pile${stack.length > 1 ? " many" : ""}`}>
+                {stack.slice(0, 3).reverse().map((name) => <img key={name} src={spareCoverUrl(byName.get(name) ?? { name, at: 0 })} alt="" loading="lazy" decoding="async" draggable={false} />)}
+                {stack.length > 1 && <span className="spare-count" aria-label={`${stack.length} variants`}>{stack.length}</span>}
+              </span>
+              <span>{spareCoverTitle({ name: top })}</span>
+              {book && <span className="muted">{book}</span>}
+            </button>
+          );
+        })}
+      </div>
+    );
+  };
+  const addGroup = () => {
+    const id = createId("group");
+    setNamed(id);
+    arrange({ ...arrangement, groups: [...arrangement.groups, { id, name: "", stacks: [] }] });
+  };
+  const removeGroup = (id: string) => {
+    const before = arrangement;
+    arrange(dropGroup(arrangement, id));
+    if (stacksIn(before, id).length) studio.notify("Group removed", { action: { label: "Undo", run: () => arrange(before) } });
+  };
+  const found = !!shown("").length || !!shown(WORN).length || !!groups.length;
+  const looked = open ? byName.get(open) : undefined;
 
   return (
     <div
@@ -86,12 +166,12 @@ export function SpareCovers({ onClose }: { onClose: () => void }) {
       onDragOver={(event) => {
         if (!event.dataTransfer.types.includes("Files")) return;
         event.preventDefault();
-        setOver(true);
+        setDropping(true);
       }}
-      onDragLeave={(event) => !event.currentTarget.contains(event.relatedTarget as Node | null) && setOver(false)}
+      onDragLeave={(event) => !event.currentTarget.contains(event.relatedTarget as Node | null) && setDropping(false)}
       onDrop={(event) => {
         event.preventDefault();
-        setOver(false);
+        setDropping(false);
         void add([...event.dataTransfer.files]);
       }}
     >
@@ -100,7 +180,15 @@ export function SpareCovers({ onClose }: { onClose: () => void }) {
           <ChevronLeftIcon size={16} /> <BooksIcon size={16} /> Library
         </button>
       </header>
-      <main className={over ? "spare-page over" : "spare-page"}>
+      <main
+        ref={scope}
+        className={dropping ? "spare-page over" : "spare-page"}
+        {...slide.area}
+        onDragOver={(event) => {
+          if (spot?.kind === "group") slide.over(event, { kind: "group", index: placeAt(event.currentTarget, "[data-group]", event) });
+          else slide.area.onDragOver(event);
+        }}
+      >
         <header>
           <h1>Spare Covers</h1>
           {covers && covers.length > 8 && (
@@ -109,6 +197,7 @@ export function SpareCovers({ onClose }: { onClose: () => void }) {
               <input aria-label="Search covers" placeholder="Search" value={query} onChange={(event) => setQuery(event.target.value)} />
             </label>
           )}
+          {!!covers?.length && <button type="button" onClick={addGroup}>Add group</button>}
           {!!covers?.length && <label className="button-label primary file-button">{progress || "Add covers"}{picker}</label>}
         </header>
         {problem && <p className="cover-problem" role="alert">{problem}</p>}
@@ -119,27 +208,82 @@ export function SpareCovers({ onClose }: { onClose: () => void }) {
             {picker}
           </label>
         )}
-        {spare.length > 0 && grid(spare)}
-        {used.length > 0 && (
+        {(shown("").length > 0 || (slide.drag && spot?.kind === "cover" && !wornDrag)) && grid("")}
+        {slide.fill(groups, (group) => group.id, spot?.kind === "group" ? spot.index : null, (group, index) => (
+          <section key={group.id} data-slide="" data-group={group.id} className={`spare-group${slide.away(group.id)}`} aria-label={group.name || "Group"}>
+            <header
+              draggable={!needle}
+              onDragStart={(event) => {
+                event.dataTransfer.setData("text/plain", group.name);
+                slide.start(event, group.id, { kind: "group", index }, { element: event.currentTarget.parentElement! });
+              }}
+              onDragEnd={slide.cancel}
+            >
+              <input
+                className="shelf-name"
+                aria-label="Group name"
+                placeholder="Group name"
+                autoFocus={group.id === named}
+                defaultValue={group.name}
+                maxLength={120}
+                onKeyDown={(event) => event.key === "Enter" && event.currentTarget.blur()}
+                onBlur={({ target }) => {
+                  const name = target.value.trim();
+                  if (name !== group.name) arrange({ ...arrangement, groups: arrangement.groups.map((item) => (item.id === group.id ? { ...item, name } : item)) });
+                }}
+              />
+              <button type="button" className="icon-button" aria-label={`Remove the group ${group.name}`.trim()} title="Remove group" onClick={() => removeGroup(group.id)}>
+                <TrashIcon size={16} />
+              </button>
+            </header>
+            {grid(group.id)}
+          </section>
+        ))}
+        {shown(WORN).length > 0 && (
           <>
             <h2>On a book</h2>
-            {grid(used)}
+            {grid(WORN)}
           </>
         )}
-        {needle && !shown.length && <p className="muted">No covers match “{query.trim()}”.</p>}
+        {needle && !found && <p className="muted">No covers match “{query.trim()}”.</p>}
       </main>
-      {open && <CoverLook key={open.name} cover={open} onClose={() => setOpen(null)} onChanged={load} onDelete={() => void remove(open)} />}
+      {looked && (
+        <CoverLook
+          key={looked.name}
+          cover={looked}
+          covers={byName}
+          arrangement={arrangement}
+          onArrange={arrange}
+          onLook={setOpen}
+          onClose={() => setOpen("")}
+          onChanged={load}
+          onDelete={() => void remove(looked)}
+        />
+      )}
     </div>
   );
 }
 
-/** One cover, whole: to name it, delete it or start its book. */
-function CoverLook({ cover, onClose, onChanged, onDelete }: { cover: SpareCover; onClose: () => void; onChanged: () => Promise<void>; onDelete: () => void }) {
+type CoverLookProps = {
+  cover: SpareCover;
+  covers: Map<string, SpareCover>;
+  arrangement: Arrangement;
+  onArrange: (next: Arrangement) => void;
+  onLook: (name: string) => void;
+  onClose: () => void;
+  onChanged: () => Promise<void>;
+  onDelete: () => void;
+};
+
+/** One cover, whole: to name it, place it, delete it or start its book. */
+function CoverLook({ cover, covers, arrangement, onArrange, onLook, onClose, onChanged, onDelete }: CoverLookProps) {
   const studio = useStudio();
   const [name, setName] = useState(spareCoverTitle(cover));
   const [size, setSize] = useState("");
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState("");
+  const home = arrangement.groups.find((group) => group.stacks.some((stack) => stack.includes(cover.name)))?.id ?? "";
+  const stack = stacksIn(arrangement, home).find((names) => names.includes(cover.name)) ?? [cover.name];
   const settle = async (): Promise<SpareCover> => {
     if (!name.trim() || name.trim() === spareCoverTitle(cover)) return cover;
     const next = { ...cover, name: await renameSpareCover(cover.name, name.trim()) };
@@ -178,6 +322,30 @@ function CoverLook({ cover, onClose, onChanged, onDelete }: { cover: SpareCover;
             <input value={name} maxLength={120} onChange={(event) => setName(event.target.value)} />
           </label>
           <span className="muted small">{cover.book ? `${size} · On “${cover.book}”` : size}</span>
+          {arrangement.groups.length > 0 && (
+            <label>
+              Group
+              <select value={home} onChange={(event) => onArrange(moveStack(arrangement, stack[0], event.target.value))}>
+                <option value="">None</option>
+                {arrangement.groups.map((group) => <option key={group.id} value={group.id}>{group.name || "Unnamed"}</option>)}
+              </select>
+            </label>
+          )}
+          {stack.length > 1 && (
+            <div className="spare-variants" role="group" aria-label="Variants">
+              {stack.map((item) => (
+                <button key={item} type="button" aria-label={spareCoverTitle({ name: item })} aria-pressed={item === cover.name} disabled={busy} onClick={() => settle().then(() => onLook(item), fail)}>
+                  <img src={spareCoverUrl(covers.get(item) ?? { name: item, at: 0 })} alt="" draggable={false} />
+                </button>
+              ))}
+            </div>
+          )}
+          {stack.length > 1 && (
+            <div className="spare-stack-actions">
+              <button type="button" disabled={stack[0] === cover.name} onClick={() => onArrange(putOnTop(arrangement, cover.name))}>Put on top</button>
+              <button type="button" onClick={() => onArrange(unstack(arrangement, cover.name))}>Take out of stack</button>
+            </div>
+          )}
           {problem && <p className="danger-text" role="alert">{problem}</p>}
           <div className="dialog-actions">
             <button type="button" className="ghost danger-text" disabled={busy} onClick={onDelete}>Delete</button>
