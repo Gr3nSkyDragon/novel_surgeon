@@ -38,6 +38,8 @@ Books are in `Documents/Novel Surgeon`, one folder each:
 | `assets/` | Pictures |
 | `bluepencil.toml` | Points the Blue Pencil CLI at the chapters |
 
+Pictures in `Spare Covers`, beside the books, are covers without a book yet.
+
 Books are backed up daily and on closing, to `Backups` beside them or a folder you choose in *Settings > Backups*. A `.novelsurgeon` file is a zip of the book's folder.
 
 Dictation, the natural voices, and Insights run on your computer. The speech model (80 MB) and voices (340 MB) are downloaded from Hugging Face the first time you use them.

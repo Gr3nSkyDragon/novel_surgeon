@@ -13,10 +13,12 @@ describe("the Apothecary", () => {
     }
   });
 
-  it("links each source once, over https", () => {
-    const urls = sources.map((source) => source.url);
-    expect(new Set(urls).size).toBe(urls.length);
-    for (const url of urls) expect(new URL(url).protocol, url).toBe("https:");
+  it("links each source once in its drawer, over https", () => {
+    for (const drawer of DRAWERS) {
+      const urls = drawer.shelves.flatMap((shelf) => shelf.sources.map((source) => source.url));
+      expect(new Set(urls).size, drawer.name).toBe(urls.length);
+    }
+    for (const { url } of sources) expect(new URL(url).protocol, url).toBe("https:");
   });
 
   it("carries no tracking or referral data", () => {
@@ -41,6 +43,10 @@ describe("the website's Books page", () => {
     for (const book of books) expect(book.url, book.title).toBe(`${BOOKS_PAGE}#${book.isbn}`);
   });
 
+  it("is said to have paid links in every drawer that leads there", () => {
+    for (const drawer of DRAWERS) if (drawer.shelves.some((shelf) => shelf.sources.some((source) => source.isbn))) expect(drawer.note, drawer.name).toContain("paid links");
+  });
+
   it("has an entry and a Bookshop.org link for each of those books", () => {
     for (const book of books) {
       expect(page, book.title).toContain(`id="${book.isbn}"`);
@@ -50,7 +56,7 @@ describe("the website's Books page", () => {
 
   it("uses one affiliate ID, and marks every bookseller link as paid", () => {
     const links = [...page.matchAll(/<a [^>]*href="(https:\/\/bookshop\.org\/[^"]*)"[^>]*>([^<]*)<\/a>/g)];
-    expect(links.length).toBe(books.length);
+    expect(links.length).toBe(new Set(books.map((book) => book.isbn)).size);
     expect(new Set(links.map(([, href]) => href.split("/")[4])).size).toBe(1);
     for (const [, href, text] of links) {
       expect(href).toMatch(/^https:\/\/bookshop\.org\/a\/[^/]+\/\d{13}$/);

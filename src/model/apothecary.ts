@@ -7,10 +7,13 @@ export const BOOKS_PAGE = "https://novelsurgeon.com/books";
 
 const read = (title: string, by: string, url: string): Source => ({ title, by, url, kind: "Article" });
 const watch = (title: string, by: string, length: string, url: string): Source => ({ title, by, url, kind: `Video, ${length}` });
+const video = (title: string, by: string, url: string): Source => ({ title, by, url, kind: "Video" });
 const use = (title: string, by: string | undefined, url: string): Source => ({ title, by, url, kind: "Reference" });
 const book = (title: string, by: string, url: string): Source => ({ title, by, url });
 /** A book on the website's Books page, found there by its ISBN. */
 const shop = (title: string, by: string, isbn: string): Source => ({ title, by, url: `${BOOKS_PAGE}#${isbn}`, isbn });
+/** Says that it is a book, on a shelf with other things. */
+const asBook = (source: Source): Source => ({ ...source, kind: "Book" });
 
 export const DRAWERS: Drawer[] = [
   {
@@ -102,13 +105,55 @@ export const DRAWERS: Drawer[] = [
     ],
   },
   {
-    name: "Mindset",
+    name: "Perspective",
+    note: "Most of the books open the Books page on the Novel Surgeon website, which has paid links to Bookshop.org.",
     shelves: [
       {
+        title: "Start Here",
         sources: [
-          { ...book("2k to 10k", "Rachel Aaron", "https://rachelaaron.net/2k-to-10k"), kind: "Book" },
-          { ...book("How to Write a Lot", "Paul J. Silvia", "https://www.apa.org/pubs/books/4441031"), kind: "Book" },
+          asBook(shop("How to Write a Lot", "Paul J. Silvia", "9781433829734")),
+          asBook(book("2k to 10k", "Rachel Aaron", "https://rachelaaron.net/2k-to-10k")),
           read("How to Get Unstuck", "Dennis Cass, Poets & Writers", "https://www.pw.org/content/how_to_get_unstuck_the_psychology_of_writer_s_block"),
+        ],
+      },
+      {
+        title: "Getting Unstuck",
+        sources: [
+          read("Walking Improves Creativity", "Stanford Report", "https://news.stanford.edu/stories/2014/04/walking-vs-sitting-042414"),
+          read("Allowing the Mind to Wander Aids Creativity", "Scientific American", "https://www.scientificamerican.com/article/allowing-the-mind-to-wander-aids-creativity/"),
+          read("The Art of Fiction No. 21", "Ernest Hemingway, The Paris Review", "https://www.theparisreview.org/interviews/4825/the-art-of-fiction-no-21-ernest-hemingway"),
+          read("The Cognitive Dimension of Writer’s Block", "Mike Rose", "https://files.eric.ed.gov/fulltext/ED230932.pdf"),
+          asBook(shop("Writer’s Block: The Cognitive Dimension", "Mike Rose", "9780809329236")),
+          video("Learning How to Learn", "Barbara Oakley", "https://www.youtube.com/watch?v=O96fE1E-rf8"),
+        ],
+      },
+      {
+        title: "Writing More",
+        sources: [
+          read("How I Went from 2,000 to 10,000 Words a Day", "Rachel Aaron", "https://www.goodreads.com/author_blog_posts/1273134-how-i-went-from-writing-2-000-words-a-day-to-10-000-words-a-day"),
+          read("A Program for Writing", "Brian Martin", "https://www.bmartin.cc/pubs/20aur.html"),
+          read("The Simple Trick That Doubles Your Odds", "James Clear", "https://jamesclear.com/implementation-intentions"),
+          read("How to Make Your Odds of Creative Success Go Way Up", "Annie Murphy Paul", "https://anniemurphypaul.substack.com/p/how-to-make-your-odds-of-creative"),
+          { ...book("An Autobiography", "Anthony Trollope", "https://www.gutenberg.org/ebooks/5978"), kind: "Free book" },
+          asBook(shop("On Writing", "Stephen King", "9781982159375")),
+          asBook(shop("Atomic Habits", "James Clear", "9780735211292")),
+          asBook(shop("Deep Work", "Cal Newport", "9781455586691")),
+          asBook(shop("The Procrastination Equation", "Piers Steel", "9780061703621")),
+          video("How to Write Fast, Publish Slowly", "Rachel Aaron and Joanna Penn", "https://www.youtube.com/watch?v=LoU_Za8jKQA"),
+          video("The Philosophy of Professional Writing", "Brandon Sanderson", "https://www.youtube.com/watch?v=MEUh_y1IFZY"),
+          video("The Progress Principle", "Teresa Amabile", "https://www.youtube.com/watch?v=f_KxrFGhV5E"),
+        ],
+      },
+      {
+        title: "New Ideas",
+        sources: [
+          asBook(shop("What It Is", "Lynda Barry", "9781770467378")),
+          asBook(shop("Zig Zag", "Keith Sawyer", "9781118297704")),
+          asBook(shop("Originals", "Adam Grant", "9780143128854")),
+          asBook(shop("Range", "David Epstein", "9780735214507")),
+          video("The Surprising Habits of Original Thinkers", "Adam Grant", "https://www.youtube.com/watch?v=fxbCHn6gE3U"),
+          video("The Surprising Path to Greater Creativity", "Keith Sawyer", "https://www.youtube.com/watch?v=E51LSpzBi1w"),
+          video("David Epstein at Politics and Prose", "David Epstein and Daniel Pink", "https://www.youtube.com/watch?v=aKvlcbuUybc"),
         ],
       },
     ],
