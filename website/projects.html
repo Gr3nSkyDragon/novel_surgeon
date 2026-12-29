@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Incorporated Projects: Novel Surgeon</title>
-  <meta name="description" content="The open source engines inside Novel Surgeon: where each one is used, what it downloads, and what happens to your writing.">
+  <meta name="description" content="The open source engines inside Novel Surgeon: where each one is used, how big the download is, and what happens to your writing.">
   <link rel="canonical" href="https://novelsurgeon.com/projects">
   <meta name="theme-color" content="#171513">
   <link rel="icon" href="favicon.svg?5" type="image/svg+xml">
@@ -35,7 +35,7 @@
 
 <main class="wrap projects">
   <h1>Incorporated Projects</h1>
-  <p class="lead">Novel Surgeon uses these open source engines. They all run on your own computer or phone.</p>
+  <p class="lead">Novel Surgeon uses these open source engines. Each one runs on your own device.</p>
 
   <section>
     <h2>Where Each One Is Used</h2>
@@ -52,7 +52,7 @@
       </div>
       <div>
         <dt><a href="https://github.com/moonshine-ai/moonshine">Moonshine</a> <span>Moonshine AI</span></dt>
-        <dd>Turns dictation into text in Apprentice on Android, run by <a href="https://github.com/k2-fsa/sherpa-onnx">sherpa-onnx</a>. On an iPhone, Apprentice uses Apple&rsquo;s own dictation, limited to the phone.</dd>
+        <dd>Turns dictation into text in Apprentice on Android, run by <a href="https://github.com/k2-fsa/sherpa-onnx">sherpa-onnx</a>. On an iPhone, Apprentice uses Apple&rsquo;s own dictation, set to stay on the phone.</dd>
         <dd class="gets">Comes with the app</dd>
       </div>
       <div>
@@ -62,7 +62,7 @@
       </div>
       <div>
         <dt><a href="https://github.com/ggml-org/llama.cpp">llama.cpp</a> <span>Georgi Gerganov and the ggml authors</span></dt>
-        <dd>Runs the models below, which read photos of handwriting.</dd>
+        <dd>Runs the models below, which read photos of handwriting, and scanned PDFs<span data-after="0.8.6"> (coming soon)</span>.</dd>
         <dd class="gets">Up to 31 MB download</dd>
       </div>
       <div>
@@ -72,12 +72,12 @@
       </div>
       <div>
         <dt><a href="https://huggingface.co/Qwen/Qwen3.5-9B">Qwen3.5</a> <span>Alibaba</span></dt>
-        <dd>The Careful reader in Scribe: slower and more accurate.</dd>
+        <dd>The Careful reader in Scribe. Slower, but more accurate.</dd>
         <dd class="gets">6.6 GB download</dd>
       </div>
       <div>
         <dt><a href="https://huggingface.co/prithivMLmods/Xiaomi-OCR-0-GGUF">Xiaomi-OCR</a> <span>Xiaomi</span></dt>
-        <dd>The Light reader in Scribe: smaller and faster<span data-after="0.8.6"> (coming soon)</span>.</dd>
+        <dd>The Light reader in Scribe<span data-after="0.8.6"> (coming soon)</span>. Smaller and faster, but it often runs lines together.</dd>
         <dd class="gets">0.7 GB download</dd>
       </div>
     </dl>
@@ -88,21 +88,21 @@
     <ul>
       <li><strong>Downloads happen once.</strong> An engine that isn&rsquo;t in the app is downloaded from Hugging Face or GitHub the first time you want it, then kept on your device. After that it works offline.</li>
       <li><strong>Nothing of yours is sent.</strong> Your writing, voice, and photos are processed on your device and never go to the people who made these engines, or to me. As with any download, the site sees your internet address.</li>
-      <li><strong>No accounts.</strong> There is nothing to sign in to and no usage tracking.</li>
+      <li><strong>No accounts.</strong> There is no sign-in and no usage tracking.</li>
     </ul>
   </section>
 
   <section>
-    <h2>Is This &ldquo;Using an AI&rdquo;?</h2>
-    <p>Not in the way most people mean it. That usually means sending your words to a company&rsquo;s chatbot and getting its words back. Nothing here writes or rewrites your book.</p>
-    <p>Blue Pencil works from rules, word lists, and counting. The rest are AI models in the technical sense: each was trained on many examples, and the result is a file of numbers. What the app does with that file is math.</p>
+    <h2>Is This Generative AI?</h2>
+    <p>Not in the way most people mean it. With generative AI, people usually message an online chatbot and get a generated reply. Novel Surgeon has no chatbot, and nothing in it generates, writes, or rewrites your book. These engines work with what you already have: they turn speech into text, handwriting into text, and text into speech, or point out patterns in your prose.</p>
+    <p>Blue Pencil works from rules, word lists, and counting, and llama.cpp is only the program that runs the readers. The rest are AI models in the technical sense: each was trained on many examples, and the result is a file of numbers. What the app does with that file is math.</p>
     <ol>
-      <li>Your voice, page, or sentence is turned into numbers.</li>
-      <li>Those are multiplied and added with the numbers in the file, millions of times over.</li>
-      <li>The answer is turned back into the likeliest words or sounds.</li>
+      <li>The model turns your voice, page, or sentence into numbers.</li>
+      <li>It multiplies and adds those with the numbers in the file, millions of times over.</li>
+      <li>It turns the answer back into the likeliest words or sounds.</li>
     </ol>
     <p>The app puts a button in front of the math, so you never see it. The file doesn&rsquo;t change as you use it, and it learns nothing from you.</p>
-    <p>Qwen is the closest to a chatbot, because it is a general language model. Scribe gives it one instruction: copy out this page exactly as written. It does use the words around a hard one to work it out, so check its reading against the page.</p>
+    <p>Qwen is the one model here that could also run a chatbot. Scribe doesn&rsquo;t use it that way. It gives Qwen one instruction: copy out this page exactly as written. It does use the words around a hard one to work it out, so check its reading against the page.</p>
   </section>
 </main>
 
