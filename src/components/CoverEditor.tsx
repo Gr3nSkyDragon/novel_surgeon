@@ -13,7 +13,8 @@ import {
   type CoverCrop,
   type CoverSettings,
 } from "../model/cover";
-import { coverChanged, decodePicture, extensionFor, loadSavedCover, type Picture } from "../state/coverPicture";
+import { coverChanged, decodePicture, extensionFor, loadSavedCover, mimeFor, type Picture } from "../state/coverPicture";
+import { listSpareCovers, spareCoverTitle, spareCoverUrl, type SpareCover } from "../storage/library";
 import type { ProjectStore } from "../storage/store";
 import { CloseIcon, ImageIcon } from "./Icons";
 
@@ -55,6 +56,38 @@ export async function removeCover(store: CoverStore): Promise<void> {
   coverChanged();
 }
 
+/** Saves a picture as the book's cover, cropped, with the original beside it. */
+async function saveCover(store: CoverStore, picture: Picture, crop: CoverCrop, about: Pick<CoverSettings, "hideShelfTitle" | "spare">): Promise<void> {
+  const cover = await renderCover(picture, crop);
+  let settings: CoverSettings = { source: `${COVER_SOURCE_PREFIX}.${extensionFor(picture.mime)}`, crop, ...about };
+  if (picture.fresh) {
+    await removeCover(store);
+    await store.writeBytes(settings.source, picture.bytes);
+  } else {
+    const raw = await store.readBytes(COVER_SETTINGS_FILE);
+    if (raw) settings = { ...(JSON.parse(decoder.decode(raw)) as CoverSettings), crop, hideShelfTitle: about.hideShelfTitle };
+  }
+  await store.writeBytes(COVER_FILE, cover);
+  await store.writeBytes(COVER_SETTINGS_FILE, encoder.encode(JSON.stringify(settings)));
+  coverChanged();
+}
+
+async function spareCoverPicture(cover: SpareCover): Promise<Picture> {
+  const answer = await fetch(spareCoverUrl(cover));
+  if (!answer.ok) throw new Error("That cover is gone.");
+  return decodePicture(new Uint8Array(await answer.arrayBuffer()), mimeFor(cover.name), true);
+}
+
+/** Puts a spare cover on a book as it is, cut to shape around the middle. */
+export async function wearSpareCover(store: CoverStore, cover: SpareCover): Promise<void> {
+  const picture = await spareCoverPicture(cover);
+  try {
+    await saveCover(store, picture, DEFAULT_CROP, { spare: cover.name });
+  } finally {
+    URL.revokeObjectURL(picture.url);
+  }
+}
+
 /** Turn the overlaid shelf title on or off without reopening the cover editor. */
 export async function setCoverHideShelfTitle(store: CoverStore, hideShelfTitle: boolean): Promise<void> {
   const raw = await store.readBytes(COVER_SETTINGS_FILE).catch(() => null);
@@ -79,6 +112,18 @@ export function CoverEditor({ title, store, onClose, onSaved }: { title: string;
   const [problem, setProblem] = useState<string | null>(null);
   const [over, setOver] = useState(false);
   const [hideShelfTitle, setHideShelfTitle] = useState(false);
+  /** The covers no book wears, and the one picked. */
+  const [spares, setSpares] = useState<SpareCover[]>([]);
+  const [spare, setSpare] = useState<string>();
+
+  useEffect(() => {
+    let live = true;
+    // A book outside the library, in a browser, has nowhere to look.
+    listSpareCovers().then((all) => live && setSpares(all.filter((cover) => !cover.book)), () => undefined);
+    return () => {
+      live = false;
+    };
+  }, []);
 
   useEffect(() => {
     let live = true;
@@ -121,9 +166,21 @@ export function CoverEditor({ title, store, onClose, onSaved }: { title: string;
     try {
       const next = await decodePicture(new Uint8Array(await file.arrayBuffer()), file.type, true);
       setPicture(next);
+      setSpare(undefined);
       setCrop(DEFAULT_CROP);
     } catch {
       setProblem(`Novel Surgeon could not open ${file.name}. Try saving it as a JPEG or PNG first.`);
+    }
+  };
+
+  const chooseSpare = async (cover: SpareCover) => {
+    setProblem(null);
+    try {
+      setPicture(await spareCoverPicture(cover));
+      setSpare(cover.name);
+      setCrop(DEFAULT_CROP);
+    } catch {
+      setProblem(`Novel Surgeon could not open ${cover.name}.`);
     }
   };
 
@@ -132,22 +189,7 @@ export function CoverEditor({ title, store, onClose, onSaved }: { title: string;
     setBusy(true);
     setProblem(null);
     try {
-      const cover = await renderCover(picture, crop);
-      let source = COVER_SOURCE_PREFIX;
-      if (picture.fresh) {
-        await removeCover(store);
-        source = `${COVER_SOURCE_PREFIX}.${extensionFor(picture.mime)}`;
-        await store.writeBytes(source, picture.bytes);
-      } else {
-        const raw = await store.readBytes(COVER_SETTINGS_FILE);
-        source = raw ? (JSON.parse(decoder.decode(raw)) as CoverSettings).source : `${COVER_SOURCE_PREFIX}.${extensionFor(picture.mime)}`;
-      }
-      await store.writeBytes(COVER_FILE, cover);
-      await store.writeBytes(
-        COVER_SETTINGS_FILE,
-        encoder.encode(JSON.stringify({ source, crop, hideShelfTitle: hideShelfTitle || undefined } satisfies CoverSettings)),
-      );
-      coverChanged();
+      await saveCover(store, picture, crop, { hideShelfTitle: hideShelfTitle || undefined, spare });
       onSaved();
       onClose();
     } catch (reason) {
@@ -169,8 +211,9 @@ export function CoverEditor({ title, store, onClose, onSaved }: { title: string;
         {loading ? (
           <p className="muted cover-loading">Opening…</p>
         ) : !picture ? (
+          <>
           <label
-            className={over ? "cover-drop over" : "cover-drop"}
+            className={`cover-drop${over ? " over" : ""}${spares.length ? " short" : ""}`}
             onDragOver={(event) => {
               event.preventDefault();
               setOver(true);
@@ -189,8 +232,21 @@ export function CoverEditor({ title, store, onClose, onSaved }: { title: string;
             </span>
             <input type="file" accept="image/*" onChange={(event) => void choose(event.target.files?.[0])} />
           </label>
+          {spares.length > 0 && (
+            <section className="cover-spares" aria-labelledby="cover-spares">
+              <h3 id="cover-spares">Spare Covers</h3>
+              <div className="spare-grid small">
+                {spares.map((cover) => (
+                  <button key={cover.name} type="button" className="spare-cover" title={spareCoverTitle(cover)} aria-label={spareCoverTitle(cover)} onClick={() => void chooseSpare(cover)}>
+                    <img src={spareCoverUrl(cover)} alt="" loading="lazy" decoding="async" draggable={false} />
+                  </button>
+                ))}
+              </div>
+            </section>
+          )}
+          </>
         ) : (
-          <CropPage picture={picture} crop={crop} onCrop={setCrop} onReplace={(file) => void choose(file)} />
+          <CropPage picture={picture} crop={crop} onCrop={setCrop} onReplace={(file) => void choose(file)} onSpares={spares.length ? () => setPicture(null) : undefined} />
         )}
         {problem && (
           <p className="cover-problem" role="alert">
@@ -217,7 +273,7 @@ export function CoverEditor({ title, store, onClose, onSaved }: { title: string;
   );
 }
 
-function CropPage({ picture, crop, onCrop, onReplace }: { picture: Picture; crop: CoverCrop; onCrop: (crop: CoverCrop) => void; onReplace: (file: File | undefined) => void }) {
+function CropPage({ picture, crop, onCrop, onReplace, onSpares }: { picture: Picture; crop: CoverCrop; onCrop: (crop: CoverCrop) => void; onReplace: (file: File | undefined) => void; onSpares?: () => void }) {
   const frameH = Math.round(Math.min(440, Math.max(260, window.innerHeight - 330)));
   const frameW = Math.round(frameH * COVER_RATIO);
   const stageW = frameW + 160;
@@ -344,6 +400,11 @@ function CropPage({ picture, crop, onCrop, onReplace }: { picture: Picture; crop
             Choose a different picture
             <input type="file" accept="image/*" onChange={(event) => onReplace(event.target.files?.[0])} />
           </label>
+          {onSpares && (
+            <button type="button" className="ghost small" onClick={onSpares}>
+              Spare Covers
+            </button>
+          )}
           {!stretched && (crop.zoom !== 1 || crop.cx !== 0.5 || crop.cy !== 0.5) && (
             <button type="button" className="ghost small" onClick={() => update({ ...DEFAULT_CROP, fit: crop.fit })}>
               Re-center

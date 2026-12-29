@@ -23,6 +23,8 @@ export type CoverSettings = {
   crop: CoverCrop;
   /** When true, the projects page leaves the title off the cover picture. */
   hideShelfTitle?: boolean;
+  /** The spare cover it was made from, by its file name (see server/covers.ts). */
+  spare?: string;
 };
 
 /** How the picture fills the cover. Crop keeps proportions; stretch squeezes it to fit. */

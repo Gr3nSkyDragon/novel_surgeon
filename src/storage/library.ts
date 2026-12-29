@@ -100,10 +100,10 @@ export async function deleteLibraryProject(id: string): Promise<string | null> {
   return result.entry?.id ?? null;
 }
 
-/** Something in the Deleted bin: a whole book or a single chapter. */
+/** Something in the Deleted bin: a whole book, a single chapter or a spare cover. */
 export type BinEntry = {
   id: string;
-  kind: "book" | "chapter";
+  kind: "book" | "chapter" | "cover";
   title: string;
   book?: string;
   bookId?: string;
@@ -114,6 +114,27 @@ export type BinEntry = {
 export async function listBin(): Promise<BinEntry[]> {
   return (await request<{ entries: BinEntry[] }>("/api/library/bin")).entries;
 }
+
+/** A cover that waits for a book, by its file name. `book` is the title of the one that wears it. */
+export type SpareCover = { name: string; at: number; book?: string };
+
+const coverAt = (name: string) => `/api/library-covers/${encodeURIComponent(name)}`;
+const sendJson = (method: string, body: object): RequestInit => ({ method, headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+
+export const spareCoverUrl = ({ name, at }: SpareCover): string => `${coverAt(name)}?v=${at}`;
+/** The name without what kind of file it is. */
+export const spareCoverTitle = ({ name }: Pick<SpareCover, "name">): string => name.replace(/\.\w+$/, "");
+
+export const listSpareCovers = async (): Promise<SpareCover[]> => (await request<{ covers: SpareCover[] }>("/api/library-covers")).covers;
+
+/** Keeps a picture as it is. `known` when the same one is already there. */
+export const addSpareCover = (name: string, bytes: Uint8Array): Promise<{ name: string; known?: boolean }> => request("/api/library-covers", sendJson("POST", { name, contents: bytesToBase64(bytes) }));
+
+/** Returns the new file name. */
+export const renameSpareCover = async (name: string, title: string): Promise<string> => (await request<{ name: string }>(coverAt(name), sendJson("PUT", { title }))).name;
+
+/** Moves a cover to the Deleted bin. Returns its bin entry id, for Undo. */
+export const deleteSpareCover = async (name: string): Promise<string> => (await request<{ entry: { id: string } }>(coverAt(name), { method: "DELETE" })).entry.id;
 
 /** Put items back: books onto the shelf, chapters into their book's Cut Content. */
 export async function restoreFromBin(ids: string[]): Promise<{ id: string; ok: boolean; message?: string }[]> {

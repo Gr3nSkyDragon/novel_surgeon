@@ -97,6 +97,18 @@ export const DRAWERS: Drawer[] = [
     ],
   },
   {
+    name: "Mindset",
+    shelves: [
+      {
+        sources: [
+          { ...book("2k to 10k", "Rachel Aaron", "https://rachelaaron.net/2k-to-10k"), kind: "Book" },
+          { ...book("How to Write a Lot", "Paul J. Silvia", "https://www.apa.org/pubs/books/4441031"), kind: "Book" },
+          read("How to Get Unstuck", "Dennis Cass, Poets & Writers", "https://www.pw.org/content/how_to_get_unstuck_the_psychology_of_writer_s_block"),
+        ],
+      },
+    ],
+  },
+  {
     name: "Pitching",
     shelves: [
       {

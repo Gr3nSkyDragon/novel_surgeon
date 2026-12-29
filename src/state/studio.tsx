@@ -275,7 +275,7 @@ export type StudioActions = {
   openFind: (query?: string, replace?: boolean) => void;
   updateFind: (patch: Partial<Pick<NonNullable<Spotlight>, "query" | "caseSensitive" | "wholeWord" | "replace">>) => void;
   openSample: () => void;
-  newProject: (title: string, shelfId?: string) => Promise<void>;
+  newProject: (title: string, shelfId?: string, /** Puts something in the new book before it opens. */ dress?: (store: ProjectStore) => Promise<void>) => Promise<void>;
   /** A part of Fleming's tutorial, in a new book. */
   openTutorial: (start: Start) => Promise<void>;
   /** A part of the tutorial, in the book it was left in. */
@@ -1157,13 +1157,14 @@ export function StudioProvider({ children }: { children: ReactNode }) {
           adopt(nextStore, sample.project, sample.texts, "Sample book is open in memory.");
         });
       },
-      newProject: async (title, shelfId) => {
+      newProject: async (title, shelfId, dress) => {
         try {
           const name = title.trim() || "Untitled";
           const createdFolder = await createLibraryProject(name);
           const created = createEmptyProject(name);
           const nextStore = libraryStore(createdFolder);
           await saveStudio(nextStore, created.project, created.texts);
+          await dress?.(nextStore);
           if (shelfId) {
             const shelves = await listShelves();
             if (shelves.some((shelf) => shelf.id === shelfId)) await saveShelves(moveBookToShelf(shelves, createdFolder.id, shelfId));

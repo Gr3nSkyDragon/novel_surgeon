@@ -2,10 +2,10 @@ import { useEffect, useMemo, useState } from "react";
 import { createPortal } from "react-dom";
 import { listBin, purgeFromBin, restoreFromBin, type BinEntry } from "../storage/library";
 import { useStudio } from "../state/studio";
-import { BooksIcon, CloseIcon, NoteIcon, TrashIcon } from "./Icons";
+import { BooksIcon, CloseIcon, ImageIcon, NoteIcon, TrashIcon } from "./Icons";
 
 /**
- * The Deleted bin on the projects page. Deleted books and chapters wait here
+ * The Deleted bin on the projects page. Deleted books, chapters and spare covers wait here
  * (in a "Deleted" folder beside the books) until the writer restores them or
  * erases them for good. Erasing always asks first and says it is permanent.
  */
@@ -92,7 +92,7 @@ export function DeletedBin({ onClose, onChanged }: { onClose: () => void; onChan
         <div className="bin-head">
           <div>
             <h2 id="bin-title">Deleted</h2>
-            <p className="muted small">Restore or erase deleted books and chapters.</p>
+            <p className="muted small">Restore or erase what you deleted.</p>
           </div>
           <button type="button" className="icon-button" aria-label="Close" onClick={onClose}>
             <CloseIcon size={18} />
@@ -141,12 +141,12 @@ export function DeletedBin({ onClose, onChanged }: { onClose: () => void; onChan
                     <input type="checkbox" checked={selected.has(entry.id)} onChange={() => toggle(entry.id)} aria-label={`Select ${entry.title}`} />
                   </label>
                   <span className="bin-kind" aria-hidden="true">
-                    {entry.kind === "book" ? <BooksIcon size={16} /> : <NoteIcon size={16} />}
+                    {entry.kind === "book" ? <BooksIcon size={16} /> : entry.kind === "cover" ? <ImageIcon size={16} /> : <NoteIcon size={16} />}
                   </span>
                   <span className="bin-text">
                     <strong>{entry.title}</strong>
                     <span className="muted small">
-                      {entry.kind === "book" ? "Book" : `Chapter from “${entry.book ?? "a book"}”`} · {entry.words.toLocaleString()} words · deleted {deletedWhen(entry.deletedAt)}
+                      {entry.kind === "cover" ? "Cover" : `${entry.kind === "book" ? "Book" : `Chapter from “${entry.book ?? "a book"}”`} · ${entry.words.toLocaleString()} words`} · deleted {deletedWhen(entry.deletedAt)}
                     </span>
                   </span>
                   <span className="bin-actions">
@@ -210,7 +210,7 @@ export function DeletedButton({ refreshKey }: { refreshKey: unknown }) {
   if (count === null) return null;
   return (
     <>
-      <button type="button" className="link-button" onClick={() => setOpen(true)} title="Deleted books and chapters">
+      <button type="button" className="link-button" onClick={() => setOpen(true)} title="Deleted books, chapters and covers">
         <TrashIcon /> Deleted{count > 0 ? <span className="bin-count">{count}</span> : null}
       </button>
       {open && (

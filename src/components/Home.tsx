@@ -9,6 +9,7 @@ import { Apothecary } from "./Apothecary";
 import { BackupsDialog } from "./Backups";
 import { DeletedButton } from "./DeletedBin";
 import { CoverEditor, removeCover, setCoverHideShelfTitle } from "./CoverEditor";
+import { SpareCovers } from "./SpareCovers";
 import { useDismiss } from "./useDismiss";
 import { openSeries } from "../state/series";
 import { placeAt, useDragSlide } from "./dragSlide";
@@ -41,6 +42,7 @@ export function Home() {
   const [page, setPage] = useState(homePage);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [apothecary, setApothecary] = useState(false);
+  const [covers, setCovers] = useState(false);
   const novels = useMemo(() => studio.projects.filter((book) => book.kind !== "screenplay"), [studio.projects]);
   const scripts = useMemo(() => studio.projects.filter((book) => book.kind === "screenplay"), [studio.projects]);
   const turnTo = (next: HomePage) => {
@@ -59,12 +61,18 @@ export function Home() {
   /** The other end of the row with Import. */
   const rowEnd = (
     <div className="home-more-end">
+      {page === "novels" && (
+        <button type="button" className="link-button" title="Covers without a book" onClick={() => setCovers(true)}>
+          <ImageIcon /> Spare Covers
+        </button>
+      )}
       <DeletedButton refreshKey={studio.projects} />
       <button type="button" className="link-button" onClick={() => setSettingsOpen(true)}>
         <SettingsIcon /> Settings
       </button>
     </div>
   );
+  if (covers) return <SpareCovers onClose={() => setCovers(false)} />;
   if (apothecary) return <Apothecary onClose={() => setApothecary(false)} />;
   return (
     <div className="home">
@@ -111,6 +119,7 @@ export function Home() {
           { name: "Apprentice", also: "phone send receive", run: openPhone },
           { name: "Scribe", also: "handwriting missives", run: openScribe },
           { name: "Apothecary", run: () => setApothecary(true) },
+          { name: "Spare Covers", also: "art pictures unused premade", run: () => setCovers(true) },
           { name: "Settings", run: () => setSettingsOpen(true) },
         ]}
       />

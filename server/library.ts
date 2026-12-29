@@ -2,6 +2,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { backUp, backupsFolder, forgetSession, isReserved, listBackups, moveBackups, purgeBackups, restoreBackup, touched, type BackupReason } from "./backups.ts";
+import { answerCovers, backUpCovers, binCover, coverFile, unbinCover } from "./covers.ts";
 import { answerPages } from "./pages.ts";
 import { backupPlace, bookFolder, choosePlace, isOutside, openOutside } from "./places.ts";
 
@@ -29,12 +30,12 @@ const MIME: Record<string, string> = {
   ".gif": "image/gif",
 };
 
-/** The bin: deleted books and chapters wait here, beside the books, until emptied. */
+/** The bin: deleted books, chapters and spare covers wait here, beside the books, until emptied. */
 const BIN = "Deleted";
 
 type BinEntry = {
   id: string;
-  kind: "book" | "chapter";
+  kind: "book" | "chapter" | "cover";
   title: string;
   /** For a chapter: the book it came from. */
   book?: string;
@@ -42,7 +43,7 @@ type BinEntry = {
   chapterId?: string;
   deletedAt: number;
   words: number;
-  /** For a chapter: its file name inside the entry folder. */
+  /** For a chapter or a cover: its file name inside the entry folder. */
   file?: string;
 };
 
@@ -80,6 +81,7 @@ export function backUpSession(): void {
       // The book is safe where it is; the next open makes a copy.
     }
   }
+  backUpCovers(root);
 }
 
 async function handleLibrary(req: LibraryRequest): Promise<LibraryReply> {
@@ -128,7 +130,26 @@ async function handleLibrary(req: LibraryRequest): Promise<LibraryReply> {
     return json(405, { error: "That projects request is not allowed." });
   }
 
-  if (url.pathname.startsWith("/api/library/pages")) return answerPages(root, req.method, decodeURIComponent(url.pathname.slice("/api/library/pages".length + 1)), () => readJson(req));
+  // Not under /api/library/, where a book could have the same name.
+  if (/^\/api\/library-covers(\/|$)/.test(url.pathname)) {
+    const name = decodeURIComponent(url.pathname.slice("/api/library-covers/".length));
+    if (req.method !== "DELETE") return answerCovers(root, req.method, name, () => readJson(req), { worn: () => coversWorn(root), renamed: (from, to) => renameWorn(root, from, to) });
+    if (!coverFile(root, name)) return json(404, { error: "That cover is gone." });
+    const entry: BinEntry = { id: binId(), kind: "cover", title: path.parse(name).name, deletedAt: Date.now(), words: 0, file: name };
+    const target = path.join(root, BIN, entry.id);
+    fs.mkdirSync(target, { recursive: true });
+    fs.writeFileSync(path.join(target, "entry.json"), JSON.stringify(entry, null, 2));
+    try {
+      await whenFree(() => binCover(root, name, entry.id, path.join(target, name)));
+    } catch (reason) {
+      fs.rmSync(target, { recursive: true, force: true });
+      if (!inUse(reason)) throw reason;
+      return json(409, { error: `Another program is using “${entry.title}”. Close it, then delete the cover again.` });
+    }
+    return json(200, { ok: true, entry });
+  }
+
+  if (/^\/api\/library\/pages(\/|$)/.test(url.pathname)) return answerPages(root, req.method, decodeURIComponent(url.pathname.slice("/api/library/pages".length + 1)), () => readJson(req));
 
   // The writer's mood log sits beside the books, not in any one of them.
   if (url.pathname === "/api/library/mood-log") {
@@ -486,6 +507,28 @@ function projectSummary(folder: string, projectFile: string): { updatedAt: numbe
   return { updatedAt: Math.round(updatedAt), words, chapters, cover, hideShelfTitle };
 }
 
+/** Each book's settings for its cover, and the spare cover it wears, if any. */
+function wearers(root: string): { file: string; title: string; spare: string }[] {
+  return listProjects(root).flatMap(({ folder, title, cover }) => {
+    const file = path.join(folder, "assets", "cover.json");
+    if (!cover || !fs.existsSync(file)) return [];
+    try {
+      const { spare } = JSON.parse(fs.readFileSync(file, "utf8")) as { spare?: unknown };
+      return typeof spare === "string" ? [{ file, title, spare }] : [];
+    } catch {
+      return [];
+    }
+  });
+}
+
+const coversWorn = (root: string): Map<string, string> => new Map(wearers(root).map(({ spare, title }) => [spare, title]));
+
+function renameWorn(root: string, from: string, to: string): void {
+  for (const { file, spare } of wearers(root)) {
+    if (spare === from) fs.writeFileSync(file, JSON.stringify({ ...JSON.parse(fs.readFileSync(file, "utf8")), spare: to }));
+  }
+}
+
 function readHideShelfTitle(file: string): boolean | undefined {
   if (!fs.existsSync(file)) return undefined;
   try {
@@ -618,6 +661,11 @@ function restoreEntry(root: string, id: string): { id: string; ok: boolean; mess
     }
     fs.renameSync(path.join(folder, "book"), path.join(root, target));
     moveBackups(root, target, path.join(folder, "backups"), id, true);
+    fs.rmSync(folder, { recursive: true, force: true });
+    return { id, ok: true };
+  }
+  if (entry.kind === "cover") {
+    unbinCover(root, path.join(folder, entry.file!), entry.file!, id);
     fs.rmSync(folder, { recursive: true, force: true });
     return { id, ok: true };
   }
