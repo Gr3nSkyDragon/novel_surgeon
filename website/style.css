@@ -189,17 +189,27 @@ h1 { max-width: 940px; font-size: clamp(40px, 5.2vw, 70px); line-height: 1.08; l
 .apothecary .disclosure { padding: 14px 18px; border-left: 2px solid var(--accent); background: var(--shelf); color: var(--soft); font-size: 16px; }
 .apothecary ul { margin: 0; padding: 0; border-radius: 3px; background: #cdb78d; color: var(--ink); list-style: none; overflow: hidden; }
 .apothecary li + li { border-top: 1px solid rgba(75, 49, 32, 0.3); }
-.apothecary li a { min-height: 44px; box-sizing: border-box; padding: 11px 16px; display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 14px; color: inherit; text-decoration: none; }
+.apothecary li a { min-height: 44px; box-sizing: border-box; padding: 11px 16px; display: grid; grid-template-columns: 20px minmax(0, 1fr) auto; align-items: baseline; gap: 0 14px; color: inherit; text-decoration: none; }
+.apothecary li svg { width: 20px; height: 20px; align-self: start; margin-top: 4px; fill: none; stroke: #6d4a31; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round; }
+.apothecary .what { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 14px; }
 .apothecary li a:hover, .apothecary li:target a { background: #fbf3df; }
 .apothecary li:target a { box-shadow: inset 4px 0 var(--accent); }
 .apothecary li a:focus-visible { outline-color: currentColor; outline-offset: -3px; }
 .apothecary li { scroll-margin-top: 96px; }
 .apothecary strong { font-weight: 600; }
-.apothecary li span, .apothecary li small { color: #4d4129; font-size: 15px; }
-.apothecary li small { margin-left: auto; }
+.apothecary .what span, .apothecary li small { color: #4d4129; font-size: 15px; }
+.apothecary li small { white-space: nowrap; }
+.apothecary li i { font-style: normal; }
 @media (max-width: 640px) {
   .apothecary { padding: 40px 20px 64px; }
   .apothecary .cabinet { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .apothecary li a { padding: 13px 14px; gap: 0 12px; }
+  .apothecary .what { flex-direction: column; gap: 3px; line-height: 1.35; }
+  .apothecary li svg { margin-top: 1px; }
+  .apothecary li small { font-variant-numeric: tabular-nums; }
+  /* The icon has said it. Still read out by a screen reader. */
+  .apothecary li i { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .apothecary .buy { grid-column: 2; margin-top: 7px; color: #6b3a10; font-weight: 500; text-decoration: underline; text-underline-offset: 3px; }
 }
 
 footer { border-top: 1px solid var(--line); }

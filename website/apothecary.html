@@ -13,10 +13,10 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Newsreader:opsz,wght@6..72,400;6..72,500&amp;family=Inter:wght@400;500;600&amp;display=swap">
-  <link rel="stylesheet" href="style.css?5">
+  <link rel="stylesheet" href="style.css?6">
   <script src="site.js?2" defer></script>
   <!-- Without scripts the drawers can't open, so show what is in them all. -->
-  <noscript><style>[hidden] { display: block !important } .cabinet { display: none !important }</style></noscript>
+  <noscript><style>[data-view], h2[hidden] { display: block !important } .cabinet { display: none !important }</style></noscript>
 </head>
 <body>
 
@@ -36,6 +36,13 @@
   </nav>
 </header>
 
+<svg hidden>
+  <symbol id="article" viewBox="0 0 24 24"><path d="M6 3h8l4 4v14H6zM14 3v4h4M9 12h6M9 16h6"/></symbol>
+  <symbol id="video" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="m10 9 5 3-5 3z"/></symbol>
+  <symbol id="reference" viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m15.5 15.5 5 5"/></symbol>
+  <symbol id="book" viewBox="0 0 24 24"><path d="M12 6.5C10 5 7 4.5 3 4.5v14c4 0 7 .5 9 2 2-1.5 5-2 9-2v-14c-4 0-7 .5-9 2zM12 6.5v14"/></symbol>
+</svg>
+
 <main class="wrap apothecary">
   <h1>Apothecary</h1>
   <div class="cabinet" role="group" aria-label="Drawers">
@@ -52,68 +59,68 @@
   <section data-view="a:prose" aria-label="Prose">
     <h2 hidden>Prose</h2>
     <ul>
-        <li><a href="https://emmadarwin.substack.com/p/psychic-distance-what-it-is-and-how" rel="noopener" target="_blank"><strong>Psychic Distance: What It Is and How to Use It</strong> <span>Emma Darwin</span> <small>Article</small></a></li>
-        <li><a href="https://emmadarwin.substack.com/p/psychic-distance-how-terrific-writers" rel="noopener" target="_blank"><strong>Psychic Distance: How Terrific Writers Actually Use It</strong> <span>Emma Darwin</span> <small>Article</small></a></li>
-        <li><a href="https://litreactor.com/essays/chuck-palahniuk/nuts-and-bolts-%E2%80%9Cthought%E2%80%9D-verbs/" rel="noopener" target="_blank"><strong>Nuts and Bolts: &ldquo;Thought&rdquo; Verbs</strong> <span>Chuck Palahniuk</span> <small>Article</small></a></li>
-        <li><a href="https://www.orwellfoundation.com/the-orwell-foundation/orwell/essays-and-other-works/politics-and-the-english-language/" rel="noopener" target="_blank"><strong>Politics and the English Language</strong> <span>George Orwell</span> <small>Article</small></a></li>
-        <li><a href="https://www.youtube.com/watch?v=elBVnlx0l34" rel="noopener" target="_blank"><strong>Steering the Craft</strong> <span>Ursula K. Le Guin and David Naimon</span> <small>Video, 58 min</small></a></li>
-        <li><a href="https://www.youtube.com/watch?v=Cc31v46TTLk" rel="noopener" target="_blank"><strong>How to Improve Your Writing</strong> <span>Mary Robinette Kowal</span> <small>Video, 20 min</small></a></li>
-        <li><a href="https://interglacial.com/prose/Turkey_City_Lexicon.html" rel="noopener" target="_blank"><strong>Turkey City Lexicon</strong> <span>Lewis Shiner and Bruce Sterling</span> <small>Reference</small></a></li>
-        <li><a href="https://www.chicagomanualofstyle.org/qanda/latest.html" rel="noopener" target="_blank"><strong>Chicago Manual of Style Q&amp;A</strong> <small>Reference</small></a></li>
+        <li><a href="https://emmadarwin.substack.com/p/psychic-distance-what-it-is-and-how" rel="noopener" target="_blank"><svg aria-hidden="true"><use href="#article"/></svg> <span class="what"><strong>Psychic Distance: What It Is and How to Use It</strong> <span>Emma Darwin</span></span> <small><i>Article</i></small></a></li>
+        <li><a href="https://emmadarwin.substack.com/p/psychic-distance-how-terrific-writers" rel="noopener" target="_blank"><svg aria-hidden="true"><use href="#article"/></svg> <span class="what"><strong>Psychic Distance: How Terrific Writers Actually Use It</strong> <span>Emma Darwin</span></span> <small><i>Article</i></small></a></li>
+        <li><a href="https://litreactor.com/essays/chuck-palahniuk/nuts-and-bolts-%E2%80%9Cthought%E2%80%9D-verbs/" rel="noopener" target="_blank"><svg aria-hidden="true"><use href="#article"/></svg> <span class="what"><strong>Nuts and Bolts: &ldquo;Thought&rdquo; Verbs</strong> <span>Chuck Palahniuk</span></span> <small><i>Article</i></small></a></li>
+        <li><a href="https://www.orwellfoundation.com/the-orwell-foundation/orwell/essays-and-other-works/politics-and-the-english-language/" rel="noopener" target="_blank"><svg aria-hidden="true"><use href="#article"/></svg> <span class="what"><strong>Politics and the English Language</strong> <span>George Orwell</span></span> <small><i>Article</i></small></a></li>
+        <li><a href="https://www.youtube.com/watch?v=elBVnlx0l34" rel="noopener" target="_blank"><svg aria-hidden="true"><use href="#video"/></svg> <span class="what"><strong>Steering the Craft</strong> <span>Ursula K. Le Guin and David Naimon</span></span> <small><i>Video, </i>58 min</small></a></li>
+        <li><a href="https://www.youtube.com/watch?v=Cc31v46TTLk" rel="noopener" target="_blank"><svg aria-hidden="true"><use href="#video"/></svg> <span class="what"><strong>How to Improve Your Writing</strong> <span>Mary Robinette Kowal</span></span> <small><i>Video, </i>20 min</small></a></li>
+        <li><a href="https://interglacial.com/prose/Turkey_City_Lexicon.html" rel="noopener" target="_blank"><svg aria-hidden="true"><use href="#reference"/></svg> <span class="what"><strong>Turkey City Lexicon</strong> <span>Lewis Shiner and Bruce Sterling</span></span> <small><i>Reference</i></small></a></li>
+        <li><a href="https://www.chicagomanualofstyle.org/qanda/latest.html" rel="noopener" target="_blank"><svg aria-hidden="true"><use href="#reference"/></svg> <span class="what"><strong>Chicago Manual of Style Q&amp;A</strong></span> <small><i>Reference</i></small></a></li>
     </ul>
   </section>
   <section data-view="a:revision" aria-label="Revision" hidden>
     <h2 hidden>Revision</h2>
     <ul>
-        <li><a href="https://www.theguardian.com/books/2017/mar/04/what-writers-really-do-when-they-write" rel="noopener" target="_blank"><strong>What Writers Really Do When They Write</strong> <span>George Saunders</span> <small>Article</small></a></li>
-        <li><a href="https://georgesaunders.substack.com/p/method-shmethod" rel="noopener" target="_blank"><strong>Method, Shmethod</strong> <span>George Saunders</span> <small>Article</small></a></li>
-        <li><a href="https://emmadarwin.substack.com/p/filtering-scaffolding-and-how-to" rel="noopener" target="_blank"><strong>Filtering, Scaffolding, and How to Perform an Explain-ectomy</strong> <span>Emma Darwin</span> <small>Article</small></a></li>
-        <li><a href="https://lithub.com/the-art-of-revision-most-of-what-you-write-should-be-cut/" rel="noopener" target="_blank"><strong>The Art of Revision</strong> <span>Charles Johnson</span> <small>Article</small></a></li>
-        <li><a href="https://hollylisle.com/one-pass-manuscript-revision-from-first-draft-to-last-in-one-cycle/" rel="noopener" target="_blank"><strong>One-Pass Manuscript Revision</strong> <span>Holly Lisle</span> <small>Article</small></a></li>
-        <li><a href="https://www.youtube.com/watch?v=wUreP76ktIY" rel="noopener" target="_blank"><strong>Tactics for Ruthless Editing</strong> <span>George Saunders</span> <small>Video, 10 min</small></a></li>
+        <li><a href="https://www.theguardian.com/books/2017/mar/04/what-writers-really-do-when-they-write" rel="noopener" target="_blank"><svg aria-hidden="true"><use href="#article"/></svg> <span class="what"><strong>What Writers Really Do When They Write</strong> <span>George Saunders</span></span> <small><i>Article</i></small></a></li>
+        <li><a href="https://georgesaunders.substack.com/p/method-shmethod" rel="noopener" target="_blank"><svg aria-hidden="true"><use href="#article"/></svg> <span class="what"><strong>Method, Shmethod</strong> <span>George Saunders</span></span> <small><i>Article</i></small></a></li>
+        <li><a href="https://emmadarwin.substack.com/p/filtering-scaffolding-and-how-to" rel="noopener" target="_blank"><svg aria-hidden="true"><use href="#article"/></svg> <span class="what"><strong>Filtering, Scaffolding, and How to Perform an Explain-ectomy</strong> <span>Emma Darwin</span></span> <small><i>Article</i></small></a></li>
+        <li><a href="https://lithub.com/the-art-of-revision-most-of-what-you-write-should-be-cut/" rel="noopener" target="_blank"><svg aria-hidden="true"><use href="#article"/></svg> <span class="what"><strong>The Art of Revision</strong> <span>Charles Johnson</span></span> <small><i>Article</i></small></a></li>
+        <li><a href="https://hollylisle.com/one-pass-manuscript-revision-from-first-draft-to-last-in-one-cycle/" rel="noopener" target="_blank"><svg aria-hidden="true"><use href="#article"/></svg> <span class="what"><strong>One-Pass Manuscript Revision</strong> <span>Holly Lisle</span></span> <small><i>Article</i></small></a></li>
+        <li><a href="https://www.youtube.com/watch?v=wUreP76ktIY" rel="noopener" target="_blank"><svg aria-hidden="true"><use href="#video"/></svg> <span class="what"><strong>Tactics for Ruthless Editing</strong> <span>George Saunders</span></span> <small><i>Video, </i>10 min</small></a></li>
     </ul>
   </section>
   <section data-view="a:structure" aria-label="Structure" hidden>
     <h2 hidden>Structure</h2>
     <ul>
-        <li><a href="https://www.aerogrammestudio.com/2013/06/05/back-to-the-story-spine/" rel="noopener" target="_blank"><strong>Back to the Story Spine</strong> <span>Kenn Adams</span> <small>Article</small></a></li>
-        <li><a href="https://timstout.wordpress.com/story-structure/blake-snyders-beat-sheet/" rel="noopener" target="_blank"><strong>Blake Snyder&rsquo;s Beat Sheet</strong> <span>Tim Stout</span> <small>Article</small></a></li>
-        <li><a href="https://johnaugust.com/2019/scriptnotes-ep-403-how-to-write-a-movie-transcript" rel="noopener" target="_blank"><strong>How to Write a Movie</strong> <span>Craig Mazin</span> <small>Article</small></a></li>
-        <li><a href="https://www.advancedfictionwriting.com/articles/writing-the-perfect-scene/" rel="noopener" target="_blank"><strong>Writing the Perfect Scene</strong> <span>Randy Ingermanson</span> <small>Article</small></a></li>
-        <li><a href="https://writingexcuses.com/16-35-what-is-the-m-i-c-e-quotient/" rel="noopener" target="_blank"><strong>What Is the M.I.C.E. Quotient?</strong> <span>Writing Excuses</span> <small>Article</small></a></li>
-        <li><a href="https://www.eapoe.org/works/essays/philcmpb.htm" rel="noopener" target="_blank"><strong>The Philosophy of Composition</strong> <span>Edgar Allan Poe</span> <small>Article</small></a></li>
-        <li><a href="https://www.youtube.com/watch?v=4_RUgnC1lm8&amp;t=2286s" rel="noopener" target="_blank"><strong>Shapes of Stories</strong> <span>Kurt Vonnegut</span> <small>Video, 11 min</small></a></li>
-        <li><a href="https://www.youtube.com/watch?v=vGUNqq3jVLg" rel="noopener" target="_blank"><strong>But and Therefore</strong> <span>Trey Parker and Matt Stone</span> <small>Video, 2 min</small></a></li>
-        <li><a href="https://www.youtube.com/watch?v=XTyV8xcTAFo" rel="noopener" target="_blank"><strong>Beginnings</strong> <span>Michael Arndt</span> <small>Video, 8 min</small></a></li>
-        <li><a href="https://www.youtube.com/watch?v=gWHfsEJ5JJo" rel="noopener" target="_blank"><strong>Endings</strong> <span>Michael Arndt</span> <small>Video, 90 min</small></a></li>
-        <li><a href="https://www.ted.com/talks/andrew_stanton_the_clues_to_a_great_story" rel="noopener" target="_blank"><strong>The Clues to a Great Story</strong> <span>Andrew Stanton</span> <small>Video, 19 min</small></a></li>
-        <li><a href="https://www.youtube.com/watch?v=blehVIDyuXk" rel="noopener" target="_blank"><strong>Short Stories</strong> <span>Mary Robinette Kowal</span> <small>Video, 45 min</small></a></li>
-        <li><a href="https://www.youtube.com/playlist?list=PLSH_xM-KC3ZvzkfVo_Dls0B5GiE2oMcLY" rel="noopener" target="_blank"><strong>Writing Lectures</strong> <span>Brandon Sanderson</span> <small>Video, 16 parts</small></a></li>
+        <li><a href="https://www.aerogrammestudio.com/2013/06/05/back-to-the-story-spine/" rel="noopener" target="_blank"><svg aria-hidden="true"><use href="#article"/></svg> <span class="what"><strong>Back to the Story Spine</strong> <span>Kenn Adams</span></span> <small><i>Article</i></small></a></li>
+        <li><a href="https://timstout.wordpress.com/story-structure/blake-snyders-beat-sheet/" rel="noopener" target="_blank"><svg aria-hidden="true"><use href="#article"/></svg> <span class="what"><strong>Blake Snyder&rsquo;s Beat Sheet</strong> <span>Tim Stout</span></span> <small><i>Article</i></small></a></li>
+        <li><a href="https://johnaugust.com/2019/scriptnotes-ep-403-how-to-write-a-movie-transcript" rel="noopener" target="_blank"><svg aria-hidden="true"><use href="#article"/></svg> <span class="what"><strong>How to Write a Movie</strong> <span>Craig Mazin</span></span> <small><i>Article</i></small></a></li>
+        <li><a href="https://www.advancedfictionwriting.com/articles/writing-the-perfect-scene/" rel="noopener" target="_blank"><svg aria-hidden="true"><use href="#article"/></svg> <span class="what"><strong>Writing the Perfect Scene</strong> <span>Randy Ingermanson</span></span> <small><i>Article</i></small></a></li>
+        <li><a href="https://writingexcuses.com/16-35-what-is-the-m-i-c-e-quotient/" rel="noopener" target="_blank"><svg aria-hidden="true"><use href="#article"/></svg> <span class="what"><strong>What Is the M.I.C.E. Quotient?</strong> <span>Writing Excuses</span></span> <small><i>Article</i></small></a></li>
+        <li><a href="https://www.eapoe.org/works/essays/philcmpb.htm" rel="noopener" target="_blank"><svg aria-hidden="true"><use href="#article"/></svg> <span class="what"><strong>The Philosophy of Composition</strong> <span>Edgar Allan Poe</span></span> <small><i>Article</i></small></a></li>
+        <li><a href="https://www.youtube.com/watch?v=4_RUgnC1lm8&amp;t=2286s" rel="noopener" target="_blank"><svg aria-hidden="true"><use href="#video"/></svg> <span class="what"><strong>Shapes of Stories</strong> <span>Kurt Vonnegut</span></span> <small><i>Video, </i>11 min</small></a></li>
+        <li><a href="https://www.youtube.com/watch?v=vGUNqq3jVLg" rel="noopener" target="_blank"><svg aria-hidden="true"><use href="#video"/></svg> <span class="what"><strong>But and Therefore</strong> <span>Trey Parker and Matt Stone</span></span> <small><i>Video, </i>2 min</small></a></li>
+        <li><a href="https://www.youtube.com/watch?v=XTyV8xcTAFo" rel="noopener" target="_blank"><svg aria-hidden="true"><use href="#video"/></svg> <span class="what"><strong>Beginnings</strong> <span>Michael Arndt</span></span> <small><i>Video, </i>8 min</small></a></li>
+        <li><a href="https://www.youtube.com/watch?v=gWHfsEJ5JJo" rel="noopener" target="_blank"><svg aria-hidden="true"><use href="#video"/></svg> <span class="what"><strong>Endings</strong> <span>Michael Arndt</span></span> <small><i>Video, </i>90 min</small></a></li>
+        <li><a href="https://www.ted.com/talks/andrew_stanton_the_clues_to_a_great_story" rel="noopener" target="_blank"><svg aria-hidden="true"><use href="#video"/></svg> <span class="what"><strong>The Clues to a Great Story</strong> <span>Andrew Stanton</span></span> <small><i>Video, </i>19 min</small></a></li>
+        <li><a href="https://www.youtube.com/watch?v=blehVIDyuXk" rel="noopener" target="_blank"><svg aria-hidden="true"><use href="#video"/></svg> <span class="what"><strong>Short Stories</strong> <span>Mary Robinette Kowal</span></span> <small><i>Video, </i>45 min</small></a></li>
+        <li><a href="https://www.youtube.com/playlist?list=PLSH_xM-KC3ZvzkfVo_Dls0B5GiE2oMcLY" rel="noopener" target="_blank"><svg aria-hidden="true"><use href="#video"/></svg> <span class="what"><strong>Writing Lectures</strong> <span>Brandon Sanderson</span></span> <small><i>Video, </i>16 parts</small></a></li>
     </ul>
   </section>
   <section data-view="a:character" aria-label="Character" hidden>
     <h2 hidden>Character</h2>
     <ul>
-        <li><a href="https://www.craftliterary.com/2018/06/20/interiority-complex/" rel="noopener" target="_blank"><strong>Interiority Complex</strong> <span>Rebecca Makkai</span> <small>Article</small></a></li>
-        <li><a href="https://www.craftliterary.com/2017/09/15/conflict-in-dialogue/" rel="noopener" target="_blank"><strong>Conflict in Dialogue</strong> <span>Laura Spence-Ash</span> <small>Article</small></a></li>
-        <li><a href="https://www.craftliterary.com/2017/10/16/dialogue-cross-purposes/" rel="noopener" target="_blank"><strong>Dialogue at Cross-Purposes</strong> <span>Laura Spence-Ash</span> <small>Article</small></a></li>
-        <li><a href="https://www.craftliterary.com/2017/10/30/withholding-information/" rel="noopener" target="_blank"><strong>Withholding Information</strong> <span>Laura Spence-Ash</span> <small>Article</small></a></li>
-        <li><a href="https://web.archive.org/web/20210125045701/https://www.sfwa.org/2009/12/04/transracial-writing-for-the-sincere/" rel="noopener" target="_blank"><strong>Transracial Writing for the Sincere</strong> <span>Nisi Shawl</span> <small>Article</small></a></li>
-        <li><a href="https://www.youtube.com/watch?v=G0V7adNVDTg" rel="noopener" target="_blank"><strong>On Speaking as an Other</strong> <span>Viet Thanh Nguyen</span> <small>Video</small></a></li>
-        <li><a href="https://www.youtube.com/watch?v=GG5cFar-Wio" rel="noopener" target="_blank"><strong>The Character Arc Meets Story Structure</strong> <span>Ellen Brock</span> <small>Video, 61 min</small></a></li>
+        <li><a href="https://www.craftliterary.com/2018/06/20/interiority-complex/" rel="noopener" target="_blank"><svg aria-hidden="true"><use href="#article"/></svg> <span class="what"><strong>Interiority Complex</strong> <span>Rebecca Makkai</span></span> <small><i>Article</i></small></a></li>
+        <li><a href="https://www.craftliterary.com/2017/09/15/conflict-in-dialogue/" rel="noopener" target="_blank"><svg aria-hidden="true"><use href="#article"/></svg> <span class="what"><strong>Conflict in Dialogue</strong> <span>Laura Spence-Ash</span></span> <small><i>Article</i></small></a></li>
+        <li><a href="https://www.craftliterary.com/2017/10/16/dialogue-cross-purposes/" rel="noopener" target="_blank"><svg aria-hidden="true"><use href="#article"/></svg> <span class="what"><strong>Dialogue at Cross-Purposes</strong> <span>Laura Spence-Ash</span></span> <small><i>Article</i></small></a></li>
+        <li><a href="https://www.craftliterary.com/2017/10/30/withholding-information/" rel="noopener" target="_blank"><svg aria-hidden="true"><use href="#article"/></svg> <span class="what"><strong>Withholding Information</strong> <span>Laura Spence-Ash</span></span> <small><i>Article</i></small></a></li>
+        <li><a href="https://web.archive.org/web/20210125045701/https://www.sfwa.org/2009/12/04/transracial-writing-for-the-sincere/" rel="noopener" target="_blank"><svg aria-hidden="true"><use href="#article"/></svg> <span class="what"><strong>Transracial Writing for the Sincere</strong> <span>Nisi Shawl</span></span> <small><i>Article</i></small></a></li>
+        <li><a href="https://www.youtube.com/watch?v=G0V7adNVDTg" rel="noopener" target="_blank"><svg aria-hidden="true"><use href="#video"/></svg> <span class="what"><strong>On Speaking as an Other</strong> <span>Viet Thanh Nguyen</span></span> <small><i>Video</i></small></a></li>
+        <li><a href="https://www.youtube.com/watch?v=GG5cFar-Wio" rel="noopener" target="_blank"><svg aria-hidden="true"><use href="#video"/></svg> <span class="what"><strong>The Character Arc Meets Story Structure</strong> <span>Ellen Brock</span></span> <small><i>Video, </i>61 min</small></a></li>
     </ul>
   </section>
   <section data-view="a:worldbuilding" aria-label="Worldbuilding" hidden>
     <h2 hidden>Worldbuilding</h2>
     <ul>
-        <li><a href="https://electricliterature.com/against-worldbuilding/" rel="noopener" target="_blank"><strong>Against Worldbuilding</strong> <span>Lincoln Michel</span> <small>Article</small></a></li>
-        <li><a href="https://acoup.blog/2019/07/12/collections-the-lonely-city-part-i-the-ideal-city/" rel="noopener" target="_blank"><strong>The Lonely City</strong> <span>Bret Devereaux</span> <small>Article</small></a></li>
-        <li><a href="https://acoup.blog/2022/07/15/collections-logistics-how-did-they-do-it-part-i-the-problem/" rel="noopener" target="_blank"><strong>Logistics, How Did They Do It</strong> <span>Bret Devereaux</span> <small>Article</small></a></li>
-        <li><a href="https://acoup.blog/2020/07/24/collections-bread-how-did-they-make-it-part-i-farmers/" rel="noopener" target="_blank"><strong>Bread, How Did They Make It?</strong> <span>Bret Devereaux</span> <small>Article</small></a></li>
-        <li><a href="https://www.youtube.com/watch?v=NX-8dp0vwdw" rel="noopener" target="_blank"><strong>Power in Worldbuilding</strong> <span>Kate Elliott and N.K. Jemisin</span> <small>Video, 58 min</small></a></li>
-        <li><a href="https://www.youtube.com/watch?v=LcbQVf1RbkI" rel="noopener" target="_blank"><strong>Worlds Without Infodump</strong> <span>Kate Elliott and Ann Leckie</span> <small>Video, 62 min</small></a></li>
-        <li><a href="https://pcwrede.com/fantasy-worldbuilding-questions/" rel="noopener" target="_blank"><strong>Fantasy Worldbuilding Questions</strong> <span>Patricia C. Wrede</span> <small>Reference</small></a></li>
-        <li><a href="https://projectrho.com/public_html/rocket/" rel="noopener" target="_blank"><strong>Atomic Rockets</strong> <span>Winchell Chung</span> <small>Reference</small></a></li>
+        <li><a href="https://electricliterature.com/against-worldbuilding/" rel="noopener" target="_blank"><svg aria-hidden="true"><use href="#article"/></svg> <span class="what"><strong>Against Worldbuilding</strong> <span>Lincoln Michel</span></span> <small><i>Article</i></small></a></li>
+        <li><a href="https://acoup.blog/2019/07/12/collections-the-lonely-city-part-i-the-ideal-city/" rel="noopener" target="_blank"><svg aria-hidden="true"><use href="#article"/></svg> <span class="what"><strong>The Lonely City</strong> <span>Bret Devereaux</span></span> <small><i>Article</i></small></a></li>
+        <li><a href="https://acoup.blog/2022/07/15/collections-logistics-how-did-they-do-it-part-i-the-problem/" rel="noopener" target="_blank"><svg aria-hidden="true"><use href="#article"/></svg> <span class="what"><strong>Logistics, How Did They Do It</strong> <span>Bret Devereaux</span></span> <small><i>Article</i></small></a></li>
+        <li><a href="https://acoup.blog/2020/07/24/collections-bread-how-did-they-make-it-part-i-farmers/" rel="noopener" target="_blank"><svg aria-hidden="true"><use href="#article"/></svg> <span class="what"><strong>Bread, How Did They Make It?</strong> <span>Bret Devereaux</span></span> <small><i>Article</i></small></a></li>
+        <li><a href="https://www.youtube.com/watch?v=NX-8dp0vwdw" rel="noopener" target="_blank"><svg aria-hidden="true"><use href="#video"/></svg> <span class="what"><strong>Power in Worldbuilding</strong> <span>Kate Elliott and N.K. Jemisin</span></span> <small><i>Video, </i>58 min</small></a></li>
+        <li><a href="https://www.youtube.com/watch?v=LcbQVf1RbkI" rel="noopener" target="_blank"><svg aria-hidden="true"><use href="#video"/></svg> <span class="what"><strong>Worlds Without Infodump</strong> <span>Kate Elliott and Ann Leckie</span></span> <small><i>Video, </i>62 min</small></a></li>
+        <li><a href="https://pcwrede.com/fantasy-worldbuilding-questions/" rel="noopener" target="_blank"><svg aria-hidden="true"><use href="#reference"/></svg> <span class="what"><strong>Fantasy Worldbuilding Questions</strong> <span>Patricia C. Wrede</span></span> <small><i>Reference</i></small></a></li>
+        <li><a href="https://projectrho.com/public_html/rocket/" rel="noopener" target="_blank"><svg aria-hidden="true"><use href="#reference"/></svg> <span class="what"><strong>Atomic Rockets</strong> <span>Winchell Chung</span></span> <small><i>Reference</i></small></a></li>
     </ul>
   </section>
   <section data-view="a:perspective" aria-label="Perspective" hidden>
@@ -121,66 +128,66 @@
     <p class="disclosure">I get a commission when you buy a book through a link marked Affiliate. It doesn&rsquo;t change what you pay. Bookshop.org shares its sales with independent bookstores.</p>
     <h3>Start Here</h3>
     <ul>
-        <li id="9781433829734"><a href="https://bookshop.org/a/134422/9781433829734" rel="sponsored noopener" target="_blank"><strong>How to Write a Lot</strong> <span>Paul J. Silvia</span> <small>Buy on Bookshop (Affiliate)</small></a></li>
-        <li><a href="https://rachelaaron.net/2k-to-10k" rel="noopener" target="_blank"><strong>2k to 10k</strong> <span>Rachel Aaron</span> <small>Book</small></a></li>
-        <li><a href="https://www.pw.org/content/how_to_get_unstuck_the_psychology_of_writer_s_block" rel="noopener" target="_blank"><strong>How to Get Unstuck</strong> <span>Dennis Cass, Poets &amp; Writers</span> <small>Article</small></a></li>
+        <li id="9781433829734"><a href="https://bookshop.org/a/134422/9781433829734" rel="sponsored noopener" target="_blank"><svg aria-hidden="true"><use href="#book"/></svg> <span class="what"><strong>How to Write a Lot</strong> <span>Paul J. Silvia</span></span> <small class="buy">Buy on Bookshop (Affiliate)</small></a></li>
+        <li><a href="https://rachelaaron.net/2k-to-10k" rel="noopener" target="_blank"><svg aria-hidden="true"><use href="#book"/></svg> <span class="what"><strong>2k to 10k</strong> <span>Rachel Aaron</span></span> <small><i>Book</i></small></a></li>
+        <li><a href="https://www.pw.org/content/how_to_get_unstuck_the_psychology_of_writer_s_block" rel="noopener" target="_blank"><svg aria-hidden="true"><use href="#article"/></svg> <span class="what"><strong>How to Get Unstuck</strong> <span>Dennis Cass, Poets &amp; Writers</span></span> <small><i>Article</i></small></a></li>
     </ul>
     <h3>Getting Unstuck</h3>
     <ul>
-        <li><a href="https://news.stanford.edu/stories/2014/04/walking-vs-sitting-042414" rel="noopener" target="_blank"><strong>Walking Improves Creativity</strong> <span>Stanford Report</span> <small>Article</small></a></li>
-        <li><a href="https://www.scientificamerican.com/article/allowing-the-mind-to-wander-aids-creativity/" rel="noopener" target="_blank"><strong>Allowing the Mind to Wander Aids Creativity</strong> <span>Scientific American</span> <small>Article</small></a></li>
-        <li><a href="https://www.theparisreview.org/interviews/4825/the-art-of-fiction-no-21-ernest-hemingway" rel="noopener" target="_blank"><strong>The Art of Fiction No. 21</strong> <span>Ernest Hemingway, The Paris Review</span> <small>Article</small></a></li>
-        <li><a href="https://files.eric.ed.gov/fulltext/ED230932.pdf" rel="noopener" target="_blank"><strong>The Cognitive Dimension of Writer&rsquo;s Block</strong> <span>Mike Rose</span> <small>Article</small></a></li>
-        <li id="9780809329236"><a href="https://bookshop.org/a/134422/9780809329236" rel="sponsored noopener" target="_blank"><strong>Writer&rsquo;s Block: The Cognitive Dimension</strong> <span>Mike Rose</span> <small>Buy on Bookshop (Affiliate)</small></a></li>
-        <li><a href="https://www.youtube.com/watch?v=O96fE1E-rf8" rel="noopener" target="_blank"><strong>Learning How to Learn</strong> <span>Barbara Oakley</span> <small>Video</small></a></li>
+        <li><a href="https://news.stanford.edu/stories/2014/04/walking-vs-sitting-042414" rel="noopener" target="_blank"><svg aria-hidden="true"><use href="#article"/></svg> <span class="what"><strong>Walking Improves Creativity</strong> <span>Stanford Report</span></span> <small><i>Article</i></small></a></li>
+        <li><a href="https://www.scientificamerican.com/article/allowing-the-mind-to-wander-aids-creativity/" rel="noopener" target="_blank"><svg aria-hidden="true"><use href="#article"/></svg> <span class="what"><strong>Allowing the Mind to Wander Aids Creativity</strong> <span>Scientific American</span></span> <small><i>Article</i></small></a></li>
+        <li><a href="https://www.theparisreview.org/interviews/4825/the-art-of-fiction-no-21-ernest-hemingway" rel="noopener" target="_blank"><svg aria-hidden="true"><use href="#article"/></svg> <span class="what"><strong>The Art of Fiction No. 21</strong> <span>Ernest Hemingway, The Paris Review</span></span> <small><i>Article</i></small></a></li>
+        <li><a href="https://files.eric.ed.gov/fulltext/ED230932.pdf" rel="noopener" target="_blank"><svg aria-hidden="true"><use href="#article"/></svg> <span class="what"><strong>The Cognitive Dimension of Writer&rsquo;s Block</strong> <span>Mike Rose</span></span> <small><i>Article</i></small></a></li>
+        <li id="9780809329236"><a href="https://bookshop.org/a/134422/9780809329236" rel="sponsored noopener" target="_blank"><svg aria-hidden="true"><use href="#book"/></svg> <span class="what"><strong>Writer&rsquo;s Block: The Cognitive Dimension</strong> <span>Mike Rose</span></span> <small class="buy">Buy on Bookshop (Affiliate)</small></a></li>
+        <li><a href="https://www.youtube.com/watch?v=O96fE1E-rf8" rel="noopener" target="_blank"><svg aria-hidden="true"><use href="#video"/></svg> <span class="what"><strong>Learning How to Learn</strong> <span>Barbara Oakley</span></span> <small><i>Video</i></small></a></li>
     </ul>
     <h3>Writing More</h3>
     <ul>
-        <li><a href="https://www.goodreads.com/author_blog_posts/1273134-how-i-went-from-writing-2-000-words-a-day-to-10-000-words-a-day" rel="noopener" target="_blank"><strong>How I Went from 2,000 to 10,000 Words a Day</strong> <span>Rachel Aaron</span> <small>Article</small></a></li>
-        <li><a href="https://www.bmartin.cc/pubs/20aur.html" rel="noopener" target="_blank"><strong>A Program for Writing</strong> <span>Brian Martin</span> <small>Article</small></a></li>
-        <li><a href="https://jamesclear.com/implementation-intentions" rel="noopener" target="_blank"><strong>The Simple Trick That Doubles Your Odds</strong> <span>James Clear</span> <small>Article</small></a></li>
-        <li><a href="https://anniemurphypaul.substack.com/p/how-to-make-your-odds-of-creative" rel="noopener" target="_blank"><strong>How to Make Your Odds of Creative Success Go Way Up</strong> <span>Annie Murphy Paul</span> <small>Article</small></a></li>
-        <li><a href="https://www.gutenberg.org/ebooks/5978" rel="noopener" target="_blank"><strong>An Autobiography</strong> <span>Anthony Trollope</span> <small>Free book</small></a></li>
-        <li><a href="https://bookshop.org/a/134422/9781982159375" rel="sponsored noopener" target="_blank"><strong>On Writing</strong> <span>Stephen King</span> <small>Buy on Bookshop (Affiliate)</small></a></li>
-        <li id="9780735211292"><a href="https://bookshop.org/a/134422/9780735211292" rel="sponsored noopener" target="_blank"><strong>Atomic Habits</strong> <span>James Clear</span> <small>Buy on Bookshop (Affiliate)</small></a></li>
-        <li id="9781455586691"><a href="https://bookshop.org/a/134422/9781455586691" rel="sponsored noopener" target="_blank"><strong>Deep Work</strong> <span>Cal Newport</span> <small>Buy on Bookshop (Affiliate)</small></a></li>
-        <li id="9780061703621"><a href="https://bookshop.org/a/134422/9780061703621" rel="sponsored noopener" target="_blank"><strong>The Procrastination Equation</strong> <span>Piers Steel</span> <small>Buy on Bookshop (Affiliate)</small></a></li>
-        <li><a href="https://www.youtube.com/watch?v=LoU_Za8jKQA" rel="noopener" target="_blank"><strong>How to Write Fast, Publish Slowly</strong> <span>Rachel Aaron and Joanna Penn</span> <small>Video</small></a></li>
-        <li><a href="https://www.youtube.com/watch?v=MEUh_y1IFZY" rel="noopener" target="_blank"><strong>The Philosophy of Professional Writing</strong> <span>Brandon Sanderson</span> <small>Video</small></a></li>
-        <li><a href="https://www.youtube.com/watch?v=f_KxrFGhV5E" rel="noopener" target="_blank"><strong>The Progress Principle</strong> <span>Teresa Amabile</span> <small>Video</small></a></li>
+        <li><a href="https://www.goodreads.com/author_blog_posts/1273134-how-i-went-from-writing-2-000-words-a-day-to-10-000-words-a-day" rel="noopener" target="_blank"><svg aria-hidden="true"><use href="#article"/></svg> <span class="what"><strong>How I Went from 2,000 to 10,000 Words a Day</strong> <span>Rachel Aaron</span></span> <small><i>Article</i></small></a></li>
+        <li><a href="https://www.bmartin.cc/pubs/20aur.html" rel="noopener" target="_blank"><svg aria-hidden="true"><use href="#article"/></svg> <span class="what"><strong>A Program for Writing</strong> <span>Brian Martin</span></span> <small><i>Article</i></small></a></li>
+        <li><a href="https://jamesclear.com/implementation-intentions" rel="noopener" target="_blank"><svg aria-hidden="true"><use href="#article"/></svg> <span class="what"><strong>The Simple Trick That Doubles Your Odds</strong> <span>James Clear</span></span> <small><i>Article</i></small></a></li>
+        <li><a href="https://anniemurphypaul.substack.com/p/how-to-make-your-odds-of-creative" rel="noopener" target="_blank"><svg aria-hidden="true"><use href="#article"/></svg> <span class="what"><strong>How to Make Your Odds of Creative Success Go Way Up</strong> <span>Annie Murphy Paul</span></span> <small><i>Article</i></small></a></li>
+        <li><a href="https://www.gutenberg.org/ebooks/5978" rel="noopener" target="_blank"><svg aria-hidden="true"><use href="#book"/></svg> <span class="what"><strong>An Autobiography</strong> <span>Anthony Trollope</span></span> <small>Free<i> book</i></small></a></li>
+        <li><a href="https://bookshop.org/a/134422/9781982159375" rel="sponsored noopener" target="_blank"><svg aria-hidden="true"><use href="#book"/></svg> <span class="what"><strong>On Writing</strong> <span>Stephen King</span></span> <small class="buy">Buy on Bookshop (Affiliate)</small></a></li>
+        <li id="9780735211292"><a href="https://bookshop.org/a/134422/9780735211292" rel="sponsored noopener" target="_blank"><svg aria-hidden="true"><use href="#book"/></svg> <span class="what"><strong>Atomic Habits</strong> <span>James Clear</span></span> <small class="buy">Buy on Bookshop (Affiliate)</small></a></li>
+        <li id="9781455586691"><a href="https://bookshop.org/a/134422/9781455586691" rel="sponsored noopener" target="_blank"><svg aria-hidden="true"><use href="#book"/></svg> <span class="what"><strong>Deep Work</strong> <span>Cal Newport</span></span> <small class="buy">Buy on Bookshop (Affiliate)</small></a></li>
+        <li id="9780061703621"><a href="https://bookshop.org/a/134422/9780061703621" rel="sponsored noopener" target="_blank"><svg aria-hidden="true"><use href="#book"/></svg> <span class="what"><strong>The Procrastination Equation</strong> <span>Piers Steel</span></span> <small class="buy">Buy on Bookshop (Affiliate)</small></a></li>
+        <li><a href="https://www.youtube.com/watch?v=LoU_Za8jKQA" rel="noopener" target="_blank"><svg aria-hidden="true"><use href="#video"/></svg> <span class="what"><strong>How to Write Fast, Publish Slowly</strong> <span>Rachel Aaron and Joanna Penn</span></span> <small><i>Video</i></small></a></li>
+        <li><a href="https://www.youtube.com/watch?v=MEUh_y1IFZY" rel="noopener" target="_blank"><svg aria-hidden="true"><use href="#video"/></svg> <span class="what"><strong>The Philosophy of Professional Writing</strong> <span>Brandon Sanderson</span></span> <small><i>Video</i></small></a></li>
+        <li><a href="https://www.youtube.com/watch?v=f_KxrFGhV5E" rel="noopener" target="_blank"><svg aria-hidden="true"><use href="#video"/></svg> <span class="what"><strong>The Progress Principle</strong> <span>Teresa Amabile</span></span> <small><i>Video</i></small></a></li>
     </ul>
     <h3>New Ideas</h3>
     <ul>
-        <li id="9781770467378"><a href="https://bookshop.org/a/134422/9781770467378" rel="sponsored noopener" target="_blank"><strong>What It Is</strong> <span>Lynda Barry</span> <small>Buy on Bookshop (Affiliate)</small></a></li>
-        <li id="9781118297704"><a href="https://bookshop.org/a/134422/9781118297704" rel="sponsored noopener" target="_blank"><strong>Zig Zag</strong> <span>Keith Sawyer</span> <small>Buy on Bookshop (Affiliate)</small></a></li>
-        <li id="9780143128854"><a href="https://bookshop.org/a/134422/9780143128854" rel="sponsored noopener" target="_blank"><strong>Originals</strong> <span>Adam Grant</span> <small>Buy on Bookshop (Affiliate)</small></a></li>
-        <li id="9780735214507"><a href="https://bookshop.org/a/134422/9780735214507" rel="sponsored noopener" target="_blank"><strong>Range</strong> <span>David Epstein</span> <small>Buy on Bookshop (Affiliate)</small></a></li>
-        <li><a href="https://www.youtube.com/watch?v=fxbCHn6gE3U" rel="noopener" target="_blank"><strong>The Surprising Habits of Original Thinkers</strong> <span>Adam Grant</span> <small>Video</small></a></li>
-        <li><a href="https://www.youtube.com/watch?v=E51LSpzBi1w" rel="noopener" target="_blank"><strong>The Surprising Path to Greater Creativity</strong> <span>Keith Sawyer</span> <small>Video</small></a></li>
-        <li><a href="https://www.youtube.com/watch?v=aKvlcbuUybc" rel="noopener" target="_blank"><strong>David Epstein at Politics and Prose</strong> <span>David Epstein and Daniel Pink</span> <small>Video</small></a></li>
+        <li id="9781770467378"><a href="https://bookshop.org/a/134422/9781770467378" rel="sponsored noopener" target="_blank"><svg aria-hidden="true"><use href="#book"/></svg> <span class="what"><strong>What It Is</strong> <span>Lynda Barry</span></span> <small class="buy">Buy on Bookshop (Affiliate)</small></a></li>
+        <li id="9781118297704"><a href="https://bookshop.org/a/134422/9781118297704" rel="sponsored noopener" target="_blank"><svg aria-hidden="true"><use href="#book"/></svg> <span class="what"><strong>Zig Zag</strong> <span>Keith Sawyer</span></span> <small class="buy">Buy on Bookshop (Affiliate)</small></a></li>
+        <li id="9780143128854"><a href="https://bookshop.org/a/134422/9780143128854" rel="sponsored noopener" target="_blank"><svg aria-hidden="true"><use href="#book"/></svg> <span class="what"><strong>Originals</strong> <span>Adam Grant</span></span> <small class="buy">Buy on Bookshop (Affiliate)</small></a></li>
+        <li id="9780735214507"><a href="https://bookshop.org/a/134422/9780735214507" rel="sponsored noopener" target="_blank"><svg aria-hidden="true"><use href="#book"/></svg> <span class="what"><strong>Range</strong> <span>David Epstein</span></span> <small class="buy">Buy on Bookshop (Affiliate)</small></a></li>
+        <li><a href="https://www.youtube.com/watch?v=fxbCHn6gE3U" rel="noopener" target="_blank"><svg aria-hidden="true"><use href="#video"/></svg> <span class="what"><strong>The Surprising Habits of Original Thinkers</strong> <span>Adam Grant</span></span> <small><i>Video</i></small></a></li>
+        <li><a href="https://www.youtube.com/watch?v=E51LSpzBi1w" rel="noopener" target="_blank"><svg aria-hidden="true"><use href="#video"/></svg> <span class="what"><strong>The Surprising Path to Greater Creativity</strong> <span>Keith Sawyer</span></span> <small><i>Video</i></small></a></li>
+        <li><a href="https://www.youtube.com/watch?v=aKvlcbuUybc" rel="noopener" target="_blank"><svg aria-hidden="true"><use href="#video"/></svg> <span class="what"><strong>David Epstein at Politics and Prose</strong> <span>David Epstein and Daniel Pink</span></span> <small><i>Video</i></small></a></li>
     </ul>
   </section>
   <section data-view="a:pitching" aria-label="Pitching" hidden>
     <h2 hidden>Pitching</h2>
     <ul>
-        <li><a href="https://graemeshimmin.com/writing-a-logline-for-a-novel/" rel="noopener" target="_blank"><strong>How to Write a Killer Logline</strong> <span>Graeme Shimmin</span> <small>Article</small></a></li>
-        <li><a href="https://graemeshimmin.com/creating-an-irresistible-elevator-pitch/" rel="noopener" target="_blank"><strong>Creating an Irresistible Elevator Pitch</strong> <span>Graeme Shimmin</span> <small>Article</small></a></li>
-        <li><a href="https://queryshark.blogspot.com/" rel="noopener" target="_blank"><strong>Query Shark</strong> <span>Janet Reid</span> <small>Reference</small></a></li>
+        <li><a href="https://graemeshimmin.com/writing-a-logline-for-a-novel/" rel="noopener" target="_blank"><svg aria-hidden="true"><use href="#article"/></svg> <span class="what"><strong>How to Write a Killer Logline</strong> <span>Graeme Shimmin</span></span> <small><i>Article</i></small></a></li>
+        <li><a href="https://graemeshimmin.com/creating-an-irresistible-elevator-pitch/" rel="noopener" target="_blank"><svg aria-hidden="true"><use href="#article"/></svg> <span class="what"><strong>Creating an Irresistible Elevator Pitch</strong> <span>Graeme Shimmin</span></span> <small><i>Article</i></small></a></li>
+        <li><a href="https://queryshark.blogspot.com/" rel="noopener" target="_blank"><svg aria-hidden="true"><use href="#reference"/></svg> <span class="what"><strong>Query Shark</strong> <span>Janet Reid</span></span> <small><i>Reference</i></small></a></li>
     </ul>
   </section>
   <section data-view="a:publishing" aria-label="Publishing" hidden>
     <h2 hidden>Publishing</h2>
     <ul>
-        <li><a href="https://janefriedman.com/key-book-publishing-path/" rel="noopener" target="_blank"><strong>The Key Book Publishing Paths</strong> <span>Jane Friedman</span> <small>Article</small></a></li>
-        <li><a href="https://davidgaughran.com/lets-get-digital-how-to-self-publish-guide-free/" rel="noopener" target="_blank"><strong>How to Self-Publish a Book in 10 Steps</strong> <span>David Gaughran</span> <small>Article</small></a></li>
-        <li><a href="https://writerbeware.blog/" rel="noopener" target="_blank"><strong>Writer Beware</strong> <span>Victoria Strauss</span> <small>Reference</small></a></li>
-        <li><a href="https://selfpublishingadvice.org/best-self-publishing-services/" rel="noopener" target="_blank"><strong>Best and Worst Self-Publishing Services</strong> <span>Alliance of Independent Authors</span> <small>Reference</small></a></li>
-        <li><a href="https://authorsguild.org/resource/model-trade-book-contract/" rel="noopener" target="_blank"><strong>Model Trade Book Contract</strong> <span>The Authors Guild</span> <small>Reference</small></a></li>
-        <li><a href="https://www.copyright.gov/registration/literary-works/" rel="noopener" target="_blank"><strong>Registering Literary Works</strong> <span>U.S. Copyright Office</span> <small>Reference</small></a></li>
-        <li><a href="https://www.shunn.net/format/story/" rel="noopener" target="_blank"><strong>Manuscript Format: Short Story</strong> <span>William Shunn</span> <small>Reference</small></a></li>
-        <li><a href="https://www.shunn.net/format/novel/" rel="noopener" target="_blank"><strong>Manuscript Format: Novel</strong> <span>William Shunn</span> <small>Reference</small></a></li>
-        <li><a href="https://thegrinder.diabolicalplots.com/" rel="noopener" target="_blank"><strong>The Submission Grinder</strong> <span>Diabolical Plots</span> <small>Reference</small></a></li>
-        <li><a href="https://www.chillsubs.com/" rel="noopener" target="_blank"><strong>Chill Subs</strong> <small>Reference</small></a></li>
+        <li><a href="https://janefriedman.com/key-book-publishing-path/" rel="noopener" target="_blank"><svg aria-hidden="true"><use href="#article"/></svg> <span class="what"><strong>The Key Book Publishing Paths</strong> <span>Jane Friedman</span></span> <small><i>Article</i></small></a></li>
+        <li><a href="https://davidgaughran.com/lets-get-digital-how-to-self-publish-guide-free/" rel="noopener" target="_blank"><svg aria-hidden="true"><use href="#article"/></svg> <span class="what"><strong>How to Self-Publish a Book in 10 Steps</strong> <span>David Gaughran</span></span> <small><i>Article</i></small></a></li>
+        <li><a href="https://writerbeware.blog/" rel="noopener" target="_blank"><svg aria-hidden="true"><use href="#reference"/></svg> <span class="what"><strong>Writer Beware</strong> <span>Victoria Strauss</span></span> <small><i>Reference</i></small></a></li>
+        <li><a href="https://selfpublishingadvice.org/best-self-publishing-services/" rel="noopener" target="_blank"><svg aria-hidden="true"><use href="#reference"/></svg> <span class="what"><strong>Best and Worst Self-Publishing Services</strong> <span>Alliance of Independent Authors</span></span> <small><i>Reference</i></small></a></li>
+        <li><a href="https://authorsguild.org/resource/model-trade-book-contract/" rel="noopener" target="_blank"><svg aria-hidden="true"><use href="#reference"/></svg> <span class="what"><strong>Model Trade Book Contract</strong> <span>The Authors Guild</span></span> <small><i>Reference</i></small></a></li>
+        <li><a href="https://www.copyright.gov/registration/literary-works/" rel="noopener" target="_blank"><svg aria-hidden="true"><use href="#reference"/></svg> <span class="what"><strong>Registering Literary Works</strong> <span>U.S. Copyright Office</span></span> <small><i>Reference</i></small></a></li>
+        <li><a href="https://www.shunn.net/format/story/" rel="noopener" target="_blank"><svg aria-hidden="true"><use href="#reference"/></svg> <span class="what"><strong>Manuscript Format: Short Story</strong> <span>William Shunn</span></span> <small><i>Reference</i></small></a></li>
+        <li><a href="https://www.shunn.net/format/novel/" rel="noopener" target="_blank"><svg aria-hidden="true"><use href="#reference"/></svg> <span class="what"><strong>Manuscript Format: Novel</strong> <span>William Shunn</span></span> <small><i>Reference</i></small></a></li>
+        <li><a href="https://thegrinder.diabolicalplots.com/" rel="noopener" target="_blank"><svg aria-hidden="true"><use href="#reference"/></svg> <span class="what"><strong>The Submission Grinder</strong> <span>Diabolical Plots</span></span> <small><i>Reference</i></small></a></li>
+        <li><a href="https://www.chillsubs.com/" rel="noopener" target="_blank"><svg aria-hidden="true"><use href="#reference"/></svg> <span class="what"><strong>Chill Subs</strong></span> <small><i>Reference</i></small></a></li>
     </ul>
   </section>
   <section data-view="a:books" aria-label="Books" hidden>
@@ -188,59 +195,59 @@
     <p class="disclosure">I get a commission when you buy a book through a link marked Affiliate. It doesn&rsquo;t change what you pay. Bookshop.org shares its sales with independent bookstores.</p>
     <h3>Free to Read</h3>
     <ul>
-        <li><a href="https://www.gutenberg.org/ebooks/70492" rel="noopener" target="_blank"><strong>Aspects of the Novel</strong> <span>E. M. Forster</span></a></li>
-        <li><a href="https://www.gutenberg.org/ebooks/72446" rel="noopener" target="_blank"><strong>The Writing of Fiction</strong> <span>Edith Wharton</span></a></li>
-        <li><a href="https://www.gutenberg.org/ebooks/18961" rel="noopener" target="_blank"><strong>The Craft of Fiction</strong> <span>Percy Lubbock</span></a></li>
-        <li><a href="https://www.orwellfoundation.com/the-orwell-foundation/orwell/essays-and-other-works/why-i-write/" rel="noopener" target="_blank"><strong>Why I Write (the Essay)</strong> <span>George Orwell</span></a></li>
+        <li><a href="https://www.gutenberg.org/ebooks/70492" rel="noopener" target="_blank"><svg aria-hidden="true"><use href="#book"/></svg> <span class="what"><strong>Aspects of the Novel</strong> <span>E. M. Forster</span></span> </a></li>
+        <li><a href="https://www.gutenberg.org/ebooks/72446" rel="noopener" target="_blank"><svg aria-hidden="true"><use href="#book"/></svg> <span class="what"><strong>The Writing of Fiction</strong> <span>Edith Wharton</span></span> </a></li>
+        <li><a href="https://www.gutenberg.org/ebooks/18961" rel="noopener" target="_blank"><svg aria-hidden="true"><use href="#book"/></svg> <span class="what"><strong>The Craft of Fiction</strong> <span>Percy Lubbock</span></span> </a></li>
+        <li><a href="https://www.orwellfoundation.com/the-orwell-foundation/orwell/essays-and-other-works/why-i-write/" rel="noopener" target="_blank"><svg aria-hidden="true"><use href="#book"/></svg> <span class="what"><strong>Why I Write (the Essay)</strong> <span>George Orwell</span></span> </a></li>
     </ul>
     <h3>Prose</h3>
     <ul>
-        <li id="9780544611610"><a href="https://bookshop.org/a/134422/9780544611610" rel="sponsored noopener" target="_blank"><strong>Steering the Craft</strong> <span>Ursula K. Le Guin</span> <small>Buy on Bookshop (Affiliate)</small></a></li>
-        <li id="9780307279415"><a href="https://bookshop.org/a/134422/9780307279415" rel="sponsored noopener" target="_blank"><strong>Several Short Sentences About Writing</strong> <span>Verlyn Klinkenborg</span> <small>Buy on Bookshop (Affiliate)</small></a></li>
-        <li><a href="https://www.amazon.com/dp/032107226X" rel="noopener" target="_blank"><strong>The Writer&rsquo;s Options, 7th Edition</strong> <span>Max Morenberg and Jeff Sommers</span></a></li>
-        <li id="9780060777050"><a href="https://bookshop.org/a/134422/9780060777050" rel="sponsored noopener" target="_blank"><strong>Reading Like a Writer</strong> <span>Francine Prose</span> <small>Buy on Bookshop (Affiliate)</small></a></li>
-        <li id="9780143036357"><a href="https://bookshop.org/a/134422/9780143036357" rel="sponsored noopener" target="_blank"><strong>Why I Write</strong> <span>George Orwell</span> <small>Buy on Bookshop (Affiliate)</small></a></li>
+        <li id="9780544611610"><a href="https://bookshop.org/a/134422/9780544611610" rel="sponsored noopener" target="_blank"><svg aria-hidden="true"><use href="#book"/></svg> <span class="what"><strong>Steering the Craft</strong> <span>Ursula K. Le Guin</span></span> <small class="buy">Buy on Bookshop (Affiliate)</small></a></li>
+        <li id="9780307279415"><a href="https://bookshop.org/a/134422/9780307279415" rel="sponsored noopener" target="_blank"><svg aria-hidden="true"><use href="#book"/></svg> <span class="what"><strong>Several Short Sentences About Writing</strong> <span>Verlyn Klinkenborg</span></span> <small class="buy">Buy on Bookshop (Affiliate)</small></a></li>
+        <li><a href="https://www.amazon.com/dp/032107226X" rel="noopener" target="_blank"><svg aria-hidden="true"><use href="#book"/></svg> <span class="what"><strong>The Writer&rsquo;s Options, 7th Edition</strong> <span>Max Morenberg and Jeff Sommers</span></span> </a></li>
+        <li id="9780060777050"><a href="https://bookshop.org/a/134422/9780060777050" rel="sponsored noopener" target="_blank"><svg aria-hidden="true"><use href="#book"/></svg> <span class="what"><strong>Reading Like a Writer</strong> <span>Francine Prose</span></span> <small class="buy">Buy on Bookshop (Affiliate)</small></a></li>
+        <li id="9780143036357"><a href="https://bookshop.org/a/134422/9780143036357" rel="sponsored noopener" target="_blank"><svg aria-hidden="true"><use href="#book"/></svg> <span class="what"><strong>Why I Write</strong> <span>George Orwell</span></span> <small class="buy">Buy on Bookshop (Affiliate)</small></a></li>
     </ul>
     <h3>General Craft</h3>
     <ul>
-        <li id="9780226616698"><a href="https://bookshop.org/a/134422/9780226616698" rel="sponsored noopener" target="_blank"><strong>Writing Fiction</strong> <span>Janet Burroway</span> <small>Buy on Bookshop (Affiliate)</small></a></li>
-        <li id="9781982159375"><a href="https://bookshop.org/a/134422/9781982159375" rel="sponsored noopener" target="_blank"><strong>On Writing</strong> <span>Stephen King</span> <small>Buy on Bookshop (Affiliate)</small></a></li>
-        <li id="9780142001479"><a href="https://bookshop.org/a/134422/9780142001479" rel="sponsored noopener" target="_blank"><strong>On Teaching and Writing Fiction</strong> <span>Wallace Stegner</span> <small>Buy on Bookshop (Affiliate)</small></a></li>
-        <li id="9781538717974"><a href="https://bookshop.org/a/134422/9781538717974" rel="sponsored noopener" target="_blank"><strong>Consider This</strong> <span>Chuck Palahniuk</span> <small>Buy on Bookshop (Affiliate)</small></a></li>
-        <li id="9781948226806"><a href="https://bookshop.org/a/134422/9781948226806" rel="sponsored noopener" target="_blank"><strong>Craft in the Real World</strong> <span>Matthew Salesses</span> <small>Buy on Bookshop (Affiliate)</small></a></li>
+        <li id="9780226616698"><a href="https://bookshop.org/a/134422/9780226616698" rel="sponsored noopener" target="_blank"><svg aria-hidden="true"><use href="#book"/></svg> <span class="what"><strong>Writing Fiction</strong> <span>Janet Burroway</span></span> <small class="buy">Buy on Bookshop (Affiliate)</small></a></li>
+        <li id="9781982159375"><a href="https://bookshop.org/a/134422/9781982159375" rel="sponsored noopener" target="_blank"><svg aria-hidden="true"><use href="#book"/></svg> <span class="what"><strong>On Writing</strong> <span>Stephen King</span></span> <small class="buy">Buy on Bookshop (Affiliate)</small></a></li>
+        <li id="9780142001479"><a href="https://bookshop.org/a/134422/9780142001479" rel="sponsored noopener" target="_blank"><svg aria-hidden="true"><use href="#book"/></svg> <span class="what"><strong>On Teaching and Writing Fiction</strong> <span>Wallace Stegner</span></span> <small class="buy">Buy on Bookshop (Affiliate)</small></a></li>
+        <li id="9781538717974"><a href="https://bookshop.org/a/134422/9781538717974" rel="sponsored noopener" target="_blank"><svg aria-hidden="true"><use href="#book"/></svg> <span class="what"><strong>Consider This</strong> <span>Chuck Palahniuk</span></span> <small class="buy">Buy on Bookshop (Affiliate)</small></a></li>
+        <li id="9781948226806"><a href="https://bookshop.org/a/134422/9781948226806" rel="sponsored noopener" target="_blank"><svg aria-hidden="true"><use href="#book"/></svg> <span class="what"><strong>Craft in the Real World</strong> <span>Matthew Salesses</span></span> <small class="buy">Buy on Bookshop (Affiliate)</small></a></li>
     </ul>
     <h3>Structure</h3>
     <ul>
-        <li id="9781984856036"><a href="https://bookshop.org/a/134422/9781984856036" rel="sponsored noopener" target="_blank"><strong>A Swim in a Pond in the Rain</strong> <span>George Saunders</span> <small>Buy on Bookshop (Affiliate)</small></a></li>
-        <li id="9780806111919"><a href="https://bookshop.org/a/134422/9780806111919" rel="sponsored noopener" target="_blank"><strong>Techniques of the Selling Writer</strong> <span>Dwight V. Swain</span> <small>Buy on Bookshop (Affiliate)</small></a></li>
-        <li id="9780865479937"><a href="https://bookshop.org/a/134422/9780865479937" rel="sponsored noopener" target="_blank"><strong>The Anatomy of Story</strong> <span>John Truby</span> <small>Buy on Bookshop (Affiliate)</small></a></li>
-        <li id="9781468310948"><a href="https://bookshop.org/a/134422/9781468310948" rel="sponsored noopener" target="_blank"><strong>Into the Woods</strong> <span>John Yorke</span> <small>Buy on Bookshop (Affiliate)</small></a></li>
-        <li id="9781936891351"><a href="https://bookshop.org/a/134422/9781936891351" rel="sponsored noopener" target="_blank"><strong>The Story Grid</strong> <span>Shawn Coyne</span> <small>Buy on Bookshop (Affiliate)</small></a></li>
-        <li id="9781948226134"><a href="https://bookshop.org/a/134422/9781948226134" rel="sponsored noopener" target="_blank"><strong>Meander, Spiral, Explode</strong> <span>Jane Alison</span> <small>Buy on Bookshop (Affiliate)</small></a></li>
+        <li id="9781984856036"><a href="https://bookshop.org/a/134422/9781984856036" rel="sponsored noopener" target="_blank"><svg aria-hidden="true"><use href="#book"/></svg> <span class="what"><strong>A Swim in a Pond in the Rain</strong> <span>George Saunders</span></span> <small class="buy">Buy on Bookshop (Affiliate)</small></a></li>
+        <li id="9780806111919"><a href="https://bookshop.org/a/134422/9780806111919" rel="sponsored noopener" target="_blank"><svg aria-hidden="true"><use href="#book"/></svg> <span class="what"><strong>Techniques of the Selling Writer</strong> <span>Dwight V. Swain</span></span> <small class="buy">Buy on Bookshop (Affiliate)</small></a></li>
+        <li id="9780865479937"><a href="https://bookshop.org/a/134422/9780865479937" rel="sponsored noopener" target="_blank"><svg aria-hidden="true"><use href="#book"/></svg> <span class="what"><strong>The Anatomy of Story</strong> <span>John Truby</span></span> <small class="buy">Buy on Bookshop (Affiliate)</small></a></li>
+        <li id="9781468310948"><a href="https://bookshop.org/a/134422/9781468310948" rel="sponsored noopener" target="_blank"><svg aria-hidden="true"><use href="#book"/></svg> <span class="what"><strong>Into the Woods</strong> <span>John Yorke</span></span> <small class="buy">Buy on Bookshop (Affiliate)</small></a></li>
+        <li id="9781936891351"><a href="https://bookshop.org/a/134422/9781936891351" rel="sponsored noopener" target="_blank"><svg aria-hidden="true"><use href="#book"/></svg> <span class="what"><strong>The Story Grid</strong> <span>Shawn Coyne</span></span> <small class="buy">Buy on Bookshop (Affiliate)</small></a></li>
+        <li id="9781948226134"><a href="https://bookshop.org/a/134422/9781948226134" rel="sponsored noopener" target="_blank"><svg aria-hidden="true"><use href="#book"/></svg> <span class="what"><strong>Meander, Spiral, Explode</strong> <span>Jane Alison</span></span> <small class="buy">Buy on Bookshop (Affiliate)</small></a></li>
     </ul>
     <h3>Character</h3>
     <ul>
-        <li id="9781555974732"><a href="https://bookshop.org/a/134422/9781555974732" rel="sponsored noopener" target="_blank"><strong>The Art of Subtext</strong> <span>Charles Baxter</span> <small>Buy on Bookshop (Affiliate)</small></a></li>
-        <li id="9781440348372"><a href="https://bookshop.org/a/134422/9781440348372" rel="sponsored noopener" target="_blank"><strong>The Emotional Craft of Fiction</strong> <span>Donald Maass</span> <small>Buy on Bookshop (Affiliate)</small></a></li>
-        <li><a href="https://www.aqueductpress.com/books/978-1-933500-00-3.php" rel="noopener" target="_blank"><strong>Writing the Other</strong> <span>Nisi Shawl and Cynthia Ward</span></a></li>
+        <li id="9781555974732"><a href="https://bookshop.org/a/134422/9781555974732" rel="sponsored noopener" target="_blank"><svg aria-hidden="true"><use href="#book"/></svg> <span class="what"><strong>The Art of Subtext</strong> <span>Charles Baxter</span></span> <small class="buy">Buy on Bookshop (Affiliate)</small></a></li>
+        <li id="9781440348372"><a href="https://bookshop.org/a/134422/9781440348372" rel="sponsored noopener" target="_blank"><svg aria-hidden="true"><use href="#book"/></svg> <span class="what"><strong>The Emotional Craft of Fiction</strong> <span>Donald Maass</span></span> <small class="buy">Buy on Bookshop (Affiliate)</small></a></li>
+        <li><a href="https://www.aqueductpress.com/books/978-1-933500-00-3.php" rel="noopener" target="_blank"><svg aria-hidden="true"><use href="#book"/></svg> <span class="what"><strong>Writing the Other</strong> <span>Nisi Shawl and Cynthia Ward</span></span> </a></li>
     </ul>
     <h3>Worldbuilding</h3>
     <ul>
-        <li id="9781419729669"><a href="https://bookshop.org/a/134422/9781419729669" rel="sponsored noopener" target="_blank"><strong>Wonderbook, Revised and Expanded</strong> <span>Jeff VanderMeer</span> <small>Buy on Bookshop (Affiliate)</small></a></li>
+        <li id="9781419729669"><a href="https://bookshop.org/a/134422/9781419729669" rel="sponsored noopener" target="_blank"><svg aria-hidden="true"><use href="#book"/></svg> <span class="what"><strong>Wonderbook, Revised and Expanded</strong> <span>Jeff VanderMeer</span></span> <small class="buy">Buy on Bookshop (Affiliate)</small></a></li>
     </ul>
     <h3>Drafting</h3>
     <ul>
-        <li id="9781561466337"><a href="https://bookshop.org/a/134422/9781561466337" rel="sponsored noopener" target="_blank"><strong>Writing into the Dark</strong> <span>Dean Wesley Smith</span> <small>Buy on Bookshop (Affiliate)</small></a></li>
-        <li><a href="https://www.amazon.com/dp/1548182494" rel="noopener" target="_blank"><strong>5,000 Words Per Hour</strong> <span>Chris Fox</span></a></li>
+        <li id="9781561466337"><a href="https://bookshop.org/a/134422/9781561466337" rel="sponsored noopener" target="_blank"><svg aria-hidden="true"><use href="#book"/></svg> <span class="what"><strong>Writing into the Dark</strong> <span>Dean Wesley Smith</span></span> <small class="buy">Buy on Bookshop (Affiliate)</small></a></li>
+        <li><a href="https://www.amazon.com/dp/1548182494" rel="noopener" target="_blank"><svg aria-hidden="true"><use href="#book"/></svg> <span class="what"><strong>5,000 Words Per Hour</strong> <span>Chris Fox</span></span> </a></li>
     </ul>
     <h3>Revision</h3>
     <ul>
-        <li id="9780060545697"><a href="https://bookshop.org/a/134422/9780060545697" rel="sponsored noopener" target="_blank"><strong>Self-Editing for Fiction Writers</strong> <span>Renni Browne and Dave King</span> <small>Buy on Bookshop (Affiliate)</small></a></li>
-        <li id="9781641293419"><a href="https://bookshop.org/a/134422/9781641293419" rel="sponsored noopener" target="_blank"><strong>Refuse to Be Done</strong> <span>Matt Bell</span> <small>Buy on Bookshop (Affiliate)</small></a></li>
+        <li id="9780060545697"><a href="https://bookshop.org/a/134422/9780060545697" rel="sponsored noopener" target="_blank"><svg aria-hidden="true"><use href="#book"/></svg> <span class="what"><strong>Self-Editing for Fiction Writers</strong> <span>Renni Browne and Dave King</span></span> <small class="buy">Buy on Bookshop (Affiliate)</small></a></li>
+        <li id="9781641293419"><a href="https://bookshop.org/a/134422/9781641293419" rel="sponsored noopener" target="_blank"><svg aria-hidden="true"><use href="#book"/></svg> <span class="what"><strong>Refuse to Be Done</strong> <span>Matt Bell</span></span> <small class="buy">Buy on Bookshop (Affiliate)</small></a></li>
     </ul>
     <h3>Publishing</h3>
     <ul>
-        <li id="9780226838656"><a href="https://bookshop.org/a/134422/9780226838656" rel="sponsored noopener" target="_blank"><strong>The Business of Being a Writer, 2nd Edition</strong> <span>Jane Friedman</span> <small>Buy on Bookshop (Affiliate)</small></a></li>
+        <li id="9780226838656"><a href="https://bookshop.org/a/134422/9780226838656" rel="sponsored noopener" target="_blank"><svg aria-hidden="true"><use href="#book"/></svg> <span class="what"><strong>The Business of Being a Writer, 2nd Edition</strong> <span>Jane Friedman</span></span> <small class="buy">Buy on Bookshop (Affiliate)</small></a></li>
     </ul>
   </section>
 </main>
