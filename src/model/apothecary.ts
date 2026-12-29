@@ -2,16 +2,16 @@
 export type Source = { title: string; by?: string; url: string; kind?: string; isbn?: string };
 export type Drawer = { name: string; note?: string; shelves: { title?: string; sources: Source[] }[] };
 
-/** The website's Books page, which holds the bookseller links, so the app itself carries none. */
-export const BOOKS_PAGE = "https://novelsurgeon.com/books";
+/** The Apothecary on the website, made from this list by scripts/apothecary-page.ts. It holds the bookseller links, so the app itself carries none. */
+export const WEB_PAGE = "https://novelsurgeon.com/apothecary";
 
 const read = (title: string, by: string, url: string): Source => ({ title, by, url, kind: "Article" });
 const watch = (title: string, by: string, length: string, url: string): Source => ({ title, by, url, kind: `Video, ${length}` });
 const video = (title: string, by: string, url: string): Source => ({ title, by, url, kind: "Video" });
 const use = (title: string, by: string | undefined, url: string): Source => ({ title, by, url, kind: "Reference" });
 const book = (title: string, by: string, url: string): Source => ({ title, by, url });
-/** A book on the website's Books page, found there by its ISBN. */
-const shop = (title: string, by: string, isbn: string): Source => ({ title, by, url: `${BOOKS_PAGE}#${isbn}`, isbn });
+/** A book with a bookseller link on the website, found there by its ISBN. */
+const shop = (title: string, by: string, isbn: string): Source => ({ title, by, url: `${WEB_PAGE}#${isbn}`, isbn });
 /** Says that it is a book, on a shelf with other things. */
 const asBook = (source: Source): Source => ({ ...source, kind: "Book" });
 
@@ -106,7 +106,7 @@ export const DRAWERS: Drawer[] = [
   },
   {
     name: "Perspective",
-    note: "Most of the books open the Books page on the Novel Surgeon website, which has affiliate links to Bookshop.org.",
+    note: "Most of the books open the Apothecary on the Novel Surgeon website, which has affiliate links to Bookshop.org.",
     shelves: [
       {
         title: "Start Here",
@@ -191,7 +191,7 @@ export const DRAWERS: Drawer[] = [
   },
   {
     name: "Books",
-    note: "Most of these open the Books page on the Novel Surgeon website, which has affiliate links to Bookshop.org.",
+    note: "Most of these open the Apothecary on the Novel Surgeon website, which has affiliate links to Bookshop.org.",
     shelves: [
       {
         title: "Free to Read",

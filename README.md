@@ -72,7 +72,7 @@ GitHub Actions builds the desktop and phone apps and publishes the release. If n
 
 ### Website
 
-`website/` is plain HTML with no build step. On Cloudflare Pages, use production branch `main`, root directory `website`, output directory `/`, and no framework or build command. Every push to `main` updates it.
+`website/` is plain HTML with no build step. Its Apothecary page is made from the app's list: run `npm run apothecary` after changing `src/model/apothecary.ts`. On Cloudflare Pages, use production branch `main`, root directory `website`, output directory `/`, and no framework or build command. Every push to `main` updates it.
 
 ## Credits
 

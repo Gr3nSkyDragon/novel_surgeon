@@ -1,2 +1,4 @@
 # The newest release carries the page AltStore reads.
 /altstore.json https://github.com/Gr3nSkyDragon/novel_surgeon/releases/latest/download/altstore.json 302
+# The books are in the Apothecary now.
+/books /apothecary 301
