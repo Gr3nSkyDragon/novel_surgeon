@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { apothecaryPage } from "../../scripts/apothecary-page";
-import { DRAWERS, WEB_PAGE } from "./apothecary";
+import { DISCLOSURE, DRAWERS, hasAffiliates } from "./apothecary";
 
 describe("the Apothecary", () => {
   const sources = DRAWERS.flatMap((drawer) => drawer.shelves.flatMap((shelf) => shelf.sources));
@@ -22,14 +22,15 @@ describe("the Apothecary", () => {
     for (const { url } of sources) expect(new URL(url).protocol, url).toBe("https:");
   });
 
-  it("carries no tracking or referral data", () => {
+  it("carries no tracking data, and no referral but to the bookseller", () => {
     // Only what a page needs to open: which YouTube video or playlist, and where in it to start.
     const needed = ["v", "list", "t"];
     for (const { url, isbn } of sources) {
       const { hostname, hash, pathname, searchParams } = new URL(url);
       expect([...searchParams.keys()].filter((key) => hostname !== "www.youtube.com" || !needed.includes(key)), url).toEqual([]);
-      // A book with a bookseller link on the website is found there by its ISBN, and nothing else.
-      expect(hash, url).toBe(isbn ? `#${isbn}` : "");
+      expect(hash, url).toBe("");
+      if (isbn) expect(url).toMatch(new RegExp(`^https://bookshop\\.org/a/\\d+/${isbn}$`));
+      else expect(hostname, url).not.toBe("bookshop.org");
       if (hostname === "www.amazon.com") expect(pathname, url).toMatch(/^\/dp\/\w{10}$/);
     }
   });
@@ -42,28 +43,7 @@ describe("the website's Apothecary", () => {
   it("has the same drawers and links as the app", () => {
     // If this fails after a change to the list: npm run apothecary
     expect(page).toBe(apothecaryPage());
-    for (const { url, isbn, title } of DRAWERS.flatMap((drawer) => drawer.shelves.flatMap((shelf) => shelf.sources))) if (!isbn) expect(page, title).toContain(`href="${url.replace(/&/g, "&amp;")}"`);
-  });
-
-  it("has each book's place once", () => {
-    const ids = [...page.matchAll(/ id="(\d+)"/g)].map(([, id]) => id);
-    expect(new Set(ids).size).toBe(ids.length);
-  });
-
-  it("is where the app's books go", () => {
-    expect(books.length).toBeGreaterThan(0);
-    for (const book of books) expect(book.url, book.title).toBe(`${WEB_PAGE}#${book.isbn}`);
-  });
-
-  it("is said to have affiliate links in every drawer that leads there", () => {
-    for (const drawer of DRAWERS) if (drawer.shelves.some((shelf) => shelf.sources.some((source) => source.isbn))) expect(drawer.note, drawer.name).toContain("affiliate links");
-  });
-
-  it("has an entry and a Bookshop.org link for each of those books", () => {
-    for (const book of books) {
-      expect(page, book.title).toContain(`id="${book.isbn}"`);
-      expect(page, book.title).toMatch(new RegExp(`href="https://bookshop\\.org/a/[^/"]+/${book.isbn}"`));
-    }
+    for (const { url, title } of DRAWERS.flatMap((drawer) => drawer.shelves.flatMap((shelf) => shelf.sources))) expect(page, title).toContain(`href="${url.replace(/&/g, "&amp;")}"`);
   });
 
   it("uses one affiliate ID, and marks every bookseller link as an affiliate one", () => {
@@ -78,9 +58,9 @@ describe("the website's Apothecary", () => {
 
   it("says that the links earn a commission before the first one in each drawer", () => {
     const sold = page.split("<section ").filter((drawer) => drawer.includes("https://bookshop.org/"));
-    expect(sold.length).toBeGreaterThan(0);
+    expect(sold.length).toBe(DRAWERS.filter(hasAffiliates).length);
     for (const drawer of sold) {
-      const disclosure = drawer.indexOf("I get a commission");
+      const disclosure = drawer.indexOf(DISCLOSURE.replace("’", "&rsquo;"));
       expect(disclosure).toBeGreaterThan(-1);
       expect(disclosure).toBeLessThan(drawer.indexOf("https://bookshop.org/"));
     }

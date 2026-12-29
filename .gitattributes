@@ -4,3 +4,6 @@ public/voice/*.bin binary
 
 # The tutorial draft: a Windows checkout must not turn these into CRLF, or its chapters no longer split.
 src/model/practice/*.md text eol=lf
+
+# Compared with what its script writes, which is LF: a Windows checkout must not turn it into CRLF, or its test fails.
+website/apothecary.html text eol=lf

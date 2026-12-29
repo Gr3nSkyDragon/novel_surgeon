@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { DRAWERS } from "../model/apothecary";
+import { DISCLOSURE, DRAWERS, hasAffiliates } from "../model/apothecary";
 import { BooksIcon, ChevronLeftIcon } from "./Icons";
 
 /** Things to read, watch, and look up, in place of the projects. Links open in the writer's browser. */
@@ -21,7 +21,7 @@ export function Apothecary({ onClose }: { onClose: () => void }) {
             </button>
           ))}
         </div>
-        {open.note && <p className="apothecary-note">{open.note}</p>}
+        {hasAffiliates(open) && <p className="apothecary-note">{DISCLOSURE}</p>}
         {open.shelves.map(({ title, sources }) => (
           <section key={`${open.name} ${title ?? ""}`} aria-label={title ?? open.name}>
             {title && <h2>{title}</h2>}
@@ -29,7 +29,7 @@ export function Apothecary({ onClose }: { onClose: () => void }) {
               {sources.map((source) => (
                 <li key={source.title}>
                   <a href={source.url} target="_blank" rel="noreferrer">
-                    <strong>{source.title}</strong> {source.by && <span>{source.by}</span>} {source.kind && <small>{source.kind}</small>}
+                    <strong>{source.title}</strong> {source.by && <span>{source.by}</span>} {(source.isbn || source.kind) && <small>{source.isbn ? "Buy on Bookshop (Affiliate)" : source.kind}</small>}
                   </a>
                 </li>
               ))}

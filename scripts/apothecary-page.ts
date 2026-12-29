@@ -1,10 +1,7 @@
 /** Writes website/apothecary.html from the app's own list: npm run apothecary, after changing src/model/apothecary.ts. */
 import { writeFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
-import { DRAWERS, type Drawer, type Source } from "../src/model/apothecary.ts";
-
-/** Novel Surgeon's affiliate ID at Bookshop.org. Only the website has it: the app carries no referral links. */
-const AFFILIATE = "134422";
+import { DISCLOSURE, DRAWERS, hasAffiliates, type Drawer, type Source } from "../src/model/apothecary.ts";
 
 const text = (words: string): string => words.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/"/g, "&quot;").replace(/’/g, "&rsquo;").replace(/“/g, "&ldquo;").replace(/”/g, "&rdquo;");
 const slug = (name: string): string => name.toLowerCase().replace(/[^a-z]+/g, "-");
@@ -21,26 +18,20 @@ function kindOf(kind = ""): { icon: keyof typeof ICONS; label: string } {
   if (kind === "Article" || kind === "Reference") return { icon: kind === "Article" ? "article" : "reference", label: `<i>${kind}</i>` };
   return { icon: "book", label: kind === "Free book" ? "Free<i> book</i>" : kind && `<i>${kind}</i>` };
 }
-const last = DRAWERS.at(-1)!;
 
 export function apothecaryPage(drawers: Drawer[] = DRAWERS): string {
-  // A book can be in two drawers. The app's links to it lead to the one in Books.
-  const inBooks = new Set(last.shelves.flatMap((shelf) => shelf.sources.map((source) => source.isbn)));
-  const row = (drawer: Drawer, { title, by, url, kind, isbn }: Source): string => {
-    const id = isbn && (drawer === last || !inBooks.has(isbn)) ? ` id="${isbn}"` : "";
+  const row = ({ title, by, url, kind, isbn }: Source): string => {
     const { icon, label } = kindOf(kind);
-    const [href, rel] = isbn ? [`https://bookshop.org/a/${AFFILIATE}/${isbn}`, "sponsored noopener"] : [text(url), "noopener"];
     const end = isbn ? '<small class="buy">Buy on Bookshop (Affiliate)</small>' : label ? `<small>${label}</small>` : "";
-    return `        <li${id}><a href="${href}" rel="${rel}" target="_blank"><svg aria-hidden="true"><use href="#${icon}"/></svg> <span class="what"><strong>${text(title)}</strong>${by ? ` <span>${text(by)}</span>` : ""}</span> ${end}</a></li>`;
+    return `        <li><a href="${text(url)}" rel="${isbn ? "sponsored noopener" : "noopener"}" target="_blank"><svg aria-hidden="true"><use href="#${icon}"/></svg> <span class="what"><strong>${text(title)}</strong>${by ? ` <span>${text(by)}</span>` : ""}</span> ${end}</a></li>`;
   };
   const tabs = drawers.map((drawer, at) => `    <button type="button" data-tab="a:${slug(drawer.name)}" aria-pressed="${at === 0}"><span>${text(drawer.name)}</span></button>`);
   const views = drawers.map((drawer, at) => {
-    const sold = drawer.shelves.some((shelf) => shelf.sources.some((source) => source.isbn));
     return `  <section data-view="a:${slug(drawer.name)}" aria-label="${text(drawer.name)}"${at ? " hidden" : ""}>
-    <h2 hidden>${text(drawer.name)}</h2>${sold ? `
-    <p class="disclosure">I get a commission when you buy a book through a link marked Affiliate. It doesn&rsquo;t change what you pay. Bookshop.org shares its sales with independent bookstores.</p>` : ""}
+    <h2 hidden>${text(drawer.name)}</h2>${hasAffiliates(drawer) ? `
+    <p class="disclosure">${text(DISCLOSURE)} Bookshop.org shares its sales with independent bookstores.</p>` : ""}
 ${drawer.shelves.map((shelf) => `${shelf.title ? `    <h3>${text(shelf.title)}</h3>\n` : ""}    <ul>
-${shelf.sources.map((source) => row(drawer, source)).join("\n")}
+${shelf.sources.map((source) => row(source)).join("\n")}
     </ul>`).join("\n")}
   </section>`;
   });
@@ -60,7 +51,7 @@ ${shelf.sources.map((source) => row(drawer, source)).join("\n")}
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Newsreader:opsz,wght@6..72,400;6..72,500&amp;family=Inter:wght@400;500;600&amp;display=swap">
   <link rel="stylesheet" href="style.css?7">
-  <script src="site.js?3" defer></script>
+  <script src="site.js?4" defer></script>
   <!-- Without scripts the drawers can't open, so show what is in them all. -->
   <noscript><style>[data-view], h2[hidden] { display: block !important } .cabinet { display: none !important }</style></noscript>
 </head>

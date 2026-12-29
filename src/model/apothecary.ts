@@ -1,17 +1,21 @@
 /** The Apothecary: where to read, watch, and look things up. */
 export type Source = { title: string; by?: string; url: string; kind?: string; isbn?: string };
-export type Drawer = { name: string; note?: string; shelves: { title?: string; sources: Source[] }[] };
+export type Drawer = { name: string; shelves: { title?: string; sources: Source[] }[] };
 
-/** The Apothecary on the website, made from this list by scripts/apothecary-page.ts. It holds the bookseller links, so the app itself carries none. */
-export const WEB_PAGE = "https://novelsurgeon.com/apothecary";
+/** Novel Surgeon's affiliate ID at Bookshop.org. */
+const AFFILIATE = "134422";
+/** Must be in sight, in the app and on the website, wherever the links are. */
+export const DISCLOSURE = "I get a commission when you buy a book through a link marked Affiliate. It doesn’t change what you pay.";
 
 const read = (title: string, by: string, url: string): Source => ({ title, by, url, kind: "Article" });
 const watch = (title: string, by: string, length: string, url: string): Source => ({ title, by, url, kind: `Video, ${length}` });
 const video = (title: string, by: string, url: string): Source => ({ title, by, url, kind: "Video" });
 const use = (title: string, by: string | undefined, url: string): Source => ({ title, by, url, kind: "Reference" });
 const book = (title: string, by: string, url: string): Source => ({ title, by, url });
-/** A book with a bookseller link on the website, found there by its ISBN. */
-const shop = (title: string, by: string, isbn: string): Source => ({ title, by, url: `${WEB_PAGE}#${isbn}`, isbn });
+/** A book with an affiliate link to the bookseller. */
+const shop = (title: string, by: string, isbn: string): Source => ({ title, by, url: `https://bookshop.org/a/${AFFILIATE}/${isbn}`, isbn });
+/** Whether a drawer needs the disclosure. */
+export const hasAffiliates = (drawer: Drawer): boolean => drawer.shelves.some((shelf) => shelf.sources.some((source) => source.isbn));
 /** Says that it is a book, on a shelf with other things. */
 const asBook = (source: Source): Source => ({ ...source, kind: "Book" });
 
@@ -106,7 +110,6 @@ export const DRAWERS: Drawer[] = [
   },
   {
     name: "Perspective",
-    note: "Most of the books open the Apothecary on the Novel Surgeon website, which has affiliate links to Bookshop.org.",
     shelves: [
       {
         title: "Start Here",
@@ -133,6 +136,8 @@ export const DRAWERS: Drawer[] = [
           read("How I Went from 2,000 to 10,000 Words a Day", "Rachel Aaron", "https://www.goodreads.com/author_blog_posts/1273134-how-i-went-from-writing-2-000-words-a-day-to-10-000-words-a-day"),
           read("A Program for Writing", "Brian Martin", "https://www.bmartin.cc/pubs/20aur.html"),
           read("The Simple Trick That Doubles Your Odds", "James Clear", "https://jamesclear.com/implementation-intentions"),
+          video("Keep Your Goals to Yourself", "Derek Sivers", "https://www.ted.com/talks/derek_sivers_keep_your_goals_to_yourself"),
+          read("When Intentions Go Public", "Peter Gollwitzer and others", "https://www.socmot.uni-konstanz.de/sites/default/files/09_Gollwitzer_Sheeran_Seifert_Michalski_When_Intentions_.pdf"),
           read("How to Make Your Odds of Creative Success Go Way Up", "Annie Murphy Paul", "https://anniemurphypaul.substack.com/p/how-to-make-your-odds-of-creative"),
           { ...book("An Autobiography", "Anthony Trollope", "https://www.gutenberg.org/ebooks/5978"), kind: "Free book" },
           asBook(shop("On Writing", "Stephen King", "9781982159375")),
@@ -191,7 +196,6 @@ export const DRAWERS: Drawer[] = [
   },
   {
     name: "Books",
-    note: "Most of these open the Apothecary on the Novel Surgeon website, which has affiliate links to Bookshop.org.",
     shelves: [
       {
         title: "Free to Read",
