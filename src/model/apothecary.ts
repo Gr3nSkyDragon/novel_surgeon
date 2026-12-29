@@ -106,7 +106,7 @@ export const DRAWERS: Drawer[] = [
   },
   {
     name: "Perspective",
-    note: "Most of the books open the Books page on the Novel Surgeon website, which has paid links to Bookshop.org.",
+    note: "Most of the books open the Books page on the Novel Surgeon website, which has affiliate links to Bookshop.org.",
     shelves: [
       {
         title: "Start Here",
@@ -191,7 +191,7 @@ export const DRAWERS: Drawer[] = [
   },
   {
     name: "Books",
-    note: "Most of these open the Books page on the Novel Surgeon website, which has paid links to Bookshop.org.",
+    note: "Most of these open the Books page on the Novel Surgeon website, which has affiliate links to Bookshop.org.",
     shelves: [
       {
         title: "Free to Read",

@@ -43,8 +43,8 @@ describe("the website's Books page", () => {
     for (const book of books) expect(book.url, book.title).toBe(`${BOOKS_PAGE}#${book.isbn}`);
   });
 
-  it("is said to have paid links in every drawer that leads there", () => {
-    for (const drawer of DRAWERS) if (drawer.shelves.some((shelf) => shelf.sources.some((source) => source.isbn))) expect(drawer.note, drawer.name).toContain("paid links");
+  it("is said to have affiliate links in every drawer that leads there", () => {
+    for (const drawer of DRAWERS) if (drawer.shelves.some((shelf) => shelf.sources.some((source) => source.isbn))) expect(drawer.note, drawer.name).toContain("affiliate links");
   });
 
   it("has an entry and a Bookshop.org link for each of those books", () => {
@@ -54,13 +54,13 @@ describe("the website's Books page", () => {
     }
   });
 
-  it("uses one affiliate ID, and marks every bookseller link as paid", () => {
+  it("uses one affiliate ID, and marks every bookseller link as an affiliate one", () => {
     const links = [...page.matchAll(/<a [^>]*href="(https:\/\/bookshop\.org\/[^"]*)"[^>]*>([^<]*)<\/a>/g)];
     expect(links.length).toBe(new Set(books.map((book) => book.isbn)).size);
     expect(new Set(links.map(([, href]) => href.split("/")[4])).size).toBe(1);
     for (const [, href, text] of links) {
       expect(href).toMatch(/^https:\/\/bookshop\.org\/a\/[^/]+\/\d{13}$/);
-      expect(text, href).toContain("paid link");
+      expect(text, href).toContain("(Affiliate)");
     }
   });
 
