@@ -24,17 +24,6 @@ document.addEventListener("click", (event) => {
   }
 });
 
-// A link to one book, as the app has, opens the drawer it is in.
-function openDrawer() {
-  const found = location.hash && document.getElementById(decodeURIComponent(location.hash.slice(1)));
-  const view = found && found.closest("[data-view]");
-  if (!view) return;
-  document.querySelector(`[data-tab="${view.dataset.view}"]`)?.click();
-  found.scrollIntoView({ block: "center" });
-}
-addEventListener("hashchange", openDrawer);
-openDrawer();
-
 // Hidden screenshots wait to load until someone heads for that section's buttons.
 for (const feature of document.querySelectorAll(".feature")) {
   const load = () => feature.querySelectorAll("img").forEach((img) => (img.loading = "eager"));

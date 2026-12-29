@@ -22,7 +22,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Newsreader:opsz,wght@6..72,400;6..72,500&amp;family=Inter:wght@400;500;600&amp;display=swap">
   <link rel="stylesheet" href="style.css?7">
-  <script src="site.js?3" defer></script>
+  <script src="site.js?4" defer></script>
   <!-- Without scripts the buttons can't switch pictures, so show them all. -->
   <noscript><style>[hidden] { display: block !important } .enlarge { display: none }</style></noscript>
 </head>
@@ -205,14 +205,16 @@
             <p>A short sheet or a comprehensive one, with your own fields. Import sheets you already have.</p>
           </div>
           <div data-view="b:relations" hidden>
-            <p class="only">A map of who knows whom, and how.</p>
+            <img class="shot" src="images/relationships.webp" width="1800" height="1125" loading="lazy" alt="Novel Surgeon showing the Relationships map">
+            <p>A map of who knows whom, and how.</p>
           </div>
           <div data-view="b:world" hidden>
             <img class="shot" src="images/world.webp" width="1800" height="1125" loading="lazy" alt="Novel Surgeon showing the World tab">
             <p>Places, races, things, groups, and terms, each with its own questions.</p>
           </div>
           <div data-view="b:maps" hidden>
-            <p class="only">Pin your places to a map, and print it at the front of the book.</p>
+            <img class="shot" src="images/maps.webp" width="1800" height="1125" loading="lazy" alt="Novel Surgeon showing a map with its places pinned and a character’s route drawn">
+            <p>Pin your places to a map, and print it at the front of the book.</p>
           </div>
           <div data-view="b:gloss" hidden>
             <img class="shot" src="images/glossary.webp" width="1800" height="1125" loading="lazy" alt="Novel Surgeon showing the Glossary tab">
@@ -223,7 +225,17 @@
             <p>See every chapter that names an entry, and catch names with no entry yet.</p>
           </div>
           <div data-view="b:series" hidden>
-            <p class="only">One Story Bible and timeline for every book on a shelf.</p>
+            <div class="switch" role="group" aria-label="Series">
+              <button type="button" data-tab="bs:bible" aria-pressed="true"><span>Story Bible</span></button>
+              <button type="button" data-tab="bs:time" aria-pressed="false"><span>Timeline</span></button>
+            </div>
+            <div data-view="bs:bible">
+              <img class="shot" src="images/series-story-bible.webp" width="1800" height="1125" loading="lazy" alt="Novel Surgeon showing one Story Bible for three books">
+            </div>
+            <div data-view="bs:time" hidden>
+              <img class="shot" src="images/series-timeline.webp" width="1800" height="1125" loading="lazy" alt="Novel Surgeon showing one timeline for three books">
+            </div>
+            <p>One Story Bible and timeline for every book on a shelf.</p>
           </div>
         </div>
       </div>
@@ -300,7 +312,17 @@
             <p>Time a sprint, set daily and book goals, and mark milestones along the way.</p>
           </div>
           <div data-view="w:extras" hidden>
-            <p class="only">Both built in. The thesaurus works offline.</p>
+            <div class="switch" role="group" aria-label="Footnotes and Thesaurus">
+              <button type="button" data-tab="we:notes" aria-pressed="true"><span>Footnotes</span></button>
+              <button type="button" data-tab="we:thes" aria-pressed="false"><span>Thesaurus</span></button>
+            </div>
+            <div data-view="we:notes">
+              <img class="shot" src="images/footnotes.webp" width="1800" height="1125" loading="lazy" alt="Novel Surgeon showing a footnote open on the page">
+            </div>
+            <div data-view="we:thes" hidden>
+              <img class="shot" src="images/thesaurus.webp" width="1800" height="1125" loading="lazy" alt="Novel Surgeon showing the thesaurus open at a word">
+            </div>
+            <p>Both built in. The thesaurus works offline.</p>
           </div>
         </div>
       </div>
@@ -331,7 +353,17 @@
             <p>Word choice, style, rhythm, and dialogue, compared with published fiction.</p>
           </div>
           <div data-view="e:revisions" hidden>
-            <p class="only">Color your changes by pass, then keep them or put them back. Write a scene two ways and swap them.</p>
+            <div class="switch" role="group" aria-label="Revisions">
+              <button type="button" data-tab="er:passes" aria-pressed="true"><span>Revision Passes</span></button>
+              <button type="button" data-tab="er:versions" aria-pressed="false"><span>Versions</span></button>
+            </div>
+            <div data-view="er:passes">
+              <img class="shot" src="images/revision-passes.webp" width="1800" height="1125" loading="lazy" alt="Novel Surgeon showing changes colored by revision pass">
+            </div>
+            <div data-view="er:versions" hidden>
+              <img class="shot" src="images/versions.webp" width="1800" height="1125" loading="lazy" alt="Novel Surgeon showing two versions of a scene compared">
+            </div>
+            <p>Color your changes by pass, then keep them or put them back. Write a scene two ways and swap them.</p>
           </div>
           <div data-view="e:line" hidden>
             <div class="switch" role="group" aria-label="Line Notes">
@@ -363,7 +395,21 @@
             <p>Search the whole book. Replace one match or all of them, and undo it if you change your mind.</p>
           </div>
           <div data-view="e:balance" hidden>
-            <p class="only">See who carries the book, how each character talks, and where the story contradicts itself.</p>
+            <div class="switch" role="group" aria-label="POV, Voices, and Continuity">
+              <button type="button" data-tab="eb:pov" aria-pressed="true"><span>POV and Cast</span></button>
+              <button type="button" data-tab="eb:voices" aria-pressed="false"><span>Voices</span></button>
+              <button type="button" data-tab="eb:cont" aria-pressed="false"><span>Continuity</span></button>
+            </div>
+            <div data-view="eb:pov">
+              <img class="shot" src="images/pov-and-cast.webp" width="1800" height="1125" loading="lazy" alt="Novel Surgeon showing the POV and cast page">
+            </div>
+            <div data-view="eb:voices" hidden>
+              <img class="shot" src="images/voices.webp" width="1800" height="1125" loading="lazy" alt="Novel Surgeon showing the Voices page">
+            </div>
+            <div data-view="eb:cont" hidden>
+              <img class="shot" src="images/continuity.webp" width="1800" height="1125" loading="lazy" alt="Novel Surgeon showing the Continuity page">
+            </div>
+            <p>See who carries the book, how each character talks, and where the story contradicts itself.</p>
           </div>
         </div>
       </div>
@@ -428,7 +474,8 @@
             <p>Combine several books into one volume.</p>
           </div>
           <div data-view="p:serial" hidden>
-            <p class="only">Copy a chapter ready to post, and plan your release dates.</p>
+            <img class="shot" src="images/web-serial.webp" width="1800" height="1125" loading="lazy" alt="Novel Surgeon showing the Web Serial window">
+            <p>Copy a chapter ready to post, and plan your release dates.</p>
           </div>
         </div>
       </div>
@@ -442,10 +489,28 @@
       <h2>Screenplays</h2>
       <p>Scripts get their own page: real script layout, scene cards, and page counts.</p>
       <p>Opens and saves PDF, Fountain, and Final Draft.</p>
+      <div class="cabinet" role="group" aria-label="Screenplay pages">
+        <button type="button" data-tab="s:script" aria-pressed="true"><span>Script</span></button>
+        <button type="button" data-tab="s:cards" aria-pressed="false"><span>Scene Cards</span></button>
+        <button type="button" data-tab="s:title" aria-pressed="false"><span>Title Page</span></button>
+      </div>
     </div>
     <div class="feature-shots">
-      <!-- Stand-in until there is a screenshot of a script. -->
-      <div class="frame"><img class="shot wide" src="images/art-library.webp" loading="lazy" alt=""></div>
+      <div class="enlarge"><button type="button" data-enlarge aria-label="Enlarge the screenshot">Enlarge</button></div>
+      <div class="frame">
+        <div data-view="s:script">
+          <img class="shot" src="images/screenplay-script.webp" width="1800" height="1125" loading="lazy" alt="Novel Surgeon showing a script, with its scenes listed beside it">
+          <p>Scene headings, dialogue, and page breaks land where they should as you type.</p>
+        </div>
+        <div data-view="s:cards" hidden>
+          <img class="shot" src="images/screenplay-cards.webp" width="1800" height="1125" loading="lazy" alt="Novel Surgeon showing a script’s scene cards">
+          <p>A card for every scene. Drag one, and its pages go with it.</p>
+        </div>
+        <div data-view="s:title" hidden>
+          <img class="shot" src="images/screenplay-title-page.webp" width="1800" height="1125" loading="lazy" alt="Novel Surgeon showing a script’s title page">
+          <p>Fill it in once, and it goes out with every export.</p>
+        </div>
+      </div>
     </div>
   </div>
 </section>
