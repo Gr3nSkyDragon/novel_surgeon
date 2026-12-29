@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import { arrangeCovers, dropGroup, moveGroup, moveStack, parseArrangement, putOnTop, renameInArrangement, stackOnto, unstack, type Arrangement } from "./spareCovers";
+import { arrangeCovers, dropGroup, moveGroup, moveStack, orderStack, parseArrangement, putOnTop, renameInArrangement, stackOnto, unstack, type Arrangement } from "./spareCovers";
 
 const start: Arrangement = { loose: [["a"], ["b"], ["c"]], groups: [{ id: "g", name: "Trilogy", stacks: [["d", "d2"], ["e"]] }, { id: "h", name: "", stacks: [] }] };
 
@@ -29,6 +29,8 @@ it("stacks and unstacks", () => {
   expect(stacked.loose).toEqual([["b"], ["c"]]);
   expect(stacked.groups[0].stacks).toEqual([["d", "d2", "a"], ["e"]]);
   expect(putOnTop(stacked, "a").groups[0].stacks[0]).toEqual(["a", "d", "d2"]);
+  expect(orderStack(stacked, "d", 1).groups[0].stacks[0]).toEqual(["d2", "d", "a"]);
+  expect(orderStack(stacked, "d", 2).groups[0].stacks[0]).toEqual(["d2", "a", "d"]);
   expect(unstack(stacked, "d").groups[0].stacks).toEqual([["d2", "a"], ["d"], ["e"]]);
   expect(unstack(start, "a")).toEqual(start);
   expect(stackOnto(start, "a", "a")).toEqual(start);

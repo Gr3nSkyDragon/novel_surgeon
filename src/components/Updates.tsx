@@ -19,6 +19,21 @@ export function UpdateButton({ className, compact }: { className: string; compac
   );
 }
 
+/** A green ring that fills while a new version downloads. */
+export function UpdateRing() {
+  const update = useUpdates();
+  if (update?.state !== "downloading") return null;
+  const done = Math.round(update.progress * 100);
+  return (
+    <span className="update-ring" role="progressbar" aria-valuenow={done} aria-label={`Downloading ${update.latest}`} title={`Downloading ${update.latest}: ${done}%`}>
+      <svg viewBox="0 0 24 24" aria-hidden="true">
+        <circle cx="12" cy="12" r="9" pathLength={100} />
+        <circle cx="12" cy="12" r="9" pathLength={100} strokeDasharray={`${done} 100`} />
+      </svg>
+    </span>
+  );
+}
+
 /** Watches for updates and asks about them. Nothing here restarts the app without a click on Restart now. */
 export function Updates() {
   const studio = useStudio();

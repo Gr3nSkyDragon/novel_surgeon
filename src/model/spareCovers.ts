@@ -65,7 +65,17 @@ export function stackOnto(arrangement: Arrangement, top: string, onto: string): 
 }
 
 export const putOnTop = (arrangement: Arrangement, name: string): Arrangement =>
-  mapStacks(arrangement, (stacks) => stacks.map((stack) => (stack.includes(name) ? [name, ...stack.filter((item) => item !== name)] : stack)));
+  orderStack(arrangement, name, 0);
+
+/** Moves a cover to another place in its stack, counted without it. The first is on top. */
+export const orderStack = (arrangement: Arrangement, name: string, index: number): Arrangement =>
+  mapStacks(arrangement, (stacks) =>
+    stacks.map((stack) => {
+      if (!stack.includes(name)) return stack;
+      const rest = stack.filter((item) => item !== name);
+      return [...rest.slice(0, index), name, ...rest.slice(index)];
+    }),
+  );
 
 /** Takes a cover out of its stack, and leaves it just after. */
 export const unstack = (arrangement: Arrangement, name: string): Arrangement =>

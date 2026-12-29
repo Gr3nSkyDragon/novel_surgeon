@@ -29,7 +29,7 @@ import type { Part, Start } from "../model/tutorial";
 import { ANSWERS } from "../model/tutorialScript";
 import { useTutorial } from "../state/tutorial";
 import { checkForUpdate, setAutoUpdate, useUpdates } from "../state/updates";
-import { UpdateButton } from "./Updates";
+import { UpdateButton, UpdateRing } from "./Updates";
 import { CREDITS } from "../model/credits";
 import { ColorField } from "./fields";
 import { CheckIcon, ChevronDownIcon, CloseIcon, PlusIcon } from "./Icons";
@@ -378,6 +378,7 @@ function UpdatesGroup() {
         <button type="button" disabled={busy} onClick={() => void checkForUpdate()}>
           Check now
         </button>
+        <UpdateRing />
         <UpdateButton className="ghost" />
         <span className="muted small" role="status">{says}</span>
       </div>

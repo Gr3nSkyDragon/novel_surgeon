@@ -1,7 +1,8 @@
-import { useEffect, useRef, useState, type DragEvent } from "react";
+import { useEffect, useRef, useState, type CSSProperties, type DragEvent } from "react";
 import { createId } from "../model/ids";
-import { dropGroup, moveGroup, moveStack, putOnTop, stackOnto, stacksIn, unstack, type Arrangement } from "../model/spareCovers";
+import { dropGroup, moveGroup, moveStack, orderStack, putOnTop, stackOnto, stacksIn, unstack, type Arrangement } from "../model/spareCovers";
 import { decodePicture, mimeFor } from "../state/coverPicture";
+import { useSmallCover } from "../state/smallCover";
 import { useStudio } from "../state/studio";
 import { addSpareCover, arrangeSpareCovers, deleteSpareCover, listSpareCovers, renameSpareCover, restoreFromBin, spareCoverTitle, spareCoverUrl, type SpareCover } from "../storage/library";
 import { wearSpareCover } from "./CoverEditor";
@@ -15,6 +16,28 @@ const many = (count: number, one = "cover") => (count === 1 ? `1 ${one}` : `${co
 /** "" is outside the groups, and WORN the covers there that are on a book. */
 const WORN = "worn";
 type Spot = { kind: "group"; index: number } | { kind: "cover"; section: string; index: number; /** The top of the stack it would join. */ onto?: string };
+
+function Cover({ cover, style }: { cover: SpareCover; style?: CSSProperties }) {
+  const picture = useRef<HTMLImageElement>(null);
+  return <img ref={picture} src={useSmallCover(spareCoverUrl(cover), picture)} alt="" data-cover={cover.name} style={style} draggable={false} />;
+}
+
+/** How a cover peeks out from under the top one: the first two to either side, the rest hidden. */
+const peek = (index: number) => ({ "--tilt": `${[0, 3.8, -3.8][index] ?? 0}deg` }) as CSSProperties;
+
+/** Works out where each cover of a stack goes when it spreads along its row: the top one stays, the rest go to either side, wherever there is room. */
+function spread(tile: HTMLElement): void {
+  const covers = [...tile.querySelectorAll<HTMLElement>(".spare-pile img")].reverse();
+  const grid = tile.closest(".spare-grid");
+  if (covers.length < 2 || !grid) return;
+  const row = grid.getBoundingClientRect();
+  const box = tile.getBoundingClientRect();
+  const rest = covers.length - 1;
+  const step = Math.min(box.width + parseFloat(getComputedStyle(grid).columnGap), (row.width - box.width) / rest);
+  const left = Math.max(0, Math.min(rest, Math.max(Math.floor(rest / 2), Math.ceil(rest - (row.right - box.right + 1) / step)), Math.floor((box.left - row.left + 1) / step)));
+  const places = covers.map((_, place) => place - left).sort((a, b) => Math.abs(a) - Math.abs(b) || b - a);
+  covers.forEach((cover, index) => cover.style.setProperty("--go", `${places[index] * step}px`));
+}
 
 /** Covers that wait for a book, in place of the projects. The files are kept as they came (see server/covers.ts). */
 export function SpareCovers({ onClose }: { onClose: () => void }) {
@@ -130,13 +153,15 @@ export function SpareCovers({ onClose }: { onClose: () => void }) {
               draggable={!needle}
               onDragStart={(event) => {
                 event.dataTransfer.setData("text/plain", spareCoverTitle({ name: top }));
-                slide.start(event, top, { kind: "cover", section, index });
+                slide.start(event, top, { kind: "cover", section, index }, { image: event.currentTarget.querySelector<HTMLElement>("img:last-of-type")! });
               }}
               onDragEnd={slide.cancel}
-              onClick={() => setOpen((needle && stack.find(matches)) || top)}
+              onPointerEnter={(event) => spread(event.currentTarget)}
+              onFocus={(event) => spread(event.currentTarget)}
+              onClick={(event) => setOpen((event.target as HTMLElement).dataset.cover ?? ((needle && stack.find(matches)) || top))}
             >
               <span className={`spare-pile${stack.length > 1 ? " many" : ""}`}>
-                {stack.slice(0, 3).reverse().map((name) => <img key={name} src={spareCoverUrl(byName.get(name) ?? { name, at: 0 })} alt="" loading="lazy" decoding="async" draggable={false} />)}
+                {stack.map((name, place) => <Cover key={name} cover={byName.get(name) ?? { name, at: 0 }} style={peek(place)} />).reverse()}
                 {stack.length > 1 && <span className="spare-count" aria-label={`${stack.length} variants`}>{stack.length}</span>}
               </span>
               <span>{spareCoverTitle({ name: top })}</span>
@@ -208,14 +233,13 @@ export function SpareCovers({ onClose }: { onClose: () => void }) {
             {picker}
           </label>
         )}
-        {(shown("").length > 0 || (slide.drag && spot?.kind === "cover" && !wornDrag)) && grid("")}
         {slide.fill(groups, (group) => group.id, spot?.kind === "group" ? spot.index : null, (group, index) => (
           <section key={group.id} data-slide="" data-group={group.id} className={`spare-group${slide.away(group.id)}`} aria-label={group.name || "Group"}>
             <header
               draggable={!needle}
               onDragStart={(event) => {
                 event.dataTransfer.setData("text/plain", group.name);
-                slide.start(event, group.id, { kind: "group", index }, { element: event.currentTarget.parentElement! });
+                slide.start(event, group.id, { kind: "group", index }, { element: event.currentTarget.parentElement!, image: event.currentTarget });
               }}
               onDragEnd={slide.cancel}
             >
@@ -244,6 +268,12 @@ export function SpareCovers({ onClose }: { onClose: () => void }) {
             <h2>On a book</h2>
             {grid(WORN)}
           </>
+        )}
+        {arrangement.groups.length === 0 ? shown("").length > 0 && grid("") : (!needle || shown("").length > 0) && (
+          <section className="spare-group" aria-label="Unsorted">
+            <h2>Unsorted</h2>
+            {grid("")}
+          </section>
         )}
         {needle && !found && <p className="muted">No covers match “{query.trim()}”.</p>}
       </main>
@@ -284,6 +314,8 @@ function CoverLook({ cover, covers, arrangement, onArrange, onLook, onClose, onC
   const [problem, setProblem] = useState("");
   const home = arrangement.groups.find((group) => group.stacks.some((stack) => stack.includes(cover.name)))?.id ?? "";
   const stack = stacksIn(arrangement, home).find((names) => names.includes(cover.name)) ?? [cover.name];
+  const strip = useRef<HTMLDivElement>(null);
+  const slide = useDragSlide<number>(strip, (item, index) => onArrange(orderStack(arrangement, item, index)));
   const settle = async (): Promise<SpareCover> => {
     if (!name.trim() || name.trim() === spareCoverTitle(cover)) return cover;
     const next = { ...cover, name: await renameSpareCover(cover.name, name.trim()) };
@@ -332,10 +364,10 @@ function CoverLook({ cover, covers, arrangement, onArrange, onLook, onClose, onC
             </label>
           )}
           {stack.length > 1 && (
-            <div className="spare-variants" role="group" aria-label="Variants">
-              {stack.map((item) => (
-                <button key={item} type="button" aria-label={spareCoverTitle({ name: item })} aria-pressed={item === cover.name} disabled={busy} onClick={() => settle().then(() => onLook(item), fail)}>
-                  <img src={spareCoverUrl(covers.get(item) ?? { name: item, at: 0 })} alt="" draggable={false} />
+            <div ref={strip} className="spare-variants" role="group" aria-label="Variants" {...slide.area} onDragOver={(event) => slide.over(event, placeAt(event.currentTarget, "[data-slide]", event, "grid"))}>
+              {slide.fill(stack, (item) => item, slide.drag?.spot, (item, index) => (
+                <button key={item} type="button" data-slide="" className={slide.away(item).trim()} draggable={!busy} onDragStart={(event) => (event.dataTransfer.setData("text/plain", spareCoverTitle({ name: item })), slide.start(event, item, index))} onDragEnd={slide.cancel} aria-label={spareCoverTitle({ name: item })} aria-pressed={item === cover.name} disabled={busy} onClick={() => settle().then(() => onLook(item), fail)}>
+                  <Cover cover={covers.get(item) ?? { name: item, at: 0 }} />
                 </button>
               ))}
             </div>

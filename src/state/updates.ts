@@ -46,10 +46,12 @@ async function ask(action = "", body?: unknown): Promise<void> {
   }
 }
 
-/** Look again soon while something is happening, and now and then otherwise. */
+/** Look again soon while something is happening or about to, and now and then otherwise. */
 function watch(): void {
   window.clearTimeout(timer);
-  if (status) timer = window.setTimeout(() => void ask(), status.state === "checking" || status.state === "downloading" ? 700 : 30_000);
+  if (!status) return;
+  const busy = status.state === "checking" || status.state === "downloading";
+  timer = window.setTimeout(() => void ask(), busy ? 700 : status.state === "idle" && status.auto ? 2000 : 30_000);
 }
 
 export const startUpdates = () => ask();

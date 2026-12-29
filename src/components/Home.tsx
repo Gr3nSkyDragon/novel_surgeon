@@ -1,4 +1,4 @@
-import { UpdateButton } from "./Updates";
+import { UpdateButton, UpdateRing } from "./Updates";
 import logo from "../assets/logo.svg";
 import { useEffect, useMemo, useRef, useState, type CSSProperties, type DragEvent, type ReactNode } from "react";
 import { createPortal, flushSync } from "react-dom";
@@ -84,6 +84,7 @@ export function Home() {
         </span>
         <div className="home-corner">
           <div className="home-actions">
+            <UpdateRing />
             <UpdateButton className="ghost small" />
             <button type="button" className="ghost small" title="Send to or receive from the phone" onClick={openPhone}>
               <PhoneIcon size={16} /> Apprentice
@@ -569,7 +570,7 @@ function Shelves({
               draggable={!!row.id}
               onDragStart={(event) => {
                 event.dataTransfer.setData("text/plain", row.name);
-                slide.start(event, row.id, { kind: "shelf", index: rowIndex }, { element: event.currentTarget.parentElement! });
+                slide.start(event, row.id, { kind: "shelf", index: rowIndex }, { element: event.currentTarget.parentElement!, image: event.currentTarget });
               }}
               onDragEnd={slide.cancel}
               onContextMenu={(event) => {
