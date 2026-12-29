@@ -45,7 +45,7 @@ for (const feature of document.querySelectorAll(".feature")) {
 // The download buttons get the newest file of their kind, whose name changes with
 // every version. Until this answers, or if it can't, they open the releases page.
 const files = document.querySelectorAll("[data-file]");
-if (files.length) fetch("https://api.github.com/repos/Gr3nSkyDragon/novel_surgeon/releases?per_page=5")
+if (files.length || document.querySelector("[data-after]")) fetch("https://api.github.com/repos/Gr3nSkyDragon/novel_surgeon/releases?per_page=5")
   .then((answer) => (answer.ok ? answer.json() : []))
   .then((releases) => {
     // “(coming soon)” goes once there is a release after the one it names.

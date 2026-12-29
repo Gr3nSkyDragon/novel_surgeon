@@ -59,8 +59,8 @@ ${shelf.sources.map((source) => row(drawer, source)).join("\n")}
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Newsreader:opsz,wght@6..72,400;6..72,500&amp;family=Inter:wght@400;500;600&amp;display=swap">
-  <link rel="stylesheet" href="style.css?6">
-  <script src="site.js?2" defer></script>
+  <link rel="stylesheet" href="style.css?7">
+  <script src="site.js?3" defer></script>
   <!-- Without scripts the drawers can't open, so show what is in them all. -->
   <noscript><style>[data-view], h2[hidden] { display: block !important } .cabinet { display: none !important }</style></noscript>
 </head>
@@ -97,6 +97,7 @@ ${views.join("\n")}
 <footer>
   <div>
     <span class="brand"><img src="images/logo.svg?4" width="26" height="30" alt=""><span class="name">Novel Surgeon</span></span>
+    <a href="/projects">Incorporated Projects</a>
     <a href="https://github.com/Gr3nSkyDragon/novel_surgeon/releases">All Releases on GitHub</a>
   </div>
 </footer>

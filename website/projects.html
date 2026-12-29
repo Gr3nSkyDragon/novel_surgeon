@@ -1,0 +1,118 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Incorporated Projects: Novel Surgeon</title>
+  <meta name="description" content="The open source engines inside Novel Surgeon: where each one is used, what it downloads, and what happens to your writing.">
+  <link rel="canonical" href="https://novelsurgeon.com/projects">
+  <meta name="theme-color" content="#171513">
+  <link rel="icon" href="favicon.svg?5" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="images/apprentice-icon.png?2">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Newsreader:opsz,wght@6..72,400;6..72,500&amp;family=Inter:wght@400;500;600&amp;display=swap">
+  <link rel="stylesheet" href="style.css?7">
+  <script src="site.js?3" defer></script>
+</head>
+<body>
+
+<header class="top-bar">
+  <nav aria-label="Main">
+    <a class="brand" href="/">
+      <img src="images/logo.svg?4" width="38" height="44" alt="">
+      <span class="name">Novel Surgeon</span>
+    </a>
+    <div class="links">
+      <a href="/#tools">Tools</a>
+      <a href="/#minimal">Minimal Mode</a>
+      <a href="/#apprentice">Apprentice</a>
+      <a href="/apothecary">Apothecary</a>
+    </div>
+    <a class="button small main" href="/#download">Download</a>
+  </nav>
+</header>
+
+<main class="wrap projects">
+  <h1>Incorporated Projects</h1>
+  <p class="lead">Novel Surgeon uses these open source engines. They all run on your own computer or phone.</p>
+
+  <section>
+    <h2>Where Each One Is Used</h2>
+    <dl>
+      <div>
+        <dt><a href="https://github.com/writerslogic/bluepencil">Blue Pencil</a> <span>WritersLogic</span></dt>
+        <dd>Finds the repetition, filter words, and rhythm shown in Insights and the line notes.</dd>
+        <dd class="gets">Comes with the app</dd>
+      </div>
+      <div>
+        <dt><a href="https://github.com/openai/whisper">Whisper</a> <span>OpenAI</span></dt>
+        <dd>Turns dictation into text on the desktop.</dd>
+        <dd class="gets">80 MB download</dd>
+      </div>
+      <div>
+        <dt><a href="https://github.com/moonshine-ai/moonshine">Moonshine</a> <span>Moonshine AI</span></dt>
+        <dd>Turns dictation into text in Apprentice on Android, run by <a href="https://github.com/k2-fsa/sherpa-onnx">sherpa-onnx</a>. On an iPhone, Apprentice uses Apple&rsquo;s own dictation, limited to the phone.</dd>
+        <dd class="gets">Comes with the app</dd>
+      </div>
+      <div>
+        <dt><a href="https://huggingface.co/hexgrad/Kokoro-82M">Kokoro</a> <span>hexgrad</span></dt>
+        <dd>The natural voices for reading aloud, table reads, and audiobooks on the desktop.</dd>
+        <dd class="gets">340 MB download</dd>
+      </div>
+      <div>
+        <dt><a href="https://github.com/ggml-org/llama.cpp">llama.cpp</a> <span>Georgi Gerganov and the ggml authors</span></dt>
+        <dd>Runs the models below, which read photos of handwriting.</dd>
+        <dd class="gets">Up to 31 MB download</dd>
+      </div>
+      <div>
+        <dt><a href="https://huggingface.co/zai-org/GLM-OCR">GLM-OCR</a> <span>Z.ai</span></dt>
+        <dd>The Quick reader in Scribe, and the reader in Apprentice on Android.</dd>
+        <dd class="gets">1.4 GB download</dd>
+      </div>
+      <div>
+        <dt><a href="https://huggingface.co/Qwen/Qwen3.5-9B">Qwen3.5</a> <span>Alibaba</span></dt>
+        <dd>The Careful reader in Scribe: slower and more accurate.</dd>
+        <dd class="gets">6.6 GB download</dd>
+      </div>
+      <div>
+        <dt><a href="https://huggingface.co/prithivMLmods/Xiaomi-OCR-0-GGUF">Xiaomi-OCR</a> <span>Xiaomi</span></dt>
+        <dd>The Light reader in Scribe: smaller and faster<span data-after="0.8.6"> (coming soon)</span>.</dd>
+        <dd class="gets">0.7 GB download</dd>
+      </div>
+    </dl>
+  </section>
+
+  <section>
+    <h2>What Happens to Your Data</h2>
+    <ul>
+      <li><strong>Downloads happen once.</strong> An engine that isn&rsquo;t in the app is downloaded from Hugging Face or GitHub the first time you want it, then kept on your device. After that it works offline.</li>
+      <li><strong>Nothing of yours is sent.</strong> Your writing, voice, and photos are processed on your device and never go to the people who made these engines, or to me. As with any download, the site sees your internet address.</li>
+      <li><strong>No accounts.</strong> There is nothing to sign in to and no usage tracking.</li>
+    </ul>
+  </section>
+
+  <section>
+    <h2>Is This &ldquo;Using an AI&rdquo;?</h2>
+    <p>Not in the way most people mean it. That usually means sending your words to a company&rsquo;s chatbot and getting its words back. Nothing here writes or rewrites your book.</p>
+    <p>Blue Pencil works from rules, word lists, and counting. The rest are AI models in the technical sense: each was trained on many examples, and the result is a file of numbers. What the app does with that file is math.</p>
+    <ol>
+      <li>Your voice, page, or sentence is turned into numbers.</li>
+      <li>Those are multiplied and added with the numbers in the file, millions of times over.</li>
+      <li>The answer is turned back into the likeliest words or sounds.</li>
+    </ol>
+    <p>The app puts a button in front of the math, so you never see it. The file doesn&rsquo;t change as you use it, and it learns nothing from you.</p>
+    <p>Qwen is the closest to a chatbot, because it is a general language model. Scribe gives it one instruction: copy out this page exactly as written. It does use the words around a hard one to work it out, so check its reading against the page.</p>
+  </section>
+</main>
+
+<footer>
+  <div>
+    <span class="brand"><img src="images/logo.svg?4" width="26" height="30" alt=""><span class="name">Novel Surgeon</span></span>
+    <a href="/projects" aria-current="page">Incorporated Projects</a>
+    <a href="https://github.com/Gr3nSkyDragon/novel_surgeon/releases">All Releases on GitHub</a>
+  </div>
+</footer>
+
+</body>
+</html>

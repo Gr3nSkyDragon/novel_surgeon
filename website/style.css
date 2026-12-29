@@ -212,6 +212,30 @@ h1 { max-width: 940px; font-size: clamp(40px, 5.2vw, 70px); line-height: 1.08; l
   .apothecary .buy { grid-column: 2; margin-top: 7px; color: #6b3a10; font-weight: 500; text-decoration: underline; text-underline-offset: 3px; }
 }
 
+/* Incorporated Projects page */
+.projects { max-width: 880px; padding-top: 64px; }
+.projects h1 { font-size: clamp(40px, 4.4vw, 56px); }
+.projects section { margin-top: 64px; }
+.projects h2 { font-size: 32px; }
+.projects dl { margin: 20px 0 0; border-top: 1px solid var(--line); }
+.projects dl div { padding: 18px 0; border-bottom: 1px solid var(--line); display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 4px 32px; }
+.projects dt { font-weight: 600; }
+.projects dt span, .projects .gets { color: #a99d8d; font-size: 15px; font-weight: 400; }
+.projects dt span { margin-left: 10px; }
+.projects dd { margin: 0; grid-column: 1; color: var(--soft); }
+.projects .gets { grid-area: 1 / 2; }
+.projects section > p, .projects li { color: var(--soft); text-wrap: pretty; }
+.projects section > p { margin-top: 20px; }
+.projects section > ul, .projects section > ol { margin: 20px 0 0; padding-left: 22px; }
+.projects li + li { margin-top: 12px; }
+.projects li strong { color: var(--light); font-weight: 600; }
+@media (max-width: 640px) {
+  .projects { padding: 40px 20px 64px; }
+  .projects section { margin-top: 48px; }
+  .projects dl div { grid-template-columns: minmax(0, 1fr); }
+  .projects .gets { grid-area: auto; }
+}
+
 footer { border-top: 1px solid var(--line); }
 footer div { max-width: 1240px; margin: 0 auto; padding: 32px; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px 32px; font-size: 14px; color: #a99d8d; }
 footer .brand img { width: 26px; height: 30px; }
