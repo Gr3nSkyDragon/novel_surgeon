@@ -21,6 +21,7 @@ export function Apothecary({ onClose }: { onClose: () => void }) {
             </button>
           ))}
         </div>
+        {open.note && <p className="apothecary-note">{open.note}</p>}
         {open.shelves.map(({ title, sources }) => (
           <section key={`${open.name} ${title ?? ""}`} aria-label={title ?? open.name}>
             {title && <h2>{title}</h2>}
