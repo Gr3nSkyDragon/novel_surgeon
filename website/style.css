@@ -235,6 +235,11 @@ h1 { max-width: 940px; font-size: clamp(40px, 5.2vw, 70px); line-height: 1.08; l
   .projects .gets { grid-area: auto; }
 }
 
+/* Guides and questions, laid out like Incorporated Projects */
+.guide h3 { margin-top: 32px; font-size: 22px; }
+.guide h3 + p { margin-top: 8px; color: var(--soft); text-wrap: pretty; }
+.guide .frame { margin-top: 32px; }
+
 footer { border-top: 1px solid var(--line); }
 footer div { max-width: 1240px; margin: 0 auto; padding: 32px; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px 32px; font-size: 14px; color: #a99d8d; }
 footer .brand img { width: 26px; height: 30px; }

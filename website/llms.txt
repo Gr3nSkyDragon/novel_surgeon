@@ -1,0 +1,24 @@
+# Novel Surgeon
+
+> Novel Surgeon is a free, offline app for planning, writing, editing and publishing novels on Windows and Mac. There is no account, and each book stays in files on the writer's computer.
+
+Nothing in the app generates, writes or rewrites the book. Dictation, handwriting transcription and reading aloud use models that run on the user's own computer. Apprentice is its phone companion, for Android and iPhone.
+
+## Pages
+
+- [Home](https://novelsurgeon.com/): what the app does, with screenshots and downloads
+- [Questions](https://novelsurgeon.com/faq): price, platforms, offline use, AI, files and formats
+- [Incorporated Projects](https://novelsurgeon.com/projects): the open source engines inside, and what happens to your data
+- [Apothecary](https://novelsurgeon.com/apothecary): articles, videos, tools and books on writing
+
+## Guides
+
+- [Move a novel from Scrivener](https://novelsurgeon.com/import-from-scrivener)
+- [Export for KDP and EPUB](https://novelsurgeon.com/kdp-and-epub)
+- [Build a story bible](https://novelsurgeon.com/story-bible)
+- [Write a screenplay](https://novelsurgeon.com/screenplays)
+
+## Source
+
+- [GitHub](https://github.com/Gr3nSkyDragon/novel_surgeon)
+- [Latest release](https://github.com/Gr3nSkyDragon/novel_surgeon/releases/latest)
