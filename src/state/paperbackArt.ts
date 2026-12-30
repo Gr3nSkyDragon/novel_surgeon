@@ -96,7 +96,7 @@ function stackOf(id: string): string {
 }
 
 export async function loadCoverFonts(cover: PaperbackCover): Promise<void> {
-  const ids = new Set([cover.spine.title.font, cover.spine.author.font, cover.back.font]);
+  const ids = new Set([cover.spine.title.font, cover.spine.author.font, cover.spine.number.font, cover.back.font]);
   await Promise.all(
     [...ids].map((id) => {
       const font = fontById(id);
@@ -192,7 +192,7 @@ export function drawPaperback(canvas: HTMLCanvasElement, size: CoverSize, cover:
     context.fillStyle = piece.color;
     context.font = `${piece.size * dpi}px ${stackOf(piece.font)}`;
     context.translate(piece.x * dpi, piece.y * dpi);
-    if (plan.spine.turned) {
+    if (piece.turned) {
       context.rotate(Math.PI / 2);
       context.textAlign = "left";
       context.fillText(piece.text, 0, piece.shift * dpi);

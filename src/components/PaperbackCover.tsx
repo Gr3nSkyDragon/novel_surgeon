@@ -1,12 +1,13 @@
-import { useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
+import { useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { KDP_BLEED, type CoverSize } from "../model/kdpCover";
 import { LOGO_SIZES } from "../model/frontPages";
 import { DISPLAY_FONTS, GENRE_FONTS, TEXT_FONTS, isFontInstalled, ownFonts } from "../model/pageStyle";
-import { LOGO_SPOTS, coverParts, inkOn, newPaperback, pdfInches, readyNotes, spineWords, type Box, type CoverNote, type PaperbackCover as Cover, type SpineText } from "../model/paperback";
+import { LOGO_SPOTS, coverParts, inkOn, newPaperback, pdfInches, readyNotes, spineWords, type Box, type CoverNote, type PaperbackCover as Cover, type SpineNumber, type SpineText } from "../model/paperback";
 import { bookAuthor } from "../model/frontPages";
 import { ASSETS_DIR, type Project } from "../model/types";
 import { decodePicture, extensionFor, useCoverVersion, useHasCover } from "../state/coverPicture";
 import { drawPaperback, edgeColor, loadCoverFonts, loadPaperbackArt, planPaperback, publisherLogo, type PaperbackArt, type PaperbackPlan } from "../state/paperbackArt";
+import { useSiblings } from "../state/series";
 import { useStudio } from "../state/studio";
 import { hashBytes, type ProjectStore } from "../storage/store";
 import { Choice, Group, Slider, Toggle } from "./controls";
@@ -59,7 +60,7 @@ function useArt(project: Project, store: ProjectStore, cover: Cover): PaperbackA
   const version = useCoverVersion();
   const latest = useRef({ project, cover });
   latest.current = { project, cover };
-  const key = [version, cover.kind, cover.ready?.file, cover.logo.color, publisherLogo(project)?.file, cover.spine.title.font, cover.spine.author.font, cover.back.font].join("|");
+  const key = [version, cover.kind, cover.ready?.file, cover.logo.color, publisherLogo(project)?.file, cover.spine.title.font, cover.spine.author.font, cover.spine.number.font, cover.back.font].join("|");
   useEffect(() => {
     let live = true;
     const { project: book, cover: wanted } = latest.current;
@@ -148,11 +149,14 @@ function Designer({ project, store, cover, size }: { project: Project; store: Pr
   const art = useArt(project, store, made);
   const plan = useMemo(() => art && planPaperback(project, made, art, size), [project, made, art, size]);
   const logo = publisherLogo(project);
-  const words = spineWords(project, { ...cover, spine: { ...cover.spine, title: { ...cover.spine.title, show: true }, author: { ...cover.spine.author, show: true } } }, bookAuthor(project));
+  const words = spineWords(project, { ...cover, spine: { ...cover.spine, title: { ...cover.spine.title, show: true }, author: { ...cover.spine.author, show: true }, number: { ...cover.spine.number, show: true } } }, bookAuthor(project));
+  const siblings = useSiblings();
+  const { libraryId } = useStudio();
+  const shelved = siblings?.books.length && libraryId ? siblings.shelf.bookIds.indexOf(libraryId) + 1 : 0;
   const { back } = cover;
   const setBack = (patch: Partial<Cover["back"]>, what = "back") => edit((now) => ({ ...now, back: { ...now.back, ...patch } }), what);
   const setLogo = (patch: Partial<Cover["logo"]>) => edit((now) => ({ ...now, logo: { ...now.logo, ...patch } }), "logo");
-  const spine = (part: "title" | "author") => (patch: Partial<SpineText>) => edit((now) => ({ ...now, spine: { ...now.spine, [part]: { ...now.spine[part], ...patch } } }), `spine-${part}`);
+  const spine = (part: "title" | "author" | "number") => (patch: Partial<SpineNumber>) => edit((now) => ({ ...now, spine: { ...now.spine, [part]: { ...now.spine[part], ...patch } } }), `spine-${part}`);
 
   /** Words still in the plain black or white they started with follow the color behind them. */
   const recolor = (color: string) =>
@@ -162,7 +166,7 @@ function Designer({ project, store, cover, size }: { project: Project; store: Pr
       return {
         ...now,
         color,
-        spine: { ...now.spine, title: { ...now.spine.title, color: follow(now.spine.title.color) }, author: { ...now.spine.author, color: follow(now.spine.author.color) } },
+        spine: { ...now.spine, title: { ...now.spine.title, color: follow(now.spine.title.color) }, author: { ...now.spine.author, color: follow(now.spine.author.color) }, number: { ...now.spine.number, color: follow(now.spine.number.color) } },
         back: now.back.shade ? now.back : { ...now.back, color: follow(now.back.color), shadeColor: ink === "#ffffff" ? "#000000" : "#ffffff" },
       };
     }, "color");
@@ -214,6 +218,23 @@ function Designer({ project, store, cover, size }: { project: Project; store: Pr
           />
           <SpineControls label="Title" words={words.title} value={cover.spine.title} onChange={spine("title")} />
           <SpineControls label="Author" words={words.author} value={cover.spine.author} onChange={spine("author")} />
+          <SpineControls
+            label="Series number"
+            words={words.number}
+            value={cover.spine.number}
+            // Switched on with no number to show, it starts with the book's place on its shelf.
+            onChange={(patch) => spine("number")(patch.show && !words.number ? { ...patch, text: String(shelved || 1) } : patch)}
+          >
+            <Choice
+              label="Place"
+              value={cover.spine.number.place}
+              options={[
+                ["top", "Top"],
+                ["foot", "Foot"],
+              ]}
+              onChange={(place) => spine("number")({ place })}
+            />
+          </SpineControls>
         </Group>
 
         <Group title="Back">
@@ -312,7 +333,7 @@ function Designer({ project, store, cover, size }: { project: Project; store: Pr
   );
 }
 
-function SpineControls({ label, words, value, onChange }: { label: string; words: string; value: SpineText; onChange: (patch: Partial<SpineText>) => void }) {
+function SpineControls({ label, words, value, onChange, children }: { label: string; words: string; value: SpineText; onChange: (patch: Partial<SpineText>) => void; children?: ReactNode }) {
   return (
     <div className="wrap-part">
       <Toggle checked={value.show} onChange={(show) => onChange({ show })} label={label} />
@@ -326,6 +347,7 @@ function SpineControls({ label, words, value, onChange }: { label: string; words
             // Emptied, it goes back to following the book.
             onBlur={() => value.text !== undefined && !value.text.trim() && onChange({ text: undefined })}
           />
+          {children}
           <FontLine label="Font" name={`${label} font`} value={value.font} onChange={(font) => onChange({ font })} />
           <div className="setting-line">
             <span className="setting-label">Color</span>

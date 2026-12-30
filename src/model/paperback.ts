@@ -20,6 +20,9 @@ export type SpineText = {
   size: number;
 };
 
+/** The book's place in its series. It always stands upright, so a shelf of them reads across. */
+export type SpineNumber = SpineText & { place: "top" | "foot" };
+
 export type LogoSpot = "top-left" | "top-center" | "top-right" | "bottom-left" | "bottom-center" | "bottom-right";
 
 export type ReadyCover = {
@@ -41,7 +44,7 @@ export type PaperbackCover = {
   fit: "fill" | "whole";
   /** The spine and back. */
   color: string;
-  spine: { turn: "rotated" | "horizontal"; title: SpineText; author: SpineText; logo: boolean };
+  spine: { turn: "rotated" | "horizontal"; title: SpineText; author: SpineText; number: SpineNumber; logo: boolean };
   back: {
     text: string;
     font: string;
@@ -94,6 +97,7 @@ export function newPaperback(color: string): PaperbackCover {
       turn: "rotated",
       title: { show: true, font: "book", color: ink, size: 0.7 },
       author: { show: true, font: "book", color: ink, size: 0.5 },
+      number: { show: false, font: "book", color: ink, size: 0.8, place: "foot" },
       logo: false,
     },
     back: { text: "", font: "book", size: 12, color: ink, align: "left", place: "top", shade: false, shadeColor: ink === "#ffffff" ? "#000000" : "#ffffff", shadeStrength: 0.35 },
@@ -149,6 +153,7 @@ export function parsePaperback(value: unknown): PaperbackCover | undefined {
       turn: spine.turn === "horizontal" ? "horizontal" : "rotated",
       title: words(spine.title, base.spine.title),
       author: words(spine.author, base.spine.author),
+      number: { ...words(spine.number, base.spine.number), place: part(spine.number).place === "top" ? "top" : "foot" },
       logo: flag(spine.logo, base.spine.logo),
     },
     back: {
@@ -180,10 +185,12 @@ function parseReady(value: unknown): ReadyCover | undefined {
   return { file, name: typeof name === "string" ? name : "Paperback cover", w: side(w), h: side(h) };
 }
 
+export type SpineWords = { title: string; author: string; number: string };
+
 /** The words that go on the spine: the writer's own, or the book's. */
-export function spineWords(project: Project, cover: PaperbackCover, author: string): { title: string; author: string } {
+export function spineWords(project: Project, cover: PaperbackCover, author: string): SpineWords {
   const said = (item: SpineText, usual: string) => (item.show ? (item.text ?? usual).replace(/\s+/g, " ").trim() : "");
-  return { title: said(cover.spine.title, project.title), author: said(cover.spine.author, author) };
+  return { title: said(cover.spine.title, project.title), author: said(cover.spine.author, author), number: said(cover.spine.number, project.ebook?.number ?? "") };
 }
 
 /* ---------- Where everything goes ---------- */
@@ -336,10 +343,12 @@ export type SpinePiece = {
   /** Rotated: where the line starts, on the spine's center. Horizontal: the middle of the word's baseline. */
   x: number;
   y: number;
+  /** Whether it runs down the spine. A number doesn't, even beside a title that does. */
+  turned: boolean;
   /** Rotated: how far the baseline sits off the center, so the letters themselves are centered. */
   shift: number;
 };
-export type SpinePlan = { turned: boolean; pieces: SpinePiece[]; logo: Box | null; note: string | null };
+export type SpinePlan = { pieces: SpinePiece[]; logo: Box | null; note: string | null };
 
 const WORD_LEADING = 1.12;
 /** However thick the book, horizontal words grow no taller than this. */
@@ -347,19 +356,20 @@ const TALLEST_WORD = 0.55;
 
 /**
  * The spine, from the top: the author, the title at its middle, the logo at its
- * foot. Rotated text reads downward, as on books in English; horizontal text
- * stands upright with a word on each line.
+ * foot, and the series number above the author or the logo. Rotated text reads
+ * downward, as on books in English; horizontal text stands upright with a word
+ * on each line.
  */
-export function spinePlan(size: CoverSize, cover: PaperbackCover, words: { title: string; author: string }, logo: LogoShape | null, measure: Measure): SpinePlan {
+export function spinePlan(size: CoverSize, cover: PaperbackCover, words: SpineWords, logo: LogoShape | null, measure: Measure): SpinePlan {
   const turned = cover.spine.turn === "rotated";
-  const empty: SpinePlan = { turned, pieces: [], logo: null, note: null };
-  const wanted = !!(words.title || words.author || (cover.spine.logo && logo));
+  const empty: SpinePlan = { pieces: [], logo: null, note: null };
+  const wanted = !!(words.title || words.author || words.number || (cover.spine.logo && logo));
   if (!wanted) return empty;
   if (size.pages < SPINE_TEXT_PAGES) return { ...empty, note: `KDP prints nothing on the spine of a book under ${SPINE_TEXT_PAGES} pages, so the spine is left plain. This one has ${size.pages}.` };
 
   const room = size.spine - 2 * SPINE_EDGE;
   const center = coverParts(size).spine.x + size.spine / 2;
-  const top = KDP_BLEED + INSET;
+  let top = KDP_BLEED + INSET;
   let bottom = KDP_BLEED + size.trimHeight - INSET;
   let mark: Box | null = null;
   if (cover.spine.logo && logo) {
@@ -369,20 +379,26 @@ export function spinePlan(size: CoverSize, cover: PaperbackCover, words: { title
     bottom = mark.y - GAP;
   }
 
-  const block = (text: string, { font, color, size: fill }: SpineText) => {
+  const block = (text: string, { font, color, size: fill }: SpineText, across = !turned, least = "") => {
     if (!text) return null;
-    if (turned) {
+    if (!across) {
       const { width, up, down } = measure(font, text);
       const letter = (fill * room) / Math.max(0.2, up + down);
-      return { rows: [text], font, color, letter, length: width * letter, shift: (up - down) / 2 };
+      return { across, rows: [text], font, color, letter, length: width * letter, shift: (up - down) / 2 };
     }
     const rows = text.split(" ");
-    const widest = Math.max(0.1, ...rows.map((row) => measure(font, row).width));
+    const widest = Math.max(0.1, ...[...rows, least].map((row) => measure(font, row).width));
     const letter = Math.min((fill * room) / widest, fill * TALLEST_WORD);
-    return { rows, font, color, letter, length: rows.length * letter * WORD_LEADING, shift: 0 };
+    return { across, rows, font, color, letter, length: rows.length * letter * WORD_LEADING, shift: 0 };
   };
   const author = block(words.author, cover.spine.author);
   const title = block(words.title, cover.spine.title);
+  // Sized as if it had two digits, so book 9 and book 10 match on the shelf.
+  const number = block(words.number, cover.spine.number, true, "00");
+  const place = cover.spine.number.place;
+  const numberAt = place === "top" ? top : bottom - (number?.length ?? 0);
+  if (number && place === "top") top += number.length + GAP;
+  else if (number) bottom = numberAt - GAP;
   const blocks = [author, title].filter((item) => item !== null);
   const gap = author && title ? 0.35 : 0;
   const needed = blocks.reduce((sum, item) => sum + item.length, 0);
@@ -401,7 +417,8 @@ export function spinePlan(size: CoverSize, cover: PaperbackCover, words: { title
         color: item.color,
         size: item.letter,
         x: center,
-        y: turned ? from : from + (row + 0.8) * item.letter * WORD_LEADING,
+        y: !item.across ? from : from + (row + 0.8) * item.letter * WORD_LEADING,
+        turned: !item.across,
         shift: item.shift * item.letter,
       }),
     );
@@ -411,12 +428,14 @@ export function spinePlan(size: CoverSize, cover: PaperbackCover, words: { title
     const after = author ? top + author.length + gap : top;
     put(title, Math.min(Math.max(middle(title), after), Math.max(after, bottom - title.length)));
   }
-  const least = Math.min(...blocks.map((item) => item.letter * 72));
+  if (number) put(number, numberAt);
+  const all = number ? [...blocks, number] : blocks;
+  const least = Math.min(...all.map((item) => item.letter * 72));
   const note =
-    blocks.length && least < SMALLEST_POINTS
+    all.length && least < SMALLEST_POINTS
       ? `The smallest letters on the spine come out at ${least.toFixed(1)} points. KDP asks for at least ${SMALLEST_POINTS}.${turned ? "" : " Rotated text has more room on a thin spine."}`
       : null;
-  return { turned, pieces, logo: mark, note };
+  return { pieces, logo: mark, note };
 }
 
 /* ---------- Finished covers ---------- */

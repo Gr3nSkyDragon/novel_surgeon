@@ -5,13 +5,14 @@ import { DEFAULT_CROP, coverInExports } from "./cover";
 import { buildDocx } from "./exportDocx";
 import { buildEpub } from "./exportEpub";
 import { coverSize } from "./kdpCover";
-import { backLogo, backText, coverParts, frontArt, hasPaperback, newPaperback, parsePaperback, pdfInches, readyNotes, spinePlan, type LogoSpot, type Measure } from "./paperback";
+import { backLogo, backText, coverParts, frontArt, hasPaperback, newPaperback, parsePaperback, pdfInches, readyNotes, spinePlan, spineWords, type LogoSpot, type Measure } from "./paperback";
+import type { Project } from "./types";
 
 /** Every letter half an em wide, so the numbers can be worked out by hand. */
 const measure: Measure = (_, text) => ({ width: text.length * 0.5, up: 0.7, down: 0.2 });
 const size = coverSize("trade", "cream", 300);
 const cover = newPaperback("#203040");
-const words = { title: "The Long Way Home", author: "Ann Writer" };
+const words = { title: "The Long Way Home", author: "Ann Writer", number: "" };
 const square = { w: 400, h: 400 };
 
 describe("the ebook cover in exports", () => {
@@ -136,6 +137,41 @@ describe("the spine", () => {
     const plan = spinePlan(size, { ...cover, spine: { ...cover.spine, logo: true } }, { ...words, title: "A title that goes on ".repeat(12).trim() }, square, measure);
     const title = plan.pieces.at(-1)!;
     expect(title.y + title.text.length * 0.5 * title.size).toBeLessThanOrEqual(plan.logo!.y + 1e-9);
+  });
+
+  it("stands the series number upright at the foot or the top, clear of the rest", () => {
+    for (const turn of ["rotated", "horizontal"] as const) {
+      for (const place of ["top", "foot"] as const) {
+        const marked = { ...cover, spine: { ...cover.spine, turn, logo: true, number: { ...cover.spine.number, show: true, place } } };
+        const { pieces, logo } = spinePlan(size, marked, { ...words, title: "A title that goes on ".repeat(12).trim(), number: "2" }, square, measure);
+        const number = pieces.find((piece) => piece.text === "2")!;
+        const rest = pieces.filter((piece) => piece !== number);
+        expect(number.turned).toBe(false);
+        expect(number.y).toBeLessThan(logo!.y);
+        for (const piece of rest) {
+          const [from, to] = piece.turned ? [piece.y, piece.y + piece.text.length * 0.5 * piece.size] : [piece.y - piece.size * 0.7, piece.y + piece.size * 0.2];
+          if (place === "top") expect(from, piece.text).toBeGreaterThan(number.y);
+          else expect(to, piece.text).toBeLessThan(number.y - number.size * 0.7);
+        }
+      }
+    }
+  });
+
+  it("gives every book of a series the same size of number", () => {
+    const sized = (number: string) => spinePlan(size, cover, { title: "", author: "", number }, null, measure).pieces[0].size;
+    expect(sized("1")).toBe(sized("10"));
+    expect(sized("Book 2")).toBeLessThanOrEqual(sized("1"));
+  });
+
+  it("has no number until it is asked for, and then the ebook's unless the writer types one", () => {
+    const book = { title: "T", ebook: { number: "3" } } as Project;
+    const shown = { ...cover, spine: { ...cover.spine, number: { ...cover.spine.number, show: true } } };
+    expect(spineWords(book, cover, "A").number).toBe("");
+    expect(spineWords(book, shown, "A").number).toBe("3");
+    expect(spineWords(book, { ...shown, spine: { ...shown.spine, number: { ...shown.spine.number, text: "III" } } }, "A").number).toBe("III");
+    // A cover saved before there were numbers.
+    const { number: _, ...older } = cover.spine;
+    expect(parsePaperback({ ...cover, spine: older })!.spine.number).toEqual(cover.spine.number);
   });
 
   it("stays plain on a book too thin for KDP to print one, and warns when letters come out tiny", () => {
