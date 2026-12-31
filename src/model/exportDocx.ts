@@ -20,6 +20,7 @@ import {
   ShadingType,
   TabStopType,
   TextRun,
+  TextWrappingSide,
   TextWrappingType,
   VerticalPositionRelativeFrom,
   type ParagraphChild,
@@ -33,6 +34,7 @@ import { HEADING_LINE, titledArt } from "./headings";
 import { BOX_DESIGNS, bareText, inlinesText, noteInlines, type Inline, type BoxDesign } from "./markdown";
 import { openingOf } from "./openings";
 import { artPng, needsSceneFont, sceneText, type Art, type BookArt } from "./ornaments";
+import { pictureWords, type Picture } from "./pictures";
 import { aboutWords, type Submission } from "./submission";
 import { dropLetter, dropSpace, fontById, initialOf, type PageStyle } from "./pageStyle";
 
@@ -57,6 +59,8 @@ export type DocxOptions = {
   submission?: Submission;
   /** The ebook cover, a JPEG at Kindle's size, set on a page of its own at the front. */
   cover?: Uint8Array;
+  /** The pictures in the chapters, by their paths. One that isn't here is left out. */
+  pictures?: Record<string, Uint8Array>;
   /** A copy for readers to mark up: it turns on tracked changes, and each chapter carries its id so it can be found again when the file comes back. */
   review?: boolean;
 };
@@ -65,7 +69,7 @@ export type DocxOptions = {
 const POINTS = 11;
 const CAPITAL = 0.68 * POINTS;
 
-export async function buildDocx(title: string, chapters: BookChapter[], { front = [], back = [], design, cover, submission, review }: DocxOptions = {}): Promise<Uint8Array> {
+export async function buildDocx(title: string, chapters: BookChapter[], { front = [], back = [], design, cover, submission, review, pictures = {} }: DocxOptions = {}): Promise<Uint8Array> {
   if (submission) return standardManuscript(title, chapters, submission);
   const children: Paragraph[] = [];
   const notes: Notes = [];
@@ -106,10 +110,10 @@ export async function buildDocx(title: string, chapters: BookChapter[], { front 
       );
     }
   });
-  const book = design ? await designed(design, notes) : null;
+  const book = design ? await designed(design, notes, pictures) : null;
   for (const [index, chapter] of chapters.entries()) {
     const afterFront = front.length > 0 && index === 0;
-    children.push(...(book ? await book.chapter(chapter, afterFront || index > 0) : manuscriptChapter(chapter, afterFront, notes, review)));
+    children.push(...(book ? await book.chapter(chapter, afterFront || index > 0) : manuscriptChapter(chapter, afterFront, notes, pictures, review)));
   }
   for (const page of back) children.push(...backPage(page, !!book));
   const { styles, ...rest } = book?.document ?? {};
@@ -171,6 +175,35 @@ function boxParagraph(block: BoxLine, above: BookBlock | undefined, spacing: { l
   return (look && type === "system" && again) || (panel && above?.type === type) ? [new Paragraph({ spacing: { before: 0, after: 0 }, children: [] }), words] : [words];
 }
 
+/** A picture at its side of the text, or on a line of its own. */
+function pictureParagraph({ src, alt, place, width, ratio }: Picture, bytes: Uint8Array | undefined): Paragraph[] {
+  const type = src.split(".").pop();
+  // Word can't show a WebP.
+  if (!bytes || (type !== "jpg" && type !== "png" && type !== "gif")) return [];
+  // In pixels, 96 to the inch: the text of an A4 page.
+  const across = Math.min((600 * width) / 100, 860 * ratio);
+  const side = place !== "center";
+  const [gap, none] = [0.15 * 914400, 0];
+  const picture = new ImageRun({
+    type,
+    data: bytes,
+    transformation: { width: Math.round(across), height: Math.round(across / ratio) },
+    altText: { name: "Picture", description: alt ?? "", title: alt ?? "" },
+    ...(side
+      ? {
+          floating: {
+            horizontalPosition: { relative: HorizontalPositionRelativeFrom.MARGIN, align: place === "left" ? HorizontalPositionAlign.LEFT : HorizontalPositionAlign.RIGHT },
+            verticalPosition: { relative: VerticalPositionRelativeFrom.PARAGRAPH, offset: 0 },
+            wrap: { type: TextWrappingType.SQUARE, side: TextWrappingSide.BOTH_SIDES },
+            margins: { top: gap / 3, bottom: gap / 3, left: place === "left" ? none : gap, right: place === "left" ? gap : none },
+          },
+        }
+      : {}),
+  });
+  // What holds one at the side takes no room of its own.
+  return [new Paragraph({ ...(side ? { keepNext: true, spacing: { before: 0, after: 0, line: 20, lineRule: LineRuleType.EXACT } } : { alignment: AlignmentType.CENTER, spacing: { before: 200, after: 200 } }), children: [picture] })];
+}
+
 /** The cover on a page of its own, whose narrow margins leave the rest of the book's alone. */
 function coverSection(cover: Uint8Array, title: string) {
   // Word's pictures are measured in pixels, 96 to the inch. This is the tallest that sits on an A4 or letter page.
@@ -211,6 +244,8 @@ async function standardManuscript(title: string, chapters: BookChapter[], { auth
         ? boxParagraph(block, chapter.blocks[at - 1], double, notes)
         : block.type === "scene"
         ? new Paragraph({ alignment: AlignmentType.CENTER, spacing: double, children: [new TextRun("#")] })
+        : block.type === "picture"
+        ? new Paragraph({ alignment: AlignmentType.CENTER, spacing: double, children: [new TextRun(pictureWords(block))] })
         : new Paragraph({
             style: block.type === "verse" ? verseStyle(block.start, chapter.blocks[at - 1]) : block.type === "quote" ? "Quote" : undefined,
             alignment: AlignmentType.LEFT,
@@ -239,7 +274,7 @@ async function standardManuscript(title: string, chapters: BookChapter[], { auth
 
 const wordsIn = (inlines: Inline[]) => bareText(inlinesText(inlines)).split(/\s+/).filter(Boolean).length;
 
-function manuscriptChapter(chapter: BookChapter, newPage: boolean, notes: Notes, marked = false): Paragraph[] {
+function manuscriptChapter(chapter: BookChapter, newPage: boolean, notes: Notes, pictures: Record<string, Uint8Array>, marked = false): Paragraph[] {
   return [
     new Paragraph({
       pageBreakBefore: newPage,
@@ -253,6 +288,8 @@ function manuscriptChapter(chapter: BookChapter, newPage: boolean, notes: Notes,
         ? boxParagraph(block, chapter.blocks[at - 1], { after: 120 }, notes, true)
         : block.type === "scene"
         ? new Paragraph({ alignment: AlignmentType.CENTER, spacing: { before: 200, after: 200 }, children: [new TextRun("* * *")] })
+        : block.type === "picture"
+        ? pictureParagraph(block, pictures[block.src])
         : new Paragraph({
             style: block.type === "verse" ? verseStyle(block.start, chapter.blocks[at - 1]) : block.type === "quote" ? "Quote" : undefined,
             indent: block.type === "verse" ? { left: 1080, right: 720, hanging: 360 } : block.type === "quote" ? { left: 720 } : { firstLine: 720 },
@@ -310,7 +347,7 @@ function backPage(page: BookPage, centerHeading: boolean): Paragraph[] {
 }
 
 /** Chapters set like the finished book: the page's typeface and paragraphs, a real Word drop cap, and the ornaments. */
-async function designed({ page, accent, art, dropFont, sceneFont, draw = artPng }: DocxDesign, notes: Notes) {
+async function designed({ page, accent, art, dropFont, sceneFont, draw = artPng }: DocxDesign, notes: Notes, pictures: Record<string, Uint8Array>) {
   const drawn: Partial<Record<Art["use"], { art: Art; data: Uint8Array }>> = {};
   const onArt = page.headPlace === "on" ? art.head : undefined;
   for (const piece of Object.values(art)) if (piece !== onArt) drawn[piece.use] = { art: piece, data: await draw(piece) };
@@ -434,6 +471,10 @@ async function designed({ page, accent, art, dropFont, sceneFont, draw = artPng 
       tied = !!tail && at === item.blocks.length - 1;
       if (block.type === "scene") {
         out.push(new Paragraph({ alignment: AlignmentType.CENTER, keepNext: tied, spacing: { before: 200, after: 200 }, children: [picture("scene") ?? new TextRun({ text: sceneText(page), ...(markFace ? { font: markFace } : {}) })] }));
+        return;
+      }
+      if (block.type === "picture") {
+        out.push(...pictureParagraph(block, pictures[block.src]));
         return;
       }
       if (isBoxLine(block)) {

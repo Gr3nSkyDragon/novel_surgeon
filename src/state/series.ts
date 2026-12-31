@@ -149,7 +149,7 @@ export class BookDesk {
   }
 }
 
-async function copyPictures(paths: string[], to: ProjectStore, from: ProjectStore[]): Promise<void> {
+export async function copyPictures(paths: string[], to: ProjectStore, from: ProjectStore[]): Promise<void> {
   for (const path of paths) {
     if (await to.readBytes(path)) continue;
     for (const store of from) {

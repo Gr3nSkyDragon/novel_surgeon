@@ -349,7 +349,8 @@ export type PageStyle = {
   size: number;
   /** Line height as a multiple of the size. */
   leading: number;
-  width: "narrow" | "medium" | "wide";
+  /** "print" is as wide as the paperback's text, so that words wrap on the screen where they will on paper. */
+  width: "narrow" | "medium" | "wide" | "print";
   /** Book-style indents or web-style space between paragraphs. */
   paragraphs: "indent" | "spaced";
   /** Indent depth in em. */
@@ -407,7 +408,7 @@ export function initialOf(text: string): string {
   return match ? match[0].toUpperCase() : "";
 }
 
-export const PAGE_WIDTHS: Record<PageStyle["width"], string> = {
+export const PAGE_WIDTHS: Record<Exclude<PageStyle["width"], "print">, string> = {
   narrow: "640px",
   medium: "780px",
   wide: "940px",
@@ -431,7 +432,8 @@ export function fontById(id: string): FontChoice {
 }
 
 /** CSS custom properties and data attributes that make the page look the way the style says. */
-export function pageStyleVars(style: PageStyle): { vars: Record<string, string>; data: Record<string, string> } {
+/** `printed` is how wide the paperback's text is, in em of its body. */
+export function pageStyleVars(style: PageStyle, printed = 36): { vars: Record<string, string>; data: Record<string, string> } {
   const body = fontById(style.font).stack;
   const drop = style.dropFont === "body" ? body : fontById(style.dropFont).stack;
   const ornaments = ornamentVars(style);
@@ -441,7 +443,7 @@ export function pageStyleVars(style: PageStyle): { vars: Record<string, string>;
       "--page-font": body,
       "--page-size": `${style.size}px`,
       "--page-leading": String(style.leading),
-      "--page-width": PAGE_WIDTHS[style.width],
+      "--page-width": style.width === "print" ? `calc(${Math.round(printed * style.size)}px + 7.2rem)` : (PAGE_WIDTHS[style.width] ?? PAGE_WIDTHS.medium),
       "--page-indent": `${style.indent}em`,
       "--page-align": style.align,
       "--page-hyphens": style.hyphenate || style.align === "justify" ? "auto" : "manual",

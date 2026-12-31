@@ -1,3 +1,4 @@
+import { PictureFigure } from "./PictureFigure";
 import { useEffect, useMemo, useState } from "react";
 import { boxClassAt, stanzaEnds, verseClass, verseInlines } from "../model/book";
 import { inlinesText, inlinesToHtml, isBox, parseProse, wordCount } from "../model/markdown";
@@ -190,6 +191,8 @@ function SplitDialog({ id }: { id: string }) {
                   )}
                   {block.type === "scene" ? (
                     <p className={on ? "scene used" : "scene"}>* * *</p>
+                  ) : block.type === "picture" ? (
+                    <PictureFigure picture={block} />
                   ) : block.type === "quote" ? (
                     <blockquote dangerouslySetInnerHTML={{ __html: inlinesToHtml(block.inlines) }} />
                   ) : isBox(block.type) ? (
@@ -246,6 +249,8 @@ function PassageDialog({ passage }: { passage: Passage }) {
             <p key={index} className="scene">
               * * *
             </p>
+          ) : block.type === "picture" ? (
+            <PictureFigure key={index} picture={block} />
           ) : block.type === "quote" ? (
             <blockquote key={index} dangerouslySetInnerHTML={{ __html: inlinesToHtml(block.inlines) }} />
           ) : isBox(block.type) ? (

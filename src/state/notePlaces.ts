@@ -18,7 +18,7 @@ function paragraphs(section: Element): Element[] {
   const body = section.querySelector(".writing-surface, .prose-preview");
   // In the editor, a quote, a stanza and a box hold paragraphs of their own.
   const blocks = body ? [...body.children].flatMap((element) => ((element.tagName === "BLOCKQUOTE" || element.matches("div.verse, div.box")) && element.children[0]?.tagName === "P" ? [...element.children] : [element])) : [];
-  return blocks.filter((element) => element.tagName === "HR" || element.textContent?.trim() || element.classList.contains("scene"));
+  return blocks.filter((element) => element.tagName === "HR" || element.tagName === "FIGURE" || element.textContent?.trim() || element.classList.contains("scene"));
 }
 
 /** The words a pin is on, or null when its chapter is not on screen or close to it. */

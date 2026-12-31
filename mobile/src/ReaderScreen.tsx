@@ -10,6 +10,7 @@ import { Sheet } from "./App";
 import type { Note } from "./model/notes";
 import { COVER_FILE } from "../../src/model/cover";
 import { Icon } from "./Icon";
+import { PictureFigure } from "../../src/components/PictureFigure";
 import { usePictures } from "./PictureSheet";
 import { ReadBar } from "./ReadBar";
 import { bookmark, keepBookmark, SIZES, setReaderTaste, useReaderTaste, type Bookmark } from "./readerTaste";
@@ -360,6 +361,7 @@ const Pages = memo(function Pages({ chapter, noted, hidden, lit }: { chapter: Sh
       {quote.length > 0 && <div className="epigraph"><p>{quote.join("\n")}</p>{source && <p className="source">{source}</p>}</div>}
       {blocks.map((block, at) => {
         if (block.type === "scene") return <p key={at} data-block={at} className="scene-break">* * *</p>;
+        if (block.type === "picture") return <PictureFigure key={at} data-block={at} picture={block} />;
         const mark = noted.has(at) ? "noted" : undefined;
         if (block.type === "verse") return <p key={at} data-block={at} className={[verseClass(stanzaEnds(blocks, at)), mark].filter(Boolean).join(" ")}><Words inlines={verseInlines(block.inlines)} lit={lit?.block === at ? lit : null} /></p>;
         const name = block.type === "text" ? senderLength(inlinesText(block.inlines)) : 0;

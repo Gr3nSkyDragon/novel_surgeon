@@ -1,5 +1,5 @@
 import { createId } from "./ids";
-import { blockSpans, inlinesText, parseProse } from "./markdown";
+import { blockSpans, inlinesText, parseProse, standsAlone } from "./markdown";
 import { chapterLines, plotting, setStop, type Plotline } from "./plotting";
 import { manuscriptOrder } from "./project";
 import { setScene } from "./scenes";
@@ -58,8 +58,8 @@ export function chapterCards(project: Project, chapterId: string, prose: string)
   const texts = sceneTexts(prose);
   return Array.from({ length: Math.max(beats.length, texts.length) }, (_, index): SceneCard => {
     const text = texts[index] ?? "";
-    const first = text ? parseProse(text).find((block) => block.type !== "scene") : undefined;
-    const opening = first ? inlinesText(first.inlines).trim() : "";
+    const first = text ? parseProse(text).find((block) => !standsAlone(block)) : undefined;
+    const opening = first && "inlines" in first ? inlinesText(first.inlines).trim() : "";
     return { chapterId, index, beat: beats[index], opening: opening.length > 90 ? `${opening.slice(0, 90).replace(/\s+\S*$/, "")}…` : opening, words: text ? cachedWordCount(text) : 0 };
   }).filter((card) => card.beat || card.words);
 }

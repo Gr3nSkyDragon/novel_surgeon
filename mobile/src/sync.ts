@@ -79,7 +79,7 @@ export async function syncBook(id: string, docs: () => Doc[], { talk, open, hold
   const print = printOf(book, start, snapshots);
   const changed = print !== last?.print;
   const full = foldIn(book, start);
-  const shown = bookPictures(full.project);
+  const shown = bookPictures(full.project, full.texts);
   const own = await pictureBytes(shown);
   // What was turned down when the book came stays on the desktop.
   const assets = [...new Set([...(await assetsOf(id, origin)), ...own.map(({ path }) => path), ...(origin ? shown : [])])];

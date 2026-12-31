@@ -274,6 +274,7 @@ export function Row({ row }: { row: CompareRow }) {
     const mark = <span aria-label="Scene break">* * *</span>;
     return <p className="compare-scene">{row.op === "gone" ? <del>{mark}</del> : row.op === "new" ? <ins>{mark}</ins> : mark}</p>;
   }
+  if (row.type === "picture") return <p className="compare-scene">{row.op === "gone" ? <del>Picture</del> : row.op === "new" ? <ins>Picture</ins> : "Picture"}</p>;
   const words = row.pieces.map((piece, index) => {
     const styled = piece.italic ? <em>{piece.text}</em> : shownText(piece);
     let text = piece.bold ? <strong>{styled}</strong> : styled;

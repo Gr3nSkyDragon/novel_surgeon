@@ -1,3 +1,4 @@
+import { writePicture } from "./pictures";
 import { chapterMark, senderOf } from "./book";
 import { isBreak } from "./importInlines";
 import { BOX_DESIGNS, inlinesText, inlinesToMarkdown, NOTE_MARK, parseProse, serializeProse, type Inline, type ProseBlock } from "./markdown";
@@ -190,7 +191,7 @@ function trimmed(inlines: Inline[]): Inline[] {
 
 /* ---------- Finding whose words they are ---------- */
 
-const plainOf = (block: ProseBlock) => (block.type === "scene" ? "\u0001" : inlinesText(block.inlines).replaceAll(NOTE_MARK, "").replace(/\s+/g, " ").trim());
+const plainOf = (block: ProseBlock) => (block.type === "picture" ? writePicture(block) : block.type === "scene" ? "\u0001" : inlinesText(block.inlines).replaceAll(NOTE_MARK, "").replace(/\s+/g, " ").trim());
 const tidy = (text: string) => text.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ").trim();
 
 /** The chapter each part of the file is: by the mark it was sent with, then its title, then the words in it. */
@@ -255,7 +256,7 @@ export function applyReview(project: Project, texts: Record<string, string>, rev
     // What Word keeps differently from here, such as a poem's gaps, isn't a change: words that are the same stay as they were sent.
     const known = sent[chapterId] === undefined ? undefined : parseProse(sent[chapterId]);
     const base = known ?? part.before;
-    const theirs = known ? asSent(known, part.after) : part.after;
+    const theirs = known ? withPictures(known, asSent(known, part.after)) : part.after;
     const merged = mergeProse(base, mine, theirs);
     const text = serializeProse(merged.blocks);
     if (text !== serializeProse(mine)) result.texts[chapterId] = text;
@@ -307,6 +308,19 @@ function asSent(sent: ProseBlock[], after: ProseBlock[]): ProseBlock[] {
     if (block.type === "scene") return block;
     return { ...block, inlines: block.inlines.map((inline) => (inline.note === undefined ? inline : { ...inline, note: notes.find((note) => bare(note) === bare(inline.note!)) ?? inline.note })) };
   });
+}
+
+/** Pictures aren't read back from Word, so each stays after the paragraph it was sent under. */
+function withPictures(sent: ProseBlock[], after: ProseBlock[]): ProseBlock[] {
+  const out = [...after];
+  sent.forEach((block, index) => {
+    if (block.type !== "picture") return;
+    let above = index - 1;
+    while (above >= 0 && !out.includes(sent[above])) above -= 1;
+    // Paragraphs between it and the one that was found are there too, in other words.
+    out.splice(above < 0 ? Math.min(index, out.length) : Math.min(out.indexOf(sent[above]) + index - above, out.length), 0, block);
+  });
+  return out;
 }
 
 /** Puts a review in the book: its changes as a revision pass of their own, to keep or put back, and its comments as notes. */

@@ -10,7 +10,7 @@ import { carryPins, joinProse, repin, undoWords, type WordsChange } from "./word
 /** A chapter's words on either side of one of its blocks. The scene break the writer was on becomes the chapter break. */
 export function splitDoc(doc: EditorDoc, index: number): { before: string; after: string } {
   const top = doc.content.slice(0, index);
-  while (top.length && (top[top.length - 1].type === "horizontalRule" || !top[top.length - 1].content?.length)) top.pop();
+  while (top.length && (top[top.length - 1].type === "horizontalRule" || (top[top.length - 1].type !== "picture" && !top[top.length - 1].content?.length))) top.pop();
   return {
     before: docToProse({ type: "doc", content: top }),
     after: docToProse({ type: "doc", content: doc.content.slice(index) }),

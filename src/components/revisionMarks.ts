@@ -50,7 +50,7 @@ export function goneElement(mark: ShownMark, on: boolean): HTMLElement {
 }
 
 /** What went, for showing: a scene break has no words of its own. */
-export const goneText = (mark: Mark): string => (mark.was?.type === "scene" ? "* * *" : mark.gone.map(shownText).join(""));
+export const goneText = (mark: Mark): string => (mark.was?.type === "scene" ? "* * *" : mark.was?.type === "picture" ? "Picture" : mark.gone.map(shownText).join(""));
 
 function decorate(doc: PmNode, marks: ShownMark[], current: string | null): DecorationSet {
   if (!marks.length) return DecorationSet.empty;
@@ -66,7 +66,7 @@ function decorate(doc: PmNode, marks: ShownMark[], current: string | null): Deco
     if (!block) return;
     const attributes = { style: `--pass: ${mark.color}`, "data-mark": mark.id };
     const words = blockText(doc, mark.block, blocks);
-    if (block.node.type.name === "horizontalRule" || !words) {
+    if (block.node.type.name === "horizontalRule" || block.node.type.name === "picture" || !words) {
       out.push(Decoration.node(block.pos, block.pos + block.node.nodeSize, { ...attributes, class: markClasses("rev-new", on) }));
       return;
     }

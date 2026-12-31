@@ -1,3 +1,4 @@
+import { isPlace, pictureWidth, readPicture, writePicture, type Picture } from "./pictures";
 import type { ScriptLine } from "./screenplay";
 
 export type Inline = {
@@ -27,7 +28,12 @@ export type ProseBlock =
   | { type: "verse"; inlines: Inline[]; stanza?: true }
   /** One line of a box: a text message, a letter, or a game's system window. `stanza` means it starts another box of the kind above it. */
   | { type: BoxType; inlines: Inline[]; stanza?: true; look?: BoxLook }
+  /** A picture on a line of its own. It has no words. */
+  | ({ type: "picture"; inlines: Inline[] } & Picture)
   | { type: "scene" };
+
+/** What stands between paragraphs and has no words: a scene break or a picture. */
+export const standsAlone = (block: ProseBlock | null | undefined): block is Extract<ProseBlock, { type: "scene" | "picture" }> => block?.type === "scene" || block?.type === "picture";
 
 export type BoxType = "text" | "letter" | "system";
 /** How text messages are drawn when they aren't in round bubbles. */
@@ -147,8 +153,10 @@ export function noteInlines(note: string): Inline[] {
 /** A run as a comparison shows it: a footnote's own words, in brackets. */
 export const shownText = (inline: Inline) => (inline.note === undefined ? inline.text : `[${inlinesText(noteInlines(inline.note))}]`);
 
-/** Chapter Markdown with its footnotes left out, for whatever reads the story and nothing else. */
+/** Chapter Markdown with its footnotes and pictures left out, for whatever reads the story and nothing else. */
 export function withoutNotes(markdown: string): string {
+  // Their lines stay, so that every other line keeps its number.
+  if (markdown.includes("](assets/")) markdown = markdown.split("\n").map((line) => (readPicture(line) ? "" : line)).join("\n");
   if (!markdown.includes("^[")) return markdown;
   let out = "";
   for (let at = 0; at < markdown.length; at += 1) {
@@ -279,7 +287,7 @@ export function inlinesText(inlines: Inline[]): string {
  * character of the plain text is in the Markdown.
  */
 export function plainText(source: string): { text: string; sourceAt: (offset: number) => number } {
-  if (isSceneMarker(source)) return { text: "", sourceAt: () => 0 };
+  if (isSceneMarker(source) || readPicture(source)) return { text: "", sourceAt: () => 0 };
   const lead = /^\s*(?:[>|]\s?)?/.exec(source)![0].length;
   const parts = scanInlines(source.slice(lead));
   return {
@@ -403,6 +411,11 @@ export function parseProse(markdown: string): ProseBlock[] {
       blocks.push({ type: "scene" });
       continue;
     }
+    const picture = paragraph.length === 0 && readPicture(trimmed);
+    if (picture) {
+      blocks.push({ type: "picture", inlines: [], ...picture });
+      continue;
+    }
     if (trimmed.startsWith("|") && paragraph.length === 0) {
       if (trimmed === GAP) gap = true;
       else blocks.push({ type: "verse", inlines: parseInlines(trimmed.replace(/^\|\s?/, "")), ...(gap && blocks.at(-1)?.type === "verse" ? { stanza: true } : {}) });
@@ -446,7 +459,7 @@ export function lineBlocks(markdown: string): ({ block: number; offset: number }
       block += 1;
       continue;
     }
-    if (!inParagraph && isSceneMarker(trimmed)) {
+    if (!inParagraph && (isSceneMarker(trimmed) || readPicture(trimmed))) {
       out.push(null);
       block += 1;
       continue;
@@ -489,8 +502,8 @@ export function blockSpans(markdown: string, gaps = false): { from: number; to: 
     else if (open) spans[spans.length - 1].to = to;
     else {
       spans.push({ from, to });
-      // A scene break, a quoted line and a line of poetry stand on their own.
-      open = !isSceneMarker(trimmed) && !/^[>|]/.test(trimmed);
+      // A scene break, a picture, a quoted line and a line of poetry stand on their own.
+      open = !isSceneMarker(trimmed) && !readPicture(trimmed) && !/^[>|]/.test(trimmed);
     }
   }
   return spans;
@@ -505,6 +518,7 @@ export function serializeProse(blocks: ProseBlock[]): string {
   return blocks
     .map((block, index) => {
       if (block.type === "scene") return "---";
+      if (block.type === "picture") return writePicture(block);
       if (isBox(block.type)) {
         const [above, below] = [blocks[index - 1], blocks[index + 1]];
         const starts = !alike(above, block) || !!(block as { stanza?: true }).stanza;
@@ -586,8 +600,11 @@ export type EditorNode = {
   text?: string;
   marks?: { type: string }[];
   /** On a stanza read from Show Markdown: it goes on from the line above. */
-  attrs?: { joined?: boolean; /** On a footnote: its words. */ text?: string; /** On a box. */ kind?: BoxType; look?: BoxLook | null };
+  attrs?: { joined?: boolean; /** On a footnote: its words. */ text?: string; /** On a box. */ kind?: BoxType; look?: BoxLook | null } & { /** On a picture. */ [key in keyof Picture]?: Picture[key] | null };
 };
+
+const pictureOf = ({ src, alt, place, width, ratio, own }: NonNullable<EditorNode["attrs"]>): Picture | null =>
+  src ? { src, ...(alt ? { alt } : {}), place: isPlace(place) ? place : "center", width: pictureWidth(width ?? 100), ratio: ratio || 1.5, ...(own ? { own: true as const } : {}) } : null;
 
 export function proseToDoc(markdown: string): EditorDoc {
   const blocks = parseProse(markdown);
@@ -595,6 +612,10 @@ export function proseToDoc(markdown: string): EditorDoc {
   const content: EditorNode[] = [];
   blocks.forEach((block, index) => {
     if (block.type === "scene") return content.push({ type: "horizontalRule" });
+    if (block.type === "picture") {
+      const { type, inlines: _none, ...attrs } = block;
+      return content.push({ type, attrs });
+    }
     const paragraph: EditorNode = { type: "paragraph", content: inlinesToNodes(block.inlines) };
     if (block.type === "quote") return content.push({ type: "blockquote", content: [paragraph] });
     if (isBox(block.type)) {
@@ -627,6 +648,11 @@ export function docToProse(doc: EditorDoc): string {
     }
     if (node.type === "box") {
       stanza(node, node.attrs?.kind ?? "letter", node.attrs?.look);
+      continue;
+    }
+    if (node.type === "picture") {
+      const picture = pictureOf(node.attrs ?? {});
+      if (picture) blocks.push({ type: "picture", inlines: [], ...picture });
       continue;
     }
     if (node.type === "horizontalRule") {

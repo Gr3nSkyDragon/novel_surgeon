@@ -75,7 +75,7 @@ export function DeskSheet({ doc, book, docs, onImport, importing, problem, onClo
     if (whole && book) {
       const origin = await originOf(book.id);
       const full = foldIn(book, docs);
-      const shown = bookPictures(full.project);
+      const shown = bookPictures(full.project, full.texts);
       const own = await pictureBytes(shown);
       const left = !!origin && (await lacks(origin, shown.filter((path) => !own.some((item) => item.path === path))));
       return { title, name: `${name}.novelsurgeon`, bytes: await bookFile(full, title, origin, own, await snapshotsToSend(book.id)), left, missing: !!book.look && !origin };

@@ -1,3 +1,4 @@
+import { writePicture } from "./pictures";
 import { sameStyle, type Inline, type ProseBlock } from "./markdown";
 import { PROSE, type Paper } from "./paper";
 import type { Element } from "./screenplay";
@@ -53,7 +54,7 @@ export function diffList(before: string[], after: string[]): { op: Op; old: numb
 /** What makes two words the same: how they are set, too. */
 export const keyOf = (inline: Inline) => `${inline.bold ? "b" : ""}${inline.italic ? "i" : ""}${inline.underline ? "u" : ""}${inline.strike ? "s" : ""}\u0001${inline.text}${inline.note ?? ""}`;
 const stanzaOf = (block: ProseBlock) => ("stanza" in block && block.stanza ? { stanza: true as const } : {});
-const lookOf = (block: ProseBlock) => ("look" in block ? (block.look ?? "") : "");
+const lookOf = (block: ProseBlock) => (block.type === "picture" ? writePicture(block) : "look" in block ? (block.look ?? "") : "");
 const lineOf = (block: ProseBlock) => (block.type === "paragraph" ? block.line : undefined);
 const inlinesOf = (block: ProseBlock): Inline[] => (block.type === "scene" ? [] : block.inlines);
 
@@ -134,7 +135,7 @@ function pairUp(before: ProseBlock[], after: ProseBlock[]): [ProseBlock | null, 
   const score = new Float64Array(old.length * now.length);
   for (let r = old.length - 1; r >= 0; r -= 1) {
     for (let c = now.length - 1; c >= 0; c -= 1) {
-      const scenes = old[r].type === "scene" || now[c].type === "scene";
+      const scenes = [old[r].type, now[c].type].some((type) => type === "scene" || type === "picture");
       const shared = scenes ? 0 : alike(old[r].counts, now[c].counts, old[r].size + now[c].size);
       // In a screenplay, a name and a line that says it are not one line rewritten.
       const like = old[r].line === now[c].line || shared > 0.9 ? shared : 0;

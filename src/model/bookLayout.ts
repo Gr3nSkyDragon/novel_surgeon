@@ -1,5 +1,5 @@
 import { INK, type PageHeaders } from "./exportPrint";
-import { MARGINS, PX, openColumn, pageSlices } from "./fastPages";
+import { BESIDE, MARGINS, PX, openColumn, pageSlices } from "./fastPages";
 
 /**
  * The printed book, page by page, from the same single-column layout that
@@ -60,6 +60,7 @@ export async function layOutBook(html: string, into: HTMLElement): Promise<numbe
       // The section's own spacing is already in where its blocks were measured.
       holder.style.cssText += ";position: relative; height: 100%; margin: 0; padding: 0;";
       if (!first) holder.removeAttribute("id");
+      const floats = part.blocks.filter((item) => item.matches(BESIDE));
       blocks.forEach((block, at) => {
         if (block.top >= slice.bottom || block.top + block.height <= slice.top) return;
         const copy = part.blocks[at].cloneNode(true) as HTMLElement;
@@ -67,7 +68,10 @@ export async function layOutBook(html: string, into: HTMLElement): Promise<numbe
         copy.style.top = `${title ? titleTop : block.top - slice.top}px`;
         copy.style.left = "0";
         copy.style.right = "0";
-        copy.style.marginTop = "0";
+        const picture = copy.matches(BESIDE);
+        if (picture) copy.style[copy.matches(".right") ? "left" : "right"] = "auto";
+        else keepClear(copy, part.blocks[at], floats);
+        if (!picture) copy.style.marginTop = "0";
         copy.style.marginBottom = "0";
         holder.appendChild(copy);
       });
@@ -92,6 +96,35 @@ export async function layOutBook(html: string, into: HTMLElement): Promise<numbe
   } finally {
     column.close();
   }
+}
+
+/**
+ * On a page every block stands by itself, so one beside a picture is given a
+ * gap of the same size and place, and its words wrap as they were measured.
+ */
+function keepClear(copy: HTMLElement, measured: Element, floats: Element[]): void {
+  const own = measured.getBoundingClientRect();
+  const style = getComputedStyle(measured);
+  const px = (value: string) => Number.parseFloat(value) || 0;
+  const left = own.left + px(style.borderLeftWidth) + px(style.paddingLeft);
+  const right = own.right - px(style.borderRightWidth) - px(style.paddingRight);
+  let above = own.top;
+  const gaps: HTMLElement[] = [];
+  for (const picture of floats) {
+    const at = picture.getBoundingClientRect();
+    const edge = getComputedStyle(picture);
+    const top = Math.max(own.top, at.top - px(edge.marginTop));
+    const bottom = at.bottom + px(edge.marginBottom);
+    if (bottom <= own.top || top >= own.bottom) continue;
+    const side = picture.matches(".right") ? "right" : "left";
+    const width = side === "right" ? right - at.left + px(edge.marginLeft) : at.right + px(edge.marginRight) - left;
+    if (width <= 0) continue;
+    const gap = document.createElement("span");
+    gap.style.cssText = `float: ${side}; clear: both; width: ${width}px; height: ${bottom - top}px; margin-top: ${Math.max(0, top - above)}px; shape-outside: border-box;`;
+    gaps.push(gap);
+    above = bottom;
+  }
+  copy.prepend(...gaps);
 }
 
 function box(className: string): HTMLElement {

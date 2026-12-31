@@ -1,5 +1,5 @@
 import { createId } from "./ids";
-import { parseProse, sameStyle, serializeProse, type Inline, type ProseBlock } from "./markdown";
+import { standsAlone, parseProse, sameStyle, serializeProse, type Inline, type ProseBlock } from "./markdown";
 import { parsePin } from "./scratch";
 import type { Passage } from "./types";
 
@@ -12,7 +12,7 @@ import type { Passage } from "./types";
 /** A place in a chapter: which block, and how far into its plain text. */
 export type Spot = { block: number; at: number };
 
-type Words = Exclude<ProseBlock, { type: "scene" }>;
+type Words = Exclude<ProseBlock, { type: "scene" | "picture" }>;
 
 const plain = (block: ProseBlock | undefined) => (!block || block.type === "scene" ? "" : block.inlines.map((inline) => inline.text).join(""));
 
@@ -65,15 +65,15 @@ export function cutPassage(prose: string, chapterId: string, title: string, from
   if (end === lastText.length) while (start > 0 && /\s/.test(firstText[start - 1])) start -= 1;
   const open: [boolean, boolean] = [start > 0, end < lastText.length];
   const taken = blocks.slice(from.block, to.block + 1).map((block, index, all): ProseBlock => {
-    if (block.type === "scene") return block;
+    if (standsAlone(block)) return block;
     return words(block, sliceInlines(block.inlines, index === 0 ? start : 0, index === all.length - 1 ? end : Infinity));
   });
   const text = taken.map(plain);
   if (!text.some((part) => part.trim())) return null;
   const pad: [string, string] = [spaces(text[0])[0], spaces(text[text.length - 1])[1]];
 
-  const head = first.type === "scene" ? [] : sliceInlines(first.inlines, 0, start);
-  const tail = last.type === "scene" ? [] : sliceInlines(last.inlines, end);
+  const head = standsAlone(first) ? [] : sliceInlines(first.inlines, 0, start);
+  const tail = standsAlone(last) ? [] : sliceInlines(last.inlines, end);
   const headText = head.map((inline) => inline.text).join("");
   const tailText = tail.map((inline) => inline.text).join("");
   const joined = open[0] && open[1] && !/\s$/.test(headText) && !/^\s/.test(tailText) && from.block !== to.block;
@@ -87,7 +87,7 @@ export function cutPassage(prose: string, chapterId: string, title: string, from
     prose: serializeProse(left),
     passage: {
       id: createId("cut"),
-      text: serializeProse(taken.map((block) => (block.type === "scene" ? block : words(block, trimmed(block.inlines)))).filter((block) => block.type === "scene" || block.inlines.length)),
+      text: serializeProse(taken.map((block) => (standsAlone(block) ? block : words(block, trimmed(block.inlines)))).filter((block) => standsAlone(block) || block.inlines.length)),
       pad,
       open,
       joined,
@@ -108,7 +108,7 @@ export function returnPassage(prose: string, passage: Passage): { prose: string;
   const size = plain(here).length;
   const at = Math.min(passage.pin.at, size);
   const put = (index: number, remove: number, put: ProseBlock[]) => serializeProse([...blocks.slice(0, index), ...put, ...blocks.slice(index + remove)]);
-  if (!here || here.type === "scene" || (!passage.open[0] && !passage.open[1])) {
+  if (!here || standsAlone(here) || (!passage.open[0] && !passage.open[1])) {
     // Whole paragraphs never break into one: they go to whichever side of it is closer.
     const index = !here ? 0 : !passage.after && (size === 0 || at * 2 < size) ? block : block + 1;
     return { prose: put(index, 0, pieces), spot: { block: index, at: 0 } };
@@ -116,14 +116,14 @@ export function returnPassage(prose: string, passage: Passage): { prose: string;
   const head = sliceInlines(here.inlines, 0, at);
   let tail = sliceInlines(here.inlines, at);
   if (passage.joined && /^ /.test(tail[0]?.text ?? "")) tail = sliceInlines(tail, 1);
-  const out: ProseBlock[] = pieces.map((piece) => (piece.type === "scene" ? piece : { ...piece, inlines: [...piece.inlines] }));
+  const out: ProseBlock[] = pieces.map((piece) => (standsAlone(piece) ? piece : { ...piece, inlines: [...piece.inlines] }));
   const first = out[0];
   const last = out[out.length - 1];
-  const firstBlock = block + (head.length && !(passage.open[0] && first?.type !== "scene") ? 1 : 0);
+  const firstBlock = block + (head.length && !(passage.open[0] && !standsAlone(first)) ? 1 : 0);
   let spotAt = 0;
-  if (passage.open[1] && last && last.type !== "scene") last.inlines = joinInlines(last.inlines, [{ text: passage.pad[1] }], tail);
+  if (passage.open[1] && last && !standsAlone(last)) last.inlines = joinInlines(last.inlines, [{ text: passage.pad[1] }], tail);
   else if (tail.length) out.push(words(here, tail));
-  if (passage.open[0] && first && first.type !== "scene") {
+  if (passage.open[0] && first && !standsAlone(first)) {
     spotAt = plain({ ...here, inlines: head }).length + passage.pad[0].length;
     out[0] = words(here, joinInlines(head, [{ text: passage.pad[0] }], first.inlines));
   } else if (head.length) out.unshift(words(here, head));

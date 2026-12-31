@@ -1,3 +1,4 @@
+import { picturesIn } from "./pictures";
 import { parseChanges, type EntryChange } from "./changes";
 import { createId } from "./ids";
 import { parseMaps, type WorldMap } from "./maps";
@@ -146,10 +147,10 @@ export function biblePictures(bible: StoryBible | undefined): { main: string[]; 
   };
 }
 
-/** Every picture this book shows on its boards and in its Story Bible, its maps included. */
-export function bookPictures(project: Pick<Project, "boards" | "bible">): string[] {
+/** Every picture this book shows on its boards, in its Story Bible, its maps included, and in these chapters. */
+export function bookPictures(project: Pick<Project, "boards" | "bible">, texts: Record<string, string> = {}): string[] {
   const { main, references } = biblePictures(project.bible);
-  return [...new Set([...project.boards.flatMap((board) => board.nodes.flatMap((node) => node.image ?? [])), ...main, ...references, ...(project.bible?.maps ?? []).map((map) => map.image)])];
+  return [...new Set([...project.boards.flatMap((board) => board.nodes.flatMap((node) => node.image ?? [])), ...main, ...references, ...(project.bible?.maps ?? []).map((map) => map.image), ...picturesIn(Object.values(texts))])];
 }
 
 /** Puts reference images on an entry's page, or on the Overview when there is no entry. */

@@ -3,6 +3,7 @@ import { createId } from "./ids";
 import { noteCounter, senderLength, senderOf, stanzaEnds, verseInlines } from "./book";
 import { sliceInlines } from "./passages";
 import { openingOf, type Opening } from "./openings";
+import { pictureWords } from "./pictures";
 import { manuscriptOrder } from "./project";
 import type { Chapter, Project } from "./types";
 
@@ -131,6 +132,12 @@ export function chapterForPosting(chapter: { title: string } & Opening, prose: s
     if (block.type === "scene") {
       html.push(`<p style="text-align: center">${BREAK}</p>`);
       text.push(BREAK);
+      return;
+    }
+    if (block.type === "picture") {
+      // Sites keep their own copies of pictures, so this marks where to add it.
+      html.push(`<p>${escapeHtml(pictureWords(block))}</p>`);
+      text.push(pictureWords(block));
       return;
     }
     if (block.type === "verse") {

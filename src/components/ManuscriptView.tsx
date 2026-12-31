@@ -12,7 +12,7 @@ import { createPortal } from "react-dom";
 import { highlightNeedle } from "../analysis/normalize";
 import { GROUP_COLORS, GROUP_LABELS, explainNote, type Finding } from "../analysis/types";
 import { bookMatches, type BookMatch } from "../model/find";
-import { BOX_DESIGNS, boxName, NOTE_MARK, inlinesText, isBox, isSceneMarker, notesIn, lineBlocks, parseProse, sourceToDoc, type EditorNode, type Inline } from "../model/markdown";
+import { NOTE_MARK, inlinesText, isBox, isSceneMarker, notesIn, lineBlocks, parseProse, sourceToDoc, type EditorNode, type Inline } from "../model/markdown";
 import { guideBeats } from "../model/beats";
 import { locateQuote } from "../model/notePins";
 import { initialOf } from "../model/pageStyle";
@@ -27,21 +27,27 @@ import { cachedWordCount } from "../model/wordcache";
 import { currentAppearance, useAppearance } from "../state/appearance";
 import { lendTyping, listenCaret, listenRewrite, requestCaret, type CaretRequest } from "../state/caret";
 import { openChapterTool } from "../state/chapterTools";
-import { requestPlaceholder, usePlaceholderTick } from "../state/placeholder";
+import { usePlaceholderTick } from "../state/placeholder";
 import { setNotesPanel } from "../state/notesPanel";
 import { chaptersIn, setPageRange, usePageRange } from "../state/pageRange";
 import { addScratchNote } from "../model/scratch";
 import { lendCaret } from "../state/notePlaces";
 import { requestEntry } from "../state/bibleNav";
 import { spotlightPattern, useStudio, useStudioActions, type Spotlight } from "../state/studio";
-import { blockText, centerCaret, docBlocks, docFor, editorDoc, editorProse, enterSceneBreak, insertSceneBreak, isSource, markdownKeys, offsetIn, selectedSpots, showProse, smartPunctuation, toggleAsterisks, typedMarkdown, type DocBlock } from "./editorText";
+import { blockText, centerCaret, docBlocks, docFor, editorDoc, editorProse, enterSceneBreak, isSource, markdownKeys, offsetIn, selectedSpots, showProse, smartPunctuation, typedMarkdown, type DocBlock } from "./editorText";
 import { footnote } from "./footnote";
 import { closeNameMenu, focusDimming, lendNames, nameMenuKey, nameMenuOf, nameSuggestions, takeName } from "./drafting";
 import { ThesaurusCard, wordAt, type LookedUp } from "./Thesaurus";
 import { suggestableNames } from "../model/nameSuggest";
 import { FootnoteCard, FootnoteList, FootnoteSection, insertFootnote } from "./Footnotes";
-import { box, boxAt, setBox } from "./box";
-import { toggleVerse, verse, verseKeys } from "./verse";
+import { box } from "./box";
+import { lendPictures } from "../state/pictureUrls";
+import { asPng, fitted } from "./Portrait";
+import { addPictures, picture } from "./picture";
+import { PictureCard } from "./PictureCard";
+import { PictureFigure } from "./PictureFigure";
+import { EditorToolbar } from "./EditorToolbar";
+import { verse, verseKeys } from "./verse";
 import { copyForPosting } from "./SerialDialog";
 import { MarkCard, marksOf, RevisionBar, useShownMarks } from "./RevisionBar";
 import { goneText, revisionMarks, setRevisionMarks, type ShownMark } from "./revisionMarks";
@@ -50,7 +56,7 @@ import { useRevising } from "../state/revising";
 import { openingOf } from "../model/openings";
 import { boxClassAt, stanzaEnds, verseClass, verseInlines } from "../model/book";
 import { beatGuides, setBeatGuides } from "./beatGuides";
-import { BubbleIcon, ChevronDownIcon, CloseIcon, FlagIcon, FootnoteIcon, MoreIcon, PlusIcon, PoetryIcon, ScissorsIcon, SearchIcon, SwapWordIcon } from "./Icons";
+import { ChevronDownIcon, CloseIcon, MoreIcon, PlusIcon, SearchIcon } from "./Icons";
 import { NotePins, pinnedNotes } from "./NotePins";
 import { useDismiss } from "./useDismiss";
 import { vimCursor, vimKey } from "./vimKeys";
@@ -79,10 +85,12 @@ const highlights = Extension.create({
       new Plugin({
         props: {
           decorations(state) {
-            const first = state.doc.firstChild;
+            const top = state.doc.firstChild;
+            const from = top?.type.name === "picture" ? top.nodeSize : 0;
+            const first = from ? state.doc.maybeChild(1) : top;
             if (!first || first.type.name !== "paragraph") return null;
             const letter = initialOf(first.textContent);
-            return letter ? DecorationSet.create(state.doc, [Decoration.node(0, first.nodeSize, { "data-initial": letter })]) : null;
+            return letter ? DecorationSet.create(state.doc, [Decoration.node(from, from + first.nodeSize, { "data-initial": letter })]) : null;
           },
         },
       }),
@@ -136,7 +144,7 @@ const liveWordsShown = Extension.create({
 const PLAIN = { heading: false, bulletList: false, orderedList: false, code: false, codeBlock: false } as const;
 
 /** Made once: a new list on every render would have each editor set itself up again. */
-const EXTENSIONS = [StarterKit.configure(PLAIN), vimCursor, highlights, liveWordsShown, beatGuides, revisionMarks, smartPunctuation, typedMarkdown, verse, box, footnote, focusDimming, nameSuggestions];
+const EXTENSIONS = [StarterKit.configure(PLAIN), vimCursor, highlights, liveWordsShown, beatGuides, revisionMarks, smartPunctuation, typedMarkdown, verse, box, footnote, picture, focusDimming, nameSuggestions];
 /** The editor's own typing rules always convert; `typedMarkdown` can be turned off. */
 const TYPING_RULES = [smartPunctuation, typedMarkdown];
 /** Show Markdown: only paragraphs, with the marks typed in them. */
@@ -146,6 +154,24 @@ export function ManuscriptView() {
   const studio = useStudio();
   const actions = useStudioActions();
   const project = studio.project;
+  const { storeImage } = studio;
+  useEffect(
+    () =>
+      lendPictures(async (file) => {
+        try {
+          const { bytes, mime } = await fitted(file, 2400);
+          // Neither Kindle nor Word takes a WebP.
+          const kept = mime === "image/webp" ? await asPng(bytes) : { bytes, mime };
+          const { width, height } = await createImageBitmap(new Blob([kept.bytes.slice()], { type: kept.mime }));
+          const src = await storeImage(kept.bytes, kept.mime);
+          return src ? { src, ratio: Math.round((width / height) * 1000) / 1000 } : null;
+        } catch {
+          actions.notify(`Couldn’t read ${file.name || "that picture"}.`);
+          return null;
+        }
+      }),
+    [storeImage, actions],
+  );
   const order = useMemo(() => (project ? manuscriptOrder(project) : []), [project]);
   // A chapter from Cut Content opens on a page of its own, apart from the manuscript.
   const cutId = project && studio.activeChapterId && isCut(project, studio.activeChapterId) ? studio.activeChapterId : null;
@@ -782,6 +808,7 @@ function ChapterEditor({
     },
   });
   editorRef.current = editor;
+  const pickPictures = useRef<HTMLInputElement>(null);
   const cutSelection = () => {
     const live = editorRef.current;
     if (!live || live.isDestroyed) return;
@@ -1153,10 +1180,24 @@ function ChapterEditor({
         if ((event.target as HTMLElement).closest(".finding-mark[data-note]")) dropTip();
       }}
     >
-      {continuous ? active && tools && createPortal(<EditorToolbar editor={editor} onCut={cutSelection} onFootnote={addFootnote} onThesaurus={() => openThesaurus()} />, tools) : <EditorToolbar editor={editor} onCut={cutSelection} onFootnote={addFootnote} onThesaurus={() => openThesaurus()} />}
+      {continuous ? active && tools && createPortal(<EditorToolbar editor={editor} onCut={cutSelection} onFootnote={addFootnote} onThesaurus={() => openThesaurus()} onImage={() => pickPictures.current?.click()} />, tools) : <EditorToolbar editor={editor} onCut={cutSelection} onFootnote={addFootnote} onThesaurus={() => openThesaurus()} onImage={() => pickPictures.current?.click()} />}
       <EditorContent editor={editor} />
       <FootnoteSection editor={editor} />
       <NameMenuCard editor={editor} />
+      <input
+        ref={pickPictures}
+        type="file"
+        accept="image/*"
+        multiple
+        hidden
+        onChange={(event) => {
+          const files = [...(event.target.files ?? [])];
+          event.target.value = "";
+          visited.current = true;
+          if (files.length) void addPictures(editor.view, files);
+        }}
+      />
+      {!source && createPortal(<PictureCard editor={editor} />, document.body)}
       {lookup && createPortal(<ThesaurusCard editor={editor} at={lookup.at} onClose={() => setLookup(null)} />, document.body)}
       {noteAt !== null && createPortal(<FootnoteCard key={noteAt} editor={editor} pos={noteAt} onClose={() => setNoteAt(null)} />, document.body)}
       {picked && createPortal(<MarkCard chapterId={chapterId} mark={picked.mark} rect={picked.rect} onClose={() => setPicked(null)} />, document.body)}
@@ -1330,123 +1371,6 @@ function OpeningLines({ chapterId, subtitle, epigraph }: { chapterId: string } &
   );
 }
 
-/** Text messages, a letter or a system box, around the chosen paragraphs. */
-function BoxMenu({ editor, kind }: { editor: Editor; kind: string | null }) {
-  const [open, setOpen] = useState(false);
-  const wrap = useRef<HTMLSpanElement>(null);
-  useDismiss(open, () => setOpen(false), wrap);
-  return (
-    <span className="popover-wrap" ref={wrap}>
-      <button type="button" className={kind ? "toolbar-icon on" : "toolbar-icon"} aria-label="Texts, letters and boxes" aria-haspopup="menu" aria-expanded={open} title="Texts, letters and boxes" onMouseDown={(event) => event.preventDefault()} onClick={() => setOpen((value) => !value)}>
-        <BubbleIcon size={16} />
-      </button>
-      {open && (
-        <div className="popover-menu box-menu" role="menu" onMouseDown={(event) => event.preventDefault()}>
-          {BOX_DESIGNS.map((design) => ({ design, id: boxName(design), label: design.label })).map(({ design, id, label }) => (
-            <button
-              key={id}
-              type="button"
-              role="menuitemradio"
-              aria-checked={kind === id}
-              className={kind === id ? "on" : ""}
-              onClick={() => {
-                setOpen(false);
-                setBox(editor, kind === id ? null : design);
-              }}
-            >
-              {label}
-            </button>
-          ))}
-        </div>
-      )}
-    </span>
-  );
-}
-
-function EditorToolbar({ editor, onCut, onFootnote, onThesaurus }: { editor: Editor; onCut: () => void; onFootnote: () => void; onThesaurus: () => void }) {
-  const source = isSource(editor.schema);
-  const state = useEditorState({
-    editor,
-    selector: ({ editor: current }) => ({ bold: current.isActive("bold"), italic: current.isActive("italic"), verse: current.isActive("verse"), box: boxAt(current), selected: !current.state.selection.empty }),
-  });
-  return (
-    <div className="editor-toolbar" role="toolbar" aria-label="Formatting">
-      <button
-        type="button"
-        className={state.bold ? "toolbar-mark on" : "toolbar-mark"}
-        aria-pressed={state.bold}
-        title="Bold (Ctrl+B)"
-        onMouseDown={(event) => event.preventDefault()}
-        onClick={() => (source ? toggleAsterisks(editor, "**") : editor.chain().focus().toggleBold().run())}
-      >
-        <strong>B</strong>
-      </button>
-      <button
-        type="button"
-        className={state.italic ? "toolbar-mark on" : "toolbar-mark"}
-        aria-pressed={state.italic}
-        title="Italic (Ctrl+I)"
-        onMouseDown={(event) => event.preventDefault()}
-        onClick={() => (source ? toggleAsterisks(editor, "*") : editor.chain().focus().toggleItalic().run())}
-      >
-        <em>I</em>
-      </button>
-      <button
-        type="button"
-        className="toolbar-icon"
-        aria-label="Insert a scene break"
-        title="Insert a scene break"
-        onMouseDown={(event) => event.preventDefault()}
-        onClick={() => insertSceneBreak(editor)}
-      >
-        ⁂
-      </button>
-      <button
-        type="button"
-        className={state.verse ? "toolbar-icon on" : "toolbar-icon"}
-        aria-label="Poetry"
-        aria-pressed={state.verse}
-        title="Poetry (Ctrl+Shift+Enter starts a line)"
-        onMouseDown={(event) => event.preventDefault()}
-        onClick={() => toggleVerse(editor)}
-      >
-        <PoetryIcon size={16} />
-      </button>
-      <BoxMenu editor={editor} kind={state.box} />
-      <button type="button" className="toolbar-icon" aria-label="Add a footnote" title="Add a footnote (Ctrl+Alt+F)" onMouseDown={(event) => event.preventDefault()} onClick={onFootnote}>
-        <FootnoteIcon size={16} />
-      </button>
-      <button type="button" className="toolbar-icon" aria-label="Thesaurus" title="Thesaurus (Shift+F7)" onMouseDown={(event) => event.preventDefault()} onClick={onThesaurus}>
-        <SwapWordIcon size={16} />
-      </button>
-      <button
-        type="button"
-        className="toolbar-icon"
-        aria-label="Insert a [DERF] placeholder"
-        title="Insert a [DERF] placeholder (Ctrl+Shift+P)"
-        onMouseDown={(event) => event.preventDefault()}
-        onClick={() => {
-          editor.commands.focus();
-          requestPlaceholder();
-        }}
-      >
-        <FlagIcon size={16} />
-      </button>
-      <button
-        type="button"
-        className="toolbar-icon"
-        aria-label="Move the selected words to Cut Content"
-        title="Move the selected words to Cut Content (Ctrl+Shift+X)"
-        disabled={!state.selected}
-        onMouseDown={(event) => event.preventDefault()}
-        onClick={onCut}
-      >
-        <ScissorsIcon size={16} />
-      </button>
-    </div>
-  );
-}
-
 /** A paragraph of the preview with what the passes changed in it. Laid out just as the editor does, so a click lands on the same word. */
 function revised(inlines: Inline[], marks: ShownMark[]) {
   if (!marks.length) return styled(inlines);
@@ -1503,6 +1427,7 @@ const ProsePreview = memo(function ProsePreview({ prose, source, beats, marks = 
         const went = here.filter((mark) => mark.whole === "gone").map((mark) => <Gone key={mark.id} mark={mark} />);
         const shown = (element: React.ReactNode) => (went.length ? <Fragment key={index}>{went}{element}</Fragment> : element);
         if (block.type === "scene") return shown(<p key={index} className={here.some((mark) => mark.whole === "new") ? "scene scene-mark rev-mark rev-new" : "scene scene-mark"} style={{ "--pass": here.at(-1)?.color } as React.CSSProperties} />);
+        if (block.type === "picture") return shown(<PictureFigure key={index} picture={block} className={here.some((mark) => mark.whole === "new") ? "rev-mark rev-new" : ""} />);
         if (block.type === "quote") return shown(<blockquote key={index}>{revised(block.inlines, here)}</blockquote>);
         if (isBox(block.type)) return shown(<p key={index} className={boxClassAt(blocks, index)}>{revised(block.inlines, here)}</p>);
         if (block.type === "verse") {
@@ -1513,7 +1438,7 @@ const ProsePreview = memo(function ProsePreview({ prose, source, beats, marks = 
           );
         }
         return shown(
-          <p key={index} data-initial={index === 0 ? initialOf(inlinesText(block.inlines)) : undefined}>
+          <p key={index} data-initial={index === 0 || (index === 1 && blocks[0].type === "picture") ? initialOf(inlinesText(block.inlines)) : undefined}>
             {revised(block.inlines, here)}
           </p>,
         );

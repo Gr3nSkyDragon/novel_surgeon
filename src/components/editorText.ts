@@ -40,7 +40,7 @@ export function docBlocks(doc: PmNode): DocBlock[] {
   doc.descendants((node, pos) => {
     // The gap between two stanzas, and the lines around a box.
     if (source && (node.textContent.trim() === "|" || edges.has(node))) return false;
-    if (node.type.name === "horizontalRule" || (node.isTextblock && node.textContent.trim())) blocks.push({ node, pos });
+    if (node.type.name === "horizontalRule" || node.type.name === "picture" || (node.isTextblock && node.textContent.trim())) blocks.push({ node, pos });
     return !node.isTextblock;
   });
   return blocks;

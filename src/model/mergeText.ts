@@ -1,5 +1,5 @@
 import { diffList, keyOf, lineUp, wordsOf, type LinedUp } from "./compare";
-import { sameStyle, serializeProse, type Inline, type ProseBlock } from "./markdown";
+import { sameStyle, serializeProse, standsAlone, type Inline, type ProseBlock } from "./markdown";
 
 /**
  * Two people's changes to the same words, put together. Both started from
@@ -79,7 +79,7 @@ function hunks(base: Inline[], version: Inline[]): Hunk[] {
 
 /** Both sets of changes to one paragraph, or null where they get in each other's way. */
 function mergeWords(base: ProseBlock, mine: ProseBlock, theirs: ProseBlock): ProseBlock | null {
-  if (base.type === "scene" || mine.type === "scene" || theirs.type === "scene") return null;
+  if (standsAlone(base) || standsAlone(mine) || standsAlone(theirs)) return null;
   const words = wordsOf(base);
   const [ours, others] = [hunks(words, wordsOf(mine)), hunks(words, wordsOf(theirs))];
   const alike = (a: Hunk, b: Hunk) => a.from === b.from && a.to === b.to && a.put.map(keyOf).join("\u0003") === b.put.map(keyOf).join("\u0003");

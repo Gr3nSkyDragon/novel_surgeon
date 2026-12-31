@@ -1,4 +1,4 @@
-import { alike, escapeHtml, inlinesText, isBox, noteInlines, parseProse, type BoxLook, type BoxType, type Inline, type ProseBlock } from "./markdown";
+import { alike, escapeHtml, inlinesText, isBox, noteInlines, parseProse, standsAlone, type BoxLook, type BoxType, type Inline, type ProseBlock } from "./markdown";
 import type { Opening } from "./openings";
 import { sliceInlines } from "./passages";
 import { manuscriptOrder } from "./project";
@@ -11,7 +11,7 @@ export type BookBlock =
   | { type: "verse"; inlines: Inline[]; opening: boolean; start: boolean; end: boolean }
   /** One line of a box. In text messages, `sender` is who wrote it, already taken off its words, and `right` which side it is on. */
   | { type: BoxType; inlines: Inline[]; opening: boolean; start: boolean; end: boolean; sender?: string; right?: true; look?: BoxLook }
-  | { type: "scene" };
+  | Extract<ProseBlock, { type: "scene" | "picture" }>;
 export type BoxLine = Extract<BookBlock, { type: BoxType }>;
 export const isBoxLine = (block: BookBlock): block is BoxLine => isBox(block.type);
 
@@ -52,7 +52,7 @@ export function noteCounter(write: (number: number) => string): { notes: Inline[
 function markOpening(blocks: ProseBlock[]): BookBlock[] {
   let openingUsed = false;
   return blocks.map((block, index) => {
-    if (block.type === "scene") return { type: "scene" };
+    if (standsAlone(block)) return block;
     const opening = !openingUsed;
     if (opening) openingUsed = true;
     if (isBox(block.type)) {

@@ -33,6 +33,7 @@ import { UpdateButton, UpdateRing } from "./Updates";
 import { CREDITS } from "../model/credits";
 import { ColorField } from "./fields";
 import { CheckIcon, ChevronDownIcon, CloseIcon, PlusIcon } from "./Icons";
+import { ToolbarArranger } from "./ToolbarArranger";
 import { useDismiss } from "./useDismiss";
 
 type Section = "desk" | "minimal" | "page" | "dropcap" | "ornaments" | "book" | "backups" | "tutorial" | "credits";
@@ -150,6 +151,9 @@ function DeskSection() {
         </div>
       </Group>
       <HomeArtGroup />
+      <Group title="Formatting bar">
+        <ToolbarArranger />
+      </Group>
       <div className="desk-groups">
         <Group title="Sidebar">
           <Toggle
@@ -481,6 +485,7 @@ function PageSection() {
               ["narrow", "Narrow"],
               ["medium", "Medium"],
               ["wide", "Wide"],
+              ["print", "Paperback"],
             ]}
             onChange={(width) => set({ width })}
           />
@@ -1171,7 +1176,7 @@ function MinimalSection({ onClose }: { onClose: () => void }) {
   const setKeep = (id: (typeof MINIMAL_PARTS)[number]["id"], on: boolean) =>
     setAppearance({ minimalKeep: MINIMAL_PARTS.map((part) => part.id).filter((part) => (part === id ? on : keep.includes(part))) });
   return (
-    <>
+    <div className="settings-stack">
       <p className="muted settings-intro">
         Hides everything but the page. <kbd>Ctrl</kbd> + <kbd>Shift</kbd> + <kbd>M</kbd>, <kbd>Esc</kbd> to leave.
       </p>
@@ -1206,7 +1211,7 @@ function MinimalSection({ onClose }: { onClose: () => void }) {
           Try minimal mode now
         </button>
       )}
-    </>
+    </div>
   );
 }
 

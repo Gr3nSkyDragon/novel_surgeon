@@ -141,6 +141,9 @@ function lineCut(edges: number[], from: number, limit: number, pageIsEmpty: bool
   return edges[first + take];
 }
 
+/** A picture with words around it. */
+export const BESIDE = "figure.picture.left, figure.picture.right";
+
 /** Print sizes are in inches; the column is laid out in CSS pixels. */
 export const PX = 96;
 /** The page's margins, in inches (see @page in exportPrint): the inner one is by the spine. */
@@ -187,9 +190,11 @@ export function openColumn(book: Element, css: string, size: string): { measure:
         const style = getComputedStyle(child.matches("blockquote") ? (child.querySelector("p") ?? child) : child);
         const breakable = child.matches("p:not(.scene, .box-text, .chapter-subtitle), blockquote");
         const line = breakable ? Number.parseFloat(style.lineHeight) || Number.parseFloat(style.fontSize) * 1.2 : 0;
+        // The words beside a picture start level with its margin, so a page that ends above it has to end there.
+        const above = child.matches(BESIDE) ? Number.parseFloat(style.marginTop) || 0 : 0;
         return {
-          top: rect.top - top,
-          height: rect.height,
+          top: rect.top - top - above,
+          height: rect.height + above,
           line,
           keepWithNext: child.matches("h1, h2, h3, .headpiece, .titled-headpiece, .chapter-subtitle, .epigraph"),
           keepWithPrevious: child.matches(".tailpiece"),

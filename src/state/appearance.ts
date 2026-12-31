@@ -2,6 +2,8 @@ import { useSyncExternalStore } from "react";
 import { settleTyping } from "./caret";
 import { keepSettings } from "./keptSettings";
 import { ACCENT_PRESETS, CUSTOM_DESK, DEFAULT_CUSTOM, DESK_THEMES, deskTheme, parseCustomDesk, readableInk, type CustomDesk, type DeskTheme } from "../model/deskThemes";
+import { RECENT_SYMBOLS } from "../model/symbols";
+import { DEFAULT_TOOLBAR, parseToolbar, type Toolbar } from "../model/toolbar";
 import { parseMoves, type OrnamentMoves } from "../model/ornaments";
 
 /**
@@ -12,10 +14,13 @@ import { parseMoves, type OrnamentMoves } from "../model/ornaments";
 export { ACCENT_PRESETS, DESK_THEMES, deskTheme, readableInk, type DeskTheme };
 
 /** Things minimal mode can be told to keep on screen. Minimal mode hides all of them by default. */
-export type MinimalPart = "sidebar" | "topbar" | "titles" | "counts" | "toolbar" | "notes" | "spelling";
+export type MinimalPart = "sidebar" | "topbar" | "titles" | "subtitles" | "epigraphs" | "ornaments" | "counts" | "toolbar" | "notes" | "spelling";
 
 export const MINIMAL_PARTS: { id: MinimalPart; label: string }[] = [
   { id: "titles", label: "Chapter titles" },
+  { id: "subtitles", label: "Chapter subtitles" },
+  { id: "epigraphs", label: "Epigraphs" },
+  { id: "ornaments", label: "Headpieces and tailpieces" },
   { id: "counts", label: "Word counts" },
   { id: "toolbar", label: "Formatting buttons" },
   { id: "notes", label: "Line note highlights" },
@@ -93,12 +98,18 @@ export type Appearance = {
   minimalZoom: number;
   /** Ornaments moved to another group in Settings, such as a headpiece listed with the tailpieces. */
   ornamentMoves: OrnamentMoves;
+  /** The formatting buttons above the page: their order, and which are off it. */
+  toolbar: Toolbar;
+  /** The formatting bar is unfolded. */
+  toolbarOpen: boolean;
+  /** Symbols put on the page lately, the newest first. */
+  recentSymbols: string[];
 };
 
 const KEY = "novel-surgeon.appearance";
 /** Where choices were kept before the app was renamed. */
 const OLD_KEY = "bookplate.appearance";
-const DEFAULTS: Appearance = { desk: "ember", customDesk: DEFAULT_CUSTOM, accent: "#c4842d", sidebar: "open", frontOpen: false, backOpen: false, cutOpen: false, looseOpen: true, sidebarFold: true, minimal: false, minimalKeep: [], minimalFullscreen: true, migrated: false, enterFlow: false, liveWords: true, footnotes: true, suggestNames: false, focusOn: "off", smartPunctuation: false, markdownMode: true, spellcheck: true, showMarkdown: false, vimKeys: false, typewriter: false, continuous: false, moodLog: false, tempUnit: "F", bookInfo: true, homeArt: "library", homeArtStrength: 30, goalsDash: false, sprintDash: false, chapterTagNames: false, pageZoom: 1, minimalZoom: 1, ornamentMoves: {} };
+const DEFAULTS: Appearance = { desk: "ember", customDesk: DEFAULT_CUSTOM, accent: "#c4842d", sidebar: "open", frontOpen: false, backOpen: false, cutOpen: false, looseOpen: true, sidebarFold: true, minimal: false, minimalKeep: [], minimalFullscreen: true, migrated: false, enterFlow: false, liveWords: true, footnotes: true, suggestNames: false, focusOn: "off", smartPunctuation: false, markdownMode: true, spellcheck: true, showMarkdown: false, vimKeys: false, typewriter: false, continuous: false, moodLog: false, tempUnit: "F", bookInfo: true, homeArt: "library", homeArtStrength: 30, goalsDash: false, sprintDash: false, chapterTagNames: false, pageZoom: 1, minimalZoom: 1, ornamentMoves: {}, toolbar: DEFAULT_TOOLBAR, toolbarOpen: true, recentSymbols: [] };
 
 /** The writing page's zoom levels, smallest to largest. Above `load`, which needs them as this file starts. */
 export const PAGE_ZOOMS = [0.5, 0.6, 0.7, 0.8, 0.9, 1, 1.1, 1.2, 1.3, 1.4, 1.5, 1.75, 2, 2.25, 2.5];
@@ -149,6 +160,9 @@ function load(): Appearance {
       pageZoom: zoomOf(parsed.pageZoom),
       minimalZoom: zoomOf(parsed.minimalZoom),
       ornamentMoves: parseMoves(parsed.ornamentMoves),
+      toolbar: parseToolbar(parsed.toolbar),
+      toolbarOpen: parsed.toolbarOpen !== false,
+      recentSymbols: (Array.isArray(parsed.recentSymbols) ? parsed.recentSymbols : []).filter((item): item is string => typeof item === "string" && item.length < 40).slice(0, RECENT_SYMBOLS),
     };
   } catch {
     return DEFAULTS;

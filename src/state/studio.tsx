@@ -11,7 +11,7 @@ import { savedContact } from "./scriptContact";
 import { submissionOf } from "../model/submission";
 import { pinFootnotes } from "../model/footnotes";
 import { blocksFromFile, type Block } from "../model/blocks";
-import { bookFromProject } from "../model/book";
+import { bookFromProject, type BookChapter } from "../model/book";
 import { addBookPage, backPages, bookPageLabel, hasBookPage, removeBookPage } from "../model/backPages";
 import { settleBeats } from "../model/beats";
 import { moveScene, type SceneSpot } from "../model/corkboard";
@@ -23,7 +23,7 @@ import { noteDay, reachMilestones, writingDay } from "../model/goals";
 import { finishedChapters } from "../model/serial";
 import { pagePlan } from "../model/pageNumbers";
 import { cachedWordCount } from "../model/wordcache";
-import { INK, buildPrintHtml, type PrintLayout, type TrimSize } from "../model/exportPrint";
+import { INK, buildPrintHtml, printedEms, type PrintLayout, type TrimSize } from "../model/exportPrint";
 import { naturalOrder, oneChapterOnly, ownHeading, pieceFromBlocks, previewSplit, splitBlocks, titleFromFilename, type ImportPiece, type SplitPreview } from "../model/importPlan";
 import { nextChapterTitle } from "../model/chapterNumbers";
 import { FIRST, atHome, marksOf, partOf, type Part, type Start } from "../model/tutorial";
@@ -55,6 +55,8 @@ import { drawMap } from "./mapArt";
 import { renameEverywhere, type NamePair } from "../model/rename";
 import { cutPassage, returnPassage, type Spot } from "../model/passages";
 import { cutAt, joinProse, mergeProject, splitProject, textsAfterUndo, type SplitPart } from "../model/splitChapter";
+import { picturesIn } from "../model/pictures";
+import { pictureUrl, setPictureUrls } from "./pictureUrls";
 import { PICTURE_PATH, bringHome, firstSeen, homecomingText, joinOutline, pagesFirstSeen, sameOutline, readPages, sameBook, stateOf, takePages } from "../model/phone";
 import { deskId } from "./deskId";
 import type { Message, SyncAsk } from "../model/link";
@@ -95,7 +97,7 @@ import { carryBases, chapterMarks, touch } from "../model/revisions";
 import { swapVersion } from "../model/versions";
 import { broughtAlong } from "../model/adapt";
 import { requestCaret, settleTyping, showRewrites } from "./caret";
-import { settleSeries } from "./series";
+import { copyPictures, settleSeries } from "./series";
 import { HistoryRecorder } from "./historyRecorder";
 import { verifyLog, type WritingHistory } from "../model/history";
 import { reportHtml, usualPaper, type Paper, type Report } from "../model/report";
@@ -645,7 +647,7 @@ export function StudioProvider({ children }: { children: ReactNode }) {
       setStats(null);
       setSpotlightState(null);
       notify(note);
-      void refreshAssets(nextStore, nextProject, setAssetUrls);
+      void refreshAssets(nextStore, nextProject, nextTexts, setAssetUrls);
     };
 
     /** Opens a book from any folder. One that turns out to be in the library opens as itself. */
@@ -899,6 +901,19 @@ export function StudioProvider({ children }: { children: ReactNode }) {
       return { page, accent, art, front: await withMaps(await withLogo(frontPages(current), store), store), back: backPages(current), pages: pagePlan(current) };
     };
 
+    /** The pictures in these chapters, read from the book's folder. The writer is told of any whose file is gone. */
+    const chapterPictures = async (book: BookChapter[], store: ProjectStore | null): Promise<Record<string, Uint8Array>> => {
+      const names = new Set(book.flatMap((chapter) => chapter.blocks.flatMap((block) => (block.type === "picture" ? [block.src] : []))));
+      const found: Record<string, Uint8Array> = {};
+      for (const name of names) {
+        const bytes = await store?.readBytes(name).catch(() => null);
+        if (bytes) found[name] = bytes;
+      }
+      const lost = names.size - Object.keys(found).length;
+      if (lost) notify(lost === 1 ? "A picture’s file is missing, so it was left out." : `${lost} pictures’ files are missing, so they were left out.`);
+      return found;
+    };
+
     /** The ebook cover, if the book has one and the writer hasn't left it out of exports. */
     const exportCover = async (current: Project, store: ProjectStore | null): Promise<Uint8Array | undefined> =>
       coverInExports(current) ? ((await store?.readBytes(COVER_FILE).catch(() => null)) ?? undefined) : undefined;
@@ -991,15 +1006,16 @@ export function StudioProvider({ children }: { children: ReactNode }) {
         }
         const { page, accent, art, front, back } = await dressing(project, current.store);
         const cover = part && !part.pages ? undefined : await exportCover(project, current.store);
+        const pictures = await chapterPictures(book, current.store);
         if (kind === "epub") {
           const { buildEpub } = await import("../model/exportEpub");
-          const bytes = await buildEpub(project.title, book, { info: part ? { ...whole.ebook, id: undefined } : whole.ebook, front, back, author: bookAuthor(whole), page, accent, art, dropFont: await loadDropFont(page), sceneFont: await loadSceneFont(page), cover });
+          const bytes = await buildEpub(project.title, book, { info: part ? { ...whole.ebook, id: undefined } : whole.ebook, front, back, author: bookAuthor(whole), page, accent, art, dropFont: await loadDropFont(page), sceneFont: await loadSceneFont(page), cover, pictures });
           await saveBytes(`${slug}.epub`, bytes, "application/epub+zip");
         } else {
           const { buildDocx } = await import("../model/exportDocx");
           const design = kind === "docx" ? { page, accent, art, dropFont: await loadDropFont(page), sceneFont: await loadSceneFont(page) } : undefined;
           const submission = kind === "manuscript" ? submissionOf(whole, bookAuthor(whole), savedContact().contact) : undefined;
-          const bytes = await buildDocx(project.title, book, submission ? { submission } : kind === "review" ? { review: true } : { front, back, design, cover });
+          const bytes = await buildDocx(project.title, book, submission ? { submission } : kind === "review" ? { review: true, pictures } : { front, back, design, cover, pictures });
           // What was sent, so that what comes back can be told from work done since.
           if (kind === "review" && current.store) await snapshotChapters(current.store, current.texts, book.map((chapter) => chapter.id), REVIEW_SNAPSHOT, true);
           await saveBytes(kind === "docx" ? `${slug}.docx` : `${slug}-${kind}.docx`, bytes, DOCX_TYPE);
@@ -1022,7 +1038,8 @@ export function StudioProvider({ children }: { children: ReactNode }) {
         const nextLayout = mode === "regular" ? "page" : layout;
         // Read whether or not it is wanted, since the preview can turn it on and off.
         const cover = mode === "regular" && (!part || part.pages) ? ((await current.store?.readBytes(COVER_FILE).catch(() => null)) ?? undefined) : undefined;
-        setPrint({ kind: "book", mode, trim: nextTrim, layout: nextLayout, onCover, cover, part, html: buildPrintHtml(title, book, nextTrim, { ...parts, layout: nextLayout, headers: mode === "kdp" ? current.project.print?.headers : undefined, artUrl: printArtUrl }) });
+        const urls = Object.fromEntries(picturesIn(book.map((chapter) => current.texts[chapter.id] ?? "")).map((path) => [path, pictureUrl(path) ?? ""]));
+        setPrint({ kind: "book", mode, trim: nextTrim, layout: nextLayout, onCover, cover, part, html: buildPrintHtml(title, book, nextTrim, { ...parts, layout: nextLayout, headers: mode === "kdp" ? current.project.print?.headers : undefined, artUrl: printArtUrl, pictures: urls }) });
       } catch (reason) {
         fail(reason, "Could not lay out the book.");
       }
@@ -1247,14 +1264,17 @@ export function StudioProvider({ children }: { children: ReactNode }) {
           }
           const listing = await listLibrary();
           const books = [];
+          const stores: ProjectStore[] = [];
           for (const id of bookIds) {
             const listed = listing.projects.find((item) => item.id === id);
             if (!listed) throw new Error("One of those books is no longer in the library.");
-            books.push(await loadStudio(libraryStore(listed)));
+            stores.push(libraryStore(listed));
+            books.push(await loadStudio(stores[stores.length - 1]));
           }
           const bundled = bundleOmnibus(name, books);
           const createdFolder = await createLibraryProject(name);
           const nextStore = libraryStore(createdFolder);
+          await copyPictures(picturesIn(Object.values(bundled.texts)), nextStore, stores);
           await saveStudio(nextStore, bundled.project, bundled.texts);
           if (shelfId) {
             const state = await listShelfState();
@@ -2072,7 +2092,7 @@ export function StudioProvider({ children }: { children: ReactNode }) {
           }
           const news = report.updated.length + report.added.length + report.both.length + report.removed.length + report.clashes + report.also.length > 0;
           if (news) {
-            const shown = new Set(bookPictures(next));
+            const shown = new Set(bookPictures(next, nextTexts));
             await bringPictures(files.filter((item) => shown.has(item.path)));
             recorder.current?.imported(current.texts, nextTexts);
             commit(next, nextTexts, { label: "bringing in work from the phone" });
@@ -2127,7 +2147,7 @@ export function StudioProvider({ children }: { children: ReactNode }) {
           if (live.current.project !== open || live.current.texts !== before) return "The book changed meanwhile, so nothing was imported. Try again.";
           recorder.current?.imported(before, read.texts);
           commit(kept.project, read.texts, { label: "importing notes" });
-          void refreshAssets(home!, kept.project, setAssetUrls);
+          void refreshAssets(home!, kept.project, read.texts, setAssetUrls);
           notify(said, { action: { label: "Undo", run: undo } });
           return null;
         } catch (reason) {
@@ -2275,6 +2295,19 @@ export function StudioProvider({ children }: { children: ReactNode }) {
   // The page (paper, type, paragraphs, drop caps) belongs to the book; the desk
   // itself (theme, accent) is an app-wide choice applied in state/appearance.
   const ownArt = useOwnArt();
+  // Pictures that came with words from elsewhere, such as an older snapshot, are looked for once.
+  const sought = useRef<{ store: ProjectStore | null; paths: Set<string> }>({ store: null, paths: new Set() });
+  useEffect(() => setPictureUrls(assetUrls), [assetUrls]);
+  useEffect(() => {
+    if (!store || !project) return;
+    if (sought.current.store !== store) sought.current = { store, paths: new Set() };
+    const missing = picturesIn(Object.values(texts)).filter((path) => !assetUrls[path] && !sought.current.paths.has(path));
+    if (!missing.length) return;
+    missing.forEach((path) => sought.current.paths.add(path));
+    void refreshAssets(store, project, texts, setAssetUrls);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [store, texts, assetUrls]);
+
   const hasProject = !!project;
   useEffect(() => {
     if (project) adoptLegacyTheme(project.theme.chrome, project.theme.accent);
@@ -2289,10 +2322,10 @@ export function StudioProvider({ children }: { children: ReactNode }) {
     root.style.setProperty("--paper", paper);
     root.style.setProperty("--ink", ink);
     root.style.setProperty("--paper-muted", muted);
-    const { vars, data } = pageStyleVars(resolvePage(theme.page));
+    const { vars, data } = pageStyleVars(resolvePage(theme.page), printedEms(project?.print?.trim ?? "trade"));
     for (const [name, value] of Object.entries(vars)) root.style.setProperty(name, value);
     for (const [name, value] of Object.entries(data)) root.dataset[name] = value;
-  }, [project?.theme, ownArt]);
+  }, [project?.theme, project?.print?.trim, ownArt]);
 
   // The writer's own ornaments and drop caps: first what this book carries, then the rest of the collection.
   const own = project?.own;
@@ -2602,9 +2635,10 @@ async function openFolderStore(fallbackLabel: string): Promise<{ store: ProjectS
 async function refreshAssets(
   store: ProjectStore,
   project: Project,
+  texts: Record<string, string>,
   setAssetUrls: (urls: Record<string, string>) => void,
 ): Promise<void> {
-  const names = new Set(bookPictures(project));
+  const names = new Set([...bookPictures(project, texts), ...picturesIn((project.passages ?? []).map((passage) => passage.text))]);
   const logo = project.front?.copyright?.logo?.file;
   if (logo) names.add(logo);
   const urls: Record<string, string> = {};

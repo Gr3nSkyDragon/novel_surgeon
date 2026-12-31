@@ -25,7 +25,12 @@ export async function fitted(file: File, longest = LONGEST): Promise<{ bytes: Ui
   bitmap.close();
   // The kinds a book can hold. Anything else the browser can read becomes a PNG.
   if (/^image\/(jpeg|png|webp|gif)$/.test(file.type)) return { bytes: new Uint8Array(await file.arrayBuffer()), mime: file.type };
-  const drawn = await createImageBitmap(file);
+  return asPng(new Uint8Array(await file.arrayBuffer()));
+}
+
+/** Any picture the browser can read, as a PNG. */
+export async function asPng(bytes: Uint8Array): Promise<{ bytes: Uint8Array; mime: string }> {
+  const drawn = await createImageBitmap(new Blob([bytes.slice()]));
   const canvas = document.createElement("canvas");
   [canvas.width, canvas.height] = [drawn.width, drawn.height];
   canvas.getContext("2d")!.drawImage(drawn, 0, 0);

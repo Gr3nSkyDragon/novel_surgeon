@@ -1,6 +1,6 @@
 import { lineUp } from "./compare";
 import { createId } from "./ids";
-import { inlinesText, sameStyle, type Inline, type ProseBlock } from "./markdown";
+import { standsAlone, inlinesText, sameStyle, type Inline, type ProseBlock } from "./markdown";
 import { paperOf, PROSE, type Paper } from "./paper";
 import type { Project } from "./types";
 
@@ -136,7 +136,7 @@ export function marksIn(bases: Base[], current: string, { read }: Paper = PROSE)
         continue;
       }
       const owner = owners[block];
-      if (to.type === "scene") {
+      if (standsAlone(to)) {
         if (!owner[0]) marks.push(marked({ pass, block, at: 0, length: 0, came: "", gone: [], whole: "new" }));
         owner[0] ??= pass;
         continue;
@@ -226,7 +226,7 @@ function settleBase(base: string, now: ProseBlock[], kept: Mark[], others: Mark[
       if (staying.some((mark) => mark.whole === "gone" && print(mark.was!) === print(from!))) out.push(from!);
       continue;
     }
-    if (to.type === "scene") {
+    if (standsAlone(to)) {
       if (here.some((mark) => mark.whole === "new")) out.push(to);
       continue;
     }
@@ -298,10 +298,10 @@ export function putBack(text: string, marks: Mark[], { read, write }: Paper = PR
       spot[index] = null;
       continue;
     }
-    if (block.type === "scene") continue;
+    if (standsAlone(block)) continue;
     spot[index] = { ...block, inlines: joined([...cut(block.inlines, 0, mark.at), ...mark.gone, ...cut(block.inlines, mark.at + mark.length)]) };
   }
-  return write(blocks.flat().filter((block): block is ProseBlock => !!block && (block.type === "scene" || !!textOf(block).trim())));
+  return write(blocks.flat().filter((block): block is ProseBlock => !!block && (standsAlone(block) || !!textOf(block).trim())));
 }
 
 function cut(inlines: Inline[], from: number, to = Infinity): Inline[] {
@@ -327,7 +327,7 @@ function placedIn(base: string, now: ProseBlock[], mark: Mark, { read }: Paper):
         if (op !== "new") was += text.length;
         if (op !== "gone") is += text.length;
       }
-      return from.type === "scene" ? { ...mark, block: old } : null;
+      return standsAlone(from) ? { ...mark, block: old } : null;
     }
     if (from) old += 1;
     if (to) next += 1;

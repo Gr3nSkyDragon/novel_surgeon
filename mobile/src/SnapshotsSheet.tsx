@@ -101,7 +101,7 @@ function Changes({ before, after }: { before: string; after: string }) {
       <div className="changes" tabIndex={0}>
         {changed.map((row, index) => (
           <p key={index}>
-            {row.type === "scene" ? row.op === "gone" ? <del>* * *</del> : <ins>* * *</ins> : row.pieces.map((piece, at) => (piece.op === "gone" ? <del key={at}>{shownText(piece)}</del> : piece.op === "new" ? <ins key={at}>{shownText(piece)}</ins> : <span key={at}>{shownText(piece)}</span>))}
+            {row.type === "picture" ? row.op === "gone" ? <del>Picture</del> : <ins>Picture</ins> : row.type === "scene" ? row.op === "gone" ? <del>* * *</del> : <ins>* * *</ins> : row.pieces.map((piece, at) => (piece.op === "gone" ? <del key={at}>{shownText(piece)}</del> : piece.op === "new" ? <ins key={at}>{shownText(piece)}</ins> : <span key={at}>{shownText(piece)}</span>))}
           </p>
         ))}
       </div>

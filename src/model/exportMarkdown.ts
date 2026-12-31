@@ -2,6 +2,7 @@ import { backPages } from "./backPages";
 import { bookAuthor, frontPages, type BookPage } from "./frontPages";
 import { noteSpan, serializeInlines } from "./markdown";
 import { openingOf } from "./openings";
+import { pictureWords, readPicture } from "./pictures";
 import { manuscriptOrder } from "./project";
 import type { Project } from "./types";
 
@@ -19,7 +20,7 @@ export function buildMarkdown(project: Project, texts: Record<string, string>): 
   for (const id of manuscriptOrder(project)) {
     const chapter = project.chapters.find((item) => item.id === id);
     const title = chapter?.title.trim() || "Untitled chapter";
-    const { prose, count } = listNotes((texts[id] ?? "").trim(), noted);
+    const { prose, count } = listNotes(wordedPictures((texts[id] ?? "").trim()), noted);
     noted += count;
     const { subtitle, quote, source } = openingOf(chapter ?? {});
     const plain = (text: string) => serializeInlines([{ text }]);
@@ -28,6 +29,9 @@ export function buildMarkdown(project: Project, texts: Record<string, string>): 
   for (const page of backPages(project)) parts.push(pageMarkdown(page));
   return `${parts.join("\n\n")}\n`;
 }
+
+/** A Markdown file holds no pictures, so each is what it shows. */
+const wordedPictures = (prose: string) => (prose.includes("](assets/") ? prose.split("\n").map((line) => { const picture = readPicture(line); return picture ? `*${pictureWords(picture)}*` : line; }).join("\n") : prose);
 
 /** Footnotes the way most Markdown apps read them: a number in the text, and the notes under the chapter. */
 function listNotes(prose: string, before: number): { prose: string; count: number } {

@@ -1,3 +1,5 @@
+import { MARGINS } from "./fastPages";
+import { type Picture } from "./pictures";
 import { boxClass, boxWords, isBoxLine, noteCounter, verseClass, type BookChapter } from "./book";
 import { logoInches, type BookPage } from "./frontPages";
 import { fitMap, mapAlt } from "./maps";
@@ -92,12 +94,25 @@ export type PrintOptions = {
   art?: BookArt;
   /** Turns a drawing into an address an image can show. One address serves every chapter. */
   artUrl?: (svg: string) => string;
+  /** Addresses for the pictures in the chapters, by their paths. */
+  pictures?: Record<string, string>;
   /** Where page 1 starts, and whether the prologue uses roman numerals. */
   pages?: PagePlan;
 };
 
 /** The dark brown-black that books are printed in. */
 export const INK = "#221c14";
+
+/** How wide a page's text is, in em of its eleven points. */
+export const printedEms = (trim: TrimSize): number => ((Number.parseFloat(trimSize(trim)) - MARGINS.inner - MARGINS.outer) * 72) / 11;
+
+/** A picture with the words around it. One too tall for the page at the width chosen is narrower. */
+function pictureHtml({ alt = "", place, width, ratio }: Picture, size: string, url = ""): string {
+  const [across, down] = size.split(/\s+/).map((part) => Number.parseFloat(part));
+  const text = { width: across - MARGINS.inner - MARGINS.outer, height: down - MARGINS.top - MARGINS.bottom };
+  const share = Math.round(Math.min(width, ((text.height - 0.3) * ratio * 100) / text.width) * 10) / 10;
+  return `<figure class="picture ${place}" style="width: ${share}%"><img src="${escapeHtml(url)}" alt="${escapeHtml(alt)}" style="aspect-ratio: ${ratio}"/></figure>`;
+}
 
 export function buildPrintHtml(title: string, chapters: BookChapter[], trim: TrimSize, options: PrintOptions = {}): string {
   const size = trimSize(trim);
@@ -153,6 +168,7 @@ export function buildPrintHtml(title: string, chapters: BookChapter[], trim: Tri
       const blocks = chapter.blocks
         .map((block, at) => {
           if (block.type === "scene") return scene;
+          if (block.type === "picture") return pictureHtml(block, size, options.pictures?.[block.src]);
           const html = inlinesToHtml(block.inlines, false, mark);
           if (block.type === "quote") return `<blockquote><p>${html}</p></blockquote>`;
           if (isBoxLine(block)) return `<p class="${boxClass(block)}">${boxWords(html, block.sender)}</p>`;
@@ -345,6 +361,12 @@ ${options.pages?.romanPrologue ? `.book-print article.chapter.prologue { page: p
 .book-print h1.under-headpiece { margin-top: 0.3in; }
 .book-print h1.over-headpiece { margin-top: 0.5in; margin-bottom: 0.3in; break-after: avoid; }
 .book-print h1.over-headpiece + .headpiece { margin: 0 0 0.45in; }
+.book-print figure.picture { margin: 0.8em auto; break-inside: avoid; }
+.book-print figure.picture img { display: block; width: 100%; height: auto; }
+.book-print figure.picture.left { float: left; clear: both; margin: 0.35em 1em 0.35em 0; }
+.book-print figure.picture.right { float: right; clear: both; margin: 0.35em 0 0.35em 1em; }
+.book-print figure.picture.center { clear: both; }
+.book-print :is(.tailpiece, p.footnote.first, .box) { clear: both; }
 .book-print .tailpiece { margin: 1.6em 0 0; break-inside: avoid; break-before: avoid; }
 .book-print h1.with-subtitle { margin-bottom: 0.1in; }
 .book-print .titled-headpiece.with-subtitle { margin-bottom: 0.15in; }

@@ -1,4 +1,4 @@
-import { bareText, inlinesText, noteInlines, notesIn, parseProse, serializeProse, type ProseBlock } from "./markdown";
+import { bareText, inlinesText, noteInlines, notesIn, parseProse, serializeProse, standsAlone, type ProseBlock } from "./markdown";
 import { blockTexts, makePin } from "./notePins";
 import { addScratchNote } from "./scratch";
 import type { NotePin, Project } from "./types";
@@ -8,7 +8,7 @@ export function pinNotes(chapterId: string, markdown: string): { prose: string; 
   const found: { text: string; block: number; at: number }[] = [];
   const blocks: ProseBlock[] = [];
   for (const block of parseProse(markdown)) {
-    if (block.type === "scene") {
+    if (standsAlone(block)) {
       blocks.push(block);
       continue;
     }

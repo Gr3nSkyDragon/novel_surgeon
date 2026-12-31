@@ -1,3 +1,4 @@
+import { PictureFigure } from "./PictureFigure";
 import { boxClassAt } from "../model/book";
 import { inlinesToHtml, isBox, type ProseBlock } from "../model/markdown";
 
@@ -7,6 +8,7 @@ export function ProseView({ blocks }: { blocks: ProseBlock[] }) {
     <div className="split-text reference-prose">
       {blocks.map((block, index) => {
         if (block.type === "scene") return <p key={index} className="compare-scene">* * *</p>;
+        if (block.type === "picture") return <PictureFigure key={index} picture={block} />;
         const html = { __html: inlinesToHtml(block.inlines) };
         if (isBox(block.type)) return <p key={index} className={boxClassAt(blocks, index)} dangerouslySetInnerHTML={html} />;
         if (block.type === "verse") return <p key={index} className={block.stanza ? "verse-line stanza" : "verse-line"} dangerouslySetInnerHTML={html} />;

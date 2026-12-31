@@ -23,6 +23,10 @@ import { SnapshotsSheet } from "./SnapshotsSheet";
 import { addNote, dropEmpty, patchNote, type Note } from "./model/notes";
 import { projectOf, type Doc, type NotesDoc, type WriteDoc } from "./store";
 import { footnote } from "../../src/components/footnote";
+import { picture } from "../../src/components/picture";
+import { picturesIn } from "../../src/model/pictures";
+import { setPictureUrls } from "../../src/state/pictureUrls";
+import { usePictures } from "./PictureSheet";
 import { box } from "../../src/components/box";
 import { verse } from "../../src/components/verse";
 import type { Voice } from "./VoiceBar";
@@ -77,6 +81,7 @@ const EXTENSIONS = [
   verse,
   box,
   footnote,
+  picture,
 ];
 
 /** Where the cursor was in each chapter, while the app is open. */
@@ -136,6 +141,9 @@ export function WriteScreen({ doc, docs, change, turn, undo, voice, leave, reade
 
   const { project, texts } = doc;
   const book = useMemo(() => chapters({ project, texts, at: "" }).map(({ id, title, subtitle, epigraph }) => ({ id, title, subtitle, epigraph, prose: texts[id] ?? "" })), [project, texts]);
+  const inText = useMemo(() => picturesIn(Object.values(texts)), [texts]);
+  const { pictures } = usePictures(inText, doc.id);
+  useEffect(() => setPictureUrls(pictures), [pictures]);
   /** A place to open the chapter at, from the reader. */
   const [start, setStart] = useState<Bookmark | null>(null);
   const shut = useCallback(() => (stopReading(), setStart(null), closeReader()), [closeReader]);
@@ -522,7 +530,7 @@ function Tools({ editor, onNote, words, onRead, chapterButton }: { editor: Edito
 function blocks(doc: PmNode): { node: PmNode; pos: number }[] {
   const found: { node: PmNode; pos: number }[] = [];
   doc.descendants((node, pos) => {
-    if (node.type.name === "horizontalRule" || (node.isTextblock && node.textContent.trim())) found.push({ node, pos });
+    if (node.type.name === "horizontalRule" || node.type.name === "picture" || (node.isTextblock && node.textContent.trim())) found.push({ node, pos });
     return !node.isTextblock;
   });
   return found;

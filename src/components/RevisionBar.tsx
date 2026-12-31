@@ -241,7 +241,7 @@ export function MarkCard({ chapterId, mark, rect, onClose }: { chapterId: string
   useDismiss(true, onClose, card);
   const pass = passesOf(project).find((item) => item.id === mark.pass);
   const below = rect.bottom + 150 < window.innerHeight;
-  const was = mark.was?.type === "scene" ? "* * *" : mark.gone.map(shownText).join("").trim();
+  const was = mark.was?.type === "scene" ? "* * *" : mark.was?.type === "picture" ? "Picture" : mark.gone.map(shownText).join("").trim();
   const act = (how: typeof keep) => {
     onClose();
     how(chapterId, mark);

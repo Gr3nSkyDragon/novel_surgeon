@@ -32,7 +32,7 @@ blockquote { margin: 0.6em 1.2em; }
 p.verse { margin: 0 1.5em 0 3em; text-indent: -1em; text-align: left; hyphens: manual; }
 p.verse.start { margin-top: 0.8em; }
 p.verse.end { margin-bottom: 0.8em; }
-blockquote.text, blockquote.letter, blockquote.system { margin: 1em 1.2em; clear: left; }
+blockquote.text, blockquote.letter, blockquote.system { margin: 1em 1.2em; clear: both; }
 blockquote.text p { position: relative; margin: 0 20% 0.9em 0; padding: 0.35em 0.8em; border: 1px solid; border-radius: 0.9em; text-align: left; page-break-inside: avoid; break-inside: avoid; }
 blockquote.text p.right { margin: 0 0 0.9em 20%; }
 blockquote.text p::after { content: ""; position: absolute; top: 100%; left: 1.2em; width: 0; height: 0; border-style: solid; border-color: transparent; border-top-color: currentColor; border-width: 0.5em 0.8em 0 0; }
@@ -52,6 +52,14 @@ p.scene { text-align: center; text-indent: 0; margin: 1em 0; }
 div.headpiece { text-align: center; margin: 1.2em 0 0; page-break-after: avoid; break-after: avoid; }
 div.tailpiece { text-align: center; margin: 1.8em 0 0; page-break-before: avoid; break-before: avoid; page-break-inside: avoid; break-inside: avoid; }
 div.ending { page-break-inside: avoid; break-inside: avoid; }
+div.picture { text-align: center; text-indent: 0; page-break-inside: avoid; break-inside: avoid; }
+div.picture img { width: 100%; height: auto; }
+div.center { margin: 1em auto; clear: both; }
+div.left { float: left; clear: both; margin: 0.3em 1em 0.3em 0; }
+div.right { float: right; clear: both; margin: 0.3em 0 0.3em 1em; }
+div.own { clear: both; page-break-before: always; break-before: page; page-break-after: always; break-after: page; }
+div.own img { width: auto; max-width: 100%; max-height: 95vh; }
+div.tailpiece, section.footnotes { clear: both; }
 img.ornament { height: auto; max-width: 100%; }
 div.copyright p { font-size: 0.85em; text-indent: 0; margin: 0 0 0.9em; }
 div.copyright p.logo { margin: 1.4em 0 0; }
@@ -92,6 +100,8 @@ export type EpubOptions = {
   sceneFont?: Uint8Array;
   /** The ebook cover, a JPEG at Kindle's size. */
   cover?: Uint8Array;
+  /** The pictures in the chapters, by their paths. One that isn't here is left out. */
+  pictures?: Record<string, Uint8Array>;
   /** Draws an ornament as a PNG. Tests run without a browser and pass their own. */
   draw?: (art: Art) => Promise<Uint8Array>;
 };
@@ -102,7 +112,7 @@ p.scene { font-family: "${SCENE_FONT.family}", serif; }
 
 type Picture = { file: string; html: string };
 type Page = (title: string, body: string) => string;
-type Parts = { pictures: Partial<Record<OrnamentUse, Picture>>; scene: string; dropCap: boolean; /** Titles drawn onto their headpieces, by chapter. */ titles: Map<string, string>; above: boolean };
+type Parts = { pictures: Partial<Record<OrnamentUse, Picture>>; scene: string; dropCap: boolean; /** Titles drawn onto their headpieces, by chapter. */ titles: Map<string, string>; above: boolean; /** Where each of the chapters' pictures is in the file. */ inText: Map<string, string> };
 
 export async function buildEpub(title: string, chapters: BookChapter[], options: EpubOptions = {}): Promise<Uint8Array> {
   const { front = [], back = [], author = "", art = {}, dropFont, sceneFont, cover, draw = artPng } = options;
@@ -129,13 +139,22 @@ export async function buildEpub(title: string, chapters: BookChapter[], options:
   const onArt = page.headPlace === "on" ? art.head : undefined;
   for (const piece of Object.values(art)) if (piece !== onArt) pictures[piece.use] = await addPicture(piece, `${piece.use}piece`);
   const titles = new Map<string, string>();
+  const inText = new Map<string, string>();
   if (onArt) {
     for (const [index, chapter] of chapters.entries()) {
       const { art: drawn } = titledArt(onArt, chapter.title, page, fontById(page.font).stack, INK, true);
       titles.set(chapter.id, (await addPicture(drawn, `heading-${String(index + 1).padStart(3, "0")}`, chapter.title)).html);
     }
   }
-  const parts: Parts = { pictures, scene: pictures.scene?.html ?? (escapeHtml(sceneText(page)) || "&#160;"), dropCap: page.dropCap !== "off", titles, above: page.headPlace === "above" };
+  const parts: Parts = { pictures, scene: pictures.scene?.html ?? (escapeHtml(sceneText(page)) || "&#160;"), dropCap: page.dropCap !== "off", titles, above: page.headPlace === "above", inText };
+  for (const block of chapters.flatMap((chapter) => chapter.blocks)) {
+    const bytes = block.type === "picture" && !inText.has(block.src) ? options.pictures?.[block.src] : undefined;
+    if (!bytes || block.type !== "picture") continue;
+    const file = `images/picture-${inText.size + 1}.${block.src.split(".").pop()}`;
+    inText.set(block.src, file);
+    images.push(file);
+    oebps.file(file, bytes);
+  }
   const letters = parts.dropCap ? [...new Set(chapters.map(openingLetter).filter(Boolean))] : [];
   const embedded = dropFont && letters.length > 0 ? dropFont : undefined;
   if (embedded) oebps.file("fonts/dropcap.ttf", embedded);
@@ -208,7 +227,7 @@ export async function buildEpub(title: string, chapters: BookChapter[], options:
 
 /** The letter a chapter opens with, or "" if it opens with a quotation or has no text. */
 function openingLetter(chapter: BookChapter): string {
-  const block = chapter.blocks.find((item) => item.type !== "scene" && item.opening);
+  const block = chapter.blocks.find((item) => "opening" in item && item.opening);
   return block?.type === "paragraph" ? initialOf(block.inlines.map((inline) => inline.text).join("")) : "";
 }
 
@@ -249,11 +268,16 @@ ${rules.join("\n")}
 ${page.leadIn ? "p.chapter-open::first-line { font-variant: small-caps; }\n" : ""}`;
 }
 
-function chapterDocument(chapter: BookChapter, { pictures, scene, dropCap, titles, above }: Parts, xhtml: Page): string {
+function chapterDocument(chapter: BookChapter, { pictures, scene, dropCap, titles, above, inText }: Parts, xhtml: Page): string {
   const letter = dropCap ? openingLetter(chapter) : "";
   const { notes, mark } = noteCounter((number) => `<sup><a class="note-ref" epub:type="noteref" id="ref-${number}" href="#note-${number}">${number}</a></sup>`);
   const parts = chapter.blocks.map((block) => {
     if (block.type === "scene") return `<p class="scene">${scene}</p>`;
+    if (block.type === "picture") {
+      const file = inText.get(block.src);
+      // On a page of its own it is as large as it can be, whatever its size in print.
+      return file ? `<div class="picture ${block.own ? "own" : block.place}"${block.own ? "" : ` style="width: ${block.width}%"`}><img src="${file}" alt="${escapeHtml(block.alt ?? "")}"/></div>` : "";
+    }
     // A quotation where the styles are dropped, so it is still set in, with its senders in bold.
     if (isBoxLine(block)) return `${block.start ? `<blockquote class="${boxName(block)}">` : ""}<p${block.right ? ` class="right"` : ""}>${boxWords(inlinesToHtml(block.inlines, false, mark), block.sender)}</p>${block.end ? "</blockquote>" : ""}`;
     const html = inlinesToHtml(block.inlines, block.opening && letter ? `dropcaps ${letterClass(letter)}` : false, mark);
@@ -266,7 +290,7 @@ function chapterDocument(chapter: BookChapter, { pictures, scene, dropCap, title
     const tail = `<div class="tailpiece">${pictures.tail.html}</div>`;
     // Many readers only honor "keep this together", so a short last paragraph is boxed with the tailpiece. A long one would leave a hole in the page before it.
     const last = chapter.blocks.at(-1);
-    const short = last && last.type !== "scene" && !isBoxLine(last) && inlinesText(last.inlines).length <= 400;
+    const short = last && last.type !== "scene" && last.type !== "picture" && !isBoxLine(last) && inlinesText(last.inlines).length <= 400;
     parts.push(short ? `<div class="ending">${parts.pop()}\n${tail}</div>` : tail);
   }
   if (notes.length) {
@@ -334,7 +358,7 @@ function opf(title: string, chapters: BookChapter[], front: BookPage[], back: Bo
     ...chapters.map((_, index) => text(`ch${index + 1}`, chapterFile(index))),
     ...back.map((item) => text(item.id, item.id)),
     ...(cover ? [`<item id="cover-image" href="images/cover.jpg" media-type="image/jpeg" properties="cover-image"/>`] : []),
-    ...images.map((file, index) => `<item id="art${index + 1}" href="${file}" media-type="image/${file.endsWith(".jpg") ? "jpeg" : "png"}"/>`),
+    ...images.map((file, index) => `<item id="art${index + 1}" href="${file}" media-type="image/${file.endsWith(".jpg") ? "jpeg" : file.split(".").pop()}"/>`),
     ...(fonts.drop ? [`<item id="dropcap-font" href="fonts/dropcap.ttf" media-type="font/ttf"/>`] : []),
     ...(fonts.scene ? [`<item id="scene-font" href="fonts/${SCENE_FONT.file}" media-type="font/ttf"/>`] : []),
   ].join("\n    ");
