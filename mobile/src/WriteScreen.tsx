@@ -71,7 +71,7 @@ const sayingShown = Extension.create({
 
 /** What a chapter can hold is what the desktop saves: paragraphs, bold, italics, quotes, poetry and scene breaks. The app does its own undo. */
 const EXTENSIONS = [
-  StarterKit.configure({ heading: false, bulletList: false, orderedList: false, listItem: false, listKeymap: false, code: false, codeBlock: false, strike: false, link: false, underline: false, undoRedo: false }),
+  StarterKit.configure({ heading: false, bulletList: false, orderedList: false, listItem: false, listKeymap: false, code: false, codeBlock: false, link: false, undoRedo: false }),
   readingLight,
   sayingShown,
   verse,

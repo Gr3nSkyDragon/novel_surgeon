@@ -1,13 +1,11 @@
-import { NOTE_MARK, inlinesToMarkdown, isSceneMarker, noteSpan, serializeInlines, type Inline } from "./markdown";
+import { NOTE_MARK, inlinesToMarkdown, isSceneMarker, noteSpan, sameStyle, serializeInlines, type Inline } from "./markdown";
 
 /** What the importers share: styled words cleaned up, and Markdown as other apps write it. */
-
-const same = (left: Inline, right: Inline) => !!left.bold === !!right.bold && !!left.italic === !!right.italic;
 
 function push(out: Inline[], inline: Inline): void {
   const last = out[out.length - 1];
   if (!inline.text) return;
-  if (last && last.note === undefined && inline.note === undefined && same(last, inline)) last.text += inline.text;
+  if (last && sameStyle(last, inline)) last.text += inline.text;
   else out.push({ ...inline });
 }
 
@@ -17,7 +15,7 @@ export function tidyInlines(runs: Inline[]): Inline[] {
   for (const run of runs) push(joined, { ...run, text: run.text.replace(/\s+/g, " ") });
   const out: Inline[] = [];
   for (const run of joined) {
-    if (run.note !== undefined || !run.bold && !run.italic) {
+    if (run.note !== undefined || sameStyle(run, {})) {
       push(out, run);
       continue;
     }
@@ -74,7 +72,7 @@ export function decodeEntities(value: string): string {
 
 const TAG = /^<(\/?)(a|abbr|b|big|br|center|cite|code|del|div|em|font|i|img|ins|kbd|mark|p|s|small|span|strike|strong|sub|sup|u)\b[^<>]*>/i;
 
-type Token = { text: string; bold: number; italic: number; /** A run of asterisks or underscores that may still be a mark. */ mark?: string; open?: boolean; close?: boolean; note?: string };
+type Token = { text: string; bold: number; italic: number; underline?: boolean; strike?: boolean; /** A run of asterisks or underscores that may still be a mark. */ mark?: string; open?: boolean; close?: boolean; note?: string };
 
 /**
  * One paragraph of Markdown by the usual rules: underscores as well as
@@ -85,13 +83,17 @@ export function readInlines(input: string, { plain = false, links = new Set<stri
   const tokens: Token[] = [];
   let bold = 0;
   let italic = 0;
+  let underline = 0;
+  let strike = 0;
+  /** An underline or a strikethrough the words are inside of. */
+  const lines = () => ({ ...(underline ? { underline: true } : {}), ...(strike ? { strike: true } : {}) });
   const add = (text: string) => {
     const last = tokens[tokens.length - 1];
-    if (last && !last.mark && last.note === undefined && last.bold === bold && last.italic === italic) last.text += text;
-    else if (text) tokens.push({ text, bold, italic });
+    if (last && !last.mark && last.note === undefined && last.bold === bold && last.italic === italic && !!last.underline === !!underline && !!last.strike === !!strike) last.text += text;
+    else if (text) tokens.push({ text, bold, italic, ...lines() });
   };
   const inner = (text: string) => {
-    for (const inline of readInlines(text, { links })) tokens.push({ text: inline.text, bold: bold + (inline.bold ? 1 : 0), italic: italic + (inline.italic ? 1 : 0) });
+    for (const inline of readInlines(text, { links })) tokens.push({ text: inline.text, bold: bold + (inline.bold ? 1 : 0), italic: italic + (inline.italic ? 1 : 0), ...lines(), ...(inline.underline ? { underline: true } : {}), ...(inline.strike ? { strike: true } : {}) });
   };
   let at = 0;
   while (at < input.length) {
@@ -106,7 +108,7 @@ export function readInlines(input: string, { plain = false, links = new Set<stri
       let close = !/\s/.test(before);
       // An underscore inside a word is only an underscore.
       if (char === "_") [open, close] = [open && !word.test(before), close && !word.test(after)];
-      tokens.push({ text: mark, bold, italic, mark: char, open, close });
+      tokens.push({ text: mark, bold, italic, ...lines(), mark: char, open, close });
       at += mark.length;
       continue;
     }
@@ -134,9 +136,14 @@ export function readInlines(input: string, { plain = false, links = new Set<stri
       const step = match[1] ? -1 : 1;
       if (/^(b|strong)$/i.test(match[2])) bold = Math.max(0, bold + step);
       if (/^(i|em|cite)$/i.test(match[2])) italic = Math.max(0, italic + step);
+      if (/^(u|ins)$/i.test(match[2])) underline = Math.max(0, underline + step);
+      if (/^(s|strike|del)$/i.test(match[2])) strike = Math.max(0, strike + step);
     } else if ((match = /^&(?:#\d+|#x[0-9a-f]+|[a-z]+);/i.exec(rest))) add(decodeEntities(match[0]));
-    else if ((match = /^(~~|==)(?=\S)([\s\S]*?\S)\1/.exec(rest))) inner(match[2]);
-    else match = null;
+    else if ((match = /^(~~|==)(?=\S)([\s\S]*?\S)\1/.exec(rest))) {
+      if (match[1] === "~~") strike += 1;
+      inner(match[2]);
+      if (match[1] === "~~") strike -= 1;
+    } else match = null;
     if (match) at += match[0].length;
     else {
       add(char);
@@ -145,7 +152,7 @@ export function readInlines(input: string, { plain = false, links = new Set<stri
   }
   pairMarks(tokens);
   const out: Inline[] = [];
-  for (const { text, bold: strong, italic: soft, note } of tokens) push(out, note !== undefined ? { text, note } : { text, ...(strong > 0 ? { bold: true } : {}), ...(soft > 0 ? { italic: true } : {}) });
+  for (const { text, bold: strong, italic: soft, underline: under, strike: through, note } of tokens) push(out, note !== undefined ? { text, note } : { text, ...(strong > 0 ? { bold: true } : {}), ...(soft > 0 ? { italic: true } : {}), ...(under ? { underline: true } : {}), ...(through ? { strike: true } : {}) });
   return out;
 }
 

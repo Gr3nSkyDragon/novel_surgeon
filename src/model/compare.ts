@@ -1,4 +1,4 @@
-import type { Inline, ProseBlock } from "./markdown";
+import { sameStyle, type Inline, type ProseBlock } from "./markdown";
 import { PROSE, type Paper } from "./paper";
 import type { Element } from "./screenplay";
 
@@ -51,8 +51,9 @@ export function diffList(before: string[], after: string[]): { op: Op; old: numb
 }
 
 /** What makes two words the same: how they are set, too. */
-export const keyOf = (inline: Inline) => `${inline.bold ? "b" : ""}${inline.italic ? "i" : ""}${inline.underline ? "u" : ""}\u0001${inline.text}${inline.note ?? ""}`;
+export const keyOf = (inline: Inline) => `${inline.bold ? "b" : ""}${inline.italic ? "i" : ""}${inline.underline ? "u" : ""}${inline.strike ? "s" : ""}\u0001${inline.text}${inline.note ?? ""}`;
 const stanzaOf = (block: ProseBlock) => ("stanza" in block && block.stanza ? { stanza: true as const } : {});
+const lookOf = (block: ProseBlock) => ("look" in block ? (block.look ?? "") : "");
 const lineOf = (block: ProseBlock) => (block.type === "paragraph" ? block.line : undefined);
 const inlinesOf = (block: ProseBlock): Inline[] => (block.type === "scene" ? [] : block.inlines);
 
@@ -68,7 +69,7 @@ function join(pieces: Piece[]): Piece[] {
   const joined: Piece[] = [];
   for (const piece of pieces) {
     const last = joined.at(-1);
-    if (last && last.note === undefined && piece.note === undefined && last.op === piece.op && !!last.bold === !!piece.bold && !!last.italic === !!piece.italic && !!last.underline === !!piece.underline) last.text += piece.text;
+    if (last && last.op === piece.op && sameStyle(last, piece)) last.text += piece.text;
     else joined.push({ ...piece });
   }
   return joined;
@@ -159,7 +160,7 @@ export type LinedUp = { from: ProseBlock | null; to: ProseBlock | null; op: Comp
 
 /** Two versions paragraph by paragraph, each with its words compared. */
 export function lineUp(old: ProseBlock[], now: ProseBlock[]): LinedUp[] {
-  const print = (block: ProseBlock) => `${block.type}${stanzaOf(block).stanza ? "+" : ""}${lineOf(block) ? JSON.stringify(lineOf(block)) : ""}\u0002${inlinesOf(block).map(keyOf).join("\u0003")}`;
+  const print = (block: ProseBlock) => `${block.type}${lookOf(block)}${stanzaOf(block).stanza ? "+" : ""}${lineOf(block) ? JSON.stringify(lineOf(block)) : ""}\u0002${inlinesOf(block).map(keyOf).join("\u0003")}`;
   const rows: LinedUp[] = [];
   const whole = (block: ProseBlock, op: Op) => ({ op, pieces: inlinesOf(block).map((inline) => ({ ...inline, op })) });
   let [gone, fresh]: ProseBlock[][] = [[], []];

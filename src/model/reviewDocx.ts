@@ -1,6 +1,6 @@
 import { chapterMark, senderOf } from "./book";
 import { isBreak } from "./importInlines";
-import { inlinesText, inlinesToMarkdown, NOTE_MARK, parseProse, serializeProse, type Inline, type ProseBlock } from "./markdown";
+import { BOX_DESIGNS, inlinesText, inlinesToMarkdown, NOTE_MARK, parseProse, serializeProse, type Inline, type ProseBlock } from "./markdown";
 import { joined, mergeProse } from "./mergeText";
 import { REVIEW_SNAPSHOT } from "../storage/snapshots";
 import { manuscriptOrder } from "./project";
@@ -66,13 +66,13 @@ function reviewOf(body: XmlNode, commentsXml?: XmlNode, notesXml?: XmlNode, styl
       return { type: "quote", inlines: slanted ? inlines.map(({ italic: _, ...inline }) => inline) : inlines };
     }
     if (/^poetry/.test(style)) return { type: "verse", inlines, ...(/stanza/.test(style) ? { stanza: true as const } : {}) };
-    const box = /^(text message|letter|system box)( start)?$/.exec(style);
-    if (box) {
-      const type = ({ "text message": "text", letter: "letter", "system box": "system" } as const)[box[1] as "text message" | "letter" | "system box"];
+    const design = BOX_DESIGNS.find(({ word }) => style.replace(/ start$/, "") === word.toLowerCase());
+    if (design) {
+      const { type, look } = design;
       // The export sets a sender's name in bold.
       const [name, ...rest] = inlines;
       const sender = type === "text" && !!name?.bold && /:\s*$/.test(name.text) && senderOf(name.text);
-      return { type, inlines: sender ? joined([{ ...name, bold: undefined }, ...rest]) : inlines, ...(box[2] ? { stanza: true as const } : {}) };
+      return { type, inlines: sender ? joined([{ ...name, bold: undefined }, ...rest]) : inlines, ...(look ? { look } : {}), ...(style.endsWith(" start") ? { stanza: true as const } : {}) };
     }
     return { type: "paragraph", inlines };
   };
@@ -172,7 +172,7 @@ function reviewOf(body: XmlNode, commentsXml?: XmlNode, notesXml?: XmlNode, styl
 function runOf(node: XmlNode): Inline {
   const look = kidOf(node, "w:rPr");
   const text = node.kids.map((kid) => (typeof kid === "string" ? "" : kid.name === "w:t" || kid.name === "w:delText" ? textOf(kid) : kid.name === "w:tab" || kid.name === "w:br" ? " " : kid.name === "w:noBreakHyphen" ? "-" : "")).join("");
-  return { text, ...(on(kidOf(look, "w:b")) ? { bold: true } : {}), ...(on(kidOf(look, "w:i")) ? { italic: true } : {}) };
+  return { text, ...(on(kidOf(look, "w:b")) ? { bold: true } : {}), ...(on(kidOf(look, "w:i")) ? { italic: true } : {}), ...(on(kidOf(look, "w:u")) && kidOf(look, "w:u")!.at["w:val"] !== "none" ? { underline: true } : {}), ...(on(kidOf(look, "w:strike")) ? { strike: true } : {}) };
 }
 
 function deep(node: XmlNode, name: string): XmlNode[] {

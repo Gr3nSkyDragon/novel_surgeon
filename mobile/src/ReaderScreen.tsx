@@ -1,5 +1,5 @@
 import { Capacitor, SystemBars } from "@capacitor/core";
-import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { Fragment, memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { openingOf, type Opening } from "../../src/model/openings";
 import { boxClassAt, senderLength, stanzaEnds, verseClass, verseInlines } from "../../src/model/book";
 import { NOTE_MARK, inlinesText, isBox, noteInlines, notesIn, parseProse, wordCount, type Inline } from "../../src/model/markdown";
@@ -374,14 +374,16 @@ const Pages = memo(function Pages({ chapter, noted, hidden, lit }: { chapter: Sh
 
 function Words({ inlines, lit }: { inlines: Inline[]; lit: { at: number; length: number } | null }) {
   let start = 0;
-  return inlines.map(({ text, bold, italic, note }, key) => {
+  return inlines.map(({ text, bold, italic, underline, strike, note }, key) => {
     const from = lit ? Math.min(Math.max(lit.at - start, 0), text.length) : 0;
     const to = lit ? Math.min(Math.max(lit.at + lit.length - start, 0), text.length) : 0;
     start += text.length;
     if (note !== undefined) return <sup key={key} className="fn">{NOTE_MARK}</sup>;
     let words: React.ReactNode = to > from ? <>{text.slice(0, from)}<span className="read">{text.slice(from, to)}</span>{text.slice(to)}</> : text;
     if (italic) words = <em>{words}</em>;
-    return bold ? <strong key={key}>{words}</strong> : <span key={key}>{words}</span>;
+    if (bold) words = <strong>{words}</strong>;
+    if (underline) words = <u>{words}</u>;
+    return <Fragment key={key}>{strike ? <s>{words}</s> : words}</Fragment>;
   });
 }
 

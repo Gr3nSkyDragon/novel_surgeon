@@ -1,6 +1,6 @@
 import { lineUp } from "./compare";
 import { createId } from "./ids";
-import { inlinesText, type Inline, type ProseBlock } from "./markdown";
+import { inlinesText, sameStyle, type Inline, type ProseBlock } from "./markdown";
 import { paperOf, PROSE, type Paper } from "./paper";
 import type { Project } from "./types";
 
@@ -261,7 +261,7 @@ function joined(inlines: Inline[]): Inline[] {
   const out: Inline[] = [];
   for (const inline of inlines) {
     const last = out[out.length - 1];
-    if (last && last.note === undefined && inline.note === undefined && !!last.bold === !!inline.bold && !!last.italic === !!inline.italic && !!last.underline === !!inline.underline) last.text += inline.text;
+    if (last && sameStyle(last, inline)) last.text += inline.text;
     else if (inline.text) out.push({ ...inline });
   }
   return out;

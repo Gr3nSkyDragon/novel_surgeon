@@ -1,4 +1,4 @@
-import { escapeHtml, inlinesText, isBox, noteInlines, parseProse, type BoxType, type Inline, type ProseBlock } from "./markdown";
+import { alike, escapeHtml, inlinesText, isBox, noteInlines, parseProse, type BoxLook, type BoxType, type Inline, type ProseBlock } from "./markdown";
 import type { Opening } from "./openings";
 import { sliceInlines } from "./passages";
 import { manuscriptOrder } from "./project";
@@ -10,7 +10,7 @@ export type BookBlock =
   /** One line of a poem. `start` and `end` are the first and last of a stanza. */
   | { type: "verse"; inlines: Inline[]; opening: boolean; start: boolean; end: boolean }
   /** One line of a box. In text messages, `sender` is who wrote it, already taken off its words, and `right` which side it is on. */
-  | { type: BoxType; inlines: Inline[]; opening: boolean; start: boolean; end: boolean; sender?: string; right?: true }
+  | { type: BoxType; inlines: Inline[]; opening: boolean; start: boolean; end: boolean; sender?: string; right?: true; look?: BoxLook }
   | { type: "scene" };
 export type BoxLine = Extract<BookBlock, { type: BoxType }>;
 export const isBoxLine = (block: BookBlock): block is BoxLine => isBox(block.type);
@@ -56,9 +56,9 @@ function markOpening(blocks: ProseBlock[]): BookBlock[] {
     const opening = !openingUsed;
     if (opening) openingUsed = true;
     if (isBox(block.type)) {
-      const { type, inlines } = block as Extract<ProseBlock, { type: BoxType }>;
+      const { type, inlines, look } = block as Extract<ProseBlock, { type: BoxType }>;
       const { sender, right } = type === "text" ? messageAt(blocks, index) : {};
-      return { type, inlines: sender ? sliceInlines(inlines, senderLength(inlinesText(inlines))) : inlines, opening, ...stanzaEnds(blocks, index), ...(sender ? { sender } : {}), ...(right ? { right } : {}) };
+      return { type, inlines: sender ? sliceInlines(inlines, senderLength(inlinesText(inlines))) : inlines, opening, ...stanzaEnds(blocks, index), ...(sender ? { sender } : {}), ...(right ? { right } : {}), ...(look ? { look } : {}) };
     }
     if (block.type === "verse") return { type: "verse", inlines: verseInlines(block.inlines), opening, ...stanzaEnds(blocks, index) };
     return { type: block.type, inlines: block.inlines, opening } as BookBlock;
@@ -89,16 +89,16 @@ function messageAt(blocks: ProseBlock[], index: number): { sender: string; right
 }
 
 /** The classes that lay a line of a box out, on the page and in what is exported. */
-export const boxClass = ({ type, start, end, right }: Pick<BoxLine, "type" | "start" | "end" | "right">) => `box box-${type}${start ? " start" : ""}${end ? " end" : ""}${right ? " right" : ""}`;
+export const boxClass = ({ type, start, end, right, look }: Pick<BoxLine, "type" | "start" | "end" | "right" | "look">) => `box box-${type}${look ? ` ${look}` : ""}${start ? " start" : ""}${end ? " end" : ""}${right ? " right" : ""}`;
 /** The same for a line of a chapter that isn't being exported. */
-export const boxClassAt = (blocks: ProseBlock[], index: number): string => boxClass({ type: blocks[index].type as BoxType, ...stanzaEnds(blocks, index), ...(blocks[index].type === "text" ? { right: messageAt(blocks, index).right } : {}) });
+export const boxClassAt = (blocks: ProseBlock[], index: number): string => boxClass({ type: blocks[index].type as BoxType, look: (blocks[index] as { look?: BoxLook }).look, ...stanzaEnds(blocks, index), ...(blocks[index].type === "text" ? { right: messageAt(blocks, index).right } : {}) });
 /** The words of a line of a box, with its sender's name in bold: enough to follow it where the bubbles don't show. */
 export const boxWords = (html: string, sender?: string) => (sender ? `<b class="sender">${escapeHtml(sender)}:</b> ${html}` : html);
 
 /** Whether a line of poetry, or of a box, is the first or the last of its stanza. */
 export function stanzaEnds(blocks: ProseBlock[], index: number): { start: boolean; end: boolean } {
   const [here, above, below] = [blocks[index], blocks[index - 1], blocks[index + 1]];
-  return { start: above?.type !== here.type || "stanza" in here, end: below?.type !== here.type || "stanza" in below };
+  return { start: !alike(above, here) || "stanza" in here, end: !alike(below, here) || "stanza" in below };
 }
 
 /** The spaces that set a line in, as ones that a page won't drop. */

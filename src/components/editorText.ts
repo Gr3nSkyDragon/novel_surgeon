@@ -173,10 +173,11 @@ const MARKS: { mark: string; styles: string[] }[] = [
   { mark: "*", styles: ["italic"] },
   { mark: "__", styles: ["bold"] },
   { mark: "_", styles: ["italic"] },
+  { mark: "~~", styles: ["strike"] },
 ];
 
 function marksPattern(mark: string, typed: boolean): RegExp {
-  const sign = mark[0] === "*" ? "\\*" : "_";
+  const sign = mark[0] === "*" ? "\\*" : mark[0];
   const signs = sign.repeat(mark.length);
   return new RegExp(`(?<=^|[^\\p{L}\\p{N}${sign}\\\\])${signs}(?![\\s${sign}])([^${sign}]*[^\\s${sign}])${signs}${typed ? "$" : `(?![\\p{L}\\p{N}${sign}])`}`, typed ? "u" : "gu");
 }
@@ -322,12 +323,49 @@ export function toggleAsterisks(editor: Editor, mark: "*" | "**"): boolean {
   return true;
 }
 
+/** Wraps the selected words in a pair of marks that goes around whole stretches, or takes it off again. */
+export function toggleMarks(editor: Editor, open: string, close: string): boolean {
+  const { state, view } = editor;
+  const { doc, selection } = state;
+  const tr = state.tr;
+  const spans: { from: number; to: number }[] = [];
+  doc.nodesBetween(selection.from, selection.to, (node, pos) => {
+    if (!node.isTextblock) return true;
+    const from = Math.max(selection.from, pos + 1);
+    const to = Math.min(selection.to, pos + 1 + node.content.size);
+    const text = doc.textBetween(from, to, "", " ");
+    if (text.trim()) spans.push({ from: from + /^\s*/.exec(text)![0].length, to: to - /\s*$/.exec(text)![0].length });
+    return false;
+  });
+  if (!spans.length) {
+    tr.insertText(open + close, selection.from);
+    view.dispatch(tr.setSelection(TextSelection.create(tr.doc, selection.from + open.length)));
+    return true;
+  }
+  const text = (from: number, to: number) => (from < 1 || to > doc.content.size ? "" : doc.textBetween(from, to, "\n", " "));
+  const marked = spans.map(({ from, to }) => {
+    if (text(from - open.length, from) === open && text(to, to + close.length) === close) return { from, to };
+    if (to - from > open.length + close.length && text(from, from + open.length) === open && text(to - close.length, to) === close) return { from: from + open.length, to: to - close.length };
+    return null;
+  });
+  const remove = marked.every(Boolean);
+  for (let index = spans.length - 1; index >= 0; index -= 1) {
+    const inner = marked[index];
+    if (remove) tr.delete(inner!.to, inner!.to + close.length).delete(inner!.from - open.length, inner!.from);
+    else if (!inner) tr.insertText(close, spans[index].to).insertText(open, spans[index].from);
+  }
+  view.dispatch(tr);
+  return true;
+}
+
 export const markdownKeys = Extension.create({
   name: "markdownKeys",
   addKeyboardShortcuts() {
     return {
       "Mod-b": () => toggleAsterisks(this.editor, "**"),
       "Mod-i": () => toggleAsterisks(this.editor, "*"),
+      "Mod-u": () => toggleMarks(this.editor, "<u>", "</u>"),
+      "Mod-Shift-s": () => toggleMarks(this.editor, "~~", "~~"),
     };
   },
 });

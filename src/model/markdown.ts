@@ -4,11 +4,15 @@ export type Inline = {
   text: string;
   bold?: boolean;
   italic?: boolean;
-  /** In a screenplay only (see model/paper). */
   underline?: boolean;
+  strike?: boolean;
   /** A footnote, whose words are Markdown of their own. Its `text` is NOTE_MARK, so that it takes up one place in the paragraph. */
   note?: string;
 };
+
+/** Whether two runs are set the same way. Footnotes are never joined to anything. */
+export const sameStyle = (left: Omit<Inline, "text">, right: Omit<Inline, "text">) =>
+  left.note === undefined && right.note === undefined && !!left.bold === !!right.bold && !!left.italic === !!right.italic && !!left.underline === !!right.underline && !!left.strike === !!right.strike;
 
 /** Stands for a footnote in a paragraph's plain text. A character that shows as nothing, wherever that text is put. */
 export const NOTE_MARK = "\u2060";
@@ -22,34 +26,51 @@ export type ProseBlock =
   /** One line of a poem. `stanza` means there is a gap above it. */
   | { type: "verse"; inlines: Inline[]; stanza?: true }
   /** One line of a box: a text message, a letter, or a game's system window. `stanza` means it starts another box of the kind above it. */
-  | { type: BoxType; inlines: Inline[]; stanza?: true }
+  | { type: BoxType; inlines: Inline[]; stanza?: true; look?: BoxLook }
   | { type: "scene" };
 
 export type BoxType = "text" | "letter" | "system";
-export const BOX_TYPES: { id: BoxType; label: string }[] = [
-  { id: "text", label: "Text messages" },
-  { id: "letter", label: "Letter or note" },
-  { id: "system", label: "System box" },
+/** How text messages are drawn when they aren't in round bubbles. */
+export type BoxLook = "square" | "panel";
+export type BoxDesign = { type: BoxType; look?: BoxLook };
+/** Every box there is, and what its style is called in a Word file. */
+export const BOX_DESIGNS: (BoxDesign & { label: string; word: string })[] = [
+  { type: "text", label: "Round bubbles", word: "Text Message" },
+  { type: "text", look: "square", label: "Square bubbles", word: "Square Text Message" },
+  { type: "text", look: "panel", label: "Dialogue boxes", word: "Dialogue Box" },
+  { type: "system", label: "System box", word: "System Box" },
+  { type: "letter", label: "Letter or note", word: "Letter" },
 ];
-export const isBox = (type: string): type is BoxType => BOX_TYPES.some((box) => box.id === type);
+export const boxName = ({ type, look }: BoxDesign) => (look ? `${type} ${look}` : type);
+export const isBox = (type: string): type is BoxType => type === "text" || type === "letter" || type === "system";
+export const isLook = (look: unknown): look is BoxLook => look === "square" || look === "panel";
 
-/** A box in Markdown opens with `:::text`, and closes with `:::`. */
-const FENCE = /^:::\s*(text|letter|system)?\s*$/i;
-type Fenced = { type: BoxType; /** Its first or last line, which only marks it. */ edge?: true };
+/** Whether two lines side by side could be in one box, or one poem. */
+export const alike = (left: object | undefined, right: object) => {
+  const [a, b] = [left, right] as { type: string; look?: string }[];
+  return a?.type === b.type && a.look === b.look;
+};
+
+/** A box in Markdown opens with `:::text`, or `:::text square` for another look, and closes with `:::`. */
+const FENCE = /^:::\s*(?:(text)(?:\s+(square|panel))?|(letter|system))?\s*$/i;
+type Fenced = BoxDesign & { /** Its first or last line, which only marks it. */ edge?: true };
 
 /** Which lines are in a box. One that never closes, or has a scene break in it, is only words. */
 export function fencedLines(lines: string[]): (Fenced | undefined)[] {
   const out: (Fenced | undefined)[] = [];
   let open = -1;
-  let type: BoxType | undefined;
+  let box: BoxDesign | undefined;
   for (let at = 0; at < lines.length; at += 1) {
-    if (!lines[at].includes(":::") && !(type && isSceneMarker(lines[at]))) continue;
+    if (!lines[at].includes(":::") && !(box && isSceneMarker(lines[at]))) continue;
     const fence = FENCE.exec(lines[at].trim());
-    if (fence?.[1]) [open, type] = [at, fence[1].toLowerCase() as BoxType];
-    else if (fence && type) {
-      for (let inside = open; inside <= at; inside += 1) out[inside] = { type, ...(inside === open || inside === at ? { edge: true } : {}) };
-      type = undefined;
-    } else if (isSceneMarker(lines[at])) type = undefined;
+    const type = (fence?.[1] ?? fence?.[3])?.toLowerCase() as BoxType | undefined;
+    if (type) {
+      open = at;
+      box = { type, ...(fence![2] ? { look: fence![2].toLowerCase() as BoxLook } : {}) };
+    } else if (fence && box) {
+      for (let inside = open; inside <= at; inside += 1) out[inside] = { ...box, ...(inside === open || inside === at ? { edge: true } : {}) };
+      box = undefined;
+    } else if (isSceneMarker(lines[at])) box = undefined;
   }
   return out;
 }
@@ -77,12 +98,12 @@ export function isSceneMarker(text: string): boolean {
  * A backslash before one of these makes it an ordinary character: how the
  * writer's own asterisks are saved without turning into italics.
  */
-const ESCAPED = /\\([\\*>|#:\u2022^[\]-])/;
+const ESCAPED = /\\([\\*>|#:\u2022^[\]~<-])/;
 const isEscape = (input: string, at: number) => input[at] === "\\" && ESCAPED.test(input.slice(at, at + 2));
 
 /** The characters a writer typed, saved so that they come back as typed. */
 export function escapeText(text: string): string {
-  return text.replace(/\\(?=[\\*>|#:\u2022^[\]-]|$)|\*|\^(?=\[)/g, "\\$&");
+  return text.replace(/\\(?=[\\*>|#:\u2022^[\]~<-]|$)|\*|\^(?=\[)|~(?=~)|<(?=\/?u>)/g, "\\$&");
 }
 
 /** Markdown with the backslashes of `escapeText` taken out again. */
@@ -145,9 +166,9 @@ export function notesIn(markdown: string): string[] {
   return parseProse(markdown).flatMap((block) => (block.type === "scene" ? [] : block.inlines.flatMap((inline) => (inline.note === undefined ? [] : [inline.note]))));
 }
 
-/** The only characters that can mean something inside a paragraph: `*`, `\\` and `^`. Every other one is passed over. */
-const isMark = (code: number) => code === 42 || code === 92 || code === 94;
-const MARKS = /[*\\^]/;
+/** The only characters that can mean something inside a paragraph: `*`, `\\`, `^`, `~` and `<`. Every other one is passed over. */
+const isMark = (code: number) => code === 42 || code === 92 || code === 94 || code === 126 || code === 60;
+const MARKS = /[*\\^~<]/;
 
 /** Where a closing mark is, passing over escaped characters and footnotes. */
 function markAt(input: string, mark: string, from: number): number {
@@ -171,8 +192,6 @@ function scanInlines(input: string): SourceInline[] {
   // Most paragraphs are plain words.
   if (!MARKS.test(input)) return input ? [{ inline: { text: input }, from: 0, more: false }] : [];
   const found: SourceInline[] = [];
-  let plainFrom = 0;
-  let index = 0;
   const push = (from: number, to: number, style: Omit<Inline, "text">) => {
     let start = from;
     let more = false;
@@ -197,37 +216,47 @@ function scanInlines(input: string): SourceInline[] {
     }
     if (to > start) found.push({ inline: { text: input.slice(start, to), ...style }, from: start, more });
   };
-  const styled = (mark: string, style: Omit<Inline, "text">): boolean => {
-    const from = index + mark.length;
-    const end = markAt(input, mark, from);
-    // Marks around nothing are just asterisks.
-    if (end <= from) return false;
-    push(plainFrom, index, {});
-    push(from, end, style);
-    index = end + mark.length;
-    plainFrom = index;
-    return true;
-  };
-  while (index < input.length) {
-    if (!isMark(input.charCodeAt(index))) {
+  /** Underlines and strikethroughs can have bold and italics in them. Inside those, an asterisk is only an asterisk. */
+  const scan = (from: number, to: number, style: Omit<Inline, "text">, stars: boolean) => {
+    let plainFrom = from;
+    let index = from;
+    const styled = (open: string, close: string, more: Omit<Inline, "text">): boolean => {
+      const start = index + open.length;
+      const end = markAt(input, close, start);
+      // Marks around nothing are just symbols.
+      if (end <= start || end + close.length > to) return false;
+      // Tildes hug the words they strike out, so "Hiii~~ byeee~~" is left alone.
+      if (more.strike && (/\s/.test(input[start]) || /\s/.test(input[end - 1]))) return false;
+      push(plainFrom, index, style);
+      scan(start, end, { ...style, ...more }, stars && open[0] !== "*");
+      index = end + close.length;
+      plainFrom = index;
+      return true;
+    };
+    while (index < to) {
+      if (!isMark(input.charCodeAt(index))) {
+        index += 1;
+        continue;
+      }
+      const note = noteSpan(input, index);
+      if (note) {
+        index = note;
+        continue;
+      }
+      if (isEscape(input, index)) {
+        index += 2;
+        continue;
+      }
+      if (stars && input.startsWith("***", index) && styled("***", "***", { bold: true, italic: true })) continue;
+      if (stars && input.startsWith("**", index) && styled("**", "**", { bold: true })) continue;
+      if (stars && input[index] === "*" && styled("*", "*", { italic: true })) continue;
+      if (input.startsWith("~~", index) && styled("~~", "~~", { strike: true })) continue;
+      if (input.startsWith("<u>", index) && styled("<u>", "</u>", { underline: true })) continue;
       index += 1;
-      continue;
     }
-    const note = noteSpan(input, index);
-    if (note) {
-      index = note;
-      continue;
-    }
-    if (isEscape(input, index)) {
-      index += 2;
-      continue;
-    }
-    if (input.startsWith("***", index) && styled("***", { bold: true, italic: true })) continue;
-    if (input.startsWith("**", index) && styled("**", { bold: true })) continue;
-    if (input[index] === "*" && styled("*", { italic: true })) continue;
-    index += 1;
-  }
-  push(plainFrom, input.length, {});
+    push(plainFrom, to, style);
+  };
+  scan(0, input.length, {}, true);
   return found;
 }
 
@@ -268,44 +297,74 @@ export function plainText(source: string): { text: string; sourceAt: (offset: nu
 
 export function serializeInlines(inlines: Inline[]): string {
   // Backslashes go in only where the writer's own symbols would be read as marks.
-  const bare = withMarks(inlines, (text) => text);
-  if (!/[*\\]|\^\[/.test(inlinesText(inlines)) || sameWords(parseInlines(bare), inlines)) return bare;
-  return withMarks(inlines, escapeText);
+  const bare = withMarks(inlines, false);
+  if (!/[*\\~]|\^\[|<\/?u>/.test(inlinesText(inlines)) || sameWords(parseInlines(bare), inlines)) return bare;
+  return withMarks(inlines, true);
 }
 
 /** Runs as Markdown with every asterisk and backslash of the writer's escaped, as an import brings them in. */
 export function inlinesToMarkdown(inlines: Inline[]): string {
-  return withMarks(inlines, escapeText);
+  return withMarks(inlines, true);
 }
 
-/** The same words in the same styles, however they are split up. */
+/** The same words in the same styles, however they are split up. A line through a space is no different from none. */
 function sameWords(left: Inline[], right: Inline[]): boolean {
   const runs = (inlines: Inline[]) => {
     const out: [string, string][] = [];
-    for (const { text, bold, italic, note } of inlines) {
+    for (const { text, bold, italic, underline, strike, note } of inlines) {
       if (note !== undefined) {
         out.push(["note", note]);
         continue;
       }
-      const style = `${bold ? "b" : ""}${italic ? "i" : ""}`;
-      const last = out[out.length - 1];
-      if (last?.[0] === style) last[1] += text;
-      else if (text) out.push([style, text]);
+      const base = `${bold ? "b" : ""}${italic ? "i" : ""}${underline ? "u" : ""}`;
+      for (const part of strike ? text.split(/(\s+)/) : [text]) {
+        const style = strike && part.trim() ? `${base}s` : base;
+        const last = out[out.length - 1];
+        if (last?.[0] === style) last[1] += part;
+        else if (part) out.push([style, part]);
+      }
     }
     return JSON.stringify(out);
   };
   return runs(left) === runs(right);
 }
 
-function withMarks(inlines: Inline[], write: (text: string) => string): string {
-  return inlines
-    .map((inline) => {
-      if (inline.note !== undefined) return writeNote(inline.note);
-      const text = write(inline.text);
-      if (inline.bold && inline.italic) return `***${text}***`;
-      if (inline.bold) return `**${text}**`;
-      if (inline.italic) return `*${text}*`;
-      return text;
+/** Runs side by side that share an underline or a strikethrough, so one pair of marks goes around them all. A footnote stays with the words before it. */
+function stretches(inlines: Inline[], style: "underline" | "strike"): { on: boolean; runs: Inline[] }[] {
+  const out: { on: boolean; runs: Inline[] }[] = [];
+  for (const inline of inlines) {
+    const last = out[out.length - 1];
+    if (last && (inline.note !== undefined || last.on === !!inline[style])) last.runs.push(inline);
+    else out.push({ on: !!inline[style], runs: [inline] });
+  }
+  return out;
+}
+
+function withMarks(inlines: Inline[], escape: boolean): string {
+  const words = (inline: Inline) => {
+    if (inline.note !== undefined) return writeNote(inline.note);
+    const text = escape ? escapeText(inline.text) : inline.text;
+    if (inline.bold && inline.italic) return `***${text}***`;
+    if (inline.bold) return `**${text}**`;
+    if (inline.italic) return `*${text}*`;
+    return text;
+  };
+  const underlined = (runs: Inline[]) =>
+    stretches(runs, "underline")
+      .map((stretch) => {
+        const text = stretch.runs.map(words).join("");
+        return stretch.on && text ? `<u>${text}</u>` : text;
+      })
+      .join("");
+  const struck = stretches(inlines, "strike");
+  return struck
+    .map(({ on, runs }, index) => {
+      let text = underlined(runs);
+      // A tilde of the writer's own right before ours.
+      if (escape && (on || struck[index + 1]?.on)) text = text.replace(/~$/, "\\~");
+      if (!on || !text.trim()) return text;
+      const [, before, inner, after] = /^(\s*)([\s\S]*?)(\s*)$/.exec(text)!;
+      return `${before}~~${inner}~~${after}`;
     })
     .join("");
 }
@@ -336,7 +395,7 @@ export function parseProse(markdown: string): ProseBlock[] {
       continue;
     }
     if (box) {
-      blocks.push({ type: box.type, inlines: parseInlines(trimmed), ...(opened && blocks.at(-1)?.type === box.type ? { stanza: true } : {}) });
+      blocks.push({ type: box.type, inlines: parseInlines(trimmed), ...(box.look ? { look: box.look } : {}), ...(opened && alike(blocks.at(-1), box) ? { stanza: true } : {}) });
       opened = false;
       continue;
     }
@@ -448,9 +507,9 @@ export function serializeProse(blocks: ProseBlock[]): string {
       if (block.type === "scene") return "---";
       if (isBox(block.type)) {
         const [above, below] = [blocks[index - 1], blocks[index + 1]];
-        const starts = above?.type !== block.type || !!(block as { stanza?: true }).stanza;
-        const ends = below?.type !== block.type || !!(below as { stanza?: true }).stanza;
-        return `${starts ? `:::${block.type}\n\n` : ""}${boxLine(block.inlines)}${ends ? "\n\n:::" : ""}`;
+        const starts = !alike(above, block) || !!(block as { stanza?: true }).stanza;
+        const ends = !alike(below, block) || !!(below as { stanza?: true }).stanza;
+        return `${starts ? `:::${boxName(block as BoxDesign)}\n\n` : ""}${boxLine(block.inlines)}${ends ? "\n\n:::" : ""}`;
       }
       if (block.type === "verse") return `${block.stanza && blocks[index - 1]?.type === "verse" ? `${GAP}\n\n` : ""}| ${serializeInlines(block.inlines)}`;
       if (block.type === "quote") return `> ${serializeInlines(block.inlines)}`;
@@ -510,10 +569,10 @@ export function inlinesToHtml(inlines: Inline[], dropCap: string | false = false
 function marked(text: string, inline: Inline): string {
   if (!text) return "";
   const escaped = escapeHtml(text);
-  if (inline.bold && inline.italic) return `<strong><em>${escaped}</em></strong>`;
-  if (inline.bold) return `<strong>${escaped}</strong>`;
-  if (inline.italic) return `<em>${escaped}</em>`;
-  return escaped;
+  let html = inline.italic ? `<em>${escaped}</em>` : escaped;
+  if (inline.bold) html = `<strong>${html}</strong>`;
+  if (inline.underline) html = `<u>${html}</u>`;
+  return inline.strike ? `<s>${html}</s>` : html;
 }
 
 export type EditorDoc = {
@@ -527,7 +586,7 @@ export type EditorNode = {
   text?: string;
   marks?: { type: string }[];
   /** On a stanza read from Show Markdown: it goes on from the line above. */
-  attrs?: { joined?: boolean; /** On a footnote: its words. */ text?: string; /** On a box. */ kind?: BoxType };
+  attrs?: { joined?: boolean; /** On a footnote: its words. */ text?: string; /** On a box. */ kind?: BoxType; look?: BoxLook | null };
 };
 
 export function proseToDoc(markdown: string): EditorDoc {
@@ -539,8 +598,8 @@ export function proseToDoc(markdown: string): EditorDoc {
     const paragraph: EditorNode = { type: "paragraph", content: inlinesToNodes(block.inlines) };
     if (block.type === "quote") return content.push({ type: "blockquote", content: [paragraph] });
     if (isBox(block.type)) {
-      if (!("stanza" in block) && blocks[index - 1]?.type === block.type) return content[content.length - 1].content!.push(paragraph);
-      return content.push({ type: "box", attrs: { kind: block.type }, content: [paragraph] });
+      if (!("stanza" in block) && alike(blocks[index - 1], block)) return content[content.length - 1].content!.push(paragraph);
+      return content.push({ type: "box", attrs: { kind: block.type, ...("look" in block && block.look ? { look: block.look } : {}) }, content: [paragraph] });
     }
     if (block.type !== "verse") return content.push(paragraph);
     // The lines of a stanza share one block.
@@ -552,12 +611,12 @@ export function proseToDoc(markdown: string): EditorDoc {
 
 export function docToProse(doc: EditorDoc): string {
   const blocks: ProseBlock[] = [];
-  const stanza = (node: EditorNode, type: "verse" | BoxType = "verse") => {
+  const stanza = (node: EditorNode, type: "verse" | BoxType = "verse", look?: BoxLook | null) => {
     let first = !node.attrs?.joined;
     for (const line of node.content ?? []) {
       const inlines = nodesToInlines(line.content ?? []);
       if (!inlines.some((inline) => inline.text.trim())) continue;
-      blocks.push({ type, inlines, ...(first && blocks.at(-1)?.type === type ? { stanza: true } : {}) });
+      blocks.push({ type, inlines, ...(look ? { look } : {}), ...(first && alike(blocks.at(-1), { type, look: look ?? undefined }) ? { stanza: true } : {}) } as ProseBlock);
       first = false;
     }
   };
@@ -567,7 +626,7 @@ export function docToProse(doc: EditorDoc): string {
       continue;
     }
     if (node.type === "box") {
-      stanza(node, node.attrs?.kind ?? "letter");
+      stanza(node, node.attrs?.kind ?? "letter", node.attrs?.look);
       continue;
     }
     if (node.type === "horizontalRule") {
@@ -621,7 +680,7 @@ export function readSource(doc: EditorDoc): EditorDoc {
     if (box) {
       poem = false;
       const inside = !box.edge && !!text;
-      const attrs = { kind: box.type, ...(joins && inside ? { joined: true } : {}) };
+      const attrs = { kind: box.type, ...(box.look ? { look: box.look } : {}), ...(joins && inside ? { joined: true } : {}) };
       if (text) joins = inside;
       return inside ? { type: "box", attrs, content: [{ type: "paragraph", content: inlinesToNodes(parseInlines(text)) }] } : { type: "paragraph" };
     }
@@ -641,6 +700,8 @@ function inlinesToNodes(inlines: Inline[]): EditorNode[] {
       const marks: { type: string }[] = [];
       if (inline.bold) marks.push({ type: "bold" });
       if (inline.italic) marks.push({ type: "italic" });
+      if (inline.underline) marks.push({ type: "underline" });
+      if (inline.strike) marks.push({ type: "strike" });
       return marks.length ? { type: "text", text: inline.text, marks } : { type: "text", text: inline.text };
     });
 }
@@ -653,5 +714,7 @@ function nodesToInlines(nodes: EditorNode[]): Inline[] {
       text: node.type === "hardBreak" ? " " : (node.text ?? ""),
       bold: node.marks?.some((mark) => mark.type === "bold") || undefined,
       italic: node.marks?.some((mark) => mark.type === "italic") || undefined,
+      underline: node.marks?.some((mark) => mark.type === "underline") || undefined,
+      strike: node.marks?.some((mark) => mark.type === "strike") || undefined,
     }));
 }

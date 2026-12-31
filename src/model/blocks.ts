@@ -1,6 +1,6 @@
 import { NOTE_REF, decodeEntities, isBreak, noteRef, paragraphMarkdown, readInlines, tidyInlines } from "./importInlines";
 import { readRtf } from "./importRtf";
-import { NOTE_MARK, fencedLines, inlinesText, inlinesToMarkdown, type Inline } from "./markdown";
+import { BOX_DESIGNS, NOTE_MARK, boxName, fencedLines, isLook, inlinesText, inlinesToMarkdown, type Inline } from "./markdown";
 
 export type Block =
   | { type: "heading"; level: number; text: string }
@@ -59,7 +59,7 @@ function pushProse(blocks: Block[], inlines: Inline[], lean = false): void {
 /** A line of a quotation. One in italics from end to end only had its style's look, which quotations have here anyway. */
 function quotation(inlines: Inline[]): string {
   const styled = inlines.every((inline) => inline.italic || !inline.text.trim());
-  return `> ${paragraphMarkdown(styled ? inlines.map(({ text, bold }) => ({ text, ...(bold ? { bold } : {}) })) : inlines).replace(/^\\(?=[>|])/, "")}`;
+  return `> ${paragraphMarkdown(styled ? inlines.map(({ italic: _, ...inline }) => inline) : inlines).replace(/^\\(?=[>|])/, "")}`;
 }
 
 /** Puts each footnote where the text mentions it. One on a heading goes to the paragraph after it, and one mentioned nowhere to the end. */
@@ -352,6 +352,8 @@ export function blocksFromHtml(html: string): Block[] {
   let note = "";
   let bold = 0;
   let italic = 0;
+  let underline = 0;
+  let strike = 0;
   let row: Inline[][] | null = null;
   let link = false;
   /** The kind of box the last paragraph was in. */
@@ -381,12 +383,14 @@ export function blocksFromHtml(html: string): Block[] {
     if (/^h\d$/.test(kind)) blocks.push({ type: "heading", level: Number(kind[1]), text: words(tidy) });
     else if (kind === "blockquote") blocks.push({ type: "paragraph", markdown: quotation(tidy) });
     else if (kind.startsWith("box-")) {
-      const [, type, start] = kind.split("-");
+      const [, type, ...more] = kind.split("-");
+      const start = more.includes("start");
+      const name = boxName({ type: type as "text", look: more.find(isLook) });
       // The box above is opened again for its next line.
-      if (!start && boxed === type && closed(blocks.at(-1))) blocks.pop();
-      else blocks.push({ type: "paragraph", markdown: `:::${type}` });
+      if (!start && boxed === name && closed(blocks.at(-1))) blocks.pop();
+      else blocks.push({ type: "paragraph", markdown: `:::${name}` });
       blocks.push({ type: "paragraph", markdown: paragraphMarkdown(type === "text" && tidy[0]?.bold && /:\s*$/.test(tidy[0].text) ? [{ ...tidy[0], bold: undefined }, ...tidy.slice(1)] : tidy) }, { type: "paragraph", markdown: ":::" });
-      boxed = type;
+      boxed = name;
       return;
     }
     else if (kind === "verse" || kind === "stanza") {
@@ -398,7 +402,7 @@ export function blocksFromHtml(html: string): Block[] {
     const tag = /^<(\/?)\s*([a-z0-9]+)/i.exec(token);
     if (!tag) {
       const text = token.replace(/&nbsp;/g, "\u00a0");
-      if (text && !link) runs.push({ text: ref ? noteRef(text.replace(/[[\]\s]/g, "")) : decodeEntities(text), ...(bold ? { bold: true } : {}), ...(italic ? { italic: true } : {}) });
+      if (text && !link) runs.push({ text: ref ? noteRef(text.replace(/[[\]\s]/g, "")) : decodeEntities(text), ...(bold ? { bold: true } : {}), ...(italic ? { italic: true } : {}), ...(underline ? { underline: true } : {}), ...(strike ? { strike: true } : {}) });
       continue;
     }
     const closes = !!tag[1];
@@ -406,6 +410,8 @@ export function blocksFromHtml(html: string): Block[] {
     const step = closes ? -1 : token.endsWith("/>") ? 0 : 1;
     if (name === "strong" || name === "b") bold = Math.max(0, bold + step);
     else if (name === "em" || name === "i") italic = Math.max(0, italic + step);
+    else if (name === "u" || name === "ins") underline = Math.max(0, underline + step);
+    else if (name === "s" || name === "strike" || name === "del") strike = Math.max(0, strike + step);
     // The arrow that leads from a note back to its number.
     else if (name === "a") {
       link = !closes && /href="#[^"]*note-ref-/.test(token);
@@ -446,10 +452,11 @@ const QUOTES = /^(intense quote|quote|quotations|block text|block quotation)/i;
 /** The styles a Word file can give a paragraph that mean more here than ordinary prose. */
 export const WORD_STYLES = [
   ...["Quote", "Intense Quote", "Quotations", "Block Text", "Block Quotation"].map((name) => `p[style-name='${name}'] => blockquote:fresh`),
+  "u => u",
   "p[style-name='Poetry'] => p.verse:fresh",
   "p[style-name='Verse'] => p.verse:fresh",
   "p[style-name='Poetry Stanza'] => p.stanza:fresh",
-  ...[["Text Message", "text"], ["Letter", "letter"], ["System Box", "system"]].flatMap(([name, type]) => [`p[style-name='${name}'] => p.box-${type}:fresh`, `p[style-name='${name} Start'] => p.box-${type}-start:fresh`]),
+  ...BOX_DESIGNS.flatMap((design) => ["", " Start"].map((start) => `p[style-name='${design.word}${start}'] => p.box-${boxName(design).replace(" ", "-")}${start && "-start"}:fresh`)),
 ];
 
 export function blocksFromRtf(rtf: string): Block[] {

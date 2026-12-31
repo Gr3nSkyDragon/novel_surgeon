@@ -1,5 +1,5 @@
 import { diffList, keyOf, lineUp, wordsOf, type LinedUp } from "./compare";
-import { serializeProse, type Inline, type ProseBlock } from "./markdown";
+import { sameStyle, serializeProse, type Inline, type ProseBlock } from "./markdown";
 
 /**
  * Two people's changes to the same words, put together. Both started from
@@ -100,7 +100,7 @@ export function joined(inlines: Inline[]): Inline[] {
   const out: Inline[] = [];
   for (const inline of inlines) {
     const last = out.at(-1);
-    if (last && last.note === undefined && inline.note === undefined && !!last.bold === !!inline.bold && !!last.italic === !!inline.italic) last.text += inline.text;
+    if (last && sameStyle(last, inline)) last.text += inline.text;
     else out.push({ ...inline });
   }
   return out;

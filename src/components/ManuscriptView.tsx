@@ -12,7 +12,7 @@ import { createPortal } from "react-dom";
 import { highlightNeedle } from "../analysis/normalize";
 import { GROUP_COLORS, GROUP_LABELS, explainNote, type Finding } from "../analysis/types";
 import { bookMatches, type BookMatch } from "../model/find";
-import { BOX_TYPES, NOTE_MARK, inlinesText, isBox, isSceneMarker, notesIn, lineBlocks, parseProse, sourceToDoc, type BoxType, type EditorNode, type Inline } from "../model/markdown";
+import { BOX_DESIGNS, boxName, NOTE_MARK, inlinesText, isBox, isSceneMarker, notesIn, lineBlocks, parseProse, sourceToDoc, type EditorNode, type Inline } from "../model/markdown";
 import { guideBeats } from "../model/beats";
 import { locateQuote } from "../model/notePins";
 import { initialOf } from "../model/pageStyle";
@@ -133,14 +133,14 @@ const liveWordsShown = Extension.create({
   ],
 });
 
-const PLAIN = { heading: false, bulletList: false, orderedList: false, code: false, codeBlock: false, strike: false } as const;
+const PLAIN = { heading: false, bulletList: false, orderedList: false, code: false, codeBlock: false } as const;
 
 /** Made once: a new list on every render would have each editor set itself up again. */
 const EXTENSIONS = [StarterKit.configure(PLAIN), vimCursor, highlights, liveWordsShown, beatGuides, revisionMarks, smartPunctuation, typedMarkdown, verse, box, footnote, focusDimming, nameSuggestions];
 /** The editor's own typing rules always convert; `typedMarkdown` can be turned off. */
 const TYPING_RULES = [smartPunctuation, typedMarkdown];
 /** Show Markdown: only paragraphs, with the marks typed in them. */
-const SOURCE_EXTENSIONS = [StarterKit.configure({ ...PLAIN, bold: false, italic: false, blockquote: false, horizontalRule: false }), vimCursor, highlights, liveWordsShown, beatGuides, revisionMarks, smartPunctuation, markdownKeys, verseKeys, focusDimming, nameSuggestions];
+const SOURCE_EXTENSIONS = [StarterKit.configure({ ...PLAIN, bold: false, italic: false, underline: false, strike: false, blockquote: false, horizontalRule: false }), vimCursor, highlights, liveWordsShown, beatGuides, revisionMarks, smartPunctuation, markdownKeys, verseKeys, focusDimming, nameSuggestions];
 
 export function ManuscriptView() {
   const studio = useStudio();
@@ -1331,7 +1331,7 @@ function OpeningLines({ chapterId, subtitle, epigraph }: { chapterId: string } &
 }
 
 /** Text messages, a letter or a system box, around the chosen paragraphs. */
-function BoxMenu({ editor, kind }: { editor: Editor; kind: BoxType | null }) {
+function BoxMenu({ editor, kind }: { editor: Editor; kind: string | null }) {
   const [open, setOpen] = useState(false);
   const wrap = useRef<HTMLSpanElement>(null);
   useDismiss(open, () => setOpen(false), wrap);
@@ -1342,7 +1342,7 @@ function BoxMenu({ editor, kind }: { editor: Editor; kind: BoxType | null }) {
       </button>
       {open && (
         <div className="popover-menu box-menu" role="menu" onMouseDown={(event) => event.preventDefault()}>
-          {BOX_TYPES.map(({ id, label }) => (
+          {BOX_DESIGNS.map((design) => ({ design, id: boxName(design), label: design.label })).map(({ design, id, label }) => (
             <button
               key={id}
               type="button"
@@ -1351,7 +1351,7 @@ function BoxMenu({ editor, kind }: { editor: Editor; kind: BoxType | null }) {
               className={kind === id ? "on" : ""}
               onClick={() => {
                 setOpen(false);
-                setBox(editor, kind === id ? null : id);
+                setBox(editor, kind === id ? null : design);
               }}
             >
               {label}
@@ -1473,10 +1473,12 @@ function revised(inlines: Inline[], marks: ShownMark[]) {
 const Gone = ({ mark }: { mark: ShownMark }) => <span className={mark.whole ? "rev-mark rev-gone rev-gone-block" : "rev-mark rev-gone"} style={{ "--pass": mark.color } as React.CSSProperties} data-gone={goneText(mark)} />;
 
 function styled(inlines: Inline[]) {
-  return inlines.map(({ text, bold, italic, note }, index) => {
+  return inlines.map(({ text, bold, italic, underline, strike, note }, index) => {
     if (note !== undefined) return <sup key={index} className="fn">{NOTE_MARK}</sup>;
-    const inner = italic ? <em>{text}</em> : text;
-    return bold ? <strong key={index}>{inner}</strong> : <Fragment key={index}>{inner}</Fragment>;
+    let inner: React.ReactNode = italic ? <em>{text}</em> : text;
+    if (bold) inner = <strong>{inner}</strong>;
+    if (underline) inner = <u>{inner}</u>;
+    return <Fragment key={index}>{strike ? <s>{inner}</s> : inner}</Fragment>;
   });
 }
 

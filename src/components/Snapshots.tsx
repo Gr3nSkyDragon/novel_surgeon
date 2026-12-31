@@ -276,7 +276,9 @@ export function Row({ row }: { row: CompareRow }) {
   }
   const words = row.pieces.map((piece, index) => {
     const styled = piece.italic ? <em>{piece.text}</em> : shownText(piece);
-    const text = piece.underline ? <u>{piece.bold ? <strong>{styled}</strong> : styled}</u> : piece.bold ? <strong>{styled}</strong> : styled;
+    let text = piece.bold ? <strong>{styled}</strong> : styled;
+    if (piece.underline) text = <u>{text}</u>;
+    if (piece.strike) text = <s>{text}</s>;
     return piece.op === "gone" ? <del key={index}>{text}</del> : piece.op === "new" ? <ins key={index}>{text}</ins> : <span key={index}>{text}</span>;
   });
   if (row.line) return <p className={`compare-line ${row.line}`}>{words}</p>;

@@ -364,8 +364,17 @@ ${options.pages?.romanPrologue ? `.book-print article.chapter.prologue { page: p
 .book-print p.verse.start { margin-top: 0.8em; }
 .book-print p.verse.end { margin-bottom: 0.8em; }
 .book-print p.box { text-indent: 0; text-align: left; }
-.book-print p.box-text { width: fit-content; max-width: 78%; box-sizing: border-box; margin: 0 auto 0.45em 1.2em; padding: 0.25em 0.85em; border: 0.5pt solid ${INK}; border-radius: 1em; break-inside: avoid; }
+/* The point under each bubble: a triangle in ink, and a white one over it that opens the bubble's edge. Borders, since a printer may leave backgrounds out. */
+.book-print p.box-text::before, .book-print p.box-text::after { content: ""; position: absolute; top: 100%; left: 1.2em; width: 0; height: 0; border: 0 solid transparent; border-top: 0.5em solid ${INK}; border-right-width: 0.8em; }
+.book-print p.box-text::after { margin: -0.7pt 0 0 0.5pt; border-top-color: #fff; border-top-width: calc(0.5em - 0.4pt); border-right-width: calc(0.8em - 1pt); }
+.book-print p.box-text.right::before, .book-print p.box-text.right::after { left: auto; right: 1.2em; border-right-width: 0; border-left-width: 0.8em; }
+.book-print p.box-text.right::after { margin: -0.7pt 0.5pt 0 0; border-left-width: calc(0.8em - 1pt); }
+.book-print p.box-text { position: relative; width: fit-content; max-width: 78%; box-sizing: border-box; margin: 0 auto 0.75em 1.2em; padding: 0.25em 0.85em; border: 0.5pt solid ${INK}; border-radius: 1em; break-inside: avoid; }
+.book-print p.box-text.square { border-radius: 0.15em; }
+.book-print p.box-text.panel { width: auto; max-width: none; margin-right: 1.2em; padding: 0.45em 0.85em 0.5em; border-width: 0.75pt; border-radius: 0.15em; }
+.book-print p.box-text.panel .sender { display: block; }
 .book-print p.box-text.right { margin-left: auto; margin-right: 1.2em; }
+.book-print p.box-text.panel.right { margin-left: 1.2em; }
 .book-print p.box-letter { margin: 0 2em 0.5em; }
 .book-print p.box-system { margin: 0 1.2em; padding: 0 0.9em 0.15em; border: solid ${INK}; border-width: 0 0.75pt; }
 .book-print p.box-system.start { padding-top: 0.55em; border-top-width: 0.75pt; }

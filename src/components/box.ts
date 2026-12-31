@@ -3,7 +3,7 @@ import type { Node as PmNode } from "@tiptap/pm/model";
 import { Plugin, TextSelection } from "@tiptap/pm/state";
 import { Decoration, DecorationSet } from "@tiptap/pm/view";
 import { senderLength, sidesOf } from "../model/book";
-import { fencedLines, isBox, type BoxType } from "../model/markdown";
+import { boxName, fencedLines, isBox, isLook, type BoxDesign, type BoxLook, type BoxType } from "../model/markdown";
 
 /**
  * Text messages, a letter or note, and a game's system box: paragraphs in a
@@ -18,8 +18,9 @@ export const box = Node.create({
     kind: {
       default: "letter",
       parseHTML: (element: HTMLElement) => [...element.classList].map((name) => name.replace("box-", "")).find(isBox) ?? "letter",
-      renderHTML: ({ kind }: { kind?: string }) => ({ class: `box-${kind}` }),
+      renderHTML: ({ kind, look }: { kind?: string; look?: string }) => ({ class: `box-${kind}${look ? ` ${look}` : ""}` }),
     },
+    look: { default: null, parseHTML: (element: HTMLElement) => [...element.classList].find(isLook) ?? null, renderHTML: () => ({}) },
   }),
   parseHTML: () => [{ tag: "div.box" }],
   renderHTML: ({ HTMLAttributes }) => ["div", { class: `box ${HTMLAttributes.class}` }, 0],
@@ -52,7 +53,7 @@ export const box = Node.create({
 const shown = (editor: Editor) => !editor.schema.nodes.box;
 
 /** The box in Show Markdown that a paragraph is in: its first and last lines, and what it is. */
-function fenceAt(doc: PmNode, index: number): { from: number; to: number; type: BoxType } | null {
+function fenceAt(doc: PmNode, index: number): ({ from: number; to: number } & BoxDesign) | null {
   const lines = fencedLines(doc.children.map((node) => node.textContent));
   const here = lines[index];
   if (!here) return null;
@@ -60,19 +61,23 @@ function fenceAt(doc: PmNode, index: number): { from: number; to: number; type: 
   while (from > 0 && !(lines[from]?.edge && /:::\s*\w/.test(doc.child(from).textContent))) from -= 1;
   let to = Math.max(index, from + 1);
   while (to < doc.childCount - 1 && !lines[to]?.edge) to += 1;
-  return { from, to, type: here.type };
+  return { from, to, type: here.type, look: here.look };
 }
 
 /** What the cursor is in, if it is in a box. */
-export function boxAt(editor: Editor): BoxType | null {
+export function boxAt(editor: Editor): string | null {
   const { doc, selection } = editor.state;
-  if (shown(editor)) return fenceAt(doc, selection.$from.index(0))?.type ?? null;
+  if (shown(editor)) {
+    const fence = fenceAt(doc, selection.$from.index(0));
+    return fence && boxName(fence);
+  }
   const top = selection.$from.depth ? selection.$from.node(1) : null;
-  return top?.type.name === "box" ? (top.attrs.kind as BoxType) : null;
+  return top?.type.name === "box" ? boxName({ type: top.attrs.kind as BoxType, look: (top.attrs.look as BoxLook | null) ?? undefined }) : null;
 }
 
 /** Puts the chosen paragraphs in a box, makes their box another kind, or takes it away. */
-export function setBox(editor: Editor, kind: BoxType | null): void {
+export function setBox(editor: Editor, design: BoxDesign | null): void {
+  const attrs = design && { kind: design.type, look: design.look ?? null };
   const { state, view } = editor;
   const { $from, $to } = state.selection;
   if (shown(editor)) {
@@ -81,18 +86,18 @@ export function setBox(editor: Editor, kind: BoxType | null): void {
     const line = (text: string) => paragraph.create(null, state.schema.text(text));
     const fence = fenceAt(state.doc, $from.index(0));
     const tr = state.tr;
-    if (!fence) tr.insert(at($to.index(0) + 1), line(":::")).insert(at($from.index(0)), line(`:::${kind}`));
-    else if (kind) tr.replaceWith(at(fence.from), at(fence.from + 1), line(`:::${kind}`));
+    if (!fence) tr.insert(at($to.index(0) + 1), line(":::")).insert(at($from.index(0)), line(`:::${boxName(design!)}`));
+    else if (design) tr.replaceWith(at(fence.from), at(fence.from + 1), line(`:::${boxName(design)}`));
     else tr.delete(at(fence.to), at(fence.to + 1)).delete(at(fence.from), at(fence.from + 1));
     view.dispatch(tr.scrollIntoView());
   } else if (boxAt(editor)) {
     const at = $from.before(1);
     const node = $from.node(1);
     const tr = state.tr;
-    if (kind) tr.setNodeMarkup(at, undefined, { kind });
+    if (attrs) tr.setNodeMarkup(at, undefined, attrs);
     else tr.replaceWith(at, at + node.nodeSize, node.content);
-    if (!kind) tr.setSelection(TextSelection.create(tr.doc, $from.pos - 1, Math.min($to.pos, at + node.nodeSize - 2) - 1));
+    if (!attrs) tr.setSelection(TextSelection.create(tr.doc, $from.pos - 1, Math.min($to.pos, at + node.nodeSize - 2) - 1));
     view.dispatch(tr.scrollIntoView());
-  } else editor.commands.wrapIn("box", { kind });
+  } else editor.commands.wrapIn("box", attrs!);
   view.focus();
 }

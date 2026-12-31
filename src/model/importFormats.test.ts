@@ -21,7 +21,7 @@ describe("Markdown", () => {
 
   it("keeps the words of links and code, and drops pictures and comments", () => {
     expect(md('See [the *old* mill](http://x.y/a_(b) "t"), [[Mara|her]], `code`, [ref][1], [DERF] and ![map](m.png)here.<!-- gone -->\n\n[1]: http://x.y\n\n![only](a.png)')).toEqual(["See the *old* mill, her, code, ref, [DERF] and here."]);
-    expect(md("A &amp; B&mdash;C &lt;b&gt; <em>soft</em> ~~gone~~ <grin> \\*typed\\* 1\\. \\\"x\\\"")).toEqual(['A & B—C <b> *soft* gone <grin> \\*typed\\* 1. "x"']);
+    expect(md("A &amp; B&mdash;C &lt;b&gt; <em>soft</em> ~~gone~~ <grin> \\*typed\\* 1\\. \\\"x\\\"")).toEqual(['A & B—C <b> *soft* ~~gone~~ <grin> \\*typed\\* 1. "x"']);
   });
 
   it("splits lists, tables, quotations, poems and line breaks into paragraphs", () => {

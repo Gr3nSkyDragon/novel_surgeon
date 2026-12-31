@@ -30,7 +30,7 @@ import { INK, printLeading } from "./exportPrint";
 import { logoInches, type BookPage } from "./frontPages";
 import { fitMap, mapAlt } from "./maps";
 import { HEADING_LINE, titledArt } from "./headings";
-import { bareText, inlinesText, noteInlines, type Inline } from "./markdown";
+import { BOX_DESIGNS, bareText, inlinesText, noteInlines, type Inline, type BoxDesign } from "./markdown";
 import { openingOf } from "./openings";
 import { artPng, needsSceneFont, sceneText, type Art, type BookArt } from "./ornaments";
 import { aboutWords, type Submission } from "./submission";
@@ -130,10 +130,10 @@ const NAMED_STYLES = [
   { id: "Poetry", name: "Poetry", basedOn: "Normal", quickFormat: true },
   { id: "PoetryStanza", name: "Poetry Stanza", basedOn: "Poetry", quickFormat: true },
   ...["Chapter Subtitle", "Epigraph", "Epigraph Source"].map((name) => ({ id: name.replace(" ", ""), name, basedOn: "Normal", quickFormat: true })),
-  ...["Text Message", "Letter", "System Box"].flatMap((name) => [
-    { id: name.replace(" ", ""), name, basedOn: "Normal", quickFormat: true },
+  ...BOX_DESIGNS.flatMap(({ word: name }) => [
+    { id: name.replaceAll(" ", ""), name, basedOn: "Normal", quickFormat: true },
     // The first line of one that comes straight after another.
-    { id: `${name.replace(" ", "")}Start`, name: `${name} Start`, basedOn: name.replace(" ", ""), quickFormat: true },
+    { id: `${name.replaceAll(" ", "")}Start`, name: `${name} Start`, basedOn: name.replaceAll(" ", ""), quickFormat: true },
   ]),
 ];
 /** The subtitle under a chapter's title, and the quotation before its first words. An import and a reviewed copy leave them out of the prose by these names. */
@@ -147,27 +147,28 @@ function openingParagraphs(chapter: BookChapter, { align, after, spacing = {}, b
     ...(source ? [new Paragraph({ style: "EpigraphSource", keepNext: true, alignment: AlignmentType.RIGHT, indent, spacing: { ...spacing, before: 0, after }, children: [new TextRun(source)] })] : []),
   ];
 }
-const BOX_STYLES = { text: "TextMessage", letter: "Letter", system: "SystemBox" };
+const boxStyle = ({ type, look }: BoxDesign) => BOX_DESIGNS.find((design) => design.type === type && design.look === look)!.word.replaceAll(" ", "");
 const verseStyle = (start: boolean, above?: { type: string }) => (start && above?.type === "verse" ? "PoetryStanza" : "Poetry");
 
 /** A line of a box. In a manuscript it is only set in; in a designed book it has its bubble or its border. */
 function boxParagraph(block: BoxLine, above: BookBlock | undefined, spacing: { line?: number; before?: number; after?: number; lineRule?: (typeof LineRuleType)["EXACT"] }, notes: Notes, look = false, extra: object = {}): Paragraph[] {
-  const { type, start, end, right, sender } = block;
-  const again = start && above?.type === type;
+  const { type, start, end, right, sender, look: drawn } = block;
+  const again = start && above?.type === type && (above as BoxLine).look === drawn;
+  const panel = look && drawn === "panel";
   const edge = { style: BorderStyle.SINGLE, size: 6, space: 6, color: INK.slice(1) };
   const side = type === "letter" ? 960 : 480;
   const words = new Paragraph({
-    style: `${BOX_STYLES[type]}${again ? "Start" : ""}`,
+    style: `${boxStyle({ type, look: drawn })}${again ? "Start" : ""}`,
     alignment: AlignmentType.LEFT,
-    indent: look && type === "text" ? { left: right ? 2200 : side, right: right ? side : 2200 } : { left: look ? side : 720, right: look ? side : 720 },
+    indent: look && type === "text" && !panel ? { left: right ? 2200 : side, right: right ? side : 2200 } : { left: look ? side : 720, right: look ? side : 720 },
     spacing: { ...spacing, ...(start ? { before: spacing.before ?? 0 } : { before: 0 }), ...(look && type === "system" && !end ? { after: 0 } : {}) },
-    ...(look && type === "system" ? { border: { top: edge, bottom: edge, left: edge, right: edge } } : {}),
-    ...(look && type === "text" ? { shading: { type: ShadingType.CLEAR, fill: right ? "DDDDDD" : "F0F0F0" } } : {}),
+    ...((look && type === "system") || panel ? { border: { top: edge, bottom: edge, left: edge, right: edge } } : {}),
+    ...(look && type === "text" && !panel ? { shading: { type: ShadingType.CLEAR, fill: right ? "DDDDDD" : "F0F0F0" } } : {}),
     children: [...(sender ? [new TextRun({ text: `${sender}: `, bold: true })] : []), ...runsFrom(block.inlines, false, notes)],
     ...extra,
   });
   // Word draws one border around two boxes that touch.
-  return look && type === "system" && again ? [new Paragraph({ spacing: { before: 0, after: 0 }, children: [] }), words] : [words];
+  return (look && type === "system" && again) || (panel && above?.type === type) ? [new Paragraph({ spacing: { before: 0, after: 0 }, children: [] }), words] : [words];
 }
 
 /** The cover on a page of its own, whose narrow margins leave the rest of the book's alone. */
@@ -526,10 +527,12 @@ function lines(text: string, style: { italics?: boolean; size?: number }): TextR
 /** The footnotes met so far, which go in a part of the file of their own. Word numbers them. */
 type Notes = Inline[][];
 
+const faceOf = ({ bold, italic, underline, strike }: Inline) => ({ bold, italics: italic, strike, ...(underline ? { underline: {} } : {}) });
+
 function runsFrom(inlines: Inline[], quote: boolean, notes: Notes): ParagraphChild[] {
   if (inlines.length === 0) return [new TextRun("")];
   return inlines.flatMap((inline) => {
-    if (inline.note === undefined) return [new TextRun({ text: inline.text, bold: inline.bold, italics: inline.italic || quote })];
+    if (inline.note === undefined) return [new TextRun({ text: inline.text, ...faceOf(inline), italics: inline.italic || quote })];
     const words = noteInlines(inline.note);
     if (!words.some((item) => item.text.trim())) return [];
     notes.push(words);
@@ -538,4 +541,4 @@ function runsFrom(inlines: Inline[], quote: boolean, notes: Notes): ParagraphChi
 }
 
 const footnotes = (notes: Notes) =>
-  Object.fromEntries(notes.map((words, at) => [at + 1, { children: [new Paragraph({ children: words.map(({ text, bold, italic }, index) => new TextRun({ text: index ? text : ` ${text}`, bold, italics: italic, size: 20 })) })] }]));
+  Object.fromEntries(notes.map((words, at) => [at + 1, { children: [new Paragraph({ children: words.map((inline, index) => new TextRun({ text: index ? inline.text : ` ${inline.text}`, ...faceOf(inline), size: 20 })) })] }]));

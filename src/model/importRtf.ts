@@ -1,5 +1,5 @@
 import { noteRef } from "./importInlines";
-import type { Inline } from "./markdown";
+import { sameStyle, type Inline } from "./markdown";
 
 /** One paragraph of an RTF file. */
 export type RtfLine = { inlines: Inline[]; level: number; style: string };
@@ -8,6 +8,8 @@ export type RtfFile = { lines: RtfLine[]; /** Footnotes by their number. */ note
 type State = {
   bold: boolean;
   italic: boolean;
+  underline: boolean;
+  strike: boolean;
   hidden: boolean;
   /** How many characters stand in for each \u, for programs that can't show it. */
   spare: number;
@@ -27,7 +29,7 @@ export function readRtf(rtf: string): RtfFile {
   const notes = new Map<string, Inline[]>();
   const styles = new Map<number, string>();
   const stack: State[] = [];
-  let state: State = { bold: false, italic: false, hidden: false, spare: 1, level: 0, style: -1, table: false, to: "text" };
+  let state: State = { bold: false, italic: false, underline: false, strike: false, hidden: false, spare: 1, level: 0, style: -1, table: false, to: "text" };
   let runs: Inline[] = [];
   let cells: Inline[][] = [];
   let outside: { runs: Inline[]; depth: number } | null = null;
@@ -40,8 +42,8 @@ export function readRtf(rtf: string): RtfFile {
     if (state.to === "styles") styleName += text;
     if (state.to === "skip" || state.to === "styles" || state.hidden) return;
     const last = runs[runs.length - 1];
-    if (last && !!last.bold === state.bold && !!last.italic === state.italic) last.text += text;
-    else runs.push({ text, ...(state.bold ? { bold: true } : {}), ...(state.italic ? { italic: true } : {}) });
+    if (last && sameStyle(last, state)) last.text += text;
+    else runs.push({ text, ...Object.fromEntries((["bold", "italic", "underline", "strike"] as const).filter((style) => state[style]).map((style) => [style, true])) });
   };
   /** Letters written as bytes are read together: some alphabets take two for one. */
   const settle = () => {
@@ -147,7 +149,7 @@ export function readRtf(rtf: string): RtfFile {
       if (!outside) {
         outside = { runs, depth: stack.length };
         runs = [];
-        state = { ...state, to: "note", bold: false, italic: false };
+        state = { ...state, to: "note", bold: false, italic: false, underline: false, strike: false };
       }
     } else if (name === "ansicpg" && value) page = pageName(value);
     else if (name === "mac") page = "macintosh";
@@ -156,8 +158,11 @@ export function readRtf(rtf: string): RtfFile {
     else if (state.to === "styles") continue;
     else if (name === "b") state.bold = on;
     else if (name === "i") state.italic = on;
+    else if (/^ul(d|db|w|wave|th|dash|dashd|dashdd)?$/.test(name)) state.underline = on;
+    else if (name === "ulnone") state.underline = false;
+    else if (name === "strike" || name === "striked") state.strike = on;
     else if (name === "v" || name === "deleted") state.hidden = on;
-    else if (name === "plain") state = { ...state, bold: false, italic: false, hidden: false };
+    else if (name === "plain") state = { ...state, bold: false, italic: false, underline: false, strike: false, hidden: false };
     else if (name === "pard") state = { ...state, level: 0, style: -1, table: false };
     else if (name === "outlinelevel") state.level = value !== null && value >= 0 && value < 6 ? value + 1 : 0;
     else if (name === "intbl") state.table = true;

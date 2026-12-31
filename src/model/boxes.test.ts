@@ -81,3 +81,17 @@ it("is kept by an import", () => {
   const text = blocksFromMarkdown(`${boxes}\n`).map((block) => (block.type === "paragraph" ? block.markdown : "")).join("\n\n");
   expect(serializeProse(parseProse(text))).toBe(boxes);
 });
+
+it("draws text messages in more than one way, and keeps each through Markdown, the page and Word", async () => {
+  const looks = "Hi.\n\n:::text square\n\nMara: One.\n\n:::\n\n:::text panel\n\nMara: Two.\n\nJo: Three.\n\n:::\n\n:::text\n\nJo: Four.\n\n:::";
+  expect(serializeProse(parseProse(looks))).toBe(looks);
+  expect(docToProse(proseToDoc(looks))).toBe(looks);
+  expect(docToProse(readSource(sourceToDoc(looks)))).toBe(looks);
+  const [chapter] = bookFromProject({ ...project, chapters: project.chapters.slice(0, 1) }, { [id]: looks });
+  const html = buildPrintHtml("T", [chapter], "trade");
+  for (const name of ["box box-text square start end", "box box-text panel start", "box box-text panel end right", "box box-text start end"]) expect(html).toContain(`class="${name}"`);
+  const { parts } = await readReview((await buildDocx("T", [chapter], { review: true })).slice().buffer);
+  expect(serializeProse(parts[0].after)).toBe(looks);
+  const epub = await JSZip.loadAsync(await buildEpub("T", [chapter]));
+  expect(await epub.file("OEBPS/chapter-001.xhtml")!.async("string")).toContain('<blockquote class="text square">');
+});

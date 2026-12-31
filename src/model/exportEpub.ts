@@ -4,7 +4,7 @@ import { INK } from "./exportPrint";
 import { logoInches, type BookPage } from "./frontPages";
 import { mapAlt } from "./maps";
 import { openingOf } from "./openings";
-import { escapeHtml, inlinesText, inlinesToHtml } from "./markdown";
+import { boxName, escapeHtml, inlinesText, inlinesToHtml } from "./markdown";
 import { titledArt } from "./headings";
 import { SCENE_FONT, artPng, needsSceneFont, sceneText, type Art, type BookArt, type OrnamentUse } from "./ornaments";
 import { DEFAULT_ACCESSIBILITY, isSeriesNumber, type EbookInfo } from "./ebook";
@@ -33,8 +33,13 @@ p.verse { margin: 0 1.5em 0 3em; text-indent: -1em; text-align: left; hyphens: m
 p.verse.start { margin-top: 0.8em; }
 p.verse.end { margin-bottom: 0.8em; }
 blockquote.text, blockquote.letter, blockquote.system { margin: 1em 1.2em; clear: left; }
-blockquote.text p { margin: 0 20% 0.5em 0; padding: 0.35em 0.8em; border: 1px solid; border-radius: 0.9em; text-align: left; page-break-inside: avoid; break-inside: avoid; }
-blockquote.text p.right { margin: 0 0 0.5em 20%; }
+blockquote.text p { position: relative; margin: 0 20% 0.9em 0; padding: 0.35em 0.8em; border: 1px solid; border-radius: 0.9em; text-align: left; page-break-inside: avoid; break-inside: avoid; }
+blockquote.text p.right { margin: 0 0 0.9em 20%; }
+blockquote.text p::after { content: ""; position: absolute; top: 100%; left: 1.2em; width: 0; height: 0; border-style: solid; border-color: transparent; border-top-color: currentColor; border-width: 0.5em 0.8em 0 0; }
+blockquote.text p.right::after { left: auto; right: 1.2em; border-width: 0.5em 0 0 0.8em; }
+blockquote.square p { border-radius: 0.15em; }
+blockquote.panel p, blockquote.panel p.right { margin: 0 0 0.9em; border-radius: 0.15em; }
+blockquote.panel b.sender { display: block; }
 blockquote.letter { margin: 1em 2em; }
 blockquote.letter p { margin: 0 0 0.6em; text-align: left; }
 blockquote.system { padding: 0.6em 0.9em; border: 1px solid; }
@@ -250,7 +255,7 @@ function chapterDocument(chapter: BookChapter, { pictures, scene, dropCap, title
   const parts = chapter.blocks.map((block) => {
     if (block.type === "scene") return `<p class="scene">${scene}</p>`;
     // A quotation where the styles are dropped, so it is still set in, with its senders in bold.
-    if (isBoxLine(block)) return `${block.start ? `<blockquote class="${block.type}">` : ""}<p${block.right ? ` class="right"` : ""}>${boxWords(inlinesToHtml(block.inlines, false, mark), block.sender)}</p>${block.end ? "</blockquote>" : ""}`;
+    if (isBoxLine(block)) return `${block.start ? `<blockquote class="${boxName(block)}">` : ""}<p${block.right ? ` class="right"` : ""}>${boxWords(inlinesToHtml(block.inlines, false, mark), block.sender)}</p>${block.end ? "</blockquote>" : ""}`;
     const html = inlinesToHtml(block.inlines, block.opening && letter ? `dropcaps ${letterClass(letter)}` : false, mark);
     if (block.type === "quote") return `<blockquote><p>${html}</p></blockquote>`;
     if (block.type === "verse") return `<p class="${verseClass(block)}">${html}</p>`;
