@@ -16,6 +16,10 @@ export type Picture = {
   ratio: number;
   /** Alone on a page in ebooks, where screens differ too much to count on the words fitting beside it. */
   own?: true;
+  /** At its side, with no words next to it. */
+  apart?: true;
+  /** Scene breaks can stand next to it, and not only words. */
+  scenes?: true;
 };
 
 const LINE = /^!\[([^\]\n]*)\]\((assets\/[0-9a-f]{24}\.(?:jpg|png|webp|gif))\)(?:\{([^{}\n]*)\})?$/;
@@ -38,14 +42,19 @@ export function readPicture(line: string): Picture | null {
     width: pictureWidth(number("width") || 100),
     ratio: ratio > 0.05 && ratio < 20 ? ratio : 1.5,
     ...(classes.includes("own-page") ? { own: true as const } : {}),
+    ...(classes.includes("no-wrap") ? { apart: true as const } : {}),
+    ...(classes.includes("wrap-scenes") ? { scenes: true as const } : {}),
   };
 }
 
 /** A description can't have what would end it. */
 export const cleanAlt = (alt: string) => alt.replace(/\[/g, "(").replace(/\]/g, ")").replace(/\s+/g, " ").trim();
 
-export const writePicture = ({ src, alt = "", place, width, ratio, own }: Picture): string =>
-  `![${cleanAlt(alt)}](${src}){.${place} width=${pictureWidth(width)}% ratio=${Math.round(ratio * 1000) / 1000}${own ? " .own-page" : ""}}`;
+export const writePicture = ({ src, alt = "", place, width, ratio, own, apart, scenes }: Picture): string =>
+  `![${cleanAlt(alt)}](${src}){.${place} width=${pictureWidth(width)}% ratio=${Math.round(ratio * 1000) / 1000}${own ? " .own-page" : ""}${apart ? " .no-wrap" : ""}${scenes ? " .wrap-scenes" : ""}}`;
+
+/** The classes that place a picture. */
+export const pictureClass = ({ place, apart }: Pick<Picture, "place" | "apart">) => `picture ${place}${apart ? " apart" : ""}`;
 
 const ANYWHERE = /!\[[^\]\n]*\]\((assets\/[0-9a-f]{24}\.(?:jpg|png|webp|gif))\)/g;
 /** The pictures in these chapters, on lines of their own and inside paragraphs. */

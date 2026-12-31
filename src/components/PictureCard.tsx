@@ -88,6 +88,20 @@ function Card({ editor, pos, picture, onClose }: { editor: Editor; pos: number; 
           ))}
         </select>
       </label>
+      {picture.place !== "center" && (
+        <>
+          <label className="picture-own">
+            <input type="checkbox" checked={!picture.apart} onChange={(event) => set({ apart: event.target.checked ? null : true })} />
+            Wrap words around it
+          </label>
+          {!picture.apart && (
+            <label className="picture-own">
+              <input type="checkbox" checked={!!picture.scenes} onChange={(event) => set({ scenes: event.target.checked || null })} />
+              Wrap scene breaks too
+            </label>
+          )}
+        </>
+      )}
       <label className="picture-own">
         <input type="checkbox" checked={!!picture.own} onChange={(event) => set({ own: event.target.checked || null })} />
         Own page in ebooks

@@ -2,9 +2,9 @@ import { closeHistory, undo } from "@tiptap/pm/history";
 import { Node, type Editor, type NodeViewRendererProps } from "@tiptap/core";
 import { Fragment, Slice, type DOMOutputSpec, type Node as PmNode } from "@tiptap/pm/model";
 import { NodeSelection, Plugin } from "@tiptap/pm/state";
-import type { EditorView, NodeView } from "@tiptap/pm/view";
+import { Decoration, DecorationSet, type EditorView, type NodeView } from "@tiptap/pm/view";
 import { NOTE_MARK } from "../model/markdown";
-import { isPlace, pictureWidth, writePicture, type Picture } from "../model/pictures";
+import { isPlace, pictureClass, pictureWidth, writePicture, type Picture } from "../model/pictures";
 import { keepPicture, onPictureUrls, pictureUrl } from "../state/pictureUrls";
 
 /** A picture being dragged, and the chapter it is leaving. */
@@ -22,6 +22,8 @@ const attributes = (element: HTMLElement) => ({
   width: pictureWidth(Number(element.dataset.width)),
   ratio: Number(element.dataset.ratio) || 1.5,
   own: element.dataset.own === "true" || null,
+  apart: element.dataset.apart === "true" || null,
+  scenes: element.dataset.scenes === "true" || null,
 });
 
 /** What a picture is, on a line of its own or inside a paragraph. */
@@ -29,12 +31,12 @@ const either = {
   atom: true,
   draggable: true,
   selectable: true,
-  addAttributes: () => ({ src: { default: "" }, alt: { default: null }, place: { default: "right" }, width: { default: 40 }, ratio: { default: 1.5 }, own: { default: null } }),
+  addAttributes: () => ({ src: { default: "" }, alt: { default: null }, place: { default: "right" }, width: { default: 40 }, ratio: { default: 1.5 }, own: { default: null }, apart: { default: null }, scenes: { default: null } }),
 };
 const parsed = (tag: string) => () => [{ tag: `${tag}[data-src]`, getAttrs: (element: HTMLElement) => attributes(element) }];
 const rendered = (tag: string) => ({ node }: { node: PmNode }): DOMOutputSpec => {
-    const { src, alt, place, width, ratio, own } = node.attrs;
-    return [tag, { class: `picture ${place}`, "data-src": src, "data-alt": alt ?? "", "data-place": place, "data-width": width, "data-ratio": ratio, "data-own": own ? "true" : "" }];
+    const { src, alt, place, width, ratio, own, apart, scenes } = node.attrs;
+    return [tag, { class: pictureClass({ place, apart }), "data-src": src, "data-alt": alt ?? "", "data-place": place, "data-width": width, "data-ratio": ratio, "data-own": own ? "true" : "", "data-apart": apart ? "true" : "", "data-scenes": scenes ? "true" : "" }];
 };
 
 /** A picture on the page. Words go around it, it is dragged to where it belongs, and its corner sizes it. */
@@ -49,9 +51,9 @@ const drawnAs = (tag: string) => ({ node: first, view, getPos }: Pick<NodeViewRe
       dom.contentEditable = "false";
       image.draggable = false;
       const draw = () => {
-        const { src, alt, place, width, ratio } = node.attrs as Picture;
+        const { src, alt, place, width, ratio, apart } = node.attrs as Picture;
         const url = pictureUrl(src);
-        dom.className = `picture ${place}${dom.classList.contains("ProseMirror-selectednode") ? " ProseMirror-selectednode" : ""}`;
+        dom.className = `${pictureClass({ place, apart })}${dom.classList.contains("ProseMirror-selectednode") ? " ProseMirror-selectednode" : ""}`;
         dom.style.width = `${width}%`;
         image.style.aspectRatio = gone.style.aspectRatio = String(ratio);
         image.alt = alt ?? "";
@@ -167,6 +169,16 @@ export const picture = Node.create({
         return null;
       },
       props: {
+        // The scene breaks that a picture lets stand next to it.
+        decorations: ({ doc }) => {
+          const beside: Decoration[] = [];
+          let open = false;
+          doc.descendants((node, pos) => {
+            if (isPicture(node)) open = !!node.attrs.scenes;
+            if (open && node.type.name === "horizontalRule") beside.push(Decoration.node(pos, pos + node.nodeSize, { class: "beside" }));
+          });
+          return beside.length ? DecorationSet.create(doc, beside) : DecorationSet.empty;
+        },
         handleDOMEvents: {
           dragstart: (view, event) => {
             const figure = (event.target as HTMLElement).closest?.<HTMLElement>(".picture");

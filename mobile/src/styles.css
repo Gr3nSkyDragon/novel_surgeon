@@ -99,9 +99,9 @@ main { flex: 1; min-height: 0; position: relative; }
 .says { position: absolute; top: 14px; left: 50%; translate: -50%; background: var(--accent); color: var(--accent-ink); font-weight: 650; padding: 8px 16px; border-radius: 99px; pointer-events: none; }
 .dock { position: absolute; inset: auto 12px 12px; display: flex; justify-content: flex-end; pointer-events: none; }
 .dock > * { pointer-events: auto; }
-.round:not(.box) { background: var(--raised); border-radius: 50%; width: 50px; height: 50px; box-shadow: var(--shadow); }
-.panel:not(.box) { width: 100%; max-width: 460px; margin: auto; background: var(--panel-2); border: 1px solid var(--line-strong); border-radius: 16px; padding: 8px; box-shadow: var(--shadow); }
-.panel:not(.box) input { width: 100%; min-height: 44px; border: 1px solid var(--line-strong); border-radius: 10px; background: var(--bg); padding: 0 12px; }
+.round { background: var(--raised); border-radius: 50%; width: 50px; height: 50px; box-shadow: var(--shadow); }
+.panel { width: 100%; max-width: 460px; margin: auto; background: var(--panel-2); border: 1px solid var(--line-strong); border-radius: 16px; padding: 8px; box-shadow: var(--shadow); }
+.panel input { width: 100%; min-height: 44px; border: 1px solid var(--line-strong); border-radius: 10px; background: var(--bg); padding: 0 12px; }
 .swatches { display: grid; grid-template-columns: repeat(8, 1fr); }
 .swatches button { height: 44px; background-clip: content-box !important; padding: 9px 4px; border-radius: 14px; }
 .does { display: flex; }
@@ -264,27 +264,9 @@ h2 { font-size: 20px; }
 .strip p.verse.start { padding-top: 0.6em; }
 .strip p.verse.end { padding-bottom: 0.6em; }
 .prose .box > p, .strip p.box { margin: 0; text-indent: 0; }
-.prose .box-text > p, .strip p.box-text { position: relative; width: fit-content; max-width: 84%; box-sizing: border-box; margin: 0 auto 0.75em 0; padding: 0.25em 0.9em; border-radius: 1em; background: color-mix(in srgb, currentColor 9%, transparent); break-inside: avoid; }
-.prose .box-text > p.right, .strip p.box-text.right { margin-left: auto; margin-right: 0; background: color-mix(in srgb, currentColor 17%, transparent); }
-:is(.prose .box-text > p, .strip p.box-text)::after { content: ""; position: absolute; top: 100%; left: 1.1em; width: 0.8em; height: 0.5em; background: inherit; clip-path: polygon(0 0, 100% 0, 0 100%); pointer-events: none; }
-:is(.prose .box-text > p, .strip p.box-text).right::after { left: auto; right: 1.1em; clip-path: polygon(0 0, 100% 0, 100% 100%); }
-:is(.prose .box-text.square > p, .strip p.box-text.square) { border-radius: 0.15em; }
-:is(.prose .box-text.panel > p, .strip p.box-text.panel) { --edge: color-mix(in srgb, currentColor 55%, transparent); width: auto; max-width: none; margin-left: 0; margin-right: 1.8em; padding: 0.45em 0.9em 0.5em; border: 1px solid var(--edge); border-radius: 0.15em; background: none; }
-:is(.prose .box-text.panel > p, .strip p.box-text.panel).right { margin-left: 1.8em; margin-right: 0; background: none; }
-:is(.prose .box-text.panel > p, .strip p.box-text.panel)::after { top: calc(100% + 1px); background: var(--edge); }
-:is(.prose .box-text.panel > p, .strip p.box-text.panel) .sender { display: block; }
-:is(.prose .box-text.panel.round > p, .strip p.box-text.panel.round) { border-radius: 1em; }
-:is(.prose .box-text.plain > p, .strip p.box-text.plain)::after { content: none; }
-:is(.prose .box-text.caret > p, .strip p.box-text.caret) { width: auto; max-width: none; margin-left: 0; margin-right: 1.8em; padding: 0.55em 1.45em 0.6em; border: 2px solid; border-radius: 0; background: none; }
-:is(.prose .box-text.caret > p, .strip p.box-text.caret).right { margin-left: 1.8em; margin-right: 0; background: none; }
-:is(.prose .box-text.caret.round > p, .strip p.box-text.caret.round) { border-radius: 0.8em; }
-:is(.prose .box-text.caret:not(.plain) > p, .strip p.box-text.caret:not(.plain))::after { content: ">"; top: 0.28em; left: -2px; width: auto; height: auto; padding: 0.12em 0; clip-path: none; background: var(--page, var(--paper)); font: 600 1.35em/1 "Inter", "Segoe UI", Arial, sans-serif; }
-:is(.prose .box-text.caret:not(.plain) > p, .strip p.box-text.caret:not(.plain)).right::after { content: "<"; left: auto; right: -2px; clip-path: none; }
-.strip p.box-letter.bordered { margin: 0 0.8em; padding: 0 1em 0.4em; border: double color-mix(in srgb, currentColor 55%, transparent); border-width: 0 4px; }
-.strip p.box-letter.bordered.start { padding-top: 0.7em; border-top-width: 4px; }
-.strip p.box-letter.bordered.end { padding-bottom: 0.7em; border-bottom-width: 4px; }
-.prose .box-letter.bordered { padding: 0.7em 0 0.3em; border: 4px double color-mix(in srgb, currentColor 55%, transparent); }
-.prose .box-letter > p, .strip p.box-letter:not(.bordered) { margin: 0 1.4em 0.5em; }
+.prose .box-text > p, .strip p.box-text { position: relative; width: fit-content; max-width: 84%; box-sizing: border-box; margin: 0 auto 0.75em 0; padding: 0.45em 0.9em 0.5em; border: 1.6px solid; break-inside: avoid; }
+.prose .box-text > p.right, .strip p.box-text.right { margin-left: auto; margin-right: 0; }
+.prose .box-letter > p, .strip p.box-letter { margin: 0 1.4em 0.5em; }
 .strip p.box-system { padding: 0 0.9em 0.15em; border: solid color-mix(in srgb, currentColor 55%, transparent); border-width: 0 1px; }
 .strip p.box-system.start { padding-top: 0.55em; border-top-width: 1px; }
 .strip p.box-system.end { padding-bottom: 0.6em; border-bottom-width: 1px; }
@@ -295,10 +277,6 @@ h2 { font-size: 20px; }
 .box .sender { font-weight: 600; }
 .message-grip { position: absolute; top: 50%; left: 100%; width: 44px; height: 44px; margin-top: -22px; padding: 0; border: 0; background: none; color: inherit; opacity: 0.5; touch-action: none; text-indent: 0; }
 .right > .message-grip { left: auto; right: 100%; }
-.prose .box-text.box:is(.panel, .caret) > p:has(> .message-grip) { padding-right: 44px; }
-.box-text:is(.panel, .caret) > p > .message-grip { left: auto; right: 0; }
-.box-text.caret:not(.plain) > p.right > .message-grip { right: 1em; }
-.prose .box-text.box.caret:not(.plain) > p.right:has(> .message-grip) { padding-right: 60px; }
 .message-grip::before { content: ""; display: block; width: 100%; height: 100%; background: currentColor; mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 9h13l-3-3M19 15H6l3 3'/%3E%3C/svg%3E") center / 20px no-repeat; }
 .strip p.subtitle { margin: -1.2em 0 1.6em; break-after: avoid; }
 .strip .epigraph { margin: 0 1.4em 1.8em; break-inside: avoid; white-space: pre-line; }
@@ -306,7 +284,7 @@ h2 { font-size: 20px; }
 .strip .epigraph p.source { font-style: normal; text-align: right; margin-top: 0.3em; }
 .strip blockquote { margin: 0; orphans: 2; widows: 2; }
 .strip p + p { text-indent: 1.4em; }
-.strip .scene-break, .strip .scene-break + p { text-indent: 0; }
+.strip .scene-break, .strip .scene-break + p:not(.verse) { text-indent: 0; }
 .strip .scene-break { margin: 1em 0; text-align: center; letter-spacing: 0.3em; color: var(--faint); }
 .strip blockquote { padding-left: 14px; border-left: 3px solid var(--edge); }
 .strip blockquote + blockquote { padding-top: 0.6em; }
@@ -472,8 +450,11 @@ textarea.note-words { width: 100%; padding: 10px 12px; font: inherit; color: inh
 
 /* Pictures in a chapter */
 .picture { display: block; position: relative; clear: both; margin: 0.8em auto; text-indent: 0; break-inside: avoid; }
-.picture.left { float: left; margin: 0.35em 1em 0.35em 0; }
-.picture.right { float: right; margin: 0.35em 0 0.35em 1em; }
+.picture.left { float: left; margin: 0.35em 1em 0.8em 0; }
+.picture.right { float: right; margin: 0.35em 0 0.8em 1em; }
+.picture.left.apart { float: none; margin: 0.8em auto 0.8em 0; }
+.picture.right.apart { float: none; margin: 0.8em 0 0.8em auto; }
+:is(.prose hr, .strip .scene-break):not(.beside) { clear: both; }
 .picture :is(img, .picture-gone) { display: block; width: 100%; height: auto; }
 .strip .picture img { max-height: 70vh; object-fit: contain; }
 .picture-gone { display: grid; place-items: center; padding: 8px; border: 1px dashed currentColor; opacity: 0.6; font-size: 0.8em; text-align: center; }

@@ -1,7 +1,7 @@
 import { MARGINS } from "./fastPages";
-import { type Picture } from "./pictures";
+import { pictureClass, type Picture } from "./pictures";
 import { boxArtCss, heldBox, ownBoxCss } from "./boxArt";
-import { boxClass, boxWords, isBoxLine, noteCounter, verseClass, type BookChapter } from "./book";
+import { boxClass, boxWords, isBoxLine, noteCounter, sceneClass, verseClass, type BookChapter } from "./book";
 import { logoInches, type BookPage } from "./frontPages";
 import { fitMap, mapAlt } from "./maps";
 import { openingOf } from "./openings";
@@ -109,11 +109,11 @@ const BOX_PRINT = { line: ".book-print p", page: "#fff", print: INK, edge: 1.2 }
 export const printedEms = (trim: TrimSize): number => ((Number.parseFloat(trimSize(trim)) - MARGINS.inner - MARGINS.outer) * 72) / 11;
 
 /** A picture with the words around it. One too tall for the page at the width chosen is narrower. */
-function pictureHtml({ alt = "", place, width, ratio }: Picture, size: string, url = "", tag: "figure" | "span" = "figure"): string {
+function pictureHtml({ alt = "", place, width, ratio, apart }: Picture, size: string, url = "", tag: "figure" | "span" = "figure"): string {
   const [across, down] = size.split(/\s+/).map((part) => Number.parseFloat(part));
   const text = { width: across - MARGINS.inner - MARGINS.outer, height: down - MARGINS.top - MARGINS.bottom };
   const share = Math.round(Math.min(width, ((text.height - 0.3) * ratio * 100) / text.width) * 10) / 10;
-  return `<${tag} class="picture ${place}" style="width: ${share}%"><img src="${escapeHtml(url)}" alt="${escapeHtml(alt)}" style="aspect-ratio: ${ratio}"/></${tag}>`;
+  return `<${tag} class="${pictureClass({ place, apart })}" style="width: ${share}%"><img src="${escapeHtml(url)}" alt="${escapeHtml(alt)}" style="aspect-ratio: ${ratio}"/></${tag}>`;
 }
 
 export function buildPrintHtml(title: string, chapters: BookChapter[], trim: TrimSize, options: PrintOptions = {}): string {
@@ -144,7 +144,7 @@ export function buildPrintHtml(title: string, chapters: BookChapter[], trim: Tri
     return `${head}<h1 class="under-headpiece${closer}">${escapeHtml(title)}</h1>${under}`;
   };
   const blurred = art.head && headPlace === "on" && options.page?.headBack === "blur" ? artUrl(artSvg(blurredArt(art.head))) : "";
-  const scene = `<p class="scene">${image("scene") || (options.page ? sceneText(options.page) : "* * *") || "&nbsp;"}</p>`;
+  const scene = (name: string) => `<p class="${name}">${image("scene") || (options.page ? sceneText(options.page) : "* * *") || "&nbsp;"}</p>`;
   const frontHtml = front
     .map((page) =>
       page.maps
@@ -169,7 +169,7 @@ export function buildPrintHtml(title: string, chapters: BookChapter[], trim: Tri
       const { notes, mark } = noteCounter((number) => `<sup class="note-ref">${number}</sup>`, (picture) => pictureHtml(picture, size, options.pictures?.[picture.src], "span"));
       const blocks = chapter.blocks
         .map((block, at) => {
-          if (block.type === "scene") return scene;
+          if (block.type === "scene") return scene(sceneClass(chapter.blocks, at));
           if (block.type === "picture") return pictureHtml(block, size, options.pictures?.[block.src]);
           const html = inlinesToHtml(block.inlines, false, mark);
           if (block.type === "quote") return `<blockquote><p>${html}</p></blockquote>`;
@@ -368,9 +368,12 @@ ${options.pages?.romanPrologue ? `.book-print article.chapter.prologue { page: p
 .book-print h1.over-headpiece + .headpiece { margin: 0 0 0.45in; }
 .book-print .picture { display: block; margin: 0.8em auto; text-indent: 0; break-inside: avoid; }
 .book-print .picture img { display: block; width: 100%; height: auto; }
-.book-print .picture.left { float: left; clear: both; margin: 0.35em 1em 0.35em 0; }
-.book-print .picture.right { float: right; clear: both; margin: 0.35em 0 0.35em 1em; }
+.book-print .picture.left { float: left; clear: both; margin: 0.35em 1em 0.8em 0; }
+.book-print .picture.right { float: right; clear: both; margin: 0.35em 0 0.8em 1em; }
 .book-print .picture.center { clear: both; }
+.book-print .picture.left.apart { float: none; margin: 0.8em auto 0.8em 0; }
+.book-print .picture.right.apart { float: none; margin: 0.8em 0 0.8em auto; }
+.book-print p.scene:not(.beside) { clear: both; }
 .book-print :is(.tailpiece, p.footnote.first, .box) { clear: both; }
 .book-print .tailpiece { margin: 1.6em 0 0; break-inside: avoid; break-before: avoid; }
 .book-print h1.with-subtitle { margin-bottom: 0.1in; }
@@ -393,32 +396,10 @@ ${options.pages?.romanPrologue ? `.book-print article.chapter.prologue { page: p
 .book-print p.verse.start { margin-top: 0.8em; }
 .book-print p.verse.end { margin-bottom: 0.8em; }
 .book-print p.box { text-indent: 0; text-align: left; }
-/* The point under each bubble: a triangle in ink, and a white one over it that opens the bubble's edge. Borders, since a printer may leave backgrounds out. */
-.book-print p.box-text::before, .book-print p.box-text::after { content: ""; position: absolute; top: 100%; left: 1.2em; width: 0; height: 0; border: 0 solid transparent; border-top: 0.5em solid ${INK}; border-right-width: 0.8em; }
-.book-print p.box-text::after { margin: -0.7pt 0 0 0.5pt; border-top-color: #fff; border-top-width: calc(0.5em - 0.4pt); border-right-width: calc(0.8em - 1pt); }
-.book-print p.box-text.right::before, .book-print p.box-text.right::after { left: auto; right: 1.2em; border-right-width: 0; border-left-width: 0.8em; }
-.book-print p.box-text.right::after { margin: -0.7pt 0.5pt 0 0; border-left-width: calc(0.8em - 1pt); }
-.book-print p.box-text { position: relative; width: fit-content; max-width: 78%; box-sizing: border-box; margin: 0 auto 0.75em 1.2em; padding: 0.25em 0.85em; border: 0.5pt solid ${INK}; border-radius: 1em; break-inside: avoid; }
-.book-print p.box-text.square { border-radius: 0.15em; }
-.book-print p.box-text.panel { width: auto; max-width: none; margin-right: 3em; padding: 0.45em 0.85em 0.5em; border-width: 0.75pt; border-radius: 0.15em; }
-.book-print p.box-text.panel .sender { display: block; }
-.book-print p.box-text.round { border-radius: 1em; }
-.book-print p.box-text.plain::before, .book-print p.box-text.plain::after { content: none; }
-.book-print p.box-text.caret { width: auto; max-width: none; margin-right: 3em; padding: 0.55em 1.5em 0.6em; border-width: 1.25pt; border-radius: 0; }
-.book-print p.box-text.caret.round { border-radius: 0.7em; }
-/* A gap in the border, and a caret that starts on the line and points in. White, as the paper is. */
-.book-print p.box-text.caret:not(.plain)::before { content: ""; top: 0.35em; left: -1.75pt; width: 2.25pt; height: 1.6em; border: 0; background: #fff; print-color-adjust: exact; -webkit-print-color-adjust: exact; }
-.book-print p.box-text.caret:not(.plain)::after { content: ">"; top: 0.35em; left: -1.25pt; width: auto; height: auto; margin: 0; border: 0; font: 600 1.35em/1.2 Arial, sans-serif; }
-.book-print p.box-text.caret.right:not(.plain)::before { left: auto; right: -1.75pt; }
-.book-print p.box-text.caret.right:not(.plain)::after { content: "<"; left: auto; right: -1.25pt; }
+.book-print p.box-text { position: relative; width: fit-content; max-width: 78%; box-sizing: border-box; margin: 0 auto 0.75em 1.2em; padding: 0.45em 0.9em 0.5em; border: 0.75pt solid ${INK}; break-inside: avoid; }
 .book-print p.box-text.right { margin-left: auto; margin-right: 1.2em; }
-.book-print p.box-text.panel.right { margin-left: 3em; margin-right: 1.2em; }
-.book-print p.box-text.caret.right { margin-left: 3em; }
 ${boxArtCss(BOX_PRINT)}
 .book-print p.box-letter { margin: 0 2em 0.5em; }
-.book-print p.box-letter.bordered { margin: 0 1.6em; padding: 0 1.2em 0.4em; border: double ${INK}; border-width: 0 2.5pt; }
-.book-print p.box-letter.bordered.start { padding-top: 0.8em; border-top-width: 2.5pt; }
-.book-print p.box-letter.bordered.end { padding-bottom: 0.8em; border-bottom-width: 2.5pt; }
 .book-print p.box-system { margin: 0 1.2em; padding: 0 0.9em 0.15em; border: solid ${INK}; border-width: 0 0.75pt; }
 .book-print p.box-system.start { padding-top: 0.55em; border-top-width: 0.75pt; }
 .book-print p.box-system.end { padding-bottom: 0.6em; border-bottom-width: 0.75pt; }

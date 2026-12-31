@@ -29,6 +29,10 @@ export type BoxArt = {
   reply?: string;
   /** Its sender is on a tag. */
   tag?: true;
+  /** As wide as the page, whatever is said. */
+  wide?: true;
+  /** Its sender is on a line of their own. */
+  named?: true;
   /** Its top and bottom edges are dotted between what `cut` keeps. */
   dotted?: true;
   /** Small shapes that never stretch, each in the middle of an edge: on the line at its top or bottom, or inside the near or far side of all that is drawn. */
@@ -68,7 +72,7 @@ export function parseArt(raw: unknown): BoxArt[] | undefined {
   const sides = (value: unknown): value is Sides => Array.isArray(value) && value.length === 4 && value.every(size);
   const drawn = (value: unknown): value is string => typeof value === "string" && value.length < 8000 && /^[\w\s<>/="'().,:;#-]*$/.test(value) && !/url|href|script|style/i.test(value);
   const designs = raw.flatMap((item): BoxArt[] => {
-    const { id, label, w, h, out, cut, pad, art, reply, tag, dotted, loose, plain } = (item ?? {}) as Record<string, unknown>;
+    const { id, label, w, h, out, cut, pad, art, reply, tag, wide, named, dotted, loose, plain } = (item ?? {}) as Record<string, unknown>;
     if (typeof id !== "string" || !isAiArt(id) || !size(w) || !size(h) || !sides(out) || !sides(cut) || !sides(pad) || !drawn(art) || !(reply === undefined || drawn(reply))) return [];
     const bits = Array.isArray(loose) ? (loose as unknown[][]).filter((bit) => Array.isArray(bit) && ["top", "bottom", "near", "far"].includes(bit[0] as string) && size(bit[1]) && size(bit[2]) && typeof bit[3] === "string" && /^[\w\s.,-]{1,400}$/.test(bit[3])).map((bit) => bit.slice(0, 4) as unknown as NonNullable<BoxArt["loose"]>[number]) : [];
     return [{
@@ -83,6 +87,8 @@ export function parseArt(raw: unknown): BoxArt[] | undefined {
       art,
       ...(reply ? { reply } : {}),
       ...(tag === true ? { tag } : {}),
+      ...(wide === true ? { wide } : {}),
+      ...(named === true ? { named } : {}),
       ...(dotted === true ? { dotted } : {}),
       ...(bits.length ? { loose: bits } : {}),
       plain: (["round", "rules", "bar"] as const).find((kind) => kind === plain) ?? "square",
@@ -126,6 +132,8 @@ type Drawn = {
   cut: Sides;
   pad: Sides;
   tag?: true;
+  wide?: true;
+  named?: true;
   side: (answer: boolean) => {
     image: string;
     /** `cut` as the picture itself measures it, and which way round it is. */
@@ -177,6 +185,7 @@ function drawnCss(design: Drawn, { line: one, inside, page, print, edge }: Look)
     const slices = turned(slice).join(" ");
     const here = `${lines}${answer ? ".right" : ":not(.right)"}`;
     const near = `${+Math.max(0, edge - design.out[3] / 16).toFixed(3)}em`;
+    const far = design.wide ? "3.2em" : "auto";
     const exact = "print-color-adjust: exact; -webkit-print-color-adjust: exact;";
     const wide = (units: number) => `${+(units / 16).toFixed(3)}em`;
     // The dots are one long line, cut to fit: repeated, they would be blurred in print.
@@ -196,7 +205,7 @@ function drawnCss(design: Drawn, { line: one, inside, page, print, edge }: Look)
         })
         .join(", ");
     return [
-      `${here} { padding: ${em(pad.map((units, at) => units + out[at]) as Sides)}; margin-left: ${answer ? "auto" : near}; margin-right: ${answer ? near : "auto"}; background: none; }`,
+      `${here} { padding: ${em(pad.map((units, at) => units + out[at]) as Sides)}; margin-left: ${answer ? far : near}; margin-right: ${answer ? near : far}; background: none; }`,
       `${here}::before { ${
         colors
           ? `border: 0 solid transparent; border-width: ${em(cut)}; border-image: ${image} ${slices} fill stretch; background: ${under ? `linear-gradient(${under}, ${under}) ${wide(pad[3])} ${wide(pad[0])} / calc(100% - ${wide(pad[1] + pad[3])}) calc(100% - ${wide(pad[0] + pad[2])}) no-repeat border-box; ${exact}` : "none;"}`
@@ -213,7 +222,8 @@ function drawnCss(design: Drawn, { line: one, inside, page, print, edge }: Look)
   return [
     `${lines} { isolation: isolate; width: fit-content; max-width: 85%; min-width: ${+((design.cut[1] + design.cut[3]) / 16 + (design.dotted ? 1.4 : 0.2)).toFixed(2)}em; box-sizing: border-box; margin-top: 0.3em; margin-bottom: 0.5em; border: 0; border-radius: 0; }`,
     `${lines}::before { content: ""; position: absolute; inset: 0; width: auto; height: auto; margin: 0; z-index: -1; pointer-events: none;${print ? "" : " background: currentColor;"} }`,
-    `${lines}::after { content: none; }`,
+    ...(design.wide ? [`${lines} { width: auto; max-width: none; }`] : []),
+    ...(design.named ? [`${lines} .sender { display: block; }`] : []),
     ...(design.tag ? [`${lines} .sender { display: block; width: fit-content; margin-top: -${+((design.out[0] + design.pad[0]) / 16 / 0.9).toFixed(2)}em; margin-bottom: 0.2em; padding: 0 0.6em; border-radius: 0.2em; font-size: 0.9em; line-height: 1.5; background: ${print ?? "currentColor"}; -webkit-text-fill-color: ${page}; print-color-adjust: exact; -webkit-print-color-adjust: exact; }`] : []),
     ...side(false),
     ...side(true),

@@ -1,7 +1,7 @@
 import { Capacitor, SystemBars } from "@capacitor/core";
 import { Fragment, memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { openingOf, type Opening } from "../../src/model/openings";
-import { boxClassAt, senderLength, verseClassAt, verseInlines } from "../../src/model/book";
+import { boxClassAt, sceneClass, senderLength, verseClassAt, verseInlines } from "../../src/model/book";
 import { readPicture } from "../../src/model/pictures";
 import { NOTE_MARK, inlinesText, isBox, noteInlines, notesIn, parseProse, wordCount, type Inline } from "../../src/model/markdown";
 import { sliceInlines } from "../../src/model/passages";
@@ -361,7 +361,7 @@ const Pages = memo(function Pages({ chapter, noted, hidden, lit }: { chapter: Sh
       {subtitle && <p className="subtitle">{subtitle}</p>}
       {quote.length > 0 && <div className="epigraph"><p>{quote.join("\n")}</p>{source && <p className="source">{source}</p>}</div>}
       {blocks.map((block, at) => {
-        if (block.type === "scene") return <p key={at} data-block={at} className="scene-break">* * *</p>;
+        if (block.type === "scene") return <p key={at} data-block={at} className={`scene-break ${sceneClass(blocks, at)}`}>* * *</p>;
         if (block.type === "picture") return <PictureFigure key={at} data-block={at} picture={block} />;
         const mark = noted.has(at) ? "noted" : undefined;
         if (block.type === "verse") return <p key={at} data-block={at} className={[verseClassAt(blocks, at), mark].filter(Boolean).join(" ")}><Words inlines={verseInlines(block.inlines)} lit={lit?.block === at ? lit : null} /></p>;

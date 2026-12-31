@@ -1,12 +1,12 @@
 import JSZip from "jszip";
-import { boxWords, isBoxLine, noteCounter, verseClass, type BookBlock, type BookChapter } from "./book";
-import { readPicture, type Picture as TextPicture } from "./pictures";
+import { boxWords, sceneClass, isBoxLine, noteCounter, verseClass, type BookBlock, type BookChapter } from "./book";
+import { pictureClass, readPicture, type Picture as TextPicture } from "./pictures";
 import { INK } from "./exportPrint";
 import { logoInches, type BookPage } from "./frontPages";
 import { mapAlt } from "./maps";
 import { openingOf } from "./openings";
 import { allArt, artOf, isAiArt } from "./boxArt";
-import { boxName, escapeHtml, inlinesText, inlinesToHtml, isOwn, readLook } from "./markdown";
+import { boxName, escapeHtml, inlinesText, inlinesToHtml, isOwn } from "./markdown";
 import { titledArt } from "./headings";
 import { SCENE_FONT, artPng, needsSceneFont, sceneText, type Art, type BookArt, type OrnamentUse } from "./ornaments";
 import { DEFAULT_ACCESSIBILITY, isSeriesNumber, type EbookInfo } from "./ebook";
@@ -37,22 +37,9 @@ p.verse.right { margin: 0 1.5em; padding: 0; text-indent: 0; text-align: right; 
 p.verse.start { margin-top: 0.8em; }
 p.verse.end { margin-bottom: 0.8em; }
 blockquote.text, blockquote.letter, blockquote.system { margin: 1em 1.2em; clear: both; }
-blockquote.text p { position: relative; margin: 0 20% 0.9em 0; padding: 0.35em 0.8em; border: 1px solid; border-radius: 0.9em; text-align: left; page-break-inside: avoid; break-inside: avoid; }
+blockquote.text p { margin: 0 20% 0.9em 0; padding: 0.35em 0.8em; border: 1px solid; text-align: left; page-break-inside: avoid; break-inside: avoid; }
 blockquote.text p.right { margin: 0 0 0.9em 20%; }
-blockquote.text p::after { content: ""; position: absolute; top: 100%; left: 1.2em; width: 0; height: 0; border-style: solid; border-color: transparent; border-top-color: currentColor; border-width: 0.5em 0.8em 0 0; }
-blockquote.text p.right::after { left: auto; right: 1.2em; border-width: 0.5em 0 0 0.8em; }
-blockquote.square p { border-radius: 0.15em; }
-blockquote.panel p { margin: 0 2em 0.9em 0; border-radius: 0.15em; }
-blockquote.panel p.right { margin: 0 0 0.9em 2em; }
-blockquote.panel b.sender { display: block; }
-blockquote.round p, blockquote.round p.right { border-radius: 0.9em; }
-blockquote.plain p::after { content: none; }
-blockquote.caret p { margin: 0 2em 0.9em 0; border-radius: 0; }
-blockquote.caret p.right { margin: 0 0 0.9em 2em; }
-blockquote.caret p::after { content: none; }
-blockquote.caret.round p { border-radius: 0.9em; }
 blockquote.letter { margin: 1em 2em; }
-blockquote.bordered { padding: 0.8em 1.2em 0.3em; border: 4px double; }
 blockquote.letter p { margin: 0 0 0.6em; text-align: left; }
 blockquote.system { padding: 0.6em 0.9em; border: 1px solid; }
 blockquote.system p { margin: 0 0 0.2em; text-align: left; }
@@ -67,8 +54,12 @@ div.ending { page-break-inside: avoid; break-inside: avoid; }
 .picture { display: block; text-align: center; text-indent: 0; page-break-inside: avoid; break-inside: avoid; }
 .picture img { width: 100%; height: auto; }
 .picture.center { margin: 1em auto; clear: both; }
-.picture.left { float: left; clear: both; margin: 0.3em 1em 0.3em 0; }
-.picture.right { float: right; clear: both; margin: 0.3em 0 0.3em 1em; }
+.picture.left { float: left; clear: both; margin: 0.3em 1em 0.8em 0; }
+.picture.right { float: right; clear: both; margin: 0.3em 0 0.8em 1em; }
+.picture.left.apart { float: none; margin: 1em auto 1em 0; }
+.picture.right.apart { float: none; margin: 1em 0 1em auto; }
+p.scene { clear: both; }
+p.scene.beside { clear: none; }
 div.own { clear: both; page-break-before: always; break-before: page; page-break-after: always; break-after: page; }
 div.own img { width: auto; max-width: 100%; max-height: 95vh; }
 div.tailpiece, section.footnotes { clear: both; }
@@ -128,7 +119,7 @@ const PLAIN = {
 const artCss = (looks: Set<string>) =>
   allArt()
     .filter(({ id }) => looks.has(id))
-    .map(({ id, plain, tag }) => `blockquote.${id} p { ${PLAIN[plain]} }\n${plain === "bar" ? `blockquote.${id} p.right { border-width: 0 4px 0 0; }\n` : ""}blockquote.${id} p::after { content: none; }\n${tag ? `blockquote.${id} b.sender { display: block; }\n` : ""}`)
+    .map(({ id, plain, tag }) => `blockquote.${id} p { ${PLAIN[plain]} }\n${plain === "bar" ? `blockquote.${id} p.right { border-width: 0 4px 0 0; }\n` : ""}${tag ? `blockquote.${id} b.sender { display: block; }\n` : ""}`)
     .join("");
 const SCENE_CSS = `@font-face { font-family: "${SCENE_FONT.family}"; src: url("fonts/${SCENE_FONT.file}"); }
 p.scene { font-family: "${SCENE_FONT.family}", serif; }
@@ -306,19 +297,19 @@ function chapterDocument(chapter: BookChapter, { pictures, scene, dropCap, title
   const pictureHtml = (picture: TextPicture, tag: "div" | "span"): string => {
     const file = inText.get(picture.src);
     // On a page of its own it is as large as it can be, whatever its size in print.
-    return file ? `<${tag} class="picture ${picture.own ? "own" : picture.place}"${picture.own ? "" : ` style="width: ${picture.width}%"`}><img src="${file}" alt="${escapeHtml(picture.alt ?? "")}"/></${tag}>` : "";
+    return file ? `<${tag} class="${picture.own ? "picture own" : pictureClass(picture)}"${picture.own ? "" : ` style="width: ${picture.width}%"`}><img src="${file}" alt="${escapeHtml(picture.alt ?? "")}"/></${tag}>` : "";
   };
-  const drawn = (block: BookBlock): string => {
-    if (block.type === "scene") return `<p class="scene">${scene}</p>`;
+  const drawn = (block: BookBlock, at: number): string => {
+    if (block.type === "scene") return `<p class="${sceneClass(chapter.blocks, at)}">${scene}</p>`;
     if (block.type === "picture") return pictureHtml(block, "div");
     // A quotation where the styles are dropped, so it is still set in, with its senders in bold.
-    if (isBoxLine(block)) return `${block.start ? `<blockquote class="${boxName(block.look && (isOwn(block.look) || (isAiArt(block.look) && !artOf(block.look))) ? { type: block.type, look: "square plain" } : block)}">` : ""}<p${block.right ? ` class="right"` : ""}>${block.type === "text" && readLook(block.look).style === "caret" && readLook(block.look).tail ? `<b>${block.right ? "&lt;" : "&gt;"}</b> ` : ""}${boxWords(inlinesToHtml(block.inlines, false, mark), block.sender)}</p>${block.end ? "</blockquote>" : ""}`;
+    if (isBoxLine(block)) return `${block.start ? `<blockquote class="${boxName(block.look && (isOwn(block.look) || (isAiArt(block.look) && !artOf(block.look))) ? { type: block.type } : block)}">` : ""}<p${block.right ? ` class="right"` : ""}>${boxWords(inlinesToHtml(block.inlines, false, mark), block.sender)}</p>${block.end ? "</blockquote>" : ""}`;
     const html = inlinesToHtml(block.inlines, block.opening && letter ? `dropcaps ${letterClass(letter)}` : false, mark);
     if (block.type === "quote") return `<blockquote><p>${html}</p></blockquote>`;
     if (block.type === "verse") return `<p class="${verseClass(block)}">${html}</p>`;
     return `<p${block.opening ? ` class="chapter-open"` : ""}>${html}</p>`;
   };
-  const parts = chapter.blocks.map((block) => [drawn(block), ...after.splice(0)].join("\n"));
+  const parts = chapter.blocks.map((block, at) => [drawn(block, at), ...after.splice(0)].join("\n"));
   const head = pictures.head ? `<div class="headpiece">${pictures.head.html}</div>\n` : "";
   if (pictures.tail) {
     const tail = `<div class="tailpiece">${pictures.tail.html}</div>`;

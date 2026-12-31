@@ -40,64 +40,43 @@ export type ProseBlock =
 export const standsAlone = (block: ProseBlock | null | undefined): block is Extract<ProseBlock, { type: "scene" | "picture" }> => block?.type === "scene" || block?.type === "picture";
 
 export type BoxType = "text" | "letter" | "system";
-/** How a box is drawn when that isn't the usual way, as it is written after `:::text`: "square", "panel round plain", "bordered". */
+/** The drawing a conversation has, as it is written after `:::text`: "bracketed". Without one it has a plain border. */
 export type BoxLook = string;
 export type BoxDesign = { type: BoxType; look?: BoxLook };
 /** Which side a line is on. */
 export type Side = "left" | "center" | "right";
 
-/** The ways to draw a conversation. Any of them can have round corners or square ones, and tails or none. */
-export const TEXT_STYLES = [
-  { id: "", label: "Bubbles", word: "Text Message", round: true },
-  { id: "panel", label: "Dialogue boxes", word: "Dialogue Box", round: false },
-  { id: "caret", label: "System dialogue", word: "System Dialogue", round: false },
-] as const;
-export type TextLook = { /** One of TEXT_STYLES, or the id of a drawing, which has only the shape it was drawn in. */ style: string; round: boolean; tail: boolean };
-/** A design that isn't part of the app. Where it is missing, it is an ordinary bubble. */
+/** A design that isn't part of the app. Where it is missing, its messages have a plain border. */
 export const isOwn = (id: string) => /^own-[0-9a-f]{6,}$/.test(id);
 const isAdded = (id: string) => isOwn(id) || isAiArt(id);
 export const isArt = (id: string) => isAdded(id) || FOUND_ART.some((design) => design.id === id);
-const styleOf = (id: string) => TEXT_STYLES.find((style) => style.id === id);
 
-export function readLook(look: BoxLook = ""): TextLook {
-  const words = look.split(" ");
-  const art = words.find(isArt);
-  if (art) return { style: art, round: false, tail: true };
-  const style = TEXT_STYLES.find(({ id }) => id && words.includes(id)) ?? TEXT_STYLES[0];
-  return { style: style.id, round: words.includes("round") || (style.round && !words.includes("square")), tail: !words.includes("plain") };
-}
-
-export function writeLook({ style, round, tail }: TextLook): BoxLook | undefined {
-  if (isArt(style)) return style;
-  return [style, round === styleOf(style)!.round ? "" : round ? "round" : "square", tail ? "" : "plain"].filter(Boolean).join(" ") || undefined;
-}
-
+/** Words that chose a look before there were drawings. */
+const OLD: Record<string, string> = { panel: "ai-dialogue", caret: "ai-system", round: "", square: "", plain: "", bordered: "" };
 /** The words after a box's kind, tidied. Null when they are not a look it can have. */
 function lookFrom(type: BoxType, words: string[]): BoxLook | undefined | null {
-  if (type === "text") return words.every((word) => ["panel", "caret", "round", "square", "plain"].includes(word) || isArt(word)) ? writeLook(readLook(words.join(" "))) : null;
-  if (!words.length) return undefined;
-  return type === "letter" && words.join() === "bordered" ? "bordered" : null;
+  const looks = words.map((word) => OLD[word] ?? word).filter(Boolean);
+  if (!looks.length || (type === "text" && looks.length === 1 && isArt(looks[0]))) return looks[0];
+  return null;
 }
 
 /** Every box there is, and what its style is called in a Word file. */
 export const BOX_DESIGNS: (BoxDesign & { word: string })[] = [
-  ...TEXT_STYLES.flatMap(({ id, word, round: usual }) =>
-    [true, false].flatMap((round) =>
-      [true, false].map((tail) => ({ type: "text" as const, look: writeLook({ style: id, round, tail }), word: `${tail ? "" : "Plain "}${round === usual ? "" : round ? "Round " : "Square "}${word}` })),
-    ),
-  ),
+  { type: "text", word: "Text Message" },
   ...FOUND_ART.map(({ id, word }) => ({ type: "text" as const, look: id, word })),
   { type: "system", word: "System Box" },
   { type: "letter", word: "Letter" },
-  { type: "letter", look: "bordered", word: "Bordered Letter" },
 ];
-/** What a box's style is called in a Word file. */
-export const boxWord = ({ type, look }: BoxDesign): string => (look && isAdded(look) ? `${isOwn(look) ? "Own" : "AI"} Message ${look.slice(look.indexOf("-") + 1)}` : BOX_DESIGNS.find((design) => design.type === type && design.look === look)!.word);
+type Sided = BoxDesign & { /** The side the writer chose for a message. */ side?: "left" | "right" };
+/** What a box's style is called in a Word file: "Comic Message", or "Comic Message Right" for one put on that side. */
+export const boxWord = ({ type, look, side }: Sided): string =>
+  (look && isAdded(look) ? `${isOwn(look) ? "Own" : "AI"} Message ${look.slice(look.indexOf("-") + 1)}` : BOX_DESIGNS.find((design) => design.type === type && design.look === look)!.word) + (side ? ` ${side[0].toUpperCase()}${side.slice(1)}` : "");
 /** The box a Word style is for. */
-export function boxOfWord(name: string): BoxDesign | undefined {
-  const word = name.toLowerCase().replace(/ start$/, "");
+export function boxOfWord(name: string): Sided | undefined {
+  const [, word, side] = /^(.*?)(?: (left|right))?(?: start)?$/.exec(name.toLowerCase())!;
   const own = word.replace(/^(own|ai) message (\S+)$/, "$1-$2");
-  return isAdded(own) ? { type: "text", look: own } : BOX_DESIGNS.find((design) => design.word.toLowerCase() === word);
+  const design = isAdded(own) ? { type: "text" as const, look: own } : BOX_DESIGNS.find((item) => item.word.toLowerCase() === word);
+  return design && { type: design.type, ...(design.look ? { look: design.look } : {}), ...(side ? { side: side as "left" | "right" } : {}) };
 }
 export const boxName = ({ type, look }: BoxDesign) => (look ? `${type} ${look}` : type);
 export const isBox = (type: string): type is BoxType => type === "text" || type === "letter" || type === "system";
@@ -108,7 +87,7 @@ export const alike = (left: object | undefined, right: object) => {
   return a?.type === b.type && a.look === b.look;
 };
 
-/** A box in Markdown opens with `:::text`, or `:::text square` for another look, and closes with `:::`. */
+/** A box in Markdown opens with `:::text`, or `:::text bracketed` for a drawn one, and closes with `:::`. */
 const FENCE = /^:::\s*(?:(text|letter|system)((?:\s+[a-z0-9-]+)*))?\s*$/i;
 type Fenced = BoxDesign & { /** Its first or last line, which only marks it. */ edge?: true };
 
@@ -678,8 +657,8 @@ export type EditorNode = {
   attrs?: { joined?: boolean; /** On a footnote: its words. */ text?: string; /** On a box. */ kind?: BoxType; look?: BoxLook | null; /** On a line of poetry or a message. */ side?: Side | null } & { /** On a picture. */ [key in keyof Picture]?: Picture[key] | null };
 };
 
-const pictureOf = ({ src, alt, place, width, ratio, own }: NonNullable<EditorNode["attrs"]>): Picture | null =>
-  src ? { src, ...(alt ? { alt } : {}), place: isPlace(place) ? place : "center", width: pictureWidth(width ?? 100), ratio: ratio || 1.5, ...(own ? { own: true as const } : {}) } : null;
+const pictureOf = ({ src, alt, place, width, ratio, own, apart, scenes }: NonNullable<EditorNode["attrs"]>): Picture | null =>
+  src ? { src, ...(alt ? { alt } : {}), place: isPlace(place) ? place : "center", width: pictureWidth(width ?? 100), ratio: ratio || 1.5, ...(own ? { own: true as const } : {}), ...(apart ? { apart: true as const } : {}), ...(scenes ? { scenes: true as const } : {}) } : null;
 
 export function proseToDoc(markdown: string): EditorDoc {
   const blocks = parseProse(markdown);

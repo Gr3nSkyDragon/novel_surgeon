@@ -1,8 +1,8 @@
 import type { Editor } from "@tiptap/react";
 import { useEditorState } from "@tiptap/react";
-import { Fragment, useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from "react";
 import { FOUND_ART, artSample, type BoxArt } from "../model/boxArt";
-import { TEXT_STYLES, boxName, isArt, readLook, writeLook, type BoxDesign, type Side, type TextLook } from "../model/markdown";
+import { boxName, type BoxDesign, type Side } from "../model/markdown";
 import { boxAt, messageSide, setBox, setSide, sideHome, verseSide } from "./box";
 import { useStudio } from "../state/studio";
 import { useMessageDesigns } from "../state/messageDesigns";
@@ -37,15 +37,11 @@ const fit = (menu: HTMLDivElement | null) => {
   if (menu && !menu.closest(".page-menu")) menu.style.maxHeight = `${Math.max(220, window.innerHeight - menu.getBoundingClientRect().top - 8)}px`;
 };
 
-/** What the words can be put in: a conversation, drawn in one of several ways, or a box of another kind. */
+/** What the words can be put in: a conversation, in one of the drawings, or a box of another kind. */
 export function BoxMenu({ editor, onClose }: { editor: Editor; onClose: () => void }) {
   const { name, side } = useEditorState({ editor, selector: ({ editor: page }) => ({ name: boxAt(page), side: messageSide(page) }) });
-  /** Chosen before there is a conversation to change. */
-  const [next, setNext] = useState<{ round?: boolean; tail?: boolean }>({});
-  const now = name?.startsWith("text") ? readLook(name.slice(5)) : null;
-  const art = !!now && isArt(now.style);
-  const shape = (!art && now) || { round: next.round ?? true, tail: next.tail ?? true };
-  const change = (part: Partial<TextLook>) => (now && !art ? setBox(editor, { type: "text", look: writeLook({ ...now, ...part }) }) : setNext({ ...next, ...part }));
+  // Without a drawing it has the plain border, as one of them has.
+  const now = name?.startsWith("text") ? name.slice(5) || "framed" : null;
   useOwnArt();
   useEffect(() => void loadCollection(), []);
   const { project, notify } = useStudio();
@@ -53,18 +49,19 @@ export function BoxMenu({ editor, onClose }: { editor: Editor; onClose: () => vo
   const downloaded = useMessageDesigns();
   // Those the book uses are offered in it, whether or not the rest are here.
   const withAi = [...downloaded, ...(project?.own?.art ?? []).filter(({ id }) => !downloaded.some((design) => design.id === id))];
-  const chosen = mine.find((box) => box.id === now?.style);
+  const chosen = mine.find((box) => box.id === now);
   const drawn = (id: string, label: string, face: CSSProperties) => (
-    <button key={id} type="button" role="menuitemradio" aria-checked={now?.style === id} aria-label={label} title={label} className={now?.style === id ? "on" : ""} onClick={() => (now?.style === id && onClose(), setBox(editor, now?.style === id ? null : { type: "text", look: id }))}>
+    <button key={id} type="button" role="menuitemradio" aria-checked={now === id} aria-label={label} title={label} className={now === id ? "on" : ""} onClick={() => (now === id && onClose(), setBox(editor, now === id ? null : { type: "text", look: id }))}>
       <span className="box-art" aria-hidden="true" style={face} />
     </button>
   );
+  const shape = (design: BoxArt) => drawn(design.id, design.label, { WebkitMaskImage: sampleOf(design) });
   const add = () => {
     onClose();
     pickFile("image/*,.svg", (file) => void addDesign(file, (id) => setBox(editor, { type: "text", look: id })).catch((reason) => notify(reason instanceof Error ? reason.message : `“${file.name}” could not be added.`)));
   };
   const item = (label: string, design: BoxDesign, on: boolean) => (
-    <button key={label} type="button" role="menuitemradio" aria-checked={on} className={on ? "on" : ""} onClick={() => (on || design.type !== "text" ? onClose() : undefined, setBox(editor, on ? null : design))}>
+    <button key={label} type="button" role="menuitemradio" aria-checked={on} className={on ? "on" : ""} onClick={() => (onClose(), setBox(editor, on ? null : design))}>
       <span className={`box-sample ${boxName(design)}`} aria-hidden="true" />
       {label}
     </button>
@@ -72,23 +69,9 @@ export function BoxMenu({ editor, onClose }: { editor: Editor; onClose: () => vo
   return (
     <div ref={fit} className="popover-menu box-menu" role="menu" aria-label="Bubbles and boxes" onMouseDown={stay}>
       {side && <Sides label="Side" on={side} sides={[["left", "Message"], ["right", "Response"]]} onPick={(to) => setSide(editor, to)} />}
-      {TEXT_STYLES.map(({ id, label, round }) => {
-        const look = writeLook(now?.style === id ? now : { style: id, round: next.round ?? round, tail: next.tail ?? true });
-        return item(label, { type: "text", look }, now?.style === id);
-      })}
-      {!art && (
-        <>
-          <label>
-            <input type="checkbox" checked={shape.round} onChange={(event) => change({ round: event.target.checked })} />
-            Rounded corners
-          </label>
-          <label>
-            <input type="checkbox" checked={shape.tail} onChange={(event) => change({ tail: event.target.checked })} />
-            {now?.style === "caret" ? "Carets" : "Tails"}
-          </label>
-        </>
-      )}
-      <hr />
+      <div className="box-arts" role="group" aria-label="Messages">
+        {FOUND_ART.map(shape)}
+      </div>
       <h4>Your designs</h4>
       <div className="box-arts" role="group" aria-label="Your designs">
         {mine.map((box) => {
@@ -104,19 +87,17 @@ export function BoxMenu({ editor, onClose }: { editor: Editor; onClose: () => vo
           Adjust “{chosen.name}”
         </button>
       )}
-      {([["Made by people", FOUND_ART], ["Drawn with AI", withAi]] as const).map(([title, designs]) => designs.length > 0 && (
-        <Fragment key={title}>
-          <hr />
-          <h4>{title}</h4>
-          <div className="box-arts" role="group" aria-label={title}>
-            {designs.map((design) => drawn(design.id, design.label, { WebkitMaskImage: sampleOf(design) }))}
+      {withAi.length > 0 && (
+        <>
+          <h4>Drawn with AI</h4>
+          <div className="box-arts" role="group" aria-label="Drawn with AI">
+            {withAi.map(shape)}
           </div>
-        </Fragment>
-      ))}
+        </>
+      )}
       <hr />
       {item("System box", { type: "system" }, name === "system")}
       {item("Letter or note", { type: "letter" }, name === "letter")}
-      {item("Letter with a border", { type: "letter", look: "bordered" }, name === "letter bordered")}
     </div>
   );
 }

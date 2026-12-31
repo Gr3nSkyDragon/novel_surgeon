@@ -86,17 +86,17 @@ it("is kept by an import", () => {
 });
 
 it("draws text messages in more than one way, and keeps each through Markdown, the page and Word", async () => {
-  const looks = "Hi.\n\n:::text square\n\nMara: One.\n\n:::\n\n:::text panel\n\nMara: Two.\n\nJo: Three.\n\n:::\n\n:::text\n\nJo: Four.\n\n:::";
+  const looks = "Hi.\n\n:::text doubled\n\nMara: One.\n\n:::\n\n:::text pixelated\n\nMara: Two.\n\nJo: Three.\n\n:::\n\n:::text\n\nJo: Four.\n\n:::";
   expect(serializeProse(parseProse(looks))).toBe(looks);
   expect(docToProse(proseToDoc(looks))).toBe(looks);
   expect(docToProse(readSource(sourceToDoc(looks)))).toBe(looks);
   const [chapter] = bookFromProject({ ...project, chapters: project.chapters.slice(0, 1) }, { [id]: looks });
   const html = buildPrintHtml("T", [chapter], "trade");
-  for (const name of ["box box-text square start end", "box box-text panel start", "box box-text panel end right", "box box-text start end"]) expect(html).toContain(`class="${name}"`);
+  for (const name of ["box box-text doubled start end", "box box-text pixelated start", "box box-text pixelated end right", "box box-text start end"]) expect(html).toContain(`class="${name}"`);
   const { parts } = await readReview((await buildDocx("T", [chapter], { review: true })).slice().buffer);
   expect(serializeProse(parts[0].after)).toBe(looks);
   const epub = await JSZip.loadAsync(await buildEpub("T", [chapter]));
-  expect(await epub.file("OEBPS/chapter-001.xhtml")!.async("string")).toContain('<blockquote class="text square">');
+  expect(await epub.file("OEBPS/chapter-001.xhtml")!.async("string")).toContain('<blockquote class="text doubled">');
 });
 
 const download = readFileSync("website/designs/message-designs.json", "utf8");
@@ -118,7 +118,7 @@ it("keeps a design that isn't here, as a plain box", async () => {
   const chapters = bookFromProject({ ...project, chapters: project.chapters.slice(0, 1) }, { [id]: drawn }).slice(0, 1);
   expect(serializeProse((await readReview((await buildDocx("T", chapters, { review: true })).slice().buffer)).parts[0].after)).toBe(drawn);
   const epub = await JSZip.loadAsync(await buildEpub("T", chapters));
-  expect(await epub.file("OEBPS/chapter-001.xhtml")!.async("string")).toContain('<blockquote class="text square plain">');
+  expect(await epub.file("OEBPS/chapter-001.xhtml")!.async("string")).toContain('<blockquote class="text">');
 });
 
 it("keeps every drawn design in the text, Word, an ebook and print", async () => {

@@ -56,7 +56,7 @@ import { goneText, revisionMarks, setRevisionMarks, type ShownMark } from "./rev
 import { versionsOf } from "../model/versions";
 import { useRevising } from "../state/revising";
 import { openingOf } from "../model/openings";
-import { boxClassAt, verseClassAt, verseInlines } from "../model/book";
+import { boxClassAt, sceneClass, verseClassAt, verseInlines } from "../model/book";
 import { beatGuides, setBeatGuides } from "./beatGuides";
 import { ChevronDownIcon, CloseIcon, MoreIcon, PlusIcon, SearchIcon } from "./Icons";
 import { NotePins, pinnedNotes } from "./NotePins";
@@ -1438,7 +1438,7 @@ const ProsePreview = memo(function ProsePreview({ prose, source, beats, marks = 
         const here = marks.filter((mark) => mark.block === index);
         const went = here.filter((mark) => mark.whole === "gone").map((mark) => <Gone key={mark.id} mark={mark} />);
         const shown = (element: React.ReactNode) => (went.length ? <Fragment key={index}>{went}{element}</Fragment> : element);
-        if (block.type === "scene") return shown(<p key={index} className={here.some((mark) => mark.whole === "new") ? "scene scene-mark rev-mark rev-new" : "scene scene-mark"} style={{ "--pass": here.at(-1)?.color } as React.CSSProperties} />);
+        if (block.type === "scene") return shown(<p key={index} className={here.some((mark) => mark.whole === "new") ? `${sceneClass(blocks, index)} scene-mark rev-mark rev-new` : `${sceneClass(blocks, index)} scene-mark`} style={{ "--pass": here.at(-1)?.color } as React.CSSProperties} />);
         if (block.type === "picture") return shown(<PictureFigure key={index} picture={block} className={here.some((mark) => mark.whole === "new") ? "rev-mark rev-new" : ""} />);
         if (block.type === "quote") return shown(<blockquote key={index}>{revised(block.inlines, here)}</blockquote>);
         if (isBox(block.type)) return shown(<p key={index} className={boxClassAt(blocks, index)}>{revised(block.inlines, here)}</p>);

@@ -17,22 +17,23 @@ import {
   PageNumber,
   Packer,
   Paragraph,
-  ShadingType,
   TabStopType,
   TextRun,
   TextWrappingSide,
   TextWrappingType,
   VerticalPositionRelativeFrom,
+  XmlAttributeComponent,
+  XmlComponent,
   type ParagraphChild,
 } from "docx";
-import { chapterMark, isBoxLine, type BookBlock, type BookChapter, type BoxLine } from "./book";
+import { chapterMark, isBoxLine, sceneClass, type BookBlock, type BookChapter, type BoxLine } from "./book";
 import { COVER_RATIO } from "./cover";
 import { INK, printLeading } from "./exportPrint";
 import { logoInches, type BookPage } from "./frontPages";
 import { fitMap, mapAlt } from "./maps";
 import { HEADING_LINE, titledArt } from "./headings";
 import { artOf } from "./boxArt";
-import { boxWord, readLook, bareText, inlinesText, noteInlines, type Inline, type BoxDesign } from "./markdown";
+import { boxWord, bareText, inlinesText, noteInlines, type Inline } from "./markdown";
 import { openingOf } from "./openings";
 import { artPng, needsSceneFont, sceneText, type Art, type BookArt } from "./ornaments";
 import { pictureWords, readPicture, writePicture, type Picture } from "./pictures";
@@ -152,47 +153,79 @@ function openingParagraphs(chapter: BookChapter, { align, after, spacing = {}, b
     ...(source ? [new Paragraph({ style: "EpigraphSource", keepNext: true, alignment: AlignmentType.RIGHT, indent, spacing: { ...spacing, before: 0, after }, children: [new TextRun(source)] })] : []),
   ];
 }
-const boxStyle = (design: BoxDesign) => boxWord(design).replaceAll(" ", "");
+const boxStyle = (design: Parameters<typeof boxWord>[0]) => boxWord(design).replaceAll(" ", "");
 const verseAlign = ({ side }: { side?: "center" | "right" }) => (side === "center" ? AlignmentType.CENTER : side ? AlignmentType.RIGHT : AlignmentType.LEFT);
 const verseStyle = (start: boolean, above?: { type: string }) => (start && above?.type === "verse" ? "PoetryStanza" : "Poetry");
 
 /** A line of a box. In a manuscript it is only set in; in a designed book it has its bubble or its border. */
 function boxParagraph(block: BoxLine, above: BookBlock | undefined, spacing: { line?: number; before?: number; after?: number; lineRule?: (typeof LineRuleType)["EXACT"] }, notes: Notes, look = false, extra: object = {}): Paragraph[] {
-  const { type, start, end, right, sender, look: drawn } = block;
+  const { type, start, end, right, side: put, sender, look: drawn } = block;
   const again = start && above?.type === type && (above as BoxLine).look === drawn;
-  const { style, tail } = readLook(drawn);
-  const caret = type === "text" && style === "caret";
-  const art = type === "text" ? artOf(style) : undefined;
-  const panel = look && type === "text" && !!style;
-  const bordered = type === "letter" && !!drawn;
+  const art = type === "text" && drawn ? artOf(drawn) : undefined;
+  const panel = look && type === "text";
   const edge = { style: BorderStyle.SINGLE, size: 6, space: 6, color: INK.slice(1) };
   const side = type === "letter" ? 960 : 480;
-  const double = { ...edge, style: BorderStyle.DOUBLE, space: 10 };
   const words = new Paragraph({
-    style: `${boxStyle({ type, look: drawn })}${again ? "Start" : ""}`,
+    style: `${boxStyle({ type, look: drawn, side: put })}${again ? "Start" : ""}`,
     alignment: AlignmentType.LEFT,
-    indent: look && type === "text" ? { left: right ? (panel ? 1100 : 2200) : side, right: right ? side : panel ? 1100 : 2200 } : { left: look ? side : 720, right: look ? side : 720 },
-    spacing: { ...spacing, ...(start ? { before: spacing.before ?? 0 } : { before: 0 }), ...(look && (type === "system" || bordered) && !end ? { after: 0 } : {}) },
-    ...((look && type === "system") || panel ? { border: art?.plain === "bar" ? { [right ? "right" : "left"]: { ...edge, size: 24 } } : art?.plain === "rules" ? { top: edge, bottom: edge } : { top: edge, bottom: edge, left: edge, right: edge } } : look && bordered ? { border: { top: double, bottom: double, left: double, right: double } } : {}),
-    ...(look && type === "text" && !panel ? { shading: { type: ShadingType.CLEAR, fill: right ? "DDDDDD" : "F0F0F0" } } : {}),
-    children: [...(look && caret && tail ? [new TextRun({ text: right ? "< " : "> ", bold: true })] : []), ...(sender ? [new TextRun({ text: `${sender}: `, bold: true })] : []), ...runsFrom(block.inlines, false, notes)],
+    indent: look && type === "text" ? { left: right ? 1100 : side, right: right ? side : 1100 } : { left: look ? side : 720, right: look ? side : 720 },
+    spacing: { ...spacing, ...(start ? { before: spacing.before ?? 0 } : { before: 0 }), ...(look && type === "system" && !end ? { after: 0 } : {}) },
+    ...((look && type === "system") || panel ? { border: art?.plain === "bar" ? { [right ? "right" : "left"]: { ...edge, size: 24 } } : art?.plain === "rules" ? { top: edge, bottom: edge } : { top: edge, bottom: edge, left: edge, right: edge } } : {}),
+    children: [...(sender ? [new TextRun({ text: `${sender}: `, bold: true })] : []), ...runsFrom(block.inlines, false, notes)],
     ...extra,
   });
   // Word draws one border around two boxes that touch.
-  return (look && (type === "system" || bordered) && again) || (panel && above?.type === type) ? [new Paragraph({ spacing: { before: 0, after: 0 }, children: [] }), words] : [words];
+  return (look && type === "system" && again) || (panel && above?.type === type) ? [new Paragraph({ spacing: { before: 0, after: 0 }, children: [] }), words] : [words];
+}
+
+/** A line break that goes on below whatever stands at the side. */
+class Below extends XmlComponent {
+  constructor() {
+    super("w:br");
+    class Kind extends XmlAttributeComponent<{ type: string; clear: string }> {
+      protected readonly xmlKeys = { type: "w:type", clear: "w:clear" };
+    }
+    this.root.push(new Kind({ type: "textWrapping", clear: "all" }));
+  }
+}
+/** Before a scene break, or a picture with no words beside it: goes below the picture at the side, if there are too few words since it to reach its end. */
+function belowPicture(blocks: BookBlock[], at: number): TextRun[] {
+  if (blocks[at].type === "scene" && sceneClass(blocks, at) !== "scene") return [];
+  let since = 0;
+  for (let index = at - 1; index >= 0; index -= 1) {
+    const block = blocks[index];
+    if (block.type === "scene") {
+      // That one went below it already.
+      if (sceneClass(blocks, index) === "scene") return [];
+      since += 45;
+      continue;
+    }
+    const inset = block.type === "picture" ? null : block.inlines.flatMap(({ note }) => (note && readPicture(note)) || []).at(-1);
+    const picture = block.type === "picture" ? block : inset;
+    // In pixels, for lines of the usual size.
+    const lines = (width: number) => Math.ceil(inlinesText(block.type === "picture" ? [] : block.inlines).length / Math.max(8, width / 6.5));
+    if (!picture) {
+      since += lines(600) * 18 + 8;
+      continue;
+    }
+    const across = (600 * picture.width) / 100;
+    return picture.place !== "center" && !picture.apart && since < (across / picture.ratio) * 1.3 ? [new TextRun({ children: [new Below()] })] : [];
+  }
+  return [];
 }
 
 /** A picture at its side of the text, or on a line of its own. */
-function pictureParagraph(picture: Picture, bytes: Uint8Array | undefined): Paragraph[] {
+function pictureParagraph(picture: Picture, bytes: Uint8Array | undefined, below: TextRun[]): Paragraph[] {
   const drawn = pictureRun(picture, bytes);
   if (!drawn) return [];
+  if (picture.apart || picture.place === "center") return [new Paragraph({ alignment: picture.place === "right" ? AlignmentType.RIGHT : picture.place === "left" ? AlignmentType.LEFT : AlignmentType.CENTER, spacing: { before: 200, after: 200 }, children: [...below, drawn] })];
   // What holds one at the side takes no room of its own.
-  return [new Paragraph({ ...(picture.place !== "center" ? { keepNext: true, spacing: { before: 0, after: 0, line: 20, lineRule: LineRuleType.EXACT } } : { alignment: AlignmentType.CENTER, spacing: { before: 200, after: 200 } }), children: [drawn] })];
+  return [new Paragraph({ keepNext: true, spacing: { before: 0, after: 0, line: 20, lineRule: LineRuleType.EXACT }, children: [drawn] })];
 }
 
 /** The picture itself. Inside a paragraph it stands level with the line it is on, and a centered one between two lines. */
 function pictureRun(picture: Picture, bytes: Uint8Array | undefined, inset = false): ImageRun | null {
-  const { src, alt, place, width, ratio } = picture;
+  const { src, alt, place, width, ratio, apart } = picture;
   const type = src.split(".").pop();
   // Word can't show a WebP.
   if (!bytes || (type !== "jpg" && type !== "png" && type !== "gif")) return null;
@@ -205,12 +238,12 @@ function pictureRun(picture: Picture, bytes: Uint8Array | undefined, inset = fal
     data: bytes,
     transformation: { width: Math.round(across), height: Math.round(across / ratio) },
     altText: { name: inset ? writePicture(picture) : "Picture", description: alt ?? "", title: alt ?? "" },
-    ...(side || inset
+    ...((side && !apart) || inset
       ? {
           floating: {
             horizontalPosition: { relative: HorizontalPositionRelativeFrom.MARGIN, align: place === "left" ? HorizontalPositionAlign.LEFT : place === "right" ? HorizontalPositionAlign.RIGHT : HorizontalPositionAlign.CENTER },
             verticalPosition: { relative: inset ? VerticalPositionRelativeFrom.LINE : VerticalPositionRelativeFrom.PARAGRAPH, offset: 0 },
-            wrap: side ? { type: TextWrappingType.SQUARE, side: TextWrappingSide.BOTH_SIDES } : { type: TextWrappingType.TOP_AND_BOTTOM },
+            wrap: side && !apart ? { type: TextWrappingType.SQUARE, side: TextWrappingSide.BOTH_SIDES } : { type: TextWrappingType.TOP_AND_BOTTOM },
             margins: { top: gap / 3, bottom: gap / 3, left: place === "right" ? gap : none, right: place === "left" ? gap : none },
           },
         }
@@ -301,9 +334,9 @@ function manuscriptChapter(chapter: BookChapter, newPage: boolean, notes: Notes,
       isBoxLine(block)
         ? boxParagraph(block, chapter.blocks[at - 1], { after: 120 }, notes, true)
         : block.type === "scene"
-        ? new Paragraph({ alignment: AlignmentType.CENTER, spacing: { before: 200, after: 200 }, children: [new TextRun("* * *")] })
+        ? new Paragraph({ alignment: AlignmentType.CENTER, spacing: { before: 200, after: 200 }, children: [...belowPicture(chapter.blocks, at), new TextRun("* * *")] })
         : block.type === "picture"
-        ? pictureParagraph(block, pictures[block.src])
+        ? pictureParagraph(block, pictures[block.src], belowPicture(chapter.blocks, at))
         : new Paragraph({
             style: block.type === "verse" ? verseStyle(block.start, chapter.blocks[at - 1]) : block.type === "quote" ? "Quote" : undefined,
             ...(block.type === "verse" ? { alignment: verseAlign(block) } : {}),
@@ -485,11 +518,11 @@ async function designed({ page, accent, art, dropFont, sceneFont, draw = artPng 
     item.blocks.forEach((block, at) => {
       tied = !!tail && at === item.blocks.length - 1;
       if (block.type === "scene") {
-        out.push(new Paragraph({ alignment: AlignmentType.CENTER, keepNext: tied, spacing: { before: 200, after: 200 }, children: [picture("scene") ?? new TextRun({ text: sceneText(page), ...(markFace ? { font: markFace } : {}) })] }));
+        out.push(new Paragraph({ alignment: AlignmentType.CENTER, keepNext: tied, spacing: { before: 200, after: 200 }, children: [...belowPicture(item.blocks, at), picture("scene") ?? new TextRun({ text: sceneText(page), ...(markFace ? { font: markFace } : {}) })] }));
         return;
       }
       if (block.type === "picture") {
-        out.push(...pictureParagraph(block, pictures[block.src]));
+        out.push(...pictureParagraph(block, pictures[block.src], belowPicture(item.blocks, at)));
         return;
       }
       if (isBoxLine(block)) {

@@ -2,6 +2,276 @@
  "madeWith": "AI",
  "designs": [
   {
+   "id": "ai-roundbubble",
+   "label": "Round bubble",
+   "w": 120,
+   "h": 40,
+   "out": [
+    0,
+    0,
+    8,
+    0
+   ],
+   "cut": [
+    16,
+    16,
+    24,
+    33
+   ],
+   "pad": [
+    4,
+    14,
+    5,
+    14
+   ],
+   "plain": "round",
+   "art": "<path d=\"M14 0H106Q120 0 120 14V26Q120 40 106 40H14Q0 40 0 26V14Q0 0 14 0Z\" fill=\"G\"/><path d=\"M17.6 40H30.4L17.6 48Z\" fill=\"G\"/>"
+  },
+  {
+   "id": "ai-roundplainbubble",
+   "label": "Round bubble, no tail",
+   "w": 120,
+   "h": 40,
+   "out": [
+    0,
+    0,
+    0,
+    0
+   ],
+   "cut": [
+    16,
+    16,
+    16,
+    33
+   ],
+   "pad": [
+    4,
+    14,
+    5,
+    14
+   ],
+   "plain": "round",
+   "art": "<path d=\"M14 0H106Q120 0 120 14V26Q120 40 106 40H14Q0 40 0 26V14Q0 0 14 0Z\" fill=\"G\"/>"
+  },
+  {
+   "id": "ai-squarebubble",
+   "label": "Square bubble",
+   "w": 120,
+   "h": 40,
+   "out": [
+    0,
+    0,
+    8,
+    0
+   ],
+   "cut": [
+    2,
+    2,
+    10,
+    33
+   ],
+   "pad": [
+    4,
+    14,
+    5,
+    14
+   ],
+   "plain": "square",
+   "art": "<path d=\"M0 0H120V40H0Z\" fill=\"G\"/><path d=\"M17.6 40H30.4L17.6 48Z\" fill=\"G\"/>"
+  },
+  {
+   "id": "ai-squareplainbubble",
+   "label": "Square bubble, no tail",
+   "w": 120,
+   "h": 40,
+   "out": [
+    0,
+    0,
+    0,
+    0
+   ],
+   "cut": [
+    2,
+    2,
+    2,
+    33
+   ],
+   "pad": [
+    4,
+    14,
+    5,
+    14
+   ],
+   "plain": "square",
+   "art": "<path d=\"M0 0H120V40H0Z\" fill=\"G\"/>"
+  },
+  {
+   "id": "ai-rounddialogue",
+   "label": "Round dialogue box",
+   "w": 120,
+   "h": 44,
+   "out": [
+    1,
+    1,
+    8,
+    1
+   ],
+   "cut": [
+    17,
+    17,
+    24,
+    33
+   ],
+   "pad": [
+    7,
+    14,
+    8,
+    14
+   ],
+   "plain": "round",
+   "wide": true,
+   "named": true,
+   "art": "<path d=\"M14 0H106Q120 0 120 14V30Q120 44 106 44H14Q0 44 0 30V14Q0 0 14 0Z\" fill=\"P\" stroke=\"K\" stroke-width=\"1.2\" stroke-linejoin=\"round\"/><path d=\"M17.6 44H30.4L17.6 52Z\" fill=\"K\"/>"
+  },
+  {
+   "id": "ai-roundplaindialogue",
+   "label": "Round dialogue box, no tail",
+   "w": 120,
+   "h": 44,
+   "out": [
+    1,
+    1,
+    1,
+    1
+   ],
+   "cut": [
+    17,
+    17,
+    17,
+    33
+   ],
+   "pad": [
+    7,
+    14,
+    8,
+    14
+   ],
+   "plain": "round",
+   "wide": true,
+   "named": true,
+   "art": "<path d=\"M14 0H106Q120 0 120 14V30Q120 44 106 44H14Q0 44 0 30V14Q0 0 14 0Z\" fill=\"P\" stroke=\"K\" stroke-width=\"1.2\" stroke-linejoin=\"round\"/>"
+  },
+  {
+   "id": "ai-dialogue",
+   "label": "Square dialogue box",
+   "w": 120,
+   "h": 44,
+   "out": [
+    1,
+    1,
+    8,
+    1
+   ],
+   "cut": [
+    3,
+    3,
+    10,
+    33
+   ],
+   "pad": [
+    7,
+    14,
+    8,
+    14
+   ],
+   "plain": "square",
+   "wide": true,
+   "named": true,
+   "art": "<path d=\"M0 0H120V44H0Z\" fill=\"P\" stroke=\"K\" stroke-width=\"1.2\" stroke-linejoin=\"round\"/><path d=\"M17.6 44H30.4L17.6 52Z\" fill=\"K\"/>"
+  },
+  {
+   "id": "ai-squareplaindialogue",
+   "label": "Square dialogue box, no tail",
+   "w": 120,
+   "h": 44,
+   "out": [
+    1,
+    1,
+    1,
+    1
+   ],
+   "cut": [
+    3,
+    3,
+    3,
+    33
+   ],
+   "pad": [
+    7,
+    14,
+    8,
+    14
+   ],
+   "plain": "square",
+   "wide": true,
+   "named": true,
+   "art": "<path d=\"M0 0H120V44H0Z\" fill=\"P\" stroke=\"K\" stroke-width=\"1.2\" stroke-linejoin=\"round\"/>"
+  },
+  {
+   "id": "ai-system",
+   "label": "System dialogue",
+   "w": 120,
+   "h": 44,
+   "out": [
+    1,
+    1,
+    1,
+    1
+   ],
+   "cut": [
+    29,
+    12,
+    12,
+    14
+   ],
+   "pad": [
+    9,
+    24,
+    10,
+    24
+   ],
+   "plain": "square",
+   "wide": true,
+   "art": "<path d=\"M0 27V44H120V0H0V7\" fill=\"none\" stroke=\"K\" stroke-width=\"2\" stroke-linejoin=\"round\" stroke-linecap=\"round\" /><path d=\"M0 10L9 17L0 24\" fill=\"none\" stroke=\"K\" stroke-width=\"2\" stroke-linejoin=\"round\" stroke-linecap=\"round\" />"
+  },
+  {
+   "id": "ai-roundsystem",
+   "label": "Round system dialogue",
+   "w": 120,
+   "h": 44,
+   "out": [
+    1,
+    1,
+    1,
+    1
+   ],
+   "cut": [
+    29,
+    12,
+    12,
+    14
+   ],
+   "pad": [
+    9,
+    24,
+    10,
+    24
+   ],
+   "plain": "round",
+   "wide": true,
+   "art": "<path d=\"M0 27V35Q0 44 9 44H111Q120 44 120 35V9Q120 0 111 0H9Q2 0 0.500 7\" fill=\"none\" stroke=\"K\" stroke-width=\"2\" stroke-linejoin=\"round\" stroke-linecap=\"round\" /><path d=\"M0 10L9 17L0 24\" fill=\"none\" stroke=\"K\" stroke-width=\"2\" stroke-linejoin=\"round\" stroke-linecap=\"round\" />"
+  },
+  {
    "id": "ai-outlined",
    "label": "Outline",
    "w": 120,

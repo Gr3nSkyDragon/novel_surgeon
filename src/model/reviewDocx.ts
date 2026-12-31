@@ -1,9 +1,8 @@
 import { readPicture, writePicture } from "./pictures";
 import { chapterMark, senderOf } from "./book";
 import { isBreak } from "./importInlines";
-import { boxName, boxOfWord, inlinesText, inlinesToMarkdown, NOTE_MARK, parseProse, serializeProse, type Inline, type ProseBlock } from "./markdown";
+import { boxOfWord, inlinesText, inlinesToMarkdown, NOTE_MARK, parseProse, serializeProse, type Inline, type ProseBlock } from "./markdown";
 import { joined, mergeProse } from "./mergeText";
-import { sliceInlines } from "./passages";
 import { REVIEW_SNAPSHOT } from "../storage/snapshots";
 import { manuscriptOrder } from "./project";
 import { setActive, startPass, touch } from "./revisions";
@@ -70,11 +69,8 @@ function reviewOf(body: XmlNode, commentsXml?: XmlNode, notesXml?: XmlNode, styl
     if (/^poetry/.test(style)) return { type: "verse", inlines, ...(/stanza/.test(style) ? { stanza: true as const } : {}) };
     const design = boxOfWord(style);
     if (design) {
-      const { type, look } = design;
-      // The export starts a system dialogue's lines with a caret, which says which side each is on.
-      const caret = /^text caret(?!.*plain)/.test(boxName(design)) && /^([<>])\s/.exec(inlinesText(inlines));
-      if (caret) return { type, look, side: caret[1] === ">" ? "left" : "right", inlines: unnamed(type, trimmed(sliceInlines(inlines, 2))), ...(style.endsWith(" start") ? { stanza: true as const } : {}) };
-      return { type, inlines: unnamed(type, inlines), ...(look ? { look } : {}), ...(style.endsWith(" start") ? { stanza: true as const } : {}) };
+      const { type, look, side } = design;
+      return { type, inlines: unnamed(type, inlines), ...(look ? { look } : {}), ...(side ? { side } : {}), ...(style.endsWith(" start") ? { stanza: true as const } : {}) };
     }
     return { type: "paragraph", inlines };
   };

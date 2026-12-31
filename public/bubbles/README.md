@@ -1,8 +1,8 @@
 # Message designs made by people
 
-The designs under *Made by people* in the bubble menu. They are outlines in
+The designs in the bubble menu. They are outlines in
 `src/model/boxArt.ts` (`FOUND_ART`), so they stay sharp and take the color of the page.
-The ones drawn with AI are not part of the app. Settings > Desk downloads them from
+The ones drawn with AI, the first bubbles, dialogue boxes, and system dialogue among them, are not part of the app. Settings > Desk downloads them from
 `website/designs/message-designs.json`, which `npm run designs` makes from
 `scripts/message-designs.ts`.
 

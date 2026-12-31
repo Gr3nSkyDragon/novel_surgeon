@@ -780,14 +780,8 @@ input.invalid { border-color: var(--danger); }
 .editor-toolbar.folded { padding: 0; }
 .editor-toolbar.folded button.toolbar-fold { min-height: 1.1rem; padding: 0 0.7rem; }
 .editor-toolbar .popover-menu { left: 0; right: auto; }
-.box-sample { position: relative; width: 1.7rem; height: 0.95rem; flex: none; border: 1px solid currentColor; border-radius: 0.5rem; }
-.box-sample.text::after { content: ""; position: absolute; top: 100%; left: 0.35rem; width: 0.35rem; height: 0.25rem; background: currentColor; clip-path: polygon(0 0, 100% 0, 0 100%); }
-.box-sample:is(.square, .panel:not(.round), .caret:not(.round), .system) { border-radius: 1px; }
-.box-sample.plain::after { content: none; }
-.box-sample.caret:not(.plain)::after { content: ">"; top: 0; left: -1px; width: auto; height: auto; clip-path: none; padding: 0; background: var(--raised); font-size: 0.7rem; line-height: 0.85rem; font-weight: 700; }
-.box-sample.bordered { border: 3px double currentColor; border-radius: 0; background: none; opacity: 1; }
-.box-sample.panel { box-shadow: inset 0 0.3rem 0 color-mix(in srgb, currentColor 35%, transparent); }
-.box-sample.letter:not(.bordered) { border-width: 0; border-radius: 0; background: repeating-linear-gradient(currentColor 0 1px, transparent 1px 0.3rem); opacity: 0.7; }
+.box-sample { position: relative; width: 1.7rem; height: 0.95rem; flex: none; border: 1px solid currentColor; }
+.box-sample.letter { border-width: 0; background: repeating-linear-gradient(currentColor 0 1px, transparent 1px 0.3rem); opacity: 0.7; }
 .box-menu { min-width: 17rem; max-height: calc(100vh - 16px); overflow-y: auto; }
 .box-menu h4 { margin: 0.2rem 0.65rem 0.3rem; font-size: 0.78rem; font-weight: 600; color: var(--muted); }
 .box-arts { display: grid; grid-template-columns: repeat(3, 1fr); gap: 0.2rem; }
@@ -859,9 +853,13 @@ input.invalid { border-color: var(--danger); }
 /* Pictures: the words go around one at the side, as they will in print. */
 .writing-surface, .prose-preview, .split-text { display: flow-root; }
 .picture { display: block; position: relative; clear: both; margin: 0.8em auto; text-indent: 0; }
-.picture.left { float: left; margin: 0.35em 1em 0.35em 0; }
-.picture.right { float: right; margin: 0.35em 0 0.35em 1em; }
+.picture.left { float: left; margin: 0.35em 1em 0.8em 0; }
+.picture.right { float: right; margin: 0.35em 0 0.8em 1em; }
+.picture.left.apart { float: none; margin: 0.8em auto 0.8em 0; }
+.picture.right.apart { float: none; margin: 0.8em 0 0.8em auto; }
 .picture :is(img, .picture-gone) { display: block; width: 100%; height: auto; }
+/* A scene break goes below a picture, unless that one lets it stand beside it. */
+:is(.writing-surface hr, .prose-preview .scene, .split-text .scene):not(.beside) { clear: both; }
 /* A box has edges of its own, so it starts below a picture and not behind it. */
 :is(.writing-surface, .prose-preview, .split-text) .box { clear: both; }
 :is(.writing-surface, .prose-preview) blockquote { display: flow-root; }
@@ -936,29 +934,9 @@ input.invalid { border-color: var(--danger); }
 
 /* Text messages, letters and system boxes. A line is `.box` itself on a page to read, and inside one in the editor. */
 :root :is(.writing-surface, .prose-preview, .split-text) :is(p.box, .box > p) { margin: 0; text-indent: 0; text-align: left; hyphens: manual; }
-:root :is(.writing-surface, .prose-preview, .split-text) :is(p.box-text, .box-text > p) { position: relative; width: fit-content; max-width: 78%; box-sizing: border-box; margin: 0 auto 0.75em 1.2em; padding: 0.25em 0.9em; border-radius: 1em; background: color-mix(in srgb, currentColor 9%, transparent); }
-:root :is(.writing-surface, .prose-preview, .split-text) :is(p.box-text, .box-text > p).right { margin-left: auto; margin-right: 1.2em; background: color-mix(in srgb, currentColor 17%, transparent); }
-:root :is(.writing-surface, .prose-preview, .split-text) :is(p.box-text, .box-text > p)::after { content: ""; position: absolute; top: 100%; left: 1.1em; width: 0.8em; height: 0.5em; background: inherit; clip-path: polygon(0 0, 100% 0, 0 100%); pointer-events: none; }
-:root :is(.writing-surface, .prose-preview, .split-text) :is(p.box-text, .box-text > p).right::after { left: auto; right: 1.1em; clip-path: polygon(0 0, 100% 0, 100% 100%); }
-:root :is(.writing-surface, .prose-preview, .split-text) :is(p.box-text.square, .box-text.square > p) { border-radius: 0.15em; }
-:root :is(.writing-surface, .prose-preview, .split-text) :is(p.box-text.panel, .box-text.panel > p) { --edge: color-mix(in srgb, currentColor 55%, transparent); width: auto; max-width: none; margin-left: 1.2em; margin-right: 3.2em; padding: 0.45em 0.9em 0.5em; border: 1px solid var(--edge); border-radius: 0.15em; background: none; }
-:root :is(.writing-surface, .prose-preview, .split-text) :is(p.box-text.panel, .box-text.panel > p).right { margin-left: 3.2em; margin-right: 1.2em; background: none; }
-:root :is(.writing-surface, .prose-preview, .split-text) :is(p.box-text.panel, .box-text.panel > p)::after { top: calc(100% + 1px); background: var(--edge); }
-:root :is(.writing-surface, .prose-preview, .split-text) :is(p.box-text.panel, .box-text.panel > p) .sender { display: block; }
-:root :is(.writing-surface, .prose-preview, .split-text) :is(p.box-text.panel.round, .box-text.panel.round > p) { border-radius: 1em; }
-:root :is(.writing-surface, .prose-preview, .split-text) :is(p.box-text.plain, .box-text.plain > p)::after { content: none; }
-/* System dialogue: a gap in the border, and a caret that starts on the line and points in, on the side the message comes from. */
-:root :is(.writing-surface, .prose-preview, .split-text) :is(p.box-text.caret, .box-text.caret > p) { width: auto; max-width: none; margin-left: 1.2em; margin-right: 3.2em; padding: 0.55em 1.5em 0.6em; border: 2px solid; border-radius: 0; background: none; }
-:root :is(.writing-surface, .prose-preview, .split-text) :is(p.box-text.caret, .box-text.caret > p).right { margin-left: 3.2em; margin-right: 1.2em; background: none; }
-:root :is(.writing-surface, .prose-preview, .split-text) :is(p.box-text.caret.round, .box-text.caret.round > p) { border-radius: 0.8em; }
-:root :is(.writing-surface, .prose-preview, .split-text) :is(p.box-text.caret:not(.plain), .box-text.caret:not(.plain) > p)::after { content: ">"; top: 0.28em; left: -2px; width: auto; height: auto; padding: 0.12em 0; clip-path: none; background: var(--page-here, var(--paper)); font: 600 1.35em/1 "Inter", "Segoe UI", Arial, sans-serif; }
-:root :is(.writing-surface, .prose-preview, .split-text) :is(p.box-text.caret:not(.plain), .box-text.caret:not(.plain) > p).right::after { content: "<"; left: auto; right: -2px; clip-path: none; }
+:root :is(.writing-surface, .prose-preview, .split-text) :is(p.box-text, .box-text > p) { position: relative; width: fit-content; max-width: 78%; box-sizing: border-box; margin: 0 auto 0.75em 1.2em; padding: 0.45em 0.9em 0.5em; border: 1.6px solid; }
+:root :is(.writing-surface, .prose-preview, .split-text) :is(p.box-text, .box-text > p).right { margin-left: auto; margin-right: 1.2em; }
 :root :is(.writing-surface, .prose-preview, .split-text) :is(p.box-letter, .box-letter > p) { margin: 0 2em 0.5em; }
-:root :is(.writing-surface, .prose-preview, .split-text) p.box-letter.bordered { margin: 0 1.6em; padding: 0 1.2em 0.4em; border: double color-mix(in srgb, currentColor 55%, transparent); border-width: 0 4px; }
-:root :is(.writing-surface, .prose-preview, .split-text) p.box-letter.bordered.start { padding-top: 0.8em; border-top-width: 4px; }
-:root :is(.writing-surface, .prose-preview, .split-text) p.box-letter.bordered.end { padding-bottom: 0.8em; border-bottom-width: 4px; }
-div.box-letter.bordered { margin: 0.9em 1.6em; padding: 0.8em 1.2em 0.4em; border: 4px double color-mix(in srgb, currentColor 55%, transparent); }
-:root .writing-surface .box-letter.bordered > p { margin: 0 0 0.5em; }
 :root :is(.writing-surface, .prose-preview, .split-text) p.box-system { margin: 0 1.2em; padding: 0 0.9em 0.15em; border: solid color-mix(in srgb, currentColor 55%, transparent); border-width: 0 1px; }
 :root :is(.writing-surface, .prose-preview, .split-text) p.box-system.start { padding-top: 0.55em; border-top-width: 1px; }
 :root :is(.writing-surface, .prose-preview, .split-text) p.box-system.end { padding-bottom: 0.6em; border-bottom-width: 1px; }

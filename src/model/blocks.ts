@@ -388,16 +388,14 @@ export function blocksFromHtml(html: string): Block[] {
     else if (kind.startsWith("box-")) {
       const [, type, ...more] = kind.split("-");
       const start = more.includes("start");
-      const look = more.filter((word) => word !== "start").join(" ").replace(/^own /, "own-");
+      const side = more.includes("left") ? "> " : more.includes("right") ? "< " : "";
+      const look = more.filter((word) => !/^(start|left|right)$/.test(word)).join("-");
       const name = boxName({ type: type as "text", look });
       // The box above is opened again for its next line.
       if (!start && boxed === name && closed(blocks.at(-1))) blocks.pop();
       else blocks.push({ type: "paragraph", markdown: `:::${name}` });
-      // A system dialogue's lines start with the caret that says which side each is on.
-      const caret = look.startsWith("caret") && /^([<>])\s+/.exec(tidy[0]?.text ?? "");
-      if (caret) tidy[0] = { ...tidy[0], text: tidy[0].text.slice(caret[0].length) };
       if (tidy[0] && !tidy[0].text) tidy.shift();
-      blocks.push({ type: "paragraph", markdown: (caret ? `${caret[1]} ` : "") + paragraphMarkdown(type === "text" && tidy[0]?.bold && /:\s*$/.test(tidy[0].text) ? [{ ...tidy[0], bold: undefined }, ...tidy.slice(1)] : tidy) }, { type: "paragraph", markdown: ":::" });
+      blocks.push({ type: "paragraph", markdown: side + paragraphMarkdown(type === "text" && tidy[0]?.bold && /:\s*$/.test(tidy[0].text) ? [{ ...tidy[0], bold: undefined }, ...tidy.slice(1)] : tidy) }, { type: "paragraph", markdown: ":::" });
       boxed = name;
       return;
     }
@@ -458,7 +456,8 @@ export function blocksFromHtml(html: string): Block[] {
 
 const QUOTES = /^(intense quote|quote|quotations|block text|block quotation)/i;
 function styleRules(design: BoxDesign): string[] {
-  return ["", " Start"].map((start) => `p[style-name='${boxWord(design)}${start}'] => p.box-${boxName(design).replaceAll(" ", "-")}${start && "-start"}:fresh`);
+  const sides = design.type === "text" ? ([undefined, "left", "right"] as const) : [undefined];
+  return sides.flatMap((side) => ["", " Start"].map((start) => `p[style-name='${boxWord({ ...design, side })}${start}'] => p.box-${boxName(design).replaceAll(" ", "-")}${side ? `-${side}` : ""}${start && "-start"}:fresh`));
 }
 /** The styles a Word file can give a paragraph that mean more here than ordinary prose. */
 export const WORD_STYLES = [

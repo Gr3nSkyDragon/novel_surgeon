@@ -118,7 +118,8 @@ export const box = Node.create({
               if (sides[index]) marks.push(Decoration.node(from, from + line.nodeSize, { class: "right" }));
               const name = senderLength(line.textContent);
               if (name) marks.push(Decoration.inline(from + 1, from + 1 + name, { class: "sender" }));
-              marks.push(Decoration.widget(from + line.nodeSize - 1, grip(sides[index]), { side: 1, ignoreSelection: true, stopEvent: () => true, key: `grip-${sides[index]}` }));
+              // An empty line would show the cursor on the button.
+              if (line.content.size) marks.push(Decoration.widget(from + line.nodeSize - 1, grip(sides[index]), { side: 1, ignoreSelection: true, stopEvent: () => true, key: `grip-${sides[index]}` }));
             });
           });
           return marks.length ? DecorationSet.create(doc, marks) : DecorationSet.empty;

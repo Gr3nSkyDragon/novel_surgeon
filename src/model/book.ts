@@ -11,7 +11,7 @@ export type BookBlock =
   /** One line of a poem. `start` and `end` are the first and last of a stanza. */
   | { type: "verse"; inlines: Inline[]; opening: boolean; start: boolean; end: boolean; side?: "center" | "right" }
   /** One line of a box. In text messages, `sender` is who wrote it, already taken off its words, and `right` which side it is on. */
-  | { type: BoxType; inlines: Inline[]; opening: boolean; start: boolean; end: boolean; sender?: string; right?: true; look?: BoxLook }
+  | { type: BoxType; inlines: Inline[]; opening: boolean; start: boolean; end: boolean; sender?: string; right?: true; /** The writer's own choice of side. */ side?: "left" | "right"; look?: BoxLook }
   | Extract<ProseBlock, { type: "scene" | "picture" }>;
 export type BoxLine = Extract<BookBlock, { type: BoxType }>;
 export const isBoxLine = (block: BookBlock): block is BoxLine => isBox(block.type);
@@ -59,9 +59,9 @@ function markOpening(blocks: ProseBlock[]): BookBlock[] {
     const opening = !openingUsed;
     if (opening) openingUsed = true;
     if (isBox(block.type)) {
-      const { type, inlines, look } = block as Extract<ProseBlock, { type: BoxType }>;
+      const { type, inlines, look, side } = block as Extract<ProseBlock, { type: BoxType }> & { side?: "left" | "right" };
       const { sender, right } = type === "text" ? messageAt(blocks, index) : {};
-      return { type, inlines: sender ? sliceInlines(inlines, senderLength(inlinesText(inlines))) : inlines, opening, ...stanzaEnds(blocks, index), ...(sender ? { sender } : {}), ...(right ? { right } : {}), ...(look ? { look } : {}) };
+      return { type, inlines: sender ? sliceInlines(inlines, senderLength(inlinesText(inlines))) : inlines, opening, ...stanzaEnds(blocks, index), ...(sender ? { sender } : {}), ...(right ? { right } : {}), ...(type === "text" && side ? { side } : {}), ...(look ? { look } : {}) };
     }
     if (block.type === "verse") return { type: "verse", inlines: verseInlines(block.inlines), opening, ...stanzaEnds(blocks, index), ...(block.side ? { side: block.side } : {}) };
     return { type: block.type, inlines: block.inlines, opening } as BookBlock;
@@ -74,9 +74,9 @@ export const senderOf = (text: string): string => /^\s*([^\s:.!?][^:.!?\n]{0,39}
 export const senderLength = (text: string): number => (senderOf(text) ? /^[^:]*:\s*/.exec(text)![0].length : 0);
 
 /**
- * Which messages are responses, on the right. The writer's own choice goes for
- * whoever sent that one from then on. Otherwise the second person to write is
- * across from the first, and a message with no name is from whoever wrote the last one.
+ * Which messages are responses, on the right. The writer's own choice is for that
+ * message alone. Otherwise the second person to write is across from the first, and
+ * a message with no name is from whoever wrote the last one.
  */
 export function sidesOf(messages: string[], chosen: (string | null | undefined)[] = []): boolean[] {
   const people = new Map<string, boolean>();
@@ -85,10 +85,9 @@ export function sidesOf(messages: string[], chosen: (string | null | undefined)[
   return messages.map((text, index) => {
     const name = senderOf(text).toLowerCase();
     last = name || last;
-    if (chosen[index]) side = chosen[index] === "right";
-    else if (name) side = people.get(name) ?? (people.size === 1 && ![...people.values()][0]);
+    if (name) side = people.get(name) ?? (people.size === 1 && ![...people.values()][0]);
     if (last) people.set(last, side);
-    return side;
+    return chosen[index] ? chosen[index] === "right" : side;
   });
 }
 
@@ -98,6 +97,16 @@ function messageAt(blocks: ProseBlock[], index: number): { sender: string; right
   const here = blocks.slice(from, index + 1);
   const texts = here.map((block) => (block.type === "scene" ? "" : inlinesText(block.inlines)));
   return { sender: senderOf(texts[index - from]), ...(sidesOf(texts, here.map((block) => ("side" in block ? block.side : null)))[index - from] ? { right: true } : {}) };
+}
+
+/** The class of a scene break: it goes below a picture at the side, unless that one lets it stand beside it. */
+export function sceneClass(blocks: (ProseBlock | BookBlock)[], index: number): "scene" | "scene beside" {
+  for (let at = index - 1; at >= 0; at -= 1) {
+    const block = blocks[at];
+    const last = block.type === "picture" ? block : block.type === "scene" ? null : block.inlines.flatMap(({ note }) => (note && readPicture(note)) || []).at(-1);
+    if (last) return last.scenes ? "scene beside" : "scene";
+  }
+  return "scene";
 }
 
 /** The classes that lay a line of a box out, on the page and in what is exported. */
