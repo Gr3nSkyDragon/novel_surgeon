@@ -3,6 +3,7 @@ import { storyChecks } from "../model/continuity";
 import { sceneName } from "../model/corkboard";
 import { placedSetups } from "../model/setups";
 import type { Project } from "../model/types";
+import { answerStructure, chaptersToCheck, STRUCTURE_QUESTIONS } from "../model/structuralPass";
 import { useStudio } from "../state/studio";
 import { Card } from "./cards";
 import { SetupRow } from "./SceneDetails";
@@ -70,6 +71,47 @@ export function ContinuityView({ project }: { project: Project }) {
           </ul>
         )}
       </Card>
+      <StructuralPass project={project} />
     </div>
+  );
+}
+
+/** How many of a question's chapters to name before counting the rest. */
+const NAMED = 4;
+
+/** Four questions to ask of a finished draft, each with the chapters worth starting with. */
+function StructuralPass({ project }: { project: Project }) {
+  const studio = useStudio();
+  return (
+    <Card title="Structural revision" subtitle="Questions for a finished draft." wide>
+      <ul className="structural-pass">
+        {STRUCTURE_QUESTIONS.map(({ key, name, ask }) => {
+          const answer = project.structure?.[key];
+          const look = chaptersToCheck(project, key);
+          return (
+            <li key={key}>
+              <label className="toggle">
+                <input type="checkbox" checked={!!answer?.done} onChange={(event) => studio.changeProject((current) => answerStructure(current, key, { done: event.target.checked }), { label: "the revision checklist" })} />
+                <span>
+                  <strong>{name}</strong> <span className="muted">{ask}</span>
+                </span>
+              </label>
+              {look.length > 0 && !answer?.done && (
+                <div className="row">
+                  <span className="muted small">{key === "links" ? "“And then” in" : "No theme is strongest in"}</span>
+                  {look.slice(0, NAMED).map((id) => (
+                    <button key={id} type="button" className="ghost small" title="Open this chapter" onClick={() => studio.selectChapter(id, { scroll: true })}>
+                      {project.chapters.find((chapter) => chapter.id === id)?.title || "Untitled chapter"}
+                    </button>
+                  ))}
+                  {look.length > NAMED && <span className="muted small">and {look.length - NAMED} more</span>}
+                </div>
+              )}
+              <textarea rows={1} value={answer?.note ?? ""} placeholder="What to fix" aria-label={`${name}: what to fix`} onChange={(event) => studio.changeProject((current) => answerStructure(current, key, { note: event.target.value }), { label: "the revision checklist", coalesce: `structure:${key}` })} />
+            </li>
+          );
+        })}
+      </ul>
+    </Card>
   );
 }

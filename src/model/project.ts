@@ -1,3 +1,4 @@
+import { parseStructurePass } from "./structuralPass";
 import { parseOpening } from "./openings";
 import { parseScriptInfo } from "./screenplay";
 import { parseBoards, parseDefaultBoards } from "./board";
@@ -647,6 +648,7 @@ export function parseProject(raw: string): Project {
     pacing: parsePacing(data.pacing, parseStructure(data.ownStructure)),
     ownStructure: parseStructure(data.ownStructure) ?? undefined,
     turnPins: parseTurnPins(data.turnPins),
+    structure: parseStructurePass(data.structure),
     analysisGenre: typeof data.analysisGenre === "string" ? data.analysisGenre : undefined,
     cut: Array.isArray(data.cut)
       ? data.cut.filter((id) => typeof id === "string" && data.chapters.some((chapter) => chapter.id === id) && !data.acts.some((act) => act.chapterIds.includes(id)))

@@ -2,6 +2,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import {
   ENTRY_KINDS,
+  CONFLICT_LAYERS,
   OVERVIEW_FIELDS,
   TIERS,
   addEntry,
@@ -124,9 +125,12 @@ export function BibleScreen({ doc, bookId, change, voice }: { doc: BibleDoc; /**
 }
 
 function Overview({ shown, doc: { bible }, edit, ear }: { shown: Shown; doc: BibleDoc; edit: Edit; ear: Ear }) {
+  const [layers, setLayers] = useState(() => CONFLICT_LAYERS.some((key) => bible.overview[key]));
   return (
     <>
-      {OVERVIEW_FIELDS.map(({ key, label, placeholder }) => (
+      {OVERVIEW_FIELDS.map(({ key, label, placeholder }) => CONFLICT_LAYERS.includes(key) && !layers ? key === CONFLICT_LAYERS[0] && (
+        <button key={key} type="button" className="add" onClick={() => setLayers(true)}><Icon name="plus" /> Layers of conflict</button>
+      ) : (
         <Fill key={key} id={`over-${key}`} label={label} placeholder={placeholder} value={bible.overview[key] ?? ""} ear={ear} onWrite={(text) => edit((draft) => setOverview(draft, key, text), key)} />
       ))}
       <h3>Themes</h3>

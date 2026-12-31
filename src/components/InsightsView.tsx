@@ -6,7 +6,7 @@ import type { BookStats, DistinctiveRow, EchoRow, Example, WordRow } from "../an
 import { analyzeStats } from "../analysis/statsClient";
 import { ABOUT_NUMBERS, FICTION_NAME, NO_TAG_COLOR, SUMMARY_LABELS, buildCallouts, storyCallouts, easeLabel, fmt, tagGroups, type InsightsTab, type SummaryKey } from "../analysis/summary";
 import { ECHO_WINDOW, GROUP_COLORS, GROUP_LABELS, NAME_ECHO_WINDOW, explainNote, type FindingGroup } from "../analysis/types";
-import { actShares, pacingStructure, turningPoints } from "../model/pacing";
+import { actShares, pacingStructure, turningPoints, turnRooms } from "../model/pacing";
 import { manuscriptOrder } from "../model/project";
 import type { Project } from "../model/types";
 import { insightsAtTab, useInsightsTab } from "../state/insightsNav";
@@ -943,6 +943,11 @@ function ChapterLengths({ stats, project, tagHex }: { stats: BookStats; project:
 
   const structure = pacingStructure(project);
   const turns = structure ? turningPoints(structure, project, stats.chapters, sceneStarts(texts)) : [];
+  const rooms = turnRooms(turns, project, stats.chapters, sceneStarts(texts));
+  const roomNote = (name: string) => {
+    const room = rooms.get(name);
+    return room ? `. Its ${room.of} is ${fmt(room.words, 0)} words, and your usual one is ${fmt(room.usual, 0)}` : "";
+  };
   const acts = actShares(project, new Map(stats.chapters.map((chapter) => [chapter.id, chapter.words])));
   const flags = lengthRows(stats.chapters, genre).filter((flag) => flag.book || flag.genre);
 
@@ -981,7 +986,7 @@ function ChapterLengths({ stats, project, tagHex }: { stats: BookStats; project:
       <Columns
         caption="Words per chapter"
         height={210}
-        marks={turns.map((turn) => ({ key: turn.name, label: turn.name, at: (turn.own ?? turn).index + (turn.own ?? turn).into, title: turn.own ? `${turn.name}: ${fmt(turn.own.at, 0)}% of the way through, usually about ${turn.at}%` : `${turn.name}: usually about ${turn.at}% of the way through` }))}
+        marks={turns.map((turn) => ({ key: turn.name, pinned: turn.own?.pinned, label: turn.name, at: (turn.own ?? turn).index + (turn.own ?? turn).into, title: turn.own ? `${turn.name}: ${fmt(turn.own.at, 0)}% of the way through, usually about ${turn.at}%${roomNote(turn.name)}` : `${turn.name}: usually about ${turn.at}% of the way through` }))}
         bands={bands}
         items={stats.chapters.map((chapter, index) => ({
           key: chapter.id,
@@ -1021,6 +1026,7 @@ function ChapterLengths({ stats, project, tagHex }: { stats: BookStats; project:
                 <th>Falls in</th>
                 <th className="num">Yours</th>
                 <th>Where</th>
+                {rooms.size > 0 && <th className="num">Room</th>}
               </tr>
             </thead>
             <tbody>
@@ -1045,6 +1051,11 @@ function ChapterLengths({ stats, project, tagHex }: { stats: BookStats; project:
                   <td>
                     <TurnPick project={project} structureId={structure.id} turn={turn} />
                   </td>
+                  {rooms.size > 0 && (
+                    <td className="num turn-room" title={roomNote(turn.name).slice(2) || undefined}>
+                      {rooms.get(turn.name)?.short && <span className="length-tag short">Short {rooms.get(turn.name)!.of}</span>} {rooms.has(turn.name) && `${rooms.get(turn.name)!.words.toLocaleString()} words`}
+                    </td>
+                  )}
                 </tr>
               ))}
             </tbody>

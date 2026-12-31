@@ -349,6 +349,8 @@ export type Project = {
   ownStructure?: Structure;
   /** Turning points put on a chapter or scene by hand: by structure, then by the turning point's name. */
   turnPins?: Record<string, Record<string, TurnPin>>;
+  /** The structural revision checklist: what is ticked and noted (see model/structuralPass). */
+  structure?: Partial<Record<"filler" | "repeats" | "links" | "themes", { done?: boolean; note?: string }>>;
   /** The board that opens first, under `brainstorm`. */
   defaultBoardIds?: { brainstorm?: string };
   /** The story's own months, weeks and eras (see model/calendar). */

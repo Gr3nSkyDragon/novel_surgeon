@@ -1,5 +1,5 @@
-import { lazy, Suspense, useEffect, useState, type CSSProperties } from "react";
-import { addTheme, bible, OVERVIEW_FIELDS, removeTheme, setOverview, toggleThemeChapter, updateTheme, type OverviewKey } from "../model/bible";
+import { Fragment, lazy, Suspense, useEffect, useState, type CSSProperties } from "react";
+import { addTheme, bible, CONFLICT_LAYERS, OVERVIEW_FIELDS, removeTheme, setOverview, toggleThemeChapter, updateTheme, type OverviewKey } from "../model/bible";
 import { addLine, plotting, updateLine } from "../model/plotting";
 import { manuscriptOrder } from "../model/project";
 import type { Project } from "../model/types";
@@ -130,7 +130,7 @@ function Field({ label, value, placeholder, onChange, rows = 2 }: { label: strin
 }
 
 const GROUPS: { title: string; keys: OverviewKey[] }[] = [
-  { title: "The story", keys: ["logline", "premise", "pitch"] },
+  { title: "The story", keys: ["logline", "premise", "pitch", "shape"] },
   { title: "Main plot", keys: ["conflict", "stakes", "ending"] },
   { title: "Style", keys: ["tone", "pov", "comps"] },
 ];
@@ -153,7 +153,7 @@ function BibleOverview() {
         label={def.label}
         value={overview[key] ?? ""}
         placeholder={def.placeholder}
-        rows={key === "logline" ? 1 : key === "pitch" ? 3 : 2}
+        rows={key === "logline" || key === "shape" ? 1 : key === "pitch" ? 3 : 2}
         onChange={(value) => change((current) => setOverview(current, key, value), def.label.toLowerCase(), `overview:${key}`)}
       />
     );
@@ -182,7 +182,17 @@ function BibleOverview() {
       {GROUPS.slice(0, 2).map((group) => (
         <section key={group.title} className="bible-section">
           <h2>{group.title}</h2>
-          {group.keys.map(field)}
+          {group.keys.map((key) => (
+            <Fragment key={key}>
+              {field(key)}
+              {key === "conflict" && (
+                <details className="conflict-layers" open={CONFLICT_LAYERS.some((layer) => overview[layer]) || undefined}>
+                  <summary>Layers of conflict</summary>
+                  {CONFLICT_LAYERS.map(field)}
+                </details>
+              )}
+            </Fragment>
+          ))}
         </section>
       ))}
 

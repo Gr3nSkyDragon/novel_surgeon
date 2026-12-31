@@ -67,6 +67,30 @@ export function turningPoints(structure: Structure, project: Project, chapters: 
   });
 }
 
+/** How many words the book gives a pinned turning point, by its scene or else its chapter, next to its usual one. */
+export type TurnRoom = { of: "scene" | "chapter"; words: number; usual: number; short: boolean };
+
+/** Less than this much of the usual, and a big moment may be going by too fast. */
+const TIGHT = 0.6;
+
+export function turnRooms(turns: TurningPoint[], project: Project, chapters: { id: string; words: number }[], sceneAt: (chapterId: string, scene: number) => number): Map<string, TurnRoom> {
+  const words = new Map(chapters.map((chapter) => [chapter.id, chapter.words]));
+  const scenes = new Map<string, number>();
+  for (const { id, beats } of project.chapters) {
+    beats.forEach((beat, index) => scenes.set(beat.id, Math.round((words.get(id) ?? 0) * ((index + 1 < beats.length ? sceneAt(id, index + 1) : 1) - sceneAt(id, index)))));
+  }
+  const middle = (list: number[]) => list.filter(Boolean).sort((a, b) => a - b)[Math.floor(list.filter(Boolean).length / 2)] ?? 0;
+  const usual = { scene: middle([...scenes.values()]), chapter: middle([...words.values()]) };
+  return new Map(
+    turns.flatMap(({ name, own }): [string, TurnRoom][] => {
+      if (!own?.pinned) return [];
+      const of = own.beatId ? "scene" : "chapter";
+      const size = (own.beatId ? scenes.get(own.beatId) : words.get(own.chapterId)) ?? 0;
+      return size ? [[name, { of, words: size, usual: usual[of], short: size < usual[of] * TIGHT }]] : [];
+    }),
+  );
+}
+
 /** Puts a turning point on a chapter or scene, or takes it off again. */
 export function pinTurn(project: Project, structureId: string, name: string, pin: TurnPin | null): Project {
   const { [name]: _old, ...rest } = project.turnPins?.[structureId] ?? {};

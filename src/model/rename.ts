@@ -198,6 +198,7 @@ function mapWriting(project: Project, swap: Swap): Project {
         : {}),
     };
   }
+  if (project.structure) next.structure = Object.fromEntries(Object.entries(project.structure).map(([key, answer]) => [key, { ...answer, ...maybe(answer, "note", "outline", `structure:${key}`, "Structural revision") }]));
   if (project.bible) next.bible = mapBible(project.bible, (key, where, text) => swap("bible", key, where, text));
   return next;
 }

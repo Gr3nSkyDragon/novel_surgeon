@@ -3007,6 +3007,18 @@ button.series-book:hover { background: var(--hover); }
 .columns.marked .columns-plot { margin-top: 2.6rem; }
 .column-mark { position: absolute; bottom: 0; top: -2.3rem; border-left: 1.5px dashed var(--muted); pointer-events: none; z-index: 1; }
 .column-mark.low { top: -1.2rem; }
+.column-mark.pinned { border-left: 2px solid var(--accent); }
+.column-mark.pinned span { color: var(--text); font-weight: 600; }
+.turn-room { white-space: nowrap; }
+.structural-pass { list-style: none; margin: 0; padding: 0; }
+.structural-pass li { display: grid; gap: 0.5rem; padding: 0.8rem 0; border-top: 1px solid var(--line); }
+.structural-pass li:first-child { border-top: 0; padding-top: 0; }
+.structural-pass .row { flex-wrap: wrap; }
+.structural-pass textarea { width: 100%; field-sizing: content; }
+.conflict-layers { margin: 0 0 0.9rem; }
+.conflict-layers summary { cursor: pointer; font-size: 0.88rem; font-weight: 600; }
+.conflict-layers[open] { padding-left: 0.9rem; border-left: 2px solid var(--line); }
+.conflict-layers[open] summary { margin-bottom: 0.6rem; }
 .column-mark span { position: absolute; top: 0; left: 0.3rem; font-size: 0.72rem; line-height: 1; color: var(--muted); white-space: nowrap; pointer-events: auto; }
 .column-mark.left span { left: auto; right: 0.3rem; }
 .story-graph-tools { margin-bottom: 0.7rem; display: flex; align-items: center; gap: 1rem; flex-wrap: wrap; }

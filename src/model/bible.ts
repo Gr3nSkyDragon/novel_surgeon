@@ -97,7 +97,11 @@ export const OVERVIEW_FIELDS = [
   { key: "logline", label: "Logline", placeholder: "The book in one sentence." },
   { key: "premise", label: "Premise", placeholder: "What if… and what it sets in motion." },
   { key: "pitch", label: "Elevator Pitch", placeholder: "The book in thirty seconds: who, what they want, what stands in the way, and why it matters." },
+  { key: "shape", label: "Shape", placeholder: "A journey, a deadline, a single location…" },
   { key: "conflict", label: "Main plot", placeholder: "The central conflict: who wants what, and what stands in the way." },
+  { key: "external", label: "External", placeholder: "The world, an enemy, or events against them." },
+  { key: "interpersonal", label: "Interpersonal", placeholder: "Who they clash with, and over what." },
+  { key: "internal", label: "Internal", placeholder: "What they fight in themselves." },
   { key: "stakes", label: "Stakes", placeholder: "What is lost if they fail." },
   { key: "ending", label: "Ending", placeholder: "How it ends, and what has changed." },
   { key: "tone", label: "Tone and genre", placeholder: "Dark, wry, hopeful… Literary, cozy mystery, epic fantasy…" },
@@ -106,6 +110,9 @@ export const OVERVIEW_FIELDS = [
 ] as const;
 
 export type OverviewKey = (typeof OVERVIEW_FIELDS)[number]["key"];
+
+/** The main plot's conflict, layer by layer. Kept folded away until one is filled in. */
+export const CONFLICT_LAYERS: readonly OverviewKey[] = ["external", "interpersonal", "internal"];
 
 export type StoryBible = {
   overview: Partial<Record<OverviewKey, string>>;
@@ -511,6 +518,7 @@ export const BUILT_IN_TEMPLATES: FieldTemplate[] = [
   { id: "voice", name: "Voice and speech", fields: ["How they talk", "Words they use", "Words they'd never say", "Accent or dialect"] },
   { id: "backstory", name: "Backstory", fields: ["Childhood", "Formative memories", "Wounds", "Secrets"] },
   { id: "arc", name: "Arc", fields: ["At the start", "What turns them", "At the end"] },
+  { id: "power", name: "Power system", fields: ["Tier", "Requirement to advance", "Cost or risk", "Scarce resource", "Who controls it"] },
 ];
 
 const MAX_TEMPLATE_FIELDS = 60;

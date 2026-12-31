@@ -126,7 +126,7 @@ export type ColumnItem = { key: string; label: string; value: number; color?: st
 export type ColumnBand = { from: number; to: number; label: string; tone: "book" | "genre" };
 
 /** A line across the columns, such as a turning point. `at` counts in columns from the left: 2.5 is halfway through the third. */
-export type ColumnMark = { key: string; label: string; at: number; title: string };
+export type ColumnMark = { key: string; label: string; at: number; title: string; /** The writer put it here, so it is drawn solid. */ pinned?: boolean };
 
 /** Vertical columns from one baseline (histograms, words per chapter). */
 export function Columns({
@@ -171,7 +171,7 @@ export function Columns({
           </div>
         ))}
         {marks.map((mark, index) => (
-          <div key={mark.key} className={["column-mark", index % 2 ? "low" : "", mark.at / items.length > 0.85 ? "left" : ""].filter(Boolean).join(" ")} style={{ left: `calc(0.3rem + (100% - 0.6rem) * ${mark.at / items.length})` }}>
+          <div key={mark.key} className={["column-mark", index % 2 ? "low" : "", mark.pinned ? "pinned" : "", mark.at / items.length > 0.85 ? "left" : ""].filter(Boolean).join(" ")} style={{ left: `calc(0.3rem + (100% - 0.6rem) * ${mark.at / items.length})` }}>
             <span title={mark.title}>{mark.label}</span>
           </div>
         ))}
