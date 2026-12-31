@@ -7,3 +7,6 @@ src/model/practice/*.md text eol=lf
 
 # Compared with what its script writes, which is LF: a Windows checkout must not turn it into CRLF, or its test fails.
 website/apothecary.html text eol=lf
+
+# The same, from npm run designs.
+website/designs/* text eol=lf

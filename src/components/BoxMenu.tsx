@@ -5,7 +5,6 @@ import { FOUND_ART, artSample, type BoxArt } from "../model/boxArt";
 import { boxName, type BoxDesign, type Side } from "../model/markdown";
 import { boxAt, messageSide, setBox, setSide, sideHome, verseSide } from "./box";
 import { useStudio } from "../state/studio";
-import { useMessageDesigns } from "../state/messageDesigns";
 import { loadCollection, ownBoxList, useOwnArt } from "../state/ownArt";
 import { heldBox } from "../model/boxArt";
 import { addDesign, changeDesign } from "../state/designer";
@@ -46,9 +45,8 @@ export function BoxMenu({ editor, onClose }: { editor: Editor; onClose: () => vo
   useEffect(() => void loadCollection(), []);
   const { project, notify } = useStudio();
   const mine = ownBoxList(project);
-  const downloaded = useMessageDesigns();
-  // Those the book uses are offered in it, whether or not the rest are here.
-  const withAi = [...downloaded, ...(project?.own?.art ?? []).filter(({ id }) => !downloaded.some((design) => design.id === id))];
+  // The app has none of these, but a book may carry some.
+  const withAi = project?.own?.art ?? [];
   const chosen = mine.find((box) => box.id === now);
   const drawn = (id: string, label: string, face: CSSProperties) => (
     <button key={id} type="button" role="menuitemradio" aria-checked={now === id} aria-label={label} title={label} className={now === id ? "on" : ""} onClick={() => (now === id && onClose(), setBox(editor, now === id ? null : { type: "text", look: id }))}>

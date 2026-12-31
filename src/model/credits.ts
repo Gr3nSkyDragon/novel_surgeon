@@ -42,7 +42,6 @@ export const CREDITS: { title: string; hint?: string; items: Credit[] }[] = [
   },
   {
     title: "Message designs",
-    hint: "The ones made by people.",
     items: [
       { name: "Fantasy UI Borders", by: "Kenney", href: "https://kenney.nl/assets/fantasy-ui-borders", what: "Bracketed corners, Double border, and Plain border.", terms: "CC0" },
       { name: "Pixel Speech Bubbles", by: "TokyoGeisha", href: "https://opengameart.org/content/pixel-speech-bubbles", what: "Pixels.", terms: "CC0" },

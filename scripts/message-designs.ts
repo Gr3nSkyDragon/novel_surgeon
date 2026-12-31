@@ -1,4 +1,4 @@
-/** Writes website/designs/message-designs.json, the designs drawn with AI that Settings downloads: npm run designs, after changing them here. */
+/** Writes website/designs, the designs drawn with AI. They are not in the app, but the SVG files can be added to it: npm run designs, after changing them here. */
 import { mkdirSync, writeFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import type { BoxArt } from "../src/model/boxArt.ts";
@@ -44,7 +44,21 @@ export const DRAWN: Drawn[] = [
 
 export const designsFile = (): string => `${JSON.stringify({ madeWith: "AI", designs: DRAWN }, null, 1)}\n`;
 
+/** One as a picture, for the app's own Add. */
+export function svgOf({ w, h, out: [top, right, bottom, left], cut, art, loose = [], dotted }: Drawn): string {
+  const bits = loose.map(([place, bw, bh, d]) => {
+    const x = place === "near" ? -left : place === "far" ? w + right - bw : (w - bw) / 2;
+    const y = place === "top" ? -bh / 2 : place === "bottom" ? h - bh / 2 : (h - bh) / 2;
+    return `<g transform="translate(${x} ${y})">${solid(d)}</g>`;
+  });
+  if (dotted) bits.push(`<path d="${[0, h].map((y) => `M${cut[3] - left} ${y}H${w + right - cut[1]}`).join("")}" fill="none" stroke="K" stroke-width="2" stroke-dasharray="2 5"/>`);
+  const drawn = (art + bits.join("")).replace(/"([KPG])"/g, (_, tone: "K" | "P" | "G") => `"${{ K: "#000", P: "#fff", G: "#ddd" }[tone]}"`);
+  const [wide, high] = [w + left + right, h + top + bottom];
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="${wide}" height="${high}" viewBox="${-left} ${-top} ${wide} ${high}">${drawn}</svg>\n`;
+}
+
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
   mkdirSync(new URL("../website/designs/", import.meta.url), { recursive: true });
   writeFileSync(new URL("../website/designs/message-designs.json", import.meta.url), designsFile());
+  for (const design of DRAWN) writeFileSync(new URL(`../website/designs/${design.id.slice(3)}.svg`, import.meta.url), svgOf(design));
 }

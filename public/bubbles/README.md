@@ -2,9 +2,10 @@
 
 The designs in the bubble menu. They are outlines in
 `src/model/boxArt.ts` (`FOUND_ART`), so they stay sharp and take the color of the page.
-The ones drawn with AI, the first bubbles and dialogue boxes among them, are not part of the app. Settings > Desk downloads them from
-`website/designs/message-designs.json`, which `npm run designs` makes from
-`scripts/message-designs.ts`.
+The ones drawn with AI, the first bubbles and dialogue boxes among them, are not part of the app.
+They are in [website/designs](../../website/designs) as SVG files, which can be brought in with Add,
+under Your designs in the bubble menu. `npm run designs` makes them, and
+`message-designs.json`, from `scripts/message-designs.ts`.
 
 | Design | Source | Terms |
 |---|---|---|

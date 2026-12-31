@@ -3,7 +3,7 @@ import { expect, it } from "vitest";
 import { blocksFromMarkdown } from "./blocks";
 import { bookFromProject, senderOf, sidesOf } from "./book";
 import { readFileSync } from "node:fs";
-import { DRAWN, designsFile } from "../../scripts/message-designs";
+import { DRAWN, designsFile, svgOf } from "../../scripts/message-designs";
 import { allArt, artOf, holdArt, parseArt } from "./boxArt";
 import { compareProse } from "./compare";
 import { buildDocx } from "./exportDocx";
@@ -101,9 +101,10 @@ it("draws text messages in more than one way, and keeps each through Markdown, t
 
 const download = readFileSync("website/designs/message-designs.json", "utf8");
 
-it("offers the designs drawn with AI as a download, and lets nothing else through", () => {
+it("leaves the designs drawn with AI out of the app, and lets nothing else through", () => {
   // npm run designs
   expect(download).toBe(designsFile());
+  for (const design of DRAWN) expect(readFileSync(`website/designs/${design.id.slice(3)}.svg`, "utf8")).toBe(svgOf(design));
   const designs = parseArt(JSON.parse(download).designs)!;
   expect(designs).toMatchObject(DRAWN);
   expect(allArt().some(({ id }) => id.startsWith("ai-"))).toBe(false);

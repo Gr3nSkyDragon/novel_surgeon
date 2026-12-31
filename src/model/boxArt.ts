@@ -56,7 +56,7 @@ export const FOUND_ART: BoxArt[] = [
   { id: "caret", label: "System dialogue", word: "System Dialogue", w: 120, h: 44, out: [1, 1, 1, 1], cut: [35, 6, 6, 14], pad: [9, 22, 10, 22], plain: "square", wide: true, art: '<path d="M0 11V0H120V44H0V33" fill="none" stroke="K" stroke-width="2"/><path d="M-0.4 16L10 22L-0.4 28" fill="none" stroke="K" stroke-width="2.6"/>' },
 ];
 
-/** Drawn with AI, and not part of the app: downloaded in Settings, or brought by a book that uses them. */
+/** Drawn with AI, and not part of the app: brought by a book that uses them. */
 export const isAiArt = (id: string) => /^ai-(?!(?:round)?system$|(?:round|square)plain)[a-z]+$/.test(id);
 const added = new Map<string, BoxArt>();
 export const allArt = (): BoxArt[] => [...FOUND_ART, ...added.values()];
