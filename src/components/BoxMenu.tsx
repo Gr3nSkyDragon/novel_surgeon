@@ -1,10 +1,11 @@
 import type { Editor } from "@tiptap/react";
 import { useEditorState } from "@tiptap/react";
 import { Fragment, useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from "react";
-import { BOX_ART, FOUND_ART, artSample } from "../model/boxArt";
+import { FOUND_ART, artSample, type BoxArt } from "../model/boxArt";
 import { TEXT_STYLES, boxName, isArt, readLook, writeLook, type BoxDesign, type Side, type TextLook } from "../model/markdown";
 import { boxAt, messageSide, setBox, setSide, sideHome, verseSide } from "./box";
 import { useStudio } from "../state/studio";
+import { useMessageDesigns } from "../state/messageDesigns";
 import { loadCollection, ownBoxList, useOwnArt } from "../state/ownArt";
 import { heldBox } from "../model/boxArt";
 import { addDesign, changeDesign } from "../state/designer";
@@ -13,7 +14,8 @@ import { useDismiss } from "./useDismiss";
 import { pickFile } from "./pickFile";
 import { toggleVerse } from "./verse";
 
-const ARTS = [["Made by people", FOUND_ART], ["Drawn with AI", BOX_ART]].map(([title, designs]) => ({ title: title as string, designs: (designs as typeof BOX_ART).map((design) => ({ ...design, sample: artSample(design) })) }));
+const samples = new Map<BoxArt, string>();
+const sampleOf = (design: BoxArt) => samples.get(design) ?? samples.set(design, artSample(design)).get(design)!;
 
 /** A button here must not take the cursor off the page. */
 const stay = (event: { preventDefault: () => void }) => event.preventDefault();
@@ -48,6 +50,9 @@ export function BoxMenu({ editor, onClose }: { editor: Editor; onClose: () => vo
   useEffect(() => void loadCollection(), []);
   const { project, notify } = useStudio();
   const mine = ownBoxList(project);
+  const downloaded = useMessageDesigns();
+  // Those the book uses are offered in it, whether or not the rest are here.
+  const withAi = [...downloaded, ...(project?.own?.art ?? []).filter(({ id }) => !downloaded.some((design) => design.id === id))];
   const chosen = mine.find((box) => box.id === now?.style);
   const drawn = (id: string, label: string, face: CSSProperties) => (
     <button key={id} type="button" role="menuitemradio" aria-checked={now?.style === id} aria-label={label} title={label} className={now?.style === id ? "on" : ""} onClick={() => (now?.style === id && onClose(), setBox(editor, now?.style === id ? null : { type: "text", look: id }))}>
@@ -99,12 +104,12 @@ export function BoxMenu({ editor, onClose }: { editor: Editor; onClose: () => vo
           Adjust “{chosen.name}”
         </button>
       )}
-      {ARTS.map(({ title, designs }) => (
+      {([["Made by people", FOUND_ART], ["Drawn with AI", withAi]] as const).map(([title, designs]) => designs.length > 0 && (
         <Fragment key={title}>
           <hr />
           <h4>{title}</h4>
           <div className="box-arts" role="group" aria-label={title}>
-            {designs.map(({ id, label, sample }) => drawn(id, label, { WebkitMaskImage: sample }))}
+            {designs.map((design) => drawn(design.id, design.label, { WebkitMaskImage: sampleOf(design) }))}
           </div>
         </Fragment>
       ))}

@@ -1,4 +1,4 @@
-import { ALL_ART } from "./boxArt";
+import { FOUND_ART, isAiArt } from "./boxArt";
 import { isPlace, pictureWidth, pictureWords, readPicture, writePicture, type Picture } from "./pictures";
 import type { ScriptLine } from "./screenplay";
 
@@ -53,9 +53,10 @@ export const TEXT_STYLES = [
   { id: "caret", label: "System dialogue", word: "System Dialogue", round: false },
 ] as const;
 export type TextLook = { /** One of TEXT_STYLES, or the id of a drawing, which has only the shape it was drawn in. */ style: string; round: boolean; tail: boolean };
-/** A design the writer added. Where its picture is missing, it is an ordinary bubble. */
+/** A design that isn't part of the app. Where it is missing, it is an ordinary bubble. */
 export const isOwn = (id: string) => /^own-[0-9a-f]{6,}$/.test(id);
-export const isArt = (id: string) => isOwn(id) || ALL_ART.some((design) => design.id === id);
+const isAdded = (id: string) => isOwn(id) || isAiArt(id);
+export const isArt = (id: string) => isAdded(id) || FOUND_ART.some((design) => design.id === id);
 const styleOf = (id: string) => TEXT_STYLES.find((style) => style.id === id);
 
 export function readLook(look: BoxLook = ""): TextLook {
@@ -85,18 +86,18 @@ export const BOX_DESIGNS: (BoxDesign & { word: string })[] = [
       [true, false].map((tail) => ({ type: "text" as const, look: writeLook({ style: id, round, tail }), word: `${tail ? "" : "Plain "}${round === usual ? "" : round ? "Round " : "Square "}${word}` })),
     ),
   ),
-  ...ALL_ART.map(({ id, word }) => ({ type: "text" as const, look: id, word })),
+  ...FOUND_ART.map(({ id, word }) => ({ type: "text" as const, look: id, word })),
   { type: "system", word: "System Box" },
   { type: "letter", word: "Letter" },
   { type: "letter", look: "bordered", word: "Bordered Letter" },
 ];
 /** What a box's style is called in a Word file. */
-export const boxWord = ({ type, look }: BoxDesign): string => (look && isOwn(look) ? `Own Message ${look.slice(4)}` : BOX_DESIGNS.find((design) => design.type === type && design.look === look)!.word);
+export const boxWord = ({ type, look }: BoxDesign): string => (look && isAdded(look) ? `${isOwn(look) ? "Own" : "AI"} Message ${look.slice(look.indexOf("-") + 1)}` : BOX_DESIGNS.find((design) => design.type === type && design.look === look)!.word);
 /** The box a Word style is for. */
 export function boxOfWord(name: string): BoxDesign | undefined {
   const word = name.toLowerCase().replace(/ start$/, "");
-  const own = `own-${/^own message (\S+)$/.exec(word)?.[1]}`;
-  return isOwn(own) ? { type: "text", look: own } : BOX_DESIGNS.find((design) => design.word.toLowerCase() === word);
+  const own = word.replace(/^(own|ai) message (\S+)$/, "$1-$2");
+  return isAdded(own) ? { type: "text", look: own } : BOX_DESIGNS.find((design) => design.word.toLowerCase() === word);
 }
 export const boxName = ({ type, look }: BoxDesign) => (look ? `${type} ${look}` : type);
 export const isBox = (type: string): type is BoxType => type === "text" || type === "letter" || type === "system";

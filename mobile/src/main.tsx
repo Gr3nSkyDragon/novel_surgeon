@@ -10,8 +10,7 @@ import "./styles.css";
 
 const drawn = document.createElement("style");
 const look = { line: ".strip p", inside: ".prose ", page: "var(--page, var(--paper))", edge: 0 };
-const usual = boxArtCss(look);
-const draw = () => (drawn.textContent = `${usual}\n${ownBoxCss(look)}`);
+const draw = () => (drawn.textContent = `${boxArtCss(look)}\n${ownBoxCss(look)}`);
 onOwnBoxes(draw);
 draw();
 document.head.append(drawn);

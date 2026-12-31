@@ -1,6 +1,6 @@
 import { NOTE_REF, decodeEntities, isBreak, noteRef, paragraphMarkdown, readInlines, tidyInlines } from "./importInlines";
 import { readRtf } from "./importRtf";
-import { BOX_DESIGNS, NOTE_MARK, boxName, boxWord, fencedLines, inlinesText, inlinesToMarkdown, type BoxDesign, type Inline } from "./markdown";
+import { BOX_DESIGNS, NOTE_MARK, boxName, boxOfWord, boxWord, fencedLines, inlinesText, inlinesToMarkdown, type BoxDesign, type Inline } from "./markdown";
 
 export type Block =
   | { type: "heading"; level: number; text: string }
@@ -500,9 +500,9 @@ export async function blocksFromFile(name: string, data: ArrayBuffer): Promise<B
   if (extension === "docx") {
     const mammoth = await import("mammoth");
     const { default: JSZip } = await import("jszip");
-    // A design the writer added has a style only that file knows.
+    // A design that was added has a style only that file knows.
     const styles = (await JSZip.loadAsync(data).then((zip) => zip.file("word/styles.xml")?.async("string")).catch(() => "")) ?? "";
-    const own = [...new Set(styles.match(/Own Message [0-9a-f]{6,}/g))].flatMap((word) => styleRules({ type: "text", look: `own-${word.slice(12)}` }));
+    const own = [...new Set(styles.match(/Own Message [0-9a-f]{6,}|AI Message [a-z]+/g))].flatMap((word) => styleRules(boxOfWord(word)!));
     const result = await mammoth.convertToHtml({ arrayBuffer: data }, { styleMap: [...WORD_STYLES, ...own] });
     return blocksFromHtml(result.value);
   }

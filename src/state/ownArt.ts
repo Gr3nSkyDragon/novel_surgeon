@@ -3,7 +3,7 @@ import { groupOf, registerOrnament, type OrnamentMoves } from "../model/ornament
 import { registerOwnFont, type PageStyle } from "../model/pageStyle";
 import { maskOf, readDropCaps, readPiece } from "../model/ownPieces";
 import type { OrnamentUse } from "../model/ornaments";
-import { dropBox, holdBox } from "../model/boxArt";
+import { artOf, dropBox, holdArt, holdBox, type BoxArt } from "../model/boxArt";
 import { drawBox } from "../model/ownBoxes";
 import type { OwnBox, OwnFont, OwnPiece, Project } from "../model/types";
 import type { ProjectStore } from "../storage/store";
@@ -88,6 +88,7 @@ function idOf(item: OwnItem): string {
 
 /** Bring in what a book carries. Returns the names of pieces whose files are gone. */
 export async function holdBook(project: Project, store: ProjectStore): Promise<string[]> {
+  holdArt(project.own?.art);
   const lost: string[] = [];
   const before = version;
   let news = false;
@@ -131,6 +132,15 @@ export function carryBoxes(project: Project, texts: Iterable<string>): { boxes: 
   const has = project.own?.boxes ?? [];
   const lacking = [...used].flatMap((id) => (has.some((box) => box.id === id) ? [] : (held.get(id) ?? [])));
   return lacking.length ? { boxes: [...has, ...lacking.map(({ item }) => item.box!)], files: lacking.map(({ item, bytes }) => ({ path: `${ASSETS}/${item.box!.file}`, bytes })) } : null;
+}
+
+/** The designs drawn with AI that these words use and the book doesn't carry yet, with those it does. */
+export function carryArt(project: Project, texts: Iterable<string>): BoxArt[] | null {
+  const has = project.own?.art ?? [];
+  const used = new Set<string>();
+  for (const text of texts) if (text.includes("ai-")) for (const [, id] of text.matchAll(/^\s*:::\s*text\s+(ai-[a-z]+)\s*$/gim)) used.add(id.toLowerCase());
+  const lacking = [...used].flatMap((id) => (has.some((design) => design.id === id) ? [] : (artOf(id) ?? [])));
+  return lacking.length ? [...has, ...lacking] : null;
 }
 
 /** Keeps a message design in the collection, new or changed. */

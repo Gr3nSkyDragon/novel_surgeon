@@ -87,7 +87,7 @@ import { createSaver, type SaveState, type Saver } from "../storage/saver";
 import { base64ToBytes, hashBytes, type ProjectStore } from "../storage/store";
 import { loadBookArt, needsSceneFont, sceneFontUrl } from "../model/ornaments";
 import { canvasBytes } from "../model/raster";
-import { carryBoxes, holdBook, loadCollection, useOwnArt } from "./ownArt";
+import { carryArt, carryBoxes, holdBook, loadCollection, useOwnArt } from "./ownArt";
 import { dropFontUrl, dropLetter, pageStyleVars, resolvePage, type PageStyle } from "../model/pageStyle";
 import { adoptLegacyTheme, currentAppearance } from "./appearance";
 import { deskGoals } from "./deskGoals";
@@ -2342,11 +2342,13 @@ export function StudioProvider({ children }: { children: ReactNode }) {
   // A message design used in the words comes along in the book's folder, however it got there. It isn't a step to undo.
   useEffect(() => {
     const current = live.current;
-    const found = store && current.store === store && current.project && carryBoxes(current.project, Object.values(texts));
-    if (!found) return;
-    void Promise.all(found.files.map(({ path, bytes }) => store.writeBytes(path, bytes))).then(() => {
+    if (!store || current.store !== store || !current.project) return;
+    const words = Object.values(texts);
+    const [found, art] = [carryBoxes(current.project, words), carryArt(current.project, words)];
+    if (!found && !art) return;
+    void Promise.all((found?.files ?? []).map(({ path, bytes }) => store.writeBytes(path, bytes))).then(() => {
       if (live.current.store !== store || !live.current.project) return;
-      const next = { ...live.current.project, own: { ...live.current.project.own, boxes: found.boxes } };
+      const next = { ...live.current.project, own: { ...live.current.project.own, ...(found && { boxes: found.boxes }), ...(art && { art }) } };
       live.current = { ...live.current, project: next };
       setProject(next);
       saver.current?.schedule();

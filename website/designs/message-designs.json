@@ -1,0 +1,380 @@
+{
+ "madeWith": "AI",
+ "designs": [
+  {
+   "id": "ai-outlined",
+   "label": "Outline",
+   "w": 120,
+   "h": 44,
+   "out": [
+    2,
+    2,
+    2,
+    14
+   ],
+   "cut": [
+    32,
+    12,
+    12,
+    26
+   ],
+   "pad": [
+    8,
+    16,
+    9,
+    16
+   ],
+   "plain": "round",
+   "art": "<path d=\"M10 0H110Q120 0 120 10V34Q120 44 110 44H10Q0 44 0 34V28L-13 22L0 16V10Q0 0 10 0Z\" fill=\"P\" stroke=\"K\" stroke-width=\"1.6\" stroke-linejoin=\"round\"/>"
+  },
+  {
+   "id": "ai-handset",
+   "label": "Phone",
+   "w": 120,
+   "h": 40,
+   "out": [
+    0,
+    0,
+    3,
+    10
+   ],
+   "cut": [
+    18,
+    19,
+    21,
+    30
+   ],
+   "pad": [
+    6,
+    16,
+    7,
+    16
+   ],
+   "plain": "round",
+   "art": "<path d=\"M18 0H102Q120 0 120 18V22Q120 40 102 40H16Q6 40 -9 42Q0 34 0 22V18Q0 0 18 0Z\" fill=\"G\"/>",
+   "reply": "<path d=\"M18 0H102Q120 0 120 18V22Q120 40 102 40H16Q6 40 -9 42Q0 34 0 22V18Q0 0 18 0Z\" fill=\"K\"/>"
+  },
+  {
+   "id": "ai-shadowed",
+   "label": "Heavy shadow",
+   "w": 120,
+   "h": 44,
+   "out": [
+    2,
+    8,
+    18,
+    2
+   ],
+   "cut": [
+    10,
+    12,
+    24,
+    44
+   ],
+   "pad": [
+    8,
+    16,
+    9,
+    16
+   ],
+   "plain": "square",
+   "art": "<path d=\"M121 6H126V50H6V44H121Z\" fill=\"K\"/><path d=\"M0 0H120V44H38L20 60V44H0Z\" fill=\"P\" stroke=\"K\" stroke-width=\"2\" stroke-linejoin=\"round\"/>"
+  },
+  {
+   "id": "ai-nameplate",
+   "label": "Nameplate",
+   "w": 120,
+   "h": 44,
+   "out": [
+    11,
+    1,
+    1,
+    1
+   ],
+   "cut": [
+    18,
+    8,
+    8,
+    8
+   ],
+   "pad": [
+    9,
+    16,
+    9,
+    16
+   ],
+   "plain": "square",
+   "tag": true,
+   "art": "<path d=\"M4 0H116Q120 0 120 4V40Q120 44 116 44H4Q0 44 0 40V4Q0 0 4 0Z\" fill=\"P\" stroke=\"K\" stroke-width=\"1.6\" stroke-linejoin=\"round\"/>"
+  },
+  {
+   "id": "ai-barred",
+   "label": "Side bar",
+   "w": 120,
+   "h": 40,
+   "out": [
+    0,
+    0,
+    0,
+    0
+   ],
+   "cut": [
+    2,
+    2,
+    2,
+    7
+   ],
+   "pad": [
+    6,
+    14,
+    7,
+    18
+   ],
+   "plain": "bar",
+   "art": "<path d=\"M5 0H120V40H5Z\" fill=\"G\"/><path d=\"M0 0H5V40H0Z\" fill=\"K\"/>"
+  },
+  {
+   "id": "ai-notched",
+   "label": "Notched rule",
+   "w": 120,
+   "h": 44,
+   "out": [
+    1,
+    1,
+    12,
+    1
+   ],
+   "cut": [
+    4,
+    4,
+    14,
+    42
+   ],
+   "pad": [
+    8,
+    12,
+    9,
+    12
+   ],
+   "plain": "rules",
+   "art": "<path d=\"M0 44H22L30 54L38 44H120M0 0H120\" fill=\"none\" stroke=\"K\" stroke-width=\"1.6\" stroke-linejoin=\"round\" stroke-linecap=\"round\" />"
+  },
+  {
+   "id": "ai-roses",
+   "label": "Rose corners",
+   "w": 130,
+   "h": 64,
+   "out": [
+    12,
+    12,
+    12,
+    12
+   ],
+   "cut": [
+    42,
+    46,
+    42,
+    46
+   ],
+   "pad": [
+    14,
+    22,
+    14,
+    22
+   ],
+   "plain": "round",
+   "art": "<path d=\"M26 0H130V44M104 64H0V20\" fill=\"none\" stroke=\"K\" stroke-width=\"1.6\" stroke-linejoin=\"round\" stroke-linecap=\"round\" /><g transform=\"translate(8 6) rotate(0) scale(1.05)\"><path d=\"M0 0c0 -3 4 -3 4 0c0 4 -7 4 -7 -1c0 -6 11 -6 11 1c0 7 -14 7 -14 -2c0 -8 10 -9 14 -5\" fill=\"none\" stroke=\"K\" stroke-width=\"1.3\" stroke-linejoin=\"round\" stroke-linecap=\"round\" /></g><g transform=\"translate(17 -2) rotate(-14) scale(0.9)\"><path d=\"M0 0Q5 -7 14 -5Q10 3 0 0Z\" fill=\"G\" stroke=\"K\" stroke-width=\"1.1\" stroke-linejoin=\"round\"/></g><g transform=\"translate(1 14) rotate(100) scale(0.9)\"><path d=\"M0 0Q5 -7 14 -5Q10 3 0 0Z\" fill=\"G\" stroke=\"K\" stroke-width=\"1.1\" stroke-linejoin=\"round\"/></g><g transform=\"translate(122 58) rotate(180) scale(1.05)\"><path d=\"M0 0c0 -3 4 -3 4 0c0 4 -7 4 -7 -1c0 -6 11 -6 11 1c0 7 -14 7 -14 -2c0 -8 10 -9 14 -5\" fill=\"none\" stroke=\"K\" stroke-width=\"1.3\" stroke-linejoin=\"round\" stroke-linecap=\"round\" /></g><g transform=\"translate(113 66) rotate(166) scale(0.9)\"><path d=\"M0 0Q5 -7 14 -5Q10 3 0 0Z\" fill=\"G\" stroke=\"K\" stroke-width=\"1.1\" stroke-linejoin=\"round\"/></g><g transform=\"translate(129 50) rotate(280) scale(0.9)\"><path d=\"M0 0Q5 -7 14 -5Q10 3 0 0Z\" fill=\"G\" stroke=\"K\" stroke-width=\"1.1\" stroke-linejoin=\"round\"/></g>"
+  },
+  {
+   "id": "ai-twohearts",
+   "label": "Two hearts",
+   "w": 130,
+   "h": 48,
+   "out": [
+    5,
+    2,
+    2,
+    16
+   ],
+   "cut": [
+    34,
+    19,
+    19,
+    40
+   ],
+   "pad": [
+    10,
+    20,
+    10,
+    26
+   ],
+   "plain": "round",
+   "art": "<path d=\"M16 0H114Q130 0 130 16V32Q130 48 114 48H16Q0 48 0 32V16Q0 0 16 0Z\" fill=\"P\" stroke=\"K\" stroke-width=\"1.6\" stroke-linejoin=\"round\"/><g transform=\"translate(-2 13) rotate(-14) scale(1.35)\"><path d=\"M0 3.500C-1.500 -1 -8 -1.500 -8 -6.500C-8 -11 -2 -11.500 0 -7.500C2 -11.500 8 -11 8 -6.500C8 -1.500 1.500 -1 0 3.500Z\" fill=\"K\" stroke=\"K\" stroke-width=\"1.2\" stroke-linejoin=\"round\"/></g><g transform=\"translate(8 25) rotate(14) scale(0.95)\"><path d=\"M0 3.500C-1.500 -1 -8 -1.500 -8 -6.500C-8 -11 -2 -11.500 0 -7.500C2 -11.500 8 -11 8 -6.500C8 -1.500 1.500 -1 0 3.500Z\" fill=\"P\" stroke=\"K\" stroke-width=\"1.4\" stroke-linejoin=\"round\"/></g>"
+  },
+  {
+   "id": "ai-smoke",
+   "label": "Spell smoke",
+   "w": 130,
+   "h": 56,
+   "out": [
+    2,
+    14,
+    2,
+    22
+   ],
+   "cut": [
+    30,
+    46,
+    30,
+    54
+   ],
+   "pad": [
+    14,
+    24,
+    14,
+    24
+   ],
+   "plain": "round",
+   "art": "<path d=\"M22 0H100c18 0 26 8 22 16c-3 7 -13 4 -10 -2M108 56H30c-18 0 -26 -8 -22 -16c3 -7 13 -4 10 2\" fill=\"none\" stroke=\"K\" stroke-width=\"1.8\" stroke-linejoin=\"round\" stroke-linecap=\"round\" /><path d=\"M22 0c-16 0 -26 10 -22 24M108 56c16 0 26 -10 22 -24\" fill=\"none\" stroke=\"K\" stroke-width=\"1.8\" stroke-linejoin=\"round\" stroke-linecap=\"round\" /><g transform=\"translate(-6 34) rotate(0) scale(0.8)\"><path d=\"M0 -7L1.400 -1.400L7 0L1.400 1.400L0 7L-1.400 1.400L-7 0L-1.400 -1.400Z\" fill=\"K\"/></g><g transform=\"translate(-14 46) rotate(0) scale(0.5)\"><path d=\"M0 -7L1.400 -1.400L7 0L1.400 1.400L0 7L-1.400 1.400L-7 0L-1.400 -1.400Z\" fill=\"K\"/></g><g transform=\"translate(136 20) rotate(0) scale(0.8)\"><path d=\"M0 -7L1.400 -1.400L7 0L1.400 1.400L0 7L-1.400 1.400L-7 0L-1.400 -1.400Z\" fill=\"K\"/></g>"
+  },
+  {
+   "id": "ai-datatab",
+   "label": "Data tab",
+   "w": 130,
+   "h": 46,
+   "out": [
+    11,
+    2,
+    7,
+    2
+   ],
+   "cut": [
+    14,
+    17,
+    24,
+    78
+   ],
+   "pad": [
+    9,
+    18,
+    10,
+    16
+   ],
+   "plain": "square",
+   "art": "<path d=\"M0 -10H64L74 0H130V32L116 46H0Z\" fill=\"P\" stroke=\"K\" stroke-width=\"1.6\" stroke-linejoin=\"round\"/><path d=\"M0 -10H64L74 0H0Z\" fill=\"K\"/><path d=\"M8 -7h3v4h-3Z\" fill=\"P\"/><path d=\"M16 -7h5v4h-5Z\" fill=\"P\"/><path d=\"M24 -7h5v4h-5Z\" fill=\"P\"/><path d=\"M32 -7h3v4h-3Z\" fill=\"P\"/><path d=\"M40 -7h5v4h-5Z\" fill=\"P\"/><path d=\"M48 -7h5v4h-5Z\" fill=\"P\"/><path d=\"M130 38V46H122Z\" fill=\"K\"/><path d=\"M0 51H40M46 51H54M60 51H64\" fill=\"none\" stroke=\"K\" stroke-width=\"2\" stroke-linejoin=\"round\" stroke-linecap=\"round\" />"
+  },
+  {
+   "id": "ai-gamewindow",
+   "label": "Game window",
+   "w": 128,
+   "h": 56,
+   "out": [
+    0,
+    0,
+    0,
+    24
+   ],
+   "cut": [
+    40,
+    16,
+    12,
+    40
+   ],
+   "pad": [
+    15,
+    22,
+    15,
+    22
+   ],
+   "plain": "square",
+   "art": "<path shape-rendering=\"crispEdges\" fill=\"K\" d=\"M4 0h120v4h-120zM4 52h120v4h-120zM0 4h4v48h-4zM124 4h4v48h-4zM8 8h112v4h-112zM8 44h112v4h-112zM8 8h4v40h-4zM116 8h4v40h-4z\"/><path shape-rendering=\"crispEdges\" fill=\"K\" d=\"M-20 16h4v24h-4zM-16 20h4v16h-4zM-12 24h4v8h-4z\"/>"
+  },
+  {
+   "id": "ai-crystal",
+   "label": "Crystal",
+   "w": 130,
+   "h": 44,
+   "out": [
+    1,
+    2,
+    1,
+    2
+   ],
+   "cut": [
+    3,
+    26,
+    3,
+    26
+   ],
+   "pad": [
+    9,
+    30,
+    10,
+    30
+   ],
+   "plain": "square",
+   "art": "<path d=\"M14 0H116L130 22L116 44H14L0 22Z\" fill=\"P\" stroke=\"K\" stroke-width=\"1.6\" stroke-linejoin=\"round\"/><path d=\"M14 0L22 22L14 44M116 0L108 22L116 44\" fill=\"none\" stroke=\"K\" stroke-width=\"1\" stroke-linejoin=\"round\" stroke-linecap=\"round\" />",
+   "loose": [
+    [
+     "near",
+     24,
+     1,
+     "M2 0H24V1H2Z"
+    ],
+    [
+     "far",
+     22,
+     1,
+     "M0 0H22V1H0Z"
+    ]
+   ]
+  },
+  {
+   "id": "ai-cockpit",
+   "label": "Cockpit",
+   "w": 128,
+   "h": 44,
+   "out": [
+    4,
+    2,
+    4,
+    16
+   ],
+   "cut": [
+    6,
+    38,
+    6,
+    52
+   ],
+   "pad": [
+    9,
+    24,
+    10,
+    24
+   ],
+   "plain": "square",
+   "dotted": true,
+   "art": "<path d=\"M30 0H14L0 22L14 44H30M98 0H114L128 22L114 44H98\" fill=\"none\" stroke=\"K\" stroke-width=\"2.4\" stroke-linejoin=\"round\" stroke-linecap=\"round\" />",
+   "loose": [
+    [
+     "top",
+     10,
+     6,
+     "M0 0H10L5 6Z"
+    ],
+    [
+     "bottom",
+     10,
+     6,
+     "M0 6H10L5 0Z"
+    ],
+    [
+     "near",
+     10,
+     12,
+     "M0 0L10 6L0 12Z"
+    ]
+   ]
+  }
+ ]
+}

@@ -1,3 +1,4 @@
+import type { BoxArt } from "./boxArt";
 import type { Clash } from "./clashes";
 import type { ScriptInfo } from "./screenplay";
 import type { Revision } from "./revisions";
@@ -335,7 +336,7 @@ export type Project = {
   /** Pages after the last chapter (see model/backPages). */
   back?: Partial<Record<BackPageKind, BackPage>>;
   /** Ornaments, drop caps, and message designs of the writer's own that this book uses (see state/ownArt). */
-  own?: { pieces?: OwnPiece[]; fonts?: OwnFont[]; boxes?: OwnBox[] };
+  own?: { pieces?: OwnPiece[]; fonts?: OwnFont[]; boxes?: OwnBox[]; /** The message designs drawn with AI that its words use. */ art?: BoxArt[] };
   /** When the book was created (milliseconds since the epoch). Older books may not have it. */
   createdAt?: number;
   /** The notes sidebar, newest note first. */

@@ -1,3 +1,4 @@
+import { downloadDesigns, removeDesigns, useMessageDesigns } from "../state/messageDesigns";
 import { CUSTOM_DESK, contrastOf, customTheme, deskTheme, type CustomDesk } from "../model/deskThemes";
 import { autoNumbers } from "../model/chapterNumbers";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
@@ -122,6 +123,36 @@ export function SettingsDialog({ onClose }: { onClose: () => void }) {
 
 /* ---------- Desk ---------- */
 
+/** The message designs drawn with AI, for a writer who wants them. */
+function DesignsGroup() {
+  const designs = useMessageDesigns();
+  const [state, setState] = useState<"" | "busy" | "failed">("");
+  const download = () => {
+    setState("busy");
+    downloadDesigns().then(() => setState(""), () => setState("failed"));
+  };
+  return (
+    <Group title="More message designs">
+      <p className="muted small">For the chat bubble menu. They are drawn with AI, which a store may ask about.</p>
+      <div className="row">
+        {designs.length ? (
+          <>
+            <span>{designs.length} designs added</span>
+            <button type="button" className="link-button" onClick={removeDesigns}>
+              Remove
+            </button>
+          </>
+        ) : (
+          <button type="button" disabled={state === "busy"} onClick={download}>
+            {state === "busy" ? "Downloading" : "Download"}
+          </button>
+        )}
+        {state === "failed" && <span role="alert">That didn’t work. Check your connection and try again.</span>}
+      </div>
+    </Group>
+  );
+}
+
 function DeskSection() {
   const appearance = useAppearance();
   const custom = !ACCENT_PRESETS.some((preset) => preset.hex.toLowerCase() === appearance.accent.toLowerCase());
@@ -154,6 +185,7 @@ function DeskSection() {
       <Group title="Formatting bar">
         <ToolbarArranger />
       </Group>
+      <DesignsGroup />
       <div className="desk-groups">
         <Group title="Sidebar">
           <Toggle

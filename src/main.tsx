@@ -19,8 +19,7 @@ async function start(): Promise<void> {
   const drawn = document.createElement("style");
   const on = ":root :is(.writing-surface, .prose-preview, .split-text)";
   const look = { line: `${on} p`, inside: `${on} `, page: "var(--page-here, var(--paper))", edge: 1.2 };
-  const usual = boxArtCss(look);
-  const draw = () => (drawn.textContent = `${usual}\n${ownBoxCss(look)}`);
+  const draw = () => (drawn.textContent = `${boxArtCss(look)}\n${ownBoxCss(look)}`);
   onOwnBoxes(draw);
   draw();
   document.head.append(drawn);

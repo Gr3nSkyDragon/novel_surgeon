@@ -2,7 +2,9 @@
 
 The designs under *Made by people* in the bubble menu. They are outlines in
 `src/model/boxArt.ts` (`FOUND_ART`), so they stay sharp and take the color of the page.
-The rest, in `BOX_ART`, were drawn with AI, and the menu says so.
+The ones drawn with AI are not part of the app. Settings > Desk downloads them from
+`website/designs/message-designs.json`, which `npm run designs` makes from
+`scripts/message-designs.ts`.
 
 | Design | Source | Terms |
 |---|---|---|

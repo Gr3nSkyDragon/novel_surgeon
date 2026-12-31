@@ -31,7 +31,7 @@ import { INK, printLeading } from "./exportPrint";
 import { logoInches, type BookPage } from "./frontPages";
 import { fitMap, mapAlt } from "./maps";
 import { HEADING_LINE, titledArt } from "./headings";
-import { ALL_ART } from "./boxArt";
+import { artOf } from "./boxArt";
 import { boxWord, readLook, bareText, inlinesText, noteInlines, type Inline, type BoxDesign } from "./markdown";
 import { openingOf } from "./openings";
 import { artPng, needsSceneFont, sceneText, type Art, type BookArt } from "./ornaments";
@@ -162,7 +162,7 @@ function boxParagraph(block: BoxLine, above: BookBlock | undefined, spacing: { l
   const again = start && above?.type === type && (above as BoxLine).look === drawn;
   const { style, tail } = readLook(drawn);
   const caret = type === "text" && style === "caret";
-  const art = type === "text" ? ALL_ART.find(({ id }) => id === style) : undefined;
+  const art = type === "text" ? artOf(style) : undefined;
   const panel = look && type === "text" && !!style;
   const bordered = type === "letter" && !!drawn;
   const edge = { style: BorderStyle.SINGLE, size: 6, space: 6, color: INK.slice(1) };

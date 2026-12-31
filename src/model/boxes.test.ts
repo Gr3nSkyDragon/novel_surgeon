@@ -2,7 +2,9 @@ import JSZip from "jszip";
 import { expect, it } from "vitest";
 import { blocksFromMarkdown } from "./blocks";
 import { bookFromProject, senderOf, sidesOf } from "./book";
-import { ALL_ART } from "./boxArt";
+import { readFileSync } from "node:fs";
+import { DRAWN, designsFile } from "../../scripts/message-designs";
+import { allArt, artOf, holdArt, parseArt } from "./boxArt";
 import { compareProse } from "./compare";
 import { buildDocx } from "./exportDocx";
 import { buildEpub } from "./exportEpub";
@@ -97,10 +99,33 @@ it("draws text messages in more than one way, and keeps each through Markdown, t
   expect(await epub.file("OEBPS/chapter-001.xhtml")!.async("string")).toContain('<blockquote class="text square">');
 });
 
+const download = readFileSync("website/designs/message-designs.json", "utf8");
+
+it("offers the designs drawn with AI as a download, and lets nothing else through", () => {
+  // npm run designs
+  expect(download).toBe(designsFile());
+  const designs = parseArt(JSON.parse(download).designs)!;
+  expect(designs).toMatchObject(DRAWN);
+  expect(allArt().some(({ id }) => id.startsWith("ai-"))).toBe(false);
+  const [good] = designs;
+  expect(parseArt([{ ...good, id: "ai-x} body{" }, { ...good, art: '<image href="https://a.b/c.png"/>' }, { ...good, w: "9px" }, { ...good, cut: [1, 2, 3, "url(x)"] }, null])).toBeUndefined();
+});
+
+it("keeps a design that isn't here, as a plain box", async () => {
+  const drawn = boxes.replaceAll(":::text", ":::text ai-roses");
+  expect(artOf("ai-roses")).toBeUndefined();
+  expect(docToProse(proseToDoc(drawn))).toBe(drawn);
+  const chapters = bookFromProject({ ...project, chapters: project.chapters.slice(0, 1) }, { [id]: drawn }).slice(0, 1);
+  expect(serializeProse((await readReview((await buildDocx("T", chapters, { review: true })).slice().buffer)).parts[0].after)).toBe(drawn);
+  const epub = await JSZip.loadAsync(await buildEpub("T", chapters));
+  expect(await epub.file("OEBPS/chapter-001.xhtml")!.async("string")).toContain('<blockquote class="text square plain">');
+});
+
 it("keeps every drawn design in the text, Word, an ebook and print", async () => {
-  expect(new Set(ALL_ART.map((design) => design.id)).size).toBe(ALL_ART.length);
+  holdArt(parseArt(JSON.parse(download).designs));
+  expect(new Set(allArt().map((design) => design.id)).size).toBe(allArt().length);
   await Promise.all(
-    ALL_ART.map(async ({ id: look }) => {
+    allArt().map(async ({ id: look }) => {
       const drawn = boxes.replaceAll(":::text", `:::text ${look}`);
       const own = () => bookFromProject({ ...project, chapters: project.chapters.slice(0, 1) }, { [id]: drawn }).slice(0, 1);
       expect(docToProse(proseToDoc(drawn))).toBe(drawn);

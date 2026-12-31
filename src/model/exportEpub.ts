@@ -5,7 +5,7 @@ import { INK } from "./exportPrint";
 import { logoInches, type BookPage } from "./frontPages";
 import { mapAlt } from "./maps";
 import { openingOf } from "./openings";
-import { ALL_ART } from "./boxArt";
+import { allArt, artOf, isAiArt } from "./boxArt";
 import { boxName, escapeHtml, inlinesText, inlinesToHtml, isOwn, readLook } from "./markdown";
 import { titledArt } from "./headings";
 import { SCENE_FONT, artPng, needsSceneFont, sceneText, type Art, type BookArt, type OrnamentUse } from "./ornaments";
@@ -51,10 +51,6 @@ blockquote.caret p { margin: 0 2em 0.9em 0; border-radius: 0; }
 blockquote.caret p.right { margin: 0 0 0.9em 2em; }
 blockquote.caret p::after { content: none; }
 blockquote.caret.round p { border-radius: 0.9em; }
-${(["round", "square", "rules", "bar"] as const).map((plain) => `${ALL_ART.filter((design) => design.plain === plain).map(({ id }) => `blockquote.${id} p`).join(", ")} { ${{ round: "border-radius: 0.9em;", square: "border-radius: 0.15em;", rules: "border-width: 1px 0; border-radius: 0;", bar: "border-width: 0 0 0 4px; border-radius: 0;" }[plain]} }`).join("\n")}
-blockquote.barred p.right { border-width: 0 4px 0 0; }
-${ALL_ART.map(({ id }) => `blockquote.${id} p::after`).join(", ")} { content: none; }
-blockquote.nameplate b.sender { display: block; }
 blockquote.letter { margin: 1em 2em; }
 blockquote.bordered { padding: 0.8em 1.2em 0.3em; border: 4px double; }
 blockquote.letter p { margin: 0 0 0.6em; text-align: left; }
@@ -122,6 +118,18 @@ export type EpubOptions = {
   draw?: (art: Art) => Promise<Uint8Array>;
 };
 
+/** Drawings can't be trusted to an ebook, so each is a plain box of the nearest kind. */
+const PLAIN = {
+  round: "border-radius: 0.9em;",
+  square: "border-radius: 0.15em;",
+  rules: "border-width: 1px 0; border-radius: 0;",
+  bar: "border-width: 0 0 0 4px; border-radius: 0;",
+};
+const artCss = (looks: Set<string>) =>
+  allArt()
+    .filter(({ id }) => looks.has(id))
+    .map(({ id, plain, tag }) => `blockquote.${id} p { ${PLAIN[plain]} }\n${plain === "bar" ? `blockquote.${id} p.right { border-width: 0 4px 0 0; }\n` : ""}blockquote.${id} p::after { content: none; }\n${tag ? `blockquote.${id} b.sender { display: block; }\n` : ""}`)
+    .join("");
 const SCENE_CSS = `@font-face { font-family: "${SCENE_FONT.family}"; src: url("fonts/${SCENE_FONT.file}"); }
 p.scene { font-family: "${SCENE_FONT.family}", serif; }
 `;
@@ -182,7 +190,7 @@ export async function buildEpub(title: string, chapters: BookChapter[], options:
   // Named in the manifest and given no page of its own: Kindle shows it as the cover, and would show a page of it a second time.
   if (cover) oebps.file("images/cover.jpg", cover);
 
-  oebps.file("style.css", STYLE + (page.headAlign === "center" ? "" : `h1.chapter-title { text-align: ${page.headAlign}; }\np.chapter-subtitle { text-align: ${page.headAlign}; }\n`) + dropCapCss(page, letters, !!embedded, options.accent) + (marks ? SCENE_CSS : ""));
+  oebps.file("style.css", STYLE + artCss(new Set(chapters.flatMap(({ blocks }) => blocks.flatMap((block) => (isBoxLine(block) && block.look) || [])))) + (page.headAlign === "center" ? "" : `h1.chapter-title { text-align: ${page.headAlign}; }\np.chapter-subtitle { text-align: ${page.headAlign}; }\n`) + dropCapCss(page, letters, !!embedded, options.accent) + (marks ? SCENE_CSS : ""));
   oebps.file("title.xhtml", xhtml("title", `<h1>${escapeHtml(title)}</h1>`));
   oebps.file("nav.xhtml", navDocument(title, chapters, front, back, xhtml));
   for (const item of front) {
@@ -304,7 +312,7 @@ function chapterDocument(chapter: BookChapter, { pictures, scene, dropCap, title
     if (block.type === "scene") return `<p class="scene">${scene}</p>`;
     if (block.type === "picture") return pictureHtml(block, "div");
     // A quotation where the styles are dropped, so it is still set in, with its senders in bold.
-    if (isBoxLine(block)) return `${block.start ? `<blockquote class="${boxName(block.look && isOwn(block.look) ? { type: block.type, look: "square plain" } : block)}">` : ""}<p${block.right ? ` class="right"` : ""}>${block.type === "text" && readLook(block.look).style === "caret" && readLook(block.look).tail ? `<b>${block.right ? "&lt;" : "&gt;"}</b> ` : ""}${boxWords(inlinesToHtml(block.inlines, false, mark), block.sender)}</p>${block.end ? "</blockquote>" : ""}`;
+    if (isBoxLine(block)) return `${block.start ? `<blockquote class="${boxName(block.look && (isOwn(block.look) || (isAiArt(block.look) && !artOf(block.look))) ? { type: block.type, look: "square plain" } : block)}">` : ""}<p${block.right ? ` class="right"` : ""}>${block.type === "text" && readLook(block.look).style === "caret" && readLook(block.look).tail ? `<b>${block.right ? "&lt;" : "&gt;"}</b> ` : ""}${boxWords(inlinesToHtml(block.inlines, false, mark), block.sender)}</p>${block.end ? "</blockquote>" : ""}`;
     const html = inlinesToHtml(block.inlines, block.opening && letter ? `dropcaps ${letterClass(letter)}` : false, mark);
     if (block.type === "quote") return `<blockquote><p>${html}</p></blockquote>`;
     if (block.type === "verse") return `<p class="${verseClass(block)}">${html}</p>`;
