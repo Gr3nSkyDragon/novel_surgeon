@@ -41,6 +41,16 @@ export const CREDITS: { title: string; hint?: string; items: Credit[] }[] = [
     ],
   },
   {
+    title: "Message designs",
+    hint: "The ones made by people.",
+    items: [
+      { name: "Fantasy UI Borders", by: "Kenney", href: "https://kenney.nl/assets/fantasy-ui-borders", what: "Bracketed corners, Double border, and Plain border.", terms: "CC0" },
+      { name: "Pixel Speech Bubbles", by: "TokyoGeisha", href: "https://opengameart.org/content/pixel-speech-bubbles", what: "Pixels.", terms: "CC0" },
+      { name: "Comic speech balloons", by: "Rawdanitsu", href: "https://opengameart.org/content/comic-speech-balloons", what: "Comic balloon.", terms: "CC0" },
+      { name: "augmented-ui", by: "James0x57, PropJockey", href: "https://github.com/propjockey/augmented-ui", what: "The shape of Two cut corners.", terms: "BSD 2-Clause" },
+    ],
+  },
+  {
     title: "Backgrounds",
     items: [
       { name: "Scholar’s Table", by: "Evert Collier", href: "https://commons.wikimedia.org/wiki/File:Vanitas_Still_Life_MET_DP146494.jpg", what: "A vanitas still life, from the Metropolitan Museum of Art.", terms: "CC0" },

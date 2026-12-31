@@ -45,7 +45,7 @@ A status is always named in words too, never by color alone.
 
 ## Icons
 
-Drawn by hand, with no icon package: a 24px grid, `currentColor` strokes, round ends, no fill. The stroke is 1.75 on the desktop (`src/components/Icons.tsx`) and 1.8 on the phone (`mobile/src/Icon.tsx`). A button with only an icon needs an `aria-label`.
+Drawn by hand, with no icon package. A new one may be copied from [Lucide](https://lucide.dev) instead (ISC, and MIT for the ones from Feather): keep its notice, and add it to the credits with the first one used. All share a 24px grid, `currentColor` strokes, round ends, no fill. The stroke is 1.75 on the desktop (`src/components/Icons.tsx`) and 1.8 on the phone (`mobile/src/Icon.tsx`). A button with only an icon needs an `aria-label`.
 
 ## Movement
 

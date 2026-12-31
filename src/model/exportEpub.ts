@@ -5,7 +5,7 @@ import { INK } from "./exportPrint";
 import { logoInches, type BookPage } from "./frontPages";
 import { mapAlt } from "./maps";
 import { openingOf } from "./openings";
-import { BOX_ART } from "./boxArt";
+import { ALL_ART } from "./boxArt";
 import { boxName, escapeHtml, inlinesText, inlinesToHtml, isOwn, readLook } from "./markdown";
 import { titledArt } from "./headings";
 import { SCENE_FONT, artPng, needsSceneFont, sceneText, type Art, type BookArt, type OrnamentUse } from "./ornaments";
@@ -51,9 +51,9 @@ blockquote.caret p { margin: 0 2em 0.9em 0; border-radius: 0; }
 blockquote.caret p.right { margin: 0 0 0.9em 2em; }
 blockquote.caret p::after { content: none; }
 blockquote.caret.round p { border-radius: 0.9em; }
-${(["round", "square", "rules", "bar"] as const).map((plain) => `${BOX_ART.filter((design) => design.plain === plain).map(({ id }) => `blockquote.${id} p`).join(", ")} { ${{ round: "border-radius: 0.9em;", square: "border-radius: 0.15em;", rules: "border-width: 1px 0; border-radius: 0;", bar: "border-width: 0 0 0 4px; border-radius: 0;" }[plain]} }`).join("\n")}
+${(["round", "square", "rules", "bar"] as const).map((plain) => `${ALL_ART.filter((design) => design.plain === plain).map(({ id }) => `blockquote.${id} p`).join(", ")} { ${{ round: "border-radius: 0.9em;", square: "border-radius: 0.15em;", rules: "border-width: 1px 0; border-radius: 0;", bar: "border-width: 0 0 0 4px; border-radius: 0;" }[plain]} }`).join("\n")}
 blockquote.barred p.right { border-width: 0 4px 0 0; }
-${BOX_ART.map(({ id }) => `blockquote.${id} p::after`).join(", ")} { content: none; }
+${ALL_ART.map(({ id }) => `blockquote.${id} p::after`).join(", ")} { content: none; }
 blockquote.nameplate b.sender { display: block; }
 blockquote.letter { margin: 1em 2em; }
 blockquote.bordered { padding: 0.8em 1.2em 0.3em; border: 4px double; }

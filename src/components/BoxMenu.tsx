@@ -1,7 +1,7 @@
 import type { Editor } from "@tiptap/react";
 import { useEditorState } from "@tiptap/react";
-import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from "react";
-import { BOX_ART, artSample } from "../model/boxArt";
+import { Fragment, useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from "react";
+import { BOX_ART, FOUND_ART, artSample } from "../model/boxArt";
 import { TEXT_STYLES, boxName, isArt, readLook, writeLook, type BoxDesign, type Side, type TextLook } from "../model/markdown";
 import { boxAt, messageSide, setBox, setSide, sideHome, verseSide } from "./box";
 import { useStudio } from "../state/studio";
@@ -13,7 +13,7 @@ import { useDismiss } from "./useDismiss";
 import { pickFile } from "./pickFile";
 import { toggleVerse } from "./verse";
 
-const ARTS = BOX_ART.map((design) => ({ ...design, sample: artSample(design) }));
+const ARTS = [["Made by people", FOUND_ART], ["Drawn with AI", BOX_ART]].map(([title, designs]) => ({ title: title as string, designs: (designs as typeof BOX_ART).map((design) => ({ ...design, sample: artSample(design) })) }));
 
 /** A button here must not take the cursor off the page. */
 const stay = (event: { preventDefault: () => void }) => event.preventDefault();
@@ -99,11 +99,15 @@ export function BoxMenu({ editor, onClose }: { editor: Editor; onClose: () => vo
           Adjust “{chosen.name}”
         </button>
       )}
-      <hr />
-      <h4>Drawn with AI</h4>
-      <div className="box-arts" role="group" aria-label="Drawn with AI">
-        {ARTS.map(({ id, label, sample }) => drawn(id, label, { WebkitMaskImage: sample }))}
-      </div>
+      {ARTS.map(({ title, designs }) => (
+        <Fragment key={title}>
+          <hr />
+          <h4>{title}</h4>
+          <div className="box-arts" role="group" aria-label={title}>
+            {designs.map(({ id, label, sample }) => drawn(id, label, { WebkitMaskImage: sample }))}
+          </div>
+        </Fragment>
+      ))}
       <hr />
       {item("System box", { type: "system" }, name === "system")}
       {item("Letter or note", { type: "letter" }, name === "letter")}

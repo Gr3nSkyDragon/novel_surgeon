@@ -1,0 +1,12 @@
+# Message designs made by people
+
+The designs under *Made by people* in the bubble menu. They are outlines in
+`src/model/boxArt.ts` (`FOUND_ART`), so they stay sharp and take the color of the page.
+The rest, in `BOX_ART`, were drawn with AI, and the menu says so.
+
+| Design | Source | Terms |
+|---|---|---|
+| Bracketed corners, Double border, Plain border | [Fantasy UI Borders](https://kenney.nl/assets/fantasy-ui-borders) by Kenney: `panel-border-005`, `014`, and `015`, pixel for pixel, made wider | CC0 1.0 |
+| Pixels | [Pixel Speech Bubbles](https://opengameart.org/content/pixel-speech-bubbles) by TokyoGeisha, pixel for pixel, made wider | CC0 1.0 |
+| Comic balloon | [Comic speech balloons](https://opengameart.org/content/comic-speech-balloons) by Rawdanitsu: `comic-2.png`, traced and turned to face the speaker | CC0 1.0 |
+| Two cut corners | The `tl-clip br-clip border` shape of [augmented-ui](https://github.com/propjockey/augmented-ui) by James0x57 and PropJockey | BSD 2-Clause, in `augmented-ui-LICENSE.txt` |

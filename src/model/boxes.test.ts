@@ -2,7 +2,7 @@ import JSZip from "jszip";
 import { expect, it } from "vitest";
 import { blocksFromMarkdown } from "./blocks";
 import { bookFromProject, senderOf, sidesOf } from "./book";
-import { BOX_ART } from "./boxArt";
+import { ALL_ART } from "./boxArt";
 import { compareProse } from "./compare";
 import { buildDocx } from "./exportDocx";
 import { buildEpub } from "./exportEpub";
@@ -98,9 +98,9 @@ it("draws text messages in more than one way, and keeps each through Markdown, t
 });
 
 it("keeps every drawn design in the text, Word, an ebook and print", async () => {
-  expect(new Set(BOX_ART.map((design) => design.id)).size).toBe(BOX_ART.length);
+  expect(new Set(ALL_ART.map((design) => design.id)).size).toBe(ALL_ART.length);
   await Promise.all(
-    BOX_ART.map(async ({ id: look }) => {
+    ALL_ART.map(async ({ id: look }) => {
       const drawn = boxes.replaceAll(":::text", `:::text ${look}`);
       const own = () => bookFromProject({ ...project, chapters: project.chapters.slice(0, 1) }, { [id]: drawn }).slice(0, 1);
       expect(docToProse(proseToDoc(drawn))).toBe(drawn);
