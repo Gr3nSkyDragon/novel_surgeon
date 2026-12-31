@@ -2,6 +2,7 @@ import JSZip from "jszip";
 import { expect, it } from "vitest";
 import { blocksFromMarkdown } from "./blocks";
 import { bookFromProject, senderOf, sidesOf } from "./book";
+import { BOX_ART } from "./boxArt";
 import { compareProse } from "./compare";
 import { buildDocx } from "./exportDocx";
 import { buildEpub } from "./exportEpub";
@@ -94,4 +95,23 @@ it("draws text messages in more than one way, and keeps each through Markdown, t
   expect(serializeProse(parts[0].after)).toBe(looks);
   const epub = await JSZip.loadAsync(await buildEpub("T", [chapter]));
   expect(await epub.file("OEBPS/chapter-001.xhtml")!.async("string")).toContain('<blockquote class="text square">');
+});
+
+it("keeps every drawn design in the text, Word, an ebook and print", async () => {
+  expect(new Set(BOX_ART.map((design) => design.id)).size).toBe(BOX_ART.length);
+  await Promise.all(
+    BOX_ART.map(async ({ id: look }) => {
+      const drawn = boxes.replaceAll(":::text", `:::text ${look}`);
+      const own = () => bookFromProject({ ...project, chapters: project.chapters.slice(0, 1) }, { [id]: drawn }).slice(0, 1);
+      expect(docToProse(proseToDoc(drawn))).toBe(drawn);
+      const { parts } = await readReview((await buildDocx("T", own(), { review: true })).slice().buffer);
+      expect(serializeProse(parts[0].after)).toBe(drawn);
+      expect((await buildDocx("T", own())).length).toBeGreaterThan(0);
+      expect(buildPrintHtml("T", own(), "trade")).toContain(`box-text ${look}`);
+      const zip = await JSZip.loadAsync(await buildEpub("T", own()));
+      const files = await Promise.all(Object.values(zip.files).filter((file) => /\.(xhtml|css)$/.test(file.name)).map((file) => file.async("string")));
+      expect(files.join("\n")).toContain(`<blockquote class="text ${look}">`);
+      expect(files.join("\n")).toContain(`blockquote.${look} p`);
+    }),
+  );
 });

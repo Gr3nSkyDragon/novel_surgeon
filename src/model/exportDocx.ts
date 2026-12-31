@@ -31,6 +31,7 @@ import { INK, printLeading } from "./exportPrint";
 import { logoInches, type BookPage } from "./frontPages";
 import { fitMap, mapAlt } from "./maps";
 import { HEADING_LINE, titledArt } from "./headings";
+import { BOX_ART } from "./boxArt";
 import { BOX_DESIGNS, boxName, readLook, bareText, inlinesText, noteInlines, type Inline, type BoxDesign } from "./markdown";
 import { openingOf } from "./openings";
 import { artPng, needsSceneFont, sceneText, type Art, type BookArt } from "./ornaments";
@@ -161,6 +162,7 @@ function boxParagraph(block: BoxLine, above: BookBlock | undefined, spacing: { l
   const again = start && above?.type === type && (above as BoxLine).look === drawn;
   const { style, tail } = readLook(drawn);
   const caret = type === "text" && style === "caret";
+  const art = type === "text" ? BOX_ART.find(({ id }) => id === style) : undefined;
   const panel = look && type === "text" && !!style;
   const bordered = type === "letter" && !!drawn;
   const edge = { style: BorderStyle.SINGLE, size: 6, space: 6, color: INK.slice(1) };
@@ -171,7 +173,7 @@ function boxParagraph(block: BoxLine, above: BookBlock | undefined, spacing: { l
     alignment: AlignmentType.LEFT,
     indent: look && type === "text" ? { left: right ? (panel ? 1100 : 2200) : side, right: right ? side : panel ? 1100 : 2200 } : { left: look ? side : 720, right: look ? side : 720 },
     spacing: { ...spacing, ...(start ? { before: spacing.before ?? 0 } : { before: 0 }), ...(look && (type === "system" || bordered) && !end ? { after: 0 } : {}) },
-    ...((look && type === "system") || panel ? { border: { top: edge, bottom: edge, left: edge, right: edge } } : look && bordered ? { border: { top: double, bottom: double, left: double, right: double } } : {}),
+    ...((look && type === "system") || panel ? { border: art?.plain === "bar" ? { [right ? "right" : "left"]: { ...edge, size: 24 } } : art?.plain === "rules" ? { top: edge, bottom: edge } : { top: edge, bottom: edge, left: edge, right: edge } } : look && bordered ? { border: { top: double, bottom: double, left: double, right: double } } : {}),
     ...(look && type === "text" && !panel ? { shading: { type: ShadingType.CLEAR, fill: right ? "DDDDDD" : "F0F0F0" } } : {}),
     children: [...(look && caret && tail ? [new TextRun({ text: right ? "< " : "> ", bold: true })] : []), ...(sender ? [new TextRun({ text: `${sender}: `, bold: true })] : []), ...runsFrom(block.inlines, false, notes)],
     ...extra,

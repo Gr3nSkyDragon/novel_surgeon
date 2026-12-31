@@ -1,5 +1,6 @@
 import { MARGINS } from "./fastPages";
 import { type Picture } from "./pictures";
+import { boxArtCss } from "./boxArt";
 import { boxClass, boxWords, isBoxLine, noteCounter, verseClass, type BookChapter } from "./book";
 import { logoInches, type BookPage } from "./frontPages";
 import { fitMap, mapAlt } from "./maps";
@@ -409,6 +410,7 @@ ${options.pages?.romanPrologue ? `.book-print article.chapter.prologue { page: p
 .book-print p.box-text.right { margin-left: auto; margin-right: 1.2em; }
 .book-print p.box-text.panel.right { margin-left: 3em; margin-right: 1.2em; }
 .book-print p.box-text.caret.right { margin-left: 3em; }
+${boxArtCss({ line: ".book-print p", page: "#fff", print: INK, edge: 1.2 })}
 .book-print p.box-letter { margin: 0 2em 0.5em; }
 .book-print p.box-letter.bordered { margin: 0 1.6em; padding: 0 1.2em 0.4em; border: double ${INK}; border-width: 0 2.5pt; }
 .book-print p.box-letter.bordered.start { padding-top: 0.8em; border-top-width: 2.5pt; }

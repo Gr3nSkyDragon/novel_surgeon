@@ -1,10 +1,13 @@
 import type { Editor } from "@tiptap/react";
 import { useEditorState } from "@tiptap/react";
 import { useLayoutEffect, useRef, useState } from "react";
-import { TEXT_STYLES, boxName, readLook, writeLook, type BoxDesign, type Side, type TextLook } from "../model/markdown";
+import { BOX_ART, artSample } from "../model/boxArt";
+import { TEXT_STYLES, boxName, isArt, readLook, writeLook, type BoxDesign, type Side, type TextLook } from "../model/markdown";
 import { boxAt, messageSide, setBox, setSide, sideHome, verseSide } from "./box";
 import { useDismiss } from "./useDismiss";
 import { toggleVerse } from "./verse";
+
+const ARTS = BOX_ART.map((design) => ({ ...design, sample: artSample(design) }));
 
 /** A button here must not take the cursor off the page. */
 const stay = (event: { preventDefault: () => void }) => event.preventDefault();
@@ -27,8 +30,9 @@ export function BoxMenu({ editor, onClose }: { editor: Editor; onClose: () => vo
   /** Chosen before there is a conversation to change. */
   const [next, setNext] = useState<{ round?: boolean; tail?: boolean }>({});
   const now = name?.startsWith("text") ? readLook(name.slice(5)) : null;
-  const shape = now ?? { round: next.round ?? true, tail: next.tail ?? true };
-  const change = (part: Partial<TextLook>) => (now ? setBox(editor, { type: "text", look: writeLook({ ...now, ...part }) }) : setNext({ ...next, ...part }));
+  const art = !!now && isArt(now.style);
+  const shape = (!art && now) || { round: next.round ?? true, tail: next.tail ?? true };
+  const change = (part: Partial<TextLook>) => (now && !art ? setBox(editor, { type: "text", look: writeLook({ ...now, ...part }) }) : setNext({ ...next, ...part }));
   const item = (label: string, design: BoxDesign, on: boolean) => (
     <button key={label} type="button" role="menuitemradio" aria-checked={on} className={on ? "on" : ""} onClick={() => (on || design.type !== "text" ? onClose() : undefined, setBox(editor, on ? null : design))}>
       <span className={`box-sample ${boxName(design)}`} aria-hidden="true" />
@@ -42,14 +46,27 @@ export function BoxMenu({ editor, onClose }: { editor: Editor; onClose: () => vo
         const look = writeLook(now?.style === id ? now : { style: id, round: next.round ?? round, tail: next.tail ?? true });
         return item(label, { type: "text", look }, now?.style === id);
       })}
-      <label>
-        <input type="checkbox" checked={shape.round} onChange={(event) => change({ round: event.target.checked })} />
-        Rounded corners
-      </label>
-      <label>
-        <input type="checkbox" checked={shape.tail} onChange={(event) => change({ tail: event.target.checked })} />
-        {now?.style === "caret" ? "Carets" : "Tails"}
-      </label>
+      {!art && (
+        <>
+          <label>
+            <input type="checkbox" checked={shape.round} onChange={(event) => change({ round: event.target.checked })} />
+            Rounded corners
+          </label>
+          <label>
+            <input type="checkbox" checked={shape.tail} onChange={(event) => change({ tail: event.target.checked })} />
+            {now?.style === "caret" ? "Carets" : "Tails"}
+          </label>
+        </>
+      )}
+      <hr />
+      <h4>Drawn with AI</h4>
+      <div className="box-arts" role="group" aria-label="Drawn with AI">
+        {ARTS.map(({ id, label, sample }) => (
+          <button key={id} type="button" role="menuitemradio" aria-checked={now?.style === id} aria-label={label} title={label} className={now?.style === id ? "on" : ""} onClick={() => (now?.style === id && onClose(), setBox(editor, now?.style === id ? null : { type: "text", look: id }))}>
+            <span className="box-art" aria-hidden="true" style={{ WebkitMaskImage: sample }} />
+          </button>
+        ))}
+      </div>
       <hr />
       {item("System box", { type: "system" }, name === "system")}
       {item("Letter or note", { type: "letter" }, name === "letter")}

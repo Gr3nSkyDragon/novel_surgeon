@@ -1,3 +1,4 @@
+import { BOX_ART } from "./boxArt";
 import { isPlace, pictureWidth, pictureWords, readPicture, writePicture, type Picture } from "./pictures";
 import type { ScriptLine } from "./screenplay";
 
@@ -51,22 +52,26 @@ export const TEXT_STYLES = [
   { id: "panel", label: "Dialogue boxes", word: "Dialogue Box", round: false },
   { id: "caret", label: "System dialogue", word: "System Dialogue", round: false },
 ] as const;
-export type TextLook = { style: (typeof TEXT_STYLES)[number]["id"]; round: boolean; tail: boolean };
-const styleOf = (id: string) => TEXT_STYLES.find((style) => style.id === id)!;
+export type TextLook = { /** One of TEXT_STYLES, or the id of a drawing, which has only the shape it was drawn in. */ style: string; round: boolean; tail: boolean };
+export const isArt = (id: string) => BOX_ART.some((design) => design.id === id);
+const styleOf = (id: string) => TEXT_STYLES.find((style) => style.id === id);
 
 export function readLook(look: BoxLook = ""): TextLook {
   const words = look.split(" ");
+  const art = words.find(isArt);
+  if (art) return { style: art, round: false, tail: true };
   const style = TEXT_STYLES.find(({ id }) => id && words.includes(id)) ?? TEXT_STYLES[0];
   return { style: style.id, round: words.includes("round") || (style.round && !words.includes("square")), tail: !words.includes("plain") };
 }
 
 export function writeLook({ style, round, tail }: TextLook): BoxLook | undefined {
-  return [style, round === styleOf(style).round ? "" : round ? "round" : "square", tail ? "" : "plain"].filter(Boolean).join(" ") || undefined;
+  if (isArt(style)) return style;
+  return [style, round === styleOf(style)!.round ? "" : round ? "round" : "square", tail ? "" : "plain"].filter(Boolean).join(" ") || undefined;
 }
 
 /** The words after a box's kind, tidied. Null when they are not a look it can have. */
 function lookFrom(type: BoxType, words: string[]): BoxLook | undefined | null {
-  if (type === "text") return words.every((word) => ["panel", "caret", "round", "square", "plain"].includes(word)) ? writeLook(readLook(words.join(" "))) : null;
+  if (type === "text") return words.every((word) => ["panel", "caret", "round", "square", "plain"].includes(word) || isArt(word)) ? writeLook(readLook(words.join(" "))) : null;
   if (!words.length) return undefined;
   return type === "letter" && words.join() === "bordered" ? "bordered" : null;
 }
@@ -78,6 +83,7 @@ export const BOX_DESIGNS: (BoxDesign & { word: string })[] = [
       [true, false].map((tail) => ({ type: "text" as const, look: writeLook({ style: id, round, tail }), word: `${tail ? "" : "Plain "}${round === usual ? "" : round ? "Round " : "Square "}${word}` })),
     ),
   ),
+  ...BOX_ART.map(({ id, word }) => ({ type: "text" as const, look: id, word })),
   { type: "system", word: "System Box" },
   { type: "letter", word: "Letter" },
   { type: "letter", look: "bordered", word: "Bordered Letter" },
