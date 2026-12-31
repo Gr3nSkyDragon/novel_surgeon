@@ -87,9 +87,7 @@ small { font-size: 14px; }
 }
 .hero .wrap { position: relative; padding-top: 88px; }
 h1 { max-width: 940px; font-size: clamp(40px, 5.2vw, 70px); line-height: 1.08; letter-spacing: -0.012em; text-wrap: balance; }
-.tagline { margin-bottom: 16px; color: var(--link); font: 400 24px/1.3 var(--serif); }
 .lead { max-width: 660px; margin-top: 28px; font-size: 20px; text-wrap: pretty; color: var(--soft); }
-.lead + .lead { margin-top: 16px; }
 .hero .frame { margin-top: 56px; }
 
 /* Design philosophy, on paper */
