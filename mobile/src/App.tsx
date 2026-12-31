@@ -20,8 +20,8 @@ import { Chapter, WriteScreen } from "./WriteScreen";
 import { LooseButton, LooseSheet } from "./LooseSheet";
 import { VoiceBar, type Voice } from "./VoiceBar";
 import { backUp, returnRest } from "./backups";
-import { BackupsSheet, RestoreSheet } from "./BackupsSheet";
-import { readCopy } from "./model/copies";
+import { BackupsSheet, DeleteSheet, RestoreSheet } from "./BackupsSheet";
+import { pagesOf, readCopy } from "./model/copies";
 import { sweepOrigins } from "./origins";
 import { useSync } from "./sync";
 import { sweepSnapshots } from "./snaps";
@@ -342,13 +342,17 @@ export function App() {
         </Sheet>
       )}
       {deleting && (
-        <Sheet title={`Delete ${nameOf(deleting)}?`} onClose={() => setDeleting(null)}>
-          <p className="hint">It's backed up first. A copy on the desktop stays.</p>
-          <div className="actions">
-            <button type="button" className="primary" onClick={() => leave(() => (void backUp(latest.current, { now: true }).catch(() => {}), setGone({ name: nameOf(deleting), docs: store.removeProject(deleting.id) }), setDeleting(null)))}>Delete</button>
-            <button type="button" onClick={() => setDeleting(null)}>Keep it</button>
-          </div>
-        </Sheet>
+        <DeleteSheet
+          name={nameOf(deleting)}
+          onClose={() => setDeleting(null)}
+          onDelete={async () => {
+            await stopDictation();
+            // Only this one, so that trouble with another project can't hold it up.
+            await backUp(pagesOf(latest.current, deleting.id), { now: true });
+            setGone({ name: nameOf(deleting), docs: store.removeProject(deleting.id) });
+            setDeleting(null);
+          }}
+        />
       )}
       {asking && <PicturesSheet offer={asking.offer} onChoose={asking.answer} onClose={() => asking.answer(null)} />}
       {sheet === "desk" && !asking && <DeskSheet key={`desk-${doc.id}`} doc={doc} book={book} docs={store.docs} onImport={openBook} importing={opening} problem={news} onClose={() => setSheet(null)} />}

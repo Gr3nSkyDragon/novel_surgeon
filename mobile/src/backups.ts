@@ -99,7 +99,8 @@ export function backUp(docs: Doc[], { now = false } = {}): Promise<number> {
       try {
         const copy: Copy = { project, title: titleOf(docs, project), at, docs: pagesOf(docs, project), snapshots: await allSnapshots(project) };
         const print = await hashBytes(new TextEncoder().encode(contentsOf(copy)));
-        if (print === last?.print) continue;
+        // One made for a reason has to be there, even if its folder has been emptied outside the app.
+        if (print === last?.print && (!now || copiesOf(await listCopies(), project).length)) continue;
         await write(copy);
         note({ last: { ...log().last, [project]: { at, print } } });
         made += 1;

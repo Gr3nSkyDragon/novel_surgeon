@@ -13,6 +13,8 @@ const words = (count: number) => `${count.toLocaleString()} ${count === 1 ? "wor
 export function SnapshotsSheet({ bookId, chapterId, title, prose, onRestore, onClose }: Props) {
   const [list, setList] = useState<Snapshot[] | null>(null);
   const [open, setOpen] = useState<string | null>(null);
+  /** Asked once more before the open one is deleted. */
+  const [sure, setSure] = useState(false);
   const [name, setName] = useState("");
   const [trouble, setTrouble] = useState("");
   const load = useCallback(() => snapshotsOf(bookId, chapterId).then(setList), [bookId, chapterId]);
@@ -29,6 +31,18 @@ export function SnapshotsSheet({ bookId, chapterId, title, prose, onRestore, onC
     }
   };
   const chosen = list?.find((item) => item.id === open);
+  if (chosen && sure) {
+    return (
+      <Sheet title={`Delete ${chosen.name || "this snapshot"}?`} onClose={() => setSure(false)}>
+        <p className="hint">Only from this phone. If the desktop never had it, it can't be brought back.</p>
+        {trouble && <p role="alert">{trouble}</p>}
+        <div className="actions">
+          <button type="button" className="primary" onClick={() => void run(() => dropSnapshot(bookId, chapterId, chosen.id)).then((done) => done && (setSure(false), setOpen(null)))}>Delete</button>
+          <button type="button" onClick={() => setSure(false)}>Keep it</button>
+        </div>
+      </Sheet>
+    );
+  }
   if (chosen) {
     const restore = async () => {
       // The words here now are kept first, as the desktop does.
@@ -45,7 +59,7 @@ export function SnapshotsSheet({ bookId, chapterId, title, prose, onRestore, onC
         {trouble && <p role="alert">{trouble}</p>}
         <div className="actions">
           <button type="button" className="primary" onClick={() => void restore()}>Restore</button>
-          <button type="button" onClick={() => void run(() => dropSnapshot(bookId, chapterId, chosen.id)).then((done) => done && setOpen(null))}>Delete here</button>
+          <button type="button" onClick={() => setSure(true)}>Delete here</button>
         </div>
       </Sheet>
     );

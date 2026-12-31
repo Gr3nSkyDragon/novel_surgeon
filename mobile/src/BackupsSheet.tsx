@@ -19,6 +19,8 @@ export function BackupsSheet({ project, docs, onRestore, onClose }: { project: s
   /** The folder being looked in. The open project's to begin with. */
   const [folder, setFolder] = useState<string | null>(null);
   const [open, setOpen] = useState<Kept | null>(null);
+  /** Asked once more before the open one is deleted. */
+  const [sure, setSure] = useState(false);
   const [said, setSaid] = useState("");
   const [wrong, setWrong] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -36,6 +38,18 @@ export function BackupsSheet({ project, docs, onRestore, onClose }: { project: s
       setBusy(false);
     }
   };
+  if (open && sure) {
+    return (
+      <Sheet title="Delete this backup?" onClose={() => setSure(false)}>
+        <p className="hint">{open.title}, {when(open.at)}. It can't be brought back.</p>
+        <div className="actions">
+          <button type="button" className="primary" disabled={busy} onClick={() => void run(async () => (await deleteCopy(open), await load(), setSure(false), setOpen(null)))}>Delete</button>
+          <button type="button" disabled={busy} onClick={() => setSure(false)}>Keep it</button>
+        </div>
+        <p role={wrong ? "alert" : "status"}>{said}</p>
+      </Sheet>
+    );
+  }
   if (open) {
     return (
       <Sheet title={open.title} onClose={() => setOpen(null)}>
@@ -43,7 +57,7 @@ export function BackupsSheet({ project, docs, onRestore, onClose }: { project: s
         <div className="actions">
           <button type="button" className="primary" disabled={busy} onClick={() => void run(async () => onRestore(await openCopy(open)))}>Restore</button>
           {Capacitor.isNativePlatform() && <button type="button" disabled={busy} onClick={() => void run(() => shareCopy(open))}>Share</button>}
-          <button type="button" disabled={busy} onClick={() => void run(async () => (await deleteCopy(open), await load(), setOpen(null)))}>Delete backup</button>
+          <button type="button" disabled={busy} onClick={() => (setSaid(""), setSure(true))}>Delete backup</button>
         </div>
         <p role={wrong ? "alert" : "status"}>{said}</p>
       </Sheet>
@@ -95,6 +109,32 @@ export function BackupsSheet({ project, docs, onRestore, onClose }: { project: s
         </>
       )}
       {list && <p className="hint">{whereKept(list)} No voice recordings.</p>}
+    </Sheet>
+  );
+}
+
+/** Asked before a project is deleted, which waits until it has been backed up. When it can't be, it stays. */
+export function DeleteSheet({ name, onDelete, onClose }: { name: string; onDelete: () => Promise<void>; onClose: () => void }) {
+  const [busy, setBusy] = useState(false);
+  const [trouble, setTrouble] = useState("");
+  const remove = async () => {
+    setBusy(true);
+    setTrouble("");
+    try {
+      await onDelete();
+    } catch {
+      setBusy(false);
+      setTrouble(`Not deleted, because ${name} couldn't be backed up. This phone may be out of room.`);
+    }
+  };
+  return (
+    <Sheet title={`Delete ${name}?`} onClose={() => !busy && onClose()}>
+      <p className="hint">It's backed up first. A copy on the desktop stays.</p>
+      {trouble && <p role="alert">{trouble}</p>}
+      <div className="actions">
+        <button type="button" className="primary" disabled={busy} onClick={() => void remove()}>{busy ? "Backing up…" : "Delete"}</button>
+        <button type="button" disabled={busy} onClick={onClose}>Keep it</button>
+      </div>
     </Sheet>
   );
 }
