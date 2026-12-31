@@ -1,8 +1,9 @@
-import { writePicture } from "./pictures";
+import { readPicture, writePicture } from "./pictures";
 import { chapterMark, senderOf } from "./book";
 import { isBreak } from "./importInlines";
-import { BOX_DESIGNS, inlinesText, inlinesToMarkdown, NOTE_MARK, parseProse, serializeProse, type Inline, type ProseBlock } from "./markdown";
+import { BOX_DESIGNS, boxName, inlinesText, inlinesToMarkdown, NOTE_MARK, parseProse, serializeProse, type Inline, type ProseBlock } from "./markdown";
 import { joined, mergeProse } from "./mergeText";
+import { sliceInlines } from "./passages";
 import { REVIEW_SNAPSHOT } from "../storage/snapshots";
 import { manuscriptOrder } from "./project";
 import { setActive, startPass, touch } from "./revisions";
@@ -70,10 +71,10 @@ function reviewOf(body: XmlNode, commentsXml?: XmlNode, notesXml?: XmlNode, styl
     const design = BOX_DESIGNS.find(({ word }) => style.replace(/ start$/, "") === word.toLowerCase());
     if (design) {
       const { type, look } = design;
-      // The export sets a sender's name in bold.
-      const [name, ...rest] = inlines;
-      const sender = type === "text" && !!name?.bold && /:\s*$/.test(name.text) && senderOf(name.text);
-      return { type, inlines: sender ? joined([{ ...name, bold: undefined }, ...rest]) : inlines, ...(look ? { look } : {}), ...(style.endsWith(" start") ? { stanza: true as const } : {}) };
+      // The export starts a system dialogue's lines with a caret, which says which side each is on.
+      const caret = /^text caret(?!.*plain)/.test(boxName(design)) && /^([<>])\s/.exec(inlinesText(inlines));
+      if (caret) return { type, look, side: caret[1] === ">" ? "left" : "right", inlines: unnamed(type, trimmed(sliceInlines(inlines, 2))), ...(style.endsWith(" start") ? { stanza: true as const } : {}) };
+      return { type, inlines: unnamed(type, inlines), ...(look ? { look } : {}), ...(style.endsWith(" start") ? { stanza: true as const } : {}) };
     }
     return { type: "paragraph", inlines };
   };
@@ -100,6 +101,7 @@ function reviewOf(body: XmlNode, commentsXml?: XmlNode, notesXml?: XmlNode, styl
             runs.push({ ...run, op });
             if (op !== "del") for (const comment of open.values()) comment.quote += run.text;
           }
+          for (const note of insetsIn(kid)) runs.push({ text: NOTE_MARK, note, op });
           for (const ref of kidsOf(kid, "w:footnoteReference")) runs.push({ text: NOTE_MARK, note: footnotes.get(ref.at["w:id"]) ?? "", op });
           for (const ref of kidsOf(kid, "w:commentReference")) if (!open.has(ref.at["w:id"]) && !placed.has(ref.at["w:id"])) waiting.push(ref.at["w:id"]);
         } else if (name === "w:ins" || name === "w:moveTo") {
@@ -169,6 +171,15 @@ function reviewOf(body: XmlNode, commentsXml?: XmlNode, notesXml?: XmlNode, styl
   begin({ title: "", before: [], after: [], comments: [], tracked: 0 });
   return { authors: [...authors].filter(Boolean), parts };
 }
+
+/** The export sets a sender's name in bold. */
+function unnamed(type: string, inlines: Inline[]): Inline[] {
+  const [name, ...rest] = inlines;
+  return type === "text" && name?.bold && /:\s*$/.test(name.text) && senderOf(name.text) ? joined([{ ...name, bold: undefined }, ...rest]) : inlines;
+}
+
+/** A picture inside a paragraph, which the export names by its Markdown. */
+const insetsIn = (node: XmlNode): string[] => deep(node, "wp:docPr").flatMap(({ at }) => (at.name?.startsWith("![") && readPicture(at.name) ? [at.name] : []));
 
 function runOf(node: XmlNode): Inline {
   const look = kidOf(node, "w:rPr");

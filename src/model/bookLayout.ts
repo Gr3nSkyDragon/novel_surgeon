@@ -1,5 +1,5 @@
 import { INK, type PageHeaders } from "./exportPrint";
-import { BESIDE, MARGINS, PX, openColumn, pageSlices } from "./fastPages";
+import { BESIDE, INSET, MARGINS, PX, openColumn, pageSlices } from "./fastPages";
 
 /**
  * The printed book, page by page, from the same single-column layout that
@@ -62,6 +62,8 @@ export async function layOutBook(html: string, into: HTMLElement): Promise<numbe
       if (!first) holder.removeAttribute("id");
       const floats = part.blocks.filter((item) => item.matches(BESIDE));
       blocks.forEach((block, at) => {
+        // One inside a paragraph is drawn with it.
+        if (part.blocks[at].matches(INSET)) return;
         if (block.top >= slice.bottom || block.top + block.height <= slice.top) return;
         const copy = part.blocks[at].cloneNode(true) as HTMLElement;
         copy.style.position = "absolute";
@@ -71,6 +73,12 @@ export async function layOutBook(html: string, into: HTMLElement): Promise<numbe
         const picture = copy.matches(BESIDE);
         if (picture) copy.style[copy.matches(".right") ? "left" : "right"] = "auto";
         else keepClear(copy, part.blocks[at], floats);
+        if (copy.matches(".verse")) {
+          // A poem stands beside a picture as a block, so it keeps the place it was measured in.
+          const [own, all, edge] = [part.blocks[at].getBoundingClientRect(), element.getBoundingClientRect(), getComputedStyle(part.blocks[at])];
+          copy.style.left = `${own.left - all.left - Number.parseFloat(edge.marginLeft)}px`;
+          copy.style.right = `${all.right - own.right - Number.parseFloat(edge.marginRight)}px`;
+        }
         if (!picture) copy.style.marginTop = "0";
         copy.style.marginBottom = "0";
         holder.appendChild(copy);
@@ -115,7 +123,7 @@ function keepClear(copy: HTMLElement, measured: Element, floats: Element[]): voi
     const edge = getComputedStyle(picture);
     const top = Math.max(own.top, at.top - px(edge.marginTop));
     const bottom = at.bottom + px(edge.marginBottom);
-    if (bottom <= own.top || top >= own.bottom) continue;
+    if (bottom <= own.top || top >= own.bottom || measured.contains(picture)) continue;
     const side = picture.matches(".right") ? "right" : "left";
     const width = side === "right" ? right - at.left + px(edge.marginLeft) : at.right + px(edge.marginRight) - left;
     if (width <= 0) continue;

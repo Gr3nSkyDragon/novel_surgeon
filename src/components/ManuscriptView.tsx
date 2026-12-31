@@ -43,7 +43,9 @@ import { FootnoteCard, FootnoteList, FootnoteSection, insertFootnote } from "./F
 import { box } from "./box";
 import { lendPictures } from "../state/pictureUrls";
 import { asPng, fitted } from "./Portrait";
-import { addPictures, picture } from "./picture";
+import { addPictures, inset, picture } from "./picture";
+import { readPicture } from "../model/pictures";
+import { PageMenu, menuAt } from "./BoxMenu";
 import { PictureCard } from "./PictureCard";
 import { PictureFigure } from "./PictureFigure";
 import { EditorToolbar } from "./EditorToolbar";
@@ -54,7 +56,7 @@ import { goneText, revisionMarks, setRevisionMarks, type ShownMark } from "./rev
 import { versionsOf } from "../model/versions";
 import { useRevising } from "../state/revising";
 import { openingOf } from "../model/openings";
-import { boxClassAt, stanzaEnds, verseClass, verseInlines } from "../model/book";
+import { boxClassAt, verseClassAt, verseInlines } from "../model/book";
 import { beatGuides, setBeatGuides } from "./beatGuides";
 import { ChevronDownIcon, CloseIcon, MoreIcon, PlusIcon, SearchIcon } from "./Icons";
 import { NotePins, pinnedNotes } from "./NotePins";
@@ -144,7 +146,7 @@ const liveWordsShown = Extension.create({
 const PLAIN = { heading: false, bulletList: false, orderedList: false, code: false, codeBlock: false } as const;
 
 /** Made once: a new list on every render would have each editor set itself up again. */
-const EXTENSIONS = [StarterKit.configure(PLAIN), vimCursor, highlights, liveWordsShown, beatGuides, revisionMarks, smartPunctuation, typedMarkdown, verse, box, footnote, picture, focusDimming, nameSuggestions];
+const EXTENSIONS = [StarterKit.configure(PLAIN), vimCursor, highlights, liveWordsShown, beatGuides, revisionMarks, smartPunctuation, typedMarkdown, verse, box, footnote, picture, inset, focusDimming, nameSuggestions];
 /** The editor's own typing rules always convert; `typedMarkdown` can be turned off. */
 const TYPING_RULES = [smartPunctuation, typedMarkdown];
 /** Show Markdown: only paragraphs, with the marks typed in them. */
@@ -962,6 +964,8 @@ function ChapterEditor({
     });
     return () => cancelAnimationFrame(frame);
   }, [editor, markId]);
+  /** Where a box or a poem was right-clicked. */
+  const [menu, setMenu] = useState<{ x: number; y: number } | null>(null);
   const [picked, setPicked] = useState<{ mark: ShownMark; rect: DOMRect } | null>(null);
   useEffect(() => {
     if (!editor || placeholderTick === 0 || placeholderTick === handledPlaceholder.current) return;
@@ -1167,6 +1171,11 @@ function ChapterEditor({
         // Selecting words in a change is not asking about it.
         setPicked(mark && window.getSelection()?.isCollapsed !== false ? { mark, rect: element.getBoundingClientRect() } : null);
       }}
+      onContextMenu={(event) => {
+        if (source || !menuAt(editor, event)) return;
+        event.preventDefault();
+        setMenu({ x: event.clientX, y: event.clientY });
+      }}
       onKeyDown={() => picked && setPicked(null)}
       onMouseOver={(event) => {
         const mark = (event.target as HTMLElement).closest<HTMLElement>(".finding-mark[data-note]");
@@ -1198,6 +1207,7 @@ function ChapterEditor({
         }}
       />
       {!source && createPortal(<PictureCard editor={editor} />, document.body)}
+      {menu && createPortal(<PageMenu editor={editor} at={menu} onClose={() => setMenu(null)} />, document.body)}
       {lookup && createPortal(<ThesaurusCard editor={editor} at={lookup.at} onClose={() => setLookup(null)} />, document.body)}
       {noteAt !== null && createPortal(<FootnoteCard key={noteAt} editor={editor} pos={noteAt} onClose={() => setNoteAt(null)} />, document.body)}
       {picked && createPortal(<MarkCard chapterId={chapterId} mark={picked.mark} rect={picked.rect} onClose={() => setPicked(null)} />, document.body)}
@@ -1398,6 +1408,8 @@ const Gone = ({ mark }: { mark: ShownMark }) => <span className={mark.whole ? "r
 
 function styled(inlines: Inline[]) {
   return inlines.map(({ text, bold, italic, underline, strike, note }, index) => {
+    const inside = note === undefined ? null : readPicture(note);
+    if (inside) return <PictureFigure key={index} picture={inside} inset />;
     if (note !== undefined) return <sup key={index} className="fn">{NOTE_MARK}</sup>;
     let inner: React.ReactNode = italic ? <em>{text}</em> : text;
     if (bold) inner = <strong>{inner}</strong>;
@@ -1432,7 +1444,7 @@ const ProsePreview = memo(function ProsePreview({ prose, source, beats, marks = 
         if (isBox(block.type)) return shown(<p key={index} className={boxClassAt(blocks, index)}>{revised(block.inlines, here)}</p>);
         if (block.type === "verse") {
           return shown(
-            <div key={index} className={verseClass(stanzaEnds(blocks, index))}>
+            <div key={index} className={verseClassAt(blocks, index)}>
               <p>{here.length ? revised(block.inlines, here) : styled(verseInlines(block.inlines))}</p>
             </div>,
           );

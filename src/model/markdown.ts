@@ -1,4 +1,4 @@
-import { isPlace, pictureWidth, readPicture, writePicture, type Picture } from "./pictures";
+import { isPlace, pictureWidth, pictureWords, readPicture, writePicture, type Picture } from "./pictures";
 import type { ScriptLine } from "./screenplay";
 
 export type Inline = {
@@ -7,7 +7,10 @@ export type Inline = {
   italic?: boolean;
   underline?: boolean;
   strike?: boolean;
-  /** A footnote, whose words are Markdown of their own. Its `text` is NOTE_MARK, so that it takes up one place in the paragraph. */
+  /**
+   * A footnote, whose words are Markdown of their own. Its `text` is NOTE_MARK, so that it takes up one place in the paragraph.
+   * When those words are nothing but a picture, it is no footnote: the picture stands there, with the paragraph around it.
+   */
   note?: string;
 };
 
@@ -25,9 +28,9 @@ export type ProseBlock =
   | { type: "paragraph"; inlines: Inline[]; line?: Omit<ScriptLine, "text"> }
   | { type: "quote"; inlines: Inline[] }
   /** One line of a poem. `stanza` means there is a gap above it. */
-  | { type: "verse"; inlines: Inline[]; stanza?: true }
+  | { type: "verse"; inlines: Inline[]; stanza?: true; side?: "center" | "right" }
   /** One line of a box: a text message, a letter, or a game's system window. `stanza` means it starts another box of the kind above it. */
-  | { type: BoxType; inlines: Inline[]; stanza?: true; look?: BoxLook }
+  | { type: BoxType; inlines: Inline[]; stanza?: true; look?: BoxLook; /** Where the writer put a message: a response is on the right. */ side?: "left" | "right" }
   /** A picture on a line of its own. It has no words. */
   | ({ type: "picture"; inlines: Inline[] } & Picture)
   | { type: "scene" };
@@ -36,20 +39,51 @@ export type ProseBlock =
 export const standsAlone = (block: ProseBlock | null | undefined): block is Extract<ProseBlock, { type: "scene" | "picture" }> => block?.type === "scene" || block?.type === "picture";
 
 export type BoxType = "text" | "letter" | "system";
-/** How text messages are drawn when they aren't in round bubbles. */
-export type BoxLook = "square" | "panel";
+/** How a box is drawn when that isn't the usual way, as it is written after `:::text`: "square", "panel round plain", "bordered". */
+export type BoxLook = string;
 export type BoxDesign = { type: BoxType; look?: BoxLook };
+/** Which side a line is on. */
+export type Side = "left" | "center" | "right";
+
+/** The ways to draw a conversation. Any of them can have round corners or square ones, and tails or none. */
+export const TEXT_STYLES = [
+  { id: "", label: "Bubbles", word: "Text Message", round: true },
+  { id: "panel", label: "Dialogue boxes", word: "Dialogue Box", round: false },
+  { id: "caret", label: "System dialogue", word: "System Dialogue", round: false },
+] as const;
+export type TextLook = { style: (typeof TEXT_STYLES)[number]["id"]; round: boolean; tail: boolean };
+const styleOf = (id: string) => TEXT_STYLES.find((style) => style.id === id)!;
+
+export function readLook(look: BoxLook = ""): TextLook {
+  const words = look.split(" ");
+  const style = TEXT_STYLES.find(({ id }) => id && words.includes(id)) ?? TEXT_STYLES[0];
+  return { style: style.id, round: words.includes("round") || (style.round && !words.includes("square")), tail: !words.includes("plain") };
+}
+
+export function writeLook({ style, round, tail }: TextLook): BoxLook | undefined {
+  return [style, round === styleOf(style).round ? "" : round ? "round" : "square", tail ? "" : "plain"].filter(Boolean).join(" ") || undefined;
+}
+
+/** The words after a box's kind, tidied. Null when they are not a look it can have. */
+function lookFrom(type: BoxType, words: string[]): BoxLook | undefined | null {
+  if (type === "text") return words.every((word) => ["panel", "caret", "round", "square", "plain"].includes(word)) ? writeLook(readLook(words.join(" "))) : null;
+  if (!words.length) return undefined;
+  return type === "letter" && words.join() === "bordered" ? "bordered" : null;
+}
+
 /** Every box there is, and what its style is called in a Word file. */
-export const BOX_DESIGNS: (BoxDesign & { label: string; word: string })[] = [
-  { type: "text", label: "Round bubbles", word: "Text Message" },
-  { type: "text", look: "square", label: "Square bubbles", word: "Square Text Message" },
-  { type: "text", look: "panel", label: "Dialogue boxes", word: "Dialogue Box" },
-  { type: "system", label: "System box", word: "System Box" },
-  { type: "letter", label: "Letter or note", word: "Letter" },
+export const BOX_DESIGNS: (BoxDesign & { word: string })[] = [
+  ...TEXT_STYLES.flatMap(({ id, word, round: usual }) =>
+    [true, false].flatMap((round) =>
+      [true, false].map((tail) => ({ type: "text" as const, look: writeLook({ style: id, round, tail }), word: `${tail ? "" : "Plain "}${round === usual ? "" : round ? "Round " : "Square "}${word}` })),
+    ),
+  ),
+  { type: "system", word: "System Box" },
+  { type: "letter", word: "Letter" },
+  { type: "letter", look: "bordered", word: "Bordered Letter" },
 ];
 export const boxName = ({ type, look }: BoxDesign) => (look ? `${type} ${look}` : type);
 export const isBox = (type: string): type is BoxType => type === "text" || type === "letter" || type === "system";
-export const isLook = (look: unknown): look is BoxLook => look === "square" || look === "panel";
 
 /** Whether two lines side by side could be in one box, or one poem. */
 export const alike = (left: object | undefined, right: object) => {
@@ -58,7 +92,7 @@ export const alike = (left: object | undefined, right: object) => {
 };
 
 /** A box in Markdown opens with `:::text`, or `:::text square` for another look, and closes with `:::`. */
-const FENCE = /^:::\s*(?:(text)(?:\s+(square|panel))?|(letter|system))?\s*$/i;
+const FENCE = /^:::\s*(?:(text|letter|system)((?:\s+[a-z]+)*))?\s*$/i;
 type Fenced = BoxDesign & { /** Its first or last line, which only marks it. */ edge?: true };
 
 /** Which lines are in a box. One that never closes, or has a scene break in it, is only words. */
@@ -69,16 +103,30 @@ export function fencedLines(lines: string[]): (Fenced | undefined)[] {
   for (let at = 0; at < lines.length; at += 1) {
     if (!lines[at].includes(":::") && !(box && isSceneMarker(lines[at]))) continue;
     const fence = FENCE.exec(lines[at].trim());
-    const type = (fence?.[1] ?? fence?.[3])?.toLowerCase() as BoxType | undefined;
+    const type = fence?.[1]?.toLowerCase() as BoxType | undefined;
+    const look = type && lookFrom(type, fence![2].toLowerCase().split(/\s+/).filter(Boolean));
+    if (look === null) continue;
     if (type) {
       open = at;
-      box = { type, ...(fence![2] ? { look: fence![2].toLowerCase() as BoxLook } : {}) };
+      box = { type, ...(look ? { look } : {}) };
     } else if (fence && box) {
       for (let inside = open; inside <= at; inside += 1) out[inside] = { ...box, ...(inside === open || inside === at ? { edge: true } : {}) };
       box = undefined;
     } else if (isSceneMarker(lines[at])) box = undefined;
   }
   return out;
+}
+
+/** In a conversation, `>` starts a message and `<` a response, on the side it points in from. */
+const MESSAGE = /^([<>])\s+(?=\S)/;
+/** A line of poetry starts with a bar, which can say that it is centered (`|^ `) or at the right (`|> `). */
+const VERSE = /^\|(?:([>^])(?=\s))?\s?/;
+/** What comes before the words of a quotation, a line of poetry or a message. */
+const LEAD = /^(?:\|(?:[>^](?=\s))?\s?|>\s?|<\s+(?=\S))/;
+
+function messageLine(type: BoxType, text: string): { side?: "left" | "right"; inlines: Inline[] } {
+  const mark = type === "text" ? MESSAGE.exec(text) : null;
+  return mark ? { side: mark[1] === ">" ? "left" : "right", inlines: parseInlines(text.slice(mark[0].length)) } : { inlines: parseInlines(text) };
 }
 
 const ID_COMMENT = /^<!--\s*studio:id=([A-Za-z0-9_-]+)\s*-->\n?/;
@@ -147,11 +195,16 @@ function writeNote(note: string): string {
 
 /** The words of a footnote. One inside another is left out. */
 export function noteInlines(note: string): Inline[] {
+  if (readPicture(note)) return [];
   return parseInlines(note).filter((inline) => inline.note === undefined);
 }
 
 /** A run as a comparison shows it: a footnote's own words, in brackets. */
-export const shownText = (inline: Inline) => (inline.note === undefined ? inline.text : `[${inlinesText(noteInlines(inline.note))}]`);
+export function shownText(inline: Inline): string {
+  if (inline.note === undefined) return inline.text;
+  const picture = readPicture(inline.note);
+  return picture ? pictureWords(picture) : `[${inlinesText(noteInlines(inline.note))}]`;
+}
 
 /** Chapter Markdown with its footnotes and pictures left out, for whatever reads the story and nothing else. */
 export function withoutNotes(markdown: string): string {
@@ -171,7 +224,7 @@ export function withoutNotes(markdown: string): string {
 /** The footnotes in a chapter, in order. */
 export function notesIn(markdown: string): string[] {
   if (!markdown.includes("^[")) return [];
-  return parseProse(markdown).flatMap((block) => (block.type === "scene" ? [] : block.inlines.flatMap((inline) => (inline.note === undefined ? [] : [inline.note]))));
+  return parseProse(markdown).flatMap((block) => (block.type === "scene" ? [] : block.inlines.flatMap((inline) => (inline.note === undefined || readPicture(inline.note) ? [] : [inline.note]))));
 }
 
 /** The only characters that can mean something inside a paragraph: `*`, `\\`, `^`, `~` and `<`. Every other one is passed over. */
@@ -288,7 +341,7 @@ export function inlinesText(inlines: Inline[]): string {
  */
 export function plainText(source: string): { text: string; sourceAt: (offset: number) => number } {
   if (isSceneMarker(source) || readPicture(source)) return { text: "", sourceAt: () => 0 };
-  const lead = /^\s*(?:[>|]\s?)?/.exec(source)![0].length;
+  const lead = source.length - source.trimStart().replace(LEAD, "").length;
   const parts = scanInlines(source.slice(lead));
   return {
     text: parts.map((part) => part.inline.text).join(""),
@@ -403,7 +456,7 @@ export function parseProse(markdown: string): ProseBlock[] {
       continue;
     }
     if (box) {
-      blocks.push({ type: box.type, inlines: parseInlines(trimmed), ...(box.look ? { look: box.look } : {}), ...(opened && alike(blocks.at(-1), box) ? { stanza: true } : {}) });
+      blocks.push({ type: box.type, ...messageLine(box.type, trimmed), ...(box.look ? { look: box.look } : {}), ...(opened && alike(blocks.at(-1), box) ? { stanza: true } : {}) });
       opened = false;
       continue;
     }
@@ -418,7 +471,10 @@ export function parseProse(markdown: string): ProseBlock[] {
     }
     if (trimmed.startsWith("|") && paragraph.length === 0) {
       if (trimmed === GAP) gap = true;
-      else blocks.push({ type: "verse", inlines: parseInlines(trimmed.replace(/^\|\s?/, "")), ...(gap && blocks.at(-1)?.type === "verse" ? { stanza: true } : {}) });
+      else {
+        const [lead, mark] = VERSE.exec(trimmed)!;
+        blocks.push({ type: "verse", inlines: parseInlines(trimmed.slice(lead.length)), ...(gap && blocks.at(-1)?.type === "verse" ? { stanza: true } : {}), ...(mark ? { side: mark === "^" ? "center" : "right" } : {}) });
+      }
       if (trimmed !== GAP) gap = false;
       continue;
     }
@@ -455,7 +511,8 @@ export function lineBlocks(markdown: string): ({ block: number; offset: number }
       continue;
     }
     if (fenced[at]) {
-      out.push({ block, offset: -(line.length - line.trimStart().length) });
+      const lead = fenced[at]!.type === "text" ? (MESSAGE.exec(trimmed)?.[0].length ?? 0) : 0;
+      out.push({ block, offset: -(line.length - line.trimStart().length) - lead });
       block += 1;
       continue;
     }
@@ -469,7 +526,7 @@ export function lineBlocks(markdown: string): ({ block: number; offset: number }
       continue;
     }
     if (!inParagraph && /^[>|]/.test(trimmed)) {
-      out.push({ block, offset: -(line.trimEnd().length - trimmed.replace(/^[>|]\s?/, "").length) });
+      out.push({ block, offset: -(line.trimEnd().length - trimmed.replace(LEAD, "").length) });
       block += 1;
       continue;
     }
@@ -510,9 +567,10 @@ export function blockSpans(markdown: string, gaps = false): { from: number; to: 
 }
 
 /** What only looks like a mark at the start of a line is saved as the writer's own. */
-const asTyped = (text: string) => (isSceneMarker(text) || /^\s*(?:[>|]|:::)/.test(text) ? `\\${text.trimStart()}` : text);
+const asTyped = (text: string) => (isSceneMarker(text) || /^\s*(?:[>|]|<\s|:::)/.test(text) ? `\\${text.trimStart()}` : text);
+const SIDE_MARKS: Record<string, string> = { left: "> ", right: "< " };
 /** One line of a box, without the marks around it. */
-export const boxLine = (inlines: Inline[]): string => asTyped(serializeInlines(inlines));
+export const boxLine = ({ inlines, side = "" }: { inlines: Inline[]; side?: string }): string => `${SIDE_MARKS[side] ?? ""}${asTyped(serializeInlines(inlines))}`;
 
 export function serializeProse(blocks: ProseBlock[]): string {
   return blocks
@@ -523,9 +581,9 @@ export function serializeProse(blocks: ProseBlock[]): string {
         const [above, below] = [blocks[index - 1], blocks[index + 1]];
         const starts = !alike(above, block) || !!(block as { stanza?: true }).stanza;
         const ends = !alike(below, block) || !!(below as { stanza?: true }).stanza;
-        return `${starts ? `:::${boxName(block as BoxDesign)}\n\n` : ""}${boxLine(block.inlines)}${ends ? "\n\n:::" : ""}`;
+        return `${starts ? `:::${boxName(block as BoxDesign)}\n\n` : ""}${boxLine(block as { inlines: Inline[] })}${ends ? "\n\n:::" : ""}`;
       }
-      if (block.type === "verse") return `${block.stanza && blocks[index - 1]?.type === "verse" ? `${GAP}\n\n` : ""}| ${serializeInlines(block.inlines)}`;
+      if (block.type === "verse") return `${block.stanza && blocks[index - 1]?.type === "verse" ? `${GAP}\n\n` : ""}|${block.side === "center" ? "^" : block.side === "right" ? ">" : ""} ${serializeInlines(block.inlines)}`;
       if (block.type === "quote") return `> ${serializeInlines(block.inlines)}`;
       return asTyped(serializeInlines(block.inlines));
     })
@@ -600,7 +658,7 @@ export type EditorNode = {
   text?: string;
   marks?: { type: string }[];
   /** On a stanza read from Show Markdown: it goes on from the line above. */
-  attrs?: { joined?: boolean; /** On a footnote: its words. */ text?: string; /** On a box. */ kind?: BoxType; look?: BoxLook | null } & { /** On a picture. */ [key in keyof Picture]?: Picture[key] | null };
+  attrs?: { joined?: boolean; /** On a footnote: its words. */ text?: string; /** On a box. */ kind?: BoxType; look?: BoxLook | null; /** On a line of poetry or a message. */ side?: Side | null } & { /** On a picture. */ [key in keyof Picture]?: Picture[key] | null };
 };
 
 const pictureOf = ({ src, alt, place, width, ratio, own }: NonNullable<EditorNode["attrs"]>): Picture | null =>
@@ -616,7 +674,8 @@ export function proseToDoc(markdown: string): EditorDoc {
       const { type, inlines: _none, ...attrs } = block;
       return content.push({ type, attrs });
     }
-    const paragraph: EditorNode = { type: "paragraph", content: inlinesToNodes(block.inlines) };
+    const side = "side" in block ? block.side : undefined;
+    const paragraph: EditorNode = { type: "paragraph", ...(side ? { attrs: { side } } : {}), content: inlinesToNodes(block.inlines) };
     if (block.type === "quote") return content.push({ type: "blockquote", content: [paragraph] });
     if (isBox(block.type)) {
       if (!("stanza" in block) && alike(blocks[index - 1], block)) return content[content.length - 1].content!.push(paragraph);
@@ -637,7 +696,9 @@ export function docToProse(doc: EditorDoc): string {
     for (const line of node.content ?? []) {
       const inlines = nodesToInlines(line.content ?? []);
       if (!inlines.some((inline) => inline.text.trim())) continue;
-      blocks.push({ type, inlines, ...(look ? { look } : {}), ...(first && alike(blocks.at(-1), { type, look: look ?? undefined }) ? { stanza: true } : {}) } as ProseBlock);
+      const side = line.attrs?.side;
+      const placed = side && side !== (type === "verse" ? "left" : "center") && (type === "verse" || type === "text");
+      blocks.push({ type, inlines, ...(placed ? { side } : {}), ...(look ? { look } : {}), ...(first && alike(blocks.at(-1), { type, look: look ?? undefined }) ? { stanza: true } : {}) } as ProseBlock);
       first = false;
     }
   };
@@ -708,7 +769,8 @@ export function readSource(doc: EditorDoc): EditorDoc {
       const inside = !box.edge && !!text;
       const attrs = { kind: box.type, ...(box.look ? { look: box.look } : {}), ...(joins && inside ? { joined: true } : {}) };
       if (text) joins = inside;
-      return inside ? { type: "box", attrs, content: [{ type: "paragraph", content: inlinesToNodes(parseInlines(text)) }] } : { type: "paragraph" };
+      const { side, inlines } = messageLine(box.type, text);
+      return inside ? { type: "box", attrs, content: [{ type: "paragraph", ...(side ? { attrs: { side } } : {}), content: inlinesToNodes(inlines) }] } : { type: "paragraph" };
     }
     const read = proseToDoc(text).content[0];
     const joined = poem && read.type === "verse";
@@ -722,6 +784,8 @@ function inlinesToNodes(inlines: Inline[]): EditorNode[] {
   return inlines
     .filter((inline) => inline.text.length > 0)
     .map((inline) => {
+      const picture = inline.note === undefined ? null : readPicture(inline.note);
+      if (picture) return { type: "inset", attrs: picture };
       if (inline.note !== undefined) return { type: "footnote", attrs: { text: inline.note } };
       const marks: { type: string }[] = [];
       if (inline.bold) marks.push({ type: "bold" });
@@ -734,8 +798,8 @@ function inlinesToNodes(inlines: Inline[]): EditorNode[] {
 
 function nodesToInlines(nodes: EditorNode[]): Inline[] {
   return nodes
-    .filter((node) => node.type === "hardBreak" || node.type === "footnote" || (node.type === "text" && node.text))
-    .map((node) => node.type === "footnote" ? { text: NOTE_MARK, note: node.attrs?.text ?? "" } : ({
+    .filter((node) => node.type === "hardBreak" || node.type === "footnote" || (node.type === "inset" && node.attrs?.src) || (node.type === "text" && node.text))
+    .map((node) => node.type === "inset" ? { text: NOTE_MARK, note: writePicture(pictureOf(node.attrs!)!) } : node.type === "footnote" ? { text: NOTE_MARK, note: node.attrs?.text ?? "" } : ({
       // Chapters are saved one paragraph to a line, so a line break inside one becomes a space.
       text: node.type === "hardBreak" ? " " : (node.text ?? ""),
       bold: node.marks?.some((mark) => mark.type === "bold") || undefined,

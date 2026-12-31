@@ -1,11 +1,12 @@
 import { useEffect, useState } from "react";
 import { folderChooser } from "../state/pdfSave";
 import { BackupList } from "./Backups";
+import { BooksPlace } from "./BooksPlace";
 import { Group } from "./controls";
 import { useStudio } from "../state/studio";
 import { backupPlace, chooseBackupPlace, listLibrary, makeBackup, type BackupPlace } from "../storage/library";
 
-/** Settings > Backups: the open book's copies, to go back to, and where the copies of every book go. */
+/** Settings > Books and backups: the folder the books are in, the open book's copies, to go back to, and where the copies of every book go. */
 export function BackupsSection({ onClose }: { onClose: () => void }) {
   const studio = useStudio();
   const [place, setPlace] = useState<BackupPlace | null>(null);
@@ -71,6 +72,7 @@ export function BackupsSection({ onClose }: { onClose: () => void }) {
           {studio.backupId && <BackupList key={round} id={studio.backupId} onDone={onClose} />}
         </Group>
       )}
+      <BooksPlace />
       <Group title="Where backups go" hint="Another drive or a synced folder is safest.">
         <p className="place">{place ? (place.folder ?? "In your books folder") : ""}</p>
         {place && !place.found && (

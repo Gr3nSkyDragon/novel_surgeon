@@ -36,7 +36,7 @@ export function within(folder: string, parent: string): boolean {
   return rel === "" || (rel !== ".." && !rel.startsWith(`..${path.sep}`) && !path.isAbsolute(rel));
 }
 
-const isFolder = (folder: string) => path.isAbsolute(folder) && fs.existsSync(folder) && fs.statSync(folder).isDirectory();
+export const isFolder = (folder: string) => path.isAbsolute(folder) && fs.existsSync(folder) && fs.statSync(folder).isDirectory();
 
 /** Where a book is, in the library or not. */
 export function bookFolder(root: string, id: string): string {

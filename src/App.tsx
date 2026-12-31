@@ -1768,6 +1768,8 @@ function ShortcutsDialog({ onClose }: { onClose: () => void }) {
     ["Ctrl + B / I / U", "Bold, italic, and underline"],
     ["Ctrl + Shift + S", "Strikethrough"],
     ["Ctrl + Shift + Enter", "A line of poetry"],
+    ["Ctrl + L / E / R", "Poetry left, center, or right; Ctrl + L / R for a message or response"],
+    ["Tab", "Indent poetry, or switch a message to a response"],
     ["Ctrl + Alt + F", "Add a footnote"],
     ["Shift + F7", "Thesaurus"],
     ["Double-click", "Add a board note, edit a bubble, rename a chapter"],

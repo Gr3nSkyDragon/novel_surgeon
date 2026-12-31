@@ -1,0 +1,99 @@
+import type { Editor } from "@tiptap/react";
+import { useEditorState } from "@tiptap/react";
+import { useLayoutEffect, useRef, useState } from "react";
+import { TEXT_STYLES, boxName, readLook, writeLook, type BoxDesign, type Side, type TextLook } from "../model/markdown";
+import { boxAt, messageSide, setBox, setSide, sideHome, verseSide } from "./box";
+import { useDismiss } from "./useDismiss";
+import { toggleVerse } from "./verse";
+
+/** A button here must not take the cursor off the page. */
+const stay = (event: { preventDefault: () => void }) => event.preventDefault();
+
+function Sides({ label, on, sides, onPick }: { label: string; on: string | null; sides: [Side, string][]; onPick: (side: Side) => void }) {
+  return (
+    <div className="segmented" role="group" aria-label={label}>
+      {sides.map(([side, name]) => (
+        <button key={side} type="button" className={on === side ? "on" : ""} aria-pressed={on === side} onClick={() => onPick(side)}>
+          {name}
+        </button>
+      ))}
+    </div>
+  );
+}
+
+/** What the words can be put in: a conversation, drawn in one of several ways, or a box of another kind. */
+export function BoxMenu({ editor, onClose }: { editor: Editor; onClose: () => void }) {
+  const { name, side } = useEditorState({ editor, selector: ({ editor: page }) => ({ name: boxAt(page), side: messageSide(page) }) });
+  /** Chosen before there is a conversation to change. */
+  const [next, setNext] = useState<{ round?: boolean; tail?: boolean }>({});
+  const now = name?.startsWith("text") ? readLook(name.slice(5)) : null;
+  const shape = now ?? { round: next.round ?? true, tail: next.tail ?? true };
+  const change = (part: Partial<TextLook>) => (now ? setBox(editor, { type: "text", look: writeLook({ ...now, ...part }) }) : setNext({ ...next, ...part }));
+  const item = (label: string, design: BoxDesign, on: boolean) => (
+    <button key={label} type="button" role="menuitemradio" aria-checked={on} className={on ? "on" : ""} onClick={() => (on || design.type !== "text" ? onClose() : undefined, setBox(editor, on ? null : design))}>
+      <span className={`box-sample ${boxName(design)}`} aria-hidden="true" />
+      {label}
+    </button>
+  );
+  return (
+    <div className="popover-menu box-menu" role="menu" aria-label="Bubbles and boxes" onMouseDown={stay}>
+      {side && <Sides label="Side" on={side} sides={[["left", "Message"], ["right", "Response"]]} onPick={(to) => setSide(editor, to)} />}
+      {TEXT_STYLES.map(({ id, label, round }) => {
+        const look = writeLook(now?.style === id ? now : { style: id, round: next.round ?? round, tail: next.tail ?? true });
+        return item(label, { type: "text", look }, now?.style === id);
+      })}
+      <label>
+        <input type="checkbox" checked={shape.round} onChange={(event) => change({ round: event.target.checked })} />
+        Rounded corners
+      </label>
+      <label>
+        <input type="checkbox" checked={shape.tail} onChange={(event) => change({ tail: event.target.checked })} />
+        {now?.style === "caret" ? "Carets" : "Tails"}
+      </label>
+      <hr />
+      {item("System box", { type: "system" }, name === "system")}
+      {item("Letter or note", { type: "letter" }, name === "letter")}
+      {item("Letter with a border", { type: "letter", look: "bordered" }, name === "letter bordered")}
+    </div>
+  );
+}
+
+/** Where a line of poetry is set, and the way back to prose. */
+export function VerseMenu({ editor, onClose }: { editor: Editor; onClose: () => void }) {
+  const side = useEditorState({ editor, selector: ({ editor: page }) => verseSide(page) });
+  return (
+    <div className="popover-menu box-menu" role="menu" aria-label="Poetry" onMouseDown={stay}>
+      <Sides label="Align" on={side} sides={[["left", "Left"], ["center", "Center"], ["right", "Right"]]} onPick={(to) => setSide(editor, to)} />
+      <button type="button" role="menuitem" onClick={() => (onClose(), toggleVerse(editor))}>
+        Back to prose
+      </button>
+    </div>
+  );
+}
+
+/** The menu for a box or a poem, where it was right-clicked. */
+export function PageMenu({ editor, at, onClose }: { editor: Editor; at: { x: number; y: number }; onClose: () => void }) {
+  const wrap = useRef<HTMLDivElement>(null);
+  const [place, setPlace] = useState({ left: at.x, top: at.y });
+  useDismiss(true, onClose, wrap);
+  useLayoutEffect(() => {
+    const size = wrap.current!.firstElementChild!.getBoundingClientRect();
+    setPlace({ left: Math.max(8, Math.min(at.x, window.innerWidth - size.width - 8)), top: Math.max(8, Math.min(at.y, window.innerHeight - size.height - 8)) });
+  }, [at]);
+  return (
+    <div ref={wrap} className="page-menu" style={place}>
+      {sideHome(editor) === "verse" ? <VerseMenu editor={editor} onClose={onClose} /> : <BoxMenu editor={editor} onClose={onClose} />}
+    </div>
+  );
+}
+
+/** Puts the cursor where a box or a poem was right-clicked, unless that is in what is selected. False anywhere else. */
+export function menuAt(editor: Editor, event: { target: EventTarget; clientX: number; clientY: number }): boolean {
+  if (!(event.target as HTMLElement).closest(".writing-surface :is(.box, .verse)")) return false;
+  const pos = editor.view.posAtCoords({ left: event.clientX, top: event.clientY })?.pos;
+  const { from, to } = editor.state.selection;
+  if (pos === undefined) return false;
+  if (pos < from || pos > to) editor.commands.setTextSelection(pos);
+  editor.view.focus();
+  return !!sideHome(editor) || boxAt(editor) !== null;
+}

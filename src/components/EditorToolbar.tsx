@@ -1,14 +1,15 @@
 import type { Editor } from "@tiptap/react";
 import { useEditorState } from "@tiptap/react";
 import { useRef, useState, type ReactNode } from "react";
-import { BOX_DESIGNS, boxName, serializeInlines } from "../model/markdown";
+import { serializeInlines } from "../model/markdown";
 import { SYMBOL_TABS, usedSymbol } from "../model/symbols";
 import { toolOf, type ToolId } from "../model/toolbar";
 import { setAppearance, useAppearance } from "../state/appearance";
 import { requestPlaceholder } from "../state/placeholder";
-import { boxAt, setBox } from "./box";
+import { boxAt } from "./box";
+import { BoxMenu, VerseMenu } from "./BoxMenu";
 import { insertSceneBreak, isSource, toggleAsterisks, toggleMarks } from "./editorText";
-import { BoxIcon, ChevronDownIcon, ChevronUpIcon, FlagIcon, FootnoteIcon, ImageIcon, PoetryIcon, ScissorsIcon, SigmaIcon, SwapWordIcon } from "./Icons";
+import { BoxIcon, ChevronDownIcon, ChevronUpIcon, FlagIcon, FootnoteIcon, ImageIcon, PoetryIcon, ScissorsIcon, SigmaIcon, ThesaurusIcon } from "./Icons";
 import { useDismiss } from "./useDismiss";
 import { toggleVerse } from "./verse";
 
@@ -24,7 +25,7 @@ export const TOOL_FACES: Record<ToolId, ReactNode> = {
   boxes: <BoxIcon size={16} />,
   verse: <PoetryIcon size={16} />,
   footnote: <FootnoteIcon size={16} />,
-  thesaurus: <SwapWordIcon size={16} />,
+  thesaurus: <ThesaurusIcon size={16} />,
   placeholder: <FlagIcon size={16} />,
   cut: <ScissorsIcon size={16} />,
 };
@@ -111,25 +112,20 @@ export function EditorToolbar({ editor, onCut, onFootnote, onThesaurus, onImage 
     },
     cut: onCut,
   };
-  const pressed: Partial<Record<ToolId, boolean>> = { bold: state.bold, italic: state.italic, underline: state.underline, strike: state.strike, verse: state.verse };
+  const pressed: Partial<Record<ToolId, boolean>> = { bold: state.bold, italic: state.italic, underline: state.underline, strike: state.strike };
   const tool = (id: ToolId) => {
     if (id === "symbols") return <MenuTool key={id} id={id}>{() => <SymbolsMenu onPick={insert} />}</MenuTool>;
     if (id === "boxes") {
       return (
         <MenuTool key={id} id={id} on={!!state.box}>
-          {(close) => (
-            <div className="popover-menu box-menu" role="menu" onMouseDown={stay}>
-              {BOX_DESIGNS.map((design) => {
-                const on = state.box === boxName(design);
-                return (
-                  <button key={design.label} type="button" role="menuitemradio" aria-checked={on} className={on ? "on" : ""} onClick={() => (close(), setBox(editor, on ? null : design))}>
-                    <span className={`box-sample ${boxName(design)}`} aria-hidden="true" />
-                    {design.label}
-                  </button>
-                );
-              })}
-            </div>
-          )}
+          {(close) => <BoxMenu editor={editor} onClose={close} />}
+        </MenuTool>
+      );
+    }
+    if (id === "verse" && state.verse) {
+      return (
+        <MenuTool key={id} id={id} on>
+          {(close) => <VerseMenu editor={editor} onClose={close} />}
         </MenuTool>
       );
     }

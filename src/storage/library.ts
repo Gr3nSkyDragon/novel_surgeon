@@ -253,6 +253,21 @@ export const makeBackup = async (id: string, reason: Backup["reason"]): Promise<
 export const restoreBackup = async (id: string, stamp: string): Promise<void> => void (await backupsOf(id, { action: "restore", stamp }));
 
 /** Where backups go. No folder means beside the books; `found` is false while the chosen one is out of reach. */
+/** Where the books are kept, and whether that folder can be reached. */
+export type BooksFolder = { folder: string; found: boolean; usual: boolean };
+/** What choosing a folder would do: the books already in it, and those that would move there. */
+export type BooksPlan = { folder: string; there: number; library: boolean; here: number };
+
+const askBooks = <T>(action: string, folder: string | null): Promise<T> =>
+  request<T>("/api/library/books-folder", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action, folder }) });
+
+export const booksFolder = (): Promise<BooksFolder> => request<BooksFolder>("/api/library/books-folder");
+/** Null is the usual folder, in Documents. */
+export const planBooks = (folder: string | null): Promise<BooksPlan> => askBooks("plan", folder);
+/** `left` is a folder that could not be cleared after everything in it was copied. */
+export const moveBooks = (folder: string | null): Promise<BooksFolder & { left?: string }> => askBooks("move", folder);
+export const useBooks = (folder: string | null): Promise<BooksFolder> => askBooks("use", folder);
+
 export type BackupPlace = { folder: string | null; found: boolean };
 
 export const backupPlace = (): Promise<BackupPlace> => request<BackupPlace>("/api/library/backup-place");

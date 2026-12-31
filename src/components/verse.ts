@@ -46,7 +46,9 @@ function style({ view }: Editor, marks: readonly Mark[] | null): void {
 function restyle(node: PmNode, italic: Mark, on: boolean): PmNode {
   const parts: PmNode[] = [];
   let all = true;
-  node.forEach((part) => (all &&= !part.isText || !!italic.type.isInSet(part.marks)));
+  node.forEach((part) => (all &&= !part.isText || !part.text!.trim() || !!italic.type.isInSet(part.marks)));
+  // Prose has no sides.
+  if (!on && node.attrs.side) node = node.type.create({ ...node.attrs, side: null }, node.content, node.marks);
   if (!on && !all) return node;
   node.forEach((part) => parts.push(part.mark(on ? italic.addToSet(part.marks) : italic.removeFromSet(part.marks))));
   return node.copy(Fragment.from(parts));
@@ -157,7 +159,7 @@ function startVerse(editor: Editor): boolean {
   const { selection } = editor.state;
   if (shown(editor)) return editor.chain().splitBlock().insertContent("| ").run();
   if (!selection.empty) return toggleVerse(editor);
-  if (inStanza(editor.state)) return newLine(editor) || editor.commands.splitBlock();
+  if (inStanza(editor.state)) return nextLine(editor);
   if (selection.$from.depth !== 1) return true;
   if (selection.$from.parentOffset > 0) {
     editor.commands.splitBlock({ keepMarks: false });
@@ -173,7 +175,7 @@ function newLine(editor: Editor): boolean {
   const { state, view } = editor;
   if (!inStanza(state) || !state.selection.empty) return false;
   const { $from } = state.selection;
-  if ($from.parent.content.size) return false;
+  if ($from.parent.textContent.trim()) return false;
   const stanza = $from.node(1);
   const at = $from.index(1);
   if (at === 0) return setVerse(editor, false);
@@ -199,6 +201,42 @@ function backOut(editor: Editor): boolean {
   return true;
 }
 
+/** How far Tab sets a line of poetry in, in spaces. */
+const STEP = 4;
+
+/** Tab sets the chosen lines of a poem in, and Shift+Tab lets them out again. */
+function setIn(editor: Editor, way: 1 | -1): boolean {
+  const { state, view } = editor;
+  if (shown(editor) ? !/^\s*\|/.test(state.selection.$from.parent.textContent) : !inStanza(state)) return false;
+  const tr = state.tr;
+  const spots: { pos: number; spaces: number }[] = [];
+  state.doc.nodesBetween(state.selection.from, state.selection.to, (node, pos) => {
+    if (!node.isTextblock) return true;
+    // In Show Markdown the words start after the bar.
+    const lead = shown(editor) ? /^\s*\|(?:[>^](?=\s))?\s?/.exec(node.textContent)?.[0].length : 0;
+    if (lead !== undefined) spots.push({ pos: pos + 1 + lead, spaces: /^[ \u00a0]*/.exec(node.textContent.slice(lead))![0].length });
+    return false;
+  });
+  for (const { pos, spaces } of spots.reverse()) {
+    if (way > 0) tr.insert(pos, state.schema.text(" ".repeat(STEP)));
+    else if (spaces) tr.delete(pos, pos + Math.min(STEP, spaces));
+  }
+  if (tr.docChanged) view.dispatch(tr.setStoredMarks(state.storedMarks ?? (state.selection.empty ? state.selection.$from.marks() : null)).scrollIntoView());
+  return true;
+}
+
+/** The next line of a poem, on the same side as the one before. */
+function nextLine(editor: Editor): boolean {
+  if (!inStanza(editor.state)) return false;
+  const { side } = editor.state.selection.$from.parent.attrs;
+  if (newLine(editor)) return true;
+  if (!editor.commands.splitBlock()) return false;
+  const { state, view } = editor;
+  if (side) view.dispatch(state.tr.setNodeAttribute(state.selection.$from.before(), "side", side).setStoredMarks(state.storedMarks));
+  return true;
+}
+
+const tabs = { Tab: ({ editor }: { editor: Editor }) => setIn(editor, 1), "Shift-Tab": ({ editor }: { editor: Editor }) => setIn(editor, -1) };
 const starts = { "Mod-Shift-Enter": ({ editor }: { editor: Editor }) => startVerse(editor) };
 
 export const verse = Node.create({
@@ -212,11 +250,12 @@ export const verse = Node.create({
   renderHTML: () => ["div", { class: "verse start end" }, 0],
   addKeyboardShortcuts: () => ({
     ...starts,
-    Enter: ({ editor }) => newLine(editor),
-    "Shift-Enter": ({ editor }) => inStanza(editor.state) && (newLine(editor) || editor.commands.splitBlock()),
+    ...tabs,
+    Enter: ({ editor }) => nextLine(editor),
+    "Shift-Enter": ({ editor }) => nextLine(editor),
     Backspace: ({ editor }) => backOut(editor),
   }),
 });
 
 /** The same keys for Show Markdown. */
-export const verseKeys = Extension.create({ name: "verseKeys", priority: 200, addKeyboardShortcuts: () => starts });
+export const verseKeys = Extension.create({ name: "verseKeys", priority: 200, addKeyboardShortcuts: () => ({ ...starts, ...tabs }) });

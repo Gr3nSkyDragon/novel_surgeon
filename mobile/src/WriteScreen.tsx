@@ -23,7 +23,7 @@ import { SnapshotsSheet } from "./SnapshotsSheet";
 import { addNote, dropEmpty, patchNote, type Note } from "./model/notes";
 import { projectOf, type Doc, type NotesDoc, type WriteDoc } from "./store";
 import { footnote } from "../../src/components/footnote";
-import { picture } from "../../src/components/picture";
+import { inset, picture } from "../../src/components/picture";
 import { picturesIn } from "../../src/model/pictures";
 import { setPictureUrls } from "../../src/state/pictureUrls";
 import { usePictures } from "./PictureSheet";
@@ -82,6 +82,7 @@ const EXTENSIONS = [
   box,
   footnote,
   picture,
+  inset,
 ];
 
 /** Where the cursor was in each chapter, while the app is open. */

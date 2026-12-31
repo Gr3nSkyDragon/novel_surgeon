@@ -1,12 +1,22 @@
-import type { Picture } from "../model/pictures";
-import { usePictureUrl } from "../state/pictureUrls";
+import { escapeHtml, inlinesToHtml, type Inline } from "../model/markdown";
+import { readPicture, type Picture } from "../model/pictures";
+import { pictureUrl, usePictureUrl } from "../state/pictureUrls";
 
-/** A picture among a chapter's words, wherever they are only read. */
-export function PictureFigure({ picture: { src, alt, place, width, ratio }, className = "", ...rest }: { picture: Picture; className?: string; [data: `data-${string}`]: unknown }) {
+/** A picture among a chapter's words, wherever they are only read. `inset` is for one inside a paragraph. */
+export function PictureFigure({ picture: { src, alt, place, width, ratio }, inset, className = "", ...rest }: { picture: Picture; inset?: boolean; className?: string; [data: `data-${string}`]: unknown }) {
   const url = usePictureUrl(src);
+  const Tag = inset ? "span" : "figure";
   return (
-    <figure className={`picture ${place} ${className}`.trim()} style={{ width: `${width}%` }} {...rest}>
+    <Tag className={`picture ${place} ${className}`.trim()} style={{ width: `${width}%` }} {...rest}>
       {url ? <img src={url} alt={alt ?? ""} style={{ aspectRatio: ratio }} draggable={false} /> : <span className="picture-gone" style={{ aspectRatio: ratio }}>{alt || "Picture"}</span>}
-    </figure>
+    </Tag>
   );
 }
+
+/** A paragraph's words with the pictures inside it. Footnotes are left out. */
+export const shownHtml = (inlines: Inline[]): string =>
+  inlinesToHtml(inlines, false, (note) => {
+    const picture = readPicture(note);
+    const url = picture && pictureUrl(picture.src);
+    return url ? `<span class="picture ${picture.place}" style="width: ${picture.width}%"><img src="${escapeHtml(url)}" alt="${escapeHtml(picture.alt ?? "")}" style="aspect-ratio: ${picture.ratio}"/></span>` : "";
+  });

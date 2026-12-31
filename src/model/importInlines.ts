@@ -51,7 +51,7 @@ export function isBreak(text: string): boolean {
 
 /** Styled words as a paragraph of a chapter. One that only starts like a quotation or poetry is kept as typed. */
 export function paragraphMarkdown(inlines: Inline[], lean = false): string {
-  return (lean ? serializeInlines(inlines) : inlinesToMarkdown(inlines)).replace(/^(?:[>|]|:::)/, "\\$&");
+  return (lean ? serializeInlines(inlines) : inlinesToMarkdown(inlines)).replace(/^(?:[>|]|<\s|:::)/, "\\$&");
 }
 
 const NAMED: Record<string, string> = {

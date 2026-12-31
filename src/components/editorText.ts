@@ -56,7 +56,7 @@ export function blockText(doc: PmNode, index: number, blocks = docBlocks(doc)): 
   const pieces: { from: number; text: string }[] = [];
   node.descendants((child, pos) => {
     if (child.isText && child.text) pieces.push({ from: start + 1 + pos, text: child.text });
-    else if (child.type.name === "footnote") pieces.push({ from: start + 1 + pos, text: NOTE_MARK });
+    else if (child.type.name === "footnote" || child.type.name === "inset") pieces.push({ from: start + 1 + pos, text: NOTE_MARK });
     else if (child.type.name === "hardBreak") pieces.push({ from: start + 1 + pos, text: "\n" });
   });
   const text = pieces.map((piece) => piece.text).join("");

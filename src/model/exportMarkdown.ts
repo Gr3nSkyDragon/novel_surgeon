@@ -31,7 +31,8 @@ export function buildMarkdown(project: Project, texts: Record<string, string>): 
 }
 
 /** A Markdown file holds no pictures, so each is what it shows. */
-const wordedPictures = (prose: string) => (prose.includes("](assets/") ? prose.split("\n").map((line) => { const picture = readPicture(line); return picture ? `*${pictureWords(picture)}*` : line; }).join("\n") : prose);
+const INSET = /\^\[(!\[[^\]\n]*\]\(assets\/[^()\n]*\)(?:\{[^{}\n]*\})?)\]/g;
+const wordedPictures = (prose: string) => (prose.includes("](assets/") ? prose.replace(INSET, (whole, line: string) => { const picture = readPicture(line); return picture ? pictureWords(picture) : whole; }).split("\n").map((line) => { const picture = readPicture(line); return picture ? `*${pictureWords(picture)}*` : line; }).join("\n") : prose);
 
 /** Footnotes the way most Markdown apps read them: a number in the text, and the notes under the chapter. */
 function listNotes(prose: string, before: number): { prose: string; count: number } {

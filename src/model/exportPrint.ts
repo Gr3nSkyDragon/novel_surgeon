@@ -107,11 +107,11 @@ export const INK = "#221c14";
 export const printedEms = (trim: TrimSize): number => ((Number.parseFloat(trimSize(trim)) - MARGINS.inner - MARGINS.outer) * 72) / 11;
 
 /** A picture with the words around it. One too tall for the page at the width chosen is narrower. */
-function pictureHtml({ alt = "", place, width, ratio }: Picture, size: string, url = ""): string {
+function pictureHtml({ alt = "", place, width, ratio }: Picture, size: string, url = "", tag: "figure" | "span" = "figure"): string {
   const [across, down] = size.split(/\s+/).map((part) => Number.parseFloat(part));
   const text = { width: across - MARGINS.inner - MARGINS.outer, height: down - MARGINS.top - MARGINS.bottom };
   const share = Math.round(Math.min(width, ((text.height - 0.3) * ratio * 100) / text.width) * 10) / 10;
-  return `<figure class="picture ${place}" style="width: ${share}%"><img src="${escapeHtml(url)}" alt="${escapeHtml(alt)}" style="aspect-ratio: ${ratio}"/></figure>`;
+  return `<${tag} class="picture ${place}" style="width: ${share}%"><img src="${escapeHtml(url)}" alt="${escapeHtml(alt)}" style="aspect-ratio: ${ratio}"/></${tag}>`;
 }
 
 export function buildPrintHtml(title: string, chapters: BookChapter[], trim: TrimSize, options: PrintOptions = {}): string {
@@ -164,7 +164,7 @@ export function buildPrintHtml(title: string, chapters: BookChapter[], trim: Tri
     .join("");
   const articles = chapters
     .map((chapter, index) => {
-      const { notes, mark } = noteCounter((number) => `<sup class="note-ref">${number}</sup>`);
+      const { notes, mark } = noteCounter((number) => `<sup class="note-ref">${number}</sup>`, (picture) => pictureHtml(picture, size, options.pictures?.[picture.src], "span"));
       const blocks = chapter.blocks
         .map((block, at) => {
           if (block.type === "scene") return scene;
@@ -361,11 +361,11 @@ ${options.pages?.romanPrologue ? `.book-print article.chapter.prologue { page: p
 .book-print h1.under-headpiece { margin-top: 0.3in; }
 .book-print h1.over-headpiece { margin-top: 0.5in; margin-bottom: 0.3in; break-after: avoid; }
 .book-print h1.over-headpiece + .headpiece { margin: 0 0 0.45in; }
-.book-print figure.picture { margin: 0.8em auto; break-inside: avoid; }
-.book-print figure.picture img { display: block; width: 100%; height: auto; }
-.book-print figure.picture.left { float: left; clear: both; margin: 0.35em 1em 0.35em 0; }
-.book-print figure.picture.right { float: right; clear: both; margin: 0.35em 0 0.35em 1em; }
-.book-print figure.picture.center { clear: both; }
+.book-print .picture { display: block; margin: 0.8em auto; text-indent: 0; break-inside: avoid; }
+.book-print .picture img { display: block; width: 100%; height: auto; }
+.book-print .picture.left { float: left; clear: both; margin: 0.35em 1em 0.35em 0; }
+.book-print .picture.right { float: right; clear: both; margin: 0.35em 0 0.35em 1em; }
+.book-print .picture.center { clear: both; }
 .book-print :is(.tailpiece, p.footnote.first, .box) { clear: both; }
 .book-print .tailpiece { margin: 1.6em 0 0; break-inside: avoid; break-before: avoid; }
 .book-print h1.with-subtitle { margin-bottom: 0.1in; }
@@ -382,7 +382,9 @@ ${options.pages?.romanPrologue ? `.book-print article.chapter.prologue { page: p
 .book-print p.footnote { font-size: 0.82em; line-height: 1.4; text-indent: 0; padding-left: 1.6em; margin: 0 0 0.35em; text-align: left; }
 .book-print p.footnote.first { margin-top: 2.2em; padding-top: 0.8em; border-top: 0.5pt solid ${INK}; break-before: auto; }
 .book-print p.footnote .note-number { display: inline-block; width: 1.6em; margin-left: -1.6em; }
-.book-print p.verse { margin: 0 1.5em 0 3em; text-indent: -1em; text-align: left; hyphens: manual; }
+.book-print p.verse { display: flow-root; margin: 0 1.5em 0 2em; padding-left: 1em; text-indent: -1em; text-align: left; hyphens: manual; }
+.book-print p.verse.center { margin: 0 1.5em; padding: 0; text-indent: 0; text-align: center; }
+.book-print p.verse.right { margin: 0 1.5em; padding: 0; text-indent: 0; text-align: right; }
 .book-print p.verse.start { margin-top: 0.8em; }
 .book-print p.verse.end { margin-bottom: 0.8em; }
 .book-print p.box { text-indent: 0; text-align: left; }
@@ -393,11 +395,24 @@ ${options.pages?.romanPrologue ? `.book-print article.chapter.prologue { page: p
 .book-print p.box-text.right::after { margin: -0.7pt 0.5pt 0 0; border-left-width: calc(0.8em - 1pt); }
 .book-print p.box-text { position: relative; width: fit-content; max-width: 78%; box-sizing: border-box; margin: 0 auto 0.75em 1.2em; padding: 0.25em 0.85em; border: 0.5pt solid ${INK}; border-radius: 1em; break-inside: avoid; }
 .book-print p.box-text.square { border-radius: 0.15em; }
-.book-print p.box-text.panel { width: auto; max-width: none; margin-right: 1.2em; padding: 0.45em 0.85em 0.5em; border-width: 0.75pt; border-radius: 0.15em; }
+.book-print p.box-text.panel { width: auto; max-width: none; margin-right: 3em; padding: 0.45em 0.85em 0.5em; border-width: 0.75pt; border-radius: 0.15em; }
 .book-print p.box-text.panel .sender { display: block; }
+.book-print p.box-text.round { border-radius: 1em; }
+.book-print p.box-text.plain::before, .book-print p.box-text.plain::after { content: none; }
+.book-print p.box-text.caret { width: auto; max-width: none; margin-right: 3em; padding: 0.45em 1.1em 0.5em; border-width: 0.75pt; border-radius: 0; }
+.book-print p.box-text.caret.round { border-radius: 0.7em; }
+/* A gap in the border, with a caret standing in it. White, as the paper is. */
+.book-print p.box-text.caret:not(.plain)::before { content: ""; top: 0.55em; left: -1pt; width: 2pt; height: 1.1em; border: 0; background: #fff; print-color-adjust: exact; -webkit-print-color-adjust: exact; }
+.book-print p.box-text.caret:not(.plain)::after { content: ">"; top: 0.55em; left: -0.3em; width: auto; height: auto; margin: 0; border: 0; font-weight: 600; font-size: 1em; line-height: 1.1; }
+.book-print p.box-text.caret.right:not(.plain)::before { left: auto; right: -1pt; }
+.book-print p.box-text.caret.right:not(.plain)::after { content: "<"; left: auto; right: -0.3em; }
 .book-print p.box-text.right { margin-left: auto; margin-right: 1.2em; }
-.book-print p.box-text.panel.right { margin-left: 1.2em; }
+.book-print p.box-text.panel.right { margin-left: 3em; margin-right: 1.2em; }
+.book-print p.box-text.caret.right { margin-left: 3em; }
 .book-print p.box-letter { margin: 0 2em 0.5em; }
+.book-print p.box-letter.bordered { margin: 0 1.6em; padding: 0 1.2em 0.4em; border: double ${INK}; border-width: 0 2.5pt; }
+.book-print p.box-letter.bordered.start { padding-top: 0.8em; border-top-width: 2.5pt; }
+.book-print p.box-letter.bordered.end { padding-bottom: 0.8em; border-bottom-width: 2.5pt; }
 .book-print p.box-system { margin: 0 1.2em; padding: 0 0.9em 0.15em; border: solid ${INK}; border-width: 0 0.75pt; }
 .book-print p.box-system.start { padding-top: 0.55em; border-top-width: 0.75pt; }
 .book-print p.box-system.end { padding-bottom: 0.6em; border-bottom-width: 0.75pt; }

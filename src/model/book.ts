@@ -1,6 +1,7 @@
-import { alike, escapeHtml, inlinesText, isBox, noteInlines, parseProse, standsAlone, type BoxLook, type BoxType, type Inline, type ProseBlock } from "./markdown";
+import { alike, escapeHtml, inlinesText, isBox, noteInlines, parseProse, standsAlone, type Side, type BoxLook, type BoxType, type Inline, type ProseBlock } from "./markdown";
 import type { Opening } from "./openings";
 import { sliceInlines } from "./passages";
+import { readPicture, type Picture } from "./pictures";
 import { manuscriptOrder } from "./project";
 import type { Project } from "./types";
 
@@ -8,7 +9,7 @@ export type BookBlock =
   | { type: "paragraph"; inlines: Inline[]; opening: boolean }
   | { type: "quote"; inlines: Inline[]; opening: boolean }
   /** One line of a poem. `start` and `end` are the first and last of a stanza. */
-  | { type: "verse"; inlines: Inline[]; opening: boolean; start: boolean; end: boolean }
+  | { type: "verse"; inlines: Inline[]; opening: boolean; start: boolean; end: boolean; side?: "center" | "right" }
   /** One line of a box. In text messages, `sender` is who wrote it, already taken off its words, and `right` which side it is on. */
   | { type: BoxType; inlines: Inline[]; opening: boolean; start: boolean; end: boolean; sender?: string; right?: true; look?: BoxLook }
   | Extract<ProseBlock, { type: "scene" | "picture" }>;
@@ -36,11 +37,13 @@ export function bookFromProject(project: Project, texts: Record<string, string>)
 }
 
 /** Numbers a chapter's footnotes as an export comes to them, and keeps them for the list at its end. Empty ones are left out. */
-export function noteCounter(write: (number: number) => string): { notes: Inline[][]; mark: (note: string) => string } {
+export function noteCounter(write: (number: number) => string, /** What to put where a picture stands inside a paragraph. */ picture?: (picture: Picture) => string): { notes: Inline[][]; mark: (note: string) => string } {
   const notes: Inline[][] = [];
   return {
     notes,
     mark: (note) => {
+      const inset = readPicture(note);
+      if (inset) return picture?.(inset) ?? "";
       const inlines = noteInlines(note);
       if (!inlines.some((inline) => inline.text.trim())) return "";
       notes.push(inlines);
@@ -60,7 +63,7 @@ function markOpening(blocks: ProseBlock[]): BookBlock[] {
       const { sender, right } = type === "text" ? messageAt(blocks, index) : {};
       return { type, inlines: sender ? sliceInlines(inlines, senderLength(inlinesText(inlines))) : inlines, opening, ...stanzaEnds(blocks, index), ...(sender ? { sender } : {}), ...(right ? { right } : {}), ...(look ? { look } : {}) };
     }
-    if (block.type === "verse") return { type: "verse", inlines: verseInlines(block.inlines), opening, ...stanzaEnds(blocks, index) };
+    if (block.type === "verse") return { type: "verse", inlines: verseInlines(block.inlines), opening, ...stanzaEnds(blocks, index), ...(block.side ? { side: block.side } : {}) };
     return { type: block.type, inlines: block.inlines, opening } as BookBlock;
   });
 }
@@ -70,22 +73,31 @@ export const senderOf = (text: string): string => /^\s*([^\s:.!?][^:.!?\n]{0,39}
 /** How much of a message its sender's name takes up, colon and space included. */
 export const senderLength = (text: string): number => (senderOf(text) ? /^[^:]*:\s*/.exec(text)![0].length : 0);
 
-/** The second person to write in a conversation is on the right, and everyone else on the left. A message with no name is from whoever wrote the last one. */
-export function sidesOf(messages: string[]): boolean[] {
-  const people: string[] = [];
+/**
+ * Which messages are responses, on the right. The writer's own choice goes for
+ * whoever sent that one from then on. Otherwise the second person to write is
+ * across from the first, and a message with no name is from whoever wrote the last one.
+ */
+export function sidesOf(messages: string[], chosen: (string | null | undefined)[] = []): boolean[] {
+  const people = new Map<string, boolean>();
   let last = "";
-  return messages.map((text) => {
-    last = senderOf(text).toLowerCase() || last;
-    if (last && !people.includes(last)) people.push(last);
-    return people.length > 1 && people[1] === last;
+  let side = false;
+  return messages.map((text, index) => {
+    const name = senderOf(text).toLowerCase();
+    last = name || last;
+    if (chosen[index]) side = chosen[index] === "right";
+    else if (name) side = people.get(name) ?? (people.size === 1 && ![...people.values()][0]);
+    if (last) people.set(last, side);
+    return side;
   });
 }
 
 function messageAt(blocks: ProseBlock[], index: number): { sender: string; right?: true } {
   let from = index;
   while (!stanzaEnds(blocks, from).start) from -= 1;
-  const texts = blocks.slice(from, index + 1).map((block) => (block.type === "scene" ? "" : inlinesText(block.inlines)));
-  return { sender: senderOf(texts[index - from]), ...(sidesOf(texts)[index - from] ? { right: true } : {}) };
+  const here = blocks.slice(from, index + 1);
+  const texts = here.map((block) => (block.type === "scene" ? "" : inlinesText(block.inlines)));
+  return { sender: senderOf(texts[index - from]), ...(sidesOf(texts, here.map((block) => ("side" in block ? block.side : null)))[index - from] ? { right: true } : {}) };
 }
 
 /** The classes that lay a line of a box out, on the page and in what is exported. */
@@ -112,4 +124,6 @@ export function verseInlines(inlines: Inline[]): Inline[] {
 }
 
 /** The class that lays a line of poetry out, on the page and in what is exported. */
-export const verseClass = ({ start, end }: { start: boolean; end: boolean }) => `verse${start ? " start" : ""}${end ? " end" : ""}`;
+export const verseClass = ({ start, end, side }: { start: boolean; end: boolean; side?: Side }) => `verse${start ? " start" : ""}${end ? " end" : ""}${side ? ` ${side}` : ""}`;
+/** The same for a line of a chapter that isn't being exported. */
+export const verseClassAt = (blocks: ProseBlock[], index: number): string => verseClass({ ...stanzaEnds(blocks, index), side: (blocks[index] as { side?: Side }).side });

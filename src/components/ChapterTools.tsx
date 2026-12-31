@@ -1,7 +1,7 @@
-import { PictureFigure } from "./PictureFigure";
+import { PictureFigure, shownHtml } from "./PictureFigure";
 import { useEffect, useMemo, useState } from "react";
-import { boxClassAt, stanzaEnds, verseClass, verseInlines } from "../model/book";
-import { inlinesText, inlinesToHtml, isBox, parseProse, wordCount } from "../model/markdown";
+import { boxClassAt, verseClassAt, verseInlines } from "../model/book";
+import { inlinesText, isBox, parseProse, wordCount } from "../model/markdown";
 import { manuscriptOrder } from "../model/project";
 import { setOpening } from "../model/openings";
 import { headingOf } from "../model/splitChapter";
@@ -194,15 +194,15 @@ function SplitDialog({ id }: { id: string }) {
                   ) : block.type === "picture" ? (
                     <PictureFigure picture={block} />
                   ) : block.type === "quote" ? (
-                    <blockquote dangerouslySetInnerHTML={{ __html: inlinesToHtml(block.inlines) }} />
+                    <blockquote dangerouslySetInnerHTML={{ __html: shownHtml(block.inlines) }} />
                   ) : isBox(block.type) ? (
-                    <p className={boxClassAt(blocks, index)} dangerouslySetInnerHTML={{ __html: inlinesToHtml(block.inlines) }} />
+                    <p className={boxClassAt(blocks, index)} dangerouslySetInnerHTML={{ __html: shownHtml(block.inlines) }} />
                   ) : block.type === "verse" ? (
-                    <div className={verseClass(stanzaEnds(blocks, index))}>
-                      <p dangerouslySetInnerHTML={{ __html: inlinesToHtml(verseInlines(block.inlines)) }} />
+                    <div className={verseClassAt(blocks, index)}>
+                      <p dangerouslySetInnerHTML={{ __html: shownHtml(verseInlines(block.inlines)) }} />
                     </div>
                   ) : (
-                    <p className={on && headings[index] !== null ? "used" : undefined} dangerouslySetInnerHTML={{ __html: inlinesToHtml(block.inlines) }} />
+                    <p className={on && headings[index] !== null ? "used" : undefined} dangerouslySetInnerHTML={{ __html: shownHtml(block.inlines) }} />
                   )}
                 </div>
               );
@@ -252,15 +252,15 @@ function PassageDialog({ passage }: { passage: Passage }) {
           ) : block.type === "picture" ? (
             <PictureFigure key={index} picture={block} />
           ) : block.type === "quote" ? (
-            <blockquote key={index} dangerouslySetInnerHTML={{ __html: inlinesToHtml(block.inlines) }} />
+            <blockquote key={index} dangerouslySetInnerHTML={{ __html: shownHtml(block.inlines) }} />
           ) : isBox(block.type) ? (
-            <p key={index} className={boxClassAt(blocks, index)} dangerouslySetInnerHTML={{ __html: inlinesToHtml(block.inlines) }} />
+            <p key={index} className={boxClassAt(blocks, index)} dangerouslySetInnerHTML={{ __html: shownHtml(block.inlines) }} />
           ) : block.type === "verse" ? (
-            <div key={index} className={verseClass(stanzaEnds(blocks, index))}>
-              <p dangerouslySetInnerHTML={{ __html: inlinesToHtml(verseInlines(block.inlines)) }} />
+            <div key={index} className={verseClassAt(blocks, index)}>
+              <p dangerouslySetInnerHTML={{ __html: shownHtml(verseInlines(block.inlines)) }} />
             </div>
           ) : (
-            <p key={index} dangerouslySetInnerHTML={{ __html: inlinesToHtml(block.inlines) }} />
+            <p key={index} dangerouslySetInnerHTML={{ __html: shownHtml(block.inlines) }} />
           ),
         )}
       </div>

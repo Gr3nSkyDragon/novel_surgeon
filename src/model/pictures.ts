@@ -47,15 +47,13 @@ export const cleanAlt = (alt: string) => alt.replace(/\[/g, "(").replace(/\]/g, 
 export const writePicture = ({ src, alt = "", place, width, ratio, own }: Picture): string =>
   `![${cleanAlt(alt)}](${src}){.${place} width=${pictureWidth(width)}% ratio=${Math.round(ratio * 1000) / 1000}${own ? " .own-page" : ""}}`;
 
-/** The pictures in these chapters. */
+const ANYWHERE = /!\[[^\]\n]*\]\((assets\/[0-9a-f]{24}\.(?:jpg|png|webp|gif))\)/g;
+/** The pictures in these chapters, on lines of their own and inside paragraphs. */
 export function picturesIn(texts: Iterable<string>): string[] {
   const found = new Set<string>();
   for (const text of texts) {
     if (!text.includes("](assets/")) continue;
-    for (const line of text.split("\n")) {
-      const picture = readPicture(line);
-      if (picture) found.add(picture.src);
-    }
+    for (const [, src] of text.matchAll(ANYWHERE)) found.add(src);
   }
   return [...found];
 }

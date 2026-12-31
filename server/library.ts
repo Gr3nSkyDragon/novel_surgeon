@@ -1,8 +1,8 @@
 import fs from "node:fs";
-import os from "node:os";
 import path from "node:path";
 import { backUp, backupsFolder, forgetSession, isReserved, listBackups, moveBackups, purgeBackups, restoreBackup, touched, type BackupReason } from "./backups.ts";
 import { answerCovers, backUpCovers, binCover, coverFile, unbinCover } from "./covers.ts";
+import { booksFolder, libraryRoot, moveBooks, openRoot, planBooks, useBooks } from "./booksFolder.ts";
 import { answerPages } from "./pages.ts";
 import { backupPlace, bookFolder, choosePlace, isOutside, openOutside } from "./places.ts";
 
@@ -59,10 +59,33 @@ export type LibraryReply = { status: number; headers: Record<string, string>; bo
 
 /** Answer one request. Never throws: problems come back as an error reply. */
 export async function answerLibrary(request: LibraryRequest): Promise<LibraryReply> {
+  // While the books move to another folder everything else waits, or a save could land in the old one.
+  while (moving) await moving;
+  answering += 1;
   try {
     return await handleLibrary(request);
   } catch (reason) {
     return json(500, { error: reason instanceof Error ? reason.message : "The projects folder could not be read." });
+  } finally {
+    answering -= 1;
+  }
+}
+
+let moving: Promise<void> | null = null;
+let answering = 0;
+
+/** Runs once every other request has been answered, and keeps new ones waiting until it is done. */
+async function alone<T>(work: () => Promise<T>): Promise<T> {
+  if (moving) throw new Error("Your books are already being moved.");
+  let done = () => {};
+  moving = new Promise((resolve) => (done = resolve));
+  try {
+    // This one counts too.
+    while (answering > 1) await new Promise((resolve) => setTimeout(resolve, 20));
+    return await work();
+  } finally {
+    moving = null;
+    done();
   }
 }
 
@@ -86,8 +109,24 @@ export function backUpSession(): void {
 
 async function handleLibrary(req: LibraryRequest): Promise<LibraryReply> {
   const url = new URL(req.url, "http://127.0.0.1");
-  const root = libraryRoot();
-  fs.mkdirSync(root, { recursive: true });
+
+  // Where the books are kept. Answered even when that folder can't be reached.
+  if (url.pathname === "/api/library/books-folder") {
+    if (req.method === "GET") return json(200, booksFolder());
+    const { folder, action } = (await readJson(req)) as { folder?: string | null; action?: string };
+    const picked = typeof folder === "string" ? folder : null;
+    if (req.method === "POST" && action === "plan") return json(200, planBooks(picked));
+    if (req.method === "POST" && action === "move") return json(200, await alone(() => moveBooks(picked)));
+    if (req.method === "POST" && action === "use") {
+      return json(200, await alone(async () => {
+        if (booksFolder().found) backUpSession();
+        return useBooks(picked);
+      }));
+    }
+    return json(405, { error: "That projects request is not allowed." });
+  }
+
+  const root = openRoot();
 
   if (req.method === "GET" && url.pathname === "/api/library") {
     return json(200, { root, projects: listProjects(root) });
@@ -380,24 +419,6 @@ async function handleLibrary(req: LibraryRequest): Promise<LibraryReply> {
     return json(200, { ok: true });
   }
   return json(405, { error: "That projects request is not allowed." });
-}
-
-function libraryRoot(): string {
-  // NOVEL_SURGEON_LIBRARY points the desk at another folder (for testing with throwaway books).
-  if (process.env.NOVEL_SURGEON_LIBRARY) return process.env.NOVEL_SURGEON_LIBRARY;
-  const root = path.join(documentsDir(), "Novel Surgeon");
-  // The app used to be called Bookplate. Books already in that folder stay where they are.
-  const old = path.join(documentsDir(), "Bookplate");
-  return !fs.existsSync(root) && fs.existsSync(old) ? old : root;
-}
-
-function documentsDir(): string {
-  const oneDrive = process.env.OneDrive;
-  if (oneDrive) {
-    const oneDriveDocs = path.join(oneDrive, "Documents");
-    if (fs.existsSync(oneDriveDocs)) return oneDriveDocs;
-  }
-  return path.join(os.homedir(), "Documents");
 }
 
 /**

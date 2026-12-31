@@ -125,8 +125,8 @@ export function chapterForPosting(chapter: { title: string } & Opening, prose: s
     text.push([...quote, source].filter(Boolean).join("\n"));
   }
   const blocks = parseProse(prose);
-  const { notes, mark } = noteCounter((number) => `<sup>${number}</sup>`);
-  const counted = noteCounter((number) => `[${number}]`);
+  const { notes, mark } = noteCounter((number) => `<sup>${number}</sup>`, (picture) => escapeHtml(pictureWords(picture)));
+  const counted = noteCounter((number) => `[${number}]`, pictureWords);
   const plain = (inlines: Inline[]) => inlines.map((inline) => (inline.note === undefined ? inline.text : counted.mark(inline.note))).join("");
   blocks.forEach((block, index) => {
     if (block.type === "scene") {

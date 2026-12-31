@@ -1,14 +1,14 @@
 import { closeHistory, undo } from "@tiptap/pm/history";
-import { Node, type Editor } from "@tiptap/core";
-import type { Node as PmNode } from "@tiptap/pm/model";
+import { Node, type Editor, type NodeViewRendererProps } from "@tiptap/core";
+import { Fragment, Slice, type DOMOutputSpec, type Node as PmNode } from "@tiptap/pm/model";
 import { NodeSelection, Plugin } from "@tiptap/pm/state";
-import { dropPoint } from "@tiptap/pm/transform";
-import type { EditorView } from "@tiptap/pm/view";
+import type { EditorView, NodeView } from "@tiptap/pm/view";
+import { NOTE_MARK } from "../model/markdown";
 import { isPlace, pictureWidth, writePicture, type Picture } from "../model/pictures";
 import { keepPicture, onPictureUrls, pictureUrl } from "../state/pictureUrls";
 
 /** A picture being dragged, and the chapter it is leaving. */
-let dragged: { view: EditorView; node: PmNode } | null = null;
+let dragged: { view: EditorView; node: PmNode; pos: number } | null = null;
 
 /** The last picture moved between chapters, so that undoing it in one undoes it in both. */
 let moved: { to: EditorView; from: EditorView; before: PmNode; after: PmNode } | null = null;
@@ -24,23 +24,23 @@ const attributes = (element: HTMLElement) => ({
   own: element.dataset.own === "true" || null,
 });
 
-/** A picture on the page. Words go around it, it is dragged to where it belongs, and its corner sizes it. */
-export const picture = Node.create({
-  name: "picture",
-  group: "block",
+/** What a picture is, on a line of its own or inside a paragraph. */
+const either = {
   atom: true,
   draggable: true,
   selectable: true,
   addAttributes: () => ({ src: { default: "" }, alt: { default: null }, place: { default: "right" }, width: { default: 40 }, ratio: { default: 1.5 }, own: { default: null } }),
-  parseHTML: () => [{ tag: "figure[data-src]", getAttrs: (element) => attributes(element as HTMLElement) }],
-  renderHTML: ({ node }) => {
+};
+const parsed = (tag: string) => () => [{ tag: `${tag}[data-src]`, getAttrs: (element: HTMLElement) => attributes(element) }];
+const rendered = (tag: string) => ({ node }: { node: PmNode }): DOMOutputSpec => {
     const { src, alt, place, width, ratio, own } = node.attrs;
-    return ["figure", { class: `picture ${place}`, "data-src": src, "data-alt": alt ?? "", "data-place": place, "data-width": width, "data-ratio": ratio, "data-own": own ? "true" : "" }];
-  },
-  addNodeView() {
-    return ({ node: first, view, getPos }) => {
+    return [tag, { class: `picture ${place}`, "data-src": src, "data-alt": alt ?? "", "data-place": place, "data-width": width, "data-ratio": ratio, "data-own": own ? "true" : "" }];
+};
+
+/** A picture on the page. Words go around it, it is dragged to where it belongs, and its corner sizes it. */
+const drawnAs = (tag: string) => ({ node: first, view, getPos }: Pick<NodeViewRendererProps, "node" | "view" | "getPos">): NodeView => {
       let node = first;
-      const dom = document.createElement("figure");
+      const dom = document.createElement(tag);
       const image = document.createElement("img");
       const gone = document.createElement("span");
       const grip = document.createElement("span");
@@ -98,8 +98,62 @@ export const picture = Node.create({
         ignoreMutation: () => true,
         destroy: stop,
       };
-    };
-  },
+};
+
+/** One inside a paragraph, whose words go on around it from the line it stands on. It takes up one place in the text, as a footnote does. */
+export const inset = Node.create({
+  name: "inset",
+  group: "inline",
+  inline: true,
+  ...either,
+  parseHTML: parsed("span"),
+  renderHTML: rendered("span"),
+  addNodeView: () => drawnAs("span"),
+  extendNodeSchema: (extension) => (extension.name === "inset" ? { leafText: () => NOTE_MARK } : {}),
+});
+
+const isPicture = (node: PmNode | null | undefined): node is PmNode => node?.type.name === "picture" || node?.type.name === "inset";
+
+type Landing = { /** A place in a paragraph, or between two blocks. */ pos: number; inset: boolean };
+
+/** Where a picture let go of here goes: at the start of the line under the pointer, or above a paragraph when that is its first line. */
+function landingAt(view: EditorView, x: number, y: number): Landing | null {
+  const over = (document.elementFromPoint(x, y) as HTMLElement | null)?.closest<HTMLElement>(".picture");
+  const beside = over?.getBoundingClientRect();
+  // On top of a picture, the words meant are the ones next to it.
+  const at = view.posAtCoords({ left: !beside ? x : over!.matches(".right") ? beside.left - 20 : beside.right + 20, top: y })?.pos;
+  if (at === undefined) return null;
+  const { doc } = view.state;
+  const $at = doc.resolve(at);
+  if (!$at.depth) return { pos: at, inset: false };
+  if ($at.depth > 1 || !$at.parent.isTextblock || !view.state.schema.nodes.inset) return { pos: $at.before(1), inset: false };
+  const [start, end] = [$at.start(), $at.end()];
+  let pos = at;
+  while (pos > start && view.coordsAtPos(pos - 1, 1).bottom > y) pos -= 1;
+  if (!doc.textBetween(start, pos, "", "").trim()) return { pos: $at.before(1), inset: false };
+  return pos >= end ? { pos: $at.after(1), inset: false } : { pos, inset: true };
+}
+
+/** The side a dragged picture was let go on. */
+function sideAt(view: EditorView, x: number, { width, place }: Picture): Picture["place"] {
+  const page = view.dom.getBoundingClientRect();
+  const across = (page.width * width) / 100;
+  const free = page.width - across;
+  if (free < 40) return place;
+  const share = (x - across / 2 - page.left) / free;
+  return share < 1 / 3 ? "left" : share > 2 / 3 ? "right" : "center";
+}
+
+const pictureNode = (view: EditorView, attrs: PmNode["attrs"], inside: boolean) => view.state.schema.nodes[inside ? "inset" : "picture"].create(attrs);
+
+/** The plugin that lets pictures be dragged, dropped and pasted. */
+export const picture = Node.create({
+  name: "picture",
+  group: "block",
+  ...either,
+  parseHTML: parsed("figure"),
+  renderHTML: rendered("figure"),
+  addNodeView: () => drawnAs("figure"),
   addProseMirrorPlugins: () => [
     new Plugin({
       appendTransaction: (transactions, _old, state) => {
@@ -115,10 +169,21 @@ export const picture = Node.create({
       props: {
         handleDOMEvents: {
           dragstart: (view, event) => {
-            const figure = (event.target as HTMLElement).closest?.("figure.picture");
-            const pos = figure ? view.posAtDOM(figure, 0) : -1;
-            const node = pos < 0 ? null : [pos, pos - 1].map((at) => (at < 0 ? null : view.state.doc.nodeAt(at))).find((item) => item?.type.name === "picture");
-            dragged = node ? { view, node } : null;
+            const figure = (event.target as HTMLElement).closest?.<HTMLElement>(".picture");
+            dragged = null;
+            if (!figure) return false;
+            view.state.doc.descendants((node, pos) => {
+              if (isPicture(node) && view.nodeDOM(pos) === figure) dragged = { view, node, pos };
+              return !dragged;
+            });
+            if (!dragged) return false;
+            const { node } = dragged as { node: PmNode };
+            // Held by its top edge, so it goes to the line the pointer is on.
+            event.dataTransfer?.setDragImage(figure, figure.offsetWidth / 2, 6);
+            // The line that shows where it will go can stand inside a paragraph.
+            setTimeout(() => {
+              if (view.dragging) view.dragging = { ...view.dragging, slice: new Slice(Fragment.from(pictureNode(view, node.attrs, true)), 0, 0) };
+            });
             return false;
           },
           dragend: () => {
@@ -126,31 +191,38 @@ export const picture = Node.create({
             return false;
           },
         },
-        handleDrop: (view, event, slice, within) => {
+        handleDrop: (view, event) => {
           const files = filesIn(event.dataTransfer);
-          const at = view.posAtCoords({ left: event.clientX, top: event.clientY })?.pos;
-          if (files.length && at !== undefined) {
-            event.preventDefault();
-            void addPictures(view, files, at);
+          const held = dragged;
+          dragged = null;
+          if (!files.length && !held) return false;
+          const landing = landingAt(view, event.clientX, event.clientY);
+          if (!landing) return false;
+          event.preventDefault();
+          if (files.length) {
+            void addPictures(view, files, landing);
             return true;
           }
-          const from = dragged;
-          dragged = null;
-          if (!from || within || from.view === view || at === undefined) return false;
-          // From another chapter: it has to leave that one too.
-          event.preventDefault();
-          const pos = dropPoint(view.state.doc, at, slice) ?? view.state.doc.content.size;
+          const { node, pos: old, view: home } = held!;
+          const attrs = { ...node.attrs, place: sideAt(view, event.clientX, node.attrs as Picture) };
           const before = view.state.doc;
-          const tr = closeHistory(view.state.tr).insert(pos, view.state.schema.nodeFromJSON(from.node.toJSON()));
+          const tr = closeHistory(view.state.tr);
+          let { pos } = landing;
+          if (home === view && landing.inset === node.isInline && (pos === old || pos === old + node.nodeSize)) tr.setNodeMarkup((pos = old), undefined, attrs);
+          else {
+            tr.insert(pos, pictureNode(view, attrs, landing.inset));
+            if (home === view) {
+              const gone = tr.mapping.map(old);
+              tr.delete(gone, gone + node.nodeSize);
+              if (gone < pos) pos -= node.nodeSize;
+            }
+          }
           view.dispatch(tr.setSelection(NodeSelection.create(tr.doc, pos)));
           view.focus();
-          let old = -1;
-          from.view.state.doc.forEach((node, offset) => {
-            if (node === from.node) old = offset;
-          });
-          if (old >= 0) {
-            from.view.dispatch(closeHistory(from.view.state.tr).delete(old, old + from.node.nodeSize));
-            moved = { to: view, from: from.view, before, after: from.view.state.doc };
+          // From another chapter: it has to leave that one too.
+          if (home !== view && home.state.doc.nodeAt(old)?.eq(node)) {
+            home.dispatch(closeHistory(home.state.tr).delete(old, old + node.nodeSize));
+            moved = { to: view, from: home, before, after: home.state.doc };
           }
           return true;
         },
@@ -169,15 +241,15 @@ export const picture = Node.create({
 /** Changes a picture and leaves it selected. */
 export function setPicture(view: EditorView, pos: number, change: { [key in keyof Picture]?: Picture[key] | null }): void {
   const node = view.state.doc.nodeAt(pos);
-  if (node?.type.name !== "picture") return;
+  if (!isPicture(node)) return;
   const tr = view.state.tr.setNodeMarkup(pos, undefined, { ...node.attrs, ...change });
   view.dispatch(tr.setSelection(NodeSelection.create(tr.doc, pos)));
 }
 
-/** Keeps the files with the book and puts them in the chapter, above the paragraph at `at` so that its words go around them. How many couldn't be read. */
-export async function addPictures(view: EditorView, files: File[], at = view.state.selection.from): Promise<number> {
+/** Keeps the files with the book and puts them in the chapter: where they were dropped, or above the paragraph the cursor is in, so that its words go around them. How many couldn't be read. */
+export async function addPictures(view: EditorView, files: File[], landing?: Landing): Promise<number> {
   let failed = 0;
-  let placeAt = at;
+  let placeAt = landing?.pos ?? view.state.selection.from;
   for (const file of files) {
     const kept = await keepPicture(file).catch(() => null);
     if (!kept || view.isDestroyed) {
@@ -186,10 +258,11 @@ export async function addPictures(view: EditorView, files: File[], at = view.sta
     }
     const { state } = view;
     const $at = state.doc.resolve(Math.min(placeAt, state.doc.content.size));
-    const pos = $at.depth ? $at.before(1) : $at.pos;
+    const inside = !!landing?.inset && $at.parent.isTextblock;
+    const pos = inside || !$at.depth ? $at.pos : $at.before(1);
     const made: Picture = { ...kept, place: "right", width: 40 };
     const { picture: type, paragraph } = state.schema.nodes;
-    const node = type ? type.create(made) : paragraph.create(null, state.schema.text(writePicture(made)));
+    const node = type ? pictureNode(view, made, inside) : paragraph.create(null, state.schema.text(writePicture(made)));
     const tr = state.tr.insert(pos, node);
     view.dispatch((type ? tr.setSelection(NodeSelection.create(tr.doc, pos)) : tr).scrollIntoView());
     placeAt = pos + node.nodeSize;
@@ -201,5 +274,5 @@ export async function addPictures(view: EditorView, files: File[], at = view.sta
 /** The picture that is selected, and where it is. */
 export function pictureAt(editor: Editor): { pos: number; node: PmNode } | null {
   const { selection } = editor.state;
-  return selection instanceof NodeSelection && selection.node.type.name === "picture" ? { pos: selection.from, node: selection.node } : null;
+  return selection instanceof NodeSelection && isPicture(selection.node) ? { pos: selection.from, node: selection.node } : null;
 }

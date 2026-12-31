@@ -1,10 +1,11 @@
 import JSZip from "jszip";
-import { boxWords, isBoxLine, noteCounter, verseClass, type BookChapter } from "./book";
+import { boxWords, isBoxLine, noteCounter, verseClass, type BookBlock, type BookChapter } from "./book";
+import { readPicture, type Picture as TextPicture } from "./pictures";
 import { INK } from "./exportPrint";
 import { logoInches, type BookPage } from "./frontPages";
 import { mapAlt } from "./maps";
 import { openingOf } from "./openings";
-import { boxName, escapeHtml, inlinesText, inlinesToHtml } from "./markdown";
+import { boxName, escapeHtml, inlinesText, inlinesToHtml, readLook } from "./markdown";
 import { titledArt } from "./headings";
 import { SCENE_FONT, artPng, needsSceneFont, sceneText, type Art, type BookArt, type OrnamentUse } from "./ornaments";
 import { DEFAULT_ACCESSIBILITY, isSeriesNumber, type EbookInfo } from "./ebook";
@@ -29,7 +30,9 @@ div.epigraph { margin: 0 2em 2em; page-break-inside: avoid; break-inside: avoid;
 div.epigraph p { text-indent: 0; font-style: italic; text-align: left; margin: 0; }
 div.epigraph p.epigraph-source { font-style: normal; text-align: right; margin: 0.4em 0 0; }
 blockquote { margin: 0.6em 1.2em; }
-p.verse { margin: 0 1.5em 0 3em; text-indent: -1em; text-align: left; hyphens: manual; }
+p.verse { overflow: hidden; margin: 0 1.5em 0 2em; padding-left: 1em; text-indent: -1em; text-align: left; hyphens: manual; }
+p.verse.center { margin: 0 1.5em; padding: 0; text-indent: 0; text-align: center; }
+p.verse.right { margin: 0 1.5em; padding: 0; text-indent: 0; text-align: right; }
 p.verse.start { margin-top: 0.8em; }
 p.verse.end { margin-bottom: 0.8em; }
 blockquote.text, blockquote.letter, blockquote.system { margin: 1em 1.2em; clear: both; }
@@ -38,9 +41,17 @@ blockquote.text p.right { margin: 0 0 0.9em 20%; }
 blockquote.text p::after { content: ""; position: absolute; top: 100%; left: 1.2em; width: 0; height: 0; border-style: solid; border-color: transparent; border-top-color: currentColor; border-width: 0.5em 0.8em 0 0; }
 blockquote.text p.right::after { left: auto; right: 1.2em; border-width: 0.5em 0 0 0.8em; }
 blockquote.square p { border-radius: 0.15em; }
-blockquote.panel p, blockquote.panel p.right { margin: 0 0 0.9em; border-radius: 0.15em; }
+blockquote.panel p { margin: 0 2em 0.9em 0; border-radius: 0.15em; }
+blockquote.panel p.right { margin: 0 0 0.9em 2em; }
 blockquote.panel b.sender { display: block; }
+blockquote.round p, blockquote.round p.right { border-radius: 0.9em; }
+blockquote.plain p::after { content: none; }
+blockquote.caret p { margin: 0 2em 0.9em 0; border-radius: 0; }
+blockquote.caret p.right { margin: 0 0 0.9em 2em; }
+blockquote.caret p::after { content: none; }
+blockquote.caret.round p { border-radius: 0.9em; }
 blockquote.letter { margin: 1em 2em; }
+blockquote.bordered { padding: 0.8em 1.2em 0.3em; border: 4px double; }
 blockquote.letter p { margin: 0 0 0.6em; text-align: left; }
 blockquote.system { padding: 0.6em 0.9em; border: 1px solid; }
 blockquote.system p { margin: 0 0 0.2em; text-align: left; }
@@ -52,11 +63,11 @@ p.scene { text-align: center; text-indent: 0; margin: 1em 0; }
 div.headpiece { text-align: center; margin: 1.2em 0 0; page-break-after: avoid; break-after: avoid; }
 div.tailpiece { text-align: center; margin: 1.8em 0 0; page-break-before: avoid; break-before: avoid; page-break-inside: avoid; break-inside: avoid; }
 div.ending { page-break-inside: avoid; break-inside: avoid; }
-div.picture { text-align: center; text-indent: 0; page-break-inside: avoid; break-inside: avoid; }
-div.picture img { width: 100%; height: auto; }
-div.center { margin: 1em auto; clear: both; }
-div.left { float: left; clear: both; margin: 0.3em 1em 0.3em 0; }
-div.right { float: right; clear: both; margin: 0.3em 0 0.3em 1em; }
+.picture { display: block; text-align: center; text-indent: 0; page-break-inside: avoid; break-inside: avoid; }
+.picture img { width: 100%; height: auto; }
+.picture.center { margin: 1em auto; clear: both; }
+.picture.left { float: left; clear: both; margin: 0.3em 1em 0.3em 0; }
+.picture.right { float: right; clear: both; margin: 0.3em 0 0.3em 1em; }
 div.own { clear: both; page-break-before: always; break-before: page; page-break-after: always; break-after: page; }
 div.own img { width: auto; max-width: 100%; max-height: 95vh; }
 div.tailpiece, section.footnotes { clear: both; }
@@ -147,11 +158,13 @@ export async function buildEpub(title: string, chapters: BookChapter[], options:
     }
   }
   const parts: Parts = { pictures, scene: pictures.scene?.html ?? (escapeHtml(sceneText(page)) || "&#160;"), dropCap: page.dropCap !== "off", titles, above: page.headPlace === "above", inText };
-  for (const block of chapters.flatMap((chapter) => chapter.blocks)) {
-    const bytes = block.type === "picture" && !inText.has(block.src) ? options.pictures?.[block.src] : undefined;
-    if (!bytes || block.type !== "picture") continue;
-    const file = `images/picture-${inText.size + 1}.${block.src.split(".").pop()}`;
-    inText.set(block.src, file);
+  // On lines of their own, and inside paragraphs.
+  const placed = chapters.flatMap((chapter) => chapter.blocks).flatMap((block) => (block.type === "picture" ? [block] : "inlines" in block ? block.inlines.flatMap(({ note }) => (note && readPicture(note)) || []) : []));
+  for (const { src } of placed) {
+    const bytes = inText.has(src) ? undefined : options.pictures?.[src];
+    if (!bytes) continue;
+    const file = `images/picture-${inText.size + 1}.${src.split(".").pop()}`;
+    inText.set(src, file);
     images.push(file);
     oebps.file(file, bytes);
   }
@@ -270,21 +283,29 @@ ${page.leadIn ? "p.chapter-open::first-line { font-variant: small-caps; }\n" : "
 
 function chapterDocument(chapter: BookChapter, { pictures, scene, dropCap, titles, above, inText }: Parts, xhtml: Page): string {
   const letter = dropCap ? openingLetter(chapter) : "";
-  const { notes, mark } = noteCounter((number) => `<sup><a class="note-ref" epub:type="noteref" id="ref-${number}" href="#note-${number}">${number}</a></sup>`);
-  const parts = chapter.blocks.map((block) => {
+  const { notes, mark } = noteCounter((number) => `<sup><a class="note-ref" epub:type="noteref" id="ref-${number}" href="#note-${number}">${number}</a></sup>`, (picture) => {
+    if (!picture.own) return pictureHtml(picture, "span");
+    // One on a page of its own can't be inside a paragraph, so it follows the one it is in.
+    after.push(pictureHtml(picture, "div"));
+    return "";
+  });
+  const after: string[] = [];
+  const pictureHtml = (picture: TextPicture, tag: "div" | "span"): string => {
+    const file = inText.get(picture.src);
+    // On a page of its own it is as large as it can be, whatever its size in print.
+    return file ? `<${tag} class="picture ${picture.own ? "own" : picture.place}"${picture.own ? "" : ` style="width: ${picture.width}%"`}><img src="${file}" alt="${escapeHtml(picture.alt ?? "")}"/></${tag}>` : "";
+  };
+  const drawn = (block: BookBlock): string => {
     if (block.type === "scene") return `<p class="scene">${scene}</p>`;
-    if (block.type === "picture") {
-      const file = inText.get(block.src);
-      // On a page of its own it is as large as it can be, whatever its size in print.
-      return file ? `<div class="picture ${block.own ? "own" : block.place}"${block.own ? "" : ` style="width: ${block.width}%"`}><img src="${file}" alt="${escapeHtml(block.alt ?? "")}"/></div>` : "";
-    }
+    if (block.type === "picture") return pictureHtml(block, "div");
     // A quotation where the styles are dropped, so it is still set in, with its senders in bold.
-    if (isBoxLine(block)) return `${block.start ? `<blockquote class="${boxName(block)}">` : ""}<p${block.right ? ` class="right"` : ""}>${boxWords(inlinesToHtml(block.inlines, false, mark), block.sender)}</p>${block.end ? "</blockquote>" : ""}`;
+    if (isBoxLine(block)) return `${block.start ? `<blockquote class="${boxName(block)}">` : ""}<p${block.right ? ` class="right"` : ""}>${block.type === "text" && readLook(block.look).style === "caret" && readLook(block.look).tail ? `<b>${block.right ? "&lt;" : "&gt;"}</b> ` : ""}${boxWords(inlinesToHtml(block.inlines, false, mark), block.sender)}</p>${block.end ? "</blockquote>" : ""}`;
     const html = inlinesToHtml(block.inlines, block.opening && letter ? `dropcaps ${letterClass(letter)}` : false, mark);
     if (block.type === "quote") return `<blockquote><p>${html}</p></blockquote>`;
     if (block.type === "verse") return `<p class="${verseClass(block)}">${html}</p>`;
     return `<p${block.opening ? ` class="chapter-open"` : ""}>${html}</p>`;
-  });
+  };
+  const parts = chapter.blocks.map((block) => [drawn(block), ...after.splice(0)].join("\n"));
   const head = pictures.head ? `<div class="headpiece">${pictures.head.html}</div>\n` : "";
   if (pictures.tail) {
     const tail = `<div class="tailpiece">${pictures.tail.html}</div>`;

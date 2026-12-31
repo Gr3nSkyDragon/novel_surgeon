@@ -1,7 +1,8 @@
 import { Capacitor, SystemBars } from "@capacitor/core";
 import { Fragment, memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { openingOf, type Opening } from "../../src/model/openings";
-import { boxClassAt, senderLength, stanzaEnds, verseClass, verseInlines } from "../../src/model/book";
+import { boxClassAt, senderLength, verseClassAt, verseInlines } from "../../src/model/book";
+import { readPicture } from "../../src/model/pictures";
 import { NOTE_MARK, inlinesText, isBox, noteInlines, notesIn, parseProse, wordCount, type Inline } from "../../src/model/markdown";
 import { sliceInlines } from "../../src/model/passages";
 import { plain } from "../../src/model/find";
@@ -363,7 +364,7 @@ const Pages = memo(function Pages({ chapter, noted, hidden, lit }: { chapter: Sh
         if (block.type === "scene") return <p key={at} data-block={at} className="scene-break">* * *</p>;
         if (block.type === "picture") return <PictureFigure key={at} data-block={at} picture={block} />;
         const mark = noted.has(at) ? "noted" : undefined;
-        if (block.type === "verse") return <p key={at} data-block={at} className={[verseClass(stanzaEnds(blocks, at)), mark].filter(Boolean).join(" ")}><Words inlines={verseInlines(block.inlines)} lit={lit?.block === at ? lit : null} /></p>;
+        if (block.type === "verse") return <p key={at} data-block={at} className={[verseClassAt(blocks, at), mark].filter(Boolean).join(" ")}><Words inlines={verseInlines(block.inlines)} lit={lit?.block === at ? lit : null} /></p>;
         const name = block.type === "text" ? senderLength(inlinesText(block.inlines)) : 0;
         const text = <Words inlines={name ? [...sliceInlines(block.inlines, 0, name).map((inline) => ({ ...inline, bold: true })), ...sliceInlines(block.inlines, name)] : block.inlines} lit={lit?.block === at ? lit : null} />;
         if (isBox(block.type)) return <p key={at} data-block={at} className={[boxClassAt(blocks, at), mark].filter(Boolean).join(" ")}>{text}</p>;
@@ -380,6 +381,8 @@ function Words({ inlines, lit }: { inlines: Inline[]; lit: { at: number; length:
     const from = lit ? Math.min(Math.max(lit.at - start, 0), text.length) : 0;
     const to = lit ? Math.min(Math.max(lit.at + lit.length - start, 0), text.length) : 0;
     start += text.length;
+    const inside = note === undefined ? null : readPicture(note);
+    if (inside) return <PictureFigure key={key} picture={inside} inset />;
     if (note !== undefined) return <sup key={key} className="fn">{NOTE_MARK}</sup>;
     let words: React.ReactNode = to > from ? <>{text.slice(0, from)}<span className="read">{text.slice(from, to)}</span>{text.slice(to)}</> : text;
     if (italic) words = <em>{words}</em>;

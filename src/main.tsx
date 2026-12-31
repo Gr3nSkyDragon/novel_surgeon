@@ -19,4 +19,9 @@ async function start(): Promise<void> {
   createRoot(document.getElementById("root")!).render(createElement(StrictMode, null, createElement(App)));
 }
 
+// The keys that set a line left, center or right are a browser's own for its address bar and for reloading, which would lose the writer's place.
+window.addEventListener("keydown", (event) => {
+  if ((event.ctrlKey || event.metaKey) && !event.altKey && /^[ler]$/i.test(event.key)) event.preventDefault();
+});
+
 void start();

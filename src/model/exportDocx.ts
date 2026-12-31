@@ -31,10 +31,10 @@ import { INK, printLeading } from "./exportPrint";
 import { logoInches, type BookPage } from "./frontPages";
 import { fitMap, mapAlt } from "./maps";
 import { HEADING_LINE, titledArt } from "./headings";
-import { BOX_DESIGNS, bareText, inlinesText, noteInlines, type Inline, type BoxDesign } from "./markdown";
+import { BOX_DESIGNS, boxName, readLook, bareText, inlinesText, noteInlines, type Inline, type BoxDesign } from "./markdown";
 import { openingOf } from "./openings";
 import { artPng, needsSceneFont, sceneText, type Art, type BookArt } from "./ornaments";
-import { pictureWords, type Picture } from "./pictures";
+import { pictureWords, readPicture, writePicture, type Picture } from "./pictures";
 import { aboutWords, type Submission } from "./submission";
 import { dropLetter, dropSpace, fontById, initialOf, type PageStyle } from "./pageStyle";
 
@@ -72,7 +72,7 @@ const CAPITAL = 0.68 * POINTS;
 export async function buildDocx(title: string, chapters: BookChapter[], { front = [], back = [], design, cover, submission, review, pictures = {} }: DocxOptions = {}): Promise<Uint8Array> {
   if (submission) return standardManuscript(title, chapters, submission);
   const children: Paragraph[] = [];
-  const notes: Notes = [];
+  const notes: Notes = Object.assign([], { pictures });
   front.forEach((page, pageIndex) => {
     const dedication = page.id === "dedication";
     page.paragraphs.forEach((text, index) => {
@@ -122,19 +122,19 @@ export async function buildDocx(title: string, chapters: BookChapter[], { front 
     ...rest,
     ...(review ? { features: { trackRevisions: true } } : {}),
     ...(notes.length ? { footnotes: footnotes(notes) } : {}),
-    styles: { ...styles, paragraphStyles: NAMED_STYLES },
+    styles: { ...styles, paragraphStyles: namedStyles(chapters) },
     sections: [...(cover ? [coverSection(cover, title)] : []), { children }],
   });
   return new Uint8Array(await Packer.toArrayBuffer(document));
 }
 
 /** Names for what is not ordinary prose, so Word shows them in its list of styles and an import knows them again. */
-const NAMED_STYLES = [
+const namedStyles = (chapters: BookChapter[]) => [
   { id: "Quote", name: "Quote", basedOn: "Normal", quickFormat: true },
   { id: "Poetry", name: "Poetry", basedOn: "Normal", quickFormat: true },
   { id: "PoetryStanza", name: "Poetry Stanza", basedOn: "Poetry", quickFormat: true },
   ...["Chapter Subtitle", "Epigraph", "Epigraph Source"].map((name) => ({ id: name.replace(" ", ""), name, basedOn: "Normal", quickFormat: true })),
-  ...BOX_DESIGNS.flatMap(({ word: name }) => [
+  ...BOX_DESIGNS.filter((design) => chapters.some(({ blocks }) => blocks.some((block) => isBoxLine(block) && boxName(block) === boxName(design)))).flatMap(({ word: name }) => [
     { id: name.replaceAll(" ", ""), name, basedOn: "Normal", quickFormat: true },
     // The first line of one that comes straight after another.
     { id: `${name.replaceAll(" ", "")}Start`, name: `${name} Start`, basedOn: name.replaceAll(" ", ""), quickFormat: true },
@@ -152,56 +152,68 @@ function openingParagraphs(chapter: BookChapter, { align, after, spacing = {}, b
   ];
 }
 const boxStyle = ({ type, look }: BoxDesign) => BOX_DESIGNS.find((design) => design.type === type && design.look === look)!.word.replaceAll(" ", "");
+const verseAlign = ({ side }: { side?: "center" | "right" }) => (side === "center" ? AlignmentType.CENTER : side ? AlignmentType.RIGHT : AlignmentType.LEFT);
 const verseStyle = (start: boolean, above?: { type: string }) => (start && above?.type === "verse" ? "PoetryStanza" : "Poetry");
 
 /** A line of a box. In a manuscript it is only set in; in a designed book it has its bubble or its border. */
 function boxParagraph(block: BoxLine, above: BookBlock | undefined, spacing: { line?: number; before?: number; after?: number; lineRule?: (typeof LineRuleType)["EXACT"] }, notes: Notes, look = false, extra: object = {}): Paragraph[] {
   const { type, start, end, right, sender, look: drawn } = block;
   const again = start && above?.type === type && (above as BoxLine).look === drawn;
-  const panel = look && drawn === "panel";
+  const { style, tail } = readLook(drawn);
+  const caret = type === "text" && style === "caret";
+  const panel = look && type === "text" && !!style;
+  const bordered = type === "letter" && !!drawn;
   const edge = { style: BorderStyle.SINGLE, size: 6, space: 6, color: INK.slice(1) };
   const side = type === "letter" ? 960 : 480;
+  const double = { ...edge, style: BorderStyle.DOUBLE, space: 10 };
   const words = new Paragraph({
     style: `${boxStyle({ type, look: drawn })}${again ? "Start" : ""}`,
     alignment: AlignmentType.LEFT,
-    indent: look && type === "text" && !panel ? { left: right ? 2200 : side, right: right ? side : 2200 } : { left: look ? side : 720, right: look ? side : 720 },
-    spacing: { ...spacing, ...(start ? { before: spacing.before ?? 0 } : { before: 0 }), ...(look && type === "system" && !end ? { after: 0 } : {}) },
-    ...((look && type === "system") || panel ? { border: { top: edge, bottom: edge, left: edge, right: edge } } : {}),
+    indent: look && type === "text" ? { left: right ? (panel ? 1100 : 2200) : side, right: right ? side : panel ? 1100 : 2200 } : { left: look ? side : 720, right: look ? side : 720 },
+    spacing: { ...spacing, ...(start ? { before: spacing.before ?? 0 } : { before: 0 }), ...(look && (type === "system" || bordered) && !end ? { after: 0 } : {}) },
+    ...((look && type === "system") || panel ? { border: { top: edge, bottom: edge, left: edge, right: edge } } : look && bordered ? { border: { top: double, bottom: double, left: double, right: double } } : {}),
     ...(look && type === "text" && !panel ? { shading: { type: ShadingType.CLEAR, fill: right ? "DDDDDD" : "F0F0F0" } } : {}),
-    children: [...(sender ? [new TextRun({ text: `${sender}: `, bold: true })] : []), ...runsFrom(block.inlines, false, notes)],
+    children: [...(look && caret && tail ? [new TextRun({ text: right ? "< " : "> ", bold: true })] : []), ...(sender ? [new TextRun({ text: `${sender}: `, bold: true })] : []), ...runsFrom(block.inlines, false, notes)],
     ...extra,
   });
   // Word draws one border around two boxes that touch.
-  return (look && type === "system" && again) || (panel && above?.type === type) ? [new Paragraph({ spacing: { before: 0, after: 0 }, children: [] }), words] : [words];
+  return (look && (type === "system" || bordered) && again) || (panel && above?.type === type) ? [new Paragraph({ spacing: { before: 0, after: 0 }, children: [] }), words] : [words];
 }
 
 /** A picture at its side of the text, or on a line of its own. */
-function pictureParagraph({ src, alt, place, width, ratio }: Picture, bytes: Uint8Array | undefined): Paragraph[] {
+function pictureParagraph(picture: Picture, bytes: Uint8Array | undefined): Paragraph[] {
+  const drawn = pictureRun(picture, bytes);
+  if (!drawn) return [];
+  // What holds one at the side takes no room of its own.
+  return [new Paragraph({ ...(picture.place !== "center" ? { keepNext: true, spacing: { before: 0, after: 0, line: 20, lineRule: LineRuleType.EXACT } } : { alignment: AlignmentType.CENTER, spacing: { before: 200, after: 200 } }), children: [drawn] })];
+}
+
+/** The picture itself. Inside a paragraph it stands level with the line it is on, and a centered one between two lines. */
+function pictureRun(picture: Picture, bytes: Uint8Array | undefined, inset = false): ImageRun | null {
+  const { src, alt, place, width, ratio } = picture;
   const type = src.split(".").pop();
   // Word can't show a WebP.
-  if (!bytes || (type !== "jpg" && type !== "png" && type !== "gif")) return [];
+  if (!bytes || (type !== "jpg" && type !== "png" && type !== "gif")) return null;
   // In pixels, 96 to the inch: the text of an A4 page.
   const across = Math.min((600 * width) / 100, 860 * ratio);
   const side = place !== "center";
   const [gap, none] = [0.15 * 914400, 0];
-  const picture = new ImageRun({
+  return new ImageRun({
     type,
     data: bytes,
     transformation: { width: Math.round(across), height: Math.round(across / ratio) },
-    altText: { name: "Picture", description: alt ?? "", title: alt ?? "" },
-    ...(side
+    altText: { name: inset ? writePicture(picture) : "Picture", description: alt ?? "", title: alt ?? "" },
+    ...(side || inset
       ? {
           floating: {
-            horizontalPosition: { relative: HorizontalPositionRelativeFrom.MARGIN, align: place === "left" ? HorizontalPositionAlign.LEFT : HorizontalPositionAlign.RIGHT },
-            verticalPosition: { relative: VerticalPositionRelativeFrom.PARAGRAPH, offset: 0 },
-            wrap: { type: TextWrappingType.SQUARE, side: TextWrappingSide.BOTH_SIDES },
-            margins: { top: gap / 3, bottom: gap / 3, left: place === "left" ? none : gap, right: place === "left" ? gap : none },
+            horizontalPosition: { relative: HorizontalPositionRelativeFrom.MARGIN, align: place === "left" ? HorizontalPositionAlign.LEFT : place === "right" ? HorizontalPositionAlign.RIGHT : HorizontalPositionAlign.CENTER },
+            verticalPosition: { relative: inset ? VerticalPositionRelativeFrom.LINE : VerticalPositionRelativeFrom.PARAGRAPH, offset: 0 },
+            wrap: side ? { type: TextWrappingType.SQUARE, side: TextWrappingSide.BOTH_SIDES } : { type: TextWrappingType.TOP_AND_BOTTOM },
+            margins: { top: gap / 3, bottom: gap / 3, left: place === "right" ? gap : none, right: place === "left" ? gap : none },
           },
         }
       : {}),
   });
-  // What holds one at the side takes no room of its own.
-  return [new Paragraph({ ...(side ? { keepNext: true, spacing: { before: 0, after: 0, line: 20, lineRule: LineRuleType.EXACT } } : { alignment: AlignmentType.CENTER, spacing: { before: 200, after: 200 } }), children: [picture] })];
 }
 
 /** The cover on a page of its own, whose narrow margins leave the rest of the book's alone. */
@@ -248,8 +260,8 @@ async function standardManuscript(title: string, chapters: BookChapter[], { auth
         ? new Paragraph({ alignment: AlignmentType.CENTER, spacing: double, children: [new TextRun(pictureWords(block))] })
         : new Paragraph({
             style: block.type === "verse" ? verseStyle(block.start, chapter.blocks[at - 1]) : block.type === "quote" ? "Quote" : undefined,
-            alignment: AlignmentType.LEFT,
-            indent: block.type === "verse" ? { left: INCH, hanging: 360 } : block.type === "quote" ? { left: 720, right: 720 } : { firstLine: 720 },
+            alignment: block.type === "verse" ? verseAlign(block) : AlignmentType.LEFT,
+            indent: block.type === "verse" ? (block.side ? { left: 720, right: 720 } : { left: INCH, hanging: 360 }) : block.type === "quote" ? { left: 720, right: 720 } : { firstLine: 720 },
             spacing: double,
             children: runsFrom(block.inlines, false, notes),
           }),
@@ -262,7 +274,7 @@ async function standardManuscript(title: string, chapters: BookChapter[], { auth
     title,
     creator: author.trim() || undefined,
     ...(notes.length ? { footnotes: footnotes(notes) } : {}),
-    styles: { default: { document: { run }, heading1: { run: { ...run, bold: false, color: "000000" } } }, paragraphStyles: NAMED_STYLES },
+    styles: { default: { document: { run }, heading1: { run: { ...run, bold: false, color: "000000" } } }, paragraphStyles: namedStyles(chapters) },
     sections: [
       { properties: { page }, children: opening },
       // The title page isn't counted: page 1 is the first page of the story.
@@ -292,7 +304,8 @@ function manuscriptChapter(chapter: BookChapter, newPage: boolean, notes: Notes,
         ? pictureParagraph(block, pictures[block.src])
         : new Paragraph({
             style: block.type === "verse" ? verseStyle(block.start, chapter.blocks[at - 1]) : block.type === "quote" ? "Quote" : undefined,
-            indent: block.type === "verse" ? { left: 1080, right: 720, hanging: 360 } : block.type === "quote" ? { left: 720 } : { firstLine: 720 },
+            ...(block.type === "verse" ? { alignment: verseAlign(block) } : {}),
+            indent: block.type === "verse" ? (block.side ? { left: 720, right: 720 } : { left: 1080, right: 720, hanging: 360 }) : block.type === "quote" ? { left: 720 } : { firstLine: 720 },
             spacing: { after: block.type === "verse" && !block.end ? 0 : 120 },
             children: runsFrom(block.inlines, block.type === "quote", notes),
           }),
@@ -488,7 +501,7 @@ async function designed({ page, accent, art, dropFont, sceneFont, draw = artPng 
       }
       if (block.type === "verse") {
         const gap = Math.round(line * 0.6);
-        out.push(body(runsFrom(block.inlines, false, notes), true, { style: verseStyle(block.start, item.blocks[at - 1]), alignment: AlignmentType.LEFT, indent: { left: 960, right: 480, hanging: 240 }, spacing: { line, lineRule: LineRuleType.EXACT, before: block.start ? gap : 0, after: block.end ? (item.blocks[at + 1]?.type === "verse" ? 0 : gap) : 0 } }));
+        out.push(body(runsFrom(block.inlines, false, notes), true, { style: verseStyle(block.start, item.blocks[at - 1]), alignment: verseAlign(block), indent: block.side ? { left: 480, right: 480 } : { left: 960, right: 480, hanging: 240 }, spacing: { line, lineRule: LineRuleType.EXACT, before: block.start ? gap : 0, after: block.end ? (item.blocks[at + 1]?.type === "verse" ? 0 : gap) : 0 } }));
         return;
       }
       const letter = block.opening && page.dropCap !== "off" ? initialOf(block.inlines.map((inline) => inline.text).join("")) : "";
@@ -566,14 +579,20 @@ function lines(text: string, style: { italics?: boolean; size?: number }): TextR
 }
 
 /** The footnotes met so far, which go in a part of the file of their own. Word numbers them. */
-type Notes = Inline[][];
+/** The footnotes so far, and the files of the pictures that stand inside paragraphs. Without them a picture is what it shows. */
+type Notes = Inline[][] & { pictures?: Record<string, Uint8Array> };
 
 const faceOf = ({ bold, italic, underline, strike }: Inline) => ({ bold, italics: italic, strike, ...(underline ? { underline: {} } : {}) });
 
 function runsFrom(inlines: Inline[], quote: boolean, notes: Notes): ParagraphChild[] {
   if (inlines.length === 0) return [new TextRun("")];
-  return inlines.flatMap((inline) => {
+  return inlines.flatMap((inline): ParagraphChild[] => {
     if (inline.note === undefined) return [new TextRun({ text: inline.text, ...faceOf(inline), italics: inline.italic || quote })];
+    const inset = readPicture(inline.note);
+    if (inset) {
+      const drawn = notes.pictures && pictureRun(inset, notes.pictures[inset.src], true);
+      return notes.pictures ? (drawn ? [drawn] : []) : [new TextRun(pictureWords(inset))];
+    }
     const words = noteInlines(inline.note);
     if (!words.some((item) => item.text.trim())) return [];
     notes.push(words);

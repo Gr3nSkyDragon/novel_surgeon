@@ -1,6 +1,6 @@
-import { PictureFigure } from "./PictureFigure";
-import { boxClassAt } from "../model/book";
-import { inlinesToHtml, isBox, type ProseBlock } from "../model/markdown";
+import { PictureFigure, shownHtml } from "./PictureFigure";
+import { boxClassAt, verseInlines } from "../model/book";
+import { isBox, type ProseBlock } from "../model/markdown";
 
 /** Prose to read, not to write in. */
 export function ProseView({ blocks }: { blocks: ProseBlock[] }) {
@@ -9,9 +9,9 @@ export function ProseView({ blocks }: { blocks: ProseBlock[] }) {
       {blocks.map((block, index) => {
         if (block.type === "scene") return <p key={index} className="compare-scene">* * *</p>;
         if (block.type === "picture") return <PictureFigure key={index} picture={block} />;
-        const html = { __html: inlinesToHtml(block.inlines) };
+        const html = { __html: shownHtml(block.type === "verse" ? verseInlines(block.inlines) : block.inlines) };
         if (isBox(block.type)) return <p key={index} className={boxClassAt(blocks, index)} dangerouslySetInnerHTML={html} />;
-        if (block.type === "verse") return <p key={index} className={block.stanza ? "verse-line stanza" : "verse-line"} dangerouslySetInnerHTML={html} />;
+        if (block.type === "verse") return <p key={index} className={["verse-line", block.stanza && "stanza", block.side].filter(Boolean).join(" ")} dangerouslySetInnerHTML={html} />;
         return block.type === "quote" ? <blockquote key={index} dangerouslySetInnerHTML={html} /> : <p key={index} dangerouslySetInnerHTML={html} />;
       })}
     </div>

@@ -54,7 +54,7 @@ export function diffList(before: string[], after: string[]): { op: Op; old: numb
 /** What makes two words the same: how they are set, too. */
 export const keyOf = (inline: Inline) => `${inline.bold ? "b" : ""}${inline.italic ? "i" : ""}${inline.underline ? "u" : ""}${inline.strike ? "s" : ""}\u0001${inline.text}${inline.note ?? ""}`;
 const stanzaOf = (block: ProseBlock) => ("stanza" in block && block.stanza ? { stanza: true as const } : {});
-const lookOf = (block: ProseBlock) => (block.type === "picture" ? writePicture(block) : "look" in block ? (block.look ?? "") : "");
+const lookOf = (block: ProseBlock) => (block.type === "picture" ? writePicture(block) : ("look" in block && block.look ? ` ${block.look}` : "") + ("side" in block && block.side ? `@${block.side}` : ""));
 const lineOf = (block: ProseBlock) => (block.type === "paragraph" ? block.line : undefined);
 const inlinesOf = (block: ProseBlock): Inline[] => (block.type === "scene" ? [] : block.inlines);
 

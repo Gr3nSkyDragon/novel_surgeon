@@ -142,7 +142,9 @@ function lineCut(edges: number[], from: number, limit: number, pageIsEmpty: bool
 }
 
 /** A picture with words around it. */
-export const BESIDE = "figure.picture.left, figure.picture.right";
+export const BESIDE = ".picture.left, .picture.right";
+/** One inside a paragraph. */
+export const INSET = "span.picture";
 
 /** Print sizes are in inches; the column is laid out in CSS pixels. */
 export const PX = 96;
@@ -184,14 +186,15 @@ export function openColumn(book: Element, css: string, size: string): { measure:
       // What the print stylesheet opens on a right-hand page: chapter one after front pages, the dedication, the first back page.
       const startsRight = part.matches(".opens-right, .front-page.dedication");
       const top = part.getBoundingClientRect().top;
-      const children = part.matches("h1.book") ? [part] : [...part.children];
+      // A picture inside a paragraph is measured after it, as something that can't be cut in two.
+      const children = part.matches("h1.book") ? [part] : [...part.children].flatMap((child) => [child, ...child.querySelectorAll(INSET)]);
       const blocks: FlowBlock[] = children.map((child) => {
         const rect = child.getBoundingClientRect();
         const style = getComputedStyle(child.matches("blockquote") ? (child.querySelector("p") ?? child) : child);
         const breakable = child.matches("p:not(.scene, .box-text, .chapter-subtitle), blockquote");
         const line = breakable ? Number.parseFloat(style.lineHeight) || Number.parseFloat(style.fontSize) * 1.2 : 0;
         // The words beside a picture start level with its margin, so a page that ends above it has to end there.
-        const above = child.matches(BESIDE) ? Number.parseFloat(style.marginTop) || 0 : 0;
+        const above = child.matches(BESIDE) || child.matches(INSET) ? Number.parseFloat(style.marginTop) || 0 : 0;
         return {
           top: rect.top - top - above,
           height: rect.height + above,
@@ -224,8 +227,13 @@ function lineEdges(element: Element, top: number, height: number, line: number):
       if (row && rect.top < row.top + line / 2) row.bottom = Math.max(row.bottom, rect.bottom);
       else rows.push({ top: rect.top, bottom: rect.bottom });
     }
+    const whole = [...element.querySelectorAll(INSET)].map((picture) => picture.getBoundingClientRect());
+    const cuts = (at: number) => whole.some((box) => at > box.top + 1 && at < box.bottom - 1);
     edges = [0];
-    for (let at = 1; at < rows.length; at += 1) edges.push((rows[at - 1].bottom + rows[at].top) / 2 - top);
+    for (let at = 1; at < rows.length; at += 1) {
+      const between = (rows[at - 1].bottom + rows[at].top) / 2;
+      if (!cuts(between)) edges.push(between - top);
+    }
     edges.push(height);
     return edges;
   };

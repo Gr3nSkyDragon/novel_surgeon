@@ -1,6 +1,6 @@
 import { NOTE_REF, decodeEntities, isBreak, noteRef, paragraphMarkdown, readInlines, tidyInlines } from "./importInlines";
 import { readRtf } from "./importRtf";
-import { BOX_DESIGNS, NOTE_MARK, boxName, fencedLines, isLook, inlinesText, inlinesToMarkdown, type Inline } from "./markdown";
+import { BOX_DESIGNS, NOTE_MARK, boxName, fencedLines, inlinesText, inlinesToMarkdown, type Inline } from "./markdown";
 
 export type Block =
   | { type: "heading"; level: number; text: string }
@@ -195,8 +195,11 @@ function markdownBlocks(lines: string[], links: Set<string>, quoted: boolean): B
     const box = fenced[at];
     if (box) {
       flush();
-      if (box.edge) blocks.push({ type: "paragraph", markdown: trimmed === ":::" ? trimmed : `:::${box.type}` });
-      else if (trimmed) blocks.push({ type: "paragraph", markdown: paragraphMarkdown(tidyInlines(read(trimmed)), true) });
+      if (box.edge) blocks.push({ type: "paragraph", markdown: trimmed === ":::" ? trimmed : `:::${boxName(box)}` });
+      else if (trimmed) {
+        const side = box.type === "text" ? (/^[<>]\s+(?=\S)/.exec(trimmed)?.[0] ?? "") : "";
+        blocks.push({ type: "paragraph", markdown: `${side && `${side[0]} `}${paragraphMarkdown(tidyInlines(read(trimmed.slice(side.length))), true)}` });
+      }
       continue;
     }
     const heading = HEADING.exec(line);
@@ -248,9 +251,9 @@ function markdownBlocks(lines: string[], links: Set<string>, quoted: boolean): B
     }
     if (trimmed.startsWith("|") && !paragraph.length) {
       // A line of poetry stands on its own, with the spaces that set it in.
-      const [, gap, verse] = /^\|\s?(\s*)(.*)$/.exec(trimmed)!;
+      const [, side = "", gap, verse] = /^\|([>^](?=\s))?\s?(\s*)(.*)$/.exec(trimmed)!;
       const inlines = tidyInlines(read(verse));
-      blocks.push({ type: "paragraph", markdown: inlines.length ? `| ${gap}${paragraphMarkdown(inlines, true).replace(/^\\(?=[>|])/, "")}` : "|" });
+      blocks.push({ type: "paragraph", markdown: inlines.length ? `|${side} ${gap}${paragraphMarkdown(inlines, true).replace(/^\\(?=[>|])/, "")}` : "|" });
       continue;
     }
     if (/^ {0,3}>/.test(line)) {
@@ -385,11 +388,16 @@ export function blocksFromHtml(html: string): Block[] {
     else if (kind.startsWith("box-")) {
       const [, type, ...more] = kind.split("-");
       const start = more.includes("start");
-      const name = boxName({ type: type as "text", look: more.find(isLook) });
+      const look = more.filter((word) => word !== "start").join(" ");
+      const name = boxName({ type: type as "text", look });
       // The box above is opened again for its next line.
       if (!start && boxed === name && closed(blocks.at(-1))) blocks.pop();
       else blocks.push({ type: "paragraph", markdown: `:::${name}` });
-      blocks.push({ type: "paragraph", markdown: paragraphMarkdown(type === "text" && tidy[0]?.bold && /:\s*$/.test(tidy[0].text) ? [{ ...tidy[0], bold: undefined }, ...tidy.slice(1)] : tidy) }, { type: "paragraph", markdown: ":::" });
+      // A system dialogue's lines start with the caret that says which side each is on.
+      const caret = look.startsWith("caret") && /^([<>])\s+/.exec(tidy[0]?.text ?? "");
+      if (caret) tidy[0] = { ...tidy[0], text: tidy[0].text.slice(caret[0].length) };
+      if (tidy[0] && !tidy[0].text) tidy.shift();
+      blocks.push({ type: "paragraph", markdown: (caret ? `${caret[1]} ` : "") + paragraphMarkdown(type === "text" && tidy[0]?.bold && /:\s*$/.test(tidy[0].text) ? [{ ...tidy[0], bold: undefined }, ...tidy.slice(1)] : tidy) }, { type: "paragraph", markdown: ":::" });
       boxed = name;
       return;
     }
@@ -456,7 +464,7 @@ export const WORD_STYLES = [
   "p[style-name='Poetry'] => p.verse:fresh",
   "p[style-name='Verse'] => p.verse:fresh",
   "p[style-name='Poetry Stanza'] => p.stanza:fresh",
-  ...BOX_DESIGNS.flatMap((design) => ["", " Start"].map((start) => `p[style-name='${design.word}${start}'] => p.box-${boxName(design).replace(" ", "-")}${start && "-start"}:fresh`)),
+  ...BOX_DESIGNS.flatMap((design) => ["", " Start"].map((start) => `p[style-name='${design.word}${start}'] => p.box-${boxName(design).replaceAll(" ", "-")}${start && "-start"}:fresh`)),
 ];
 
 export function blocksFromRtf(rtf: string): Block[] {

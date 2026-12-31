@@ -45,7 +45,7 @@ const SECTIONS: { id: Section; label: string; needsBook: boolean }[] = [
   { id: "dropcap", label: "Drop cap", needsBook: true },
   { id: "ornaments", label: "Ornaments", needsBook: true },
   { id: "book", label: "This book", needsBook: true },
-  { id: "backups", label: "Backups", needsBook: false },
+  { id: "backups", label: "Books and backups", needsBook: false },
   { id: "tutorial", label: "Tutorial", needsBook: false },
   { id: "credits", label: "Credits", needsBook: false },
 ];
