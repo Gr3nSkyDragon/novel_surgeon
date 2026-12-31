@@ -57,7 +57,7 @@ export const FOUND_ART: BoxArt[] = [
 ];
 
 /** Drawn with AI, and not part of the app: downloaded in Settings, or brought by a book that uses them. */
-export const isAiArt = (id: string) => /^ai-(?!(?:round)?system$)[a-z]+$/.test(id);
+export const isAiArt = (id: string) => /^ai-(?!(?:round)?system$|(?:round|square)plain)[a-z]+$/.test(id);
 const added = new Map<string, BoxArt>();
 export const allArt = (): BoxArt[] => [...FOUND_ART, ...added.values()];
 export const artOf = (id: string): BoxArt | undefined => added.get(id) ?? FOUND_ART.find((design) => design.id === id);
@@ -218,11 +218,11 @@ function drawnCss(design: Drawn, { line: one, inside, page, print, edge }: Look)
       // Ink behind the pieces of the drawing, or a thin line shows where they meet.
       ...(words === page && print && !under ? [`${here}::after { content: ""; position: absolute; inset: ${em(out)}; width: auto; height: auto; margin: 0; border: 0; border-radius: 1.1em; z-index: -1; background: ${print}; }`] : []),
       // A tag hangs over the edge its sender is on.
-      ...(design.tag ? [`${here} .sender { margin-${answer ? "left" : "right"}: auto; }`] : []),
+      ...(design.tag ? [`${here} .sender { margin-${answer ? "left" : "right"}: auto; }`, `${here} .sender.unnamed { position: absolute; top: 0; ${answer ? "right" : "left"}: ${wide(pad[answer ? 1 : 3] + out[answer ? 1 : 3])}; margin: 0; background: color-mix(in srgb, currentColor 45%, ${page}); }`] : [])
     ];
   };
   return [
-    `${lines} { isolation: isolate; width: fit-content; max-width: 85%; min-width: ${+((design.cut[1] + design.cut[3]) / 16 + (design.dotted ? 1.4 : 0.2)).toFixed(2)}em; box-sizing: border-box; margin-top: 0.3em; margin-bottom: 0.5em; border: 0; border-radius: 0; }`,
+    `${lines} { isolation: isolate; width: fit-content; max-width: 85%; min-width: ${+((design.cut[1] + design.cut[3]) / 16 + (design.dotted ? 1.4 : design.tag ? 4.5 : 0.2)).toFixed(2)}em; box-sizing: border-box; margin-top: 0.3em; margin-bottom: 0.5em; border: 0; border-radius: 0; }`,
     `${lines}::before { content: ""; position: absolute; inset: 0; width: auto; height: auto; margin: 0; z-index: -1; pointer-events: none;${print ? "" : " background: currentColor;"} }`,
     ...(design.wide ? [`${lines} { width: auto; max-width: none; }`] : []),
     ...(design.named ? [`${lines} .sender { display: block; }`] : []),

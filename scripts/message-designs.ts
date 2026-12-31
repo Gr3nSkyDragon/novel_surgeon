@@ -20,11 +20,9 @@ const phone = (fill: string) => solid("M18 0H102Q120 0 120 18V22Q120 40 102 40H1
 /** A rectangle 120 by `h`, with corners `r` round. */
 const boxed = (h: number, r: number) => (r ? `M${r} 0H${120 - r}Q120 0 120 ${r}V${h - r}Q120 ${h} ${120 - r} ${h}H${r}Q0 ${h} 0 ${h - r}V${r}Q0 0 ${r} 0Z` : `M0 0H120V${h}H0Z`);
 type Drawn = Omit<BoxArt, "word">;
-/** Each with a tail and without, round and square. */
-const forms = (draw: (r: number, tail: boolean, name: string, title: (noun: string) => string) => Drawn): Drawn[] =>
-  [true, false].flatMap((round) => [true, false].map((tail) => draw(round ? 14 : 0, tail, `${round ? "round" : "square"}${tail ? "" : "plain"}`, (noun) => `${round ? "Round" : "Square"} ${noun}${tail ? "" : ", no tail"}`)));
-const bubbles = forms((r, tail, name, title) => ({ id: `ai-${name}bubble`, label: title("bubble"), w: 120, h: 40, out: [0, 0, tail ? 8 : 0, 0], cut: [r + 2, r + 2, r + (tail ? 10 : 2), 33], pad: [4, 14, 5, 14], plain: r ? "round" : "square", art: `${solid(boxed(40, r), "G")}${tail ? solid("M17.6 40H30.4L17.6 48Z", "G") : ""}` }));
-const dialogues = forms((r, tail, name, title) => ({ id: name === "square" ? "ai-dialogue" : `ai-${name}dialogue`, label: title("dialogue box"), w: 120, h: 44, out: [1, 1, tail ? 8 : 1, 1], cut: [r + 3, r + 3, r + (tail ? 10 : 3), 33], pad: [7, 14, 8, 14], plain: r ? "round" : "square", wide: true, named: true, art: `${shape(boxed(44, r), 1.2)}${tail ? solid("M17.6 44H30.4L17.6 52Z") : ""}` }));
+const bubbles = [14, 0].map((r): Drawn => ({ id: r ? "ai-roundbubble" : "ai-squarebubble", label: r ? "Round bubble" : "Square bubble", w: 120, h: 40, out: [0, 0, 8, 0], cut: [r + 2, r + 2, r + 10, 33], pad: [4, 14, 5, 14], plain: r ? "round" : "square", art: `${solid(boxed(40, r), "G")}${solid("M17.6 40H30.4L17.6 48Z", "G")}` }));
+const dialogues = [14, 0].map((r): Drawn => ({ id: r ? "ai-rounddialogue" : "ai-dialogue", label: r ? "Round dialogue box" : "Square dialogue box", w: 120, h: 44, out: [1, 1, 8, 1], cut: [r + 3, r + 3, r + 10, 33], pad: [7, 14, 8, 14], plain: r ? "round" : "square", wide: true, named: true, art: `${shape(boxed(44, r), 1.2)}${solid("M17.6 44H30.4L17.6 52Z")}` }));
+
 /** What each part means is in BoxArt. */
 export const DRAWN: Drawn[] = [
   ...bubbles,

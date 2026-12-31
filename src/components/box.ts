@@ -3,6 +3,7 @@ import type { Node as PmNode } from "@tiptap/pm/model";
 import { Plugin, TextSelection } from "@tiptap/pm/state";
 import { Decoration, DecorationSet, type EditorView } from "@tiptap/pm/view";
 import { senderLength, sidesOf } from "../model/book";
+import { artOf } from "../model/boxArt";
 import { boxName, fencedLines, isBox, type BoxDesign, type BoxLook, type BoxType } from "../model/markdown";
 
 /** The sides of a conversation's lines, by what the writer chose and by the names they typed. */
@@ -60,6 +61,36 @@ function grip(right: boolean) {
   };
 }
 
+/** On a message with no name yet, in a design with a plate for one: a press puts a name there to type over. */
+function plate(view: EditorView, getPos: () => number | undefined): HTMLElement {
+  const button = document.createElement("button");
+  button.type = "button";
+  button.className = "sender unnamed";
+  button.contentEditable = "false";
+  button.tabIndex = -1;
+  button.textContent = "Name";
+  button.addEventListener("mousedown", (event) => event.preventDefault());
+  button.addEventListener("click", () => {
+    const pos = getPos();
+    if (pos === undefined) return;
+    // A name that was taken out can leave its colon behind.
+    const colon = /^\s*:/.test(view.state.doc.resolve(pos).parent.textContent);
+    const tr = view.state.tr.insertText(colon ? "Name" : "Name: ", pos);
+    view.dispatch(tr.setSelection(TextSelection.create(tr.doc, pos, pos + 4)));
+    view.focus();
+  });
+  return button;
+}
+
+/** From a name on its plate to the words of the message. */
+function leaveName(editor: Editor): boolean {
+  const { $from, $to } = editor.state.selection;
+  if (sideHome(editor) !== "text" || !$from.sameParent($to) || !artOf($from.node(1).attrs.look ?? "")?.tag) return false;
+  const text = $from.parent.textContent;
+  if (!senderLength(text) || $to.parentOffset > text.indexOf(":")) return false;
+  return editor.commands.setTextSelection($from.start() + senderLength(text));
+}
+
 /** Puts the lines between two places on a side. */
 function placeLines(view: EditorView, from: number, to: number, side: string | null): void {
   const { tr, doc } = view.state;
@@ -96,7 +127,9 @@ export const box = Node.create({
   parseHTML: () => [{ tag: "div.box" }],
   renderHTML: ({ HTMLAttributes }) => ["div", { ...HTMLAttributes, class: `box ${HTMLAttributes.class}` }, 0],
   addKeyboardShortcuts: () => ({
+    Enter: ({ editor }) => leaveName(editor),
     Tab: ({ editor }) => {
+      if (leaveName(editor)) return true;
       if (messageSide(editor) === null) return false;
       setSide(editor, messageSide(editor) === "right" ? "left" : "right");
       return true;
@@ -113,11 +146,13 @@ export const box = Node.create({
           doc.forEach((node, at) => {
             if (node.type.name !== "box" || node.attrs.kind !== "text") return;
             const sides = sidesIn(node);
+            const plated = !!artOf(node.attrs.look ?? "")?.tag;
             node.forEach((line, inside, index) => {
               const from = at + 1 + inside;
               if (sides[index]) marks.push(Decoration.node(from, from + line.nodeSize, { class: "right" }));
               const name = senderLength(line.textContent);
               if (name) marks.push(Decoration.inline(from + 1, from + 1 + name, { class: "sender" }));
+              else if (plated) marks.push(Decoration.widget(from + 1, plate, { side: -1, ignoreSelection: true, stopEvent: () => true, key: "plate" }));
               // An empty line would show the cursor on the button.
               if (line.content.size) marks.push(Decoration.widget(from + line.nodeSize - 1, grip(sides[index]), { side: 1, ignoreSelection: true, stopEvent: () => true, key: `grip-${sides[index]}` }));
             });

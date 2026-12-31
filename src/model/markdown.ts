@@ -51,8 +51,8 @@ export const isOwn = (id: string) => /^own-[0-9a-f]{6,}$/.test(id);
 const isAdded = (id: string) => isOwn(id) || isAiArt(id);
 export const isArt = (id: string) => isAdded(id) || FOUND_ART.some((design) => design.id === id);
 
-/** Words that chose a look before there were drawings. */
-const OLD: Record<string, string> = { panel: "ai-dialogue", "ai-system": "caret", "ai-roundsystem": "caret", round: "", square: "", plain: "", bordered: "" };
+/** Looks that have another name now. */
+const OLD: Record<string, string> = { panel: "ai-dialogue", "ai-system": "caret", "ai-roundsystem": "caret", "ai-roundplainbubble": "ai-roundbubble", "ai-squareplainbubble": "ai-squarebubble", "ai-roundplaindialogue": "ai-rounddialogue", "ai-squareplaindialogue": "ai-dialogue", round: "", square: "", plain: "", bordered: "" };
 /** The words after a box's kind, tidied. Null when they are not a look it can have. */
 function lookFrom(type: BoxType, words: string[]): BoxLook | undefined | null {
   const looks = words.map((word) => OLD[word] ?? word).filter(Boolean);
