@@ -399,13 +399,13 @@ ${options.pages?.romanPrologue ? `.book-print article.chapter.prologue { page: p
 .book-print p.box-text.panel .sender { display: block; }
 .book-print p.box-text.round { border-radius: 1em; }
 .book-print p.box-text.plain::before, .book-print p.box-text.plain::after { content: none; }
-.book-print p.box-text.caret { width: auto; max-width: none; margin-right: 3em; padding: 0.45em 1.1em 0.5em; border-width: 0.75pt; border-radius: 0; }
+.book-print p.box-text.caret { width: auto; max-width: none; margin-right: 3em; padding: 0.55em 1.5em 0.6em; border-width: 1.25pt; border-radius: 0; }
 .book-print p.box-text.caret.round { border-radius: 0.7em; }
-/* A gap in the border, with a caret standing in it. White, as the paper is. */
-.book-print p.box-text.caret:not(.plain)::before { content: ""; top: 0.55em; left: -1pt; width: 2pt; height: 1.1em; border: 0; background: #fff; print-color-adjust: exact; -webkit-print-color-adjust: exact; }
-.book-print p.box-text.caret:not(.plain)::after { content: ">"; top: 0.55em; left: -0.3em; width: auto; height: auto; margin: 0; border: 0; font-weight: 600; font-size: 1em; line-height: 1.1; }
-.book-print p.box-text.caret.right:not(.plain)::before { left: auto; right: -1pt; }
-.book-print p.box-text.caret.right:not(.plain)::after { content: "<"; left: auto; right: -0.3em; }
+/* A gap in the border, and a caret that starts on the line and points in. White, as the paper is. */
+.book-print p.box-text.caret:not(.plain)::before { content: ""; top: 0.35em; left: -1.75pt; width: 2.25pt; height: 1.6em; border: 0; background: #fff; print-color-adjust: exact; -webkit-print-color-adjust: exact; }
+.book-print p.box-text.caret:not(.plain)::after { content: ">"; top: 0.35em; left: -1.25pt; width: auto; height: auto; margin: 0; border: 0; font: 600 1.35em/1.2 Arial, sans-serif; }
+.book-print p.box-text.caret.right:not(.plain)::before { left: auto; right: -1.75pt; }
+.book-print p.box-text.caret.right:not(.plain)::after { content: "<"; left: auto; right: -1.25pt; }
 .book-print p.box-text.right { margin-left: auto; margin-right: 1.2em; }
 .book-print p.box-text.panel.right { margin-left: 3em; margin-right: 1.2em; }
 .book-print p.box-text.caret.right { margin-left: 3em; }

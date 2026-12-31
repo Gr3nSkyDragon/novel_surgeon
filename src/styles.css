@@ -784,7 +784,7 @@ input.invalid { border-color: var(--danger); }
 .box-sample.text::after { content: ""; position: absolute; top: 100%; left: 0.35rem; width: 0.35rem; height: 0.25rem; background: currentColor; clip-path: polygon(0 0, 100% 0, 0 100%); }
 .box-sample:is(.square, .panel:not(.round), .caret:not(.round), .system) { border-radius: 1px; }
 .box-sample.plain::after { content: none; }
-.box-sample.caret:not(.plain)::after { content: ">"; top: 0; left: -0.28rem; width: auto; height: auto; clip-path: none; padding: 0; background: var(--raised); font-size: 0.7rem; line-height: 0.85rem; font-weight: 700; }
+.box-sample.caret:not(.plain)::after { content: ">"; top: 0; left: -1px; width: auto; height: auto; clip-path: none; padding: 0; background: var(--raised); font-size: 0.7rem; line-height: 0.85rem; font-weight: 700; }
 .box-sample.bordered { border: 3px double currentColor; border-radius: 0; background: none; opacity: 1; }
 .box-sample.panel { box-shadow: inset 0 0.3rem 0 color-mix(in srgb, currentColor 35%, transparent); }
 .box-sample.letter:not(.bordered) { border-width: 0; border-radius: 0; background: repeating-linear-gradient(currentColor 0 1px, transparent 1px 0.3rem); opacity: 0.7; }
@@ -924,12 +924,12 @@ input.invalid { border-color: var(--danger); }
 :root :is(.writing-surface, .prose-preview, .split-text) :is(p.box-text.panel, .box-text.panel > p) .sender { display: block; }
 :root :is(.writing-surface, .prose-preview, .split-text) :is(p.box-text.panel.round, .box-text.panel.round > p) { border-radius: 1em; }
 :root :is(.writing-surface, .prose-preview, .split-text) :is(p.box-text.plain, .box-text.plain > p)::after { content: none; }
-/* System dialogue: a gap in the border with a caret standing in it, on the side the message comes from. */
-:root :is(.writing-surface, .prose-preview, .split-text) :is(p.box-text.caret, .box-text.caret > p) { --edge: color-mix(in srgb, currentColor 55%, transparent); width: auto; max-width: none; margin-left: 1.2em; margin-right: 3.2em; padding: 0.45em 1.1em 0.5em; border: 1px solid var(--edge); border-radius: 0; background: none; }
+/* System dialogue: a gap in the border, and a caret that starts on the line and points in, on the side the message comes from. */
+:root :is(.writing-surface, .prose-preview, .split-text) :is(p.box-text.caret, .box-text.caret > p) { width: auto; max-width: none; margin-left: 1.2em; margin-right: 3.2em; padding: 0.55em 1.5em 0.6em; border: 2px solid; border-radius: 0; background: none; }
 :root :is(.writing-surface, .prose-preview, .split-text) :is(p.box-text.caret, .box-text.caret > p).right { margin-left: 3.2em; margin-right: 1.2em; background: none; }
 :root :is(.writing-surface, .prose-preview, .split-text) :is(p.box-text.caret.round, .box-text.caret.round > p) { border-radius: 0.8em; }
-:root :is(.writing-surface, .prose-preview, .split-text) :is(p.box-text.caret:not(.plain), .box-text.caret:not(.plain) > p)::after { content: ">"; top: 0.45em; left: -0.31em; width: auto; height: auto; padding: 0.05em 0; font-size: 1.15em; clip-path: none; background: var(--page-here, var(--paper)); font-weight: 600; line-height: 1.2; }
-:root :is(.writing-surface, .prose-preview, .split-text) :is(p.box-text.caret:not(.plain), .box-text.caret:not(.plain) > p).right::after { content: "<"; left: auto; right: -0.31em; clip-path: none; }
+:root :is(.writing-surface, .prose-preview, .split-text) :is(p.box-text.caret:not(.plain), .box-text.caret:not(.plain) > p)::after { content: ">"; top: 0.28em; left: -2px; width: auto; height: auto; padding: 0.12em 0; clip-path: none; background: var(--page-here, var(--paper)); font: 600 1.35em/1 "Inter", "Segoe UI", Arial, sans-serif; }
+:root :is(.writing-surface, .prose-preview, .split-text) :is(p.box-text.caret:not(.plain), .box-text.caret:not(.plain) > p).right::after { content: "<"; left: auto; right: -2px; clip-path: none; }
 :root :is(.writing-surface, .prose-preview, .split-text) :is(p.box-letter, .box-letter > p) { margin: 0 2em 0.5em; }
 :root :is(.writing-surface, .prose-preview, .split-text) p.box-letter.bordered { margin: 0 1.6em; padding: 0 1.2em 0.4em; border: double color-mix(in srgb, currentColor 55%, transparent); border-width: 0 4px; }
 :root :is(.writing-surface, .prose-preview, .split-text) p.box-letter.bordered.start { padding-top: 0.8em; border-top-width: 4px; }
