@@ -2,7 +2,7 @@
 
 The designs in the bubble menu. They are outlines in
 `src/model/boxArt.ts` (`FOUND_ART`), so they stay sharp and take the color of the page.
-The ones drawn with AI, the first bubbles, dialogue boxes, and system dialogue among them, are not part of the app. Settings > Desk downloads them from
+The ones drawn with AI, the first bubbles and dialogue boxes among them, are not part of the app. Settings > Desk downloads them from
 `website/designs/message-designs.json`, which `npm run designs` makes from
 `scripts/message-designs.ts`.
 
@@ -12,3 +12,4 @@ The ones drawn with AI, the first bubbles, dialogue boxes, and system dialogue a
 | Pixels | [Pixel Speech Bubbles](https://opengameart.org/content/pixel-speech-bubbles) by TokyoGeisha, pixel for pixel, made wider | CC0 1.0 |
 | Comic balloon | [Comic speech balloons](https://opengameart.org/content/comic-speech-balloons) by Rawdanitsu: `comic-2.png`, traced and turned to face the speaker | CC0 1.0 |
 | Two cut corners | The `tl-clip br-clip border` shape of [augmented-ui](https://github.com/propjockey/augmented-ui) by James0x57 and PropJockey | BSD 2-Clause, in `augmented-ui-LICENSE.txt` |
+| System dialogue | Designed by Gr3nSkyDragon for Novel Surgeon | Part of Novel Surgeon |

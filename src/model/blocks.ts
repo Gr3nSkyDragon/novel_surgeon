@@ -394,7 +394,10 @@ export function blocksFromHtml(html: string): Block[] {
       // The box above is opened again for its next line.
       if (!start && boxed === name && closed(blocks.at(-1))) blocks.pop();
       else blocks.push({ type: "paragraph", markdown: `:::${name}` });
+      // The export starts a system dialogue's lines with their caret.
+      if (look === "caret" && tidy[0]?.bold) tidy[0] = { ...tidy[0], text: tidy[0].text.replace(/^[<>]\s*/, "") };
       if (tidy[0] && !tidy[0].text) tidy.shift();
+      if (tidy[0]) tidy[0] = { ...tidy[0], text: tidy[0].text.trimStart() };
       blocks.push({ type: "paragraph", markdown: side + paragraphMarkdown(type === "text" && tidy[0]?.bold && /:\s*$/.test(tidy[0].text) ? [{ ...tidy[0], bold: undefined }, ...tidy.slice(1)] : tidy) }, { type: "paragraph", markdown: ":::" });
       boxed = name;
       return;

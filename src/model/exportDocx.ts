@@ -171,7 +171,7 @@ function boxParagraph(block: BoxLine, above: BookBlock | undefined, spacing: { l
     indent: look && type === "text" ? { left: right ? 1100 : side, right: right ? side : 1100 } : { left: look ? side : 720, right: look ? side : 720 },
     spacing: { ...spacing, ...(start ? { before: spacing.before ?? 0 } : { before: 0 }), ...(look && type === "system" && !end ? { after: 0 } : {}) },
     ...((look && type === "system") || panel ? { border: art?.plain === "bar" ? { [right ? "right" : "left"]: { ...edge, size: 24 } } : art?.plain === "rules" ? { top: edge, bottom: edge } : { top: edge, bottom: edge, left: edge, right: edge } } : {}),
-    children: [...(sender ? [new TextRun({ text: `${sender}: `, bold: true })] : []), ...runsFrom(block.inlines, false, notes)],
+    children: [...(look && drawn === "caret" ? [new TextRun({ text: right ? "< " : "> ", bold: true })] : []), ...(sender ? [new TextRun({ text: `${sender}: `, bold: true })] : []), ...runsFrom(block.inlines, false, notes)],
     ...extra,
   });
   // Word draws one border around two boxes that touch.
@@ -200,6 +200,8 @@ function belowPicture(blocks: BookBlock[], at: number): TextRun[] {
       since += 45;
       continue;
     }
+    // A box is always below.
+    if (isBoxLine(block)) return [];
     const inset = block.type === "picture" ? null : block.inlines.flatMap(({ note }) => (note && readPicture(note)) || []).at(-1);
     const picture = block.type === "picture" ? block : inset;
     // In pixels, for lines of the usual size.
@@ -212,6 +214,12 @@ function belowPicture(blocks: BookBlock[], at: number): TextRun[] {
     return picture.place !== "center" && !picture.apart && since < (across / picture.ratio) * 1.3 ? [new TextRun({ children: [new Below()] })] : [];
   }
   return [];
+}
+
+/** The same before a box, whose border would run under the picture: an empty line of its own. */
+function underPicture(blocks: BookBlock[], at: number): Paragraph[] {
+  const below = belowPicture(blocks, at);
+  return below.length ? [new Paragraph({ spacing: { before: 0, after: 0 }, children: below })] : [];
 }
 
 /** A picture at its side of the text, or on a line of its own. */
@@ -332,7 +340,7 @@ function manuscriptChapter(chapter: BookChapter, newPage: boolean, notes: Notes,
     ...openingParagraphs(chapter, { align: AlignmentType.LEFT, after: 240 }),
     ...chapter.blocks.flatMap((block, at) =>
       isBoxLine(block)
-        ? boxParagraph(block, chapter.blocks[at - 1], { after: 120 }, notes, true)
+        ? [...underPicture(chapter.blocks, at), ...boxParagraph(block, chapter.blocks[at - 1], { after: 120 }, notes, true)]
         : block.type === "scene"
         ? new Paragraph({ alignment: AlignmentType.CENTER, spacing: { before: 200, after: 200 }, children: [...belowPicture(chapter.blocks, at), new TextRun("* * *")] })
         : block.type === "picture"
@@ -527,7 +535,7 @@ async function designed({ page, accent, art, dropFont, sceneFont, draw = artPng 
       }
       if (isBoxLine(block)) {
         const gap = Math.round(line * 0.6);
-        out.push(...boxParagraph(block, item.blocks[at - 1], { line, lineRule: LineRuleType.EXACT, before: gap, after: block.end ? gap : Math.round(line * 0.35) }, notes, true, tied ? { keepNext: true } : {}));
+        out.push(...underPicture(item.blocks, at), ...boxParagraph(block, item.blocks[at - 1], { line, lineRule: LineRuleType.EXACT, before: gap, after: block.end ? gap : Math.round(line * 0.35) }, notes, true, tied ? { keepNext: true } : {}));
         return;
       }
       if (block.type === "quote") {

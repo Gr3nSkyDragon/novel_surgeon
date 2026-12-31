@@ -303,7 +303,7 @@ function chapterDocument(chapter: BookChapter, { pictures, scene, dropCap, title
     if (block.type === "scene") return `<p class="${sceneClass(chapter.blocks, at)}">${scene}</p>`;
     if (block.type === "picture") return pictureHtml(block, "div");
     // A quotation where the styles are dropped, so it is still set in, with its senders in bold.
-    if (isBoxLine(block)) return `${block.start ? `<blockquote class="${boxName(block.look && (isOwn(block.look) || (isAiArt(block.look) && !artOf(block.look))) ? { type: block.type } : block)}">` : ""}<p${block.right ? ` class="right"` : ""}>${boxWords(inlinesToHtml(block.inlines, false, mark), block.sender)}</p>${block.end ? "</blockquote>" : ""}`;
+    if (isBoxLine(block)) return `${block.start ? `<blockquote class="${boxName(block.look && (isOwn(block.look) || (isAiArt(block.look) && !artOf(block.look))) ? { type: block.type } : block)}">` : ""}<p${block.right ? ` class="right"` : ""}>${block.look === "caret" ? `<b>${block.right ? "&lt;" : "&gt;"}</b> ` : ""}${boxWords(inlinesToHtml(block.inlines, false, mark), block.sender)}</p>${block.end ? "</blockquote>" : ""}`;
     const html = inlinesToHtml(block.inlines, block.opening && letter ? `dropcaps ${letterClass(letter)}` : false, mark);
     if (block.type === "quote") return `<blockquote><p>${html}</p></blockquote>`;
     if (block.type === "verse") return `<p class="${verseClass(block)}">${html}</p>`;

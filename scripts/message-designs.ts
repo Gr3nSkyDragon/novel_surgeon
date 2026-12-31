@@ -25,14 +25,10 @@ const forms = (draw: (r: number, tail: boolean, name: string, title: (noun: stri
   [true, false].flatMap((round) => [true, false].map((tail) => draw(round ? 14 : 0, tail, `${round ? "round" : "square"}${tail ? "" : "plain"}`, (noun) => `${round ? "Round" : "Square"} ${noun}${tail ? "" : ", no tail"}`)));
 const bubbles = forms((r, tail, name, title) => ({ id: `ai-${name}bubble`, label: title("bubble"), w: 120, h: 40, out: [0, 0, tail ? 8 : 0, 0], cut: [r + 2, r + 2, r + (tail ? 10 : 2), 33], pad: [4, 14, 5, 14], plain: r ? "round" : "square", art: `${solid(boxed(40, r), "G")}${tail ? solid("M17.6 40H30.4L17.6 48Z", "G") : ""}` }));
 const dialogues = forms((r, tail, name, title) => ({ id: name === "square" ? "ai-dialogue" : `ai-${name}dialogue`, label: title("dialogue box"), w: 120, h: 44, out: [1, 1, tail ? 8 : 1, 1], cut: [r + 3, r + 3, r + (tail ? 10 : 3), 33], pad: [7, 14, 8, 14], plain: r ? "round" : "square", wide: true, named: true, art: `${shape(boxed(44, r), 1.2)}${tail ? solid("M17.6 44H30.4L17.6 52Z") : ""}` }));
-/** A gap in the border, and a caret that starts on the line and points in. */
-const systems = [0, 9].map((r): Drawn => ({ id: r ? "ai-roundsystem" : "ai-system", label: r ? "Round system dialogue" : "System dialogue", w: 120, h: 44, out: [1, 1, 1, 1], cut: [29, 12, 12, 14], pad: [9, 24, 10, 24], plain: r ? "round" : "square", wide: true, art: `${line(r ? "M0 27V35Q0 44 9 44H111Q120 44 120 35V9Q120 0 111 0H9Q2 0 0.500 7" : "M0 27V44H120V0H0V7", 2)}${line("M0 10L9 17L0 24", 2)}` }));
-
 /** What each part means is in BoxArt. */
 export const DRAWN: Drawn[] = [
   ...bubbles,
   ...dialogues,
-  ...systems,
   { id: "ai-outlined", label: "Outline", w: 120, h: 44, out: [2, 2, 2, 14], cut: [32, 12, 12, 26], pad: [8, 16, 9, 16], plain: "round", art: shape("M10 0H110Q120 0 120 10V34Q120 44 110 44H10Q0 44 0 34V28L-13 22L0 16V10Q0 0 10 0Z") },
   { id: "ai-handset", label: "Phone", w: 120, h: 40, out: [0, 0, 3, 10], cut: [18, 19, 21, 30], pad: [6, 16, 7, 16], plain: "round", art: phone("G"), reply: phone("K") },
   { id: "ai-shadowed", label: "Heavy shadow", w: 120, h: 44, out: [2, 8, 18, 2], cut: [10, 12, 24, 44], pad: [8, 16, 9, 16], plain: "square", art: `${solid("M121 6H126V50H6V44H121Z")}${shape("M0 0H120V44H38L20 60V44H0Z", 2)}` },

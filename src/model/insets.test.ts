@@ -73,7 +73,7 @@ it("puts messages on the side they were given, in every look", async () => {
   // A side chosen for one message is for that one alone.
   expect(sidesOf(["a", "b", "c"], [null, "right", null])).toEqual([false, true, false]);
   expect(sidesOf(["Mara: a", "Mara: b", "Mara: c"], [null, "right", null])).toEqual([false, true, false]);
-  const text = ":::text bracketed\n\n> You wake.\n\n< I run.\n\n:::";
+  const text = ":::text caret\n\n> You wake.\n\n< I run.\n\n:::";
   const swapped = applyEdits(text, replaceEdits(text, [{ chapterId: "a", block: 1, at: 2, length: 3 } as never], () => "hide")).text;
   expect(swapped).toBe(text.replace("run", "hide"));
   expect(serializeProse((await readReview((await buildDocx("T", book(text), { review: true })).slice().buffer)).parts[0].after)).toBe(text);
@@ -108,6 +108,8 @@ it("puts a scene break below a picture, or beside one that lets it, and can keep
   expect(await word(scene(""))).toContain('<w:br w:type="textWrapping" w:clear="all"/>');
   for (const more of [" .wrap-scenes", " .no-wrap"]) expect(await word(scene(more))).not.toContain("w:clear");
   expect(await word(scene(" .no-wrap"))).not.toContain("wrapSquare");
+  // So does a box, and words that already went below it leave the next one alone.
+  expect((await word(`${picture}\n\n:::text caret\n\nHi.\n\n:::\n\n---\n\nBye.`)).match(/w:clear/g)).toHaveLength(1);
   // A picture with no words beside it goes below the one before.
   expect(await word(`${scene(" .wrap-scenes")}\n\n${picture.replace("}", " .no-wrap}")}`)).toContain("w:clear");
 });

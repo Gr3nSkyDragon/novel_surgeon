@@ -3,6 +3,7 @@ import { chapterMark, senderOf } from "./book";
 import { isBreak } from "./importInlines";
 import { boxOfWord, inlinesText, inlinesToMarkdown, NOTE_MARK, parseProse, serializeProse, type Inline, type ProseBlock } from "./markdown";
 import { joined, mergeProse } from "./mergeText";
+import { sliceInlines } from "./passages";
 import { REVIEW_SNAPSHOT } from "../storage/snapshots";
 import { manuscriptOrder } from "./project";
 import { setActive, startPass, touch } from "./revisions";
@@ -70,7 +71,9 @@ function reviewOf(body: XmlNode, commentsXml?: XmlNode, notesXml?: XmlNode, styl
     const design = boxOfWord(style);
     if (design) {
       const { type, look, side } = design;
-      return { type, inlines: unnamed(type, inlines), ...(look ? { look } : {}), ...(side ? { side } : {}), ...(style.endsWith(" start") ? { stanza: true as const } : {}) };
+      // The export starts a system dialogue's lines with their caret.
+      const caret = look === "caret" ? /^[<>]\s/.exec(inlinesText(inlines))?.[0].length : 0;
+      return { type, inlines: unnamed(type, caret ? trimmed(sliceInlines(inlines, caret)) : inlines), ...(look ? { look } : {}), ...(side ? { side } : {}), ...(style.endsWith(" start") ? { stanza: true as const } : {}) };
     }
     return { type: "paragraph", inlines };
   };

@@ -52,7 +52,7 @@ const isAdded = (id: string) => isOwn(id) || isAiArt(id);
 export const isArt = (id: string) => isAdded(id) || FOUND_ART.some((design) => design.id === id);
 
 /** Words that chose a look before there were drawings. */
-const OLD: Record<string, string> = { panel: "ai-dialogue", caret: "ai-system", round: "", square: "", plain: "", bordered: "" };
+const OLD: Record<string, string> = { panel: "ai-dialogue", "ai-system": "caret", "ai-roundsystem": "caret", round: "", square: "", plain: "", bordered: "" };
 /** The words after a box's kind, tidied. Null when they are not a look it can have. */
 function lookFrom(type: BoxType, words: string[]): BoxLook | undefined | null {
   const looks = words.map((word) => OLD[word] ?? word).filter(Boolean);
