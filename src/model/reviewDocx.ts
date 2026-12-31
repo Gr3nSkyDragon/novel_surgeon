@@ -1,7 +1,7 @@
 import { readPicture, writePicture } from "./pictures";
 import { chapterMark, senderOf } from "./book";
 import { isBreak } from "./importInlines";
-import { BOX_DESIGNS, boxName, inlinesText, inlinesToMarkdown, NOTE_MARK, parseProse, serializeProse, type Inline, type ProseBlock } from "./markdown";
+import { boxName, boxOfWord, inlinesText, inlinesToMarkdown, NOTE_MARK, parseProse, serializeProse, type Inline, type ProseBlock } from "./markdown";
 import { joined, mergeProse } from "./mergeText";
 import { sliceInlines } from "./passages";
 import { REVIEW_SNAPSHOT } from "../storage/snapshots";
@@ -68,7 +68,7 @@ function reviewOf(body: XmlNode, commentsXml?: XmlNode, notesXml?: XmlNode, styl
       return { type: "quote", inlines: slanted ? inlines.map(({ italic: _, ...inline }) => inline) : inlines };
     }
     if (/^poetry/.test(style)) return { type: "verse", inlines, ...(/stanza/.test(style) ? { stanza: true as const } : {}) };
-    const design = BOX_DESIGNS.find(({ word }) => style.replace(/ start$/, "") === word.toLowerCase());
+    const design = boxOfWord(style);
     if (design) {
       const { type, look } = design;
       // The export starts a system dialogue's lines with a caret, which says which side each is on.

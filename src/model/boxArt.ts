@@ -1,3 +1,5 @@
+import type { OwnBox } from "./types";
+
 /**
  * Message designs that are drawings, not plain boxes. They were drawn with AI, and the menu
  * says so, since a store may ask. Each is drawn once here, around
@@ -75,42 +77,157 @@ const drawing = ({ w, h, out: [top, right, bottom, left], art, reply }: BoxArt, 
 const mirror = ([top, right, bottom, left]: Sides): Sides => [top, left, bottom, right];
 const em = (sides: Sides) => sides.map((units) => (units ? `${+(units / 16).toFixed(3)}em` : "0")).join(" ");
 
+type Look = {
+  /** What comes before `.box-text`, for a line that is the box itself. */
+  line: string;
+  /** The same, for a line inside the box. */
+  inside?: string;
+  /** The color of the page, for words on ink. */
+  page: string;
+  /** The color of the ink, in print. */
+  print?: string;
+  /** How far a message is from the edge of the page, before what is drawn outside it. */
+  edge: number;
+};
+type Drawn = {
+  id: string;
+  /** In sixteenths of the words' height. */
+  out: Sides;
+  cut: Sides;
+  pad: Sides;
+  tag?: true;
+  side: (answer: boolean) => {
+    image: string;
+    /** `cut` as the picture itself measures it, and which way round it is. */
+    slice: Sides;
+    flipped: boolean;
+    /** Shown in its own colors, not as a shape filled with the words' color. */
+    colors: boolean;
+    /** The color of the words, when what is behind them isn't the page. */
+    words?: string;
+    /** Under the drawing, or a thin line shows where its pieces meet. */
+    under?: string;
+  };
+};
+
 /**
  * The styles that draw them. On a screen they take the color of the words, and in print
- * they are in ink. `line` and `inside` are what comes before `.box-text`, for a line that is the
- * box itself and for one inside it.
+ * they are in ink.
  */
-export function boxArtCss({ line: one, inside, page, print, edge }: { line: string; inside?: string; /** The color of the page, for words on ink. */ page: string; /** The color of the ink, in print. */ print?: string; /** How far a message is from the edge of the page, before what is drawn outside it. */ edge: number }): string {
-  return BOX_ART.flatMap((design) => {
-    const lines = `:is(${[`${one}.box-text.box.${design.id}`, ...(inside ? [`${inside}.box-text.box.${design.id} > p`] : [])].join(", ")})`;
-    // The drawing is kept inside the line's own box, so a page that ends above it can't cut off its top.
-    const side = (answer: boolean) => {
-      const [out, cut, pad] = [design.out, design.cut, design.pad].map((sides) => (answer ? mirror(sides) : sides));
-      const image = print ? drawing(design, answer, { K: print, P: "#fff", G: "#ddd" }) : drawing(design, answer, { K: "#fff", P: "#000", G: "#2b2b2b" }, true);
-      const here = `${lines}${answer ? ".right" : ":not(.right)"}`;
-      const near = `${+Math.max(0, edge - design.out[3] / 16).toFixed(3)}em`;
-      const behind = answer && !!design.reply?.includes('fill="K"');
-      return [
-        `${here} { padding: ${em(pad.map((units, at) => units + out[at]) as Sides)}; margin-left: ${answer ? "auto" : near}; margin-right: ${answer ? near : "auto"}; background: none; }`,
-        `${here}::before { ${
-          print ? `border: 0 solid transparent; border-width: ${em(cut)}; border-image: ${image} ${cut.join(" ")} fill stretch;` : `-webkit-mask-box-image: ${image} ${cut.join(" ")} fill / ${em(cut)} stretch;`
-        } }`,
-        ...(behind ? [`${here} { -webkit-text-fill-color: ${page}; caret-color: ${page}; print-color-adjust: exact; -webkit-print-color-adjust: exact; }`] : []),
-        // Ink behind the pieces of the drawing, or a thin line shows where they meet.
-        ...(behind && print ? [`${here}::after { content: ""; position: absolute; inset: ${em(out)}; width: auto; height: auto; margin: 0; border: 0; border-radius: 1.1em; z-index: -1; background: ${print}; }`] : []),
-        // A tag hangs over the edge its sender is on.
-        ...(design.tag ? [`${here} .sender { margin-${answer ? "left" : "right"}: auto; }`] : []),
-      ];
-    };
-    return [
-      `${lines} { isolation: isolate; width: fit-content; max-width: 85%; min-width: ${+((design.cut[1] + design.cut[3]) / 16 + 0.2).toFixed(2)}em; margin-top: 0.3em; margin-bottom: 0.5em; border: 0; border-radius: 0; }`,
-      `${lines}::before { content: ""; position: absolute; inset: 0; width: auto; height: auto; margin: 0; z-index: -1; pointer-events: none;${print ? "" : " background: currentColor;"} }`,
-      `${lines}::after { content: none; }`,
-      ...(design.tag ? [`${lines} .sender { display: block; width: fit-content; margin-top: -${+((design.out[0] + design.pad[0]) / 16 / 0.9).toFixed(2)}em; margin-bottom: 0.2em; padding: 0 0.6em; border-radius: 0.2em; font-size: 0.9em; line-height: 1.5; background: ${print ?? "currentColor"}; -webkit-text-fill-color: ${page}; print-color-adjust: exact; -webkit-print-color-adjust: exact; }`] : []),
-      ...side(false),
-      ...side(true),
-    ];
+export function boxArtCss(look: Look): string {
+  return BOX_ART.map((design) => {
+    const { print, page } = look;
+    return drawnCss(
+      {
+        ...design,
+        side: (answer) => ({
+          image: print ? drawing(design, answer, { K: print, P: "#fff", G: "#ddd" }) : drawing(design, answer, { K: "#fff", P: "#000", G: "#2b2b2b" }, true),
+          slice: design.cut,
+          flipped: answer,
+          colors: !!print,
+          words: answer && design.reply?.includes('fill="K"') ? page : undefined,
+        }),
+      },
+      look,
+    );
   }).join("\n");
+}
+
+function drawnCss(design: Drawn, { line: one, inside, page, print, edge }: Look): string {
+  const lines = `:is(${[`${one}.box-text.box.${design.id}`, ...(inside ? [`${inside}.box-text.box.${design.id} > p`] : [])].join(", ")})`;
+  // The drawing is kept inside the line's own box, so a page that ends above it can't cut off its top.
+  const side = (answer: boolean) => {
+    const { image, slice, flipped, colors, words, under } = design.side(answer);
+    const turned = (sides: Sides) => (flipped ? mirror(sides) : sides);
+    const [out, cut, pad] = [design.out, design.cut, design.pad].map(turned);
+    const slices = turned(slice).join(" ");
+    const here = `${lines}${answer ? ".right" : ":not(.right)"}`;
+    const near = `${+Math.max(0, edge - design.out[3] / 16).toFixed(3)}em`;
+    const exact = "print-color-adjust: exact; -webkit-print-color-adjust: exact;";
+    const wide = (units: number) => `${+(units / 16).toFixed(3)}em`;
+    return [
+      `${here} { padding: ${em(pad.map((units, at) => units + out[at]) as Sides)}; margin-left: ${answer ? "auto" : near}; margin-right: ${answer ? near : "auto"}; background: none; }`,
+      `${here}::before { ${
+        colors
+          ? `border: 0 solid transparent; border-width: ${em(cut)}; border-image: ${image} ${slices} fill stretch; background: ${under ? `linear-gradient(${under}, ${under}) ${wide(pad[3])} ${wide(pad[0])} / calc(100% - ${wide(pad[1] + pad[3])}) calc(100% - ${wide(pad[0] + pad[2])}) no-repeat border-box; ${exact}` : "none;"}`
+          : `-webkit-mask-box-image: ${image} ${slices} fill / ${em(cut)} stretch;`
+      } }`,
+      ...(words ? [`${here} { -webkit-text-fill-color: ${words}; caret-color: ${words}; ${exact} }`] : []),
+      // Ink behind the pieces of the drawing, or a thin line shows where they meet.
+      ...(words === page && print && !under ? [`${here}::after { content: ""; position: absolute; inset: ${em(out)}; width: auto; height: auto; margin: 0; border: 0; border-radius: 1.1em; z-index: -1; background: ${print}; }`] : []),
+      // A tag hangs over the edge its sender is on.
+      ...(design.tag ? [`${here} .sender { margin-${answer ? "left" : "right"}: auto; }`] : []),
+    ];
+  };
+  return [
+    `${lines} { isolation: isolate; width: fit-content; max-width: 85%; min-width: ${+((design.cut[1] + design.cut[3]) / 16 + 0.2).toFixed(2)}em; box-sizing: border-box; margin-top: 0.3em; margin-bottom: 0.5em; border: 0; border-radius: 0; }`,
+    `${lines}::before { content: ""; position: absolute; inset: 0; width: auto; height: auto; margin: 0; z-index: -1; pointer-events: none;${print ? "" : " background: currentColor;"} }`,
+    `${lines}::after { content: none; }`,
+    ...(design.tag ? [`${lines} .sender { display: block; width: fit-content; margin-top: -${+((design.out[0] + design.pad[0]) / 16 / 0.9).toFixed(2)}em; margin-bottom: 0.2em; padding: 0 0.6em; border-radius: 0.2em; font-size: 0.9em; line-height: 1.5; background: ${print ?? "currentColor"}; -webkit-text-fill-color: ${page}; print-color-adjust: exact; -webkit-print-color-adjust: exact; }`] : []),
+    ...side(false),
+    ...side(true),
+  ].join("\n");
+}
+
+/* ---------- Designs the writer added ---------- */
+
+/** One ready to show: its picture and its mirror image, as data addresses. */
+export type HeldBox = {
+  box: OwnBox;
+  picture: string;
+  mirrored: string;
+  /** The color of the words on its middle. "page" is for a middle filled with the words' own color. */
+  words?: string;
+  /** The color of its middle, when it has one. */
+  under?: string;
+};
+const held = new Map<string, HeldBox>();
+const hearers = new Set<() => void>();
+export const heldBox = (id: string): HeldBox | undefined => held.get(id);
+/** Told when a design arrives, leaves, or looks different. */
+export const onOwnBoxes = (hear: () => void) => (hearers.add(hear), () => void hearers.delete(hear));
+export function holdBox(next: HeldBox): void {
+  held.set(next.box.id, next);
+  hearers.forEach((hear) => hear());
+}
+export function dropBox(id: string): void {
+  if (held.delete(id)) hearers.forEach((hear) => hear());
+}
+
+/** What a file says its designs are. They end up in the styles of the page, so nothing else gets through. */
+export function parseBoxes(raw: unknown): OwnBox[] | undefined {
+  if (!Array.isArray(raw)) return undefined;
+  const boxes = raw.flatMap((item): OwnBox[] => {
+    const { id, name, w, h, cut, frame, size, tint, flip } = (item ?? {}) as Record<string, unknown>;
+    const within = (value: unknown, least: number, most: number): value is number => typeof value === "number" && value >= least && value <= most;
+    if (typeof id !== "string" || !/^own-[0-9a-f]{6,}$/.test(id) || !within(w, 1, 5000) || !within(h, 1, 5000)) return [];
+    const sides = (value: unknown): value is Sides => Array.isArray(value) && value.length === 4 && value.every((side) => within(side, 0, 5000)) && value[0] + value[2] < h && value[1] + value[3] < w;
+    if (!sides(cut) || !sides(frame) || !within(size, 0.5, 40)) return [];
+    return [{ id, name: typeof name === "string" ? name : "My own", file: `${id}.png`, w, h, cut: [...cut], frame: [...frame], size, tint: tint === true, flip: flip !== false }];
+  });
+  return boxes.length ? boxes : undefined;
+}
+
+/** The styles of the writer's own designs: all of them, or these. */
+export const ownBoxCss = (look: Look, these: Iterable<HeldBox> = held.values()): string => [...these].map((one) => heldCss(one, look)).join("\n");
+
+export function heldCss({ box, picture, mirrored, words, under }: HeldBox, look: Look): string {
+  // Sixteenths of the words' height in one dot of the picture.
+  const unit = (box.size * 16) / box.h;
+  const units = (sides: Sides) => sides.map((dots) => dots * unit) as Sides;
+  return drawnCss(
+    {
+      id: box.id,
+      out: [0, 0, 0, 0],
+      cut: units(box.cut),
+      pad: units(box.frame),
+      side: (answer) => {
+        const flipped = answer && box.flip;
+        return { image: `url("${flipped ? mirrored : picture}")`, slice: box.cut, flipped, colors: !!look.print || !box.tint, words: words === "page" ? look.page : words, under: box.tint ? undefined : under };
+      },
+    },
+    look,
+  );
 }
 
 /** A design's drawing for a button, without words. */

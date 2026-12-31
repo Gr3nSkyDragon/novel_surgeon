@@ -8,6 +8,7 @@ import { parseSprints } from "./sprints";
 import { parsePlotting } from "./plotting";
 import { parseStoryGraph } from "./storyGraph";
 import { parsePacing, parseTurnPins } from "./pacing";
+import { parseBoxes } from "./boxArt";
 import { parseStructure } from "./ownStructures";
 import { parseTableRead } from "./speakers";
 import { parseSerial } from "./serial";
@@ -645,6 +646,7 @@ export function parseProject(raw: string): Project {
     kind: data.kind === "screenplay" ? "screenplay" : undefined,
     script: data.kind === "screenplay" ? parseScriptInfo(data.script, String(data.title ?? "")) : undefined,
     tableRead: parseTableRead(data.tableRead, new Set(data.chapters.map((chapter) => chapter.id))),
+    own: data.own && { ...data.own, boxes: parseBoxes(data.own.boxes) },
     pacing: parsePacing(data.pacing, parseStructure(data.ownStructure)),
     ownStructure: parseStructure(data.ownStructure) ?? undefined,
     turnPins: parseTurnPins(data.turnPins),

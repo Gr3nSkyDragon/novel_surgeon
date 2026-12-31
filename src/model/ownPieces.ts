@@ -21,7 +21,7 @@ const MOST_BYTES = 40 * 1024 * 1024;
 export type Added<T> = { item: T; bytes: Uint8Array; warning?: string };
 
 /** A picture as pixels, no larger than needed; drawings made of outlines are drawn large. */
-async function pixelsOf(file: Blob, name: string): Promise<{ canvas: HTMLCanvasElement; context: CanvasRenderingContext2D; outlines: boolean }> {
+export async function pixelsOf(file: Blob, name: string, widest = WIDEST): Promise<{ canvas: HTMLCanvasElement; context: CanvasRenderingContext2D; outlines: boolean }> {
   if (file.size > MOST_BYTES) throw new Error(`“${name}” is too large. Pictures can be up to 40 MB.`);
   const outlines = /svg/i.test(file.type) || /\.svg$/i.test(name);
   const url = URL.createObjectURL(outlines ? new Blob([file], { type: "image/svg+xml" }) : file);
@@ -32,7 +32,7 @@ async function pixelsOf(file: Blob, name: string): Promise<{ canvas: HTMLCanvasE
       throw new Error(`“${name}” could not be read as a picture.`);
     });
     const [width, height] = [image.naturalWidth || 1000, image.naturalHeight || 1000];
-    const fit = Math.min(WIDEST / width, TALLEST / height);
+    const fit = Math.min(widest / width, Math.min(widest * 2, TALLEST) / height);
     const scale = outlines ? fit : Math.min(1, fit);
     const canvas = document.createElement("canvas");
     canvas.width = Math.max(1, Math.round(width * scale));
@@ -94,7 +94,7 @@ export async function readLogo(file: File): Promise<{ bytes: Uint8Array; w: numb
 }
 
 /** Whether a picture sits on a solid white (or nearly white) background, as scans and most JPEGs do. */
-function onWhite({ data, width, height }: ImageData): boolean {
+export function onWhite({ data, width, height }: ImageData): boolean {
   let white = 0;
   let edge = 0;
   const look = (x: number, y: number) => {
@@ -114,7 +114,7 @@ function onWhite({ data, width, height }: ImageData): boolean {
 }
 
 /** Turns white into nothing and leaves every other color looking the same on a white page. */
-function liftWhite({ data }: ImageData): void {
+export function liftWhite({ data }: ImageData): void {
   for (let at = 0; at < data.length; at += 4) {
     // Paper is rarely pure white; the last few shades count as blank.
     const alpha = Math.max(0, Math.min(1, (238 - Math.min(data[at], data[at + 1], data[at + 2])) / 238));

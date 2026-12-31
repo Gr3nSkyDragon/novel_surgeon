@@ -1,6 +1,6 @@
 import { NOTE_REF, decodeEntities, isBreak, noteRef, paragraphMarkdown, readInlines, tidyInlines } from "./importInlines";
 import { readRtf } from "./importRtf";
-import { BOX_DESIGNS, NOTE_MARK, boxName, fencedLines, inlinesText, inlinesToMarkdown, type Inline } from "./markdown";
+import { BOX_DESIGNS, NOTE_MARK, boxName, boxWord, fencedLines, inlinesText, inlinesToMarkdown, type BoxDesign, type Inline } from "./markdown";
 
 export type Block =
   | { type: "heading"; level: number; text: string }
@@ -388,7 +388,7 @@ export function blocksFromHtml(html: string): Block[] {
     else if (kind.startsWith("box-")) {
       const [, type, ...more] = kind.split("-");
       const start = more.includes("start");
-      const look = more.filter((word) => word !== "start").join(" ");
+      const look = more.filter((word) => word !== "start").join(" ").replace(/^own /, "own-");
       const name = boxName({ type: type as "text", look });
       // The box above is opened again for its next line.
       if (!start && boxed === name && closed(blocks.at(-1))) blocks.pop();
@@ -428,7 +428,7 @@ export function blocksFromHtml(html: string): Block[] {
     else if (name === "br") flush();
     else if (/^(p|h[1-6]|blockquote|div)$/.test(name)) {
       flush();
-      kind = closes ? "p" : (/class="(verse|stanza|box-[a-z-]+)"/.exec(token)?.[1] ?? name);
+      kind = closes ? "p" : (/class="(verse|stanza|box-[a-z0-9-]+)"/.exec(token)?.[1] ?? name);
     } else if (name === "ul" || name === "ol") {
       flush();
       if (closes) lists.pop();
@@ -457,6 +457,9 @@ export function blocksFromHtml(html: string): Block[] {
 }
 
 const QUOTES = /^(intense quote|quote|quotations|block text|block quotation)/i;
+function styleRules(design: BoxDesign): string[] {
+  return ["", " Start"].map((start) => `p[style-name='${boxWord(design)}${start}'] => p.box-${boxName(design).replaceAll(" ", "-")}${start && "-start"}:fresh`);
+}
 /** The styles a Word file can give a paragraph that mean more here than ordinary prose. */
 export const WORD_STYLES = [
   ...["Quote", "Intense Quote", "Quotations", "Block Text", "Block Quotation"].map((name) => `p[style-name='${name}'] => blockquote:fresh`),
@@ -464,7 +467,7 @@ export const WORD_STYLES = [
   "p[style-name='Poetry'] => p.verse:fresh",
   "p[style-name='Verse'] => p.verse:fresh",
   "p[style-name='Poetry Stanza'] => p.stanza:fresh",
-  ...BOX_DESIGNS.flatMap((design) => ["", " Start"].map((start) => `p[style-name='${design.word}${start}'] => p.box-${boxName(design).replaceAll(" ", "-")}${start && "-start"}:fresh`)),
+  ...BOX_DESIGNS.flatMap(styleRules),
 ];
 
 export function blocksFromRtf(rtf: string): Block[] {
@@ -496,7 +499,11 @@ export async function blocksFromFile(name: string, data: ArrayBuffer): Promise<B
   const extension = name.split(".").pop()?.toLowerCase() ?? "";
   if (extension === "docx") {
     const mammoth = await import("mammoth");
-    const result = await mammoth.convertToHtml({ arrayBuffer: data }, { styleMap: WORD_STYLES });
+    const { default: JSZip } = await import("jszip");
+    // A design the writer added has a style only that file knows.
+    const styles = (await JSZip.loadAsync(data).then((zip) => zip.file("word/styles.xml")?.async("string")).catch(() => "")) ?? "";
+    const own = [...new Set(styles.match(/Own Message [0-9a-f]{6,}/g))].flatMap((word) => styleRules({ type: "text", look: `own-${word.slice(12)}` }));
+    const result = await mammoth.convertToHtml({ arrayBuffer: data }, { styleMap: [...WORD_STYLES, ...own] });
     return blocksFromHtml(result.value);
   }
   if (extension === "rtf") return blocksFromRtf(new TextDecoder("windows-1252").decode(data));

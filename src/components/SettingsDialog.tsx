@@ -894,7 +894,7 @@ function OwnRow({ id, name, children }: { id: string; name: string; children?: R
               dropFont: page.dropFont === id ? "body" : page.dropFont,
             },
           }),
-          own: { pieces: project.own?.pieces?.filter((piece) => piece.id !== id), fonts: project.own?.fonts?.filter((font) => font.id !== id) },
+          own: { ...project.own, pieces: project.own?.pieces?.filter((piece) => piece.id !== id), fonts: project.own?.fonts?.filter((font) => font.id !== id) },
         };
       },
       { label: "removing your own art" },

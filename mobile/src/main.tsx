@@ -1,6 +1,6 @@
 import { Capacitor } from "@capacitor/core";
 import { createRoot } from "react-dom/client";
-import { boxArtCss } from "../../src/model/boxArt";
+import { boxArtCss, onOwnBoxes, ownBoxCss } from "../../src/model/boxArt";
 import { App } from "./App";
 import { Mishap } from "./Mishap";
 import { applyLook } from "./look";
@@ -9,7 +9,11 @@ import "./fonts.css";
 import "./styles.css";
 
 const drawn = document.createElement("style");
-drawn.textContent = boxArtCss({ line: ".strip p", inside: ".prose ", page: "var(--page, var(--paper))", edge: 0 });
+const look = { line: ".strip p", inside: ".prose ", page: "var(--page, var(--paper))", edge: 0 };
+const usual = boxArtCss(look);
+const draw = () => (drawn.textContent = `${usual}\n${ownBoxCss(look)}`);
+onOwnBoxes(draw);
+draw();
 document.head.append(drawn);
 applyLook(currentSettings());
 watchSettings(() => applyLook(currentSettings()));

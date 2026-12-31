@@ -1,6 +1,6 @@
 import { MARGINS } from "./fastPages";
 import { type Picture } from "./pictures";
-import { boxArtCss } from "./boxArt";
+import { boxArtCss, heldBox, ownBoxCss } from "./boxArt";
 import { boxClass, boxWords, isBoxLine, noteCounter, verseClass, type BookChapter } from "./book";
 import { logoInches, type BookPage } from "./frontPages";
 import { fitMap, mapAlt } from "./maps";
@@ -103,6 +103,7 @@ export type PrintOptions = {
 
 /** The dark brown-black that books are printed in. */
 export const INK = "#221c14";
+const BOX_PRINT = { line: ".book-print p", page: "#fff", print: INK, edge: 1.2 };
 
 /** How wide a page's text is, in em of its eleven points. */
 export const printedEms = (trim: TrimSize): number => ((Number.parseFloat(trimSize(trim)) - MARGINS.inner - MARGINS.outer) * 72) / 11;
@@ -198,13 +199,16 @@ export function buildPrintHtml(title: string, chapters: BookChapter[], trim: Tri
       return `\n<section class="back-page ${page.id}${index === 0 ? " opens-right" : ""}">${heading}${page.paragraphs.map((text) => `<p>${lines(text)}</p>`).join("\n")}${terms}${(page.sections ?? []).map(sectionHtml).join("\n")}${link}</section>`;
     })
     .join("");
+  // The writer's own message designs, those this book uses.
+  const looks = new Set(chapters.flatMap(({ blocks }) => blocks.flatMap((block) => (isBoxLine(block) && block.look) || [])));
+  const drawn = ownBoxCss(BOX_PRINT, [...looks].flatMap((look) => heldBox(look) ?? []));
   return `<!DOCTYPE html>
 <html lang="en">
 <head>
 <meta charset="utf-8"/>
 <title>${escapeHtml(title)}</title>
 <style>
-${printCss(size, options)}${art.head && headPlace === "on" ? `\n${titledCss(art.head, size, options.page ?? DEFAULT_PAGE, blurred)}` : ""}
+${printCss(size, options)}${drawn && `\n${drawn}`}${art.head && headPlace === "on" ? `\n${titledCss(art.head, size, options.page ?? DEFAULT_PAGE, blurred)}` : ""}
 </style>
 </head>
 <body>
@@ -410,7 +414,7 @@ ${options.pages?.romanPrologue ? `.book-print article.chapter.prologue { page: p
 .book-print p.box-text.right { margin-left: auto; margin-right: 1.2em; }
 .book-print p.box-text.panel.right { margin-left: 3em; margin-right: 1.2em; }
 .book-print p.box-text.caret.right { margin-left: 3em; }
-${boxArtCss({ line: ".book-print p", page: "#fff", print: INK, edge: 1.2 })}
+${boxArtCss(BOX_PRINT)}
 .book-print p.box-letter { margin: 0 2em 0.5em; }
 .book-print p.box-letter.bordered { margin: 0 1.6em; padding: 0 1.2em 0.4em; border: double ${INK}; border-width: 0 2.5pt; }
 .book-print p.box-letter.bordered.start { padding-top: 0.8em; border-top-width: 2.5pt; }

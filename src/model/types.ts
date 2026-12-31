@@ -228,6 +228,25 @@ export type OwnFont = {
   missing: string;
 };
 
+/** A message design the writer drew, kept as a PNG in the book's assets folder (see model/ownBoxes). Sides are top, right, bottom, left. */
+export type OwnBox = {
+  id: string;
+  name: string;
+  file: string;
+  w: number;
+  h: number;
+  /** The dots from each edge that keep their shape. What is between them stretches. */
+  cut: [number, number, number, number];
+  /** The dots from each edge to the words. */
+  frame: [number, number, number, number];
+  /** How tall the whole picture is, in lines of words, before it stretches. */
+  size: number;
+  /** Drawn in the color of the words, instead of its own colors. */
+  tint: boolean;
+  /** Mirrored for a response. */
+  flip: boolean;
+};
+
 /** Any page of the book that is not a chapter. */
 export type BookPageKind = FrontPageKind | BackPageKind;
 
@@ -315,8 +334,8 @@ export type Project = {
   paperback?: PaperbackCover;
   /** Pages after the last chapter (see model/backPages). */
   back?: Partial<Record<BackPageKind, BackPage>>;
-  /** Ornaments and drop caps of the writer's own that this book uses (see state/ownArt). */
-  own?: { pieces?: OwnPiece[]; fonts?: OwnFont[] };
+  /** Ornaments, drop caps, and message designs of the writer's own that this book uses (see state/ownArt). */
+  own?: { pieces?: OwnPiece[]; fonts?: OwnFont[]; boxes?: OwnBox[] };
   /** When the book was created (milliseconds since the epoch). Older books may not have it. */
   createdAt?: number;
   /** The notes sidebar, newest note first. */

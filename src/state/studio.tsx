@@ -87,7 +87,7 @@ import { createSaver, type SaveState, type Saver } from "../storage/saver";
 import { base64ToBytes, hashBytes, type ProjectStore } from "../storage/store";
 import { loadBookArt, needsSceneFont, sceneFontUrl } from "../model/ornaments";
 import { canvasBytes } from "../model/raster";
-import { holdBook, loadCollection, useOwnArt } from "./ownArt";
+import { carryBoxes, holdBook, loadCollection, useOwnArt } from "./ownArt";
 import { dropFontUrl, dropLetter, pageStyleVars, resolvePage, type PageStyle } from "../model/pageStyle";
 import { adoptLegacyTheme, currentAppearance } from "./appearance";
 import { deskGoals } from "./deskGoals";
@@ -1275,6 +1275,8 @@ export function StudioProvider({ children }: { children: ReactNode }) {
           const createdFolder = await createLibraryProject(name);
           const nextStore = libraryStore(createdFolder);
           await copyPictures(picturesIn(Object.values(bundled.texts)), nextStore, stores);
+          // Once the omnibus is open, it takes along the message designs its words use.
+          await Promise.all(books.map(({ project: book }, at) => holdBook(book, stores[at])));
           await saveStudio(nextStore, bundled.project, bundled.texts);
           if (shelfId) {
             const state = await listShelfState();
@@ -2337,6 +2339,19 @@ export function StudioProvider({ children }: { children: ReactNode }) {
       return loadCollection();
     });
   }, [store, own, actions]);
+  // A message design used in the words comes along in the book's folder, however it got there. It isn't a step to undo.
+  useEffect(() => {
+    const current = live.current;
+    const found = store && current.store === store && current.project && carryBoxes(current.project, Object.values(texts));
+    if (!found) return;
+    void Promise.all(found.files.map(({ path, bytes }) => store.writeBytes(path, bytes))).then(() => {
+      if (live.current.store !== store || !live.current.project) return;
+      const next = { ...live.current.project, own: { ...live.current.project.own, boxes: found.boxes } };
+      live.current = { ...live.current, project: next };
+      setProject(next);
+      saver.current?.schedule();
+    }, () => actions.notify("Couldn’t copy your design into this book’s folder."));
+  }, [store, texts, own, ownArt, actions]);
 
   // Analysis only depends on chapter order, titles, tags and prose. A board or
   // synopsis edit leaves this key alone, so nothing is re-read.

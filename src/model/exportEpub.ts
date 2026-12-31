@@ -6,7 +6,7 @@ import { logoInches, type BookPage } from "./frontPages";
 import { mapAlt } from "./maps";
 import { openingOf } from "./openings";
 import { BOX_ART } from "./boxArt";
-import { boxName, escapeHtml, inlinesText, inlinesToHtml, readLook } from "./markdown";
+import { boxName, escapeHtml, inlinesText, inlinesToHtml, isOwn, readLook } from "./markdown";
 import { titledArt } from "./headings";
 import { SCENE_FONT, artPng, needsSceneFont, sceneText, type Art, type BookArt, type OrnamentUse } from "./ornaments";
 import { DEFAULT_ACCESSIBILITY, isSeriesNumber, type EbookInfo } from "./ebook";
@@ -304,7 +304,7 @@ function chapterDocument(chapter: BookChapter, { pictures, scene, dropCap, title
     if (block.type === "scene") return `<p class="scene">${scene}</p>`;
     if (block.type === "picture") return pictureHtml(block, "div");
     // A quotation where the styles are dropped, so it is still set in, with its senders in bold.
-    if (isBoxLine(block)) return `${block.start ? `<blockquote class="${boxName(block)}">` : ""}<p${block.right ? ` class="right"` : ""}>${block.type === "text" && readLook(block.look).style === "caret" && readLook(block.look).tail ? `<b>${block.right ? "&lt;" : "&gt;"}</b> ` : ""}${boxWords(inlinesToHtml(block.inlines, false, mark), block.sender)}</p>${block.end ? "</blockquote>" : ""}`;
+    if (isBoxLine(block)) return `${block.start ? `<blockquote class="${boxName(block.look && isOwn(block.look) ? { type: block.type, look: "square plain" } : block)}">` : ""}<p${block.right ? ` class="right"` : ""}>${block.type === "text" && readLook(block.look).style === "caret" && readLook(block.look).tail ? `<b>${block.right ? "&lt;" : "&gt;"}</b> ` : ""}${boxWords(inlinesToHtml(block.inlines, false, mark), block.sender)}</p>${block.end ? "</blockquote>" : ""}`;
     const html = inlinesToHtml(block.inlines, block.opening && letter ? `dropcaps ${letterClass(letter)}` : false, mark);
     if (block.type === "quote") return `<blockquote><p>${html}</p></blockquote>`;
     if (block.type === "verse") return `<p class="${verseClass(block)}">${html}</p>`;

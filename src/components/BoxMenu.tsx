@@ -1,10 +1,16 @@
 import type { Editor } from "@tiptap/react";
 import { useEditorState } from "@tiptap/react";
-import { useLayoutEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from "react";
 import { BOX_ART, artSample } from "../model/boxArt";
 import { TEXT_STYLES, boxName, isArt, readLook, writeLook, type BoxDesign, type Side, type TextLook } from "../model/markdown";
 import { boxAt, messageSide, setBox, setSide, sideHome, verseSide } from "./box";
+import { useStudio } from "../state/studio";
+import { loadCollection, ownBoxList, useOwnArt } from "../state/ownArt";
+import { heldBox } from "../model/boxArt";
+import { addDesign, changeDesign } from "../state/designer";
+import { PlusIcon } from "./Icons";
 import { useDismiss } from "./useDismiss";
+import { pickFile } from "./pickFile";
 import { toggleVerse } from "./verse";
 
 const ARTS = BOX_ART.map((design) => ({ ...design, sample: artSample(design) }));
@@ -24,6 +30,11 @@ function Sides({ label, on, sides, onPick }: { label: string; on: string | null;
   );
 }
 
+/** Under the toolbar, a menu ends where the window does. */
+const fit = (menu: HTMLDivElement | null) => {
+  if (menu && !menu.closest(".page-menu")) menu.style.maxHeight = `${Math.max(220, window.innerHeight - menu.getBoundingClientRect().top - 8)}px`;
+};
+
 /** What the words can be put in: a conversation, drawn in one of several ways, or a box of another kind. */
 export function BoxMenu({ editor, onClose }: { editor: Editor; onClose: () => void }) {
   const { name, side } = useEditorState({ editor, selector: ({ editor: page }) => ({ name: boxAt(page), side: messageSide(page) }) });
@@ -33,6 +44,20 @@ export function BoxMenu({ editor, onClose }: { editor: Editor; onClose: () => vo
   const art = !!now && isArt(now.style);
   const shape = (!art && now) || { round: next.round ?? true, tail: next.tail ?? true };
   const change = (part: Partial<TextLook>) => (now && !art ? setBox(editor, { type: "text", look: writeLook({ ...now, ...part }) }) : setNext({ ...next, ...part }));
+  useOwnArt();
+  useEffect(() => void loadCollection(), []);
+  const { project, notify } = useStudio();
+  const mine = ownBoxList(project);
+  const chosen = mine.find((box) => box.id === now?.style);
+  const drawn = (id: string, label: string, face: CSSProperties) => (
+    <button key={id} type="button" role="menuitemradio" aria-checked={now?.style === id} aria-label={label} title={label} className={now?.style === id ? "on" : ""} onClick={() => (now?.style === id && onClose(), setBox(editor, now?.style === id ? null : { type: "text", look: id }))}>
+      <span className="box-art" aria-hidden="true" style={face} />
+    </button>
+  );
+  const add = () => {
+    onClose();
+    pickFile("image/*,.svg", (file) => void addDesign(file, (id) => setBox(editor, { type: "text", look: id })).catch((reason) => notify(reason instanceof Error ? reason.message : `“${file.name}” could not be added.`)));
+  };
   const item = (label: string, design: BoxDesign, on: boolean) => (
     <button key={label} type="button" role="menuitemradio" aria-checked={on} className={on ? "on" : ""} onClick={() => (on || design.type !== "text" ? onClose() : undefined, setBox(editor, on ? null : design))}>
       <span className={`box-sample ${boxName(design)}`} aria-hidden="true" />
@@ -40,7 +65,7 @@ export function BoxMenu({ editor, onClose }: { editor: Editor; onClose: () => vo
     </button>
   );
   return (
-    <div className="popover-menu box-menu" role="menu" aria-label="Bubbles and boxes" onMouseDown={stay}>
+    <div ref={fit} className="popover-menu box-menu" role="menu" aria-label="Bubbles and boxes" onMouseDown={stay}>
       {side && <Sides label="Side" on={side} sides={[["left", "Message"], ["right", "Response"]]} onPick={(to) => setSide(editor, to)} />}
       {TEXT_STYLES.map(({ id, label, round }) => {
         const look = writeLook(now?.style === id ? now : { style: id, round: next.round ?? round, tail: next.tail ?? true });
@@ -59,13 +84,25 @@ export function BoxMenu({ editor, onClose }: { editor: Editor; onClose: () => vo
         </>
       )}
       <hr />
+      <h4>Your designs</h4>
+      <div className="box-arts" role="group" aria-label="Your designs">
+        {mine.map((box) => {
+          const picture = `url("${heldBox(box.id)?.picture}")`;
+          return drawn(box.id, box.name, box.tint ? { WebkitMaskImage: picture } : { background: `${picture} center / contain no-repeat` });
+        })}
+        <button type="button" className="add" role="menuitem" title="SVG, PNG, JPEG, WebP, or GIF" onClick={add}>
+          <PlusIcon /> Add
+        </button>
+      </div>
+      {chosen && (
+        <button type="button" role="menuitem" onClick={() => (onClose(), changeDesign(chosen))}>
+          Adjust “{chosen.name}”
+        </button>
+      )}
+      <hr />
       <h4>Drawn with AI</h4>
       <div className="box-arts" role="group" aria-label="Drawn with AI">
-        {ARTS.map(({ id, label, sample }) => (
-          <button key={id} type="button" role="menuitemradio" aria-checked={now?.style === id} aria-label={label} title={label} className={now?.style === id ? "on" : ""} onClick={() => (now?.style === id && onClose(), setBox(editor, now?.style === id ? null : { type: "text", look: id }))}>
-            <span className="box-art" aria-hidden="true" style={{ WebkitMaskImage: sample }} />
-          </button>
-        ))}
+        {ARTS.map(({ id, label, sample }) => drawn(id, label, { WebkitMaskImage: sample }))}
       </div>
       <hr />
       {item("System box", { type: "system" }, name === "system")}

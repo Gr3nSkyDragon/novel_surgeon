@@ -3,16 +3,22 @@ import { groupOf, registerOrnament, type OrnamentMoves } from "../model/ornament
 import { registerOwnFont, type PageStyle } from "../model/pageStyle";
 import { maskOf, readDropCaps, readPiece } from "../model/ownPieces";
 import type { OrnamentUse } from "../model/ornaments";
-import type { OwnFont, OwnPiece, Project } from "../model/types";
+import { dropBox, holdBox } from "../model/boxArt";
+import { drawBox } from "../model/ownBoxes";
+import type { OwnBox, OwnFont, OwnPiece, Project } from "../model/types";
 import type { ProjectStore } from "../storage/store";
 
 /**
- * The writer's own ornaments and drop caps. They live in two places: a
+ * The writer's own ornaments, drop caps, and message designs. They live in two places: a
  * collection on this computer, so a piece added once is offered in every book,
  * and the assets folder of each book that uses them, so a book that moves to
  * another computer keeps its looks.
  */
-export type OwnItem = { piece: OwnPiece; font?: undefined } | { font: OwnFont; piece?: undefined };
+export type OwnItem = { piece: OwnPiece; font?: undefined; box?: undefined } | { font: OwnFont; piece?: undefined; box?: undefined } | { box: OwnBox; piece?: undefined; font?: undefined };
+const partOf = (item: OwnItem): OwnPiece | OwnFont | OwnBox => item.piece ?? item.font ?? item.box!;
+const itemsOf = (own: Project["own"]): OwnItem[] => [...(own?.pieces ?? []).map((piece) => ({ piece })), ...(own?.fonts ?? []).map((font) => ({ font })), ...(own?.boxes ?? []).map((box) => ({ box }))];
+/** Whether a piece already here is just as this one says. */
+const same = (known: OwnItem | undefined, item: OwnItem) => !!known && known.piece?.tint === item.piece?.tint && JSON.stringify(known.box) === JSON.stringify(item.box);
 type Saved = OwnItem & { id: string; bytes: Uint8Array; at: number };
 
 const ASSETS = "assets";
@@ -47,14 +53,23 @@ export function ownFontList(project: Project | null | undefined): OwnFont[] {
   return offered(project).flatMap((item) => item.font ?? []);
 }
 
+export function ownBoxList(project: Project | null | undefined): OwnBox[] {
+  return offered(project).flatMap((item) => item.box ?? []);
+}
+
 function offered(project: Project | null | undefined): OwnItem[] {
-  const ids = new Set([...collection, ...(project?.own?.pieces ?? []).map((piece) => piece.id), ...(project?.own?.fonts ?? []).map((font) => font.id)]);
+  const ids = new Set([...collection, ...itemsOf(project?.own).map(idOf)]);
   return [...ids].flatMap((id) => held.get(id)?.item ?? []);
 }
 
 async function hold(item: OwnItem, bytes: Uint8Array): Promise<void> {
   const before = held.get(idOf(item));
-  if (before && before.item.piece?.tint === item.piece?.tint) return;
+  if (same(before?.item, item)) return;
+  if (item.box) {
+    holdBox(await drawBox(item.box, bytes));
+    held.set(item.box.id, { item, bytes, url: "" });
+    return;
+  }
   const blob = new Blob([bytes as BlobPart], { type: item.piece ? "image/png" : "font/ttf" });
   const url = before?.url ?? URL.createObjectURL(blob);
   if (item.piece) {
@@ -68,7 +83,7 @@ async function hold(item: OwnItem, bytes: Uint8Array): Promise<void> {
 }
 
 function idOf(item: OwnItem): string {
-  return item.piece ? item.piece.id : item.font.id;
+  return partOf(item).id;
 }
 
 /** Bring in what a book carries. Returns the names of pieces whose files are gone. */
@@ -76,18 +91,17 @@ export async function holdBook(project: Project, store: ProjectStore): Promise<s
   const lost: string[] = [];
   const before = version;
   let news = false;
-  const items: OwnItem[] = [...(project.own?.pieces ?? []).map((piece) => ({ piece })), ...(project.own?.fonts ?? []).map((font) => ({ font }))];
   await Promise.all(
-    items.map(async (item) => {
+    itemsOf(project.own).map(async (item) => {
       const known = held.get(idOf(item));
-      if (known && known.item.piece?.tint === item.piece?.tint) return;
+      if (same(known?.item, item)) return;
       try {
-        const bytes = known?.bytes ?? (await store.readBytes(`${ASSETS}/${(item.piece ?? item.font!).file}`));
+        const bytes = known?.bytes ?? (await store.readBytes(`${ASSETS}/${partOf(item).file}`));
         if (!bytes) throw new Error("missing");
         await hold(item, bytes);
         news = true;
       } catch {
-        lost.push((item.piece ?? item.font!).name);
+        lost.push(partOf(item).name);
       }
     }),
   );
@@ -104,10 +118,34 @@ export function carryOwn(project: Project, page: PageStyle): { project: Project;
     const found = held.get(id);
     if (!found || pieces.some((piece) => piece.id === id) || fonts.some((font) => font.id === id)) continue;
     if (found.item.piece) pieces.push(found.item.piece);
-    else fonts.push(found.item.font!);
-    files.push({ path: `${ASSETS}/${(found.item.piece ?? found.item.font!).file}`, bytes: found.bytes });
+    else if (found.item.font) fonts.push(found.item.font);
+    files.push({ path: `${ASSETS}/${partOf(found.item).file}`, bytes: found.bytes });
   }
-  return files.length ? { project: { ...project, own: { pieces, fonts } }, files } : { project, files };
+  return files.length ? { project: { ...project, own: { ...project.own, pieces, fonts } }, files } : { project, files };
+}
+
+/** The message designs these words use that the book doesn't carry yet, or carries as they were before. */
+export function carryBoxes(project: Project, texts: Iterable<string>): { boxes: OwnBox[]; files: { path: string; bytes: Uint8Array }[] } | null {
+  const used = new Set<string>();
+  for (const text of texts) if (text.includes("own-")) for (const [, id] of text.matchAll(/^\s*:::\s*text\s+(own-[0-9a-f]+)\s*$/gim)) used.add(id.toLowerCase());
+  const has = project.own?.boxes ?? [];
+  const lacking = [...used].flatMap((id) => (has.some((box) => box.id === id) ? [] : (held.get(id) ?? [])));
+  return lacking.length ? { boxes: [...has, ...lacking.map(({ item }) => item.box!)], files: lacking.map(({ item, bytes }) => ({ path: `${ASSETS}/${item.box!.file}`, bytes })) } : null;
+}
+
+/** Keeps a message design in the collection, new or changed. */
+export async function keepBox(box: OwnBox, bytes: Uint8Array): Promise<void> {
+  await hold({ box }, bytes);
+  if (!collection.includes(box.id)) collection = [...collection, box.id];
+  changed();
+  await save({ box, id: box.id, bytes, at: Date.now() });
+}
+export const boxBytes = (id: string): Uint8Array | undefined => held.get(id)?.bytes;
+/** Takes a message design away here. Its bubbles are ordinary ones until it is back. */
+export async function forgetBox(id: string): Promise<void> {
+  held.delete(id);
+  dropBox(id);
+  await forgetOwn(id);
 }
 
 /** Add pictures as ornaments. Returns what to choose, and anything worth saying. */
@@ -196,7 +234,7 @@ export function loadCollection(): Promise<void> {
   loading ??= (async () => {
     const saved = (await transact("readonly", (store) => store.getAll() as IDBRequest<Saved[]>).catch(() => [])).sort((left, right) => left.at - right.at);
     for (const entry of saved) {
-      const item: OwnItem = entry.piece ? { piece: entry.piece } : { font: entry.font! };
+      const item: OwnItem = entry.piece ? { piece: entry.piece } : entry.font ? { font: entry.font } : { box: entry.box! };
       // What the open book says about a piece wins over what the collection remembers.
       if (!held.has(entry.id)) await hold(item, entry.bytes).catch(() => undefined);
     }

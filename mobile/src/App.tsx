@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { joinSpoken } from "../../src/model/scratch";
 import { BibleScreen } from "./BibleScreen";
+import { useOwnBoxes } from "./ownBoxes";
 import { BoardScreen } from "./BoardScreen";
 import { Cover } from "./Cover";
 import { Icon } from "./Icon";
@@ -117,6 +118,7 @@ export function App() {
   const { book } = store;
   /** The desktop file a project came in has its pictures. */
   const bookId = book?.id;
+  useOwnBoxes(bookId, book?.project.own?.boxes);
   useSync(latest, { project: bookId, free: (!sheet || sheet === "desk") && !opening && !asking && !returning && !moving && !deleting && !talking && !reader, writing: typing, open: async (file) => void (await store.openBook(file)) });
   const books = booksIn(store.docs).sort((a, b) => b.updatedAt - a.updatedAt);
   const many = hasMany(store.project, mode);

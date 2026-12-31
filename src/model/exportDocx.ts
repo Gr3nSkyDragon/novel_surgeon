@@ -32,7 +32,7 @@ import { logoInches, type BookPage } from "./frontPages";
 import { fitMap, mapAlt } from "./maps";
 import { HEADING_LINE, titledArt } from "./headings";
 import { BOX_ART } from "./boxArt";
-import { BOX_DESIGNS, boxName, readLook, bareText, inlinesText, noteInlines, type Inline, type BoxDesign } from "./markdown";
+import { boxWord, readLook, bareText, inlinesText, noteInlines, type Inline, type BoxDesign } from "./markdown";
 import { openingOf } from "./openings";
 import { artPng, needsSceneFont, sceneText, type Art, type BookArt } from "./ornaments";
 import { pictureWords, readPicture, writePicture, type Picture } from "./pictures";
@@ -135,7 +135,7 @@ const namedStyles = (chapters: BookChapter[]) => [
   { id: "Poetry", name: "Poetry", basedOn: "Normal", quickFormat: true },
   { id: "PoetryStanza", name: "Poetry Stanza", basedOn: "Poetry", quickFormat: true },
   ...["Chapter Subtitle", "Epigraph", "Epigraph Source"].map((name) => ({ id: name.replace(" ", ""), name, basedOn: "Normal", quickFormat: true })),
-  ...BOX_DESIGNS.filter((design) => chapters.some(({ blocks }) => blocks.some((block) => isBoxLine(block) && boxName(block) === boxName(design)))).flatMap(({ word: name }) => [
+  ...[...new Set(chapters.flatMap(({ blocks }) => blocks.filter(isBoxLine).map(boxWord)))].flatMap((name) => [
     { id: name.replaceAll(" ", ""), name, basedOn: "Normal", quickFormat: true },
     // The first line of one that comes straight after another.
     { id: `${name.replaceAll(" ", "")}Start`, name: `${name} Start`, basedOn: name.replaceAll(" ", ""), quickFormat: true },
@@ -152,7 +152,7 @@ function openingParagraphs(chapter: BookChapter, { align, after, spacing = {}, b
     ...(source ? [new Paragraph({ style: "EpigraphSource", keepNext: true, alignment: AlignmentType.RIGHT, indent, spacing: { ...spacing, before: 0, after }, children: [new TextRun(source)] })] : []),
   ];
 }
-const boxStyle = ({ type, look }: BoxDesign) => BOX_DESIGNS.find((design) => design.type === type && design.look === look)!.word.replaceAll(" ", "");
+const boxStyle = (design: BoxDesign) => boxWord(design).replaceAll(" ", "");
 const verseAlign = ({ side }: { side?: "center" | "right" }) => (side === "center" ? AlignmentType.CENTER : side ? AlignmentType.RIGHT : AlignmentType.LEFT);
 const verseStyle = (start: boolean, above?: { type: string }) => (start && above?.type === "verse" ? "PoetryStanza" : "Poetry");
 

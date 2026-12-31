@@ -52,6 +52,7 @@ import { PageDictation } from "./components/PageDictation";
 import { TagPicker } from "./components/TagPicker";
 import { usePageZoom, useWheelZoom, useZoomFlash, zoomPage } from "./components/pageZoom";
 import { SPRINT_EVENT, SprintDialog, SprintKeeper, SprintPill } from "./components/Sprints";
+import { BoxDesigner } from "./components/BoxDesigner";
 import { ClashesDialog } from "./components/ClashesDialog";
 import { openClashes } from "./state/clashesOpen";
 import { clashesOf } from "./model/clashes";
@@ -138,6 +139,7 @@ export function App() {
       {/* Outside the pages: a phone can open a book, and still waits for its answer. */}
       <PhoneDialog />
       <ClashesDialog />
+      <BoxDesigner />
     </StudioProvider>
   );
 }
