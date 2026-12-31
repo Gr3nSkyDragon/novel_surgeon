@@ -7,7 +7,7 @@ import { isMoment, onLine, plotting, storyOrder } from "./plotting";
 import { manuscriptOrder } from "./project";
 import { otherEnd, relationKind, relationsOf } from "./relations";
 import { sceneIds } from "./scenes";
-import { placedSetups, type PlacedSetup } from "./setups";
+import { earlierClues, placedSetups, setupName, type PlacedSetup } from "./setups";
 import { compareMoments, readMoment, type Moment } from "./storyTime";
 import { isPast } from "./timeLabels";
 import type { Beat, Project } from "./types";
@@ -22,7 +22,7 @@ export type StoryCheck = {
   /** Changes when what it found changes, so one that was hidden comes back if things get worse. */
   key: string;
   /** What sort of thing it is, and the ids it is about besides its chapters: how the series page tells which are between books. */
-  kind: "exit" | "places" | "order" | "early" | "gone" | "open" | "line" | "vanished" | "apart" | "facts";
+  kind: "exit" | "places" | "order" | "early" | "gone" | "open" | "line" | "vanished" | "apart" | "facts" | "twist" | "links";
   about?: string[];
   /** Marks its key words with **two stars**, as Insights' suggestions do. */
   text: string;
@@ -53,6 +53,8 @@ export function storyChecks(project: Project, texts: Record<string, string>, ser
     ...twoPlaces(project, happening, person, chapter, series),
     ...backwards(project, byChapter, chapter, series),
     ...setupChecks(placedSetups(project), chapter),
+    ...unearnedTwists(placedSetups(project), beats, chapter),
+    ...andThen(beats, chapter),
     ...droppedLines(project, order, texts, chapter),
     ...vanished(project, order, texts, beats, chapter),
     ...neverMeet(project, beats, person),
@@ -155,14 +157,14 @@ function backwards(project: Project, byChapter: Map<string, Scene[]>, chapter: (
 
 /** Setups with no payoff are normal in a book still being written, so they are one line together, not one each. */
 function setupChecks(setups: PlacedSetup[], chapter: (id: string) => string): StoryCheck[] {
-  const name = ({ setup }: PlacedSetup) => `“${setup.text.trim() || "Untitled setup"}”`;
+  const name = ({ setup }: PlacedSetup) => `“${setupName(setup)}”`;
   const open = setups.filter((item) => item.state === "open");
   return [
     ...setups.flatMap((item): StoryCheck[] =>
       item.state === "early"
-        ? [{ kind: "early", about: [item.setup.from, item.setup.to!], key: `story-early-${item.setup.id}`, text: `**${name(item)}** is paid off before it is set up.`, detail: `Set up in ${chapter(item.from.chapterId)}, paid off in ${chapter(item.to!.chapterId)}.`, chapterIds: uniq([item.from.chapterId, item.to!.chapterId]) }]
+        ? [{ kind: "early", about: [item.setup.from, item.to?.beat.id ?? item.setup.to ?? ""].filter(Boolean), key: `story-early-${item.setup.id}`, text: `**${name(item)}** is paid off before it is set up.`, detail: `Set up in ${chapter(item.from.chapterId)}, paid off in ${chapter(item.to!.chapterId)}.`, chapterIds: uniq([item.from.chapterId, item.to!.chapterId]) }]
         : item.state === "gone"
-          ? [{ kind: "gone", about: [item.setup.from, item.setup.to!], key: `story-gone-${item.setup.id}`, text: `**${name(item)}** was paid off in a scene that is no longer in the book.`, detail: `Set up in ${chapter(item.from.chapterId)}.`, chapterIds: [item.from.chapterId] }]
+          ? [{ kind: "gone", about: [item.setup.from, item.to?.beat.id ?? item.setup.to ?? ""].filter(Boolean), key: `story-gone-${item.setup.id}`, text: `**${name(item)}** was paid off in a scene that is no longer in the book.`, detail: `Set up in ${chapter(item.from.chapterId)}.`, chapterIds: [item.from.chapterId] }]
           : [],
     ),
     ...(open.length
@@ -177,6 +179,55 @@ function setupChecks(setups: PlacedSetup[], chapter: (id: string) => string): St
         ]
       : []),
   ];
+}
+
+/** A twist nobody could have seen coming: no clue is linked to it, or none comes before it. */
+function unearnedTwists(setups: PlacedSetup[], beats: Scene[], chapter: (id: string) => string): StoryCheck[] {
+  const order = new Map(beats.map((scene, index) => [scene.beat.id, index]));
+  return setups.flatMap((item) => {
+    if (item.setup.kind !== "twist" || item.state === "gone" || item.state === "elsewhere" || earlierClues(setups, item, order).length) return [];
+    const linked = setups.some(({ setup }) => setup.kind === "clue" && setup.twist === item.setup.id);
+    const at = (item.to ?? item.from).chapterId;
+    return [
+      {
+        kind: "twist" as const,
+        about: [item.from.beat.id, (item.to ?? item.from).beat.id],
+        key: `story-twist-${item.setup.id}`,
+        text: `The twist **“${setupName(item.setup)}”** has no clue before it.`,
+        detail: linked ? `It comes out in ${chapter(at)}, and its clues are no earlier.` : `It comes out in ${chapter(at)}. Link one by choosing the twist as a clue’s payoff.`,
+        chapterIds: [at],
+      },
+    ];
+  });
+}
+
+/** How many scenes in a row may follow on from each other with nothing causing them. */
+const AND_THEN = 3;
+
+/** Scenes that only come after one another, by the writer's own account of how each follows the last. */
+function andThen(beats: Scene[], chapter: (id: string) => string): StoryCheck[] {
+  const found: StoryCheck[] = [];
+  let run: Scene[] = [];
+  const close = () => {
+    if (run.length >= AND_THEN) {
+      const chapters = uniq(run.map((scene) => scene.chapterId));
+      found.push({
+        kind: "links",
+        about: [run[0].beat.id],
+        key: `story-then-${run[0].beat.id}-${run.length}`,
+        text: `**${run.length} scenes in a row** follow with “And then”.`,
+        detail: `In ${list(chapters.map(chapter))}. A “But” or a “So” would make one cause the next.`,
+        chapterIds: chapters.slice(0, 3),
+      });
+    }
+    run = [];
+  };
+  for (const scene of beats) {
+    if (scene.beat.scene?.link === "then") run.push(scene);
+    else close();
+  }
+  close();
+  return found;
 }
 
 const written = (texts: Record<string, string>, id: string) => !!texts[id]?.trim();

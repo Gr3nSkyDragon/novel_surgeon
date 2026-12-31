@@ -2772,8 +2772,11 @@ polygon.subway-node { stroke-width: 2; }
 
 /* Setups and payoffs, in a scene's details and in Insights. */
 .setup-row { display: flex; align-items: center; gap: 0.5rem; }
+.setup { display: grid; gap: 0.35rem; }
 .setup-row > input { flex: 1; min-width: 0; }
+.setup-changes { width: 100%; font-size: 0.85rem; }
 .setup-row > select { flex: 1; min-width: 0; max-width: 22rem; }
+.setup-row > select.setup-kind { flex: none; width: 8.5rem; }
 .setup-row > select.setup-open { color: var(--muted); }
 .setup-paid { flex: 1; min-width: 0; padding: 0.2rem 0; }
 .setup-add { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; }

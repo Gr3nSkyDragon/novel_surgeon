@@ -148,7 +148,7 @@ function mapWriting(project: Project, swap: Swap): Project {
     }),
     ...(project.scratch ? { scratch: project.scratch.map((note) => ({ ...note, text: swap("notes", `note:${note.id}`, "Note", note.text) })) } : {}),
     ...maybe(project, "pad", "notes", "pad", "Scratchpad"),
-    ...(project.setups ? { setups: project.setups.map((setup) => ({ ...setup, text: swap("outline", `setup:${setup.id}`, "Setup", setup.text) })) } : {}),
+    ...(project.setups ? { setups: project.setups.map((setup) => ({ ...setup, text: swap("outline", `setup:${setup.id}`, "Setup", setup.text), ...(setup.changes ? { changes: swap("outline", `setup:${setup.id}:changes`, "Setup", setup.changes) } : {}) })) } : {}),
   };
   if (project.versions) {
     next.versions = project.versions.map((version) => {

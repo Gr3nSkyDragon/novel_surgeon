@@ -1,10 +1,10 @@
 import { bible, byName, type Entry } from "../model/bible";
 import { bookBeats, sceneName, setSceneLines } from "../model/corkboard";
 import { plotting } from "../model/plotting";
-import { SCENE_STATUSES, sceneEntries, sceneLine, setScene } from "../model/scenes";
-import { addSetup, placedSetups, removeSetup, updateSetup, type PlacedSetup } from "../model/setups";
+import { SCENE_LINKS, SCENE_MARKS, SCENE_STATUSES, sceneEntries, sceneLine, setScene } from "../model/scenes";
+import { SETUP_KINDS, TWIST, addSetup, placedSetups, removeSetup, setupKind, setupName, twistsFor, updateSetup, type PlacedSetup, type SetupKind, type SetupPatch } from "../model/setups";
 import { fromSeriesId, seriesId } from "../model/series";
-import type { Beat, Project, SceneDetails as Details, SceneStatus } from "../model/types";
+import type { Beat, Project, SceneDetails as Details, SceneLink, SceneMark, SceneStatus } from "../model/types";
 import { versionsOf } from "../model/versions";
 import { openChapterTool } from "../state/chapterTools";
 import { useSiblings } from "../state/series";
@@ -66,6 +66,8 @@ export function ScenePanel({ project, chapterId, beat }: { project: Project; cha
       </div>
     </div>
   );
+  const marks = beat.scene?.marks ?? [];
+  const first = bookBeats(project)[0]?.beat.id === beat.id;
   const versions = versionsOf(project, { chapterId, beatId: beat.id }).length;
   const rest = people.filter((entry) => !cast.some((item) => item.id === entry.id));
   return (
@@ -91,6 +93,19 @@ export function ScenePanel({ project, chapterId, beat }: { project: Project; cha
           ))}
         </select>
       </label>
+      {!first && (
+        <label className="scene-field">
+          <span>Follows the last scene with</span>
+          <select value={beat.scene?.link ?? ""} onChange={(event) => set({ link: (event.target.value || undefined) as SceneLink | undefined })}>
+            <option value="" />
+            {SCENE_LINKS.map((link) => (
+              <option key={link.id} value={link.id}>
+                {link.label}
+              </option>
+            ))}
+          </select>
+        </label>
+      )}
       <div className="scene-field scene-cast">
         <span>Present</span>
         <div className="bible-chips">
@@ -118,6 +133,22 @@ export function ScenePanel({ project, chapterId, beat }: { project: Project; cha
         chips("Plotlines", "With none chosen, the scene is on its chapter’s plotlines", lines.map((line) => ({ id: line.id, name: line.name || "Untitled", hex: line.hex })), own, (ids) =>
           actions.changeProject((current) => setSceneLines(current, chapterId, beat.id, ids), { label: "scene details" }),
         )}
+      <div className="scene-field scene-cast">
+        <span>Marks</span>
+        <div className="bible-chips">
+          {SCENE_MARKS.map(({ id, label, title }) => {
+            const on = marks.includes(id);
+            return (
+              <button key={id} type="button" className={on ? "bible-chip scene-toggle on" : "bible-chip scene-toggle"} aria-pressed={on} title={title} onClick={() => set({ marks: (on ? marks.filter((item) => item !== id) : [...marks, id]) as SceneMark[] })}>
+                {label}
+              </button>
+            );
+          })}
+        </div>
+        {marks.includes("irony") && (
+          <input value={beat.scene?.irony ?? ""} maxLength={500} aria-label="What the reader knows and a character doesn’t" placeholder="The reader knows… but she doesn’t" onChange={(event) => set({ irony: event.target.value }, "scene-irony")} />
+        )}
+      </div>
       <SceneSetups project={project} beat={beat} />
       <div className="scene-field">
         <span>Versions</span>
@@ -137,7 +168,7 @@ function SceneSetups({ project, beat }: { project: Project; beat: Beat }) {
   /** What other books of the series set up and this scene pays off. */
   const promised = (useSiblings()?.books ?? []).flatMap((book) => (book.project.setups ?? []).filter((setup) => setup.toBook === libraryId && setup.to === beat.id).map((setup) => ({ setup, title: book.title })));
   const planted = all.filter((item) => item.setup.from === beat.id);
-  const paid = all.filter((item) => item.setup.to === beat.id);
+  const paid = all.filter((item) => item.to?.beat.id === beat.id && item.setup.from !== beat.id);
   const waiting = all.filter((item) => item.state === "open" && item.setup.from !== beat.id);
   return (
     <div className="scene-field scene-cast">
@@ -146,16 +177,21 @@ function SceneSetups({ project, beat }: { project: Project; beat: Beat }) {
         <SetupRow key={item.setup.id} project={project} item={item} />
       ))}
       {paid.map(({ setup }) => (
-        <div key={setup.id} className="setup-row">
-          <span className="setup-paid">Pays off “{setup.text.trim() || "Untitled setup"}”</span>
-          <button type="button" className="icon-button small" aria-label="It isn’t paid off here" title="It isn’t paid off here" onClick={() => actions.changeProject((current) => updateSetup(current, setup.id, { to: null }), { label: "payoff" })}>
-            <CloseIcon size={12} />
-          </button>
+        <div key={setup.id} className="setup">
+          <div className="setup-row">
+            <span className="setup-paid">
+              {setupKind(setup).paid} “{setupName(setup)}”
+            </span>
+            <button type="button" className="icon-button small" aria-label="Not in this scene" title="Not in this scene" onClick={() => actions.changeProject((current) => updateSetup(current, setup.id, { to: null }), { label: "payoff" })}>
+              <CloseIcon size={12} />
+            </button>
+          </div>
+          {!setup.twist && <ChangesNote id={setup.id} value={setup.changes} />}
         </div>
       ))}
       {promised.map(({ setup, title }) => (
         <span key={setup.id} className="setup-paid">
-          Pays off “{setup.text.trim() || "Untitled setup"}” from {title}
+          {setupKind(setup).paid} “{setupName(setup)}” from {title}
         </span>
       ))}
       <div className="setup-add">
@@ -167,7 +203,7 @@ function SceneSetups({ project, beat }: { project: Project; beat: Beat }) {
             <option value="">Pay something off</option>
             {waiting.map(({ setup }) => (
               <option key={setup.id} value={setup.id}>
-                {setup.text.trim() || "Untitled setup"}
+                {setupName(setup)}
               </option>
             ))}
           </select>
@@ -177,8 +213,24 @@ function SceneSetups({ project, beat }: { project: Project; beat: Beat }) {
   );
 }
 
-/** A payoff as a list of scenes gives it: a scene of this book, or a book and a scene of it. */
-export function payoffFrom(value: string): { to: string | null; toBook?: string } {
+/** What the payoff does to the story, once there is one. */
+function ChangesNote({ id, value = "" }: { id: string; value?: string }) {
+  const actions = useStudioActions();
+  return (
+    <input
+      className="setup-changes"
+      value={value}
+      maxLength={2000}
+      aria-label="What changes because of this?"
+      placeholder="What changes because of this?"
+      onChange={(event) => actions.changeProject((current) => updateSetup(current, id, { changes: event.target.value }), { label: "payoff", coalesce: `setup-changes:${id}` })}
+    />
+  );
+}
+
+/** A payoff as a list of scenes gives it: a scene of this book, a book and a scene of it, or one of the twists. */
+export function payoffFrom(value: string): Pick<SetupPatch, "to" | "toBook" | "twist"> {
+  if (value.startsWith(TWIST)) return { to: null, twist: value.slice(TWIST.length) };
   const { bookId, id } = fromSeriesId(value);
   return bookId ? { to: id, toBook: bookId } : { to: value || null };
 }
@@ -189,43 +241,64 @@ export function SetupRow({ project, item: { setup, state } }: { project: Project
   const others = useSiblings()?.books ?? [];
   const away = setup.toBook ? others.find((book) => book.id === setup.toBook) : undefined;
   const scenes = bookBeats(project).filter((scene) => scene.beat.id !== setup.from);
+  const kind = setupKind(setup);
+  const twists = twistsFor(project, setup);
   return (
-    <div className="setup-row">
-      <input
-        value={setup.text}
-        maxLength={500}
-        aria-label="What is set up"
-        placeholder="The gun on the wall"
-        // A setup just added is there to be named.
-        autoFocus={!setup.text}
-        onChange={(event) => actions.changeProject((current) => updateSetup(current, setup.id, { text: event.target.value }), { label: "setup", coalesce: `setup:${setup.id}` })}
-      />
-      <select
-        aria-label="Paid off in"
-        className={state === "paid" || state === "elsewhere" ? undefined : "setup-open"}
-        value={state === "gone" ? "" : setup.toBook ? seriesId(setup.toBook, setup.to!) : (setup.to ?? "")}
-        onChange={(event) => actions.changeProject((current) => updateSetup(current, setup.id, payoffFrom(event.target.value)), { label: "payoff" })}
-      >
-        <option value="">Not paid off yet</option>
-        {scenes.map((scene) => (
-          <option key={scene.beat.id} value={scene.beat.id}>
-            {sceneName(project, scene)}
-          </option>
-        ))}
-        {others.map((book) => (
-          <optgroup key={book.id} label={book.title}>
-            {bookBeats(book.project).map((scene) => (
-              <option key={scene.beat.id} value={seriesId(book.id, scene.beat.id)}>
-                {sceneName(book.project, scene)}
-              </option>
-            ))}
-          </optgroup>
-        ))}
-        {setup.toBook && !(away && bookBeats(away.project).some((scene) => scene.beat.id === setup.to)) && <option value={seriesId(setup.toBook, setup.to!)}>In another book</option>}
-      </select>
-      <button type="button" className="icon-button small" aria-label="Remove this setup" title="Remove this setup" onClick={() => actions.changeProject((current) => removeSetup(current, setup.id), { label: "removing a setup" })}>
-        <CloseIcon size={12} />
-      </button>
+    <div className="setup">
+      <div className="setup-row">
+        <select className="setup-kind" aria-label="Type" value={kind.id} onChange={(event) => actions.changeProject((current) => updateSetup(current, setup.id, { kind: event.target.value as SetupKind | "setup" }), { label: "setup type" })}>
+          {SETUP_KINDS.map((item) => (
+            <option key={item.id} value={item.id}>
+              {item.label}
+            </option>
+          ))}
+        </select>
+        <input
+          value={setup.text}
+          maxLength={500}
+          aria-label="What is set up"
+          placeholder={kind.example}
+          // A setup just added is there to be named.
+          autoFocus={!setup.text}
+          onChange={(event) => actions.changeProject((current) => updateSetup(current, setup.id, { text: event.target.value }), { label: "setup", coalesce: `setup:${setup.id}` })}
+        />
+        <select
+          aria-label="Paid off in"
+          className={state === "paid" || state === "elsewhere" ? undefined : "setup-open"}
+          value={state === "gone" ? "" : setup.twist ? `${TWIST}${setup.twist}` : setup.toBook ? seriesId(setup.toBook, setup.to!) : (setup.to ?? "")}
+          onChange={(event) => actions.changeProject((current) => updateSetup(current, setup.id, payoffFrom(event.target.value)), { label: "payoff" })}
+        >
+          <option value="">{kind.waiting}</option>
+          {twists.length > 0 && (
+            <optgroup label="Twists">
+              {twists.map((twist) => (
+                <option key={twist.id} value={`${TWIST}${twist.id}`}>
+                  {setupName(twist)}
+                </option>
+              ))}
+            </optgroup>
+          )}
+          {scenes.map((scene) => (
+            <option key={scene.beat.id} value={scene.beat.id}>
+              {sceneName(project, scene)}
+            </option>
+          ))}
+          {others.map((book) => (
+            <optgroup key={book.id} label={book.title}>
+              {bookBeats(book.project).map((scene) => (
+                <option key={scene.beat.id} value={seriesId(book.id, scene.beat.id)}>
+                  {sceneName(book.project, scene)}
+                </option>
+              ))}
+            </optgroup>
+          ))}
+          {setup.toBook && !(away && bookBeats(away.project).some((scene) => scene.beat.id === setup.to)) && <option value={seriesId(setup.toBook, setup.to!)}>In another book</option>}
+        </select>
+        <button type="button" className="icon-button small" aria-label="Remove" title="Remove" onClick={() => actions.changeProject((current) => removeSetup(current, setup.id), { label: "removing a setup" })}>
+          <CloseIcon size={12} />
+        </button>
+      </div>
+      {(state === "paid" || state === "elsewhere") && !setup.twist && <ChangesNote id={setup.id} value={setup.changes} />}
     </div>
   );
 }

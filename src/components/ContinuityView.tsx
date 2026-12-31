@@ -60,7 +60,8 @@ export function ContinuityView({ project }: { project: Project }) {
               <li key={item.setup.id}>
                 <SetupRow project={project} item={item} />
                 <span className="muted small">
-                  Set up in {sceneName(project, item.from)}
+                  {item.setup.kind === "twist" ? "In " : "Set up in "}
+                  {sceneName(project, item.from)}
                   {item.state === "early" && " · paid off before it is set up"}
                   {item.state === "gone" && " · its payoff is no longer in the book"}
                 </span>

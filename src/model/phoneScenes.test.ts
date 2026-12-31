@@ -132,6 +132,23 @@ describe("scenes from the phone", () => {
     expect(back.project.chapters.find((chapter) => chapter.id === two)!.beats).toEqual([{ ...beat("d"), scene: { status: "done" } }]);
   });
 
+  it("brings in marks, links between scenes and what sort a setup is, and leaves them for a phone too old to know of them", () => {
+    const desk = book();
+    const [one] = desk.project.chapters.map((chapter) => chapter.id);
+    const details = { marks: ["irony" as const], irony: "He lied", link: "but" as const };
+    const phone = out(desk);
+    phone.project = setScene(updateSetup(phone.project, "s1", { kind: "question", to: "c", changes: "She knows" }), one, "b", details);
+    const home = bringHome(desk, phone);
+    expect(beats(home.project, 0)[1].scene).toMatchObject({ ...details, status: "idea" });
+    expect(home.project.setups).toEqual([{ id: "s1", text: "The gun", from: "a", kind: "question", to: "c", changes: "She knows" }]);
+    // An old phone drops what it doesn't know, and never had a record of it.
+    const old = out(desk);
+    old.project = setScene(old.project, one, "b", { status: "done" });
+    const kept = bringHome({ ...desk, project: updateSetup(setScene(desk.project, one, "b", details), "s1", { kind: "twist" }) }, old).project;
+    expect(beats(kept, 0)[1].scene).toMatchObject({ ...details, status: "done" });
+    expect(kept.setups![0].kind).toBe("twist");
+  });
+
   it("adds, links and removes setups", () => {
     const desk = book();
     const phone = out(desk);

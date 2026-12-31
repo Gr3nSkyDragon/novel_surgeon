@@ -32,7 +32,7 @@ import {
   type SeriesChange,
   type SharedEntry,
 } from "../model/series";
-import { updateSetup } from "../model/setups";
+import { TWIST, payoffOf, setupKind, setupName, twistsFor, updateSetup } from "../model/setups";
 import { bookBeats, sceneName } from "../model/corkboard";
 import type { Shelf } from "../model/shelves";
 import type { Project } from "../model/types";
@@ -864,21 +864,33 @@ function SeriesSetups({ desk }: { desk: Desk }) {
     <Card title="Setups and payoffs" wide>
       <ul className="setup-list">
         {rows.map(({ book, setup, from }) => {
-          const paid = setup.to ? seriesId(setup.toBook ?? book.id, setup.to) : "";
+          const payoff = payoffOf(setup, book.project.setups!);
+          const paid = payoff.to ? seriesId(payoff.toBook ?? book.id, payoff.to) : "";
+          const twists = twistsFor(book.project, setup);
+          const own = setup.kind === "twist" && !setup.to;
           return (
             <li key={seriesId(book.id, setup.id)}>
               <div className="setup-row">
-                <strong>{setup.text.trim() || "Untitled setup"}</strong>
+                <strong>{setupName(setup)}</strong>
                 <select
-                  aria-label={`Where ${setup.text.trim() || "it"} is paid off`}
+                  aria-label={`Where ${setupName(setup)} is paid off`}
                   className={all.has(paid) ? undefined : "setup-open"}
-                  value={all.has(paid) ? paid : ""}
+                  value={setup.twist ? `${TWIST}${setup.twist}` : all.has(paid) && !own ? paid : ""}
                   onChange={(event) => {
-                    const { to, toBook } = payoffFrom(event.target.value);
-                    desk.change(new Map([[book.id, (project: Project) => updateSetup(project, setup.id, { to, toBook: toBook === book.id ? undefined : toBook })]]), "a payoff");
+                    const { to, toBook, twist } = payoffFrom(event.target.value);
+                    desk.change(new Map([[book.id, (project: Project) => updateSetup(project, setup.id, { to, twist, toBook: toBook === book.id ? undefined : toBook })]]), "a payoff");
                   }}
                 >
-                  <option value="">Not paid off yet</option>
+                  <option value="">{setupKind(setup).waiting}</option>
+                  {twists.length > 0 && (
+                    <optgroup label="Twists">
+                      {twists.map((twist) => (
+                        <option key={twist.id} value={`${TWIST}${twist.id}`}>
+                          {setupName(twist)}
+                        </option>
+                      ))}
+                    </optgroup>
+                  )}
                   {books.map((other) => (
                     <optgroup key={other.id} label={other.title}>
                       {bookBeats(other.project)
@@ -893,7 +905,8 @@ function SeriesSetups({ desk }: { desk: Desk }) {
                 </select>
               </div>
               <span className="muted small">
-                Set up in {sceneName(book.project, from)}, {book.title}
+                {setup.kind ? `${setupKind(setup).label} in ` : "Set up in "}
+                {sceneName(book.project, from)}, {book.title}
               </span>
             </li>
           );

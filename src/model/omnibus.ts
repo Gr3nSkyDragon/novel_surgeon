@@ -66,9 +66,10 @@ export function bundleOmnibus(title: string, books: OmnibusBook[]): { project: P
       texts[nextId] = book.texts[id] ?? "";
       chapterIds.push(nextId);
     }
-    for (const { to, toBook, ...setup } of book.project.setups ?? []) {
+    const setupIds = new Map((book.project.setups ?? []).map((setup) => [setup.id, createId("setup")]));
+    for (const { to, toBook, twist, ...setup } of book.project.setups ?? []) {
       const from = beatIds.get(setup.from);
-      if (from) setups.push({ ...setup, id: createId("setup"), from, ...(to && !toBook && beatIds.has(to) ? { to: beatIds.get(to)! } : {}) });
+      if (from) setups.push({ ...setup, id: setupIds.get(setup.id)!, from, ...(twist ? { twist: setupIds.get(twist) } : {}), ...(to && !toBook && beatIds.has(to) ? { to: beatIds.get(to)! } : {}) });
     }
     acts.push({ id: createId("act"), title: book.project.title.trim() || "Untitled", chapterIds });
     for (const saying of [...(book.project.sayings ?? []), ...bibleSayings(book.project)]) {

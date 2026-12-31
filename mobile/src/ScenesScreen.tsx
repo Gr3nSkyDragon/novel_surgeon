@@ -1,8 +1,8 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { byName, type Entry, type EntryKind } from "../../src/model/bible";
 import { bookBeats, sceneName, type SceneCard } from "../../src/model/corkboard";
-import { SCENE_STATUSES, STATUS_HEX, sceneEntries, sceneLine, setScene } from "../../src/model/scenes";
-import { addSetup, placedSetups, removeSetup, updateSetup, type PlacedSetup } from "../../src/model/setups";
+import { SCENE_LINKS, SCENE_MARKS, SCENE_STATUSES, STATUS_HEX, sceneEntries, sceneLine, setScene } from "../../src/model/scenes";
+import { SETUP_KINDS, TWIST, addSetup, placedSetups, removeSetup, setupKind, setupName, twistsFor, updateSetup, type PlacedSetup, type SetupKind } from "../../src/model/setups";
 import { TIME_LABELS, customLabels, timeLabelColor, timeLabelName } from "../../src/model/timeLabels";
 import type { Project, SceneDetails } from "../../src/model/types";
 import { Fill, type Ear } from "./BibleScreen";
@@ -60,7 +60,7 @@ export function ScenesScreen({ doc, docs, change, voice, onWrite, onClose }: Pro
   }, [!card, onClose]);
 
   const ear = (first: string): Ear => ({ voice, at: tapped || first, tap: setTapped });
-  const heading = (setup: PlacedSetup) => ({ open: "Not paid off yet", elsewhere: "Paid off in another book", gone: "Its payoff was cut", early: "Paid off before it is set up", paid: "Paid off" })[setup.state];
+  const heading = (setup: PlacedSetup) => setup.setup.kind === "twist" && !setup.setup.to ? "Revealed here" : ({ open: setupKind(setup.setup).waiting, elsewhere: "Paid off in another book", gone: "Its payoff was cut", early: "Paid off before it is set up", paid: "Paid off" })[setup.state];
   return (
     <div className="bible scenes" ref={page}>
       {card ? (
@@ -135,8 +135,9 @@ function ScenePage({ card, doc, docs, book, setups, change, ear, onShow, onWrite
   const id = beat?.id ?? "";
   const { pov, place, cast } = beat ? sceneEntries(book, beat) : { pov: undefined, place: undefined, cast: [] };
   const patch = (part: Partial<SceneDetails>, key = "") => change(changeScene(doc, spot, (project, beatId) => setScene(project, spot.chapterId, beatId, part)), key && `${key}:${id}`);
+  const marks = beat?.scene?.marks ?? [];
   const planted = setups.filter((item) => item.setup.from === id);
-  const paid = setups.filter((item) => item.setup.to === id);
+  const paid = setups.filter((item) => item.to?.beat.id === id && item.setup.from !== id);
   const waiting = setups.filter((item) => item.state === "open" && item.setup.from !== id);
   const move = (by: -1 | 1) => {
     const moved = shiftScene(doc, spot, by);
@@ -183,13 +184,34 @@ function ScenePage({ card, doc, docs, book, setups, change, ear, onShow, onWrite
           {[...TIME_LABELS.map((item) => item.id), ...customLabels(doc.project)].map((label) => <option key={label} value={label}>{timeLabelName(label)}</option>)}
         </select>
       </label>
+      {bookBeats(doc.project)[0]?.beat.id !== id && (
+        <div className="fill">
+          <span className="fill-label">Follows the last scene with</span>
+          <div className="choice" role="group" aria-label="Follows the last scene with">
+            {SCENE_LINKS.map((item) => <button key={item.id} type="button" aria-pressed={beat?.scene?.link === item.id} onClick={() => patch({ link: beat?.scene?.link === item.id ? undefined : item.id })}>{item.label}</button>)}
+          </div>
+        </div>
+      )}
+      <div className="fill">
+        <span className="fill-label">Marks</span>
+        <div className="chips" role="group" aria-label="Marks">
+          {SCENE_MARKS.map((item) => {
+            const on = marks.includes(item.id);
+            return <button key={item.id} type="button" aria-pressed={on} onClick={() => patch({ marks: on ? marks.filter((mark) => mark !== item.id) : [...marks, item.id] })}>{item.label}</button>;
+          })}
+        </div>
+      </div>
+      {marks.includes("irony") && <Fill id="scene-irony" label="What the reader knows and a character doesn’t" value={beat?.scene?.irony ?? ""} ear={ear} onWrite={(irony) => patch({ irony }, "irony")} />}
       <h3>Setups and payoffs</h3>
       {planted.map((item) => <SetupFields key={item.setup.id} item={item} doc={doc} change={change} ear={ear} label="Set up here" />)}
       {paid.map(({ setup }) => (
-        <p key={setup.id} className="paid">
-          <span>Pays off “{setup.text.trim() || "Untitled setup"}”</span>
-          <button type="button" className="icon" aria-label="It isn’t paid off here" onClick={() => change({ ...doc, project: updateSetup(doc.project, setup.id, { to: null }) })}><Icon name="close" /></button>
-        </p>
+        <div key={setup.id} className="setup">
+          <p className="paid">
+            <span>{setupKind(setup).paid} “{setupName(setup)}”</span>
+            <button type="button" className="icon" aria-label="Not in this scene" onClick={() => change({ ...doc, project: updateSetup(doc.project, setup.id, { to: null }) })}><Icon name="close" /></button>
+          </p>
+          {!setup.twist && <Changes setup={setup} doc={doc} change={change} ear={ear} />}
+        </div>
       ))}
       <button type="button" className="add" onClick={() => change(changeScene(doc, spot, (project, beatId) => addSetup(project, beatId).project))}><Icon name="plus" /> Set something up here</button>
       {waiting.length > 0 && (
@@ -197,7 +219,7 @@ function ScenePage({ card, doc, docs, book, setups, change, ear, onShow, onWrite
           <span>Pay something off here</span>
           <select value="" onChange={(event) => event.target.value && change(changeScene(doc, spot, (project, beatId) => updateSetup(project, event.target.value, { to: beatId })))}>
             <option value="">Choose a setup</option>
-            {waiting.map(({ setup }) => <option key={setup.id} value={setup.id}>{setup.text.trim() || "Untitled setup"}</option>)}
+            {waiting.map(({ setup }) => <option key={setup.id} value={setup.id}>{setupName(setup)}</option>)}
           </select>
         </label>
       )}
@@ -248,20 +270,34 @@ function Pick({ label, none, kind, chosen, options, doc, docs, change, onPick }:
   );
 }
 
+function Changes({ setup, doc, change, ear }: { setup: PlacedSetup["setup"]; doc: WriteDoc; change: Change; ear: Ear }) {
+  return <Fill id={`setup-changes-${setup.id}`} label="What changes because of this?" value={setup.changes ?? ""} ear={ear} onWrite={(changes) => change({ ...doc, project: updateSetup(doc.project, setup.id, { changes }) }, `setup-changes:${setup.id}`)} />;
+}
+
 function SetupFields({ item: { setup, state }, doc, change, ear, label }: { item: PlacedSetup; doc: WriteDoc; change: Change; ear: Ear; label: string }) {
+  const kind = setupKind(setup);
+  const twists = twistsFor(doc.project, setup);
   return (
     <div className="setup">
       <div className="theme">
-        <Fill id={`setup-${setup.id}`} label={label} placeholder="The gun on the wall" value={setup.text} ear={ear} onWrite={(text) => change({ ...doc, project: updateSetup(doc.project, setup.id, { text }) }, `setup:${setup.id}`)} />
+        <Fill id={`setup-${setup.id}`} label={label} placeholder={kind.example} value={setup.text} ear={ear} onWrite={(text) => change({ ...doc, project: updateSetup(doc.project, setup.id, { text }) }, `setup:${setup.id}`)} />
         <button type="button" className="icon" aria-label={`Remove the setup ${setup.text}`} onClick={() => change({ ...doc, project: removeSetup(doc.project, setup.id) })}><Icon name="trash" /></button>
       </div>
       <label className="fill">
-        <span>Pays off in</span>
-        <select value={state === "gone" || state === "elsewhere" ? "" : (setup.to ?? "")} onChange={(event) => change({ ...doc, project: updateSetup(doc.project, setup.id, { to: event.target.value || null }) })}>
-          <option value="">{state === "gone" ? "A scene that was cut" : state === "elsewhere" ? "Another book" : "Not yet"}</option>
+        <span>Type</span>
+        <select value={kind.id} onChange={(event) => change({ ...doc, project: updateSetup(doc.project, setup.id, { kind: event.target.value as SetupKind | "setup" }) })}>
+          {SETUP_KINDS.map((item) => <option key={item.id} value={item.id}>{item.label}</option>)}
+        </select>
+      </label>
+      <label className="fill">
+        <span>{kind.id === "twist" ? "Revealed in" : "Pays off in"}</span>
+        <select value={setup.twist ? `${TWIST}${setup.twist}` : state === "gone" || state === "elsewhere" ? "" : (setup.to ?? "")} onChange={({ target: { value } }) => change({ ...doc, project: updateSetup(doc.project, setup.id, value.startsWith(TWIST) ? { twist: value.slice(TWIST.length) } : { to: value || null }) })}>
+          <option value="">{state === "gone" ? "A scene that was cut" : state === "elsewhere" ? "Another book" : kind.id === "twist" ? "This scene" : "Not yet"}</option>
+          {twists.length > 0 && <optgroup label="Twists">{twists.map((twist) => <option key={twist.id} value={`${TWIST}${twist.id}`}>{setupName(twist)}</option>)}</optgroup>}
           {bookBeats(doc.project).filter((scene) => scene.beat.id !== setup.from).map((scene) => <option key={scene.beat.id} value={scene.beat.id}>{sceneName(doc.project, scene)}</option>)}
         </select>
       </label>
+      {(state === "paid" || state === "elsewhere") && !setup.twist && <Changes setup={setup} doc={doc} change={change} ear={ear} />}
     </div>
   );
 }

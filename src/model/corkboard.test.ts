@@ -4,7 +4,7 @@ import { cardShows, chapterCards, moveScene, sceneTexts, setSceneLines, withBeat
 import { addLine, onLine, plotting } from "./plotting";
 import { addChapter, createEmptyProject, parseProject } from "./project";
 import { setScene } from "./scenes";
-import { addSetup, placedSetups, updateSetup } from "./setups";
+import { addSetup, placedSetups, removeSetup, updateSetup } from "./setups";
 import { textsAfterUndo } from "./splitChapter";
 import type { Project } from "./types";
 
@@ -125,5 +125,22 @@ describe("setups", () => {
     const moved = moveScene(paid, { [first]: "", [second]: "" }, { chapterId: second, index: 0 }, { chapterId: first, index: 0 })!.project;
     expect(state(moved)).toEqual(["early"]);
     expect(updateSetup(paid, gun.id, { to: null }).setups).toEqual([{ id: gun.id, text: "The gun", from: "A2" }]);
+  });
+
+  it("come in types, and a clue pays off wherever its twist comes out", () => {
+    const { project: start } = book(["A1", "A2"], ["B1"], "", "");
+    const twist = addSetup(start, "A2", "He did it");
+    const clue = addSetup(updateSetup(twist.project, twist.id, { kind: "twist" }), "A1", "Mud");
+    const states = (project: Project) => placedSetups(project).map((item) => [item.setup.text, item.state, item.to?.beat.id]);
+    // A twist comes out in its own scene until told otherwise, so it waits for nothing.
+    expect(states(clue.project)).toEqual([["Mud", "open", undefined], ["He did it", "paid", "A2"]]);
+    const linked = updateSetup(updateSetup(clue.project, clue.id, { kind: "clue" }), clue.id, { twist: twist.id });
+    expect(states(linked)[0]).toEqual(["Mud", "paid", "A2"]);
+    expect(states(updateSetup(linked, twist.id, { to: "B1" }))[0]).toEqual(["Mud", "paid", "B1"]);
+    const noted = updateSetup(linked, twist.id, { changes: "She runs." });
+    expect(parseProject(JSON.stringify(noted)).setups).toEqual(noted.setups);
+    // The link goes with the twist, with either one's type, and with a payoff of its own.
+    for (const project of [removeSetup(linked, twist.id), updateSetup(linked, twist.id, { kind: "setup" }), updateSetup(linked, clue.id, { kind: "herring" }), updateSetup(linked, clue.id, { to: "B1" })]) expect(project.setups!.find((item) => item.id === clue.id)!.twist).toBeUndefined();
+    expect(updateSetup(linked, twist.id, { kind: "setup" }).setups![0].kind).toBeUndefined();
   });
 });

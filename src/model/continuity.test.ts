@@ -7,7 +7,7 @@ import { addChapter, createEmptyProject, manuscriptOrder } from "./project";
 import { addRelation } from "./relations";
 import { createSample } from "./sample";
 import { setScene } from "./scenes";
-import { addSetup } from "./setups";
+import { addSetup, updateSetup } from "./setups";
 import { compareMoments, readMoment } from "./storyTime";
 import { STRUCTURES, structureText } from "./structures";
 import type { Project, SceneDetails } from "./types";
@@ -104,6 +104,28 @@ describe("story checks", () => {
     expect(said(main, texts)).toEqual(["Mara is a main character but isn’t seen or named after “Chapter 3”."]);
     expect(said(updateEntry(main, mara, { role: "Narrator" }), texts)).toEqual([]);
     expect(said(put(main, { 2: { leaves: [mara] } }), texts)).toEqual([]);
+  });
+
+  it("find a twist with no clue before it", () => {
+    const { project, put } = book();
+    const planned = put(project, { 0: {}, 1: {}, 2: {} });
+    const twist = addSetup(planned, "s1", "He did it");
+    const lone = updateSetup(twist.project, twist.id, { kind: "twist" });
+    expect(said(lone)).toEqual(["The twist “He did it” has no clue before it."]);
+    const clue = (at: string) => {
+      const added = addSetup(lone, at, "Mud");
+      return updateSetup(updateSetup(added.project, added.id, { kind: "clue" }), added.id, { twist: twist.id });
+    };
+    expect(said(clue("s0"))).toEqual([]);
+    expect(said(clue("s1"))).toEqual(["The twist “He did it” has no clue before it."]);
+    expect(said(clue("s2"))).toContain("The twist “He did it” has no clue before it.");
+  });
+
+  it("find three scenes in a row that only follow on", () => {
+    const { project, put } = book(5);
+    const then = { link: "then" as const };
+    expect(said(put(project, { 1: then, 2: then, 3: { link: "so" }, 4: then }))).toEqual([]);
+    expect(said(put(project, { 1: then, 2: then, 3: then, 4: { link: "but" } }))).toEqual(["3 scenes in a row follow with “And then”."]);
   });
 
   it("find rivals who never meet, and setups without a payoff", () => {

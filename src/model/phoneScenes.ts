@@ -15,20 +15,20 @@ const sceneMark = (id: string, field?: string) => `scene:${id}${field ? `:${fiel
 const layoutMark = (chapterId: string) => `${SCENES}:${chapterId}`;
 const setupMark = (id: string, field?: string) => `setup:${id}${field ? `:${field}` : ""}`;
 
-const DETAILS = ["pov", "place", "cast", "when", "label", "status"] as const;
+const DETAILS = ["pov", "place", "cast", "when", "label", "status", "marks", "irony", "link"] as const;
 /** The mark says how much of a scene the phone kept a record of. The first apps left its time label out. */
 const WITH_LABELS = "2";
 type Placed = { chapterId: string; beat: Beat };
 
 const filled = (fields: Record<string, string | undefined>): Fields => Object.fromEntries(Object.entries(fields).filter((pair): pair is [string, string] => !!pair[1]?.trim()));
-const beatFields = ({ text, scene }: Beat): Fields => filled({ text, pov: scene?.pov, place: scene?.place, cast: [...(scene?.cast ?? [])].sort().join(","), when: scene?.when, label: scene?.label, status: scene?.status });
-const setupFields = ({ text, from, to }: Setup): Fields => filled({ text, from, to });
+const beatFields = ({ text, scene }: Beat): Fields => filled({ text, pov: scene?.pov, place: scene?.place, cast: [...(scene?.cast ?? [])].sort().join(","), when: scene?.when, label: scene?.label, status: scene?.status, marks: scene?.marks?.join(","), irony: scene?.irony, link: scene?.link });
+const setupFields = ({ text, from, to, kind, twist, changes }: Setup): Fields => filled({ text, from, to, kind, twist, changes });
 const layoutOf = (beats: Beat[]) => beats.map((beat) => beat.id).join(" ");
 
 function withDetail(beat: Beat, field: string, value: string): Beat {
   if (field === "text") return { ...beat, text: value };
   const { scene, ...rest } = beat;
-  const next = tidyScene({ ...scene, [field]: field === "cast" ? value.split(",").filter(Boolean) : value || undefined } as SceneDetails);
+  const next = tidyScene({ ...scene, [field]: field === "cast" || field === "marks" ? value.split(",").filter(Boolean) : value || undefined } as SceneDetails);
   return next ? { ...rest, scene: next } : rest;
 }
 
@@ -127,7 +127,7 @@ export function takeScenes(desk: Project, project: Project, phone: Project, clas
         updated = true;
       }
       // Of two choices, the one here stands.
-      if (verdict !== "both" || !value.trim() || ["pov", "place", "label", "status"].includes(field)) continue;
+      if (verdict !== "both" || !value.trim() || ["pov", "place", "label", "status", "marks", "link"].includes(field)) continue;
       both = true;
       if (field === "cast") next = withDetail(next, field, [...new Set([...(old.beat.scene?.cast ?? []), ...(beat.scene?.cast ?? [])])].join(","));
       else {
@@ -186,13 +186,13 @@ function takeSetups(here: Setup[], phone: Setup[], scenesHere: Set<string>, scen
     }
     const ours = setupFields(old);
     let next = old;
-    for (const field of ["text", "from", "to"] as const) {
+    for (const field of ["text", "from", "to", "kind", "twist", "changes"] as const) {
       const verdict = weigh(setupMark(setup.id, field), now[field] ?? "", ours[field] ?? "", base, brought, print);
       if (verdict === "take" && !(field === "from" && !scenesHere.has(setup.from))) {
         const { [field]: _, ...others } = next;
         next = { ...others, ...(setup[field] || field === "text" ? { [field]: setup[field] ?? "" } : {}) } as Setup;
       }
-      if (verdict === "both" && field === "text" && setup.text.trim()) next = { ...next, text: `${old.text} (from the phone: ${setup.text.trim()})` };
+      if (verdict === "both" && (field === "text" || field === "changes") && setup[field]?.trim()) next = { ...next, [field]: `${old[field] ?? ""} (from the phone: ${setup[field].trim()})` };
     }
     brought[setupMark(setup.id)] = { text: print(whole(now)), title: "" };
     if (next !== old) {

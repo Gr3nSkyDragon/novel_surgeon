@@ -66,7 +66,16 @@ export type SceneDetails = {
   lines?: string[];
   /** Who leaves the story for good here: a death, or a last goodbye. */
   leaves?: string[];
+  /** What the scene does to the reader or the story (see SCENE_MARKS in model/scenes). */
+  marks?: SceneMark[];
+  /** With dramatic irony: what the reader knows and someone in the scene doesn't. */
+  irony?: string;
+  /** How it follows from the scene before it. */
+  link?: SceneLink;
 };
+
+export type SceneMark = "irony" | "reversal";
+export type SceneLink = "but" | "so" | "then";
 
 export type Chapter = {
   id: string;

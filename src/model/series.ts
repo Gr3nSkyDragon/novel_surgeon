@@ -388,7 +388,7 @@ export function bindSeries(books: SeriesBook[], saved: string[] = []): BoundSeri
     stops.push(...(grid.stops ?? []).map(cell));
     moments.push(...(grid.moments ?? []).map(cell));
     events.push(...grid.events.map((event) => ({ ...event, id: at(event.id), ...(event.lineId ? { lineId: lineIds.get(event.lineId) } : {}) })));
-    setups.push(...(book.project.setups ?? []).map((setup) => ({ ...setup, id: at(setup.id), from: at(setup.from), ...(setup.to ? { to: seriesId(setup.toBook ?? book.id, setup.to) } : {}), toBook: undefined })));
+    setups.push(...(book.project.setups ?? []).map((setup) => ({ ...setup, id: at(setup.id), from: at(setup.from), ...(setup.to ? { to: seriesId(setup.toBook ?? book.id, setup.to) } : {}), ...(setup.twist ? { twist: at(setup.twist) } : {}), toBook: undefined })));
     for (const relation of relationsOf(book.project)) {
       const [from, to] = [who(relation.from), who(relation.to)];
       if (from !== to && !relations.some((item) => item.kind === relation.kind && [item.from, item.to].includes(from) && [item.from, item.to].includes(to))) relations.push({ ...relation, id: at(relation.id), from, to });

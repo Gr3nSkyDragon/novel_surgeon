@@ -1,6 +1,6 @@
 import { entryById, type Entry } from "./bible";
 import { readTimeLabel, timeLabelName } from "./timeLabels";
-import type { Beat, Project, SceneDetails, SceneStatus } from "./types";
+import type { Beat, Project, SceneDetails, SceneLink, SceneMark, SceneStatus } from "./types";
 
 /**
  * What is known about a scene besides its beat: whose eyes it is seen through,
@@ -15,6 +15,18 @@ export const SCENE_STATUSES: { id: SceneStatus; label: string }[] = [
   { id: "revised", label: "Revised" },
   { id: "done", label: "Done" },
 ];
+export const SCENE_MARKS: { id: SceneMark; label: string; title: string }[] = [
+  { id: "irony", label: "Dramatic irony", title: "The reader knows something a character doesn’t" },
+  { id: "reversal", label: "Reversal", title: "Someone’s fortunes turn around" },
+];
+
+/** How one scene leads to the next. */
+export const SCENE_LINKS: { id: SceneLink; label: string }[] = [
+  { id: "but", label: "But" },
+  { id: "so", label: "So" },
+  { id: "then", label: "And then" },
+];
+
 /** Each status's color, the same on the desktop and the phone (see DESIGN.md). */
 export const STATUS_HEX: Record<SceneStatus, string> = { idea: "#94897a", draft: "#c9a227", revised: "#3d7cc9", done: "#4f9a5a" };
 
@@ -29,6 +41,10 @@ export function tidyScene(details: SceneDetails): SceneDetails | undefined {
   if (details.status) tidy.status = details.status;
   if (details.lines?.length) tidy.lines = [...new Set(details.lines)];
   if (details.leaves?.length) tidy.leaves = [...new Set(details.leaves)];
+  const marks = SCENE_MARKS.flatMap(({ id }) => (details.marks?.includes(id) ? [id] : []));
+  if (marks.length) tidy.marks = marks;
+  if (details.irony?.trim() && marks.includes("irony")) tidy.irony = details.irony;
+  if (details.link) tidy.link = details.link;
   return Object.keys(tidy).length ? tidy : undefined;
 }
 
@@ -73,7 +89,8 @@ export function sceneLine(project: Project, beat: Beat): string {
   const others = cast.filter((entry) => entry.id !== pov?.id).map(name).join(", ");
   const people = pov ? (others ? `${name(pov)}, with ${others}` : name(pov)) : others;
   const status = SCENE_STATUSES.find((item) => item.id === beat.scene?.status)?.label;
-  return [people, place && name(place), beat.scene?.when?.trim(), beat.scene?.label && timeLabelName(beat.scene.label), status].filter(Boolean).join(" · ");
+  const marks = SCENE_MARKS.flatMap(({ id, label }) => (beat.scene?.marks?.includes(id) ? [label] : []));
+  return [people, place && name(place), beat.scene?.when?.trim(), beat.scene?.label && timeLabelName(beat.scene.label), ...marks, status].filter(Boolean).join(" · ");
 }
 
 export function parseScene(value: unknown): SceneDetails | undefined {
@@ -90,6 +107,9 @@ export function parseScene(value: unknown): SceneDetails | undefined {
     when: text(raw.when)?.slice(0, 300),
     label: readTimeLabel(raw.label),
     status: SCENE_STATUSES.find((item) => item.id === raw.status)?.id,
+    marks: ids(raw.marks) as SceneMark[] | undefined,
+    irony: text(raw.irony)?.slice(0, 500),
+    link: SCENE_LINKS.find((item) => item.id === raw.link)?.id,
   });
 }
 
