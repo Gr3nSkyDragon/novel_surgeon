@@ -9,13 +9,14 @@ const slug = (name: string): string => name.toLowerCase().replace(/[^a-z]+/g, "-
 const ICONS = {
   article: '<path d="M6 3h8l4 4v14H6zM14 3v4h4M9 12h6M9 16h6"/>',
   video: '<rect x="3" y="5" width="18" height="14" rx="2"/><path d="m10 9 5 3-5 3z"/>',
+  podcast: '<path d="M4 17v-4a8 8 0 0 1 16 0v4"/><rect x="4" y="14" width="4" height="6" rx="1.5"/><rect x="16" y="14" width="4" height="6" rx="1.5"/>',
   reference: '<circle cx="10.5" cy="10.5" r="6.5"/><path d="m15.5 15.5 5 5"/>',
   book: '<path d="M12 6.5C10 5 7 4.5 3 4.5v14c4 0 7 .5 9 2 2-1.5 5-2 9-2v-14c-4 0-7 .5-9 2zM12 6.5v14"/>',
 };
 /** An icon says what kind of thing it is. Words that only repeat it are in <i>, which small screens leave out. */
 function kindOf(kind = ""): { icon: keyof typeof ICONS; label: string } {
   if (kind.startsWith("Video")) return { icon: "video", label: kind.includes(", ") ? kind.replace("Video, ", "<i>Video, </i>") : "<i>Video</i>" };
-  if (kind === "Article" || kind === "Reference") return { icon: kind === "Article" ? "article" : "reference", label: `<i>${kind}</i>` };
+  if (kind === "Article" || kind === "Podcast" || kind === "Reference") return { icon: kind.toLowerCase() as keyof typeof ICONS, label: `<i>${kind}</i>` };
   return { icon: "book", label: kind === "Free book" ? "Free<i> book</i>" : kind && `<i>${kind}</i>` };
 }
 

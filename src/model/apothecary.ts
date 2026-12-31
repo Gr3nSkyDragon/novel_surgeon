@@ -10,6 +10,7 @@ export const DISCLOSURE = "I get a commission when you buy a book through a link
 const read = (title: string, by: string, url: string): Source => ({ title, by, url, kind: "Article" });
 const watch = (title: string, by: string, length: string, url: string): Source => ({ title, by, url, kind: `Video, ${length}` });
 const video = (title: string, by: string, url: string): Source => ({ title, by, url, kind: "Video" });
+const hear = (title: string, by: string, url: string): Source => ({ title, by, url, kind: "Podcast" });
 const use = (title: string, by: string | undefined, url: string): Source => ({ title, by, url, kind: "Reference" });
 const book = (title: string, by: string, url: string): Source => ({ title, by, url });
 /** A book with an affiliate link to the bookseller. */
@@ -29,6 +30,8 @@ export const DRAWERS: Drawer[] = [
           read("Psychic Distance: How Terrific Writers Actually Use It", "Emma Darwin", "https://emmadarwin.substack.com/p/psychic-distance-how-terrific-writers"),
           read("Nuts and Bolts: “Thought” Verbs", "Chuck Palahniuk", "https://litreactor.com/essays/chuck-palahniuk/nuts-and-bolts-%E2%80%9Cthought%E2%80%9D-verbs/"),
           read("Politics and the English Language", "George Orwell", "https://www.orwellfoundation.com/the-orwell-foundation/orwell/essays-and-other-works/politics-and-the-english-language/"),
+          hear("Combat", "Marie Brennan, Writing Excuses", "https://writingexcuses.com/writing-excuses-10-33-combat-with-marie-brennan/"),
+          hear("Sensory Writing", "Writing Excuses", "https://writingexcuses.com/writing-excuses-7-5-sensory-writing/"),
           watch("Steering the Craft", "Ursula K. Le Guin and David Naimon", "58 min", "https://www.youtube.com/watch?v=elBVnlx0l34"),
           watch("How to Improve Your Writing", "Mary Robinette Kowal", "20 min", "https://www.youtube.com/watch?v=Cc31v46TTLk"),
           use("Turkey City Lexicon", "Lewis Shiner and Bruce Sterling", "https://interglacial.com/prose/Turkey_City_Lexicon.html"),
@@ -47,6 +50,9 @@ export const DRAWERS: Drawer[] = [
           read("Filtering, Scaffolding, and How to Perform an Explain-ectomy", "Emma Darwin", "https://emmadarwin.substack.com/p/filtering-scaffolding-and-how-to"),
           read("The Art of Revision", "Charles Johnson", "https://lithub.com/the-art-of-revision-most-of-what-you-write-should-be-cut/"),
           read("One-Pass Manuscript Revision", "Holly Lisle", "https://hollylisle.com/one-pass-manuscript-revision-from-first-draft-to-last-in-one-cycle/"),
+          hear("17 Years of Foreshadowing", "Writing Excuses", "https://writingexcuses.com/18-34-seventeen-years-of-foreshadowing/"),
+          hear("When to Tell", "Writing Excuses", "https://writingexcuses.com/when-to-tell/"),
+          hear("Setting the Pace", "Writing Excuses", "https://writingexcuses.com/21-26-setting-the-pace/"),
           watch("Tactics for Ruthless Editing", "George Saunders", "10 min", "https://www.youtube.com/watch?v=wUreP76ktIY"),
         ],
       },
@@ -61,8 +67,12 @@ export const DRAWERS: Drawer[] = [
           read("Blake Snyder’s Beat Sheet", "Tim Stout", "https://timstout.wordpress.com/story-structure/blake-snyders-beat-sheet/"),
           read("How to Write a Movie", "Craig Mazin", "https://johnaugust.com/2019/scriptnotes-ep-403-how-to-write-a-movie-transcript"),
           read("Writing the Perfect Scene", "Randy Ingermanson", "https://www.advancedfictionwriting.com/articles/writing-the-perfect-scene/"),
-          read("What Is the M.I.C.E. Quotient?", "Writing Excuses", "https://writingexcuses.com/16-35-what-is-the-m-i-c-e-quotient/"),
+          hear("What Is the M.I.C.E. Quotient?", "Writing Excuses", "https://writingexcuses.com/16-35-what-is-the-m-i-c-e-quotient/"),
+          hear("Deconstructing Plots", "Writing Excuses", "https://writingexcuses.com/21-03-deconstructing-plots/"),
+          hear("How Does Context Shape Plot Twists?", "Writing Excuses", "https://writingexcuses.com/writing-excuses-10-36-how-does-context-shape-plot-twists/"),
+          hear("Cliffhangers and Icebergs", "Writing Excuses", "https://writingexcuses.com/writing-excuses-8-7-cliffhangers-and-icebergs-with-robison-wells/"),
           read("The Philosophy of Composition", "Edgar Allan Poe", "https://www.eapoe.org/works/essays/philcmpb.htm"),
+          read("External and Internal Conflict: The Killer Combination", "K. M. Weiland", "https://www.helpingwritersbecomeauthors.com/external-and-internal-conflict-killer/"),
           watch("Shapes of Stories", "Kurt Vonnegut", "11 min", "https://www.youtube.com/watch?v=4_RUgnC1lm8&t=2286s"),
           watch("But and Therefore", "Trey Parker and Matt Stone", "2 min", "https://www.youtube.com/watch?v=vGUNqq3jVLg"),
           watch("Beginnings", "Michael Arndt", "8 min", "https://www.youtube.com/watch?v=XTyV8xcTAFo"),
@@ -70,6 +80,8 @@ export const DRAWERS: Drawer[] = [
           watch("The Clues to a Great Story", "Andrew Stanton", "19 min", "https://www.ted.com/talks/andrew_stanton_the_clues_to_a_great_story"),
           watch("Short Stories", "Mary Robinette Kowal", "45 min", "https://www.youtube.com/watch?v=blehVIDyuXk"),
           watch("Writing Lectures", "Brandon Sanderson", "16 parts", "https://www.youtube.com/playlist?list=PLSH_xM-KC3ZvzkfVo_Dls0B5GiE2oMcLY"),
+          video("Story Structure Without Templates", "Shaelin Bishop", "https://www.youtube.com/watch?v=51G4Nd4s6vQ"),
+          video("The Difference Between Mystery and Suspense", "Alfred Hitchcock, AFI", "https://www.youtube.com/watch?v=-Xs111uH9ss"),
         ],
       },
     ],
@@ -85,6 +97,8 @@ export const DRAWERS: Drawer[] = [
           read("Withholding Information", "Laura Spence-Ash", "https://www.craftliterary.com/2017/10/30/withholding-information/"),
           // Gone from SFWA's own site, so this is the archived page.
           read("Transracial Writing for the Sincere", "Nisi Shawl", "https://web.archive.org/web/20210125045701/https://www.sfwa.org/2009/12/04/transracial-writing-for-the-sincere/"),
+          read("How to Write a Red Herring", "Tana French, Vulture", "https://www.vulture.com/2018/10/tana-french-on-how-to-write-a-red-herring.html"),
+          hear("Small Evils", "Writing Excuses", "https://writingexcuses.com/15-28-small-evils/"),
           { title: "On Speaking as an Other", by: "Viet Thanh Nguyen", url: "https://www.youtube.com/watch?v=G0V7adNVDTg", kind: "Video" },
           watch("The Character Arc Meets Story Structure", "Ellen Brock", "61 min", "https://www.youtube.com/watch?v=GG5cFar-Wio"),
         ],
@@ -100,6 +114,8 @@ export const DRAWERS: Drawer[] = [
           read("The Lonely City", "Bret Devereaux", "https://acoup.blog/2019/07/12/collections-the-lonely-city-part-i-the-ideal-city/"),
           read("Logistics, How Did They Do It", "Bret Devereaux", "https://acoup.blog/2022/07/15/collections-logistics-how-did-they-do-it-part-i-the-problem/"),
           read("Bread, How Did They Make It?", "Bret Devereaux", "https://acoup.blog/2020/07/24/collections-bread-how-did-they-make-it-part-i-farmers/"),
+          read("Sanderson’s Second Law", "Brandon Sanderson", "https://www.brandonsanderson.com/blogs/blog/sandersons-second-law"),
+          read("Developing a Magic System", "Will Wight", "https://www.willwight.com/a-blog-of-dubious-intent/developing-a-magic-system"),
           watch("Power in Worldbuilding", "Kate Elliott and N.K. Jemisin", "58 min", "https://www.youtube.com/watch?v=NX-8dp0vwdw"),
           watch("Worlds Without Infodump", "Kate Elliott and Ann Leckie", "62 min", "https://www.youtube.com/watch?v=LcbQVf1RbkI"),
           use("Fantasy Worldbuilding Questions", "Patricia C. Wrede", "https://pcwrede.com/fantasy-worldbuilding-questions/"),
