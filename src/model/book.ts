@@ -1,4 +1,5 @@
 import { escapeHtml, inlinesText, isBox, noteInlines, parseProse, type BoxType, type Inline, type ProseBlock } from "./markdown";
+import type { Opening } from "./openings";
 import { sliceInlines } from "./passages";
 import { manuscriptOrder } from "./project";
 import type { Project } from "./types";
@@ -18,7 +19,9 @@ export type BookChapter = {
   id: string;
   title: string;
   blocks: BookBlock[];
-};
+  /** Out of the contents an e-reader shows. */
+  omit?: true;
+} & Opening;
 
 /** A chapter's id as the name of a place in a Word file, which may only have letters, digits and underscores. */
 export const chapterMark = (id: string) => `ch_${id.replace(/\W/g, "_")}`.slice(0, 40);
@@ -27,7 +30,8 @@ export function bookFromProject(project: Project, texts: Record<string, string>)
   return manuscriptOrder(project).map((id) => {
     const chapter = project.chapters.find((item) => item.id === id);
     const blocks = markOpening(parseProse(texts[id] ?? ""));
-    return { id, title: chapter?.title ?? "Chapter", blocks };
+    const { subtitle, epigraph, omitFromContents } = chapter ?? {};
+    return { id, title: chapter?.title ?? "Chapter", blocks, ...(subtitle ? { subtitle } : {}), ...(epigraph ? { epigraph } : {}), ...(omitFromContents ? { omit: true as const } : {}) };
   });
 }
 

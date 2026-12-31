@@ -3,6 +3,7 @@ import { boxWords, isBoxLine, noteCounter, verseClass, type BookChapter } from "
 import { INK } from "./exportPrint";
 import { logoInches, type BookPage } from "./frontPages";
 import { mapAlt } from "./maps";
+import { openingOf } from "./openings";
 import { escapeHtml, inlinesText, inlinesToHtml } from "./markdown";
 import { titledArt } from "./headings";
 import { SCENE_FONT, artPng, needsSceneFont, sceneText, type Art, type BookArt, type OrnamentUse } from "./ornaments";
@@ -22,6 +23,11 @@ h1 { font-size: 1.4em; font-weight: 600; text-align: center; margin: 2em 0 1.4em
 h1.under-headpiece { margin-top: 0.8em; }
 h1.over-headpiece { margin: 1.2em 0 0.8em; page-break-after: avoid; break-after: avoid; }
 h1.on-headpiece { margin: 0.9em 0 1em; text-align: center; page-break-after: avoid; break-after: avoid; }
+h1.with-subtitle { margin-bottom: 0.4em; }
+p.chapter-subtitle { text-align: center; text-indent: 0; font-size: 1.1em; margin: 0 0 1.6em; line-height: 1.3; page-break-after: avoid; break-after: avoid; }
+div.epigraph { margin: 0 2em 2em; page-break-inside: avoid; break-inside: avoid; }
+div.epigraph p { text-indent: 0; font-style: italic; text-align: left; margin: 0; }
+div.epigraph p.epigraph-source { font-style: normal; text-align: right; margin: 0.4em 0 0; }
 blockquote { margin: 0.6em 1.2em; }
 p.verse { margin: 0 1.5em 0 3em; text-indent: -1em; text-align: left; hyphens: manual; }
 p.verse.start { margin-top: 0.8em; }
@@ -134,7 +140,7 @@ export async function buildEpub(title: string, chapters: BookChapter[], options:
   // Named in the manifest and given no page of its own: Kindle shows it as the cover, and would show a page of it a second time.
   if (cover) oebps.file("images/cover.jpg", cover);
 
-  oebps.file("style.css", STYLE + (page.headAlign === "center" ? "" : `h1.chapter-title { text-align: ${page.headAlign}; }\n`) + dropCapCss(page, letters, !!embedded, options.accent) + (marks ? SCENE_CSS : ""));
+  oebps.file("style.css", STYLE + (page.headAlign === "center" ? "" : `h1.chapter-title { text-align: ${page.headAlign}; }\np.chapter-subtitle { text-align: ${page.headAlign}; }\n`) + dropCapCss(page, letters, !!embedded, options.accent) + (marks ? SCENE_CSS : ""));
   oebps.file("title.xhtml", xhtml("title", `<h1>${escapeHtml(title)}</h1>`));
   oebps.file("nav.xhtml", navDocument(title, chapters, front, back, xhtml));
   for (const item of front) {
@@ -264,15 +270,19 @@ function chapterDocument(chapter: BookChapter, { pictures, scene, dropCap, title
     parts.push(`<section class="footnotes" epub:type="footnotes">\n${list.join("\n")}\n</section>`);
   }
   const body = parts.join("\n");
-  const title = (extra: string) => `<h1 class="chapter-title${extra}">${escapeHtml(chapter.title)}</h1>\n`;
+  const { subtitle, quote, source } = openingOf(chapter);
+  const under = subtitle ? `<p class="chapter-subtitle" epub:type="subtitle">${escapeHtml(subtitle)}</p>\n` : "";
+  const epigraph = quote.length ? `<div class="epigraph" epub:type="epigraph"><p>${lines(quote.join("\n"))}</p>${source ? `<p class="epigraph-source">${escapeHtml(source)}</p>` : ""}</div>\n` : "";
+  const closer = under ? " with-subtitle" : "";
+  const title = (extra: string) => `<h1 class="chapter-title${extra}${closer}">${escapeHtml(chapter.title)}</h1>\n${under}`;
   const onArt = titles.get(chapter.id);
-  const heading = onArt ? `<h1 class="on-headpiece">${onArt}</h1>\n` : !head ? title("") : above ? title(" over-headpiece") + head : head + title(" under-headpiece");
-  return xhtml(chapter.title, `${heading}${body}`);
+  const heading = onArt ? `<h1 class="on-headpiece${closer}">${onArt}</h1>\n${under}` : !head ? title("") : above ? title(" over-headpiece") + head : head + title(" under-headpiece");
+  return xhtml(chapter.title, `${heading}${epigraph}${body}`);
 }
 
 /** A glossary or almanac entry: the name in bold, then its definition, then any details on lines of their own. */
-function termHtml({ term, definition, details = [] }: { term: string; definition: string; details?: { label: string; value: string }[] }): string {
-  const head = [term && `<b>${escapeHtml(term)}</b>`, definition && lines(definition)].filter(Boolean).join("\u2002");
+function termHtml({ term, say, definition, details = [] }: { term: string; say?: string; definition: string; details?: { label: string; value: string }[] }): string {
+  const head = [term && `<b>${escapeHtml(term)}</b>${say ? ` (${escapeHtml(say)})` : ""}`, definition && lines(definition)].filter(Boolean).join("\u2002");
   return `<p class="term">${[head, ...details.map(({ label, value }) => `<i>${escapeHtml(label)}:</i> ${lines(value)}`)].join("<br/>")}</p>`;
 }
 
@@ -303,7 +313,7 @@ function navDocument(title: string, chapters: BookChapter[], front: BookPage[], 
   const items = [
     item("title", title),
     ...front.map((page) => item(page.id, page.title)),
-    ...chapters.map((chapter, index) => item(chapterFile(index), chapter.title)),
+    ...chapters.flatMap((chapter, index) => (chapter.omit ? [] : [item(chapterFile(index), chapter.title)])),
     ...back.map((page) => item(page.id, page.title)),
   ];
   return xhtml("Contents", `<nav epub:type="toc" id="toc"><h1>Contents</h1><ol>\n${items.join("\n")}\n</ol></nav>`);

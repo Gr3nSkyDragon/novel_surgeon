@@ -32,7 +32,7 @@ export type AlmanacChoices = {
   brief?: boolean;
 };
 
-export type AlmanacEntry = { id: string; term: string; definition: string; details?: { label: string; value: string }[] };
+export type AlmanacEntry = { id: string; term: string; /** How to say it. */ say?: string; definition: string; details?: { label: string; value: string }[] };
 export type AlmanacSection = { title: string; entries: AlmanacEntry[] };
 
 const choices = (project: Project): AlmanacChoices => project.back?.almanac?.almanac ?? {};
@@ -75,8 +75,9 @@ export function almanac(project: Project, everything = false): AlmanacSection[] 
     if (kind === "events" || kind === "chapters" || off.includes(kind)) continue;
     const entries = entriesOf(project, kind as EntryKind).flatMap((entry): AlmanacEntry[] => {
       if (!entry.name.trim() || !shown(entry.id)) return [];
+      const say = project.back?.almanac?.say && entry.say?.trim();
       const details = brief ? undefined : worldDetails(entry);
-      return [{ id: entry.id, term: entry.name.trim(), definition: entry.summary.trim(), ...(details ? { details } : {}) }];
+      return [{ id: entry.id, term: entry.name.trim(), definition: entry.summary.trim(), ...(say ? { say } : {}), ...(details ? { details } : {}) }];
     });
     if (entries.length) sections.push({ title, entries });
   }

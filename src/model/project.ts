@@ -1,3 +1,4 @@
+import { parseOpening } from "./openings";
 import { parseScriptInfo } from "./screenplay";
 import { parseBoards, parseDefaultBoards } from "./board";
 import { parseClashes } from "./clashes";
@@ -662,8 +663,9 @@ export function parseProject(raw: string): Project {
       data.chapters.flatMap((chapter) => (Array.isArray(chapter.beats) ? chapter.beats : []).map((beat) => String(beat.id))),
     ),
     bible: parseBible(data.bible, data.chapters.map((chapter) => chapter.id)),
-    chapters: data.chapters.map((chapter) => ({
+    chapters: data.chapters.map(({ subtitle, epigraph, omitFromContents, ...chapter }) => ({
       ...chapter,
+      ...parseOpening({ subtitle, epigraph, omitFromContents }),
       synopsis: chapter.synopsis ?? "",
       beats: (Array.isArray(chapter.beats) ? chapter.beats : []).map((beat) => {
         const scene = parseScene(beat.scene);

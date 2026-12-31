@@ -709,6 +709,11 @@ input.invalid { border-color: var(--danger); }
 .chapter-block { padding: 0.2rem 0 1.4rem; margin-bottom: 1.6rem; border-bottom: 1px solid color-mix(in srgb, var(--ink) 10%, transparent); content-visibility: auto; contain-intrinsic-size: auto 900px; }
 .chapter-block.active { content-visibility: visible; }
 .chapter-top { margin-bottom: 0.9rem; font-size: var(--page-size, 18px); }
+.chapter-opening { display: block; width: 100%; margin: -0.5rem 0 1.2rem; padding: 0.3rem 0; border: 0; border-radius: 4px; background: none; color: var(--ink); font-family: var(--page-font, var(--serif)); font-size: var(--page-size, 18px); font-weight: 400; line-height: 1.5; text-align: left; }
+.chapter-opening:hover { background: color-mix(in srgb, var(--ink) 6%, transparent); }
+.opening-subtitle { display: block; font-size: 1.05em; text-align: var(--head-text, center); }
+.opening-epigraph { display: block; margin: 1em 3em 0; white-space: pre-line; }
+.opening-epigraph > span { display: block; text-align: right; margin-top: 0.3em; }
 .chapter-head { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 0.6rem; font-size: 1rem; color: var(--paper-muted); }
 /* The same room on both sides, so a centered title is in the middle of the page. */
 :root[data-head-align="center"] .chapter-head { grid-template-columns: minmax(max-content, 1fr) minmax(0, auto) minmax(max-content, 1fr); }
@@ -1870,7 +1875,7 @@ strong.caption + p.caption { margin-top: 0; }
 }
 .front-fields { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 0.6rem 0.8rem; }
 .front-field { display: grid; gap: 0.2rem; font-size: 0.82rem; color: var(--muted); }
-.front-field input { width: 100%; }
+.front-field :is(input, textarea) { width: 100%; }
 .front-checks { display: flex; flex-wrap: wrap; gap: 0.4rem 1.4rem; font-size: 0.88rem; }
 .front-checks label { display: inline-flex; align-items: center; gap: 0.45rem; cursor: pointer; }
 .front-checks input { width: 16px; height: 16px; accent-color: var(--accent); }

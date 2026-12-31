@@ -272,6 +272,10 @@ h2 { font-size: 20px; }
 .prose .box { margin: 0.9em 0; }
 .prose .box-system { padding: 0.55em 0.9em; border: 1px solid color-mix(in srgb, currentColor 55%, transparent); }
 .box .sender { font-weight: 600; }
+.strip p.subtitle { margin: -1.2em 0 1.6em; break-after: avoid; }
+.strip .epigraph { margin: 0 1.4em 1.8em; break-inside: avoid; white-space: pre-line; }
+.strip .epigraph p { margin: 0; font-style: italic; text-indent: 0; }
+.strip .epigraph p.source { font-style: normal; text-align: right; margin-top: 0.3em; }
 .strip blockquote { margin: 0; orphans: 2; widows: 2; }
 .strip p + p { text-indent: 1.4em; }
 .strip .scene-break, .strip .scene-break + p { text-indent: 0; }

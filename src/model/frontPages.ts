@@ -19,7 +19,7 @@ export type BookPage = {
   /** Blank lines in the text split paragraphs; single line breaks are kept inside them. */
   paragraphs: string[];
   /** The glossary only: the Story Bible's entries chosen for print, A to Z, after the text. */
-  terms?: { term: string; definition: string }[];
+  terms?: { term: string; /** How to say it. */ say?: string; definition: string }[];
   /** The almanac only: its parts, each with its entries, after the text. */
   sections?: AlmanacSection[];
   /** Maps only: each prints on a page of its own. Exports leave out a map until its picture, pins and all, is drawn into `bytes`. */
@@ -91,14 +91,14 @@ export function contentsHeading(project: Project): string {
   return project.front?.contents?.heading?.trim() || "Contents";
 }
 
-/** Acts as sections, with the chapters that belong to each. Empty acts are left out. */
+/** Acts as sections, with the chapters that belong to each. Empty acts are left out, and chapters the writer keeps out. */
 export function contentsActs(project: Project): ContentsAct[] {
   return project.acts
     .map((act) => ({
       title: act.title.trim() || "Act",
       chapters: act.chapterIds
         .map((id) => project.chapters.find((chapter) => chapter.id === id))
-        .filter((chapter): chapter is NonNullable<typeof chapter> => !!chapter && !(project.cut ?? []).includes(chapter.id))
+        .filter((chapter): chapter is NonNullable<typeof chapter> => !!chapter && !chapter.omitFromContents && !(project.cut ?? []).includes(chapter.id))
         .map((chapter) => ({ id: chapter.id, title: chapter.title.trim() || "Untitled chapter" })),
     }))
     .filter((act) => act.chapters.length > 0);

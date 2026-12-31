@@ -262,6 +262,10 @@ function AlmanacEntries() {
           <input type="checkbox" checked={!brief} onChange={(event) => change((draft) => setAlmanac(draft, { brief: !event.target.checked }))} />
           World details
         </label>
+        <label>
+          <input type="checkbox" checked={!!project.back?.almanac?.say} onChange={(event) => change((draft) => updateBackPage(draft, "almanac", { say: event.target.checked || undefined }))} />
+          Pronunciations
+        </label>
         <button type="button" className="link-button" aria-pressed={choosing} onClick={() => setChoosing(!choosing)}>
           {choosing ? "Done choosing" : "Choose entries"}
         </button>
@@ -269,13 +273,14 @@ function AlmanacEntries() {
       {sections.map((section) => (
         <section key={section.title}>
           <h3>{section.title}</h3>
-          {section.entries.map(({ id, term, definition, details }) => {
+          {section.entries.map(({ id, term, say, definition, details }) => {
             const out = leftOut.includes(id);
             return (
               <div key={id} className={out ? "almanac-entry out" : "almanac-entry"}>
                 {choosing && <input type="checkbox" aria-label={`Print ${term || definition}`} checked={!out} onChange={(event) => change((draft) => leaveOut(draft, id, !event.target.checked))} />}
                 <p className="term">
                   {term && <b>{term} </b>}
+                  {say && `(${say}) `}
                   {definition}
                   {details?.map(({ label, value }) => (
                     <span key={label} className="almanac-detail">
@@ -307,9 +312,18 @@ function GlossaryTerms() {
   };
   return (
     <div className="glossary-terms">
-      {terms.map(({ term, definition }) => (
+      {terms.length > 0 && (
+        <fieldset className="almanac-parts" aria-label="What goes in">
+          <label>
+            <input type="checkbox" checked={!!project.back?.glossary?.say} onChange={(event) => studio.changeProject((draft) => updateBackPage(draft, "glossary", { say: event.target.checked || undefined }), { label: "the glossary" })} />
+            Show pronunciations
+          </label>
+        </fieldset>
+      )}
+      {terms.map(({ term, say, definition }) => (
         <p key={term} className="term">
           <b>{term}</b>
+          {say && ` (${say})`}
           {definition && <span>{definition}</span>}
         </p>
       ))}

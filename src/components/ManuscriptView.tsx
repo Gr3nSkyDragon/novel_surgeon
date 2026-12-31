@@ -22,7 +22,7 @@ import { useSelectScroll } from "./selectScroll";
 import { splitDoc } from "../model/splitChapter";
 import { firstCountedId, prologueId } from "../model/chapterNumbers";
 import { isCut, isLoose, manuscriptOrder, setChapterColor } from "../model/project";
-import type { Beat, ColorTag } from "../model/types";
+import type { Chapter, Beat, ColorTag } from "../model/types";
 import { cachedWordCount } from "../model/wordcache";
 import { currentAppearance, useAppearance } from "../state/appearance";
 import { lendTyping, listenCaret, listenRewrite, requestCaret, type CaretRequest } from "../state/caret";
@@ -47,6 +47,7 @@ import { MarkCard, marksOf, RevisionBar, useShownMarks } from "./RevisionBar";
 import { goneText, revisionMarks, setRevisionMarks, type ShownMark } from "./revisionMarks";
 import { versionsOf } from "../model/versions";
 import { useRevising } from "../state/revising";
+import { openingOf } from "../model/openings";
 import { boxClassAt, stanzaEnds, verseClass, verseInlines } from "../model/book";
 import { beatGuides, setBeatGuides } from "./beatGuides";
 import { BubbleIcon, ChevronDownIcon, CloseIcon, FlagIcon, FootnoteIcon, MoreIcon, PlusIcon, PoetryIcon, ScissorsIcon, SearchIcon, SwapWordIcon } from "./Icons";
@@ -259,6 +260,8 @@ export function ManuscriptView() {
               cut={!!cutId}
               loose={loose}
               title={chapter.title}
+              subtitle={chapter.subtitle}
+              epigraph={chapter.epigraph}
               tag={chapter.colorTagId ? tagById.get(chapter.colorTagId) : undefined}
               tags={project.colorTags}
               prologue={prologue === id}
@@ -328,6 +331,8 @@ const ChapterBlock = memo(function ChapterBlock({
   cut,
   loose,
   title,
+  subtitle,
+  epigraph,
   tag,
   tags,
   prologue,
@@ -352,6 +357,8 @@ const ChapterBlock = memo(function ChapterBlock({
   /** Outside the manuscript, as `cut` is, but a loose page. */
   loose: boolean;
   title: string;
+  subtitle: Chapter["subtitle"];
+  epigraph: Chapter["epigraph"];
   tag?: ColorTag;
   tags: ColorTag[];
   /** The book's prologue, or the first chapter that is counted. */
@@ -494,7 +501,7 @@ const ChapterBlock = memo(function ChapterBlock({
                       Make this a prologue
                     </button>
                   )}
-                  {(["snapshots", "versions", "split", "merge", "export"] as const).map((kind) => (
+                  {(["opening", "snapshots", "versions", "split", "merge", "export"] as const).map((kind) => (
                     <button
                       key={kind}
                       type="button"
@@ -504,7 +511,7 @@ const ChapterBlock = memo(function ChapterBlock({
                         openChapterTool({ kind, id });
                       }}
                     >
-                      {kind === "snapshots" ? "Snapshots" : kind === "versions" ? "Versions" : kind === "split" ? "Split into chapters" : kind === "merge" ? "Merge chapters" : "Export"}
+                      {kind === "opening" ? "Subtitle and epigraph" : kind === "snapshots" ? "Snapshots" : kind === "versions" ? "Versions" : kind === "split" ? "Split into chapters" : kind === "merge" ? "Merge chapters" : "Export"}
                     </button>
                   ))}
                   <CopyForPosting chapterId={id} prose={prose} onDone={() => setMenu(false)} />
@@ -538,6 +545,7 @@ const ChapterBlock = memo(function ChapterBlock({
       </header>
       {!cut && <div className="chapter-headpiece after" aria-hidden="true" />}
       </div>
+      <OpeningLines chapterId={id} subtitle={subtitle} epigraph={epigraph} />
       {open ? (
         <ChapterEditor
           key={showMarkdown ? `${id}:markdown` : id}
@@ -1302,6 +1310,23 @@ function NameMenuCard({ editor }: { editor: Editor }) {
       ))}
     </div>,
     document.body,
+  );
+}
+
+/** What stands under the title, changed in its dialog. */
+function OpeningLines({ chapterId, subtitle, epigraph }: { chapterId: string } & Pick<Chapter, "subtitle" | "epigraph">) {
+  const { subtitle: under, quote, source } = openingOf({ subtitle, epigraph });
+  if (!under && !quote.length) return null;
+  return (
+    <button type="button" className="chapter-opening" title="Change the subtitle and epigraph" onClick={() => openChapterTool({ kind: "opening", id: chapterId })}>
+      {under && <span className="opening-subtitle">{under}</span>}
+      {quote.length > 0 && (
+        <span className="opening-epigraph">
+          <i>{quote.join("\n")}</i>
+          {source && <span>{source}</span>}
+        </span>
+      )}
+    </button>
   );
 }
 

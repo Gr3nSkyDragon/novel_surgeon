@@ -135,7 +135,7 @@ export function WriteScreen({ doc, docs, change, turn, undo, voice, leave, reade
   }, [gone]);
 
   const { project, texts } = doc;
-  const book = useMemo(() => chapters({ project, texts, at: "" }).map(({ id, title }) => ({ id, title, prose: texts[id] ?? "" })), [project, texts]);
+  const book = useMemo(() => chapters({ project, texts, at: "" }).map(({ id, title, subtitle, epigraph }) => ({ id, title, subtitle, epigraph, prose: texts[id] ?? "" })), [project, texts]);
   /** A place to open the chapter at, from the reader. */
   const [start, setStart] = useState<Bookmark | null>(null);
   const shut = useCallback(() => (stopReading(), setStart(null), closeReader()), [closeReader]);

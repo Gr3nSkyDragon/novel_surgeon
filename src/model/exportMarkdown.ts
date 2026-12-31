@@ -1,6 +1,7 @@
 import { backPages } from "./backPages";
 import { bookAuthor, frontPages, type BookPage } from "./frontPages";
-import { noteSpan } from "./markdown";
+import { noteSpan, serializeInlines } from "./markdown";
+import { openingOf } from "./openings";
 import { manuscriptOrder } from "./project";
 import type { Project } from "./types";
 
@@ -20,7 +21,9 @@ export function buildMarkdown(project: Project, texts: Record<string, string>): 
     const title = chapter?.title.trim() || "Untitled chapter";
     const { prose, count } = listNotes((texts[id] ?? "").trim(), noted);
     noted += count;
-    parts.push(prose ? `## ${title}\n\n${prose}` : `## ${title}`);
+    const { subtitle, quote, source } = openingOf(chapter ?? {});
+    const plain = (text: string) => serializeInlines([{ text }]);
+    parts.push([`## ${title}`, subtitle && `*${plain(subtitle)}*`, quote.length && [...quote, source].filter(Boolean).map((line) => `> ${plain(line)}`).join("  \n"), prose].filter(Boolean).join("\n\n"));
   }
   for (const page of backPages(project)) parts.push(pageMarkdown(page));
   return `${parts.join("\n\n")}\n`;
@@ -50,12 +53,12 @@ function listNotes(prose: string, before: number): { prose: string; count: numbe
 function pageMarkdown(page: BookPage): string {
   const heading = (page.heading ?? page.title).trim();
   const body = page.paragraphs.map((paragraph) => paragraph.trim()).filter(Boolean);
-  for (const { term, definition } of page.terms ?? []) body.push(definition ? `**${term}**: ${definition}` : `**${term}**`);
+  for (const { term, say, definition } of page.terms ?? []) body.push(`**${term}**${say ? ` (${say})` : ""}${definition ? `: ${definition}` : ""}`);
   // A Markdown file holds no pictures, so a map is its name and what is on it.
   for (const map of page.maps ?? []) body.push(`**${map.name || "Map"}**${map.pins.length ? `: ${map.pins.map((pin) => pin.name).join(", ")}` : ""}`);
   for (const section of page.sections ?? []) {
     body.push(`### ${section.title}`);
-    for (const { term, definition, details } of section.entries) body.push([[term && `**${term}**`, definition].filter(Boolean).join(": "), ...(details ?? []).map(({ label, value }) => `*${label}:* ${value.replace(/\s*\n\s*/g, " ")}`)].join("  \n"));
+    for (const { term, say, definition, details } of section.entries) body.push([[term && `**${term}**${say ? ` (${say})` : ""}`, definition].filter(Boolean).join(": "), ...(details ?? []).map(({ label, value }) => `*${label}:* ${value.replace(/\s*\n\s*/g, " ")}`)].join("  \n"));
   }
   if (page.link) body.push(`[${page.link.label}](${page.link.href})`);
   return body.length ? `## ${heading}\n\n${body.join("\n\n")}` : `## ${heading}`;

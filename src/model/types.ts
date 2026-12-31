@@ -84,6 +84,12 @@ export type Chapter = {
   colorTagId: string | null;
   synopsis: string;
   beats: Beat[];
+  /** Printed under the title. */
+  subtitle?: string;
+  /** A quotation before the first words, and who or what it is from. */
+  epigraph?: { quote: string; source: string };
+  /** Left out of the contents, as an interlude may be. */
+  omitFromContents?: true;
 };
 
 export type Act = {
@@ -193,6 +199,8 @@ export type BackPage = {
   text: string;
   /** The web address, on the website page. */
   url?: string;
+  /** How to say each name, after it: on the glossary and the almanac. */
+  say?: boolean;
   /** What goes in the Almanac (see model/almanac). */
   almanac?: AlmanacChoices;
 };

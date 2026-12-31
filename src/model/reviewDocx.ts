@@ -80,6 +80,8 @@ function reviewOf(body: XmlNode, commentsXml?: XmlNode, notesXml?: XmlNode, styl
   const readParagraph = (node: XmlNode) => {
     const look = kidOf(node, "w:pPr");
     const style = styleNames.get(kidOf(look, "w:pStyle")?.at["w:val"] ?? "") ?? "";
+    // A chapter's subtitle and epigraph are kept apart from its prose.
+    if (/^(?:chapter subtitle|epigraph(?: source)?)$/.test(style)) return;
     const mark = kidOf(look, "w:rPr");
     const runs: Run[] = [];
     const heading = /^(?:heading 1|title)$/.test(style);

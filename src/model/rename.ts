@@ -120,6 +120,8 @@ function mapWriting(project: Project, swap: Swap): Project {
         ...chapter,
         title: swap("outline", `title:${chapter.id}`, "Chapter title", chapter.title),
         synopsis: swap("outline", `synopsis:${chapter.id}`, `${where}, synopsis`, chapter.synopsis),
+        ...maybe(chapter, "subtitle", "outline", `subtitle:${chapter.id}`, `${where}, subtitle`),
+        ...(chapter.epigraph ? { epigraph: { ...chapter.epigraph, ...maybe(chapter.epigraph, "quote", "outline", `epigraph:${chapter.id}`, `${where}, epigraph`), ...maybe(chapter.epigraph, "source", "outline", `epigraph-from:${chapter.id}`, `${where}, epigraph`) } } : {}),
         beats: chapter.beats.map((beat, index) => ({
           ...beat,
           text: swap("outline", `beat:${beat.id}`, `${where}, beat ${index + 1}`, beat.text),
@@ -128,6 +130,7 @@ function mapWriting(project: Project, swap: Swap): Project {
                 scene: {
                   ...beat.scene,
                   ...maybe(beat.scene, "when", "outline", `when:${beat.id}`, `${where}, beat ${index + 1}, when`),
+                  ...maybe(beat.scene, "irony", "outline", `irony:${beat.id}`, `${where}, beat ${index + 1}, dramatic irony`),
                   ...(beat.scene.label && isCustomLabel(beat.scene.label) ? maybe(beat.scene, "label", "outline", `label:${beat.id}`, `${where}, beat ${index + 1}, label`) : {}),
                 },
               }

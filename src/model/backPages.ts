@@ -64,7 +64,8 @@ export function updateBackPage(project: Project, kind: BackPageKind, patch: Part
 
 /** The glossary's entries as printed: the Story Bible's entries marked for print, A to Z. */
 export function glossaryTerms(project: Project): NonNullable<BookPage["terms"]> {
-  return glossary(project, true).map((entry) => ({ term: entry.name.trim(), definition: entry.summary.trim() }));
+  const say = project.back?.glossary?.say;
+  return glossary(project, true).map((entry) => ({ term: entry.name.trim(), definition: entry.summary.trim(), ...(say && entry.say?.trim() ? { say: entry.say.trim() } : {}) }));
 }
 
 /** The pages to put after the last chapter, in printed order. Ones with only a heading are left out, and a glossary or an almanac with no entries. */
@@ -108,6 +109,7 @@ export function parseBack(value: unknown): Project["back"] {
       text: typeof page.text === "string" ? page.text : "",
       ...(typeof page.heading === "string" ? { heading: page.heading } : {}),
       ...(typeof page.url === "string" ? { url: page.url } : {}),
+      ...(page.say === true ? { say: true } : {}),
     };
     const chosen = id === "almanac" ? parseAlmanac(page.almanac) : undefined;
     if (chosen) back[id]!.almanac = chosen;

@@ -1,5 +1,6 @@
 import { Capacitor, SystemBars } from "@capacitor/core";
 import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { openingOf, type Opening } from "../../src/model/openings";
 import { boxClassAt, stanzaEnds, verseClass, verseInlines } from "../../src/model/book";
 import { NOTE_MARK, inlinesText, isBox, noteInlines, notesIn, parseProse, wordCount, type Inline } from "../../src/model/markdown";
 import { plain } from "../../src/model/find";
@@ -19,7 +20,7 @@ import { canRead, readFrom, stopReading, useReading } from "./voice/reading";
  * one long strip that slides under the screen. Where the reader is, is kept as
  * a place in the text, so it holds when the pages change size.
  */
-type Shown = { id: string; title: string; prose: string };
+type Shown = { id: string; title: string; prose: string } & Opening;
 type Props = { bookId: string; title: string; chapters: Shown[]; writing: string; /** Notes pinned to these chapters. */ notes: Note[]; onNote: (note: Pick<Note, "text"> & Partial<Note>) => void; onClose: () => void; onEdit: (place: Bookmark) => void };
 /** The note being written: one that is there already, or a new one for a place. */
 type Noting = { id?: string; pin: NotePin; text: string };
@@ -350,9 +351,12 @@ function Choice<T extends string>({ label, value, options, onPick }: { label: st
 /** One chapter's pages. */
 const Pages = memo(function Pages({ chapter, noted, hidden, lit }: { chapter: Shown; /** The paragraphs with notes. */ noted: Set<number>; hidden: boolean; lit: { block: number; at: number; length: number } | null }) {
   const blocks = useMemo(() => parseProse(chapter.prose), [chapter.prose]);
+  const { subtitle, quote, source } = openingOf(chapter);
   return (
     <article data-chapter={chapter.id} aria-hidden={hidden}>
       <h2 data-block={-1}>{lit?.block === -1 ? <span className="read">{chapter.title}</span> : chapter.title}</h2>
+      {subtitle && <p className="subtitle">{subtitle}</p>}
+      {quote.length > 0 && <div className="epigraph"><p>{quote.join("\n")}</p>{source && <p className="source">{source}</p>}</div>}
       {blocks.map((block, at) => {
         if (block.type === "scene") return <p key={at} data-block={at} className="scene-break">* * *</p>;
         const mark = noted.has(at) ? "noted" : undefined;

@@ -185,13 +185,13 @@ export function openColumn(book: Element, css: string, size: string): { measure:
       const blocks: FlowBlock[] = children.map((child) => {
         const rect = child.getBoundingClientRect();
         const style = getComputedStyle(child.matches("blockquote") ? (child.querySelector("p") ?? child) : child);
-        const breakable = child.matches("p:not(.scene, .box-text), blockquote");
+        const breakable = child.matches("p:not(.scene, .box-text, .chapter-subtitle), blockquote");
         const line = breakable ? Number.parseFloat(style.lineHeight) || Number.parseFloat(style.fontSize) * 1.2 : 0;
         return {
           top: rect.top - top,
           height: rect.height,
           line,
-          keepWithNext: child.matches("h1, h2, h3, .headpiece, .titled-headpiece"),
+          keepWithNext: child.matches("h1, h2, h3, .headpiece, .titled-headpiece, .chapter-subtitle, .epigraph"),
           keepWithPrevious: child.matches(".tailpiece"),
           edges: breakable ? lineEdges(child, rect.top, rect.height, line) : undefined,
         };

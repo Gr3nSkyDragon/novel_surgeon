@@ -31,6 +31,7 @@ import { logoInches, type BookPage } from "./frontPages";
 import { fitMap, mapAlt } from "./maps";
 import { HEADING_LINE, titledArt } from "./headings";
 import { bareText, inlinesText, noteInlines, type Inline } from "./markdown";
+import { openingOf } from "./openings";
 import { artPng, needsSceneFont, sceneText, type Art, type BookArt } from "./ornaments";
 import { aboutWords, type Submission } from "./submission";
 import { dropLetter, dropSpace, fontById, initialOf, type PageStyle } from "./pageStyle";
@@ -128,12 +129,24 @@ const NAMED_STYLES = [
   { id: "Quote", name: "Quote", basedOn: "Normal", quickFormat: true },
   { id: "Poetry", name: "Poetry", basedOn: "Normal", quickFormat: true },
   { id: "PoetryStanza", name: "Poetry Stanza", basedOn: "Poetry", quickFormat: true },
+  ...["Chapter Subtitle", "Epigraph", "Epigraph Source"].map((name) => ({ id: name.replace(" ", ""), name, basedOn: "Normal", quickFormat: true })),
   ...["Text Message", "Letter", "System Box"].flatMap((name) => [
     { id: name.replace(" ", ""), name, basedOn: "Normal", quickFormat: true },
     // The first line of one that comes straight after another.
     { id: `${name.replace(" ", "")}Start`, name: `${name} Start`, basedOn: name.replace(" ", ""), quickFormat: true },
   ]),
 ];
+/** The subtitle under a chapter's title, and the quotation before its first words. An import and a reviewed copy leave them out of the prose by these names. */
+function openingParagraphs(chapter: BookChapter, { align, after, spacing = {}, between }: { align: (typeof AlignmentType)["LEFT" | "CENTER" | "RIGHT"]; after: number; spacing?: object; /** What goes under the subtitle. */ between?: Paragraph }): Paragraph[] {
+  const { subtitle, quote, source } = openingOf(chapter);
+  const indent = { left: 1080, right: 1080 };
+  return [
+    ...(subtitle ? [new Paragraph({ style: "ChapterSubtitle", keepNext: true, alignment: align, spacing: { ...spacing, before: 0, after }, children: [new TextRun({ text: subtitle, size: 26 })] })] : []),
+    ...(between ? [between] : []),
+    ...(quote.length ? [new Paragraph({ style: "Epigraph", keepNext: true, keepLines: true, alignment: AlignmentType.LEFT, indent, spacing: { ...spacing, before: 0, after: source ? 60 : after }, children: lines(quote.join("\n"), { italics: true }) })] : []),
+    ...(source ? [new Paragraph({ style: "EpigraphSource", keepNext: true, alignment: AlignmentType.RIGHT, indent, spacing: { ...spacing, before: 0, after }, children: [new TextRun(source)] })] : []),
+  ];
+}
 const BOX_STYLES = { text: "TextMessage", letter: "Letter", system: "SystemBox" };
 const verseStyle = (start: boolean, above?: { type: string }) => (start && above?.type === "verse" ? "PoetryStanza" : "Poetry");
 
@@ -190,7 +203,8 @@ async function standardManuscript(title: string, chapters: BookChapter[], { auth
   const body = chapters.flatMap((chapter, index) => [
     // A chapter begins about a third of the way down a new page.
     down(2, index > 0),
-    new Paragraph({ heading: HeadingLevel.HEADING_1, alignment: AlignmentType.CENTER, keepNext: true, spacing: { ...double, after: 480 }, children: [new TextRun(chapter.title)] }),
+    new Paragraph({ heading: HeadingLevel.HEADING_1, alignment: AlignmentType.CENTER, keepNext: true, spacing: { ...double, after: openingOf(chapter).subtitle ? 0 : 480 }, children: [new TextRun(chapter.title)] }),
+    ...openingParagraphs(chapter, { align: AlignmentType.CENTER, after: 480, spacing: { line: 480 } }),
     ...chapter.blocks.flatMap((block, at) =>
       isBoxLine(block)
         ? boxParagraph(block, chapter.blocks[at - 1], double, notes)
@@ -229,9 +243,10 @@ function manuscriptChapter(chapter: BookChapter, newPage: boolean, notes: Notes,
     new Paragraph({
       pageBreakBefore: newPage,
       heading: HeadingLevel.HEADING_1,
-      spacing: { before: 360, after: 240 },
+      spacing: { before: 360, after: openingOf(chapter).subtitle ? 60 : 240 },
       children: marked ? [new Bookmark({ id: chapterMark(chapter.id), children: [new TextRun(chapter.title)] })] : [new TextRun(chapter.title)],
     }),
+    ...openingParagraphs(chapter, { align: AlignmentType.LEFT, after: 240 }),
     ...chapter.blocks.flatMap((block, at) =>
       isBoxLine(block)
         ? boxParagraph(block, chapter.blocks[at - 1], { after: 120 }, notes, true)
@@ -253,20 +268,20 @@ function backPage(page: BookPage, centerHeading: boolean): Paragraph[] {
   if (page.link) body.push([new ExternalHyperlink({ link: page.link.href, children: [new TextRun({ text: page.link.label, style: "Hyperlink" })] })]);
   const out = body.map((children, at) => new Paragraph({ pageBreakBefore: at === 0 && !page.heading, alignment, spacing: { after: 160 }, children }));
   // Glossary entries: the name in bold, its definition after, the lines after the first hung under it.
-  for (const { term, definition } of page.terms ?? []) {
+  for (const { term, say, definition } of page.terms ?? []) {
     out.push(
       new Paragraph({
         pageBreakBefore: out.length === 0 && !page.heading,
         alignment: AlignmentType.LEFT,
         indent: { left: 360, hanging: 360 },
         spacing: { after: 120 },
-        children: [new TextRun({ text: term, bold: true }), ...(definition ? [new TextRun({ text: `  ${definition}` })] : [])],
+        children: [new TextRun({ text: term, bold: true }), ...(say ? [new TextRun({ text: ` (${say})` })] : []), ...(definition ? [new TextRun({ text: `  ${definition}` })] : [])],
       }),
     );
   }
   for (const { title, entries } of page.sections ?? []) {
     out.push(new Paragraph({ pageBreakBefore: out.length === 0 && !page.heading, heading: HeadingLevel.HEADING_2, keepNext: true, spacing: { before: 280, after: 140 }, children: [new TextRun(title)] }));
-    for (const { term, definition, details } of entries) {
+    for (const { term, say, definition, details } of entries) {
       out.push(
         new Paragraph({
           alignment: AlignmentType.LEFT,
@@ -274,6 +289,7 @@ function backPage(page: BookPage, centerHeading: boolean): Paragraph[] {
           spacing: { after: 120 },
           children: [
             ...(term ? [new TextRun({ text: term, bold: true })] : []),
+            ...(say ? [new TextRun({ text: ` (${say})` })] : []),
             ...(definition ? lines(term ? `  ${definition}` : definition, {}) : []),
             ...(details ?? []).flatMap(({ label, value }) => [new TextRun({ text: `${label}: `, italics: true, break: 1 }), ...lines(value, {})]),
           ],
@@ -398,6 +414,7 @@ async function designed({ page, accent, art, dropFont, sceneFont, draw = artPng 
     const out: Paragraph[] = [];
     const above = page.headPlace === "above";
     const art = (first: boolean) => new Paragraph({ pageBreakBefore: newPage && first, alignment: AlignmentType.CENTER, keepNext: first, spacing: { before: first ? 480 : 0, after: first ? 0 : 480 }, children: [head!] });
+    const close = openingOf(item).subtitle ? 100 : undefined;
     if (onArt) out.push(...(await titled(item.title, newPage)));
     else {
       if (head && !above) out.push(art(true));
@@ -406,12 +423,12 @@ async function designed({ page, accent, art, dropFont, sceneFont, draw = artPng 
           pageBreakBefore: newPage && (!head || above),
           heading: HeadingLevel.HEADING_1,
           alignment: headingAlign,
-          spacing: { before: !head ? 1200 : above ? 480 : 320, after: head && above ? 320 : 480 },
+          spacing: { before: !head ? 1200 : above ? 480 : 320, after: close ?? (head && above ? 320 : 480) },
           children: [new TextRun(item.title)],
         }),
       );
-      if (head && above) out.push(art(false));
     }
+    out.push(...openingParagraphs(item, { align: headingAlign, after: 400, between: !onArt && head && above ? art(false) : undefined }));
     item.blocks.forEach((block, at) => {
       tied = !!tail && at === item.blocks.length - 1;
       if (block.type === "scene") {

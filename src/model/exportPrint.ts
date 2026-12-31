@@ -1,6 +1,7 @@
 import { boxClass, boxWords, isBoxLine, noteCounter, verseClass, type BookChapter } from "./book";
 import { logoInches, type BookPage } from "./frontPages";
 import { fitMap, mapAlt } from "./maps";
+import { openingOf } from "./openings";
 import { escapeHtml, inlinesToHtml } from "./markdown";
 import { HEADING_SIZE, blurredArt, titleRoom } from "./headings";
 import { DEFAULT_ORNAMENTS, SCENE_FONT, artSvg, sceneText, type Art, type BookArt, type OrnamentUse } from "./ornaments";
@@ -110,17 +111,20 @@ export function buildPrintHtml(title: string, chapters: BookChapter[], trim: Tri
   };
   const [head, tail] = (["head", "tail"] as const).map((use) => (art[use] ? `<div class="${use}piece">${image(use)}</div>\n` : ""));
   const { headPlace } = options.page ?? DEFAULT_ORNAMENTS;
-  const heading = (title: string) => {
-    if (!head) return `<h1>${escapeHtml(title)}</h1>`;
+  const heading = (title: string, subtitle: string) => {
+    // Marked by class, since Paged.js weakens rules about what comes next.
+    const closer = subtitle ? " with-subtitle" : "";
+    const under = subtitle ? `\n<p class="chapter-subtitle">${escapeHtml(subtitle)}</p>` : "";
+    if (!head) return `<h1${subtitle ? ` class="with-subtitle"` : ""}>${escapeHtml(title)}</h1>${under}`;
     if (headPlace === "on") {
       // Each title's box is as wide as it needs to stay on one line, up to the width of the page's text.
       const page = options.page ?? DEFAULT_PAGE;
       const fit = titledFit(art.head!, title, size, page);
       const behind = blurred && page.headAlign !== "center" ? ` style="background-position: ${fit.x} center, 0 0"` : "";
-      return `<div class="titled-headpiece" style="width: ${fit.room}em">${image("head")}<h1><span${behind}>${escapeHtml(title)}</span></h1></div>`;
+      return `<div class="titled-headpiece${closer}" style="width: ${fit.room}em">${image("head")}<h1><span${behind}>${escapeHtml(title)}</span></h1></div>${under}`;
     }
-    if (headPlace === "above") return `<h1 class="over-headpiece">${escapeHtml(title)}</h1>\n${head}`;
-    return `${head}<h1 class="under-headpiece">${escapeHtml(title)}</h1>`;
+    if (headPlace === "above") return `<h1 class="over-headpiece${closer}">${escapeHtml(title)}</h1>${under}\n${subtitle ? head.replace(`"headpiece"`, `"headpiece below-subtitle"`) : head}`;
+    return `${head}<h1 class="under-headpiece${closer}">${escapeHtml(title)}</h1>${under}`;
   };
   const blurred = art.head && headPlace === "on" && options.page?.headBack === "blur" ? artUrl(artSvg(blurredArt(art.head))) : "";
   const scene = `<p class="scene">${image("scene") || (options.page ? sceneText(options.page) : "* * *") || "&nbsp;"}</p>`;
@@ -161,17 +165,19 @@ export function buildPrintHtml(title: string, chapters: BookChapter[], trim: Tri
         .join("\n");
       // Only prologues numbered in roman numerals take the prologue's own page style.
       const prologue = options.pages ? options.pages.romanIds.includes(chapter.id) : isPrologueTitle(chapter.title);
+      const { subtitle, quote, source } = openingOf(chapter);
+      const epigraph = quote.length ? `\n<div class="epigraph"><p>${lines(quote.join("\n"))}</p>${source ? `<p class="epigraph-source">${escapeHtml(source)}</p>` : ""}</div>` : "";
       const pageOne = options.pages?.pageOneId ? chapter.id === options.pages.pageOneId : index === 0;
       const classes = ["chapter", front.length && index === 0 ? "opens-right" : "", prologue ? "prologue" : "", pageOne ? "page-one" : ""].filter(Boolean).join(" ");
       // After front pages, chapter one opens on a right-hand page.
-      return `<article class="${classes}" id="${chapterAnchor(chapter.id)}" data-chapter="${escapeHtml(chapter.id)}">${heading(chapter.title)}\n${blocks}${tail && `\n${tail}`}${notes.map((note, at) => `\n<p class="footnote${at ? "" : " first"}"><span class="note-number">${at + 1}</span> ${inlinesToHtml(note)}</p>`).join("")}</article>`;
+      return `<article class="${classes}" id="${chapterAnchor(chapter.id)}" data-chapter="${escapeHtml(chapter.id)}">${heading(chapter.title, subtitle)}${epigraph}\n${blocks}${tail && `\n${tail}`}${notes.map((note, at) => `\n<p class="footnote${at ? "" : " first"}"><span class="note-number">${at + 1}</span> ${inlinesToHtml(note)}</p>`).join("")}</article>`;
     })
     .join("\n");
   const backHtml = back
     .map((page, index) => {
       const heading = page.heading ? `<h2>${escapeHtml(page.heading)}</h2>\n` : "";
       const link = page.link ? `<p class="book-link"><a href="${escapeHtml(page.link.href)}">${escapeHtml(page.link.label)}</a></p>` : "";
-      const terms = (page.terms ?? []).map(({ term, definition }) => `<p class="term"><b>${escapeHtml(term)}</b>${definition ? `\u2002${escapeHtml(definition)}` : ""}</p>`).join("\n");
+      const terms = (page.terms ?? []).map(({ term, say, definition }) => `<p class="term"><b>${escapeHtml(term)}</b>${say ? ` (${escapeHtml(say)})` : ""}${definition ? `\u2002${escapeHtml(definition)}` : ""}</p>`).join("\n");
       return `\n<section class="back-page ${page.id}${index === 0 ? " opens-right" : ""}">${heading}${page.paragraphs.map((text) => `<p>${lines(text)}</p>`).join("\n")}${terms}${(page.sections ?? []).map(sectionHtml).join("\n")}${link}</section>`;
     })
     .join("");
@@ -230,8 +236,8 @@ function lines(text: string): string {
 
 /** A part of the almanac: its name, then its entries, each with any details on lines of their own. */
 function sectionHtml({ title, entries }: NonNullable<BookPage["sections"]>[number]): string {
-  const entry = ({ term, definition, details }: (typeof entries)[number]) =>
-    `<p class="term">${[[term && `<b>${escapeHtml(term)}</b>`, definition && lines(definition)].filter(Boolean).join("\u2002"), ...(details ?? []).map(({ label, value }) => `<i>${escapeHtml(label)}:</i> ${lines(value)}`)].join("<br/>")}</p>`;
+  const entry = ({ term, say, definition, details }: (typeof entries)[number]) =>
+    `<p class="term">${[[term && `<b>${escapeHtml(term)}</b>${say ? ` (${escapeHtml(say)})` : ""}`, definition && lines(definition)].filter(Boolean).join("\u2002"), ...(details ?? []).map(({ label, value }) => `<i>${escapeHtml(label)}:</i> ${lines(value)}`)].join("<br/>")}</p>`;
   return `<h3>${escapeHtml(title)}</h3>\n${entries.map(entry).join("\n")}`;
 }
 
@@ -340,6 +346,13 @@ ${options.pages?.romanPrologue ? `.book-print article.chapter.prologue { page: p
 .book-print h1.over-headpiece { margin-top: 0.5in; margin-bottom: 0.3in; break-after: avoid; }
 .book-print h1.over-headpiece + .headpiece { margin: 0 0 0.45in; }
 .book-print .tailpiece { margin: 1.6em 0 0; break-inside: avoid; break-before: avoid; }
+.book-print h1.with-subtitle { margin-bottom: 0.1in; }
+.book-print .titled-headpiece.with-subtitle { margin-bottom: 0.15in; }
+.book-print p.chapter-subtitle { text-align: ${page.headAlign}; text-indent: 0; font-size: 12pt; line-height: 1.3; margin: 0 0 0.4in; hyphens: manual; break-after: avoid; }
+.book-print .headpiece.below-subtitle { margin: -0.15in 0 0.45in; }
+.book-print .epigraph { margin: 0 0.45in 0.4in; break-inside: avoid; break-after: avoid; }
+.book-print .epigraph p { text-indent: 0; text-align: left; font-style: italic; hyphens: manual; margin: 0; }
+.book-print .epigraph p.epigraph-source { font-style: normal; text-align: right; margin-top: 0.35em; }
 .book-print blockquote { margin: 0.7em 1.2em; }
 .book-print blockquote p { text-indent: 0; font-style: italic; text-align: left; }
 /* A chapter's footnotes, listed at its end. The number in the text must not push the lines apart. */

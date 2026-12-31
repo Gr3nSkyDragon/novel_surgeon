@@ -2,6 +2,7 @@ import { escapeHtml, inlinesText, inlinesToHtml, isBox, parseProse, type Inline 
 import { createId } from "./ids";
 import { noteCounter, senderLength, senderOf, stanzaEnds, verseInlines } from "./book";
 import { sliceInlines } from "./passages";
+import { openingOf, type Opening } from "./openings";
 import { manuscriptOrder } from "./project";
 import type { Chapter, Project } from "./types";
 
@@ -90,7 +91,7 @@ export type PostText = { html: string; text: string };
 const BREAK = "* * *";
 
 /** Plain tags only, with nothing a site's editor would strip or trip over. */
-export function chapterForPosting(chapter: { title: string }, prose: string, { title, before, after }: Pick<PostStyle, "title" | "before" | "after"> = {}): PostText {
+export function chapterForPosting(chapter: { title: string } & Opening, prose: string, { title, before, after }: Pick<PostStyle, "title" | "before" | "after"> = {}): PostText {
   const html: string[] = [];
   const text: string[] = [];
   const note = (words: string | undefined, end: boolean) => {
@@ -112,6 +113,15 @@ export function chapterForPosting(chapter: { title: string }, prose: string, { t
   if (title && name) {
     html.push(`<h2>${escapeHtml(name)}</h2>`);
     text.push(name);
+  }
+  const { subtitle, quote, source } = openingOf(chapter);
+  if (title && subtitle) {
+    html.push(`<p><em>${escapeHtml(subtitle)}</em></p>`);
+    text.push(subtitle);
+  }
+  if (quote.length) {
+    html.push(`<blockquote><p><em>${quote.map(escapeHtml).join("<br>")}</em></p>${source ? `<p>${escapeHtml(source)}</p>` : ""}</blockquote>`);
+    text.push([...quote, source].filter(Boolean).join("\n"));
   }
   const blocks = parseProse(prose);
   const { notes, mark } = noteCounter((number) => `<sup>${number}</sup>`);

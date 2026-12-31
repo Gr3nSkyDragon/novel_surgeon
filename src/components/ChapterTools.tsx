@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { boxClassAt, stanzaEnds, verseClass, verseInlines } from "../model/book";
 import { inlinesText, inlinesToHtml, isBox, parseProse, wordCount } from "../model/markdown";
 import { manuscriptOrder } from "../model/project";
+import { setOpening } from "../model/openings";
 import { headingOf } from "../model/splitChapter";
 import type { Passage } from "../model/types";
 import { requestCaret, settleTyping } from "../state/caret";
@@ -25,11 +26,46 @@ export function ChapterTools() {
   if (tool.kind === "export") return <ExportChapters key={tool.id} id={tool.id} onClose={close} />;
   if (tool.kind === "versions") return <VersionsDialog key={tool.id} id={tool.id} beatId={tool.beatId} onClose={close} />;
   if (tool.kind === "snapshots") return <SnapshotsDialog key={tool.id} id={tool.id} onClose={close} />;
+  if (tool.kind === "opening") return <OpeningDialog key={tool.id} id={tool.id} />;
   if (passage) return <PassageDialog passage={passage} />;
   return tool.kind === "merge" ? <MergeDialog key={tool.id} id={tool.id} /> : <SplitDialog key={tool.id} id={tool.id} />;
 }
 
 const close = () => openChapterTool(null);
+
+/** What stands under a chapter's title, and whether the contents list it. */
+function OpeningDialog({ id }: { id: string }) {
+  const studio = useStudio();
+  const chapter = studio.project!.chapters.find((item) => item.id === id)!;
+  const epigraph = chapter.epigraph ?? { quote: "", source: "" };
+  const change = (patch: Parameters<typeof setOpening>[2], field: string) => studio.changeProject((project) => setOpening(project, id, patch), { label: "the chapter’s opening", coalesce: `opening:${id}:${field}` });
+  return (
+    <Dialog title="Subtitle and epigraph" className="stack-dialog" onClose={close}>
+      <label className="front-field">
+        <span>Subtitle</span>
+        <input value={chapter.subtitle ?? ""} autoFocus onChange={(event) => change({ subtitle: event.target.value }, "subtitle")} />
+      </label>
+      <label className="front-field">
+        <span>Epigraph</span>
+        <textarea rows={4} value={epigraph.quote} onChange={(event) => change({ epigraph: { ...epigraph, quote: event.target.value } }, "quote")} />
+      </label>
+      <label className="front-field">
+        <span>Who or what it is from</span>
+        <input value={epigraph.source} onChange={(event) => change({ epigraph: { ...epigraph, source: event.target.value } }, "source")} />
+      </label>
+      <label className="toggle-line">
+        <input type="checkbox" checked={!!chapter.omitFromContents} onChange={(event) => change({ omitFromContents: event.target.checked || undefined }, "contents")} />
+        <span className="switch" aria-hidden="true" />
+        Leave out of the contents
+      </label>
+      <div className="row">
+        <button type="button" className="primary" onClick={close}>
+          Done
+        </button>
+      </div>
+    </Dialog>
+  );
+}
 
 function MergeDialog({ id }: { id: string }) {
   const studio = useStudio();

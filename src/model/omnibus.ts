@@ -1,3 +1,4 @@
+import { parseOpening } from "./openings";
 import { bibleSayings } from "./bibleMentions";
 import { respectNumbers } from "./chapterNumbers";
 import { createId } from "./ids";
@@ -62,6 +63,7 @@ export function bundleOmnibus(title: string, books: OmnibusBook[]): { project: P
         colorTagId: source.colorTagId ? (tagMap.get(source.colorTagId) ?? null) : null,
         synopsis: source.synopsis,
         beats,
+        ...parseOpening(source),
       });
       texts[nextId] = book.texts[id] ?? "";
       chapterIds.push(nextId);
