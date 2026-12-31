@@ -3014,7 +3014,7 @@ button.series-book:hover { background: var(--hover); }
 .structural-pass li { display: grid; gap: 0.5rem; padding: 0.8rem 0; border-top: 1px solid var(--line); }
 .structural-pass li:first-child { border-top: 0; padding-top: 0; }
 .structural-pass .row { flex-wrap: wrap; }
-.structural-pass textarea { width: 100%; field-sizing: content; }
+.structural-pass textarea { width: 100%; min-height: 0; field-sizing: content; }
 .conflict-layers { margin: 0 0 0.9rem; }
 .conflict-layers summary { cursor: pointer; font-size: 0.88rem; font-weight: 600; }
 .conflict-layers[open] { padding-left: 0.9rem; border-left: 2px solid var(--line); }

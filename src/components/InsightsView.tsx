@@ -986,7 +986,7 @@ function ChapterLengths({ stats, project, tagHex }: { stats: BookStats; project:
       <Columns
         caption="Words per chapter"
         height={210}
-        marks={turns.map((turn) => ({ key: turn.name, pinned: turn.own?.pinned, label: turn.name, at: (turn.own ?? turn).index + (turn.own ?? turn).into, title: turn.own ? `${turn.name}: ${fmt(turn.own.at, 0)}% of the way through, usually about ${turn.at}%${roomNote(turn.name)}` : `${turn.name}: usually about ${turn.at}% of the way through` }))}
+        marks={turns.map((turn) => ({ key: turn.name, pinned: turn.own?.pinned, label: turn.name, at: (turn.own ?? turn).index + (turn.own ?? turn).into, title: turn.own ? `${turn.name}: ${fmt(turn.own.at, 0)}% of the way through, usually about ${turn.at}%${roomNote(turn.name)}` : `${turn.name}: usually about ${turn.at}% of the way through` })).sort((left, right) => left.at - right.at)}
         bands={bands}
         items={stats.chapters.map((chapter, index) => ({
           key: chapter.id,

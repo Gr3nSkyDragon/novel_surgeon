@@ -1,8 +1,9 @@
 import { Capacitor, SystemBars } from "@capacitor/core";
 import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { openingOf, type Opening } from "../../src/model/openings";
-import { boxClassAt, stanzaEnds, verseClass, verseInlines } from "../../src/model/book";
+import { boxClassAt, senderLength, stanzaEnds, verseClass, verseInlines } from "../../src/model/book";
 import { NOTE_MARK, inlinesText, isBox, noteInlines, notesIn, parseProse, wordCount, type Inline } from "../../src/model/markdown";
+import { sliceInlines } from "../../src/model/passages";
 import { plain } from "../../src/model/find";
 import type { NotePin } from "../../src/model/types";
 import { Sheet } from "./App";
@@ -361,7 +362,8 @@ const Pages = memo(function Pages({ chapter, noted, hidden, lit }: { chapter: Sh
         if (block.type === "scene") return <p key={at} data-block={at} className="scene-break">* * *</p>;
         const mark = noted.has(at) ? "noted" : undefined;
         if (block.type === "verse") return <p key={at} data-block={at} className={[verseClass(stanzaEnds(blocks, at)), mark].filter(Boolean).join(" ")}><Words inlines={verseInlines(block.inlines)} lit={lit?.block === at ? lit : null} /></p>;
-        const text = <Words inlines={block.inlines} lit={lit?.block === at ? lit : null} />;
+        const name = block.type === "text" ? senderLength(inlinesText(block.inlines)) : 0;
+        const text = <Words inlines={name ? [...sliceInlines(block.inlines, 0, name).map((inline) => ({ ...inline, bold: true })), ...sliceInlines(block.inlines, name)] : block.inlines} lit={lit?.block === at ? lit : null} />;
         if (isBox(block.type)) return <p key={at} data-block={at} className={[boxClassAt(blocks, at), mark].filter(Boolean).join(" ")}>{text}</p>;
         return block.type === "quote" ? <blockquote key={at} data-block={at} className={mark}>{text}</blockquote> : <p key={at} data-block={at} className={mark}>{text}</p>;
       })}

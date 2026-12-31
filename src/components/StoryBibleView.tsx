@@ -138,6 +138,8 @@ const GROUPS: { title: string; keys: OverviewKey[] }[] = [
 function BibleOverview() {
   const studio = useStudio();
   const project = studio.project;
+  // As the page opened, so emptying a layer doesn't fold them away.
+  const [layered] = useState(() => !!project && CONFLICT_LAYERS.some((layer) => bible(project).overview[layer]));
   if (!project) return null;
   const { overview, themes } = bible(project);
   const { lines } = plotting(project);
@@ -186,7 +188,7 @@ function BibleOverview() {
             <Fragment key={key}>
               {field(key)}
               {key === "conflict" && (
-                <details className="conflict-layers" open={CONFLICT_LAYERS.some((layer) => overview[layer]) || undefined}>
+                <details className="conflict-layers" open={layered}>
                   <summary>Layers of conflict</summary>
                   {CONFLICT_LAYERS.map(field)}
                 </details>
