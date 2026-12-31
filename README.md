@@ -97,4 +97,5 @@ Inspiration, with none of their code used:
 
 - [StoryLine](https://github.com/PixeroJan/obsidian-storyline) by Jan Sandström (MIT): the Plot Grid, Plotlines, Timeline, and Story Bible.
 - [NEO](https://github.com/hughhowey/neo) by Hugh Howey: poetry and the screenplay pages.
+- [LocalSend](https://github.com/localsend/localsend) by Tien Do Nam (Apache 2.0): trading projects between the phone and the desktop over Wi-Fi.
 - [BYOK Studio](https://byok.io/studio).

@@ -64,11 +64,12 @@ export const CREDITS: { title: string; hint?: string; items: Credit[] }[] = [
   },
   {
     title: "Inspiration",
-    hint: "Writing apps that shaped this one. None of their code is in it.",
+    hint: "Apps that shaped this one. None of their code is in it.",
     items: [
       { name: "NEO", by: "Hugh Howey", href: "https://github.com/hughhowey/neo", what: "A word processor made for novels. Poetry here works the way it does there, and the screenplay pages follow its lead." },
       { name: "BYOK Studio", by: "BYOK", href: "https://byok.io/studio", what: "A writing studio for drafting and planning." },
-      { name: "StoryLine", by: "Jan Sandström", href: "https://github.com/PixeroJan/obsidian-storyline", what: "A planning plugin for Obsidian, behind the ideas of the Plot Grid, Plotlines, the Timeline and the Story Bible." },
+      { name: "StoryLine", by: "Jan Sandström", href: "https://github.com/PixeroJan/obsidian-storyline", what: "A planning plugin for Obsidian, behind the ideas of the Plot Grid, Plotlines, the Timeline, and the Story Bible." },
+      { name: "LocalSend", by: "Tien Do Nam", href: "https://github.com/localsend/localsend", what: "Sends files between nearby devices, behind the way Apprentice and the desktop trade projects over Wi-Fi." },
     ],
   },
 ];
