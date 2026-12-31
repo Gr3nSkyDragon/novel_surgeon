@@ -1,6 +1,6 @@
 import { NOTE_REF, decodeEntities, isBreak, noteRef, paragraphMarkdown, readInlines, tidyInlines } from "./importInlines";
 import { readRtf } from "./importRtf";
-import { NOTE_MARK, inlinesText, inlinesToMarkdown, type Inline } from "./markdown";
+import { NOTE_MARK, fencedLines, inlinesText, inlinesToMarkdown, type Inline } from "./markdown";
 
 export type Block =
   | { type: "heading"; level: number; text: string }
@@ -166,6 +166,7 @@ function markdownBlocks(lines: string[], links: Set<string>, quoted: boolean): B
   /** Inside a table drawn with dashes, where each line is a row. */
   let columns = false;
   const eachLine = !quoted && lineByLine(lines);
+  const fenced = quoted ? [] : fencedLines(lines);
   const read = (text: string) => readInlines(text, { links });
   const push = (inlines: Inline[]) => {
     if (!quoted) return pushProse(blocks, inlines, true);
@@ -190,6 +191,13 @@ function markdownBlocks(lines: string[], links: Set<string>, quoted: boolean): B
         at = end;
         continue;
       }
+    }
+    const box = fenced[at];
+    if (box) {
+      flush();
+      if (box.edge) blocks.push({ type: "paragraph", markdown: trimmed === ":::" ? trimmed : `:::${box.type}` });
+      else if (trimmed) blocks.push({ type: "paragraph", markdown: paragraphMarkdown(tidyInlines(read(trimmed)), true) });
+      continue;
     }
     const heading = HEADING.exec(line);
     if (heading) {
@@ -331,6 +339,8 @@ export function blocksFromPlain(source: string): Block[] {
   return blocks;
 }
 
+const closed = (block: Block | undefined) => block?.type === "paragraph" && block.markdown === ":::";
+
 /** Reads the HTML a Word file is turned into. Nothing with words in it is left out: list items, table rows and footnotes too. */
 export function blocksFromHtml(html: string): Block[] {
   const blocks: Block[] = [];
@@ -344,6 +354,8 @@ export function blocksFromHtml(html: string): Block[] {
   let italic = 0;
   let row: Inline[][] | null = null;
   let link = false;
+  /** The kind of box the last paragraph was in. */
+  let boxed = "";
   /** Inside the number that stands for a footnote. */
   let ref = false;
   const flush = () => {
@@ -368,6 +380,15 @@ export function blocksFromHtml(html: string): Block[] {
     // A title is plain words: a heading Word made bold must not bring its asterisks along.
     if (/^h\d$/.test(kind)) blocks.push({ type: "heading", level: Number(kind[1]), text: words(tidy) });
     else if (kind === "blockquote") blocks.push({ type: "paragraph", markdown: quotation(tidy) });
+    else if (kind.startsWith("box-")) {
+      const [, type, start] = kind.split("-");
+      // The box above is opened again for its next line.
+      if (!start && boxed === type && closed(blocks.at(-1))) blocks.pop();
+      else blocks.push({ type: "paragraph", markdown: `:::${type}` });
+      blocks.push({ type: "paragraph", markdown: paragraphMarkdown(type === "text" && tidy[0]?.bold && /:\s*$/.test(tidy[0].text) ? [{ ...tidy[0], bold: undefined }, ...tidy.slice(1)] : tidy) }, { type: "paragraph", markdown: ":::" });
+      boxed = type;
+      return;
+    }
     else if (kind === "verse" || kind === "stanza") {
       if (kind === "stanza") blocks.push({ type: "paragraph", markdown: "|" });
       blocks.push({ type: "paragraph", markdown: `| ${" ".repeat(/^\u00a0*/.exec(raw)![0].length)}${paragraphMarkdown(tidy).replace(/^\\(?=[>|])/, "")}` });
@@ -393,7 +414,7 @@ export function blocksFromHtml(html: string): Block[] {
     else if (name === "br") flush();
     else if (/^(p|h[1-6]|blockquote|div)$/.test(name)) {
       flush();
-      kind = closes ? "p" : (/class="(verse|stanza)"/.exec(token)?.[1] ?? name);
+      kind = closes ? "p" : (/class="(verse|stanza|box-[a-z-]+)"/.exec(token)?.[1] ?? name);
     } else if (name === "ul" || name === "ol") {
       flush();
       if (closes) lists.pop();
@@ -428,6 +449,7 @@ export const WORD_STYLES = [
   "p[style-name='Poetry'] => p.verse:fresh",
   "p[style-name='Verse'] => p.verse:fresh",
   "p[style-name='Poetry Stanza'] => p.stanza:fresh",
+  ...[["Text Message", "text"], ["Letter", "letter"], ["System Box", "system"]].flatMap(([name, type]) => [`p[style-name='${name}'] => p.box-${type}:fresh`, `p[style-name='${name} Start'] => p.box-${type}-start:fresh`]),
 ];
 
 export function blocksFromRtf(rtf: string): Block[] {

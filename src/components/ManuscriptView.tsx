@@ -12,7 +12,7 @@ import { createPortal } from "react-dom";
 import { highlightNeedle } from "../analysis/normalize";
 import { GROUP_COLORS, GROUP_LABELS, explainNote, type Finding } from "../analysis/types";
 import { bookMatches, type BookMatch } from "../model/find";
-import { NOTE_MARK, inlinesText, isSceneMarker, notesIn, lineBlocks, parseProse, sourceToDoc, type EditorNode, type Inline } from "../model/markdown";
+import { BOX_TYPES, NOTE_MARK, inlinesText, isBox, isSceneMarker, notesIn, lineBlocks, parseProse, sourceToDoc, type BoxType, type EditorNode, type Inline } from "../model/markdown";
 import { guideBeats } from "../model/beats";
 import { locateQuote } from "../model/notePins";
 import { initialOf } from "../model/pageStyle";
@@ -40,15 +40,16 @@ import { closeNameMenu, focusDimming, lendNames, nameMenuKey, nameMenuOf, nameSu
 import { ThesaurusCard, wordAt, type LookedUp } from "./Thesaurus";
 import { suggestableNames } from "../model/nameSuggest";
 import { FootnoteCard, FootnoteList, FootnoteSection, insertFootnote } from "./Footnotes";
+import { box, boxAt, setBox } from "./box";
 import { toggleVerse, verse, verseKeys } from "./verse";
 import { copyForPosting } from "./SerialDialog";
 import { MarkCard, marksOf, RevisionBar, useShownMarks } from "./RevisionBar";
 import { goneText, revisionMarks, setRevisionMarks, type ShownMark } from "./revisionMarks";
 import { versionsOf } from "../model/versions";
 import { useRevising } from "../state/revising";
-import { stanzaEnds, verseClass, verseInlines } from "../model/book";
+import { boxClassAt, stanzaEnds, verseClass, verseInlines } from "../model/book";
 import { beatGuides, setBeatGuides } from "./beatGuides";
-import { ChevronDownIcon, CloseIcon, FlagIcon, FootnoteIcon, MoreIcon, PlusIcon, PoetryIcon, ScissorsIcon, SearchIcon, SwapWordIcon } from "./Icons";
+import { BubbleIcon, ChevronDownIcon, CloseIcon, FlagIcon, FootnoteIcon, MoreIcon, PlusIcon, PoetryIcon, ScissorsIcon, SearchIcon, SwapWordIcon } from "./Icons";
 import { NotePins, pinnedNotes } from "./NotePins";
 import { useDismiss } from "./useDismiss";
 import { vimCursor, vimKey } from "./vimKeys";
@@ -134,7 +135,7 @@ const liveWordsShown = Extension.create({
 const PLAIN = { heading: false, bulletList: false, orderedList: false, code: false, codeBlock: false, strike: false } as const;
 
 /** Made once: a new list on every render would have each editor set itself up again. */
-const EXTENSIONS = [StarterKit.configure(PLAIN), vimCursor, highlights, liveWordsShown, beatGuides, revisionMarks, smartPunctuation, typedMarkdown, verse, footnote, focusDimming, nameSuggestions];
+const EXTENSIONS = [StarterKit.configure(PLAIN), vimCursor, highlights, liveWordsShown, beatGuides, revisionMarks, smartPunctuation, typedMarkdown, verse, box, footnote, focusDimming, nameSuggestions];
 /** The editor's own typing rules always convert; `typedMarkdown` can be turned off. */
 const TYPING_RULES = [smartPunctuation, typedMarkdown];
 /** Show Markdown: only paragraphs, with the marks typed in them. */
@@ -1304,11 +1305,44 @@ function NameMenuCard({ editor }: { editor: Editor }) {
   );
 }
 
+/** Text messages, a letter or a system box, around the chosen paragraphs. */
+function BoxMenu({ editor, kind }: { editor: Editor; kind: BoxType | null }) {
+  const [open, setOpen] = useState(false);
+  const wrap = useRef<HTMLSpanElement>(null);
+  useDismiss(open, () => setOpen(false), wrap);
+  return (
+    <span className="popover-wrap" ref={wrap}>
+      <button type="button" className={kind ? "toolbar-icon on" : "toolbar-icon"} aria-label="Texts, letters and boxes" aria-haspopup="menu" aria-expanded={open} title="Texts, letters and boxes" onMouseDown={(event) => event.preventDefault()} onClick={() => setOpen((value) => !value)}>
+        <BubbleIcon size={16} />
+      </button>
+      {open && (
+        <div className="popover-menu box-menu" role="menu" onMouseDown={(event) => event.preventDefault()}>
+          {BOX_TYPES.map(({ id, label }) => (
+            <button
+              key={id}
+              type="button"
+              role="menuitemradio"
+              aria-checked={kind === id}
+              className={kind === id ? "on" : ""}
+              onClick={() => {
+                setOpen(false);
+                setBox(editor, kind === id ? null : id);
+              }}
+            >
+              {label}
+            </button>
+          ))}
+        </div>
+      )}
+    </span>
+  );
+}
+
 function EditorToolbar({ editor, onCut, onFootnote, onThesaurus }: { editor: Editor; onCut: () => void; onFootnote: () => void; onThesaurus: () => void }) {
   const source = isSource(editor.schema);
   const state = useEditorState({
     editor,
-    selector: ({ editor: current }) => ({ bold: current.isActive("bold"), italic: current.isActive("italic"), verse: current.isActive("verse"), selected: !current.state.selection.empty }),
+    selector: ({ editor: current }) => ({ bold: current.isActive("bold"), italic: current.isActive("italic"), verse: current.isActive("verse"), box: boxAt(current), selected: !current.state.selection.empty }),
   });
   return (
     <div className="editor-toolbar" role="toolbar" aria-label="Formatting">
@@ -1353,6 +1387,7 @@ function EditorToolbar({ editor, onCut, onFootnote, onThesaurus }: { editor: Edi
       >
         <PoetryIcon size={16} />
       </button>
+      <BoxMenu editor={editor} kind={state.box} />
       <button type="button" className="toolbar-icon" aria-label="Add a footnote" title="Add a footnote (Ctrl+Alt+F)" onMouseDown={(event) => event.preventDefault()} onClick={onFootnote}>
         <FootnoteIcon size={16} />
       </button>
@@ -1442,6 +1477,7 @@ const ProsePreview = memo(function ProsePreview({ prose, source, beats, marks = 
         const shown = (element: React.ReactNode) => (went.length ? <Fragment key={index}>{went}{element}</Fragment> : element);
         if (block.type === "scene") return shown(<p key={index} className={here.some((mark) => mark.whole === "new") ? "scene scene-mark rev-mark rev-new" : "scene scene-mark"} style={{ "--pass": here.at(-1)?.color } as React.CSSProperties} />);
         if (block.type === "quote") return shown(<blockquote key={index}>{revised(block.inlines, here)}</blockquote>);
+        if (isBox(block.type)) return shown(<p key={index} className={boxClassAt(blocks, index)}>{revised(block.inlines, here)}</p>);
         if (block.type === "verse") {
           return shown(
             <div key={index} className={verseClass(stanzaEnds(blocks, index))}>

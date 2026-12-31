@@ -128,7 +128,7 @@ export function returnPassage(prose: string, passage: Passage): { prose: string;
     out[0] = words(here, joinInlines(head, [{ text: passage.pad[0] }], first.inlines));
   } else if (head.length) out.unshift(words(here, head));
   // The gap above a stanza stays when its first words come back.
-  if (here.type === "verse" && here.stanza && out[0].type === "verse") out[0] = { ...out[0], stanza: true };
+  if ("stanza" in here && here.stanza && out[0].type === here.type) out[0] = { ...out[0], stanza: true } as ProseBlock;
   return { prose: put(block, 1, out), spot: { block: firstBlock, at: spotAt } };
 }
 

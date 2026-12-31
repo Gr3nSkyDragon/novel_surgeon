@@ -260,6 +260,18 @@ h2 { font-size: 20px; }
 .strip p.verse { margin: 0 1.2em; }
 .strip p.verse.start { padding-top: 0.6em; }
 .strip p.verse.end { padding-bottom: 0.6em; }
+.prose .box > p, .strip p.box { margin: 0; text-indent: 0; }
+.prose .box-text > p, .strip p.box-text { width: fit-content; max-width: 84%; box-sizing: border-box; margin: 0 auto 0.45em 0; padding: 0.25em 0.9em; border-radius: 1em; background: color-mix(in srgb, currentColor 9%, transparent); break-inside: avoid; }
+.prose .box-text > p.right, .strip p.box-text.right { margin-left: auto; margin-right: 0; background: color-mix(in srgb, currentColor 17%, transparent); }
+.prose .box-letter > p, .strip p.box-letter { margin: 0 1.4em 0.5em; }
+.strip p.box-system { padding: 0 0.9em 0.15em; border: solid color-mix(in srgb, currentColor 55%, transparent); border-width: 0 1px; }
+.strip p.box-system.start { padding-top: 0.55em; border-top-width: 1px; }
+.strip p.box-system.end { padding-bottom: 0.6em; border-bottom-width: 1px; }
+.strip p.box.start { margin-top: 0.9em; }
+.strip p.box.end { margin-bottom: 0.9em; }
+.prose .box { margin: 0.9em 0; }
+.prose .box-system { padding: 0.55em 0.9em; border: 1px solid color-mix(in srgb, currentColor 55%, transparent); }
+.box .sender { font-weight: 600; }
 .strip blockquote { margin: 0; orphans: 2; widows: 2; }
 .strip p + p { text-indent: 1.4em; }
 .strip .scene-break, .strip .scene-break + p { text-indent: 0; }

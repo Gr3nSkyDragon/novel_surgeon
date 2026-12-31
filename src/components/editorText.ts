@@ -2,7 +2,7 @@ import { Extension, InputRule, PasteRule, nodeInputRule, wrappingInputRule, type
 import { Fragment, Slice, type Node as PmNode, type Schema } from "@tiptap/pm/model";
 import { Plugin, TextSelection, type EditorState } from "@tiptap/pm/state";
 import type { EditorView } from "@tiptap/pm/view";
-import { NOTE_MARK, docToProse, docToSource, isSceneMarker, plainText, proseToDoc, readSource, sourceToDoc, type EditorDoc } from "../model/markdown";
+import { NOTE_MARK, docToProse, docToSource, fencedLines, isSceneMarker, plainText, proseToDoc, readSource, sourceToDoc, type EditorDoc } from "../model/markdown";
 import type { Spot } from "../model/passages";
 import { smarten, typedPunctuation } from "../model/punctuation";
 import { currentAppearance } from "../state/appearance";
@@ -35,9 +35,11 @@ export type DocBlock = { node: PmNode; pos: number };
 export function docBlocks(doc: PmNode): DocBlock[] {
   const blocks: DocBlock[] = [];
   const source = isSource(doc.type.schema);
+  const edges = new Set<PmNode>();
+  if (source) fencedLines(doc.children.map((node) => node.textContent)).forEach((line, index) => line?.edge && edges.add(doc.child(index)));
   doc.descendants((node, pos) => {
-    // The gap between two stanzas.
-    if (source && node.textContent.trim() === "|") return false;
+    // The gap between two stanzas, and the lines around a box.
+    if (source && (node.textContent.trim() === "|" || edges.has(node))) return false;
     if (node.type.name === "horizontalRule" || (node.isTextblock && node.textContent.trim())) blocks.push({ node, pos });
     return !node.isTextblock;
   });
@@ -213,6 +215,7 @@ export const typedMarkdown = Extension.create({
       ),
       nodeInputRule({ find: /^(?:---|\u2014-|___\s|\*\*\*\s)$/, type: nodes.horizontalRule }),
       wrappingInputRule({ find: /^\s*>\s$/, type: nodes.blockquote }),
+      wrappingInputRule({ find: /^:::(?:text|letter|system)\s$/i, type: nodes.box, getAttributes: (match) => ({ kind: match[0].slice(3).trim().toLowerCase() }) }),
     ];
     return rules.map(
       ({ find, handler }) =>

@@ -23,6 +23,7 @@ import { SnapshotsSheet } from "./SnapshotsSheet";
 import { addNote, dropEmpty, patchNote, type Note } from "./model/notes";
 import { projectOf, type Doc, type NotesDoc, type WriteDoc } from "./store";
 import { footnote } from "../../src/components/footnote";
+import { box } from "../../src/components/box";
 import { verse } from "../../src/components/verse";
 import type { Voice } from "./VoiceBar";
 import { useDictation, usePartial } from "./voice/dictation";
@@ -74,6 +75,7 @@ const EXTENSIONS = [
   readingLight,
   sayingShown,
   verse,
+  box,
   footnote,
 ];
 

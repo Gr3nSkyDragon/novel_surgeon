@@ -1,5 +1,5 @@
 import JSZip from "jszip";
-import { noteCounter, verseClass, type BookChapter } from "./book";
+import { boxWords, isBoxLine, noteCounter, verseClass, type BookChapter } from "./book";
 import { INK } from "./exportPrint";
 import { logoInches, type BookPage } from "./frontPages";
 import { mapAlt } from "./maps";
@@ -26,6 +26,13 @@ blockquote { margin: 0.6em 1.2em; }
 p.verse { margin: 0 1.5em 0 3em; text-indent: -1em; text-align: left; hyphens: manual; }
 p.verse.start { margin-top: 0.8em; }
 p.verse.end { margin-bottom: 0.8em; }
+blockquote.text, blockquote.letter, blockquote.system { margin: 1em 1.2em; clear: left; }
+blockquote.text p { margin: 0 20% 0.5em 0; padding: 0.35em 0.8em; border: 1px solid; border-radius: 0.9em; text-align: left; page-break-inside: avoid; break-inside: avoid; }
+blockquote.text p.right { margin: 0 0 0.5em 20%; }
+blockquote.letter { margin: 1em 2em; }
+blockquote.letter p { margin: 0 0 0.6em; text-align: left; }
+blockquote.system { padding: 0.6em 0.9em; border: 1px solid; }
+blockquote.system p { margin: 0 0 0.2em; text-align: left; }
 sup { font-size: 0.7em; line-height: 0; }
 a.note-ref { text-decoration: none; }
 section.footnotes { margin-top: 2em; padding-top: 0.8em; border-top: 1px solid; font-size: 0.85em; }
@@ -236,6 +243,8 @@ function chapterDocument(chapter: BookChapter, { pictures, scene, dropCap, title
   const { notes, mark } = noteCounter((number) => `<sup><a class="note-ref" epub:type="noteref" id="ref-${number}" href="#note-${number}">${number}</a></sup>`);
   const parts = chapter.blocks.map((block) => {
     if (block.type === "scene") return `<p class="scene">${scene}</p>`;
+    // A quotation where the styles are dropped, so it is still set in, with its senders in bold.
+    if (isBoxLine(block)) return `${block.start ? `<blockquote class="${block.type}">` : ""}<p${block.right ? ` class="right"` : ""}>${boxWords(inlinesToHtml(block.inlines, false, mark), block.sender)}</p>${block.end ? "</blockquote>" : ""}`;
     const html = inlinesToHtml(block.inlines, block.opening && letter ? `dropcaps ${letterClass(letter)}` : false, mark);
     if (block.type === "quote") return `<blockquote><p>${html}</p></blockquote>`;
     if (block.type === "verse") return `<p class="${verseClass(block)}">${html}</p>`;
@@ -246,7 +255,7 @@ function chapterDocument(chapter: BookChapter, { pictures, scene, dropCap, title
     const tail = `<div class="tailpiece">${pictures.tail.html}</div>`;
     // Many readers only honor "keep this together", so a short last paragraph is boxed with the tailpiece. A long one would leave a hole in the page before it.
     const last = chapter.blocks.at(-1);
-    const short = last && last.type !== "scene" && inlinesText(last.inlines).length <= 400;
+    const short = last && last.type !== "scene" && !isBoxLine(last) && inlinesText(last.inlines).length <= 400;
     parts.push(short ? `<div class="ending">${parts.pop()}\n${tail}</div>` : tail);
   }
   if (notes.length) {

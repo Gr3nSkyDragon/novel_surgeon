@@ -17,7 +17,8 @@ self.onmessage = (event: MessageEvent<{ id: number; text: string }>) => {
       const findings: Finding[] = [];
       let truncated = false;
       let failed = 0;
-      const chunks = chunkText(text);
+      // The lines that open and close a box are not words, but they keep their place.
+      const chunks = chunkText(text.replace(/^[ \t]*:::[ \t]*(?:text|letter|system)?[ \t]*$/gim, ""));
       for (const chunk of chunks) {
         if (!chunk.text.trim()) continue;
         try {

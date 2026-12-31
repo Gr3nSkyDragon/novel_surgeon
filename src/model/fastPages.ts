@@ -185,7 +185,7 @@ export function openColumn(book: Element, css: string, size: string): { measure:
       const blocks: FlowBlock[] = children.map((child) => {
         const rect = child.getBoundingClientRect();
         const style = getComputedStyle(child.matches("blockquote") ? (child.querySelector("p") ?? child) : child);
-        const breakable = child.matches("p:not(.scene), blockquote");
+        const breakable = child.matches("p:not(.scene, .box-text), blockquote");
         const line = breakable ? Number.parseFloat(style.lineHeight) || Number.parseFloat(style.fontSize) * 1.2 : 0;
         return {
           top: rect.top - top,

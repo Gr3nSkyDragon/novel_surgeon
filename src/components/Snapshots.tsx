@@ -1,4 +1,4 @@
-import { shownText } from "../model/markdown";
+import { isBox, shownText } from "../model/markdown";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { compareProse, putBackRows, type CompareRow } from "../model/compare";
 import { paperOf, PROSE, type Paper } from "../model/paper";
@@ -280,6 +280,7 @@ export function Row({ row }: { row: CompareRow }) {
     return piece.op === "gone" ? <del key={index}>{text}</del> : piece.op === "new" ? <ins key={index}>{text}</ins> : <span key={index}>{text}</span>;
   });
   if (row.line) return <p className={`compare-line ${row.line}`}>{words}</p>;
+  if (isBox(row.type)) return <p className={`box-line ${row.type}${row.stanza ? " stanza" : ""}`}>{words}</p>;
   if (row.type === "verse") return <p className={row.stanza ? "verse-line stanza" : "verse-line"}>{words}</p>;
   return row.type === "quote" ? <blockquote>{words}</blockquote> : <p>{words}</p>;
 }

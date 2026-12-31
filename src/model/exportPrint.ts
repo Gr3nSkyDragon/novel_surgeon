@@ -1,4 +1,4 @@
-import { noteCounter, verseClass, type BookChapter } from "./book";
+import { boxClass, boxWords, isBoxLine, noteCounter, verseClass, type BookChapter } from "./book";
 import { logoInches, type BookPage } from "./frontPages";
 import { fitMap, mapAlt } from "./maps";
 import { escapeHtml, inlinesToHtml } from "./markdown";
@@ -151,6 +151,7 @@ export function buildPrintHtml(title: string, chapters: BookChapter[], trim: Tri
           if (block.type === "scene") return scene;
           const html = inlinesToHtml(block.inlines, false, mark);
           if (block.type === "quote") return `<blockquote><p>${html}</p></blockquote>`;
+          if (isBoxLine(block)) return `<p class="${boxClass(block)}">${boxWords(html, block.sender)}</p>`;
           if (block.type === "verse") return `<p class="${verseClass(block)}">${html}</p>`;
           // Marked by class, not by a "p.scene + p" rule: Paged.js rewrites sibling rules into weaker ones that lose.
           if (!block.opening) return chapter.blocks[at - 1]?.type === "scene" ? `<p class="after-scene">${html}</p>` : `<p>${html}</p>`;
@@ -348,7 +349,16 @@ ${options.pages?.romanPrologue ? `.book-print article.chapter.prologue { page: p
 .book-print p.footnote .note-number { display: inline-block; width: 1.6em; margin-left: -1.6em; }
 .book-print p.verse { margin: 0 1.5em 0 3em; text-indent: -1em; text-align: left; hyphens: manual; }
 .book-print p.verse.start { margin-top: 0.8em; }
-.book-print p.verse.end { margin-bottom: 0.8em; }`;
+.book-print p.verse.end { margin-bottom: 0.8em; }
+.book-print p.box { text-indent: 0; text-align: left; }
+.book-print p.box-text { width: fit-content; max-width: 78%; box-sizing: border-box; margin: 0 auto 0.45em 1.2em; padding: 0.25em 0.85em; border: 0.5pt solid ${INK}; border-radius: 1em; break-inside: avoid; }
+.book-print p.box-text.right { margin-left: auto; margin-right: 1.2em; }
+.book-print p.box-letter { margin: 0 2em 0.5em; }
+.book-print p.box-system { margin: 0 1.2em; padding: 0 0.9em 0.15em; border: solid ${INK}; border-width: 0 0.75pt; }
+.book-print p.box-system.start { padding-top: 0.55em; border-top-width: 0.75pt; }
+.book-print p.box-system.end { padding-bottom: 0.6em; border-bottom-width: 0.75pt; }
+.book-print p.box.start { margin-top: 0.9em; }
+.book-print p.box.end { margin-bottom: 0.9em; }`;
 }
 
 /** The logo under the copyright text, at its printed size. */

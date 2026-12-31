@@ -1,4 +1,5 @@
-import { noteInlines, parseProse, type Inline, type ProseBlock } from "./markdown";
+import { escapeHtml, inlinesText, isBox, noteInlines, parseProse, type BoxType, type Inline, type ProseBlock } from "./markdown";
+import { sliceInlines } from "./passages";
 import { manuscriptOrder } from "./project";
 import type { Project } from "./types";
 
@@ -7,7 +8,11 @@ export type BookBlock =
   | { type: "quote"; inlines: Inline[]; opening: boolean }
   /** One line of a poem. `start` and `end` are the first and last of a stanza. */
   | { type: "verse"; inlines: Inline[]; opening: boolean; start: boolean; end: boolean }
+  /** One line of a box. In text messages, `sender` is who wrote it, already taken off its words, and `right` which side it is on. */
+  | { type: BoxType; inlines: Inline[]; opening: boolean; start: boolean; end: boolean; sender?: string; right?: true }
   | { type: "scene" };
+export type BoxLine = Extract<BookBlock, { type: BoxType }>;
+export const isBoxLine = (block: BookBlock): block is BoxLine => isBox(block.type);
 
 export type BookChapter = {
   id: string;
@@ -46,15 +51,50 @@ function markOpening(blocks: ProseBlock[]): BookBlock[] {
     if (block.type === "scene") return { type: "scene" };
     const opening = !openingUsed;
     if (opening) openingUsed = true;
+    if (isBox(block.type)) {
+      const { type, inlines } = block as Extract<ProseBlock, { type: BoxType }>;
+      const { sender, right } = type === "text" ? messageAt(blocks, index) : {};
+      return { type, inlines: sender ? sliceInlines(inlines, senderLength(inlinesText(inlines))) : inlines, opening, ...stanzaEnds(blocks, index), ...(sender ? { sender } : {}), ...(right ? { right } : {}) };
+    }
     if (block.type === "verse") return { type: "verse", inlines: verseInlines(block.inlines), opening, ...stanzaEnds(blocks, index) };
-    return { ...block, opening };
+    return { type: block.type, inlines: block.inlines, opening } as BookBlock;
   });
 }
 
-/** Whether a line of poetry is the first or the last of its stanza. */
+/** Who a text message is from, when it starts with their name: "Mara: Where are you?" */
+export const senderOf = (text: string): string => /^\s*([^\s:.!?][^:.!?\n]{0,39}?)\s*:(?=\s|$)/.exec(text)?.[1] ?? "";
+/** How much of a message its sender's name takes up, colon and space included. */
+export const senderLength = (text: string): number => (senderOf(text) ? /^[^:]*:\s*/.exec(text)![0].length : 0);
+
+/** The second person to write in a conversation is on the right, and everyone else on the left. A message with no name is from whoever wrote the last one. */
+export function sidesOf(messages: string[]): boolean[] {
+  const people: string[] = [];
+  let last = "";
+  return messages.map((text) => {
+    last = senderOf(text).toLowerCase() || last;
+    if (last && !people.includes(last)) people.push(last);
+    return people.length > 1 && people[1] === last;
+  });
+}
+
+function messageAt(blocks: ProseBlock[], index: number): { sender: string; right?: true } {
+  let from = index;
+  while (!stanzaEnds(blocks, from).start) from -= 1;
+  const texts = blocks.slice(from, index + 1).map((block) => (block.type === "scene" ? "" : inlinesText(block.inlines)));
+  return { sender: senderOf(texts[index - from]), ...(sidesOf(texts)[index - from] ? { right: true } : {}) };
+}
+
+/** The classes that lay a line of a box out, on the page and in what is exported. */
+export const boxClass = ({ type, start, end, right }: Pick<BoxLine, "type" | "start" | "end" | "right">) => `box box-${type}${start ? " start" : ""}${end ? " end" : ""}${right ? " right" : ""}`;
+/** The same for a line of a chapter that isn't being exported. */
+export const boxClassAt = (blocks: ProseBlock[], index: number): string => boxClass({ type: blocks[index].type as BoxType, ...stanzaEnds(blocks, index), ...(blocks[index].type === "text" ? { right: messageAt(blocks, index).right } : {}) });
+/** The words of a line of a box, with its sender's name in bold: enough to follow it where the bubbles don't show. */
+export const boxWords = (html: string, sender?: string) => (sender ? `<b class="sender">${escapeHtml(sender)}:</b> ${html}` : html);
+
+/** Whether a line of poetry, or of a box, is the first or the last of its stanza. */
 export function stanzaEnds(blocks: ProseBlock[], index: number): { start: boolean; end: boolean } {
   const [here, above, below] = [blocks[index], blocks[index - 1], blocks[index + 1]];
-  return { start: above?.type !== "verse" || (here.type === "verse" && !!here.stanza), end: below?.type !== "verse" || !!below.stanza };
+  return { start: above?.type !== here.type || "stanza" in here, end: below?.type !== here.type || "stanza" in below };
 }
 
 /** The spaces that set a line in, as ones that a page won't drop. */

@@ -1,7 +1,7 @@
 import { Capacitor, SystemBars } from "@capacitor/core";
 import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { stanzaEnds, verseClass, verseInlines } from "../../src/model/book";
-import { NOTE_MARK, inlinesText, noteInlines, notesIn, parseProse, wordCount, type Inline } from "../../src/model/markdown";
+import { boxClassAt, stanzaEnds, verseClass, verseInlines } from "../../src/model/book";
+import { NOTE_MARK, inlinesText, isBox, noteInlines, notesIn, parseProse, wordCount, type Inline } from "../../src/model/markdown";
 import { plain } from "../../src/model/find";
 import type { NotePin } from "../../src/model/types";
 import { Sheet } from "./App";
@@ -358,6 +358,7 @@ const Pages = memo(function Pages({ chapter, noted, hidden, lit }: { chapter: Sh
         const mark = noted.has(at) ? "noted" : undefined;
         if (block.type === "verse") return <p key={at} data-block={at} className={[verseClass(stanzaEnds(blocks, at)), mark].filter(Boolean).join(" ")}><Words inlines={verseInlines(block.inlines)} lit={lit?.block === at ? lit : null} /></p>;
         const text = <Words inlines={block.inlines} lit={lit?.block === at ? lit : null} />;
+        if (isBox(block.type)) return <p key={at} data-block={at} className={[boxClassAt(blocks, at), mark].filter(Boolean).join(" ")}>{text}</p>;
         return block.type === "quote" ? <blockquote key={at} data-block={at} className={mark}>{text}</blockquote> : <p key={at} data-block={at} className={mark}>{text}</p>;
       })}
       {notesIn(chapter.prose).map((note, at) => <p key={`note${at}`} className={at ? "footnote" : "footnote first"}>{at + 1}. {inlinesText(noteInlines(note))}</p>)}

@@ -1,0 +1,83 @@
+import JSZip from "jszip";
+import { expect, it } from "vitest";
+import { blocksFromMarkdown } from "./blocks";
+import { bookFromProject, senderOf, sidesOf } from "./book";
+import { compareProse } from "./compare";
+import { buildDocx } from "./exportDocx";
+import { buildEpub } from "./exportEpub";
+import { buildPrintHtml } from "./exportPrint";
+import { replaceEdits } from "./find";
+import { blockSpans, docToProse, docToSource, lineBlocks, parseProse, proseToDoc, readSource, serializeProse, sourceToDoc, wordCount } from "./markdown";
+import { cutPassage, returnPassage } from "./passages";
+import { readReview } from "./reviewDocx";
+import { createSample } from "./sample";
+import { chapterForPosting } from "./serial";
+import { applyEdits } from "./words";
+
+const boxes = "She looked down.\n\n:::text\n\nMara: Where *are* you?\n\nJo: Outside.\n\nLook up.\n\n:::\n\n:::text\n\nMara: No.\n\n:::\n\n:::letter\n\nDear Jo,\n\nCome home.\n\n:::\n\n:::system\n\nLevel up!\n\nStrength: 12 > 13\n\n:::\n\nHe left.";
+
+it("keeps boxes through the page and back, and in Show Markdown", () => {
+  const blocks = parseProse(boxes);
+  expect(blocks.map((block) => block.type)).toEqual(["paragraph", "text", "text", "text", "text", "letter", "letter", "system", "system", "paragraph"]);
+  expect(serializeProse(blocks)).toBe(boxes);
+  expect(proseToDoc(boxes).content.map((node) => [node.type, node.content?.length])).toEqual([["paragraph", 1], ["box", 3], ["box", 1], ["box", 2], ["box", 2], ["paragraph", 1]]);
+  expect(docToProse(proseToDoc(boxes))).toBe(boxes);
+  expect(docToSource(sourceToDoc(boxes))).toBe(boxes);
+  expect(docToProse(readSource(sourceToDoc(boxes)))).toBe(boxes);
+  expect(wordCount(boxes)).toBe(25);
+});
+
+it("reads a box written close together, and counts its lines alike everywhere", () => {
+  const tight = "Hi.\n:::system\nOne\nTwo\n:::\nBye.";
+  expect(parseProse(tight).map((block) => block.type)).toEqual(["paragraph", "system", "system", "paragraph"]);
+  expect(blockSpans(tight).map(({ from, to }) => tight.slice(from, to))).toEqual(["Hi.", "One", "Two", "Bye."]);
+  expect(lineBlocks(tight).map((line) => line?.block)).toEqual([0, undefined, 1, 2, undefined, 3]);
+  expect(blockSpans(boxes)).toHaveLength(parseProse(boxes).length);
+});
+
+it("leaves a box that never closes, or runs over a scene break, as words", () => {
+  for (const text of [":::text\n\nHi.", ":::letter\n\nHi.\n\n---\n\nBye.\n\n:::"]) expect(parseProse(text).some((block) => ["text", "letter"].includes(block.type))).toBe(false);
+  const typed = { type: "doc" as const, content: [":::text", "Hi.", ":::"].map((text) => ({ type: "paragraph", content: [{ type: "text", text }] })) };
+  expect(proseToDoc(docToProse(typed))).toEqual(typed);
+});
+
+it("stays a box when its words are replaced, taken out, or cut and put back", () => {
+  const swap = (block: number, length: number, to: string) => applyEdits(boxes, replaceEdits(boxes, [{ chapterId: "a", block, at: 0, length }], () => to)).text;
+  expect(swap(5, 4, "Oh")).toBe(boxes.replace("Dear", "Oh"));
+  expect(parseProse(swap(6, 10, "")).map((block) => block.type)).toEqual(["paragraph", "text", "text", "text", "text", "letter", "system", "system", "paragraph"]);
+  const cut = cutPassage(boxes, "a", "A", { block: 2, at: 0 }, { block: 3, at: Infinity })!;
+  expect(returnPassage(cut.prose, cut.passage).prose).toBe(boxes);
+  expect(compareProse(boxes, boxes.replace("home", "back")).rows.filter((row) => row.op !== "same")).toHaveLength(1);
+});
+
+it("knows who sent a message", () => {
+  expect([senderOf("Mara: Hi"), senderOf("It was 5:30 then"), senderOf("Look. This: that")]).toEqual(["Mara", "", ""]);
+  expect(sidesOf(["Mara: Hi", "Jo: Hey", "You up?", "Mara: Yes"])).toEqual([false, true, true, false]);
+});
+
+const { project } = createSample();
+const id = project.chapters[0].id;
+const book = () => bookFromProject({ ...project, chapters: project.chapters.slice(0, 1) }, { [id]: boxes }).slice(0, 1);
+
+it("exports them so they still read without styles", async () => {
+  const zip = await JSZip.loadAsync(await buildEpub("T", book()));
+  const epub = (await Promise.all(Object.values(zip.files).filter((file) => file.name.endsWith(".xhtml")).map((file) => file.async("string")))).join("\n");
+  expect(epub.replace(/\n/g, "")).toContain('<blockquote class="text"><p><b class="sender">Mara:</b> Where <em>are</em> you?</p><p class="right"><b class="sender">Jo:</b> Outside.</p><p class="right">Look up.</p></blockquote><blockquote class="text">');
+  const print = buildPrintHtml("T", book(), "trade");
+  expect(print).toContain('<p class="box box-text right"><b class="sender">Jo:</b> Outside.</p>');
+  expect(print).toContain('<p class="box box-system start">Level up!</p>');
+  expect([epub, print].join("")).not.toContain(":::");
+  const post = chapterForPosting({ title: "One" }, boxes);
+  expect(JSON.stringify(post).replaceAll("\\n", "")).toContain("<blockquote><p>Dear Jo,</p><p>Come home.</p></blockquote>");
+});
+
+it("comes back from Word as it was", async () => {
+  const file = await buildDocx("T", book(), { review: true });
+  const { parts } = await readReview(file.slice().buffer);
+  expect(serializeProse(parts[0].after)).toBe(boxes);
+});
+
+it("is kept by an import", () => {
+  const text = blocksFromMarkdown(`${boxes}\n`).map((block) => (block.type === "paragraph" ? block.markdown : "")).join("\n\n");
+  expect(serializeProse(parseProse(text))).toBe(boxes);
+});

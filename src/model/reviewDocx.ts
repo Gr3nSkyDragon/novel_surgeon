@@ -1,4 +1,4 @@
-import { chapterMark } from "./book";
+import { chapterMark, senderOf } from "./book";
 import { isBreak } from "./importInlines";
 import { inlinesText, inlinesToMarkdown, NOTE_MARK, parseProse, serializeProse, type Inline, type ProseBlock } from "./markdown";
 import { joined, mergeProse } from "./mergeText";
@@ -66,6 +66,14 @@ function reviewOf(body: XmlNode, commentsXml?: XmlNode, notesXml?: XmlNode, styl
       return { type: "quote", inlines: slanted ? inlines.map(({ italic: _, ...inline }) => inline) : inlines };
     }
     if (/^poetry/.test(style)) return { type: "verse", inlines, ...(/stanza/.test(style) ? { stanza: true as const } : {}) };
+    const box = /^(text message|letter|system box)( start)?$/.exec(style);
+    if (box) {
+      const type = ({ "text message": "text", letter: "letter", "system box": "system" } as const)[box[1] as "text message" | "letter" | "system box"];
+      // The export sets a sender's name in bold.
+      const [name, ...rest] = inlines;
+      const sender = type === "text" && !!name?.bold && /:\s*$/.test(name.text) && senderOf(name.text);
+      return { type, inlines: sender ? joined([{ ...name, bold: undefined }, ...rest]) : inlines, ...(box[2] ? { stanza: true as const } : {}) };
+    }
     return { type: "paragraph", inlines };
   };
 

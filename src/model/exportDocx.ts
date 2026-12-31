@@ -1,6 +1,7 @@
 import {
   AlignmentType,
   Bookmark,
+  BorderStyle,
   Document,
   DropCapType,
   ExternalHyperlink,
@@ -16,13 +17,14 @@ import {
   PageNumber,
   Packer,
   Paragraph,
+  ShadingType,
   TabStopType,
   TextRun,
   TextWrappingType,
   VerticalPositionRelativeFrom,
   type ParagraphChild,
 } from "docx";
-import { chapterMark, type BookChapter } from "./book";
+import { chapterMark, isBoxLine, type BookBlock, type BookChapter, type BoxLine } from "./book";
 import { COVER_RATIO } from "./cover";
 import { INK, printLeading } from "./exportPrint";
 import { logoInches, type BookPage } from "./frontPages";
@@ -126,8 +128,34 @@ const NAMED_STYLES = [
   { id: "Quote", name: "Quote", basedOn: "Normal", quickFormat: true },
   { id: "Poetry", name: "Poetry", basedOn: "Normal", quickFormat: true },
   { id: "PoetryStanza", name: "Poetry Stanza", basedOn: "Poetry", quickFormat: true },
+  ...["Text Message", "Letter", "System Box"].flatMap((name) => [
+    { id: name.replace(" ", ""), name, basedOn: "Normal", quickFormat: true },
+    // The first line of one that comes straight after another.
+    { id: `${name.replace(" ", "")}Start`, name: `${name} Start`, basedOn: name.replace(" ", ""), quickFormat: true },
+  ]),
 ];
+const BOX_STYLES = { text: "TextMessage", letter: "Letter", system: "SystemBox" };
 const verseStyle = (start: boolean, above?: { type: string }) => (start && above?.type === "verse" ? "PoetryStanza" : "Poetry");
+
+/** A line of a box. In a manuscript it is only set in; in a designed book it has its bubble or its border. */
+function boxParagraph(block: BoxLine, above: BookBlock | undefined, spacing: { line?: number; before?: number; after?: number; lineRule?: (typeof LineRuleType)["EXACT"] }, notes: Notes, look = false, extra: object = {}): Paragraph[] {
+  const { type, start, end, right, sender } = block;
+  const again = start && above?.type === type;
+  const edge = { style: BorderStyle.SINGLE, size: 6, space: 6, color: INK.slice(1) };
+  const side = type === "letter" ? 960 : 480;
+  const words = new Paragraph({
+    style: `${BOX_STYLES[type]}${again ? "Start" : ""}`,
+    alignment: AlignmentType.LEFT,
+    indent: look && type === "text" ? { left: right ? 2200 : side, right: right ? side : 2200 } : { left: look ? side : 720, right: look ? side : 720 },
+    spacing: { ...spacing, ...(start ? { before: spacing.before ?? 0 } : { before: 0 }), ...(look && type === "system" && !end ? { after: 0 } : {}) },
+    ...(look && type === "system" ? { border: { top: edge, bottom: edge, left: edge, right: edge } } : {}),
+    ...(look && type === "text" ? { shading: { type: ShadingType.CLEAR, fill: right ? "DDDDDD" : "F0F0F0" } } : {}),
+    children: [...(sender ? [new TextRun({ text: `${sender}: `, bold: true })] : []), ...runsFrom(block.inlines, false, notes)],
+    ...extra,
+  });
+  // Word draws one border around two boxes that touch.
+  return look && type === "system" && again ? [new Paragraph({ spacing: { before: 0, after: 0 }, children: [] }), words] : [words];
+}
 
 /** The cover on a page of its own, whose narrow margins leave the rest of the book's alone. */
 function coverSection(cover: Uint8Array, title: string) {
@@ -163,8 +191,10 @@ async function standardManuscript(title: string, chapters: BookChapter[], { auth
     // A chapter begins about a third of the way down a new page.
     down(2, index > 0),
     new Paragraph({ heading: HeadingLevel.HEADING_1, alignment: AlignmentType.CENTER, keepNext: true, spacing: { ...double, after: 480 }, children: [new TextRun(chapter.title)] }),
-    ...chapter.blocks.map((block, at) =>
-      block.type === "scene"
+    ...chapter.blocks.flatMap((block, at) =>
+      isBoxLine(block)
+        ? boxParagraph(block, chapter.blocks[at - 1], double, notes)
+        : block.type === "scene"
         ? new Paragraph({ alignment: AlignmentType.CENTER, spacing: double, children: [new TextRun("#")] })
         : new Paragraph({
             style: block.type === "verse" ? verseStyle(block.start, chapter.blocks[at - 1]) : block.type === "quote" ? "Quote" : undefined,
@@ -202,8 +232,10 @@ function manuscriptChapter(chapter: BookChapter, newPage: boolean, notes: Notes,
       spacing: { before: 360, after: 240 },
       children: marked ? [new Bookmark({ id: chapterMark(chapter.id), children: [new TextRun(chapter.title)] })] : [new TextRun(chapter.title)],
     }),
-    ...chapter.blocks.map((block, at) =>
-      block.type === "scene"
+    ...chapter.blocks.flatMap((block, at) =>
+      isBoxLine(block)
+        ? boxParagraph(block, chapter.blocks[at - 1], { after: 120 }, notes, true)
+        : block.type === "scene"
         ? new Paragraph({ alignment: AlignmentType.CENTER, spacing: { before: 200, after: 200 }, children: [new TextRun("* * *")] })
         : new Paragraph({
             style: block.type === "verse" ? verseStyle(block.start, chapter.blocks[at - 1]) : block.type === "quote" ? "Quote" : undefined,
@@ -384,6 +416,11 @@ async function designed({ page, accent, art, dropFont, sceneFont, draw = artPng 
       tied = !!tail && at === item.blocks.length - 1;
       if (block.type === "scene") {
         out.push(new Paragraph({ alignment: AlignmentType.CENTER, keepNext: tied, spacing: { before: 200, after: 200 }, children: [picture("scene") ?? new TextRun({ text: sceneText(page), ...(markFace ? { font: markFace } : {}) })] }));
+        return;
+      }
+      if (isBoxLine(block)) {
+        const gap = Math.round(line * 0.6);
+        out.push(...boxParagraph(block, item.blocks[at - 1], { line, lineRule: LineRuleType.EXACT, before: gap, after: block.end ? gap : Math.round(line * 0.35) }, notes, true, tied ? { keepNext: true } : {}));
         return;
       }
       if (block.type === "quote") {

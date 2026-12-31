@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
-import { stanzaEnds, verseClass, verseInlines } from "../model/book";
-import { inlinesText, inlinesToHtml, parseProse, wordCount } from "../model/markdown";
+import { boxClassAt, stanzaEnds, verseClass, verseInlines } from "../model/book";
+import { inlinesText, inlinesToHtml, isBox, parseProse, wordCount } from "../model/markdown";
 import { manuscriptOrder } from "../model/project";
 import { headingOf } from "../model/splitChapter";
 import type { Passage } from "../model/types";
@@ -156,6 +156,8 @@ function SplitDialog({ id }: { id: string }) {
                     <p className={on ? "scene used" : "scene"}>* * *</p>
                   ) : block.type === "quote" ? (
                     <blockquote dangerouslySetInnerHTML={{ __html: inlinesToHtml(block.inlines) }} />
+                  ) : isBox(block.type) ? (
+                    <p className={boxClassAt(blocks, index)} dangerouslySetInnerHTML={{ __html: inlinesToHtml(block.inlines) }} />
                   ) : block.type === "verse" ? (
                     <div className={verseClass(stanzaEnds(blocks, index))}>
                       <p dangerouslySetInnerHTML={{ __html: inlinesToHtml(verseInlines(block.inlines)) }} />
@@ -210,6 +212,8 @@ function PassageDialog({ passage }: { passage: Passage }) {
             </p>
           ) : block.type === "quote" ? (
             <blockquote key={index} dangerouslySetInnerHTML={{ __html: inlinesToHtml(block.inlines) }} />
+          ) : isBox(block.type) ? (
+            <p key={index} className={boxClassAt(blocks, index)} dangerouslySetInnerHTML={{ __html: inlinesToHtml(block.inlines) }} />
           ) : block.type === "verse" ? (
             <div key={index} className={verseClass(stanzaEnds(blocks, index))}>
               <p dangerouslySetInnerHTML={{ __html: inlinesToHtml(verseInlines(block.inlines)) }} />

@@ -21,7 +21,38 @@ export type ProseBlock =
   | { type: "quote"; inlines: Inline[] }
   /** One line of a poem. `stanza` means there is a gap above it. */
   | { type: "verse"; inlines: Inline[]; stanza?: true }
+  /** One line of a box: a text message, a letter, or a game's system window. `stanza` means it starts another box of the kind above it. */
+  | { type: BoxType; inlines: Inline[]; stanza?: true }
   | { type: "scene" };
+
+export type BoxType = "text" | "letter" | "system";
+export const BOX_TYPES: { id: BoxType; label: string }[] = [
+  { id: "text", label: "Text messages" },
+  { id: "letter", label: "Letter or note" },
+  { id: "system", label: "System box" },
+];
+export const isBox = (type: string): type is BoxType => BOX_TYPES.some((box) => box.id === type);
+
+/** A box in Markdown opens with `:::text`, and closes with `:::`. */
+const FENCE = /^:::\s*(text|letter|system)?\s*$/i;
+type Fenced = { type: BoxType; /** Its first or last line, which only marks it. */ edge?: true };
+
+/** Which lines are in a box. One that never closes, or has a scene break in it, is only words. */
+export function fencedLines(lines: string[]): (Fenced | undefined)[] {
+  const out: (Fenced | undefined)[] = [];
+  let open = -1;
+  let type: BoxType | undefined;
+  for (let at = 0; at < lines.length; at += 1) {
+    if (!lines[at].includes(":::") && !(type && isSceneMarker(lines[at]))) continue;
+    const fence = FENCE.exec(lines[at].trim());
+    if (fence?.[1]) [open, type] = [at, fence[1].toLowerCase() as BoxType];
+    else if (fence && type) {
+      for (let inside = open; inside <= at; inside += 1) out[inside] = { type, ...(inside === open || inside === at ? { edge: true } : {}) };
+      type = undefined;
+    } else if (isSceneMarker(lines[at])) type = undefined;
+  }
+  return out;
+}
 
 const ID_COMMENT = /^<!--\s*studio:id=([A-Za-z0-9_-]+)\s*-->\n?/;
 
@@ -46,12 +77,12 @@ export function isSceneMarker(text: string): boolean {
  * A backslash before one of these makes it an ordinary character: how the
  * writer's own asterisks are saved without turning into italics.
  */
-const ESCAPED = /\\([\\*>|#\u2022^[\]-])/;
+const ESCAPED = /\\([\\*>|#:\u2022^[\]-])/;
 const isEscape = (input: string, at: number) => input[at] === "\\" && ESCAPED.test(input.slice(at, at + 2));
 
 /** The characters a writer typed, saved so that they come back as typed. */
 export function escapeText(text: string): string {
-  return text.replace(/\\(?=[\\*>|#\u2022^[\]-]|$)|\*|\^(?=\[)/g, "\\$&");
+  return text.replace(/\\(?=[\\*>|#:\u2022^[\]-]|$)|\*|\^(?=\[)/g, "\\$&");
 }
 
 /** Markdown with the backslashes of `escapeText` taken out again. */
@@ -287,6 +318,8 @@ export function parseProse(markdown: string): ProseBlock[] {
   const blocks: ProseBlock[] = [];
   let paragraph: string[] = [];
   let gap = false;
+  const fenced = fencedLines(lines);
+  let opened = false;
   const flush = () => {
     const text = paragraph.join(" ").trim();
     paragraph = [];
@@ -294,10 +327,17 @@ export function parseProse(markdown: string): ProseBlock[] {
     if (isSceneMarker(text)) blocks.push({ type: "scene" });
     else blocks.push({ type: "paragraph", inlines: parseInlines(text) });
   };
-  for (const line of lines) {
+  for (const [at, line] of lines.entries()) {
     const trimmed = line.trim();
-    if (!trimmed) {
+    const box = fenced[at];
+    if (!trimmed || box?.edge) {
       flush();
+      if (box) opened ||= !!box.edge;
+      continue;
+    }
+    if (box) {
+      blocks.push({ type: box.type, inlines: parseInlines(trimmed), ...(opened && blocks.at(-1)?.type === box.type ? { stanza: true } : {}) });
+      opened = false;
       continue;
     }
     if (isSceneMarker(trimmed) && paragraph.length === 0) {
@@ -332,13 +372,19 @@ export function lineBlocks(markdown: string): ({ block: number; offset: number }
   let block = 0;
   let inParagraph = false;
   let offset = 0;
-  for (const line of lines) {
+  const fenced = fencedLines(lines);
+  for (const [at, line] of lines.entries()) {
     const trimmed = line.trim();
-    if (!trimmed) {
+    if (!trimmed || fenced[at]?.edge) {
       if (inParagraph) block += 1;
       inParagraph = false;
       offset = 0;
       out.push(null);
+      continue;
+    }
+    if (fenced[at]) {
+      out.push({ block, offset: -(line.length - line.trimStart().length) });
+      block += 1;
       continue;
     }
     if (!inParagraph && isSceneMarker(trimmed)) {
@@ -363,17 +409,23 @@ export function lineBlocks(markdown: string): ({ block: number; offset: number }
   return out;
 }
 
-/** Where each block of parseProse is in the Markdown it came from. The gaps between stanzas are not blocks, but can be asked for. */
+/** Where each block of parseProse is in the Markdown it came from. The gaps between stanzas and the edges of boxes are not blocks, but can be asked for. */
 export function blockSpans(markdown: string, gaps = false): { from: number; to: number }[] {
   const spans: { from: number; to: number }[] = [];
   let open = false;
   let at = 0;
-  for (const line of markdown.split("\n")) {
+  const lines = markdown.split("\n");
+  const fenced = fencedLines(lines);
+  for (const [index, line] of lines.entries()) {
     const trimmed = line.trim();
     const from = at + (line.length - line.trimStart().length);
     const to = from + trimmed.length;
     at += line.length + 1;
     if (!trimmed) open = false;
+    else if (fenced[index]) {
+      open = false;
+      if (gaps || !fenced[index].edge) spans.push({ from, to });
+    }
     else if (!open && !gaps && trimmed === GAP) continue;
     else if (open) spans[spans.length - 1].to = to;
     else {
@@ -385,15 +437,24 @@ export function blockSpans(markdown: string, gaps = false): { from: number; to: 
   return spans;
 }
 
+/** What only looks like a mark at the start of a line is saved as the writer's own. */
+const asTyped = (text: string) => (isSceneMarker(text) || /^\s*(?:[>|]|:::)/.test(text) ? `\\${text.trimStart()}` : text);
+/** One line of a box, without the marks around it. */
+export const boxLine = (inlines: Inline[]): string => asTyped(serializeInlines(inlines));
+
 export function serializeProse(blocks: ProseBlock[]): string {
   return blocks
     .map((block, index) => {
       if (block.type === "scene") return "---";
+      if (isBox(block.type)) {
+        const [above, below] = [blocks[index - 1], blocks[index + 1]];
+        const starts = above?.type !== block.type || !!(block as { stanza?: true }).stanza;
+        const ends = below?.type !== block.type || !!(below as { stanza?: true }).stanza;
+        return `${starts ? `:::${block.type}\n\n` : ""}${boxLine(block.inlines)}${ends ? "\n\n:::" : ""}`;
+      }
       if (block.type === "verse") return `${block.stanza && blocks[index - 1]?.type === "verse" ? `${GAP}\n\n` : ""}| ${serializeInlines(block.inlines)}`;
       if (block.type === "quote") return `> ${serializeInlines(block.inlines)}`;
-      const text = serializeInlines(block.inlines);
-      // A paragraph that only looks like a scene break, a quote or poetry.
-      return isSceneMarker(text) || /^\s*[>|]/.test(text) ? `\\${text.trimStart()}` : text;
+      return asTyped(serializeInlines(block.inlines));
     })
     .join("\n\n")
     .trim();
@@ -466,7 +527,7 @@ export type EditorNode = {
   text?: string;
   marks?: { type: string }[];
   /** On a stanza read from Show Markdown: it goes on from the line above. */
-  attrs?: { joined?: boolean; /** On a footnote: its words. */ text?: string };
+  attrs?: { joined?: boolean; /** On a footnote: its words. */ text?: string; /** On a box. */ kind?: BoxType };
 };
 
 export function proseToDoc(markdown: string): EditorDoc {
@@ -477,6 +538,10 @@ export function proseToDoc(markdown: string): EditorDoc {
     if (block.type === "scene") return content.push({ type: "horizontalRule" });
     const paragraph: EditorNode = { type: "paragraph", content: inlinesToNodes(block.inlines) };
     if (block.type === "quote") return content.push({ type: "blockquote", content: [paragraph] });
+    if (isBox(block.type)) {
+      if (!("stanza" in block) && blocks[index - 1]?.type === block.type) return content[content.length - 1].content!.push(paragraph);
+      return content.push({ type: "box", attrs: { kind: block.type }, content: [paragraph] });
+    }
     if (block.type !== "verse") return content.push(paragraph);
     // The lines of a stanza share one block.
     if (!block.stanza && blocks[index - 1]?.type === "verse") return content[content.length - 1].content!.push(paragraph);
@@ -487,18 +552,22 @@ export function proseToDoc(markdown: string): EditorDoc {
 
 export function docToProse(doc: EditorDoc): string {
   const blocks: ProseBlock[] = [];
-  const stanza = (node: EditorNode) => {
+  const stanza = (node: EditorNode, type: "verse" | BoxType = "verse") => {
     let first = !node.attrs?.joined;
     for (const line of node.content ?? []) {
       const inlines = nodesToInlines(line.content ?? []);
       if (!inlines.some((inline) => inline.text.trim())) continue;
-      blocks.push({ type: "verse", inlines, ...(first && blocks.at(-1)?.type === "verse" ? { stanza: true } : {}) });
+      blocks.push({ type, inlines, ...(first && blocks.at(-1)?.type === type ? { stanza: true } : {}) });
       first = false;
     }
   };
   for (const node of doc.content ?? []) {
     if (node.type === "verse") {
       stanza(node);
+      continue;
+    }
+    if (node.type === "box") {
+      stanza(node, node.attrs?.kind ?? "letter");
       continue;
     }
     if (node.type === "horizontalRule") {
@@ -544,8 +613,18 @@ export function docToSource(doc: EditorDoc): string {
 /** A Show Markdown page with its marks and scene breaks read, paragraph for paragraph. */
 export function readSource(doc: EditorDoc): EditorDoc {
   let poem = false;
-  const content = (doc.content ?? []).map((node) => {
-    const text = docToSource({ type: "doc", content: [node] });
+  let joins = false;
+  const texts = (doc.content ?? []).map((node) => docToSource({ type: "doc", content: [node] }));
+  const fenced = fencedLines(texts);
+  const content = texts.map((text, index): EditorNode => {
+    const box = fenced[index];
+    if (box) {
+      poem = false;
+      const inside = !box.edge && !!text;
+      const attrs = { kind: box.type, ...(joins && inside ? { joined: true } : {}) };
+      if (text) joins = inside;
+      return inside ? { type: "box", attrs, content: [{ type: "paragraph", content: inlinesToNodes(parseInlines(text)) }] } : { type: "paragraph" };
+    }
     const read = proseToDoc(text).content[0];
     const joined = poem && read.type === "verse";
     if (text) poem = read.type === "verse";

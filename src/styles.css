@@ -766,6 +766,9 @@ input.invalid { border-color: var(--danger); }
   background: color-mix(in srgb, var(--paper) 88%, var(--ink));
 }
 .editor-toolbar button { color: var(--ink); background: transparent; border: 0; padding: 0.25rem 0.6rem; border-radius: 7px; font-size: 0.86rem; }
+.editor-toolbar .box-menu { left: 0; right: auto; }
+.editor-toolbar .popover-menu button { color: var(--text); padding: 0.5rem 0.65rem; border-radius: 8px; font-size: 0.92rem; }
+.editor-toolbar .popover-menu button:is(:hover, .on) { background: var(--hover); }
 .editor-toolbar button.toolbar-mark { font-family: var(--serif); font-size: 1.05rem; min-width: 1.85rem; padding: 0.15rem 0.45rem; }
 .editor-toolbar button.toolbar-mark em { font-style: italic; font-weight: 500; }
 .editor-toolbar button.toolbar-icon { display: inline-flex; align-items: center; padding: 0.25rem 0.45rem; }
@@ -839,6 +842,20 @@ input.invalid { border-color: var(--danger); }
 .verse.start { margin-top: 0.95em; }
 .verse.end { margin-bottom: 0.95em; }
 :root :is(.writing-surface, .prose-preview, .split-text) .verse > p { margin: 0; padding-left: 1.5em; text-indent: -1.5em; }
+
+/* Text messages, letters and system boxes. A line is `.box` itself on a page to read, and inside one in the editor. */
+:root :is(.writing-surface, .prose-preview, .split-text) :is(p.box, .box > p) { margin: 0; text-indent: 0; text-align: left; hyphens: manual; }
+:root :is(.writing-surface, .prose-preview, .split-text) :is(p.box-text, .box-text > p) { width: fit-content; max-width: 78%; box-sizing: border-box; margin: 0 auto 0.45em 1.2em; padding: 0.25em 0.9em; border-radius: 1em; background: color-mix(in srgb, currentColor 9%, transparent); }
+:root :is(.writing-surface, .prose-preview, .split-text) :is(p.box-text, .box-text > p).right { margin-left: auto; margin-right: 1.2em; background: color-mix(in srgb, currentColor 17%, transparent); }
+:root :is(.writing-surface, .prose-preview, .split-text) :is(p.box-letter, .box-letter > p) { margin: 0 2em 0.5em; }
+:root :is(.writing-surface, .prose-preview, .split-text) p.box-system { margin: 0 1.2em; padding: 0 0.9em 0.15em; border: solid color-mix(in srgb, currentColor 55%, transparent); border-width: 0 1px; }
+:root :is(.writing-surface, .prose-preview, .split-text) p.box-system.start { padding-top: 0.55em; border-top-width: 1px; }
+:root :is(.writing-surface, .prose-preview, .split-text) p.box-system.end { padding-bottom: 0.6em; border-bottom-width: 1px; }
+:root :is(.writing-surface, .prose-preview, .split-text) p.box.start { margin-top: 0.9em; }
+:root :is(.writing-surface, .prose-preview, .split-text) p.box.end { margin-bottom: 0.9em; }
+div.box { margin: 0.9em 0; }
+div.box-system { margin: 0.9em 1.2em; padding: 0.55em 0.9em 0.6em; border: 1px solid color-mix(in srgb, currentColor 55%, transparent); }
+.box .sender { font-weight: 600; }
 
 /* Drop caps: the first letter of each chapter. initial-letter gives true
    typographic drop caps (dropped) or raised initials. */
@@ -2796,6 +2813,9 @@ polygon.subway-node { stroke-width: 2; }
 :root .split-text p.verse-line { margin: 0 1.5em; padding-left: 1.5em; text-indent: -1.5em; text-align: left; hyphens: manual; }
 :root .split-text p.verse-line.stanza, :root .split-text p:not(.verse-line) + p.verse-line { margin-top: 0.95em; }
 :root .split-text p.verse-line + p:not(.verse-line) { margin-top: 0.95em; }
+
+.box-line { border-left: 3px solid var(--line); padding-left: 0.8em; }
+.box-line.stanza { margin-top: 0.95em; }
 
 /* ---------- Maps, in the Story Bible and on the maps page ---------- */
 

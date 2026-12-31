@@ -1,6 +1,7 @@
-import { escapeHtml, inlinesText, inlinesToHtml, parseProse, type Inline } from "./markdown";
+import { escapeHtml, inlinesText, inlinesToHtml, isBox, parseProse, type Inline } from "./markdown";
 import { createId } from "./ids";
-import { noteCounter, stanzaEnds, verseInlines } from "./book";
+import { noteCounter, senderLength, senderOf, stanzaEnds, verseInlines } from "./book";
+import { sliceInlines } from "./passages";
 import { manuscriptOrder } from "./project";
 import type { Chapter, Project } from "./types";
 
@@ -134,6 +135,16 @@ export function chapterForPosting(chapter: { title: string }, prose: string, { t
         text[text.length - 1] += `\n${plain(line)}`;
       }
       if (end) html[html.length - 1] += "</p>";
+      return;
+    }
+    if (isBox(block.type)) {
+      const { start, end } = stanzaEnds(blocks, index);
+      const sender = block.type === "text" ? senderOf(inlinesText(block.inlines)) : "";
+      const words = sender ? sliceInlines(block.inlines, senderLength(inlinesText(block.inlines))) : block.inlines;
+      const line = `<p>${sender ? `<strong>${escapeHtml(sender)}:</strong> ` : ""}${inlinesToHtml(words, false, mark)}</p>`;
+      // Sites keep a quotation set in, and nothing else that would mark a box off.
+      html.push(`${start ? "<blockquote>" : ""}${line}${end ? "</blockquote>" : ""}`);
+      text.push(plain(block.inlines));
       return;
     }
     const inner = inlinesToHtml(block.inlines, false, mark);

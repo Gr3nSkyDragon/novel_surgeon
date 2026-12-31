@@ -111,6 +111,9 @@ export function editBlocks(prose: string, blocks: Map<number, string>): Edit[] {
     if (text) return [{ ...span, text }];
     // A paragraph with nothing left in it goes, and so does the gap after it.
     const next = spans[block + 1];
-    return [{ from: span.from, to: next ? next.from : prose.length, text: "" }];
+    const to = next ? next.from : prose.length;
+    // The line that closes a box, or opens the next, stays.
+    const edge = prose.slice(span.to, to).search(/^[ \t]*:::/m);
+    return [{ from: span.from, to: edge < 0 ? to : span.to + edge, text: "" }];
   });
 }
