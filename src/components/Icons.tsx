@@ -90,3 +90,10 @@ export const PlayIcon = make(<path d="M7 4.5v15l12-7.5Z" fill="currentColor" />,
 export const PauseIcon = make(<path d="M8 5v14M16 5v14" strokeWidth={3.5} />, "PauseIcon");
 export const LineBackIcon = make(<><path d="M18 5.5v13L8 12Z" fill="currentColor" /><path d="M5.5 5v14" /></>, "LineBackIcon");
 export const LineNextIcon = make(<><path d="M6 5.5v13L16 12Z" fill="currentColor" /><path d="M18.5 5v14" /></>, "LineNextIcon");
+export const MoveIcon = make(<path d="m5 3 14 8-6.300 1.700L9.500 19Z" />, "MoveIcon");
+export const SheetIcon = make(<><path d="M6 3h12v15a3 3 0 0 1-3 3H6a3 3 0 0 0 3-3V3" /><path d="M12.500 8H15M12.500 12H15" /><path d="M6 21a3 3 0 0 1-3-3h6" /></>, "SheetIcon");
+export const CoastIcon = make(<><path d="M4 12c-1.500-4 2-8 6.500-7.500 2 .2 3 1.700 5 1.500 3-.3 5.500 2 4.500 5-.6 1.800-3 2-4.500 3.200-2.500 2-9 2.800-11.500-2.200Z" /><path d="M5 20c1.500-1 3-1 4.500 0s3 1 4.500 0 3-1 4.500 0" /></>, "CoastIcon");
+export const MountainIcon = make(<><path d="m2 19 7-13 4.500 8" /><path d="m11 19 5.500-9L22 19Z" /><path d="M2 19h9M9 6l1 6" /></>, "MountainIcon");
+export const RiverIcon = make(<><path d="M6 3c0 5 9 4 9 9s-7 4-7 9" /><path d="M10 3c0 4 9 4 9 9s-7 5-7 9" /></>, "RiverIcon");
+export const LettersIcon = make(<><path d="M5 6V4h14v2" /><path d="M12 4v16M9 20h6" /></>, "LettersIcon");
+export const EraserIcon = make(<><path d="m4 14 9.500-9.500a2 2 0 0 1 2.800 0l3.700 3.700a2 2 0 0 1 0 2.800L11 20H8l-4-3.500a1.700 1.700 0 0 1 0-2.500Z" /><path d="m9 9.500 6.500 6.500M11 20h9" /></>, "EraserIcon");

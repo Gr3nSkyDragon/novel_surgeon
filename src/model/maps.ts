@@ -1,5 +1,6 @@
 import { PICTURE_PATH, bible, entriesOf, type StoryBible } from "./bible";
 import { createId } from "./ids";
+import { parseDrawing, type MapDrawing } from "./mapDrawing";
 import type { Project } from "./types";
 
 /**
@@ -32,6 +33,10 @@ export type WorldMap = {
   leftOut?: boolean;
   /** Printed as the picture alone. For a map whose names are drawn on it already. */
   bare?: boolean;
+  /** What the picture was made from, when it was drawn in the app. */
+  drawing?: MapDrawing;
+  /** Drawn on since the picture was made. */
+  behind?: boolean;
 };
 
 const share = (value: number) => Math.round(Math.min(1, Math.max(0, value)) * 10000) / 10000;
@@ -44,7 +49,7 @@ function withMaps(project: Project, change: (now: WorldMap[]) => WorldMap[]): Pr
   return { ...project, bible: { ...rest, ...(next.length ? { maps: next } : {}) } };
 }
 
-export function addMap(project: Project, map: Pick<WorldMap, "name" | "image" | "w" | "h">): { project: Project; id: string } {
+export function addMap(project: Project, map: Pick<WorldMap, "name" | "image" | "w" | "h" | "drawing">): { project: Project; id: string } {
   const id = createId("map");
   return { project: withMaps(project, (now) => [...now, { id, ...map, pins: [] }]), id };
 }
@@ -206,7 +211,8 @@ export function parseMaps(value: unknown, entryIds: Set<string>): StoryBible["ma
       const label = text(pin.label, 200);
       return [{ id: pin.id, x: share(pin.x), y: share(pin.y), ...(entryId ? { entryId } : {}), ...(label ? { label } : {}) }];
     });
-    return [{ id: raw.id, name: text(raw.name, 200), image: raw.image, w: Math.round(raw.w), h: Math.round(raw.h), pins, ...(raw.leftOut === true ? { leftOut: true } : {}), ...(raw.bare === true ? { bare: true } : {}) }];
+    const drawing = parseDrawing(raw.drawing);
+    return [{ id: raw.id, name: text(raw.name, 200), image: raw.image, w: Math.round(raw.w), h: Math.round(raw.h), pins, ...(raw.leftOut === true ? { leftOut: true } : {}), ...(raw.bare === true ? { bare: true } : {}), ...(drawing ? { drawing, ...(raw.behind === true ? { behind: true } : {}) } : {}) }];
   });
   return list.length ? list : undefined;
 }

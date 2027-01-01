@@ -170,6 +170,8 @@ export type ChangeOptions = {
   label?: string;
   /** Rapid edits with the same key (typing in one field) become one undo step. */
   coalesce?: string;
+  /** With `coalesce`: however far apart the edits are, such as all of one sitting with a drawing. */
+  together?: boolean;
   /** Set when the change moved or rewrote words, so undoing it keeps what was typed since. */
   words?: WordsChange;
   /** The change is to the revision marks themselves, so it is not one to mark. */
@@ -714,7 +716,7 @@ export function StudioProvider({ children }: { children: ReactNode }) {
       const now = Date.now();
       setUndoStack((stack) => {
         const top = stack[stack.length - 1];
-        if (options.coalesce && top?.key === options.coalesce && now - top.at < COALESCE_MS) {
+        if (options.coalesce && top?.key === options.coalesce && (options.together || now - top.at < COALESCE_MS)) {
           return [...stack.slice(0, -1), { ...top, at: now }];
         }
         return [...stack, { project: previous, texts: current.texts, label: options.label ?? "change", key: options.coalesce, at: now, words: options.words }].slice(-UNDO_LIMIT);

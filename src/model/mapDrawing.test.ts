@@ -1,0 +1,106 @@
+import { existsSync } from "node:fs";
+import { describe, expect, it } from "vitest";
+import { blankDrawing, bodyOf, distanceTo, drawOrder, ownStampsOn, PAPERS, MAP_FONTS, parseDrawing, reshaped, startsAsSea, thin, type MapDrawing, type MapItem } from "./mapDrawing";
+import { addMap, maps, parseMaps } from "./maps";
+import { bodyFor, STAMP_GROUPS, STAMP_KINDS, stampIds, stampOf } from "./mapStamps";
+import { createSample } from "./sample";
+import { parseProject } from "./project";
+
+const drawn: MapDrawing = {
+  ...blankDrawing(),
+  strokes: [{ wide: 300, at: [100, 100, 900, 700] }, { water: true, wide: 80, at: [400, 400] }],
+  items: [
+    { kind: "stamp", stamp: "mountains-bold-0", x: 300, y: 500, size: 1.5, turn: 20, flip: true },
+    { kind: "line", line: "river", wide: 6, at: [1, 2, 3, 4] },
+    { kind: "words", text: "The Reach", x: 900, y: 400, size: 80, font: "cinzel", bend: 30 },
+  ],
+};
+
+/** A picture of dots: # is ink. */
+const ink = (rows: string[]) => Uint8Array.from(rows.join("").split("").map((dot) => (dot === "#" ? 255 : 0)));
+const shown = (body: Uint8Array, w: number) => Array.from({ length: body.length / w }, (_, y) => [...body.slice(y * w, y * w + w)].map((dot) => (dot ? "#" : ".")).join(""));
+
+describe("a drawing in the book", () => {
+  it("comes back as it was saved", () => {
+    const { project } = createSample();
+    const made = addMap(project, { name: "Reach", image: `assets/${"1".repeat(24)}.jpg`, w: 2700, h: 1900, drawing: drawn }).project;
+    expect(maps(parseProject(JSON.stringify(made)))[0].drawing).toEqual(drawn);
+  });
+  it("remembers when its picture is behind", () => {
+    const raw = { id: "a", name: "A", image: `assets/${"1".repeat(24)}.jpg`, w: 10, h: 10, pins: [], behind: true };
+    expect(parseMaps([{ ...raw, drawing: drawn }], new Set())![0].behind).toBe(true);
+    expect(parseMaps([raw], new Set())![0]).not.toHaveProperty("behind");
+  });
+  it("leaves the map with its picture when the drawing makes no sense", () => {
+    const [map] = parseMaps([{ id: "a", name: "A", image: `assets/${"1".repeat(24)}.jpg`, w: 10, h: 10, pins: [], drawing: { w: "wide" } }], new Set())!;
+    expect(map.image).toBeTruthy();
+    expect(map).not.toHaveProperty("drawing");
+  });
+  it("drops what it can't draw, and keeps the rest", () => {
+    const read = parseDrawing({ ...drawn, ink: "url(x)", paper: { sheet: "../x", tone: 9 }, strokes: [{ at: [1] }, null, ...drawn.strokes], items: [{ kind: "stamp", stamp: "../../x" }, { kind: "line", at: ["a", 1] }, { kind: "words", text: " " }, ...drawn.items] })!;
+    expect(read.ink).toBe(blankDrawing().ink);
+    expect(read.paper).toMatchObject({ sheet: "aged", tone: 1 });
+    expect(read.strokes).toEqual(drawn.strokes);
+    expect(read.items).toEqual(drawn.items);
+  });
+});
+
+it("starts as sea only when land is drawn first", () => {
+  expect(startsAsSea(blankDrawing())).toBe(false);
+  expect(startsAsSea(drawn)).toBe(true);
+  expect(startsAsSea({ ...drawn, strokes: [drawn.strokes[1]] })).toBe(false);
+});
+
+it("puts nearer stamps over farther ones, between the lines and the words", () => {
+  const stamp = (y: number): MapItem => ({ kind: "stamp", stamp: "a", x: 0, y, size: 1 });
+  const [near, far] = [stamp(90), stamp(10)];
+  expect(drawOrder([drawn.items[2], near, far, drawn.items[1]], ({ y }) => y)).toEqual([drawn.items[1], far, near, drawn.items[2]]);
+});
+
+it("knows the writer's own stamps", () => {
+  expect(ownStampsOn({ ...drawn, items: [...drawn.items, { kind: "stamp", stamp: "own-1a", x: 0, y: 0, size: 1 }, { kind: "stamp", stamp: "own-1a", x: 5, y: 0, size: 1 }] })).toEqual(["own-1a"]);
+});
+
+it("thins a line but keeps both its ends", () => {
+  expect(thin([0, 0, 1, 0, 2, 0, 10, 0, 11, 0], 5)).toEqual([0, 0, 10, 0, 11, 0]);
+  expect(distanceTo([0, 0, 10, 0], 5, 3)).toBe(3);
+  expect(distanceTo([0, 0], 3, 4)).toBe(5);
+});
+
+it("keeps the map in the middle when the sheet changes shape", () => {
+  const tall = reshaped(drawn, 1800, 2700);
+  expect(tall.strokes[1].at).toEqual([-50, 800]);
+  expect(tall.items[0]).toMatchObject({ x: -150, y: 900, turn: 20 });
+  expect(reshaped(tall, drawn.w, drawn.h)).toEqual(drawn);
+});
+
+describe("what a stamp hides", () => {
+  it("is everything under a mountain's skyline, though its foot is open", () => {
+    expect(shown(bodyOf(ink(["...#...", "..#.#..", ".#...#.", "#.....#"]), 7, 4, "whole"), 7)).toEqual(["...#...", "..###..", ".#####.", "#######"]);
+  });
+  it("leaves the gaps between the trees of a forest", () => {
+    const row = `${"#".repeat(10)}${".".repeat(100)}${"#".repeat(10)}`;
+    const body = bodyOf(ink(Array(10).fill(row)), 120, 10, "parts");
+    expect(shown(body, 120)[5]).toBe(row);
+  });
+  it("is nothing for hatching", () => {
+    expect(bodyOf(ink(["##"]), 2, 1, "none").some(Boolean)).toBe(false);
+  });
+  it("is nothing for an empty picture", () => {
+    expect(bodyOf(ink(["..", ".."]), 2, 2, "whole").some(Boolean)).toBe(false);
+  });
+});
+
+describe("what comes with the app", () => {
+  it("has a file for every stamp, sheet, and typeface", () => {
+    const files = [...STAMP_GROUPS.flatMap(stampIds).map((id) => `public/maps/stamps/${id}.webp`), ...PAPERS.map(([id]) => `public/maps/paper/${id}.webp`), ...MAP_FONTS.map(([id]) => `public/fonts/dropcaps/${id}.ttf`)];
+    expect(files.filter((file) => !existsSync(file))).toEqual([]);
+  });
+  it("lists every group under a kind, once", () => {
+    const kinds: string[] = STAMP_KINDS.map(([id]) => id);
+    expect(STAMP_GROUPS.filter(({ kind }) => !kinds.includes(kind))).toEqual([]);
+    expect(new Set(STAMP_GROUPS.map(({ id }) => id)).size).toBe(STAMP_GROUPS.length);
+    expect(stampOf("mountains-bold-0")?.w).toBeGreaterThan(0);
+    expect(bodyFor(stampOf("wild-lakes-0")!.group)).toBe("whole");
+  });
+});

@@ -1,15 +1,18 @@
-import { useEffect, useRef, useState, type CSSProperties, type KeyboardEvent, type PointerEvent } from "react";
+import { lazy, Suspense, useEffect, useRef, useState, type CSSProperties, type KeyboardEvent, type PointerEvent } from "react";
 import { addEntry, entriesOf } from "../model/bible";
 import { addMap, addPin, isPrinted, maps, moveMap, pinName, printMap, removeMap, removePin, unpinned, updateMap, updatePin, type MapPin, type WorldMap } from "../model/maps";
 import { sceneName } from "../model/corkboard";
 import { plotting } from "../model/plotting";
 import { legPath, routeOn, scenesAt, travellers, type RouteScene } from "../model/routes";
 import type { Project } from "../model/types";
+import { ownStampsOn } from "../model/mapDrawing";
 import { onMapRequest, takeMap } from "../state/bibleNav";
 import { useStudio } from "../state/studio";
 import { Toggle } from "./controls";
-import { ChevronLeftIcon, ChevronRightIcon, CloseIcon, ImageIcon, PlusIcon } from "./Icons";
+import { ChevronLeftIcon, ChevronRightIcon, CloseIcon, ImageIcon, PenIcon, PlusIcon } from "./Icons";
 import { fitted } from "./Portrait";
+
+const MapMaker = lazy(() => import("./MapMaker").then((module) => ({ default: module.MapMaker })));
 
 /** A map keeps more of its detail than other pictures: it may be printed as large as the page. */
 const LONGEST = 3000;
@@ -60,6 +63,8 @@ export function BibleMaps({ onOpen }: { onOpen: (entryId: string) => void }) {
   const studio = useStudio();
   const read = useMapFile();
   const [chosen, setChosen] = useState<string | null>(null);
+  /** The map being drawn, or null for a new one. */
+  const [drawing, setDrawing] = useState<{ id: string | null } | null>(null);
   useEffect(() => {
     const look = () => {
       const id = takeMap();
@@ -87,15 +92,29 @@ export function BibleMaps({ onOpen }: { onOpen: (entryId: string) => void }) {
     );
     setChosen(id);
   };
-  if (!map) {
-    return (
-      <div className="bible-column map-empty">
-        <p className="muted">Add a picture of your world, then pin its places.</p>
-        <FileButton className="primary" label={<><ImageIcon size={15} /> Add a map</>} onPick={(file) => void add(file)} />
+  const maker = drawing && (
+    <Suspense fallback={null}>
+      <MapMaker
+        mapId={drawing.id}
+        onClose={(id) => {
+          if (id) setChosen(id);
+          setDrawing(null);
+        }}
+      />
+    </Suspense>
+  );
+  // The maker keeps its place here while the first map joins the book behind it.
+  const page = !map ? (
+    <div className="bible-column map-empty">
+      <p className="muted">Draw your world, or add a picture of it, then pin its places.</p>
+      <div className="map-start">
+        <button type="button" className="primary" onClick={() => setDrawing({ id: null })}>
+          <PenIcon size={15} /> Draw a map
+        </button>
+        <FileButton label={<><ImageIcon size={15} /> Add a picture</>} onPick={(file) => void add(file)} />
       </div>
-    );
-  }
-  return (
+    </div>
+  ) : (
     <div className="maps-page">
       <div className="maps-tools">
         {all.map((item) => (
@@ -103,16 +122,45 @@ export function BibleMaps({ onOpen }: { onOpen: (entryId: string) => void }) {
             {item.name.trim() || "Untitled map"}
           </button>
         ))}
-        <FileButton className="ghost small" label={<><PlusIcon size={13} /> Add a map</>} onPick={(file) => void add(file)} />
+        <button type="button" className="ghost small" onClick={() => setDrawing({ id: null })}>
+          <PenIcon size={13} /> Draw a map
+        </button>
+        <FileButton className="ghost small" label={<><PlusIcon size={13} /> Add a picture</>} onPick={(file) => void add(file)} />
       </div>
-      <MapEditor key={map.id} project={project} map={map} count={all.length} at={all.indexOf(map)} onOpen={onOpen} />
+      {!drawing && <Redraw key={`redraw-${map.id}`} map={map} />}
+      <MapEditor key={map.id} project={project} map={map} count={all.length} at={all.indexOf(map)} onOpen={onOpen} onDraw={() => setDrawing({ id: map.id })} />
     </div>
   );
+  return (
+    <>
+      {page}
+      {maker}
+    </>
+  );
+}
+
+/** Makes the picture of a map that was being drawn on when the app closed. */
+function Redraw({ map }: { map: WorldMap }) {
+  const studio = useStudio();
+  const behind = map.behind && map.drawing;
+  useEffect(() => {
+    if (!behind) return;
+    let gone = false;
+    void (async () => {
+      const [{ drawnMap }, { loadOwnStamps, ownStamp }] = await Promise.all([import("../state/mapPainter"), import("../state/ownStamps")]);
+      await loadOwnStamps();
+      if (!ownStampsOn(behind).every(ownStamp)) return;
+      const image = await studio.storeImage(await drawnMap(behind), "image/jpeg");
+      if (image && !gone) studio.changeProject((draft) => updateMap(draft, map.id, { image, w: behind.w, h: behind.h, behind: undefined }), { label: "the map's picture" });
+    })().catch(() => undefined);
+    return () => void (gone = true);
+  }, [behind]);
+  return null;
 }
 
 const NEW_PLACE = "+";
 
-function MapEditor({ project, map, count, at, onOpen }: { project: Project; map: WorldMap; count: number; at: number; onOpen: (entryId: string) => void }) {
+function MapEditor({ project, map, count, at, onOpen, onDraw }: { project: Project; map: WorldMap; count: number; at: number; onOpen: (entryId: string) => void; onDraw: () => void }) {
   const studio = useStudio();
   const read = useMapFile();
   const sheet = useRef<HTMLDivElement>(null);
@@ -238,15 +286,21 @@ function MapEditor({ project, map, count, at, onOpen }: { project: Project; map:
               </button>
             </>
           )}
-          <FileButton
-            className="ghost small"
-            label="Change picture"
-            onPick={(file) =>
-              void read(file).then((picture) => {
-                if (picture) change((draft) => updateMap(draft, map.id, picture), "the map's picture");
-              })
-            }
-          />
+          {map.drawing ? (
+            <button type="button" className="ghost small" onClick={onDraw}>
+              Edit drawing
+            </button>
+          ) : (
+            <FileButton
+              className="ghost small"
+              label="Change picture"
+              onPick={(file) =>
+                void read(file).then((picture) => {
+                  if (picture) change((draft) => updateMap(draft, map.id, picture), "the map's picture");
+                })
+              }
+            />
+          )}
           <button type="button" className="ghost small" onClick={() => (change((draft) => removeMap(draft, map.id), "removing a map"), studio.notify(`Removed ${map.name.trim() ? `“${map.name.trim()}”` : "the map"}.`, { action: { label: "Undo", run: studio.undo } }))}>
             Remove map
           </button>

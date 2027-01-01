@@ -1,0 +1,248 @@
+/**
+ * A map drawn in the app: what is on it, in the order it was put there. The
+ * map's picture is made from this (see state/mapArt), so everything else that
+ * shows maps only ever needs the picture.
+ *
+ * Places and sizes are in dots of a sheet whose longest side is SHEET.
+ */
+export const SHEET = 2700;
+
+export const PAPERS = [
+  ["aged", "Aged"],
+  ["tan", "Tan"],
+  ["plain", "Pale"],
+  ["clouded", "Clouded"],
+  ["golden", "Golden"],
+  ["spotted", "Spotted"],
+  ["woven", "Woven"],
+  ["worn", "Worn"],
+  ["creased", "Creased"],
+] as const;
+export type Edge = "straight" | "torn" | "burnt";
+export type Paper = {
+  sheet: string;
+  /** From -1, dark, to 1, light. */
+  tone: number;
+  /** From 0 to 1. */
+  stains: number;
+  /** How many times it was folded. */
+  folds: number;
+  edge: Edge;
+};
+
+/** One pass of the brush that makes land, or water. */
+export type Stroke = { water?: true; wide: number; at: number[] };
+
+/** `x` and `y` are its middle. */
+export type MapStamp = { kind: "stamp"; stamp: string; x: number; y: number; size: number; turn?: number; flip?: true };
+export type LineKind = "river" | "road" | "trail" | "border";
+/** `at` is x and y by turns, as for a stroke. */
+export type MapLine = { kind: "line"; line: LineKind; wide: number; at: number[] };
+export type MapWords = { kind: "words"; text: string; x: number; y: number; size: number; font: string; turn?: number; /** How far the words arch, in degrees from end to end. */ bend?: number };
+export type MapItem = MapStamp | MapLine | MapWords;
+
+export type Sea = "lines" | "wash" | "plain";
+export type MapDrawing = { w: number; h: number; paper: Paper; ink: string; sea: Sea; strokes: Stroke[]; items: MapItem[] };
+
+export const INKS = [
+  ["#221c14", "Black"],
+  ["#5a3518", "Brown"],
+  ["#6b231a", "Red"],
+  ["#1f3350", "Blue"],
+] as const;
+export const MAP_FONTS = [
+  ["im-fell-english-sc", "Engraved"],
+  ["cinzel", "Carved"],
+  ["medievalsharp", "Medieval"],
+  ["pinyon-script", "Script"],
+] as const;
+
+export const SHAPES = [
+  ["landscape", "Wide", 2700, 1900],
+  ["square", "Square", 2700, 2700],
+  ["portrait", "Tall", 1800, 2700],
+] as const;
+
+export const blankDrawing = (): MapDrawing => ({
+  w: SHAPES[0][2],
+  h: SHAPES[0][3],
+  paper: { sheet: "aged", tone: 0, stains: 0, folds: 0, edge: "straight" },
+  ink: INKS[0][0],
+  sea: "lines",
+  strokes: [],
+  items: [],
+});
+
+/** Whether the sheet is sea until land is drawn on it. The first stroke decides: land needs a sea around it, and water needs land. */
+export const startsAsSea = (drawing: MapDrawing): boolean => drawing.strokes.length > 0 && !drawing.strokes[0].water;
+
+/** The writer's own stamps on it, which may not be on this computer. */
+export const ownStampsOn = (drawing: MapDrawing): string[] => [...new Set(drawing.items.flatMap((item) => (item.kind === "stamp" && item.stamp.startsWith("own-") ? [item.stamp] : [])))];
+
+/** Things lower on the sheet are nearer, so they go over the ones behind. Lines lie under all of them, and words over. */
+export function drawOrder(items: MapItem[], foot: (stamp: MapStamp) => number): MapItem[] {
+  const layer = { line: 0, stamp: 1, words: 2 };
+  return items
+    .map((item, index) => ({ item, index, at: item.kind === "stamp" ? foot(item) : 0 }))
+    .sort((a, b) => layer[a.item.kind] - layer[b.item.kind] || a.at - b.at || a.index - b.index)
+    .map(({ item }) => item);
+}
+
+/** Leaves out the points of a hand-drawn line that are too close together to matter. */
+export function thin(at: number[], gap: number): number[] {
+  const kept = at.slice(0, 2);
+  for (let i = 2; i < at.length; i += 2) {
+    const last = i === at.length - 2;
+    if (last || Math.hypot(at[i] - kept[kept.length - 2], at[i + 1] - kept[kept.length - 1]) >= gap) kept.push(at[i], at[i + 1]);
+  }
+  return kept.map(Math.round);
+}
+
+const shiftedLine = (at: number[], dx: number, dy: number) => at.map((value, index) => Math.round(value + (index % 2 ? dy : dx)));
+/** Where something is once it has been moved. */
+export const shifted = (item: MapItem, dx: number, dy: number): Partial<MapItem> => (item.kind === "line" ? { at: shiftedLine(item.at, dx, dy) } : { x: Math.round(item.x + dx), y: Math.round(item.y + dy) });
+
+/** On a sheet of another shape, with everything still in the middle. What no longer fits is kept, past the edge. */
+export function reshaped(drawing: MapDrawing, w: number, h: number): MapDrawing {
+  const [dx, dy] = [(w - drawing.w) / 2, (h - drawing.h) / 2];
+  return { ...drawing, w, h, strokes: drawing.strokes.map((stroke) => ({ ...stroke, at: shiftedLine(stroke.at, dx, dy) })), items: drawing.items.map((item) => ({ ...item, ...shifted(item, dx, dy) }) as MapItem) };
+}
+
+/** How far a point is from a line. */
+export function distanceTo(at: number[], x: number, y: number): number {
+  let least = Math.hypot(at[0] - x, at[1] - y);
+  for (let i = 2; i < at.length; i += 2) {
+    const [ax, ay, bx, by] = [at[i - 2], at[i - 1], at[i], at[i + 1]];
+    const long = (bx - ax) ** 2 + (by - ay) ** 2;
+    const along = long ? Math.min(1, Math.max(0, ((x - ax) * (bx - ax) + (y - ay) * (by - ay)) / long)) : 0;
+    least = Math.min(least, Math.hypot(ax + along * (bx - ax) - x, ay + along * (by - ay) - y));
+  }
+  return least;
+}
+
+export type Body = "whole" | "parts" | "none";
+
+/**
+ * Where a stamp is solid, so that it hides what is behind it: a mountain is
+ * only lines, and another one would show through. Under its skyline, down to a
+ * line along its foot. In "parts", each thing in it has its own, such as the
+ * trees of a forest. `ink` is how dark each dot is, and so is what comes back.
+ */
+export function bodyOf(ink: Uint8ClampedArray | Uint8Array, w: number, h: number, how: Body): Uint8Array {
+  const body = new Uint8Array(w * h);
+  if (how === "none") return body;
+  const DARK = 50;
+  if (how === "whole") {
+    fillUnder(body, w, h, (x, y) => ink[y * w + x] > DARK);
+    return body;
+  }
+  // Things less than two cells apart are one thing.
+  const cell = Math.max(2, Math.round(Math.max(w, h) / 60));
+  const [cw, ch] = [Math.ceil(w / cell), Math.ceil(h / cell)];
+  const part = new Int32Array(cw * ch).fill(-1);
+  for (let y = 0; y < h; y += 1) for (let x = 0; x < w; x += 1) if (ink[y * w + x] > DARK) part[Math.floor(y / cell) * cw + Math.floor(x / cell)] = 0;
+  let count = 0;
+  for (let from = 0; from < part.length; from += 1) {
+    if (part[from] !== 0) continue;
+    count += 1;
+    const todo = [from];
+    part[from] = count;
+    while (todo.length) {
+      const at = todo.pop()!;
+      const [x, y] = [at % cw, Math.floor(at / cw)];
+      for (let dy = -1; dy <= 1; dy += 1)
+        for (let dx = -1; dx <= 1; dx += 1) {
+          const next = (y + dy) * cw + x + dx;
+          if (x + dx < 0 || x + dx >= cw || y + dy < 0 || y + dy >= ch || part[next] !== 0) continue;
+          part[next] = count;
+          todo.push(next);
+        }
+    }
+  }
+  for (let one = 1; one <= count; one += 1) fillUnder(body, w, h, (x, y) => ink[y * w + x] > DARK && part[Math.floor(y / cell) * cw + Math.floor(x / cell)] === one);
+  return body;
+}
+
+function fillUnder(body: Uint8Array, w: number, h: number, dark: (x: number, y: number) => boolean): void {
+  const tops: { x: number; y: number }[] = [];
+  const feet: { x: number; y: number }[] = [];
+  for (let x = 0; x < w; x += 1) {
+    let top = 0;
+    while (top < h && !dark(x, top)) top += 1;
+    if (top === h) continue;
+    let foot = h - 1;
+    while (!dark(x, foot)) foot -= 1;
+    tops.push({ x, y: top });
+    // The lowest line that stays under everything, as a string pulled tight below it.
+    while (feet.length > 1) {
+      const [a, b] = feet.slice(-2);
+      if ((b.x - a.x) * (foot - a.y) - (b.y - a.y) * (x - a.x) < 0) break;
+      feet.pop();
+    }
+    feet.push({ x, y: foot });
+  }
+  let [t, f] = [0, 0];
+  for (let x = tops[0]?.x ?? w; tops.length && x <= tops[tops.length - 1].x; x += 1) {
+    while (t < tops.length - 2 && tops[t + 1].x <= x) t += 1;
+    while (f < feet.length - 2 && feet[f + 1].x <= x) f += 1;
+    const [top, foot] = [between(tops, t, x), between(feet, f, x)];
+    for (let y = Math.ceil(top); y <= foot; y += 1) body[y * w + x] = 255;
+  }
+}
+
+function between(line: { x: number; y: number }[], at: number, x: number): number {
+  const [a, b] = [line[at], line[at + 1] ?? line[at]];
+  return b.x === a.x ? a.y : a.y + ((x - a.x) / (b.x - a.x)) * (b.y - a.y);
+}
+
+/* ---------- Reading it back ---------- */
+
+const MOST = 20000;
+
+export function parseDrawing(value: unknown): MapDrawing | undefined {
+  const raw = value as Record<string, unknown> | null;
+  if (!raw || typeof raw !== "object") return undefined;
+  const number = (item: unknown, least: number, most: number, usual: number) => (typeof item === "number" && Number.isFinite(item) ? Math.min(most, Math.max(least, item)) : usual);
+  const list = (item: unknown) => (Array.isArray(item) ? (item.slice(0, MOST) as (Record<string, unknown> | null)[]) : []).filter((one) => !!one && typeof one === "object") as Record<string, unknown>[];
+  const points = (item: unknown): number[] | null => (Array.isArray(item) && item.length >= 2 && item.length % 2 === 0 && item.length <= MOST && item.every((one) => typeof one === "number" && Number.isFinite(one)) ? (item as number[]) : null);
+  const one = <T extends string>(item: unknown, from: readonly T[], usual: T): T => (from.includes(item as T) ? (item as T) : usual);
+  const color = (item: unknown, usual: string) => (typeof item === "string" && /^#[0-9a-f]{6}$/i.test(item) ? item : usual);
+  const blank = blankDrawing();
+  const [w, h] = [number(raw.w, 0, SHEET, 0), number(raw.h, 0, SHEET, 0)];
+  if (w < 100 || h < 100) return undefined;
+  const paper = (raw.paper ?? {}) as Record<string, unknown>;
+  const place = (item: Record<string, unknown>) => ({ x: number(item.x, -SHEET, 2 * SHEET, 0), y: number(item.y, -SHEET, 2 * SHEET, 0) });
+  const turn = (item: Record<string, unknown>) => {
+    const by = number(item.turn, -180, 180, 0);
+    return by ? { turn: by } : {};
+  };
+  return {
+    w,
+    h,
+    paper: {
+      sheet: one(paper.sheet, PAPERS.map(([id]) => id), blank.paper.sheet as (typeof PAPERS)[number][0]),
+      tone: number(paper.tone, -1, 1, 0),
+      stains: number(paper.stains, 0, 1, 0),
+      folds: Math.round(number(paper.folds, 0, 3, 0)),
+      edge: one(paper.edge, ["straight", "torn", "burnt"] as const, "straight"),
+    },
+    ink: color(raw.ink, blank.ink),
+    sea: one(raw.sea, ["lines", "wash", "plain"] as const, "lines"),
+    strokes: list(raw.strokes).flatMap((stroke): Stroke[] => {
+      const at = points(stroke.at);
+      return at ? [{ ...(stroke.water === true ? { water: true as const } : {}), wide: number(stroke.wide, 4, SHEET, 100), at }] : [];
+    }),
+    items: list(raw.items).flatMap((item): MapItem[] => {
+      if (item.kind === "stamp" && typeof item.stamp === "string" && /^[a-z0-9-]{1,80}$/.test(item.stamp)) return [{ kind: "stamp", stamp: item.stamp, ...place(item), size: number(item.size, 0.1, 10, 1), ...turn(item), ...(item.flip === true ? { flip: true as const } : {}) }];
+      if (item.kind === "line") {
+        const at = points(item.at);
+        return at ? [{ kind: "line", line: one(item.line, ["river", "road", "trail", "border"] as const, "river"), wide: number(item.wide, 1, 100, 6), at }] : [];
+      }
+      if (item.kind === "words" && typeof item.text === "string" && item.text.trim()) {
+        const bend = number(item.bend, -180, 180, 0);
+        return [{ kind: "words", text: item.text.slice(0, 200), ...place(item), size: number(item.size, 10, 600, 70), font: one(item.font, MAP_FONTS.map(([id]) => id), "im-fell-english-sc"), ...turn(item), ...(bend ? { bend } : {}) }];
+      }
+      return [];
+    }),
+  };
+}
