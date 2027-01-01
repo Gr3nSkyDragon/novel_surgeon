@@ -1010,7 +1010,7 @@ function TutorialSection({ onClose }: { onClose: () => void }) {
         </div>
       </Group>
       {studio.project?.kind !== "screenplay" && (
-        <Group title="More to try" hint={studio.project ? "Short lessons, in the book that’s open. Undo takes back what you add." : "Short lessons. From here, they open in the practice draft."}>
+        <Group title="More to try" hint={studio.project ? "Short lessons, in the book that’s open. Undo takes back what you add." : "Short lessons. From here, most open in the practice draft."}>
           <LessonList onPick={onClose} />
         </Group>
       )}

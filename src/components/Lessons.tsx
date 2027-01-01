@@ -19,11 +19,11 @@ export function LessonPanel({ open }: { open: OpenLesson }) {
   const studio = useStudio();
   const lesson = lessonById(open.id);
   const [at, setAt] = useState(0);
-  const project = studio.project!;
+  const { project } = studio;
   if (!lesson) return null;
   const go = (id: string, then?: string) => () => void studio.openLesson(id, { then });
   const ask = lesson.asks[at];
-  const missing = at === 0 && lesson.needs && !lesson.needs.has(project, pagesOf(project, studio.texts)) ? lesson.needs : null;
+  const missing = at === 0 && lesson.needs && project && !lesson.needs.has(project, pagesOf(project, studio.texts)) ? lesson.needs : null;
   const first = missing?.first ? lessonById(missing.first) : undefined;
   const next = open.then ? lessonById(open.then) : lessonAfter(lesson.id);
 
@@ -65,8 +65,8 @@ function Step({ lesson, ask, onDone, onSkip }: { lesson: Lesson; ask: Ask; onDon
   const studio = useStudio();
   const { minimal } = useAppearance();
   const { view } = studio;
-  const project = studio.project!;
-  const now = ask.changes ? watched(ask, project, pagesOf(project, studio.texts)) : "";
+  const { project } = studio;
+  const now = ask.changes && project ? watched(ask, project, pagesOf(project, studio.texts)) : "";
   const [before] = useState(now);
   const [seen, setSeen] = useState(false);
   const [showing, setShowing] = useState(false);
@@ -152,11 +152,12 @@ function Chips({ lessons, book, onPick }: { lessons: Lesson[]; /** Where they op
   const { learned = [] } = useTutorial();
   return (
     <div className="lesson-chips">
-      {lessons.map(({ id, title }) => (
+      {lessons.map(({ id, title, home }) => (
         <button
           key={id}
           type="button"
           className="small"
+          title={home && studio.project ? "Closes this book, and opens on the projects page" : undefined}
           aria-label={learned.includes(id) ? `${title}, done` : undefined}
           onClick={() => {
             onPick();

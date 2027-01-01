@@ -12,6 +12,7 @@ import { saveSnapshot } from "../storage/snapshots";
 import { CheckIcon, ChevronDownIcon, ChevronUpIcon } from "./Icons";
 import { press, topWindow } from "./tour";
 import { Answers, DONE, LOOK_MS, LOST, Name, SETTLED, SHOW_MS, STUCK, Said, useSpotlight } from "./FlemingParts";
+import { lessonById } from "../model/lessons";
 import { LessonPanel, TryNext } from "./Lessons";
 import { closeLesson, useLesson } from "../state/lesson";
 
@@ -23,8 +24,11 @@ export function Fleming() {
   const { offered, runs } = useTutorial();
   const { project } = studio;
   const lesson = useLesson();
-  // A lesson ends with the book it was in.
-  useEffect(() => void (!project && closeLesson()), [project]);
+  const atShelves = !!lesson && !!lessonById(lesson.id)?.home;
+  // A lesson ends with the book it was in, and one on the projects page when a novel opens.
+  const over = !!lesson && (project ? atShelves && project.kind !== "screenplay" : !atShelves);
+  useEffect(() => void (over && closeLesson()), [over]);
+  if (lesson && !over) return <LessonPanel key={lesson.id} open={lesson} />;
   if (!project) {
     const ending = Object.values(runs).find((item) => item.status === "going" && atHome(item.scene));
     if (ending) return <Ending key={ending.scene} run={ending} />;
@@ -32,7 +36,6 @@ export function Fleming() {
     if (offered || !studio.projectsLoaded || studio.projects.length || studio.error) return null;
     return <Offer />;
   }
-  if (lesson) return <LessonPanel key={lesson.id} open={lesson} />;
   const run = Object.values(runs).find((item) => item.status === "going" && item.made === project.createdAt && !atHome(item.scene));
   return run ? <Scene key={`${run.made}:${run.scene}`} run={run} /> : null;
 }

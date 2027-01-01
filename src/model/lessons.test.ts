@@ -19,7 +19,9 @@ describe("More to try", () => {
     expect(new Set(LESSONS.map(({ title }) => title)).size).toBe(LESSONS.length);
     for (const id of [...Object.values(SUGGESTED).flat(), ...LESSONS.flatMap(({ needs }) => needs?.first ?? [])]) expect(lessonById(id), id).toBeTruthy();
     expect(lessonAfter("appearances")).toBeUndefined();
-    expect(lessonAfter("beats")?.id).toBe("tags");
+    expect(lessonAfter("beats")?.id).toBe("moving");
+    // One on the projects page would close the book.
+    for (const { id, home } of LESSONS) expect(lessonAfter(id)?.home ?? home, id).toBe(home);
   });
 
   it("asks for one short thing at a time, and can tell when it is done", () => {

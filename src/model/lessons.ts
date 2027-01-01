@@ -1,8 +1,9 @@
 import { bible } from "./bible";
 import { lineStops, plotting } from "./plotting";
 import { notesIn } from "./markdown";
+import { picturesIn } from "./pictures";
 import { manuscriptOrder } from "./project";
-import type { Light, Part } from "./tutorial";
+import { marksOf, type Light, type Part } from "./tutorial";
 import type { Project } from "./types";
 
 /**
@@ -40,6 +41,8 @@ export type Lesson = {
   find: string;
   asks: Ask[];
   /** What the book has to have first, and the lesson that gives it, if there is one. */
+  /** On the projects page, where the shelves and screenplays are. The open book closes first. */
+  home?: true;
   needs?: { has: (project: Project, texts: Record<string, string>) => boolean; say: string; first?: string };
 };
 
@@ -59,8 +62,11 @@ const notesTab = (says: string): Light[] => [{ at: ".panel-tabs button:not(.on)"
 /* ---------- What the book has ---------- */
 
 const people = (project: Project) => bible(project).entries.filter((entry) => entry.kind === "character" && entry.name.trim()).length;
+const picturesOf = (project: Project) => bible(project).entries.map((entry) => [entry.picture, entry.images]);
 const words = (texts: Record<string, string>) => Object.values(texts).join(" ").split(/\s+/).filter(Boolean).length;
 const WRITTEN: Lesson["needs"] = { has: (_, texts) => words(texts) >= 300, say: "This needs a few pages of writing to look at." };
+const SCENES: Lesson["needs"] = { has: (project) => project.chapters.some((chapter) => chapter.beats.some((beat) => beat.text.trim())), say: "This needs a beat in the Outline.", first: "beats" };
+const PEOPLE: Lesson["needs"] = { has: (project) => people(project) > 0, say: "This needs a character in the Story Bible.", first: "characters" };
 const LINES: Lesson["needs"] = { has: (project) => plotting(project).lines.length > 0, say: "This needs a plotline.", first: "plotlines" };
 
 /** A page of Insights, and a way from it to the manuscript. */
@@ -73,6 +79,14 @@ const insight = (id: string, title: string, find: string, tab: [string, string],
   asks: [{ goal, say, view: "analysis", tab, sees: { at: `[data-tab="${tab[1]}"].active` } }, ...(then ? [then] : [])],
 });
 const show = (tab: [string, string], within = ""): Ask => ({ goal: "Press Show to find them", say: "They light up in the manuscript.", view: "analysis", tab, lights: [{ at: `${within}.show-button` }], sees: { at: ".spotlight-bar:not(.find-bar):not(.revision-bar)" } });
+
+/** Two books on one shelf is what both a series and an omnibus start from. */
+const shelved: Ask = {
+  goal: "Put two books on one shelf",
+  say: "You need two books. Add a shelf, then drag them onto it.",
+  lights: [theirs(".shelf-add"), theirs(".shelf:has([data-shelf]) .shelf-row:not([data-shelf]) .book-card:not(.new-book)"), theirs("[data-shelf] .new-book"), { at: '[data-tour="add-shelf"]' }],
+  sees: { at: ".shelf-series" },
+};
 
 export const LESSONS: Lesson[] = [
   /* ---------- Plan ---------- */
@@ -92,9 +106,17 @@ export const LESSONS: Lesson[] = [
     title: "Beats and scene details",
     find: "scene who where when pov point of view status beat",
     asks: [
-      { goal: "Add a beat to a chapter", say: "A beat is one thing that happens.", view: "outline", typed: true, lights: [theirs(".beat-row input.card-text[value=\"\"]"), { at: '[data-tour="add-beat"]' }], changes: (project) => project.chapters.flatMap((chapter) => chapter.beats.filter((beat) => beat.text.trim()).length) },
+      { goal: "Add a beat to a chapter", say: "A beat is one thing that happens. It can show in the chapter until you write it.", view: "outline", typed: true, lights: [theirs(".beat-row input.card-text[value=\"\"]"), { at: '[data-tour="add-beat"]' }], changes: (project) => project.chapters.flatMap((chapter) => chapter.beats.filter((beat) => beat.text.trim()).length) },
       { goal: "Open its details, and fill one in", say: "Who, where, and when are what Continuity and the Timeline go by.", view: "outline", typed: true, lights: [theirs('[data-tour="when"]'), { at: '[data-tour="details"]' }], changes: (project) => project.chapters.flatMap((chapter) => chapter.beats.map((beat) => beat.scene)) },
     ],
+  },
+  {
+    id: "moving",
+    group: "Plan",
+    title: "Moving chapters",
+    find: "reorder rearrange drag order chapter",
+    needs: { has: (project) => manuscriptOrder(project).length > 1, say: "This needs two chapters." },
+    asks: [{ goal: "Drag a chapter to a new place", say: "The book moves with it. The sidebar works the same way.", view: "outline", lights: [theirs(".chapter-card")], changes: manuscriptOrder }],
   },
   {
     id: "tags",
@@ -164,6 +186,28 @@ export const LESSONS: Lesson[] = [
     asks: [{ goal: "Rate two chapters", say: "Good or bad for the hero. The line shows the shape of the story.", view: "storygraph", lights: [{ at: ".story-graph-rating button:not(.on)" }, { at: ".story-graph-open" }], changes: (project) => project.storyGraph }],
   },
   {
+    id: "setups",
+    group: "Plan",
+    title: "Setups and payoffs",
+    find: "foreshadow plant clue chekhov gun twist red herring open question",
+    needs: SCENES,
+    asks: [
+      { goal: "Set something up in a beat", say: "Something planted now that matters later: a clue, a promise, or a gun on the wall.", view: "outline", lights: [{ at: ".setup-add button" }, { at: '[data-tour="details"]' }], changes: (project) => project.setups?.length ?? 0 },
+      { goal: "Name it, and choose its payoff", say: "Continuity, in Insights, lists whatever is still waiting.", view: "outline", typed: true, lights: [theirs(".setup-row"), { at: '[data-tour="details"]' }], changes: (project) => project.setups },
+    ],
+  },
+  {
+    id: "fillin",
+    group: "Plan",
+    title: "Fill in from the manuscript",
+    find: "autofill story bible find characters names detect automatic",
+    needs: WRITTEN,
+    asks: [
+      { goal: "Let the Story Bible read your pages", say: "It looks for who, where, and when.", view: "bible", lights: [{ at: ".bible-autofill" }], sees: { at: ".rename-dialog, [data-tour='nothing-found']" } },
+      { goal: "Look over what it found", say: "Untick anything wrong, then fill it in. Or close it, and nothing changes.", lights: [theirs(".rename-dialog")], changes: (project) => bible(project).entries.length, sees: { at: "body:not(:has(.rename-dialog)) .app" } },
+    ],
+  },
+  {
     id: "characters",
     group: "Plan",
     title: "Character sheets",
@@ -200,6 +244,14 @@ export const LESSONS: Lesson[] = [
     ],
   },
   {
+    id: "pictures",
+    group: "Plan",
+    title: "Reference pictures",
+    find: "image photo face portrait inspiration moodboard character",
+    needs: PEOPLE,
+    asks: [{ goal: "Add a picture to a character", say: "The top one is their portrait. Reference images, at the bottom, can hold as many as you like.", view: "bible", tab: ["Characters", "characters"], lights: [theirs(".bible-entry-head .portrait"), { at: ".bible-list-item" }], changes: (project) => picturesOf(project) }],
+  },
+  {
     id: "glossary",
     group: "Plan",
     title: "Glossary",
@@ -216,6 +268,15 @@ export const LESSONS: Lesson[] = [
     asks: [{ goal: "See who is in which chapter", say: "The numbers are how often each name is used.", view: "bible", lights: [{ at: '[data-tab-group="Appearances"]' }], sees: { at: '[data-tab-group="Appearances"].active' } }],
   },
 
+  {
+    id: "series",
+    group: "Plan",
+    title: "Series",
+    find: "shelf trilogy sequel shared story bible books together",
+    home: true,
+    asks: [shelved, { goal: "Open Series, beside the shelf’s name", say: "One Story Bible and timeline for every book on the shelf.", lights: [{ at: ".shelf-series" }], sees: { at: ".series-page" } }],
+  },
+
   /* ---------- Write ---------- */
   {
     id: "goto",
@@ -223,6 +284,23 @@ export const LESSONS: Lesson[] = [
     title: "Go to Anything",
     find: "command palette search jump ctrl p",
     asks: [{ goal: "Open Go to Anything", say: "Ctrl+P opens it, too. Type a chapter, a character, a command, or a lesson.", lights: tool("Go to Anything"), sees: { at: ".palette" } }],
+  },
+  {
+    id: "minimal",
+    group: "Write",
+    title: "Minimal mode",
+    find: "focus distraction free full screen hide",
+    asks: [
+      { goal: "Hide everything but the page", say: "Settings has what else to hide.", view: "manuscript", lights: [{ at: '.topbar [aria-label="Minimal mode"]' }], sees: { at: ".app.minimal" } },
+      { goal: "Press Esc to bring it back", view: "manuscript", lights: [], sees: { at: ".app:not(.minimal)" } },
+    ],
+  },
+  {
+    id: "dictation",
+    group: "Write",
+    title: "Dictation",
+    find: "speak voice microphone talk speech to text",
+    asks: [{ goal: "Turn on Dictate, in Tools", say: "What you say is typed at the cursor. It’s English only, and the first use downloads 80 MB.", view: "manuscript", lights: tool("Dictate"), sees: { at: ".page-dictation" } }],
   },
   {
     id: "notes",
@@ -244,6 +322,16 @@ export const LESSONS: Lesson[] = [
     title: "Reference beside the page",
     find: "research split screen outline side pdf link",
     asks: [{ goal: "Show something beside the page", say: "Your outline, research, a character, or another chapter.", view: "manuscript", lights: [theirs(".reference-pick select"), ...notesTab("Reference")], sees: { at: ".reference-pane[data-shown]" } }],
+  },
+  {
+    id: "research",
+    group: "Write",
+    title: "Research",
+    find: "pdf link website files sources save",
+    asks: [
+      { goal: "Show Research beside the page", view: "manuscript", lights: [theirs(".reference-pick select"), ...notesTab("Reference")], sees: { at: ".research" } },
+      { goal: "Add a file or a link", say: "PDFs, pictures, saved web pages, and text all work.", view: "manuscript", lights: [theirs(".research-link"), theirs(".research-add"), ...notesTab("Reference")], changes: (project) => project.research },
+    ],
   },
   {
     id: "cuts",
@@ -289,6 +377,13 @@ export const LESSONS: Lesson[] = [
     asks: [{ goal: "Add a footnote", say: "It goes where the cursor is, and prints at the foot of the page.", view: "manuscript", lights: [...toolbar("Footnote"), ...page], changes: (_, texts) => Object.values(texts).map((text) => notesIn(text).length) }],
   },
   {
+    id: "pageart",
+    group: "Write",
+    title: "Pictures in chapters",
+    find: "image illustration photo insert drawing",
+    asks: [{ goal: "Put a picture on the page", say: "Press it afterward to resize it or move it to one side.", view: "manuscript", lights: [{ at: '.editor-toolbar [aria-label="Picture"]', theirs: true }, { at: '[aria-label="Show the formatting bar"]' }, ...page], changes: (_, texts) => picturesIn(Object.values(texts)).length }],
+  },
+  {
     id: "boxes",
     group: "Write",
     title: "Messages, letters, and boxes",
@@ -303,6 +398,7 @@ export const LESSONS: Lesson[] = [
     asks: [
       { goal: "Open Goals, in Tools", lights: tool("Goals"), sees: { at: ".goals-dialog" } },
       { goal: "Set a daily goal", say: "You set it once, and each book counts its own words toward it.", typed: true, lights: [theirs(".goals-dialog .front-field input"), ...tool("Goals")], sees: { at: ".goals-dialog .front-field:first-of-type input:not(:placeholder-shown)" } },
+      { goal: "Add a milestone", say: "A point to reach by a date, such as the end of act one.", typed: true, lights: [{ at: ".goals-dialog button", says: "Add a milestone" }, ...tool("Goals")], changes: (project) => project.goals?.milestones },
     ],
   },
   {
@@ -325,6 +421,45 @@ export const LESSONS: Lesson[] = [
     title: "Paper and typeface",
     find: "font size color theme dark page spacing",
     asks: [{ goal: "Change the paper or the typeface", say: "This is how the book looks. Desk is how the app looks.", lights: [theirs(".settings-dialog .swatches, .settings-dialog [aria-label='Text typeface']"), ...settings("page")], changes: (project) => project.theme }],
+  },
+  {
+    id: "vim",
+    group: "Write",
+    title: "Vim keys",
+    find: "keyboard modal hjkl markdown editor",
+    asks: [{ goal: "Turn on Vim keys, in Desk", say: "Esc moves, and i writes. Press ? for the rest. The same switch turns them off.", view: "manuscript", lights: [{ at: ".settings-dialog .toggle-line:not(:has(input:checked))", says: "Vim keys" }, ...settings("desk")], sees: { at: ".vim-badge" } }],
+  },
+  {
+    id: "scribe",
+    group: "Write",
+    title: "Scribe",
+    find: "handwriting missive photo notebook paper transcribe",
+    asks: [{ goal: "Open Scribe, in Tools", say: "It turns photos of your handwriting into text.", lights: [{ at: '[data-tour="scribe"]' }, tools], sees: { at: ".modal.scribe" } }],
+  },
+  {
+    id: "apprentice",
+    group: "Write",
+    title: "Apprentice",
+    find: "phone mobile sync android send receive pair",
+    asks: [{ goal: "Open Apprentice, in the top bar", say: "It’s the phone app. Pair it here, then send books back and forth.", lights: [{ at: '.topbar [aria-label="Apprentice"]' }], sees: { at: ".phone-dialog" } }],
+  },
+  {
+    id: "importing",
+    group: "Write",
+    title: "Import your writing",
+    find: "docx word markdown rtf txt open bring in existing",
+    asks: [{ goal: "Import a file", say: "Word, Markdown, rich text, and plain text all work. It’s added to this book, and your file isn’t touched.", typed: true, lights: [theirs(".modal .choices button"), theirs('[data-tour="import"]')], changes: (project) => project.chapters.length }],
+  },
+  {
+    id: "screenplays",
+    group: "Write",
+    title: "Screenplays",
+    find: "script film movie fountain final draft adapt dialogue",
+    home: true,
+    asks: [
+      { goal: "Turn to Screenplays", say: "They have a page of their own.", lights: [{ at: ".home-switch button:not([aria-selected='true'])", says: "Screenplays" }], sees: { at: '.home-switch[data-page="screenplays"]' } },
+      { goal: "Start a new screenplay", say: "Below are ways to import a script or adapt one of your novels.", lights: [theirs(".script-tile.new form"), { at: ".script-tile.new button" }], sees: { at: ".script-desk" } },
+    ],
   },
 
   /* ---------- Edit ---------- */
@@ -354,6 +489,56 @@ export const LESSONS: Lesson[] = [
     lights: [theirs('textarea[aria-label$="what to fix"]')],
     changes: (project) => project.structure,
   }),
+  insight("continuity", "Continuity", "contradiction two places at once plot hole dates check", ["Story", "continuity"], "Open Continuity, in Story", "Contradictions in your plan, and setups with no payoff. It goes by your scene details."),
+  {
+    id: "rename",
+    group: "Edit",
+    title: "Rename",
+    find: "change name everywhere character replace",
+    needs: PEOPLE,
+    asks: [{ goal: "Rename someone everywhere", say: "It’s in the ⋯ on their page. Undo puts the old name back.", view: "bible", tab: ["Characters", "characters"], typed: true, lights: [theirs('.rename-dialog [data-tour="new-name"]'), { at: '[data-tour="rename-everywhere"]' }, { at: '.bible-entry-head [aria-label="More"]' }, { at: ".bible-list-item" }], changes: (project) => bible(project).entries.map((entry) => entry.name) }],
+  },
+  {
+    id: "snapshots",
+    group: "Edit",
+    title: "Snapshots",
+    find: "save copy restore old version history undo get words back",
+    needs: WRITTEN,
+    asks: [
+      { goal: "Open Snapshots, in Revisions", say: "A snapshot is a copy of the chapter you’re in.", view: "manuscript", lights: [{ at: '[data-tour="revisions-snapshots"]:not(:disabled)' }, { at: '[data-tour="menu-revisions"]' }, tools], sees: { at: ".snapshot-new" } },
+      { goal: "Save one", say: "Take one before a big change. Restore brings the old words back.", view: "manuscript", lights: [{ at: ".snapshot-new .primary:not(:disabled)" }], sees: { at: '.snapshots-dialog ul[aria-label="Snapshots"] li' } },
+    ],
+  },
+  {
+    id: "versions",
+    group: "Edit",
+    title: "Versions",
+    find: "alternate draft swap another way rewrite scene compare",
+    needs: WRITTEN,
+    asks: [
+      { goal: "Open Versions, in Revisions", say: "For trying a scene or chapter another way, and keeping both.", view: "manuscript", lights: [{ at: '[data-tour="revisions-versions"]:not(:disabled)' }, { at: '[data-tour="menu-revisions"]' }, tools], sees: { at: ".versions-tools" } },
+      { goal: "Make a new version", say: "Write in it there, and swap it with the page whenever you like.", view: "manuscript", lights: [{ at: ".versions-tools .primary" }], changes: (project) => project.versions?.length ?? 0 },
+    ],
+  },
+  {
+    id: "split",
+    group: "Edit",
+    title: "Split and merge",
+    find: "divide join combine chapters two",
+    needs: WRITTEN,
+    asks: [
+      { goal: "Split a chapter in two", say: "It’s in the ⋯ beside the chapter’s name.", view: "manuscript", lights: [{ at: ".split-dialog .primary:not(:disabled)" }, { at: '[data-tour="split-scenes"]' }, { at: ".split-dialog .split-here:not(.on)" }, { at: '[data-tour="chapter-split"]' }, { at: ".chapter-link.active .chapter-more" }], changes: (project) => manuscriptOrder(project).length },
+      { goal: "Merge them again", say: "Merge chapters is in the same ⋯. Undo works, too.", view: "manuscript", lights: [{ at: ".stack-dialog:not(.split-dialog) .primary:not(:disabled)" }, { at: '[data-tour="chapter-merge"]' }, { at: ".chapter-link.active .chapter-more" }], changes: (project) => manuscriptOrder(project).length },
+    ],
+  },
+  {
+    id: "review",
+    group: "Edit",
+    title: "Bring in a review",
+    find: "word comments tracked changes editor beta reader critique feedback",
+    needs: WRITTEN,
+    asks: [{ goal: "Choose the file you got back", say: "A Word file you exported, with someone’s comments or changes. Each one comes in for you to keep or put back.", lights: revisions("Bring in a review").map((light, index) => (index ? light : { ...light, theirs: true as const })), changes: (project, texts) => [project.scratch, project.revision, texts] }],
+  },
   {
     id: "passes",
     group: "Edit",
@@ -372,6 +557,17 @@ export const LESSONS: Lesson[] = [
     find: "listen voice text to speech hear",
     needs: WRITTEN,
     asks: [{ goal: "Open Read Aloud, in Tools", say: "It starts at the cursor. The natural voices are a download, and the computer’s own need none.", view: "manuscript", lights: tool("Read Aloud"), sees: { at: ".reader" } }],
+  },
+  {
+    id: "tableread",
+    group: "Edit",
+    title: "Table Read",
+    find: "voices characters cast act out audio play",
+    needs: WRITTEN,
+    asks: [
+      { goal: "Choose voices, in MP3 Audiobook", say: "Read Aloud’s settings have it, too. The voices are a 340 MB download, once.", view: "manuscript", lights: [{ at: ".audio-modal button", says: "Choose voices" }, ...exporting("MP3 Audiobook")], sees: { at: ".modal.table-read" } },
+      { goal: "Give a character a voice", say: "Who says what, below, is where to correct a line.", lights: [{ at: ".table-read-head button", says: "Cast everyone" }, theirs(".table-read-voices")], changes: (project) => project.tableRead },
+    ],
   },
   {
     id: "backups",
@@ -395,6 +591,20 @@ export const LESSONS: Lesson[] = [
     title: "Front and back pages",
     find: "dedication copyright contents about the author almanac isbn",
     asks: [{ goal: "Add a page, such as a dedication", say: "Front Pages and Back Pages are in the sidebar.", lights: [{ at: ".front-section .front-add" }, { at: '.front-section .cut-head[aria-expanded="false"]' }], changes: (project) => [project.front, project.back] }],
+  },
+  {
+    id: "ornaments",
+    group: "Publish",
+    title: "Ornaments and drop caps",
+    find: "decorate chapter heading scene break flourish initial letter design",
+    asks: [{ goal: "Choose an ornament or drop cap", say: "Settings has both. They print, and they show on the page.", lights: [{ at: ".settings-dialog .ornament-tile:not(.on, .add)" }, ...settings("ornaments")], changes: (project, texts) => marksOf(project, texts).look }],
+  },
+  {
+    id: "cover",
+    group: "Publish",
+    title: "Ebook cover",
+    find: "front picture crop kindle art jacket",
+    asks: [{ goal: "Add a cover picture", say: "You need a picture of your own. It can be cropped here.", lights: [{ at: ".cover-dialog .primary:not(:disabled)" }, theirs(".cover-dialog"), { at: '[data-tour="add-cover"]' }, ...settings("book")], sees: { at: ".book-cover-row .has-picture" } }],
   },
   {
     id: "word",
@@ -441,6 +651,14 @@ export const LESSONS: Lesson[] = [
     find: "royal road wattpad substack post schedule chapter",
     asks: [{ goal: "Open Web Serial, in Tools", say: "Set the days you post, and copy each chapter when it’s due.", view: "manuscript", lights: tool("Web Serial"), sees: { at: ".modal.serial" } }],
   },
+  {
+    id: "omnibus",
+    group: "Publish",
+    title: "Omnibus",
+    find: "box set bundle collection one volume combine books",
+    home: true,
+    asks: [shelved, { goal: "Right-click the shelf: Make an omnibus", say: "It makes one new book from all of them. The originals stay as they are.", lights: [{ at: ".popover-menu button", says: "Make an omnibus" }, theirs("[data-shelf] .shelf-row-head")], sees: { at: ".omnibus-dialog" } }],
+  },
 ];
 
 export const LESSON_GROUPS: LessonGroup[] = ["Plan", "Write", "Edit", "Publish"];
@@ -453,7 +671,8 @@ export const SUGGESTED: Record<Part, string[]> = { create: ["board", "goals", "r
 export function lessonAfter(id: string): Lesson | undefined {
   const lesson = lessonById(id);
   const next = LESSONS[LESSONS.findIndex((item) => item.id === id) + 1];
-  return next?.group === lesson?.group ? next : undefined;
+  // Going on never closes the book.
+  return next?.group === lesson?.group && next?.home === lesson?.home ? next : undefined;
 }
 
 const GARDEN = new Set<string>(["brainstorm", "plotgrid", "plotlines", "storygraph", "timeline"]);

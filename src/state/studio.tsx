@@ -28,6 +28,7 @@ import { naturalOrder, oneChapterOnly, ownHeading, pieceFromBlocks, previewSplit
 import { nextChapterTitle } from "../model/chapterNumbers";
 import { FIRST, atHome, marksOf, partOf, type Part, type Start } from "../model/tutorial";
 import { createPracticeDraft } from "../model/practiceDraft";
+import { lessonById } from "../model/lessons";
 import { startLesson } from "./lesson";
 import { stopReading } from "./readAloud";
 import { exitMinimal } from "./minimal";
@@ -1233,6 +1234,10 @@ export function StudioProvider({ children }: { children: ReactNode }) {
       },
       openLesson: async (id, { book, then } = {}) => {
         try {
+          if (lessonById(id)?.home) {
+            if (live.current.project) await actions.closeProject();
+            return startLesson(id, then);
+          }
           if (!live.current.project) {
             const { runs, draft } = tutorial();
             const kept = [book, draft, runs.polish?.start === "practice" ? runs.polish.book : undefined].find((item) => item && live.current.projects.some((project) => project.id === item));
