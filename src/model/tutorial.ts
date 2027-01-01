@@ -43,7 +43,7 @@ export type Run = {
   proseFirst?: boolean;
   spoiled?: Spoiled;
 };
-export type Tutorial = { /** Offered once, to someone with nothing here yet. */ offered: boolean; runs: Partial<Record<Part, Run>> };
+export type Tutorial = { /** Offered once, to someone with nothing here yet. */ offered: boolean; runs: Partial<Record<Part, Run>>; /** Lessons finished, from More to try. */ learned?: string[]; /** The practice draft that lessons open from the projects page. */ draft?: string };
 export const NEW_TUTORIAL: Tutorial = { offered: false, runs: {} };
 
 export const FIRST: Record<Start, SceneId> = { plan: "planOutline", write: "writeLine", practice: "which", own: "ownImport" };
@@ -71,6 +71,8 @@ export type Now = { project: Project; texts: Record<string, string>; marks: Mark
 /** Something to light up: where it is, and what "Show me" does with it when that isn't a click. */
 export type Light = {
   at: string;
+  /** Only one whose words begin with this. */
+  says?: string;
   /** Types over what is there. */
   type?: string;
   choose?: string;
@@ -572,10 +574,11 @@ function parseRun(value: unknown, part: Part): Run | undefined {
 
 export function parseTutorial(value: unknown): Tutorial {
   if (!value || typeof value !== "object") return NEW_TUTORIAL;
-  const raw = value as { offered?: unknown; status?: unknown; runs?: Partial<Record<Part, unknown>> };
+  const raw = value as { offered?: unknown; status?: unknown; runs?: Partial<Record<Part, unknown>>; learned?: unknown; draft?: unknown };
   // The first tutorial kept one status: anyone who answered it isn't asked again.
   if (!raw.runs) return typeof raw.status === "string" && raw.status !== "new" ? { offered: true, runs: {} } : { offered: raw.offered === true, runs: {} };
+  const learned = Array.isArray(raw.learned) ? raw.learned.filter((id): id is string => typeof id === "string") : [];
   const create = parseRun(raw.runs.create, "create");
   const polish = parseRun(raw.runs.polish, "polish");
-  return { offered: raw.offered === true, runs: { ...(create && { create }), ...(polish && { polish }) } };
+  return { offered: raw.offered === true, runs: { ...(create && { create }), ...(polish && { polish }) }, ...(learned.length && { learned }), ...(typeof raw.draft === "string" && { draft: raw.draft }) };
 }

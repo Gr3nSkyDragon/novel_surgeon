@@ -24,6 +24,7 @@ import { enterMinimal } from "../state/minimal";
 import { COVER_FILE, KINDLE, coverInExports } from "../model/cover";
 import { Choice, Group, Slider, Toggle } from "./controls";
 import { BackupsSection } from "./BackupPlace";
+import { LessonList } from "./Lessons";
 import { HomeArtGroup } from "./HomeArt";
 import { CoverEditor, removeCover } from "./CoverEditor";
 import { useStudio } from "../state/studio";
@@ -1008,6 +1009,11 @@ function TutorialSection({ onClose }: { onClose: () => void }) {
           {start(ANSWERS.own, "own")}
         </div>
       </Group>
+      {studio.project?.kind !== "screenplay" && (
+        <Group title="More to try" hint={studio.project ? "Short lessons, in the book that’s open. Undo takes back what you add." : "Short lessons. From here, they open in the practice draft."}>
+          <LessonList onPick={onClose} />
+        </Group>
+      )}
     </div>
   );
 }

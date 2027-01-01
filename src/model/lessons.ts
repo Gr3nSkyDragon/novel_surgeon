@@ -1,0 +1,472 @@
+import { bible } from "./bible";
+import { lineStops, plotting } from "./plotting";
+import { notesIn } from "./markdown";
+import { manuscriptOrder } from "./project";
+import type { Light, Part } from "./tutorial";
+import type { Project } from "./types";
+
+/**
+ * More to try: short lessons for what Fleming's tutorial leaves out. They run
+ * in the book that is open, in any order, and nothing depends on them.
+ *
+ * To add one, give it a title, what to do in seven words or fewer, what to
+ * light up (deepest first: the first one on the screen is lit), and how the app
+ * knows it was done. lessons.test checks that whatever is lit is still in the app.
+ */
+
+export type LessonView = "manuscript" | "outline" | "brainstorm" | "plotgrid" | "plotlines" | "storygraph" | "timeline" | "bible" | "analysis";
+export type Ask = {
+  /** Seven words or fewer. */
+  goal: string;
+  say?: string;
+  /** The page it is on. Without one, any page will do. */
+  view?: LessonView;
+  /** The tab it is on, with the group it is under. */
+  tab?: [group: string, tab: string];
+  lights?: Light[];
+  /** Done when one of these is on the screen, */
+  sees?: Light;
+  /** or when this part of the book is no longer as it was. */
+  changes?: (project: Project, texts: Record<string, string>) => unknown;
+  /** Typed, so it is left to settle first. */
+  typed?: true;
+};
+export type LessonGroup = "Plan" | "Write" | "Edit" | "Publish";
+export type Lesson = {
+  id: string;
+  group: LessonGroup;
+  title: string;
+  /** Other words it may be looked for by, in Go to Anything. */
+  find: string;
+  asks: Ask[];
+  /** What the book has to have first, and the lesson that gives it, if there is one. */
+  needs?: { has: (project: Project, texts: Record<string, string>) => boolean; say: string; first?: string };
+};
+
+/* ---------- Where things are ---------- */
+
+const tools: Light = { at: '[data-tour="tools"]' };
+const tool = (says: string): Light[] => [{ at: ".tools-menu button", says }, tools];
+const revisions = (says: string): Light[] => [{ at: ".history-menu button", says }, { at: '[data-tour="menu-revisions"]' }, tools];
+const exporting = (says: string): Light[] => [{ at: ".export-flyout:not(.history-menu) button", says }, { at: '[data-tour="menu-export"]' }, tools];
+const settings = (section: string): Light[] => [{ at: `[data-tour="settings-${section}"]:not(.on)` }, { at: '.topbar [aria-label="Settings"]' }];
+const toolbar = (label: string): Light[] => [{ at: `.editor-toolbar [aria-label="${label}"]` }, { at: '[aria-label="Show the formatting bar"]' }];
+const theirs = (at: string, says?: string): Light => ({ at, says, theirs: true });
+/** The page, for the reader to type on or choose words from. A chapter opens for typing when it is pressed. */
+const page: Light[] = [theirs('.ProseMirror[contenteditable="true"]'), theirs(".prose-button")];
+const notesTab = (says: string): Light[] => [{ at: ".panel-tabs button:not(.on)", says }, { at: ".notes-toggle" }];
+
+/* ---------- What the book has ---------- */
+
+const people = (project: Project) => bible(project).entries.filter((entry) => entry.kind === "character" && entry.name.trim()).length;
+const words = (texts: Record<string, string>) => Object.values(texts).join(" ").split(/\s+/).filter(Boolean).length;
+const WRITTEN: Lesson["needs"] = { has: (_, texts) => words(texts) >= 300, say: "This needs a few pages of writing to look at." };
+const LINES: Lesson["needs"] = { has: (project) => plotting(project).lines.length > 0, say: "This needs a plotline.", first: "plotlines" };
+
+/** A page of Insights, and a way from it to the manuscript. */
+const insight = (id: string, title: string, find: string, tab: [string, string], goal: string, say: string, then?: Ask): Lesson => ({
+  id,
+  group: "Edit",
+  title,
+  find,
+  needs: WRITTEN,
+  asks: [{ goal, say, view: "analysis", tab, sees: { at: `[data-tab="${tab[1]}"].active` } }, ...(then ? [then] : [])],
+});
+const show = (tab: [string, string], within = ""): Ask => ({ goal: "Press Show to find them", say: "They light up in the manuscript.", view: "analysis", tab, lights: [{ at: `${within}.show-button` }], sees: { at: ".spotlight-bar:not(.find-bar):not(.revision-bar)" } });
+
+export const LESSONS: Lesson[] = [
+  /* ---------- Plan ---------- */
+  {
+    id: "structures",
+    group: "Plan",
+    title: "Outlines and structures",
+    find: "story structure template three act import outline paste beats",
+    asks: [
+      { goal: "Open From an outline", say: "Paste an outline you have, or start from a story structure.", view: "outline", lights: [{ at: '[data-tour="from-outline"]' }], sees: { at: ".outline-dialog" } },
+      { goal: "Pick a structure to look at", say: "Nothing changes until you press Lay out the manuscript.", view: "outline", lights: [theirs('.outline-dialog [aria-label="Start from a story structure"]'), { at: '[data-tour="from-outline"]' }], sees: { at: ".outline-dialog .primary:not(:disabled)" } },
+    ],
+  },
+  {
+    id: "beats",
+    group: "Plan",
+    title: "Beats and scene details",
+    find: "scene who where when pov point of view status beat",
+    asks: [
+      { goal: "Add a beat to a chapter", say: "A beat is one thing that happens.", view: "outline", typed: true, lights: [theirs(".beat-row input.card-text[value=\"\"]"), { at: '[data-tour="add-beat"]' }], changes: (project) => project.chapters.flatMap((chapter) => chapter.beats.filter((beat) => beat.text.trim()).length) },
+      { goal: "Open its details, and fill one in", say: "Who, where, and when are what Continuity and the Timeline go by.", view: "outline", typed: true, lights: [theirs('[data-tour="when"]'), { at: '[data-tour="details"]' }], changes: (project) => project.chapters.flatMap((chapter) => chapter.beats.map((beat) => beat.scene)) },
+    ],
+  },
+  {
+    id: "tags",
+    group: "Plan",
+    title: "Chapter tags",
+    find: "color tag label group by tags",
+    asks: [
+      { goal: "Give a chapter a tag", say: "Tags can mean anything: a point of view, a place, a draft.", view: "outline", lights: [{ at: ".tag-choice:not(.none):not(.on)" }, { at: ".tag-splash" }], changes: (project) => project.chapters.map((chapter) => chapter.colorTagId) },
+      { goal: "Group the Outline by tags", view: "outline", lights: [{ at: '[data-tour="by-tags"]:not(.on)' }], sees: { at: '[data-tour="by-tags"].on' } },
+      { goal: "Turn it off again", view: "outline", lights: [{ at: '[data-tour="by-tags"].on' }], sees: { at: '[data-tour="by-tags"]:not(.on)' } },
+    ],
+  },
+  {
+    id: "cards",
+    group: "Plan",
+    title: "Index cards",
+    find: "corkboard cards scenes rows",
+    asks: [
+      { goal: "Turn on Index cards", view: "outline", lights: [{ at: '[data-tour="cards"]:not(.on)' }], sees: { at: '[data-tour="cards"].on' } },
+      { goal: "Switch the cards to Scenes", say: "Drag a card to move it, in either kind.", view: "outline", lights: [{ at: ".segmented button:not(.on)", says: "Scenes" }], sees: { at: ".segmented button.on", says: "Scenes" } },
+      { goal: "Go back to the plain Outline", view: "outline", lights: [{ at: '[data-tour="cards"].on' }], sees: { at: '[data-tour="cards"]:not(.on)' } },
+    ],
+  },
+  {
+    id: "board",
+    group: "Plan",
+    title: "Board",
+    find: "brainstorm mind map bubbles ideas connect",
+    asks: [
+      { goal: "Add two ideas to a board", say: "Drag them anywhere. Double-click one to edit it.", view: "brainstorm", lights: [{ at: ".board-toolbar button" }, { at: ".board-welcome .primary" }], sees: { at: ".react-flow__node ~ .react-flow__node" } },
+      { goal: "Connect one idea to another", say: "Pull a line from the dot on its edge, or press it and add a connected one.", view: "brainstorm", lights: [{ at: '[title="Add a connected bubble (Tab)"]' }, theirs(".react-flow__node")], changes: (project) => project.boards.map((board) => board.links?.length ?? 0) },
+    ],
+  },
+  {
+    id: "plotlines",
+    group: "Plan",
+    title: "Plotlines",
+    find: "thread subplot subway map stops arc",
+    asks: [
+      { goal: "Name a plotline", view: "plotlines", typed: true, say: "It is a thread that runs through the book.", lights: [{ at: ".plot-empty .primary" }, theirs("[data-plotline-name]"), { at: '[data-tour="add-plotline"]' }], changes: (project) => plotting(project).lines.map((line) => line.name) },
+      { goal: "Give it a stop in a chapter", say: "Press any spot on its line. A stop can have a note on what happens there.", view: "plotlines", lights: [{ at: '[data-tour="subway-map"]:not(.on)' }, { at: ".subway-spot" }], changes: (project) => plotting(project).lines.map((line) => lineStops(project, line.id).length) },
+    ],
+  },
+  {
+    id: "plotgrid",
+    group: "Plan",
+    title: "Plot Grid",
+    find: "spreadsheet table series grid rowling chapter by plotline",
+    needs: LINES,
+    asks: [{ goal: "Say what a plotline does somewhere", say: "Chapters go down, and plotlines go across.", view: "plotgrid", typed: true, lights: [theirs("textarea[data-grid-cell]")], changes: plotting }],
+  },
+  {
+    id: "timeline",
+    group: "Plan",
+    title: "Timeline",
+    find: "flashback order dates when chronology events",
+    asks: [
+      { goal: "Say when a chapter happens", say: "Use a date, or your own words.", view: "timeline", typed: true, lights: [theirs(".story-when")], changes: plotting },
+      { goal: "Switch to Reading order", say: "Story order is how it happened. Reading order is how it’s told.", view: "timeline", lights: [{ at: ".segmented button:not(.on)", says: "Reading order" }], sees: { at: ".segmented button.on", says: "Reading order" } },
+    ],
+  },
+  {
+    id: "storygraph",
+    group: "Plan",
+    title: "Story Graph",
+    find: "shape emotion ups downs vonnegut man in a hole pacing",
+    asks: [{ goal: "Rate two chapters", say: "Good or bad for the hero. The line shows the shape of the story.", view: "storygraph", lights: [{ at: ".story-graph-rating button:not(.on)" }, { at: ".story-graph-open" }], changes: (project) => project.storyGraph }],
+  },
+  {
+    id: "characters",
+    group: "Plan",
+    title: "Character sheets",
+    find: "people cast profile add character",
+    asks: [{ goal: "Add a character, and name them", view: "bible", tab: ["Characters", "characters"], typed: true, lights: [theirs(".bible-entry-name:placeholder-shown"), { at: ".bible-add-menu button" }, { at: '[data-tour="add-character"]' }], changes: people }],
+  },
+  {
+    id: "relationships",
+    group: "Plan",
+    title: "Relationships",
+    find: "family enemies allies links who knows who",
+    needs: { has: (project) => people(project) >= 2, say: "This needs two characters in the Story Bible.", first: "characters" },
+    asks: [
+      { goal: "Add someone this character knows", view: "bible", tab: ["Characters", "characters"], lights: [theirs('[aria-label="Add someone they know"]'), { at: ".bible-list-item" }], changes: (project) => bible(project).relations },
+      { goal: "See everyone on the map", view: "bible", tab: ["Characters", "relationships"], sees: { at: '[data-tab="relationships"].active' } },
+    ],
+  },
+  {
+    id: "world",
+    group: "Plan",
+    title: "Places and things",
+    find: "worldbuilding location setting race group term magic",
+    asks: [{ goal: "Add a place, and name it", view: "bible", tab: ["World", "world"], typed: true, lights: [theirs(".bible-entry-name:placeholder-shown"), { at: ".bible-add-menu button" }, { at: '[data-tour="add-world"]' }], changes: (project) => bible(project).entries.filter((entry) => entry.kind !== "character" && entry.name.trim()).length }],
+  },
+  {
+    id: "maps",
+    group: "Plan",
+    title: "Maps",
+    find: "map maker draw world fantasy coast pin",
+    asks: [
+      { goal: "Start a map", say: "You can draw one here, or add a picture of one.", view: "bible", tab: ["World", "maps"], lights: [{ at: "button", says: "Draw a map" }], sees: { at: ".map-maker" } },
+      { goal: "Draw some land", say: "Drag across the sheet. Stamps, Lines, and Words go on top.", lights: [theirs(".mm-stage canvas")], sees: { at: '.mm-top [aria-label="Undo"]:not(:disabled)' } },
+      { goal: "Press Done to keep it", say: "Places in your Story Bible can be pinned to it.", lights: [{ at: ".mm-top .primary" }], changes: (project) => bible(project).maps },
+    ],
+  },
+  {
+    id: "glossary",
+    group: "Plan",
+    title: "Glossary",
+    find: "back page terms pronunciation almanac names",
+    needs: { has: (project) => bible(project).entries.length > 0, say: "This needs someone or something in the Story Bible.", first: "characters" },
+    asks: [{ goal: "Choose what goes in the glossary", say: "Ticked entries print at the back, once the book has a glossary page.", view: "bible", tab: ["World", "glossary"], lights: [{ at: ".bible-gloss-print input" }], changes: (project) => bible(project).entries }],
+  },
+  {
+    id: "appearances",
+    group: "Plan",
+    title: "Appearances",
+    find: "who is in which chapter cast mentions",
+    needs: { has: (project) => bible(project).entries.length > 0, say: "This needs someone in the Story Bible.", first: "characters" },
+    asks: [{ goal: "See who is in which chapter", say: "The numbers are how often each name is used.", view: "bible", lights: [{ at: '[data-tab-group="Appearances"]' }], sees: { at: '[data-tab-group="Appearances"].active' } }],
+  },
+
+  /* ---------- Write ---------- */
+  {
+    id: "goto",
+    group: "Write",
+    title: "Go to Anything",
+    find: "command palette search jump ctrl p",
+    asks: [{ goal: "Open Go to Anything", say: "Ctrl+P opens it, too. Type a chapter, a character, a command, or a lesson.", lights: tool("Go to Anything"), sees: { at: ".palette" } }],
+  },
+  {
+    id: "notes",
+    group: "Write",
+    title: "Notes",
+    find: "sticky note comment margin sidebar",
+    asks: [{ goal: "Write a note", say: "Notes stay out of the book. Each page of the app keeps its own.", typed: true, lights: [theirs(".notes-sidebar textarea"), { at: ".notes-actions .primary" }, ...notesTab("Notes")], changes: (project) => project.scratch }],
+  },
+  {
+    id: "scratchpad",
+    group: "Write",
+    title: "Scratchpad",
+    find: "loose writing jot draft page",
+    asks: [{ goal: "Jot something down", say: "Insert at cursor puts it in the chapter when it’s ready.", typed: true, lights: [theirs("textarea.scratchpad"), ...notesTab("Scratchpad")], changes: (project) => project.pad }],
+  },
+  {
+    id: "reference",
+    group: "Write",
+    title: "Reference beside the page",
+    find: "research split screen outline side pdf link",
+    asks: [{ goal: "Show something beside the page", say: "Your outline, research, a character, or another chapter.", view: "manuscript", lights: [theirs(".reference-pick select"), ...notesTab("Reference")], sees: { at: ".reference-pane[data-shown]" } }],
+  },
+  {
+    id: "cuts",
+    group: "Write",
+    title: "Cut Content",
+    find: "delete keep passage remove save darlings",
+    needs: WRITTEN,
+    asks: [
+      { goal: "Select a sentence, and cut it", say: "The scissors move it to Cut Content, where nothing is lost.", view: "manuscript", lights: [{ at: '.editor-toolbar [aria-label="Move to Cut Content"]:not(:disabled)' }, ...page], changes: (project) => project.passages?.length ?? 0 },
+      { goal: "Put it back", say: "Undo does it, and so does its ⋯ in Cut Content.", view: "manuscript", lights: [{ at: '.topbar [aria-label="Undo"]:not(:disabled)' }], changes: (project) => project.passages?.length ?? 0 },
+    ],
+  },
+  {
+    id: "find",
+    group: "Write",
+    title: "Find and replace",
+    find: "search change word everywhere ctrl f",
+    asks: [
+      { goal: "Open Find in book", lights: [{ at: '.topbar [aria-label="Find in book"]' }], sees: { at: ".find-bar" } },
+      { goal: "Look for a word, and press Replace", say: "Undo takes back every replacement at once.", view: "manuscript", lights: [theirs('.find-bar [aria-label="Find in book"]:placeholder-shown'), { at: ".find-bar .replace-toggle:not(.on)" }, { at: '.topbar [aria-label="Find in book"]' }], sees: { at: ".find-bar .replace-toggle.on" } },
+    ],
+  },
+  {
+    id: "placeholders",
+    group: "Write",
+    title: "Placeholders",
+    find: "derf tk gap missing fill in later",
+    asks: [{ goal: "Mark a gap to fill later", say: "It leaves [DERF] on the page, which Find can take you back to.", view: "manuscript", lights: [...toolbar("[DERF] placeholder"), ...page], changes: (_, texts) => Object.values(texts).join("").split("[DERF]").length }],
+  },
+  {
+    id: "thesaurus",
+    group: "Write",
+    title: "Thesaurus",
+    find: "synonym another word shift f7",
+    needs: WRITTEN,
+    asks: [{ goal: "Select a word, and look it up", say: "Press a synonym to swap it in.", view: "manuscript", lights: [...toolbar("Thesaurus"), ...page], sees: { at: ".thesaurus-card" } }],
+  },
+  {
+    id: "footnotes",
+    group: "Write",
+    title: "Footnotes",
+    find: "note bottom of page citation",
+    asks: [{ goal: "Add a footnote", say: "It goes where the cursor is, and prints at the foot of the page.", view: "manuscript", lights: [...toolbar("Footnote"), ...page], changes: (_, texts) => Object.values(texts).map((text) => notesIn(text).length) }],
+  },
+  {
+    id: "boxes",
+    group: "Write",
+    title: "Messages, letters, and boxes",
+    find: "text message bubble chat phone letter system litrpg stat",
+    asks: [{ goal: "Put a message or box in", say: "For text messages, letters, and system boxes.", view: "manuscript", lights: [{ at: ".box-menu .box-arts button" }, ...toolbar("Bubbles and boxes"), ...page], changes: (_, texts) => Object.values(texts).join("") }],
+  },
+  {
+    id: "goals",
+    group: "Write",
+    title: "Goals and milestones",
+    find: "daily word count target streak deadline",
+    asks: [
+      { goal: "Open Goals, in Tools", lights: tool("Goals"), sees: { at: ".goals-dialog" } },
+      { goal: "Set a daily goal", say: "You set it once, and each book counts its own words toward it.", typed: true, lights: [theirs(".goals-dialog .front-field input"), ...tool("Goals")], sees: { at: ".goals-dialog .front-field:first-of-type input:not(:placeholder-shown)" } },
+    ],
+  },
+  {
+    id: "sprints",
+    group: "Write",
+    title: "Sprints",
+    find: "timer pomodoro race focus minutes",
+    asks: [{ goal: "Start a sprint", say: "Pick a length, and write until the time is up. You can stop it early.", lights: [{ at: ".sprint-dialog .primary" }, ...tool("Sprints")], sees: { at: ".sprint-pill-clock" } }],
+  },
+  {
+    id: "mood",
+    group: "Write",
+    title: "Mood Log",
+    find: "diary feeling journal day",
+    asks: [{ goal: "Open the Mood Log", say: "One entry a day, on how the writing felt. It never goes out with a book.", lights: tool("Mood Log"), sees: { at: ".mood-dialog" } }],
+  },
+  {
+    id: "look",
+    group: "Write",
+    title: "Paper and typeface",
+    find: "font size color theme dark page spacing",
+    asks: [{ goal: "Change the paper or the typeface", say: "This is how the book looks. Desk is how the app looks.", lights: [theirs(".settings-dialog .swatches, .settings-dialog [aria-label='Text typeface']"), ...settings("page")], changes: (project) => project.theme }],
+  },
+
+  /* ---------- Edit ---------- */
+  {
+    id: "linenotes",
+    group: "Edit",
+    title: "Line notes",
+    find: "proofread underline suggestions grammar repeated dismiss",
+    needs: WRITTEN,
+    asks: [
+      { goal: "Open Line notes, in Insights", say: "Every underline in the manuscript, in one list.", view: "analysis", lights: [{ at: '[data-tab-group="Line notes"]' }], sees: { at: '[data-tab-group="Line notes"].active' } },
+      { goal: "Dismiss one you don’t agree with", say: "It won’t be marked again. Press a note to go to it.", view: "analysis", lights: [{ at: ".finding-row .dismiss" }, { at: '[data-tab-group="Line notes"]' }], changes: (project) => project.dismissedNotes?.length ?? 0 },
+    ],
+  },
+  insight("wordchoice", "Word choice", "overused repeated words unique vocabulary", ["Prose", "words"], "Open Word choice, in Prose", "The words you lean on, beside how often published novels use them.", show(["Prose", "words"])),
+  insight("filters", "Filter words", "saw felt heard noticed distance deep pov", ["Prose", "filters"], "Open Filter words, in Prose", "“She saw” and “he felt” put someone between the reader and the scene.", show(["Prose", "filters"])),
+  insight("style", "Style", "adverbs passive voice weak verbs", ["Prose", "style"], "Open Style, in Prose", "Adverbs, passive voice, and other habits. Not all of them need fixing.", show(["Prose", "style"])),
+  insight("rhythm", "Rhythm and dialogue", "sentence length variety said tags", ["Prose", "rhythm"], "Open Rhythm & dialogue, in Prose", "How long your sentences run, and how much of the book is talk."),
+  insight("shape", "Structure and tags", "chapter length longest shortest pacing", ["Story", "structure"], "Open Structure & tags, in Story", "Chapter lengths side by side. Press a bar to read about that chapter."),
+  insight("cast", "POV and cast", "point of view balance who scenes together", ["Story", "balance"], "Open POV & cast, in Story", "Who carries the book, and who shares scenes. It reads your scene details."),
+  insight("voices", "Voices", "dialogue compare characters talk speech", ["Story", "dialogue"], "Open Voices, in Story", "Whether your characters sound different from each other."),
+  insight("checklist", "Structural checklist", "revision developmental edit filler theme", ["Story", "continuity"], "Open Continuity, in Story", "The checklist is at the bottom.", {
+    goal: "Note one thing to fix",
+    view: "analysis",
+    tab: ["Story", "continuity"],
+    typed: true,
+    lights: [theirs('textarea[aria-label$="what to fix"]')],
+    changes: (project) => project.structure,
+  }),
+  {
+    id: "passes",
+    group: "Edit",
+    title: "Revision passes",
+    find: "track changes color mark keep reject",
+    needs: WRITTEN,
+    asks: [
+      { goal: "Start a pass, in Revisions", say: "Everything you change is colored until you settle it.", lights: [{ at: ".pass-ideas button" }, ...revisions("Revision passes")], sees: { at: ".revision-bar .pass-chip" } },
+      { goal: "Change a few words", say: "The bar at the top goes from change to change, to keep each or put it back.", view: "manuscript", typed: true, lights: page, changes: (_, texts) => Object.values(texts).join("\n") },
+    ],
+  },
+  {
+    id: "readaloud",
+    group: "Edit",
+    title: "Read Aloud",
+    find: "listen voice text to speech hear",
+    needs: WRITTEN,
+    asks: [{ goal: "Open Read Aloud, in Tools", say: "It starts at the cursor. The natural voices are a download, and the computer’s own need none.", view: "manuscript", lights: tool("Read Aloud"), sees: { at: ".reader" } }],
+  },
+  {
+    id: "backups",
+    group: "Edit",
+    title: "Backups",
+    find: "restore lost recover yesterday old copy save",
+    asks: [{ goal: "Open Backups, in Revisions", say: "Books are backed up by themselves. A backup opens as a copy, or replaces the book.", lights: revisions("Backups"), sees: { at: ".modal-back h2", says: "Backups" } }],
+  },
+  {
+    id: "history",
+    group: "Edit",
+    title: "Writing history",
+    find: "words by day log progress streak chart",
+    asks: [{ goal: "Open Writing history, in Revisions", lights: revisions("Writing history"), sees: { at: '[data-tab-group="History"].active' } }],
+  },
+
+  /* ---------- Publish ---------- */
+  {
+    id: "pages",
+    group: "Publish",
+    title: "Front and back pages",
+    find: "dedication copyright contents about the author almanac isbn",
+    asks: [{ goal: "Add a page, such as a dedication", say: "Front Pages and Back Pages are in the sidebar.", lights: [{ at: ".front-section .front-add" }, { at: '.front-section .cut-head[aria-expanded="false"]' }], changes: (project) => [project.front, project.back] }],
+  },
+  {
+    id: "word",
+    group: "Publish",
+    title: "Word document",
+    find: "export docx agent editor submission manuscript format",
+    asks: [{ goal: "Open Word Document, in Export", say: "Standard Manuscript Format is what agents and editors ask for.", view: "manuscript", lights: exporting("Word Document"), sees: { at: ".modal h2", says: "Word Document" } }],
+  },
+  {
+    id: "epub",
+    group: "Publish",
+    title: "Ebook",
+    find: "export epub kindle kdp kobo",
+    asks: [{ goal: "Open EPUB E-Book, in Export", say: "What you fill in here is what stores and readers show.", view: "manuscript", lights: exporting("EPUB E-Book"), sees: { at: ".modal h2", says: "EPUB E-Book" } }],
+  },
+  {
+    id: "chapters",
+    group: "Publish",
+    title: "Export chapters",
+    find: "one chapter sample markdown pdf some",
+    asks: [{ goal: "Open Chapters, in Export", say: "For a sample, a critique partner, or one act.", view: "manuscript", lights: exporting("Chapters"), sees: { at: ".modal h2", says: "Export chapters" } }],
+  },
+  {
+    id: "paperback",
+    group: "Publish",
+    title: "Paperback",
+    find: "print kdp trim size spine cover wrap",
+    asks: [
+      { goal: "Open Book Preview, in Tools", view: "manuscript", lights: tool("Book Preview"), sees: { at: ".print-back" } },
+      { goal: "Look at the cover", say: "The spine is as wide as the pages make it.", view: "manuscript", lights: [{ at: ".print-back .segmented button:not(.on)", says: "Cover" }, ...tool("Book Preview")], sees: { at: ".print-back .segmented button.on", says: "Cover" } },
+    ],
+  },
+  {
+    id: "audiobook",
+    group: "Publish",
+    title: "Audiobook",
+    find: "mp3 listen export voice narrate",
+    asks: [{ goal: "Open MP3 Audiobook, in Export", say: "Good for listening to a draft away from the desk.", view: "manuscript", lights: exporting("MP3 Audiobook"), sees: { at: ".modal h2", says: "MP3 audiobook" } }],
+  },
+  {
+    id: "serial",
+    group: "Publish",
+    title: "Web Serial",
+    find: "royal road wattpad substack post schedule chapter",
+    asks: [{ goal: "Open Web Serial, in Tools", say: "Set the days you post, and copy each chapter when it’s due.", view: "manuscript", lights: tool("Web Serial"), sees: { at: ".modal.serial" } }],
+  },
+];
+
+export const LESSON_GROUPS: LessonGroup[] = ["Plan", "Write", "Edit", "Publish"];
+export const lessonById = (id: string): Lesson | undefined => LESSONS.find((lesson) => lesson.id === id);
+/** The lessons that begin on a page of the app. Exporting isn't about the page. */
+export const lessonsFor = (view: string): Lesson[] => LESSONS.filter((lesson) => lesson.asks[0].view === view && lesson.group !== "Publish");
+/** What each part of the tutorial leaves the reader with. */
+export const SUGGESTED: Record<Part, string[]> = { create: ["board", "goals", "readaloud"], polish: ["passes", "readaloud", "epub"] };
+/** The one after it in its group. */
+export function lessonAfter(id: string): Lesson | undefined {
+  const lesson = lessonById(id);
+  const next = LESSONS[LESSONS.findIndex((item) => item.id === id) + 1];
+  return next?.group === lesson?.group ? next : undefined;
+}
+
+const GARDEN = new Set<string>(["brainstorm", "plotgrid", "plotlines", "storygraph", "timeline"]);
+/** What to light for a step: its own things on its page, or else the way there. */
+export function lightsOf(ask: Ask, view: string): Light[] {
+  const back: Light[] = [{ at: ".minimal-exit" }, { at: '[aria-label="Show the sidebar"]' }];
+  if (ask.view && ask.view !== view) return [{ at: `[data-nav="${ask.view}"]` }, ...(GARDEN.has(ask.view) ? [{ at: '[data-nav="garden"]' }] : []), ...back];
+  const [group, tab] = ask.tab ?? [];
+  return [...(tab ? [{ at: `[data-tab="${tab}"]:not(.active)` }, { at: `[data-tab-group="${group}"]:not(.active)` }] : []), ...(ask.lights ?? []), ...back];
+}
+
+/** What a step watches, to tell whether it has changed. */
+export const watched = (ask: Ask, project: Project, texts: Record<string, string>): string => JSON.stringify(ask.changes?.(project, texts)) ?? "";
+
+/** Only chapters in the book count as its writing. */
+export const pagesOf = (project: Project, texts: Record<string, string>): Record<string, string> => Object.fromEntries(manuscriptOrder(project).map((id) => [id, texts[id] ?? ""]));

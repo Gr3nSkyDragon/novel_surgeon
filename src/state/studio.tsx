@@ -28,6 +28,9 @@ import { naturalOrder, oneChapterOnly, ownHeading, pieceFromBlocks, previewSplit
 import { nextChapterTitle } from "../model/chapterNumbers";
 import { FIRST, atHome, marksOf, partOf, type Part, type Start } from "../model/tutorial";
 import { createPracticeDraft } from "../model/practiceDraft";
+import { startLesson } from "./lesson";
+import { stopReading } from "./readAloud";
+import { exitMinimal } from "./minimal";
 import { setTutorial, tutorial } from "./tutorial";
 import {
   addChapter,
@@ -282,6 +285,8 @@ export type StudioActions = {
   newProject: (title: string, shelfId?: string, /** Puts something in the new book before it opens. */ dress?: (store: ProjectStore) => Promise<void>) => Promise<void>;
   /** A part of Fleming's tutorial, in a new book. */
   openTutorial: (start: Start) => Promise<void>;
+  /** Starts a lesson from More to try, in the open book, in `book`, or else in the practice draft. */
+  openLesson: (id: string, options?: { book?: string; then?: string }) => Promise<void>;
   /** A part of the tutorial, in the book it was left in. */
   resumeTutorial: (part: Part) => Promise<void>;
   /** Bind these books, in this order, into a new omnibus on the same shelf. */
@@ -1220,10 +1225,36 @@ export function StudioProvider({ children }: { children: ReactNode }) {
           adopt(nextStore, created.project, created.texts, `Created ${created.project.title}.`);
           setLibraryId(createdFolder.id);
           const { runs } = tutorial();
-          setTutorial({ offered: true, runs: { ...runs, [partOf(start)]: { status: "going", start, made: created.project.createdAt, book: createdFolder.id, scene: FIRST[start], before: marksOf(created.project, created.texts) } } });
+          setTutorial({ ...tutorial(), offered: true, runs: { ...runs, [partOf(start)]: { status: "going", start, made: created.project.createdAt, book: createdFolder.id, scene: FIRST[start], before: marksOf(created.project, created.texts) } } });
           refreshProjects();
         } catch (reason) {
           fail(reason, "Could not open the tutorial.");
+        }
+      },
+      openLesson: async (id, { book, then } = {}) => {
+        try {
+          if (!live.current.project) {
+            const { runs, draft } = tutorial();
+            const kept = [book, draft, runs.polish?.start === "practice" ? runs.polish.book : undefined].find((item) => item && live.current.projects.some((project) => project.id === item));
+            if (kept) await actions.openLibraryProject(kept);
+            else {
+              const { project, texts } = createPracticeDraft();
+              const folder = await createLibraryProject(project.title);
+              const nextStore = libraryStore(folder);
+              await saveStudio(nextStore, project, texts);
+              adopt(nextStore, project, texts, `Created ${project.title}.`);
+              setLibraryId(folder.id);
+              setTutorial({ ...tutorial(), offered: true, draft: folder.id });
+              refreshProjects();
+            }
+          }
+          // The bar of the last search takes the place of the toolbar, and of the revision passes.
+          actions.setSpotlight(null);
+          stopReading();
+          exitMinimal();
+          startLesson(id, then);
+        } catch (reason) {
+          fail(reason, "Could not open the lesson.");
         }
       },
       resumeTutorial: async (part) => {
@@ -1232,16 +1263,16 @@ export function StudioProvider({ children }: { children: ReactNode }) {
         try {
           if (atHome(run.scene)) {
             if (live.current.project) await actions.closeProject();
-            const { offered, runs } = tutorial();
-            return setTutorial({ offered, runs: { ...runs, [part]: { ...run, status: "going" } } });
+            const before = tutorial();
+            return setTutorial({ ...before, runs: { ...before.runs, [part]: { ...run, status: "going" } } });
           }
           if (live.current.libraryId !== run.book) {
             if (!(await putAway())) return;
             await actions.openLibraryProject(run.book);
           }
           if (live.current.project?.createdAt !== run.made) return;
-          const { offered, runs } = tutorial();
-          setTutorial({ offered, runs: { ...runs, [part]: { ...run, status: "going" } } });
+          const before = tutorial();
+          setTutorial({ ...before, runs: { ...before.runs, [part]: { ...run, status: "going" } } });
         } catch (reason) {
           fail(reason, "Could not open the tutorial.");
         }

@@ -17,11 +17,15 @@ function closeButton(over: Element): Lit | null {
   return element && { element, light: { at: "" }, close: true };
 }
 
+/** The first thing on the screen that a light means, inside the window on top if there is one. */
+export const findOne = ({ at, says }: Light, over = topWindow()): Element | undefined =>
+  [...document.querySelectorAll(at)].find((item) => onScreen(item) && (!over || over.contains(item)) && (!says || item.textContent!.trim().startsWith(says)));
+
 /** The first of these on the screen. `blocked` says that a window covers it, or that the way to it isn't there yet. */
 export function findLit(lights: Light[]): { lit: Lit | null; blocked: boolean } {
   const over = topWindow();
   for (const light of lights) {
-    const element = [...document.querySelectorAll(light.at)].find((item) => onScreen(item) && (!over || over.contains(item)));
+    const element = findOne(light, over);
     if (element) return { lit: { element, light }, blocked: false };
   }
   return { lit: null, blocked: !!over };

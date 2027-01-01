@@ -10,23 +10,11 @@ import { useStudio } from "../state/studio";
 import { setTutorial, tutorial, useTutorial } from "../state/tutorial";
 import { saveSnapshot } from "../storage/snapshots";
 import { CheckIcon, ChevronDownIcon, ChevronUpIcon } from "./Icons";
-import { findClose, findLit, press, topWindow, type Lit } from "./tour";
-import "./fleming.css";
+import { press, topWindow } from "./tour";
+import { Answers, DONE, LOOK_MS, LOST, Name, SETTLED, SHOW_MS, STUCK, Said, useSpotlight } from "./FlemingParts";
+import { LessonPanel, TryNext } from "./Lessons";
+import { closeLesson, useLesson } from "../state/lesson";
 
-/** How long the book has to be left alone before going on, so that someone still typing isn't interrupted. */
-const SETTLED = 2500;
-const DONE = 700;
-/** How often to look again for what to light, and for a window to have closed. */
-const LOOK_MS = 120;
-/** A way through that isn't there yet may only be loading. */
-const LOST_MS = 2000;
-/** Without getting anywhere, the light calls louder, and then there is an offer to be shown. */
-const STUCK = 10_000;
-const LOST = 30_000;
-/** Between one press and the next when showing. */
-const SHOW_MS = 900;
-/** The panel to the edge of the window, as in fleming.css. */
-const EDGE = 24;
 const SNAPSHOT_NAME = "The full chapter";
 
 /** Fleming: the offer on the projects page, and the tutorial in its own book. */
@@ -34,6 +22,9 @@ export function Fleming() {
   const studio = useStudio();
   const { offered, runs } = useTutorial();
   const { project } = studio;
+  const lesson = useLesson();
+  // A lesson ends with the book it was in.
+  useEffect(() => void (!project && closeLesson()), [project]);
   if (!project) {
     const ending = Object.values(runs).find((item) => item.status === "going" && atHome(item.scene));
     if (ending) return <Ending key={ending.scene} run={ending} />;
@@ -41,17 +32,9 @@ export function Fleming() {
     if (offered || !studio.projectsLoaded || studio.projects.length || studio.error) return null;
     return <Offer />;
   }
+  if (lesson) return <LessonPanel key={lesson.id} open={lesson} />;
   const run = Object.values(runs).find((item) => item.status === "going" && item.made === project.createdAt && !atHome(item.scene));
   return run ? <Scene key={`${run.made}:${run.scene}`} run={run} /> : null;
-}
-
-/** Fleming's name, and what the panel is for. */
-function Name({ badge }: { badge: string }) {
-  return (
-    <span className="fleming-name">
-      <strong>Fleming</strong> <span className="muted">{badge}</span>
-    </span>
-  );
 }
 
 /** The last of it, on the projects page. */
@@ -61,8 +44,7 @@ function Ending({ run }: { run: Run }) {
   /** The reader's own book: the one they edited, or the draft from Create. */
   const mine = run.start === "own" ? run.book : tutorial().runs.create?.book;
   const hasMine = studio.projects.some((item) => item.id === mine);
-  const latest = useRef(null);
-  const { spot, corner } = useSpotlight(latest, false, scene);
+  const { spot, corner } = useSpotlight(() => STEPS[scene].lights?.({ run } as Now), false, scene);
   const keep = (next: Run) => setTutorial({ ...tutorial(), runs: { ...tutorial().runs, [partOf(next.start)]: next } });
   const pick = ({ to, does }: Answer) => {
     if (to) return keep({ ...run, scene: to });
@@ -79,6 +61,7 @@ function Ending({ run }: { run: Run }) {
         </header>
         <Said line={SCRIPT[scene].say} />
         <Answers answers={STEPS[scene].answers!({ run }).filter(({ does }) => does !== "keepWriting" || hasMine).map((answer) => ({ label: answer.label, run: () => pick(answer) }))} />
+        {isLast(scene) && <TryNext part="polish" book={hasMine ? mine : undefined} onPick={() => keep({ ...run, status: "done" })} />}
       </section>
     </>
   );
@@ -234,7 +217,7 @@ function Scene({ run }: { run: Run }) {
     if (to) go(to, patch);
   };
 
-  const { spot, lit, stuck, corner } = useSpotlight(latest, done, folded ? null : run.scene);
+  const { spot, lit, stuck, corner } = useSpotlight(() => step.lights?.(latest.current), done, folded ? null : run.scene, !!step.unlit);
   const show = async () => {
     setShowing(true);
     if (step.shows === "cutWords") {
@@ -312,6 +295,7 @@ function Scene({ run }: { run: Run }) {
             {goal}
             {naming && <input aria-label="Book title" placeholder={project.title} value={title} onChange={(event) => setTitle(event.target.value)} />}
             {step.answers && <Answers answers={step.answers(now).map((answer) => ({ label: answer.label, run: () => void pick(answer) }))} />}
+            {naming && <TryNext part="create" onPick={() => void (title.trim() && studio.renameProject(title.trim()), keep({ ...run, status: "done" }))} />}
             <footer>
               {skip && (
                 <>
@@ -366,98 +350,4 @@ function useSeen(): typeof NOTHING_SEEN {
     return () => window.clearInterval(timer);
   }, []);
   return seen;
-}
-
-/** Keeps the light on what to press next, wherever it goes, and counts how long there has been no progress. */
-function useSpotlight(latest: { current: Now | null }, done: boolean, scene: SceneId | null) {
-  const spot = useRef<HTMLDivElement>(null);
-  const lit = useRef<Lit | null>(null);
-  const [stuck, setStuck] = useState(0);
-  const [corner, setCorner] = useState("");
-  const isDone = useRef(done);
-  isDone.current = done;
-  useEffect(() => {
-    if (!scene) return;
-    const step = STEPS[scene];
-    const began = performance.now();
-    let since = began;
-    let looked = -Infinity;
-    let lostAt = 0;
-    let frame = 0;
-    const look = (time: number) => {
-      let found: Lit | null = null;
-      if (isDone.current) found = findClose();
-      else if (step.lights && !(step.unlit && time - began < STUCK && !topWindow() && !document.querySelector(".tools-menu"))) {
-        const { lit: next, blocked } = findLit(step.lights(latest.current!));
-        found = next;
-        lostAt = next || !blocked ? 0 : lostAt || time;
-        // The wrong window is open, or it has nothing left to do in it.
-        if (!next && lostAt && time - lostAt > LOST_MS) found = findClose();
-      }
-      if (found?.element !== lit.current?.element) {
-        since = time;
-        // The page scrolls itself.
-        if (found && !found.element.classList.contains("ProseMirror")) found.element.scrollIntoView({ block: "nearest", inline: "nearest" });
-      }
-      lit.current = found;
-      const waited = time - since;
-      setStuck(waited >= LOST ? LOST : waited >= STUCK ? STUCK : 0);
-    };
-    const draw = (time: number) => {
-      frame = requestAnimationFrame(draw);
-      if (time - looked >= LOOK_MS) {
-        looked = time;
-        look(time);
-      }
-      const box = spot.current;
-      const element = lit.current?.element;
-      if (!box) return;
-      if (!element?.isConnected) {
-        box.hidden = true;
-        return;
-      }
-      const rect = element.getBoundingClientRect();
-      const writing = element.classList.contains("ProseMirror") || element.closest(".ProseMirror") !== null;
-      const room = 5;
-      const top = Math.max(2, rect.top - room);
-      const left = Math.max(2, rect.left - room);
-      const bottom = Math.min(innerHeight - 2, rect.bottom + room);
-      const right = Math.min(innerWidth - 2, rect.right + room);
-      box.hidden = bottom <= top || right <= left;
-      box.classList.toggle("open", writing);
-      Object.assign(box.style, { top: `${top}px`, left: `${left}px`, width: `${right - left}px`, height: `${bottom - top}px` });
-      if (time === looked && !writing) {
-        // Fleming moves out of the way of what is lit, and of the menu it is in.
-        const panel = document.querySelector(".fleming")?.getBoundingClientRect();
-        if (!panel) return;
-        const kept = [{ top, left, right, bottom }, ...[...document.querySelectorAll(".popover-menu")].map((menu) => menu.getBoundingClientRect())];
-        const free = (x: number, y: number) => kept.every((item) => item.right < x || item.left > x + panel.width || item.bottom < y || item.top > y + panel.height);
-        const low = innerHeight - panel.height - EDGE;
-        setCorner(free(innerWidth - panel.width - EDGE, low) ? "" : free(EDGE, low) ? "left" : "top");
-      }
-    };
-    frame = requestAnimationFrame(draw);
-    return () => {
-      cancelAnimationFrame(frame);
-      lit.current = null;
-    };
-  }, [scene, latest]);
-  return { spot, lit, stuck, corner };
-}
-
-function Answers({ answers, busy }: { answers: { label: string; run: () => void }[]; busy?: boolean }) {
-  return (
-    <div className="fleming-answers">
-      {answers.map(({ label, run }) => (
-        <button key={label} type="button" disabled={busy} onClick={run}>
-          {label}
-        </button>
-      ))}
-    </div>
-  );
-}
-
-/** Read out as it changes. */
-function Said({ line }: { line: string }) {
-  return <p className="fleming-line" aria-live="polite">{line}</p>;
 }

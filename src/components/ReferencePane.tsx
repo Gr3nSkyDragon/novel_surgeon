@@ -45,7 +45,7 @@ export function ReferencePane() {
   const chapters = new Map(project.chapters.map((chapter) => [chapter.id, chapter]));
   const entries = [...bible(project).entries].filter((entry) => entry.name.trim()).sort(byName);
   return (
-    <aside className="notes-sidebar reference-pane" aria-label="Reference">
+    <aside className="notes-sidebar reference-pane" data-shown={shown?.kind} aria-label="Reference">
       <PanelHead />
       <div className="reference-pick">
         <select value={key} aria-label="Show beside the manuscript" onChange={(event) => pin(parseReference(event.target.value))}>

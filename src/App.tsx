@@ -58,6 +58,8 @@ import { openClashes } from "./state/clashesOpen";
 import { clashesOf } from "./model/clashes";
 import { PhoneDialog, openPhone, openScribe } from "./components/PhoneDialog";
 import { NotesImportDialog } from "./components/NotesImportDialog";
+import { LessonsHere } from "./components/Lessons";
+import { LESSONS } from "./model/lessons";
 import { Palette, openPalette, type Command } from "./components/Palette";
 import { pickFile } from "./components/pickFile";
 import { setRevising } from "./state/revising";
@@ -1166,6 +1168,7 @@ function TopBar({ onAudio }: { onAudio: () => void }) {
     ...(studio.backupId ? [{ name: "Backups", run: () => setBackupsOpen(true) }] : []),
     ...exportsFor("manuscript", studio, onAudio, () => setWordOpen(true), () => setEpubOpen(true), activeId).map((item) => ({ name: item.name, keys: "Export", also: `export ${item.name}`, run: () => void item.run() })),
     { name: "Settings", run: () => setSettingsOpen(true) },
+    ...LESSONS.map((lesson) => ({ name: `Learn: ${lesson.title}`, keys: "Lesson", quiet: true as const, also: `${lesson.title} ${lesson.find} how to learn`, run: () => void studio.openLesson(lesson.id) })),
     { name: "Back to the library", also: "close book home shelf", run: () => void studio.closeProject() },
   ];
   const exports = exportsFor(studio.view, studio, onAudio, () => setWordOpen(true), () => setEpubOpen(true), studio.activeChapterId ?? studio.project?.chapters[0]?.id ?? null);
@@ -1809,6 +1812,7 @@ function ShortcutsDialog({ onClose }: { onClose: () => void }) {
             <CloseIcon />
           </button>
         </div>
+        <LessonsHere onPick={onClose} />
         <dl className="shortcut-list">
           {rows.map(([keys, text]) => (
             <div key={keys}>

@@ -12,7 +12,7 @@ import { SearchIcon } from "./Icons";
 import { bookKey } from "./ReferencePane";
 
 /** Something the app can do, by name. `keys` are its shortcut. */
-export type Command = { name: string; keys?: string; /** Other words it may be looked for by. */ also?: string; run: () => void };
+export type Command = { name: string; keys?: string; /** Other words it may be looked for by. */ also?: string; /** Only found by looking for it. */ quiet?: true; run: () => void };
 type Row = { key: string; title: string; what: string; context?: Hit["context"]; run: () => void };
 type Group = { name: string; rows: Row[] };
 
@@ -108,8 +108,9 @@ function PaletteBox({ commands, onClose }: { commands: Command[]; onClose: () =>
     const command = (item: Command): Row => ({ key: `do:${item.name}`, title: item.name, what: item.keys ?? "", run: item.run });
     const shelf = (item: LibraryProject): Row => ({ key: `book:${item.id}`, title: item.title, what: item.kind === "screenplay" ? "Screenplay" : "Book", run: () => openBook(item.id) });
     if (!sought) {
+      const plain = commands.filter((item) => !item.quiet);
       const last = recent.filter((item) => item.book === book).slice(0, 6).map((item) => row(item.hit));
-      return [{ name: "Recent", rows: last }, project ? { name: "Commands", rows: commands.map(command) } : { name: "Books", rows: projects.map(shelf) }, ...(project ? [] : [{ name: "Commands", rows: commands.map(command) }])];
+      return [{ name: "Recent", rows: last }, project ? { name: "Commands", rows: plain.map(command) } : { name: "Books", rows: projects.map(shelf) }, ...(project ? [] : [{ name: "Commands", rows: plain.map(command) }])];
     }
     const named = [
       ...(project ? findNames(project, sought).map((hit) => ({ score: hit.score, row: row(hit) })) : []),

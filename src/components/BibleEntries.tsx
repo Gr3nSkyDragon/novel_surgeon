@@ -116,7 +116,7 @@ export function BibleEntries({ group, initial }: { group: Group; initial?: strin
           {group === "characters" ? (
             <AddMenu label="Character" tour="add-character" items={TIERS.map((tier) => ({ id: tier.id, label: `${tier.label} character` }))} onAdd={(tier) => add("character", "", tier)} />
           ) : (
-            <AddMenu label="Add" items={WORLD_KINDS} onAdd={(kind) => add(kind)} />
+            <AddMenu label="Add" tour="add-world" items={WORLD_KINDS} onAdd={(kind) => add(kind)} />
           )}
         </div>
         {group === "characters" && <BookSheet project={project} onChange={(sheet) => change((draft) => setBookSheet(draft, sheet), "the book's character sheet")} />}
