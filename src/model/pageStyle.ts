@@ -388,6 +388,12 @@ export const TEXT_FONTS: FontChoice[] = [
   { id: "typewriter", name: "Typewriter", probe: "Courier New", stack: '"Courier Prime", "Courier New", Courier, monospace', kind: "text" },
   textFont("eb-garamond", "EB Garamond"),
   textFont("cormorant-garamond", "Cormorant Garamond"),
+  textFont("crimson-pro", "Crimson Pro"),
+  textFont("libre-baskerville", "Libre Baskerville"),
+  textFont("libre-caslon-text", "Libre Caslon Text"),
+  textFont("vollkorn", "Vollkorn"),
+  textFont("alegreya", "Alegreya"),
+  textFont("literata", "Literata"),
   textFont("im-fell-english", "IM Fell English", ["regular", "italic"]),
   // The drop cap of the same typeface has the plain id.
   textFont("sorts-mill-goudy-text", "Sorts Mill Goudy", ["regular", "italic"]),

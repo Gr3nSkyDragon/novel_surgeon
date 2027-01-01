@@ -27,8 +27,11 @@ describe("font files", () => {
     expect(faceOf(new Uint8Array(20), "Minion-BoldItalic.woff2")).toMatchObject({ name: "Minion", style: "bold-italic" });
     expect(faceOf(new Uint8Array(20), "Lora[wght].woff2")).toMatchObject({ name: "Lora", style: "regular", varies: true });
   });
-  it("name Sorts Mill Goudy as it is filed", () => {
-    for (const style of ["regular", "italic"] as const) expect(faceOf(file(`sorts-mill-goudy-text-${style}`), "x.ttf")).toEqual({ name: "Sorts Mill Goudy", style, varies: false });
+  it("are the typeface and style they are filed as", () => {
+    for (const { name, faces } of TEXT_FONTS) for (const { style, url } of faces ?? []) {
+      const found = faceOf(new Uint8Array(readFileSync(`public/${url}`)), "x.ttf");
+      expect({ ...found, name: found.name.toLowerCase() }, url).toEqual({ name: name.toLowerCase(), style, varies: false });
+    }
   });
   it("come with the app for every style listed", () => {
     for (const font of TEXT_FONTS) for (const { url } of font.faces ?? []) expect(readFileSync(`public/${url}`).length).toBeGreaterThan(1000);

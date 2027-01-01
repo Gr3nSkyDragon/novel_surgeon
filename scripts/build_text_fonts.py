@@ -3,11 +3,17 @@
 Usage: python scripts/build_text_fonts.py <downloads>
 
 <downloads> holds, from https://github.com/google/fonts (ofl/ebgaramond,
-ofl/cormorantgaramond, ofl/imfellenglish, ofl/sortsmillgoudy, and ofl/stardosstencil), the files named below and each
-one's OFL.txt as <name>-OFL.txt, and from https://kmalexander.com/free-stuff/typefaces/
+ofl/cormorantgaramond, ofl/crimsonpro, ofl/librecaslontext, ofl/vollkorn,
+ofl/alegreya, ofl/literata, ofl/imfellenglish, ofl/sortsmillgoudy, and
+ofl/stardosstencil), the files named below and each one's OFL.txt as
+<name>-OFL.txt, and from https://kmalexander.com/free-stuff/typefaces/
 the .otf files of Kauffer Hand and Myer Scratch.
 
-E-readers and Word want one file for each style, so the two that come as one
+Libre Baskerville's license reserves its name for copies nobody has changed, so
+its four files are the ones Google makes, as they are in the npm package
+@expo-google-fonts/libre-baskerville.
+
+E-readers and Word want one file for each style, so those that come as one
 adjustable file are cut into four, with the alphabets of Europe and their small
 capitals and figures. Needs fonttools.
 """
@@ -42,7 +48,10 @@ def name_as(font: TTFont, family: str, style: str) -> None:
 def styles(name: str, family: str) -> None:
     for file, slant in ((f"{name}.ttf", ""), (f"{name}i.ttf", "Italic")):
         for weight, thick in ((400, ""), (700, "Bold")):
-            font = instancer.instantiateVariableFont(TTFont(FROM / file), {"wght": weight})
+            source = TTFont(FROM / file)
+            # Drawn for the size of a book's text, where a typeface changes with its size.
+            sizes = {"opsz": 12} if any(axis.axisTag == "opsz" for axis in source["fvar"].axes) else {}
+            font = instancer.instantiateVariableFont(source, {"wght": weight, **sizes})
             options = subset.Options(layout_features=[*subset.Options().layout_features, "smcp", "c2sc", "onum", "lnum", "tnum", "pnum"], name_IDs=["*"], notdef_outline=True)
             cut = subset.Subsetter(options)
             cut.populate(unicodes=LETTERS)
@@ -83,11 +92,18 @@ def curved(source: Path, target: Path, family: str) -> None:
 (TEXT / "licenses").mkdir(parents=True, exist_ok=True)
 styles("ebg", "EB Garamond")
 styles("cor", "Cormorant Garamond")
+styles("crimson", "Crimson Pro")
+styles("caslon", "Libre Caslon Text")
+styles("vollkorn", "Vollkorn")
+styles("alegreya", "Alegreya")
+styles("literata", "Literata")
+for weight, slant, style in ((400, "", "regular"), (400, "_Italic", "italic"), (700, "", "bold"), (700, "_Italic", "bold-italic")):
+    shutil.copy(FROM / f"basker-{weight}{slant}.ttf", TEXT / f"libre-baskerville-{style}.ttf")
 shutil.copy(FROM / "fell.ttf", TEXT / "im-fell-english-regular.ttf")
 shutil.copy(FROM / "felli.ttf", TEXT / "im-fell-english-italic.ttf")
 shutil.copy(FROM / "goudy.ttf", TEXT / "sorts-mill-goudy-text-regular.ttf")
 shutil.copy(FROM / "goudyi.ttf", TEXT / "sorts-mill-goudy-text-italic.ttf")
-for name, file in (("ebg", "eb-garamond"), ("cor", "cormorant-garamond"), ("fell", "im-fell-english"), ("goudy", "sorts-mill-goudy-text")):
+for name, file in (("ebg", "eb-garamond"), ("cor", "cormorant-garamond"), ("fell", "im-fell-english"), ("goudy", "sorts-mill-goudy-text"), ("crimson", "crimson-pro"), ("basker", "libre-baskerville"), ("caslon", "libre-caslon-text"), ("vollkorn", "vollkorn"), ("alegreya", "alegreya"), ("literata", "literata")):
     shutil.copy(FROM / f"{name}-OFL.txt", TEXT / "licenses" / f"{file}.txt")
 shutil.copy(FROM / "stardos.ttf", ROOT / "dropcaps" / "stardos-stencil.ttf")
 shutil.copy(FROM / "stardos-OFL.txt", ROOT / "dropcaps" / "licenses" / "stardos-stencil.txt")
