@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { inRing, movePiece, outlines, pieceAt, pushed } from "./mapCoast";
+import { inRing, movePiece, outlines, pieceAt, Push } from "./mapCoast";
 import { blankDrawing, type MapDrawing } from "./mapDrawing";
 
 const SIDE = 60;
@@ -56,7 +56,12 @@ describe("moving a piece", () => {
 });
 
 describe("pushing a coast", () => {
-  const next = pushed(rings, 40, 20, 10, 0, 20);
+  const pushed = (from: typeof rings, x: number, y: number, toX: number, toY: number, wide: number) => {
+    const push = new Push(from);
+    push.move(x, y, toX, toY, wide);
+    return push.rings;
+  };
+  const next = pushed(rings, 40, 20, 50, 20, 20);
   it("bulges where it is pushed, and nowhere else", () => {
     expect(inRing(rings[0].at, 45, 20)).toBe(false);
     expect(inRing(next[0].at, 45, 20)).toBe(true);
@@ -64,11 +69,19 @@ describe("pushing a coast", () => {
   });
   it("leaves the coast it stretches rough", () => {
     const shore = [{ wide: 4, at: [0, 0, 1000, 0, 1000, 900, 0, 900], shape: "in" as const, exact: true as const }];
-    const { at } = pushed(shore, 500, 0, 0, -200, 400)[0];
+    const { at } = pushed(shore, 500, 0, 500, -200, 400)[0];
     // Up the side of the bulge, a smooth curve never turns back.
     const side = at.filter((x, index) => index % 2 === 0 && at[index + 1] < -20 && at[index + 1] > -170 && x < 500);
     expect(side.length).toBeGreaterThan(20);
     expect(side.filter((x, index) => index && x < side[index - 1]).length).toBeGreaterThan(0);
+  });
+  it("is caught by a brush that sweeps in from away", () => {
+    const shore = [{ wide: 4, at: [0, 0, 1000, 0, 1000, 900, 0, 900], shape: "in" as const, exact: true as const }];
+    expect(inRing(shore[0].at, 500, 150)).toBe(true);
+    const [swept] = pushed(shore, 500, -400, 500, 200, 200);
+    expect(inRing(swept.at, 500, 150)).toBe(false);
+    expect(inRing(swept.at, 200, 50)).toBe(true);
+    expect(pushed(shore, 500, -400, 500, -200, 200)[0]).toBe(shore[0]);
   });
   it("leaves the coasts it doesn't touch as they were", () => expect(next[3]).toBe(rings[3]));
 });

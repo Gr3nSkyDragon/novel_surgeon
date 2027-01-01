@@ -1,5 +1,5 @@
 import { outlines } from "../model/mapCoast";
-import { bodyOf, hasWater, waterOf, drawOrder, mapFontFile, SHEET, type Body, type Fill, type Layer, type MapDrawing, type MapLine, type MapStamp, type MapWords, type Paper, ripsOn, type Rub, type Stroke, TORN } from "../model/mapDrawing";
+import { bodyOf, hasWater, waterOf, drawOrder, mapFontFile, SHEET, type Body, type CoastRub, type Fill, type Layer, type MapDrawing, type MapLine, type MapStamp, type MapWords, type Paper, ripsOn, type Rub, type Stroke, TORN } from "../model/mapDrawing";
 import { chance, drift, stray, STRAY } from "../model/mapChance";
 import { bodyFor, isAfloat, isLaidOver, isWet, stampOf } from "../model/mapStamps";
 import { ownStamp } from "./ownStamps";
@@ -166,6 +166,34 @@ function rubStamp(stamp: Ready, rub: Rub): Ready {
   return { ...stamp, ink, body: body ?? null, wet, pad };
 }
 
+/** Puts the coast back as it was first drawn, under strokes. */
+function mended(ink: Canvas, clean: Canvas, strokes: CoastRub[], scale: number): Canvas {
+  const [mask, on] = board(ink.width, ink.height);
+  on.scale(scale, scale);
+  for (const { at, wide, shape } of strokes) {
+    if (!shape) {
+      brush(on, { at, wide });
+      continue;
+    }
+    cover(on, { at, wide, shape });
+    on.lineWidth = wide;
+    on.lineJoin = "round";
+    const way = new Path2D();
+    trace(way, at);
+    way.closePath();
+    on.stroke(way);
+  }
+  on.setTransform(1, 0, 0, 1, 0, 0);
+  const [out, pen] = copied(ink);
+  pen.globalCompositeOperation = "destination-out";
+  pen.drawImage(mask, 0, 0);
+  on.globalCompositeOperation = "source-in";
+  on.drawImage(clean, 0, 0);
+  pen.globalCompositeOperation = "lighter";
+  pen.drawImage(mask, 0, 0);
+  return out;
+}
+
 /** Drags the ink along, as a finger does: at each step, some of what was under it comes too. */
 function smudge(ink: Canvas, pen: Pen, at: number[], wide: number, much: number): void {
   const size = Math.max(2, Math.ceil(wide));
@@ -239,7 +267,7 @@ export class MapPainter {
   private seaFor: { strokes: Stroke[]; key: string } | null = null;
   /** The coast before it was touched up, and after all but the last touch. */
   private coast: Canvas[] = [];
-  private settled: { rubs: Rub[]; coast: Canvas[] } = { rubs: [], coast: [] };
+  private settled: { rubs: CoastRub[]; coast: Canvas[] } = { rubs: [], coast: [] };
   private land: Canvas | null = null;
   private seaInk: Canvas | null = null;
   private wash: Canvas | null = null;
@@ -510,17 +538,28 @@ export class MapPainter {
     return canvas;
   }
 
-  /** Rubs at the coast and its colors. Only the last pass is still changing, so the ones before it are kept as they came out. */
+  /** Rubs at the coastline and its sea lines. The colors stay, so that land and water can still be told apart. Only the last pass is still changing, so the ones before it are kept as they came out. */
   private touchUp(drawing: MapDrawing): void {
     const rubs = drawing.coastRubs ?? [];
-    const pass = (coast: Canvas[], rub: Rub) => {
+    const rubbed = ([ink, ...colors]: Canvas[], rub: Rub): Canvas[] => {
+      if (!ink) return [];
       const at = rub.at.map((value, index) => value - (index % 2 ? drawing.h : drawing.w) / 2);
-      return coast.map((ink) => rubStamp({ ink, body: null, w: drawing.w, h: drawing.h, pad: 0, tight: true }, { ...rub, at }).ink);
+      return [rubStamp({ ink, body: null, w: drawing.w, h: drawing.h, pad: 0, tight: true }, { ...rub, at }).ink, ...colors];
     };
+    const isMend = (rub?: CoastRub) => rub?.how === "mend";
     const last = rubs.length - 1;
-    if (this.settled.rubs.length > Math.max(0, last) || this.settled.rubs.some((rub, index) => rub !== rubs[index])) this.settled = { rubs: [], coast: this.coast };
-    for (const rub of rubs.slice(this.settled.rubs.length, Math.max(0, last))) this.settled = { rubs: [...this.settled.rubs, rub], coast: pass(this.settled.coast, rub) };
-    const now = last < 0 ? this.coast : pass(this.settled.coast, rubs[last]);
+    const done = isMend(rubs[last]) ? rubs.length : Math.max(0, last);
+    if (this.settled.rubs.length > done || this.settled.rubs.some((rub, index) => rub !== rubs[index])) this.settled = { rubs: [], coast: this.coast };
+    while (this.settled.rubs.length < done) {
+      const from = this.settled.rubs.length;
+      // Mends in a row are made at once, as a map can have a great many.
+      let to = from + 1;
+      while (isMend(rubs[from]) && to < done && isMend(rubs[to])) to += 1;
+      const [ink, ...colors] = this.settled.coast;
+      const coast = !isMend(rubs[from]) ? rubbed(this.settled.coast, rubs[from] as Rub) : ink ? [mended(ink, this.coast[0], rubs.slice(from, to), this.scale), ...colors] : [];
+      this.settled = { rubs: rubs.slice(0, to), coast };
+    }
+    const now = done === rubs.length ? this.settled.coast : rubbed(this.settled.coast, rubs[last] as Rub);
     [this.seaInk, this.wash, this.field] = [now[0] ?? null, drawing.waterFill ? now[1] ?? null : null, drawing.landFill ? now[drawing.waterFill ? 2 : 1] ?? null : null];
   }
 

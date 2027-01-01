@@ -1,5 +1,5 @@
 import { stray } from "./mapChance";
-import { shifted, shiftedLine, type MapDrawing, type MapItem, type Stroke } from "./mapDrawing";
+import { distanceTo, shifted, shiftedLine, type MapDrawing, type MapItem, type Stroke } from "./mapDrawing";
 
 /**
  * The land as outlines, for moving and reshaping it. Each outline is a closed
@@ -126,33 +126,76 @@ export function movePiece(drawing: MapDrawing, rings: Stroke[], piece: Stroke[] 
   };
 }
 
-/** Pulls at the coast under a brush: most in its middle, and not at all past its rim. Where that stretches the coast smooth, it is made rough again. */
-export function pushed(rings: Stroke[], x: number, y: number, dx: number, dy: number, wide: number): Stroke[] {
-  const reach = wide / 2;
-  const stretch = 1 + (1.6 * Math.hypot(dx, dy)) / reach;
-  return rings.map((ring) => {
-    const { at } = ring;
-    const out: number[] = [];
-    let hit = false;
-    for (let i = 0; i < at.length; i += 2) {
-      const [ax, ay] = [at[i], at[i + 1]];
-      const [bx, by] = [at[(i + 2) % at.length], at[(i + 3) % at.length]];
-      const long = Math.hypot(bx - ax, by - ay);
-      // A long straight part needs more points before it can bend.
-      const near = Math.hypot(ax - x, ay - y) < reach + long;
-      const parts = near ? Math.min(400, Math.max(1, Math.ceil((long * stretch) / GAP))) : 1;
-      for (let part = 0; part < parts; part += 1) {
-        const [px, py] = [ax + ((bx - ax) * part) / parts, ay + ((by - ay) * part) / parts];
-        const far = Math.hypot(px - x, py - y) / reach;
-        const much = far < 1 ? (1 - far * far) ** 2 : 0;
-        if (much) hit = true;
-        if (part && !near) continue;
-        const [tx, ty] = [px + dx * much, py + dy * much];
-        const stretched = far < 1 ? Math.min(1, ((Math.hypot(dx, dy) / reach) * 4 * far * (1 - far * far)) / 1.2) : 0;
-        const [sx, sy] = stretched ? stray(tx, ty) : [0, 0];
-        out.push(tidy(tx + sx * stretched), tidy(ty + sy * stretched));
+/**
+ * Pushes the coast with a brush, as a finger pushes wet sand: whatever the
+ * brush meets on its way goes along, most in its middle and not at all past its
+ * rim. Where that pulls or presses the coast smooth, it is made rough again.
+ */
+export class Push {
+  private pulled: { ring: Stroke; at: number[]; /** How far the coast was pulled out of shape at each point. */ worn: number[] }[];
+  constructor(rings: Stroke[]) {
+    this.pulled = rings.map((ring) => ({ ring, at: ring.at, worn: [] }));
+  }
+
+  /** Takes the brush from one place to the next. */
+  move(x: number, y: number, toX: number, toY: number, wide: number): void {
+    const reach = wide / 2;
+    // In steps too short for the coast to fold over itself.
+    const steps = Math.max(1, Math.ceil(Math.hypot(toX - x, toY - y) / (reach / 5)));
+    const [dx, dy] = [(toX - x) / steps, (toY - y) / steps];
+    for (let step = 0; step < steps; step += 1) this.step(x + dx * step, y + dy * step, dx, dy, reach);
+  }
+
+  private step(x: number, y: number, dx: number, dy: number, reach: number): void {
+    const share = (px: number, py: number) => Math.max(0, 1 - ((px - x) ** 2 + (py - y) ** 2) / reach ** 2) ** 2;
+    for (const one of this.pulled) {
+      const { at, worn } = one;
+      if (distanceTo([...at, at[0], at[1]], x, y) >= reach) continue;
+      const [next, stretched]: [number[], number[]] = [[], []];
+      const count = at.length / 2;
+      for (let i = 0; i < count; i += 1) {
+        const [ax, ay] = [at[i * 2], at[i * 2 + 1]];
+        const j = (i + 1) % count;
+        const [bx, by] = [at[j * 2], at[j * 2 + 1]];
+        const long = Math.hypot(bx - ax, by - ay);
+        // A long straight part needs more points before it can bend.
+        const parts = long > GAP * 1.5 && distanceTo([ax, ay, bx, by], x, y) < reach ? Math.ceil(long / GAP) : 1;
+        for (let part = 0; part < parts; part += 1) {
+          const along = part / parts;
+          next.push(ax + (bx - ax) * along, ay + (by - ay) * along);
+          stretched.push((worn[i] ?? 0) * (1 - along) + (worn[j] ?? 0) * along);
+        }
       }
+      const moved = next.map((value, index) => (index % 2 ? value + dy * share(next[index - 1], value) : value + dx * share(value, next[index + 1])));
+      const length = (of: number[], i: number) => {
+        const j = (i + 2) % of.length;
+        return Math.hypot(of[j] - of[i], of[j + 1] - of[i + 1]);
+      };
+      // What goes along whole keeps its shape. It is bent where the brush pulls harder on one side than on the other.
+      const bend = (px: number, py: number) => {
+        const far = Math.min(1, Math.hypot(px - x, py - y) / reach);
+        return ((4 * far * (1 - far ** 2)) / reach) * Math.hypot(dx, dy);
+      };
+      // A small brush leaves small marks.
+      const most = Math.min(0.6, reach / 100);
+      const wear = stretched.map((value, i) => Math.max(value, Math.min(most, value + bend(next[i * 2], next[i * 2 + 1]))));
+      // Points that were squeezed together say nothing more than one of them does.
+      const keep = wear.map((_, i) => wear.length < 12 || i % 2 === 0 || length(moved, i * 2) > 1.5 || moved[i * 2] === next[i * 2]);
+      one.at = moved.filter((_, index) => keep[index >> 1]);
+      one.worn = wear.filter((_, i) => keep[i]);
     }
-    return hit ? { ...ring, at: out } : ring;
-  });
+  }
+
+  /** The coast as it is now. What was never touched is the same as it was. */
+  get rings(): Stroke[] {
+    return this.pulled.map(({ ring, at, worn }) => {
+      if (at === ring.at) return ring;
+      const rough = (i: number) => {
+        const much = Math.min(1, worn[i] / 0.6);
+        const [sx, sy] = much ? stray(at[i * 2], at[i * 2 + 1]) : [0, 0];
+        return [tidy(at[i * 2] + sx * much), tidy(at[i * 2 + 1] + sy * much)];
+      };
+      return { ...ring, at: worn.flatMap((_, i) => rough(i)) };
+    });
+  }
 }
