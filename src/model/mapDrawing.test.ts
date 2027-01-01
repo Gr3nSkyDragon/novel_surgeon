@@ -1,6 +1,6 @@
 import { existsSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { blankDrawing, bodyOf, distanceTo, drawOrder, ownStampsOn, PAPERS, MAP_FONTS, parseDrawing, reshaped, rubOn, startsAsSea, thin, type MapDrawing, type MapItem, type MapStamp } from "./mapDrawing";
+import { blankDrawing, bodyOf, distanceTo, drawOrder, ownStampsOn, PAPERS, MAP_FONTS, parseDrawing, reshaped, ripsOn, rubOn, startsAsSea, thin, type MapDrawing, type MapItem, type MapStamp } from "./mapDrawing";
 import { addMap, maps, parseMaps } from "./maps";
 import { bodyFor, STAMP_GROUPS, STAMP_KINDS, stampIds, stampOf } from "./mapStamps";
 import { createSample } from "./sample";
@@ -72,6 +72,20 @@ it("keeps the map in the middle when the sheet changes shape", () => {
   expect(tall.strokes[1].at).toEqual([-50, 800]);
   expect(tall.items[0]).toMatchObject({ x: -150, y: 900, turn: 20 });
   expect(reshaped(tall, drawn.w, drawn.h)).toEqual(drawn);
+});
+
+describe("rips", () => {
+  it("come out the same every time, and one more leaves the others alone", () => {
+    const five = ripsOn(2700, 1900, { rips: 5, ripped: 42 });
+    expect(five).toHaveLength(5);
+    expect(ripsOn(2700, 1900, { rips: 6, ripped: 42 }).slice(0, 5)).toEqual(five);
+    expect(ripsOn(2700, 1900, { rips: 5, ripped: 43 })).not.toEqual(five);
+    expect(five.flat().every(Number.isFinite)).toBe(true);
+  });
+  it("leaves drawings from before there were any as they were", () => {
+    const { tear, rips, ripped, ...paper } = { ...blankDrawing().paper, edge: "torn" };
+    expect(parseDrawing({ ...blankDrawing(), paper })?.paper).toMatchObject({ edge: "torn", tear: 0, rips: 0, ripped: 0 });
+  });
 });
 
 describe("rubbing at a stamp", () => {

@@ -3004,6 +3004,7 @@ polygon.subway-node { stroke-width: 2; }
 .mm-papers button { flex-direction: column; gap: 0.2rem; padding: 0.25rem; font-size: 0.74rem; white-space: nowrap; }
 .mm-papers img { width: 100%; aspect-ratio: 3 / 2; object-fit: cover; border-radius: 4px; }
 .mm-papers button.on, .mm-grid button.on { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
+.mm-again { justify-self: start; align-self: flex-start; margin: -0.3rem 0 0 4.1rem; }
 .mm-rubs { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0.4rem; }
 .mm-rubs button { justify-content: center; padding: 0.4rem 0.2rem; font-size: 0.86rem; }
 .mm-rubs button.on { color: var(--accent); background: var(--accent-soft); border-color: color-mix(in srgb, var(--accent) 45%, var(--line)); }

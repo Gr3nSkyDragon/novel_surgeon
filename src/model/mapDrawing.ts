@@ -30,6 +30,9 @@ export const PAPERS = [
   ["plain", "Pale"],
   ["ashen", "Ashen"],
 ] as const;
+export const MOST_RIPS = 15;
+/** Picks a tear, or a set of rips. */
+export const anyTear = (): number => 1 + Math.floor(Math.random() * 99999);
 /** The sheets that were torn when they came, and the part of each to use for clean edges: left, top, right, and bottom, as shares. */
 export const TORN: Record<string, number[] | undefined> = torn;
 export type Edge = "straight" | "torn" | "burnt";
@@ -42,7 +45,66 @@ export type Paper = {
   /** How many times it was folded. */
   folds: number;
   edge: Edge;
+  /** Which of the torn edges the app can draw. */
+  tear: number;
+  /** How many rips and holes it was given, and which. */
+  rips: number;
+  ripped: number;
 };
+
+/** The outlines of a sheet's rips and holes. One more leaves the others where they were. */
+export function ripsOn(w: number, h: number, { rips, ripped }: Pick<Paper, "rips" | "ripped">): number[][] {
+  return Array.from({ length: rips }, (_, index) => {
+    let state = (Math.imul(ripped + 1, 2654435761) ^ Math.imul(index + 1, 1597334677)) >>> 0;
+    const next = () => {
+      state = (state + 0x6d2b79f5) >>> 0;
+      let n = Math.imul(state ^ (state >>> 15), state | 1);
+      n ^= n + Math.imul(n ^ (n >>> 7), n | 61);
+      return ((n ^ (n >>> 14)) >>> 0) / 4294967296;
+    };
+    const between = (low: number, high: number) => low + (high - low) * next();
+    const kind = next();
+    if (kind < 0.25) {
+      // A hole.
+      const [x, y, size, long, turn] = [between(0.08, 0.92) * w, between(0.08, 0.92) * h, between(14, 48), between(1, 2.2), between(0, Math.PI)];
+      const count = 26;
+      let rough = 1;
+      return Array.from({ length: count }, (_, i) => {
+        rough = rough * 0.5 + between(0.6, 1.4) * 0.5;
+        const angle = (i / count) * 2 * Math.PI;
+        const [dx, dy] = [Math.cos(angle) * size * long * rough, Math.sin(angle) * size * rough];
+        return [x + dx * Math.cos(turn) - dy * Math.sin(turn), y + dx * Math.sin(turn) + dy * Math.cos(turn)];
+      }).flat();
+    }
+    // A rip, which comes in from an edge and narrows, or lies within the sheet and narrows both ways.
+    const inward = kind < 0.65;
+    let [x, y, turn] = [between(0.1, 0.9) * w, between(0.1, 0.9) * h, between(0, 2 * Math.PI)];
+    if (inward) {
+      const side = Math.floor(next() * 4);
+      if (side % 2) x = side === 1 ? w + 10 : -10;
+      else y = side ? h + 10 : -10;
+      turn = [0.5, 1, 1.5, 0][side] * Math.PI + between(-0.7, 0.7);
+    }
+    const long = inward ? between(170, 480) : between(110, 380);
+    const wide = inward ? between(14, 44) : between(8, 24);
+    const heading = turn;
+    const steps = Math.ceil(long / 14);
+    const [one, other]: number[][][] = [[], []];
+    for (let i = 0; i <= steps; i += 1) {
+      const along = i / steps;
+      const half = (wide / 2) * (inward ? (1 - along) ** 0.8 : Math.sin(Math.PI * along) ** 0.7);
+      const [nx, ny] = [-Math.sin(turn), Math.cos(turn)];
+      const [a, b] = [half * between(0.5, 1.5), half * between(0.5, 1.5)];
+      one.push([x + nx * a, y + ny * a]);
+      other.push([x - nx * b, y - ny * b]);
+      // It strays, but keeps its heading.
+      turn += between(-0.4, 0.4) + (heading - turn) * 0.25;
+      x += Math.cos(turn) * (long / steps);
+      y += Math.sin(turn) * (long / steps);
+    }
+    return [...one, ...other.reverse()].flat();
+  });
+}
 
 /** One pass of the brush that makes land, or water. */
 export type Stroke = { water?: true; wide: number; at: number[] };
@@ -83,7 +145,7 @@ export const SHAPES = [
 export const blankDrawing = (): MapDrawing => ({
   w: SHAPES[0][2],
   h: SHAPES[0][3],
-  paper: { sheet: "aged", tone: 0, stains: 0, folds: 0, edge: "straight" },
+  paper: { sheet: "aged", tone: 0, stains: 0, folds: 0, edge: "straight", tear: anyTear(), rips: 0, ripped: anyTear() },
   ink: INKS[0][0],
   sea: "lines",
   strokes: [],
@@ -281,6 +343,9 @@ export function parseDrawing(value: unknown): MapDrawing | undefined {
       stains: number(paper.stains, 0, 1, 0),
       folds: Math.round(number(paper.folds, 0, 3, 0)),
       edge: one(paper.edge, ["straight", "torn", "burnt"] as const, "straight"),
+      tear: Math.round(number(paper.tear, 0, 99999, 0)),
+      rips: Math.round(number(paper.rips, 0, MOST_RIPS, 0)),
+      ripped: Math.round(number(paper.ripped, 0, 99999, 0)),
     },
     ink: color(raw.ink, blank.ink),
     sea: one(raw.sea, ["lines", "wash", "plain"] as const, "lines"),

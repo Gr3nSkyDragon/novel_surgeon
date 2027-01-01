@@ -1,4 +1,4 @@
-import { bodyOf, drawOrder, type Edge, SHEET, startsAsSea, type Body, type MapDrawing, type MapLine, type MapStamp, type MapWords, type Paper, type Rub, type Stroke, TORN } from "../model/mapDrawing";
+import { bodyOf, drawOrder, SHEET, startsAsSea, type Body, type MapDrawing, type MapLine, type MapStamp, type MapWords, type Paper, ripsOn, type Rub, type Stroke, TORN } from "../model/mapDrawing";
 import { bodyFor, stampOf } from "../model/mapStamps";
 import { ownStamp } from "./ownStamps";
 
@@ -331,9 +331,21 @@ export class MapPainter {
     const [speck, one] = board(1, 1);
     one.drawImage(canvas, 0, 0, 1, 1);
     const shade = [...one.getImageData(0, 0, speck.width, 1).data].slice(0, 3);
-    this.edges = clean || paper.edge !== "straight" ? this.makeEdges(pen, w, h, paper.edge, !!clean, shade) : null;
-    pen.globalCompositeOperation = "destination-over";
     pen.fillStyle = `rgb(${shade.join()})`;
+    pen.globalCompositeOperation = "destination-over";
+    if (!clean) pen.fillRect(0, 0, w, h);
+    pen.globalCompositeOperation = "destination-out";
+    pen.save();
+    pen.scale(this.scale, this.scale);
+    pen.fillStyle = "#000";
+    for (const at of ripsOn(w / this.scale, h / this.scale, paper)) {
+      pen.beginPath();
+      for (let i = 0; i < at.length; i += 2) pen.lineTo(at[i], at[i + 1]);
+      pen.fill();
+    }
+    pen.restore();
+    this.edges = clean || paper.rips || paper.edge !== "straight" ? this.makeEdges(pen, w, h, paper, shade) : null;
+    pen.globalCompositeOperation = "destination-over";
     pen.fillRect(0, 0, w, h);
     pen.globalCompositeOperation = "source-over";
     if (paper.tone) {
@@ -354,15 +366,15 @@ export class MapPainter {
   }
 
   /** What lies past the edges and in the rips, in white, and the worn or burnt paper beside it. */
-  private makeEdges(sheet: Pen, w: number, h: number, edge: Edge, torn: boolean, shade: number[]): Canvas {
+  private makeEdges(sheet: Pen, w: number, h: number, { sheet: name, edge, tear }: Paper, shade: number[]): Canvas {
     const [canvas, pen] = board(w, h);
     const { scale } = this;
     const dots = pen.createImageData(w, h);
     const gone = dots.data;
-    if (torn) {
-      const from = sheet.getImageData(0, 0, w, h).data;
-      for (let at = 3; at < gone.length; at += 4) gone[at] = 255 - from[at];
-    } else {
+    const from = sheet.getImageData(0, 0, w, h).data;
+    for (let at = 3; at < gone.length; at += 4) gone[at] = 255 - from[at];
+    if (edge !== "straight" && !TORN[name]) {
+      const seed = tear * 10;
       const reach = 54 * scale;
       for (let y = 0; y < h; y += 1)
         for (let x = 0; x < w; x += 1) {
@@ -371,7 +383,7 @@ export class MapPainter {
           if (far > reach) x = Math.max(x, Math.floor(w - reach) - 2);
           else {
             const [sx, sy] = [x / scale, y / scale];
-            const rough = drift(sx / 90, sy / 90, 5) * 14 + drift(sx / 26, sy / 26, 6) * 7 + drift(sx / 7, sy / 7, 7) * 3;
+            const rough = drift(sx / 90, sy / 90, seed + 5) * 14 + drift(sx / 26, sy / 26, seed + 6) * 7 + drift(sx / 7, sy / 7, seed + 7) * 3;
             if (far / scale < 27 + rough) gone[(y * w + x) * 4 + 3] = 255;
           }
         }

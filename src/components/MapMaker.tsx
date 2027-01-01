@@ -1,7 +1,7 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type PointerEvent, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { entriesOf } from "../model/bible";
-import { blankDrawing, distanceTo, drawOrder, INKS, MAP_FONTS, ownStampsOn, PAPERS, reshaped, rubOn, SHAPES, SHEET, shifted, thin, type Edge, type LineKind, type MapDrawing, type MapItem, type MapStamp, type Rub, type Sea, type Stroke } from "../model/mapDrawing";
+import { anyTear, blankDrawing, distanceTo, drawOrder, INKS, MAP_FONTS, MOST_RIPS, ownStampsOn, PAPERS, reshaped, rubOn, SHAPES, SHEET, shifted, thin, TORN, type Edge, type LineKind, type MapDrawing, type MapItem, type MapStamp, type Rub, type Sea, type Stroke } from "../model/mapDrawing";
 import { STAMP_GROUPS, STAMP_KINDS, stampIds } from "../model/mapStamps";
 import { addMap, maps, updateMap } from "../model/maps";
 import { createId } from "../model/ids";
@@ -9,7 +9,7 @@ import { drawnMap, lookOf, MapPainter, prepare, trace, wordsSize } from "../stat
 import { addOwnStamps, forgetStamps, loadOwnStamps, ownStamp, useOwnStamps } from "../state/ownStamps";
 import { useStudio } from "../state/studio";
 import { Choice, Slider } from "./controls";
-import { CoastIcon, EraserIcon, FitIcon, LettersIcon, MountainIcon, MoveIcon, PlusIcon, RedoIcon, RiverIcon, SheetIcon, TrashIcon, UndoIcon } from "./Icons";
+import { CoastIcon, EraserIcon, FitIcon, LettersIcon, MountainIcon, MoveIcon, PlusIcon, RedoIcon, RiverIcon, SheetIcon, ShuffleIcon, TrashIcon, UndoIcon } from "./Icons";
 
 const TOOLS = [
   ["sheet", "Sheet", SheetIcon],
@@ -615,6 +615,16 @@ function SheetPanel({ drawing, edit }: { drawing: MapDrawing; edit: (change: Par
         edit(reshaped(drawing, w, h));
       }} />
       <Choice<Edge> label="Edges" value={paper.edge} options={[["straight", "Clean"], ["torn", "Torn"], ["burnt", "Burnt"]]} onChange={(edge) => change({ edge })} />
+      {/* A sheet that came torn has only the one outline. */}
+      {paper.edge !== "straight" && !TORN[paper.sheet] && (
+        <button type="button" className="ghost small mm-again" onClick={() => change({ tear: anyTear() })}>
+          <ShuffleIcon size={14} /> New tear
+        </button>
+      )}
+      <Slider label="Rips" value={paper.rips} min={0} max={MOST_RIPS} step={1} format={(value) => `${value}`} onChange={(rips) => change({ rips }, "rips")} />
+      <button type="button" className="ghost small mm-again" onClick={() => change({ rips: paper.rips || 5, ripped: anyTear() })}>
+        <ShuffleIcon size={14} /> Random rips
+      </button>
       <Slider label="Lightness" value={paper.tone} min={-1} max={1} step={0.05} format={(value) => `${value > 0 ? "+" : ""}${Math.round(value * 100)}`} onChange={(tone) => change({ tone }, "tone")} />
       <Slider label="Stains" value={paper.stains} min={0} max={1} step={0.05} format={percent} onChange={(value) => change({ stains: value }, "stains")} />
       <Slider label="Folds" value={paper.folds} min={0} max={3} step={1} format={(value) => `${value}`} onChange={(value) => change({ folds: value }, "folds")} />
