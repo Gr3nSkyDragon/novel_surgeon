@@ -85,6 +85,9 @@ export const QuillIcon = make(<><path d="M20.5 3.5C12 3.5 6.5 8 6 17.5c8.5 0.2 1
 export const SunIcon = make(<><circle cx="12" cy="12" r="4" /><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4" /></>, "SunIcon");
 export const MoonIcon = make(<path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8Z" />, "MoonIcon");
 export const ArrowRightIcon = make(<><path d="M5 12h14" /><path d="m13 6 6 6-6 6" /></>, "ArrowRightIcon");
+export const ScratchpadIcon = make(<><path d="M5 6.500h14v11l-3.500 3.500H5Z" /><path d="M8.500 3.500v5M12 3.500v5M15.500 3.500v5M8.500 12.500h7M8.500 16h4" /></>, "ScratchpadIcon");
+export const BesideIcon = make(<><rect x="3" y="4" width="18" height="16" rx="2" /><path d="M12 4v16M6 8.500h3M15 8.500h3M6 12h3M15 12h3" /></>, "BesideIcon");
+export const SwapIcon = make(<><path d="M4 8h15M15.500 4.500 19 8l-3.500 3.500" /><path d="M20 16H5M8.500 12.500 5 16l3.500 3.500" /></>, "SwapIcon");
 export const SidebarIcon = make(<><rect x="3" y="4" width="18" height="16" rx="2" /><path d="M9 4v16" /></>, "SidebarIcon");
 export const SpeakerIcon = make(<><path d="M4 9.5v5h3.5L12 19V5L7.5 9.5Z" /><path d="M15.5 9a4.2 4.2 0 0 1 0 6M18.3 6.2a8.2 8.2 0 0 1 0 11.6" /></>, "SpeakerIcon");
 export const PlayIcon = make(<path d="M7 4.5v15l12-7.5Z" fill="currentColor" />, "PlayIcon");

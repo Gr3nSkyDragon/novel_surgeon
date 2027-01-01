@@ -216,7 +216,7 @@ input[type="color"] { padding: 0.1rem; width: 2.4rem; height: 2rem; }
 .export-flyout { top: 0; right: 100%; overflow-y: auto; }
 @keyframes pop { from { opacity: 0; transform: translateY(-4px); } to { opacity: 1; transform: none; } }
 
-.toasts { position: fixed; bottom: 1.2rem; left: 50%; transform: translateX(-50%); z-index: 80; display: flex; flex-direction: column; gap: 0.5rem; align-items: center; }
+.toasts { position: fixed; bottom: 1.2rem; left: calc(50% + (var(--left, 0px) - var(--right, 0px)) / 2); transform: translateX(-50%); z-index: 80; display: flex; flex-direction: column; gap: 0.5rem; align-items: center; }
 .toast {
   display: flex;
   align-items: center;
@@ -373,8 +373,29 @@ input.invalid { border-color: var(--danger); }
 
 /* ---------- App shell ---------- */
 
-.app { height: 100%; display: grid; grid-template-columns: 260px 1fr; }
-.main { min-width: 0; min-height: 0; display: flex; flex-direction: column; height: 100vh; }
+.app { height: 100%; display: grid; grid-template-columns: var(--sidebar-width) minmax(0, 1fr); }
+/* How wide everything around the page is. Fleming, who sits beside the app, reads these too. */
+:is(.app, .app ~ *) {
+  --sidebar-width: 260px;
+  --loose-width: 0px;
+  --notes-width: var(--notes-px, 340px);
+  /* What covers the window's edges, for what is centered over the page. */
+  --left: var(--sidebar-width);
+  --right: 0px;
+}
+:is(.app.sidebar-collapsed, .app.sidebar-collapsed ~ *) { --sidebar-width: 56px; }
+:is(.app.sidebar-hidden, .app.sidebar-hidden ~ *, .app.minimal:not(.keep-sidebar), .app.minimal:not(.keep-sidebar) ~ *) { --sidebar-width: 0px; }
+:is(.app.with-notes, .app.with-notes ~ *) { --right: var(--notes-width); }
+:is(.app.loose-open, .app.loose-open ~ *) { --loose-width: 240px; }
+:is(.app.loose-collapsed, .app.loose-collapsed ~ *) { --loose-width: 56px; }
+:is(.app.minimal:not(.keep-sidebar), .app.minimal:not(.keep-sidebar) ~ *) { --loose-width: 0px; }
+:is(.app.with-beside, .app.with-beside ~ *) {
+  --room: calc(100vw - var(--sidebar-width) - var(--loose-width));
+  --least: min(300px, var(--room) / 2);
+  --notes-width: calc(var(--loose-width) + clamp(var(--least), var(--room) * var(--beside-share, 0.5), var(--room) - var(--least)));
+}
+:is(.app.swapped, .app.swapped ~ *) { --left: var(--notes-width); --right: var(--sidebar-width); }
+.main { grid-column: 2; min-width: 0; min-height: 0; display: flex; flex-direction: column; height: 100vh; }
 .view-loading { padding: 3rem; color: var(--muted); }
 
 .sidebar {
@@ -388,7 +409,6 @@ input.invalid { border-color: var(--danger); }
 }
 .sidebar-top { display: flex; justify-content: space-between; align-items: center; }
 .back-link { background: transparent; border: 0; color: var(--muted); padding: 0.3rem 0.4rem; font-size: 0.85rem; align-self: flex-start; }
-.app.sidebar-collapsed { grid-template-columns: 56px 1fr; }
 .sidebar.rail { align-items: center; padding: 0.6rem 0.4rem; gap: 0.25rem; }
 .rail-nav { display: flex; flex-direction: column; gap: 0.2rem; padding: 0.5rem 0; margin: 0.3rem 0; border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); }
 .rail-button { width: 40px; height: 40px; padding: 0; justify-content: center; border: 0; background: transparent; color: var(--muted); border-radius: 10px; }
@@ -439,12 +459,34 @@ input.invalid { border-color: var(--danger); }
 .chapter-words.stray.far { background: color-mix(in srgb, var(--stray) 42%, transparent); color: var(--text); }
 /* Never shout at the chapter being worked on: only a hint of the color stays. */
 .chapter-link.active .chapter-words.stray { background: color-mix(in srgb, var(--stray) 8%, transparent); color: var(--muted); }
+/* Its count lines up with those of the pages below, which have a menu. */
+.pad-link::after { content: ""; flex: none; width: 1.55rem; }
 .chapter-more { opacity: 0; padding: 0.2rem; }
 .chapter-link:hover .chapter-more, .chapter-more:focus-visible { opacity: 1; }
 .popover-menu.chapter-menu { position: fixed; right: auto; z-index: 50; max-height: calc(100vh - 16px); overflow-y: auto; }
 .chapter-rename { width: 100%; margin: 0.1rem 0; font-size: 0.9rem; }
 .tag-dot { width: 0.6rem; height: 0.6rem; border-radius: 50%; flex: 0 0 auto; box-shadow: inset 0 0 0 1px var(--line-strong); }
 .sidebar-foot { display: flex; flex-direction: column; gap: 2px; padding-top: 0.5rem; border-top: 1px solid var(--line); }
+/* On the right of the window, a sidebar is laid out the other way around. */
+.app.swapped { grid-template-columns: minmax(0, 1fr) var(--sidebar-width); }
+.app.swapped > .sidebar { grid-area: 1 / 2; }
+.app.swapped > .main { grid-area: 1 / 1; }
+:is(.app.swapped > .sidebar, .app:not(.swapped) .reference-pane > .sidebar) {
+  border-right: 0;
+  border-left: 1px solid var(--line);
+  text-align: right;
+  .sidebar-top, .chapters-head, .nav-link, .foot-button, .chapter-link, .chapter-link-open, .add-act, .cut-head { flex-direction: row-reverse; }
+  .cut-head svg.turned { transform: rotate(90deg); }
+  .back-link { align-self: flex-end; }
+  .book-title-button, .nav-link span, .chapter-name { text-align: right; }
+  .nav-link.nested { padding-left: 0.6rem; padding-right: 1.9rem; }
+  .nav-caret:not(.open) { transform: rotate(180deg); }
+  .chapter-link.active { box-shadow: inset -2px 0 0 var(--accent); }
+  .chapter-link .tag-picker { margin-left: 0; margin-right: 0.35rem; }
+  .chapter-words.stray { margin-right: 0; margin-left: -0.2rem; }
+  .rail-nav .popover { left: auto; right: calc(100% + 8px); }
+  .popover-menu { text-align: left; }
+}
 .foot-button { display: flex; align-items: center; gap: 0.55rem; padding: 0.42rem 0.55rem; border-radius: 8px; color: var(--muted); font-size: 0.86rem; background: transparent; border: 0; cursor: pointer; }
 .foot-button:hover { background: var(--hover); color: var(--text); }
 .foot-button input { display: none; }
@@ -708,6 +750,8 @@ input.invalid { border-color: var(--danger); }
 }
 .chapter-block { padding: 0.2rem 0 1.4rem; margin-bottom: 1.6rem; border-bottom: 1px solid color-mix(in srgb, var(--ink) 10%, transparent); content-visibility: auto; contain-intrinsic-size: auto 900px; }
 .chapter-block.active { content-visibility: visible; }
+/* An open menu reaches over the chapters below. */
+.chapter-block:has(.chapter-tools .popover-menu) { content-visibility: visible; position: relative; z-index: 7; }
 .chapter-top { margin-bottom: 0.9rem; font-size: var(--page-size, 18px); }
 .chapter-opening { display: block; width: 100%; margin: -0.5rem 0 1.2rem; padding: 0.3rem 0; border: 0; border-radius: 4px; background: none; color: var(--ink); font-family: var(--page-font, var(--serif)); font-size: var(--page-size, 18px); font-weight: 400; line-height: 1.5; text-align: left; }
 .chapter-opening:hover { background: color-mix(in srgb, var(--ink) 6%, transparent); }
@@ -733,7 +777,7 @@ input.invalid { border-color: var(--danger); }
 .popover-menu .menu-check { flex-direction: row; align-items: center; gap: 0.35rem; }
 .menu-check-mark { margin-left: auto; width: 1rem; display: inline-flex; justify-content: center; color: var(--accent); font-weight: 700; }
 /* Tools > Dictate: the bar at the foot of the writing page while it listens. */
-.page-dictation { position: fixed; left: 50%; bottom: 1.2rem; transform: translateX(-50%); z-index: 40; display: flex; align-items: center; gap: 0.7rem; max-width: min(640px, calc(100vw - 2rem)); padding: 0.45rem 0.6rem 0.45rem 0.45rem; background: var(--raised); border: 1px solid var(--line); border-radius: 14px; box-shadow: var(--shadow); }
+.page-dictation { position: fixed; left: calc(50% + (var(--left) - var(--right)) / 2); bottom: 1.2rem; transform: translateX(-50%); z-index: 40; display: flex; align-items: center; gap: 0.7rem; max-width: min(640px, calc(100vw - var(--left) - var(--right) - 2rem)); padding: 0.45rem 0.6rem 0.45rem 0.45rem; background: var(--raised); border: 1px solid var(--line); border-radius: 14px; box-shadow: var(--shadow); }
 .writing-surface[data-vim] { caret-color: transparent; }
 .ProseMirror-focused .vim-cursor { background: var(--accent); color: var(--accent-ink); border-radius: 1px; }
 .vim-cursor-end { display: inline-block; width: 0.5em; height: 1.05em; vertical-align: text-bottom; }
@@ -745,7 +789,7 @@ input.invalid { border-color: var(--danger); }
 .live-words { opacity: 0.6; white-space: pre-wrap; }
 .page-dictation .notes-status { margin: 0; }
 /* Page zoom (Ctrl+= and Ctrl+-): the whole writing page grows, text, margins and width together. */
-.page-scroll > .paper:not(.scratchpad-page) { zoom: var(--page-zoom, 1); }
+.page-scroll > .paper { zoom: var(--page-zoom, 1); }
 .zoom-badge { position: fixed; right: 1.2rem; bottom: 1.2rem; z-index: 45; padding: 0.35rem 0.7rem; background: var(--raised); color: var(--text); border: 1px solid var(--line); border-radius: 999px; box-shadow: var(--shadow); font-size: 0.85rem; font-variant-numeric: tabular-nums; pointer-events: none; }
 .popover-menu .menu-zoom { display: flex; align-items: center; gap: 0.3rem; padding: 0.3rem 0.4rem 0.3rem 0.65rem; font-size: 0.9rem; }
 .popover-menu .menu-zoom > span:first-child { flex: 1; }
@@ -1418,7 +1462,12 @@ strong.caption + p.caption { margin-top: 0; }
 }
 
 @media (max-width: 900px) {
-  .app { grid-template-columns: 1fr; grid-template-rows: auto minmax(0, 1fr); }
+  .app, .app.swapped { grid-template-columns: 1fr; grid-template-rows: auto minmax(0, 1fr); }
+  .app > .main, .app.swapped > .main { grid-area: 2 / 1; }
+  .app.swapped > .sidebar { grid-area: 1 / 1; border-left: 0; }
+  .reference-pane > .sidebar .chapter-list { display: block; }
+  .reference-pane > .sidebar .chapters-head { display: flex; }
+  .panel-grip { display: none; }
   .topbar { flex-wrap: wrap; gap: 0.4rem 0.8rem; padding: 0.5rem 0.8rem; }
   .view-title { flex: 1 0 auto; }
   .top-actions { flex-wrap: wrap; }
@@ -1604,9 +1653,6 @@ strong.caption + p.caption { margin-top: 0; }
 
 /* ---------- Minimal mode: only the page ---------- */
 
-.app.minimal { grid-template-columns: 1fr; }
-.app.minimal.keep-sidebar { grid-template-columns: 260px 1fr; }
-.app.minimal.keep-sidebar.sidebar-collapsed { grid-template-columns: 56px 1fr; }
 .app.minimal:not(.keep-sidebar) .sidebar { display: none; }
 .app.minimal:not(.keep-topbar) .topbar { display: none; }
 .app.minimal .page-scroll { padding-top: 3.5rem; padding-bottom: 40vh; }
@@ -1632,10 +1678,15 @@ strong.caption + p.caption { margin-top: 0; }
   pointer-events: none;
 }
 
+/* Goals and sprints, floating over the page wherever they are put. */
+.float-layer { position: fixed; top: 3.6rem; bottom: 2.6rem; left: calc(var(--left) + 1rem); right: calc(var(--right) + 1rem); z-index: 55; pointer-events: none; }
+.float-card { position: absolute; width: min(17rem, 100%); max-height: 100%; overflow-y: auto; border-radius: 10px; box-shadow: var(--shadow); pointer-events: auto; }
+.float-card .dash-grip { touch-action: none; }
+
 .minimal-exit {
   position: fixed;
   top: 0.9rem;
-  right: 1rem;
+  right: calc(var(--right) + 1rem);
   z-index: 60;
   display: inline-flex;
   align-items: center;
@@ -1659,7 +1710,7 @@ strong.caption + p.caption { margin-top: 0; }
 .minimal-spelling.quiet { opacity: 0; padding: 0.45rem 0.8rem; }
 .minimal-status {
   position: fixed;
-  left: 1rem;
+  left: calc(var(--left) + 1rem);
   bottom: 0.8rem;
   z-index: 60;
   display: flex;
@@ -1670,8 +1721,10 @@ strong.caption + p.caption { margin-top: 0; }
   font-variant-numeric: tabular-nums;
   pointer-events: none;
 }
+/* Two pages leave no margin to put it in. */
+.app.with-beside .minimal-status { padding: 0.2rem 0.6rem; border-radius: 999px; background: var(--panel); color: var(--muted); }
 .minimal-status .save-state { pointer-events: auto; }
-@media print { .minimal-exit, .minimal-status { display: none !important; } }
+@media print { .minimal-exit, .minimal-status, .float-layer { display: none !important; } }
 .settings-intro { margin: 0 0 1rem; line-height: 1.55; }
 .align-start { align-self: flex-start; }
 
@@ -2114,8 +2167,9 @@ strong.caption + p.caption { margin-top: 0; }
 
 /* ---------- Notes and dictation ---------- */
 
-.app { --notes-width: 340px; }
 .app.with-notes { padding-right: var(--notes-width); }
+.app.swapped { padding-right: 0; padding-left: var(--notes-width); }
+.app.swapped > .notes-sidebar { right: auto; left: 0; border-left: 0; border-right: 1px solid var(--line); }
 .icon-button.on, .notes-toggle.on { color: var(--accent); background: var(--hover); }
 .notes-sidebar {
   position: fixed;
@@ -2135,9 +2189,6 @@ strong.caption + p.caption { margin-top: 0; }
 .notes-head { justify-content: space-between; }
 .notes-which { display: flex; align-items: center; gap: 0.5rem; }
 .notes-which h2 { flex: 1; font-size: 1.05rem; margin: 0; }
-.scratchpad { flex: 1; min-height: 0; resize: none; padding: 0.7rem 0.8rem; line-height: 1.55; background: var(--raised); border-radius: 10px; }
-.scratchpad-foot { display: flex; align-items: center; flex-wrap: wrap; gap: 0.4rem; padding-bottom: 0.8rem; }
-.scratchpad-foot > span { flex: 1; }
 .notes-sidebar .segmented button { font-size: 0.82rem; padding: 0.25rem 0.55rem; white-space: nowrap; }
 /* Dashboard mode: goals above the notes, never in their way. */
 .goals-box { flex: none; display: grid; gap: 0.45rem; padding: 0.6rem 0.7rem; border: 1px solid var(--line); border-radius: 10px; background: var(--raised); }
@@ -2146,22 +2197,6 @@ strong.caption + p.caption { margin-top: 0; }
 .goals-box .stats-nums .big { font-size: 1.05rem; }
 .goals-box .goals-dash-chart { height: 2.4rem; }
 .goals-box > button { justify-self: end; }
-/* The scratchpad's own page: a sheet of paper like the manuscript's. */
-.scratchpad-page-nav { width: min(var(--page-width, 780px), 100%); margin: -0.8rem auto 0.7rem; display: flex; justify-content: space-between; gap: 0.5rem; }
-.scratchpad-page-nav button { display: inline-flex; align-items: center; gap: 0.35rem; }
-.scratchpad-page { display: flex; flex-direction: column; gap: 0.8rem; }
-.scratchpad-page-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 1rem; }
-.scratchpad-page-tools { display: flex; gap: 0.5rem; }
-.scratchpad-page-head h2 { margin: 0 0 0.2rem; font-family: var(--page-font, var(--serif)); font-size: 1.55rem; font-weight: 600; color: var(--ink); }
-.scratchpad-page-head p { margin: 0; color: var(--paper-muted); }
-.scratchpad-page .notes-status { color: var(--paper-muted); }
-.scratchpad-page-text { flex: 1; width: 100%; min-height: 60vh; resize: none; border: 0; padding: 0; background: transparent; box-shadow: none; white-space: pre-wrap; field-sizing: content; }
-.scratchpad-page-text::placeholder { color: var(--paper-muted); }
-/* Buttons keep the desk's colors on the paper, as the manuscript's menus do. */
-.scratchpad-page button { color: var(--text); }
-.scratchpad-page-text, .scratchpad-page-text:focus, .scratchpad-page-text:focus-visible { border-color: transparent; border-radius: 0; box-shadow: none; outline: none; }
-.scratchpad-page .scratchpad-foot { padding: 0.6rem 0 0; border-top: 1px solid var(--line); }
-.scratchpad-page .scratchpad-foot > span { color: var(--paper-muted); }
 .goals-dash { display: grid; gap: 0.7rem; overflow: auto; padding-bottom: 0.9rem; }
 .goals-dash-speed { text-align: center; padding: 0.4rem 0 0.2rem; }
 .goals-dash-speed .big { font-size: 2rem; font-weight: 650; letter-spacing: -0.03em; }
@@ -2247,8 +2282,22 @@ strong.caption + p.caption { margin-top: 0; }
 ::highlight(note-words) { background-color: color-mix(in srgb, var(--accent) 30%, transparent); }
 
 .app.minimal:not(.with-notes) .note-pins { display: none; }
-.app.minimal.with-notes .minimal-exit { right: calc(var(--notes-width) + 1rem); }
-@media (max-width: 1100px) { .app.with-notes { padding-right: 0; } .notes-sidebar { box-shadow: var(--shadow); } }
+/* In a narrow window the panel covers the page instead of squeezing it. */
+@media (max-width: 1100px) {
+  .app.with-notes:not(.with-beside) { padding-right: 0; }
+  .notes-sidebar:not(.reference-pane) { box-shadow: var(--shadow); }
+}
+@media (max-width: 900px) {
+  :is(.app, .app ~ *):not(#narrow) { --left: 0px; --right: 0px; }
+  .app.with-beside { padding: 0; }
+  .app > .reference-pane { width: min(40rem, 100vw); box-shadow: var(--shadow); }
+}
+body.resizing, body.resizing * { cursor: col-resize !important; user-select: none; }
+.panel-grip { position: absolute; top: 0; bottom: 0; left: -4px; width: 8px; z-index: 2; cursor: col-resize; touch-action: none; }
+.panel-grip::after { content: ""; position: absolute; inset: 0 3px; background: transparent; transition: background 120ms; }
+.panel-grip:hover::after, .panel-grip:focus-visible::after, body.resizing .panel-grip::after { background: var(--accent); }
+.panel-grip:focus-visible { outline-offset: -2px; }
+.app.swapped .panel-grip { left: auto; right: -4px; }
 @media print { .notes-sidebar, .note-pins { display: none; } }
 
 /* ------------------------------------------------------------------ */
@@ -2258,8 +2307,6 @@ strong.caption + p.caption { margin-top: 0; }
 ::highlight(reading) { background-color: color-mix(in srgb, var(--accent) 34%, transparent); }
 .reader {
   /* Centered over the page, between the sidebar and the notes. */
-  --left: 260px;
-  --right: 0px;
   position: fixed;
   bottom: 1.1rem;
   left: calc(50% + (var(--left) - var(--right)) / 2);
@@ -2275,16 +2322,28 @@ strong.caption + p.caption { margin-top: 0; }
   border-radius: 16px;
   box-shadow: var(--shadow);
 }
-.app.sidebar-collapsed .reader { --left: 56px; }
-.app.minimal:not(.keep-sidebar) .reader { --left: 0px; }
-.app.with-notes .reader { --right: var(--notes-width); }
-.app:has(.reader) .toasts { bottom: 5.6rem; }
+.app:has(.reader, .page-dictation) .toasts { bottom: 5.6rem; }
 .app:has(.reader-first) .toasts { bottom: 11rem; }
 /* Narrow windows: the icons speak for themselves. */
 @media (max-width: 1100px) { .topbar { height: auto; } .top-actions { flex-wrap: wrap; justify-content: flex-end; min-width: 0; } }
 @media (max-width: 1180px) { .top-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); } }
+/* Beside another page, whatever the window, the bar is half as wide. */
+.app.with-beside .top-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+.app.with-beside .topbar { height: auto; flex-wrap: wrap; gap: 0.3rem 0.8rem; }
+.app.with-beside .top-actions { flex-wrap: wrap; justify-content: flex-end; min-width: 0; margin-left: auto; }
+.app.with-beside .view-title :is(span, h1) { display: none; }
+.app.with-beside .page-scroll { padding-left: 0.7rem; padding-right: 0.7rem; }
+@media (max-width: 1400px) {
+  /* Two narrow pages: the title takes a line of its own, and the text more of the paper. */
+  .app.with-beside .paper { padding-left: 1.5rem; padding-right: 1.5rem; }
+  .app.with-beside:is(.loose-open, .loose-collapsed) .chapter-head { grid-template-columns: auto 1fr; }
+  .app.with-beside:is(.loose-open, .loose-collapsed) .chapter-head > :nth-child(2) { grid-area: 2 / 1 / 3 / 3; }
+  .app.with-beside:is(.loose-open, .loose-collapsed) .chapter-tools { grid-area: 1 / 2; }
+  .reference-pane .pad-bar { justify-content: flex-start; }
+  .reference-pane .pad-bar .page-bar-title { display: none; }
+  .reference-pane .pad-bar button { padding: 0.25rem 0.5rem; font-size: 0.8rem; }
+}
 @media (max-width: 1520px) { .app.with-notes .top-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); } }
-@media (max-width: 900px) { .app .reader { --left: 0px !important; } }
 .reader-keys { display: flex; align-items: center; gap: 0.15rem; }
 .reader-play { display: grid; place-items: center; width: 2.4rem; height: 2.4rem; padding: 0; border: 0; border-radius: 50%; background: var(--accent); color: var(--accent-ink); }
 .reader-play:hover { filter: brightness(1.08); }
@@ -2826,8 +2885,15 @@ polygon.subway-node { stroke-width: 2; }
 .appearances-cell:hover { outline: 2px solid var(--accent); }
 
 /* ---------- Reference, beside the manuscript ---------- */
-.app.with-notes:has(> .reference-pane) { --notes-width: clamp(340px, 32vw, 560px); }
-.reference-pick { display: flex; gap: 0.5rem; }
+.reference-pane { flex-direction: row; padding: 0; gap: 0; }
+.app.swapped .reference-pane { flex-direction: row-reverse; }
+.reference-main { flex: 1; min-width: 0; min-height: 0; display: flex; flex-direction: column; gap: 0.6rem; padding: 0.7rem 0.8rem 0; }
+.reference-pane > .sidebar { flex: none; width: var(--loose-width); }
+.app.minimal:not(.keep-sidebar) .reference-pane > .sidebar { display: none; }
+.loose-top { justify-content: flex-end; }
+.reference-pane[data-shown="pad"] .reference-main { background: var(--bg); }
+.reference-pane .page-scroll { margin: 0 -0.8rem; }
+.reference-pick { display: flex; align-items: center; gap: 0.5rem; }
 .reference-pick select { flex: 1; min-width: 0; }
 .reference-body { flex: 1; min-height: 0; overflow-y: auto; margin: 0 -0.8rem; padding: 0.2rem 0.8rem 1.5rem; line-height: 1.5; overflow-wrap: anywhere; outline-offset: -2px; }
 .reference-prose { overflow: visible; }
@@ -3134,8 +3200,13 @@ button.series-book:hover { background: var(--hover); }
 .page-bar .editor-toolbar { position: static; margin: 0; background: transparent; }
 .page-bar .editor-toolbar button { color: var(--text); }
 .spotlight-bar ~ .page-bar { position: static; }
+.pad-bar { justify-content: flex-end; gap: 0.4rem; flex-wrap: wrap; }
+.pad-bar .page-bar-title { margin-right: auto; }
+.pad-bar button { font-size: 0.85rem; white-space: nowrap; }
+.pad-chapters { max-height: 50vh; overflow-y: auto; }
+.scratchpad-page .editor-toolbar { position: static; }
 .app.minimal .page-bar { display: none; }
-.app.minimal.keep-toolbar .page-bar { display: flex; }
+.app.minimal.keep-toolbar .page-bar:not(.pad-bar) { display: flex; }
 .page-view { width: min(420px, 100%); display: grid; gap: 0.7rem; }
 .page-view label:not(.toggle-line) { display: grid; grid-template-columns: 3rem minmax(0, 1fr); align-items: center; font-size: 0.88rem; }
 .page-view select { width: 100%; min-width: 0; }

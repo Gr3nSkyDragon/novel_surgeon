@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect, useMemo, useRef } from "react";
+import { lazy, Suspense, useEffect, useMemo, useRef, type ReactNode } from "react";
 import { bible, byName, entryById, visibleFields, type Entry } from "../model/bible";
 import { entryAt, relationAt } from "../model/changes";
 import { parseProse } from "../model/markdown";
@@ -11,17 +11,26 @@ import type { Project } from "../model/types";
 import { requestEntry } from "../state/bibleNav";
 import { parseReference, pinReference, referenceKey, useReference, type Reference } from "../state/reference";
 import { useStudio } from "../state/studio";
-import { PanelHead } from "./NotesPanelParts";
+import { setNotesPanel } from "../state/notesPanel";
+import { setAppearance, useAppearance } from "../state/appearance";
+import { CloseIcon, SwapIcon } from "./Icons";
+import { PanelGrip } from "./PanelGrip";
 import { ProseView } from "./ProseView";
 import { ResearchList, ResearchView } from "./Research";
+import { ScratchpadPage } from "./Scratchpad";
 
 const ReferenceBoard = lazy(() => import("./ReferenceBoard").then((module) => ({ default: module.ReferenceBoard })));
 
 /** Which book a pinned page belongs to. */
 export const bookKey = (libraryId: string | null, project: Project) => libraryId ?? project.title;
 
-/** Something to look at while writing: another chapter, a Story Bible entry with its pictures, the outline, a board, or the research. */
-export function ReferencePane() {
+/**
+ * The side-by-side window: the scratchpad, another chapter, a Story Bible entry
+ * with its pictures, the outline, a board, or the research. `looseSidebar` is
+ * shown with the scratchpad.
+ */
+export function ReferencePane({ looseSidebar }: { looseSidebar: ReactNode }) {
+  const { besideSwapped } = useAppearance();
   const studio = useStudio();
   const project = studio.project!;
   const book = bookKey(studio.libraryId, project);
@@ -34,7 +43,10 @@ export function ReferencePane() {
   const open = () => {
     if (!shown) return;
     if (shown.kind === "chapter") studio.selectChapter(shown.id, { scroll: true });
-    else if (shown.kind === "outline") studio.setView("outline");
+    else if (shown.kind === "pad") {
+      setNotesPanel({ open: false });
+      studio.setView("scratchpad");
+    } else if (shown.kind === "outline") studio.setView("outline");
     else if (shown.kind === "board") studio.setView("brainstorm");
     else if (shown.kind === "entry") {
       requestEntry(shown.id);
@@ -45,11 +57,13 @@ export function ReferencePane() {
   const chapters = new Map(project.chapters.map((chapter) => [chapter.id, chapter]));
   const entries = [...bible(project).entries].filter((entry) => entry.name.trim()).sort(byName);
   return (
-    <aside className="notes-sidebar reference-pane" data-shown={shown?.kind} aria-label="Reference">
-      <PanelHead />
+    <aside className="notes-sidebar reference-pane" data-shown={shown?.kind} aria-label="Side by side">
+      <PanelGrip kind="beside" />
+      <div className="reference-main">
       <div className="reference-pick">
         <select value={key} aria-label="Show beside the manuscript" onChange={(event) => pin(parseReference(event.target.value))}>
           <option value="">Choose what to show</option>
+          {studio.view !== "scratchpad" && <option value="pad">Scratchpad</option>}
           <option value="outline">Outline</option>
           <option value="research">{research.length ? `Research (${research.length})` : "Research"}</option>
           {shown?.kind === "item" && <option value={key}>{research.find((item) => item.id === shown.id)!.title || "Research"}</option>}
@@ -96,8 +110,16 @@ export function ReferencePane() {
             </button>
           )
         )}
+        <button type="button" className="icon-button" aria-label="Swap sides" title="Swap sides" onClick={() => setAppearance({ besideSwapped: !besideSwapped })}>
+          <SwapIcon />
+        </button>
+        <button type="button" className="icon-button" aria-label="Close side by side" title="Close" onClick={() => setNotesPanel({ open: false })}>
+          <CloseIcon />
+        </button>
       </div>
-      {shown?.kind === "board" ? (
+      {shown?.kind === "pad" ? (
+        <ScratchpadPage beside />
+      ) : shown?.kind === "board" ? (
         <Suspense fallback={<p className="muted">Opening…</p>}>
           <ReferenceBoard key={shown.id} board={project.boards.find((board) => board.id === shown.id)!} assetUrls={studio.assetUrls} />
         </Suspense>
@@ -111,12 +133,14 @@ export function ReferencePane() {
           {shown?.kind === "outline" && <OutlinePage project={project} />}
         </div>
       )}
+      </div>
+      {shown?.kind === "pad" && looseSidebar}
     </aside>
   );
 }
 
 function exists(project: Project, reference: Reference): boolean {
-  if (reference.kind === "outline" || reference.kind === "research") return true;
+  if (reference.kind === "outline" || reference.kind === "research" || reference.kind === "pad") return true;
   if (reference.kind === "item") return researchOf(project).some((item) => item.id === reference.id);
   if (reference.kind === "chapter") return project.chapters.some((chapter) => chapter.id === reference.id);
   if (reference.kind === "board") return project.boards.some((board) => board.id === reference.id);

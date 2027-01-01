@@ -7,6 +7,7 @@ import { setDeskGoals, useDeskGoals } from "../state/deskGoals";
 import { Milestones } from "./Milestones";
 import { useStudio } from "../state/studio";
 import { Dialog } from "./Dialog";
+import { FloatToggle } from "./Sprints";
 
 const END_HOURS = [0, 1, 2, 3, 4, 5, 6];
 
@@ -105,6 +106,7 @@ export function GoalsDialog({ onClose }: { onClose: () => void }) {
         <span className="switch" aria-hidden="true" />
         Dashboard mode: a goals box at the top of the notes panel
       </label>
+      <FloatToggle part="goals" label="Float the goals box over the page in minimal mode" />
     </Dialog>
   );
 }

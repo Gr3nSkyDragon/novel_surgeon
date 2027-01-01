@@ -6,9 +6,9 @@ import { PAGE_ZOOMS, currentAppearance, setAppearance, useAppearance } from "../
  * page made large for a full screen goes back to its usual size afterward.
  */
 
-/** The writing page, when it is on screen: the scratchpad's page is left alone. */
+/** The writing page, or the scratchpad, when one is on screen. */
 function writingPage(): HTMLElement | null {
-  return document.querySelector<HTMLElement>(".page-scroll:has(> .paper:not(.scratchpad-page))");
+  return document.querySelector<HTMLElement>(".page-scroll:has(> .paper)");
 }
 
 export function usePageZoom(): number {

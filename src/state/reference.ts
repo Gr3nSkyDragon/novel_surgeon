@@ -1,8 +1,8 @@
 import { useSyncExternalStore } from "react";
 import { setNotesPanel } from "./notesPanel";
 
-/** What is kept beside the manuscript, for each book: a chapter, a Story Bible entry, a board, the outline, or the research and what is in it. */
-export type Reference = { kind: "chapter" | "entry" | "board" | "item"; id: string } | { kind: "outline" } | /** The research, as a list. */ { kind: "research" };
+/** What is kept beside the manuscript, for each book: a chapter, a Story Bible entry, a board, the outline, the research and what is in it, or the scratchpad. */
+export type Reference = { kind: "chapter" | "entry" | "board" | "item"; id: string } | { kind: "outline" } | /** The scratchpad, open for writing. */ { kind: "pad" } | /** The research, as a list. */ { kind: "research" };
 
 const KEY = "novel-surgeon.reference";
 const listeners = new Set<() => void>();
@@ -21,7 +21,7 @@ let pinned = read();
 export const referenceKey = (reference: Reference) => ("id" in reference ? `${reference.kind}:${reference.id}` : reference.kind);
 
 export function parseReference(value: unknown): Reference | null {
-  if (value === "outline" || value === "research") return { kind: value };
+  if (value === "outline" || value === "research" || value === "pad") return { kind: value };
   const found = typeof value === "string" ? /^(chapter|entry|board|item):(.+)$/.exec(value) : null;
   return found ? { kind: found[1] as "chapter" | "entry" | "board" | "item", id: found[2] } : null;
 }
@@ -37,10 +37,17 @@ export function pinReference(book: string, reference: Reference | null): void {
   for (const listener of listeners) listener();
 }
 
-/** Pins it and opens the panel on it. */
+/** Pins it and opens the side-by-side window on it. */
 export function showBeside(book: string, reference: Reference): void {
   pinReference(book, reference);
   setNotesPanel({ open: true, tab: "reference" });
+}
+
+/** The scratchpad is showing in the side-by-side window, so its pages open there and the writing stays where it is. */
+let padShown = false;
+export const padBeside = (): boolean => padShown;
+export function setPadBeside(next: boolean): void {
+  padShown = next;
 }
 
 export function useReference(book: string): Reference | null {

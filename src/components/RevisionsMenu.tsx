@@ -4,6 +4,7 @@ import { cutOrder, looseOrder } from "../model/project";
 import { passesOf } from "../model/revisions";
 import { versionsOf } from "../model/versions";
 import { setAppearance } from "../state/appearance";
+import { setSidebar } from "../state/notesPanel";
 import { openChapterTool } from "../state/chapterTools";
 import { openClashes } from "../state/clashesOpen";
 import { insightsAtTab } from "../state/insightsNav";
@@ -56,7 +57,9 @@ export function RevisionsMenu({ onPick, onBackups }: { onPick: () => void; onBac
       {clashes > 0 && item("Desktop or phone", `${clashes} ${clashes === 1 ? "paragraph" : "paragraphs"} to choose`, openClashes)}
       {item("Bring in a review", "Comments and changes from Word", () => pickFile(".docx", (file) => void studio.importReview(file)))}
       {item("Cut Content", cuts ? `${cuts} set aside` : "", () => {
-        setAppearance({ sidebar: "open", cutOpen: true });
+        if (studio.view === "scratchpad") studio.setView("manuscript");
+        setSidebar("open");
+        setAppearance({ cutOpen: true });
         focusSoon(".cut-head", { scroll: true });
       })}
       {backupId && item("Backups", "", onBackups)}

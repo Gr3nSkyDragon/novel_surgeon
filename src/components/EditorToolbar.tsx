@@ -84,7 +84,7 @@ function SymbolsMenu({ onPick }: { onPick: (symbol: string) => void }) {
   );
 }
 
-export function EditorToolbar({ editor, onCut, onFootnote, onThesaurus, onImage }: { editor: Editor; onCut: () => void; onFootnote: () => void; onThesaurus: () => void; onImage: () => void }) {
+export function EditorToolbar({ editor, onCut, onFootnote, onThesaurus, onImage }: { editor: Editor; /** Left out where there is no Cut Content to go to. */ onCut?: () => void; onFootnote: () => void; onThesaurus: () => void; onImage: () => void }) {
   const { toolbar, toolbarOpen, recentSymbols } = useAppearance();
   const source = isSource(editor.schema);
   const state = useEditorState({

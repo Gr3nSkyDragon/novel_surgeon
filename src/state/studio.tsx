@@ -46,11 +46,12 @@ import {
   dropChapter,
   isCut,
   isLoose,
+  loosenChapter,
   type ChapterSpot,
   renameChapter,
   withFilenames,
 } from "../model/project";
-import { keepOutline, keepProse, turnPad } from "../model/keepAs";
+import { keepOutline, keepProse, movePad, padProse, turnPad } from "../model/keepAs";
 import { chapterToPrologue, keepNumbered, numberChapters, prologueToChapter, respectNumbers } from "../model/chapterNumbers";
 import { bundleOmnibus } from "../model/omnibus";
 import { bookMatches, matchCase, replaceEdits, type BookMatch } from "../model/find";
@@ -61,7 +62,7 @@ import { cutPassage, returnPassage, type Spot } from "../model/passages";
 import { cutAt, joinProse, mergeProject, splitProject, textsAfterUndo, type SplitPart } from "../model/splitChapter";
 import { picturesIn } from "../model/pictures";
 import { pictureUrl, setPictureUrls } from "./pictureUrls";
-import { PICTURE_PATH, bringHome, firstSeen, homecomingText, joinOutline, pagesFirstSeen, sameOutline, readPages, sameBook, stateOf, takePages } from "../model/phone";
+import { PAD, PICTURE_PATH, bringHome, firstSeen, homecomingText, joinOutline, pagesFirstSeen, sameOutline, readPages, sameBook, stateOf, takePages } from "../model/phone";
 import { deskId } from "./deskId";
 import type { Message, SyncAsk } from "../model/link";
 import { openClashes } from "./clashesOpen";
@@ -96,6 +97,7 @@ import { dropFontUrl, dropLetter, fontById, pageStyleVars, resolvePage, type Pag
 import { adoptLegacyTheme, currentAppearance } from "./appearance";
 import { deskGoals } from "./deskGoals";
 import { setNotesPanel } from "./notesPanel";
+import { padBeside } from "./reference";
 import { setRevising } from "./revising";
 import { carryBases, chapterMarks, touch } from "../model/revisions";
 import { swapVersion } from "../model/versions";
@@ -106,11 +108,12 @@ import { HistoryRecorder } from "./historyRecorder";
 import { verifyLog, type WritingHistory } from "../model/history";
 import { reportHtml, usualPaper, type Paper, type Report } from "../model/report";
 
-/** The scratchpad has a page of its own, but no place in the list of views. The Board goes by "brainstorm", its old name, which the notes in every book use. */
+/** The Board goes by "brainstorm", its old name, which the notes in every book use. */
 export type View = "manuscript" | "outline" | "brainstorm" | "analysis" | "plotgrid" | "timeline" | "bible" | "storygraph" | "plotlines" | "scratchpad";
 
 export const VIEWS: { id: View; label: string }[] = [
   { id: "manuscript", label: "Write" },
+  { id: "scratchpad", label: "Scratchpad" },
   { id: "outline", label: "Outline" },
   { id: "brainstorm", label: "Board" },
   { id: "analysis", label: "Insights" },
@@ -167,7 +170,7 @@ export type Spotlight = {
 
 export type SpotlightReturn = { view: View; label: string; entryId?: string };
 
-type UndoEntry = { project: Project; texts: Record<string, string>; label: string; key?: string; at: number; words?: WordsChange };
+type UndoEntry = { project: Project; texts: Record<string, string>; label: string; key?: string; at: number; words?: WordsChange; /** Set when the change touched the scratchpad, which is otherwise left as it is. */ pad?: { from: string; to: string } };
 
 export type ChangeOptions = {
   /** Shown in the toast after undoing; also used as the default undo label. */
@@ -211,6 +214,8 @@ type StudioState = {
   texts: Record<string, string>;
   view: View;
   activeChapterId: string | null;
+  /** The page open on the scratchpad: a loose page, or PAD for the scratchpad itself. */
+  padPageId: string;
   /** The front or back page open in the writing tab, if one is. */
   bookPage: BookPageKind | null;
   saveState: SaveState;
@@ -332,6 +337,14 @@ export type StudioActions = {
   appendOutline: (list: string) => boolean;
   /** Puts the scratchpad's page with the loose ones, for a clean one. */
   newPadPage: () => string | null;
+  /** Moves a page of the scratchpad onto the end of a chapter. */
+  addPageTo: (chapterId: string, pageId: string) => void;
+  /** Makes a chapter of a page of the scratchpad, after the open chapter, and opens it. */
+  makePageChapter: (pageId: string) => void;
+  /** Takes a chapter out of the book, to be a page of the scratchpad. */
+  loosenChapter: (id: string) => void;
+  /** Opens a chapter, or a page of the scratchpad, where it is written. The cursor is left to `requestCaret`. */
+  openPage: (id: string) => void;
   /** Turn a prologue into chapter 1, and recount the numbered titles after it. */
   makePrologueChapter: (id: string) => void;
   /** Turn chapter 1 into a prologue, and recount the numbered titles after it. */
@@ -457,6 +470,7 @@ export function StudioProvider({ children }: { children: ReactNode }) {
   const [texts, setTexts] = useState<Record<string, string>>({});
   const [view, setViewState] = useState<View>("manuscript");
   const [activeChapterId, setActiveChapterId] = useState<string | null>(null);
+  const [padPageId, setPadPageId] = useState<string>(PAD);
   const [bookPage, setBookPage] = useState<BookPageKind | null>(null);
   const [saveState, setSaveState] = useState<SaveState>("saved");
   const [error, setError] = useState<string | null>(null);
@@ -488,17 +502,31 @@ export function StudioProvider({ children }: { children: ReactNode }) {
   // Everything the stable actions need to read lives in this ref, so the
   // actions object never changes and memoized views do not re-render.
   const outsideFolder = useRef<string | null>(null);
-  const live = useRef({ project, texts, store, undoStack, redoStack, importPrompt, projects, libraryId, backupId: libraryId ?? outsideId, view, activeChapterId });
+  const live = useRef({ project, texts, store, undoStack, redoStack, importPrompt, projects, libraryId, backupId: libraryId ?? outsideId, view, activeChapterId, padPageId });
   const lastProseAt = useRef(0);
   const recorder = useRef<HistoryRecorder | null>(null);
   const savingToFolder = useRef(false);
-  live.current = { project, texts, store, undoStack, redoStack, importPrompt, projects, libraryId, backupId: libraryId ?? outsideId, view, activeChapterId };
+  live.current = { project, texts, store, undoStack, redoStack, importPrompt, projects, libraryId, backupId: libraryId ?? outsideId, view, activeChapterId, padPageId };
   const saver = useRef<Saver | null>(null);
   const toastSeq = useRef(0);
 
   const actions = useMemo<StudioActions>(() => {
+    /** Whether this is a page of the scratchpad, not a chapter. */
+    const onPad = (id: string) => id === PAD || (!!live.current.project && isLoose(live.current.project, id));
+    /** The scratchpad as it is now, in a book as it was. */
+    const keepPad = (book: Project, pad: string): Project => ((book.pad ?? "") === pad ? book : { ...book, pad: pad || undefined });
+    const openPage = (id: string) => {
+      activate(id);
+      setViewState((now) => (!onPad(id) ? "manuscript" : padBeside() && now !== "scratchpad" ? now : "scratchpad"));
+    };
     // Going to a chapter always leaves the front or back page that was open.
     const activate: typeof setActiveChapterId = (id) => {
+      // A page of the scratchpad opens there, and the chapter being written stays open.
+      if (typeof id === "string" && onPad(id)) {
+        setPadPageId(id);
+        live.current = { ...live.current, padPageId: id };
+        return;
+      }
       setActiveChapterId(id);
       setBookPage(null);
     };
@@ -685,6 +713,7 @@ export function StudioProvider({ children }: { children: ReactNode }) {
       setUndoStack([]);
       setRedoStack([]);
       activate(null);
+      setPadPageId(PAD);
       setImportPrompt(null);
       setNotePrompt(null);
       setPrint(null);
@@ -722,10 +751,11 @@ export function StudioProvider({ children }: { children: ReactNode }) {
       const now = Date.now();
       setUndoStack((stack) => {
         const top = stack[stack.length - 1];
+        const pad = (previous.pad ?? "") === (next.pad ?? "") ? undefined : { from: previous.pad ?? "", to: next.pad ?? "" };
         if (options.coalesce && top?.key === options.coalesce && (options.together || now - top.at < COALESCE_MS)) {
-          return [...stack.slice(0, -1), { ...top, at: now }];
+          return [...stack.slice(0, -1), { ...top, at: now, pad: pad ? { from: top.pad?.from ?? pad.from, to: pad.to } : top.pad }];
         }
-        return [...stack, { project: previous, texts: current.texts, label: options.label ?? "change", key: options.coalesce, at: now, words: options.words }].slice(-UNDO_LIMIT);
+        return [...stack, { project: previous, texts: current.texts, label: options.label ?? "change", key: options.coalesce, at: now, words: options.words, pad }].slice(-UNDO_LIMIT);
       });
       setRedoStack([]);
       setProject(next);
@@ -734,6 +764,7 @@ export function StudioProvider({ children }: { children: ReactNode }) {
         setTexts(nextTexts);
         live.current = { ...live.current, texts: nextTexts };
       }
+      if (previous.pad !== next.pad) showRewrites({ [PAD]: padProse(next.pad ?? "") });
       saver.current?.schedule();
     };
 
@@ -785,9 +816,11 @@ export function StudioProvider({ children }: { children: ReactNode }) {
       const entry = current.undoStack[current.undoStack.length - 1];
       if (!entry || !current.project) return;
       const { project: older, texts: restoredTexts } = textsAfterUndo(entry, current.texts);
-      const restored = carryBases(older, current.project, restoredTexts);
+      const pad = current.project.pad ?? "";
+      const restored = keepPad(carryBases(older, current.project, restoredTexts), entry.pad ? movePad(pad, entry.pad.to, entry.pad.from) : pad);
+      showRewrites({ [PAD]: padProse(restored.pad ?? "") });
       setUndoStack((stack) => stack.slice(0, -1));
-      setRedoStack((stack) => [...stack, { project: current.project!, texts: current.texts, label: entry.label, at: Date.now(), words: entry.words }].slice(-UNDO_LIMIT));
+      setRedoStack((stack) => [...stack, { project: current.project!, texts: current.texts, label: entry.label, at: Date.now(), words: entry.words, pad: entry.pad }].slice(-UNDO_LIMIT));
       setProject(restored);
       setTexts(restoredTexts);
       live.current = { ...live.current, project: restored, texts: restoredTexts };
@@ -810,11 +843,14 @@ export function StudioProvider({ children }: { children: ReactNode }) {
       const current = live.current;
       const entry = current.redoStack[current.redoStack.length - 1];
       if (!entry || !current.project) return;
+      const now = current.project.pad ?? "";
+      const again = keepPad(entry.project, entry.pad ? movePad(now, entry.pad.from, entry.pad.to) : now);
+      showRewrites({ [PAD]: padProse(again.pad ?? "") });
       setRedoStack((stack) => stack.slice(0, -1));
-      setUndoStack((stack) => [...stack, { project: current.project!, texts: current.texts, label: entry.label, at: Date.now(), words: entry.words }].slice(-UNDO_LIMIT));
-      setProject(entry.project);
+      setUndoStack((stack) => [...stack, { project: current.project!, texts: current.texts, label: entry.label, at: Date.now(), words: entry.words, pad: entry.pad }].slice(-UNDO_LIMIT));
+      setProject(again);
       setTexts(entry.texts);
-      live.current = { ...live.current, project: entry.project, texts: entry.texts };
+      live.current = { ...live.current, project: again, texts: entry.texts };
       saver.current?.schedule(150);
       if (entry.words?.kind === "split" && current.activeChapterId === entry.words.from) {
         const [next] = entry.words.added;
@@ -826,7 +862,7 @@ export function StudioProvider({ children }: { children: ReactNode }) {
         activate(entry.words.into);
       } else {
         showWords(entry.texts);
-        stayOpen(current.project, entry.project);
+        stayOpen(current.project, again);
       }
       notify(`Redid ${entry.label}`);
     };
@@ -1073,11 +1109,12 @@ export function StudioProvider({ children }: { children: ReactNode }) {
       selectChapter: (id, options) => {
         activate(id);
         if (options?.scroll) {
-          if (live.current.view !== "manuscript") setViewState("manuscript");
-          // The chapter's editor puts the cursor at its start and scrolls its title to the top.
-          requestCaret(id, { kind: "start" });
+          setViewState((now) => (!onPad(id) ? "manuscript" : padBeside() && now !== "scratchpad" ? now : "scratchpad"));
+          // The chapter's editor puts the cursor at its start and scrolls its title to the top. The scratchpad goes on from its end.
+          requestCaret(id, id === PAD ? { kind: "edge", side: "bottom" } : { kind: "start" });
         }
       },
+      openPage,
       dismissError: () => setError(null),
       notify,
       dismissToast: (id) => setToasts((current) => current.filter((toast) => toast.id !== id)),
@@ -1111,8 +1148,7 @@ export function StudioProvider({ children }: { children: ReactNode }) {
         setSelectedFindingId(finding.id);
         setSpotlightState(null);
         if (!finding.chapterId) return;
-        activate(finding.chapterId);
-        setViewState("manuscript");
+        openPage(finding.chapterId);
         requestCaret(finding.chapterId, { kind: "note", finding });
       },
       dismissNote: (finding) => {
@@ -1219,6 +1255,7 @@ export function StudioProvider({ children }: { children: ReactNode }) {
       openTutorial: async (start) => {
         try {
           if (!(await putAway())) return;
+          setNotesPanel({ open: false });
           const created = start === "practice" ? createPracticeDraft() : createEmptyProject(start === "own" ? "My Manuscript" : "My Draft");
           const createdFolder = await createLibraryProject(created.project.title);
           const nextStore = libraryStore(createdFolder);
@@ -1257,6 +1294,7 @@ export function StudioProvider({ children }: { children: ReactNode }) {
           actions.setSpotlight(null);
           stopReading();
           exitMinimal();
+          setNotesPanel({ open: false });
           startLesson(id, then);
         } catch (reason) {
           fail(reason, "Could not open the lesson.");
@@ -1606,6 +1644,16 @@ export function StudioProvider({ children }: { children: ReactNode }) {
       },
       updateText: (id, prose) => {
         lastProseAt.current = Date.now();
+        if (id === PAD) {
+          const { project: book } = live.current;
+          if (!book || padProse(book.pad ?? "") === prose) return;
+          const next = { ...book, pad: prose || undefined };
+          live.current = { ...live.current, project: next };
+          setProject(next);
+          if (live.current.redoStack.length) setRedoStack([]);
+          saver.current?.schedule(500);
+          return;
+        }
         const before = live.current.texts[id] ?? "";
         recorder.current?.edit(before, prose);
         const nextTexts = { ...live.current.texts, [id]: prose };
@@ -1713,6 +1761,58 @@ export function StudioProvider({ children }: { children: ReactNode }) {
         if (!kept) return null;
         commit(kept.project, kept.texts, { label: "a new scratchpad page" });
         return kept.id!;
+      },
+      addPageTo: (chapterId, pageId) => {
+        settleTyping();
+        const { project: book, texts: prose } = live.current;
+        const chapter = book?.chapters.find((item) => item.id === chapterId);
+        if (!book || !chapter) return;
+        const title = chapter.title.trim() || "Untitled chapter";
+        const label = `adding a page to ${title}`;
+        if (pageId === PAD) {
+          const words = padProse(book.pad ?? "");
+          if (!words) return;
+          const before = prose[chapterId] ?? "";
+          rewrite({ [chapterId]: applyEdits(before, [diffEdit(before, [before.trim(), words].filter(Boolean).join("\n\n"))]) }, label, (project) => ({ ...project, pad: undefined }));
+        } else {
+          const { project: merged, prose: whole, change } = mergeProject(book, [chapterId, pageId], prose, false);
+          const nextTexts = { ...prose, [chapterId]: whole };
+          delete nextTexts[pageId];
+          commit({ ...merged, cut: merged.cut?.filter((id) => id !== pageId), loose: merged.loose?.filter((id) => id !== pageId) }, nextTexts, { label, words: change });
+          showWords(nextTexts);
+        }
+        notify(`Added to the end of “${title}”`, { action: { label: "Undo", run: undo } });
+      },
+      makePageChapter: (pageId) => {
+        settleTyping();
+        const { project: book, texts: prose, activeChapterId: open } = live.current;
+        if (!book) return;
+        const act = book.acts.find((item) => open && item.chapterIds.includes(open));
+        const at = act ? act.chapterIds.indexOf(open!) + 1 : undefined;
+        let id = pageId;
+        if (pageId === PAD) {
+          const words = padProse(book.pad ?? "");
+          if (!words) return;
+          const added = addChapter(book, undefined, act?.id);
+          id = added.id;
+          const placed = act ? dropChapter(added.project, id, { kind: "act", actId: act.id, index: at! }) : added.project;
+          commit({ ...placed, pad: undefined }, { ...prose, [id]: words }, { label: "making a chapter of the scratchpad" });
+        } else commit(restoreChapter(book, pageId, act?.id, at), undefined, { label: "making a chapter of a page" });
+        openPage(id);
+        requestCaret(id, { kind: "start" });
+        notify("Now a chapter", { action: { label: "Undo", run: undo } });
+      },
+      loosenChapter: (id) => {
+        const { project: book, activeChapterId: open } = live.current;
+        if (!book) return;
+        const next = loosenChapter(book, id);
+        commit(next, undefined, { label: "moving a chapter to the scratchpad" });
+        if (open === id) {
+          const order = manuscriptOrder(book);
+          const left = manuscriptOrder(next);
+          activate(order.slice(0, order.indexOf(id)).reverse().find((item) => left.includes(item)) ?? left[0] ?? null);
+        }
+        notify("Moved to the Scratchpad", { action: { label: "Undo", run: undo } });
       },
       makePrologueChapter: (id) => {
         const current = live.current.project;
@@ -1897,8 +1997,7 @@ export function StudioProvider({ children }: { children: ReactNode }) {
         const back = returnPassage(before, passage);
         const edits = applyEdits(before, [diffEdit(before, back.prose)]);
         rewrite({ [chapterId]: edits }, "putting a passage back", (project) => ({ ...project, passages: project.passages?.filter((item) => item.id !== id) }));
-        activate(chapterId);
-        setViewState("manuscript");
+        openPage(chapterId);
         requestCaret(chapterId, { kind: "place", pin: { chapterId, ...back.spot, length: 0, quote: "" } });
         notify("Put back where it was", { action: { label: "Undo", run: undo } });
       },
@@ -2495,6 +2594,7 @@ export function StudioProvider({ children }: { children: ReactNode }) {
       texts,
       view,
       activeChapterId,
+      padPageId: project && isLoose(project, padPageId) ? padPageId : PAD,
       bookPage: bookPage && project && hasBookPage(project, bookPage) ? bookPage : null,
       saveState,
       error,
@@ -2533,6 +2633,7 @@ export function StudioProvider({ children }: { children: ReactNode }) {
       texts,
       view,
       activeChapterId,
+      padPageId,
       bookPage,
       saveState,
       error,

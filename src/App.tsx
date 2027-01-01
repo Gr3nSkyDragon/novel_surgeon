@@ -2,6 +2,7 @@ import { Dialog } from "./components/Dialog";
 import { EpubExport } from "./components/EpubExport";
 import { WordExport } from "./components/WordExport";
 import { Suspense, lazy, memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type DragEvent, type KeyboardEvent as ReactKeyboardEvent, type MouseEvent as ReactMouseEvent, type ReactNode } from "react";
+import { createPortal } from "react-dom";
 import { lengthFlag, lengthNorm, type LengthFlag } from "./analysis/chapterLength";
 import { useFitBeside, useSafeHover } from "./components/flyout";
 import { ChapterTools } from "./components/ChapterTools";
@@ -34,6 +35,8 @@ import {
   ShrinkIcon,
   FitIcon,
   SidebarIcon,
+  ScratchpadIcon,
+  BesideIcon,
   StickyNoteIcon,
   UndoIcon,
   RedoIcon,
@@ -47,6 +50,7 @@ import { AudiobookButton, ReadAloud, toggleReading, useReadingShortcut } from ".
 import { UpdateButton, Updates } from "./components/Updates";
 import { ManuscriptView } from "./components/ManuscriptView";
 import { MoodLogDialog, MoodPrompt } from "./components/MoodLog";
+import { MinimalFloats } from "./components/MinimalFloats";
 import { NotesSidebar } from "./components/NotesSidebar";
 import { PageDictation } from "./components/PageDictation";
 import { TagPicker } from "./components/TagPicker";
@@ -63,9 +67,9 @@ import { LESSONS } from "./model/lessons";
 import { Palette, openPalette, type Command } from "./components/Palette";
 import { pickFile } from "./components/pickFile";
 import { setRevising } from "./state/revising";
-import { Scratchpad, ScratchpadPage, openScratchpad, toggleScratchpad } from "./components/Scratchpad";
+import { ScratchpadPage, splitFrom, toggleScratchpad } from "./components/Scratchpad";
 import { bookKey, ReferencePane } from "./components/ReferencePane";
-import { showBeside } from "./state/reference";
+import { padBeside, pinReference, setPadBeside, showBeside, useReference } from "./state/reference";
 import { BackupsDialog } from "./components/Backups";
 import { RevisionsMenu } from "./components/RevisionsMenu";
 import { PageViewDialog } from "./components/PageViewDialog";
@@ -97,7 +101,7 @@ import { askMood } from "./state/mood";
 import { BookTurner } from "./components/BookTurner";
 import { COVER_OPENING, clampOpening, facingPages, lastOpening, openingOf } from "./model/spreads";
 import { canSavePdf, saveHtmlPdf, savePagesPdf } from "./state/pdfSave";
-import { notesPanel, setNotesPanel, useNotesPanel } from "./state/notesPanel";
+import { notesPanel, setLayout, setNotesPanel, setSidebar, useNotesPanel, useSidebar, type Layout } from "./state/notesPanel";
 import { requestPlaceholder } from "./state/placeholder";
 import { readFrom, stopReading, useReading } from "./state/readAloud";
 import { stopAudiobook } from "./state/audiobook";
@@ -106,7 +110,8 @@ import { PAPERS, type Paper } from "./model/report";
 import { StudioProvider, VIEWS, partTitle, useStudio, useStudioActions, type PrintJob, type StudioActions, type View } from "./state/studio";
 import { useDismiss } from "./components/useDismiss";
 import { firstCountedId, prologueId } from "./model/chapterNumbers";
-import { addAct, manuscriptOrder, onlyChapters, renameAct, setChapterColor, startActAt, type ChapterSpot } from "./model/project";
+import { PAD } from "./model/phone";
+import { addAct, looseOrder, manuscriptOrder, onlyChapters, renameAct, setChapterColor, startActAt, type ChapterSpot } from "./model/project";
 
 // The manuscript is the landing view; everything else loads on first visit.
 const OutlineView = lazy(() => import("./components/OutlineView").then((module) => ({ default: module.OutlineView })));
@@ -130,7 +135,7 @@ const VIEW_ICONS: Record<View, typeof PenIcon> = {
   plotlines: SubwayIcon,
   timeline: TimelineIcon,
   bible: OpenBookIcon,
-  scratchpad: StickyNoteIcon,
+  scratchpad: ScratchpadIcon,
 };
 
 export function App() {
@@ -149,7 +154,6 @@ export function App() {
 function Shell() {
   const studio = useStudio();
   const appearance = useAppearance();
-  const collapsed = appearance.sidebar === "collapsed";
   const [shortcutsOpen, setShortcutsOpen] = useState(false);
   const [audioOpen, setAudioOpen] = useState(false);
   const [tableOpen, setTableOpen] = useState(false);
@@ -157,7 +161,18 @@ function Shell() {
   const openAudio = useCallback(() => setAudioOpen(true), []);
   const { open: notesOpen, tab } = useNotesPanel();
   const series = useSeriesPlace();
-  useReadingShortcut(studio.activeChapterId);
+  const onScratchpad = studio.view === "scratchpad";
+  useReadingShortcut(studio.activeChapterId, onScratchpad && studio.padPageId !== PAD ? studio.padPageId : null);
+  const pinned = useReference(studio.project ? bookKey(studio.libraryId, studio.project) : "");
+  // The scratchpad is in one place at a time: with the page taken over by it, it isn't beside it too.
+  const split = notesOpen && tab === "reference" && !(onScratchpad && pinned?.kind === "pad");
+  const layout: Layout = split ? (pinned?.kind === "pad" ? "pad" : "beside") : onScratchpad ? "scratchpad" : "alone";
+  const sidebar = useSidebar(layout);
+  const beside = notesOpen && tab === "notes" ? "notes" : split ? "beside" : null;
+  useLayoutEffect(() => {
+    setLayout(layout);
+    setPadBeside(layout === "pad" && !!studio.project);
+  });
   const openHelp = useCallback(() => setShortcutsOpen(true), []);
   const script = studio.project?.kind === "screenplay";
   useShortcuts(openHelp, !script);
@@ -173,19 +188,23 @@ function Shell() {
   }, [bookOpen]);
   useEffect(() => {
     // Closing the notes (or the book) always turns the microphone off.
-    if (!notesOpen || !bookOpen) stopDictation();
-    // So does going from the notes to the scratchpad or back: the words were for the other one.
-    return stopDictation;
+    // Words said to a page go on being written there.
+    const hush = () => {
+      if (!pageDictating()) stopDictation();
+    };
+    if (!notesOpen || !bookOpen) hush();
+    return hush;
   }, [notesOpen, bookOpen, tab]);
   useEffect(() => {
     // Read as the book opens, so turning it on in Settings doesn't ask right then.
     if (bookOpen && !script && currentAppearance().moodLog) void askMood();
   }, [bookOpen, script]);
-  // Minimal mode belongs to the writing page: leaving it (another view, or the library) ends it.
-  const minimal = appearance.minimal && !!studio.project && studio.view === "manuscript";
+  // Minimal mode belongs to the writing page and the scratchpad: leaving them (another view, or the library) ends it.
+  const writing = studio.view === "manuscript" || onScratchpad;
+  const minimal = appearance.minimal && !!studio.project && writing;
   useEffect(() => {
-    if (appearance.minimal && (!studio.project || studio.view !== "manuscript")) exitMinimal();
-  }, [appearance.minimal, studio.project, studio.view]);
+    if (appearance.minimal && (!studio.project || !writing)) exitMinimal();
+  }, [appearance.minimal, studio.project, writing]);
   if (!studio.project) {
     return (
       <>
@@ -213,9 +232,9 @@ function Shell() {
     );
   }
   return (
-    <div className={appClass(collapsed, minimal, appearance.minimalKeep, notesOpen)}>
-      <Sidebar
-        collapsed={collapsed}
+    <div className={appClass(sidebar, minimal, appearance.minimalKeep, beside, appearance.besideSwapped, layout === "pad" ? (appearance.hideLoose ? "hidden" : appearance.looseSidebar) : "hidden")}>
+      {sidebar !== "hidden" && <Sidebar
+        collapsed={sidebar === "collapsed"}
         title={studio.project.title}
         acts={studio.project.acts}
         cut={studio.project.cut}
@@ -226,12 +245,14 @@ function Shell() {
         texts={studio.texts}
         view={studio.view}
         activeChapterId={studio.activeChapterId}
+        padPageId={studio.padPageId}
+        padWords={studio.view === "scratchpad" ? cachedWordCount(studio.project.pad ?? "") : 0}
         onShortcuts={() => setShortcutsOpen(true)}
         front={studio.project.front}
         back={studio.project.back}
         bookPage={studio.bookPage}
         onAudio={openAudio}
-      />
+      />}
       <div className="main">
         <TopBar onAudio={openAudio} />
         {studio.error && (
@@ -255,7 +276,7 @@ function Shell() {
           {studio.view === "scratchpad" && <ScratchpadPage />}
         </Suspense>
       </div>
-      {notesOpen && (tab === "pad" ? <Scratchpad /> : tab === "reference" ? <ReferencePane /> : <NotesSidebar />)}
+      {beside === "notes" ? <NotesSidebar /> : beside && <ReferencePane looseSidebar={!appearance.hideLoose && <LooseSidebar collapsed={appearance.looseSidebar === "collapsed"} />} />}
       <ChapterTools />
       <MoodPrompt />
       <SprintKeeper />
@@ -268,6 +289,7 @@ function Shell() {
       {studio.print && <PrintDialog job={studio.print} onClose={studio.closePrint} />}
       {shortcutsOpen && <ShortcutsDialog onClose={() => setShortcutsOpen(false)} />}
       {minimal && <MinimalChrome keep={appearance.minimalKeep} />}
+      {minimal && <MinimalFloats keep={appearance.minimalKeep} />}
       <ReadAloud onTableRead={openTable} />
       {audioOpen && <AudiobookDialog onClose={() => setAudioOpen(false)} onTableRead={openTable} />}
       {tableOpen && <TableReadDialog onClose={() => setTableOpen(false)} />}
@@ -277,10 +299,15 @@ function Shell() {
   );
 }
 
-function appClass(collapsed: boolean, minimal: boolean, keep: MinimalPart[], notes: boolean): string {
+type Shown = "open" | "collapsed" | "hidden";
+function appClass(sidebar: Shown, minimal: boolean, keep: MinimalPart[], beside: "notes" | "beside" | null, swapped: boolean, loose: Shown): string {
   const names = ["app"];
-  if (notes) names.push("with-notes");
-  if (collapsed) names.push("sidebar-collapsed");
+  if (beside) names.push("with-notes");
+  if (beside === "beside") {
+    names.push("with-beside", `loose-${loose}`);
+    if (swapped) names.push("swapped");
+  }
+  if (sidebar !== "open") names.push(`sidebar-${sidebar}`);
   if (minimal) {
     names.push("minimal");
     for (const part of keep) names.push(`keep-${part}`);
@@ -319,7 +346,9 @@ function MinimalChrome({ keep }: { keep: MinimalPart[] }) {
   const spelling = keep.includes("spelling");
   const showCounts = keep.includes("counts");
   const showTrouble = studio.saveState === "error" && !keep.includes("topbar");
-  const chapterWords = studio.activeChapterId ? cachedWordCount(studio.texts[studio.activeChapterId] ?? "") : 0;
+  const onPad = studio.view === "scratchpad";
+  const pageId = onPad ? studio.padPageId : studio.activeChapterId;
+  const pageWords = cachedWordCount((pageId === PAD ? studio.project?.pad : studio.texts[pageId ?? ""]) ?? "");
   const bookWords = useMemo(
     () => (showCounts && studio.project ? manuscriptOrder(studio.project).reduce((sum, id) => sum + cachedWordCount(studio.texts[id] ?? ""), 0) : 0),
     [showCounts, studio.project, studio.texts],
@@ -348,7 +377,7 @@ function MinimalChrome({ keep }: { keep: MinimalPart[] }) {
         <div className="minimal-status" aria-live="off">
           {showCounts && (
             <span>
-              {chapterWords.toLocaleString()} words in this chapter · {bookWords.toLocaleString()} in the book
+              {pageWords.toLocaleString()} words {onPad ? "on this page" : "in this chapter"} · {bookWords.toLocaleString()} in the book
             </span>
           )}
           {showTrouble && <SaveTrouble />}
@@ -409,6 +438,8 @@ const Sidebar = memo(function Sidebar({
   texts,
   view,
   activeChapterId,
+  padPageId,
+  padWords,
   onShortcuts,
   front,
   back,
@@ -426,6 +457,9 @@ const Sidebar = memo(function Sidebar({
   texts: Record<string, string>;
   view: View;
   activeChapterId: string | null;
+  padPageId: string;
+  /** Words on the scratchpad itself, while it is open. */
+  padWords: number;
   onShortcuts: () => void;
   front: Project["front"];
   /** The front page that is open, if any. */
@@ -434,13 +468,14 @@ const Sidebar = memo(function Sidebar({
   onAudio: () => void;
 }) {
   const actions = useStudioActions();
-  const { cutOpen, looseOpen } = useAppearance();
+  const { cutOpen } = useAppearance();
+  const onPad = view === "scratchpad";
   const [renaming, setRenaming] = useState<string | null>(null);
   const [menuFor, setMenuFor] = useState<string | null>(null);
-  const { cutIds, looseIds } = useMemo(() => {
+  const cutIds = useMemo(() => {
     const ids = new Set(chapters.map((chapter) => chapter.id));
     const aside = (cut ?? []).filter((id) => ids.has(id));
-    return { cutIds: aside.filter((id) => !loose?.includes(id)), looseIds: aside.filter((id) => loose?.includes(id)) };
+    return aside.filter((id) => !loose?.includes(id));
   }, [cut, loose, chapters]);
   const inBook = useMemo(() => chapters.filter((chapter) => !cut?.includes(chapter.id)), [chapters, cut]);
   const total = useMemo(() => inBook.reduce((sum, chapter) => sum + cachedWordCount(texts[chapter.id] ?? ""), 0), [inBook, texts]);
@@ -456,7 +491,7 @@ const Sidebar = memo(function Sidebar({
 
   const list = useRef<HTMLDivElement>(null);
   const slide = useDragSlide<ChapterSpot>(list, (id, spot) => {
-    const ids = spot.kind === "cut" ? cutIds : spot.kind === "loose" ? looseIds : (acts.find((act) => act.id === spot.actId)?.chapterIds ?? []);
+    const ids = spot.kind === "cut" ? cutIds : spot.kind === "loose" ? [] : (acts.find((act) => act.id === spot.actId)?.chapterIds ?? []);
     actions.dropChapter(id, { ...spot, index: insertBefore(spot.index, ids.indexOf(id)) });
   });
   useDragScroll(list, !!slide.drag);
@@ -467,25 +502,7 @@ const Sidebar = memo(function Sidebar({
     if (!chapter) return null;
     const aside = spot.kind !== "act";
     if (renaming === id) {
-      return (
-        <input
-          key={id}
-          className="chapter-rename"
-          aria-label="Chapter name"
-          defaultValue={chapter.title}
-          autoFocus
-          onFocus={(event) => event.target.select()}
-          onBlur={(event) => {
-            const value = event.target.value.trim();
-            if (value && value !== chapter.title) actions.renameChapter(id, value);
-            setRenaming(null);
-          }}
-          onKeyDown={(event) => {
-            if (event.key === "Enter") event.currentTarget.blur();
-            if (event.key === "Escape") setRenaming(null);
-          }}
-        />
-      );
+      return <RenameChapter key={id} id={id} title={chapter.title} onDone={() => setRenaming(null)} />;
     }
     return (
       <SidebarChapter
@@ -543,7 +560,7 @@ const Sidebar = memo(function Sidebar({
   if (collapsed) {
     return (
       <aside className="sidebar rail" aria-label="Book">
-        <button type="button" className="rail-button" title="Show the sidebar (Ctrl+\\)" aria-label="Show the sidebar" onClick={() => setAppearance({ sidebar: "open" })}>
+        <button type="button" className="rail-button" title="Show the sidebar (Ctrl+\\)" aria-label="Show the sidebar" onClick={() => setSidebar("open")}>
           <SidebarIcon />
         </button>
         <button type="button" className="rail-button" title="Back to the library" aria-label="Back to the library" onClick={() => void actions.closeProject()}>
@@ -553,10 +570,10 @@ const Sidebar = memo(function Sidebar({
         <button
           type="button"
           className="rail-button"
-          title="New chapter"
-          aria-label="New chapter"
+          title={onPad ? "New page" : "New chapter"}
+          aria-label={onPad ? "New page" : "New chapter"}
           onClick={() => {
-            const id = actions.createChapter(activeChapterId ?? undefined);
+            const id = onPad ? actions.createLoosePage("", "") : actions.createChapter(activeChapterId ?? undefined);
             if (id) actions.selectChapter(id, { scroll: true });
           }}
         >
@@ -574,7 +591,7 @@ const Sidebar = memo(function Sidebar({
         <button type="button" className="back-link" onClick={() => void actions.closeProject()}>
           <ChevronLeftIcon size={16} /> <BooksIcon size={16} /> Library
         </button>
-        <button type="button" className="icon-button" title="Hide the sidebar (Ctrl+\\)" aria-label="Hide the sidebar" onClick={() => setAppearance({ sidebar: "collapsed" })}>
+        <button type="button" className="icon-button" title="Hide the sidebar (Ctrl+\\)" aria-label="Hide the sidebar" onClick={() => setSidebar("collapsed")}>
           <SidebarIcon size={17} />
         </button>
       </div>
@@ -586,6 +603,7 @@ const Sidebar = memo(function Sidebar({
       </div>
       <ViewNav view={view} onView={actions.setView} />
 
+      {onPad ? <LooseList project={{ chapters, cut, loose }} texts={texts} active={padPageId} padWords={padWords} colorTags={colorTags} /> : <>
       <div className="chapters-head">
         <span>Chapters</span>
         <button
@@ -665,20 +683,6 @@ const Sidebar = memo(function Sidebar({
         <div data-slide="">
           <PagesList kind="back" pages={back} open={view === "manuscript" ? bookPage : null} />
         </div>
-        {looseIds.length > 0 && (
-          <div
-            data-slide=""
-            className={["cut-section", slide.drag && !looseIds.includes(slide.drag.id) ? "drag-target" : "", spot?.kind === "loose" ? "drop-active" : ""].filter(Boolean).join(" ")}
-            onDragOver={(event) => slide.over(event, { kind: "loose", index: looseOpen ? placeAt(event.currentTarget, ".chapter-link", event) : looseIds.length })}
-          >
-            <button type="button" className="cut-head loose-head" aria-expanded={looseOpen} onClick={() => setAppearance({ looseOpen: !looseOpen })}>
-              <ChevronDownIcon size={14} className={looseOpen ? "" : "turned"} />
-              <span>Loose Pages</span>
-              <span className="cut-count">{looseIds.length}</span>
-            </button>
-            {looseOpen && slide.fill(looseIds, (id) => id, spot?.kind === "loose" ? spot.index : null, (id, index) => row(id, { kind: "loose", index }))}
-          </div>
-        )}
         <div
           data-slide=""
           className={["cut-section", slide.drag && !cutIds.includes(slide.drag.id) ? "drag-target" : "", spot?.kind === "cut" ? "drop-active" : ""].filter(Boolean).join(" ")}
@@ -713,6 +717,7 @@ const Sidebar = memo(function Sidebar({
           )}
         </div>
       </div>
+      </>}
 
       <div className="sidebar-foot">
         <AudiobookButton className="foot-button" onOpen={onAudio} />
@@ -737,6 +742,143 @@ const Sidebar = memo(function Sidebar({
     </aside>
   );
 });
+
+/** The scratchpad's pages, listed as the chapters are. Drag one to move it. */
+function LooseList({ project, texts, active, padWords, colorTags }: { project: Pick<Project, "chapters" | "cut" | "loose">; texts: Record<string, string>; active: string; padWords: number; colorTags: ColorTag[] }) {
+  const actions = useStudioActions();
+  const [renaming, setRenaming] = useState<string | null>(null);
+  const [menuFor, setMenuFor] = useState<string | null>(null);
+  const ids = useMemo(() => looseOrder(project as Project), [project.chapters, project.cut, project.loose]); // eslint-disable-line react-hooks/exhaustive-deps
+  const list = useRef<HTMLDivElement>(null);
+  const slide = useDragSlide<number>(list, (id, index) => actions.dropChapter(id, { kind: "loose", index: insertBefore(index, ids.indexOf(id)) }));
+  useDragScroll(list, !!slide.drag);
+  return (
+    <>
+      <div className="chapters-head">
+        <span>Loose Pages</span>
+        <button
+          type="button"
+          className="icon-button"
+          aria-label="New page"
+          title="New page"
+          onClick={() => {
+            const id = actions.createLoosePage("", "");
+            if (!id) return;
+            actions.selectChapter(id, { scroll: true });
+            setRenaming(id);
+          }}
+        >
+          <PlusIcon size={16} />
+        </button>
+      </div>
+      <div ref={list} className="chapter-list" {...slide.area} onDragOver={(event) => slide.over(event, placeAt(event.currentTarget, ".chapter-link:not(.pad-link)", event))}>
+        <div className={active === PAD ? "chapter-link pad-link active" : "chapter-link pad-link"}>
+          <button type="button" className="chapter-link-open" onClick={() => actions.selectChapter(PAD, { scroll: true })}>
+            <ScratchpadIcon size={14} />
+            <span className="chapter-name">Scratchpad</span>
+            <span className="chapter-words">{shortCount(padWords)}</span>
+          </button>
+        </div>
+        {slide.fill(ids, (id) => id, slide.drag?.spot, (id, index) => {
+          const page = project.chapters.find((chapter) => chapter.id === id)!;
+          if (renaming === id) return <RenameChapter key={id} id={id} title={page.title} onDone={() => setRenaming(null)} />;
+          return (
+            <SidebarChapter
+              key={id}
+              id={id}
+              title={page.title}
+              tag={colorTags.find((tag) => tag.id === page.colorTagId)}
+              tags={colorTags}
+              prologue={false}
+              chapterOne={false}
+              startsAct={false}
+              words={cachedWordCount(texts[id] ?? "")}
+              stray={null}
+              typical={0}
+              active={id === active}
+              aside="loose"
+              menuOpen={menuFor === id}
+              away={slide.away(id)}
+              onMenu={(open) => setMenuFor(open ? id : null)}
+              onRename={() => {
+                setMenuFor(null);
+                setRenaming(id);
+              }}
+              onDragStart={(event) => {
+                setMenuFor(null);
+                event.dataTransfer.setData("text/plain", page.title);
+                slide.start(event, id, index);
+              }}
+              onDragEnd={slide.cancel}
+              onNewAct={() => {}}
+              onNewAfter={() => {}}
+            />
+          );
+        })}
+      </div>
+    </>
+  );
+}
+
+/** The loose pages' own sidebar, while the scratchpad is beside the writing. */
+function LooseSidebar({ collapsed }: { collapsed: boolean }) {
+  const studio = useStudio();
+  const project = studio.project!;
+  if (collapsed) {
+    return (
+      <aside className="sidebar rail" aria-label="Loose Pages">
+        <button type="button" className="rail-button" title="Show Loose Pages" aria-label="Show Loose Pages" onClick={() => setAppearance({ looseSidebar: "open" })}>
+          <SidebarIcon />
+        </button>
+        <button
+          type="button"
+          className="rail-button"
+          title="New page"
+          aria-label="New page"
+          onClick={() => {
+            const id = studio.createLoosePage("", "");
+            if (id) studio.selectChapter(id, { scroll: true });
+          }}
+        >
+          <PlusIcon />
+        </button>
+      </aside>
+    );
+  }
+  return (
+    <aside className="sidebar" aria-label="Loose Pages">
+      <div className="sidebar-top loose-top">
+        <button type="button" className="icon-button" title="Hide Loose Pages" aria-label="Hide Loose Pages" onClick={() => setAppearance({ looseSidebar: "collapsed" })}>
+          <SidebarIcon size={17} />
+        </button>
+      </div>
+      <LooseList project={project} texts={studio.texts} active={studio.padPageId} padWords={cachedWordCount(project.pad ?? "")} colorTags={project.colorTags} />
+    </aside>
+  );
+}
+
+/** A chapter's name being changed in its list. */
+function RenameChapter({ id, title, onDone }: { id: string; title: string; onDone: () => void }) {
+  const actions = useStudioActions();
+  return (
+    <input
+      className="chapter-rename"
+      aria-label="Name"
+      defaultValue={title}
+      autoFocus
+      onFocus={(event) => event.target.select()}
+      onBlur={(event) => {
+        const value = event.target.value.trim();
+        if (value && value !== title) actions.renameChapter(id, value);
+        onDone();
+      }}
+      onKeyDown={(event) => {
+        if (event.key === "Enter") event.currentTarget.blur();
+        if (event.key === "Escape") onDone();
+      }}
+    />
+  );
+}
 
 /** On its own because it needs the whole book, which no row of the list should be drawn again for. */
 function OpenBeside({ id, onDone }: { id: string; onDone: () => void }) {
@@ -855,7 +997,7 @@ function SidebarChapter({
               role="menuitem"
               onClick={() => {
                 onMenu(false);
-                actions.setView("manuscript");
+                actions.openPage(id);
                 void readFrom({ chapterId: id, block: -1, at: 0 });
               }}
             >
@@ -867,10 +1009,11 @@ function SidebarChapter({
                 role="menuitem"
                 onClick={() => {
                   onMenu(false);
-                  actions.restoreChapter(id);
+                  if (aside === "loose") actions.makePageChapter(id);
+                  else actions.restoreChapter(id);
                 }}
               >
-                {aside === "cut" ? "Put back in the manuscript" : "Put in the manuscript"}
+                {aside === "cut" ? "Put back in the manuscript" : "Make a chapter"}
               </button>
             ) : (
               <>
@@ -939,7 +1082,29 @@ function SidebarChapter({
                 >
                   Move to Cut Content
                 </button>
+                <button
+                  type="button"
+                  role="menuitem"
+                  onClick={() => {
+                    onMenu(false);
+                    actions.loosenChapter(id);
+                  }}
+                >
+                  Move to Scratchpad
+                </button>
               </>
+            )}
+            {aside === "loose" && (
+              <button
+                type="button"
+                role="menuitem"
+                onClick={() => {
+                  onMenu(false);
+                  actions.cutChapter(id);
+                }}
+              >
+                Move to Cut Content
+              </button>
             )}
             <button
               type="button"
@@ -1084,8 +1249,9 @@ function exportsFor(view: View, actions: StudioActions, onAudio: () => void, onW
 
 function TopBar({ onAudio }: { onAudio: () => void }) {
   const reading = useReading();
-  const { open: notesOpen } = useNotesPanel();
+  const { open: notesOpen, tab } = useNotesPanel();
   const studio = useStudio();
+  const reference = useReference(studio.project ? bookKey(studio.libraryId, studio.project) : "");
   const [serialOpen, setSerialOpen] = useState(false);
   const [wordOpen, setWordOpen] = useState(false);
   const [epubOpen, setEpubOpen] = useState(false);
@@ -1138,21 +1304,32 @@ function TopBar({ onAudio }: { onAudio: () => void }) {
     </div>
   );
   const writing = studio.view === "manuscript";
+  const onPad = studio.view === "scratchpad";
+  /** The page reading aloud begins with. The scratchpad itself isn't read. */
+  const readId = onPad && studio.padPageId !== PAD ? studio.padPageId : studio.activeChapterId;
+  const goMinimal = () => {
+    if (!onPad) studio.setView("manuscript");
+    enterMinimal();
+  };
+  const split = notesOpen && tab === "reference" && !(onPad && !padBeside() && reference?.kind === "pad");
+  const openSplit = () => splitFrom(studio, () => studio.project && pinReference(bookKey(studio.libraryId, studio.project), { kind: "pad" }));
   const current = VIEWS.find((item) => item.id === studio.view);
   const activeId = studio.activeChapterId ?? studio.project?.chapters[0]?.id ?? null;
-  const beside = (kind: "research" | "outline") => studio.project && showBeside(bookKey(studio.libraryId, studio.project), { kind });
+  const beside = (kind: "research" | "outline" | "pad") => studio.project && showBeside(bookKey(studio.libraryId, studio.project), { kind });
   const commands: Command[] = [
     ...NAV_ORDER.map((id) => ({ name: VIEWS.find((item) => item.id === id)!.label, keys: shortcutOf(id) ? `Ctrl+${shortcutOf(id)}` : "Page", run: () => studio.setView(id) })),
     { name: "New chapter", run: () => { const id = studio.createChapter(studio.activeChapterId ?? undefined); if (id) studio.selectChapter(id, { scroll: true }); } },
     { name: "New note", keys: "Ctrl+Shift+L", run: () => setNotesPanel({ open: true, tab: "notes", add: notesPanel().add + 1 }) },
     { name: "Find in book", keys: "Ctrl+F", run: () => studio.openFind() },
     { name: "Find and replace", keys: "Ctrl+H", run: () => studio.openFind(undefined, true) },
-    { name: "Scratchpad", keys: "Ctrl+Shift+K", run: () => openScratchpad(studio.view) },
+    { name: "Scratchpad", keys: "Ctrl+Shift+K", run: () => !onPad && toggleScratchpad(studio) },
+    { name: "Scratchpad beside the page", also: "side by side split", run: () => { studio.setView("manuscript"); beside("pad"); } },
+    { name: "Side by side", also: "split screen reference beside", run: openSplit },
     { name: "Research", also: "reference files links pdf", run: () => beside("research") },
     { name: "Outline beside the page", also: "reference", run: () => beside("outline") },
-    { name: "Minimal mode", keys: "Ctrl+Shift+M", also: "focus", run: () => { studio.setView("manuscript"); enterMinimal(); } },
-    { name: reading.open ? "Stop reading" : "Read aloud", keys: "Ctrl+Shift+Space", run: () => (reading.open ? stopReading() : toggleReading(reading, studio.activeChapterId)) },
-    { name: "Page view", also: "font size width", run: () => { studio.setView("manuscript"); setPageViewOpen(true); } },
+    { name: "Minimal mode", keys: "Ctrl+Shift+M", also: "focus", run: goMinimal },
+    { name: reading.open ? "Stop reading" : "Read aloud", keys: "Ctrl+Shift+Space", run: () => (reading.open ? stopReading() : toggleReading(reading, readId)) },
+    { name: "Page view", also: "font size width", run: () => { if (!onPad) studio.setView("manuscript"); setPageViewOpen(true); } },
     ...(activeId ? [{ name: "Snapshots", also: "history versions", run: () => openChapterTool({ kind: "snapshots", id: activeId }) }, { name: "Versions", also: "draft alternative", run: () => openChapterTool({ kind: "versions", id: activeId }) }] : []),
     { name: "Revision passes", also: "track changes", run: () => { studio.setView("manuscript"); setRevising({ shown: true, current: null }); } },
     { name: "Bring in a review", also: "word comments import tracked changes", run: () => pickFile(".docx", (file) => void studio.importReview(file)) },
@@ -1175,10 +1352,10 @@ function TopBar({ onAudio }: { onAudio: () => void }) {
   return (
     <header className="topbar">
       <div className="view-title">
-        <h1>{current?.label ?? (studio.view === "scratchpad" ? "Scratchpad" : "")}</h1>
+        <h1>{current?.label}</h1>
       </div>
       <div className="top-actions">
-        {studio.view === "manuscript" && <VimBadge />}
+        {(writing || onPad) && <VimBadge />}
         <SaveTrouble />
         <button type="button" className="icon-button" aria-label="Find in book" title="Find in book (Ctrl+F)" onClick={() => studio.openFind()}>
           <SearchIcon />
@@ -1208,10 +1385,7 @@ function TopBar({ onAudio }: { onAudio: () => void }) {
           className="icon-button"
           aria-label="Minimal mode"
           title="Minimal mode (Ctrl+Shift+M)"
-          onClick={() => {
-            studio.setView("manuscript");
-            enterMinimal();
-          }}
+          onClick={goMinimal}
         >
           <FitIcon />
         </button>
@@ -1220,12 +1394,19 @@ function TopBar({ onAudio }: { onAudio: () => void }) {
             Save to my library
           </button>
         )}
+        <button type="button" className={onPad ? "ghost notes-toggle pad-toggle on" : "ghost notes-toggle pad-toggle"} aria-pressed={onPad} title={onPad ? "Back to the page (Ctrl+Shift+K)" : "Scratchpad (Ctrl+Shift+K)"} onClick={() => toggleScratchpad(studio)}>
+          <ScratchpadIcon size={17} /> <span className="top-label">Scratchpad</span>
+        </button>
+        <button type="button" className={split ? "icon-button beside-toggle on" : "icon-button beside-toggle"} aria-label="Side by side" aria-pressed={split} title={split ? "Close side by side" : "Side by side"} onClick={() => (split ? setNotesPanel({ open: false }) : openSplit())}>
+          <BesideIcon />
+        </button>
         <button
           type="button"
-          className={notesOpen ? "ghost notes-toggle on" : "ghost notes-toggle"}
-          aria-pressed={notesOpen}
-            title={notesOpen ? "Hide notes" : "Notes (Ctrl+Shift+L)"}
-          onClick={() => setNotesPanel({ open: !notesOpen })}
+          className={notesOpen && tab === "notes" ? "ghost notes-toggle on" : "ghost notes-toggle"}
+          data-tour="notes"
+          aria-pressed={notesOpen && tab === "notes"}
+          title={notesOpen && tab === "notes" ? "Hide notes" : "Notes (Ctrl+Shift+L)"}
+          onClick={() => setNotesPanel({ open: !(notesOpen && tab === "notes"), tab: "notes" })}
         >
           <StickyNoteIcon size={17} /> <span className="top-label">Notes</span>
         </button>
@@ -1239,7 +1420,8 @@ function TopBar({ onAudio }: { onAudio: () => void }) {
         {epubOpen && <EpubExport onClose={() => setEpubOpen(false)} />}
         {serialOpen && <SerialDialog onClose={() => setSerialOpen(false)} />}
         {goalsOpen && <GoalsDialog onClose={() => setGoalsOpen(false)} />}
-        {sprintOpen && <SprintDialog onClose={() => setSprintOpen(false)} />}
+        {/* In the body, since minimal mode opens it while the top bar is away. */}
+        {sprintOpen && createPortal(<SprintDialog onClose={() => setSprintOpen(false)} />, document.body)}
         {notesImport && <NotesImportDialog into="open" onClose={() => setNotesImport(false)} />}
         <Palette commands={commands} />
         {moodOpen && <MoodLogDialog onClose={() => setMoodOpen(false)} />}
@@ -1261,10 +1443,10 @@ function TopBar({ onAudio }: { onAudio: () => void }) {
           {toolsOpen && (
             <Popover onClose={closeTools}>
               <div className="popover-menu tools-menu" role="menu">
-                {writing && (
+                {(writing || onPad) && (
                   <div role="group" aria-label="Page">
                     <p className="menu-label">Page</p>
-                    {tool(reading.open ? "Stop Reading" : "Read Aloud", () => (reading.open ? stopReading() : toggleReading(reading, studio.activeChapterId)))}
+                    {(!onPad || readId === studio.padPageId || reading.open) && tool(reading.open ? "Stop Reading" : "Read Aloud", () => (reading.open ? stopReading() : toggleReading(reading, readId)))}
                     <button
                       type="button"
                       role="menuitemcheckbox"
@@ -1299,7 +1481,7 @@ function TopBar({ onAudio }: { onAudio: () => void }) {
                 {tool("Go to Anything", openPalette, "Ctrl+P")}
                 <div role="group" aria-label="Writing">
                   <p className="menu-label">Writing</p>
-                  {tool("Scratchpad", () => openScratchpad(studio.view))}
+                  {tool("Scratchpad", () => !onPad && toggleScratchpad(studio), "Ctrl+Shift+K")}
                   {tool("Scribe", openScribe, "Read handwritten missives", "scribe")}
                   {tool("Goals", () => setGoalsOpen(true))}
                   {tool("Sprints", () => setSprintOpen(true))}
@@ -1607,10 +1789,6 @@ function isTyping(target: EventTarget | null): boolean {
   return target.isContentEditable || ["INPUT", "TEXTAREA", "SELECT"].includes(target.tagName);
 }
 
-function appearanceSidebar(): string {
-  return document.querySelector(".app.sidebar-collapsed") ? "collapsed" : "open";
-}
-
 /** The writing page's zoom, shown for a moment after it changes. */
 function ZoomBadge() {
   const shown = useZoomFlash();
@@ -1625,6 +1803,9 @@ function ZoomBadge() {
 
 function useShortcuts(openHelp: () => void, on: boolean) {
   const actions = useStudioActions();
+  const studio = useStudio();
+  const latest = useRef(studio);
+  latest.current = studio;
   useEffect(() => {
     // A screenplay has keys of its own: there, Ctrl+1 to Ctrl+7 choose what a line is.
     if (!on) return;
@@ -1647,7 +1828,7 @@ function useShortcuts(openHelp: () => void, on: boolean) {
       if (mod && event.shiftKey && !event.altKey && event.key.toLowerCase() === "m") {
         event.preventDefault();
         if (!document.querySelector(".app")) return;
-        actions.setView("manuscript");
+        if (latest.current.view !== "scratchpad") actions.setView("manuscript");
         toggleMinimal();
         return;
       }
@@ -1662,25 +1843,24 @@ function useShortcuts(openHelp: () => void, on: boolean) {
       if (mod && event.shiftKey && !event.altKey && ["d", "l"].includes(event.key.toLowerCase())) {
         event.preventDefault();
         if (event.repeat || !document.querySelector(".app")) return;
-        const { dictate, add, padDictate } = notesPanel();
+        const { dictate, add } = notesPanel();
         // Dictating into the chapter: the same keys stop it.
         if (event.key.toLowerCase() === "d" && pageDictating()) {
           stopPageDictation();
           return;
         }
-        // On the scratchpad's own page, dictation goes there.
-        if (event.key.toLowerCase() === "d" && document.querySelector(".scratchpad-page")) {
-          setNotesPanel({ padDictate: padDictate + 1 });
+        // On the scratchpad, dictation goes there, and everywhere else into a note.
+        if (event.key.toLowerCase() === "d" && (latest.current.view === "scratchpad" || document.activeElement?.closest(".scratchpad-page"))) {
+          togglePageDictation();
           return;
         }
-        // Otherwise to whichever of the two the panel shows.
-        setNotesPanel(event.key.toLowerCase() === "d" ? { open: true, tab: notesPanel().tab === "pad" ? "pad" : "notes", dictate: dictate + 1 } : { open: true, tab: "notes", add: add + 1 });
+        setNotesPanel({ open: true, tab: "notes", ...(event.key.toLowerCase() === "d" ? { dictate: dictate + 1 } : { add: add + 1 }) });
         return;
       }
       if (mod && event.shiftKey && !event.altKey && event.key.toLowerCase() === "k") {
         event.preventDefault();
         if (event.repeat || !document.querySelector(".app")) return;
-        toggleScratchpad(!!document.querySelector(".scratchpad-page"));
+        toggleScratchpad(latest.current);
         return;
       }
       if (event.key === "Escape" && document.querySelector(".app.minimal") && !document.querySelector(".modal-back, .find-bar, .popover-menu, .note-card")) {
@@ -1689,7 +1869,7 @@ function useShortcuts(openHelp: () => void, on: boolean) {
       }
       if (mod && event.key === "\\") {
         event.preventDefault();
-        setAppearance({ sidebar: appearanceSidebar() === "collapsed" ? "open" : "collapsed" });
+        setSidebar();
         return;
       }
       if (mod && !event.shiftKey && !event.altKey && ["f", "h"].includes(event.key.toLowerCase())) {
@@ -1761,7 +1941,7 @@ function ShortcutsDialog({ onClose }: { onClose: () => void }) {
     ["Ctrl + Shift + P", "Insert a [DERF] placeholder"],
     ["Ctrl + Shift + L", "New note"],
     ["Ctrl + Shift + K", "Scratchpad"],
-    ["Ctrl + Shift + D", "Dictate a note, or to the scratchpad"],
+    ["Ctrl + Shift + D", "Dictate a note, or on the Scratchpad"],
     ["Ctrl + Shift + Space", "Read aloud"],
     ["Ctrl + Shift + M", "Minimal mode"],
     ["Ctrl + = / Ctrl + -", "Zoom the writing page in and out (or Ctrl and the mouse wheel)"],

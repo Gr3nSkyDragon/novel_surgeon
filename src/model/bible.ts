@@ -148,9 +148,9 @@ export function biblePictures(bible: StoryBible | undefined): { main: string[]; 
 }
 
 /** Every picture this book shows on its boards, in its Story Bible, its maps included, and in these chapters. */
-export function bookPictures(project: Pick<Project, "boards" | "bible">, texts: Record<string, string> = {}): string[] {
+export function bookPictures(project: Pick<Project, "boards" | "bible" | "pad">, texts: Record<string, string> = {}): string[] {
   const { main, references } = biblePictures(project.bible);
-  return [...new Set([...project.boards.flatMap((board) => board.nodes.flatMap((node) => node.image ?? [])), ...main, ...references, ...(project.bible?.maps ?? []).flatMap((map) => [map.image, ...(map.drawing?.reference ? [map.drawing.reference.image] : [])]), ...picturesIn(Object.values(texts))])];
+  return [...new Set([...project.boards.flatMap((board) => board.nodes.flatMap((node) => node.image ?? [])), ...main, ...references, ...(project.bible?.maps ?? []).flatMap((map) => [map.image, ...(map.drawing?.reference ? [map.drawing.reference.image] : [])]), ...picturesIn([...Object.values(texts), project.pad ?? ""])])];
 }
 
 /** Puts reference images on an entry's page, or on the Overview when there is no entry. */

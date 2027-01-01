@@ -57,7 +57,7 @@ export function NotePins({ notes }: { notes: ScratchNote[] }) {
             aria-label={`Note: ${note.text.slice(0, 60) || "empty"}`}
             onMouseEnter={() => setNotesPanel({ hovered: mark.id })}
             onMouseLeave={() => setNotesPanel({ hovered: null })}
-            onClick={() => setNotesPanel({ open: true, mode: "follow", chosen: mark.id, focusId: mark.id })}
+            onClick={() => setNotesPanel({ open: true, tab: "notes", mode: "follow", chosen: mark.id, focusId: mark.id })}
           />
         );
       })}

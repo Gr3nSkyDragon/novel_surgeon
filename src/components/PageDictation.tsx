@@ -1,5 +1,6 @@
 import { useEffect, useRef } from "react";
 import { aimPageDictation, stopPageDictation, usePageDictation } from "../state/pageDictation";
+import { padBeside } from "../state/reference";
 import { useStudio } from "../state/studio";
 import { DictateButton, DictationStatus } from "./NotesPanelParts";
 
@@ -10,18 +11,19 @@ import { DictateButton, DictationStatus } from "./NotesPanelParts";
 export function PageDictation() {
   const studio = useStudio();
   const on = usePageDictation();
-  const chapter = useRef(studio.activeChapterId);
-  chapter.current = studio.activeChapterId;
+  const open = studio.view === "scratchpad" ? studio.padPageId : studio.activeChapterId;
+  const chapter = useRef(open);
+  chapter.current = open;
   useEffect(() => aimPageDictation(() => chapter.current), []);
   // Dictation belongs to the writing page: leaving it, or closing the book, stops it.
-  const writing = studio.view === "manuscript" && !!studio.project;
+  const writing = (studio.view === "manuscript" || studio.view === "scratchpad" || padBeside()) && !!studio.project;
   useEffect(() => {
     if (on && !writing) stopPageDictation();
   }, [on, writing]);
   if (!on) return null;
   return (
     <div className="page-dictation" role="region" aria-label="Dictation">
-      <DictateButton onToggle={stopPageDictation} what="into the chapter" />
+      <DictateButton onToggle={stopPageDictation} what={open === studio.padPageId ? "to this page" : "into the chapter"} />
       <DictationStatus />
     </div>
   );

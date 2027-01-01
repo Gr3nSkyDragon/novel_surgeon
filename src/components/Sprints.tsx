@@ -1,8 +1,8 @@
-import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
+import { useEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import { manuscriptOrder } from "../model/project";
 import { DASH_CARDS, DEFAULT_LAYOUT, MAX_MINUTES, SPRINT_LENGTHS, addSprint, clock, placeCard, removeSprint, sprintPace, summarize, type DashCard, type SprintRecord } from "../model/sprints";
 import { cachedWordCount } from "../model/wordcache";
-import { setAppearance, useAppearance } from "../state/appearance";
+import { setAppearance, useAppearance, type FloatCard } from "../state/appearance";
 import {
   cancelSprint,
   clearLastSprint,
@@ -372,10 +372,23 @@ export function SprintDialog({ onClose }: { onClose: () => void }) {
         <label className="toggle-line small-toggle">
           <input type="checkbox" checked={sprintDash} onChange={(event) => setAppearance({ sprintDash: event.target.checked })} />
           <span className="switch" aria-hidden="true" />
-          Dashboard mode: the sprint timer, words and pace at the top of the notes panel
+          Dashboard mode: the sprint timer, words, and pace at the top of the notes panel
         </label>
+        <FloatToggle part="sprints" label="Float the sprint timer over the page in minimal mode" />
       </div>
     </div>
+  );
+}
+
+/** Keeps a card on screen in minimal mode, as Settings does. */
+export function FloatToggle({ part, label }: { part: FloatCard; label: string }) {
+  const { minimalKeep } = useAppearance();
+  return (
+    <label className="toggle-line small-toggle">
+      <input type="checkbox" checked={minimalKeep.includes(part)} onChange={(event) => setAppearance({ minimalKeep: event.target.checked ? [...minimalKeep, part] : minimalKeep.filter((item) => item !== part) })} />
+      <span className="switch" aria-hidden="true" />
+      {label}
+    </label>
   );
 }
 
@@ -495,6 +508,29 @@ export function Dashboard() {
         </button>
       )}
     </div>
+  );
+}
+
+/** Sprints in one card, for minimal mode: the timer, and the words and pace once there are some. */
+export function SprintFloat({ grip }: { grip: ReactNode }) {
+  const { running, last } = useSprint();
+  return (
+    <section className="dash-card" aria-label="Sprints">
+      <header className="dash-head">
+        {grip}
+        <h3>Sprints</h3>
+        <button type="button" className="ghost small dash-more" onClick={openSprintWindow}>
+          All sprints
+        </button>
+      </header>
+      <SprintCardBody id="timer" />
+      {(running || last) && (
+        <>
+          <SprintCardBody id="words" />
+          <SprintCardBody id="pace" />
+        </>
+      )}
+    </section>
   );
 }
 

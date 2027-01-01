@@ -12,7 +12,7 @@ import { createPortal } from "react-dom";
 import { highlightNeedle } from "../analysis/normalize";
 import { GROUP_COLORS, GROUP_LABELS, explainNote, type Finding } from "../analysis/types";
 import { bookMatches, type BookMatch } from "../model/find";
-import { NOTE_MARK, inlinesText, isBox, isSceneMarker, notesIn, lineBlocks, parseProse, sourceToDoc, type EditorNode, type Inline } from "../model/markdown";
+import { NOTE_MARK, docToProse, docToSource, inlinesText, isBox, isSceneMarker, notesIn, lineBlocks, parseProse, sourceToDoc, type EditorDoc, type EditorNode, type Inline } from "../model/markdown";
 import { guideBeats } from "../model/beats";
 import { locateQuote } from "../model/notePins";
 import { initialOf } from "../model/pageStyle";
@@ -21,7 +21,7 @@ import { joinSpoken } from "../model/scratch";
 import { useSelectScroll } from "./selectScroll";
 import { splitDoc } from "../model/splitChapter";
 import { firstCountedId, prologueId } from "../model/chapterNumbers";
-import { isCut, isLoose, manuscriptOrder, setChapterColor } from "../model/project";
+import { isCut, manuscriptOrder, setChapterColor } from "../model/project";
 import type { Chapter, Beat, ColorTag } from "../model/types";
 import { cachedWordCount } from "../model/wordcache";
 import { currentAppearance, useAppearance } from "../state/appearance";
@@ -41,6 +41,8 @@ import { ThesaurusCard, wordAt, type LookedUp } from "./Thesaurus";
 import { suggestableNames } from "../model/nameSuggest";
 import { FootnoteCard, FootnoteList, FootnoteSection, insertFootnote } from "./Footnotes";
 import { box } from "./box";
+import { PAD } from "../model/phone";
+import { dictationAim, writeBeside } from "../state/pageDictation";
 import { lendPictures } from "../state/pictureUrls";
 import { asPng, fitted } from "./Portrait";
 import { addPictures, inset, picture } from "./picture";
@@ -152,7 +154,8 @@ const TYPING_RULES = [smartPunctuation, typedMarkdown];
 /** Show Markdown: only paragraphs, with the marks typed in them. */
 const SOURCE_EXTENSIONS = [StarterKit.configure({ ...PLAIN, bold: false, italic: false, underline: false, strike: false, blockquote: false, horizontalRule: false }), vimCursor, highlights, liveWordsShown, beatGuides, revisionMarks, smartPunctuation, markdownKeys, verseKeys, focusDimming, nameSuggestions];
 
-export function ManuscriptView() {
+/** What an open page needs from the book around it: a place for its pictures, and the Story Bible's names. */
+export function useWritingDesk(): void {
   const studio = useStudio();
   const actions = useStudioActions();
   const project = studio.project;
@@ -174,10 +177,19 @@ export function ManuscriptView() {
       }),
     [storeImage, actions],
   );
+  // Every name the Story Bible knows, for finishing one as it is typed.
+  useEffect(() => lendNames(project ? suggestableNames(project) : []), [project?.bible]); // eslint-disable-line react-hooks/exhaustive-deps
+}
+
+export function ManuscriptView() {
+  const studio = useStudio();
+  const actions = useStudioActions();
+  const project = studio.project;
+  useWritingDesk();
   const order = useMemo(() => (project ? manuscriptOrder(project) : []), [project]);
   // A chapter from Cut Content opens on a page of its own, apart from the manuscript.
+  // (Loose pages open on the scratchpad.)
   const cutId = project && studio.activeChapterId && isCut(project, studio.activeChapterId) ? studio.activeChapterId : null;
-  const loose = !!cutId && isLoose(project!, cutId);
   const { typewriter, focusOn, continuous: whole } = useAppearance();
   const continuous = whole && !cutId;
   const range = usePageRange();
@@ -197,8 +209,6 @@ export function ManuscriptView() {
     }
     return by;
   }, [studio.findings, studio.activeChapterId, studio.groups, continuous]);
-  // Every name the Story Bible knows, for finishing one as it is typed.
-  useEffect(() => lendNames(project ? suggestableNames(project) : []), [project?.bible]); // eslint-disable-line react-hooks/exhaustive-deps
   const chapterById = useMemo(() => new Map(project?.chapters.map((chapter) => [chapter.id, chapter]) ?? []), [project]);
   const tagById = useMemo(() => new Map(project?.colorTags.map((tag) => [tag.id, tag]) ?? []), [project]);
   const prologue = useMemo(() => (project ? prologueId(project) : null), [project]);
@@ -257,11 +267,11 @@ export function ManuscriptView() {
       {cutId && (
         <div className="cut-banner" role="note">
           <div>
-            <strong>{loose ? "Loose Page" : "Cut Content"}</strong>
+            <strong>Cut Content</strong>
             <span className="muted">Not part of the book.</span>
           </div>
           <button type="button" className="ghost small" onClick={() => studio.restoreChapter(cutId)}>
-            {loose ? "Put in the manuscript" : "Put back in the manuscript"}
+            Put back in the manuscript
           </button>
           <button type="button" className="ghost small" onClick={() => studio.selectChapter(order[0] ?? cutId, { scroll: true })} disabled={order.length === 0}>
             Back to the manuscript
@@ -286,7 +296,6 @@ export function ManuscriptView() {
               continuous={continuous}
               tools={tools}
               cut={!!cutId}
-              loose={loose}
               title={chapter.title}
               subtitle={chapter.subtitle}
               epigraph={chapter.epigraph}
@@ -351,13 +360,15 @@ function CopyForPosting({ chapterId, prose, onDone }: { chapterId: string; prose
   );
 }
 
-const ChapterBlock = memo(function ChapterBlock({
+/** One chapter or scratchpad page, with its title and its words. */
+export const ChapterBlock = memo(function ChapterBlock({
   id,
+  beside = false,
   index,
   continuous,
   tools,
   cut,
-  loose,
+  loose = false,
   title,
   subtitle,
   epigraph,
@@ -376,6 +387,8 @@ const ChapterBlock = memo(function ChapterBlock({
   current,
 }: {
   id: string;
+  /** In the side-by-side window. */
+  beside?: boolean;
   index: number;
   /** The page is one long document: this chapter is open whenever it is near the screen. */
   continuous: boolean;
@@ -383,7 +396,7 @@ const ChapterBlock = memo(function ChapterBlock({
   tools: HTMLElement | null;
   cut: boolean;
   /** Outside the manuscript, as `cut` is, but a loose page. */
-  loose: boolean;
+  loose?: boolean;
   title: string;
   subtitle: Chapter["subtitle"];
   epigraph: Chapter["epigraph"];
@@ -419,6 +432,8 @@ const ChapterBlock = memo(function ChapterBlock({
   const [visited, setVisited] = useState(false);
   if (continuous && active && !visited) setVisited(true);
   const open = active || (continuous && (near || visited));
+  /** The scratchpad itself, which has no name of its own to change, and is never deleted. */
+  const pad = id === PAD;
   return (
     <section ref={section} id={`chapter-${id}`} className={["chapter-block", active ? "active" : "", continuous && near ? "near" : ""].filter(Boolean).join(" ")}>
       <div className={cut ? "chapter-top" : "chapter-top with-art"}>
@@ -443,6 +458,8 @@ const ChapterBlock = memo(function ChapterBlock({
               if (event.key === "Escape") setEditingTitle(false);
             }}
           />
+        ) : pad ? (
+          <h2>{title}</h2>
         ) : (
           <h2 title="Click to rename">
             <button type="button" className="title-button" onClick={() => setEditingTitle(true)}>
@@ -452,14 +469,14 @@ const ChapterBlock = memo(function ChapterBlock({
         )}
         </div>
         <div className="chapter-tools">
-        <ChapterTag chapterId={id} tag={tag} tags={tags} />
+        {!loose && <ChapterTag chapterId={id} tag={tag} tags={tags} />}
         {versions > 1 && (
           <button type="button" className="tag-chip none" title="Compare or swap its versions" onClick={() => openChapterTool({ kind: "versions", id })}>
             {versions} versions
           </button>
         )}
         <span className="chapter-meta">{words.toLocaleString()} words</span>
-        <span className="popover-wrap" ref={menuRef}>
+        {(!pad || words > 0) && <span className="popover-wrap" ref={menuRef}>
           <button
             type="button"
             className="icon-button paper-icon"
@@ -469,7 +486,22 @@ const ChapterBlock = memo(function ChapterBlock({
           >
             <MoreIcon size={16} />
           </button>
-          {menu && (
+          {menu && pad && (
+            <div className="popover-menu right" role="menu">
+              <button
+                type="button"
+                role="menuitem"
+                onClick={() => {
+                  setMenu(false);
+                  const made = actions.newPadPage();
+                  if (made) actions.selectChapter(made, { scroll: true });
+                }}
+              >
+                Move to Loose Pages
+              </button>
+            </div>
+          )}
+          {menu && !pad && (
             <div className="popover-menu right" role="menu">
               <button
                 type="button"
@@ -487,10 +519,11 @@ const ChapterBlock = memo(function ChapterBlock({
                   role="menuitem"
                   onClick={() => {
                     setMenu(false);
-                    actions.restoreChapter(id);
+                    if (loose) actions.makePageChapter(id);
+                    else actions.restoreChapter(id);
                   }}
                 >
-                  {loose ? "Put in the manuscript" : "Put back in the manuscript"}
+                  {loose ? "Make a chapter" : "Put back in the manuscript"}
                 </button>
               ) : (
                 <>
@@ -553,6 +586,16 @@ const ChapterBlock = memo(function ChapterBlock({
                   >
                     Move to Cut Content
                   </button>
+                  <button
+                    type="button"
+                    role="menuitem"
+                    onClick={() => {
+                      setMenu(false);
+                      actions.loosenChapter(id);
+                    }}
+                  >
+                    Move to Scratchpad
+                  </button>
                 </>
               )}
               <button
@@ -564,11 +607,11 @@ const ChapterBlock = memo(function ChapterBlock({
                   actions.deleteChapter(id);
                 }}
               >
-                Delete chapter
+                {loose ? "Delete page" : "Delete chapter"}
               </button>
             </div>
           )}
-        </span>
+        </span>}
         </div>
       </header>
       {!cut && <div className="chapter-headpiece after" aria-hidden="true" />}
@@ -579,6 +622,7 @@ const ChapterBlock = memo(function ChapterBlock({
           key={showMarkdown ? `${id}:markdown` : id}
           chapterId={id}
           active={active}
+          beside={beside}
           continuous={continuous}
           tools={tools}
           cut={cut}
@@ -591,7 +635,10 @@ const ChapterBlock = memo(function ChapterBlock({
           spotlight={spotlight}
           current={current}
           onChange={(next) => actions.updateText(id, next)}
-          onFocus={() => actions.selectChapter(id)}
+          onFocus={() => {
+            writeBeside(beside ? id : null);
+            actions.selectChapter(id);
+          }}
         />
       ) : (
         <button
@@ -648,6 +695,15 @@ function useNearScreen(section: { current: HTMLElement | null }, watching: boole
 const openEditors = new Map<string, Editor>();
 let typedIn: string[] = [];
 
+/** The words selected in an open page, as Markdown. Empty when none are. */
+export function selectedProse(id: string): string {
+  const editor = openEditors.get(id);
+  if (!editor || editor.isDestroyed || editor.state.selection.empty) return "";
+  const { from, to } = editor.state.selection;
+  const doc = editor.state.doc.cut(from, to).toJSON() as EditorDoc;
+  return (isSource(editor.schema) ? docToSource(doc) : docToProse(doc)).trim();
+}
+
 /** Nothing is left to undo in this chapter: undo the last typing in another. False if there is none. */
 function undoElsewhere(chapterId: string, go: (id: string) => void): boolean {
   while (typedIn.length) {
@@ -667,7 +723,7 @@ function undoElsewhere(chapterId: string, go: (id: string) => void): boolean {
 function wayOut(view: EditorView, chapterId: string, event: KeyboardEvent): { id: string; at: Extract<CaretRequest, { kind: "edge" }> } | null {
   const { doc, selection } = view.state;
   if (event.shiftKey || event.altKey || !selection.empty) return null;
-  const order = [...document.querySelectorAll(".page-scroll .chapter-block")].map((block) => block.id.slice("chapter-".length));
+  const order = [...(view.dom.closest(".page-scroll")?.querySelectorAll(".chapter-block") ?? [])].map((block) => block.id.slice("chapter-".length));
   const here = order.indexOf(chapterId);
   const atStart = selection.from <= TextSelection.atStart(doc).from;
   const atEnd = selection.from >= TextSelection.atEnd(doc).from;
@@ -710,6 +766,7 @@ function wayOut(view: EditorView, chapterId: string, event: KeyboardEvent): { id
 function ChapterEditor({
   chapterId,
   active,
+  beside,
   continuous,
   tools,
   cut,
@@ -727,6 +784,8 @@ function ChapterEditor({
   chapterId: string;
   /** The chapter being written. On a continuous page others are open beside it. */
   active: boolean;
+  /** In the side-by-side window. */
+  beside: boolean;
   continuous: boolean;
   tools: HTMLElement | null;
   cut: boolean;
@@ -858,7 +917,7 @@ function ChapterEditor({
           findAgain({ chapterId, block: place.block, at: place.from, direction });
         },
         chapter: (direction) => {
-          const order = [...document.querySelectorAll(".chapter-block")].map((block) => block.id.replace(/^chapter-/, ""));
+          const order = [...(open.view.dom.closest(".page-scroll")?.querySelectorAll(".chapter-block") ?? [])].map((block) => block.id.replace(/^chapter-/, ""));
           const next = order[order.indexOf(chapterId) + direction];
           if (next) actions.selectChapter(next, { scroll: true });
         },
@@ -939,6 +998,7 @@ function ChapterEditor({
     return true;
   };
   useEffect(() => lendTyping(() => flush()), []);
+  useEffect(() => (beside ? () => writeBeside(null) : undefined), [beside]);
   useEffect(() => {
     if (!editor) return;
     openEditors.set(chapterId, editor);
@@ -987,7 +1047,7 @@ function ChapterEditor({
       },
       { label: "placeholder" },
     );
-    setNotesPanel({ open: true, chosen: id, focusId: id });
+    setNotesPanel({ open: true, tab: "notes", chosen: id, focusId: id });
     // Only the latest Ctrl+Shift+P should insert.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [placeholderTick]);
@@ -1064,7 +1124,7 @@ function ChapterEditor({
       if (words) words.scrollIntoView({ block: "nearest" });
     };
     const stop = subscribeDictation(() => {
-      if (!activeRef.current) return;
+      if (dictationAim() !== chapterId) return show("");
       const live = liveWords("page");
       if (live === shown) return;
       // Taken away in the same frame that the finished words go in.
@@ -1130,7 +1190,8 @@ function ChapterEditor({
 
   // New notes are pinned at this chapter's cursor, once the last typed words are in the book.
   useEffect(() => {
-    if (!editor || !active) return;
+    // Notes are pinned in chapters and loose pages, and read aloud there, but not on the scratchpad itself.
+    if (!editor || !active || beside || chapterId === PAD) return;
     return lendCaret(() => {
       if (!visited.current || editor.isDestroyed) return null;
       flush();
@@ -1189,7 +1250,7 @@ function ChapterEditor({
         if ((event.target as HTMLElement).closest(".finding-mark[data-note]")) dropTip();
       }}
     >
-      {continuous ? active && tools && createPortal(<EditorToolbar editor={editor} onCut={cutSelection} onFootnote={addFootnote} onThesaurus={() => openThesaurus()} onImage={() => pickPictures.current?.click()} />, tools) : <EditorToolbar editor={editor} onCut={cutSelection} onFootnote={addFootnote} onThesaurus={() => openThesaurus()} onImage={() => pickPictures.current?.click()} />}
+      {continuous ? active && tools && createPortal(<EditorToolbar editor={editor} onCut={chapterId === PAD ? undefined : cutSelection} onFootnote={addFootnote} onThesaurus={() => openThesaurus()} onImage={() => pickPictures.current?.click()} />, tools) : <EditorToolbar editor={editor} onCut={chapterId === PAD ? undefined : cutSelection} onFootnote={addFootnote} onThesaurus={() => openThesaurus()} onImage={() => pickPictures.current?.click()} />}
       <EditorContent editor={editor} />
       <FootnoteSection editor={editor} />
       <NameMenuCard editor={editor} />

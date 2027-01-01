@@ -9,8 +9,10 @@ import { currentPlace, pageScroller, pinRange, rangeTop, usePageMoves } from "..
 import { carriedOut, notesPanel, setNotesPanel, useNotesPanel } from "../state/notesPanel";
 import { useStudio, useStudioActions } from "../state/studio";
 import { Dashboard } from "./Sprints";
-import { PlusIcon } from "./Icons";
-import { DictateButton, DictationStatus, PanelHead } from "./NotesPanelParts";
+import { CloseIcon, PlusIcon } from "./Icons";
+import { DictateButton, DictationStatus } from "./NotesPanelParts";
+import { PAD } from "../model/phone";
+import { PanelGrip } from "./PanelGrip";
 import { NoteCard, type CardActions } from "./NoteCard";
 import { pinnedNotes } from "./NotePins";
 
@@ -40,10 +42,10 @@ export function NotesSidebar() {
   const panel = useNotesPanel();
   const dictation = useDictation();
   const project = studio.project;
-  const onPage = studio.view === "manuscript" && !studio.bookPage;
+  const onPage = (studio.view === "manuscript" && !studio.bookPage) || (studio.view === "scratchpad" && studio.padPageId !== PAD);
   const follow = onPage && panel.mode === "follow";
   /** Each part of the desk keeps its own notes. The manuscript's are the ones that name no page. */
-  // The scratchpad's page has no notes of its own: the manuscript's are shown there.
+  // The scratchpad has no notes of its own: the manuscript's are shown there, and can be pinned in its loose pages.
   const page = studio.view === "manuscript" || studio.view === "scratchpad" ? undefined : studio.view;
   const notes = useMemo(() => notesFor(project?.scratch ?? NONE, page ?? "manuscript"), [project?.scratch, page]);
   const notesRef = useRef(notes);
@@ -168,8 +170,7 @@ export function NotesSidebar() {
       },
       visit: (note) => {
         if (!note.pin) return;
-        actions.selectChapter(note.pin.chapterId);
-        actions.setView("manuscript");
+        actions.openPage(note.pin.chapterId);
         requestCaret(note.pin.chapterId, { kind: "place", pin: note.pin });
         setNotesPanel({ mode: "follow", chosen: note.id });
       },
@@ -200,8 +201,7 @@ export function NotesSidebar() {
 
   return (
     <aside className="notes-sidebar" aria-label="Notes">
-      <PanelHead />
-      <Dashboard />
+      <PanelGrip kind="notes" />
       <div className="notes-which">
         <h2>{page ? PAGE_NOTES[page].title : "Notes"}</h2>
         {onPage && (
@@ -214,7 +214,11 @@ export function NotesSidebar() {
             </button>
           </div>
         )}
+        <button type="button" className="icon-button" aria-label="Close the notes" title="Close" onClick={() => setNotesPanel({ open: false })}>
+          <CloseIcon />
+        </button>
       </div>
+      <Dashboard />
 
       <div className="notes-actions">
         {/* Holding on to the page's cursor, which is where the note goes. */}

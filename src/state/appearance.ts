@@ -14,7 +14,13 @@ import { parseMoves, type OrnamentMoves } from "../model/ornaments";
 export { ACCENT_PRESETS, DESK_THEMES, deskTheme, readableInk, type DeskTheme };
 
 /** Things minimal mode can be told to keep on screen. Minimal mode hides all of them by default. */
-export type MinimalPart = "sidebar" | "topbar" | "titles" | "subtitles" | "epigraphs" | "ornaments" | "counts" | "toolbar" | "notes" | "spelling";
+export type MinimalPart = "sidebar" | "topbar" | "titles" | "subtitles" | "epigraphs" | "ornaments" | "counts" | "toolbar" | "notes" | "spelling" | "goals" | "sprints";
+
+/** The cards minimal mode can float over the page. */
+export type FloatCard = "goals" | "sprints";
+/** Where a floating card is, as shares of the room it has: 0 is the left or top, 1 the right or bottom. */
+export type FloatSpot = { x: number; y: number };
+export const FLOAT_SPOTS: Record<FloatCard, FloatSpot> = { goals: { x: 1, y: 0.25 }, sprints: { x: 1, y: 0.95 } };
 
 export const MINIMAL_PARTS: { id: MinimalPart; label: string }[] = [
   { id: "titles", label: "Chapter titles" },
@@ -25,6 +31,8 @@ export const MINIMAL_PARTS: { id: MinimalPart; label: string }[] = [
   { id: "toolbar", label: "Formatting buttons" },
   { id: "notes", label: "Line note highlights" },
   { id: "spelling", label: "Spellcheck" },
+  { id: "goals", label: "Goals" },
+  { id: "sprints", label: "Sprints" },
   { id: "sidebar", label: "Sidebar" },
   { id: "topbar", label: "Top bar" },
 ];
@@ -41,8 +49,24 @@ export type Appearance = {
   backOpen: boolean;
   /** The Cut Content section is unfolded. */
   cutOpen: boolean;
-  /** The Loose Pages section is unfolded. */
-  looseOpen: boolean;
+  /** The panel beside the page: the notes, or the side-by-side window. */
+  panel: "closed" | "notes" | "reference";
+  /** How wide the notes are, in pixels. */
+  notesWidth: number;
+  /** How much of the window, less the sidebar, the side-by-side window takes. */
+  besideShare: number;
+  /** The side-by-side window is on the left, and the writing and its sidebar on the right. */
+  besideSwapped: boolean;
+  /** The sidebar while the side-by-side window is open, apart from its usual state. */
+  besideSidebar: "open" | "collapsed";
+  /** The chapters' sidebar and the loose pages' while the writing and the scratchpad are side by side. */
+  padSidebar: "open" | "collapsed";
+  looseSidebar: "open" | "collapsed";
+  /** Side by side, these sidebars are not shown at all. */
+  hideChapters: boolean;
+  hideLoose: boolean;
+  /** Where the writer left minimal mode's floating cards. */
+  floats: Record<FloatCard, FloatSpot>;
   /** Set once the collapsed-by-default sidebar sections have been applied. */
   sidebarFold: boolean;
   /** Minimal mode is on right now. Not remembered between launches. */
@@ -109,7 +133,7 @@ export type Appearance = {
 const KEY = "novel-surgeon.appearance";
 /** Where choices were kept before the app was renamed. */
 const OLD_KEY = "bookplate.appearance";
-const DEFAULTS: Appearance = { desk: "ember", customDesk: DEFAULT_CUSTOM, accent: "#c4842d", sidebar: "open", frontOpen: false, backOpen: false, cutOpen: false, looseOpen: true, sidebarFold: true, minimal: false, minimalKeep: [], minimalFullscreen: true, migrated: false, enterFlow: false, liveWords: true, footnotes: true, suggestNames: false, focusOn: "off", smartPunctuation: false, markdownMode: true, spellcheck: true, showMarkdown: false, vimKeys: false, typewriter: false, continuous: false, moodLog: false, tempUnit: "F", bookInfo: true, homeArt: "library", homeArtStrength: 30, goalsDash: false, sprintDash: false, chapterTagNames: false, pageZoom: 1, minimalZoom: 1, ornamentMoves: {}, toolbar: DEFAULT_TOOLBAR, toolbarOpen: true, recentSymbols: [] };
+const DEFAULTS: Appearance = { desk: "ember", customDesk: DEFAULT_CUSTOM, accent: "#c4842d", sidebar: "open", frontOpen: false, backOpen: false, cutOpen: false, panel: "closed", notesWidth: 340, besideShare: 0.5, besideSwapped: false, besideSidebar: "collapsed", padSidebar: "open", looseSidebar: "open", hideChapters: false, hideLoose: false, floats: FLOAT_SPOTS, sidebarFold: true, minimal: false, minimalKeep: [], minimalFullscreen: true, migrated: false, enterFlow: false, liveWords: true, footnotes: true, suggestNames: false, focusOn: "off", smartPunctuation: false, markdownMode: true, spellcheck: true, showMarkdown: false, vimKeys: false, typewriter: false, continuous: false, moodLog: false, tempUnit: "F", bookInfo: true, homeArt: "library", homeArtStrength: 30, goalsDash: false, sprintDash: false, chapterTagNames: false, pageZoom: 1, minimalZoom: 1, ornamentMoves: {}, toolbar: DEFAULT_TOOLBAR, toolbarOpen: true, recentSymbols: [] };
 
 /** The writing page's zoom levels, smallest to largest. Above `load`, which needs them as this file starts. */
 export const PAGE_ZOOMS = [0.5, 0.6, 0.7, 0.8, 0.9, 1, 1.1, 1.2, 1.3, 1.4, 1.5, 1.75, 2, 2.25, 2.5];
@@ -117,6 +141,9 @@ export const PAGE_ZOOMS = [0.5, 0.6, 0.7, 0.8, 0.9, 1, 1.1, 1.2, 1.3, 1.4, 1.5, 
 function zoomOf(value: unknown): number {
   return typeof value === "number" && PAGE_ZOOMS.includes(value) ? value : 1;
 }
+
+const between = (value: unknown, low: number, high: number, usual: number): number => (typeof value === "number" && Number.isFinite(value) ? Math.min(high, Math.max(low, value)) : usual);
+const spotOf = (value: FloatSpot | undefined, usual: FloatSpot): FloatSpot => ({ x: between(value?.x, 0, 1, usual.x), y: between(value?.y, 0, 1, usual.y) });
 
 function load(): Appearance {
   try {
@@ -131,7 +158,16 @@ function load(): Appearance {
       frontOpen: parsed.sidebarFold === true && parsed.frontOpen === true,
       backOpen: parsed.sidebarFold === true && parsed.backOpen === true,
       cutOpen: parsed.sidebarFold === true && parsed.cutOpen === true,
-      looseOpen: parsed.looseOpen !== false,
+      panel: parsed.panel === "notes" || parsed.panel === "reference" ? parsed.panel : "closed",
+      notesWidth: between(parsed.notesWidth, 300, 900, DEFAULTS.notesWidth),
+      besideShare: between(parsed.besideShare, 0.15, 0.85, DEFAULTS.besideShare),
+      besideSwapped: parsed.besideSwapped === true,
+      besideSidebar: parsed.besideSidebar === "open" ? "open" : "collapsed",
+      padSidebar: parsed.padSidebar === "collapsed" ? "collapsed" : "open",
+      looseSidebar: parsed.looseSidebar === "collapsed" ? "collapsed" : "open",
+      hideChapters: parsed.hideChapters === true,
+      hideLoose: parsed.hideLoose === true,
+      floats: { goals: spotOf(parsed.floats?.goals, FLOAT_SPOTS.goals), sprints: spotOf(parsed.floats?.sprints, FLOAT_SPOTS.sprints) },
       sidebarFold: true,
       minimal: false,
       minimalKeep: Array.isArray(parsed.minimalKeep) ? MINIMAL_PARTS.map((part) => part.id).filter((id) => parsed.minimalKeep!.includes(id)) : [],
@@ -236,5 +272,7 @@ export function applyAppearance(appearance: Appearance = current): void {
   style.setProperty("--line-strong", theme.colors.lineStrong);
   style.setProperty("--accent", appearance.accent);
   style.setProperty("--accent-ink", readableInk(appearance.accent));
+  style.setProperty("--notes-px", `${appearance.notesWidth}px`);
+  style.setProperty("--beside-share", String(appearance.besideShare));
   style.setProperty("--page-zoom", String(appearance.minimal ? appearance.minimalZoom : appearance.pageZoom));
 }

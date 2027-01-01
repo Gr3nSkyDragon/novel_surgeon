@@ -10,7 +10,7 @@ import type { NotePin } from "../model/types";
  */
 
 export function pageScroller(): HTMLElement | null {
-  return document.querySelector(".page-scroll");
+  return document.querySelector(".main .page-scroll");
 }
 
 /** A chapter's paragraphs, numbered as pins number them: empty ones are not saved, so they do not count. */
@@ -89,7 +89,7 @@ export function currentPlace(texts: Record<string, string>): NotePin | undefined
 
   const eye = page.top + page.height * 0.35;
   const near: { chapterId: string; block: number; part: number; far: number }[] = [];
-  for (const section of document.querySelectorAll<HTMLElement>(".page-scroll .chapter-block")) {
+  for (const section of document.querySelectorAll<HTMLElement>(".main .page-scroll .chapter-block:not(#chapter-pad)")) {
     const box = section.getBoundingClientRect();
     if (box.bottom < page.top || box.top > page.bottom) continue;
     const blocks = paragraphs(section);
@@ -186,7 +186,7 @@ export function readingPlace(): { chapterId: string; block: number; at: number }
     // Right at the start of a chapter, its title comes first.
     return { chapterId: caret.chapterId, block: block === 0 && caret.from === 0 ? -1 : block, at: block === 0 && caret.from === 0 ? 0 : at };
   }
-  for (const section of document.querySelectorAll<HTMLElement>(".page-scroll .chapter-block")) {
+  for (const section of document.querySelectorAll<HTMLElement>(".main .page-scroll .chapter-block:not(#chapter-pad)")) {
     const box = section.getBoundingClientRect();
     if (box.bottom < page.top + 40) continue;
     const chapterId = section.id.slice("chapter-".length);

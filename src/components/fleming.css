@@ -31,9 +31,8 @@
 .fleming.slim { display: flex; align-items: center; justify-content: space-between; gap: 0.6rem; width: auto; max-width: min(24rem, calc(100vw - 3rem)); padding: 0.4rem 0.9rem; }
 .fleming.slim .fleming-goal { margin: 0; }
 .fleming.bare { background: var(--raised); border-color: var(--line); box-shadow: none; color: var(--muted); }
-/* As wide as --notes-width, which is only known inside .app. */
-.app.with-notes ~ .fleming:not(.left) { right: calc(340px + 1.5rem); }
-.app.with-notes:has(> .reference-pane) ~ .fleming:not(.left) { right: calc(clamp(340px, 32vw, 560px) + 1.5rem); }
+.app.with-notes ~ .fleming:not(.left) { right: calc(var(--right) + 1.5rem); }
+.app.swapped ~ .fleming.left { left: calc(var(--left) + 1.5rem); }
 /* Above the reading and dictation bars. */
 .app:has(.reader, .page-dictation) ~ .fleming:not(.top) { bottom: 5.6rem; }
 .app:has(.reader-first) ~ .fleming:not(.top) { bottom: 8.6rem; }

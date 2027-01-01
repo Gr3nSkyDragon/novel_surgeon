@@ -95,11 +95,12 @@ export function useSpotlight(lights: (() => Light[] | undefined) | undefined, do
         if (!panel) return;
         const kept = [{ top, left, right, bottom }, ...[...document.querySelectorAll(".popover-menu")].map((menu) => menu.getBoundingClientRect())];
         const free = (x: number, y: number) => kept.every((item) => item.right < x || item.left > x + panel.width || item.bottom < y || item.top > y + panel.height);
-        const notes = document.querySelector(".app.with-notes .notes-sidebar")?.getBoundingClientRect().width ?? 0;
+        const notes = document.querySelector(".app.with-notes:not(.swapped) .notes-sidebar")?.getBoundingClientRect().width ?? document.querySelector(".app.swapped > .sidebar")?.getBoundingClientRect().width ?? 0;
+        const covered = document.querySelector(".app.swapped > .notes-sidebar")?.getBoundingClientRect().width ?? 0;
         // It sits above the reading and dictation bars.
         const bar = document.querySelector(".reader, .reader-first, .page-dictation")?.getBoundingClientRect();
         const low = (bar ? bar.top : innerHeight) - panel.height - EDGE;
-        setCorner(free(innerWidth - notes - panel.width - EDGE, low) ? "" : free(EDGE, low) ? "left" : "top");
+        setCorner(free(innerWidth - notes - panel.width - EDGE, low) ? "" : free(covered + EDGE, low) ? "left" : "top");
       }
     };
     frame = requestAnimationFrame(draw);

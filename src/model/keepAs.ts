@@ -1,5 +1,5 @@
-import { proseOf } from "../scribe/prose";
 import { createId } from "./ids";
+import { fencedLines } from "./markdown";
 import { chapterLabel, countedChapters, readNumber } from "./chapterNumbers";
 import { outlineMarkdown, outlineText, parseOutline, type Outline } from "./outlinePlan";
 import { addChapter, addLoosePage, removeChapter } from "./project";
@@ -73,10 +73,43 @@ export function keepOutline(project: Project, texts: Words, list: string, as: Ou
   return { project: removeChapter(next, blank), texts: words };
 }
 
+/**
+ * The scratchpad as a page of writing. Each line is a paragraph, as it is on
+ * the phone and in books written before the scratchpad had a page. What the
+ * page itself saved comes back as it was.
+ */
+export function padProse(pad: string): string {
+  const lines = pad.split("\n");
+  const fenced = fencedLines(lines);
+  const joined = (line: string) => /^\s*([|>])/.exec(line)?.[1];
+  return lines
+    .flatMap((line, at) => {
+      const next = lines[at + 1];
+      const together = !line.trim() || !next?.trim() || (fenced[at] && fenced[at + 1]) || (joined(line) && joined(line) === joined(next));
+      return next === undefined || together ? [line] : [line, ""];
+    })
+    .join("\n")
+    .trim();
+}
+
+/** The change from one scratchpad to the next, made to what it holds `now`: undoing takes back only what was changed. */
+export function movePad(now: string, from: string, to: string): string {
+  if (now === from) return to;
+  const most = Math.min(from.length, to.length);
+  let start = 0;
+  while (start < most && from[start] === to[start]) start += 1;
+  let end = 0;
+  while (end < most - start && from[from.length - 1 - end] === to[to.length - 1 - end]) end += 1;
+  const gone = from.slice(start, from.length - end);
+  const put = to.slice(start, to.length - end);
+  if (gone.trim() && now.includes(gone)) return now.replace(gone, () => put);
+  return put.trim() && !now.includes(put) ? [put.trim(), now.trim()].filter(Boolean).join("\n\n") : now;
+}
+
 /** The scratchpad's page put with the loose ones, and a clean one in its place. Null when it is blank already. */
 export function turnPad(project: Project, texts: Words): Kept | null {
   const pad = project.pad ?? "";
   if (!pad.trim()) return null;
-  const kept = keepProse(project, texts, "loose", proseOf(pad, "joined"), titleFrom(pad));
+  const kept = keepProse(project, texts, "loose", padProse(pad), titleFrom(pad));
   return { ...kept, project: { ...kept.project, pad: undefined } };
 }

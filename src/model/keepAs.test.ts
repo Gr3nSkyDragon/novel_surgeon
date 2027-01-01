@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import { keepOutline, keepProse, outlineDraft, shapeOutline, titleFrom, turnPad, type OutlineAs } from "./keepAs";
+import { keepOutline, keepProse, movePad, outlineDraft, padProse, shapeOutline, titleFrom, turnPad, type OutlineAs } from "./keepAs";
 import { parseOutline } from "./outlinePlan";
 import { bringHome, marksOf } from "./phone";
 import { createEmptyProject, looseOrder, manuscriptOrder } from "./project";
@@ -12,9 +12,21 @@ it("puts the scratchpad's page with the loose ones, named for how it begins", ()
   const kept = turnPad({ ...project, pad: "Gulls\nover the *pier*" }, texts)!;
   expect(kept.project.pad).toBeUndefined();
   expect(named(kept.project, looseOrder(kept.project))).toEqual(["Gulls"]);
-  expect(kept.texts[kept.id!]).toBe("Gulls\n\nover the \\*pier\\*");
+  expect(kept.texts[kept.id!]).toBe("Gulls\n\nover the *pier*");
   expect(manuscriptOrder(kept.project)).toEqual(manuscriptOrder(project));
   expect(turnPad({ ...project, pad: " \n" }, texts)).toBeNull();
+});
+
+it("reads the scratchpad as a page, and the page it saved as it was", () => {
+  expect(padProse("Gulls\nover the pier\n\n\nAt dusk ")).toBe("Gulls\n\nover the pier\n\n\nAt dusk");
+  for (const saved of ["One\n\n| A line\n| and another\n\nTwo", "> Said\n> again", ":::text\n> Hi\nThere\n:::\n\nAfter"]) expect(padProse(saved)).toBe(saved);
+});
+
+it("takes back a change to the scratchpad and keeps what was written since", () => {
+  expect(movePad("", "", "Gulls")).toBe("Gulls");
+  expect(movePad("New words", "", "Gulls")).toBe("Gulls\n\nNew words");
+  expect(movePad("Gulls\n\nA missive, and more", "Gulls\n\nA missive", "Gulls")).toBe("Gulls, and more");
+  expect(movePad("Changed", "Gulls", "")).toBe("Changed");
 });
 
 it("names a page by its first words", () => {

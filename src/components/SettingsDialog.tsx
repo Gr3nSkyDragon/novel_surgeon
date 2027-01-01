@@ -165,6 +165,17 @@ function DeskSection() {
             label="Show the chapter sidebar"
           />
           <Toggle
+            checked={appearance.hideChapters}
+            onChange={(hideChapters) => setAppearance({ hideChapters })}
+            label="Hide the chapter sidebar in side by side"
+            hint="And the Loose Pages sidebar on the Scratchpad."
+          />
+          <Toggle
+            checked={appearance.hideLoose}
+            onChange={(hideLoose) => setAppearance({ hideLoose })}
+            label="Hide the Loose Pages sidebar in side by side"
+          />
+          <Toggle
             checked={appearance.chapterTagNames}
             onChange={(chapterTagNames) => setAppearance({ chapterTagNames })}
             label="Tag names in the chapter list"
@@ -1212,7 +1223,7 @@ function MinimalSection({ onClose }: { onClose: () => void }) {
           className="primary align-start"
           onClick={() => {
             onClose();
-            studio.setView("manuscript");
+            if (studio.view !== "scratchpad") studio.setView("manuscript");
             enterMinimal();
           }}
         >

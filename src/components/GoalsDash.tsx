@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState, type ReactNode } from "react";
+import { createPortal } from "react-dom";
 import { dayWords, lastWritingDays, milestoneNote, milestoneRows, writingDay } from "../model/goals";
 import { dayKey } from "../model/history";
 import { manuscriptOrder } from "../model/project";
@@ -82,7 +83,8 @@ export function GoalsBox({ grip }: { grip?: ReactNode }) {
       <button type="button" className="ghost small" onClick={() => setFullOpen(true)}>
         {desk.dailyGoal || bookGoal || project?.goals?.milestones?.length ? "Goals" : "Set a goal"}
       </button>
-      {fullOpen && <GoalsDialog onClose={() => setFullOpen(false)} />}
+      {/* In the body: a card that floats or moves would hold the window inside it. */}
+      {fullOpen && createPortal(<GoalsDialog onClose={() => setFullOpen(false)} />, document.body)}
     </section>
   );
 }

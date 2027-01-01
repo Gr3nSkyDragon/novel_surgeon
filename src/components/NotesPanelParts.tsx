@@ -1,30 +1,6 @@
 import { dictationReady, useDictation } from "../dictation/dictation";
 import { useAppearance } from "../state/appearance";
-import { setNotesPanel, useNotesPanel } from "../state/notesPanel";
-import { CloseIcon, MicIcon } from "./Icons";
-
-/** What the notes, the scratchpad and the reference share: they take turns in the same panel. */
-export function PanelHead() {
-  const { tab } = useNotesPanel();
-  return (
-    <header className="notes-head">
-      <div className="segmented panel-tabs" role="group" aria-label="Panel">
-        <button type="button" className={tab === "notes" ? "on" : ""} aria-pressed={tab === "notes"} onClick={() => setNotesPanel({ tab: "notes" })}>
-          Notes
-        </button>
-        <button type="button" className={tab === "pad" ? "on" : ""} aria-pressed={tab === "pad"} title="Ctrl+Shift+K" onClick={() => setNotesPanel({ tab: "pad" })}>
-          Scratchpad
-        </button>
-        <button type="button" className={tab === "reference" ? "on" : ""} aria-pressed={tab === "reference"} title="A chapter, Story Bible entry, outline, board or research to look at while you write" onClick={() => setNotesPanel({ tab: "reference" })}>
-          Reference
-        </button>
-      </div>
-      <button type="button" className="icon-button" aria-label="Close the panel" title="Close" onClick={() => setNotesPanel({ open: false })}>
-        <CloseIcon />
-      </button>
-    </header>
-  );
-}
+import { MicIcon } from "./Icons";
 
 export function DictateButton({ onToggle, what }: { onToggle: () => void; what: string }) {
   const { phase, level } = useDictation();

@@ -15,7 +15,7 @@ import type { Project } from "./types";
  * knows it was done. lessons.test checks that whatever is lit is still in the app.
  */
 
-export type LessonView = "manuscript" | "outline" | "brainstorm" | "plotgrid" | "plotlines" | "storygraph" | "timeline" | "bible" | "analysis";
+export type LessonView = "manuscript" | "scratchpad" | "outline" | "brainstorm" | "plotgrid" | "plotlines" | "storygraph" | "timeline" | "bible" | "analysis";
 export type Ask = {
   /** Seven words or fewer. */
   goal: string;
@@ -57,7 +57,7 @@ const toolbar = (label: string): Light[] => [{ at: `.editor-toolbar [aria-label=
 const theirs = (at: string, says?: string): Light => ({ at, says, theirs: true });
 /** The page, for the reader to type on or choose words from. A chapter opens for typing when it is pressed. */
 const page: Light[] = [theirs('.ProseMirror[contenteditable="true"]'), theirs(".prose-button")];
-const notesTab = (says: string): Light[] => [{ at: ".panel-tabs button:not(.on)", says }, { at: ".notes-toggle" }];
+const besideButton: Light = { at: ".beside-toggle" };
 
 /* ---------- What the book has ---------- */
 
@@ -313,21 +313,21 @@ export const LESSONS: Lesson[] = [
     group: "Write",
     title: "Notes",
     find: "sticky note comment margin sidebar",
-    asks: [{ goal: "Write a note", say: "Notes stay out of the book. Each page of the app keeps its own.", typed: true, lights: [theirs(".notes-sidebar textarea"), { at: ".notes-actions .primary" }, ...notesTab("Notes")], changes: (project) => project.scratch }],
+    asks: [{ goal: "Write a note", say: "Notes stay out of the book. Each page of the app keeps its own.", typed: true, lights: [theirs(".notes-sidebar textarea"), { at: ".notes-actions .primary" }, { at: '[data-tour="notes"]' }], changes: (project) => project.scratch }],
   },
   {
     id: "scratchpad",
     group: "Write",
     title: "Scratchpad",
     find: "loose writing jot draft page",
-    asks: [{ goal: "Jot something down", say: "Insert at cursor puts it in the chapter when it’s ready.", typed: true, lights: [theirs("textarea.scratchpad"), ...notesTab("Scratchpad")], changes: (project) => project.pad }],
+    asks: [{ goal: "Jot something down", say: "It can go in a chapter when it’s ready. Loose pages sit in the sidebar.", typed: true, view: "scratchpad", lights: [theirs("#chapter-pad .ProseMirror"), theirs("#chapter-pad .prose-button")], changes: (project) => project.pad }],
   },
   {
     id: "reference",
     group: "Write",
-    title: "Reference beside the page",
-    find: "research split screen outline side pdf link",
-    asks: [{ goal: "Show something beside the page", say: "Your outline, research, a character, or another chapter.", view: "manuscript", lights: [theirs(".reference-pick select"), ...notesTab("Reference")], sees: { at: ".reference-pane[data-shown]" } }],
+    title: "Side by side",
+    find: "reference beside research split screen outline side pdf link scratchpad",
+    asks: [{ goal: "Show something beside the page", say: "The Scratchpad, your outline, a character, or another chapter. Drag the edge to resize it.", view: "manuscript", lights: [theirs(".reference-pick select"), besideButton], sees: { at: ".reference-pane[data-shown]" } }],
   },
   {
     id: "research",
@@ -335,8 +335,8 @@ export const LESSONS: Lesson[] = [
     title: "Research",
     find: "pdf link website files sources save",
     asks: [
-      { goal: "Show Research beside the page", view: "manuscript", lights: [theirs(".reference-pick select"), ...notesTab("Reference")], sees: { at: ".research" } },
-      { goal: "Add a file or a link", say: "PDFs, pictures, saved web pages, and text all work.", view: "manuscript", lights: [theirs(".research-link"), theirs(".research-add"), ...notesTab("Reference")], changes: (project) => project.research },
+      { goal: "Show Research beside the page", view: "manuscript", lights: [theirs(".reference-pick select"), besideButton], sees: { at: ".research" } },
+      { goal: "Add a file or a link", say: "PDFs, pictures, saved web pages, and text all work.", view: "manuscript", lights: [theirs(".research-link"), theirs(".research-add"), besideButton], changes: (project) => project.research },
     ],
   },
   {

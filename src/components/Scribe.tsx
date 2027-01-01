@@ -195,7 +195,6 @@ export function Scribe({ onOutline, onLeave }: { onOutline: (text: string) => vo
 
   const openPage = (id: string) => () => {
     onLeave();
-    studio.setView("manuscript");
     studio.selectChapter(id, { scroll: true });
   };
   /** Saves words in the book. Says whether there was anything to save. */

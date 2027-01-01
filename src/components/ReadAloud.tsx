@@ -20,6 +20,7 @@ import {
   type Reading,
 } from "../state/readAloud";
 import { useTableRead } from "../state/tableRead";
+import { PAD } from "../model/phone";
 import { useStudio, useStudioActions, type StudioActions } from "../state/studio";
 import { useAudiobook } from "../state/audiobook";
 import type { Line } from "../voice/lines";
@@ -149,7 +150,7 @@ export function ReadAloud({ onTableRead, onLine }: { onTableRead: () => void; on
               className="reader-play"
               aria-label={busy ? "Pause" : "Read aloud"}
               title={`${busy ? "Pause" : "Read aloud"} (Ctrl+Shift+Space)`}
-              onClick={() => toggleReading(reading, studio.activeChapterId)}
+              onClick={() => toggleReading(reading, studio.view === "scratchpad" && studio.padPageId !== PAD ? studio.padPageId : studio.activeChapterId)}
             >
               {busy ? <PauseIcon size={18} /> : <PlayIcon size={18} />}
             </button>
@@ -176,8 +177,7 @@ export function ReadAloud({ onTableRead, onLine }: { onTableRead: () => void; on
                 title="Show this line on the page"
                 onClick={() => {
                   if (onLine) return onLine(line, true);
-                  studio.selectChapter(chapterId);
-                  studio.setView("manuscript");
+                  studio.openPage(chapterId);
                   requestAnimationFrame(goTo);
                 }}
               >
@@ -442,19 +442,20 @@ function lightUp(range: Range | null): void {
   else CSS.highlights.delete("reading");
 }
 
-export function useReadingShortcut(activeChapterId: string | null): void {
+/** `onPad` is the loose page open on the scratchpad, if that is what is on screen: it is read where it is. */
+export function useReadingShortcut(activeChapterId: string | null, onPad: string | null = null): void {
   const reading = useReading();
   const actions = useStudioActions();
-  const latest = useRef({ reading, activeChapterId });
-  latest.current = { reading, activeChapterId };
+  const latest = useRef({ reading, activeChapterId, onPad });
+  latest.current = { reading, activeChapterId, onPad };
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
       if (!(event.ctrlKey || event.metaKey) || !event.shiftKey || event.altKey || event.code !== "Space") return;
       event.preventDefault();
       if (event.repeat || !document.querySelector(".app")) return;
       const now = latest.current;
-      if (now.reading.phase === "idle") actions.setView("manuscript");
-      toggleReading(now.reading, now.activeChapterId);
+      if (now.reading.phase === "idle" && !now.onPad) actions.setView("manuscript");
+      toggleReading(now.reading, now.onPad ?? now.activeChapterId);
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
