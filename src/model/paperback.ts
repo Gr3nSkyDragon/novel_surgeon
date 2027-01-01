@@ -1,6 +1,7 @@
 import { COVER_RATIO, type CoverCrop, cropRect } from "./cover";
 import { logoInches } from "./frontPages";
 import { KDP_BLEED, type CoverSize } from "./kdpCover";
+import { roman } from "./pageNumbers";
 import { contrast, type LogoSize, type Project } from "./types";
 
 /**
@@ -21,7 +22,7 @@ export type SpineText = {
 };
 
 /** The book's place in its series. It always stands upright, so a shelf of them reads across. */
-export type SpineNumber = SpineText & { place: "top" | "foot" };
+export type SpineNumber = SpineText & { place: "top" | "foot"; /** III instead of 3. */ roman: boolean };
 
 export type LogoSpot = "top-left" | "top-center" | "top-right" | "bottom-left" | "bottom-center" | "bottom-right";
 
@@ -97,7 +98,7 @@ export function newPaperback(color: string): PaperbackCover {
       turn: "rotated",
       title: { show: true, font: "book", color: ink, size: 0.7 },
       author: { show: true, font: "book", color: ink, size: 0.5 },
-      number: { show: false, font: "book", color: ink, size: 0.8, place: "foot" },
+      number: { show: false, font: "book", color: ink, size: 0.8, place: "foot", roman: false },
       logo: false,
     },
     back: { text: "", font: "book", size: 12, color: ink, align: "left", place: "top", shade: false, shadeColor: ink === "#ffffff" ? "#000000" : "#ffffff", shadeStrength: 0.35 },
@@ -153,7 +154,7 @@ export function parsePaperback(value: unknown): PaperbackCover | undefined {
       turn: spine.turn === "horizontal" ? "horizontal" : "rotated",
       title: words(spine.title, base.spine.title),
       author: words(spine.author, base.spine.author),
-      number: { ...words(spine.number, base.spine.number), place: part(spine.number).place === "top" ? "top" : "foot" },
+      number: { ...words(spine.number, base.spine.number), place: part(spine.number).place === "top" ? "top" : "foot", roman: flag(part(spine.number).roman, false) },
       logo: flag(spine.logo, base.spine.logo),
     },
     back: {
@@ -187,10 +188,14 @@ function parseReady(value: unknown): ReadyCover | undefined {
 
 export type SpineWords = { title: string; author: string; number: string };
 
+/** A whole number in Roman numerals. Anything else, such as 2.5 or “Two”, stays as it is. */
+export const spineNumeral = (number: string): string => (/^0*[1-9]\d{0,2}$/.test(number) ? roman(Number(number)).toUpperCase() : number);
+
 /** The words that go on the spine: the writer's own, or the book's. */
 export function spineWords(project: Project, cover: PaperbackCover, author: string): SpineWords {
   const said = (item: SpineText, usual: string) => (item.show ? (item.text ?? usual).replace(/\s+/g, " ").trim() : "");
-  return { title: said(cover.spine.title, project.title), author: said(cover.spine.author, author), number: said(cover.spine.number, project.ebook?.number ?? "") };
+  const number = said(cover.spine.number, project.ebook?.number ?? "");
+  return { title: said(cover.spine.title, project.title), author: said(cover.spine.author, author), number: cover.spine.number.roman ? spineNumeral(number) : number };
 }
 
 /* ---------- Where everything goes ---------- */
@@ -393,8 +398,8 @@ export function spinePlan(size: CoverSize, cover: PaperbackCover, words: SpineWo
   };
   const author = block(words.author, cover.spine.author);
   const title = block(words.title, cover.spine.title);
-  // Sized as if it had two digits, so book 9 and book 10 match on the shelf.
-  const number = block(words.number, cover.spine.number, true, "00");
+  // Sized as if it had two digits, so book 9 and book 10 match on the shelf. Roman numerals match up to VII; only a wider one, such as VIII, is set smaller.
+  const number = block(words.number, cover.spine.number, true, cover.spine.number.roman ? "VII" : "00");
   const place = cover.spine.number.place;
   const numberAt = place === "top" ? top : bottom - (number?.length ?? 0);
   if (number && place === "top") top += number.length + GAP;

@@ -149,7 +149,7 @@ function Designer({ project, store, cover, size }: { project: Project; store: Pr
   const art = useArt(project, store, made);
   const plan = useMemo(() => art && planPaperback(project, made, art, size), [project, made, art, size]);
   const logo = publisherLogo(project);
-  const words = spineWords(project, { ...cover, spine: { ...cover.spine, title: { ...cover.spine.title, show: true }, author: { ...cover.spine.author, show: true }, number: { ...cover.spine.number, show: true } } }, bookAuthor(project));
+  const words = spineWords(project, { ...cover, spine: { ...cover.spine, title: { ...cover.spine.title, show: true }, author: { ...cover.spine.author, show: true }, number: { ...cover.spine.number, show: true, roman: false } } }, bookAuthor(project));
   const siblings = useSiblings();
   const { libraryId } = useStudio();
   const shelved = siblings?.books.length && libraryId ? siblings.shelf.bookIds.indexOf(libraryId) + 1 : 0;
@@ -233,6 +233,15 @@ function Designer({ project, store, cover, size }: { project: Project; store: Pr
                 ["foot", "Foot"],
               ]}
               onChange={(place) => spine("number")({ place })}
+            />
+            <Choice
+              label="Numerals"
+              value={cover.spine.number.roman ? "roman" : "digits"}
+              options={[
+                ["digits", "1, 2, 3"],
+                ["roman", "I, II, III"],
+              ]}
+              onChange={(next) => spine("number")({ roman: next === "roman" })}
             />
           </SpineControls>
         </Group>

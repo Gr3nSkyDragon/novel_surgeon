@@ -163,6 +163,16 @@ describe("the spine", () => {
     expect(sized("Book 2")).toBeLessThanOrEqual(sized("1"));
   });
 
+  it("can stand the number in Roman numerals", () => {
+    const book = { title: "T", ebook: { number: "4" } } as Project;
+    const numbered = (text?: string) => ({ ...cover, spine: { ...cover.spine, number: { ...cover.spine.number, show: true, roman: true, text } } });
+    expect(spineWords(book, numbered(), "A").number).toBe("IV");
+    expect(["12", "2.5", "Two", "0"].map((text) => spineWords(book, numbered(text), "A").number)).toEqual(["XII", "2.5", "Two", "0"]);
+    expect(parsePaperback(JSON.parse(JSON.stringify(numbered())))!.spine.number.roman).toBe(true);
+    const sized = (number: string) => spinePlan(size, numbered(), { title: "", author: "", number }, null, measure).pieces[0].size;
+    expect(sized("I")).toBe(sized("VII"));
+  });
+
   it("has no number until it is asked for, and then the ebook's unless the writer types one", () => {
     const book = { title: "T", ebook: { number: "3" } } as Project;
     const shown = { ...cover, spine: { ...cover.spine, number: { ...cover.spine.number, show: true } } };
