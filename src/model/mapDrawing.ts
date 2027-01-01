@@ -119,6 +119,8 @@ export type Stroke = { water?: true; wide: number; at: number[]; shape?: "in" | 
 export type RubKind = "erase" | "smudge" | "blur";
 /** A pass of the eraser, or of a finger, over a stamp. `much` is how strongly, up to 1. Measured from the stamp's middle at its usual size, so it goes wherever the stamp does. */
 export type Rub = { how: RubKind; much: number; wide: number; at: number[] };
+/** A pass over the coastline. "mend" brings it back, where land or water was painted again. */
+export type CoastRub = Omit<Rub, "how"> & { how: RubKind | "mend"; /** Inside or outside an outline, as for a stroke. */ shape?: "in" | "out" };
 /** `x` and `y` are its middle. */
 export type MapStamp = { kind: "stamp"; stamp: string; x: number; y: number; size: number; turn?: number; flip?: true; /** Filled with the color of the water, or not. Unset leaves it to the kind of stamp. */ wet?: boolean; rubs?: Rub[] };
 export type LineKind = "river" | "road" | "trail" | "border";
@@ -150,7 +152,7 @@ export type MapDrawing = {
   waterFill?: Fill;
   strokes: Stroke[];
   /** Passes of the eraser, or of a finger, over the coast and its colors. Measured on the sheet. */
-  coastRubs?: Rub[];
+  coastRubs?: CoastRub[];
   items: MapItem[];
   layers?: Partial<Record<Layer, LayerLook>>;
   reference?: Reference;
@@ -223,6 +225,23 @@ export const blankDrawing = (): MapDrawing => ({
 
 /** Whether the sheet is sea until land is drawn on it. The first stroke decides: land needs a sea around it, and water needs land. */
 export const startsAsSea = (drawing: MapDrawing): boolean => drawing.strokes.length > 0 && !drawing.strokes[0].water;
+
+/** With a stroke of land or water on top. Where the coast was rubbed out before, painting over it brings it back. */
+export const painted = (drawing: MapDrawing, stroke: Stroke): Partial<MapDrawing> => ({ strokes: [...drawing.strokes, stroke], ...mendedBy(drawing, stroke) });
+/** What was rubbed out of the coast, brought back wherever a stroke comes near it. */
+export function mendedBy({ coastRubs }: MapDrawing, { wide, at, shape }: Stroke): Partial<MapDrawing> {
+  const near = (rub: CoastRub) => {
+    const room = wide / 2 + MEND + rub.wide / 2;
+    const apart = (from: number) => {
+      const [a, b] = [at, rub.at].map((line) => line.filter((_, index) => index % 2 === from));
+      return Math.max(Math.min(...a) - Math.max(...b), Math.min(...b) - Math.max(...a));
+    };
+    return rub.how !== "mend" && (shape === "out" || (apart(0) < room && apart(1) < room));
+  };
+  return coastRubs?.some(near) ? { coastRubs: [...coastRubs, { how: "mend", much: 1, wide: wide + 2 * MEND, at, ...(shape ? { shape } : {}) }] } : {};
+}
+/** How far past the paint a coast and its sea lines can reach. */
+const MEND = 60;
 
 /** The writer's own stamps on it, which may not be on this computer. */
 export const ownStampsOn = (drawing: MapDrawing): string[] => [...new Set(drawing.items.flatMap((item) => (item.kind === "stamp" && item.stamp.startsWith("own-") ? [item.stamp] : [])))];
@@ -472,10 +491,16 @@ export function parseDrawing(value: unknown): MapDrawing | undefined {
     });
     return all.length ? all : undefined;
   };
-  const [coastRubs, rubsOf] = [rubs(raw.coastRubs), (item: Record<string, unknown>) => {
+  const mends = (raw: unknown): CoastRub[] => list(raw).flatMap((rub): CoastRub[] => {
+    if (rub.how !== "mend") return rubs([rub]) ?? [];
+    const at = points(rub.at);
+    return at ? [{ how: "mend", much: 1, wide: number(rub.wide, 0.1, 2 * SHEET, 40), at, ...(rub.shape === "in" || rub.shape === "out" ? { shape: rub.shape } : {}) }] : [];
+  });
+  const coastRubs = mends(raw.coastRubs);
+  const rubsOf = (item: Record<string, unknown>) => {
     const all = rubs(item.rubs);
     return all ? { rubs: all } : {};
-  }];
+  };
   return {
     w,
     h,
@@ -494,7 +519,7 @@ export function parseDrawing(value: unknown): MapDrawing | undefined {
     sea: raw.sea === "wash" ? "plain" : one(raw.sea, ["lines", "plain"] as const, "lines"),
     ...(landFill ? { landFill } : {}),
     ...(waterFill ? { waterFill } : {}),
-    ...(coastRubs ? { coastRubs } : {}),
+    ...(coastRubs.length ? { coastRubs } : {}),
     ...(Object.keys(layers).length ? { layers } : {}),
     ...(under && typeof under === "object" && typeof under.image === "string" && PICTURE.test(under.image)
       ? { reference: { image: under.image, ...place(under), w: number(under.w, 1, 4 * SHEET, SHEET), h: number(under.h, 1, 4 * SHEET, SHEET), size: number(under.size, 0.05, 20, 1), ...turn(under), much: number(under.much, 0, 1, 1), map: number(under.map, 0, 1, 0.5), ...(under.hidden === true ? { hidden: true as const } : {}) } }

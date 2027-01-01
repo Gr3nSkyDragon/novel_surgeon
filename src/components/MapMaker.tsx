@@ -1,8 +1,8 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type PointerEvent, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { entriesOf } from "../model/bible";
-import { movePiece, pieceAt, pushed } from "../model/mapCoast";
-import { anyTear, blankDrawing, distanceTo, drawOrder, FILLS, hasWater, INKS, type Fill, type Layer, layerOf, LAYERS, MAP_FONTS, MOST_RIPS, ownStampsOn, PAPERS, reshaped, rubOn, SHAPES, SHEET, shifted, thin, TORN, type Edge, type LineKind, type MapDrawing, type MapItem, type MapStamp, type Rub, type Stroke } from "../model/mapDrawing";
+import { movePiece, pieceAt, Push } from "../model/mapCoast";
+import { anyTear, blankDrawing, distanceTo, drawOrder, FILLS, hasWater, INKS, type Fill, type Layer, layerOf, LAYERS, MAP_FONTS, mendedBy, MOST_RIPS, ownStampsOn, painted, PAPERS, reshaped, rubOn, SHAPES, SHEET, shifted, thin, TORN, type Edge, type LineKind, type MapDrawing, type MapItem, type MapStamp, type Rub, type Stroke } from "../model/mapDrawing";
 import { isLaidOver, isWet, STAMP_GROUPS, STAMP_KINDS, stampIds, stampOf } from "../model/mapStamps";
 import { addMap, maps, updateMap } from "../model/maps";
 import { createId } from "../model/ids";
@@ -391,22 +391,25 @@ export function MapMaker({ mapId, onClose }: { mapId: string | null; onClose: (m
       gesture.current = { move: ({ x, y }) => edit({ reference: { ...from, x: Math.round(from.x + x - point.x), y: Math.round(from.y + y - point.y) } }, `reference:${event.timeStamp}`) };
     } else if (tool === "land" && coasting === "push") {
       const before = coastOf(now.current);
-      let rings = before;
+      const pushing = new Push(before);
+      const way = [point.x, point.y];
       gesture.current = {
-        move: (to) => {
-          rings = pushed(before, point.x, point.y, to.x - point.x, to.y - point.y, brush);
-          showRings(rings);
+        move: ({ x, y }) => {
+          pushing.move(way[way.length - 2], way[way.length - 1], x, y, brush);
+          way.push(x, y);
+          showRings(pushing.rings);
         },
         end: () => {
           live.current?.setAttribute("d", "");
-          if (rings.some((ring, index) => ring !== before[index])) edit({ strokes: rings, ...showing("land") });
+          const { rings } = pushing;
+          if (rings.some((ring, index) => ring !== before[index])) edit({ strokes: rings, ...mendedBy(now.current, { wide: brush, at: thin(way, brush / 16) }), ...showing("land") });
         },
       };
     } else if (tool === "land" && shape === "outline") {
       gesture.current = freehand(point, 4 / scale, (at) => {
         // A click isn't an outline.
         if (at.length < 8) return;
-        edit({ strokes: [...now.current.strokes, { ...(water ? { water: true as const } : {}), wide: 4, at: thin(at, 8), shape: filled }], ...showing("land") });
+        edit({ ...painted(now.current, { ...(water ? { water: true as const } : {}), wide: 4, at: thin(at, 8), shape: filled }), ...showing("land") });
       });
     } else if (filling) {
       // There is nothing to rub out of an empty sheet.
@@ -414,7 +417,7 @@ export function MapMaker({ mapId, onClose }: { mapId: string | null; onClose: (m
       const wide = tool === "erase" ? rubWide : brush;
       gesture.current = freehand(point, wide, (at) => {
         const stroke: Stroke = { ...(water ? { water: true as const } : {}), wide, at: thin(at, Math.max(5, wide / 16)) };
-        edit({ strokes: [...now.current.strokes, stroke], ...showing("land") });
+        edit({ ...painted(now.current, stroke), ...showing("land") });
       });
     } else if (tool === "lines") {
       gesture.current = freehand(point, lineWide, (at) => at.length > 4 && edit({ items: [...now.current.items, { kind: "line", line: lineKind, wide: lineWide, at: thin(at, 12) }], ...showing("lines") }));

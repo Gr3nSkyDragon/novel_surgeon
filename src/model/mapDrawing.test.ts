@@ -1,7 +1,7 @@
 import { existsSync } from "node:fs";
 import { bookPictures } from "./bible";
 import { describe, expect, it } from "vitest";
-import { blankDrawing, bodyOf, waterOf, distanceTo, drawOrder, ownStampsOn, PAPERS, MAP_FONTS, mapFontFile, parseDrawing, reshaped, ripsOn, rubOn, startsAsSea, thin, type MapDrawing, type MapItem, type MapStamp } from "./mapDrawing";
+import { blankDrawing, painted, bodyOf, waterOf, distanceTo, drawOrder, ownStampsOn, PAPERS, MAP_FONTS, mapFontFile, parseDrawing, reshaped, ripsOn, rubOn, startsAsSea, thin, type MapDrawing, type MapItem, type MapStamp } from "./mapDrawing";
 import { addMap, maps, parseMaps } from "./maps";
 import { bodyFor, STAMP_GROUPS, STAMP_KINDS, stampIds, stampOf } from "./mapStamps";
 import { createSample } from "./sample";
@@ -166,4 +166,14 @@ it("finds the water between level lines, and not in the tuft beside it", () => {
   const at = (x: number, y: number) => water[y * w + x] > 0;
   expect([at(40, 22), at(12, 43), at(86, 30), at(78, 22), at(40, 4)]).toEqual([true, true, false, false, false]);
   expect(waterOf(new Uint8Array(100), 10, 10).some(Boolean)).toBe(false);
+});
+
+it("brings a rubbed-out coast back where land or water is painted over it", () => {
+  const stroke = { wide: 100, water: true as const, at: [0, 0, 50, 50] };
+  expect(painted(drawn, stroke)).toEqual({ strokes: [...drawn.strokes, stroke] });
+  const rubbed: MapDrawing = { ...drawn, coastRubs: [{ how: "erase", much: 1, wide: 40, at: [10, 10] }] };
+  const after = { ...rubbed, ...painted(rubbed, stroke) };
+  expect(painted(rubbed, { ...stroke, at: [900, 900] })).not.toHaveProperty("coastRubs");
+  expect(after.coastRubs).toMatchObject([{ how: "erase" }, { how: "mend", at: stroke.at }]);
+  expect(parseDrawing(JSON.parse(JSON.stringify(after)))?.coastRubs).toEqual(after.coastRubs);
 });
