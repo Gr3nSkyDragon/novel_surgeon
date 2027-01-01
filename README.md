@@ -21,7 +21,7 @@ Get the app from the [latest release](https://github.com/Gr3nSkyDragon/novel_sur
 
 - **Windows:** choose *More info*, then *Run anyway*.
 - **Mac:** open *System Settings > Privacy & Security* and choose *Open Anyway*.
-- **Linux (beta, from the next release):** for Intel and AMD computers. Allow the `.AppImage` to run as a program in its Properties, then open it. On Ubuntu, Debian, and Mint, you can install the `.deb` instead.
+- **Linux (beta):** for Intel and AMD computers. Allow the `.AppImage` to run as a program in its Properties, then open it. On Ubuntu, Debian, and Mint, you can install the `.deb` instead.
 - **Android 8 or newer:** open the `.apk` and allow your browser to install apps.
 - **iPhone, iOS 16 or newer:** add `https://novelsurgeon.com/altstore.json` as a source in [AltStore](https://altstore.io).
 
