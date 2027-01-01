@@ -1,6 +1,6 @@
 import { existsSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { blankDrawing, bodyOf, distanceTo, drawOrder, ownStampsOn, PAPERS, MAP_FONTS, parseDrawing, reshaped, startsAsSea, thin, type MapDrawing, type MapItem } from "./mapDrawing";
+import { blankDrawing, bodyOf, distanceTo, drawOrder, ownStampsOn, PAPERS, MAP_FONTS, parseDrawing, reshaped, rubOn, startsAsSea, thin, type MapDrawing, type MapItem, type MapStamp } from "./mapDrawing";
 import { addMap, maps, parseMaps } from "./maps";
 import { bodyFor, STAMP_GROUPS, STAMP_KINDS, stampIds, stampOf } from "./mapStamps";
 import { createSample } from "./sample";
@@ -10,7 +10,7 @@ const drawn: MapDrawing = {
   ...blankDrawing(),
   strokes: [{ wide: 300, at: [100, 100, 900, 700] }, { water: true, wide: 80, at: [400, 400] }],
   items: [
-    { kind: "stamp", stamp: "mountains-bold-0", x: 300, y: 500, size: 1.5, turn: 20, flip: true },
+    { kind: "stamp", stamp: "mountains-bold-0", x: 300, y: 500, size: 1.5, turn: 20, flip: true, rubs: [{ how: "smudge", much: 0.5, wide: 30, at: [-10.5, 0, 12, 4] }] },
     { kind: "line", line: "river", wide: 6, at: [1, 2, 3, 4] },
     { kind: "words", text: "The Reach", x: 900, y: 400, size: 80, font: "cinzel", bend: 30 },
   ],
@@ -74,6 +74,25 @@ it("keeps the map in the middle when the sheet changes shape", () => {
   expect(reshaped(tall, drawn.w, drawn.h)).toEqual(drawn);
 });
 
+describe("rubbing at a stamp", () => {
+  const stamp: MapStamp = { kind: "stamp", stamp: "a", x: 1000, y: 500, size: 2 };
+  const size = { w: 100, h: 60 };
+  const rub = { how: "erase" as const, much: 1, wide: 40, at: [1050, 500] };
+  it("is kept where it was on the stamp, however that is sized, turned, or flipped", () => {
+    expect(rubOn(stamp, size, rub)).toEqual({ how: "erase", much: 1, wide: 20, at: [25, 0] });
+    expect(rubOn({ ...stamp, flip: true }, size, rub)?.at).toEqual([-25, 0]);
+    const [x, y] = rubOn({ ...stamp, turn: 90 }, size, rub)!.at;
+    expect([x, y]).toEqual([expect.closeTo(0), expect.closeTo(-25)]);
+  });
+  it("leaves the stamps it misses alone", () => {
+    expect(rubOn(stamp, size, { ...rub, at: [1200, 500] })).toBeNull();
+    expect(rubOn(stamp, size, { ...rub, at: [0, 500, 100, 500] })).toBeNull();
+  });
+  it("counts one that it only crosses between two points", () => {
+    expect(rubOn(stamp, size, { ...rub, at: [500, 500, 1500, 500] })?.at).toEqual([-250, 0, 250, 0]);
+  });
+});
+
 describe("what a stamp hides", () => {
   it("is everything under a mountain's skyline, though its foot is open", () => {
     expect(shown(bodyOf(ink(["...#...", "..#.#..", ".#...#.", "#.....#"]), 7, 4, "whole"), 7)).toEqual(["...#...", "..###..", ".#####.", "#######"]);
@@ -93,7 +112,7 @@ describe("what a stamp hides", () => {
 
 describe("what comes with the app", () => {
   it("has a file for every stamp, sheet, and typeface", () => {
-    const files = [...STAMP_GROUPS.flatMap(stampIds).map((id) => `public/maps/stamps/${id}.webp`), ...PAPERS.map(([id]) => `public/maps/paper/${id}.webp`), ...MAP_FONTS.map(([id]) => `public/fonts/dropcaps/${id}.ttf`)];
+    const files = [...STAMP_GROUPS.flatMap(stampIds).map((id) => `public/maps/stamps/${id}.webp`), ...PAPERS.flatMap(([id]) => [`public/maps/paper/${id}.webp`, `public/maps/paper/${id}-small.webp`]), ...MAP_FONTS.map(([id]) => `public/fonts/dropcaps/${id}.ttf`)];
     expect(files.filter((file) => !existsSync(file))).toEqual([]);
   });
   it("lists every group under a kind, once", () => {

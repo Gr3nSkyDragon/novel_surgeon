@@ -19,6 +19,7 @@ from PIL import Image
 HERE = Path(__file__).resolve().parent.parent
 OUT = HERE / "public" / "maps"
 LIST = HERE / "src" / "model" / "data" / "mapStamps.json"
+TORN = HERE / "src" / "model" / "data" / "tornPapers.json"
 
 # kind, pack, the folders in it, how many to take, how wide a usual one is on a map 2700 dots across, and a name when the folder's own won't do
 GROUPS = [
@@ -128,6 +129,16 @@ PAPERS = [
     ("spotted", "spotted.png", (0.06, 0.06, 0.94, 0.94)),
     ("clouded", "clouded.png", (0.14, 0.14, 0.94, 0.92)),
     ("golden", "golden.png", (0.1, 0.1, 0.94, 0.84)),
+    ("olive", "olive.png", (0.06, 0.06, 0.94, 0.94)),
+    ("yellow", "yellow.png", (0.14, 0.14, 0.88, 0.86)),
+    ("leathery", "leathery.png", (0.06, 0.06, 0.94, 0.94)),
+    ("ashen", "ashen.png", (0.12, 0.14, 0.84, 0.84)),
+    ("cream", "cream.png", (0.02, 0.02, 0.98, 0.98)),
+    ("folded", "folded.png", (0.02, 0.02, 0.98, 0.98)),
+    ("old-map", "old-map.png", (0.09, 0.1, 0.9, 0.9)),
+    ("brown", "brown.jpg", (0.01, 0.01, 0.97, 0.97)),
+    ("warm", "warm.jpg", (0.01, 0.01, 0.97, 0.97)),
+    ("straw", "straw.png", (0.01, 0.01, 0.99, 0.99)),
 ]
 
 
@@ -198,15 +209,33 @@ def stamps(home: Path) -> None:
 
 def papers(home: Path) -> None:
     out = OUT / "paper"
-    out.mkdir(parents=True, exist_ok=True)
+    shutil.rmtree(out, ignore_errors=True)
+    out.mkdir(parents=True)
+    own = {}
     for name, file, (left, top, right, bottom) in PAPERS:
-        sheet = Image.open(home / file).convert("RGB")
+        sheet = Image.open(home / file).convert("RGBA")
         w, h = sheet.size
-        sheet = sheet.crop((round(w * left), round(h * top), round(w * right), round(h * bottom)))
+        crop = [round(w * left), round(h * top), round(w * right), round(h * bottom)]
+        # Firm edges, without the shadow some sheets were given.
+        sheet.putalpha(sheet.getchannel("A").point(lambda a: max(0, min(255, (a - 190) * 5))))
+        edge = sheet.getchannel("A").getbbox()
+        if sheet.getchannel("A").getextrema()[0] < 128:
+            # It was torn when it came. That is kept, and where to cut it for clean edges is noted.
+            sheet = sheet.crop(edge)
+            crop = [crop[0] - edge[0], crop[1] - edge[1], crop[2] - edge[0], crop[3] - edge[1]]
+            w, h = sheet.size
+            own[name] = [round(crop[0] / w, 4), round(crop[1] / h, 4), round(crop[2] / w, 4), round(crop[3] / h, 4)]
+            small = sheet.crop(crop)
+        else:
+            sheet = small = sheet.crop(crop)
         if sheet.height > sheet.width:
-            sheet = sheet.transpose(Image.ROTATE_90)
+            sheet = small = sheet.transpose(Image.ROTATE_90)
         sheet.thumbnail((2000, 2000), Image.LANCZOS)
         sheet.save(out / f"{name}.webp", quality=82, method=6)
+        small = small.copy()
+        small.thumbnail((180, 180), Image.LANCZOS)
+        small.save(out / f"{name}-small.webp", quality=80, method=6)
+    TORN.write_text(json.dumps(own, indent=2) + "\n")
 
 
 stamps(Path(sys.argv[1]))

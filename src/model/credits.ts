@@ -32,11 +32,14 @@ export const CREDITS: { title: string; hint?: string; items: Credit[] }[] = [
     title: "Map maker",
     items: [
       { name: "Fantasy map brushes", by: "K. M. Alexander", href: "https://kmalexander.com/free-stuff/fantasy-map-brushes/", what: "The stamps, cut from engraved maps of the 1500s to 1800s.", terms: "CC0" },
-      { name: "Cartography Pack", by: "Kenney", href: "https://opengameart.org/content/cartography-pack", what: "The Worn and Creased papers.", terms: "CC0" },
-      { name: "Old Paper Pack", by: "Nia Mi", href: "https://opengameart.org/content/old-paper-pack", what: "The Aged, Clouded, Golden, and Spotted papers.", terms: "CC0" },
+      { name: "Cartography Pack", by: "Kenney", href: "https://opengameart.org/content/cartography-pack", what: "The Worn, Creased, Cream, and Folded papers.", terms: "CC0" },
+      { name: "Old Paper Pack", by: "Nia Mi", href: "https://opengameart.org/content/old-paper-pack", what: "The Aged, Clouded, Golden, Spotted, Olive, Yellow, Leathery, and Ashen papers.", terms: "CC0" },
       { name: "Old paper sheet texture", by: "810", href: "https://opengameart.org/content/old-paper-sheet-texture", what: "The Pale paper.", terms: "CC0" },
       { name: "Sheet of old paper", by: "Q_x", href: "https://opengameart.org/content/sheet-of-old-paper", what: "The Tan paper.", terms: "CC0" },
       { name: "Large parchment texture", by: "Luke.RUSTLTD", href: "https://opengameart.org/content/large-parchment-texture", what: "The Woven paper.", terms: "CC0" },
+      { name: "Parchment textures", by: "VWolfdog", href: "https://opengameart.org/content/parchement-textures", what: "The Brown and Warm papers.", terms: "CC0" },
+      { name: "Old parchment paper", by: "cron", href: "https://opengameart.org/content/old-parchment-paper", what: "The Old map paper.", terms: "CC0" },
+      { name: "Old paper", by: "Flixberry Entertainment", href: "https://opengameart.org/content/old-paper", what: "The Straw paper.", terms: "CC0" },
     ],
   },
   {

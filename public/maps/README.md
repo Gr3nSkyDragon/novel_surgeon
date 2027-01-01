@@ -12,11 +12,14 @@ read-me file gives the license.
 
 | `paper/` | From | By |
 |---|---|---|
-| `worn`, `creased` | [Cartography Pack](https://opengameart.org/content/cartography-pack) | Kenney |
-| `aged`, `clouded`, `golden`, `spotted` | [Old Paper Pack](https://opengameart.org/content/old-paper-pack) | Nia Mi |
+| `worn`, `creased`, `cream`, `folded` | [Cartography Pack](https://opengameart.org/content/cartography-pack) | Kenney |
+| `aged`, `clouded`, `golden`, `spotted`, `olive`, `yellow`, `leathery`, `ashen` | [Old Paper Pack](https://opengameart.org/content/old-paper-pack) | Nia Mi |
 | `plain` | [Old paper sheet texture](https://opengameart.org/content/old-paper-sheet-texture) | 810 |
 | `tan` | [Sheet of old paper](https://opengameart.org/content/sheet-of-old-paper) | Q_x |
 | `woven` | [Large parchment texture](https://opengameart.org/content/large-parchment-texture) | Luke.RUSTLTD |
+| `brown`, `warm` | [Parchment textures](https://opengameart.org/content/parchement-textures) | VWolfdog |
+| `old-map` | [Old parchment paper](https://opengameart.org/content/old-parchment-paper) | cron |
+| `straw` | [Old paper](https://opengameart.org/content/old-paper) | Flixberry Entertainment |
 
 Stamps that a writer adds stay on their computer and are never put in a book:
 see `src/state/ownStamps.ts`.

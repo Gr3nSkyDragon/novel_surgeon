@@ -1,3 +1,5 @@
+import torn from "./data/tornPapers.json";
+
 /**
  * A map drawn in the app: what is on it, in the order it was put there. The
  * map's picture is made from this (see state/mapArt), so everything else that
@@ -9,15 +11,27 @@ export const SHEET = 2700;
 
 export const PAPERS = [
   ["aged", "Aged"],
+  ["warm", "Warm"],
+  ["cream", "Cream"],
   ["tan", "Tan"],
-  ["plain", "Pale"],
-  ["clouded", "Clouded"],
+  ["straw", "Straw"],
+  ["yellow", "Yellow"],
   ["golden", "Golden"],
+  ["olive", "Olive"],
+  ["brown", "Brown"],
+  ["clouded", "Clouded"],
   ["spotted", "Spotted"],
+  ["leathery", "Leathery"],
   ["woven", "Woven"],
+  ["old-map", "Old map"],
   ["worn", "Worn"],
+  ["folded", "Folded"],
   ["creased", "Creased"],
+  ["plain", "Pale"],
+  ["ashen", "Ashen"],
 ] as const;
+/** The sheets that were torn when they came, and the part of each to use for clean edges: left, top, right, and bottom, as shares. */
+export const TORN: Record<string, number[] | undefined> = torn;
 export type Edge = "straight" | "torn" | "burnt";
 export type Paper = {
   sheet: string;
@@ -33,8 +47,11 @@ export type Paper = {
 /** One pass of the brush that makes land, or water. */
 export type Stroke = { water?: true; wide: number; at: number[] };
 
+export type RubKind = "erase" | "smudge" | "blur";
+/** A pass of the eraser, or of a finger, over a stamp. `much` is how strongly, up to 1. Measured from the stamp's middle at its usual size, so it goes wherever the stamp does. */
+export type Rub = { how: RubKind; much: number; wide: number; at: number[] };
 /** `x` and `y` are its middle. */
-export type MapStamp = { kind: "stamp"; stamp: string; x: number; y: number; size: number; turn?: number; flip?: true };
+export type MapStamp = { kind: "stamp"; stamp: string; x: number; y: number; size: number; turn?: number; flip?: true; rubs?: Rub[] };
 export type LineKind = "river" | "road" | "trail" | "border";
 /** `at` is x and y by turns, as for a stroke. */
 export type MapLine = { kind: "line"; line: LineKind; wide: number; at: number[] };
@@ -106,6 +123,38 @@ export const shifted = (item: MapItem, dx: number, dy: number): Partial<MapItem>
 export function reshaped(drawing: MapDrawing, w: number, h: number): MapDrawing {
   const [dx, dy] = [(w - drawing.w) / 2, (h - drawing.h) / 2];
   return { ...drawing, w, h, strokes: drawing.strokes.map((stroke) => ({ ...stroke, at: shiftedLine(stroke.at, dx, dy) })), items: drawing.items.map((item) => ({ ...item, ...shifted(item, dx, dy) }) as MapItem) };
+}
+
+/** What a pass over the sheet does to one stamp, whose usual size is `w` by `h`. Null when it misses. */
+export function rubOn(stamp: MapStamp, { w, h }: { w: number; h: number }, rub: Rub): Rub | null {
+  const far = rub.wide / 2 + (Math.hypot(w, h) * stamp.size) / 2;
+  const [cos, sin] = [Math.cos((-(stamp.turn ?? 0) * Math.PI) / 180), Math.sin((-(stamp.turn ?? 0) * Math.PI) / 180)];
+  const wide = rub.wide / stamp.size;
+  const at: number[] = [];
+  let [first, last] = [-1, -1];
+  for (let i = 0; i < rub.at.length; i += 2) {
+    const [dx, dy] = [rub.at[i] - stamp.x, rub.at[i + 1] - stamp.y];
+    const x = ((dx * cos - dy * sin) / stamp.size) * (stamp.flip ? -1 : 1);
+    const y = (dx * sin + dy * cos) / stamp.size;
+    at.push(Math.round(x * 10) / 10, Math.round(y * 10) / 10);
+    // The part of the way from the last point counts too: a quick hand leaves them far apart.
+    const from = Math.max(0, i - 2);
+    const near = distanceTo(at.slice(from), 0, 0) <= far / stamp.size;
+    if (near && crosses(at.slice(from), w / 2 + wide / 2, h / 2 + wide / 2)) {
+      if (first < 0) first = from;
+      last = i + 2;
+    }
+  }
+  return first < 0 ? null : { ...rub, wide: Math.round(wide * 10) / 10, at: at.slice(first, last) };
+}
+
+/** Whether a short line comes inside a box around the middle. */
+function crosses(at: number[], w: number, h: number): boolean {
+  const [ax, ay] = at;
+  const [bx, by] = [at[2] ?? ax, at[3] ?? ay];
+  const steps = Math.max(1, Math.ceil(Math.hypot(bx - ax, by - ay) / 4));
+  for (let i = 0; i <= steps; i += 1) if (Math.abs(ax + ((bx - ax) * i) / steps) <= w && Math.abs(ay + ((by - ay) * i) / steps) <= h) return true;
+  return false;
 }
 
 /** How far a point is from a line. */
@@ -216,6 +265,13 @@ export function parseDrawing(value: unknown): MapDrawing | undefined {
     const by = number(item.turn, -180, 180, 0);
     return by ? { turn: by } : {};
   };
+  const rubs = (item: Record<string, unknown>) => {
+    const all = list(item.rubs).flatMap((rub): Rub[] => {
+      const at = points(rub.at);
+      return at ? [{ how: one(rub.how, ["erase", "smudge", "blur"] as const, "erase"), much: number(rub.much, 0.01, 1, 1), wide: number(rub.wide, 0.1, 2 * SHEET, 40), at }] : [];
+    });
+    return all.length ? { rubs: all } : {};
+  };
   return {
     w,
     h,
@@ -233,7 +289,7 @@ export function parseDrawing(value: unknown): MapDrawing | undefined {
       return at ? [{ ...(stroke.water === true ? { water: true as const } : {}), wide: number(stroke.wide, 4, SHEET, 100), at }] : [];
     }),
     items: list(raw.items).flatMap((item): MapItem[] => {
-      if (item.kind === "stamp" && typeof item.stamp === "string" && /^[a-z0-9-]{1,80}$/.test(item.stamp)) return [{ kind: "stamp", stamp: item.stamp, ...place(item), size: number(item.size, 0.1, 10, 1), ...turn(item), ...(item.flip === true ? { flip: true as const } : {}) }];
+      if (item.kind === "stamp" && typeof item.stamp === "string" && /^[a-z0-9-]{1,80}$/.test(item.stamp)) return [{ kind: "stamp", stamp: item.stamp, ...place(item), size: number(item.size, 0.1, 10, 1), ...turn(item), ...(item.flip === true ? { flip: true as const } : {}), ...rubs(item) }];
       if (item.kind === "line") {
         const at = points(item.at);
         return at ? [{ kind: "line", line: one(item.line, ["river", "road", "trail", "border"] as const, "river"), wide: number(item.wide, 1, 100, 6), at }] : [];

@@ -1,7 +1,7 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type PointerEvent, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { entriesOf } from "../model/bible";
-import { blankDrawing, distanceTo, drawOrder, INKS, MAP_FONTS, ownStampsOn, PAPERS, reshaped, SHAPES, SHEET, shifted, thin, type Edge, type LineKind, type MapDrawing, type MapItem, type MapStamp, type Sea, type Stroke } from "../model/mapDrawing";
+import { blankDrawing, distanceTo, drawOrder, INKS, MAP_FONTS, ownStampsOn, PAPERS, reshaped, rubOn, SHAPES, SHEET, shifted, thin, type Edge, type LineKind, type MapDrawing, type MapItem, type MapStamp, type Rub, type Sea, type Stroke } from "../model/mapDrawing";
 import { STAMP_GROUPS, STAMP_KINDS, stampIds } from "../model/mapStamps";
 import { addMap, maps, updateMap } from "../model/maps";
 import { createId } from "../model/ids";
@@ -28,6 +28,15 @@ const PREVIEW = 1800 / SHEET;
 const AUTOSAVE_MS = 1500;
 const percent = (value: number) => `${Math.round(value * 100)}%`;
 const degrees = (value: number) => `${Math.round(value)}°`;
+/** What the eraser can do. "whole" takes things away altogether. */
+const RUBS = [
+  ["erase", "Erase"],
+  ["fade", "Fade"],
+  ["smudge", "Smudge"],
+  ["blur", "Blur"],
+  ["whole", "Remove"],
+] as const;
+type RubTool = (typeof RUBS)[number][0];
 const LINE_WIDTHS: Record<LineKind, number> = { river: 9, road: 4, trail: 5, border: 4 };
 
 function sizeOf(item: MapItem): { w: number; h: number } | null {
@@ -78,6 +87,9 @@ export function MapMaker({ mapId, onClose }: { mapId: string | null; onClose: (m
   const [spread, setSpread] = useState(0);
   const [lineKind, setLineKind] = useState<LineKind>("river");
   const [lineWide, setLineWide] = useState(LINE_WIDTHS.river);
+  const [rub, setRub] = useState<RubTool>("erase");
+  const [rubWide, setRubWide] = useState(90);
+  const [rubMuch, setRubMuch] = useState({ fade: 0.5, smudge: 0.7, blur: 0.5 });
   const [font, setFont] = useState<string>(MAP_FONTS[0][0]);
   const [wordSize, setWordSize] = useState(80);
 
@@ -360,13 +372,37 @@ export function MapMaker({ mapId, onClose }: { mapId: string | null; onClose: (m
         // One put down by itself can be turned and sized where it is.
         end: () => put.length === 1 && setPicked(now.current.items.length - 1),
       };
+    } else if (tool === "erase" && rub !== "whole") {
+      const before = now.current.items;
+      const sizes = new Map(before.flatMap((one) => (one.kind === "stamp" ? [[one, lookOf(one.stamp)] as const] : [])));
+      const at = [point.x, point.y];
+      const pass: Rub = { how: rub === "fade" ? "erase" : rub, much: rub === "erase" ? 1 : rubMuch[rub], wide: rubWide, at };
+      const work = () => {
+        let hit = false;
+        const items = before.map((one) => {
+          const size = one.kind === "stamp" && sizes.get(one);
+          const on = size && rubOn(one as MapStamp, size, pass);
+          if (!on) return one;
+          hit = true;
+          return { ...one, rubs: [...((one as MapStamp).rubs ?? []), on] } as MapItem;
+        });
+        if (hit) edit({ items }, `rub:${event.timeStamp}`);
+      };
+      if (rub !== "smudge") work();
+      gesture.current = {
+        move: ({ x, y }) => {
+          if (Math.hypot(x - at[at.length - 2], y - at[at.length - 1]) < Math.max(3, rubWide / 20)) return;
+          at.push(x, y);
+          work();
+        },
+      };
     } else if (tool === "erase") {
-      const rub = (at: Point) => {
+      const take = (at: Point) => {
         const index = itemAt(now.current.items, at, near);
         if (index >= 0) edit({ items: now.current.items.filter((_, one) => one !== index) }, `erase:${event.timeStamp}`);
       };
-      rub(point);
-      gesture.current = { move: rub };
+      take(point);
+      gesture.current = { move: take };
     } else if (tool === "move" || tool === "words") {
       const index = itemAt(now.current.items, point, near);
       if (tool === "words" && now.current.items[index]?.kind !== "words") {
@@ -421,7 +457,7 @@ export function MapMaker({ mapId, onClose }: { mapId: string | null; onClose: (m
     ring.current?.setAttribute("cy", String(point.y));
     gesture.current?.move(point, event);
   };
-  const ringWide = tool === "land" ? brush : tool === "stamps" && spread ? spread : 0;
+  const ringWide = tool === "land" ? brush : tool === "stamps" && spread ? spread : tool === "erase" && rub !== "whole" ? rubWide : 0;
   const outline = item && sizeOf(item);
 
   return createPortal(
@@ -490,6 +526,19 @@ export function MapMaker({ mapId, onClose }: { mapId: string | null; onClose: (m
             <Slider label="Width" value={lineWide} min={2} max={40} step={1} format={(value) => `${value}`} onChange={setLineWide} />
             {lineKind === "river" && <p className="muted small">Draw from the source down.</p>}
           </>
+        ) : tool === "erase" ? (
+          <>
+            <div className="mm-rubs" role="radiogroup" aria-label="What to do">
+              {RUBS.map(([id, name]) => (
+                <button key={id} type="button" role="radio" aria-checked={rub === id} className={rub === id ? "on" : ""} onClick={() => setRub(id)}>
+                  {name}
+                </button>
+              ))}
+            </div>
+            {rub !== "whole" && <Slider label="Brush" value={rubWide} min={10} max={500} step={5} format={(value) => `${value}`} onChange={setRubWide} />}
+            {rub !== "whole" && rub !== "erase" && <Slider label="Strength" value={rubMuch[rub]} min={0.05} max={1} step={0.05} format={percent} onChange={(value) => setRubMuch({ ...rubMuch, [rub]: value })} />}
+            <p className="muted small">{rub === "whole" ? "Takes away whole stamps, lines, and words." : "Works on stamps."}</p>
+          </>
         ) : item ? (
           <ItemPanel
             key={picked}
@@ -504,7 +553,7 @@ export function MapMaker({ mapId, onClose }: { mapId: string | null; onClose: (m
             onRemove={removeItem}
           />
         ) : (
-          <p className="muted small">{tool === "words" ? "Click the map to add words." : tool === "erase" ? "Rub out stamps, lines, and words. Land and water paint over each other." : "Click something to move or change it."}</p>
+          <p className="muted small">{tool === "words" ? "Click the map to add words." : "Click something to move or change it."}</p>
         )}
         {broken && <p className="danger-text small">Some of the map couldn’t be loaded.</p>}
       </div>
@@ -556,7 +605,7 @@ function SheetPanel({ drawing, edit }: { drawing: MapDrawing; edit: (change: Par
       <div className="mm-papers" role="radiogroup" aria-label="Paper">
         {PAPERS.map(([id, name]) => (
           <button key={id} type="button" role="radio" aria-checked={paper.sheet === id} className={paper.sheet === id ? "on" : ""} onClick={() => change({ sheet: id })}>
-            <img src={`/maps/paper/${id}.webp`} alt="" />
+            <img src={`/maps/paper/${id}-small.webp`} alt="" />
             {name}
           </button>
         ))}
@@ -752,6 +801,11 @@ function ItemPanel({ item, places, fresh, edit, onRemove }: { item: MapItem; pla
         <button type="button" className="ghost small" onClick={() => edit({ flip: item.flip ? undefined : true })}>
           Flip
         </button>
+        {item.rubs && (
+          <button type="button" className="ghost small" onClick={() => edit({ rubs: undefined })}>
+            <UndoIcon size={14} /> Restore the whole stamp
+          </button>
+        )}
       </>
     ) : (
       <Slider label="Width" value={item.wide} min={2} max={40} step={1} format={(value) => `${value}`} onChange={(wide) => edit({ wide }, "wide")} />

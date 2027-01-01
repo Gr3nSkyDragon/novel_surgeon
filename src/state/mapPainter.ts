@@ -1,4 +1,4 @@
-import { bodyOf, drawOrder, SHEET, startsAsSea, type Body, type MapDrawing, type MapLine, type MapStamp, type MapWords, type Paper, type Stroke } from "../model/mapDrawing";
+import { bodyOf, drawOrder, type Edge, SHEET, startsAsSea, type Body, type MapDrawing, type MapLine, type MapStamp, type MapWords, type Paper, type Rub, type Stroke, TORN } from "../model/mapDrawing";
 import { bodyFor, stampOf } from "../model/mapStamps";
 import { ownStamp } from "./ownStamps";
 
@@ -26,7 +26,8 @@ export function lookOf(id: string): Look | null {
   return own ? { ...own, body: "whole" } : null;
 }
 
-type Ready = { ink: Canvas; body: Canvas | null; w: number; h: number };
+/** `pad` is how much room there is around it, which smudged ink needs. */
+type Ready = { ink: Canvas; body: Canvas | null; w: number; h: number; pad: number };
 const ready = new Map<string, Promise<Ready | null>>();
 const got = new Map<string, Ready>();
 
@@ -77,7 +78,102 @@ async function makeStamp({ url, w, h, plain, body: how }: Look, color: string): 
     }
     pen.putImageData(dots, 0, 0);
   }
-  return { ink, body, w, h };
+  return { ink, body, w, h, pad: 0 };
+}
+
+/* ---------- Touching up ---------- */
+
+/** Each pass is only worked out once: the next one starts from where it left the stamp. */
+const rubbed = new WeakMap<Rub, Map<Ready, Ready>>();
+function withRubs(stamp: Ready, rubs: Rub[] = []): Ready {
+  let now = stamp;
+  for (const rub of rubs) {
+    let done = rubbed.get(rub);
+    if (!done) rubbed.set(rub, (done = new Map()));
+    let next = done.get(now);
+    if (!next) done.set(now, (next = rubStamp(now, rub)));
+    now = next;
+  }
+  return now;
+}
+
+function copied(from: Canvas, room = 0): [Canvas, Pen] {
+  const [canvas, pen] = board(from.width + 2 * room, from.height + 2 * room);
+  pen.drawImage(from, room, room);
+  return [canvas, pen];
+}
+
+function rubStamp(stamp: Ready, rub: Rub): Ready {
+  const fine = stamp.ink.width / (stamp.w + 2 * stamp.pad);
+  const room = rub.how === "erase" || stamp.pad ? 0 : Math.round(Math.max(stamp.ink.width, stamp.ink.height) * 0.4);
+  const pad = stamp.pad + room / fine;
+  const [ink, pen] = copied(stamp.ink, room);
+  let body = stamp.body && room ? copied(stamp.body, room)[0] : stamp.body;
+  const wide = rub.wide * fine;
+  const at = rub.at.map((value, index) => (value + (index % 2 ? stamp.h : stamp.w) / 2 + pad) * fine);
+  if (rub.how === "smudge") smudge(ink, pen, at, wide, rub.much);
+  else {
+    const [mask, on] = board(ink.width, ink.height);
+    // Firm in the middle and soft at the rim.
+    on.filter = `blur(${Math.max(0.5, wide * 0.1)}px)`;
+    on.globalAlpha = rub.how === "erase" ? rub.much : 1;
+    brush(on, { at, wide: wide * 0.85 });
+    const wipe = (from: Pen) => {
+      from.globalCompositeOperation = "destination-out";
+      from.drawImage(mask, 0, 0);
+    };
+    if (rub.how === "erase") {
+      wipe(pen);
+      if (body) {
+        const [left, over] = copied(body);
+        wipe(over);
+        body = left;
+      }
+    } else {
+      const [soft, over] = board(ink.width, ink.height);
+      over.filter = `blur(${Math.max(0.6, rub.much * Math.min(14, wide * 0.16))}px)`;
+      over.drawImage(ink, 0, 0);
+      over.filter = "none";
+      over.globalCompositeOperation = "destination-in";
+      over.drawImage(mask, 0, 0);
+      wipe(pen);
+      pen.globalCompositeOperation = "lighter";
+      pen.drawImage(soft, 0, 0);
+    }
+  }
+  return { ...stamp, ink, body, pad };
+}
+
+/** Drags the ink along, as a finger does: at each step, some of what was under it comes too. */
+function smudge(ink: Canvas, pen: Pen, at: number[], wide: number, much: number): void {
+  const size = Math.max(2, Math.ceil(wide));
+  const [tip, round] = board(size, size);
+  const fade = round.createRadialGradient(size / 2, size / 2, size * 0.2, size / 2, size / 2, size / 2);
+  fade.addColorStop(0, "#000");
+  fade.addColorStop(1, "transparent");
+  round.fillStyle = fade;
+  round.fillRect(0, 0, size, size);
+  const [held, hold] = board(size, size);
+  const gap = Math.max(1, size / 12);
+  const keep = 0.45 + 0.5 * much;
+  let [x, y] = at;
+  for (let i = 2; i < at.length; i += 2) {
+    const [sx, sy] = [x, y];
+    const steps = Math.ceil(Math.hypot(at[i] - sx, at[i + 1] - sy) / gap);
+    for (let step = 1; step <= steps; step += 1) {
+      const [nx, ny] = [sx + ((at[i] - sx) * step) / steps, sy + ((at[i + 1] - sy) * step) / steps];
+      hold.globalCompositeOperation = "copy";
+      hold.drawImage(ink, x - size / 2, y - size / 2, size, size, 0, 0, size, size);
+      hold.globalCompositeOperation = "destination-in";
+      hold.drawImage(tip, 0, 0);
+      pen.globalAlpha = keep;
+      pen.globalCompositeOperation = "destination-out";
+      pen.drawImage(tip, nx - size / 2, ny - size / 2);
+      pen.globalCompositeOperation = "lighter";
+      pen.drawImage(held, nx - size / 2, ny - size / 2);
+      [x, y] = [nx, ny];
+    }
+  }
 }
 
 const sheets = new Map<string, Promise<HTMLImageElement>>();
@@ -149,7 +245,10 @@ export class MapPainter {
     this.readySea(drawing, w, h);
     pen.globalCompositeOperation = "source-over";
     pen.drawImage(this.paper!, 0, 0);
-    const look = (stamp: MapStamp) => got.get(`${stamp.stamp} ${lookOf(stamp.stamp)?.plain === false ? "" : drawing.ink}`);
+    const look = (stamp: MapStamp) => {
+      const clean = got.get(`${stamp.stamp} ${lookOf(stamp.stamp)?.plain === false ? "" : drawing.ink}`);
+      return clean && withRubs(clean, stamp.rubs);
+    };
     const order = drawOrder(drawing.items, (stamp) => stamp.y + ((look(stamp)?.h ?? 0) * stamp.size) / 2);
     if (this.wash) {
       // What stands over the water isn't the color of it, but ships are in it.
@@ -212,21 +311,31 @@ export class MapPainter {
     this.paperKey = key;
     const [canvas, pen] = board(w, h);
     const sheet = sheetsGot.get(paper.sheet);
-    pen.fillStyle = "#e6d3a8";
-    pen.fillRect(0, 0, w, h);
     pen.imageSmoothingQuality = "high";
+    const clean = TORN[paper.sheet];
     if (sheet) {
-      // Lies the way the map does, and covers it.
-      const turned = h > w !== sheet.naturalHeight > sheet.naturalWidth && sheet.naturalHeight !== sheet.naturalWidth;
-      const [pw, ph] = turned ? [sheet.naturalHeight, sheet.naturalWidth] : [sheet.naturalWidth, sheet.naturalHeight];
-      const cover = Math.max(w / pw, h / ph);
+      // Lies the way the map does, and covers it. One with an outline of its own shows all of that, when the edges are torn.
+      const whole = !!clean && paper.edge !== "straight";
+      const [left, top, right, bottom] = whole || !clean ? [0, 0, 1, 1] : clean;
+      const [fw, fh] = [sheet.naturalWidth * (right - left), sheet.naturalHeight * (bottom - top)];
+      const turned = h > w !== fh > fw && fh !== fw;
+      const [aw, ah] = turned ? [h, w] : [w, h];
+      const cover = Math.max(aw / fw, ah / fh);
+      const [pw, ph] = whole ? [aw, ah] : [fw * cover, fh * cover];
       pen.save();
       pen.translate(w / 2, h / 2);
       if (turned) pen.rotate(Math.PI / 2);
-      pen.scale(cover, cover);
-      pen.drawImage(sheet, -sheet.naturalWidth / 2, -sheet.naturalHeight / 2);
+      pen.drawImage(sheet, sheet.naturalWidth * left, sheet.naturalHeight * top, fw, fh, -pw / 2, -ph / 2, pw, ph);
       pen.restore();
     }
+    const [speck, one] = board(1, 1);
+    one.drawImage(canvas, 0, 0, 1, 1);
+    const shade = [...one.getImageData(0, 0, speck.width, 1).data].slice(0, 3);
+    this.edges = clean || paper.edge !== "straight" ? this.makeEdges(pen, w, h, paper.edge, !!clean, shade) : null;
+    pen.globalCompositeOperation = "destination-over";
+    pen.fillStyle = `rgb(${shade.join()})`;
+    pen.fillRect(0, 0, w, h);
+    pen.globalCompositeOperation = "source-over";
     if (paper.tone) {
       pen.globalCompositeOperation = paper.tone > 0 ? "screen" : "multiply";
       pen.globalAlpha = Math.abs(paper.tone) * 0.75;
@@ -242,36 +351,76 @@ export class MapPainter {
     stains(pen, sw, sh, paper.stains);
     pen.restore();
     this.paper = canvas;
-    this.edges = paper.edge === "straight" ? null : this.makeEdges(w, h, paper.edge === "burnt");
   }
 
-  private makeEdges(w: number, h: number, burnt: boolean): Canvas {
+  /** What lies past the edges and in the rips, in white, and the worn or burnt paper beside it. */
+  private makeEdges(sheet: Pen, w: number, h: number, edge: Edge, torn: boolean, shade: number[]): Canvas {
     const [canvas, pen] = board(w, h);
-    const dots = pen.createImageData(w, h);
     const { scale } = this;
-    const reach = (burnt ? 190 : 75) * scale;
-    for (let y = 0; y < h; y += 1)
-      for (let x = 0; x < w; x += 1) {
-        const far = Math.min(x, y, w - 1 - x, h - 1 - y);
-        if (far > reach) {
+    const dots = pen.createImageData(w, h);
+    const gone = dots.data;
+    if (torn) {
+      const from = sheet.getImageData(0, 0, w, h).data;
+      for (let at = 3; at < gone.length; at += 4) gone[at] = 255 - from[at];
+    } else {
+      const reach = 54 * scale;
+      for (let y = 0; y < h; y += 1)
+        for (let x = 0; x < w; x += 1) {
+          const far = Math.min(x, y, w - 1 - x, h - 1 - y);
           // Nothing happens in the middle.
-          if (y > reach && y < h - reach) x = Math.max(x, Math.floor(w - reach) - 2);
-          continue;
+          if (far > reach) x = Math.max(x, Math.floor(w - reach) - 2);
+          else {
+            const [sx, sy] = [x / scale, y / scale];
+            const rough = drift(sx / 90, sy / 90, 5) * 14 + drift(sx / 26, sy / 26, 6) * 7 + drift(sx / 7, sy / 7, 7) * 3;
+            if (far / scale < 27 + rough) gone[(y * w + x) * 4 + 3] = 255;
+          }
         }
-        const [sx, sy] = [x / scale, y / scale];
-        const rough = drift(sx / 90, sy / 90, 5) * 14 + drift(sx / 26, sy / 26, 6) * 7 + drift(sx / 7, sy / 7, 7) * 3;
-        const inside = far / scale - 27 - rough;
-        const at = (y * w + x) * 4;
-        if (inside < 0) {
-          dots.data[at] = dots.data[at + 1] = dots.data[at + 2] = dots.data[at + 3] = 255;
-          continue;
-        }
-        const long = burnt ? 38 + 22 * drift(sx / 120, sy / 120, 8) : 9;
-        dots.data[at] = burnt ? 34 : 88;
-        dots.data[at + 1] = burnt ? 18 : 60;
-        dots.data[at + 2] = burnt ? 8 : 30;
-        dots.data[at + 3] = (burnt ? 245 : 120) * Math.exp(-inside / long);
+    }
+    // How far each dot is from where the paper ends.
+    const far = new Float32Array(w * h).fill(1e6);
+    const near = (at: number, other: number, by: number) => {
+      if (far[other] + by < far[at]) far[at] = far[other] + by;
+    };
+    for (let at = 0; at < far.length; at += 1) {
+      const x = at % w;
+      if (gone[at * 4 + 3] > 127) far[at] = 0;
+      if (x) near(at, at - 1, 1);
+      if (at >= w) {
+        near(at, at - w, 1);
+        if (x) near(at, at - w - 1, 1.414);
+        if (x < w - 1) near(at, at - w + 1, 1.414);
       }
+    }
+    for (let at = far.length - 1; at >= 0; at -= 1) {
+      const x = at % w;
+      if (x < w - 1) near(at, at + 1, 1);
+      if (at < far.length - w) {
+        near(at, at + w, 1);
+        if (x < w - 1) near(at, at + w + 1, 1.414);
+        if (x) near(at, at + w - 1, 1.414);
+      }
+    }
+    const burnt = edge === "burnt";
+    // Worn paper is a darker shade of the sheet itself. Burnt paper is brown, whatever it was.
+    const dark = burnt ? [34, 18, 8] : shade.map((one) => one * 0.4);
+    const reach = (burnt ? 190 : 60) * scale;
+    for (let at = 0; at < far.length; at += 1) {
+      const dot = at * 4;
+      const missing = gone[dot + 3] / 255;
+      if (missing > 0.95) {
+        gone[dot] = gone[dot + 1] = gone[dot + 2] = gone[dot + 3] = 255;
+        continue;
+      }
+      if (far[at] > reach) {
+        gone[dot + 3] = 0;
+        continue;
+      }
+      const long = burnt ? 38 + 22 * drift((at % w) / scale / 120, Math.floor(at / w) / scale / 120, 8) : 9;
+      const worn = (burnt ? 0.96 : 0.5) * Math.exp(-far[at] / scale / long);
+      const all = missing + worn * (1 - missing);
+      for (let one = 0; one < 3; one += 1) gone[dot + one] = all ? (255 * missing + dark[one] * worn * (1 - missing)) / all : 0;
+      gone[dot + 3] = 255 * all;
+    }
     pen.putImageData(dots, 0, 0);
     return canvas;
   }
@@ -371,12 +520,12 @@ export class MapPainter {
 
 /* ---------- Strokes, lines, and words ---------- */
 
-function put(pen: Pen, { x, y, size, turn, flip }: MapStamp, { w, h }: Ready, picture: Canvas): void {
+function put(pen: Pen, { x, y, size, turn, flip }: MapStamp, { w, h, pad }: Ready, picture: Canvas): void {
   pen.save();
   pen.translate(x, y);
   if (turn) pen.rotate((turn * Math.PI) / 180);
   if (flip) pen.scale(-1, 1);
-  pen.drawImage(picture, (-w * size) / 2, (-h * size) / 2, w * size, h * size);
+  pen.drawImage(picture, (-w / 2 - pad) * size, (-h / 2 - pad) * size, (w + 2 * pad) * size, (h + 2 * pad) * size);
   pen.restore();
 }
 
