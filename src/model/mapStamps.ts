@@ -27,9 +27,13 @@ export const stampIds = (group: StampGroup): string[] => group.sizes.map((_, ind
 const byId = new Map<string, { group: StampGroup; w: number; h: number }>(STAMP_GROUPS.flatMap((group) => group.sizes.map(([w, h], index) => [`${group.id}-${index}`, { group, w, h }] as const)));
 export const stampOf = (id: string) => byId.get(id);
 
-/** What lies on the water, which keeps its color behind them. */
-const AFLOAT = new Set(["marks", "ships", "sea"]);
+/** What may lie on the water, which keeps its color behind them. */
+const AFLOAT = new Set(["marks", "ships", "sea", "beasts"]);
 export const isAfloat = (id: string): boolean => AFLOAT.has(stampOf(id)?.group.kind ?? "");
+
+/** What is water itself, and can take its color. */
+const WET = new Set(["wild-lakes", "wild-swamps", "wild-marshes"]);
+export const isWet = (id: string): boolean => WET.has(stampOf(id)?.group.id ?? "");
 
 /** Shields, seals, and frames lie over the land and each other in the order they were placed, whatever their height on the sheet. */
 const LAID_OVER = new Set(["heraldry", "frames"]);

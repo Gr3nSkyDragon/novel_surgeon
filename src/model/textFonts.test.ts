@@ -84,7 +84,7 @@ describe("map stamps", () => {
   });
   it("keep the ids that maps already use", () => {
     expect(isAfloat("marks-ships-0")).toBe(true);
-    expect(isAfloat("marks-animals-0")).toBe(false);
+    expect(isAfloat("mountains-bold-0")).toBe(false);
     expect(isAfloat("marks-compass-roses-10")).toBe(true);
   });
 });

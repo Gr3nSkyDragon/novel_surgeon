@@ -25,6 +25,7 @@ const set = (next: OwnStamp[]) => {
 };
 const subscribe = (listener: () => void) => (listeners.add(listener), () => void listeners.delete(listener));
 export const useOwnStamps = (): OwnStamp[] => useSyncExternalStore(subscribe, () => held);
+export const ownStampList = (): OwnStamp[] => held;
 export const ownStamp = (id: string): OwnStamp | undefined => held.find((stamp) => stamp.id === id);
 
 const show = ({ bytes, at: _, ...stamp }: Saved): OwnStamp => ({ ...stamp, url: URL.createObjectURL(new Blob([bytes as BlobPart], { type: "image/png" })) });

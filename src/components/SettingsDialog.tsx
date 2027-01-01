@@ -1343,7 +1343,7 @@ function TextFontPicker({ value, onChange }: { value: string; onChange: (id: str
     onChange(DEFAULT_PAGE.font);
     studio.changeProject((project) => ({ ...project, own: { ...project.own, faces: project.own?.faces?.filter((face) => textFontId(face.name) !== value) } }), { label: "removing your typeface", coalesce: "page-style" });
     await forgetTextFont(value);
-    studio.notify(`Removed “${current!.name}”. Other books that use it keep their copy.`);
+    studio.notify(`Removed “${current!.name}”.`);
   };
   const lacks = current && (["italic", "bold"] as const).filter((style) => !current.faces!.some((face) => face.style === style || (style === "bold" && face.varies)));
   return (
@@ -1359,15 +1359,15 @@ function TextFontPicker({ value, onChange }: { value: string; onChange: (id: str
       <div className="setting-line">
         <span className="setting-label" />
         <span className="font-own">
-          <button type="button" className="link-button" disabled={busy} title="TTF, OTF, WOFF, or WOFF2" onClick={() => input.current?.click()}>
+          <button type="button" className="link-button" disabled={busy} title="Choose all its styles together" onClick={() => input.current?.click()}>
             {busy ? "Adding…" : "Add a font"}
           </button>
           {current && (
             <button type="button" className="link-button danger-text" onClick={() => void remove()}>
-              Remove {current.name}
+              Remove
             </button>
           )}
-          <span className="muted small">{lacks?.length ? `No ${lacks.join(" or ")} file yet, so ${lacks.length > 1 ? "those are" : "it is"} imitated.` : "Choose its regular, italic, and bold files together."}</span>
+          {!!lacks?.length && <span className="muted small">No {lacks.join(" or ")} file</span>}
         </span>
         <input
           ref={input}

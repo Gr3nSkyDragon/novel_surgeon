@@ -1,3 +1,4 @@
+import { stray } from "./mapChance";
 import { shifted, shiftedLine, type MapDrawing, type MapItem, type Stroke } from "./mapDrawing";
 
 /**
@@ -7,7 +8,7 @@ import { shifted, shiftedLine, type MapDrawing, type MapItem, type Stroke } from
  */
 
 /** How far apart the points of an outline are once it has been pulled about. */
-const GAP = 10;
+const GAP = 6;
 /** Outlines smaller than this are only specks. */
 const SPECK = 40;
 
@@ -110,8 +111,8 @@ export function pieceAt(rings: Stroke[], x: number, y: number): Stroke[] | null 
   return rings.slice(found).filter((ring, index) => !index || inRing(outer, ring.at[0], ring.at[1]));
 }
 
-/** Moves a piece, or everything when there is none. With `all`, what stands on it goes along. */
-export function movePiece(drawing: MapDrawing, rings: Stroke[], piece: Stroke[] | null, dx: number, dy: number, all: boolean): Partial<MapDrawing> {
+/** Moves a piece and what stands on it, or everything when there is none. */
+export function movePiece(drawing: MapDrawing, rings: Stroke[], piece: Stroke[] | null, dx: number, dy: number): Partial<MapDrawing> {
   const going = new Set(piece ?? rings);
   const outer = piece?.[0].at;
   const on = (x: number, y: number) => !outer || inRing(outer, x, y);
@@ -121,11 +122,11 @@ export function movePiece(drawing: MapDrawing, rings: Stroke[], piece: Stroke[] 
   return {
     strokes: [...rings.filter((ring) => !going.has(ring)), ...rings.filter((ring) => going.has(ring)).map((ring) => ({ ...ring, at: shift(ring.at) }))],
     ...(drawing.coastRubs ? { coastRubs: drawing.coastRubs.map((rub) => (mostly(rub.at) ? { ...rub, at: shiftedLine(rub.at, dx, dy) } : rub)) } : {}),
-    ...(all ? { items: drawing.items.map((item) => (rides(item) ? ({ ...item, ...shifted(item, dx, dy) } as MapItem) : item)) } : {}),
+    items: drawing.items.map((item) => (rides(item) ? ({ ...item, ...shifted(item, dx, dy) } as MapItem) : item)),
   };
 }
 
-/** Pulls at the coast under a brush: most in its middle, and not at all past its rim. */
+/** Pulls at the coast under a brush: most in its middle, and not at all past its rim. Where that stretches the coast smooth, it is made rough again. */
 export function pushed(rings: Stroke[], x: number, y: number, dx: number, dy: number, wide: number): Stroke[] {
   const reach = wide / 2;
   const stretch = 1 + (1.6 * Math.hypot(dx, dy)) / reach;
@@ -146,7 +147,10 @@ export function pushed(rings: Stroke[], x: number, y: number, dx: number, dy: nu
         const much = far < 1 ? (1 - far * far) ** 2 : 0;
         if (much) hit = true;
         if (part && !near) continue;
-        out.push(tidy(px + dx * much), tidy(py + dy * much));
+        const [tx, ty] = [px + dx * much, py + dy * much];
+        const stretched = far < 1 ? Math.min(1, ((Math.hypot(dx, dy) / reach) * 4 * far * (1 - far * far)) / 1.2) : 0;
+        const [sx, sy] = stretched ? stray(tx, ty) : [0, 0];
+        out.push(tidy(tx + sx * stretched), tidy(ty + sy * stretched));
       }
     }
     return hit ? { ...ring, at: out } : ring;

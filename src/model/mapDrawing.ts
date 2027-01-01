@@ -45,6 +45,8 @@ export type Paper = {
   stains: number;
   /** How many times it was folded. */
   folds: number;
+  /** How deep the folds are, from 0 to 1. */
+  crease: number;
   edge: Edge;
   /** Which of the torn edges the app can draw. */
   tear: number;
@@ -118,7 +120,7 @@ export type RubKind = "erase" | "smudge" | "blur";
 /** A pass of the eraser, or of a finger, over a stamp. `much` is how strongly, up to 1. Measured from the stamp's middle at its usual size, so it goes wherever the stamp does. */
 export type Rub = { how: RubKind; much: number; wide: number; at: number[] };
 /** `x` and `y` are its middle. */
-export type MapStamp = { kind: "stamp"; stamp: string; x: number; y: number; size: number; turn?: number; flip?: true; rubs?: Rub[] };
+export type MapStamp = { kind: "stamp"; stamp: string; x: number; y: number; size: number; turn?: number; flip?: true; /** Filled with the color of the water, or not. Unset leaves it to the kind of stamp. */ wet?: boolean; rubs?: Rub[] };
 export type LineKind = "river" | "road" | "trail" | "border";
 /** `at` is x and y by turns, as for a stroke. */
 export type MapLine = { kind: "line"; line: LineKind; wide: number; at: number[] };
@@ -212,7 +214,7 @@ export const SHAPES = [
 export const blankDrawing = (): MapDrawing => ({
   w: SHAPES[0][2],
   h: SHAPES[0][3],
-  paper: { sheet: "aged", tone: 0, stains: 0, folds: 0, edge: "straight", tear: anyTear(), rips: 0, ripped: anyTear() },
+  paper: { sheet: "aged", tone: 0, stains: 0, folds: 0, crease: 0.5, edge: "straight", tear: anyTear(), rips: 0, ripped: anyTear() },
   ink: INKS[0][0],
   sea: "lines",
   strokes: [],
@@ -341,6 +343,60 @@ export function bodyOf(ink: Uint8ClampedArray | Uint8Array, w: number, h: number
   return body;
 }
 
+/** Whether a stamp is filled with the color of the water. Lakes are, unless the writer says otherwise. */
+export const hasWater = (stamp: MapStamp, usually: boolean): boolean => stamp.wet ?? usually;
+
+/** Where the water is in a lake or a marsh, which are drawn as level lines: between those that are as near each other as most. What is narrow is a reed or a tuft beside it. */
+export function waterOf(ink: Uint8ClampedArray | Uint8Array, w: number, h: number): Uint8Array {
+  const dark = (x: number, y: number) => ink[y * w + x] > 90;
+  const gaps: number[] = [];
+  for (let x = 0; x < w; x += 2)
+    for (let y = 0, last = -1; y < h; y += 1) {
+      if (!dark(x, y)) continue;
+      if (last >= 0 && y - last > 1) gaps.push(y - last);
+      last = y;
+    }
+  const water = new Uint8Array(w * h);
+  if (!gaps.length) return water;
+  const usual = gaps.sort((a, b) => a - b)[gaps.length >> 1];
+  const gap = Math.min(Math.max(3, Math.round(usual * 2.6)), Math.round(Math.max(w, h) * 0.14));
+  /** Fills each run of a line whose parts are no more than `near` apart, if it is at least `least` long. */
+  const fill = (long: number, near: number, least: number, on: (at: number) => boolean, put: (at: number) => void) => {
+    for (let at = 0, first = -1, last = -1; at <= long + near; at += 1) {
+      if (first >= 0 && at - last > near) {
+        if (last - first >= least) for (let to = first; to <= last; to += 1) put(to);
+        first = -1;
+      }
+      if (at >= long || !on(at)) continue;
+      if (first < 0) first = at;
+      last = at;
+    }
+  };
+  const down = new Uint8Array(w * h);
+  for (let x = 0; x < w; x += 1) fill(h, gap, gap * 0.8, (y) => dark(x, y), (y) => (down[y * w + x] = 1));
+  // The narrow ones go first, and only then are the gaps in what is left closed.
+  const level = new Uint8Array(w * h);
+  for (let y = 0; y < h; y += 1) {
+    fill(w, Math.max(1, Math.round(w * 0.015)), w * 0.08, (x) => down[y * w + x] === 1, (x) => (level[y * w + x] = 1));
+    fill(w, Math.round(w * 0.08), 0, (x) => level[y * w + x] === 1, (x) => (water[y * w + x] = 255));
+  }
+  // A pinhole is a gap in the lines. Anything larger is an island.
+  const seen = Uint8Array.from(water);
+  for (let from = 0; from < seen.length; from += 1) {
+    if (seen[from]) continue;
+    const hole = [from];
+    seen[from] = 1;
+    let open = false;
+    for (let i = 0; i < hole.length; i += 1) {
+      const [x, y] = [hole[i] % w, Math.floor(hole[i] / w)];
+      if (!x || !y || x === w - 1 || y === h - 1) open = true;
+      for (const next of [x && hole[i] - 1, x < w - 1 && hole[i] + 1, y && hole[i] - w, y < h - 1 && hole[i] + w]) if (next && !seen[next]) (seen[next] = 1), hole.push(next);
+    }
+    if (!open && hole.length < w * h * 0.02) for (const at of hole) water[at] = 255;
+  }
+  return water;
+}
+
 function fillUnder(body: Uint8Array, w: number, h: number, dark: (x: number, y: number) => boolean): void {
   const tops: { x: number; y: number }[] = [];
   const feet: { x: number; y: number }[] = [];
@@ -428,6 +484,7 @@ export function parseDrawing(value: unknown): MapDrawing | undefined {
       tone: number(paper.tone, -1, 1, 0),
       stains: number(paper.stains, 0, 1, 0),
       folds: Math.round(number(paper.folds, 0, 3, 0)),
+      crease: number(paper.crease, 0, 1, 0.5),
       edge: one(paper.edge, ["straight", "torn", "burnt"] as const, "straight"),
       tear: Math.round(number(paper.tear, 0, 99999, 0)),
       rips: Math.round(number(paper.rips, 0, MOST_RIPS, 0)),
@@ -447,7 +504,7 @@ export function parseDrawing(value: unknown): MapDrawing | undefined {
       return at ? [{ ...(stroke.water === true ? { water: true as const } : {}), wide: number(stroke.wide, 4, SHEET, 100), at, ...(stroke.shape === "in" || stroke.shape === "out" ? { shape: stroke.shape } : {}), ...(stroke.exact === true ? { exact: true as const } : {}) }] : [];
     }),
     items: list(raw.items).flatMap((item): MapItem[] => {
-      if (item.kind === "stamp" && typeof item.stamp === "string" && /^[a-z0-9-]{1,80}$/.test(item.stamp)) return [{ kind: "stamp", stamp: item.stamp, ...place(item), size: number(item.size, 0.1, 10, 1), ...turn(item), ...(item.flip === true ? { flip: true as const } : {}), ...rubsOf(item) }];
+      if (item.kind === "stamp" && typeof item.stamp === "string" && /^[a-z0-9-]{1,80}$/.test(item.stamp)) return [{ kind: "stamp", stamp: item.stamp, ...place(item), size: number(item.size, 0.1, 10, 1), ...turn(item), ...(item.flip === true ? { flip: true as const } : {}), ...(typeof item.wet === "boolean" ? { wet: item.wet } : {}), ...rubsOf(item) }];
       if (item.kind === "line") {
         const at = points(item.at);
         return at ? [{ kind: "line", line: one(item.line, ["river", "road", "trail", "border"] as const, "river"), wide: number(item.wide, 1, 100, 6), at }] : [];
