@@ -1,8 +1,9 @@
 import { canvasBytes } from "./raster";
+import { fontName } from "./fontName";
 import { buildFont, MOST_POINTS, UNITS, type Glyph } from "./buildFont";
 import { inkBox, inkOf, traceInk, type Contour } from "./trace";
 import type { OrnamentUse } from "./ornaments";
-import type { OwnFont, OwnPiece } from "./types";
+import type { FaceStyle, OwnFace, OwnFont, OwnPiece } from "./types";
 import { hashBytes } from "../storage/store";
 
 /**
@@ -301,6 +302,50 @@ async function finish(name: string, glyphs: Glyph[], warning?: string): Promise<
   const id = `own-font-${await hashBytes(bytes)}`;
   const missing = [...CAPITALS].filter((letter) => !letters[letter]).join("");
   return { item: { id, name, file: `${id}.ttf`, letters, missing }, bytes, warning };
+}
+
+/* ---------- Text typefaces ---------- */
+
+/** Keeps a font file for the book's text, just as it is. Its name and style come from its own notes, or else from the file's name. */
+export async function readTextFont(file: File): Promise<Added<OwnFace>> {
+  const ending = FONT_FILE.exec(file.name)?.[1].toLowerCase();
+  if (!ending) throw new Error(`“${file.name}” isn’t a font. Add TTF, OTF, WOFF, or WOFF2 files.`);
+  if (file.size > MOST_BYTES) throw new Error(`“${file.name}” is too large. Fonts can be up to 40 MB.`);
+  const data = await file.arrayBuffer();
+  await new FontFace("own-import-check", data).load().catch(() => {
+    throw new Error(`“${file.name}” could not be read as a font.`);
+  });
+  const bytes = new Uint8Array(data);
+  const { name, style, varies } = faceOf(bytes, file.name);
+  const sealed = !mayEmbed(data);
+  const id = `own-face-${await hashBytes(bytes)}`;
+  return {
+    item: { id, name, style, file: `${id}.${ending}`, ...(varies ? { varies } : {}), ...(sealed ? { sealed } : {}) },
+    bytes,
+    warning: sealed ? `The maker of “${name}” marked it as not for embedding, so e-books and Word files go without it. Check its license before you print with it.` : undefined,
+  };
+}
+
+const styleOf = (bold: boolean, italic: boolean): FaceStyle => (bold ? (italic ? "bold-italic" : "bold") : italic ? "italic" : "regular");
+
+/** What typeface a font file belongs to, and which style of it this is. */
+export function faceOf(bytes: Uint8Array, filename: string): { name: string; style: FaceStyle; varies: boolean } {
+  const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+  const plain = bytes.length > 12 && [0x00010000, 0x4f54544f].includes(view.getUint32(0));
+  const family = plain ? fontName(bytes) : null;
+  if (!family) {
+    // Packed web fonts hide their notes: "Minion-BoldItalic.woff2" is Minion, bold italic.
+    const style = styleOf(/bold/i.test(filename), /ital|obli/i.test(filename));
+    const varies = /variable|\[[^\]]*wght/i.test(filename);
+    return { name: tidyName(filename.replace(/\[[^\]]*\]/g, "").replace(/[-_ ]*(bold|italic|oblique|regular|variable(font)?)/gi, "")), style, varies };
+  }
+  const tables = new Map<string, number>();
+  for (let at = 12, left = view.getUint16(4); left > 0 && at + 16 <= bytes.length; left -= 1, at += 16) tables.set(String.fromCharCode(...bytes.subarray(at, at + 4)), view.getUint32(at + 8));
+  const os2 = tables.get("OS/2");
+  const marks = os2 !== undefined && os2 + 64 <= bytes.length ? view.getUint16(os2 + 62) : 0;
+  const varies = tables.has("fvar");
+  // One with every weight in it is the regular file, whatever weight it starts at.
+  return { name: family, style: styleOf(!varies && (marks & 32) > 0, (marks & 1) > 0), varies };
 }
 
 /** Whether a font file's own notes allow it to be embedded. Packed web fonts don't say. */

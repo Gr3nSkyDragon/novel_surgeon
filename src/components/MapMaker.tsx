@@ -3,7 +3,7 @@ import { createPortal } from "react-dom";
 import { entriesOf } from "../model/bible";
 import { movePiece, pieceAt, pushed } from "../model/mapCoast";
 import { anyTear, blankDrawing, distanceTo, drawOrder, FILLS, INKS, type Fill, type Layer, layerOf, LAYERS, MAP_FONTS, MOST_RIPS, ownStampsOn, PAPERS, reshaped, rubOn, SHAPES, SHEET, shifted, thin, TORN, type Edge, type LineKind, type MapDrawing, type MapItem, type MapStamp, type Rub, type Sea, type Stroke } from "../model/mapDrawing";
-import { STAMP_GROUPS, STAMP_KINDS, stampIds } from "../model/mapStamps";
+import { isLaidOver, STAMP_GROUPS, STAMP_KINDS, stampIds } from "../model/mapStamps";
 import { addMap, maps, updateMap } from "../model/maps";
 import { createId } from "../model/ids";
 import { coastOf, drawnMap, familyOf, loadMapFont, lookOf, MapPainter, prepare, trace, wordsSize } from "../state/mapPainter";
@@ -72,7 +72,7 @@ function touches(item: MapItem, { x, y }: Point, near: number): boolean {
 /** The topmost thing under a point. */
 function itemAt({ items: all, layers }: MapDrawing, point: Point, near: number): number {
   const items = all.filter((item) => !layers?.[layerOf(item)]?.hidden);
-  const top = drawOrder(items, (stamp) => stamp.y + (sizeOf(stamp)?.h ?? 0) / 2).reverse().find((item) => touches(item, point, near));
+  const top = drawOrder(items, (stamp) => stamp.y + (sizeOf(stamp)?.h ?? 0) / 2, isLaidOver).reverse().find((item) => touches(item, point, near));
   return top ? all.indexOf(top) : -1;
 }
 
@@ -885,6 +885,7 @@ function SheetPanel({ drawing, edit }: { drawing: MapDrawing; edit: (change: Par
 }
 
 const OWN = "own:";
+const ONE_AT_A_TIME = new Set(["towns", "marks", "ships", "sea", "beasts", "heraldry", "frames"]);
 function StampPanel({ chosen, onChoose, size, onSize, spread, onSpread }: { chosen: string[]; onChoose: (ids: string[]) => void; size: number; onSize: (size: number) => void; spread: number; onSpread: (spread: number) => void }) {
   const own = useOwnStamps();
   const ownGroups = [...new Set(own.map((stamp) => stamp.group))];
@@ -897,7 +898,7 @@ function StampPanel({ chosen, onChoose, size, onSize, spread, onSpread }: { chos
     setRemoving(false);
     const from = next.startsWith(OWN) ? own.filter((stamp) => stamp.group === next.slice(OWN.length)).map(({ id }) => id) : stampIds(STAMP_GROUPS.find((group) => group.kind === next)!);
     // A forest is scattered; one town at a time is put down.
-    onChoose(next === "towns" || next === "marks" || next.startsWith(OWN) ? from.slice(0, 1) : from);
+    onChoose(ONE_AT_A_TIME.has(next) || next.startsWith(OWN) ? from.slice(0, 1) : from);
     onSpread(next === "trees" || next === "forests" ? 300 : 0);
   };
   return (

@@ -32,6 +32,10 @@ export const CREDITS: { title: string; hint?: string; items: Credit[] }[] = [
     title: "Map maker",
     items: [
       { name: "Fantasy map brushes", by: "K. M. Alexander", href: "https://kmalexander.com/free-stuff/fantasy-map-brushes/", what: "The stamps, cut from engraved maps of the 1500s to 1800s.", terms: "CC0" },
+      { name: "Decorative assets", by: "K. M. Alexander", href: "https://kmalexander.com/free-stuff/decorative-assets/", what: "Frames, ships, sea monsters, winds, and compass roses.", terms: "CC0" },
+      { name: "Kauffer Hand and Myer Scratch", by: "K. M. Alexander", href: "https://kmalexander.com/free-stuff/typefaces/", what: "The Mapmaker and Scratched lettering, and a drop cap.", terms: "CC0" },
+      { name: "Openclipart", by: "its artists", href: "https://openclipart.org", what: "Heraldic beasts, griffins, crosses, scrolls, and seals.", terms: "CC0" },
+      { name: "A parchment texture", by: "Sunshineq", href: "https://imgur.com/NP99ykd", what: "The Hide paper.", terms: "CC0" },
       { name: "Cartography Pack", by: "Kenney", href: "https://opengameart.org/content/cartography-pack", what: "The Worn, Creased, Cream, and Folded papers.", terms: "CC0" },
       { name: "Old Paper Pack", by: "Nia Mi", href: "https://opengameart.org/content/old-paper-pack", what: "The Aged, Clouded, Golden, Spotted, Olive, Yellow, Leathery, and Ashen papers.", terms: "CC0" },
       { name: "Old paper sheet texture", by: "810", href: "https://opengameart.org/content/old-paper-sheet-texture", what: "The Pale paper.", terms: "CC0" },

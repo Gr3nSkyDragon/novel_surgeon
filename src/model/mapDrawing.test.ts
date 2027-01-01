@@ -56,6 +56,9 @@ it("puts nearer stamps over farther ones, between the lines and the words", () =
   const stamp = (y: number): MapItem => ({ kind: "stamp", stamp: "a", x: 0, y, size: 1 });
   const [near, far] = [stamp(90), stamp(10)];
   expect(drawOrder([drawn.items[2], near, far, drawn.items[1]], ({ y }) => y)).toEqual([drawn.items[1], far, near, drawn.items[2]]);
+  // A lion placed on a shield stays on it, though the shield reaches lower.
+  const [shield, lion] = [{ ...stamp(50), stamp: "shield" }, { ...stamp(20), stamp: "lion" }];
+  expect(drawOrder([shield, lion, near], ({ y }) => y, (id) => id !== "a")).toEqual([near, shield, lion]);
 });
 
 it("knows the writer's own stamps", () => {

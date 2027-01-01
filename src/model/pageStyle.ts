@@ -1,6 +1,6 @@
 import heights from "./data/dropcap-heights.json";
 import lineRoom from "./data/dropcap-lines.json";
-import type { OwnFont } from "./types";
+import type { FaceStyle, OwnFace, OwnFont } from "./types";
 import { DEFAULT_ORNAMENTS, SCENE_FONT, SCENE_FONT_RANGE, ornamentVars, type OrnamentStyle } from "./ornaments";
 
 /**
@@ -23,7 +23,11 @@ export type FontChoice = {
   genre?: string;
   /** Capitals this face has no drawing for; they show in a plain serif instead. */
   missing?: string;
+  /** For a text typeface that isn't the computer's own: its files, which exports carry. */
+  faces?: FontFile[];
 };
+
+export type FontFile = { style: FaceStyle; url: string; varies?: boolean; sealed?: boolean };
 
 /**
  * Browsers size a drop cap by the capital height its first font claims, and
@@ -96,6 +100,7 @@ export function bundledFontCss(base = "/"): string {
   return [
     fontFace(DROP_METRICS, `${base}fonts/dropcaps/${METRICS_FILE}`, "unicode-range: U+20;"),
     fontFace(SCENE_FONT.family, `${base}fonts/symbols/${SCENE_FONT.file}`, `unicode-range: ${SCENE_FONT_RANGE};`),
+    ...TEXT_FONTS.flatMap((font) => (font.faces ? textFaces(font, base) : [])),
     ...BUNDLED_FONTS.map((font) => scaledFaces(font, `${base}fonts/dropcaps/${font.file}`)),
   ].join("\n");
 }
@@ -138,6 +143,53 @@ export function registerOwnFont(font: OwnFont, url: string | null): void {
 
 export function ownFonts(): FontChoice[] {
   return [...OWN_FONTS.values()];
+}
+
+/** Each style of a text typeface, under one family name. */
+function textFaces(font: FontChoice, base = ""): string[] {
+  return (font.faces ?? []).map(({ style, url, varies }) => `@font-face { font-family: "${font.probe}"; src: url("${base}${url}"); font-weight: ${varies ? "100 900" : style.startsWith("bold") ? 700 : 400}; font-style: ${style.endsWith("italic") ? "italic" : "normal"}; font-display: swap; }`);
+}
+
+/** The writer's own text typefaces, by id: every style of one that has been added. */
+const OWN_TEXT = new Map<string, { name: string; faces: Map<string, FontFile> }>();
+/** Files with the same name make one typeface, whichever order they come in. */
+export const textFontId = (name: string): string => `own-text-${name.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, "-")}`;
+const STYLES: FaceStyle[] = ["regular", "italic", "bold", "bold-italic"];
+
+/** Make one style of the writer's own typeface available, or (no address) take it away again. */
+export function registerOwnFace(face: OwnFace, url: string | null): void {
+  const id = textFontId(face.name);
+  const family = OWN_TEXT.get(id) ?? { name: face.name, faces: new Map<string, FontFile>() };
+  if (url) family.faces.set(face.id, { style: face.style, url, varies: face.varies, sealed: face.sealed });
+  else family.faces.delete(face.id);
+  if (family.faces.size) OWN_TEXT.set(id, family);
+  else OWN_TEXT.delete(id);
+  if (typeof document === "undefined") return;
+  document.querySelector(`style[data-own-text="${id}"]`)?.remove();
+  const font = ownText(id);
+  if (!font) return;
+  const style = document.createElement("style");
+  style.dataset.ownText = id;
+  style.textContent = textFaces(font).join("\n");
+  document.head.appendChild(style);
+}
+
+function ownText(id: string): FontChoice | undefined {
+  const family = OWN_TEXT.get(id);
+  if (!family) return undefined;
+  // Two files of one style would be the same letters twice: the last one added is used.
+  const byStyle = new Map([...family.faces.values()].map((face) => [face.style, face]));
+  const probe = `Novel Surgeon Text ${id}`;
+  return { id, name: family.name, probe, stack: `"${probe}", Georgia, serif`, kind: "text", faces: STYLES.flatMap((style) => byStyle.get(style) ?? []) };
+}
+
+export const ownTextFonts = (): FontChoice[] => [...OWN_TEXT.keys()].flatMap((id) => ownText(id) ?? []);
+
+/** A text typeface that comes with the app, in public/fonts/text. */
+function textFont(id: string, name: string, styles = STYLES): FontChoice {
+  // Not the plain name, which a drop cap of the same typeface has.
+  const probe = `Novel Surgeon Text ${name}`;
+  return { id, name, probe, stack: `"${probe}", Georgia, serif`, kind: "text", faces: styles.map((style) => ({ style, url: `fonts/text/${id}-${style}.ttf` })) };
 }
 
 /** Alphabets of ornamented initials, made into fonts by scripts/build_ornaments.py. Some have letters nobody has drawn. */
@@ -219,6 +271,7 @@ export const GENRE_FONTS: { id: string; label: string; fonts: FontChoice[] }[] =
       bundled("limelight", "Limelight", "mystery", "serif"),
       bundled("abril-fatface", "Abril Fatface", "mystery", "serif"),
       bundled("federo", "Federo", "mystery", "serif"),
+      bundled("stardos-stencil", "Stardos Stencil", "mystery", "serif"),
     ],
   },
   {
@@ -230,6 +283,7 @@ export const GENRE_FONTS: { id: string; label: string; fonts: FontChoice[] }[] =
       bundled("playfair-display-sc", "Playfair Display SC", "historical", "serif"),
       bundled("cinzel", "Cinzel", "historical", "serif"),
       bundled("sorts-mill-goudy", "Sorts Mill Goudy", "historical", "serif"),
+      bundled("kauffer-hand-title", "Kauffer Hand", "historical", "serif"),
     ],
   },
   {
@@ -318,7 +372,7 @@ export function registerBundledFonts(base = "/"): void {
   document.head.appendChild(style);
 }
 
-/** Text faces that ship with Windows, macOS or Office, each with sensible fallbacks. */
+/** Text faces that come with the app, and ones that ship with Windows, macOS or Office, each with sensible fallbacks. */
 export const TEXT_FONTS: FontChoice[] = [
   { id: "book", name: "Book (Palatino)", probe: "Palatino Linotype", stack: '"Iowan Old Style", "Palatino Linotype", Palatino, "Book Antiqua", Georgia, serif', kind: "text" },
   { id: "garamond", name: "Garamond", probe: "Garamond", stack: 'Garamond, "EB Garamond", "Adobe Garamond Pro", "Palatino Linotype", serif', kind: "text" },
@@ -332,6 +386,9 @@ export const TEXT_FONTS: FontChoice[] = [
   { id: "sans", name: "Clean sans (Segoe UI)", probe: "Segoe UI", stack: '"Segoe UI Variable Text", "Segoe UI", system-ui, -apple-system, sans-serif', kind: "text" },
   { id: "humanist", name: "Gill Sans", probe: "Gill Sans MT", stack: '"Gill Sans MT", "Gill Sans", Calibri, sans-serif', kind: "text" },
   { id: "typewriter", name: "Typewriter", probe: "Courier New", stack: '"Courier Prime", "Courier New", Courier, monospace', kind: "text" },
+  textFont("eb-garamond", "EB Garamond"),
+  textFont("cormorant-garamond", "Cormorant Garamond"),
+  textFont("im-fell-english", "IM Fell English", ["regular", "italic"]),
 ];
 
 /** Decorative faces that only make sense for a drop cap. */
@@ -428,7 +485,7 @@ export function resolvePage(page: Partial<PageStyle> | undefined): PageStyle {
 }
 
 export function fontById(id: string): FontChoice {
-  return OWN_FONTS.get(id) ?? [...TEXT_FONTS, ...DISPLAY_FONTS, ...BUNDLED_FONTS].find((font) => font.id === id) ?? TEXT_FONTS[0];
+  return OWN_FONTS.get(id) ?? ownText(id) ?? [...TEXT_FONTS, ...DISPLAY_FONTS, ...BUNDLED_FONTS].find((font) => font.id === id) ?? TEXT_FONTS[0];
 }
 
 /** CSS custom properties and data attributes that make the page look the way the style says. */

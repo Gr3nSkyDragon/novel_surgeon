@@ -2,6 +2,7 @@ import JSZip from "jszip";
 import { boxWords, sceneClass, isBoxLine, noteCounter, verseClass, type BookBlock, type BookChapter } from "./book";
 import { pictureClass, readPicture, type Picture as TextPicture } from "./pictures";
 import { INK } from "./exportPrint";
+import type { FaceStyle, TextFile } from "./types";
 import { logoInches, type BookPage } from "./frontPages";
 import { mapAlt } from "./maps";
 import { openingOf } from "./openings";
@@ -101,6 +102,8 @@ export type EpubOptions = {
   dropFont?: Uint8Array;
   /** The scene marks font, for a book whose scene break is one of the typed marks. */
   sceneFont?: Uint8Array;
+  /** The text's typeface, if it isn't the computer's own. */
+  textFont?: TextFile[];
   /** The ebook cover, a JPEG at Kindle's size. */
   cover?: Uint8Array;
   /** The pictures in the chapters, by their paths. One that isn't here is left out. */
@@ -130,7 +133,7 @@ type Page = (title: string, body: string) => string;
 type Parts = { pictures: Partial<Record<OrnamentUse, Picture>>; scene: string; dropCap: boolean; /** Titles drawn onto their headpieces, by chapter. */ titles: Map<string, string>; above: boolean; /** Where each of the chapters' pictures is in the file. */ inText: Map<string, string> };
 
 export async function buildEpub(title: string, chapters: BookChapter[], options: EpubOptions = {}): Promise<Uint8Array> {
-  const { front = [], back = [], author = "", art = {}, dropFont, sceneFont, cover, draw = artPng } = options;
+  const { front = [], back = [], author = "", art = {}, dropFont, sceneFont, textFont = [], cover, draw = artPng } = options;
   const info = options.info ?? {};
   const xhtml = (name: string, body: string) => xhtmlPage(name, body, info.language || "en");
   const page = options.page ?? { ...DEFAULT_PAGE, dropCap: "drop" as const };
@@ -178,10 +181,12 @@ export async function buildEpub(title: string, chapters: BookChapter[], options:
   // Most e-readers have no font with fleurons or florettes, so the mark brings its own.
   const marks = sceneFont && needsSceneFont(page) && chapters.some((chapter) => chapter.blocks.some((block) => block.type === "scene")) ? sceneFont : undefined;
   if (marks) oebps.file(`fonts/${SCENE_FONT.file}`, marks);
+  const text = textFont.map(({ style, bytes }) => ({ style, kind: fontKind(bytes), bytes }));
+  for (const { style, kind, bytes } of text) oebps.file(`fonts/text-${style}.${kind}`, bytes);
   // Named in the manifest and given no page of its own: Kindle shows it as the cover, and would show a page of it a second time.
   if (cover) oebps.file("images/cover.jpg", cover);
 
-  oebps.file("style.css", STYLE + artCss(new Set(chapters.flatMap(({ blocks }) => blocks.flatMap((block) => (isBoxLine(block) && block.look) || [])))) + (page.headAlign === "center" ? "" : `h1.chapter-title { text-align: ${page.headAlign}; }\np.chapter-subtitle { text-align: ${page.headAlign}; }\n`) + dropCapCss(page, letters, !!embedded, options.accent) + (marks ? SCENE_CSS : ""));
+  oebps.file("style.css", STYLE + artCss(new Set(chapters.flatMap(({ blocks }) => blocks.flatMap((block) => (isBoxLine(block) && block.look) || [])))) + (page.headAlign === "center" ? "" : `h1.chapter-title { text-align: ${page.headAlign}; }\np.chapter-subtitle { text-align: ${page.headAlign}; }\n`) + dropCapCss(page, letters, !!embedded, options.accent) + (marks ? SCENE_CSS : "") + textCss(text));
   oebps.file("title.xhtml", xhtml("title", `<h1>${escapeHtml(title)}</h1>`));
   oebps.file("nav.xhtml", navDocument(title, chapters, front, back, xhtml));
   for (const item of front) {
@@ -234,7 +239,7 @@ export async function buildEpub(title: string, chapters: BookChapter[], options:
     ].filter(Boolean);
     oebps.file(`${item.id}.xhtml`, xhtml(item.title, `<div class="back-page ${item.id}">\n${body.join("\n")}\n</div>`));
   }
-  oebps.file("content.opf", opf(title, chapters, front, back, author, info, images, { drop: !!embedded, scene: !!marks }, !!cover));
+  oebps.file("content.opf", opf(title, chapters, front, back, author, info, images, { drop: !!embedded, scene: !!marks, text }, !!cover));
   return zip.generateAsync({
     type: "uint8array",
     compression: "DEFLATE",
@@ -247,6 +252,18 @@ function openingLetter(chapter: BookChapter): string {
   const block = chapter.blocks.find((item) => "opening" in item && item.opening);
   return block?.type === "paragraph" ? initialOf(block.inlines.map((inline) => inline.text).join("")) : "";
 }
+
+/** What kind of font file this is, which also names it. */
+function fontKind(bytes: Uint8Array): "ttf" | "otf" | "woff" | "woff2" {
+  const start = String.fromCharCode(...bytes.subarray(0, 4));
+  return start === "OTTO" ? "otf" : start === "wOFF" ? "woff" : start === "wOF2" ? "woff2" : "ttf";
+}
+
+/** Set on the body alone, so that a reader can still choose another. */
+const textCss = (files: { style: FaceStyle; kind: string }[]): string =>
+  files.length
+    ? `${files.map(({ style, kind }) => `@font-face { font-family: "Book Text"; src: url("fonts/text-${style}.${kind}"); font-weight: ${style.startsWith("bold") ? "bold" : "normal"}; font-style: ${style.endsWith("italic") ? "italic" : "normal"}; }`).join("\n")}\nbody { font-family: "Book Text", serif; }\n`
+    : "";
 
 function letterClass(letter: string): string {
   return `initial-${letter.codePointAt(0)!.toString(16)}`;
@@ -373,7 +390,7 @@ function navDocument(title: string, chapters: BookChapter[], front: BookPage[], 
   return xhtml("Contents", `<nav epub:type="toc" id="toc"><h1>Contents</h1><ol>\n${items.join("\n")}\n</ol></nav>`);
 }
 
-function opf(title: string, chapters: BookChapter[], front: BookPage[], back: BookPage[], author: string, info: EbookInfo, images: string[], fonts: { drop: boolean; scene: boolean }, cover: boolean): string {
+function opf(title: string, chapters: BookChapter[], front: BookPage[], back: BookPage[], author: string, info: EbookInfo, images: string[], fonts: { drop: boolean; scene: boolean; text: { style: string; kind: string }[] }, cover: boolean): string {
   const text = (id: string, file: string) => `<item id="${id}" href="${file}.xhtml" media-type="application/xhtml+xml"/>`;
   const manifest = [
     `<item id="style" href="style.css" media-type="text/css"/>`,
@@ -386,6 +403,7 @@ function opf(title: string, chapters: BookChapter[], front: BookPage[], back: Bo
     ...images.map((file, index) => `<item id="art${index + 1}" href="${file}" media-type="image/${file.endsWith(".jpg") ? "jpeg" : file.split(".").pop()}"/>`),
     ...(fonts.drop ? [`<item id="dropcap-font" href="fonts/dropcap.ttf" media-type="font/ttf"/>`] : []),
     ...(fonts.scene ? [`<item id="scene-font" href="fonts/${SCENE_FONT.file}" media-type="font/ttf"/>`] : []),
+    ...fonts.text.map(({ style, kind }) => `<item id="text-${style}" href="fonts/text-${style}.${kind}" media-type="font/${kind}"/>`),
   ].join("\n    ");
   const spine = ["title", ...front.map((item) => item.id), ...chapters.map((_, index) => `ch${index + 1}`), ...back.map((item) => item.id)]
     .map((id) => `<itemref idref="${id}"/>`)

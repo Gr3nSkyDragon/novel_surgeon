@@ -1,22 +1,23 @@
 import { useSyncExternalStore } from "react";
 import { groupOf, registerOrnament, type OrnamentMoves } from "../model/ornaments";
-import { registerOwnFont, type PageStyle } from "../model/pageStyle";
-import { maskOf, readDropCaps, readPiece } from "../model/ownPieces";
+import { registerOwnFace, registerOwnFont, textFontId, type PageStyle } from "../model/pageStyle";
+import { maskOf, readDropCaps, readPiece, readTextFont } from "../model/ownPieces";
 import type { OrnamentUse } from "../model/ornaments";
 import { artOf, dropBox, holdArt, holdBox, type BoxArt } from "../model/boxArt";
 import { drawBox } from "../model/ownBoxes";
-import type { OwnBox, OwnFont, OwnPiece, Project } from "../model/types";
+import type { OwnBox, OwnFace, OwnFont, OwnPiece, Project } from "../model/types";
 import type { ProjectStore } from "../storage/store";
 
 /**
- * The writer's own ornaments, drop caps, and message designs. They live in two places: a
+ * The writer's own ornaments, drop caps, typefaces, and message designs. They live in two places: a
  * collection on this computer, so a piece added once is offered in every book,
  * and the assets folder of each book that uses them, so a book that moves to
  * another computer keeps its looks.
  */
-export type OwnItem = { piece: OwnPiece; font?: undefined; box?: undefined } | { font: OwnFont; piece?: undefined; box?: undefined } | { box: OwnBox; piece?: undefined; font?: undefined };
-const partOf = (item: OwnItem): OwnPiece | OwnFont | OwnBox => item.piece ?? item.font ?? item.box!;
-const itemsOf = (own: Project["own"]): OwnItem[] => [...(own?.pieces ?? []).map((piece) => ({ piece })), ...(own?.fonts ?? []).map((font) => ({ font })), ...(own?.boxes ?? []).map((box) => ({ box }))];
+type Kinds = { piece: OwnPiece; font: OwnFont; box: OwnBox; face: OwnFace };
+export type OwnItem = { [Kind in keyof Kinds]: Pick<Kinds, Kind> & { [Other in Exclude<keyof Kinds, Kind>]?: undefined } }[keyof Kinds];
+const partOf = (item: OwnItem): OwnPiece | OwnFont | OwnBox | OwnFace => item.piece ?? item.font ?? item.face ?? item.box!;
+const itemsOf = (own: Project["own"]): OwnItem[] => [...(own?.pieces ?? []).map((piece) => ({ piece })), ...(own?.fonts ?? []).map((font) => ({ font })), ...(own?.faces ?? []).map((face) => ({ face })), ...(own?.boxes ?? []).map((box) => ({ box }))];
 /** Whether a piece already here is just as this one says. */
 const same = (known: OwnItem | undefined, item: OwnItem) => !!known && known.piece?.tint === item.piece?.tint && JSON.stringify(known.box) === JSON.stringify(item.box);
 type Saved = OwnItem & { id: string; bytes: Uint8Array; at: number };
@@ -76,6 +77,8 @@ async function hold(item: OwnItem, bytes: Uint8Array): Promise<void> {
     const mask = item.piece.tint ? URL.createObjectURL(await maskOf(blob)) : undefined;
     const { id, name, use, w, h } = item.piece;
     registerOrnament(id, { id, name, use, w, h, own: { picture: url, mask } });
+  } else if (item.face) {
+    registerOwnFace(item.face, url);
   } else {
     registerOwnFont(item.font, url);
   }
@@ -115,6 +118,12 @@ export function carryOwn(project: Project, page: PageStyle): { project: Project;
   const files: { path: string; bytes: Uint8Array }[] = [];
   const pieces = [...(project.own?.pieces ?? [])];
   const fonts = [...(project.own?.fonts ?? [])];
+  const faces = [...(project.own?.faces ?? [])];
+  for (const { item, bytes } of held.values()) {
+    if (!item.face || textFontId(item.face.name) !== page.font || faces.some((face) => face.id === item.face.id)) continue;
+    faces.push(item.face);
+    files.push({ path: `${ASSETS}/${item.face.file}`, bytes });
+  }
   for (const id of new Set([page.headpiece, page.tailpiece, page.sceneBreak, page.dropFont])) {
     const found = held.get(id);
     if (!found || pieces.some((piece) => piece.id === id) || fonts.some((font) => font.id === id)) continue;
@@ -122,7 +131,7 @@ export function carryOwn(project: Project, page: PageStyle): { project: Project;
     else if (found.item.font) fonts.push(found.item.font);
     files.push({ path: `${ASSETS}/${partOf(found.item).file}`, bytes: found.bytes });
   }
-  return files.length ? { project: { ...project, own: { ...project.own, pieces, fonts } }, files } : { project, files };
+  return files.length ? { project: { ...project, own: { ...project.own, pieces, fonts, ...(faces.length ? { faces } : {}) } }, files } : { project, files };
 }
 
 /** The message designs these words use that the book doesn't carry yet, or carries as they were before. */
@@ -182,6 +191,34 @@ export async function addDropCaps(files: File[]): Promise<{ id: string; note?: s
   await keep({ font: item }, bytes);
   changed();
   return { id: item.id, note: warning };
+}
+
+/** Add typefaces for the book's text. Each file is one style of one. Returns the typeface to choose, and anything worth saying. */
+export async function addTextFonts(files: File[]): Promise<{ id?: string; notes: string[] }> {
+  let id: string | undefined;
+  const notes = new Set<string>();
+  for (const file of files) {
+    try {
+      const { item, bytes, warning } = await readTextFont(file);
+      await keep({ face: item }, bytes);
+      id ??= textFontId(item.name);
+      if (warning) notes.add(warning);
+    } catch (reason) {
+      notes.add(reason instanceof Error ? reason.message : `“${file.name}” could not be added.`);
+    }
+  }
+  changed();
+  return { id, notes: [...notes] };
+}
+
+/** Takes a typeface out of the collection, with every style of it. Books that use it keep their copy. */
+export async function forgetTextFont(id: string): Promise<void> {
+  for (const { item } of [...held.values()]) {
+    if (!item.face || textFontId(item.face.name) !== id) continue;
+    held.delete(item.face.id);
+    registerOwnFace(item.face, null);
+    await forgetOwn(item.face.id);
+  }
 }
 
 async function keep(item: OwnItem, bytes: Uint8Array): Promise<void> {
@@ -244,7 +281,7 @@ export function loadCollection(): Promise<void> {
   loading ??= (async () => {
     const saved = (await transact("readonly", (store) => store.getAll() as IDBRequest<Saved[]>).catch(() => [])).sort((left, right) => left.at - right.at);
     for (const entry of saved) {
-      const item: OwnItem = entry.piece ? { piece: entry.piece } : entry.font ? { font: entry.font } : { box: entry.box! };
+      const item: OwnItem = entry.piece ? { piece: entry.piece } : entry.font ? { font: entry.font } : entry.face ? { face: entry.face } : { box: entry.box! };
       // What the open book says about a piece wins over what the collection remembers.
       if (!held.has(entry.id)) await hold(item, entry.bytes).catch(() => undefined);
     }

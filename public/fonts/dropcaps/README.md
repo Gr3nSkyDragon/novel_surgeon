@@ -6,6 +6,8 @@ redistribute under the license in `licenses/<file>.txt`: the SIL Open Font
 License 1.1 for all but two, which are under the Apache License 2.0
 (Special Elite and Smokum). They come unmodified from Google's font repository,
 https://github.com/google/fonts; `scripts/fetch_dropcap_fonts.sh` downloads them again.
+`scripts/build_text_fonts.py` makes three more: Kauffer Hand, by K. M. Alexander (CC0 1.0),
+Cormorant Garamond, used on maps, and Stardos Stencil.
 
 | Genre | Fonts |
 |---|---|
@@ -14,8 +16,8 @@ https://github.com/google/fonts; `scripts/fetch_dropcap_fonts.sh` downloads them
 | Horror | Creepster, Nosifer, Butcherman, Eater, Jolly Lodger |
 | Science fiction | Orbitron, Audiowide, Michroma, Oxanium, Zen Dots |
 | Romance | Great Vibes, Pinyon Script, Parisienne, Alex Brush, Rouge Script |
-| Mystery & thriller | Special Elite, Poiret One, Limelight, Abril Fatface, Federo |
-| Historical | IM Fell English SC, IM Fell French Canon SC, Playfair Display SC, Cinzel, Sorts Mill Goudy |
+| Mystery & thriller | Special Elite, Poiret One, Limelight, Abril Fatface, Federo, Stardos Stencil |
+| Historical | IM Fell English SC, IM Fell French Canon SC, Playfair Display SC, Cinzel, Sorts Mill Goudy, Kauffer Hand |
 | Literary | Bodoni Moda, DM Serif Display, Libre Caslon Display, Gloock, Della Respira |
 | Western | Rye, Smokum, Ewert, Sancreek, Holtwood One SC |
 | Playful & retro | Henny Penny, Mystery Quest, Fascinate, Monoton |

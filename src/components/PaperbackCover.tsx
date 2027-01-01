@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { KDP_BLEED, type CoverSize } from "../model/kdpCover";
 import { LOGO_SIZES } from "../model/frontPages";
-import { DISPLAY_FONTS, GENRE_FONTS, TEXT_FONTS, isFontInstalled, ownFonts } from "../model/pageStyle";
+import { DISPLAY_FONTS, GENRE_FONTS, TEXT_FONTS, isFontInstalled, ownFonts, ownTextFonts } from "../model/pageStyle";
 import { LOGO_SPOTS, coverParts, inkOn, newPaperback, pdfInches, readyNotes, spineWords, type Box, type CoverNote, type PaperbackCover as Cover, type SpineNumber, type SpineText } from "../model/paperback";
 import { bookAuthor } from "../model/frontPages";
 import { ASSETS_DIR, type Project } from "../model/types";
@@ -365,7 +365,7 @@ function FontLine({ label, name = label, value, onChange }: { label: string; nam
     () =>
       [
         { label: "Everyday", fonts: [...TEXT_FONTS, ...DISPLAY_FONTS].filter((font) => isFontInstalled(font.probe)) },
-        { label: "Yours", fonts: ownFonts() },
+        { label: "Yours", fonts: [...ownTextFonts(), ...ownFonts()] },
         // The ornamented initials have capitals only.
         ...GENRE_FONTS.filter((group) => group.id !== "initials"),
       ].filter((group) => group.fonts.length > 0),

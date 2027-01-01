@@ -1,6 +1,6 @@
 import { outlines } from "../model/mapCoast";
 import { bodyOf, drawOrder, mapFontFile, SHEET, type Body, type Fill, type Layer, type MapDrawing, type MapLine, type MapStamp, type MapWords, type Paper, ripsOn, type Rub, type Stroke, TORN } from "../model/mapDrawing";
-import { bodyFor, stampOf } from "../model/mapStamps";
+import { bodyFor, isAfloat, isLaidOver, stampOf } from "../model/mapStamps";
 import { ownStamp } from "./ownStamps";
 
 /**
@@ -181,6 +181,8 @@ const sheets = new Map<string, Promise<HTMLImageElement>>();
 const sheetsGot = new Map<string, HTMLImageElement>();
 const fonts = new Map<string, Promise<unknown>>();
 export const familyOf = (font: string) => `Map ${font}`;
+/** Supplies the marks that the hand-drawn lettering lacks, such as an ampersand. */
+const SPARE_FONT = "im-fell-english-sc";
 export function loadMapFont(font: string): Promise<unknown> {
   let loading = fonts.get(font);
   if (!loading) {
@@ -202,7 +204,7 @@ export async function prepare(drawing: MapDrawing): Promise<void> {
   }
   const stamps = new Set(drawing.items.flatMap((item) => (item.kind === "stamp" ? [item.stamp] : [])));
   const words = new Set(drawing.items.flatMap((item) => (item.kind === "words" ? [item.font] : [])));
-  await Promise.all([paper, ...[...stamps].map((id) => readyStamp(id, drawing.ink)), ...[...words].map(loadMapFont)]);
+  await Promise.all([paper, ...[...stamps].map((id) => readyStamp(id, drawing.ink)), ...(words.size ? [...words.add(SPARE_FONT)] : []).map(loadMapFont)]);
 }
 
 /* ---------- Chance that comes out the same every time ---------- */
@@ -256,7 +258,7 @@ export class MapPainter {
       const clean = got.get(`${stamp.stamp} ${lookOf(stamp.stamp)?.plain === false ? "" : drawing.ink}`);
       return clean && withRubs(clean, stamp.rubs);
     };
-    const order = drawOrder(drawing.items, (stamp) => stamp.y + ((look(stamp)?.h ?? 0) * stamp.size) / 2);
+    const order = drawOrder(drawing.items, (stamp) => stamp.y + ((look(stamp)?.h ?? 0) * stamp.size) / 2, isLaidOver);
     /** Partly a stain, which keeps the grain of the paper, and partly paint, which keeps its own color on a brown sheet. */
     const color = (tint: Canvas) => {
       for (const [how, share] of [["source-over", 0.6], ["multiply", 0.5]] as const) {
@@ -277,7 +279,7 @@ export class MapPainter {
       on.scale(scale, scale);
       on.globalCompositeOperation = "destination-out";
       for (const item of order) {
-        const body = item.kind === "stamp" && much("stamps") && stampOf(item.stamp)?.group.kind !== "marks" && look(item)?.body;
+        const body = item.kind === "stamp" && much("stamps") && !isAfloat(item.stamp) && look(item)?.body;
         if (body) put(on, item as MapStamp, look(item as MapStamp)!, body);
       }
       color(wash);
@@ -744,7 +746,7 @@ let ruler: Pen | null = null;
 /** How much room words take, before they are turned. */
 export function wordsSize({ text, size, font, bend = 0 }: MapWords): { w: number; h: number } {
   ruler ??= board(1, 1)[1];
-  ruler.font = `${size}px "${familyOf(font)}", Georgia, serif`;
+  ruler.font = `${size}px "${familyOf(font)}", "${familyOf(SPARE_FONT)}", Georgia, serif`;
   const w = ruler.measureText(text).width;
   const arch = (Math.abs(bend) * Math.PI) / 180;
   return { w, h: size * 1.2 + (arch ? (w / arch) * (1 - Math.cos(arch / 2)) * 1.6 : 0) };
@@ -755,7 +757,7 @@ function words(pen: Pen, item: MapWords, color: string): void {
   pen.save();
   pen.translate(x, y);
   pen.rotate((turn * Math.PI) / 180);
-  pen.font = `${size}px "${familyOf(font)}", Georgia, serif`;
+  pen.font = `${size}px "${familyOf(font)}", "${familyOf(SPARE_FONT)}", Georgia, serif`;
   pen.textBaseline = "middle";
   pen.lineJoin = "round";
   pen.lineWidth = size * 0.22;

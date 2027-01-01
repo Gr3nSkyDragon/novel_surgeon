@@ -14,13 +14,26 @@ export const STAMP_KINDS = [
   ["slopes", "Slopes and cliffs"],
   ["fields", "Fields"],
   ["towns", "Towns"],
-  ["marks", "Compasses and ships"],
+  ["marks", "Compasses"],
+  ["ships", "Ships"],
+  ["sea", "Sea monsters"],
+  ["beasts", "Beasts and figures"],
+  ["heraldry", "Heraldry"],
+  ["frames", "Frames"],
 ] as const;
 
 export const stampIds = (group: StampGroup): string[] => group.sizes.map((_, index) => `${group.id}-${index}`);
 
 const byId = new Map<string, { group: StampGroup; w: number; h: number }>(STAMP_GROUPS.flatMap((group) => group.sizes.map(([w, h], index) => [`${group.id}-${index}`, { group, w, h }] as const)));
 export const stampOf = (id: string) => byId.get(id);
+
+/** What lies on the water, which keeps its color behind them. */
+const AFLOAT = new Set(["marks", "ships", "sea"]);
+export const isAfloat = (id: string): boolean => AFLOAT.has(stampOf(id)?.group.kind ?? "");
+
+/** Shields, seals, and frames lie over the land and each other in the order they were placed, whatever their height on the sheet. */
+const LAID_OVER = new Set(["heraldry", "frames"]);
+export const isLaidOver = (id: string): boolean => LAID_OVER.has(stampOf(id)?.group.kind ?? "");
 
 /** How a group hides what is behind it. */
 export function bodyFor({ id, kind }: StampGroup): Body {

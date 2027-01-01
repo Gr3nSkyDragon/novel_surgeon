@@ -10,13 +10,15 @@ import {
   TEXT_FONTS,
   fontById,
   isFontInstalled,
+  ownTextFonts,
   resolvePage,
+  textFontId,
   type FontChoice,
   type PageStyle,
 } from "../model/pageStyle";
 import { DEFAULT_ORNAMENTS, ORNAMENTS, SCENE_TEXT, chosenOrnament, groupOf, moveOrnament, ornamentUrl, ownOrnament, type Ornament, type OrnamentSize, type OrnamentUse } from "../model/ornaments";
 import { PAPER_COLORS, pageInk, paperColor, type PaperPreset, type Project } from "../model/types";
-import { addDropCaps, addPieces, carryOwn, forgetOwn, loadCollection, ownFontList, ownPieces, tintPiece, useOwnArt } from "../state/ownArt";
+import { addDropCaps, addPieces, addTextFonts, carryOwn, forgetOwn, forgetTextFont, loadCollection, ownFontList, ownPieces, tintPiece, useOwnArt } from "../state/ownArt";
 import { ACCENT_PRESETS, DESK_THEMES, MINIMAL_PARTS, setAppearance, setShowMarkdown, useAppearance, type DeskTheme } from "../state/appearance";
 import { enterMinimal } from "../state/minimal";
 import { COVER_FILE, KINDLE, coverInExports } from "../model/cover";
@@ -465,7 +467,7 @@ function PageSection() {
           </div>
         </Group>
         <Group title="Typeface">
-          <FontSelect value={page.font} onChange={(font) => set({ font })} fonts={TEXT_FONTS} label="Text typeface" />
+          <TextFontPicker value={page.font} onChange={(font) => set({ font })} />
           <Slider label="Size" value={page.size} min={14} max={26} step={1} format={(value) => `${value} px`} onChange={(size) => set({ size })} />
           <Choice
             label="Line spacing"
@@ -1311,31 +1313,77 @@ function listLetters(letters: string, joiner = "or"): string {
   return all.length === 1 ? all[0] : `${all.slice(0, -1).join(", ")} ${joiner} ${all[all.length - 1]}`;
 }
 
-function FontSelect({ value, onChange, fonts, label, withBody }: { value: string; onChange: (id: string) => void; fonts: FontChoice[]; label: string; withBody?: boolean }) {
-  const available = useMemo(() => new Map(fonts.map((font) => [font.id, isFontInstalled(font.probe)])), [fonts]);
-  const text = fonts.filter((font) => font.kind === "text");
-  const display = fonts.filter((font) => font.kind === "display");
-  const option = (font: FontChoice) => (
-    <option key={font.id} value={font.id} disabled={!available.get(font.id) && font.id !== value} style={{ fontFamily: font.stack }}>
-      {font.name}
-      {available.get(font.id) ? "" : " (not on this computer)"}
-    </option>
-  );
+/** The book's text typeface: those that come with the app or this computer, and the writer's own. */
+function TextFontPicker({ value, onChange }: { value: string; onChange: (id: string) => void }) {
+  const studio = useStudio();
+  useOwnArt();
+  useEffect(() => void loadCollection(), []);
+  const [busy, setBusy] = useState(false);
+  const input = useRef<HTMLInputElement>(null);
+  const mine = ownTextFonts();
+  const current = mine.find((font) => font.id === value);
+  const installed = useMemo(() => new Map(TEXT_FONTS.map((font) => [font.id, isFontInstalled(font.probe)])), []);
+  const option = (font: FontChoice) => {
+    const here = installed.get(font.id) ?? true;
+    return (
+      <option key={font.id} value={font.id} disabled={!here && font.id !== value} style={{ fontFamily: font.stack }}>
+        {font.name}
+        {here ? "" : " (not on this computer)"}
+      </option>
+    );
+  };
+  const add = async (files: File[]) => {
+    setBusy(true);
+    const { id, notes } = await addTextFonts(files);
+    if (id) onChange(id);
+    for (const note of notes) studio.notify(note);
+    setBusy(false);
+  };
+  const remove = async () => {
+    onChange(DEFAULT_PAGE.font);
+    studio.changeProject((project) => ({ ...project, own: { ...project.own, faces: project.own?.faces?.filter((face) => textFontId(face.name) !== value) } }), { label: "removing your typeface", coalesce: "page-style" });
+    await forgetTextFont(value);
+    studio.notify(`Removed “${current!.name}”. Other books that use it keep their copy.`);
+  };
+  const lacks = current && (["italic", "bold"] as const).filter((style) => !current.faces!.some((face) => face.style === style || (style === "bold" && face.varies)));
   return (
-    <label className="setting-line">
-      <span className="setting-label">{withBody ? "Typeface" : "Font"}</span>
-      <select aria-label={label} value={value} onChange={(event) => onChange(event.target.value)}>
-        {withBody && <option value="body">Same as the text</option>}
-        {display.length > 0 ? (
-          <>
-            <optgroup label="Text faces">{text.map(option)}</optgroup>
-            <optgroup label="Decorative">{display.map(option)}</optgroup>
-          </>
-        ) : (
-          text.map(option)
-        )}
-      </select>
-    </label>
+    <>
+      <label className="setting-line">
+        <span className="setting-label">Font</span>
+        <select aria-label="Text typeface" value={value} onChange={(event) => onChange(event.target.value)}>
+          {mine.length > 0 && <optgroup label="Your own">{mine.map(option)}</optgroup>}
+          <optgroup label="Included">{TEXT_FONTS.filter((font) => font.faces).map(option)}</optgroup>
+          <optgroup label="On this computer">{TEXT_FONTS.filter((font) => !font.faces).map(option)}</optgroup>
+        </select>
+      </label>
+      <div className="setting-line">
+        <span className="setting-label" />
+        <span className="font-own">
+          <button type="button" className="link-button" disabled={busy} title="TTF, OTF, WOFF, or WOFF2" onClick={() => input.current?.click()}>
+            {busy ? "Adding…" : "Add a font"}
+          </button>
+          {current && (
+            <button type="button" className="link-button danger-text" onClick={() => void remove()}>
+              Remove {current.name}
+            </button>
+          )}
+          <span className="muted small">{lacks?.length ? `No ${lacks.join(" or ")} file yet, so ${lacks.length > 1 ? "those are" : "it is"} imitated.` : "Choose its regular, italic, and bold files together."}</span>
+        </span>
+        <input
+          ref={input}
+          type="file"
+          hidden
+          multiple
+          accept=".ttf,.otf,.woff,.woff2"
+          aria-label="Add a font"
+          onChange={(event) => {
+            const files = [...(event.target.files ?? [])];
+            event.target.value = "";
+            if (files.length) void add(files);
+          }}
+        />
+      </div>
+    </>
   );
 }
 

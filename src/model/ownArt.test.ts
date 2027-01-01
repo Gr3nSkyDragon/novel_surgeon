@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { buildFont, fontFamily, UNITS } from "./buildFont";
-import { fontName } from "./exportDocx";
+import { fontName } from "./fontName";
 import { letterOf, mayEmbed, sharedName, tidyName } from "./ownPieces";
 import { area, inkBox, inkOf, traceInk } from "./trace";
 

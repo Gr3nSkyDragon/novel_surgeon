@@ -100,6 +100,7 @@ export async function loadCoverFonts(cover: PaperbackCover): Promise<void> {
   await Promise.all(
     [...ids].map((id) => {
       const font = fontById(id);
+      if (font.faces) return document.fonts.load(`200px ${font.stack}`).catch(() => undefined);
       if (!font.file) return undefined;
       let wait = loaded.get(font.id);
       if (!wait) {

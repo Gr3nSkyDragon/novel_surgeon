@@ -65,7 +65,7 @@ import { setPhoneOutline } from "./phoneOutline";
 import { applyEdits, carryPins, diffEdit, type WordsChange } from "../model/words";
 import { notesIn, parseProse } from "../model/markdown";
 import { createSample } from "../model/sample";
-import { ASSETS_DIR, defaultTheme, pageInk, paperColor, type BookPageKind, type Project } from "../model/types";
+import { ASSETS_DIR, defaultTheme, pageInk, paperColor, type BookPageKind, type Project, type TextFile } from "../model/types";
 import { copyBackup, createLibraryProject, deleteLibraryProject, libraryStore, listLibrary, listShelfState, listShelves, makeBackup, outsideProject, renameLibraryProject, restoreBackup, restoreFromBin, saveShelfState, saveShelves, type LibraryProject } from "../storage/library";
 import { moveBookToShelf } from "../model/shelves";
 import { memoryStore } from "../storage/memory";
@@ -88,7 +88,7 @@ import { base64ToBytes, hashBytes, type ProjectStore } from "../storage/store";
 import { loadBookArt, needsSceneFont, sceneFontUrl } from "../model/ornaments";
 import { canvasBytes } from "../model/raster";
 import { carryArt, carryBoxes, holdBook, loadCollection, useOwnArt } from "./ownArt";
-import { dropFontUrl, dropLetter, pageStyleVars, resolvePage, type PageStyle } from "../model/pageStyle";
+import { dropFontUrl, dropLetter, fontById, pageStyleVars, resolvePage, type PageStyle } from "../model/pageStyle";
 import { adoptLegacyTheme, currentAppearance } from "./appearance";
 import { deskGoals } from "./deskGoals";
 import { setNotesPanel } from "./notesPanel";
@@ -899,6 +899,9 @@ export function StudioProvider({ children }: { children: ReactNode }) {
     const dressing = async (current: Project, store: ProjectStore | null) => {
       const page = resolvePage(current.theme.page);
       const accent = currentAppearance().accent;
+      // Titles are measured in the text's typeface, so it has to be in first.
+      const face = fontById(page.font);
+      if (face.faces) await Promise.all(["", "italic ", "bold "].map((style) => document.fonts.load(`${style}16px ${face.stack}`).catch(() => undefined)));
       const art = await loadBookArt(page, { ink: INK, accent });
       return { page, accent, art, front: await withMaps(await withLogo(frontPages(current), store), store), back: backPages(current), pages: pagePlan(current) };
     };
@@ -961,6 +964,18 @@ export function StudioProvider({ children }: { children: ReactNode }) {
       return new Uint8Array(await response.arrayBuffer());
     };
 
+    /** The text's typeface, to carry inside a file. Nothing for one of the computer's own, or one whose maker doesn't allow it. */
+    const loadTextFont = async (page: PageStyle): Promise<TextFile[]> =>
+      Promise.all(
+        (fontById(page.font).faces ?? [])
+          .filter((face) => !face.sealed)
+          .map(async ({ style, url }) => {
+            const response = await fetch(url.startsWith("blob:") ? url : `${import.meta.env.BASE_URL}${url}`);
+            if (!response.ok) throw new Error("The book’s typeface could not be loaded.");
+            return { style, bytes: new Uint8Array(await response.arrayBuffer()) };
+          }),
+      );
+
     /** The scene marks font, when the book's scene break is a typed mark that needs it. */
     const loadSceneFont = async (page: PageStyle): Promise<Uint8Array | undefined> => {
       if (!needsSceneFont(page)) return undefined;
@@ -1011,11 +1026,11 @@ export function StudioProvider({ children }: { children: ReactNode }) {
         const pictures = await chapterPictures(book, current.store);
         if (kind === "epub") {
           const { buildEpub } = await import("../model/exportEpub");
-          const bytes = await buildEpub(project.title, book, { info: part ? { ...whole.ebook, id: undefined } : whole.ebook, front, back, author: bookAuthor(whole), page, accent, art, dropFont: await loadDropFont(page), sceneFont: await loadSceneFont(page), cover, pictures });
+          const bytes = await buildEpub(project.title, book, { info: part ? { ...whole.ebook, id: undefined } : whole.ebook, front, back, author: bookAuthor(whole), page, accent, art, dropFont: await loadDropFont(page), sceneFont: await loadSceneFont(page), textFont: await loadTextFont(page), cover, pictures });
           await saveBytes(`${slug}.epub`, bytes, "application/epub+zip");
         } else {
           const { buildDocx } = await import("../model/exportDocx");
-          const design = kind === "docx" ? { page, accent, art, dropFont: await loadDropFont(page), sceneFont: await loadSceneFont(page) } : undefined;
+          const design = kind === "docx" ? { page, accent, art, dropFont: await loadDropFont(page), sceneFont: await loadSceneFont(page), textFont: await loadTextFont(page) } : undefined;
           const submission = kind === "manuscript" ? submissionOf(whole, bookAuthor(whole), savedContact().contact) : undefined;
           const bytes = await buildDocx(project.title, book, submission ? { submission } : kind === "review" ? { review: true, pictures } : { front, back, design, cover, pictures });
           // What was sent, so that what comes back can be told from work done since.

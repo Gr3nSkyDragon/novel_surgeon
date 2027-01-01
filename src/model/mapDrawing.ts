@@ -17,6 +17,7 @@ export const PAPERS = [
   ["straw", "Straw"],
   ["yellow", "Yellow"],
   ["golden", "Golden"],
+  ["hide", "Hide"],
   ["olive", "Olive"],
   ["brown", "Brown"],
   ["clouded", "Clouded"],
@@ -169,6 +170,11 @@ export const INKS = [
 export const MAP_FONTS = [
   ["im-fell-english-sc", "Engraved"],
   ["im-fell-great-primer-italic", "Engraved italic"],
+  ["kauffer-hand", "Mapmaker"],
+  ["kauffer-hand-italic", "Mapmaker italic"],
+  ["kauffer-hand-title", "Mapmaker capitals"],
+  ["myer-scratch", "Scratched"],
+  ["cormorant-garamond", "Garamond"],
   ["sorts-mill-goudy", "Old book"],
   ["cinzel", "Carved"],
   ["cinzel-decorative", "Carved flourish"],
@@ -194,7 +200,7 @@ export const MAP_FONTS = [
 ] as const;
 
 /** The ones kept for maps alone. The others are drop caps too. */
-const OWN_FONTS = new Set(["im-fell-great-primer-italic", "metamorphous", "almendra", "almendra-sc", "fondamento", "fondamento-italic", "quintessential", "felipa", "eagle-lake", "kings", "jim-nightshade", "manufacturing-consent"]);
+const OWN_FONTS = new Set(["kauffer-hand", "kauffer-hand-italic", "myer-scratch", "im-fell-great-primer-italic", "metamorphous", "almendra", "almendra-sc", "fondamento", "fondamento-italic", "quintessential", "felipa", "eagle-lake", "kings", "jim-nightshade", "manufacturing-consent"]);
 export const mapFontFile = (font: string): string => `fonts/${OWN_FONTS.has(font) ? "maps" : "dropcaps"}/${font}.ttf`;
 
 export const SHAPES = [
@@ -219,11 +225,11 @@ export const startsAsSea = (drawing: MapDrawing): boolean => drawing.strokes.len
 /** The writer's own stamps on it, which may not be on this computer. */
 export const ownStampsOn = (drawing: MapDrawing): string[] => [...new Set(drawing.items.flatMap((item) => (item.kind === "stamp" && item.stamp.startsWith("own-") ? [item.stamp] : [])))];
 
-/** Things lower on the sheet are nearer, so they go over the ones behind. Lines lie under all of them, and words over. */
-export function drawOrder(items: MapItem[], foot: (stamp: MapStamp) => number): MapItem[] {
+/** Things lower on the sheet are nearer, so they go over the ones behind. Lines lie under all of them, and words over. Those laid over the rest keep the order they were placed in. */
+export function drawOrder(items: MapItem[], foot: (stamp: MapStamp) => number, laidOver: (id: string) => boolean = () => false): MapItem[] {
   const layer = { line: 0, stamp: 1, words: 2 };
   return items
-    .map((item, index) => ({ item, index, at: item.kind === "stamp" ? foot(item) : 0 }))
+    .map((item, index) => ({ item, index, at: item.kind !== "stamp" ? 0 : laidOver(item.stamp) ? 1e9 : foot(item) }))
     .sort((a, b) => layer[a.item.kind] - layer[b.item.kind] || a.at - b.at || a.index - b.index)
     .map(({ item }) => item);
 }

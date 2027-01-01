@@ -229,6 +229,20 @@ export type OwnFont = {
   missing: string;
 };
 
+export type FaceStyle = "regular" | "italic" | "bold" | "bold-italic";
+/** One style of a typeface the writer added for the book's text, kept just as it came in the book's assets folder. Files with the same name make one typeface. */
+export type OwnFace = {
+  id: string;
+  /** The typeface's name, as its own file gives it. */
+  name: string;
+  style: FaceStyle;
+  file: string;
+  /** One file that holds every weight. */
+  varies?: boolean;
+  /** Its maker doesn't allow it inside other files, so e-books and Word files go without it. */
+  sealed?: boolean;
+};
+
 /** A message design the writer drew, kept as a PNG in the book's assets folder (see model/ownBoxes). Sides are top, right, bottom, left. */
 export type OwnBox = {
   id: string;
@@ -336,7 +350,7 @@ export type Project = {
   /** Pages after the last chapter (see model/backPages). */
   back?: Partial<Record<BackPageKind, BackPage>>;
   /** Ornaments, drop caps, and message designs of the writer's own that this book uses (see state/ownArt). */
-  own?: { pieces?: OwnPiece[]; fonts?: OwnFont[]; boxes?: OwnBox[]; /** The message designs drawn with AI that its words use. */ art?: BoxArt[] };
+  own?: { pieces?: OwnPiece[]; fonts?: OwnFont[]; faces?: OwnFace[]; boxes?: OwnBox[]; /** The message designs drawn with AI that its words use. */ art?: BoxArt[] };
   /** When the book was created (milliseconds since the epoch). Older books may not have it. */
   createdAt?: number;
   /** The notes sidebar, newest note first. */
@@ -500,3 +514,6 @@ export function inkForPaper(hex: string): string {
   const luminance = (0.2126 * red + 0.7152 * green + 0.0722 * blue) / 255;
   return luminance > 0.6 ? "#2b2416" : "#f6f1e7";
 }
+
+/** One style of a book's typeface, to carry inside an e-book or a Word file. */
+export type TextFile = { style: FaceStyle; bytes: Uint8Array };

@@ -38,6 +38,8 @@ import { openingOf } from "./openings";
 import { artPng, needsSceneFont, sceneText, type Art, type BookArt } from "./ornaments";
 import { pictureWords, readPicture, writePicture, type Picture } from "./pictures";
 import { aboutWords, type Submission } from "./submission";
+import { fontName } from "./fontName";
+import type { FaceStyle, TextFile } from "./types";
 import { dropLetter, dropSpace, fontById, initialOf, type PageStyle } from "./pageStyle";
 
 export type DocxDesign = {
@@ -48,6 +50,8 @@ export type DocxDesign = {
   dropFont?: Uint8Array;
   /** The scene marks font, for a book whose scene break is one of the typed marks. */
   sceneFont?: Uint8Array;
+  /** The text's typeface, if it isn't the computer's own. */
+  textFont?: TextFile[];
   /** Draws an ornament as a PNG. Tests run without a browser and pass their own. */
   draw?: (art: Art) => Promise<Uint8Array>;
 };
@@ -127,7 +131,8 @@ export async function buildDocx(title: string, chapters: BookChapter[], { front 
     styles: { ...styles, paragraphStyles: namedStyles(chapters) },
     sections: [...(cover ? [coverSection(cover, title)] : []), { children }],
   });
-  return new Uint8Array(await Packer.toArrayBuffer(document));
+  const file = new Uint8Array(await Packer.toArrayBuffer(document));
+  return design?.textFont?.length ? joinStyles(file) : file;
 }
 
 /** Names for what is not ordinary prose, so Word shows them in its list of styles and an import knows them again. */
@@ -403,7 +408,7 @@ function backPage(page: BookPage, centerHeading: boolean): Paragraph[] {
 }
 
 /** Chapters set like the finished book: the page's typeface and paragraphs, a real Word drop cap, and the ornaments. */
-async function designed({ page, accent, art, dropFont, sceneFont, draw = artPng }: DocxDesign, notes: Notes, pictures: Record<string, Uint8Array>) {
+async function designed({ page, accent, art, dropFont, sceneFont, textFont: carried = [], draw = artPng }: DocxDesign, notes: Notes, pictures: Record<string, Uint8Array>) {
   const drawn: Partial<Record<Art["use"], { art: Art; data: Uint8Array }>> = {};
   const onArt = page.headPlace === "on" ? art.head : undefined;
   for (const piece of Object.values(art)) if (piece !== onArt) drawn[piece.use] = { art: piece, data: await draw(piece) };
@@ -457,7 +462,10 @@ async function designed({ page, accent, art, dropFont, sceneFont, draw = artPng 
   const line = Math.round(POINTS * printLeading(page.leading) * 20);
   const indented = page.paragraphs === "indent";
   const after = indented ? 0 : Math.round(POINTS * 0.8 * 20);
-  const textFont = fontById(page.font).probe;
+  const face = fontById(page.font);
+  const textFont = face.faces ? face.name : face.probe;
+  // Word takes only one kind of font inside its files.
+  const inside = carried.filter(({ bytes }) => new DataView(bytes.buffer, bytes.byteOffset).getUint32(0) === 0x00010000);
   const dropFace = dropFont ? fontName(dropFont) : null;
   // Word may lack the fleurons and florettes too, so a typed mark is set in a font carried inside the file.
   const markFace = sceneFont && needsSceneFont(page) ? fontName(sceneFont) : null;
@@ -576,9 +584,35 @@ async function designed({ page, accent, art, dropFont, sceneFont, draw = artPng 
       fonts: [
         ...(dropFont && dropFace && page.dropCap !== "off" ? [{ name: dropFace, data: dropFont as unknown as Buffer }] : []),
         ...(sceneFont && markFace ? [{ name: markFace, data: sceneFont as unknown as Buffer }] : []),
+        ...inside.map(({ style, bytes }) => ({ name: `${textFont}${STYLE_MARK}${style}`, data: bytes as unknown as Buffer })),
       ],
     },
   };
+}
+
+const STYLE_MARK = " :: ";
+const EMBEDS: Record<FaceStyle, string> = { regular: "embedRegular", bold: "embedBold", italic: "embedItalic", "bold-italic": "embedBoldItalic" };
+
+/** The library lists each font file as a typeface of its own, so the styles of one typeface are brought together under its name. */
+async function joinStyles(file: Uint8Array): Promise<Uint8Array> {
+  const { default: JSZip } = await import("jszip");
+  const zip = await JSZip.loadAsync(file);
+  const path = "word/fontTable.xml";
+  const table = await zip.file(path)?.async("string");
+  if (!table?.includes(STYLE_MARK)) return file;
+  const found = new Map<string, string>();
+  let frame = "";
+  const rest = table.replace(/<w:font w:name="([^"]*)">.*?<\/w:font>/gs, (font, name: string) => {
+    const [family, style] = name.split(STYLE_MARK);
+    if (!style) return font;
+    found.set(style, /<w:embedRegular[^>]*\/>/.exec(font)![0].replace("embedRegular", EMBEDS[style as FaceStyle]));
+    frame ||= font.replace(name, () => family);
+    return "";
+  });
+  // Word wants them in this order.
+  const embeds = Object.keys(EMBEDS).flatMap((style) => found.get(style) ?? []).join("");
+  zip.file(path, rest.replace("</w:fonts>", () => `${frame.replace(/<w:embedRegular[^>]*\/>/, () => embeds)}</w:fonts>`));
+  return zip.generateAsync({ type: "uint8array", compression: "DEFLATE" });
 }
 
 /** Takes the opening letter, with any quote mark before it, off the front of a paragraph. */
@@ -595,26 +629,6 @@ function splitInitial(inlines: Inline[]): { shown: string; rest: Inline[] } {
     return { shown: shown + inline.text.slice(0, end), rest };
   }
   return { shown, rest: [] };
-}
-
-/** The family name written inside a font file, which is the name Word looks an embedded font up by. */
-export function fontName(data: Uint8Array): string | null {
-  const view = new DataView(data.buffer, data.byteOffset, data.byteLength);
-  for (let index = 0; index < view.getUint16(4); index += 1) {
-    const record = 12 + index * 16;
-    if (view.getUint32(record) !== 0x6e616d65) continue; // "name"
-    const start = view.getUint32(record + 8);
-    const strings = start + view.getUint16(start + 4);
-    for (let item = 0; item < view.getUint16(start + 2); item += 1) {
-      const at = start + 6 + item * 12;
-      if (view.getUint16(at) !== 3 || view.getUint16(at + 6) !== 1) continue; // the family name, for Windows
-      const from = strings + view.getUint16(at + 10);
-      let name = "";
-      for (let offset = 0; offset < view.getUint16(at + 8); offset += 2) name += String.fromCharCode(view.getUint16(from + offset));
-      return name || null;
-    }
-  }
-  return null;
 }
 
 function lines(text: string, style: { italics?: boolean; size?: number }): TextRun[] {
