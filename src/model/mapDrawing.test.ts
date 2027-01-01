@@ -1,7 +1,7 @@
 import { existsSync } from "node:fs";
 import { bookPictures } from "./bible";
 import { describe, expect, it } from "vitest";
-import { blankDrawing, bodyOf, distanceTo, drawOrder, ownStampsOn, PAPERS, MAP_FONTS, mapFontFile, parseDrawing, reshaped, ripsOn, rubOn, startsAsSea, thin, type MapDrawing, type MapItem, type MapStamp } from "./mapDrawing";
+import { blankDrawing, bodyOf, waterOf, distanceTo, drawOrder, ownStampsOn, PAPERS, MAP_FONTS, mapFontFile, parseDrawing, reshaped, ripsOn, rubOn, startsAsSea, thin, type MapDrawing, type MapItem, type MapStamp } from "./mapDrawing";
 import { addMap, maps, parseMaps } from "./maps";
 import { bodyFor, STAMP_GROUPS, STAMP_KINDS, stampIds, stampOf } from "./mapStamps";
 import { createSample } from "./sample";
@@ -154,4 +154,16 @@ describe("layers, colors, and a picture to draw over", () => {
     expect(bookPictures(made)).toContain(reference.image);
   });
   it("stay in the middle on a sheet of another shape", () => expect(reshaped(full, full.w + 20, full.h)).toMatchObject({ reference: { x: 20, y: 20 }, coastRubs: [{ at: [11, 2, 13, 4] }] }));
+});
+
+it("finds the water between level lines, and not in the tuft beside it", () => {
+  const [w, h] = [100, 60];
+  const ink = Uint8Array.from({ length: w * h }, (_, at) => {
+    const [x, y] = [at % w, Math.floor(at / w)];
+    return (x >= 10 && x < 70 && y >= 10 && y < 50 && y % 5 === 0) || (x >= 85 && x < 88 && y >= 20 && y < 40) ? 255 : 0;
+  });
+  const water = waterOf(ink, w, h);
+  const at = (x: number, y: number) => water[y * w + x] > 0;
+  expect([at(40, 22), at(12, 43), at(86, 30), at(78, 22), at(40, 4)]).toEqual([true, true, false, false, false]);
+  expect(waterOf(new Uint8Array(100), 10, 10).some(Boolean)).toBe(false);
 });

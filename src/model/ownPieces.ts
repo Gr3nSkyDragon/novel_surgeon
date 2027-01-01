@@ -322,7 +322,7 @@ export async function readTextFont(file: File): Promise<Added<OwnFace>> {
   return {
     item: { id, name, style, file: `${id}.${ending}`, ...(varies ? { varies } : {}), ...(sealed ? { sealed } : {}) },
     bytes,
-    warning: sealed ? `The maker of “${name}” marked it as not for embedding, so e-books and Word files go without it. Check its license before you print with it.` : undefined,
+    warning: sealed ? `“${name}” doesn’t allow embedding, so e-books and Word files leave it out.` : undefined,
   };
 }
 

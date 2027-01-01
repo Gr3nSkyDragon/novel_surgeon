@@ -39,20 +39,19 @@ describe("moving a piece", () => {
   it("takes an island with its lake, its islet, and what stands on it", () => {
     const piece = pieceAt(rings, 6, 20)!;
     expect(piece).toHaveLength(3);
-    const moved = movePiece(drawing, rings, piece, 100, 0, true);
+    const moved = movePiece(drawing, rings, piece, 100, 0);
     expect(moved.strokes!.map((ring) => !!ring.water)).toEqual([false, false, true, false]);
     expect(inRing(moved.strokes![1].at, 106, 20)).toBe(true);
     expect(moved.items).toMatchObject([{ x: 106 }, { x: 50 }, { at: [105, 5, 106, 30, 130, 50] }]);
-    expect(movePiece(drawing, rings, piece, 100, 0, false)).not.toHaveProperty("items");
   });
   it("takes a lake, and leaves land where it was", () => {
-    const moved = movePiece(drawing, rings, pieceAt(rings, 12, 12), 2, 0, true).strokes!;
+    const moved = movePiece(drawing, rings, pieceAt(rings, 12, 12), 2, 0).strokes!;
     expect(moved.map((ring) => !!ring.water)).toEqual([false, false, true, false]);
     expect(moved[0]).toBe(rings[0]);
   });
   it("takes everything from out in the open", () => {
     expect(pieceAt(rings, 1, 1)).toBeNull();
-    expect(movePiece(drawing, rings, null, 1, 1, true).items).toMatchObject([{ x: 7 }, { x: 51 }, { at: [6, 6, 7, 31, 31, 51] }]);
+    expect(movePiece(drawing, rings, null, 1, 1).items).toMatchObject([{ x: 7 }, { x: 51 }, { at: [6, 6, 7, 31, 31, 51] }]);
   });
 });
 
@@ -62,6 +61,14 @@ describe("pushing a coast", () => {
     expect(inRing(rings[0].at, 45, 20)).toBe(false);
     expect(inRing(next[0].at, 45, 20)).toBe(true);
     expect(inRing(next[0].at, 42, 35)).toBe(false);
+  });
+  it("leaves the coast it stretches rough", () => {
+    const shore = [{ wide: 4, at: [0, 0, 1000, 0, 1000, 900, 0, 900], shape: "in" as const, exact: true as const }];
+    const { at } = pushed(shore, 500, 0, 0, -200, 400)[0];
+    // Up the side of the bulge, a smooth curve never turns back.
+    const side = at.filter((x, index) => index % 2 === 0 && at[index + 1] < -20 && at[index + 1] > -170 && x < 500);
+    expect(side.length).toBeGreaterThan(20);
+    expect(side.filter((x, index) => index && x < side[index - 1]).length).toBeGreaterThan(0);
   });
   it("leaves the coasts it doesn't touch as they were", () => expect(next[3]).toBe(rings[3]));
 });

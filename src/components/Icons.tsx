@@ -96,6 +96,7 @@ export const SheetIcon = make(<><path d="M6 3h12v15a3 3 0 0 1-3 3H6a3 3 0 0 0 3-
 export const LayersIcon = make(<><path d="m12 3 9 5-9 5-9-5Z" /><path d="m3 12.500 9 5 9-5" /><path d="m3 17 9 5 9-5" /></>, "LayersIcon");
 export const EyeOffIcon = make(<><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12Z" /><path d="M4 20 20 4" /></>, "EyeOffIcon");
 export const CoastIcon = make(<><path d="M4 12c-1.500-4 2-8 6.500-7.500 2 .2 3 1.700 5 1.500 3-.3 5.500 2 4.500 5-.6 1.800-3 2-4.500 3.200-2.500 2-9 2.800-11.500-2.200Z" /><path d="M5 20c1.500-1 3-1 4.500 0s3 1 4.500 0 3-1 4.500 0" /></>, "CoastIcon");
+export const DropIcon = make(<><path d="M12 3.500c3.200 3.900 6 7 6 10.500a6 6 0 0 1-12 0c0-3.500 2.800-6.600 6-10.500Z" /><path d="M9 14.500a3 3 0 0 0 2.500 2.500" /></>, "DropIcon");
 export const MountainIcon = make(<><path d="m2 19 7-13 4.500 8" /><path d="m11 19 5.500-9L22 19Z" /><path d="M2 19h9M9 6l1 6" /></>, "MountainIcon");
 export const RiverIcon = make(<><path d="M6 3c0 5 9 4 9 9s-7 4-7 9" /><path d="M10 3c0 4 9 4 9 9s-7 5-7 9" /></>, "RiverIcon");
 export const LettersIcon = make(<><path d="M5 6V4h14v2" /><path d="M12 4v16M9 20h6" /></>, "LettersIcon");

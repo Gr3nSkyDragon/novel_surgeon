@@ -1,6 +1,7 @@
 import { outlines } from "../model/mapCoast";
-import { bodyOf, drawOrder, mapFontFile, SHEET, type Body, type Fill, type Layer, type MapDrawing, type MapLine, type MapStamp, type MapWords, type Paper, ripsOn, type Rub, type Stroke, TORN } from "../model/mapDrawing";
-import { bodyFor, isAfloat, isLaidOver, stampOf } from "../model/mapStamps";
+import { bodyOf, hasWater, waterOf, drawOrder, mapFontFile, SHEET, type Body, type Fill, type Layer, type MapDrawing, type MapLine, type MapStamp, type MapWords, type Paper, ripsOn, type Rub, type Stroke, TORN } from "../model/mapDrawing";
+import { chance, drift, stray, STRAY } from "../model/mapChance";
+import { bodyFor, isAfloat, isLaidOver, isWet, stampOf } from "../model/mapStamps";
 import { ownStamp } from "./ownStamps";
 
 /**
@@ -19,16 +20,16 @@ const board = (w: number, h: number): [Canvas, Pen] => {
 
 /* ---------- What it is drawn with ---------- */
 
-export type Look = { url: string; w: number; h: number; plain: boolean; body: Body };
+export type Look = { url: string; w: number; h: number; plain: boolean; body: Body; /** Can be filled with the color of the water. */ wet?: boolean };
 export function lookOf(id: string): Look | null {
   const known = stampOf(id);
-  if (known) return { url: `/maps/stamps/${id}.webp`, w: known.w, h: known.h, plain: true, body: bodyFor(known.group) };
+  if (known) return { url: `/maps/stamps/${id}.webp`, w: known.w, h: known.h, plain: true, body: bodyFor(known.group), wet: isWet(id) };
   const own = ownStamp(id);
-  return own ? { ...own, body: "whole" } : null;
+  return own ? { ...own, body: "whole", wet: true } : null;
 }
 
 /** `pad` is how much room there is around it, which smudged ink needs. */
-type Ready = { ink: Canvas; body: Canvas | null; w: number; h: number; pad: number; /** Nothing is ever smudged past its sides. */ tight?: true };
+type Ready = { ink: Canvas; body: Canvas | null; /** Where its water is. */ wet?: Canvas | null; w: number; h: number; pad: number; /** Nothing is ever smudged past its sides. */ tight?: true };
 const ready = new Map<string, Promise<Ready | null>>();
 const got = new Map<string, Ready>();
 
@@ -53,22 +54,21 @@ function readyStamp(id: string, color: string): Promise<Ready | null> {
   return making;
 }
 
-async function makeStamp({ url, w, h, plain, body: how }: Look, color: string): Promise<Ready> {
+async function makeStamp({ url, w, h, plain, body: how, wet }: Look, color: string): Promise<Ready> {
   const image = await picture(url);
   const [ink, pen] = board(image.naturalWidth, image.naturalHeight);
   pen.drawImage(image, 0, 0);
   const dots = pen.getImageData(0, 0, ink.width, ink.height);
   const dark = new Uint8ClampedArray(ink.width * ink.height);
   for (let at = 0; at < dark.length; at += 1) dark[at] = dots.data[at * 4 + 3];
-  let body: Canvas | null = null;
-  if (how !== "none") {
-    const solid = bodyOf(dark, ink.width, ink.height, how);
+  const masked = (solid: Uint8Array) => {
     const [canvas, on] = board(ink.width, ink.height);
     const mask = on.createImageData(canvas.width, canvas.height);
     for (let at = 0; at < solid.length; at += 1) mask.data[at * 4 + 3] = solid[at];
     on.putImageData(mask, 0, 0);
-    body = canvas;
-  }
+    return canvas;
+  };
+  const body = how === "none" ? null : masked(bodyOf(dark, ink.width, ink.height, how));
   if (plain) {
     const [r, g, b] = [1, 3, 5].map((at) => parseInt(color.slice(at, at + 2), 16));
     for (let at = 0; at < dots.data.length; at += 4) {
@@ -79,7 +79,27 @@ async function makeStamp({ url, w, h, plain, body: how }: Look, color: string): 
     }
     pen.putImageData(dots, 0, 0);
   }
-  return { ink, body, w, h, pad: 0 };
+  return { ink, body, wet: wet ? masked(waterOf(dark, ink.width, ink.height)) : null, w, h, pad: 0 };
+}
+
+/** How finely it is known where there is something on a stamp. */
+const CELLS = 28;
+const solids = new WeakMap<Ready, Uint8ClampedArray>();
+/** Whether a point, from the middle of a stamp at its usual size, is on or near something drawn there, and not in an empty corner. */
+export function onStamp(item: MapStamp, x: number, y: number): boolean {
+  const look = lookOf(item.stamp);
+  const stamp = [...got].find(([key]) => key.startsWith(`${item.stamp} `))?.[1];
+  if (!look || !stamp) return true;
+  let solid = solids.get(stamp);
+  if (!solid) {
+    const [, pen] = board(CELLS, CELLS);
+    pen.imageSmoothingQuality = "high";
+    for (const part of [stamp.body, stamp.ink]) if (part) pen.drawImage(part, 0, 0, CELLS, CELLS);
+    solids.set(stamp, (solid = pen.getImageData(0, 0, CELLS, CELLS).data));
+  }
+  const [cx, cy] = [Math.floor((x / look.w + 0.5) * CELLS), Math.floor((y / look.h + 0.5) * CELLS)];
+  for (let dy = -1; dy <= 1; dy += 1) for (let dx = -1; dx <= 1; dx += 1) if (cx + dx >= 0 && cx + dx < CELLS && solid[((cy + dy) * CELLS + cx + dx) * 4 + 3] > 20) return true;
+  return false;
 }
 
 /* ---------- Touching up ---------- */
@@ -109,7 +129,7 @@ function rubStamp(stamp: Ready, rub: Rub): Ready {
   const room = rub.how === "erase" || stamp.pad || stamp.tight ? 0 : Math.round(Math.max(stamp.ink.width, stamp.ink.height) * 0.4);
   const pad = stamp.pad + room / fine;
   const [ink, pen] = copied(stamp.ink, room);
-  let body = stamp.body && room ? copied(stamp.body, room)[0] : stamp.body;
+  let [body, wet] = [stamp.body, stamp.wet].map((mask) => (mask && room ? copied(mask, room)[0] : mask));
   const wide = rub.wide * fine;
   const at = rub.at.map((value, index) => (value + (index % 2 ? stamp.h : stamp.w) / 2 + pad) * fine);
   if (rub.how === "smudge") smudge(ink, pen, at, wide, rub.much);
@@ -125,11 +145,12 @@ function rubStamp(stamp: Ready, rub: Rub): Ready {
     };
     if (rub.how === "erase") {
       wipe(pen);
-      if (body) {
-        const [left, over] = copied(body);
+      [body, wet] = [body, wet].map((mask) => {
+        if (!mask) return mask;
+        const [left, over] = copied(mask);
         wipe(over);
-        body = left;
-      }
+        return left;
+      });
     } else {
       const [soft, over] = board(ink.width, ink.height);
       over.filter = `blur(${Math.max(0.6, rub.much * Math.min(14, wide * 0.16))}px)`;
@@ -142,7 +163,7 @@ function rubStamp(stamp: Ready, rub: Rub): Ready {
       pen.drawImage(soft, 0, 0);
     }
   }
-  return { ...stamp, ink, body, pad };
+  return { ...stamp, ink, body: body ?? null, wet, pad };
 }
 
 /** Drags the ink along, as a finger does: at each step, some of what was under it comes too. */
@@ -207,23 +228,6 @@ export async function prepare(drawing: MapDrawing): Promise<void> {
   await Promise.all([paper, ...[...stamps].map((id) => readyStamp(id, drawing.ink)), ...(words.size ? [...words.add(SPARE_FONT)] : []).map(loadMapFont)]);
 }
 
-/* ---------- Chance that comes out the same every time ---------- */
-
-const chance = (x: number, y: number, seed: number) => {
-  let n = Math.imul(x, 374761393) ^ Math.imul(y, 668265263) ^ Math.imul(seed, 1274126177);
-  n = Math.imul(n ^ (n >>> 13), 1274126177);
-  return ((n ^ (n >>> 16)) >>> 0) / 4294967296;
-};
-/** Wanders smoothly between -1 and 1. */
-function drift(x: number, y: number, seed: number): number {
-  const [cx, cy] = [Math.floor(x), Math.floor(y)];
-  const [fx, fy] = [x - cx, y - cy];
-  const [sx, sy] = [fx * fx * (3 - 2 * fx), fy * fy * (3 - 2 * fy)];
-  const top = chance(cx, cy, seed) * (1 - sx) + chance(cx + 1, cy, seed) * sx;
-  const low = chance(cx, cy + 1, seed) * (1 - sx) + chance(cx + 1, cy + 1, seed) * sx;
-  return (top * (1 - sy) + low * sy) * 2 - 1;
-}
-
 /* ---------- The painter ---------- */
 
 export class MapPainter {
@@ -269,18 +273,38 @@ export class MapPainter {
       pen.globalCompositeOperation = "source-over";
       pen.globalAlpha = 1;
     };
+    const { waterFill } = drawing;
+    /** Lakes and marshes, when the water has a color. */
+    const wetIn = (item: MapStamp) => (waterFill && much("stamps") && hasWater(item, isWet(item.stamp)) ? look(item)?.wet : null);
+    const stamps = order.filter((item): item is MapStamp => item.kind === "stamp");
     if (this.field && much("land")) {
-      color(this.field);
-    }
-    if (this.wash && much("land")) {
-      // What stands over the water isn't the color of it, but ships are in it.
-      const [wash, on] = board(w, h);
-      on.drawImage(this.wash, 0, 0);
+      const [field, on] = copied(this.field);
       on.scale(scale, scale);
       on.globalCompositeOperation = "destination-out";
-      for (const item of order) {
-        const body = item.kind === "stamp" && much("stamps") && !isAfloat(item.stamp) && look(item)?.body;
-        if (body) put(on, item as MapStamp, look(item as MapStamp)!, body);
+      for (const item of stamps) {
+        const wet = wetIn(item);
+        if (wet) put(on, item, look(item)!, wet);
+      }
+      color(field);
+    }
+    if (waterFill && much("land")) {
+      const [wash, on] = board(w, h);
+      if (this.wash) on.drawImage(this.wash, 0, 0);
+      on.scale(scale, scale);
+      for (const item of stamps) {
+        // What stands over the water isn't the color of it, but ships are in it.
+        const { body } = look(item) ?? {};
+        on.globalCompositeOperation = "destination-out";
+        if (body && much("stamps") && !isAfloat(item.stamp)) put(on, item, look(item)!, body);
+        const wet = wetIn(item);
+        if (!wet) continue;
+        const [tint, over] = copied(wet);
+        over.globalCompositeOperation = "source-in";
+        over.fillStyle = waterFill.color;
+        over.globalAlpha = 0.85 * waterFill.much * much("stamps");
+        over.fillRect(0, 0, tint.width, tint.height);
+        on.globalCompositeOperation = "source-over";
+        put(on, item, look(item)!, tint);
       }
       color(wash);
     }
@@ -408,7 +432,7 @@ export class MapPainter {
     pen.save();
     pen.scale(this.scale, this.scale);
     const [sw, sh] = [w / this.scale, h / this.scale];
-    folds(pen, sw, sh, paper.folds);
+    folds(pen, sw, sh, paper.folds, paper.crease);
     stains(pen, sw, sh, paper.stains);
     pen.restore();
     this.paper = canvas;
@@ -609,8 +633,7 @@ function landOn(strokes: Stroke[], { x: left, y: top, scale }: Place, w: number,
   }
   const from = pen.getImageData(0, 0, w, h).data;
   // The brush is round and smooth. A coast isn't.
-  const sway = 15 * scale;
-  const near = Math.ceil(sway * 1.9);
+  const near = Math.ceil(STRAY * scale * 1.9);
   /** What was drawn on a dot: nothing, land, or water. */
   const on = (x: number, y: number) => {
     const at = (Math.min(h - 1, Math.max(0, y)) * w + Math.min(w - 1, Math.max(0, x))) * 4;
@@ -623,9 +646,8 @@ function landOn(strokes: Stroke[], { x: left, y: top, scale }: Place, w: number,
       for (let side = -1; side <= 1 && plain; side += 1) plain = on(x + side * near, y - near) === here && on(x + side * near, y + near) === here && (side === 0 || on(x + side * near, y) === here);
       if (!plain) {
         const [sx, sy] = [x / scale + left, y / scale + top];
-        const dx = (drift(sx / 70, sy / 70, 1) + drift(sx / 21, sy / 21, 2) * 0.5 + drift(sx / 8, sy / 8, 9) * 0.25) * sway;
-        const dy = (drift(sx / 70, sy / 70, 3) + drift(sx / 21, sy / 21, 4) * 0.5 + drift(sx / 8, sy / 8, 10) * 0.25) * sway;
-        here = on(Math.round(x + dx), Math.round(y + dy));
+        const [dx, dy] = stray(sx, sy);
+        here = on(Math.round(x + dx * scale), Math.round(y + dy * scale));
       }
       const at = y * w + x;
       soft[at] = here ? (here === 1 ? 255 : 0) : under(at);
@@ -797,23 +819,39 @@ function words(pen: Pen, item: MapWords, color: string): void {
 
 /* ---------- A sheet that has been used ---------- */
 
-function folds(pen: Pen, w: number, h: number, count: number): void {
-  if (!count) return;
+/** Creases, in shades of the paper itself: one side dips away from the light, and the worn line between them is darker. */
+function folds(pen: Pen, w: number, h: number, count: number, deep: number): void {
+  if (!count || !deep) return;
   const across = [0, 1, 1, 3][count];
   const down = [0, 0, 1, 1][count] + (count === 3 ? 2 : 0);
-  const crease = (x: number, y: number, dx: number, dy: number, long: number, shade: number) => {
-    const wide = 46;
-    const fade = pen.createLinearGradient(x - dy * wide, y - dx * wide, x + dy * wide, y + dx * wide);
-    fade.addColorStop(0, "rgba(70,45,15,0)");
-    fade.addColorStop(0.49, `rgba(70,45,15,${shade})`);
-    fade.addColorStop(0.5, "rgba(50,30,10,0.38)");
-    fade.addColorStop(0.512, "rgba(255,246,222,0.5)");
-    fade.addColorStop(1, "rgba(255,246,222,0)");
-    pen.fillStyle = fade;
-    pen.fillRect(x - dy * wide, y - dx * wide, dx * long + 2 * dy * wide, dy * long + 2 * dx * wide);
+  const crease = (x: number, y: number, dx: number, dy: number, long: number, seed: number) => {
+    const side = (to: number, color: string, wide: number, much: number) => {
+      const fade = pen.createLinearGradient(x, y, x + dy * wide * to, y + dx * wide * to);
+      for (let i = 0; i <= 4; i += 1) fade.addColorStop(i / 4, `rgba(${color},${much * deep * (1 - i / 4) ** 2})`);
+      pen.fillStyle = fade;
+      pen.fillRect(Math.min(x, x + dy * wide * to), Math.min(y, y + dx * wide * to), dx ? long : wide, dy ? long : wide);
+    };
+    pen.globalCompositeOperation = "soft-light";
+    side(-1, "40,24,8", 60, seed % 2 ? 0.5 : 0.36);
+    side(1, "255,250,235", 26, 0.34);
+    // The line itself wanders a little, and is worn away in places.
+    pen.globalCompositeOperation = "multiply";
+    pen.lineCap = "round";
+    for (let at = 0; at < long; at += 12) {
+      const off = (to: number) => drift(to / 60, seed, 31) * 1.6;
+      const [a, b] = [off(at), off(at + 12)];
+      pen.strokeStyle = `rgba(96,64,32,${deep * (0.3 + 0.28 * drift(at / 45, seed, 32))})`;
+      pen.lineWidth = 1.6 + drift(at / 30, seed, 33) * 0.8;
+      pen.beginPath();
+      pen.moveTo(x + dx * at + dy * a, y + dy * at + dx * a);
+      pen.lineTo(x + dx * (at + 12) + dy * b, y + dy * (at + 12) + dx * b);
+      pen.stroke();
+    }
   };
-  for (let i = 1; i <= across; i += 1) crease((w * i) / (across + 1), 0, 0, 1, h, i % 2 ? 0.2 : 0.12);
-  for (let i = 1; i <= down; i += 1) crease(0, (h * i) / (down + 1), 1, 0, w, i % 2 ? 0.16 : 0.1);
+  pen.save();
+  for (let i = 1; i <= across; i += 1) crease((w * i) / (across + 1), 0, 0, 1, h, i);
+  for (let i = 1; i <= down; i += 1) crease(0, (h * i) / (down + 1), 1, 0, w, i + 4);
+  pen.restore();
 }
 
 function stains(pen: Pen, w: number, h: number, much: number): void {
