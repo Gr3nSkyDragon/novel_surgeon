@@ -610,10 +610,16 @@ export function importPiecesIntoProject(
   return { project: withFilenames(next).project, texts: nextTexts, chapters, acts };
 }
 
+/** How every chapter id the desk makes reads (see createId, and studio:id in markdown.ts). Ids end up in the printed pages' HTML. */
+const CHAPTER_ID = /^[A-Za-z0-9_-]+$/;
+
 export function parseProject(raw: string): Project {
   const data = JSON.parse(raw) as Project;
   if (!data || data.version !== 1 || !Array.isArray(data.chapters) || !Array.isArray(data.acts)) {
     throw new Error("This project.json is not a Novel Surgeon project.");
+  }
+  if (!data.chapters.every((chapter) => typeof chapter?.id === "string" && CHAPTER_ID.test(chapter.id))) {
+    throw new Error("This book has a chapter Novel Surgeon did not make, so it was not opened.");
   }
   return {
     ...data,

@@ -700,7 +700,7 @@ function restoreEntry(root: string, id: string): { id: string; ok: boolean; mess
     cut?: string[];
   };
   const raw = fs.readFileSync(path.join(folder, entry.file!), "utf8");
-  let chapterId = entry.chapterId || /<!-- studio:id=([^ ]+) -->/.exec(raw)?.[1] || binId();
+  let chapterId = entry.chapterId || /<!-- studio:id=([A-Za-z0-9_-]+) -->/.exec(raw)?.[1] || binId();
   if (project.chapters.some((chapter) => chapter.id === chapterId)) chapterId = `${chapterId}-${binId()}`;
   const filename = `cut/restored-${binId()}.md`;
   const body = raw.replace(/^\uFEFF?<!-- studio:id=[^>]*-->\s*/, "");

@@ -100,6 +100,15 @@ const ISOLATED = {
   "Cross-Origin-Embedder-Policy": "require-corp",
 };
 
+/**
+ * Only the desk's own scripts run in its window, never one that came inside a
+ * book or a page shown in it. WebAssembly and blob: are for the models that
+ * read aloud and take dictation.
+ */
+const GUARDED = {
+  "Content-Security-Policy": "script-src 'self' 'wasm-unsafe-eval' blob:; worker-src 'self' blob:; base-uri 'self'; form-action 'none'",
+};
+
 /** Saves still being written; the window waits for them before it closes. */
 let writing = 0;
 /** Copies the books worked on in this session to Backups. Set once the books folder is being served. */
@@ -127,7 +136,8 @@ function serveDesk() {
     if (!file.startsWith(root + path.sep)) return new Response("Not found", { status: 404 });
     try {
       const body = await fs.readFile(file);
-      return new Response(body, { headers: { "Content-Type": TYPES[path.extname(file).toLowerCase()] ?? "application/octet-stream", ...ISOLATED } });
+      const type = TYPES[path.extname(file).toLowerCase()] ?? "application/octet-stream";
+      return new Response(body, { headers: { "Content-Type": type, ...ISOLATED, ...(type === TYPES[".html"] && GUARDED) } });
     } catch {
       return new Response("Not found", { status: 404 });
     }

@@ -155,8 +155,8 @@ export function buildPrintHtml(title: string, chapters: BookChapter[], trim: Tri
               (act) =>
                 `${page.contents!.acts.length > 1 ? `<p class="contents-act">${escapeHtml(act.title)}</p>` : ""}${act.chapters
                   .map((chapter) => {
-                    const href = `#${chapterAnchor(chapter.id)}`;
-                    return `<p class="contents-chapter"><a href="${href}"><span class="toc-t">${escapeHtml(chapter.title)}</span><span class="toc-pg" data-for="${chapterAnchor(chapter.id)}"></span></a></p>`;
+                    const anchor = escapeHtml(chapterAnchor(chapter.id));
+                    return `<p class="contents-chapter"><a href="#${anchor}"><span class="toc-t">${escapeHtml(chapter.title)}</span><span class="toc-pg" data-for="${anchor}"></span></a></p>`;
                   })
                   .join("")}`,
             )
@@ -188,7 +188,7 @@ export function buildPrintHtml(title: string, chapters: BookChapter[], trim: Tri
       const pageOne = options.pages?.pageOneId ? chapter.id === options.pages.pageOneId : index === 0;
       const classes = ["chapter", front.length && index === 0 ? "opens-right" : "", prologue ? "prologue" : "", pageOne ? "page-one" : ""].filter(Boolean).join(" ");
       // After front pages, chapter one opens on a right-hand page.
-      return `<article class="${classes}" id="${chapterAnchor(chapter.id)}" data-chapter="${escapeHtml(chapter.id)}">${heading(chapter.title, subtitle)}${epigraph}\n${blocks}${tail && `\n${tail}`}${notes.map((note, at) => `\n<p class="footnote${at ? "" : " first"}"><span class="note-number">${at + 1}</span> ${inlinesToHtml(note)}</p>`).join("")}</article>`;
+      return `<article class="${classes}" id="${escapeHtml(chapterAnchor(chapter.id))}" data-chapter="${escapeHtml(chapter.id)}">${heading(chapter.title, subtitle)}${epigraph}\n${blocks}${tail && `\n${tail}`}${notes.map((note, at) => `\n<p class="footnote${at ? "" : " first"}"><span class="note-number">${at + 1}</span> ${inlinesToHtml(note)}</p>`).join("")}</article>`;
     })
     .join("\n");
   const backHtml = back

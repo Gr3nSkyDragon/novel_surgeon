@@ -14,6 +14,24 @@ import { addAct, addChapter, createEmptyProject, filenameRenames, moveAct, moveC
 import { createSample } from "./sample";
 import { upsertBluepencilToml } from "./toml";
 
+describe("chapter ids from a book someone else made", () => {
+  const hostile = `x"><img src=x onerror="alert(1)">`;
+  it("refuses a book whose ids are not the desk's own", () => {
+    const { project, id } = addChapter(createEmptyProject("Book").project, "One");
+    const raw = JSON.stringify(project);
+    expect(parseProject(raw).chapters.at(-1)?.id).toBe(id);
+    expect(() => parseProject(raw.replaceAll(id, JSON.stringify(hostile).slice(1, -1)))).toThrow(/did not make/);
+    expect(() => parseProject(raw.replaceAll(`"${id}"`, "7"))).toThrow(/did not make/);
+  });
+  it("prints an id as text, never as a tag", () => {
+    const chapter = { id: hostile, title: "One", blocks: [] };
+    const contents = { heading: "Contents", acts: [{ title: "Draft", chapters: [chapter] }] };
+    const html = buildPrintHtml("Book", [chapter], "trade", { front: [{ id: "contents", paragraphs: [], contents }] } as never);
+    expect(html).toContain("toc-pg");
+    expect(html).not.toContain("<img");
+  });
+});
+
 describe("numbering", () => {
   it("reads word numbers, digits, and roman numerals", () => {
     expect(parseEnglishNumber("twelve")).toBe(12);
