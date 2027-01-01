@@ -99,6 +99,7 @@ ${views.join("\n")}
   <div>
     <span class="brand"><img src="images/logo.svg?4" width="26" height="30" alt=""><span class="name">Novel Surgeon</span></span>
     <a href="/faq">FAQ</a>
+    <a href="/privacy">Privacy</a>
     <a href="/projects">Incorporated Projects</a>
     <a href="https://github.com/Gr3nSkyDragon/novel_surgeon">GitHub</a>
     <a href="https://github.com/Gr3nSkyDragon/novel_surgeon/releases">All Releases</a>

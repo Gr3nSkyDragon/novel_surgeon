@@ -227,6 +227,7 @@ h2 { font-size: 20px; }
 .setting { display: flex; align-items: center; gap: 12px; min-height: 44px; }
 .setting input { flex: 1; accent-color: var(--accent); }
 .setting output { min-width: 3ch; font-variant-numeric: tabular-nums; }
+a.setting { color: inherit; text-underline-offset: 3px; }
 
 .pages .aside { padding: 18px 4px 6px; color: var(--muted); font-size: 14px; font-weight: 650; }
 .pick { position: relative; min-height: 48px; display: grid; place-items: center; flex: none; border-radius: 12px; background: var(--accent); color: var(--accent-ink); font-weight: 650; }

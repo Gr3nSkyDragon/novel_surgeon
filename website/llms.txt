@@ -8,6 +8,7 @@ Nothing in the app generates, writes, or rewrites the book. Dictation, handwriti
 
 - [Home](https://novelsurgeon.com/): what the app does, with screenshots and downloads
 - [Frequently Asked Questions](https://novelsurgeon.com/faq): price, platforms, offline use, AI, files, and formats
+- [Privacy Policy](https://novelsurgeon.com/privacy): what Apprentice uses, and when data leaves your phone
 - [Incorporated Projects](https://novelsurgeon.com/projects): the open source engines inside, and what happens to your data
 - [Apothecary](https://novelsurgeon.com/apothecary): articles, videos, tools, and books on writing
 

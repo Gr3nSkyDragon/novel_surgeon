@@ -46,6 +46,7 @@ export function SettingsSheet({ onClose }: { onClose: () => void }) {
           </button>
         ))}
       </div>
+      <a className="setting" href="https://novelsurgeon.com/privacy" target="_blank" rel="noreferrer">Privacy policy</a>
     </Sheet>
   );
 }
