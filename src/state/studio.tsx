@@ -1226,7 +1226,7 @@ export function StudioProvider({ children }: { children: ReactNode }) {
           adopt(nextStore, created.project, created.texts, `Created ${created.project.title}.`);
           setLibraryId(createdFolder.id);
           const { runs } = tutorial();
-          setTutorial({ ...tutorial(), offered: true, runs: { ...runs, [partOf(start)]: { status: "going", start, made: created.project.createdAt, book: createdFolder.id, scene: FIRST[start], before: marksOf(created.project, created.texts) } } });
+          setTutorial({ ...tutorial(), offered: true, runs: { ...runs, [partOf(start)]: { status: "going", start, ...(start === "own" && runs.polish?.start === "practice" && runs.polish.status === "done" && { again: true }), made: created.project.createdAt, book: createdFolder.id, scene: FIRST[start], before: marksOf(created.project, created.texts) } } });
           refreshProjects();
         } catch (reason) {
           fail(reason, "Could not open the tutorial.");

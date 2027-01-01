@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { PRACTICE } from "../model/practiceDraft";
-import { STEPS, atHome, enter, hasChapter, isLast, isSpoiled, linesOf, marksOf, partOf, skipTo, splitPair, type Answer, type Here, type Now, type Run, type SceneId, type Start } from "../model/tutorial";
+import { STEPS, atHome, enter, hasChapter, isSpoiled, linesOf, marksOf, partOf, skipTo, splitPair, type Answer, type Here, type Now, type Run, type SceneId, type Start } from "../model/tutorial";
 import { ANSWERS, BADGE, CLOSE, LEAVING, OFFER, QUESTION, SCRIPT, WHOSE } from "../model/tutorialScript";
 import { useAppearance } from "../state/appearance";
 import { requestEntry, bibleAtTab } from "../state/bibleNav";
@@ -37,20 +37,20 @@ export function Fleming() {
     return <Offer />;
   }
   const run = Object.values(runs).find((item) => item.status === "going" && item.made === project.createdAt && !atHome(item.scene));
+  if (run?.scene === "ownEnd") return <Ending key="ownEnd" run={run} />;
   return run ? <Scene key={`${run.made}:${run.scene}`} run={run} /> : null;
 }
 
-/** The last of it, on the projects page. */
+/** The last of it: on the projects page, or in the reader’s own book. */
 function Ending({ run }: { run: Run }) {
   const studio = useStudio();
   const { scene } = run;
   /** The reader's own book: the one they edited, or the draft from Create. */
   const mine = run.start === "own" ? run.book : tutorial().runs.create?.book;
   const hasMine = studio.projects.some((item) => item.id === mine);
-  const { spot, corner } = useSpotlight(() => STEPS[scene].lights?.({ run } as Now), false, scene);
+  const { spot, corner } = useSpotlight(() => undefined, false, scene);
   const keep = (next: Run) => setTutorial({ ...tutorial(), runs: { ...tutorial().runs, [partOf(next.start)]: next } });
-  const pick = ({ to, does }: Answer) => {
-    if (to) return keep({ ...run, scene: to });
+  const pick = ({ does }: Answer) => {
     keep({ ...run, status: "done" });
     if (does === "ownWriting") void studio.openTutorial("own");
     if (does === "keepWriting" && mine) void studio.openLibraryProject(mine);
@@ -60,11 +60,11 @@ function Ending({ run }: { run: Run }) {
       <div ref={spot} className="fleming-light" aria-hidden="true" hidden />
       <section className={["fleming", corner].filter(Boolean).join(" ")} aria-label="Fleming">
         <header>
-          <Name badge={isLast(scene) ? BADGE.end : BADGE.polish} />
+          <Name badge={BADGE.end} />
         </header>
         <Said line={SCRIPT[scene].say} />
         <Answers answers={STEPS[scene].answers!({ run }).filter(({ does }) => does !== "keepWriting" || hasMine).map((answer) => ({ label: answer.label, run: () => pick(answer) }))} />
-        {isLast(scene) && <TryNext part="polish" book={hasMine ? mine : undefined} onPick={() => keep({ ...run, status: "done" })} />}
+        <TryNext part="polish" book={hasMine ? mine : undefined} onPick={() => keep({ ...run, status: "done" })} />
       </section>
     </>
   );
@@ -87,7 +87,7 @@ function Offer() {
     whose: [start(ANSWERS.practice, "practice"), start(ANSWERS.own, "own")],
   }[at];
   return (
-    <section className="fleming" aria-label="Fleming">
+    <section className="fleming offer" aria-label="Fleming">
       <header>
         <Name badge={BADGE.offer} />
       </header>
@@ -102,7 +102,7 @@ function Offer() {
   );
 }
 
-const NOTHING_SEEN = { snapshots: 0, nothingFound: false, formats: false, turned: false, scribe: false };
+const NOTHING_SEEN = { snapshots: 0, nothingFound: false, formats: false, turned: false };
 
 function Scene({ run }: { run: Run }) {
   const studio = useStudio();
@@ -345,7 +345,6 @@ function useSeen(): typeof NOTHING_SEEN {
           nothingFound: old.nothingFound || !!document.querySelector('[data-tour="nothing-found"]'),
           formats: old.formats || !!document.querySelector(".tools-menu .export-flyout:not(.history-menu)"),
           turned: old.turned || turned,
-          scribe: old.scribe || !!document.querySelector(".modal.scribe"),
         };
         return Object.keys(next).every((key) => next[key as keyof typeof next] === old[key as keyof typeof old]) ? old : next;
       });

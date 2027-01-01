@@ -68,3 +68,8 @@ body:has(.fleming.bare) .minimal-exit.quiet:not(.minimal-spelling) { opacity: 1;
 .lesson-next { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; }
 .lesson-chips + .shortcut-list { margin-top: 1rem; }
 .modal-head + h3:has(+ .lesson-chips) { margin: 0 0 0.5rem; font-size: 0.95rem; }
+
+/* Settings has the same starts, and more: the offer waits behind it. */
+body:has(.settings-dialog) .fleming.offer {
+  display: none;
+}

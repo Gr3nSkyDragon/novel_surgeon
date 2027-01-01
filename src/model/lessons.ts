@@ -80,6 +80,9 @@ const insight = (id: string, title: string, find: string, tab: [string, string],
 });
 const show = (tab: [string, string], within = ""): Ask => ({ goal: "Press Show to find them", say: "They light up in the manuscript.", view: "analysis", tab, lights: [{ at: `${within}.show-button` }], sees: { at: ".spotlight-bar:not(.find-bar):not(.revision-bar)" } });
 
+/** In Scribe, or on the way to it. */
+const scribe = (...lights: Light[]): Light[] => [...lights, { at: '[data-tour="scribe"]' }, tools];
+
 /** Two books on one shelf is what both a series and an omnibus start from. */
 const shelved: Ask = {
   goal: "Put two books on one shelf",
@@ -116,7 +119,10 @@ export const LESSONS: Lesson[] = [
     title: "Moving chapters",
     find: "reorder rearrange drag order chapter",
     needs: { has: (project) => manuscriptOrder(project).length > 1, say: "This needs two chapters." },
-    asks: [{ goal: "Drag a chapter to a new place", say: "The book moves with it. The sidebar works the same way.", view: "outline", lights: [theirs(".chapter-card")], changes: manuscriptOrder }],
+    asks: [
+      { goal: "Drag a chapter in the Outline", say: "The book moves with it.", view: "outline", lights: [theirs(".chapter-card")], changes: manuscriptOrder },
+      { goal: "Drag one in the sidebar", say: "This works wherever you are in the book.", lights: [theirs(".sidebar [data-chapter-row]"), { at: '.sidebar [aria-label="Show the sidebar"]' }], changes: manuscriptOrder },
+    ],
   },
   {
     id: "tags",
@@ -434,7 +440,12 @@ export const LESSONS: Lesson[] = [
     group: "Write",
     title: "Scribe",
     find: "handwriting missive photo notebook paper transcribe",
-    asks: [{ goal: "Open Scribe, in Tools", say: "It turns photos of your handwriting into text.", lights: [{ at: '[data-tour="scribe"]' }, tools], sees: { at: ".modal.scribe" } }],
+    asks: [
+      { goal: "Open Scribe, in Tools", say: "It turns missives, photos of your handwriting, into text. Nothing leaves your computer.", lights: scribe(), sees: { at: ".modal.scribe" } },
+      { goal: "Add a photo or PDF", say: "Crop it, and press Add missive. Apprentice, on your phone, can send them, too.", lights: scribe(theirs(".scribe .dialog-actions"), theirs(".scribe-add")), sees: { at: ".scribe-page-card, .scribe-desk" } },
+      { goal: "Open it, and read the missive", say: "This needs the installed app. The reader is downloaded once.", lights: scribe(theirs(".scribe-words"), theirs(".scribe-page-card")), sees: { at: '.scribe-words [aria-label="Words"]' } },
+      { goal: "Correct the words, and save them", say: "They can go to the Scratchpad, Loose Pages, Chapters, or the Outline.", lights: scribe(theirs(".scribe-words .dialog-actions"), theirs(".scribe-page-card")), changes: (project) => [project.pad, project.chapters.length] },
+    ],
   },
   {
     id: "apprentice",
@@ -506,7 +517,9 @@ export const LESSONS: Lesson[] = [
     needs: WRITTEN,
     asks: [
       { goal: "Open Snapshots, in Revisions", say: "A snapshot is a copy of the chapter you’re in.", view: "manuscript", lights: [{ at: '[data-tour="revisions-snapshots"]:not(:disabled)' }, { at: '[data-tour="menu-revisions"]' }, tools], sees: { at: ".snapshot-new" } },
-      { goal: "Save one", say: "Take one before a big change. Restore brings the old words back.", view: "manuscript", lights: [{ at: ".snapshot-new .primary:not(:disabled)" }], sees: { at: '.snapshots-dialog ul[aria-label="Snapshots"] li' } },
+      { goal: "Save one", say: "Take one before a big change.", view: "manuscript", lights: [{ at: ".snapshot-new .primary:not(:disabled)" }], sees: { at: '.snapshots-dialog ul[aria-label="Snapshots"] li' } },
+      { goal: "Change a line on the page", say: "Anything you like. The snapshot has the old words.", view: "manuscript", typed: true, lights: page, changes: (_, texts) => texts },
+      { goal: "Restore the snapshot", say: "The words there now are saved as a snapshot first.", view: "manuscript", lights: [{ at: '.snapshots-dialog [data-tour="restore"]:not(:disabled)' }, { at: '.snapshots-dialog ul[aria-label="Snapshots"] .snapshot-pick' }, { at: '[data-tour="revisions-snapshots"]:not(:disabled)' }, { at: '[data-tour="menu-revisions"]' }, tools], sees: { at: ".toast", says: "Restored" } },
     ],
   },
   {
@@ -517,7 +530,8 @@ export const LESSONS: Lesson[] = [
     needs: WRITTEN,
     asks: [
       { goal: "Open Versions, in Revisions", say: "For trying a scene or chapter another way, and keeping both.", view: "manuscript", lights: [{ at: '[data-tour="revisions-versions"]:not(:disabled)' }, { at: '[data-tour="menu-revisions"]' }, tools], sees: { at: ".versions-tools" } },
-      { goal: "Make a new version", say: "Write in it there, and swap it with the page whenever you like.", view: "manuscript", lights: [{ at: ".versions-tools .primary" }], changes: (project) => project.versions?.length ?? 0 },
+      { goal: "Make a new version", say: "It starts as a copy of the page. Write in it there.", view: "manuscript", lights: [{ at: ".versions-tools .primary" }], changes: (project) => project.versions?.length ?? 0 },
+      { goal: "Put another version on the page", say: "The words there now are kept as a version, so you can swap back.", view: "manuscript", lights: [{ at: '[data-tour="put-on-page"]' }, { at: '.snapshots-dialog ul[aria-label="Versions"] .snapshot-pick[aria-pressed="false"]' }, { at: '[data-tour="revisions-versions"]:not(:disabled)' }, { at: '[data-tour="menu-revisions"]' }, tools], changes: (project) => project.versions?.filter((version) => version.onPage).map((version) => version.id) },
     ],
   },
   {
@@ -666,7 +680,7 @@ export const lessonById = (id: string): Lesson | undefined => LESSONS.find((less
 /** The lessons that begin on a page of the app. Exporting isn't about the page. */
 export const lessonsFor = (view: string): Lesson[] => LESSONS.filter((lesson) => lesson.asks[0].view === view && lesson.group !== "Publish");
 /** What each part of the tutorial leaves the reader with. */
-export const SUGGESTED: Record<Part, string[]> = { create: ["board", "goals", "readaloud"], polish: ["passes", "readaloud", "epub"] };
+export const SUGGESTED: Record<Part, string[]> = { create: ["plotlines", "scribe", "goals"], polish: ["versions", "readaloud", "series"] };
 /** The one after it in its group. */
 export function lessonAfter(id: string): Lesson | undefined {
   const lesson = lessonById(id);

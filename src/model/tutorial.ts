@@ -1,6 +1,5 @@
 import { bible, entryById } from "./bible";
 import { storyChecks } from "./continuity";
-import { lineStops, plotting } from "./plotting";
 import { PRACTICE } from "./practiceDraft";
 import { cutOrder, manuscriptOrder } from "./project";
 import { ANSWERS, SCRIPT, type Lines } from "./tutorialScript";
@@ -41,12 +40,14 @@ export type Run = {
   person?: string;
   /** Which half of the edit came first. */
   proseFirst?: boolean;
+  /** Their own writing, straight after the practice draft: what that taught is left out. */
+  again?: boolean;
   spoiled?: Spoiled;
 };
 export type Tutorial = { /** Offered once, to someone with nothing here yet. */ offered: boolean; runs: Partial<Record<Part, Run>>; /** Lessons finished, from More to try. */ learned?: string[]; /** The practice draft that lessons open from the projects page. */ draft?: string };
 export const NEW_TUTORIAL: Tutorial = { offered: false, runs: {} };
 
-export const FIRST: Record<Start, SceneId> = { plan: "planOutline", write: "writeLine", practice: "which", own: "ownImport" };
+export const FIRST: Record<Start, SceneId> = { plan: "planStructure", write: "writeLine", practice: "which", own: "ownImport" };
 
 /** What the window shows, besides the book. */
 export type Here = {
@@ -57,12 +58,11 @@ export type Here = {
   /** Words highlighted on the page. */
   marked: string[];
   covered: boolean;
-  /** Seen in this scene: snapshots listed, a list with nothing to fill in, the export menu, a page turned, Scribe. */
+  /** Seen in this scene: snapshots listed, a list with nothing to fill in, the export menu, a page turned. */
   snapshots: number;
   nothingFound: boolean;
   formats: boolean;
   turned: boolean;
-  scribe: boolean;
   /** The chapter that is open. */
   chapter: string | null;
 };
@@ -105,8 +105,6 @@ type Step = {
 
 /* ---------- Reading the book ---------- */
 
-/** Not what the app calls a new plotline. */
-const isOwnName = (name: string) => !!name.trim() && !/^new plotline$/i.test(name.trim());
 const filledBeats = (project: Project) => project.chapters.flatMap((chapter) => chapter.beats).filter((beat) => beat.text.trim());
 const written = (texts: Record<string, string>, id: string) => cachedWordCount(texts[id] ?? "");
 const inBook = (project: Project) => manuscriptOrder(project);
@@ -220,12 +218,12 @@ const writeStep = (next: SceneId, chapter: (now: Now) => string, enough: (now: N
   next: () => next,
 });
 const named = (now: Now) => namesSomeone(inBook(now.project).map((id) => now.texts[id] ?? "").join("\n\n"));
-const splitLights = (id?: string): Light[] => [
+const splitLights = (id: string): Light[] => [
   { at: ".split-dialog .primary:not(:disabled)" },
   { at: '[data-tour="split-scenes"]' },
   { at: ".split-dialog .split-here:not(.on)" },
   { at: '[data-tour="chapter-split"]' },
-  { at: id ? `[data-chapter-row="${id}"]` : ".chapter-link.active[data-chapter-row]", press: ".chapter-more" },
+  { at: `[data-chapter-row="${id}"]`, press: ".chapter-more" },
 ];
 /** Plot and prose, whichever the reader chose first, and then the other. */
 const otherHalf = (half: "plot" | "prose") => ({ run }: Now): SceneId => {
@@ -236,7 +234,6 @@ const otherHalf = (half: "plot" | "prose") => ({ run }: Now): SceneId => {
 const endOf = ({ start }: Run): SceneId => (start === "own" ? "ownEnd" : "polishEnd");
 
 export const STEPS: Record<SceneId, Step> = {
-  planOutline: { lights: () => [nav("outline")], done: ({ here }) => here.view === "outline", next: () => "planStructure" },
   planStructure: {
     lights: (now) => outline(now, [{ at: ".outline-dialog .primary:not(:disabled)" }, { at: '.outline-dialog [aria-label="Start from a story structure"]', choose: "three-act" }, { at: '[data-tour="from-outline"]' }]),
     done: (now) => (added(now)?.chapters ?? 0) >= 2,
@@ -316,32 +313,14 @@ export const STEPS: Record<SceneId, Step> = {
   drag: {
     lights: (now) => outline(now, [{ at: ".chapter-card", press: '[data-tour="move-down"]' }]),
     done: ({ run, marks }) => !!run.before && marks.order !== run.before.order,
-    next: () => "dragSide",
-  },
-  dragSide: {
-    lights: () => [{ at: ".sidebar [data-chapter-row]", theirs: true }, { at: '.sidebar [aria-label="Show the sidebar"]' }],
-    done: ({ run, marks }) => !!run.before && marks.order !== run.before.order,
-    next: () => "line",
-  },
-  line: {
-    typed: true,
-    lights: (now) => inView(now, "plotlines", [{ at: ".plot-empty .primary" }, { at: "[data-plotline-name]", theirs: true }, { at: '[data-tour="add-plotline"]' }], garden("plotlines")),
-    done: ({ project }) => plotting(project).lines.some((line) => isOwnName(line.name)),
-    next: () => "stops",
-    skip: () => "snapshot",
-  },
-  stops: {
-    lights: (now) => inView(now, "plotlines", [{ at: ".subway-spot" }], garden("plotlines")),
-    done: ({ project }) => plotting(project).lines.some((line) => lineStops(project, line.id).length >= 2),
     next: () => "snapshot",
   },
   snapshot: {
     opens: (now) => ({ chapter: fullChapter(now) }),
     lights: () => saveSnapshot,
     done: ({ here }) => here.snapshots > 0,
-    next: () => "scribe",
+    next: () => "createEnd",
   },
-  scribe: { lights: () => [{ at: '[data-tour="scribe"]' }, tools], done: ({ here }) => here.scribe, next: () => "createEnd" },
   createEnd: {
     answers: () => [
       { label: ANSWERS.stop, does: "stop" },
@@ -358,6 +337,7 @@ export const STEPS: Record<SceneId, Step> = {
     next: () => "clash",
   },
   clash: {
+    opens: () => ({ unmark: true }),
     lights: (now) => inView(now, "analysis", [{ at: '[data-tab="continuity"]' }, { at: '[data-tab-group="Story"]' }]),
     done: ({ here }) => here.view === "analysis" && here.tab === "continuity",
     next: () => "clashFix",
@@ -377,7 +357,7 @@ export const STEPS: Record<SceneId, Step> = {
     lights: (now) => (now.here.view === "analysis" ? [{ at: `.show-button[title*="${PRACTICE.word}"]` }, { at: '[data-tab-group="Overview"]' }] : [nav("analysis")]),
     done: ({ here }) => here.view === "manuscript" && here.marked.includes(PRACTICE.word),
     next: () => "overusedCut",
-    skip: () => "opening",
+    skip: otherHalf("prose"),
   },
   overusedCut: {
     typed: true,
@@ -385,16 +365,10 @@ export const STEPS: Record<SceneId, Step> = {
     opens: () => ({ chapter: PRACTICE.wordy }),
     lights: (now) => inView(now, "manuscript", [{ at: `#chapter-${PRACTICE.wordy} .spotlight-mark`, theirs: true }, { at: `#chapter-${PRACTICE.wordy} .ProseMirror`, theirs: true }]),
     done: ({ texts }) => counted(texts, PRACTICE.word) <= 3,
-    next: () => "opening",
-  },
-  opening: {
-    opens: () => ({ chapter: PRACTICE.opening, unmark: true }),
-    lights: () => [{ at: '[data-tour="put-on-page"]' }, ...revisions("versions")],
-    done: ({ project }) => !!project.versions?.some((version) => version.chapterId === PRACTICE.opening && version.onPage && version.name === "Starts with the bell"),
     next: otherHalf("prose"),
   },
   split: {
-    opens: () => ({ chapter: PRACTICE.double }),
+    opens: () => ({ chapter: PRACTICE.double, unmark: true }),
     lights: () => splitLights(PRACTICE.double),
     done: (now) => (added(now)?.chapters ?? 0) > 0,
     next: () => "splitAsk",
@@ -436,16 +410,9 @@ export const STEPS: Record<SceneId, Step> = {
     typed: true,
     lights: (now) => inView(now, "analysis", [{ at: '[data-tab="continuity"]' }, { at: '[data-tab-group="Story"]' }]),
     done: ({ here }) => here.view === "analysis" && here.tab === "continuity",
-    next: () => "ownSplitAsk",
+    // Straight after the practice draft, the rest has just been done.
+    next: ({ run }) => (run.again ? "ownEnd" : "ownSnapshot"),
   },
-  ownSplitAsk: {
-    answers: () => [
-      { label: ANSWERS.splitOne, to: "ownSplit" },
-      { label: ANSWERS.notNow, to: "ownSnapshot" },
-    ],
-    next: () => "ownSnapshot",
-  },
-  ownSplit: { opens: (now) => ({ chapter: fullChapter(now) }), lights: () => splitLights(), done: (now) => (added(now)?.chapters ?? 0) > 0, next: () => "ownSnapshot" },
   ownSnapshot: { opens: (now) => ({ chapter: fullChapter(now) }), lights: () => saveSnapshot, done: ({ here }) => here.snapshots > 0, next: () => "ownChange", skip: () => "dress" },
   ownChange: {
     typed: true,
@@ -477,17 +444,6 @@ export const STEPS: Record<SceneId, Step> = {
     typed: true,
     lights: (now) => [{ at: '.book-turner [aria-label="Next pages"]' }, ...inView(now, "manuscript", [{ at: '[data-tour="book-preview"]' }, tools])],
     done: ({ here }) => here.turned,
-    next: () => "series",
-  },
-  series: {
-    lights: () => [
-      { at: ".shelf-series", theirs: true },
-      { at: ".shelf-add", theirs: true },
-      { at: ".shelf:has([data-shelf]) .shelf-row:not([data-shelf]) .book-card:not(.new-book)", theirs: true },
-      { at: "[data-shelf] .new-book", theirs: true },
-      { at: '[data-tour="add-shelf"]', theirs: true },
-    ],
-    answers: ({ run }) => [{ label: ANSWERS.next, to: endOf(run) }],
     next: ({ run }) => endOf(run),
   },
   polishEnd: {
@@ -499,10 +455,7 @@ export const STEPS: Record<SceneId, Step> = {
     next: () => "polishEnd",
   },
   ownEnd: {
-    answers: () => [
-      { label: ANSWERS.keepWriting, does: "keepWriting" },
-      { label: ANSWERS.finish, does: "finish" },
-    ],
+    answers: () => [{ label: ANSWERS.keepWriting, does: "finish" }],
     next: () => "ownEnd",
   },
 };
@@ -511,7 +464,7 @@ export const STEPS: Record<SceneId, Step> = {
 export const isLast = (scene: SceneId) => scene === "createEnd" || scene === "polishEnd" || scene === "ownEnd";
 
 /** Played on the projects page, with no book open. */
-export const atHome = (scene: SceneId) => scene === "series" || scene === "polishEnd" || scene === "ownEnd";
+export const atHome = (scene: SceneId) => scene === "polishEnd";
 
 /** Where skipping goes. Null at the end. */
 export const skipTo = (now: Now): SceneId | null => (isLast(now.run.scene) ? null : (STEPS[now.run.scene].skip ?? STEPS[now.run.scene].next)(now));
@@ -552,22 +505,26 @@ export function splitPair({ project }: Now): string[] | null {
 export const hasChapter = (project: Project, id: string) => project.chapters.some((chapter) => chapter.id === id) && !cutOrder(project).includes(id);
 
 const strings = (value: unknown): value is string[] => Array.isArray(value) && value.every((item) => typeof item === "string");
+/** Steps that became lessons, and where whoever stopped at one goes on. */
+const GONE: Record<string, SceneId> = { dragSide: "snapshot", line: "snapshot", stops: "snapshot", scribe: "createEnd", opening: "split", ownSplitAsk: "ownSnapshot", ownSplit: "ownSnapshot" };
 function parseRun(value: unknown, part: Part): Run | undefined {
   if (!value || typeof value !== "object") return undefined;
   const raw = value as Partial<Run>;
   if (!["going", "left", "done"].includes(raw.status ?? "") || typeof raw.made !== "number") return undefined;
   if (typeof raw.start !== "string" || !Object.hasOwn(FIRST, raw.start) || partOf(raw.start) !== part) return undefined;
   const { before, spoiled } = raw;
+  const scene = (raw.scene as string) === "series" ? endOf(raw as Run) : (GONE[raw.scene ?? ""] ?? raw.scene);
   const marks = before && [before.order, before.look].every((item) => typeof item === "string") && [before.chapters, before.words, before.shown, before.filled].every((item) => typeof item === "number") && strings(before.beats) && Array.isArray(before.people) && before.people.every((item) => typeof item?.id === "string" && typeof item.name === "string");
   return {
     status: raw.status!,
     start: raw.start,
     made: raw.made,
     book: typeof raw.book === "string" ? raw.book : undefined,
-    scene: typeof raw.scene === "string" && Object.hasOwn(STEPS, raw.scene) ? raw.scene : FIRST[raw.start],
+    scene: typeof scene === "string" && Object.hasOwn(STEPS, scene) ? (scene as SceneId) : FIRST[raw.start],
     before: marks ? before : undefined,
     person: typeof raw.person === "string" ? raw.person : undefined,
     proseFirst: raw.proseFirst === true,
+    ...(raw.again === true && { again: true }),
     spoiled: [spoiled?.id, spoiled?.before, spoiled?.after].every((item) => typeof item === "string") ? spoiled : undefined,
   };
 }

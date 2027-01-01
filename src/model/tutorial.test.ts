@@ -6,7 +6,7 @@ import { FIRST, NEW_TUTORIAL, STEPS, enter, isBack, isLast, isSpoiled, linesOf, 
 import { SCRIPT } from "./tutorialScript";
 import type { Project } from "./types";
 
-const HERE: Here = { view: "manuscript", minimal: false, tab: "overview", marked: [], covered: false, snapshots: 0, nothingFound: false, formats: false, turned: false, scribe: false, chapter: null };
+const HERE: Here = { view: "manuscript", minimal: false, tab: "overview", marked: [], covered: false, snapshots: 0, nothingFound: false, formats: false, turned: false, chapter: null };
 const empty = createEmptyProject("Mine");
 const now = (start: Start, scene: SceneId, project: Project, texts: Record<string, string>, more: Partial<Run> = {}, here: Partial<Here> = {}): Now => {
   const marks = marksOf(project, texts);
@@ -34,7 +34,7 @@ describe("the tutorial", () => {
       expect(say).toBeTruthy();
       const step = STEPS[scene];
       // Something to do, or something to answer.
-      expect([!!step.done, !!step.lights, !!goal]).toEqual(step.answers ? [false, scene === "series", false] : [true, true, true]);
+      expect([!!step.done, !!step.lights, !!goal]).toEqual(step.answers ? [false, false, false] : [true, true, true]);
       if (goal) expect(goal.split(/\s+/).length, goal).toBeLessThanOrEqual(7);
     }
   });
@@ -44,6 +44,11 @@ describe("the tutorial", () => {
     expect(skipping("write").at(-1)).toBe("createEnd");
     expect(skipping("practice").at(-1)).toBe("polishEnd");
     expect(skipping("own").at(-1)).toBe("ownEnd");
+  });
+
+  it("leaves out what the practice draft just taught", () => {
+    expect(skipping("own", { again: true })).toEqual(["ownImport", "ownFill", "ownInsights", "ownClash", "ownEnd"]);
+    expect(skipping("own")).toEqual(expect.arrayContaining(["ownSnapshot", "pages"]));
   });
 
   it("takes both ways of creating through minimal mode, in and out", () => {
@@ -69,7 +74,7 @@ describe("the tutorial", () => {
 
   it("starts with nothing done", () => {
     for (const start of ["plan", "write", "own"] as const) expect(STEPS[FIRST[start]].done!(at(start))).toBe(false);
-    for (const scene of ["clash", "clashFix", "thread", "overused", "overusedCut", "opening", "split", "dress"] as const) expect(STEPS[scene].done!(at("practice", scene)), scene).toBe(false);
+    for (const scene of ["clash", "clashFix", "thread", "overused", "overusedCut", "split", "dress"] as const) expect(STEPS[scene].done!(at("practice", scene)), scene).toBe(false);
   });
 
   it("wants two new chapters, named or not", () => {
@@ -140,7 +145,10 @@ describe("the tutorial", () => {
     const read = parseTutorial(JSON.parse(JSON.stringify(saved)));
     expect(read.runs.create).toMatchObject({ scene: "drag", before: run.before });
     expect(read.runs.polish).toMatchObject({ scene: "thread", proseFirst: true });
-    expect(parseTutorial({ offered: true, runs: { create: { ...run, scene: "gone", before: { order: 1 } } } }).runs.create).toMatchObject({ scene: "planOutline", before: undefined });
+    expect(parseTutorial({ offered: true, runs: { create: { ...run, scene: "gone", before: { order: 1 } } } }).runs.create).toMatchObject({ scene: "planStructure", before: undefined });
+    // A step that is a lesson now.
+    expect(parseTutorial({ runs: { create: { ...run, scene: "line" } } }).runs.create).toMatchObject({ scene: "snapshot" });
+    expect(parseTutorial({ runs: { polish: { ...at("own").run, scene: "series" } } }).runs.polish).toMatchObject({ scene: "ownEnd" });
     expect(parseTutorial({ runs: { polish: run } }).runs).toEqual({});
     expect(parseTutorial("?")).toEqual(NEW_TUTORIAL);
   });
