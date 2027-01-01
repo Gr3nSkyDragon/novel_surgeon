@@ -1,4 +1,5 @@
-import { bodyOf, drawOrder, SHEET, startsAsSea, type Body, type MapDrawing, type MapLine, type MapStamp, type MapWords, type Paper, ripsOn, type Rub, type Stroke, TORN } from "../model/mapDrawing";
+import { outlines } from "../model/mapCoast";
+import { bodyOf, drawOrder, mapFontFile, SHEET, type Body, type Fill, type Layer, type MapDrawing, type MapLine, type MapStamp, type MapWords, type Paper, ripsOn, type Rub, type Stroke, TORN } from "../model/mapDrawing";
 import { bodyFor, stampOf } from "../model/mapStamps";
 import { ownStamp } from "./ownStamps";
 
@@ -27,7 +28,7 @@ export function lookOf(id: string): Look | null {
 }
 
 /** `pad` is how much room there is around it, which smudged ink needs. */
-type Ready = { ink: Canvas; body: Canvas | null; w: number; h: number; pad: number };
+type Ready = { ink: Canvas; body: Canvas | null; w: number; h: number; pad: number; /** Nothing is ever smudged past its sides. */ tight?: true };
 const ready = new Map<string, Promise<Ready | null>>();
 const got = new Map<string, Ready>();
 
@@ -105,7 +106,7 @@ function copied(from: Canvas, room = 0): [Canvas, Pen] {
 
 function rubStamp(stamp: Ready, rub: Rub): Ready {
   const fine = stamp.ink.width / (stamp.w + 2 * stamp.pad);
-  const room = rub.how === "erase" || stamp.pad ? 0 : Math.round(Math.max(stamp.ink.width, stamp.ink.height) * 0.4);
+  const room = rub.how === "erase" || stamp.pad || stamp.tight ? 0 : Math.round(Math.max(stamp.ink.width, stamp.ink.height) * 0.4);
   const pad = stamp.pad + room / fine;
   const [ink, pen] = copied(stamp.ink, room);
   let body = stamp.body && room ? copied(stamp.body, room)[0] : stamp.body;
@@ -183,7 +184,7 @@ export const familyOf = (font: string) => `Map ${font}`;
 export function loadMapFont(font: string): Promise<unknown> {
   let loading = fonts.get(font);
   if (!loading) {
-    loading = new FontFace(familyOf(font), `url(/fonts/dropcaps/${font}.ttf)`).load().then((face) => document.fonts.add(face));
+    loading = new FontFace(familyOf(font), `url(/${mapFontFile(font)})`).load().then((face) => document.fonts.add(face));
     loading.catch(() => fonts.delete(font));
     fonts.set(font, loading);
   }
@@ -230,9 +231,13 @@ export class MapPainter {
   private paper: Canvas | null = null;
   private edges: Canvas | null = null;
   private seaFor: { strokes: Stroke[]; key: string } | null = null;
+  /** The coast before it was touched up, and after all but the last touch. */
+  private coast: Canvas[] = [];
+  private settled: { rubs: Rub[]; coast: Canvas[] } = { rubs: [], coast: [] };
   private land: Canvas | null = null;
   private seaInk: Canvas | null = null;
   private wash: Canvas | null = null;
+  private field: Canvas | null = null;
   private layer: Canvas | null = null;
 
   /** Everything it needs must be there: see prepare. */
@@ -243,6 +248,8 @@ export class MapPainter {
     const pen = canvas.getContext("2d")!;
     this.readyPaper(drawing.paper, w, h);
     this.readySea(drawing, w, h);
+    this.touchUp(drawing);
+    const much = (layer: Layer) => (drawing.layers?.[layer]?.hidden ? 0 : (drawing.layers?.[layer]?.much ?? 1));
     pen.globalCompositeOperation = "source-over";
     pen.drawImage(this.paper!, 0, 0);
     const look = (stamp: MapStamp) => {
@@ -250,34 +257,62 @@ export class MapPainter {
       return clean && withRubs(clean, stamp.rubs);
     };
     const order = drawOrder(drawing.items, (stamp) => stamp.y + ((look(stamp)?.h ?? 0) * stamp.size) / 2);
-    if (this.wash) {
+    /** Partly a stain, which keeps the grain of the paper, and partly paint, which keeps its own color on a brown sheet. */
+    const color = (tint: Canvas) => {
+      for (const [how, share] of [["source-over", 0.6], ["multiply", 0.5]] as const) {
+        pen.globalCompositeOperation = how;
+        pen.globalAlpha = share * much("land");
+        pen.drawImage(tint, 0, 0);
+      }
+      pen.globalCompositeOperation = "source-over";
+      pen.globalAlpha = 1;
+    };
+    if (this.field && much("land")) {
+      color(this.field);
+    }
+    if (this.wash && much("land")) {
       // What stands over the water isn't the color of it, but ships are in it.
       const [wash, on] = board(w, h);
       on.drawImage(this.wash, 0, 0);
       on.scale(scale, scale);
       on.globalCompositeOperation = "destination-out";
       for (const item of order) {
-        const body = item.kind === "stamp" && stampOf(item.stamp)?.group.kind !== "marks" && look(item)?.body;
+        const body = item.kind === "stamp" && much("stamps") && stampOf(item.stamp)?.group.kind !== "marks" && look(item)?.body;
         if (body) put(on, item as MapStamp, look(item as MapStamp)!, body);
       }
-      pen.globalCompositeOperation = "multiply";
-      pen.drawImage(wash, 0, 0);
-      pen.globalCompositeOperation = "source-over";
+      color(wash);
     }
     if (!this.layer || this.layer.width !== w || this.layer.height !== h) [this.layer] = board(w, h);
     const on = this.layer.getContext("2d")!;
     on.setTransform(1, 0, 0, 1, 0, 0);
     on.clearRect(0, 0, w, h);
-    if (this.seaInk) on.drawImage(this.seaInk, 0, 0);
-    this.rivers(on, drawing, w, h);
-    on.setTransform(scale, 0, 0, scale, 0, 0);
     on.imageSmoothingQuality = "high";
-    for (const item of order) {
+    /** A layer that is partly see-through lets what it would have hidden show by as much. */
+    const through = (layer: Layer, draw: () => void) => {
+      const solid = much(layer);
+      if (!solid) return;
+      const before = solid < 1 ? copied(this.layer!)[0] : null;
+      on.setTransform(scale, 0, 0, scale, 0, 0);
+      draw();
+      on.setTransform(1, 0, 0, 1, 0, 0);
+      if (!before) return;
+      const after = copied(this.layer!)[0];
+      on.clearRect(0, 0, w, h);
+      on.globalAlpha = 1 - solid;
+      on.drawImage(before, 0, 0);
+      on.globalAlpha = solid;
+      on.globalCompositeOperation = "lighter";
+      on.drawImage(after, 0, 0);
+      on.globalAlpha = 1;
+      on.globalCompositeOperation = "source-over";
+    };
+    const each = (kind: MapStamp["kind"] | MapLine["kind"] | MapWords["kind"]) => () => order.forEach((item) => {
+      if (item.kind !== kind) return;
       if (item.kind === "line" && item.line !== "river") line(on, item, drawing.ink);
       else if (item.kind === "words") words(on, item, drawing.ink);
       else if (item.kind === "stamp") {
         const stamp = look(item);
-        if (!stamp) continue;
+        if (!stamp) return;
         if (stamp.body) {
           on.globalCompositeOperation = "destination-out";
           put(on, item, stamp, stamp.body);
@@ -285,7 +320,19 @@ export class MapPainter {
         }
         put(on, item, stamp, stamp.ink);
       }
-    }
+    });
+    through("land", () => {
+      on.setTransform(1, 0, 0, 1, 0, 0);
+      if (this.seaInk) on.drawImage(this.seaInk, 0, 0);
+    });
+    through("lines", () => {
+      on.setTransform(1, 0, 0, 1, 0, 0);
+      this.rivers(on, drawing, w, h);
+      on.setTransform(scale, 0, 0, scale, 0, 0);
+      each("line")();
+    });
+    through("stamps", each("stamp"));
+    through("words", each("words"));
     pen.drawImage(this.layer, 0, 0);
     if (this.edges) pen.drawImage(this.edges, 0, 0);
   }
@@ -437,40 +484,30 @@ export class MapPainter {
     return canvas;
   }
 
+  /** Rubs at the coast and its colors. Only the last pass is still changing, so the ones before it are kept as they came out. */
+  private touchUp(drawing: MapDrawing): void {
+    const rubs = drawing.coastRubs ?? [];
+    const pass = (coast: Canvas[], rub: Rub) => {
+      const at = rub.at.map((value, index) => value - (index % 2 ? drawing.h : drawing.w) / 2);
+      return coast.map((ink) => rubStamp({ ink, body: null, w: drawing.w, h: drawing.h, pad: 0, tight: true }, { ...rub, at }).ink);
+    };
+    const last = rubs.length - 1;
+    if (this.settled.rubs.length > Math.max(0, last) || this.settled.rubs.some((rub, index) => rub !== rubs[index])) this.settled = { rubs: [], coast: this.coast };
+    for (const rub of rubs.slice(this.settled.rubs.length, Math.max(0, last))) this.settled = { rubs: [...this.settled.rubs, rub], coast: pass(this.settled.coast, rub) };
+    const now = last < 0 ? this.coast : pass(this.settled.coast, rubs[last]);
+    [this.seaInk, this.wash, this.field] = [now[0] ?? null, drawing.waterFill ? now[1] ?? null : null, drawing.landFill ? now[drawing.waterFill ? 2 : 1] ?? null : null];
+  }
+
   private readySea(drawing: MapDrawing, w: number, h: number): void {
-    const key = [drawing.sea, drawing.ink, w, h].join();
+    const key = JSON.stringify([drawing.sea, drawing.ink, drawing.landFill, drawing.waterFill, w, h]);
     if (this.seaFor?.strokes === drawing.strokes && this.seaFor.key === key) return;
     this.seaFor = { strokes: drawing.strokes, key };
-    this.land = this.seaInk = this.wash = null;
+    this.land = null;
+    this.coast = [];
+    this.settled = { rubs: [], coast: [] };
     if (!drawing.strokes.length) return;
     const { scale } = this;
-    const [, pen] = board(w, h);
-    pen.scale(scale, scale);
-    if (!startsAsSea(drawing)) pen.fillRect(0, 0, drawing.w, drawing.h);
-    for (const stroke of drawing.strokes) {
-      pen.globalCompositeOperation = stroke.water ? "destination-out" : "source-over";
-      brush(pen, stroke);
-    }
-    const from = pen.getImageData(0, 0, w, h).data;
-    // The brush is round and smooth. A coast isn't.
-    const isLand = new Uint8Array(w * h);
-    const sway = 15 * scale;
-    const near = Math.ceil(sway * 1.9);
-    const solid = (x: number, y: number) => from[(Math.min(h - 1, Math.max(0, y)) * w + Math.min(w - 1, Math.max(0, x))) * 4 + 3] > 127;
-    for (let y = 0; y < h; y += 1)
-      for (let x = 0; x < w; x += 1) {
-        const here = solid(x, y);
-        let plain = true;
-        for (let side = -1; side <= 1 && plain; side += 1) plain = solid(x + side * near, y - near) === here && solid(x + side * near, y + near) === here && (side === 0 || solid(x + side * near, y) === here);
-        if (plain) {
-          isLand[y * w + x] = here ? 1 : 0;
-          continue;
-        }
-        const [sx, sy] = [x / scale, y / scale];
-        const dx = (drift(sx / 70, sy / 70, 1) + drift(sx / 21, sy / 21, 2) * 0.5 + drift(sx / 8, sy / 8, 9) * 0.25) * sway;
-        const dy = (drift(sx / 70, sy / 70, 3) + drift(sx / 21, sy / 21, 4) * 0.5 + drift(sx / 8, sy / 8, 10) * 0.25) * sway;
-        isLand[y * w + x] = solid(Math.round(x + dx), Math.round(y + dy)) ? 1 : 0;
-      }
+    const { isLand } = landOn(drawing.strokes, { x: 0, y: 0, scale }, w, h);
     const [land, onLand] = board(w, h);
     const mask = onLand.createImageData(w, h);
     for (let at = 0; at < isLand.length; at += 1) mask.data[at * 4 + 3] = isLand[at] * 255;
@@ -481,7 +518,7 @@ export class MapPainter {
     const [blurred, blur] = board(w / 4, h / 4);
     blur.filter = `blur(${(44 * scale) / 4}px)`;
     blur.drawImage(land, 0, 0, blurred.width, blurred.height);
-    const [spread, wide] = board(w, h);
+    const [, wide] = board(w, h);
     wide.drawImage(blurred, 0, 0, w, h);
     const close = wide.getImageData(0, 0, w, h).data;
 
@@ -514,20 +551,136 @@ export class MapPainter {
     softly.filter = `blur(${0.7 * scale}px)`;
     // Twice, so that softening the edge of a line doesn't make it paler.
     for (let i = 0; i < 2; i += 1) softly.drawImage(seaInk, 0, 0);
-    this.seaInk = soft;
-    if (drawing.sea === "wash") {
-      const tint = wide.getImageData(0, 0, w, h);
+    /** Strongest along the coast, as if it was put on by hand. */
+    const tinted = ({ color, much }: Fill, onIt: number, strength: (near: number) => number) => {
+      const [canvas, over] = board(w, h);
+      const tint = over.createImageData(w, h);
+      const shade = [1, 3, 5].map((from) => parseInt(color.slice(from, from + 2), 16));
       for (let at = 0; at < isLand.length; at += 1) {
-        const deep = close[at * 4 + 3] / 255;
-        tint.data[at * 4] = 112;
-        tint.data[at * 4 + 1] = 156;
-        tint.data[at * 4 + 2] = 160;
-        tint.data[at * 4 + 3] = isLand[at] ? 0 : 125 + 110 * deep;
+        if (isLand[at] !== onIt) continue;
+        [tint.data[at * 4], tint.data[at * 4 + 1], tint.data[at * 4 + 2]] = shade;
+        tint.data[at * 4 + 3] = Math.min(255, strength(close[at * 4 + 3] / 255)) * much;
       }
-      wide.putImageData(tint, 0, 0);
-      this.wash = spread;
+      over.putImageData(tint, 0, 0);
+      return canvas;
+    };
+    this.coast = [soft];
+    if (drawing.waterFill) this.coast.push(tinted(drawing.waterFill, 0, (near) => 170 + 80 * near));
+    if (drawing.landFill) this.coast.push(tinted(drawing.landFill, 1, (near) => 150 + 200 * (1 - near)));
+    this.settled = { rubs: [], coast: this.coast };
+  }
+}
+
+type Place = { x: number; y: number; scale: number };
+/** Where the land is, in a picture of part of the sheet. `soft` has its edges between the dots too, as `outlines` wants. */
+function landOn(strokes: Stroke[], { x: left, y: top, scale }: Place, w: number, h: number): { isLand: Uint8Array; soft: Uint8Array } {
+  const around = !!strokes[0]?.water;
+  const canvas = (): Pen => {
+    const [, pen] = board(w, h);
+    pen.setTransform(scale, 0, 0, scale, -left * scale, -top * scale);
+    return pen;
+  };
+  // The outlines come first, if there are any. They are rough enough already.
+  const rough = strokes.findIndex((stroke) => !stroke.exact);
+  const [outlined, drawn] = rough < 0 ? [strokes, []] : [strokes.slice(0, rough), strokes.slice(rough)];
+  let base: Uint8ClampedArray | null = null;
+  if (outlined.length) {
+    const pen = canvas();
+    if (around) pen.fillRect(left, top, w / scale, h / scale);
+    for (const stroke of outlined) {
+      pen.globalCompositeOperation = stroke.water ? "destination-out" : "source-over";
+      cover(pen, stroke);
+    }
+    base = pen.getImageData(0, 0, w, h).data;
+  }
+  const isLand = new Uint8Array(w * h);
+  const soft = new Uint8Array(w * h);
+  const under = (at: number) => (base ? base[at * 4 + 3] : around ? 255 : 0);
+  if (!drawn.length) {
+    for (let at = 0; at < isLand.length; at += 1) isLand[at] = (soft[at] = under(at)) > 127 ? 1 : 0;
+    return { isLand, soft };
+  }
+  const pen = canvas();
+  for (const stroke of drawn) {
+    pen.strokeStyle = pen.fillStyle = stroke.water ? "#00f" : "#f00";
+    cover(pen, stroke);
+  }
+  const from = pen.getImageData(0, 0, w, h).data;
+  // The brush is round and smooth. A coast isn't.
+  const sway = 15 * scale;
+  const near = Math.ceil(sway * 1.9);
+  /** What was drawn on a dot: nothing, land, or water. */
+  const on = (x: number, y: number) => {
+    const at = (Math.min(h - 1, Math.max(0, y)) * w + Math.min(w - 1, Math.max(0, x))) * 4;
+    return from[at + 3] <= 127 ? 0 : from[at] >= from[at + 2] ? 1 : 2;
+  };
+  for (let y = 0; y < h; y += 1)
+    for (let x = 0; x < w; x += 1) {
+      let here = on(x, y);
+      let plain = true;
+      for (let side = -1; side <= 1 && plain; side += 1) plain = on(x + side * near, y - near) === here && on(x + side * near, y + near) === here && (side === 0 || on(x + side * near, y) === here);
+      if (!plain) {
+        const [sx, sy] = [x / scale + left, y / scale + top];
+        const dx = (drift(sx / 70, sy / 70, 1) + drift(sx / 21, sy / 21, 2) * 0.5 + drift(sx / 8, sy / 8, 9) * 0.25) * sway;
+        const dy = (drift(sx / 70, sy / 70, 3) + drift(sx / 21, sy / 21, 4) * 0.5 + drift(sx / 8, sy / 8, 10) * 0.25) * sway;
+        here = on(Math.round(x + dx), Math.round(y + dy));
+      }
+      const at = y * w + x;
+      soft[at] = here ? (here === 1 ? 255 : 0) : under(at);
+      isLand[at] = soft[at] > 127 ? 1 : 0;
+    }
+  return { isLand, soft };
+}
+
+const traced = new WeakMap<Stroke[], Stroke[]>();
+/** The land as outlines, just as it is drawn. What is a little way past the sheet is kept too. */
+export function coastOf({ strokes, w: wide, h: high }: MapDrawing): Stroke[] {
+  const known = traced.get(strokes);
+  if (known || !strokes.length) return known ?? [];
+  const [mx, my] = [wide * 0.4, high * 0.4];
+  const box = [wide + mx, high + my, -mx, -my];
+  for (const { at, wide: brushed, shape } of strokes) {
+    const room = (shape ? 0 : brushed / 2) + 40;
+    if (shape === "out") box.splice(0, 4, -mx, -my, wide + mx, high + my);
+    for (let i = 0; i < at.length; i += 2) {
+      box[0] = Math.max(-mx, Math.min(box[0], at[i] - room));
+      box[1] = Math.max(-my, Math.min(box[1], at[i + 1] - room));
+      box[2] = Math.min(wide + mx, Math.max(box[2], at[i] + room));
+      box[3] = Math.min(high + my, Math.max(box[3], at[i + 1] + room));
     }
   }
+  const place = { x: box[0], y: box[1], scale: 2 / 3 };
+  const [w, h] = [Math.max(1, Math.ceil((box[2] - box[0]) * place.scale)), Math.max(1, Math.ceil((box[3] - box[1]) * place.scale))];
+  let { soft } = landOn(strokes, place, w, h);
+  if (strokes.some((stroke) => !stroke.exact)) {
+    // Rounds off the steps from one dot to the next.
+    const [from, pen] = board(w, h);
+    const dots = pen.createImageData(w, h);
+    for (let at = 0; at < soft.length; at += 1) dots.data[at * 4 + 3] = soft[at];
+    pen.putImageData(dots, 0, 0);
+    const [, even] = board(w, h);
+    even.filter = "blur(0.8px)";
+    even.drawImage(from, 0, 0);
+    const smooth = even.getImageData(0, 0, w, h).data;
+    // The blur fades the sides of the picture, which aren't a coast.
+    soft = soft.map((value, at) => (at % w < 3 || at % w > w - 4 || at < 3 * w || at >= soft.length - 3 * w ? value : smooth[at * 4 + 3]));
+  }
+  const rings = outlines(soft, w, h, !!strokes[0].water, place);
+  traced.set(strokes, rings);
+  return rings;
+}
+
+/** Lays down one stroke, in whatever color the pen has. */
+function cover(pen: Pen, stroke: Stroke): void {
+  if (!stroke.shape) return brush(pen, stroke);
+  const { at, shape, exact } = stroke;
+  const way = new Path2D();
+  if (exact) for (let i = 0; i < at.length; i += 2) way.lineTo(at[i], at[i + 1]);
+  else trace(way, at);
+  way.closePath();
+  if (shape === "in") return pen.fill(way);
+  way.rect(-SHEET, -SHEET, 3 * SHEET, 3 * SHEET);
+  pen.fill(way, "evenodd");
 }
 
 /* ---------- Strokes, lines, and words ---------- */
@@ -545,8 +698,8 @@ function put(pen: Pen, { x, y, size, turn, flip }: MapStamp, { w, h, pad }: Read
 export function trace(pen: Pen | Path2D, at: number[]): void {
   pen.moveTo(at[0], at[1]);
   for (let i = 2; i < at.length - 2; i += 2) pen.quadraticCurveTo(at[i], at[i + 1], (at[i] + at[i + 2]) / 2, (at[i + 1] + at[i + 3]) / 2);
-  // A dot is a line to itself.
-  pen.lineTo(at[at.length - 2], at[at.length - 1]);
+  // A dot is a very short line: one with no length at all isn't drawn.
+  pen.lineTo(at[at.length - 2] + (at.length === 2 ? 0.1 : 0), at[at.length - 1]);
 }
 
 function brush(pen: Pen, { at, wide }: Stroke): void {

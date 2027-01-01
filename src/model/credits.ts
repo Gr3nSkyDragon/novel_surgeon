@@ -40,6 +40,7 @@ export const CREDITS: { title: string; hint?: string; items: Credit[] }[] = [
       { name: "Parchment textures", by: "VWolfdog", href: "https://opengameart.org/content/parchement-textures", what: "The Brown and Warm papers.", terms: "CC0" },
       { name: "Old parchment paper", by: "cron", href: "https://opengameart.org/content/old-parchment-paper", what: "The Old map paper.", terms: "CC0" },
       { name: "Old paper", by: "Flixberry Entertainment", href: "https://opengameart.org/content/old-paper", what: "The Straw paper.", terms: "CC0" },
+      { name: "Google Fonts", by: "Igino Marini, Ana Sanfelippo, Astigmatic, Fontstage, Sorkin Type, and others", href: "https://fonts.google.com", what: "The lettering.", terms: "SIL Open Font License 1.1" },
     ],
   },
   {

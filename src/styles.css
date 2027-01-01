@@ -3008,7 +3008,23 @@ polygon.subway-node { stroke-width: 2; }
 .mm-rubs { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0.4rem; }
 .mm-rubs button { justify-content: center; padding: 0.4rem 0.2rem; font-size: 0.86rem; }
 .mm-rubs button.on { color: var(--accent); background: var(--accent-soft); border-color: color-mix(in srgb, var(--accent) 45%, var(--line)); }
+.mm-rubs.two { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.mm-fill { display: grid; gap: 0.45rem; }
 .mm-inks { display: flex; gap: 0.5rem; }
+.mm-inks .none { background: linear-gradient(to top right, #fff 46%, #b3261e 46% 54%, #fff 54%); }
+.mm-inks input[type="color"] { width: 1.5rem; height: 1.5rem; padding: 0; border: 1px solid var(--line-strong); border-radius: 50%; overflow: hidden; background: conic-gradient(#c96b5c, #d9b878, #a8b98a, #709ca0, #7f7fb0, #c96b5c); cursor: pointer; }
+.mm-inks input[type="color"]::-webkit-color-swatch-wrapper { padding: 0; }
+.mm-inks input[type="color"]::-webkit-color-swatch { border: 0; opacity: 0; }
+.mm-inks input[type="color"].on { outline: 2px solid var(--accent); outline-offset: 2px; }
+.mm-inks input[type="color"].on::-webkit-color-swatch { opacity: 1; }
+.mm-fonts { display: grid; gap: 1px; max-height: 15rem; overflow-y: auto; border: 1px solid var(--line); border-radius: 8px; padding: 0.25rem; }
+.mm-fonts button { justify-content: start; padding: 0.2rem 0.55rem; font-size: 1.15rem; line-height: 1.35; font-weight: 400; background: transparent; border-color: transparent; }
+.mm-fonts button:hover { background: var(--hover); }
+.mm-fonts button.on { color: var(--accent); background: var(--accent-soft); }
+.mm-layer { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 0.3rem; }
+.mm-reference { display: grid; gap: 0.7rem; justify-items: start; padding-top: 0.9rem; border-top: 1px solid var(--line); }
+.mm-reference > .mm-layer, .mm-reference > .setting-line { width: 100%; }
+.mm-two { display: flex; gap: 0.5rem; }
 .mm-inks button { width: 1.5rem; height: 1.5rem; padding: 0; border-radius: 50%; border: 1px solid var(--line-strong); }
 .mm-inks button.on { outline: 2px solid var(--accent); outline-offset: 2px; }
 /* The list scrolls by itself, so the sliders above it stay in reach. */
@@ -3027,9 +3043,13 @@ polygon.subway-node { stroke-width: 2; }
 .mm-stage { overflow: auto; display: grid; padding: 24px; min-width: 0; }
 .mm-sheet { position: relative; margin: auto; touch-action: none; user-select: none; box-shadow: var(--shadow); cursor: crosshair; }
 .mm-sheet.move, .mm-sheet.sheet { cursor: default; }
+.mm-sheet.carry, .mm-sheet.layers { cursor: move; }
+.mm-sheet:has(.mm-under) { background: #fff; overflow: clip; overflow-clip-margin: 60px; }
+.mm-under { position: absolute; max-width: none; pointer-events: none; }
 .mm-sheet canvas, .mm-sheet svg { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
 .mm-sheet svg { overflow: visible; pointer-events: none; }
 .mm-sheet svg .live { fill: none; stroke: #221c14; stroke-linecap: round; stroke-linejoin: round; opacity: 0.6; }
+.mm-sheet svg .live.coast { stroke: #b3541e; opacity: 1; }
 .mm-sheet svg .live.land { stroke: #f3e6c4; }
 .mm-sheet svg .live.water { stroke: #6f9a9f; }
 .mm-sheet svg .ring, .mm-sheet svg .picked, .mm-sheet svg .picked-line { fill: none; stroke: #b3541e; stroke-width: 1.5px; vector-effect: non-scaling-stroke; }

@@ -86,7 +86,7 @@ The app lists these too, under *Settings > Credits*.
 - [Xiaomi-OCR-0](https://huggingface.co/prithivMLmods/Xiaomi-OCR-0-GGUF) by Xiaomi (Apache 2.0), converted by prithivMLmods: Scribe's Light reader.
 - [GLM-OCR](https://huggingface.co/zai-org/GLM-OCR) by Z.ai (MIT), [converted by ggml-org](https://huggingface.co/ggml-org/GLM-OCR-GGUF): Scribe's Quick reader, and the one on the phone.
 - [Qwen3.5 9B](https://huggingface.co/Qwen/Qwen3.5-9B) by the Qwen team at Alibaba (Apache 2.0), [converted by Unsloth](https://huggingface.co/unsloth/Qwen3.5-9B-GGUF): Scribe's Careful reader.
-- [Fantasy map brushes](https://kmalexander.com/free-stuff/fantasy-map-brushes/) by K. M. Alexander (CC0): the map maker's stamps. Its papers, by Kenney, Nia Mi, 810, Q_x, Luke.RUSTLTD, VWolfdog, cron, and Flixberry Entertainment (all CC0), are credited in [public/maps](public/maps/README.md).
+- [Fantasy map brushes](https://kmalexander.com/free-stuff/fantasy-map-brushes/) by K. M. Alexander (CC0): the map maker's stamps. Its papers, by Kenney, Nia Mi, 810, Q_x, Luke.RUSTLTD, VWolfdog, cron, and Flixberry Entertainment (all CC0), are credited in [public/maps](public/maps/README.md), and its lettering in [public/fonts/maps](public/fonts/maps/README.md).
 - [WordNet 3.1](https://wordnet.princeton.edu) by Princeton University ([WordNet License](public/thesaurus/LICENSE.txt)): the thesaurus.
 - [Courier Prime](https://quoteunquoteapps.com/courierprime/) (SIL Open Font License): the screenplay typeface.
 - [pdf.js](https://github.com/mozilla/pdf.js) by Mozilla (Apache 2.0): reads scripts from PDFs.

@@ -1,6 +1,7 @@
 import { existsSync } from "node:fs";
+import { bookPictures } from "./bible";
 import { describe, expect, it } from "vitest";
-import { blankDrawing, bodyOf, distanceTo, drawOrder, ownStampsOn, PAPERS, MAP_FONTS, parseDrawing, reshaped, ripsOn, rubOn, startsAsSea, thin, type MapDrawing, type MapItem, type MapStamp } from "./mapDrawing";
+import { blankDrawing, bodyOf, distanceTo, drawOrder, ownStampsOn, PAPERS, MAP_FONTS, mapFontFile, parseDrawing, reshaped, ripsOn, rubOn, startsAsSea, thin, type MapDrawing, type MapItem, type MapStamp } from "./mapDrawing";
 import { addMap, maps, parseMaps } from "./maps";
 import { bodyFor, STAMP_GROUPS, STAMP_KINDS, stampIds, stampOf } from "./mapStamps";
 import { createSample } from "./sample";
@@ -126,7 +127,7 @@ describe("what a stamp hides", () => {
 
 describe("what comes with the app", () => {
   it("has a file for every stamp, sheet, and typeface", () => {
-    const files = [...STAMP_GROUPS.flatMap(stampIds).map((id) => `public/maps/stamps/${id}.webp`), ...PAPERS.flatMap(([id]) => [`public/maps/paper/${id}.webp`, `public/maps/paper/${id}-small.webp`]), ...MAP_FONTS.map(([id]) => `public/fonts/dropcaps/${id}.ttf`)];
+    const files = [...STAMP_GROUPS.flatMap(stampIds).map((id) => `public/maps/stamps/${id}.webp`), ...PAPERS.flatMap(([id]) => [`public/maps/paper/${id}.webp`, `public/maps/paper/${id}-small.webp`]), ...MAP_FONTS.map(([id]) => `public/${mapFontFile(id)}`)];
     expect(files.filter((file) => !existsSync(file))).toEqual([]);
   });
   it("lists every group under a kind, once", () => {
@@ -136,4 +137,18 @@ describe("what comes with the app", () => {
     expect(stampOf("mountains-bold-0")?.w).toBeGreaterThan(0);
     expect(bodyFor(stampOf("wild-lakes-0")!.group)).toBe("whole");
   });
+});
+
+describe("layers, colors, and a picture to draw over", () => {
+  const reference = { image: `assets/${"2".repeat(24)}.png`, x: 10, y: 20, w: 300, h: 200, size: 1.5, turn: 4, much: 0.8, map: 0.4 };
+  const full: MapDrawing = { ...drawn, landFill: { color: "#a8b98a", much: 0.5 }, waterFill: { color: "#123456", much: 1 }, layers: { words: { much: 0.5, hidden: true } }, coastRubs: [{ how: "blur", much: 0.5, wide: 40, at: [1, 2, 3, 4] }], strokes: [{ wide: 4, at: [0.5, 0, 9, 0, 9, 9], shape: "in", exact: true }, { water: true, wide: 4, at: [1, 1, 5, 1, 5, 5], shape: "out" }], reference };
+  it("come back as they were saved", () => expect(parseDrawing(JSON.parse(JSON.stringify(full)))).toEqual(full));
+  it("only take a picture from the book", () => expect(parseDrawing({ ...full, reference: { ...reference, image: "https://x.example/a.png" } })).not.toHaveProperty("reference"));
+  it("turn a sea in color into a color for the water", () => expect(parseDrawing({ ...drawn, sea: "wash" })).toMatchObject({ sea: "plain", waterFill: { color: "#5fa5a8" } }));
+  it("keep the picture with the book", () => {
+    const { project } = createSample();
+    const made = addMap(project, { name: "Reach", image: `assets/${"1".repeat(24)}.jpg`, w: 2700, h: 1900, drawing: full }).project;
+    expect(bookPictures(made)).toContain(reference.image);
+  });
+  it("stay in the middle on a sheet of another shape", () => expect(reshaped(full, full.w + 20, full.h)).toMatchObject({ reference: { x: 20, y: 20 }, coastRubs: [{ at: [11, 2, 13, 4] }] }));
 });

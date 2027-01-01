@@ -106,8 +106,12 @@ export function ripsOn(w: number, h: number, { rips, ripped }: Pick<Paper, "rips
   });
 }
 
-/** One pass of the brush that makes land, or water. */
-export type Stroke = { water?: true; wide: number; at: number[] };
+/**
+ * One pass of the brush that makes land, or water. With a `shape`, it is an
+ * outline instead, filled inside or all around. An `exact` one is a coast that
+ * is already as rough as it should be (see mapCoast).
+ */
+export type Stroke = { water?: true; wide: number; at: number[]; shape?: "in" | "out"; exact?: true };
 
 export type RubKind = "erase" | "smudge" | "blur";
 /** A pass of the eraser, or of a finger, over a stamp. `much` is how strongly, up to 1. Measured from the stamp's middle at its usual size, so it goes wherever the stamp does. */
@@ -120,8 +124,41 @@ export type MapLine = { kind: "line"; line: LineKind; wide: number; at: number[]
 export type MapWords = { kind: "words"; text: string; x: number; y: number; size: number; font: string; turn?: number; /** How far the words arch, in degrees from end to end. */ bend?: number };
 export type MapItem = MapStamp | MapLine | MapWords;
 
-export type Sea = "lines" | "wash" | "plain";
-export type MapDrawing = { w: number; h: number; paper: Paper; ink: string; sea: Sea; strokes: Stroke[]; items: MapItem[] };
+export type Sea = "lines" | "plain";
+/** A color laid over the paper. `much` is how strongly, up to 1. */
+export type Fill = { color: string; much: number };
+export const LAYERS = [
+  ["words", "Words"],
+  ["stamps", "Stamps"],
+  ["lines", "Lines"],
+  ["land", "Coast"],
+] as const;
+export type Layer = (typeof LAYERS)[number][0];
+export type LayerLook = { much: number; hidden?: true };
+/** A picture to draw over. It is never on the finished map. `x` and `y` are its middle, and `w` and `h` its usual size on the sheet. `map` is how solid the map over it looks meanwhile. */
+export type Reference = { image: string; x: number; y: number; w: number; h: number; size: number; turn?: number; much: number; map: number; hidden?: true };
+export type MapDrawing = {
+  w: number;
+  h: number;
+  paper: Paper;
+  ink: string;
+  sea: Sea;
+  landFill?: Fill;
+  waterFill?: Fill;
+  strokes: Stroke[];
+  /** Passes of the eraser, or of a finger, over the coast and its colors. Measured on the sheet. */
+  coastRubs?: Rub[];
+  items: MapItem[];
+  layers?: Partial<Record<Layer, LayerLook>>;
+  reference?: Reference;
+};
+
+export const layerOf = (item: MapItem): Layer => (item.kind === "words" ? "words" : item.kind === "line" ? "lines" : "stamps");
+
+export const FILLS = {
+  land: [["#a8b98a", "Green"], ["#d9b878", "Sand"], ["#b8875a", "Brown"], ["#c98f7c", "Rose"], ["#a9a79c", "Gray"]],
+  water: [["#5fa5a8", "Sea green"], ["#5f9bd0", "Blue"], ["#2f6b9a", "Deep blue"], ["#7db58c", "Green"], ["#8b8f96", "Gray"]],
+} as const;
 
 export const INKS = [
   ["#221c14", "Black"],
@@ -131,10 +168,34 @@ export const INKS = [
 ] as const;
 export const MAP_FONTS = [
   ["im-fell-english-sc", "Engraved"],
+  ["im-fell-great-primer-italic", "Engraved italic"],
+  ["sorts-mill-goudy", "Old book"],
   ["cinzel", "Carved"],
+  ["cinzel-decorative", "Carved flourish"],
   ["medievalsharp", "Medieval"],
+  ["metamorphous", "Romanesque"],
+  ["uncial-antiqua", "Uncial"],
+  ["almendra", "Scribe"],
+  ["almendra-sc", "Scribe capitals"],
+  ["fondamento", "Quill"],
+  ["fondamento-italic", "Quill italic"],
+  ["quintessential", "Chancery"],
+  ["felipa", "Courtier"],
+  ["eagle-lake", "Herald"],
+  ["kings", "Royal"],
+  ["jim-nightshade", "Spellbook"],
+  ["macondo-swash-caps", "Swash"],
+  ["henny-penny", "Storybook"],
+  ["unifraktur-maguntia", "Blackletter"],
+  ["manufacturing-consent", "Olde English"],
+  ["unifraktur-cook", "Heavy blackletter"],
+  ["pirata-one", "Pirate"],
   ["pinyon-script", "Script"],
 ] as const;
+
+/** The ones kept for maps alone. The others are drop caps too. */
+const OWN_FONTS = new Set(["im-fell-great-primer-italic", "metamorphous", "almendra", "almendra-sc", "fondamento", "fondamento-italic", "quintessential", "felipa", "eagle-lake", "kings", "jim-nightshade", "manufacturing-consent"]);
+export const mapFontFile = (font: string): string => `fonts/${OWN_FONTS.has(font) ? "maps" : "dropcaps"}/${font}.ttf`;
 
 export const SHAPES = [
   ["landscape", "Wide", 2700, 1900],
@@ -177,14 +238,14 @@ export function thin(at: number[], gap: number): number[] {
   return kept.map(Math.round);
 }
 
-const shiftedLine = (at: number[], dx: number, dy: number) => at.map((value, index) => Math.round(value + (index % 2 ? dy : dx)));
+export const shiftedLine = (at: number[], dx: number, dy: number) => at.map((value, index) => Math.round(value + (index % 2 ? dy : dx)));
 /** Where something is once it has been moved. */
 export const shifted = (item: MapItem, dx: number, dy: number): Partial<MapItem> => (item.kind === "line" ? { at: shiftedLine(item.at, dx, dy) } : { x: Math.round(item.x + dx), y: Math.round(item.y + dy) });
 
 /** On a sheet of another shape, with everything still in the middle. What no longer fits is kept, past the edge. */
 export function reshaped(drawing: MapDrawing, w: number, h: number): MapDrawing {
   const [dx, dy] = [(w - drawing.w) / 2, (h - drawing.h) / 2];
-  return { ...drawing, w, h, strokes: drawing.strokes.map((stroke) => ({ ...stroke, at: shiftedLine(stroke.at, dx, dy) })), items: drawing.items.map((item) => ({ ...item, ...shifted(item, dx, dy) }) as MapItem) };
+  return { ...drawing, w, h, strokes: drawing.strokes.map((stroke) => ({ ...stroke, at: shiftedLine(stroke.at, dx, dy) })), items: drawing.items.map((item) => ({ ...item, ...shifted(item, dx, dy) }) as MapItem), ...(drawing.coastRubs ? { coastRubs: drawing.coastRubs.map((rub) => ({ ...rub, at: shiftedLine(rub.at, dx, dy) })) } : {}), ...(drawing.reference ? { reference: { ...drawing.reference, x: drawing.reference.x + dx, y: drawing.reference.y + dy } } : {}) };
 }
 
 /** What a pass over the sheet does to one stamp, whose usual size is `w` by `h`. Null when it misses. */
@@ -309,13 +370,15 @@ function between(line: { x: number; y: number }[], at: number, x: number): numbe
 /* ---------- Reading it back ---------- */
 
 const MOST = 20000;
+/** A picture kept with the book. */
+const PICTURE = /^assets\/[0-9a-f]{24}\.(?:jpg|png|webp|gif)$/;
 
 export function parseDrawing(value: unknown): MapDrawing | undefined {
   const raw = value as Record<string, unknown> | null;
   if (!raw || typeof raw !== "object") return undefined;
   const number = (item: unknown, least: number, most: number, usual: number) => (typeof item === "number" && Number.isFinite(item) ? Math.min(most, Math.max(least, item)) : usual);
   const list = (item: unknown) => (Array.isArray(item) ? (item.slice(0, MOST) as (Record<string, unknown> | null)[]) : []).filter((one) => !!one && typeof one === "object") as Record<string, unknown>[];
-  const points = (item: unknown): number[] | null => (Array.isArray(item) && item.length >= 2 && item.length % 2 === 0 && item.length <= MOST && item.every((one) => typeof one === "number" && Number.isFinite(one)) ? (item as number[]) : null);
+  const points = (item: unknown): number[] | null => (Array.isArray(item) && item.length >= 2 && item.length % 2 === 0 && item.length <= 10 * MOST && item.every((one) => typeof one === "number" && Number.isFinite(one)) ? (item as number[]) : null);
   const one = <T extends string>(item: unknown, from: readonly T[], usual: T): T => (from.includes(item as T) ? (item as T) : usual);
   const color = (item: unknown, usual: string) => (typeof item === "string" && /^#[0-9a-f]{6}$/i.test(item) ? item : usual);
   const blank = blankDrawing();
@@ -327,13 +390,30 @@ export function parseDrawing(value: unknown): MapDrawing | undefined {
     const by = number(item.turn, -180, 180, 0);
     return by ? { turn: by } : {};
   };
-  const rubs = (item: Record<string, unknown>) => {
-    const all = list(item.rubs).flatMap((rub): Rub[] => {
+  const fill = (item: unknown): Fill | undefined => {
+    const from = item as Record<string, unknown> | null;
+    return from && typeof from === "object" && color(from.color, "") ? { color: from.color as string, much: number(from.much, 0, 1, 1) } : undefined;
+  };
+  // Color was once one of the ways to draw the sea.
+  const [landFill, waterFill] = [fill(raw.landFill), fill(raw.waterFill) ?? (raw.sea === "wash" ? { color: FILLS.water[0][0], much: 1 } : undefined)];
+  const layers = Object.fromEntries(
+    LAYERS.flatMap(([id]) => {
+      const look = (raw.layers as Record<string, Record<string, unknown> | undefined> | undefined)?.[id];
+      return look && typeof look === "object" ? [[id, { much: number(look.much, 0, 1, 1), ...(look.hidden === true ? { hidden: true as const } : {}) }]] : [];
+    }),
+  );
+  const under = raw.reference as Record<string, unknown> | undefined;
+  const rubs = (raw: unknown) => {
+    const all = list(raw).flatMap((rub): Rub[] => {
       const at = points(rub.at);
       return at ? [{ how: one(rub.how, ["erase", "smudge", "blur"] as const, "erase"), much: number(rub.much, 0.01, 1, 1), wide: number(rub.wide, 0.1, 2 * SHEET, 40), at }] : [];
     });
-    return all.length ? { rubs: all } : {};
+    return all.length ? all : undefined;
   };
+  const [coastRubs, rubsOf] = [rubs(raw.coastRubs), (item: Record<string, unknown>) => {
+    const all = rubs(item.rubs);
+    return all ? { rubs: all } : {};
+  }];
   return {
     w,
     h,
@@ -348,13 +428,20 @@ export function parseDrawing(value: unknown): MapDrawing | undefined {
       ripped: Math.round(number(paper.ripped, 0, 99999, 0)),
     },
     ink: color(raw.ink, blank.ink),
-    sea: one(raw.sea, ["lines", "wash", "plain"] as const, "lines"),
+    sea: raw.sea === "wash" ? "plain" : one(raw.sea, ["lines", "plain"] as const, "lines"),
+    ...(landFill ? { landFill } : {}),
+    ...(waterFill ? { waterFill } : {}),
+    ...(coastRubs ? { coastRubs } : {}),
+    ...(Object.keys(layers).length ? { layers } : {}),
+    ...(under && typeof under === "object" && typeof under.image === "string" && PICTURE.test(under.image)
+      ? { reference: { image: under.image, ...place(under), w: number(under.w, 1, 4 * SHEET, SHEET), h: number(under.h, 1, 4 * SHEET, SHEET), size: number(under.size, 0.05, 20, 1), ...turn(under), much: number(under.much, 0, 1, 1), map: number(under.map, 0, 1, 0.5), ...(under.hidden === true ? { hidden: true as const } : {}) } }
+      : {}),
     strokes: list(raw.strokes).flatMap((stroke): Stroke[] => {
       const at = points(stroke.at);
-      return at ? [{ ...(stroke.water === true ? { water: true as const } : {}), wide: number(stroke.wide, 4, SHEET, 100), at }] : [];
+      return at ? [{ ...(stroke.water === true ? { water: true as const } : {}), wide: number(stroke.wide, 4, SHEET, 100), at, ...(stroke.shape === "in" || stroke.shape === "out" ? { shape: stroke.shape } : {}), ...(stroke.exact === true ? { exact: true as const } : {}) }] : [];
     }),
     items: list(raw.items).flatMap((item): MapItem[] => {
-      if (item.kind === "stamp" && typeof item.stamp === "string" && /^[a-z0-9-]{1,80}$/.test(item.stamp)) return [{ kind: "stamp", stamp: item.stamp, ...place(item), size: number(item.size, 0.1, 10, 1), ...turn(item), ...(item.flip === true ? { flip: true as const } : {}), ...rubs(item) }];
+      if (item.kind === "stamp" && typeof item.stamp === "string" && /^[a-z0-9-]{1,80}$/.test(item.stamp)) return [{ kind: "stamp", stamp: item.stamp, ...place(item), size: number(item.size, 0.1, 10, 1), ...turn(item), ...(item.flip === true ? { flip: true as const } : {}), ...rubsOf(item) }];
       if (item.kind === "line") {
         const at = points(item.at);
         return at ? [{ kind: "line", line: one(item.line, ["river", "road", "trail", "border"] as const, "river"), wide: number(item.wide, 1, 100, 6), at }] : [];

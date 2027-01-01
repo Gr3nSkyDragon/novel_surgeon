@@ -1,15 +1,17 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type PointerEvent, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { entriesOf } from "../model/bible";
-import { anyTear, blankDrawing, distanceTo, drawOrder, INKS, MAP_FONTS, MOST_RIPS, ownStampsOn, PAPERS, reshaped, rubOn, SHAPES, SHEET, shifted, thin, TORN, type Edge, type LineKind, type MapDrawing, type MapItem, type MapStamp, type Rub, type Sea, type Stroke } from "../model/mapDrawing";
+import { movePiece, pieceAt, pushed } from "../model/mapCoast";
+import { anyTear, blankDrawing, distanceTo, drawOrder, FILLS, INKS, type Fill, type Layer, layerOf, LAYERS, MAP_FONTS, MOST_RIPS, ownStampsOn, PAPERS, reshaped, rubOn, SHAPES, SHEET, shifted, thin, TORN, type Edge, type LineKind, type MapDrawing, type MapItem, type MapStamp, type Rub, type Sea, type Stroke } from "../model/mapDrawing";
 import { STAMP_GROUPS, STAMP_KINDS, stampIds } from "../model/mapStamps";
 import { addMap, maps, updateMap } from "../model/maps";
 import { createId } from "../model/ids";
-import { drawnMap, lookOf, MapPainter, prepare, trace, wordsSize } from "../state/mapPainter";
+import { coastOf, drawnMap, familyOf, loadMapFont, lookOf, MapPainter, prepare, trace, wordsSize } from "../state/mapPainter";
 import { addOwnStamps, forgetStamps, loadOwnStamps, ownStamp, useOwnStamps } from "../state/ownStamps";
 import { useStudio } from "../state/studio";
-import { Choice, Slider } from "./controls";
-import { CoastIcon, EraserIcon, FitIcon, LettersIcon, MountainIcon, MoveIcon, PlusIcon, RedoIcon, RiverIcon, SheetIcon, ShuffleIcon, TrashIcon, UndoIcon } from "./Icons";
+import { fitted } from "./Portrait";
+import { Choice, Slider, Toggle } from "./controls";
+import { CoastIcon, EraserIcon, EyeIcon, EyeOffIcon, ImageIcon, LayersIcon, FitIcon, LettersIcon, MountainIcon, MoveIcon, PlusIcon, RedoIcon, RiverIcon, SheetIcon, ShuffleIcon, TrashIcon, UndoIcon } from "./Icons";
 
 const TOOLS = [
   ["sheet", "Sheet", SheetIcon],
@@ -19,6 +21,7 @@ const TOOLS = [
   ["words", "Words", LettersIcon],
   ["move", "Move", MoveIcon],
   ["erase", "Erase", EraserIcon],
+  ["layers", "Layers", LayersIcon],
 ] as const;
 type Tool = (typeof TOOLS)[number][0];
 type Point = { x: number; y: number };
@@ -37,6 +40,16 @@ const RUBS = [
   ["whole", "Remove"],
 ] as const;
 type RubTool = (typeof RUBS)[number][0];
+/** What can be done to the coast, and a word about each. */
+const COASTING = [
+  ["land", "Add land", "Click or drag to make land."],
+  ["unland", "Erase land", "Land you rub out becomes water."],
+  ["water", "Add water", "Click or drag to make water."],
+  ["unwater", "Erase water", "Water you rub out becomes land."],
+  ["push", "Push coast", "Drag a shore to push it in or out."],
+  ["carry", "Move land", "Drag any land, lake, or sea. Drag what’s around them to move everything."],
+] as const;
+type Coasting = (typeof COASTING)[number][0];
 const LINE_WIDTHS: Record<LineKind, number> = { river: 9, road: 4, trail: 5, border: 4 };
 
 function sizeOf(item: MapItem): { w: number; h: number } | null {
@@ -57,9 +70,10 @@ function touches(item: MapItem, { x, y }: Point, near: number): boolean {
 }
 
 /** The topmost thing under a point. */
-function itemAt(items: MapItem[], point: Point, near: number): number {
+function itemAt({ items: all, layers }: MapDrawing, point: Point, near: number): number {
+  const items = all.filter((item) => !layers?.[layerOf(item)]?.hidden);
   const top = drawOrder(items, (stamp) => stamp.y + (sizeOf(stamp)?.h ?? 0) / 2).reverse().find((item) => touches(item, point, near));
-  return top ? items.indexOf(top) : -1;
+  return top ? all.indexOf(top) : -1;
 }
 
 /** Draws a map, or goes on with one. `mapId` is null for a new one, which joins the book with its first stroke. */
@@ -80,7 +94,13 @@ export function MapMaker({ mapId, onClose }: { mapId: string | null; onClose: (m
   const [closing, setClosing] = useState(false);
   const [loaded, setLoaded] = useState(false);
 
-  const [water, setWater] = useState(false);
+  const [coasting, setCoasting] = useState<Coasting>("land");
+  const water = coasting === "water" || coasting === "unland";
+  const carving = coasting === "push" || coasting === "carry";
+  const [shape, setShape] = useState<"brush" | "outline">("brush");
+  const [filled, setFilled] = useState<"in" | "out">("in");
+  const [riding, setRiding] = useState(true);
+  const [rubOnCoast, setRubOnCoast] = useState(false);
   const [brush, setBrush] = useState(260);
   const [chosen, setChosen] = useState<string[]>(() => stampIds(STAMP_GROUPS[0]));
   const [stampSize, setStampSize] = useState(1);
@@ -123,6 +143,11 @@ export function MapMaker({ mapId, onClose }: { mapId: string | null; onClose: (m
     lastEdit.current = "";
     setPicked(-1);
     show(next);
+  };
+  /** What is added shows, even if its layer was hidden. */
+  const showing = (layer: Layer): Partial<MapDrawing> => {
+    const { layers } = now.current;
+    return layers?.[layer]?.hidden ? { layers: { ...layers, [layer]: { much: layers[layer]!.much } } } : {};
   };
   const undo = () => step(past, future);
   const redo = () => step(future, past);
@@ -299,6 +324,10 @@ export function MapMaker({ mapId, onClose }: { mapId: string | null; onClose: (m
     const sheet = canvas.current!.getBoundingClientRect();
     return { x: ((event.clientX - sheet.left) / sheet.width) * drawing.w, y: ((event.clientY - sheet.top) / sheet.height) * drawing.h };
   };
+  const showRings = (rings: Stroke[]) => {
+    live.current?.setAttribute("d", rings.map(({ at }) => `M${at.join(" ")}Z`).join(""));
+    live.current?.setAttribute("stroke-width", String(2.5 / scale));
+  };
   const gesture = useRef<{ move: (point: Point, event: PointerEvent) => void; end?: () => void } | null>(null);
   const showLive = (at: number[], wide: number) => {
     const path = at.reduce((text, value, index) => text + (index === 0 ? "M" : index % 2 ? " " : " L") + Math.round(value), "");
@@ -334,13 +363,55 @@ export function MapMaker({ mapId, onClose }: { mapId: string | null; onClose: (m
     }
     if (event.button !== 0) return;
     lastEdit.current = "";
-    if (tool === "land") {
+    if (tool === "layers") {
+      const from = now.current.reference;
+      if (!from || from.hidden) return;
+      gesture.current = { move: ({ x, y }) => edit({ reference: { ...from, x: Math.round(from.x + x - point.x), y: Math.round(from.y + y - point.y) } }, `reference:${event.timeStamp}`) };
+    } else if (tool === "land" && !now.current.strokes.length && coasting !== "land" && coasting !== "water") {
+      return;
+    } else if (tool === "land" && coasting === "push") {
+      const before = coastOf(now.current);
+      let rings = before;
+      gesture.current = {
+        move: (to) => {
+          rings = pushed(before, point.x, point.y, to.x - point.x, to.y - point.y, brush);
+          showRings(rings);
+        },
+        end: () => {
+          live.current?.setAttribute("d", "");
+          if (rings.some((ring, index) => ring !== before[index])) edit({ strokes: rings, ...showing("land") });
+        },
+      };
+    } else if (tool === "land" && coasting === "carry") {
+      const rings = coastOf(now.current);
+      const piece = pieceAt(rings, point.x, point.y);
+      let to = point;
+      showRings(piece ?? rings);
+      gesture.current = {
+        move: (at) => {
+          to = at;
+          live.current?.setAttribute("transform", `translate(${to.x - point.x} ${to.y - point.y})`);
+        },
+        end: () => {
+          live.current?.setAttribute("d", "");
+          live.current?.removeAttribute("transform");
+          const [dx, dy] = [to.x - point.x, to.y - point.y];
+          if (Math.hypot(dx, dy) >= near) edit(movePiece(now.current, rings, piece, dx, dy, riding));
+        },
+      };
+    } else if (tool === "land" && shape === "outline") {
+      gesture.current = freehand(point, 4 / scale, (at) => {
+        // A click isn't an outline.
+        if (at.length < 8) return;
+        edit({ strokes: [...now.current.strokes, { ...(water ? { water: true as const } : {}), wide: 4, at: thin(at, 8), shape: filled }], ...showing("land") });
+      });
+    } else if (tool === "land") {
       gesture.current = freehand(point, brush, (at) => {
         const stroke: Stroke = { ...(water ? { water: true as const } : {}), wide: brush, at: thin(at, Math.max(5, brush / 16)) };
-        edit({ strokes: [...now.current.strokes, stroke] });
+        edit({ strokes: [...now.current.strokes, stroke], ...showing("land") });
       });
     } else if (tool === "lines") {
-      gesture.current = freehand(point, lineWide, (at) => at.length > 4 && edit({ items: [...now.current.items, { kind: "line", line: lineKind, wide: lineWide, at: thin(at, 12) }] }));
+      gesture.current = freehand(point, lineWide, (at) => at.length > 4 && edit({ items: [...now.current.items, { kind: "line", line: lineKind, wide: lineWide, at: thin(at, 12) }], ...showing("lines") }));
     } else if (tool === "stamps") {
       setPicked(-1);
       if (!chosen.length) return;
@@ -353,7 +424,7 @@ export function MapMaker({ mapId, onClose }: { mapId: string | null; onClose: (m
         if (put.some((other) => ((other.x - x) / (look.w * stampSize * 0.72)) ** 2 + ((other.y - y) / (look.h * stampSize * 0.6)) ** 2 < 1)) return;
         const added: MapStamp = { kind: "stamp", stamp, x: Math.round(x), y: Math.round(y), size: Math.round(size * 100) / 100 };
         put.push(added);
-        edit({ items: [...now.current.items, added] }, `stamp:${event.timeStamp}`);
+        edit({ items: [...now.current.items, added], ...showing("stamps") }, `stamp:${event.timeStamp}`);
       };
       place(point.x, point.y);
       let last = point;
@@ -371,6 +442,18 @@ export function MapMaker({ mapId, onClose }: { mapId: string | null; onClose: (m
         },
         // One put down by itself can be turned and sized where it is.
         end: () => put.length === 1 && setPicked(now.current.items.length - 1),
+      };
+    } else if (tool === "erase" && rub !== "whole" && rubOnCoast) {
+      const before = now.current.coastRubs ?? [];
+      const at = [Math.round(point.x), Math.round(point.y)];
+      const work = () => now.current.strokes.length > 0 && edit({ coastRubs: [...before, { how: rub === "fade" ? "erase" : rub, much: rub === "erase" ? 1 : rubMuch[rub], wide: rubWide, at: [...at] }] }, `rub:${event.timeStamp}`);
+      if (rub !== "smudge") work();
+      gesture.current = {
+        move: ({ x, y }) => {
+          if (Math.hypot(x - at[at.length - 2], y - at[at.length - 1]) < Math.max(4, rubWide / 12)) return;
+          at.push(Math.round(x), Math.round(y));
+          work();
+        },
       };
     } else if (tool === "erase" && rub !== "whole") {
       const before = now.current.items;
@@ -398,16 +481,16 @@ export function MapMaker({ mapId, onClose }: { mapId: string | null; onClose: (m
       };
     } else if (tool === "erase") {
       const take = (at: Point) => {
-        const index = itemAt(now.current.items, at, near);
+        const index = itemAt(now.current, at, near);
         if (index >= 0) edit({ items: now.current.items.filter((_, one) => one !== index) }, `erase:${event.timeStamp}`);
       };
       take(point);
       gesture.current = { move: take };
     } else if (tool === "move" || tool === "words") {
-      const index = itemAt(now.current.items, point, near);
+      const index = itemAt(now.current, point, near);
       if (tool === "words" && now.current.items[index]?.kind !== "words") {
         if (picked >= 0) return setPicked(-1);
-        edit({ items: [...now.current.items, { kind: "words", text: "New place", x: Math.round(point.x), y: Math.round(point.y), size: wordSize, font }] });
+        edit({ items: [...now.current.items, { kind: "words", text: "New place", x: Math.round(point.x), y: Math.round(point.y), size: wordSize, font }], ...showing("words") });
         setPicked(now.current.items.length - 1);
         return;
       }
@@ -430,24 +513,32 @@ export function MapMaker({ mapId, onClose }: { mapId: string | null; onClose: (m
     gesture.current = null;
     lastEdit.current = "";
   };
+  /** What the handles are on: the thing that was picked, or the picture to draw over. */
+  const reference = drawing.reference;
+  const referring = tool === "layers" && !!reference && !reference.hidden;
+  const held = referring ? reference : item && item.kind !== "line" ? item : null;
+  const editHeld = (change: { size?: number; turn?: number }, key: string) => {
+    if (!referring) return editItem("size" in change ? { size: sized(item!, change.size!) } : change, key);
+    edit({ reference: { ...now.current.reference!, ...change, ...("size" in change ? { size: Math.min(20, Math.max(0.05, change.size!)) } : {}) } }, key);
+  };
   const resize = (event: PointerEvent<SVGCircleElement>) => {
-    if (!item || item.kind === "line") return;
+    if (!held) return;
     event.stopPropagation();
     event.currentTarget.setPointerCapture(event.pointerId);
     const from = spot(event);
-    const start = Math.max(1, Math.hypot(from.x - item.x, from.y - item.y));
-    gesture.current = { move: ({ x, y }) => editItem({ size: sized(item, (item.size * Math.hypot(x - item.x, y - item.y)) / start) }, `size:${event.timeStamp}`) };
+    const start = Math.max(1, Math.hypot(from.x - held.x, from.y - held.y));
+    gesture.current = { move: ({ x, y }) => editHeld({ size: (held.size * Math.hypot(x - held.x, y - held.y)) / start }, `size:${event.timeStamp}`) };
   };
   const rotate = (event: PointerEvent<SVGCircleElement>) => {
-    if (!item || item.kind === "line") return;
+    if (!held) return;
     event.stopPropagation();
     event.currentTarget.setPointerCapture(event.pointerId);
     gesture.current = {
       move: ({ x, y }, { shiftKey }) => {
-        const angle = (Math.atan2(x - item.x, item.y - y) * 180) / Math.PI;
+        const angle = (Math.atan2(x - held.x, held.y - y) * 180) / Math.PI;
         // Settles upright when it is nearly so. Shift turns it in even steps.
         const turn = shiftKey ? Math.round(angle / 15) * 15 : Math.abs(angle) < 3 ? 0 : Math.round(angle);
-        editItem({ turn: turn || undefined }, `turn:${event.timeStamp}`);
+        editHeld({ turn: turn || undefined }, `turn:${event.timeStamp}`);
       },
     };
   };
@@ -457,8 +548,9 @@ export function MapMaker({ mapId, onClose }: { mapId: string | null; onClose: (m
     ring.current?.setAttribute("cy", String(point.y));
     gesture.current?.move(point, event);
   };
-  const ringWide = tool === "land" ? brush : tool === "stamps" && spread ? spread : tool === "erase" && rub !== "whole" ? rubWide : 0;
-  const outline = item && sizeOf(item);
+  const ringWide = tool === "land" ? (coasting === "carry" || (!carving && shape === "outline") ? 0 : brush) : tool === "stamps" && spread ? spread : tool === "erase" && rub !== "whole" ? rubWide : 0;
+  const outline = referring ? { w: reference.w * reference.size, h: reference.h * reference.size } : item && sizeOf(item);
+  const under = reference && !reference.hidden ? studio.assetUrls[reference.image] : undefined;
 
   return createPortal(
     <div ref={box} className="map-maker" role="dialog" aria-modal="true" aria-label="Map maker" tabIndex={-1}>
@@ -499,9 +591,25 @@ export function MapMaker({ mapId, onClose }: { mapId: string | null; onClose: (m
           <SheetPanel drawing={drawing} edit={edit} />
         ) : tool === "land" ? (
           <>
-            <Choice label="Draw" value={water ? "water" : "land"} options={[["land", "Land"], ["water", "Water"]]} onChange={(value) => setWater(value === "water")} />
-            <Slider label="Brush" value={brush} min={20} max={700} step={10} format={(value) => `${value}`} onChange={setBrush} />
-            <Choice<Sea> label="Sea" value={drawing.sea} options={[["lines", "Lines"], ["wash", "Color"], ["plain", "Plain"]]} onChange={(sea) => edit({ sea })} />
+            <div className="mm-rubs two" role="radiogroup" aria-label="What to do">
+              {COASTING.map(([id, name]) => (
+                <button key={id} type="button" role="radio" aria-checked={coasting === id} className={coasting === id ? "on" : ""} disabled={!drawing.strokes.length && id !== "land" && id !== "water"} onClick={() => setCoasting(id)}>
+                  {name}
+                </button>
+              ))}
+            </div>
+            <p className="muted small">{drawing.strokes.length ? COASTING.find(([id]) => id === coasting)![2] : water ? "Everything around the first water becomes land." : "Everything around the first land becomes sea."}</p>
+            {!carving && <Choice label="Draw with" value={shape} options={[["brush", "Brush"], ["outline", "Outline"]]} onChange={setShape} />}
+            {!carving && shape === "outline" && <Choice label="Fill" value={filled} options={[["in", "Inside"], ["out", "Outside"]]} onChange={setFilled} />}
+            {(coasting === "push" || (!carving && shape === "brush")) && <Slider label="Brush" value={brush} min={20} max={700} step={10} format={(value) => `${value}`} onChange={setBrush} />}
+            {coasting === "carry" && <Toggle checked={riding} onChange={setRiding} label="Take what’s on it" />}
+            {drawing.strokes.length > 0 && (
+              <>
+                <FillPicker label="Land color" from={FILLS.land} fill={drawing.landFill} onChange={(landFill, key) => edit({ landFill }, key)} />
+                <FillPicker label="Water color" from={FILLS.water} fill={drawing.waterFill} onChange={(waterFill, key) => edit({ waterFill }, key)} />
+                <Choice<Sea> label="Sea lines" value={drawing.sea} options={[["lines", "On"], ["plain", "Off"]]} onChange={(sea) => edit({ sea })} />
+              </>
+            )}
           </>
         ) : tool === "stamps" ? (
           <StampPanel chosen={chosen} onChoose={setChosen} size={stampSize} onSize={setStampSize} spread={spread} onSpread={setSpread} />
@@ -535,10 +643,18 @@ export function MapMaker({ mapId, onClose }: { mapId: string | null; onClose: (m
                 </button>
               ))}
             </div>
+            {rub !== "whole" && <Choice label="On" value={rubOnCoast ? "coast" : "stamps"} options={[["stamps", "Stamps"], ["coast", "Coast"]]} onChange={(on) => setRubOnCoast(on === "coast")} />}
             {rub !== "whole" && <Slider label="Brush" value={rubWide} min={10} max={500} step={5} format={(value) => `${value}`} onChange={setRubWide} />}
             {rub !== "whole" && rub !== "erase" && <Slider label="Strength" value={rubMuch[rub]} min={0.05} max={1} step={0.05} format={percent} onChange={(value) => setRubMuch({ ...rubMuch, [rub]: value })} />}
-            <p className="muted small">{rub === "whole" ? "Takes away whole stamps, lines, and words." : "Works on stamps."}</p>
+            <p className="muted small">{rub === "whole" ? "Takes away whole stamps, lines, and words." : rubOnCoast ? "Rubs at the coastline, sea lines, and colors. To turn land into water, use Land." : "Works on stamps."}</p>
+            {rub !== "whole" && rubOnCoast && drawing.coastRubs && (
+              <button type="button" className="ghost small" onClick={() => edit({ coastRubs: undefined })}>
+                <UndoIcon size={14} /> Restore the whole coast
+              </button>
+            )}
           </>
+        ) : tool === "layers" ? (
+          <LayersPanel drawing={drawing} edit={edit} />
         ) : item ? (
           <ItemPanel
             key={picked}
@@ -553,13 +669,13 @@ export function MapMaker({ mapId, onClose }: { mapId: string | null; onClose: (m
             onRemove={removeItem}
           />
         ) : (
-          <p className="muted small">{tool === "words" ? "Click the map to add words." : "Click something to move or change it."}</p>
+          <p className="muted small">{tool === "words" ? "Click the map to add words." : "Click something to move or change it. To move land or water, use Land."}</p>
         )}
         {broken && <p className="danger-text small">Some of the map couldn’t be loaded.</p>}
       </div>
       <div ref={stage} className="mm-stage">
         <div
-          className={`mm-sheet ${tool}`}
+          className={`mm-sheet ${tool}${tool === "land" && coasting === "carry" ? " carry" : ""}`}
           style={{ width: drawing.w * scale, height: drawing.h * scale }}
           onMouseDown={(event) => event.preventDefault()}
           onPointerDown={press}
@@ -567,13 +683,22 @@ export function MapMaker({ mapId, onClose }: { mapId: string | null; onClose: (m
           onPointerUp={release}
           onPointerCancel={release}
         >
-          <canvas ref={canvas} aria-label="The map" role="img" />
+          {under && (
+            <img
+              className="mm-under"
+              src={under}
+              alt=""
+              draggable={false}
+              style={{ width: reference!.w * reference!.size * scale, height: reference!.h * reference!.size * scale, left: reference!.x * scale, top: reference!.y * scale, opacity: reference!.much, transform: `translate(-50%, -50%) rotate(${reference!.turn ?? 0}deg)` }}
+            />
+          )}
+          <canvas ref={canvas} aria-label="The map" role="img" style={under ? { opacity: reference!.map } : undefined} />
           <svg viewBox={`0 0 ${drawing.w} ${drawing.h}`} aria-hidden="true">
-            <path ref={live} className={tool === "land" ? (water ? "live water" : "live land") : "live"} />
+            <path ref={live} className={tool !== "land" ? "live" : carving || shape === "outline" ? "live coast" : water ? "live water" : "live land"} />
             {ringWide > 0 && <circle ref={ring} className="ring" r={ringWide / 2} cx={-9999} cy={-9999} />}
             {item?.kind === "line" && <path className="picked-line" d={linePath(item.at)} />}
-            {item && item.kind !== "line" && outline && (
-              <g transform={`translate(${item.x} ${item.y}) rotate(${item.turn ?? 0})`}>
+            {held && outline && (
+              <g transform={`translate(${held.x} ${held.y}) rotate(${held.turn ?? 0})`}>
                 <rect className="picked" x={-outline.w / 2} y={-outline.h / 2} width={outline.w} height={outline.h} />
                 <line className="picked-line" y1={-outline.h / 2} y2={-outline.h / 2 - 24 / scale} />
                 <circle className="grip turn" cy={-outline.h / 2 - 24 / scale} r={7 / scale} onPointerDown={rotate} />
@@ -594,6 +719,125 @@ function linePath(at: number[]): string {
   const say = (name: string) => (...values: number[]) => void (path += `${name}${values.map(Math.round).join(" ")}`);
   trace({ moveTo: say("M"), lineTo: say("L"), quadraticCurveTo: say("Q") } as unknown as Path2D, at);
   return path;
+}
+
+/** Every kind of lettering, each written in itself. */
+function Lettering({ value, onChange }: { value: string; onChange: (font: string) => void }) {
+  const list = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    for (const [id] of MAP_FONTS) void loadMapFont(id).catch(() => undefined);
+    const on = list.current?.querySelector<HTMLElement>(".on");
+    if (on) list.current!.scrollTop = on.offsetTop - list.current!.offsetTop - 40;
+  }, []);
+  return (
+    <div ref={list} className="mm-fonts" role="radiogroup" aria-label="Lettering">
+      {MAP_FONTS.map(([id, name]) => (
+        <button key={id} type="button" role="radio" aria-checked={value === id} aria-label={name} className={value === id ? "on" : ""} style={{ fontFamily: `"${familyOf(id)}", Georgia, serif` }} onClick={() => onChange(id)}>
+          {name}
+        </button>
+      ))}
+    </div>
+  );
+}
+
+function FillPicker({ label, from, fill, onChange }: { label: string; from: readonly (readonly [string, string])[]; fill: Fill | undefined; onChange: (fill: Fill | undefined, key?: string) => void }) {
+  const own = fill && !from.some(([color]) => color === fill.color);
+  const much = fill?.much ?? 1;
+  return (
+    <div className="mm-fill">
+      <span className="setting-label">{label}</span>
+      <div className="mm-inks" role="radiogroup" aria-label={label}>
+        <button type="button" role="radio" aria-checked={!fill} aria-label="None" title="None" className={fill ? "none" : "none on"} onClick={() => onChange(undefined)} />
+        {from.map(([color, name]) => (
+          <button key={color} type="button" role="radio" aria-checked={fill?.color === color} aria-label={name} title={name} className={fill?.color === color ? "on" : ""} style={{ background: color }} onClick={() => onChange({ color, much })} />
+        ))}
+        <input type="color" aria-label={`${label}: your own`} title="Your own color" className={own ? "on" : ""} value={fill?.color ?? from[0][0]} onChange={(event) => onChange({ color: event.target.value, much }, label)} />
+      </div>
+      {fill && <Slider label="Strength" value={fill.much} min={0.1} max={1} step={0.05} format={percent} onChange={(value) => onChange({ ...fill, much: value }, `${label} strength`)} />}
+    </div>
+  );
+}
+
+function LayersPanel({ drawing, edit }: { drawing: MapDrawing; edit: (change: Partial<MapDrawing>, key?: string) => void }) {
+  const studio = useStudio();
+  const input = useRef<HTMLInputElement>(null);
+  const { reference, layers } = drawing;
+  const pick = async (file: File | undefined) => {
+    if (!file) return;
+    try {
+      const { bytes, mime } = await fitted(file, 2400);
+      const bitmap = await createImageBitmap(new Blob([bytes.slice()], { type: mime }));
+      const fit = Math.min(drawing.w / bitmap.width, drawing.h / bitmap.height);
+      const [w, h] = [Math.round(bitmap.width * fit), Math.round(bitmap.height * fit)];
+      bitmap.close();
+      const image = await studio.storeImage(bytes, mime);
+      if (image) edit({ reference: { image, x: drawing.w / 2, y: drawing.h / 2, w, h, size: 1, much: 1, map: reference?.map ?? 0.5 } });
+    } catch {
+      studio.notify("Couldn’t read that picture. Try another.");
+    }
+  };
+  const change = (next: Partial<NonNullable<typeof reference>>, key?: string) => edit({ reference: { ...reference!, ...next } }, key);
+  return (
+    <>
+      {LAYERS.map(([id, name]) => {
+        const { much = 1, hidden } = layers?.[id] ?? {};
+        const set = (look: { much: number; hidden?: true }, key?: string) => edit({ layers: { ...layers, [id]: look } }, key);
+        return (
+          <div key={id} className="mm-layer">
+            <Eye name={name} hidden={hidden} onClick={() => set(hidden ? { much } : { much, hidden: true })} />
+            <Slider label={name} value={much} min={0.05} max={1} step={0.05} format={percent} onChange={(value) => set({ much: value, ...(hidden ? { hidden } : {}) }, `layer:${id}`)} />
+          </div>
+        );
+      })}
+      <div className="mm-reference">
+        {reference ? (
+          <>
+            <div className="mm-layer">
+              <Eye name="Reference" hidden={reference.hidden} onClick={() => change({ hidden: reference.hidden ? undefined : true })} />
+              <Slider label="Reference" value={reference.much} min={0} max={1} step={0.05} format={percent} onChange={(much) => change({ much }, "reference much")} />
+            </div>
+            {!reference.hidden && <Slider label="Map" value={reference.map} min={0} max={1} step={0.05} format={percent} onChange={(map) => change({ map }, "reference map")} />}
+            <p className="muted small">Turn Map down to see the picture, and drag it into place. It won’t be on the finished map.</p>
+            <div className="mm-two">
+              <button type="button" className="ghost small" onClick={() => input.current?.click()}>
+                <ImageIcon size={14} /> Replace
+              </button>
+              <button type="button" className="ghost small" onClick={() => edit({ reference: undefined })}>
+                <TrashIcon size={14} /> Remove
+              </button>
+            </div>
+          </>
+        ) : (
+          <>
+            <button type="button" onClick={() => input.current?.click()}>
+              <ImageIcon size={16} /> Add a reference
+            </button>
+            <p className="muted small">A picture under the map to draw over.</p>
+          </>
+        )}
+        <input
+          ref={input}
+          type="file"
+          accept="image/*"
+          hidden
+          onChange={(event) => {
+            const file = event.target.files?.[0];
+            event.target.value = "";
+            void pick(file);
+          }}
+        />
+      </div>
+    </>
+  );
+}
+
+function Eye({ name, hidden, onClick }: { name: string; hidden?: boolean; onClick: () => void }) {
+  const label = `${hidden ? "Show" : "Hide"} ${name.toLowerCase()}`;
+  return (
+    <button type="button" className="ghost icon-button" aria-label={label} title={label} onClick={onClick}>
+      {hidden ? <EyeOffIcon size={16} /> : <EyeIcon size={16} />}
+    </button>
+  );
 }
 
 function SheetPanel({ drawing, edit }: { drawing: MapDrawing; edit: (change: Partial<MapDrawing>, key?: string) => void }) {
@@ -790,16 +1034,7 @@ function ItemPanel({ item, places, fresh, edit, onRemove }: { item: MapItem; pla
             <option key={name} value={name} />
           ))}
         </datalist>
-        <label className="bible-field">
-          <span>Lettering</span>
-          <select value={item.font} onChange={(event) => edit({ font: event.target.value })}>
-            {MAP_FONTS.map(([id, name]) => (
-              <option key={id} value={id}>
-                {name}
-              </option>
-            ))}
-          </select>
-        </label>
+        <Lettering value={item.font} onChange={(font) => edit({ font })} />
         <Slider label="Size" value={item.size} min={20} max={400} step={2} format={(value) => `${value}`} onChange={(size) => edit({ size }, "size")} />
         <Slider label="Arch" value={item.bend ?? 0} min={-180} max={180} step={2} format={degrees} onChange={(value) => edit({ bend: value || undefined }, "bend")} />
         {turn}
