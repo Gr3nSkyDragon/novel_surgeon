@@ -12,7 +12,7 @@ Plan, write, edit, and publish a novel in one app, for Windows, Mac, and Linux. 
 - **Publish:** Word (with Standard Manuscript Format), EPUB, PDF, KDP paperbacks with covers, MP3 audiobooks, and web serial posts.
 - **Screenplays:** a script editor that opens and saves PDF, Fountain, and Final Draft files, with snapshots, revision passes, a Story Bible, and Read Aloud. One can start from a novel's scenes.
 - **Import:** Word, Markdown, RTF, plain text, Scrivener projects, and notes from Obsidian or a folder of Markdown.
-- **[Apprentice](mobile/README.md):** a lite studio for Android and iPhone that trades whole projects with the desktop over Wi-Fi or as a file, or keeps in step by itself.
+- **[Novel Surgeon: Apprentice](mobile/README.md):** a lite studio for Android and iPhone that trades whole projects with the desktop over Wi-Fi or as a file, or keeps in step by itself.
 - **Scribe:** Missives, photos of handwriting sent from Apprentice or added on the desktop, scanned PDFs too. Those taken together make a stack. A model on your own computer reads one, or a whole stack, and each can be saved as a loose page, a chapter, or an outline whose lines name chapters or are their beats.
 
 ## Install
@@ -74,6 +74,14 @@ GitHub Actions builds the desktop and phone apps and publishes the release. If n
 ### Website
 
 `website/` is plain HTML with no build step. Its Apothecary page is made from the app's list: run `npm run apothecary` after changing `src/model/apothecary.ts`. On Cloudflare Pages, use production branch `main`, root directory `website`, output directory `/`, and no framework or build command. Every push to `main` updates it.
+
+## License
+
+The code is under the [Apache License 2.0](LICENSE): copy it, change it, and use it in your own projects, free or paid.
+
+The names "Novel Surgeon" and "Novel Surgeon: Apprentice", and their logos and icons, are not. If you share your own version, give it a different name and icon. See [TRADEMARKS.md](TRADEMARKS.md).
+
+Everything under Credits keeps its own license.
 
 ## Credits
 
