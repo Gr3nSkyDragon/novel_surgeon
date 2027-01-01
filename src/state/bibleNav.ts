@@ -19,7 +19,7 @@ export function takeEntry(): string | null {
 }
 
 /** Opens the Story Bible at a tab (the page reads the remembered tab when it opens). */
-export function bibleAtTab(tab: "overview" | "characters" | "world" | "relationships" | "maps" | "appearances" | "glossary"): void {
+export function bibleAtTab(tab: "overview" | "characters" | "world" | "relationships" | "maps" | "charts" | "appearances" | "glossary"): void {
   try {
     localStorage.setItem("novel-surgeon.bibleTab", tab);
   } catch {
@@ -32,22 +32,23 @@ export function onEntryRequest(listener: () => void): () => void {
   return () => window.removeEventListener(EVENT, listener);
 }
 
-/** The same for a map: asked for from a place's page, taken by the Maps tab. */
+/** The same for a map: asked for from a place's page, taken by the Maps tab, or the Charts tab for a chart. */
 const MAP_EVENT = "novel-surgeon:open-map";
-let pendingMap: string | null = null;
+let pendingMap: { id: string; tab: "maps" | "charts" } | null = null;
 
-export function requestMap(id: string): void {
-  pendingMap = id;
+export function requestMap(id: string, tab: "maps" | "charts" = "maps"): void {
+  pendingMap = { id, tab };
   window.dispatchEvent(new Event(MAP_EVENT));
 }
 
 export function takeMap(): string | null {
-  const id = pendingMap;
+  const id = pendingMap?.id ?? null;
   pendingMap = null;
   return id;
 }
 
-export const mapWaiting = (): boolean => pendingMap !== null;
+/** The tab it is on. */
+export const mapWaiting = () => pendingMap?.tab ?? null;
 
 export function onMapRequest(listener: () => void): () => void {
   window.addEventListener(MAP_EVENT, listener);

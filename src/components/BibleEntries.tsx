@@ -460,11 +460,11 @@ function EntryPage({ entry, project, book, change, onRemoved }: { entry: Entry; 
 
       {pinnedOn.length > 0 && (
         <section className="bible-entry-section">
-          <h3>On the map</h3>
+          <h3>{pinnedOn.every((map) => map.chart) ? "On the chart" : "On the map"}</h3>
           <div className="bible-chips">
             {pinnedOn.map((map) => (
-              <button key={map.id} type="button" className="bible-chip" onClick={() => requestMap(map.id)}>
-                {map.name.trim() || "Untitled map"}
+              <button key={map.id} type="button" className="bible-chip" onClick={() => requestMap(map.id, map.chart ? "charts" : "maps")}>
+                {map.name.trim() || (map.chart ? "Untitled chart" : "Untitled map")}
               </button>
             ))}
           </div>

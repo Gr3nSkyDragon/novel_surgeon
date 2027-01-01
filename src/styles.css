@@ -3076,7 +3076,8 @@ polygon.subway-node { stroke-width: 2; }
 .mm-with .icon-button { width: 1.8rem; height: 1.8rem; padding: 0; justify-content: center; }
 .mm-modes { display: flex; }
 .mm-modes button { flex: 1; justify-content: center; padding-inline: 0.3rem; white-space: nowrap; }
-.mm-inks { display: flex; gap: 0.3rem; }
+.mm-inks { display: flex; flex-wrap: wrap; gap: 0.3rem; }
+.mm-inks > * { flex: none; }
 .mm-inks .none { background: linear-gradient(to top right, #fff 46%, #b3261e 46% 54%, #fff 54%); }
 .mm-inks input[type="color"] { width: 1.5rem; height: 1.5rem; padding: 0; border: 1px solid var(--line-strong); border-radius: 50%; overflow: hidden; background: conic-gradient(#c96b5c, #d9b878, #a8b98a, #709ca0, #7f7fb0, #c96b5c); cursor: pointer; }
 .mm-inks input[type="color"]::-webkit-color-swatch-wrapper { padding: 0; }
@@ -3124,6 +3125,26 @@ polygon.subway-node { stroke-width: 2; }
 .mm-sheet svg .grip { fill: #fff; stroke: #b3541e; stroke-width: 2px; vector-effect: non-scaling-stroke; pointer-events: all; cursor: nwse-resize; }
 .mm-sheet svg .grip.turn { cursor: grab; }
 .mm-sheet svg .grip.turn:active { cursor: grabbing; }
+/* ---------- The chart maker ---------- */
+
+.cm-looks .mm-grid button, .cm-looks .mm-grid button:hover { background: var(--sky); }
+.cm-looks canvas { width: 100%; height: 100%; }
+.cm-library { display: grid; align-content: start; gap: 1px; }
+.cm-library button { display: grid; grid-template-columns: 3.2rem minmax(0, 1fr); gap: 0.7rem; align-items: center; padding: 0.3rem 0.5rem; text-align: left; background: transparent; border-color: transparent; font-weight: 400; }
+.cm-library button:hover { background: var(--hover); }
+.cm-library button.on { color: var(--accent); background: var(--accent-soft); }
+.cm-library svg { width: 3.2rem; height: 3.2rem; fill: currentColor; stroke: currentColor; }
+.cm-library line { stroke-width: 12; opacity: 0.6; }
+.cm-library circle { stroke: none; }
+.cm-library small { display: block; color: var(--muted); }
+.cm-search { display: flex; align-items: center; gap: 0.4rem; color: var(--muted); }
+.cm-search input { flex: 1; min-width: 0; }
+.cm-paper { border-top: 1px solid var(--line); padding-top: 0.7rem; }
+.cm-paper summary { cursor: pointer; }
+.cm-paper[open] > :not(summary) { margin-top: 0.8rem; }
+.chart-start { margin-top: 1.2rem; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0.7rem; }
+.chart-start button { flex-direction: column; gap: 0.5rem; padding: 1rem 0.5rem; }
+
 @media (max-width: 900px) {
   .map-maker { grid-template: auto auto minmax(0, 1fr) minmax(0, 38vh) / minmax(0, 1fr); }
   .mm-tools { flex-direction: row; order: 1; border-right: 0; border-bottom: 1px solid var(--line); overflow-x: auto; }

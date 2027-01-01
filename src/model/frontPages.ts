@@ -159,7 +159,7 @@ export function frontPages(project: Project): BookPage[] {
   }
   if (maps && !maps.hidden) {
     const printed = printedMaps(project);
-    if (printed.length) pages.push({ id: "maps", title: printed.length > 1 ? "Maps" : printed[0].name || "Map", paragraphs: [], maps: printed });
+    if (printed.length) pages.push({ id: "maps", title: printed.length > 1 ? (printed.every((map) => map.chart) ? "Charts" : "Maps") : printed[0].name || (printed[0].chart ? "Chart" : "Map"), paragraphs: [], maps: printed });
   }
   // A copyright page with nothing but a logo still goes in.
   return pages.filter((page) => page.paragraphs.length > 0 || page.logo || page.maps);

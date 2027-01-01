@@ -1,14 +1,14 @@
-import { useEffect, useLayoutEffect, useMemo, useRef, useState, type PointerEvent, type ReactNode } from "react";
+import { useEffect, useMemo, useRef, useState, type PointerEvent, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { entriesOf } from "../model/bible";
 import { movePiece, pieceAt, Push } from "../model/mapCoast";
-import { anyTear, blankDrawing, distanceTo, drawOrder, FILLS, hasWater, INKS, type Fill, type Layer, layerOf, LAYERS, MAP_FONTS, mendedBy, MOST_RIPS, ownStampsOn, painted, PAPERS, reshaped, rubOn, SHAPES, SHEET, shifted, thin, TORN, type Edge, type LineKind, type MapDrawing, type MapItem, type MapStamp, type Rub, type Stroke } from "../model/mapDrawing";
+import { anyTear, blankDrawing, distanceTo, drawOrder, FILLS, hasWater, INKS, type Fill, type Layer, layerOf, LAYERS, MAP_FONTS, mendedBy, MOST_RIPS, ownStampsOn, painted, PAPERS, reshaped, rubOn, SHAPES, SHEET, shifted, thin, TORN, type Edge, type LineKind, type MapDrawing, type MapItem, type MapStamp, type Paper, type Rub, type Stroke } from "../model/mapDrawing";
 import { isLaidOver, isWet, STAMP_GROUPS, STAMP_KINDS, stampIds, stampOf } from "../model/mapStamps";
-import { addMap, maps, updateMap } from "../model/maps";
-import { createId } from "../model/ids";
+import { maps } from "../model/maps";
 import { coastOf, drawnMap, familyOf, loadMapFont, lookOf, MapPainter, onStamp, prepare, trace, wordsSize } from "../state/mapPainter";
 import { addOwnStamps, forgetStamps, loadOwnStamps, ownStamp, ownStampList, useOwnStamps } from "../state/ownStamps";
 import { useStudio } from "../state/studio";
+import { useDeskKeys, useHistory, useKeeping, useZoom } from "./drawingDesk";
 import { fitted } from "./Portrait";
 import { Choice, Slider, Toggle } from "./controls";
 import { CoastIcon, DropIcon, EraserIcon, EyeIcon, EyeOffIcon, ImageIcon, LayersIcon, FitIcon, LettersIcon, MountainIcon, MoveIcon, PlusIcon, RedoIcon, RiverIcon, SheetIcon, ShuffleIcon, TrashIcon, UndoIcon } from "./Icons";
@@ -29,7 +29,6 @@ type Point = { x: number; y: number };
 
 /** How fine the map is drawn while it is being worked on. */
 const PREVIEW = 1800 / SHEET;
-const AUTOSAVE_MS = 1500;
 const percent = (value: number) => `${Math.round(value * 100)}%`;
 const degrees = (value: number) => `${Math.round(value)}°`;
 /** What the eraser works on, and what it does there. "whole" takes things away altogether. */
@@ -85,11 +84,7 @@ export function MapMaker({ mapId, onClose }: { mapId: string | null; onClose: (m
   const own = useOwnStamps();
   const project = studio.project!;
   const [first] = useState(() => (mapId && maps(project).find((map) => map.id === mapId)?.drawing) || blankDrawing());
-  const [drawing, setDrawing] = useState(first);
-  const now = useRef(drawing);
-  const past = useRef<MapDrawing[]>([]);
-  const future = useRef<MapDrawing[]>([]);
-  const lastEdit = useRef("");
+  const { drawing, now, edit, undo: back, redo: forth, canUndo, canRedo, settle } = useHistory(first);
   const [tool, setTool] = useState<Tool>(mapId ? "move" : "land");
   const [picked, pickItem] = useState(-1);
   /** A point on the land or water that was picked, which finds it again after it has changed. */
@@ -98,9 +93,7 @@ export function MapMaker({ mapId, onClose }: { mapId: string | null; onClose: (m
     pickItem(index);
     setLandAt(null);
   };
-  const [zoom, setZoom] = useState(1);
   const [broken, setBroken] = useState(false);
-  const [closing, setClosing] = useState(false);
   const [loaded, setLoaded] = useState(false);
 
   const [coasting, setCoasting] = useState<(typeof COASTING)[number][0]>("land");
@@ -136,32 +129,13 @@ export function MapMaker({ mapId, onClose }: { mapId: string | null; onClose: (m
 
   /* ---------- Changing the drawing ---------- */
 
-  const show = (next: MapDrawing) => {
-    now.current = next;
-    setDrawing(next);
-  };
-  /** Edits with the same key, one after the other, are undone together. */
-  const edit = (change: Partial<MapDrawing>, key = "") => {
-    if (!key || key !== lastEdit.current) past.current = [...past.current, now.current].slice(-200);
-    lastEdit.current = key;
-    future.current = [];
-    show({ ...now.current, ...change });
-  };
-  const step = (from: typeof past, to: typeof past) => {
-    const next = from.current.pop();
-    if (!next) return;
-    to.current.push(now.current);
-    lastEdit.current = "";
-    setPicked(-1);
-    show(next);
-  };
   /** What is added shows, even if its layer was hidden. */
   const showing = (layer: Layer): Partial<MapDrawing> => {
     const { layers } = now.current;
     return layers?.[layer]?.hidden ? { layers: { ...layers, [layer]: { much: layers[layer]!.much } } } : {};
   };
-  const undo = () => step(past, future);
-  const redo = () => step(future, past);
+  const undo = () => back() && setPicked(-1);
+  const redo = () => forth() && setPicked(-1);
   const item = drawing.items[picked] as MapItem | undefined;
   const editItem = (change: Partial<MapItem>, key = "") => edit({ items: now.current.items.map((one, index) => (index === picked ? ({ ...one, ...change } as MapItem) : one)) }, key && `${key}:${picked}`);
   const coast = useMemo(() => (landAt ? coastOf(drawing) : []), [drawing, landAt]);
@@ -181,61 +155,8 @@ export function MapMaker({ mapId, onClose }: { mapId: string | null; onClose: (m
 
   /* ---------- Keeping it ---------- */
 
-  const session = useRef(`drawing:${createId("draw")}`);
-  const id = useRef(mapId);
-  const kept = useRef(first);
-  const keeping = useRef<Promise<void>>(Promise.resolve());
-  const actions = useRef(studio);
-  actions.current = studio;
-  const keep = (finish: boolean): Promise<void> => {
-    keeping.current = keeping.current
-      .catch(() => undefined)
-      .then(async () => {
-        const next = now.current;
-        if (next === kept.current && !finish) return;
-        if (next === first && past.current.length === 0) return;
-        const options = { label: "drawing on a map", coalesce: session.current, together: true };
-        if (id.current && !finish) actions.current.changeProject((draft) => updateMap(draft, id.current!, { drawing: next, behind: true }), options);
-        else {
-          const image = await actions.current.storeImage(await drawnMap(next), "image/jpeg");
-          if (!image) throw new Error("no book");
-          const made = { image, w: next.w, h: next.h, drawing: next };
-          actions.current.changeProject((draft) => {
-            if (id.current) return updateMap(draft, id.current, { ...made, behind: undefined });
-            const added = addMap(draft, { ...made, name: "" });
-            id.current = added.id;
-            return added.project;
-          }, options);
-        }
-        kept.current = next;
-      });
-    return keeping.current;
-  };
-  const keepNow = useRef(keep);
-  keepNow.current = keep;
-  useEffect(() => {
-    if (drawing === kept.current || missing.length) return;
-    const timer = setTimeout(() => void keepNow.current(false).catch(() => undefined), AUTOSAVE_MS);
-    return () => clearTimeout(timer);
-  }, [drawing, missing]);
-  useEffect(() => {
-    const leave = () => document.visibilityState === "hidden" && id.current && void keepNow.current(false).catch(() => undefined);
-    document.addEventListener("visibilitychange", leave, true);
-    return () => document.removeEventListener("visibilitychange", leave, true);
-  }, []);
-  const done = async () => {
-    if (closing) return;
-    // Without all its stamps here, the picture it has is better than one that could be made.
-    if (missing.length) return onClose(id.current);
-    setClosing(true);
-    try {
-      await keep(true);
-      onClose(id.current);
-    } catch {
-      setClosing(false);
-      studio.notify("Couldn’t save the map’s picture. Try again.");
-    }
-  };
+  // Without all its stamps here, the picture it has is better than one that could be made.
+  const { closing, done } = useKeeping({ mapId, first, drawing, now, changed: canUndo, blocked: missing.length > 0, picture: drawnMap, kept: (next) => ({ drawing: next }), label: "drawing on a map", onClose });
 
   /* ---------- Showing it ---------- */
 
@@ -259,47 +180,7 @@ export function MapMaker({ mapId, onClose }: { mapId: string | null; onClose: (m
     };
   }, [drawing, painter, own, loaded]);
 
-  const [room, setRoom] = useState({ w: 800, h: 600 });
-  useEffect(() => {
-    const on = stage.current!;
-    const look = new ResizeObserver(() => setRoom({ w: on.offsetWidth, h: on.offsetHeight }));
-    look.observe(on);
-    return () => look.disconnect();
-  }, []);
-  const fit = Math.min((room.w - 48) / drawing.w, (room.h - 48) / drawing.h);
-  const scale = Math.max(0.05, fit * zoom);
-  /** The place on the sheet that should stay under the pointer. */
-  const anchor = useRef<{ x: number; y: number; px: number; py: number } | null>(null);
-  const zoomTo = (next: number, at?: { clientX: number; clientY: number }) => {
-    const on = stage.current!;
-    const view = on.getBoundingClientRect();
-    const [px, py] = at ? [at.clientX - view.left, at.clientY - view.top] : [view.width / 2, view.height / 2];
-    const to = Math.min(8, Math.max(1, next));
-    if (to === zoom) return;
-    const sheet = canvas.current!.getBoundingClientRect();
-    const from = anchor.current ?? { x: (px + view.left - sheet.left) / sheet.width, y: (py + view.top - sheet.top) / sheet.height };
-    anchor.current = { ...from, px: px + view.left, py: py + view.top };
-    setZoom(to);
-  };
-  useLayoutEffect(() => {
-    const at = anchor.current;
-    anchor.current = null;
-    if (!at) return;
-    const sheet = canvas.current!.getBoundingClientRect();
-    stage.current!.scrollBy(sheet.left + at.x * sheet.width - at.px, sheet.top + at.y * sheet.height - at.py);
-  }, [zoom]);
-  const wheel = useRef((_: WheelEvent) => {});
-  wheel.current = (event) => {
-    if (!event.ctrlKey && !event.metaKey) return;
-    event.preventDefault();
-    zoomTo(zoom * Math.exp(-event.deltaY / 400), event);
-  };
-  useEffect(() => {
-    const on = stage.current!;
-    const turn = (event: WheelEvent) => wheel.current(event);
-    on.addEventListener("wheel", turn, { passive: false });
-    return () => on.removeEventListener("wheel", turn);
-  }, []);
+  const { zoom, setZoom, zoomTo, scale } = useZoom(stage, canvas, drawing);
 
   /* ---------- Keys ---------- */
 
@@ -329,16 +210,7 @@ export function MapMaker({ mapId, onClose }: { mapId: string | null; onClose: (m
       else carry(coast, piece, dx, dy, "nudge land");
     }
   };
-  useEffect(() => {
-    const before = document.activeElement;
-    box.current?.focus();
-    const on = (event: KeyboardEvent) => keys.current(event);
-    document.addEventListener("keydown", on);
-    return () => {
-      document.removeEventListener("keydown", on);
-      if (before instanceof HTMLElement && before.isConnected) before.focus({ preventScroll: true });
-    };
-  }, []);
+  useDeskKeys(box, keys);
 
   /* ---------- The pointer ---------- */
 
@@ -384,7 +256,7 @@ export function MapMaker({ mapId, onClose }: { mapId: string | null; onClose: (m
       return;
     }
     if (event.button !== 0) return;
-    lastEdit.current = "";
+    settle();
     if (tool === "layers") {
       const from = now.current.reference;
       if (!from || from.hidden) return;
@@ -540,7 +412,7 @@ export function MapMaker({ mapId, onClose }: { mapId: string | null; onClose: (m
   const release = () => {
     gesture.current?.end?.();
     gesture.current = null;
-    lastEdit.current = "";
+    settle();
   };
   /** What the handles are on: the thing that was picked, or the picture to draw over. */
   const reference = drawing.reference;
@@ -584,10 +456,10 @@ export function MapMaker({ mapId, onClose }: { mapId: string | null; onClose: (m
   return createPortal(
     <div ref={box} className="map-maker" role="dialog" aria-modal="true" aria-label="Map maker" tabIndex={-1}>
       <div className="mm-top">
-        <button type="button" className="icon-button" aria-label="Undo" title="Undo" disabled={!past.current.length} onClick={undo}>
+        <button type="button" className="icon-button" aria-label="Undo" title="Undo" disabled={!canUndo} onClick={undo}>
           <UndoIcon />
         </button>
-        <button type="button" className="icon-button" aria-label="Redo" title="Redo" disabled={!future.current.length} onClick={redo}>
+        <button type="button" className="icon-button" aria-label="Redo" title="Redo" disabled={!canRedo} onClick={redo}>
           <RedoIcon />
         </button>
         <span className="spacer" />
@@ -736,16 +608,16 @@ function linePath(at: number[]): string {
 }
 
 /** Every kind of lettering, each written in itself. */
-function Lettering({ value, onChange }: { value: string; onChange: (font: string) => void }) {
+export function Lettering({ value, from = MAP_FONTS, onChange }: { value: string; from?: readonly (readonly [string, string])[]; onChange: (font: string) => void }) {
   const list = useRef<HTMLDivElement>(null);
   useEffect(() => {
-    for (const [id] of MAP_FONTS) void loadMapFont(id).catch(() => undefined);
+    for (const [id] of from) void loadMapFont(id).catch(() => undefined);
     const on = list.current?.querySelector<HTMLElement>(".on");
     if (on) list.current!.scrollTop = on.offsetTop - list.current!.offsetTop - 40;
   }, []);
   return (
     <div ref={list} className="mm-fonts" role="radiogroup" aria-label="Lettering">
-      {MAP_FONTS.map(([id, name]) => (
+      {from.map(([id, name]) => (
         <button key={id} type="button" role="radio" aria-checked={value === id} aria-label={name} className={value === id ? "on" : ""} style={{ fontFamily: `"${familyOf(id)}", Georgia, serif` }} onClick={() => onChange(id)}>
           {name}
         </button>
@@ -755,7 +627,7 @@ function Lettering({ value, onChange }: { value: string; onChange: (font: string
 }
 
 /** A row of things to do, one at a time, as wide as the panel. */
-function Modes<T extends string>({ label, value, options, off = [], onChange }: { label: string; value: T; options: readonly (readonly [T, string])[]; off?: T[]; onChange: (value: T) => void }) {
+export function Modes<T extends string>({ label, value, options, off = [], onChange }: { label: string; value: T; options: readonly (readonly [T, string])[]; off?: T[]; onChange: (value: T) => void }) {
   return (
     <div className="segmented mm-modes" role="radiogroup" aria-label={label}>
       {options.map(([id, name]) => (
@@ -884,9 +756,20 @@ function Eye({ name, hidden, onClick }: { name: string; hidden?: boolean; onClic
 }
 
 function SheetPanel({ drawing, edit }: { drawing: MapDrawing; edit: (change: Partial<MapDrawing>, key?: string) => void }) {
-  const { paper } = drawing;
-  const change = (next: Partial<MapDrawing["paper"]>, key?: string) => edit({ paper: { ...paper, ...next } }, key);
   const shape = SHAPES.find(([, , w, h]) => w === drawing.w && h === drawing.h)?.[0] ?? "";
+  return (
+    <PaperPanel paper={drawing.paper} onChange={(paper, key) => edit({ paper }, key)}>
+      <Choice<string> label="Shape" value={shape} options={SHAPES.map(([id, name]) => [id, name])} onChange={(id) => {
+        const [, , w, h] = SHAPES.find(([one]) => one === id)!;
+        edit(reshaped(drawing, w, h));
+      }} />
+    </PaperPanel>
+  );
+}
+
+/** What the sheet is made of, and how it has been used. */
+export function PaperPanel({ paper, onChange, children }: { paper: Paper; onChange: (paper: Paper, key?: string) => void; children?: ReactNode }) {
+  const change = (next: Partial<Paper>, key?: string) => onChange({ ...paper, ...next }, key);
   return (
     <>
       <div className="mm-papers" role="radiogroup" aria-label="Paper">
@@ -897,10 +780,7 @@ function SheetPanel({ drawing, edit }: { drawing: MapDrawing; edit: (change: Par
           </button>
         ))}
       </div>
-      <Choice<string> label="Shape" value={shape} options={SHAPES.map(([id, name]) => [id, name])} onChange={(id) => {
-        const [, , w, h] = SHAPES.find(([one]) => one === id)!;
-        edit(reshaped(drawing, w, h));
-      }} />
+      {children}
       <div className="mm-with">
         <Choice<Edge> label="Edges" value={paper.edge} options={[["straight", "Clean"], ["torn", "Torn"], ["burnt", "Burnt"]]} onChange={(edge) => change({ edge })} />
         {/* A sheet that came torn has only the one outline. */}
@@ -918,7 +798,7 @@ function SheetPanel({ drawing, edit }: { drawing: MapDrawing; edit: (change: Par
   );
 }
 
-function Again({ label, onClick }: { label: string; onClick: () => void }) {
+export function Again({ label, onClick }: { label: string; onClick: () => void }) {
   return (
     <button type="button" className="ghost icon-button" aria-label={label} title={label} onClick={onClick}>
       <ShuffleIcon size={15} />

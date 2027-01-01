@@ -33,7 +33,7 @@ type Ready = { ink: Canvas; body: Canvas | null; /** Where its water is. */ wet?
 const ready = new Map<string, Promise<Ready | null>>();
 const got = new Map<string, Ready>();
 
-async function picture(url: string): Promise<HTMLImageElement> {
+export async function picture(url: string): Promise<HTMLImageElement> {
   const image = new Image();
   image.src = url;
   await image.decode();
@@ -231,7 +231,7 @@ const sheetsGot = new Map<string, HTMLImageElement>();
 const fonts = new Map<string, Promise<unknown>>();
 export const familyOf = (font: string) => `Map ${font}`;
 /** Supplies the marks that the hand-drawn lettering lacks, such as an ampersand. */
-const SPARE_FONT = "im-fell-english-sc";
+export const SPARE_FONT = "im-fell-english-sc";
 export function loadMapFont(font: string): Promise<unknown> {
   let loading = fonts.get(font);
   if (!loading) {
@@ -274,8 +274,8 @@ export class MapPainter {
   private field: Canvas | null = null;
   private layer: Canvas | null = null;
 
-  /** Everything it needs must be there: see prepare. */
-  paint(canvas: Canvas, drawing: MapDrawing): void {
+  /** Everything it needs must be there: see prepare. `over` draws on the finished sheet, inside its edges. */
+  paint(canvas: Canvas, drawing: MapDrawing, over?: (pen: Pen, scale: number) => void): void {
     const { scale } = this;
     const [w, h] = [Math.round(drawing.w * scale), Math.round(drawing.h * scale)];
     if (canvas.width !== w || canvas.height !== h) [canvas.width, canvas.height] = [w, h];
@@ -388,6 +388,11 @@ export class MapPainter {
     through("stamps", each("stamp"));
     through("words", each("words"));
     pen.drawImage(this.layer, 0, 0);
+    if (over) {
+      pen.save();
+      over(pen, scale);
+      pen.restore();
+    }
     if (this.edges) pen.drawImage(this.edges, 0, 0);
   }
 
@@ -813,7 +818,7 @@ export function wordsSize({ text, size, font, bend = 0 }: MapWords): { w: number
   return { w, h: size * 1.2 + (arch ? (w / arch) * (1 - Math.cos(arch / 2)) * 1.6 : 0) };
 }
 
-function words(pen: Pen, item: MapWords, color: string): void {
+export function words(pen: Pen, item: MapWords, color: string): void {
   const { text, x, y, size, font, turn = 0, bend = 0 } = item;
   pen.save();
   pen.translate(x, y);
@@ -925,7 +930,11 @@ export async function drawnMap(drawing: MapDrawing): Promise<Uint8Array> {
   await prepare(drawing);
   const canvas = document.createElement("canvas");
   new MapPainter(SHEET / Math.max(drawing.w, drawing.h)).paint(canvas, drawing);
+  return jpeg(canvas);
+}
+
+export async function jpeg(canvas: Canvas): Promise<Uint8Array> {
   const blob = await new Promise<Blob | null>((done) => canvas.toBlob(done, "image/jpeg", 0.88));
-  if (!blob) throw new Error("The map could not be drawn.");
+  if (!blob) throw new Error("The picture could not be drawn.");
   return new Uint8Array(await blob.arrayBuffer());
 }

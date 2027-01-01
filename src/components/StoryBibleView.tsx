@@ -20,7 +20,7 @@ const BibleMaps = lazy(() => import("./BibleMaps").then((module) => ({ default: 
 const BibleAppearances = lazy(() => import("./BibleAppearances").then((module) => ({ default: module.BibleAppearances })));
 const BibleGlossary = lazy(() => import("./BibleGlossary").then((module) => ({ default: module.BibleGlossary })));
 
-export type BibleTab = "overview" | "characters" | "world" | "relationships" | "maps" | "appearances" | "glossary";
+export type BibleTab = "overview" | "characters" | "world" | "relationships" | "maps" | "charts" | "appearances" | "glossary";
 
 const TAB_GROUPS: TabGroup<BibleTab>[] = [
   { label: "Overview", tabs: [{ id: "overview", label: "Overview" }] },
@@ -36,6 +36,7 @@ const TAB_GROUPS: TabGroup<BibleTab>[] = [
     tabs: [
       { id: "world", label: "Places and things" },
       { id: "maps", label: "Maps" },
+      { id: "charts", label: "Charts" },
       { id: "glossary", label: "Glossary" },
     ],
   },
@@ -93,7 +94,7 @@ export function StoryBibleView() {
     });
   });
   // A map asked for from a place's page.
-  useEffect(() => onMapRequest(() => mapWaiting() && setTab("maps")), []);
+  useEffect(() => onMapRequest(() => mapWaiting() && setTab(mapWaiting()!)), []);
   return (
     <div className="bible-page">
       <div className="outline-top">
@@ -111,7 +112,8 @@ export function StoryBibleView() {
           {tab === "characters" && <BibleEntries key={`characters:${opened?.at ?? 0}`} group="characters" initial={opened?.id} />}
           {tab === "world" && <BibleEntries key={`world:${opened?.at ?? 0}`} group="world" initial={opened?.id} />}
           {tab === "relationships" && <RelationshipMap onOpen={open} />}
-          {tab === "maps" && <BibleMaps onOpen={open} />}
+          {tab === "maps" && <BibleMaps key="maps" onOpen={open} />}
+          {tab === "charts" && <BibleMaps key="charts" charts onOpen={open} />}
           {tab === "appearances" && <BibleAppearances onOpen={open} />}
           {tab === "glossary" && <BibleGlossary />}
         </Suspense>

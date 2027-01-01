@@ -104,3 +104,8 @@ export const MountainIcon = make(<><path d="m2 19 7-13 4.500 8" /><path d="m11 1
 export const RiverIcon = make(<><path d="M6 3c0 5 9 4 9 9s-7 4-7 9" /><path d="M10 3c0 4 9 4 9 9s-7 5-7 9" /></>, "RiverIcon");
 export const LettersIcon = make(<><path d="M5 6V4h14v2" /><path d="M12 4v16M9 20h6" /></>, "LettersIcon");
 export const EraserIcon = make(<><path d="m4 14 9.500-9.500a2 2 0 0 1 2.800 0l3.700 3.700a2 2 0 0 1 0 2.800L11 20H8l-4-3.500a1.700 1.700 0 0 1 0-2.500Z" /><path d="m9 9.500 6.500 6.500M11 20h9" /></>, "EraserIcon");
+export const PlanetIcon = make(<><circle cx="12" cy="12" r="5.5" /><path d="M7.300 9.200C4 10.800 2 12.800 2.500 14.200c.8 2 6 1.500 11.300-.8s8.700-5.700 7.700-7.600c-.6-1.300-3.200-1.400-6.500-.5" /></>, "PlanetIcon");
+export const BeltIcon = make(<><circle cx="12" cy="12" r="2.500" /><path d="M12 3h.01M17 4.600h.01M20.500 8.500h.01M21 13.500h.01M18.300 18.200h.01M13.500 20.800h.01M8 20h.01M4.200 16.500h.01M3 11.500h.01M5 6.700h.01M8 4h.01" strokeWidth={2.6} /></>, "BeltIcon");
+export const JoinIcon = make(<><circle cx="5" cy="17" r="2" /><circle cx="10" cy="7" r="2" /><circle cx="19" cy="11" r="2" /><path d="m5.900 15.200 3.200-6.400M11.900 7.900l5.300 2.300" /></>, "JoinIcon");
+export const LibraryIcon = make(<><path d="M4 5.500A2.500 2.500 0 0 1 6.500 3H19v18H6.500A2.500 2.500 0 0 1 4 18.500ZM4 18.500A2.500 2.500 0 0 1 6.500 16H19" /><path d="m11.500 6 .9 2.100 2.100.9-2.100.9-.9 2.100-.9-2.100-2.100-.9 2.100-.9Z" /></>, "LibraryIcon");
+export const FigureIcon = make(<><path d="M4 20c0-5 2-8 6-8.500L9 8l3-4 2.500 2.500L19 8l-1 3-4 .5c2 2.500 2.500 5 2 8.500" /><path d="M14 7.500h.01" /></>, "FigureIcon");

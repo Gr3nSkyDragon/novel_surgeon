@@ -1,6 +1,7 @@
 import { lazy, Suspense, useEffect, useRef, useState, type CSSProperties, type KeyboardEvent, type PointerEvent } from "react";
 import { addEntry, entriesOf } from "../model/bible";
-import { addMap, addPin, isPrinted, maps, moveMap, pinName, printMap, removeMap, removePin, unpinned, updateMap, updatePin, type MapPin, type WorldMap } from "../model/maps";
+import { CHART_KINDS, type ChartKind } from "../model/charts";
+import { addMap, addPin, isPrinted, mapsOf, moveMap, pinName, printMap, removeMap, removePin, unpinned, updateMap, updatePin, type MapPin, type WorldMap } from "../model/maps";
 import { sceneName } from "../model/corkboard";
 import { plotting } from "../model/plotting";
 import { legPath, routeOn, scenesAt, travellers, type RouteScene } from "../model/routes";
@@ -9,9 +10,10 @@ import { ownStampsOn } from "../model/mapDrawing";
 import { onMapRequest, takeMap } from "../state/bibleNav";
 import { useStudio } from "../state/studio";
 import { Toggle } from "./controls";
-import { ChevronLeftIcon, ChevronRightIcon, CloseIcon, ImageIcon, PenIcon, PlusIcon } from "./Icons";
+import { ChevronLeftIcon, ChevronRightIcon, CloseIcon, ImageIcon, BeltIcon, JoinIcon, PenIcon, PlanetIcon, PlusIcon } from "./Icons";
 import { fitted } from "./Portrait";
 
+const ChartMaker = lazy(() => import("./ChartMaker").then((module) => ({ default: module.ChartMaker })));
 const MapMaker = lazy(() => import("./MapMaker").then((module) => ({ default: module.MapMaker })));
 
 /** A map keeps more of its detail than other pictures: it may be printed as large as the page. */
@@ -58,13 +60,13 @@ function FileButton({ label, className, onPick }: { label: React.ReactNode; clas
   );
 }
 
-/** The Story Bible's Maps tab: pictures of the world with pins on its places, to look at here and print at the front of the book. */
-export function BibleMaps({ onOpen }: { onOpen: (entryId: string) => void }) {
+/** The Story Bible's Maps tab: pictures of the world with pins on its places, to look at here and print at the front of the book. Or its Charts tab, the same for the skies. */
+export function BibleMaps({ charts = false, onOpen }: { charts?: boolean; onOpen: (entryId: string) => void }) {
   const studio = useStudio();
   const read = useMapFile();
   const [chosen, setChosen] = useState<string | null>(null);
-  /** The map being drawn, or null for a new one. */
-  const [drawing, setDrawing] = useState<{ id: string | null } | null>(null);
+  /** The map being drawn, or null for a new one. `kind` is what a new chart is of. */
+  const [drawing, setDrawing] = useState<{ id: string | null; kind?: ChartKind } | null>(null);
   useEffect(() => {
     const look = () => {
       const id = takeMap();
@@ -75,7 +77,7 @@ export function BibleMaps({ onOpen }: { onOpen: (entryId: string) => void }) {
   }, []);
   const project = studio.project;
   if (!project) return null;
-  const all = maps(project);
+  const all = mapsOf(project, charts);
   const map = all.find((item) => item.id === chosen) ?? all[0];
   const add = async (file: File | undefined) => {
     const picture = await read(file);
@@ -92,19 +94,27 @@ export function BibleMaps({ onOpen }: { onOpen: (entryId: string) => void }) {
     );
     setChosen(id);
   };
-  const maker = drawing && (
-    <Suspense fallback={null}>
-      <MapMaker
-        mapId={drawing.id}
-        onClose={(id) => {
-          if (id) setChosen(id);
-          setDrawing(null);
-        }}
-      />
-    </Suspense>
-  );
+  const close = (id: string | null) => {
+    if (id) setChosen(id);
+    setDrawing(null);
+  };
+  const maker = drawing && <Suspense fallback={null}>{charts ? <ChartMaker chartId={drawing.id} kind={drawing.kind ?? "stars"} onClose={close} /> : <MapMaker mapId={drawing.id} onClose={close} />}</Suspense>;
   // The maker keeps its place here while the first map joins the book behind it.
-  const page = !map ? (
+  const page = !map && charts ? (
+    <div className="bible-column map-empty">
+      <p className="muted">Chart your skies, then pin their places.</p>
+      <div className="chart-start">
+        {CHART_KINDS.map(([kind, name]) => {
+          const Icon = CHART_ICONS[kind];
+          return (
+            <button key={kind} type="button" onClick={() => setDrawing({ id: null, kind })}>
+              <Icon size={26} /> {name}
+            </button>
+          );
+        })}
+      </div>
+    </div>
+  ) : !map ? (
     <div className="bible-column map-empty">
       <p className="muted">Draw your world, or add a picture of it, then pin its places.</p>
       <div className="map-start">
@@ -119,13 +129,23 @@ export function BibleMaps({ onOpen }: { onOpen: (entryId: string) => void }) {
       <div className="maps-tools">
         {all.map((item) => (
           <button key={item.id} type="button" className={item.id === map.id ? "map-tab on" : "map-tab"} aria-pressed={item.id === map.id} onClick={() => setChosen(item.id)}>
-            {item.name.trim() || "Untitled map"}
+            {item.name.trim() || (charts ? "Untitled chart" : "Untitled map")}
           </button>
         ))}
-        <button type="button" className="ghost small" onClick={() => setDrawing({ id: null })}>
-          <PenIcon size={13} /> Draw a map
-        </button>
-        <FileButton className="ghost small" label={<><PlusIcon size={13} /> Add a picture</>} onPick={(file) => void add(file)} />
+        {charts ? (
+          CHART_KINDS.map(([kind, name]) => (
+            <button key={kind} type="button" className="ghost small" aria-label={`New ${name.toLowerCase()}`} onClick={() => setDrawing({ id: null, kind })}>
+              <PlusIcon size={13} /> {name}
+            </button>
+          ))
+        ) : (
+          <>
+            <button type="button" className="ghost small" onClick={() => setDrawing({ id: null })}>
+              <PenIcon size={13} /> Draw a map
+            </button>
+            <FileButton className="ghost small" label={<><PlusIcon size={13} /> Add a picture</>} onPick={(file) => void add(file)} />
+          </>
+        )}
       </div>
       {!drawing && <Redraw key={`redraw-${map.id}`} map={map} />}
       <MapEditor key={map.id} project={project} map={map} count={all.length} at={all.indexOf(map)} onOpen={onOpen} onDraw={() => setDrawing({ id: map.id })} />
@@ -139,22 +159,30 @@ export function BibleMaps({ onOpen }: { onOpen: (entryId: string) => void }) {
   );
 }
 
+const CHART_ICONS = { stars: JoinIcon, solar: BeltIcon, systems: PlanetIcon };
+
 /** Makes the picture of a map that was being drawn on when the app closed. */
 function Redraw({ map }: { map: WorldMap }) {
   const studio = useStudio();
   const behind = map.behind && map.drawing;
+  const chart = map.behind && map.chart;
   useEffect(() => {
-    if (!behind) return;
+    if (!behind && !chart) return;
     let gone = false;
+    const keep = async ({ w, h }: { w: number; h: number }, bytes: Uint8Array) => {
+      const image = await studio.storeImage(bytes, "image/jpeg");
+      if (image && !gone) studio.changeProject((draft) => updateMap(draft, map.id, { image, w, h, behind: undefined }), { label: chart ? "the chart's picture" : "the map's picture" });
+    };
     void (async () => {
+      if (chart) return keep(chart, await (await import("../state/chartPainter")).drawnChart(chart));
+      if (!behind) return;
       const [{ drawnMap }, { loadOwnStamps, ownStamp }] = await Promise.all([import("../state/mapPainter"), import("../state/ownStamps")]);
       await loadOwnStamps();
       if (!ownStampsOn(behind).every(ownStamp)) return;
-      const image = await studio.storeImage(await drawnMap(behind), "image/jpeg");
-      if (image && !gone) studio.changeProject((draft) => updateMap(draft, map.id, { image, w: behind.w, h: behind.h, behind: undefined }), { label: "the map's picture" });
+      await keep(behind, await drawnMap(behind));
     })().catch(() => undefined);
     return () => void (gone = true);
-  }, [behind]);
+  }, [behind, chart]);
   return null;
 }
 
@@ -162,6 +190,7 @@ const NEW_PLACE = "+";
 
 function MapEditor({ project, map, count, at, onOpen, onDraw }: { project: Project; map: WorldMap; count: number; at: number; onOpen: (entryId: string) => void; onDraw: () => void }) {
   const studio = useStudio();
+  const word = map.chart ? "chart" : "map";
   const read = useMapFile();
   const sheet = useRef<HTMLDivElement>(null);
   const [picked, setPicked] = useState<string | null>(null);
@@ -208,12 +237,12 @@ function MapEditor({ project, map, count, at, onOpen, onDraw }: { project: Proje
   return (
     <div className="map-editor">
       <div className="map-side">
-        <input className="bible-entry-name map-name" aria-label="Name of the map" placeholder="Name of the map" value={map.name} onChange={(event) => change((draft) => updateMap(draft, map.id, { name: event.target.value }), "the map's name", `map:${map.id}`)} />
-        {!script && <Toggle label="Print at the front of the book" checked={printed} onChange={(on) => change((draft) => printMap(draft, map.id, on), on ? "printing the map" : "leaving out the map")} />}
+        <input className="bible-entry-name map-name" aria-label={`Name of the ${word}`} placeholder={`Name of the ${word}`} value={map.name} onChange={(event) => change((draft) => updateMap(draft, map.id, { name: event.target.value }), `the ${word}'s name`, `map:${map.id}`)} />
+        {!script && <Toggle label="Print at the front of the book" checked={printed} onChange={(on) => change((draft) => printMap(draft, map.id, on), `${on ? "printing" : "leaving out"} the ${word}`)} />}
         {printed && <Toggle label="Print the pins" checked={!map.bare} onChange={(on) => change((draft) => updateMap(draft, map.id, { bare: !on }), "the printed pins")} />}
         {printed && (
           <button type="button" className="link-button" onClick={() => studio.openBookPage("maps")}>
-            See the maps page
+            See the page
           </button>
         )}
         {going.length > 0 && (
@@ -248,14 +277,14 @@ function MapEditor({ project, map, count, at, onOpen, onDraw }: { project: Proje
                 </li>
               ))}
             </ol>
-            {route.missing.length > 0 && <p className="muted small">Not on this map: {route.missing.map(entryName).join(", ")}</p>}
+            {route.missing.length > 0 && <p className="muted small">Not on this {word}: {route.missing.map(entryName).join(", ")}</p>}
           </section>
         ) : (
           <>
             <p className="muted small">Click to pin. Drag to move.</p>
             {waiting.length > 0 && (
               <section>
-                <h3>Not on this map yet</h3>
+                <h3>Not on this {word} yet</h3>
                 <div className="bible-chips">
                   {waiting.map((entry) => (
                     <button
@@ -263,7 +292,7 @@ function MapEditor({ project, map, count, at, onOpen, onDraw }: { project: Proje
                       type="button"
                       className="bible-chip map-place"
                       draggable
-                      title="Drag onto the map"
+                      title={`Drag onto the ${word}`}
                       onDragStart={(event) => event.dataTransfer.setData("text/x-map-place", entry.id)}
                       onClick={() => drop({ x: 0.5, y: 0.5 }, entry.id)}
                     >
@@ -278,15 +307,15 @@ function MapEditor({ project, map, count, at, onOpen, onDraw }: { project: Proje
         <div className="map-actions">
           {count > 1 && (
             <>
-              <button type="button" className="ghost icon-button" aria-label="Move this map earlier" title="Earlier" disabled={at === 0} onClick={() => change((draft) => moveMap(draft, map.id, -1), "the order of the maps")}>
+              <button type="button" className="ghost icon-button" aria-label={`Move this ${word} earlier`} title="Earlier" disabled={at === 0} onClick={() => change((draft) => moveMap(draft, map.id, -1), `the order of the ${word}s`)}>
                 <ChevronLeftIcon size={14} />
               </button>
-              <button type="button" className="ghost icon-button" aria-label="Move this map later" title="Later" disabled={at === count - 1} onClick={() => change((draft) => moveMap(draft, map.id, 1), "the order of the maps")}>
+              <button type="button" className="ghost icon-button" aria-label={`Move this ${word} later`} title="Later" disabled={at === count - 1} onClick={() => change((draft) => moveMap(draft, map.id, 1), `the order of the ${word}s`)}>
                 <ChevronRightIcon size={14} />
               </button>
             </>
           )}
-          {map.drawing ? (
+          {map.drawing || map.chart ? (
             <button type="button" className="ghost small" onClick={onDraw}>
               Edit drawing
             </button>
@@ -301,8 +330,8 @@ function MapEditor({ project, map, count, at, onOpen, onDraw }: { project: Proje
               }
             />
           )}
-          <button type="button" className="ghost small" onClick={() => (change((draft) => removeMap(draft, map.id), "removing a map"), studio.notify(`Removed ${map.name.trim() ? `“${map.name.trim()}”` : "the map"}.`, { action: { label: "Undo", run: studio.undo } }))}>
-            Remove map
+          <button type="button" className="ghost small" onClick={() => (change((draft) => removeMap(draft, map.id), `removing a ${word}`), studio.notify(`Removed ${map.name.trim() ? `“${map.name.trim()}”` : `the ${word}`}.`, { action: { label: "Undo", run: studio.undo } }))}>
+            Remove {word}
           </button>
         </div>
       </div>
@@ -324,7 +353,7 @@ function MapEditor({ project, map, count, at, onOpen, onDraw }: { project: Proje
             drop(spot(event), id);
           }}
         >
-          {url ? <img src={url} alt={map.name.trim() || "Map"} draggable={false} /> : <span className="muted">This map’s picture is missing.</span>}
+          {url ? <img src={url} alt={map.name.trim() || (map.chart ? "Chart" : "Map")} draggable={false} /> : <span className="muted">This {word}’s picture is missing.</span>}
           {route && (
             <svg className="map-route" viewBox={`0 0 ${map.w} ${map.h}`} aria-hidden="true" style={{ "--route": routeColor } as CSSProperties}>
               <defs>
@@ -452,7 +481,7 @@ function PinForm({ project, map, pin, change, onOpen, onClose }: { project: Proj
         </label>
       )}
       <label className="bible-field">
-        <span>{linked ? "Words on the map, if not its name" : "Words on the map"}</span>
+        <span>{`Words on the ${map.chart ? "chart" : "map"}${linked ? ", if not its name" : ""}`}</span>
         <input value={pin.label ?? ""} maxLength={200} placeholder={linked?.name ?? "Here be dragons"} onChange={(event) => change((draft) => updatePin(draft, map.id, pin.id, { label: event.target.value }), "a pin's words", `pinlabel:${pin.id}`)} />
       </label>
       {here.length > 0 && (

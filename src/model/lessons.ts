@@ -250,6 +250,17 @@ export const LESSONS: Lesson[] = [
     ],
   },
   {
+    id: "charts",
+    group: "Plan",
+    title: "Charts",
+    find: "star chart constellation solar system planet galaxy space sky moon orbit",
+    asks: [
+      { goal: "Start a star chart", say: "Solar systems and star systems start here too.", view: "bible", tab: ["World", "charts"], lights: [{ at: "button", says: "Star chart" }], sees: { at: ".chart-maker" } },
+      { goal: "Put down some stars", say: "Click for one, or drag to scatter them. Lines joins them, and Library has the real constellations.", lights: [theirs(".mm-stage canvas")], sees: { at: '.mm-top [aria-label="Undo"]:not(:disabled)' } },
+      { goal: "Press Done to keep it", say: "Places in your Story Bible can be pinned to it.", lights: [{ at: ".mm-top .primary" }], changes: (project) => bible(project).maps },
+    ],
+  },
+  {
     id: "pictures",
     group: "Plan",
     title: "Reference pictures",

@@ -207,7 +207,7 @@ function MapsSheet() {
         <figure key={map.id} className={map.leftOut ? "left-out" : undefined}>
           <label>
             <input type="checkbox" checked={!map.leftOut} onChange={(event) => studio.changeProject((draft) => printMap(draft, map.id, event.target.checked), { label: "the printed maps" })} />
-            {map.name.trim() || "Untitled map"}
+            {map.name.trim() || (map.chart ? "Untitled chart" : "Untitled map")}
           </label>
           {!map.leftOut && (
             <div className="maps-sheet-map">
@@ -224,12 +224,12 @@ function MapsSheet() {
         </figure>
       ))}
       <p className="glossary-terms-note muted small">
-        {all.length ? "Each map prints on a page of its own. " : "There are no maps yet, so this page is left out. "}
+        {all.length ? "Each one prints on a page of its own. " : "There are no maps or charts yet, so this page is left out. "}
         <button
           type="button"
           className="link-button"
           onClick={() => {
-            bibleAtTab("maps");
+            bibleAtTab(all.length && all.every((map) => map.chart) ? "charts" : "maps");
             studio.setView("bible");
           }}
         >

@@ -1,0 +1,278 @@
+[
+ {
+  "id": "ram",
+  "name": "Ram",
+  "w": 900,
+  "h": 612
+ },
+ {
+  "id": "bull",
+  "name": "Bull",
+  "w": 900,
+  "h": 715
+ },
+ {
+  "id": "twins",
+  "name": "Twins",
+  "w": 877,
+  "h": 900
+ },
+ {
+  "id": "crab",
+  "name": "Crab",
+  "w": 639,
+  "h": 900
+ },
+ {
+  "id": "lion",
+  "name": "Lion",
+  "w": 900,
+  "h": 802
+ },
+ {
+  "id": "maiden",
+  "name": "Maiden",
+  "w": 900,
+  "h": 615
+ },
+ {
+  "id": "scales",
+  "name": "Scales",
+  "w": 900,
+  "h": 699
+ },
+ {
+  "id": "scorpion",
+  "name": "Scorpion",
+  "w": 588,
+  "h": 900
+ },
+ {
+  "id": "archer",
+  "name": "Archer",
+  "w": 900,
+  "h": 842
+ },
+ {
+  "id": "sea-goat",
+  "name": "Sea goat",
+  "w": 900,
+  "h": 577
+ },
+ {
+  "id": "water-bearer",
+  "name": "Water bearer",
+  "w": 900,
+  "h": 771
+ },
+ {
+  "id": "fishes",
+  "name": "Fishes",
+  "w": 900,
+  "h": 625
+ },
+ {
+  "id": "great-bear",
+  "name": "Great bear",
+  "w": 900,
+  "h": 712
+ },
+ {
+  "id": "little-bear",
+  "name": "Little bear",
+  "w": 638,
+  "h": 622
+ },
+ {
+  "id": "dragon",
+  "name": "Dragon",
+  "w": 632,
+  "h": 900
+ },
+ {
+  "id": "young-lion",
+  "name": "Young lion",
+  "w": 874,
+  "h": 724
+ },
+ {
+  "id": "lynx",
+  "name": "Lynx",
+  "w": 900,
+  "h": 833
+ },
+ {
+  "id": "giraffe",
+  "name": "Giraffe",
+  "w": 851,
+  "h": 900
+ },
+ {
+  "id": "hound",
+  "name": "Hound",
+  "w": 631,
+  "h": 900
+ },
+ {
+  "id": "hunting-dogs",
+  "name": "Hunting dogs",
+  "w": 736,
+  "h": 796
+ },
+ {
+  "id": "small-dog",
+  "name": "Small dog",
+  "w": 412,
+  "h": 372
+ },
+ {
+  "id": "unicorn",
+  "name": "Unicorn",
+  "w": 900,
+  "h": 671
+ },
+ {
+  "id": "hare",
+  "name": "Hare",
+  "w": 801,
+  "h": 678
+ },
+ {
+  "id": "fox",
+  "name": "Fox",
+  "w": 842,
+  "h": 279
+ },
+ {
+  "id": "sea-monster",
+  "name": "Sea monster",
+  "w": 900,
+  "h": 622
+ },
+ {
+  "id": "dolphin",
+  "name": "Dolphin",
+  "w": 312,
+  "h": 511
+ },
+ {
+  "id": "swan",
+  "name": "Swan",
+  "w": 818,
+  "h": 900
+ },
+ {
+  "id": "lizard",
+  "name": "Lizard",
+  "w": 339,
+  "h": 480
+ },
+ {
+  "id": "fly",
+  "name": "Fly",
+  "w": 276,
+  "h": 320
+ },
+ {
+  "id": "owl",
+  "name": "Owl",
+  "w": 349,
+  "h": 201
+ },
+ {
+  "id": "raven",
+  "name": "Raven",
+  "w": 252,
+  "h": 295
+ },
+ {
+  "id": "cat",
+  "name": "Cat",
+  "w": 304,
+  "h": 159
+ },
+ {
+  "id": "queen",
+  "name": "Queen",
+  "w": 635,
+  "h": 900
+ },
+ {
+  "id": "king",
+  "name": "King",
+  "w": 738,
+  "h": 900
+ },
+ {
+  "id": "hero",
+  "name": "Hero",
+  "w": 900,
+  "h": 684
+ },
+ {
+  "id": "strongman",
+  "name": "Strongman",
+  "w": 868,
+  "h": 900
+ },
+ {
+  "id": "charioteer",
+  "name": "Charioteer",
+  "w": 567,
+  "h": 900
+ },
+ {
+  "id": "herdsman",
+  "name": "Herdsman",
+  "w": 539,
+  "h": 900
+ },
+ {
+  "id": "serpent-bearer",
+  "name": "Serpent bearer",
+  "w": 895,
+  "h": 900
+ },
+ {
+  "id": "eagle-and-archer",
+  "name": "Eagle and archer",
+  "w": 630,
+  "h": 900
+ },
+ {
+  "id": "tresses",
+  "name": "Tresses",
+  "w": 561,
+  "h": 483
+ },
+ {
+  "id": "crown",
+  "name": "Crown",
+  "w": 277,
+  "h": 196
+ },
+ {
+  "id": "lyre",
+  "name": "Lyre",
+  "w": 252,
+  "h": 477
+ },
+ {
+  "id": "wreath",
+  "name": "Wreath",
+  "w": 320,
+  "h": 309
+ },
+ {
+  "id": "shield",
+  "name": "Shield",
+  "w": 201,
+  "h": 281
+ },
+ {
+  "id": "harp",
+  "name": "Harp",
+  "w": 230,
+  "h": 333
+ }
+]

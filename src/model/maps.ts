@@ -1,4 +1,5 @@
 import { PICTURE_PATH, bible, entriesOf, type StoryBible } from "./bible";
+import { parseChart, type Chart } from "./charts";
 import { createId } from "./ids";
 import { parseDrawing, type MapDrawing } from "./mapDrawing";
 import type { Project } from "./types";
@@ -35,6 +36,8 @@ export type WorldMap = {
   bare?: boolean;
   /** What the picture was made from, when it was drawn in the app. */
   drawing?: MapDrawing;
+  /** The same for a chart of the sky, which is kept with the maps. */
+  chart?: Chart;
   /** Drawn on since the picture was made. */
   behind?: boolean;
 };
@@ -43,13 +46,16 @@ const share = (value: number) => Math.round(Math.min(1, Math.max(0, value)) * 10
 
 export const maps = (project: Project): WorldMap[] => bible(project).maps ?? [];
 
+/** The charts of the sky, or the maps without them. */
+export const mapsOf = (project: Project, charts: boolean): WorldMap[] => maps(project).filter((map) => !!map.chart === charts);
+
 function withMaps(project: Project, change: (now: WorldMap[]) => WorldMap[]): Project {
   const { maps: _, ...rest } = bible(project);
   const next = change(maps(project));
   return { ...project, bible: { ...rest, ...(next.length ? { maps: next } : {}) } };
 }
 
-export function addMap(project: Project, map: Pick<WorldMap, "name" | "image" | "w" | "h" | "drawing">): { project: Project; id: string } {
+export function addMap(project: Project, map: Pick<WorldMap, "name" | "image" | "w" | "h" | "drawing" | "chart">): { project: Project; id: string } {
   const id = createId("map");
   return { project: withMaps(project, (now) => [...now, { id, ...map, pins: [] }]), id };
 }
@@ -70,7 +76,9 @@ export const removeMap = (project: Project, id: string): Project => withMaps(pro
 export function moveMap(project: Project, id: string, by: -1 | 1): Project {
   return withMaps(project, (now) => {
     const at = now.findIndex((map) => map.id === id);
-    const to = at + by;
+    // Past the next of its own kind: charts and maps are listed apart.
+    let to = at + by;
+    while (now[to] && !now[to].chart !== !now[at]?.chart) to += by;
     if (at < 0 || to < 0 || to >= now.length) return now;
     const next = [...now];
     [next[at], next[to]] = [next[to], next[at]];
@@ -117,7 +125,7 @@ export function unpinned(project: Project, map: WorldMap) {
 /* ---------- In the printed book ---------- */
 
 /** A map as it prints: its name over it, and its pins with their words. */
-export type PrintedMap = { id: string; name: string; file: string; w: number; h: number; pins: { x: number; y: number; name: string }[] };
+export type PrintedMap = { id: string; name: string; file: string; w: number; h: number; pins: { x: number; y: number; name: string }[]; chart?: true };
 
 export const printedMaps = (project: Project): PrintedMap[] =>
   maps(project)
@@ -128,12 +136,13 @@ export const printedMaps = (project: Project): PrintedMap[] =>
       file: map.image,
       w: map.w,
       h: map.h,
+      ...(map.chart ? { chart: true as const } : {}),
       // A pin with nothing to say yet stays off the page.
       pins: map.bare ? [] : map.pins.map((pin) => ({ x: pin.x, y: pin.y, name: pinName(project, pin) })).filter((pin) => pin.name),
     }));
 
 /** What a map shows, for a reader who can't see it. */
-export const mapAlt = (map: PrintedMap): string => `${map.name ? `Map: ${map.name}` : "Map"}${map.pins.length ? `. Shows ${map.pins.map((pin) => pin.name).join(", ")}` : ""}`;
+export const mapAlt = (map: PrintedMap): string => `${map.chart ? "Chart" : "Map"}${map.name ? `: ${map.name}` : ""}${map.pins.length ? `. Shows ${map.pins.map((pin) => pin.name).join(", ")}` : ""}`;
 
 export const mapsInBook = (project: Project): boolean => !!project.front?.maps && !project.front.maps.hidden;
 export const isPrinted = (project: Project, map: WorldMap): boolean => mapsInBook(project) && !map.leftOut;
@@ -211,8 +220,9 @@ export function parseMaps(value: unknown, entryIds: Set<string>): StoryBible["ma
       const label = text(pin.label, 200);
       return [{ id: pin.id, x: share(pin.x), y: share(pin.y), ...(entryId ? { entryId } : {}), ...(label ? { label } : {}) }];
     });
-    const drawing = parseDrawing(raw.drawing);
-    return [{ id: raw.id, name: text(raw.name, 200), image: raw.image, w: Math.round(raw.w), h: Math.round(raw.h), pins, ...(raw.leftOut === true ? { leftOut: true } : {}), ...(raw.bare === true ? { bare: true } : {}), ...(drawing ? { drawing, ...(raw.behind === true ? { behind: true } : {}) } : {}) }];
+    const chart = parseChart(raw.chart);
+    const drawing = chart ? undefined : parseDrawing(raw.drawing);
+    return [{ id: raw.id, name: text(raw.name, 200), image: raw.image, w: Math.round(raw.w), h: Math.round(raw.h), pins, ...(raw.leftOut === true ? { leftOut: true } : {}), ...(raw.bare === true ? { bare: true } : {}), ...(drawing ? { drawing } : {}), ...(chart ? { chart } : {}), ...((drawing || chart) && raw.behind === true ? { behind: true } : {}) }];
   });
   return list.length ? list : undefined;
 }
