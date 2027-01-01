@@ -133,6 +133,7 @@ h1 { max-width: 940px; font-size: clamp(40px, 5.2vw, 70px); line-height: 1.08; l
 .cabinet button[aria-pressed="true"] span { background: #fbf3df; }
 .cabinet button[aria-pressed="true"]::after { background: #f0bf62; }
 .drawer { min-height: 72px; padding: 12px 22px; display: flex; align-items: center; justify-content: space-between; gap: 16px; text-decoration: none; }
+.drawer.soon, .drawer.soon:hover { border-style: dashed; background: none; box-shadow: none; }
 .drawer span { padding: 6px 14px; font-size: 20px; text-align: left; }
 .drawer.main span { background: #e09a3c; color: #1c140a; }
 .drawer small { color: #f1e3cb; font: 400 14px/1.3 var(--sans); text-align: right; }

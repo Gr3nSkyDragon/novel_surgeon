@@ -73,7 +73,7 @@
   <div class="hero-art"><img src="images/art-desk.webp" alt=""></div>
   <div class="wrap">
     <h1>From First Cut to Final Copy</h1>
-    <p class="lead">Novel Surgeon is a free, offline writing studio for planning, writing, editing, and publishing novels on Windows and Mac. There’s no account, and your book stays in files on your computer.</p>
+    <p class="lead">Novel Surgeon is a free, offline writing studio for planning, writing, editing, and publishing novels on Windows and Mac, with Linux coming soon. There’s no account, and your book stays in files on your computer.</p>
     <div class="frame">
       <img class="shot wide" src="images/hero.webp" width="2200" height="1238" alt="Novel Surgeon showing the writing page">
     </div>
@@ -237,8 +237,23 @@
             <p>Places, races, things, groups, and terms, each with its own questions.</p>
           </div>
           <div data-view="b:maps" hidden>
-            <img class="shot" src="images/maps.webp" width="1800" height="1125" loading="lazy" alt="Novel Surgeon showing a map with its places pinned and a character’s route drawn">
-            <p>Pin your places to a map, and print it at the front of the book.</p>
+            <div class="switch" role="group" aria-label="Maps">
+              <button type="button" data-tab="bm:pins" aria-pressed="true"><span>Places</span></button>
+              <button type="button" data-tab="bm:draw" aria-pressed="false"><span>Map Maker<span data-after="0.8.9"> (coming soon)</span></span></button>
+              <button type="button" data-tab="bm:sheet" aria-pressed="false"><span>Parchments<span data-after="0.8.9"> (coming soon)</span></span></button>
+            </div>
+            <div data-view="bm:pins">
+              <img class="shot" src="images/maps.webp" width="1800" height="1125" loading="lazy" alt="Novel Surgeon showing a map with its places pinned and a character’s route drawn">
+              <p>Pin your places to a map, and print it at the front of the book.</p>
+            </div>
+            <div data-view="bm:draw" hidden>
+              <img class="shot" src="images/map-maker.webp" width="1800" height="1125" loading="lazy" alt="Novel Surgeon showing a hand-drawn style map in the map maker, beside its mountain stamps">
+              <p>Draw your own map with coastlines, rivers, roads, lettering, and nearly 600 stamps from old engraved maps. Add your own stamps too.</p>
+            </div>
+            <div data-view="bm:sheet" hidden>
+              <img class="shot" src="images/map-maker-parchments.webp" width="1800" height="1125" loading="lazy" alt="Novel Surgeon showing the same map on yellow parchment with burnt edges">
+              <p>Choose from 19 parchments, then tear, burn, stain, or fold them.</p>
+            </div>
           </div>
           <div data-view="b:gloss" hidden>
             <img class="shot" src="images/glossary.webp" width="1800" height="1125" loading="lazy" alt="Novel Surgeon showing the Glossary tab">
@@ -640,6 +655,7 @@
       <a class="drawer" data-file="-Mac-arm64.dmg" href="https://github.com/Gr3nSkyDragon/novel_surgeon/releases/latest"><span>Mac</span><small>Apple Silicon</small></a>
       <a class="drawer" data-file="-Mac-x64.dmg" href="https://github.com/Gr3nSkyDragon/novel_surgeon/releases/latest"><span>Mac</span><small>Intel</small></a>
       <p>If your Mac blocks it, open Privacy &amp; Security in System Settings and choose Open Anyway.</p>
+      <div class="drawer soon"><span>Linux</span><small>Coming soon</small></div>
       <h3>Apprentice</h3>
       <a class="drawer" data-file=".apk" href="https://github.com/Gr3nSkyDragon/novel_surgeon/releases/latest"><span>Android</span><small>APK</small></a>
       <p>Allow your browser to install apps when Android asks.</p>

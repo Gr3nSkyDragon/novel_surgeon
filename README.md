@@ -1,6 +1,6 @@
 # Novel Surgeon
 
-Plan, write, edit, and publish a novel in one app, for Windows and Mac. No account and no cloud: a book is a folder of Markdown chapters on your own computer.
+Plan, write, edit, and publish a novel in one app, for Windows and Mac, with Linux coming soon. No account and no cloud: a book is a folder of Markdown chapters on your own computer.
 
 [Website](https://novelsurgeon.com) · [Download](https://github.com/Gr3nSkyDragon/novel_surgeon/releases/latest)
 
