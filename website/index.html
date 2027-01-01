@@ -73,7 +73,7 @@
   <div class="hero-art"><img src="images/art-desk.webp" alt=""></div>
   <div class="wrap">
     <h1>From First Cut to Final Copy</h1>
-    <p class="lead">Novel Surgeon is a free, offline writing studio for planning, writing, editing, and publishing novels on Windows and Mac, with Linux coming soon. There’s no account, and your book stays in files on your computer.</p>
+    <p class="lead">Novel Surgeon is a free, offline writing studio for planning, writing, editing, and publishing novels on Windows, Mac, and Linux<span data-after="0.8.9"> (coming soon)</span>. There’s no account, and your book stays in files on your computer.</p>
     <div class="frame">
       <img class="shot wide" src="images/hero.webp" width="2200" height="1238" alt="Novel Surgeon showing the writing page">
     </div>
@@ -655,7 +655,11 @@
       <a class="drawer" data-file="-Mac-arm64.dmg" href="https://github.com/Gr3nSkyDragon/novel_surgeon/releases/latest"><span>Mac</span><small>Apple Silicon</small></a>
       <a class="drawer" data-file="-Mac-x64.dmg" href="https://github.com/Gr3nSkyDragon/novel_surgeon/releases/latest"><span>Mac</span><small>Intel</small></a>
       <p>If your Mac blocks it, open Privacy &amp; Security in System Settings and choose Open Anyway.</p>
-      <div class="drawer soon"><span>Linux</span><small>Coming soon</small></div>
+      <!-- The buttons take the notice's place once a release has the files. -->
+      <div class="drawer soon" data-until="linux"><span>Linux</span><small>Coming soon</small></div>
+      <a class="drawer" data-once="linux" data-file="-Linux.AppImage" href="https://github.com/Gr3nSkyDragon/novel_surgeon/releases/latest" hidden><span>Linux</span><small>AppImage, beta</small></a>
+      <a class="drawer" data-once="linux" data-file="-Linux.deb" href="https://github.com/Gr3nSkyDragon/novel_surgeon/releases/latest" hidden><span>Linux</span><small>Ubuntu and Debian, beta</small></a>
+      <p data-once="linux" hidden>Before opening the AppImage, allow it to run as a program in its Properties. For Intel and AMD computers.</p>
       <h3>Apprentice</h3>
       <a class="drawer" data-file=".apk" href="https://github.com/Gr3nSkyDragon/novel_surgeon/releases/latest"><span>Android</span><small>APK</small></a>
       <p>Allow your browser to install apps when Android asks.</p>

@@ -1,6 +1,6 @@
 name: Build
 
-# - A version tag (v0.2.0): test, build the Windows and Mac apps, and publish a
+# - A version tag (v0.2.0): test, build the Windows, Mac, and Linux apps, and publish a
 #   release with them on it.
 # - "Run workflow" on the Actions tab: the same, but the apps are attached to
 #   the run and nothing is published.
@@ -42,6 +42,12 @@ jobs:
             files: |
               release/*.dmg
               release/*.zip
+          # Not the newest, so that the app is tried on what most people have.
+          - os: ubuntu-24.04
+            flags: --linux --x64
+            files: |
+              release/*.AppImage
+              release/*.deb
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v7
@@ -56,7 +62,9 @@ jobs:
         run: npm version --no-git-tag-version --allow-same-version "${GITHUB_REF_NAME#v}"
       - run: npm run release -- ${{ matrix.flags }}
       - name: Try updating an installed copy
-        run: node scripts/try_update.mjs release
+        shell: bash
+        # Linux build machines have no screen.
+        run: ${{ runner.os == 'Linux' && 'xvfb-run -a' || '' }} node scripts/try_update.mjs release
       - uses: actions/upload-artifact@v7
         with:
           name: ${{ matrix.os }}
@@ -92,6 +100,8 @@ jobs:
           **Windows:** run the Setup file, or open the standalone `.exe` if you do not want to install. Windows may say it does not recognize the app; choose *More info*, then *Run anyway*. The installed copy updates itself; the standalone exe is replaced by downloading the new one.
 
           **Mac:** open the .dmg (arm64 for Apple silicon, x64 for Intel) and drag Novel Surgeon to Applications. The first time, macOS will refuse to open it: go to *System Settings > Privacy & Security* and choose *Open Anyway*.
+
+          **Linux (beta):** for Intel and AMD computers. The `.AppImage` needs no installing and updates itself: in its Properties, allow it to run as a program, then open it. On Ubuntu, Debian, and Mint you can install the `.deb` instead; it is updated by installing the new one.
 
           **Android:** *Novel Surgeon Apprentice*, the phone app, is the `.apk`. It is added a few minutes after the rest. Open it on the phone, and allow your browser to install apps if asked. To update, install the new one over the old one.
 

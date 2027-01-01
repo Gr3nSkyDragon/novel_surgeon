@@ -1,8 +1,8 @@
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, renameSync, rmSync, statSync, utimesSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { afterEach, beforeEach, expect, it } from "vitest";
-import { moveBooks } from "../../server/booksFolder";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { linuxDocuments, moveBooks } from "../../server/booksFolder";
 import { answerLibrary } from "../../server/library";
 
 let dir = "";
@@ -103,4 +103,21 @@ it("turns away folders that can’t hold the books", async () => {
     expect((await ask("move", folder)).status).toBe(500);
   }
   expect(words(root)).toBe("Words");
+});
+
+describe("the Documents folder on Linux", () => {
+  const noted = (text: string) => {
+    const config = mkdtempSync(join(tmpdir(), "config-"));
+    writeFileSync(join(config, "user-dirs.dirs"), text);
+    return linuxDocuments("/home/ana", config);
+  };
+  it("is the one the system names, in any language", () => {
+    expect(noted('# comment\nXDG_DESKTOP_DIR="$HOME/Schreibtisch"\nXDG_DOCUMENTS_DIR="$HOME/Dokumente"\n')).toBe("/home/ana/Dokumente");
+    expect(noted('XDG_DOCUMENTS_DIR="/data/Mes documents"')).toBe("/data/Mes documents");
+  });
+  it("is left to the usual name when there is none", () => {
+    expect(noted('XDG_DOCUMENTS_DIR="$HOME/"')).toBeNull();
+    expect(noted("")).toBeNull();
+    expect(linuxDocuments("/home/ana", "/nowhere")).toBeNull();
+  });
 });

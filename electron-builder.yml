@@ -36,3 +36,21 @@ mac:
   extendInfo:
     NSMicrophoneUsageDescription: Novel Surgeon listens only while you dictate, and your voice never leaves this computer.
     NSDocumentsFolderUsageDescription: Your books are kept in a Novel Surgeon folder in Documents.
+linux:
+  # The AppImage runs anywhere and updates itself (electron/updates.cjs). The .deb installs on Ubuntu, Debian, and Mint.
+  target: [AppImage, deb]
+  category: Office
+  # Desktops look for these sizes, and not for the 1024px one the other systems use.
+  icon: build/icons
+  synopsis: Plan, write, edit, and publish novels
+  maintainer: Gr3nSkyDragon <Gr3nSkyDragon@users.noreply.github.com>
+  # Ties the window to its icon in the dock. The name is in package.json.
+  syncDesktopName: true
+appImage:
+  # No version in the name: an update takes the place of the old file.
+  artifactName: Novel-Surgeon-Linux.${ext}
+deb:
+  artifactName: Novel-Surgeon-${version}-Linux.${ext}
+toolsets:
+  # The older one needs libfuse2, which new Ubuntus don't have.
+  appimage: 1.0.3

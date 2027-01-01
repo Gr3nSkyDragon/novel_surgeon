@@ -55,7 +55,20 @@ function documentsDir(): string {
     const oneDriveDocs = path.join(oneDrive, "Documents");
     if (fs.existsSync(oneDriveDocs)) return oneDriveDocs;
   }
-  return path.join(os.homedir(), "Documents");
+  return (process.platform === "linux" && linuxDocuments()) || path.join(os.homedir(), "Documents");
+}
+
+/** Linux names the folder in the writer's language, and notes where it is. */
+export function linuxDocuments(home = os.homedir(), config = process.env.XDG_CONFIG_HOME || path.join(home, ".config")): string | null {
+  let noted: string;
+  try {
+    noted = fs.readFileSync(path.join(config, "user-dirs.dirs"), "utf8");
+  } catch {
+    return null;
+  }
+  const folder = /^\s*XDG_DOCUMENTS_DIR="(.+)"\s*$/m.exec(noted)?.[1].replace(/^\$HOME(?=\/|$)/, home).replace(/\\(.)/g, "$1");
+  // The home folder itself stands for having none.
+  return folder && path.isAbsolute(folder) && path.resolve(folder) !== path.resolve(home) ? folder : null;
 }
 
 export const libraryRoot = (): string => chosen() ?? usual();

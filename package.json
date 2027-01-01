@@ -3,6 +3,8 @@
   "private": true,
   "version": "0.8.9",
   "description": "A local writing desk for novels",
+  "homepage": "https://novelsurgeon.com",
+  "desktopName": "novel-surgeon.desktop",
   "author": "Gr3nSkyDragon",
   "repository": {
     "type": "git",

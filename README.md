@@ -1,6 +1,6 @@
 # Novel Surgeon
 
-Plan, write, edit, and publish a novel in one app, for Windows and Mac, with Linux coming soon. No account and no cloud: a book is a folder of Markdown chapters on your own computer.
+Plan, write, edit, and publish a novel in one app, for Windows, Mac, and Linux. No account and no cloud: a book is a folder of Markdown chapters on your own computer.
 
 [Website](https://novelsurgeon.com) · [Download](https://github.com/Gr3nSkyDragon/novel_surgeon/releases/latest)
 
@@ -21,10 +21,11 @@ Get the app from the [latest release](https://github.com/Gr3nSkyDragon/novel_sur
 
 - **Windows:** choose *More info*, then *Run anyway*.
 - **Mac:** open *System Settings > Privacy & Security* and choose *Open Anyway*.
+- **Linux (beta, from the next release):** for Intel and AMD computers. Allow the `.AppImage` to run as a program in its Properties, then open it. On Ubuntu, Debian, and Mint, you can install the `.deb` instead.
 - **Android 8 or newer:** open the `.apk` and allow your browser to install apps.
 - **iPhone, iOS 16 or newer:** add `https://novelsurgeon.com/altstore.json` as a source in [AltStore](https://altstore.io).
 
-Desktop updates download by themselves, and install only when you choose *Restart to Update*.
+Desktop updates download by themselves, and install only when you choose *Restart to Update*. The `.deb` and the standalone Windows `.exe` only tell you there is a new version.
 
 ## Your files
 

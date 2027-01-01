@@ -47,6 +47,11 @@ if (files.length || document.querySelector("[data-after]")) fetch("https://api.g
     for (const link of files) {
       const file = assets.find((asset) => asset.name.endsWith(link.dataset.file));
       if (file) link.href = file.browser_download_url;
+      // Something new shows its buttons in place of its “Coming soon”.
+      if (file && link.dataset.once) {
+        for (const part of document.querySelectorAll(`[data-once="${link.dataset.once}"]`)) part.hidden = false;
+        for (const notice of document.querySelectorAll(`[data-until="${link.dataset.once}"]`)) notice.hidden = true;
+      }
     }
   })
   .catch(() => {});

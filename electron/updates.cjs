@@ -34,6 +34,8 @@ function isNewer(a, b) {
 function fileFor(version, platform, arch) {
   if (platform === "win32") return `Novel-Surgeon-${version}-Windows-Setup.exe`;
   if (platform === "darwin") return `Novel-Surgeon-${version}-Mac-${arch}.zip`;
+  // The same name every time: see electron-builder.yml.
+  if (platform === "linux" && arch === "x64") return "Novel-Surgeon-Linux.AppImage";
   return null;
 }
 
@@ -168,10 +170,12 @@ function createUpdater({ version, platform = process.platform, arch = process.ar
       remember({ trying: { from: version, to: ready.version } });
       try {
         if (platform === "win32") installWindows(ready.file);
+        else if (platform === "linux") installLinux({ image: ready.file, target, folder, pid: process.pid });
         else await installMac({ zip: ready.file, version: ready.version, target, folder, pid: process.pid });
       } catch {
         // The next start sees that the version did not change, and says so.
         if (platform === "darwin") reopen(target);
+        if (platform === "linux") leave("/bin/sh", ["-c", 'sleep 1; exec "$0"', target], outsideImage(folder));
       }
     },
   };
@@ -213,9 +217,10 @@ async function sumOf(file) {
 
 /** Why this copy of the app can't replace itself, or null if it can. */
 function cannotInstall(platform, target) {
+  if (!target && platform === "linux") return "This copy can’t update itself.";
   if (!target) return "This copy was not installed, so it cannot update itself.";
-  if (platform !== "darwin") return null;
-  if (target.includes("/AppTranslocation/") || target.startsWith("/Volumes/")) return "Move Novel Surgeon to the Applications folder and it can update itself.";
+  if (platform === "win32") return null;
+  if (platform === "darwin" && (target.includes("/AppTranslocation/") || target.startsWith("/Volumes/"))) return "Move Novel Surgeon to the Applications folder and it can update itself.";
   try {
     fs.accessSync(path.dirname(target), fs.constants.W_OK);
     fs.accessSync(target, fs.constants.W_OK);
@@ -225,8 +230,13 @@ function cannotInstall(platform, target) {
   }
 }
 
-/** Where the running app is installed: its .app on a Mac, its folder on Windows. Null for a copy that was never installed. */
-function installedAt(execPath, platform = process.platform) {
+/** Where the running app is installed: its .app on a Mac, its folder on Windows, and the AppImage itself on Linux. Null for a copy that was never installed. */
+function installedAt(execPath, platform = process.platform, env = process.env) {
+  if (platform === "linux") {
+    // Another program's AppImage may have started this one, and left its own name behind.
+    const ours = env.APPIMAGE && env.APPDIR && execPath.startsWith(env.APPDIR + path.sep);
+    return ours && fs.existsSync(env.APPIMAGE) ? env.APPIMAGE : null;
+  }
   if (platform === "darwin") {
     const app = path.resolve(path.dirname(execPath), "../..");
     return app.endsWith(".app") ? app : null;
@@ -289,13 +299,43 @@ fi
 open "$app"
 `;
 
+/**
+ * The new AppImage is copied beside the old one first, so that taking its place
+ * is a single step that can't stop halfway. The running app keeps the old file
+ * open until it quits.
+ */
+function installLinux({ image, target, folder, pid }) {
+  const real = fs.realpathSync(target);
+  const next = path.join(path.dirname(real), `.${path.basename(real)}.new`);
+  try {
+    fs.copyFileSync(image, next);
+    fs.chmodSync(next, 0o755);
+    fs.renameSync(next, real);
+  } catch (reason) {
+    fs.rmSync(next, { force: true });
+    throw reason;
+  }
+  leave("/bin/sh", ["-c", 'tries=0; while kill -0 "$1" 2>/dev/null && [ "$tries" -lt 300 ]; do tries=$((tries + 1)); sleep 0.1; done; exec "$0"', target, String(pid)], outsideImage(folder));
+}
+
+/** Nothing of the running AppImage may be passed on: it is gone once the app quits. */
+function outsideImage(folder) {
+  const { APPIMAGE, APPDIR, ARGV0, OWD, ...env } = process.env;
+  for (const name of ["PATH", "XDG_DATA_DIRS", "LD_LIBRARY_PATH", "GSETTINGS_SCHEMA_DIR"]) {
+    if (!env[name] || !APPDIR) continue;
+    env[name] = env[name].split(":").filter((part) => part && !part.startsWith(APPDIR)).join(":");
+    if (!env[name]) delete env[name];
+  }
+  return { cwd: folder, env };
+}
+
 function reopen(target) {
   leave("/bin/sh", ["-c", 'sleep 1; open "$0"', target]);
 }
 
 /** Start something that outlives this app. */
-function leave(command, args) {
-  const child = spawn(command, args, { detached: true, stdio: "ignore" });
+function leave(command, args, options = {}) {
+  const child = spawn(command, args, { ...options, detached: true, stdio: "ignore" });
   child.on("error", () => {});
   child.unref();
 }
@@ -318,4 +358,4 @@ function readJson(file) {
   }
 }
 
-module.exports = { createUpdater, fileFor, installMac, installWindows, installedAt, isNewer, readSums };
+module.exports = { createUpdater, fileFor, installLinux, installMac, installWindows, installedAt, isNewer, readSums };

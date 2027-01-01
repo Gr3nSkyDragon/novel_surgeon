@@ -1,11 +1,11 @@
 import { createHash } from "node:crypto";
-import { existsSync, mkdtempSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, mkdtempSync, readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 
-const { createUpdater, fileFor, isNewer, readSums } = createRequire(import.meta.url)("../electron/updates.cjs");
+const { createUpdater, fileFor, installedAt, installLinux, isNewer, readSums } = createRequire(import.meta.url)("../electron/updates.cjs");
 
 const FILES = "https://github.com/Gr3nSkyDragon/novel_surgeon/releases/download/";
 const setup = new TextEncoder().encode("the new version");
@@ -80,6 +80,32 @@ describe("updates", () => {
     const updater = make({ ...github("0.3.0"), target: null });
     await updater.check();
     expect(updater.status()).toMatchObject({ state: "manual", page: "https://github.com/Gr3nSkyDragon/novel_surgeon/releases/latest" });
+  });
+
+  it("knows a running AppImage, and leaves every other Linux copy to the download page", () => {
+    const image = join(folder(), "Novel Surgeon.AppImage");
+    writeFileSync(image, "");
+    const env = { APPIMAGE: image, APPDIR: "/tmp/.mount_Novel" };
+    expect(installedAt("/tmp/.mount_Novel/novel-surgeon", "linux", env)).toBe(image);
+    expect(installedAt("/opt/Novel Surgeon/novel-surgeon", "linux", {})).toBeNull();
+    // Started from another program's AppImage.
+    expect(installedAt("/opt/Novel Surgeon/novel-surgeon", "linux", env)).toBeNull();
+    expect(fileFor("0.3.0", "linux", "x64")).toBe("Novel-Surgeon-Linux.AppImage");
+    expect(fileFor("0.3.0", "linux", "arm64")).toBeNull();
+  });
+
+  it.skipIf(process.platform === "win32")("puts a new AppImage in the old one's place, ready to run, and leaves nothing behind", () => {
+    const [at, updates] = [folder(), folder()];
+    const [target, image] = [join(at, "Novel Surgeon.AppImage"), join(updates, "new")];
+    writeFileSync(target, "old");
+    writeFileSync(image, "#!/bin/sh\n");
+    installLinux({ image, target, folder: updates, pid: 2 ** 30 });
+    expect(readFileSync(target, "utf8")).toBe("#!/bin/sh\n");
+    expect(statSync(target).mode & 0o111).toBe(0o111);
+    expect(readdirSync(at)).toEqual(["Novel Surgeon.AppImage"]);
+    expect(() => installLinux({ image: join(updates, "gone"), target, folder: updates, pid: 2 ** 30 })).toThrow();
+    expect(readFileSync(target, "utf8")).toBe("#!/bin/sh\n");
+    expect(readdirSync(at)).toEqual(["Novel Surgeon.AppImage"]);
   });
 
   it("survives being offline", async () => {
