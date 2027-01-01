@@ -2,6 +2,7 @@ package com.gr3nskydragon.novelsurgeon.mobile;
 
 import android.Manifest;
 import android.os.Build;
+import android.util.AtomicFile;
 import android.util.Base64;
 import com.getcapacitor.JSArray;
 import com.getcapacitor.JSObject;
@@ -12,7 +13,12 @@ import com.getcapacitor.PluginMethod;
 import com.getcapacitor.annotation.CapacitorPlugin;
 import com.getcapacitor.annotation.Permission;
 import com.getcapacitor.annotation.PermissionCallback;
+import java.io.File;
+import java.io.FileNotFoundException;
+import java.io.FileOutputStream;
+import java.io.IOException;
 import java.net.ConnectException;
+import java.nio.charset.StandardCharsets;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
@@ -43,6 +49,37 @@ public class DesktopPlugin extends Plugin {
         Wire open = wire;
         if (open != null) open.close();
         call.resolve();
+    }
+
+    /** The code that pairs this phone with the desktop, where Android's backups don't go. */
+    private AtomicFile code() {
+        return new AtomicFile(new File(getContext().getNoBackupFilesDir(), "desk"));
+    }
+
+    @PluginMethod
+    public void keep(PluginCall call) {
+        AtomicFile file = code();
+        FileOutputStream out = null;
+        try {
+            out = file.startWrite();
+            out.write(call.getString("code", "").getBytes(StandardCharsets.UTF_8));
+            file.finishWrite(out);
+            call.resolve();
+        } catch (IOException error) {
+            file.failWrite(out);
+            call.reject("The pairing could not be kept.", error);
+        }
+    }
+
+    @PluginMethod
+    public void kept(PluginCall call) {
+        try {
+            call.resolve(new JSObject().put("code", new String(code().readFully(), StandardCharsets.UTF_8)));
+        } catch (FileNotFoundException none) {
+            call.resolve(new JSObject().put("code", ""));
+        } catch (IOException error) {
+            call.reject("The pairing could not be read.", error);
+        }
     }
 
     private void withLeave(PluginCall call) {

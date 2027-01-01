@@ -3,6 +3,7 @@ import { createRoot } from "react-dom/client";
 import { boxArtCss, onOwnBoxes, ownBoxCss } from "../../src/model/boxArt";
 import { App } from "./App";
 import { Mishap } from "./Mishap";
+import { openDesk } from "./desk";
 import { applyLook } from "./look";
 import { currentSettings, watchSettings } from "./settings";
 import "./fonts.css";
@@ -28,4 +29,5 @@ if (Capacitor.getPlatform() === "ios" && seen) {
   seen.addEventListener("scroll", fit);
 }
 
+void openDesk();
 createRoot(document.getElementById("root")!).render(<Mishap><App /></Mishap>);

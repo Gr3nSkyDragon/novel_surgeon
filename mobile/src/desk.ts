@@ -1,33 +1,64 @@
-import { registerPlugin } from "@capacitor/core";
+import { Capacitor, registerPlugin } from "@capacitor/core";
 import { LINK_PORT, pairingText, readPairing, seal, unseal, type Message, type Pairing, type SyncAsk } from "../../src/model/link";
 import { askName, meet } from "../../src/model/meet";
 import { setSettings } from "./settings";
 import { base64ToBytes, bytesToBase64 } from "../../src/storage/store";
 
 /** The desktop this phone is paired with, and talking to it. */
-const Desktop = registerPlugin<{ reach(options: { hosts: string[]; port: number }): Promise<{ hello: string }>; exchange(options: { data: string }): Promise<{ data: string }>; find(options: { port: number }): Promise<{ hosts: string[] }>; hangUp(): Promise<void> }>("Desktop");
+const Desktop = registerPlugin<{ reach(options: { hosts: string[]; port: number }): Promise<{ hello: string }>; exchange(options: { data: string }): Promise<{ data: string }>; find(options: { port: number }): Promise<{ hosts: string[] }>; hangUp(): Promise<void>; keep(options: { code: string }): Promise<void>; kept(): Promise<{ code: string }> }>("Desktop");
 const KEY = "novel-surgeon-mobile.desk";
+
+/**
+ * On Android the code is kept in a file of its own that the phone's backups
+ * leave out, since whoever has it can reach the desktop. What localStorage
+ * holds is backed up along with the writing. Null until that file is read.
+ */
+const apart = Capacitor.getPlatform() === "android";
+let code: string | null = null;
+
+/** Reads the code, and moves one that an older version left in localStorage. */
+export async function openDesk(): Promise<void> {
+  if (!apart) return;
+  try {
+    const { code: kept } = await Desktop.kept();
+    const old = localStorage.getItem(KEY);
+    // Paired or unpaired in the meantime: that goes.
+    if (code === null) {
+      if (!kept && old) await Desktop.keep({ code: old });
+      code ??= kept || old || "";
+    }
+    localStorage.removeItem(KEY);
+  } catch {
+    // It stays where it was, and is moved next time.
+  }
+}
+
+function keep(next: string): void {
+  code = next;
+  void Desktop.keep({ code: next }).then(() => localStorage.removeItem(KEY)).catch(() => {});
+}
 
 export function pairedDesk(): Pairing | null {
   try {
-    return readPairing(localStorage.getItem(KEY) ?? "");
+    return readPairing(code ?? localStorage.getItem(KEY) ?? "");
   } catch {
     return null;
   }
 }
 
 /** False when that is not the desktop's code. */
-export function pairWith(code: string): boolean {
-  if (!readPairing(code)) return false;
+export function pairWith(next: string): boolean {
+  if (!readPairing(next)) return false;
   try {
-    localStorage.setItem(KEY, code);
+    if (apart) keep(next);
+    else localStorage.setItem(KEY, next);
   } catch {
     return false;
   }
   return true;
 }
 
-export const unpair = () => localStorage.removeItem(KEY);
+export const unpair = () => (apart ? keep("") : localStorage.removeItem(KEY));
 
 /** Why the desktop could not be reached, as far as the phone can tell. */
 export function unreached(code?: string): string {
