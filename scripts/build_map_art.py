@@ -74,11 +74,44 @@ GROUPS = [
     ("towns", "ogilby", r"/Steepled Churches$", 8, 72, "Churches"),
     ("towns", "ogilby", r"/Windmills$", 8, 52, "Windmills"),
     ("towns", "blaeu", r"/Tents/Group$", 6, 180, "Camps"),
-    ("marks", "ogilby", r"/(Complex|Simple) Compass$", 14, 300, "Compasses"),
     ("marks", "janssonius", r"/Cartouches/Ships$", 6, 320, "Ships"),
     ("marks", "myer", r"/Cartouches/Ships$", 5, 150, "Small ships"),
     ("marks", "de-fer-cartography", r"/Cartouches/Animals$", 8, 170, "Animals"),
 ]
+# Name, pack, and how far to turn each so that north is up: on their own maps, many point elsewhere.
+COMPASSES = [
+    ("Compass roses", [
+        ("aubers", "Compass Rose", 0),
+        ("homann", "Compass Rose", 1),
+        ("donia", "Large Compass", 140),
+        ("gomboust", "Compass Rose 001", -113),
+        ("gomboust", "Compass Rose 002", -117),
+        ("janssonius", "Compass 002", 90),
+        ("de-fer-settlement", "Compass", -23),
+        ("van-der-aa", "Compass", -61),
+        ("de-fer-cartography", "Compass", 0),
+        ("donia", "Small Compass", 118),
+        ("kensett", "Compass", -3),
+    ]),
+    ("Compasses", [
+        ("ogilby", "Complex Compass 001", 34),
+        ("ogilby", "Complex Compass 003", 52),
+        ("ogilby", "Complex Compass 010", 73),
+        ("ogilby", "Complex Compass 013", 86),
+        ("ogilby", "Complex Compass 015", 101),
+        ("ogilby", "Combined Compass 002", 9),
+        ("ogilby", "Compass 002", 3),
+        ("ogilby", "Compass 007", 22),
+        ("ogilby", "Compass 011", 88),
+        ("ogilby", "Compass 017", 125),
+        ("ogilby", "Compass 026", -139),
+        ("ogilby", "Compass 028", -130),
+        ("de-fer-battlefield", "Compass", 3),
+        ("harrewyn", "Compass Rose 001", 0),
+    ]),
+]
+# How tall a compass usually is.
+COMPASS = 380
 # Poor cuts, or not what their folder says.
 SKIP: set[str] = set()
 # How much larger than its usual size a stamp is kept, so that it can be drawn bigger and stay sharp.
@@ -104,6 +137,25 @@ def trimmed(file: Path) -> Image.Image:
     return picture.crop(box) if box else picture
 
 
+def save(piece: Image.Image, shrink: float, file: Path) -> None:
+    if shrink < 1:
+        piece = piece.resize((max(1, round(piece.width * shrink)), max(1, round(piece.height * shrink))), Image.LANCZOS)
+    # Only how much ink there is matters: its color is chosen on the map.
+    ink = Image.new("RGBA", piece.size, (0, 0, 0, 0))
+    ink.putalpha(piece.getchannel("A"))
+    ink.save(file, quality=1, alpha_quality=80, method=6)
+
+
+def compass(home: Path, pack: str, name: str, turn: int) -> Image.Image:
+    (file,) = [file for file in (home / pack).rglob(f"{name}.png") if "__MACOSX" not in file.parts]
+    picture = Image.open(file).convert("RGBA")
+    # Leaves out the faint paper around some of them.
+    ink = picture.getchannel("A").point(lambda a: 0 if a < 70 else min(255, round((a - 70) * 1.5)))
+    picture.putalpha(ink)
+    picture = picture.rotate(turn, expand=True, resample=Image.BICUBIC)
+    return picture.crop(picture.getchannel("A").getbbox())
+
+
 def slug(text: str) -> str:
     return re.sub(r"[^a-z0-9]+", "-", text.lower()).strip("-")
 
@@ -127,15 +179,19 @@ def stamps(home: Path) -> None:
         entries = []
         for index, (file, piece) in enumerate(usual[:count]):
             size = (max(1, round(piece.width * scale)), max(1, round(piece.height * scale)))
-            shrink = min(1, scale * SPARE)
-            if shrink < 1:
-                piece = piece.resize((max(1, round(piece.width * shrink)), max(1, round(piece.height * shrink))), Image.LANCZOS)
-            # Only how much ink there is matters: its color is chosen on the map.
-            ink = Image.new("RGBA", piece.size, (0, 0, 0, 0))
-            ink.putalpha(piece.getchannel("A"))
-            ink.save(out / f"{group}-{index}.webp", quality=1, alpha_quality=80, method=6)
+            save(piece, min(1, scale * SPARE), out / f"{group}-{index}.webp")
             entries.append([size[0], size[1]])
         groups.append({"id": group, "kind": kind, "name": name, "pack": pack, "sizes": entries})
+    for name, picked in COMPASSES:
+        group = slug(f"marks {name}")
+        entries = []
+        for index, (pack, file, turn) in enumerate(picked):
+            piece = compass(home, pack, file, turn)
+            scale = COMPASS / piece.height
+            save(piece, min(1, scale * SPARE), out / f"{group}-{index}.webp")
+            entries.append([round(piece.width * scale), COMPASS])
+        at = next((i for i, one in enumerate(groups) if one["kind"] == "marks" and "compass" not in one["id"]), len(groups))
+        groups.insert(at, {"id": group, "kind": "marks", "name": name, "pack": "+".join(dict.fromkeys(pack for pack, _, _ in picked)), "sizes": entries})
     LIST.write_text("[\n" + ",\n".join("  " + json.dumps(group, separators=(",", ":")) for group in groups) + "\n]\n")
     print(sum(len(group["sizes"]) for group in groups), "stamps in", len(groups), "groups")
 

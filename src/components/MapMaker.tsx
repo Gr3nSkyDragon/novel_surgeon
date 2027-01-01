@@ -330,6 +330,7 @@ export function MapMaker({ mapId, onClose }: { mapId: string | null; onClose: (m
     } else if (tool === "lines") {
       gesture.current = freehand(point, lineWide, (at) => at.length > 4 && edit({ items: [...now.current.items, { kind: "line", line: lineKind, wide: lineWide, at: thin(at, 12) }] }));
     } else if (tool === "stamps") {
+      setPicked(-1);
       if (!chosen.length) return;
       const put: MapStamp[] = [];
       const place = (x: number, y: number) => {
@@ -356,6 +357,8 @@ export function MapMaker({ mapId, onClose }: { mapId: string | null; onClose: (m
           }
           last = to;
         },
+        // One put down by itself can be turned and sized where it is.
+        end: () => put.length === 1 && setPicked(now.current.items.length - 1),
       };
     } else if (tool === "erase") {
       const rub = (at: Point) => {
@@ -398,6 +401,19 @@ export function MapMaker({ mapId, onClose }: { mapId: string | null; onClose: (m
     const from = spot(event);
     const start = Math.max(1, Math.hypot(from.x - item.x, from.y - item.y));
     gesture.current = { move: ({ x, y }) => editItem({ size: sized(item, (item.size * Math.hypot(x - item.x, y - item.y)) / start) }, `size:${event.timeStamp}`) };
+  };
+  const rotate = (event: PointerEvent<SVGCircleElement>) => {
+    if (!item || item.kind === "line") return;
+    event.stopPropagation();
+    event.currentTarget.setPointerCapture(event.pointerId);
+    gesture.current = {
+      move: ({ x, y }, { shiftKey }) => {
+        const angle = (Math.atan2(x - item.x, item.y - y) * 180) / Math.PI;
+        // Settles upright when it is nearly so. Shift turns it in even steps.
+        const turn = shiftKey ? Math.round(angle / 15) * 15 : Math.abs(angle) < 3 ? 0 : Math.round(angle);
+        editItem({ turn: turn || undefined }, `turn:${event.timeStamp}`);
+      },
+    };
   };
   const track = (event: PointerEvent) => {
     const point = spot(event);
@@ -510,6 +526,8 @@ export function MapMaker({ mapId, onClose }: { mapId: string | null; onClose: (m
             {item && item.kind !== "line" && outline && (
               <g transform={`translate(${item.x} ${item.y}) rotate(${item.turn ?? 0})`}>
                 <rect className="picked" x={-outline.w / 2} y={-outline.h / 2} width={outline.w} height={outline.h} />
+                <line className="picked-line" y1={-outline.h / 2} y2={-outline.h / 2 - 24 / scale} />
+                <circle className="grip turn" cy={-outline.h / 2 - 24 / scale} r={7 / scale} onPointerDown={rotate} />
                 <circle className="grip" cx={outline.w / 2} cy={outline.h / 2} r={7 / scale} onPointerDown={resize} />
               </g>
             )}

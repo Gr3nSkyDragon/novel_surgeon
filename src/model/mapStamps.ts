@@ -14,7 +14,7 @@ export const STAMP_KINDS = [
   ["slopes", "Slopes and cliffs"],
   ["fields", "Fields"],
   ["towns", "Towns"],
-  ["marks", "Ships and compasses"],
+  ["marks", "Compasses and ships"],
 ] as const;
 
 export const stampIds = (group: StampGroup): string[] => group.sizes.map((_, index) => `${group.id}-${index}`);

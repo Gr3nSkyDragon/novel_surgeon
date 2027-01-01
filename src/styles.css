@@ -3031,6 +3031,8 @@ polygon.subway-node { stroke-width: 2; }
 .mm-sheet svg .ring, .mm-sheet svg .picked, .mm-sheet svg .picked-line { fill: none; stroke: #b3541e; stroke-width: 1.5px; vector-effect: non-scaling-stroke; }
 .mm-sheet svg .picked { stroke-dasharray: 5 4; }
 .mm-sheet svg .grip { fill: #fff; stroke: #b3541e; stroke-width: 2px; vector-effect: non-scaling-stroke; pointer-events: all; cursor: nwse-resize; }
+.mm-sheet svg .grip.turn { cursor: grab; }
+.mm-sheet svg .grip.turn:active { cursor: grabbing; }
 @media (max-width: 900px) {
   .map-maker { grid-template: auto auto minmax(0, 1fr) minmax(0, 38vh) / minmax(0, 1fr); }
   .mm-tools { flex-direction: row; order: 1; border-right: 0; border-bottom: 1px solid var(--line); overflow-x: auto; }
