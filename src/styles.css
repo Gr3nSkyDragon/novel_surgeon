@@ -2892,6 +2892,11 @@ polygon.subway-node { stroke-width: 2; }
 .app.minimal:not(.keep-sidebar) .reference-pane > .sidebar { display: none; }
 .loose-top { justify-content: flex-end; }
 .reference-pane[data-shown="pad"] .reference-main { background: var(--bg); }
+.reference-view { flex: 1; min-height: 0; display: flex; flex-direction: column; margin: 0 -0.8rem; border-top: 1px solid var(--line); background: var(--bg); }
+.app.with-beside .insights-head .grouped-tabs { flex: 1 1 15rem; }
+.app.with-beside .outline .section-head { flex-wrap: wrap; }
+.app.with-beside .act-title { min-width: 8rem; }
+.app.with-beside .insights-head .tabs, .app.with-beside .bible-page .tabs { flex-wrap: wrap; }
 .reference-pane .page-scroll { margin: 0 -0.8rem; }
 .reference-pick { display: flex; align-items: center; gap: 0.5rem; }
 .reference-pick select { flex: 1; min-width: 0; }
@@ -2905,11 +2910,6 @@ polygon.subway-node { stroke-width: 2; }
 .reference-entry dd { margin: 0; white-space: pre-wrap; }
 .reference-entry .link-button { padding: 0; color: var(--accent); }
 .reference-page { white-space: pre-wrap; }
-.reference-outline h2 { margin: 0.4rem 0 0.5rem; font-size: 0.82rem; text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted); }
-.reference-outline h3 { margin: 0.9rem 0 0.2rem; font-family: var(--serif); font-size: 1.02rem; }
-.reference-outline p { white-space: pre-wrap; }
-.reference-outline ol { margin: 0.3rem 0 0; padding-left: 1.3rem; }
-.reference-outline li > span { display: block; }
 .reference-board { flex: 1; min-height: 0; margin: 0 -0.8rem; }
 .reference-board .react-flow { background: var(--panel); }
 .reference-board .react-flow__handle { opacity: 0; pointer-events: none; }

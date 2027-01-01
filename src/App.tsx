@@ -1315,7 +1315,7 @@ function TopBar({ onAudio }: { onAudio: () => void }) {
   const openSplit = () => splitFrom(studio, () => studio.project && pinReference(bookKey(studio.libraryId, studio.project), { kind: "pad" }));
   const current = VIEWS.find((item) => item.id === studio.view);
   const activeId = studio.activeChapterId ?? studio.project?.chapters[0]?.id ?? null;
-  const beside = (kind: "research" | "outline" | "pad") => studio.project && showBeside(bookKey(studio.libraryId, studio.project), { kind });
+  const beside = (kind: "research" | "outline" | "bible" | "analysis" | "pad") => studio.project && showBeside(bookKey(studio.libraryId, studio.project), { kind });
   const commands: Command[] = [
     ...NAV_ORDER.map((id) => ({ name: VIEWS.find((item) => item.id === id)!.label, keys: shortcutOf(id) ? `Ctrl+${shortcutOf(id)}` : "Page", run: () => studio.setView(id) })),
     { name: "New chapter", run: () => { const id = studio.createChapter(studio.activeChapterId ?? undefined); if (id) studio.selectChapter(id, { scroll: true }); } },
@@ -1327,6 +1327,8 @@ function TopBar({ onAudio }: { onAudio: () => void }) {
     { name: "Side by side", also: "split screen reference beside", run: openSplit },
     { name: "Research", also: "reference files links pdf", run: () => beside("research") },
     { name: "Outline beside the page", also: "reference", run: () => beside("outline") },
+    { name: "Story Bible beside the page", also: "reference", run: () => beside("bible") },
+    { name: "Insights beside the page", also: "reference", run: () => beside("analysis") },
     { name: "Minimal mode", keys: "Ctrl+Shift+M", also: "focus", run: goMinimal },
     { name: reading.open ? "Stop reading" : "Read aloud", keys: "Ctrl+Shift+Space", run: () => (reading.open ? stopReading() : toggleReading(reading, readId)) },
     { name: "Page view", also: "font size width", run: () => { if (!onPad) studio.setView("manuscript"); setPageViewOpen(true); } },

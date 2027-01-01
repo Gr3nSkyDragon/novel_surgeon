@@ -1,8 +1,8 @@
 import { useSyncExternalStore } from "react";
 import { setNotesPanel } from "./notesPanel";
 
-/** What is kept beside the manuscript, for each book: a chapter, a Story Bible entry, a board, the outline, the research and what is in it, or the scratchpad. */
-export type Reference = { kind: "chapter" | "entry" | "board" | "item"; id: string } | { kind: "outline" } | /** The scratchpad, open for writing. */ { kind: "pad" } | /** The research, as a list. */ { kind: "research" };
+/** What is kept beside the manuscript, for each book: a chapter, a Story Bible entry, a board, the research and what is in it, or a whole view: the outline, the Story Bible, Insights, or the scratchpad. */
+export type Reference = { kind: "chapter" | "entry" | "board" | "item"; id: string } | { kind: "outline" | "bible" | "analysis" } | /** The scratchpad, open for writing. */ { kind: "pad" } | /** The research, as a list. */ { kind: "research" };
 
 const KEY = "novel-surgeon.reference";
 const listeners = new Set<() => void>();
@@ -21,7 +21,7 @@ let pinned = read();
 export const referenceKey = (reference: Reference) => ("id" in reference ? `${reference.kind}:${reference.id}` : reference.kind);
 
 export function parseReference(value: unknown): Reference | null {
-  if (value === "outline" || value === "research" || value === "pad") return { kind: value };
+  if (value === "outline" || value === "bible" || value === "analysis" || value === "research" || value === "pad") return { kind: value };
   const found = typeof value === "string" ? /^(chapter|entry|board|item):(.+)$/.exec(value) : null;
   return found ? { kind: found[1] as "chapter" | "entry" | "board" | "item", id: found[2] } : null;
 }

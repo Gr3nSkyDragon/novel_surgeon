@@ -389,6 +389,8 @@ export const TEXT_FONTS: FontChoice[] = [
   textFont("eb-garamond", "EB Garamond"),
   textFont("cormorant-garamond", "Cormorant Garamond"),
   textFont("im-fell-english", "IM Fell English", ["regular", "italic"]),
+  // The drop cap of the same typeface has the plain id.
+  textFont("sorts-mill-goudy-text", "Sorts Mill Goudy", ["regular", "italic"]),
 ];
 
 /** Decorative faces that only make sense for a drop cap. */

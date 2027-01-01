@@ -6,7 +6,6 @@ import { storyOrder } from "../model/plotting";
 import { manuscriptOrder } from "../model/project";
 import { otherEnd, relationKind, relationsOf } from "../model/relations";
 import { researchOf } from "../model/research";
-import { sceneLine } from "../model/scenes";
 import type { Project } from "../model/types";
 import { requestEntry } from "../state/bibleNav";
 import { parseReference, pinReference, referenceKey, useReference, type Reference } from "../state/reference";
@@ -21,12 +20,20 @@ import { ScratchpadPage } from "./Scratchpad";
 
 const ReferenceBoard = lazy(() => import("./ReferenceBoard").then((module) => ({ default: module.ReferenceBoard })));
 
+const WHOLE = {
+  outline: lazy(() => import("./OutlineView").then((module) => ({ default: module.OutlineView }))),
+  bible: lazy(() => import("./StoryBibleView").then((module) => ({ default: module.StoryBibleView }))),
+  analysis: lazy(() => import("./InsightsView").then((module) => ({ default: module.InsightsView }))),
+};
+/** A view shown whole, as it is on the main page. */
+const wholeOf = (reference: Reference | null) => (reference && reference.kind in WHOLE ? (reference.kind as keyof typeof WHOLE) : null);
+
 /** Which book a pinned page belongs to. */
 export const bookKey = (libraryId: string | null, project: Project) => libraryId ?? project.title;
 
 /**
- * The side-by-side window: the scratchpad, another chapter, a Story Bible entry
- * with its pictures, the outline, a board, or the research. `looseSidebar` is
+ * The side-by-side window: the scratchpad, the outline, the Story Bible or one
+ * of its entries, Insights, another chapter, a board, or the research. `looseSidebar` is
  * shown with the scratchpad.
  */
 export function ReferencePane({ looseSidebar }: { looseSidebar: ReactNode }) {
@@ -39,6 +46,7 @@ export function ReferencePane({ looseSidebar }: { looseSidebar: ReactNode }) {
   const scroll = useRef<HTMLDivElement>(null);
   const key = shown ? referenceKey(shown) : "";
   useEffect(() => void scroll.current?.scrollTo(0, 0), [key]);
+  const whole = wholeOf(shown);
   const pin = (next: Reference | null) => pinReference(book, next);
   const open = () => {
     if (!shown) return;
@@ -46,13 +54,17 @@ export function ReferencePane({ looseSidebar }: { looseSidebar: ReactNode }) {
     else if (shown.kind === "pad") {
       setNotesPanel({ open: false });
       studio.setView("scratchpad");
-    } else if (shown.kind === "outline") studio.setView("outline");
+    } else if (whole) {
+      setNotesPanel({ open: false });
+      studio.setView(whole);
+    }
     else if (shown.kind === "board") studio.setView("brainstorm");
     else if (shown.kind === "entry") {
       requestEntry(shown.id);
       studio.setView("bible");
     }
   };
+  const Whole = whole && WHOLE[whole];
   const research = researchOf(project);
   const chapters = new Map(project.chapters.map((chapter) => [chapter.id, chapter]));
   const entries = [...bible(project).entries].filter((entry) => entry.name.trim()).sort(byName);
@@ -64,11 +76,18 @@ export function ReferencePane({ looseSidebar }: { looseSidebar: ReactNode }) {
         <select value={key} aria-label="Show beside the manuscript" onChange={(event) => pin(parseReference(event.target.value))}>
           <option value="">Choose what to show</option>
           {studio.view !== "scratchpad" && <option value="pad">Scratchpad</option>}
-          <option value="outline">Outline</option>
+          {(["outline", "bible", "analysis"] as const).map(
+            (view) =>
+              (studio.view !== view || whole === view) && (
+                <option key={view} value={view}>
+                  {{ outline: "Outline", bible: "Story Bible", analysis: "Insights" }[view]}
+                </option>
+              ),
+          )}
           <option value="research">{research.length ? `Research (${research.length})` : "Research"}</option>
           {shown?.kind === "item" && <option value={key}>{research.find((item) => item.id === shown.id)!.title || "Research"}</option>}
           {entries.length > 0 && (
-            <optgroup label="Story Bible">
+            <optgroup label="Story Bible entries">
               {entries.map((entry) => (
                 <option key={entry.id} value={`entry:${entry.id}`}>
                   {entry.name.trim()}
@@ -119,6 +138,12 @@ export function ReferencePane({ looseSidebar }: { looseSidebar: ReactNode }) {
       </div>
       {shown?.kind === "pad" ? (
         <ScratchpadPage beside />
+      ) : whole && whole !== studio.view ? (
+        <div className="reference-view">
+          <Suspense fallback={<p className="muted">Opening…</p>}>
+            {Whole && <Whole />}
+          </Suspense>
+        </div>
       ) : shown?.kind === "board" ? (
         <Suspense fallback={<p className="muted">Opening…</p>}>
           <ReferenceBoard key={shown.id} board={project.boards.find((board) => board.id === shown.id)!} assetUrls={studio.assetUrls} />
@@ -126,11 +151,11 @@ export function ReferencePane({ looseSidebar }: { looseSidebar: ReactNode }) {
       ) : (
         <div ref={scroll} className="reference-body" tabIndex={0} role="region" aria-label="Reference page">
           {!shown && <p className="muted">Choose something to keep beside the page.</p>}
+          {whole && <p className="muted">Open on the other side.</p>}
           {shown?.kind === "chapter" && <ChapterPage prose={studio.texts[shown.id] ?? ""} />}
           {shown?.kind === "entry" && <EntryCard entry={entryById(project, shown.id)!} project={project} chapterId={studio.activeChapterId} assetUrls={studio.assetUrls} onShow={(id) => pin({ kind: "entry", id })} />}
           {shown?.kind === "research" && <ResearchList onShow={(id) => pin({ kind: "item", id })} />}
           {shown?.kind === "item" && <ResearchView key={shown.id} item={research.find((item) => item.id === shown.id)!} onList={() => pin({ kind: "research" })} />}
-          {shown?.kind === "outline" && <OutlinePage project={project} />}
         </div>
       )}
       </div>
@@ -140,7 +165,7 @@ export function ReferencePane({ looseSidebar }: { looseSidebar: ReactNode }) {
 }
 
 function exists(project: Project, reference: Reference): boolean {
-  if (reference.kind === "outline" || reference.kind === "research" || reference.kind === "pad") return true;
+  if (!("id" in reference)) return true;
   if (reference.kind === "item") return researchOf(project).some((item) => item.id === reference.id);
   if (reference.kind === "chapter") return project.chapters.some((chapter) => chapter.id === reference.id);
   if (reference.kind === "board") return project.boards.some((board) => board.id === reference.id);
@@ -199,42 +224,5 @@ function EntryCard({ entry: own, project, chapterId, assetUrls, onShow }: { entr
       </dl>
       {entry.page && <p className="reference-page">{entry.page}</p>}
     </article>
-  );
-}
-
-function OutlinePage({ project }: { project: Project }) {
-  const chapters = new Map(project.chapters.map((chapter) => [chapter.id, chapter]));
-  const cut = new Set(project.cut ?? []);
-  return (
-    <div className="reference-outline">
-      {project.acts.map((act) => (
-        <section key={act.id}>
-          {project.acts.length > 1 && <h2>{act.title}</h2>}
-          {act.chapterIds.map((id) => {
-            const chapter = chapters.get(id);
-            if (!chapter || cut.has(id)) return null;
-            return (
-              <div key={id}>
-                <h3>{chapter.title || "Untitled chapter"}</h3>
-                {chapter.synopsis && <p>{chapter.synopsis}</p>}
-                {chapter.beats.length > 0 && (
-                  <ol>
-                    {chapter.beats.map((beat) => {
-                      const line = sceneLine(project, beat);
-                      return (
-                        <li key={beat.id}>
-                          {beat.text}
-                          {line && <span className="muted small">{line}</span>}
-                        </li>
-                      );
-                    })}
-                  </ol>
-                )}
-              </div>
-            );
-          })}
-        </section>
-      ))}
-    </div>
   );
 }

@@ -11,3 +11,4 @@ out alphabets other than Latin, Greek, and Cyrillic.
 | `eb-garamond` | EB Garamond | Georg Duffner and Octavio Pardo |
 | `cormorant-garamond` | Cormorant Garamond | Christian Thalmann, Catharsis Fonts |
 | `im-fell-english` | IM Fell English (no bold) | Igino Marini |
+| `sorts-mill-goudy-text` | Sorts Mill Goudy (no bold) | Barry Schwartz |

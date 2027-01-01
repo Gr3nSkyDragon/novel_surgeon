@@ -3,7 +3,7 @@
 Usage: python scripts/build_text_fonts.py <downloads>
 
 <downloads> holds, from https://github.com/google/fonts (ofl/ebgaramond,
-ofl/cormorantgaramond, ofl/imfellenglish, and ofl/stardosstencil), the files named below and each
+ofl/cormorantgaramond, ofl/imfellenglish, ofl/sortsmillgoudy, and ofl/stardosstencil), the files named below and each
 one's OFL.txt as <name>-OFL.txt, and from https://kmalexander.com/free-stuff/typefaces/
 the .otf files of Kauffer Hand and Myer Scratch.
 
@@ -85,7 +85,9 @@ styles("ebg", "EB Garamond")
 styles("cor", "Cormorant Garamond")
 shutil.copy(FROM / "fell.ttf", TEXT / "im-fell-english-regular.ttf")
 shutil.copy(FROM / "felli.ttf", TEXT / "im-fell-english-italic.ttf")
-for name, file in (("ebg", "eb-garamond"), ("cor", "cormorant-garamond"), ("fell", "im-fell-english")):
+shutil.copy(FROM / "goudy.ttf", TEXT / "sorts-mill-goudy-text-regular.ttf")
+shutil.copy(FROM / "goudyi.ttf", TEXT / "sorts-mill-goudy-text-italic.ttf")
+for name, file in (("ebg", "eb-garamond"), ("cor", "cormorant-garamond"), ("fell", "im-fell-english"), ("goudy", "sorts-mill-goudy-text")):
     shutil.copy(FROM / f"{name}-OFL.txt", TEXT / "licenses" / f"{file}.txt")
 shutil.copy(FROM / "stardos.ttf", ROOT / "dropcaps" / "stardos-stencil.ttf")
 shutil.copy(FROM / "stardos-OFL.txt", ROOT / "dropcaps" / "licenses" / "stardos-stencil.txt")
