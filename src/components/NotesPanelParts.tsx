@@ -13,7 +13,7 @@ export function DictateButton({ onToggle, what }: { onToggle: () => void; what: 
       onMouseDown={(event) => event.preventDefault()}
       onClick={onToggle}
       disabled={phase === "finishing"}
-      title={busy ? t("Stop dictating (Ctrl+Shift+D)") : t("Dictate {what} (Ctrl+Shift+D)", { what })}
+      title={busy ? t("Stop Dictating (Ctrl+Shift+D)") : t("Dictate {what} (Ctrl+Shift+D)", { what })}
     >
       <span className="dictate-level" style={{ transform: `scaleX(${phase === "listening" ? level : 0})` }} aria-hidden="true" />
       <MicIcon size={17} />
@@ -35,7 +35,7 @@ export function DictationStatus() {
         ) : (
           <>
             <span className="muted">{tx("Downloading the speech model, {round}%. This happens once.", { round: Math.round(dictation.download * 100) })}</span>
-            <progress value={dictation.download} max={1} aria-label={t("Speech model download")} />
+            <progress value={dictation.download} max={1} aria-label={t("Speech Model Download")} />
           </>
         )
       ) : dictation.phase === "listening" ? (

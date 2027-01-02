@@ -133,7 +133,7 @@ export function addMajor(project: Project, boardId: string, label: string): Proj
     const node: BoardNode = {
       id: createId("node"),
       kind: "major",
-      label: label.trim() || t("New idea"),
+      label: label.trim() || t("New Idea"),
       text: "",
       tagIds: [],
       x: 80 + (count % 3) * 280,

@@ -149,7 +149,7 @@ export function EditorToolbar({ editor, onCut, onFootnote, onThesaurus, onImage 
     );
   };
   const fold = (
-    <button type="button" className="toolbar-icon toolbar-fold" aria-label={toolbarOpen ? t("Hide the formatting bar") : t("Show the formatting bar")} title={toolbarOpen ? t("Hide the bar") : t("Show the bar")} aria-expanded={toolbarOpen} onMouseDown={stay} onClick={() => setAppearance({ toolbarOpen: !toolbarOpen })}>
+    <button type="button" className="toolbar-icon toolbar-fold" aria-label={toolbarOpen ? t("Hide the Formatting Bar") : t("Show the Formatting Bar")} title={toolbarOpen ? t("Hide the Bar") : t("Show the bar")} aria-expanded={toolbarOpen} onMouseDown={stay} onClick={() => setAppearance({ toolbarOpen: !toolbarOpen })}>
       {toolbarOpen ? <ChevronUpIcon size={14} /> : <ChevronDownIcon size={14} />}
     </button>
   );

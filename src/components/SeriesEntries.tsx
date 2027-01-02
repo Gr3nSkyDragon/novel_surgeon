@@ -97,10 +97,10 @@ function BringDialog({ project, siblings, characters, onClose }: { project: Proj
       </div>
       <div className="row">
         <button type="button" className="primary" disabled={!chosen.size || busy} onClick={() => void bring()}>
-          {chosen.size ? t("Add {size} to this book", { size: chosen.size }) : t("Add to this book")}
+          {chosen.size ? t("Add {size} to This Book", { size: chosen.size }) : t("Add to This Book")}
         </button>
         <button type="button" className="ghost" onClick={() => setChosen(new Set(groups.map((group) => group.key)))}>
-          {t("Choose all")}
+          {t("Choose All")}
         </button>
         <button type="button" className="ghost" onClick={onClose}>
           {t("Cancel")}
@@ -126,7 +126,7 @@ export function AlsoIn({ entry }: { entry: Entry }) {
     <p className="muted small also-in">
       <BooksIcon size={14} />{" "}{tx("Also in {map}{differs}", { map: twins.map((item) => item.book.title).join(", "), differs: differs.length > 0 && tn(differs.length, " · {differs} detail differs", " · {differs} details differ", { differs: differs.length }) })}{" "}
       <button type="button" className="link-button" onClick={() => void toSeries(studio, siblings.shelf.id, entry.id)}>
-        {t("See the series")}
+        {t("See the Series")}
       </button>
     </p>
   );

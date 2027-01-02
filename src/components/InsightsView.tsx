@@ -34,22 +34,22 @@ const tabGroups = (noteCount: number): TabGroup<Tab>[] => [
   {
     label: t("Prose"),
     tabs: [
-      { id: "words", label: t("Word choice") },
-      { id: "filters", label: t("Filter words") },
+      { id: "words", label: t("Word Choice") },
+      { id: "filters", label: t("Filter Words") },
       { id: "style", label: t("Style") },
-      { id: "rhythm", label: t("Rhythm & dialogue") },
+      { id: "rhythm", label: t("Rhythm & Dialogue") },
     ],
   },
   {
     label: t("Story"),
     tabs: [
-      { id: "structure", label: t("Structure & tags") },
-      { id: "balance", label: t("POV & cast") },
+      { id: "structure", label: t("Structure & Tags") },
+      { id: "balance", label: t("POV & Cast") },
       { id: "dialogue", label: t("Voices") },
       { id: "continuity", label: t("Continuity") },
     ],
   },
-  { label: t("Line notes"), tabs: [{ id: "notes", label: t("Line notes"), count: noteCount }] },
+  { label: t("Line Notes"), tabs: [{ id: "notes", label: t("Line Notes"), count: noteCount }] },
   { label: t("History"), tabs: [{ id: "history", label: t("History") }] },
 ];
 
@@ -102,12 +102,12 @@ export function InsightsView() {
     <TooltipLayer>
       <div className="insights">
         <div className="insights-head">
-          <GroupedTabs label={t("Insights sections")} groups={tabGroups(noteCount)} value={tab} onChange={setTab} />
+          <GroupedTabs label={t("Insights Sections")} groups={tabGroups(noteCount)} value={tab} onChange={setTab} />
           {tab !== "history" && tab !== "continuity" && tab !== "balance" && (
           <label className="field-inline">
-            {t("Looking at")}
+            {t("Looking At")}
             <select value={scope} onChange={(event) => setScope(event.target.value)}>
-              <option value="book">{t("The whole book")}</option>
+              <option value="book">{t("The Whole Book")}</option>
               {order.map((id, index) => (
                 <option key={id} value={id}>
                   {index + 1}. {titles[index]}
@@ -165,7 +165,7 @@ function ShowButton({ terms, label, chapterId }: { terms: string[]; label: strin
     <button
       type="button"
       className="show-button"
-      title={t("Highlight {label} in the manuscript", { label })}
+      title={t("Highlight {label} in the Manuscript", { label })}
       onClick={() => actions.setSpotlight({ label, terms }, { chapterId })}
     >
       <EyeIcon size={14} />{" "}{t("Show")}
@@ -214,21 +214,21 @@ function Overview({ stats, project, book, onTab }: { stats: BookStats; project: 
     <>
       <div className="tiles">
         <Tile label={t("Words")} value={totals.words.toLocaleString()} note={t("about {readingMinutes} min to read", { readingMinutes: totals.readingMinutes.toLocaleString() })} />
-        <Tile label={t("Unique words")} value={totals.uniqueWords.toLocaleString()} note={t("variety score {fmt} / 100", { fmt: fmt(totals.lexicalDiversity, 0) })} />
-        <Tile label={t("Average sentence")} value={t("{avgSentence} words", { avgSentence: fmt(totals.avgSentence) })} note={t("{sentences} sentences", { sentences: totals.sentences.toLocaleString() })} />
-        <Tile label={t("Reading ease")} value={fmt(totals.readingEase, 0)} note={t("Flesch: {easeLabel} · grade {fmt}", { easeLabel: easeLabel(totals.readingEase), fmt: fmt(totals.grade) })} />
+        <Tile label={t("Unique Words")} value={totals.uniqueWords.toLocaleString()} note={t("variety score {fmt} / 100", { fmt: fmt(totals.lexicalDiversity, 0) })} />
+        <Tile label={t("Average Sentence")} value={t("{avgSentence} words", { avgSentence: fmt(totals.avgSentence) })} note={t("{sentences} sentences", { sentences: totals.sentences.toLocaleString() })} />
+        <Tile label={t("Reading Ease")} value={fmt(totals.readingEase, 0)} note={t("Flesch: {easeLabel} · grade {fmt}", { easeLabel: easeLabel(totals.readingEase), fmt: fmt(totals.grade) })} />
         <Tile label={t("Dialogue")} value={`${fmt(totals.dialoguePct, 0)}%`} note={t("of words are inside quotes")} />
         <Tile label={t("Paragraphs")} value={totals.paragraphs.toLocaleString()} note={t("{fmt} words on average", { fmt: fmt(totals.avgParagraph, 0) })} />
         {stats.chapters.length > 1 && (
           <Tile
-            label={t("Average chapter")}
+            label={t("Average Chapter")}
             value={t("{chapters} words", { chapters: fmt(totals.words / stats.chapters.length, 0) })}
             note={t("median {fmt} · {chapters} chapters", { fmt: fmt(quartiles(stats.chapters.map((chapter) => chapter.words))?.median ?? 0, 0), chapters: stats.chapters.length })}
           />
         )}
       </div>
 
-      <Card title={t("Worth a look")} wide>
+      <Card title={t("Worth a Look")} wide>
         {callouts.length === 0 ? (
           <p className="muted">{t("Nothing stands out.")}</p>
         ) : (
@@ -264,20 +264,20 @@ function Overview({ stats, project, book, onTab }: { stats: BookStats; project: 
           <p className="muted small callout-hidden">
             {tn(hidden.length, "1 suggestion hidden for this book", "{hidden} suggestions hidden for this book", { hidden: hidden.length })} ·{" "}
             <button type="button" className="link-button" onClick={actions.restoreCallouts}>
-              {t("Bring back")}
+              {t("Bring Back")}
             </button>
           </p>
         )}
       </Card>
 
       <div className="grid-2">
-        <Card title={t("Most used words")} subtitle={t("Common words like the and said left out.")}>
+        <Card title={t("Most Used Words")} subtitle={t("Common words like the and said left out.")}>
           <BarList
             rows={stats.topWords.slice(0, 10).map((row) => ({ key: row.word, label: row.word, value: row.count, note: t("{fmt} per 1,000 words", { fmt: fmt(row.per1k, 1) }) }))}
             unit={t("times")}
           />
         </Card>
-        <Card title={t("Words by tag")}>
+        <Card title={t("Words by Tag")}>
           <TagBreakdown stats={stats} project={project} compact />
         </Card>
       </div>
@@ -289,7 +289,7 @@ function Overview({ stats, project, book, onTab }: { stats: BookStats; project: 
 /** Where every comparison on these pages comes from. */
 function AboutNumbers() {
   return (
-    <Card title={t("About these numbers")} wide>
+    <Card title={t("About These Numbers")} wide>
       <dl className="sources">
         {ABOUT_NUMBERS.map(({ term, text }) => (
           <Fragment key={term}>
@@ -323,19 +323,19 @@ function WordChoice({ stats, titles }: { stats: BookStats; titles: string[] }) {
     <>
       <div className="grid-2">
         <Card
-          title={t("Most frequent words")}
+          title={t("Most Frequent Words")}
           subtitle={includeCommon ? t("Every word, including the and and.") : t("With common function words left out.")}
           action={
             <label className="toggle small">
               <input type="checkbox" checked={includeCommon} onChange={(event) => setIncludeCommon(event.target.checked)} />
-              {t("Include common words")}
+              {t("Include Common Words")}
             </label>
           }
         >
           <BarList rows={top.slice(0, 20).map((row) => ({ key: row.word, label: row.word, value: row.count, note: t("{fmt} per 1,000 words", { fmt: fmt(row.per1k, 1) }) }))} unit={t("times")} />
         </Card>
         <Card
-          title={t("Frequent unusual words")}
+          title={t("Frequent Unusual Words")}
           subtitle={t("At least 4× as often as in {FICTIONNAME}.", { FICTIONNAME: FICTION_NAME })}
         >
           <WordTable
@@ -351,7 +351,7 @@ function WordChoice({ stats, titles }: { stats: BookStats; titles: string[] }) {
       </div>
       <UniqueWords stats={stats} />
       <Card
-        title={t("Crutch words")}
+        title={t("Crutch Words")}
         subtitle={t("Compared with {FICTIONNAME}.", { FICTIONNAME: FICTION_NAME })}
         wide
       >
@@ -365,8 +365,8 @@ function WordChoice({ stats, titles }: { stats: BookStats; titles: string[] }) {
                 <th>{t("Kind")}</th>
                 <th className="num">{t("Uses")}</th>
                 <th className="num">{t("Per 1,000")}</th>
-                <th>{t("Against fiction")}</th>
-                {titles.length > 1 && <th>{t("Across chapters")}</th>}
+                <th>{t("Against Fiction")}</th>
+                {titles.length > 1 && <th>{t("Across Chapters")}</th>}
                 <th />
               </tr>
             </thead>
@@ -392,7 +392,7 @@ function WordChoice({ stats, titles }: { stats: BookStats; titles: string[] }) {
         )}
       </Card>
       {stats.names.length > 0 && (
-        <Card title={t("Names and places")} subtitle={t("Capitalized names and places.")} wide>
+        <Card title={t("Names and Places")} subtitle={t("Capitalized names and places.")} wide>
           <WordTable rows={stats.names} titles={titles} />
         </Card>
       )}
@@ -419,7 +419,7 @@ function UniqueWords({ stats }: { stats: BookStats }) {
   const share = vocabulary ? Math.round((words.length / vocabulary) * 100) : 0;
   return (
     <Card
-      title={t("Unique words")}
+      title={t("Unique Words")}
       subtitle={book ? t("Words used once in the book. Click one to find it.") : t("Words used once in this chapter. Click one to find it.")}
       wide
     >
@@ -431,10 +431,10 @@ function UniqueWords({ stats }: { stats: BookStats }) {
             <strong>{words.length.toLocaleString()}</strong> {tnx(words.length, "word shows up only once: {share}% of the {vocabulary} different words you use.", "words show up only once: {share}% of the {vocabulary} different words you use.", { share, vocabulary: vocabulary.toLocaleString() })}
           </p>
           <div className="unique-tools">
-            <input type="search" placeholder={t("Find a word")} aria-label={t("Find a unique word")} value={search} onChange={(event) => setSearch(event.target.value)} />
+            <input type="search" placeholder={t("Find a Word")} aria-label={t("Find a Unique Word")} value={search} onChange={(event) => setSearch(event.target.value)} />
             {book && (
               <select aria-label={t("Chapter")} value={chapter} onChange={(event) => setChapter(Number(event.target.value))}>
-                <option value={-1}>{t("All chapters")}</option>
+                <option value={-1}>{t("All Chapters")}</option>
                 {stats.chapters.map((item, index) => (
                   <option key={item.id} value={index}>
                     {item.title || t("Chapter {index}", { index: index + 1 })}
@@ -464,7 +464,7 @@ function UniqueWords({ stats }: { stats: BookStats }) {
               })}
               {!all && shown.length > UNIQUE_SHOWN && (
                 <button type="button" className="link-button small" onClick={() => setAll(true)}>
-                  {t("Show all {shown}", { shown: shown.length.toLocaleString() })}
+                  {t("Show All {shown}", { shown: shown.length.toLocaleString() })}
                 </button>
               )}
             </div>
@@ -494,7 +494,7 @@ function WordTable({
           <th>{t("Word")}</th>
           <th className="num">{t("Uses")}</th>
           {extra && <th className="num">{extraLabel}</th>}
-          {titles.length > 1 && <th>{t("Across chapters")}</th>}
+          {titles.length > 1 && <th>{t("Across Chapters")}</th>}
           <th />
         </tr>
       </thead>
@@ -540,23 +540,23 @@ function Filters({ stats, titles }: { stats: BookStats; titles: string[] }) {
   return (
     <>
       <Card
-        title={t("What filter words are")}
+        title={t("What Filter Words Are")}
         subtitle={t("Saw, heard, felt, and knew can distance the reader.")}
         wide
         action={filters.count > 0 ? <ShowButton terms={filters.words.flatMap((row) => row.phrases)} label={t("filter words")} /> : undefined}
       >
         <div className="tiles">
-          <Tile label={t("Filter words")} value={filters.count.toLocaleString()} note="in narration; dialogue is left out" />
-          <Tile label={t("Per 1,000 words of narration")} value={fmt(filters.per1k)} note={spread ? t("novels: {fmt} to {fmt2}", { fmt: fmt(spread.p25), fmt2: fmt(spread.p75) }) : undefined} />
-          <Tile label={t("Used most")} value={filters.words[0] ? `“${filters.words[0].word}”` : "None"} note={filters.words[0] ? tn(filters.words[0].count, "once", "{count} times", { count: filters.words[0].count.toLocaleString() }) : undefined} />
-          {titles.length > 1 && busiest && busiest.filtersPer1k > 0 && <Tile label={t("Most in")} value={busiest.title} note={t("{fmt} per 1,000 words of narration", { fmt: fmt(busiest.filtersPer1k) })} />}
-          <Tile label={t("Telling emotions")} value={emotions.count.toLocaleString()} note={emotions.words[0] ? `${fmt(emotions.per1k)} per 1,000; most often “${emotions.words[0].word}”` : undefined} />
+          <Tile label={t("Filter Words")} value={filters.count.toLocaleString()} note="in narration; dialogue is left out" />
+          <Tile label={t("Per 1,000 Words of Narration")} value={fmt(filters.per1k)} note={spread ? t("novels: {fmt} to {fmt2}", { fmt: fmt(spread.p25), fmt2: fmt(spread.p75) }) : undefined} />
+          <Tile label={t("Used Most")} value={filters.words[0] ? `“${filters.words[0].word}”` : "None"} note={filters.words[0] ? tn(filters.words[0].count, "once", "{count} times", { count: filters.words[0].count.toLocaleString() }) : undefined} />
+          {titles.length > 1 && busiest && busiest.filtersPer1k > 0 && <Tile label={t("Most In")} value={busiest.title} note={t("{fmt} per 1,000 words of narration", { fmt: fmt(busiest.filtersPer1k) })} />}
+          <Tile label={t("Telling Emotions")} value={emotions.count.toLocaleString()} note={emotions.words[0] ? `${fmt(emotions.per1k)} per 1,000; most often “${emotions.words[0].word}”` : undefined} />
         </div>
         {spread && <p className="muted small">{spreadSentence(spread, t(" per 1,000 words of narration"))}</p>}
       </Card>
       {all > 0 && (
         <>
-          <div className="chip-row" role="group" aria-label={t("Kind of filter word")}>
+          <div className="chip-row" role="group" aria-label={t("Kind of Filter Word")}>
             <button type="button" className={kind === "all" ? "chip on" : "chip"} aria-pressed={kind === "all"} onClick={() => pick("all")}>
               {t("All")}{" "}<span className="count">{all.toLocaleString()}</span>
             </button>
@@ -573,7 +573,7 @@ function Filters({ stats, titles }: { stats: BookStats; titles: string[] }) {
             </Card>
           )}
           <Card
-            title={t("By word")}
+            title={t("By Word")}
             subtitle={kind === "emotion" ? undefined : t("Each verb with all its forms.")}
             wide
             action={kind === "emotion" ? <ShowButton terms={emotions.words.flatMap((row) => row.phrases)} label={t("telling emotions")} /> : undefined}
@@ -585,8 +585,8 @@ function Filters({ stats, titles }: { stats: BookStats; titles: string[] }) {
                   <th>{t("Kind")}</th>
                   <th className="num">{t("Uses")}</th>
                   <th className="num">{t("Per 1,000")}</th>
-                  {kind !== "emotion" && <th>{t("Against fiction")}</th>}
-                  {titles.length > 1 && <th>{t("Across chapters")}</th>}
+                  {kind !== "emotion" && <th>{t("Against Fiction")}</th>}
+                  {titles.length > 1 && <th>{t("Across Chapters")}</th>}
                   <th />
                 </tr>
               </thead>
@@ -615,7 +615,7 @@ function Filters({ stats, titles }: { stats: BookStats; titles: string[] }) {
               </tbody>
             </table>
           </Card>
-          <Card title={t("Every one, in its sentence")} wide>
+          <Card title={t("Every One, in Its Sentence")} wide>
             <ul className="examples">
               {examples.slice(0, shown).map((hit, index) => (
                 <li key={index}>
@@ -632,14 +632,14 @@ function Filters({ stats, titles }: { stats: BookStats; titles: string[] }) {
             </ul>
             {examples.length > shown && (
               <button type="button" className="ghost small" onClick={() => setShown(shown + 100)}>
-                {t("Show more ({examples} left)", { examples: (examples.length - shown).toLocaleString() })}
+                {t("Show More ({examples} Left)", { examples: (examples.length - shown).toLocaleString() })}
               </button>
             )}
             {counted > examples.length && examples.length <= shown && (
               <p className="muted small">{tx("Long chapters list their first {MAXFILTEREXAMPLES}.", { MAXFILTEREXAMPLES: MAX_FILTER_EXAMPLES })}</p>
             )}
           </Card>
-          {titles.length > 1 && <PacingTable stats={stats} columns={["filtersPer1k", "dialoguePct"]} title={t("Filter words by chapter")} />}
+          {titles.length > 1 && <PacingTable stats={stats} columns={["filtersPer1k", "dialoguePct"]} title={t("Filter Words by Chapter")} />}
         </>
       )}
     </>
@@ -654,7 +654,7 @@ function Style({ stats, titles, onTab }: { stats: BookStats; titles: string[]; o
   return (
     <>
       <Card
-        title={t("Habits by kind")}
+        title={t("Habits by Kind")}
         subtitle={t("Per 1,000 words, compared with {FICTIONNAME}.", { FICTIONNAME: FICTION_NAME })}
         wide
       >
@@ -680,7 +680,7 @@ function Style({ stats, titles, onTab }: { stats: BookStats; titles: string[]; o
         <p className="muted small">
           {t("Saw, felt, heard, and knew are on ")}
           <button type="button" className="link-button" onClick={() => onTab("filters")}>
-            {t("Filter words")}
+            {t("Filter Words")}
           </button>
           .
         </p>
@@ -695,12 +695,12 @@ function Style({ stats, titles, onTab }: { stats: BookStats; titles: string[]; o
             <ShowButton terms={stats.adverbs.top.map((row) => row.word)} label={t("-ly adverbs")} />
           )}
         </Card>
-        <Card title={t("Possible passive voice")} subtitle={t("{count} found, {fmt} per 1,000 words. A form of “to be” followed by a past participle.", { count: stats.passive.count.toLocaleString(), fmt: fmt(stats.passive.per1k) })}>
+        <Card title={t("Possible Passive Voice")} subtitle={t("{count} found, {fmt} per 1,000 words. A form of “to be” followed by a past participle.", { count: stats.passive.count.toLocaleString(), fmt: fmt(stats.passive.per1k) })}>
           <ExampleList examples={stats.passive.examples} />
         </Card>
       </div>
       <div className="grid-2">
-        <Card title={t("Repeated phrases")} subtitle={t("Runs of three or four words that recur.")}>
+        <Card title={t("Repeated Phrases")} subtitle={t("Runs of three or four words that recur.")}>
           {stats.phrases.length === 0 ? (
             <p className="muted">{t("No phrase repeats often enough to flag.")}</p>
           ) : (
@@ -722,7 +722,7 @@ function Style({ stats, titles, onTab }: { stats: BookStats; titles: string[]; o
           {stats.echoes.names.top.length > 0 && (
             <details className="name-echoes">
               <summary>
-                {t("Names close together")}{" "}<span className="muted small">{t("{count} times", { count: stats.echoes.names.count.toLocaleString() })}</span>
+                {t("Names Close Together")}{" "}<span className="muted small">{t("{count} times", { count: stats.echoes.names.count.toLocaleString() })}</span>
               </summary>
               <p className="muted small">{tx("Counted when a name returns within {NAMEECHOWINDOW} words.", { NAMEECHOWINDOW: NAME_ECHO_WINDOW })}</p>
               <EchoTable rows={stats.echoes.names.top} />
@@ -730,7 +730,7 @@ function Style({ stats, titles, onTab }: { stats: BookStats; titles: string[]; o
           )}
         </Card>
       </div>
-      {titles.length > 1 && <PacingTable stats={stats} columns={["adverbsPer1k", "passivePer1k", "filtersPer1k", "crutchPer1k"]} title={t("Style by chapter")} />}
+      {titles.length > 1 && <PacingTable stats={stats} columns={["adverbsPer1k", "passivePer1k", "filtersPer1k", "crutchPer1k"]} title={t("Style by Chapter")} />}
     </>
   );
 }
@@ -762,9 +762,9 @@ function Rhythm({ stats }: { stats: BookStats }) {
   return (
     <>
       <div className="tiles">
-        <Tile label={t("Average sentence")} value={t("{avgSentence} words", { avgSentence: fmt(stats.totals.avgSentence) })} note={t("shortest {shortest}, longest {longest}", { shortest: rhythm.shortest, longest: rhythm.longest })} />
+        <Tile label={t("Average Sentence")} value={t("{avgSentence} words", { avgSentence: fmt(stats.totals.avgSentence) })} note={t("shortest {shortest}, longest {longest}", { shortest: rhythm.shortest, longest: rhythm.longest })} />
         <Tile
-          label={t("Length variety")}
+          label={t("Length Variety")}
           value={fmt(rhythm.variety, 2)}
           note={rhythm.variety >= 0.6 ? t("Lively mix of lengths") : rhythm.variety >= 0.45 ? t("A healthy mix") : t("Fairly even, could vary more")}
         />
@@ -772,9 +772,9 @@ function Rhythm({ stats }: { stats: BookStats }) {
         <Tile label={t("Dialogue")} value={`${fmt(stats.totals.dialoguePct, 0)}%`} note={t("{tags} speech tags found", { tags: stats.dialogue.tags.toLocaleString() })} />
       </div>
       <div className="grid-2">
-        <Card title={t("Sentence lengths")} subtitle={t("Sentences by length, in words.")}>
+        <Card title={t("Sentence Lengths")} subtitle={t("Sentences by length, in words.")}>
           <Columns
-            caption={t("Sentences by length in words")}
+            caption={t("Sentences by Length in Words")}
             items={rhythm.histogram.map((bucket) => ({
               key: bucket.label,
               label: bucket.label,
@@ -784,7 +784,7 @@ function Rhythm({ stats }: { stats: BookStats }) {
             labelEvery={1}
           />
         </Card>
-        <Card title={t("How sentences begin")} subtitle={t("The most common first words.")}>
+        <Card title={t("How Sentences Begin")} subtitle={t("The most common first words.")}>
           <BarList
             rows={stats.starters.slice(0, 8).map((row) => ({ key: row.word, label: row.word, value: row.share, note: t("{count} sentences", { count: row.count }) }))}
             format={(value) => `${fmt(value, 1)}%`}
@@ -792,7 +792,7 @@ function Rhythm({ stats }: { stats: BookStats }) {
         </Card>
       </div>
       <div className="grid-2">
-        <Card title={t("Same opening, back to back")} subtitle={t("Three or more in a row with the same first word.")}>
+        <Card title={t("Same Opening, Back to Back")} subtitle={t("Three or more in a row with the same first word.")}>
           {stats.starterRuns.length === 0 ? (
             <p className="muted">{t("None found.")}</p>
           ) : (
@@ -801,24 +801,24 @@ function Rhythm({ stats }: { stats: BookStats }) {
             />
           )}
         </Card>
-        <Card title={t("Long sentences")} subtitle={t("35 words or more.")}>
+        <Card title={t("Long Sentences")} subtitle={t("35 words or more.")}>
           <ExampleList examples={rhythm.longSentences} />
         </Card>
       </div>
       <div className="grid-2">
-        <Card title={t("Speech tags")} subtitle={`${fmt(stats.dialogue.plainShare, 0)}% are plain said or asked.`}>
+        <Card title={t("Speech Tags")} subtitle={`${fmt(stats.dialogue.plainShare, 0)}% are plain said or asked.`}>
           {stats.dialogue.topTags.length === 0 ? (
             <p className="muted">{t("No speech tags found.")}</p>
           ) : (
             <BarList rows={stats.dialogue.topTags.map((row) => ({ key: row.word, label: row.word, value: row.count }))} unit={t("times")} />
           )}
         </Card>
-        <Card title={t("Tags with adverbs")} subtitle={t("“She said quietly.”")}>
+        <Card title={t("Tags with Adverbs")} subtitle={t("“She said quietly.”")}>
           <ExampleList examples={stats.dialogue.adverbTags} />
         </Card>
       </div>
       {rhythm.flatRuns.length > 0 && (
-        <Card title={t("Flat stretches")} subtitle={t("Four or more in a row of nearly the same length.")} wide>
+        <Card title={t("Flat Stretches")} subtitle={t("Four or more in a row of nearly the same length.")} wide>
           <ExampleList examples={rhythm.flatRuns} />
         </Card>
       )}
@@ -847,7 +847,7 @@ function TagBreakdown({ stats, project, compact }: { stats: BookStats; project: 
     label: (
       <span className="legend-label">
         <span className="legend-swatch" style={{ background: group.tag?.hex ?? NO_TAG_COLOR }} />
-        {group.tag?.name ?? t("No tag")}
+        {group.tag?.name ?? t("No Tag")}
       </span>
     ),
     value: group.words,
@@ -859,7 +859,7 @@ function TagBreakdown({ stats, project, compact }: { stats: BookStats; project: 
   const rest = groups.slice(top.length);
   const slices: Slice[] = top.map((group) => ({
     key: group.tag?.id ?? "none",
-    label: group.tag?.name ?? t("No tag"),
+    label: group.tag?.name ?? t("No Tag"),
     value: group.words,
     color: group.tag?.hex ?? NO_TAG_COLOR,
   }));
@@ -867,7 +867,7 @@ function TagBreakdown({ stats, project, compact }: { stats: BookStats; project: 
 
   const toggle = (
     <button type="button" className="ghost small" onClick={() => setAsTable((value) => !value)} aria-pressed={asTable}>
-      <TableIcon size={14} /> {asTable ? t("Show charts") : t("Show table")}
+      <TableIcon size={14} /> {asTable ? t("Show Charts") : t("Show Table")}
     </button>
   );
 
@@ -890,7 +890,7 @@ function TagBreakdown({ stats, project, compact }: { stats: BookStats; project: 
                 <td>
                   <span className="legend-label">
                     <span className="legend-swatch" style={{ background: group.tag?.hex ?? NO_TAG_COLOR }} />
-                    {group.tag?.name ?? t("No tag")}
+                    {group.tag?.name ?? t("No Tag")}
                   </span>
                 </td>
                 <td className="num">{group.chapters}</td>
@@ -955,19 +955,19 @@ function ChapterLengths({ stats, project, tagHex }: { stats: BookStats; project:
   const flags = lengthRows(stats.chapters, genre).filter((flag) => flag.book || flag.genre);
 
   const bands: ColumnBand[] = [];
-  if (norm) bands.push({ from: norm.low, to: norm.high, label: t("Usual for this book"), tone: "book" });
-  if (genre) bands.push({ from: genre.p25, to: genre.p75, label: t("Middle half of {genreLabel} chapters", { genreLabel: genreLabel.toLowerCase() }), tone: "genre" });
+  if (norm) bands.push({ from: norm.low, to: norm.high, label: t("Usual for This Book"), tone: "book" });
+  if (genre) bands.push({ from: genre.p25, to: genre.p75, label: t("Middle Half of {genreLabel} Chapters", { genreLabel: genreLabel.toLowerCase() }), tone: "genre" });
 
   return (
     <Card
-      title={t("Chapter lengths")}
+      title={t("Chapter Lengths")}
       subtitle={t("Words per chapter.")}
       wide
       action={
         <div className="row">
         <StructurePick project={project} />
         <label className="field-inline small">
-          {t("Compare with")}
+          {t("Compare With")}
           <select
             value={genreId}
             onChange={(event) => {
@@ -975,7 +975,7 @@ function ChapterLengths({ stats, project, tagHex }: { stats: BookStats; project:
               actions.changeProject((current) => ({ ...current, analysisGenre: value }), { label: t("changing the comparison genre") });
             }}
           >
-            <option value="">{t("This book only")}</option>
+            <option value="">{t("This Book Only")}</option>
             {GENRES.map((item) => (
               <option key={item.id} value={item.id}>
                 {tx("{label} novels", { label: item.label })}
@@ -987,7 +987,7 @@ function ChapterLengths({ stats, project, tagHex }: { stats: BookStats; project:
       }
     >
       <Columns
-        caption={t("Words per chapter")}
+        caption={t("Words per Chapter")}
         height={210}
         marks={turns.map((turn) => ({ key: turn.name, pinned: turn.own?.pinned, label: turn.name, at: (turn.own ?? turn).index + (turn.own ?? turn).into, title: turn.own ? `${turn.name}: ${fmt(turn.own.at, 0)}% of the way through, usually about ${turn.at}%${roomNote(turn.name)}` : `${turn.name}: usually about ${turn.at}% of the way through` })).sort((left, right) => left.at - right.at)}
         bands={bands}
@@ -1003,7 +1003,7 @@ function ChapterLengths({ stats, project, tagHex }: { stats: BookStats; project:
       <div className="length-summary">
         {own && (
           <p>
-            <span className="legend-swatch book" aria-hidden="true" /> <strong>{t("Your typical chapter")}</strong>{" "}{tx("is {fmt} words (average {fmt2}).", { fmt: fmt(norm?.typical ?? own.median, 0), fmt2: fmt(own.mean, 0) })}
+            <span className="legend-swatch book" aria-hidden="true" /> <strong>{t("Your Typical Chapter")}</strong>{" "}{tx("is {fmt} words (average {fmt2}).", { fmt: fmt(norm?.typical ?? own.median, 0), fmt2: fmt(own.mean, 0) })}
             {norm
               ? ` The shaded band is the usual range, ${fmt(norm.low, 0)}–${fmt(norm.high, 0)} words; chapters outside it are flagged${flags.some((flag) => flag.book) ? "." : "; none are right now."}`
               : t(" Chapters are not flagged until the book has {MINCHAPTERS} chapters of 300 words or more and {MINBOOKWORDS} words in all.", { MINCHAPTERS: MIN_CHAPTERS, MINBOOKWORDS: MIN_BOOK_WORDS.toLocaleString() })}
@@ -1022,10 +1022,10 @@ function ChapterLengths({ stats, project, tagHex }: { stats: BookStats; project:
           <table className="data-table">
             <thead>
               <tr>
-                <th>{t("Turning point")}</th>
-                <th className="num">{t("Usually at")}</th>
+                <th>{t("Turning Point")}</th>
+                <th className="num">{t("Usually At")}</th>
                 <th className="num">{t("Word")}</th>
-                <th>{t("Falls in")}</th>
+                <th>{t("Falls In")}</th>
                 <th className="num">{t("Yours")}</th>
                 <th>{t("Where")}</th>
                 {rooms.size > 0 && <th className="num">{t("Room")}</th>}
@@ -1076,7 +1076,7 @@ function ChapterLengths({ stats, project, tagHex }: { stats: BookStats; project:
             <tr>
               <th>{t("Chapter")}</th>
               <th className="num">{t("Words")}</th>
-              <th>{t("For this book")}</th>
+              <th>{t("For This Book")}</th>
               {genre && <th>{tx("For {genreLabel}", { genreLabel: genreLabel.toLowerCase() })}</th>}
             </tr>
           </thead>
@@ -1112,14 +1112,14 @@ function Structure({ stats, project, book }: { stats: BookStats; project: Projec
   const tagHex = (id: string | null) => project.colorTags.find((tag) => tag.id === id)?.hex ?? NO_TAG_COLOR;
   return (
     <>
-      <Card title={t("Words by tag")} wide>
+      <Card title={t("Words by Tag")} wide>
         <TagBreakdown stats={stats} project={project} />
       </Card>
       {book && <SystemBoxes project={project} />}
       {book && stats.chapters.length > 1 && (
         <>
           <ChapterLengths stats={stats} project={project} tagHex={tagHex} />
-          <PacingTable stats={stats} columns={["words", "avgSentence", "dialoguePct", "grade"]} title={t("Pacing by chapter")} />
+          <PacingTable stats={stats} columns={["words", "avgSentence", "dialoguePct", "grade"]} title={t("Pacing by Chapter")} />
         </>
       )}
     </>
@@ -1130,7 +1130,7 @@ function Structure({ stats, project, book }: { stats: BookStats; project: Projec
 function SystemBoxes({ project }: { project: Project }) {
   const studio = useStudio();
   const shares = useMemo(
-    () => manuscriptOrder(project).map((id, index) => ({ id, label: `${index + 1}. ${project.chapters.find((chapter) => chapter.id === id)?.title || t("Untitled chapter")}`, ...systemShare(studio.texts[id] ?? "", countWords) })),
+    () => manuscriptOrder(project).map((id, index) => ({ id, label: `${index + 1}. ${project.chapters.find((chapter) => chapter.id === id)?.title || t("Untitled Chapter")}`, ...systemShare(studio.texts[id] ?? "", countWords) })),
     [project.chapters, project.acts, studio.texts], // eslint-disable-line react-hooks/exhaustive-deps
   );
   const system = shares.reduce((sum, chapter) => sum + chapter.system, 0);
@@ -1139,7 +1139,7 @@ function SystemBoxes({ project }: { project: Project }) {
   const percent = (part: number, whole: number) => (whole ? (part / whole) * 100 : 0);
   const say = (value: number) => (value > 0 && value < 1 ? "under 1%" : `${Math.round(value)}%`);
   return (
-    <Card title={t("System boxes and prose")} subtitle={t("{system} words in system boxes and {words} of prose: {say} of the book.", { system: system.toLocaleString(), words: (words - system).toLocaleString(), say: say(percent(system, words)) })} wide>
+    <Card title={t("System Boxes and Prose")} subtitle={t("{system} words in system boxes and {words} of prose: {say} of the book.", { system: system.toLocaleString(), words: (words - system).toLocaleString(), say: say(percent(system, words)) })} wide>
       <Columns
         items={shares.map((chapter) => ({ key: chapter.id, label: chapter.label, value: percent(chapter.system, chapter.words), detail: t("{system} of {words} words", { system: chapter.system.toLocaleString(), words: chapter.words.toLocaleString() }) }))}
         format={say}
@@ -1240,15 +1240,15 @@ function LineNotes({ scope }: { scope: string }) {
 
   return (
     <div className="insights-body">
-      <Card title={countFor("grammar") ? t("Line notes from Blue Pencil and Harper") : t("Line notes from Blue Pencil")} wide>
-        <div className="chip-row" role="group" aria-label={t("Note kinds")}>
+      <Card title={countFor("grammar") ? t("Line notes from Blue Pencil and Harper") : t("Line Notes from Blue Pencil")} wide>
+        <div className="chip-row" role="group" aria-label={t("Note Kinds")}>
           {GROUPS.filter((group) => group !== "grammar" || countFor(group) > 0).map((group) => (
             <button
               key={group}
               type="button"
               className={studio.groups[group] ? "chip on" : "chip"}
               aria-pressed={studio.groups[group]}
-              title={studio.groups[group] ? t("Hide {x} notes", { x: GROUP_LABELS[group].toLowerCase() }) : t("Show {x} notes", { x: GROUP_LABELS[group].toLowerCase() })}
+              title={studio.groups[group] ? t("Hide {x} Notes", { x: GROUP_LABELS[group].toLowerCase() }) : t("Show {x} notes", { x: GROUP_LABELS[group].toLowerCase() })}
               onClick={() => studio.toggleGroup(group)}
             >
               <span className="note-dot" style={{ ["--note" as string]: GROUP_COLORS[group] }} aria-hidden="true" />
@@ -1297,7 +1297,7 @@ function LineNotes({ scope }: { scope: string }) {
                   type="button"
                   className="icon-button dismiss"
                   aria-label={t("Dismiss: {message}", { message: finding.message })}
-                  title={t("Dismiss this note")}
+                  title={t("Dismiss This Note")}
                   onClick={() => studio.dismissNote(finding)}
                 >
                   <CloseIcon size={14} />

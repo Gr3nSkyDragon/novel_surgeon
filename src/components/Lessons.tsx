@@ -1,13 +1,13 @@
 import { t, tx } from "../i18n";
 import { useEffect, useRef, useState } from "react";
-import { LESSONS, LESSON_GROUPS, SUGGESTED, lessonAfter, lessonById, lessonsFor, lightsOf, pagesOf, watched, type Ask, type Lesson } from "../model/lessons";
+import { LESSON_STAGES, LESSON_TOPICS, SUGGESTED, lessonAfter, lessonById, lessonsFor, lightsOf, pagesOf, watched, type Ask, type Lesson, type LessonTopic } from "../model/lessons";
 import { nameScore } from "../model/searchAll";
 import type { Part } from "../model/tutorial";
 import { useAppearance } from "../state/appearance";
 import { closeLesson, type OpenLesson } from "../state/lesson";
 import { useStudio } from "../state/studio";
 import { setTutorial, tutorial, useTutorial } from "../state/tutorial";
-import { CheckIcon } from "./Icons";
+import { CheckIcon, ChevronDownIcon } from "./Icons";
 import { DONE, LOOK_MS, LOST, Name, SETTLED, SHOW_MS, STUCK, Said, useSpotlight } from "./FlemingParts";
 import { findOne, press } from "./tour";
 
@@ -132,7 +132,7 @@ function Step({ lesson, ask, onDone, onSkip }: { lesson: Lesson; ask: Ask; onDon
               )}
               {!done && stuck >= LOST && lit.current && !lit.current.light.theirs && (
                 <button type="button" className="small" disabled={showing} onClick={() => void show()}>
-                  {showing ? t("Showing…") : t("Show me")}
+                  {showing ? t("Showing…") : t("Show Me")}
                 </button>
               )}
               {done && (
@@ -173,26 +173,74 @@ function Chips({ lessons, book, onPick }: { lessons: Lesson[]; /** Where they op
   );
 }
 
-/** Every lesson, in Settings > Tutorial. */
-export function LessonList({ onPick }: { onPick: () => void }) {
-  const [query, setQuery] = useState("");
-  const sought = query.trim();
-  const found = sought ? LESSONS.filter((lesson) => Math.max(nameScore(lesson.title, sought), nameScore(`${lesson.title} ${lesson.find}`, sought)) > 30) : LESSONS;
+function LessonRows({ lessons, onPick }: { lessons: Lesson[]; onPick: () => void }) {
+  const studio = useStudio();
+  const { learned = [] } = useTutorial();
   return (
-    <div className="lesson-list">
-      <input type="search" value={query} placeholder={t("Find a lesson")} aria-label={t("Find a lesson")} onChange={(event) => setQuery(event.target.value)} />
-      {LESSON_GROUPS.map((group) => {
-        const lessons = found.filter((lesson) => lesson.group === group);
+    <ul className="lesson-rows">
+      {lessons.map(({ id, title, home }) => {
+        const done = learned.includes(id);
         return (
-          lessons.length > 0 && (
-            <div key={group}>
-              <h4>{t(group)}</h4>
-              <Chips lessons={lessons} onPick={onPick} />
-            </div>
-          )
+          <li key={id}>
+            <button
+              type="button"
+              className={done ? "done" : ""}
+              title={home && studio.project ? t("Closes this book, and opens on the projects page") : undefined}
+              aria-label={done ? t("{title}, done", { title }) : undefined}
+              onClick={() => {
+                onPick();
+                void studio.openLesson(id);
+              }}
+            >
+              <span className="lesson-mark" aria-hidden="true">{done && <CheckIcon size={12} />}</span>
+              {title}
+            </button>
+          </li>
         );
       })}
-      {!found.length && <p className="muted">{tx("Nothing for “{sought}”.", { sought })}</p>}
+    </ul>
+  );
+}
+
+const inTopic = (topic: LessonTopic) => topic.lessons.map((id) => lessonById(id)!);
+
+/** Every lesson, in Settings > Tutorial: topics that open one at a time, or what a search finds. */
+export function LessonList({ onPick }: { onPick: () => void }) {
+  const { learned = [] } = useTutorial();
+  const [query, setQuery] = useState("");
+  const [open, setOpen] = useState<string | null>(null);
+  const sought = query.trim();
+  const found = sought ? LESSON_TOPICS.flatMap(inTopic).filter((lesson) => Math.max(nameScore(lesson.title, sought), nameScore(`${lesson.title} ${lesson.find}`, sought)) > 30) : [];
+  return (
+    <div className="lesson-list">
+      <input type="search" value={query} placeholder={t("Find a Lesson")} aria-label={t("Find a Lesson")} onChange={(event) => setQuery(event.target.value)} />
+      {sought && (found.length ? <LessonRows lessons={found} onPick={onPick} /> : <p className="muted">{tx("Nothing for “{sought}”.", { sought })}</p>)}
+      {!sought &&
+        LESSON_STAGES.map((stage) => (
+          <section key={stage.title} className="lesson-stage">
+            <h4>{stage.title}</h4>
+            <div className="theme-rows">
+              {stage.topics.map((topic) => {
+                const done = topic.lessons.filter((id) => learned.includes(id)).length;
+                const shown = open === topic.id;
+                return (
+                  <div key={topic.id} className="theme-row">
+                    <button type="button" className="theme-row-head" aria-expanded={shown} onClick={() => setOpen(shown ? null : topic.id)}>
+                      <strong>{topic.title}</strong>
+                      <span className="theme-row-now">{done ? t("{done} of {all}", { done, all: topic.lessons.length }) : topic.lessons.length}</span>
+                      <ChevronDownIcon size={16} className={shown ? "theme-caret open" : "theme-caret"} />
+                    </button>
+                    {shown && (
+                      <div className="theme-row-body">
+                        <LessonRows lessons={inTopic(topic)} onPick={onPick} />
+                      </div>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
+          </section>
+        ))}
     </div>
   );
 }
@@ -204,8 +252,8 @@ export function LessonsHere({ onPick }: { onPick: () => void }) {
   if (!studio.project || studio.project.kind === "screenplay" || !lessons.length) return null;
   return (
     <>
-      <h3>{t("Lessons for this page")}</h3>
-      <Chips lessons={lessons} onPick={onPick} />
+      <h3>{t("Lessons for This Page")}</h3>
+      <LessonRows lessons={lessons} onPick={onPick} />
     </>
   );
 }
@@ -214,7 +262,7 @@ export function LessonsHere({ onPick }: { onPick: () => void }) {
 export function TryNext({ part, book, onPick }: { part: Part; book?: string; onPick: () => void }) {
   return (
     <div className="lesson-next">
-      <span className="muted small">{t("More to try")}</span>
+      <span className="muted small">{t("More to Try")}</span>
       <Chips lessons={SUGGESTED[part].map((id) => lessonById(id)!)} book={book} onPick={onPick} />
     </div>
   );

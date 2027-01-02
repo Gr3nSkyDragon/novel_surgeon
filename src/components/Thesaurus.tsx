@@ -84,7 +84,7 @@ export function ThesaurusCard({ editor, at, onClose }: { editor: Editor; at: Loo
       aria-label={t("Thesaurus")}
       style={{ left: Math.min(Math.max(12, rect.left - 20), window.innerWidth - 392), maxHeight: Math.min(380, (below ? window.innerHeight - rect.bottom : rect.top) - 18), ...(below ? { top: rect.bottom + 6 } : { bottom: window.innerHeight - rect.top + 6 }) }}
     >
-      <input autoFocus type="search" aria-label={t("Look up a word")} value={asked} onFocus={(event) => event.target.select()} onChange={(event) => setAsked(event.target.value)} />
+      <input autoFocus type="search" aria-label={t("Look Up a Word")} value={asked} onFocus={(event) => event.target.select()} onChange={(event) => setAsked(event.target.value)} />
       <div className="synonyms" aria-live="polite">
         {failed ? (
           <p className="muted small">{t("The thesaurus could not be opened.")}</p>

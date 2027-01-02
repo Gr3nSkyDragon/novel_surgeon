@@ -32,8 +32,8 @@ export function ContinuityView({ project }: { project: Project }) {
                 </div>
                 <div className="row">
                   {check.chapterIds.slice(0, 3).map((id) => (
-                    <button key={id} type="button" className="ghost small" title={t("Open this chapter")} onClick={() => studio.selectChapter(id, { scroll: true })}>
-                      {project.chapters.find((chapter) => chapter.id === id)?.title || t("Untitled chapter")}
+                    <button key={id} type="button" className="ghost small" title={t("Open This Chapter")} onClick={() => studio.selectChapter(id, { scroll: true })}>
+                      {project.chapters.find((chapter) => chapter.id === id)?.title || t("Untitled Chapter")}
                     </button>
                   ))}
                   <button type="button" className="icon-button small callout-dismiss" aria-label={t("It’s meant to be that way: hide it")} title={t("It’s meant to be that way: hide it")} onClick={() => studio.dismissCallout(check.key)}>
@@ -48,12 +48,12 @@ export function ContinuityView({ project }: { project: Project }) {
           <p className="muted small callout-hidden">
             {tx("{away} hidden ·", { away })}{" "}
             <button type="button" className="link-button" onClick={studio.restoreCallouts}>
-              {t("Bring back")}
+              {t("Bring Back")}
             </button>
           </p>
         )}
       </Card>
-      <Card title={t("Setups and payoffs")} wide>
+      <Card title={t("Setups and Payoffs")} wide>
         {setups.length === 0 ? (
           <p className="muted">{t("Add one from a scene’s details.")}</p>
         ) : (
@@ -84,7 +84,7 @@ const NAMED = 4;
 function StructuralPass({ project }: { project: Project }) {
   const studio = useStudio();
   return (
-    <Card title={t("Structural revision")} subtitle={t("Questions for a finished draft.")} wide>
+    <Card title={t("Structural Revision")} subtitle={t("Questions for a finished draft.")} wide>
       <ul className="structural-pass">
         {STRUCTURE_QUESTIONS.map(({ key, name, ask }) => {
           const answer = project.structure?.[key];
@@ -101,8 +101,8 @@ function StructuralPass({ project }: { project: Project }) {
                 <div className="row">
                   <span className="muted small">{key === "links" ? t("“And then” in") : t("No theme is strongest in")}</span>
                   {look.slice(0, NAMED).map((id) => (
-                    <button key={id} type="button" className="ghost small" title={t("Open this chapter")} onClick={() => studio.selectChapter(id, { scroll: true })}>
-                      {project.chapters.find((chapter) => chapter.id === id)?.title || t("Untitled chapter")}
+                    <button key={id} type="button" className="ghost small" title={t("Open This Chapter")} onClick={() => studio.selectChapter(id, { scroll: true })}>
+                      {project.chapters.find((chapter) => chapter.id === id)?.title || t("Untitled Chapter")}
                     </button>
                   ))}
                   {look.length > NAMED && <span className="muted small">{tx("and {look} more", { look: look.length - NAMED })}</span>}

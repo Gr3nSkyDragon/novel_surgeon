@@ -49,19 +49,19 @@ export function EntryMentions({ entry, project, book, change }: { entry: Entry; 
 
   return (
     <section className="bible-entry-section bible-mentions">
-      <h3>{script ? t("In the script") : t("In the manuscript")}</h3>
+      <h3>{script ? t("In the Script") : t("In the Manuscript")}</h3>
       {script ? <ScriptMentions entry={entry} chapterId={script} /> : !names.length ? (
         <p className="muted small">{t("Give it a name to find it in the manuscript.")}</p>
       ) : mentions.count === 0 ? (
         <p className="muted small">
-          {tx("Not named in the manuscript yet.{longName}", { longName: longName && !entry.aliases.length && t(" Only the whole name is searched. Add short forms under Other names.") })}
+          {tx("Not named in the manuscript yet.{longName}", { longName: longName && !entry.aliases.length && t(" Only the whole name is searched. Add short forms under Other Names.") })}
         </p>
       ) : (
         <>
           <p className="bible-mentions-sum">
             {tx("Named {x} in {x2}.", { x: mentions.count === 1 ? t("once") : mentions.count === 2 ? t("twice") : t("{count} times", { count: mentions.count.toLocaleString() }), x2: tn(mentions.chapters.length, "one chapter", "{chapters} chapters", { chapters: mentions.chapters.length }) })}
             <button type="button" className="link-button" onClick={() => light()}>
-              {t("Light them up in the manuscript")}
+              {t("Light Them Up in the Manuscript")}
             </button>
           </p>
           {first && mentions.first && (
@@ -88,11 +88,11 @@ export function EntryMentions({ entry, project, book, change }: { entry: Entry; 
       )}
       <div className="bible-entry-row bible-finding">
         <label className="bible-inline grow" title={t("For Read Aloud and audiobooks. As it sounds, “KEER-an”, or in IPA, “/ˈkɪərən/”. One part for each word.")}>
-          <span>{t("How it’s said")}</span>
+          <span>{t("How It’s Said")}</span>
           <input ref={sayField} value={entry.say ?? ""} placeholder={longName ? t("KEER-an HOLT or /ˈkɪərən hoʊlt/") : t("KEER-an or /ˈkɪərən/")} onChange={(event) => say(event.target.value)} />
         </label>
         {canHear && (
-          <button type="button" className="icon-button" aria-label={t("Hear {name}", { name: entry.name })} title={t("Hear it")} onClick={() => void trySaying(`${entry.name.trim()}.`, voice, bibleSayings({ ...project, bible: { ...project.bible!, entries: [entry] } })).catch(() => {})}>
+          <button type="button" className="icon-button" aria-label={t("Hear {name}", { name: entry.name })} title={t("Hear It")} onClick={() => void trySaying(`${entry.name.trim()}.`, voice, bibleSayings({ ...project, bible: { ...project.bible!, entries: [entry] } })).catch(() => {})}>
             <PlayIcon size={13} />
           </button>
         )}
@@ -100,12 +100,12 @@ export function EntryMentions({ entry, project, book, change }: { entry: Entry; 
         <label className="toggle-line small-toggle" title={t("Only a capitalized word is the name: “Rose”, not “rose”")}>
           <input type="checkbox" checked={!!entry.matchCase} onChange={(event) => set({ matchCase: event.target.checked || undefined }, t("matching capitals"))} />
           <span className="switch" aria-hidden="true" />
-          <span>{t("Only with a capital")}</span>
+          <span>{t("Only with a Capital")}</span>
         </label>
       </div>
       {!sayingFits(entry) && <p className="danger-text small">{t("Give one part for each word, separated by spaces.")}</p>}
       <label className="bible-inline">
-        <span>{t("Not in")}</span>
+        <span>{t("Not In")}</span>
         <input
           key={(entry.exclude ?? []).join("|")}
           defaultValue={(entry.exclude ?? []).join(", ")}

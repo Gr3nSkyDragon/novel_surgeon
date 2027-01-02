@@ -131,7 +131,7 @@ export function SpareCovers({ onClose }: { onClose: () => void }) {
     if ((section === WORN) !== wornDrag && (section === WORN || !section)) return slide.over(event, slide.drag!.home);
     slide.over(event, { kind: "cover", section, index: placeAt(event.currentTarget, "[data-stack]", event, "grid") });
   };
-  const picker = <input type="file" accept={KINDS} multiple disabled={!!progress} aria-label={t("Add covers")} onChange={(event) => {
+  const picker = <input type="file" accept={KINDS} multiple disabled={!!progress} aria-label={t("Add Covers")} onChange={(event) => {
     const files = [...(event.target.files ?? [])];
     event.target.value = "";
     void add(files);
@@ -219,11 +219,11 @@ export function SpareCovers({ onClose }: { onClose: () => void }) {
           {covers && covers.length > 8 && (
             <label className="search">
               <SearchIcon />
-              <input aria-label={t("Search covers")} placeholder={t("Search")} value={query} onChange={(event) => setQuery(event.target.value)} />
+              <input aria-label={t("Search Covers")} placeholder={t("Search")} value={query} onChange={(event) => setQuery(event.target.value)} />
             </label>
           )}
-          {!!covers?.length && <button type="button" onClick={addGroup}>{t("Add group")}</button>}
-          {!!covers?.length && <label className="button-label primary file-button">{progress || t("Add covers")}{picker}</label>}
+          {!!covers?.length && <button type="button" onClick={addGroup}>{t("Add Group")}</button>}
+          {!!covers?.length && <label className="button-label primary file-button">{progress || t("Add Covers")}{picker}</label>}
         </header>
         {problem && <p className="cover-problem" role="alert">{problem}</p>}
         {covers?.length === 0 && (
@@ -245,8 +245,8 @@ export function SpareCovers({ onClose }: { onClose: () => void }) {
             >
               <input
                 className="shelf-name"
-                aria-label={t("Group name")}
-                placeholder={t("Group name")}
+                aria-label={t("Group Name")}
+                placeholder={t("Group Name")}
                 autoFocus={group.id === named}
                 defaultValue={group.name}
                 maxLength={120}
@@ -256,7 +256,7 @@ export function SpareCovers({ onClose }: { onClose: () => void }) {
                   if (name !== group.name) arrange({ ...arrangement, groups: arrangement.groups.map((item) => (item.id === group.id ? { ...item, name } : item)) });
                 }}
               />
-              <button type="button" className="icon-button" aria-label={t("Remove the group {name}", { name: group.name }).trim()} title={t("Remove group")} onClick={() => removeGroup(group.id)}>
+              <button type="button" className="icon-button" aria-label={t("Remove the group {name}", { name: group.name }).trim()} title={t("Remove Group")} onClick={() => removeGroup(group.id)}>
                 <TrashIcon size={16} />
               </button>
             </header>
@@ -265,7 +265,7 @@ export function SpareCovers({ onClose }: { onClose: () => void }) {
         ))}
         {shown(WORN).length > 0 && (
           <>
-            <h2>{t("On a book")}</h2>
+            <h2>{t("On a Book")}</h2>
             {grid(WORN)}
           </>
         )}
@@ -374,14 +374,14 @@ function CoverLook({ cover, covers, arrangement, onArrange, onLook, onClose, onC
           )}
           {stack.length > 1 && (
             <div className="spare-stack-actions">
-              <button type="button" disabled={stack[0] === cover.name} onClick={() => onArrange(putOnTop(arrangement, cover.name))}>{t("Put on top")}</button>
-              <button type="button" onClick={() => onArrange(unstack(arrangement, cover.name))}>{t("Take out of stack")}</button>
+              <button type="button" disabled={stack[0] === cover.name} onClick={() => onArrange(putOnTop(arrangement, cover.name))}>{t("Put on Top")}</button>
+              <button type="button" onClick={() => onArrange(unstack(arrangement, cover.name))}>{t("Take Out of Stack")}</button>
             </div>
           )}
           {problem && <p className="danger-text" role="alert">{problem}</p>}
           <div className="dialog-actions">
             <button type="button" className="ghost danger-text" disabled={busy} onClick={onDelete}>{t("Delete")}</button>
-            <button type="button" className="primary" disabled={busy} onClick={() => void start()}>{t("Start a book")}</button>
+            <button type="button" className="primary" disabled={busy} onClick={() => void start()}>{t("Start a Book")}</button>
           </div>
         </form>
       </div>

@@ -30,10 +30,10 @@ type KindWords = { id: SetupKind | "setup"; label: string; /** Said while it has
 
 export const SETUP_KINDS: KindWords[] = [
   { id: "setup", label: t("Setup"), waiting: t("Not paid off yet"), paid: t("Pays off"), example: t("The gun on the wall") },
-  { id: "question", label: t("Open question"), waiting: t("Not answered yet"), paid: t("Answers"), example: t("Who sent the letter?") },
+  { id: "question", label: t("Open Question"), waiting: t("Not answered yet"), paid: t("Answers"), example: t("Who sent the letter?") },
   { id: "clue", label: t("Clue"), waiting: t("Not paid off yet"), paid: t("Pays off"), example: t("Mud on his good shoes") },
   { id: "twist", label: t("Twist"), waiting: t("Revealed here"), paid: t("Reveals"), example: t("The narrator did it") },
-  { id: "herring", label: t("Red herring"), waiting: t("Not ruled out yet"), paid: t("Rules out"), example: t("The gardener’s alibi") },
+  { id: "herring", label: t("Red Herring"), waiting: t("Not ruled out yet"), paid: t("Rules out"), example: t("The gardener’s alibi") },
 ];
 export const setupKind = (setup: Setup): KindWords => SETUP_KINDS.find((item) => item.id === setup.kind) ?? SETUP_KINDS[0];
 /** What it is called in a list, or what sort of thing it is when nobody has said. */

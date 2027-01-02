@@ -25,7 +25,7 @@ export async function copyForPosting(project: Project, chapter: Chapter, prose: 
     return actions.notify(t("The chapter couldn’t be copied. Click on the page and try again."), { tone: "error" });
   }
   const kind = COPY_FORMATS.find((format) => format.id === style.format)!.label;
-  actions.notify(t("Copied {name} for {name2} ({kind})", { name, name2: siteOf(plan)?.name ?? t("posting"), kind }), plan.posts[chapter.id]?.posted ? {} : { action: { label: t("Mark as posted"), run: () => markPosted(chapter.id, actions, true) } });
+  actions.notify(t("Copied {name} for {name2} ({kind})", { name, name2: siteOf(plan)?.name ?? t("posting"), kind }), plan.posts[chapter.id]?.posted ? {} : { action: { label: t("Mark as Posted"), run: () => markPosted(chapter.id, actions, true) } });
 }
 
 const markPosted = (id: string, actions: Pick<StudioActions, "changeProject">, on: boolean) => actions.changeProject((current) => setPost(current, id, { posted: on ? dayOf(new Date()) : undefined }), { label: on ? t("marking a chapter posted") : t("marking a chapter not posted") });
@@ -53,7 +53,7 @@ export function SerialDialog({ onClose }: { onClose: () => void }) {
   };
 
   return (
-    <Dialog title={t("Web serial")} className="serial" onClose={onClose}>
+    <Dialog title={t("Web Serial")} className="serial" onClose={onClose}>
       <div className="stats-nums">
         <div><div className="big">{plan.posted}<span className="muted small">{t("of {rows}", { rows: plan.rows.length })}</span></div><div className="lbl">{t("posted")}</div></div>
         <div><div className="big">{plan.reserve}</div><div className="lbl">{t("finished, waiting")}</div></div>
@@ -62,33 +62,33 @@ export function SerialDialog({ onClose }: { onClose: () => void }) {
       <p className={target && plan.reserve < target ? "serial-say low" : "serial-say"}>{say(plan, target)}</p>
 
       <div className="serial-days">
-        <span className="muted small">{t("Post on")}</span>
-        <div className="serial-week" role="group" aria-label={t("Days to post on")}>
+        <span className="muted small">{t("Post On")}</span>
+        <div className="serial-week" role="group" aria-label={t("Days to Post On")}>
           {DAYS.map((day) => {
             const on = serialNow.days.includes(day);
             return <button key={day} type="button" className={on ? "on" : ""} aria-pressed={on} aria-label={dayName(day, "long")} onClick={() => change((current) => setSerial(current, { days: on ? serial(current).days.filter((other) => other !== day) : [...serial(current).days, day].sort() }), t("posting days"))}>{dayName(day, "short")}</button>;
           })}
         </div>
         <label className="field-inline">{t("from")}{" "}<input type="date" value={from} onChange={(event) => event.target.value && setFrom(event.target.value)} /></label>
-        <button type="button" className="ghost" disabled={!serialNow.days.length || !unposted} title={t("Replaces the dates of unposted chapters")} onClick={() => change((current) => fillDates(current, from), t("posting dates"))}>{t("Fill in dates")}</button>
-        <button type="button" className="ghost" disabled={!dated} title={dated ? t("The dates still to come, as an .ics file") : t("Fill in dates first")} onClick={saveCalendar}>{t("Export calendar")}</button>
-        <button type="button" className="ghost" aria-expanded={settings} onClick={() => setSettings(!settings)}>{t("How chapters are copied")}</button>
+        <button type="button" className="ghost" disabled={!serialNow.days.length || !unposted} title={t("Replaces the dates of unposted chapters")} onClick={() => change((current) => fillDates(current, from), t("posting dates"))}>{t("Fill In Dates")}</button>
+        <button type="button" className="ghost" disabled={!dated} title={dated ? t("The dates still to come, as an .ics file") : t("Fill in dates first")} onClick={saveCalendar}>{t("Export Calendar")}</button>
+        <button type="button" className="ghost" aria-expanded={settings} onClick={() => setSettings(!settings)}>{t("How Chapters Are Copied")}</button>
       </div>
 
       {settings && (
         <div className="serial-settings">
           <SitePick key={site?.id ?? ""} />
-          <div className="segmented" role="group" aria-label={t("Copied as")}>
+          <div className="segmented" role="group" aria-label={t("Copied As")}>
             {COPY_FORMATS.map((format) => <button key={format.id} type="button" className={style.format === format.id ? "on" : ""} aria-pressed={style.format === format.id} onClick={() => change((current) => setPostStyle(current, { format: format.id }), t("how chapters are copied"))}>{format.label}</button>)}
           </div>
           <p className="muted small">{COPY_FORMATS.find((format) => format.id === style.format)!.about}.</p>
           <label className="toggle-line small-toggle">
             <input type="checkbox" checked={!!style.title} onChange={(event) => { const title = event.target.checked || undefined; change((current) => setPostStyle(current, { title }), t("how chapters are copied")); }} />
             <span className="switch" aria-hidden="true" />
-            {t("Put the chapter’s title above it")}
+            {t("Put the Chapter’s Title Above It")}
           </label>
-          <NoteField key={`before ${site?.id}`} label={t("Above every chapter")} value={style.before} placeholder={t("Nothing")} onSave={(before) => change((current) => setPostStyle(current, { before }), t("the note above chapters"))} />
-          <NoteField key={`after ${site?.id}`} label={t("Below every chapter")} value={style.after} placeholder={t("Thanks for reading! New chapters on Mondays.")} onSave={(after) => change((current) => setPostStyle(current, { after }), t("the note below chapters"))} />
+          <NoteField key={`before ${site?.id}`} label={t("Above Every Chapter")} value={style.before} placeholder={t("Nothing")} onSave={(before) => change((current) => setPostStyle(current, { before }), t("the note above chapters"))} />
+          <NoteField key={`after ${site?.id}`} label={t("Below Every Chapter")} value={style.after} placeholder={t("Thanks for reading! New chapters on Mondays.")} onSave={(after) => change((current) => setPostStyle(current, { after }), t("the note below chapters"))} />
           <label className="field-inline">{t("Warn me below")}{" "}<input type="number" min={0} max={99} value={target || ""} placeholder="0" onChange={(event) => { const reserve = Math.max(0, Math.round(Number(event.target.value))) || undefined; change((current) => setSerial(current, { reserve }), t("the reserve")); }} />{" "}{t("finished chapters waiting")}</label>
         </div>
       )}
@@ -99,7 +99,7 @@ export function SerialDialog({ onClose }: { onClose: () => void }) {
           <tbody>
             {plan.rows.map((row) => {
               const { chapter, post } = row;
-              const name = chapter.title.trim() || t("Untitled chapter");
+              const name = chapter.title.trim() || t("Untitled Chapter");
               return (
                 <tr key={chapter.id} className={post.posted ? "posted" : row === plan.next ? "next" : ""}>
                   <td>{name}</td>
@@ -107,7 +107,7 @@ export function SerialDialog({ onClose }: { onClose: () => void }) {
                   <td><input type="checkbox" aria-label={t("{name} is finished", { name })} checked={row.finished} disabled={!!post.posted} onChange={(event) => { const finished = event.target.checked; change((current) => setPost(current, chapter.id, { finished }), t("whether a chapter is finished")); }} /></td>
                   <td>{post.posted ? <span className="muted">{shortDate(post.posted)}</span> : <><input type="date" aria-label={t("Date for {name}", { name })} value={post.date ?? ""} onChange={(event) => { const date = event.target.value || undefined; change((current) => setPost(current, chapter.id, { date }), t("a posting date")); }} />{row.late && <span className="serial-late">{t("late")}</span>}</>}</td>
                   <td><input type="checkbox" aria-label={t("{name} is posted", { name })} checked={!!post.posted} onChange={(event) => markPosted(chapter.id, studio, event.target.checked)} /></td>
-                  <td><button type="button" className="ghost small" aria-label={t("Copy {name} for posting", { name })} onClick={() => void copyForPosting(project, chapter, texts[chapter.id] ?? "", studio)}>{t("Copy")}</button></td>
+                  <td><button type="button" className="ghost small" aria-label={t("Copy {name} for Posting", { name })} onClick={() => void copyForPosting(project, chapter, texts[chapter.id] ?? "", studio)}>{t("Copy")}</button></td>
                 </tr>
               );
             })}
@@ -146,13 +146,13 @@ function SitePick() {
   return (
     <div className="row">
       <label className="field-inline">
-        {t("Copy for")}{" "}
+        {t("Copy For")}{" "}
         <select value={site?.id ?? ""} onChange={(event) => { const id = event.target.value || undefined; change((current) => setSerial(current, { site: id })); }}>
-          <option value="">{t("Any site")}</option>
+          <option value="">{t("Any Site")}</option>
           {plan.sites?.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}
         </select>
       </label>
-      <button type="button" className="ghost small" onClick={() => setAdding("")}>{t("Add a site")}</button>
+      <button type="button" className="ghost small" onClick={() => setAdding("")}>{t("Add a Site")}</button>
       {site && <button type="button" className="ghost small" onClick={() => change((current) => removeSite(current, site.id))}>{t("Remove {name}", { name: site.name })}</button>}
     </div>
   );

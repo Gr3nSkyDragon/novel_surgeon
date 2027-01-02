@@ -272,7 +272,7 @@ export function ReaderScreen({ bookId, language, title, chapters, writing, notes
   const left = page.of - page.at - 1;
 
   return (
-    <div className={`reader ${taste.look} ${taste.font}`} style={{ "--size": `${taste.size}px` } as React.CSSProperties} role="region" aria-label={t("Reading {title}", { title: title || t("Untitled book") })}>
+    <div className={`reader ${taste.look} ${taste.font}`} style={{ "--size": `${taste.size}px` } as React.CSSProperties} role="region" aria-label={t("Reading {title}", { title: title || t("Untitled Book") })}>
       <div className={bars ? "leaf under" : "leaf"} ref={view} onPointerDown={press} onPointerMove={drag} onPointerUp={release} onPointerCancel={release}>
         <div className="strip" ref={strip} dir={toward > 0 ? "ltr" : "rtl"} lang={language}>
           {near.map((chapter) => (
@@ -287,14 +287,14 @@ export function ReaderScreen({ bookId, language, title, chapters, writing, notes
       </p>
       {bars && (
         <div className="reader-bar" role="toolbar" aria-label={t("Reader")}>
-          <button type="button" className="icon" aria-label={t("Back to writing")} onClick={onClose}><Icon name="back" /></button>
-          <button type="button" className="contents" aria-label={t("Contents")} onClick={() => setSheet("contents")}><Icon name="pages" /><span>{open.title || t("Untitled chapter")}</span></button>
+          <button type="button" className="icon" aria-label={t("Back to Writing")} onClick={onClose}><Icon name="back" /></button>
+          <button type="button" className="contents" aria-label={t("Contents")} onClick={() => setSheet("contents")}><Icon name="pages" /><span>{open.title || t("Untitled Chapter")}</span></button>
           {canRead && phase === "idle" && (
-            <button type="button" className="icon" aria-label={t("Read aloud")} disabled={!total} onClick={() => (setBars(false), readFrom(place))}><Icon name="speaker" /></button>
+            <button type="button" className="icon" aria-label={t("Read Aloud")} disabled={!total} onClick={() => (setBars(false), readFrom(place))}><Icon name="speaker" /></button>
           )}
-          <button type="button" className="icon" aria-label={t("Write a note here")} disabled={onCover} onClick={() => write(place)}><Icon name="note" /></button>
-          <button type="button" className="icon" aria-label={t("Edit here")} onClick={() => onEdit(place)}><Icon name="edit" /></button>
-          <button type="button" className="icon" aria-label={t("Text and page color")} onClick={() => setSheet("look")}>{t("Aa")}</button>
+          <button type="button" className="icon" aria-label={t("Write a Note Here")} disabled={onCover} onClick={() => write(place)}><Icon name="note" /></button>
+          <button type="button" className="icon" aria-label={t("Edit Here")} onClick={() => onEdit(place)}><Icon name="edit" /></button>
+          <button type="button" className="icon" aria-label={t("Text and Page Color")} onClick={() => setSheet("look")}>{t("Aa")}</button>
         </div>
       )}
       {phase !== "idle" && <ReadBar />}
@@ -304,7 +304,7 @@ export function ReaderScreen({ bookId, language, title, chapters, writing, notes
             {chapters.map((chapter, at) => (
               <li key={chapter.id} className={chapter.id === open.id ? "current" : ""}>
                 <button type="button" onClick={() => (stopReading(), setSheet(null), jump({ chapterId: chapter.id, ...TOP }))}>
-                  {chapter.title || t("Untitled chapter")}
+                  {chapter.title || t("Untitled Chapter")}
                   <small>{chapter.id === writing ? t("{x} words · open in Write", { x: words[at].toLocaleString() }) : t("{x} words", { x: words[at].toLocaleString() })}</small>
                 </button>
               </li>
@@ -332,14 +332,14 @@ export function ReaderScreen({ bookId, language, title, chapters, writing, notes
         </Sheet>
       )}
       {sheet === "look" && (
-        <Sheet title={t("Text and page color")} onClose={() => setSheet(null)}>
+        <Sheet title={t("Text and Page Color")} onClose={() => setSheet(null)}>
           <label className="setting">
-            {t("Text size")}
+            {t("Text Size")}
             <input type="range" min={SIZES.min} max={SIZES.max} step={1} value={taste.size} onChange={(event) => setReaderTaste({ size: Number(event.target.value) })} />
             <output>{taste.size}</output>
           </label>
           <Choice label={t("Font")} value={taste.font} options={{ serif: t("Serif"), sans: t("Sans") }} onPick={(font) => setReaderTaste({ font })} />
-          <Choice label={t("Page color")} value={taste.look} options={{ paper: t("Paper"), white: t("White"), dark: t("Dark") }} onPick={(look) => setReaderTaste({ look })} />
+          <Choice label={t("Page Color")} value={taste.look} options={{ paper: t("Paper"), white: t("White"), dark: t("Dark") }} onPick={(look) => setReaderTaste({ look })} />
         </Sheet>
       )}
     </div>

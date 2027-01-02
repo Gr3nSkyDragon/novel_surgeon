@@ -71,16 +71,16 @@ export function ScenesScreen({ doc, docs, change, voice, onWrite, onClose }: Pro
           <div className="entry-head">
             <button type="button" className="back" onClick={onClose}><Icon name="back" />{" "}{t("Write")}</button>
           </div>
-          <div className="choice" role="group" aria-label={t("Scenes or setups")}>
+          <div className="choice" role="group" aria-label={t("Scenes or Setups")}>
             <button type="button" aria-pressed={part === "scenes"} onClick={() => setPart("scenes")}>{t("Scenes")}</button>
-            <button type="button" aria-pressed={part === "setups"} onClick={() => setPart("setups")}>{t("Setups and payoffs")}</button>
+            <button type="button" aria-pressed={part === "setups"} onClick={() => setPart("setups")}>{t("Setups and Payoffs")}</button>
           </div>
           {part === "scenes" ? (
             <>
               <label className="fill">
                 <span>{t("Show")}</span>
                 <select value={status} onChange={(event) => setStatus(event.target.value)}>
-                  <option value="">{t("Every scene")}</option>
+                  <option value="">{t("Every Scene")}</option>
                   {SCENE_STATUSES.map((item) => <option key={item.id} value={item.id}>{item.label}</option>)}
                   <option value="none">{t("No status yet")}</option>
                 </select>
@@ -90,7 +90,7 @@ export function ScenesScreen({ doc, docs, change, voice, onWrite, onClose }: Pro
                 if (status && !cards.length) return null;
                 return (
                   <section key={chapter.id}>
-                    <h3>{chapter.title || t("Untitled chapter")}</h3>
+                    <h3>{chapter.title || t("Untitled Chapter")}</h3>
                     <ul className="cards">
                       {cards.map((item) => (
                         <li key={item.beat?.id ?? item.index}>
@@ -104,7 +104,7 @@ export function ScenesScreen({ doc, docs, change, voice, onWrite, onClose }: Pro
                       ))}
                       {partial && chapter.id === doc.at && !status && <li className="hearing">{partial}</li>}
                     </ul>
-                    {!status && <button type="button" className="add" onClick={() => show(add(chapter.id))}><Icon name="plus" />{" "}{t("Add a scene")}</button>}
+                    {!status && <button type="button" className="add" onClick={() => show(add(chapter.id))}><Icon name="plus" />{" "}{t("Add a Scene")}</button>}
                   </section>
                 );
               })}
@@ -151,25 +151,25 @@ function ScenePage({ card, doc, docs, book, setups, change, ear, onShow, onWrite
       <div className="entry-head">
         <button type="button" className="back" onClick={() => onShow(null)}><Icon name="back" />{" "}{t("Scenes")}</button>
         <span>
-          <button type="button" className="icon" aria-label={t("Move this scene up")} disabled={!shiftScene(doc, spot, -1)} onClick={() => move(-1)}><Icon name="up" /></button>
-          <button type="button" className="icon" aria-label={t("Move this scene down")} disabled={!shiftScene(doc, spot, 1)} onClick={() => move(1)}><Icon name="down" /></button>
+          <button type="button" className="icon" aria-label={t("Move This Scene Up")} disabled={!shiftScene(doc, spot, -1)} onClick={() => move(-1)}><Icon name="up" /></button>
+          <button type="button" className="icon" aria-label={t("Move This Scene Down")} disabled={!shiftScene(doc, spot, 1)} onClick={() => move(1)}><Icon name="down" /></button>
         </span>
       </div>
-      <p className="away">{doc.project.chapters.find((chapter) => chapter.id === spot.chapterId)?.title || t("Untitled chapter")}{tx(", scene {index}", { index: spot.index + 1 })}</p>
+      <p className="away">{doc.project.chapters.find((chapter) => chapter.id === spot.chapterId)?.title || t("Untitled Chapter")}{tx(", scene {index}", { index: spot.index + 1 })}</p>
       <Fill id="scene-text" big label={t("What happens")} value={beat?.text ?? ""} ear={ear} onWrite={(text) => change(changeScene(doc, spot, (project, beatId) => setBeatText(project, beatId, text.replace(/\s*\n\s*/g, " "))), `beat:${id}`)} />
       {card.opening && <p className="opening">“{card.opening}”</p>}
-      <button type="button" className="add" onClick={() => onWrite(spot)}><Icon name="edit" /> {card.words ? t("Go to its words") : t("Go to its chapter")}</button>
+      <button type="button" className="add" onClick={() => onWrite(spot)}><Icon name="edit" /> {card.words ? t("Go to Its Words") : t("Go to Its Chapter")}</button>
       <div className="fill">
-        <span className="fill-label">{t("How far along")}</span>
-        <div className="choice" role="group" aria-label={t("How far along")}>
+        <span className="fill-label">{t("How Far Along")}</span>
+        <div className="choice" role="group" aria-label={t("How Far Along")}>
           {SCENE_STATUSES.map((item) => <button key={item.id} type="button" aria-pressed={beat?.scene?.status === item.id} onClick={() => patch({ status: beat?.scene?.status === item.id ? undefined : item.id })}>{item.label}</button>)}
         </div>
       </div>
-      <Pick label={t("Point of view")} none={t("No one yet")} kind="character" chosen={pov} options={people(book)} doc={doc} docs={docs} change={change} onPick={(entry) => patch({ pov: entry })} />
+      <Pick label={t("Point of View")} none={t("No one yet")} kind="character" chosen={pov} options={people(book)} doc={doc} docs={docs} change={change} onPick={(entry) => patch({ pov: entry })} />
       <Pick label={t("Place")} none={t("Nowhere yet")} kind="place" chosen={place} options={places(book)} doc={doc} docs={docs} change={change} onPick={(entry) => patch({ place: entry })} />
       <div className="fill">
-        <span className="fill-label">{t("Who else is there")}</span>
-        <div className="chips" role="group" aria-label={t("Who else is there")}>
+        <span className="fill-label">{t("Who Else Is There")}</span>
+        <div className="chips" role="group" aria-label={t("Who Else Is There")}>
           {people(book).filter((entry) => entry.id !== pov?.id).map((entry) => {
             const here = cast.some((item) => item.id === entry.id);
             return <button key={entry.id} type="button" aria-pressed={here} onClick={() => patch({ cast: here ? cast.filter((item) => item.id !== entry.id).map((item) => item.id) : [...cast.map((item) => item.id), entry.id] })}>{nameOf(entry)}</button>;
@@ -179,7 +179,7 @@ function ScenePage({ card, doc, docs, book, setups, change, ear, onShow, onWrite
       </div>
       <Fill id="scene-when" label={t("When")} placeholder={t("Day 3, dawn")} value={beat?.scene?.when ?? ""} ear={ear} onWrite={(when) => patch({ when }, "when")} />
       <label className="fill">
-        <span>{t("Out of order")}</span>
+        <span>{t("Out of Order")}</span>
         <select value={beat?.scene?.label ?? ""} onChange={(event) => patch({ label: event.target.value || undefined })}>
           <option value="">{t("No")}</option>
           {[...TIME_LABELS.map((item) => item.id), ...customLabels(doc.project)].map((label) => <option key={label} value={label}>{timeLabelName(label)}</option>)}
@@ -187,8 +187,8 @@ function ScenePage({ card, doc, docs, book, setups, change, ear, onShow, onWrite
       </label>
       {bookBeats(doc.project)[0]?.beat.id !== id && (
         <div className="fill">
-          <span className="fill-label">{t("Follows the last scene with")}</span>
-          <div className="choice" role="group" aria-label={t("Follows the last scene with")}>
+          <span className="fill-label">{t("Follows the Last Scene With")}</span>
+          <div className="choice" role="group" aria-label={t("Follows the Last Scene With")}>
             {SCENE_LINKS.map((item) => <button key={item.id} type="button" aria-pressed={beat?.scene?.link === item.id} onClick={() => patch({ link: beat?.scene?.link === item.id ? undefined : item.id })}>{item.label}</button>)}
           </div>
         </div>
@@ -203,23 +203,23 @@ function ScenePage({ card, doc, docs, book, setups, change, ear, onShow, onWrite
         </div>
       </div>
       {marks.includes("irony") && <Fill id="scene-irony" label={t("What the reader knows and a character doesn’t")} value={beat?.scene?.irony ?? ""} ear={ear} onWrite={(irony) => patch({ irony }, "irony")} />}
-      <h3>{t("Setups and payoffs")}</h3>
-      {planted.map((item) => <SetupFields key={item.setup.id} item={item} doc={doc} change={change} ear={ear} label={t("Set up here")} />)}
+      <h3>{t("Setups and Payoffs")}</h3>
+      {planted.map((item) => <SetupFields key={item.setup.id} item={item} doc={doc} change={change} ear={ear} label={t("Set Up Here")} />)}
       {paid.map(({ setup }) => (
         <div key={setup.id} className="setup">
           <p className="paid">
             <span>{setupKind(setup).paid} “{setupName(setup)}”</span>
-            <button type="button" className="icon" aria-label={t("Not in this scene")} onClick={() => change({ ...doc, project: updateSetup(doc.project, setup.id, { to: null }) })}><Icon name="close" /></button>
+            <button type="button" className="icon" aria-label={t("Not in This Scene")} onClick={() => change({ ...doc, project: updateSetup(doc.project, setup.id, { to: null }) })}><Icon name="close" /></button>
           </p>
           {!setup.twist && <Changes setup={setup} doc={doc} change={change} ear={ear} />}
         </div>
       ))}
-      <button type="button" className="add" onClick={() => change(changeScene(doc, spot, (project, beatId) => addSetup(project, beatId).project))}><Icon name="plus" />{" "}{t("Set something up here")}</button>
+      <button type="button" className="add" onClick={() => change(changeScene(doc, spot, (project, beatId) => addSetup(project, beatId).project))}><Icon name="plus" />{" "}{t("Set Something Up Here")}</button>
       {waiting.length > 0 && (
         <label className="fill">
-          <span>{t("Pay something off here")}</span>
+          <span>{t("Pay Something Off Here")}</span>
           <select value="" onChange={(event) => event.target.value && change(changeScene(doc, spot, (project, beatId) => updateSetup(project, event.target.value, { to: beatId })))}>
-            <option value="">{t("Choose a setup")}</option>
+            <option value="">{t("Choose a Setup")}</option>
             {waiting.map(({ setup }) => <option key={setup.id} value={setup.id}>{setupName(setup)}</option>)}
           </select>
         </label>
@@ -291,9 +291,9 @@ function SetupFields({ item: { setup, state }, doc, change, ear, label }: { item
         </select>
       </label>
       <label className="fill">
-        <span>{kind.id === "twist" ? t("Revealed in") : t("Pays off in")}</span>
+        <span>{kind.id === "twist" ? t("Revealed In") : t("Pays Off In")}</span>
         <select value={setup.twist ? `${TWIST}${setup.twist}` : state === "gone" || state === "elsewhere" ? "" : (setup.to ?? "")} onChange={({ target: { value } }) => change({ ...doc, project: updateSetup(doc.project, setup.id, value.startsWith(TWIST) ? { twist: value.slice(TWIST.length) } : { to: value || null }) })}>
-          <option value="">{state === "gone" ? t("A scene that was cut") : state === "elsewhere" ? t("Another book") : kind.id === "twist" ? t("This scene") : t("Not yet")}</option>
+          <option value="">{state === "gone" ? t("A Scene That Was Cut") : state === "elsewhere" ? t("Another Book") : kind.id === "twist" ? t("This Scene") : t("Not Yet")}</option>
           {twists.length > 0 && <optgroup label={t("Twists")}>{twists.map((twist) => <option key={twist.id} value={`${TWIST}${twist.id}`}>{setupName(twist)}</option>)}</optgroup>}
           {bookBeats(doc.project).filter((scene) => scene.beat.id !== setup.from).map((scene) => <option key={scene.beat.id} value={scene.beat.id}>{sceneName(doc.project, scene)}</option>)}
         </select>

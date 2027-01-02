@@ -73,21 +73,21 @@ export function TagPicker({
         aria-haspopup="true"
         aria-expanded={open}
         aria-label={t("Tag{x}: {name}. Click to change.", { x: label ? t(" for {label}", { label }) : "", name: tag?.name ?? t("none") })}
-        title={t("{name}. Click to change the tag.", { name: tag?.name || t("No tag") })}
+        title={t("{name}. Click to change the tag.", { name: tag?.name || t("No Tag") })}
         draggable={false}
         onClick={() => {
           setPlace(null);
           setOpen((value) => !value);
         }}
       >
-        {tag?.name || (tag ? t("Tag") : t("No tag"))}
+        {tag?.name || (tag ? t("Tag") : t("No Tag"))}
       </button>
       {open && (
         <div
           ref={menu}
           className="tag-choices"
           role="group"
-          aria-label={t("Choose a tag")}
+          aria-label={t("Choose a Tag")}
           style={place ? { left: place.left, top: place.top } : { visibility: "hidden" }}
           onKeyDown={(event) => {
             // Arrow keys move between the choices.
@@ -114,7 +114,7 @@ export function TagPicker({
               </button>
             ))}
             <button type="button" className={!tag ? "tag-choice none on" : "tag-choice none"} aria-pressed={!tag} autoFocus={!tag} onClick={() => pick(null)}>
-              {t("No tag")}
+              {t("No Tag")}
             </button>
           </div>
           {onEditTags && (
@@ -126,7 +126,7 @@ export function TagPicker({
                 onEditTags();
               }}
             >
-              {tags.length ? t("Edit tags") : t("Make a tag")}
+              {tags.length ? t("Edit Tags") : t("Make a Tag")}
             </button>
           )}
         </div>

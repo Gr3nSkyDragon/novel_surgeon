@@ -10,7 +10,7 @@ export const edited = (bible: StoryBible, recipe: (book: Project) => Project): S
 export function bibleMarkdown(bible: StoryBible): string {
   const part = (title: string, text: string | undefined) => (text?.trim() ? [`**${title}:** ${text.trim()}`] : []);
   const entry = (item: Entry) =>
-    [`### ${item.name.trim() || t("Unnamed")}`, ...part("Role", item.role), ...part(t("Other names"), item.aliases.map((name) => name.trim()).filter(Boolean).join(", ")), item.summary.trim(), ...visibleFields(asBook(bible), item).flatMap((field) => part(field.label, field.value)), item.page.trim()].filter(Boolean).join("\n\n");
+    [`### ${item.name.trim() || t("Unnamed")}`, ...part("Role", item.role), ...part(t("Other Names"), item.aliases.map((name) => name.trim()).filter(Boolean).join(", ")), item.summary.trim(), ...visibleFields(asBook(bible), item).flatMap((field) => part(field.label, field.value)), item.page.trim()].filter(Boolean).join("\n\n");
   const overview = OVERVIEW_FIELDS.flatMap(({ key, label }) => part(label, bible.overview[key]));
   const themes = bible.themes.filter((theme) => theme.statement.trim() || theme.shows.trim()).map((theme) => `- ${[theme.statement.trim(), theme.shows.trim()].filter(Boolean).join(" ")}`);
   return [

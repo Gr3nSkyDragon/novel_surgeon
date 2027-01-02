@@ -186,7 +186,7 @@ describe("back pages", () => {
     const epub = await JSZip.loadAsync(await buildEpub(project.title, book, { back }));
     const opf = (await epub.file("OEBPS/content.opf")!.async("string")).replace(/\s+/g, "");
     expect(opf).toContain(`<itemrefidref="ch${book.length}"/><itemrefidref="about"/><itemrefidref="website"/><itemrefidref="works"/></spine>`);
-    expect(await epub.file("OEBPS/nav.xhtml")!.async("string")).toContain('<a href="works.xhtml">Other works</a>');
+    expect(await epub.file("OEBPS/nav.xhtml")!.async("string")).toContain('<a href="works.xhtml">Other Works</a>');
 
     const word = await JSZip.loadAsync(await buildDocx(project.title, book, { back }));
     const xml = await word.file("word/document.xml")!.async("string");

@@ -122,7 +122,7 @@ describe("import", () => {
     `);
     const preview = previewSplit(blocks);
     expect(preview.auto).toBe(true);
-    expect(preview.choices[0].label).toBe("Chapter titles in the text");
+    expect(preview.choices[0].label).toBe("Chapter Titles in the Text");
     expect(splitBlocks(blocks, 1).map((chapter) => chapter.title)).toEqual([
       "Prologue",
       "Chapter 1",

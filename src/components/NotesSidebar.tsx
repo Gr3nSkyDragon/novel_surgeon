@@ -20,15 +20,15 @@ import { pinnedNotes } from "./NotePins";
 const NONE: ScratchNote[] = [];
 /** What the notes of each page are for, apart from the manuscript's. */
 const PAGE_NOTES: Record<NotePage, { title: string; empty: string }> = {
-  outline: { title: t("Outline notes"), empty: t("No outline notes yet.") },
-  brainstorm: { title: t("Board notes"), empty: t("No Board notes yet.") },
-  analysis: { title: t("Insights notes"), empty: t("No Insights notes yet.") },
-  plotgrid: { title: t("Plot Grid notes"), empty: t("No Plot Grid notes yet.") },
-  storygraph: { title: t("Story Graph notes"), empty: t("No Story Graph notes yet.") },
-  plotlines: { title: t("Plotlines notes"), empty: t("No Plotlines notes yet.") },
-  timeline: { title: t("Timeline notes"), empty: t("No timeline notes yet.") },
-  research: { title: t("Research notes"), empty: t("No Research notes yet.") },
-  bible: { title: t("Story Bible notes"), empty: t("No Story Bible notes yet.") },
+  outline: { title: t("Outline Notes"), empty: t("No outline notes yet.") },
+  brainstorm: { title: t("Board Notes"), empty: t("No Board notes yet.") },
+  analysis: { title: t("Insights Notes"), empty: t("No Insights notes yet.") },
+  plotgrid: { title: t("Plot Grid Notes"), empty: t("No Plot Grid notes yet.") },
+  storygraph: { title: t("Story Graph Notes"), empty: t("No Story Graph notes yet.") },
+  plotlines: { title: t("Plotlines Notes"), empty: t("No Plotlines notes yet.") },
+  timeline: { title: t("Timeline Notes"), empty: t("No timeline notes yet.") },
+  research: { title: t("Research Notes"), empty: t("No Research notes yet.") },
+  bible: { title: t("Story Bible Notes"), empty: t("No Story Bible notes yet.") },
 };
 
 /**
@@ -207,16 +207,16 @@ export function NotesSidebar() {
       <div className="notes-which">
         <h2>{page ? PAGE_NOTES[page].title : t("Notes")}</h2>
         {onPage && (
-          <div className="segmented" role="group" aria-label={t("Which notes")}>
+          <div className="segmented" role="group" aria-label={t("Which Notes")}>
             <button type="button" className={follow ? "on" : ""} aria-pressed={follow} onClick={() => setNotesPanel({ mode: "follow" })} title={t("Notes for the text on screen")}>
-              {t("On this page")}
+              {t("On This Page")}
             </button>
-            <button type="button" className={follow ? "" : "on"} aria-pressed={!follow} onClick={() => setNotesPanel({ mode: "all" })} title={t("Every note")}>
+            <button type="button" className={follow ? "" : "on"} aria-pressed={!follow} onClick={() => setNotesPanel({ mode: "all" })} title={t("Every Note")}>
               {t("All")}{" "}{notes.length > 0 && <span className="count">{notes.length}</span>}
             </button>
           </div>
         )}
-        <button type="button" className="icon-button" aria-label={t("Close the notes")} title={t("Close")} onClick={() => setNotesPanel({ open: false })}>
+        <button type="button" className="icon-button" aria-label={t("Close the Notes")} title={t("Close")} onClick={() => setNotesPanel({ open: false })}>
           <CloseIcon />
         </button>
       </div>
@@ -231,7 +231,7 @@ export function NotesSidebar() {
           onClick={newNote}
           title={t("Ctrl+Shift+L")}
         >
-          <PlusIcon size={16} />{" "}{t("New note")}
+          <PlusIcon size={16} />{" "}{t("New Note")}
         </button>
         <DictateButton onToggle={toggle} what={t("a note")} />
       </div>
@@ -387,7 +387,7 @@ function AllNotes({
       {groupNotes(notes, order).map((group) => (
         <section key={group.chapterId ?? "loose"}>
           <h3 hidden={!!empty}>
-            {group.chapterId ? titles.get(group.chapterId) || t("Untitled chapter") : t("Not pinned")}
+            {group.chapterId ? titles.get(group.chapterId) || t("Untitled Chapter") : t("Not pinned")}
             {group.chapterId && cut.includes(group.chapterId) && t(" · Cut Content")}
             <span className="count">{group.notes.length}</span>
           </h3>

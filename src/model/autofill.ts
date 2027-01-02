@@ -425,7 +425,7 @@ export function proposeOverview(project: Project, scenes: ReadScene[], picks: Sc
   }
   const all = [...eyes.values()].reduce((sum, value) => sum + value, 0);
   const names = [...eyes].filter(([, value]) => value >= Math.max(2, all * 0.1) || scenes.length < 6).sort((a, b) => b[1] - a[1]).slice(0, 6).map(([id]) => entryById(project, id)?.name.trim()).filter(Boolean);
-  return [{ key: "pov", label: t("Point of view and tense"), value: `${person}, ${tense}${all >= scenes.length * 0.4 && names.length ? t(". Seen mostly through {x}.", { x: names.length > 1 ? t("{names} and {at}", { names: names.slice(0, -1).join(", "), at: names.at(-1) }) : names[0] }) : "."}` }];
+  return [{ key: "pov", label: t("Point of View and Tense"), value: `${person}, ${tense}${all >= scenes.length * 0.4 && names.length ? t(". Seen mostly through {x}.", { x: names.length > 1 ? t("{names} and {at}", { names: names.slice(0, -1).join(", "), at: names.at(-1) }) : names[0] }) : "."}` }];
 }
 
 /* ---------- Everything together ---------- */

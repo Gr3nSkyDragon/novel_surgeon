@@ -195,7 +195,7 @@ function unnumberExport(outline: Outline): Outline {
     ...act,
     chapters: act.chapters.map((chapter) => {
       const title = chapter.title.replace(/^\d+\.\s+/, "");
-      return { ...chapter, title: title === t("Untitled chapter") ? "" : title };
+      return { ...chapter, title: title.toLowerCase() === t("Untitled Chapter").toLowerCase() ? "" : title };
     }),
   }));
 }
@@ -322,7 +322,7 @@ export function planFromOutline(project: Project, texts: Record<string, string>,
     const plannedChapters: PlannedChapter[] = [];
     const chapterIds = item.chapters.map((entry) => {
       const found = matched.get(entry);
-      const title = entry.title.trim() || found?.title || t("Untitled chapter");
+      const title = entry.title.trim() || found?.title || t("Untitled Chapter");
       const beatsFrom = (old: Beat[]): Beat[] =>
         entry.beats.map((text, at) => {
           const same = old.find((beat) => beat.text.trim() === text.trim());
@@ -416,12 +416,12 @@ export function outlineText(outline: Outline): string {
   return outline
     .map((act) => {
       const body = act.chapters.map((chapter) => {
-        const parts = [`## ${chapter.title || t("Untitled chapter")}`];
+        const parts = [`## ${chapter.title || t("Untitled Chapter")}`];
         if (chapter.synopsis.trim()) parts.push(chapter.synopsis.trim());
         if (chapter.beats.length) parts.push(chapter.beats.map((beat) => `- ${beat}`).join("\n"));
         return parts.join("\n\n");
       });
-      return [...(act.title === null ? [] : [`# ${act.title || t("Untitled act")}`]), ...body].join("\n\n");
+      return [...(act.title === null ? [] : [`# ${act.title || t("Untitled Act")}`]), ...body].join("\n\n");
     })
     .join("\n\n") + "\n";
 }

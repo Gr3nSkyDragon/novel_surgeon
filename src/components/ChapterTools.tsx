@@ -43,7 +43,7 @@ function OpeningDialog({ id }: { id: string }) {
   const epigraph = chapter.epigraph ?? { quote: "", source: "" };
   const change = (patch: Parameters<typeof setOpening>[2], field: string) => studio.changeProject((project) => setOpening(project, id, patch), { label: t("the chapter’s opening"), coalesce: `opening:${id}:${field}` });
   return (
-    <Dialog title={t("Subtitle and epigraph")} className="stack-dialog" onClose={close}>
+    <Dialog title={t("Subtitle and Epigraph")} className="stack-dialog" onClose={close}>
       <label className="front-field">
         <span>{t("Subtitle")}</span>
         <input value={chapter.subtitle ?? ""} autoFocus onChange={(event) => change({ subtitle: event.target.value }, "subtitle")} />
@@ -53,13 +53,13 @@ function OpeningDialog({ id }: { id: string }) {
         <textarea rows={4} value={epigraph.quote} onChange={(event) => change({ epigraph: { ...epigraph, quote: event.target.value } }, "quote")} />
       </label>
       <label className="front-field">
-        <span>{t("Who or what it is from")}</span>
+        <span>{t("Who or What It Is From")}</span>
         <input value={epigraph.source} onChange={(event) => change({ epigraph: { ...epigraph, source: event.target.value } }, "source")} />
       </label>
       <label className="toggle-line">
         <input type="checkbox" checked={!!chapter.omitFromContents} onChange={(event) => change({ omitFromContents: event.target.checked || undefined }, "contents")} />
         <span className="switch" aria-hidden="true" />
-        {t("Leave out of the contents")}
+        {t("Leave Out of the Contents")}
       </label>
       <div className="row">
         <button type="button" className="primary" onClick={close}>
@@ -78,7 +78,7 @@ function MergeDialog({ id }: { id: string }) {
   const [first, setFirst] = useState(() => order[at === order.length - 1 ? Math.max(0, at - 1) : at]);
   const [last, setLast] = useState(() => order[Math.min(order.length - 1, at + 1)]);
   const [scenes, setScenes] = useState(true);
-  const title = (chapterId: string) => studio.project!.chapters.find((chapter) => chapter.id === chapterId)?.title || t("Untitled chapter");
+  const title = (chapterId: string) => studio.project!.chapters.find((chapter) => chapter.id === chapterId)?.title || t("Untitled Chapter");
   const ids = order.slice(order.indexOf(first), order.indexOf(last) + 1);
   const words = ids.reduce((sum, chapterId) => sum + wordCount(studio.texts[chapterId] ?? ""), 0);
   const pick = (label: string, value: string, options: string[], onChange: (value: string) => void) => (
@@ -94,7 +94,7 @@ function MergeDialog({ id }: { id: string }) {
     </label>
   );
   return (
-    <Dialog title={t("Merge chapters")} className="stack-dialog" onClose={close}>
+    <Dialog title={t("Merge Chapters")} className="stack-dialog" onClose={close}>
       {order.length < 2 ? (
         <p className="muted">{t("There is only one chapter.")}</p>
       ) : (
@@ -107,7 +107,7 @@ function MergeDialog({ id }: { id: string }) {
           <label className="toggle-line">
             <input type="checkbox" checked={scenes} onChange={(event) => setScenes(event.target.checked)} />
             <span className="switch" aria-hidden="true" />
-            {t("Scene break where they meet")}
+            {t("Scene Break Where They Meet")}
           </label>
           <p className="muted small">
             {tx("Makes one chapter of {words} words, called “{title}”. Outline cards, notes and synopses come along.", { words: words.toLocaleString(), title: title(first) })}
@@ -121,7 +121,7 @@ function MergeDialog({ id }: { id: string }) {
                 studio.mergeChapters(ids, scenes);
               }}
             >
-              {t("Merge {ids} chapters", { ids: ids.length })}
+              {t("Merge {ids} Chapters", { ids: ids.length })}
             </button>
             <button type="button" className="ghost" onClick={close}>
               {t("Cancel")}
@@ -167,12 +167,12 @@ function SplitDialog({ id }: { id: string }) {
           <div className="row">
             {scenes.length > 0 && (
               <button type="button" className="small" data-tour="split-scenes" onClick={() => setCuts(new Set([...chosen, ...scenes]))}>
-                {t("At every scene break ({scenes})", { scenes: scenes.length })}
+                {t("At Every Scene Break ({scenes})", { scenes: scenes.length })}
               </button>
             )}
             {titled.length > 0 && (
               <button type="button" className="small" onClick={() => setCuts(new Set([...chosen, ...titled]))}>
-                {t("At every chapter heading ({titled})", { titled: titled.length })}
+                {t("At Every Chapter Heading ({titled})", { titled: titled.length })}
               </button>
             )}
             {chosen.length > 0 && (
@@ -188,7 +188,7 @@ function SplitDialog({ id }: { id: string }) {
                 <div key={index}>
                   {canCut(index) && (
                     <button type="button" className={on ? "split-here on" : "split-here"} aria-pressed={on} onClick={() => toggle(index)}>
-                      <span>{on ? t("New chapter{x}", { x: headings[index] ? `: ${headings[index]}` : "" }) : t("Split here")}</span>
+                      <span>{on ? t("New Chapter{x}", { x: headings[index] ? `: ${headings[index]}` : "" }) : t("Split Here")}</span>
                     </button>
                   )}
                   {block.type === "scene" ? (
@@ -222,7 +222,7 @@ function SplitDialog({ id }: { id: string }) {
                 studio.splitChapterAt(id, chosen);
               }}
             >
-              {chosen.length === 0 ? t("Split") : t("Split into {chosen} chapters", { chosen: chosen.length + 1 })}
+              {chosen.length === 0 ? t("Split") : t("Split into {chosen} Chapters", { chosen: chosen.length + 1 })}
             </button>
             <button type="button" className="ghost" onClick={close}>
               {t("Cancel")}
@@ -242,9 +242,9 @@ function PassageDialog({ passage }: { passage: Passage }) {
   const active = studio.project!.chapters.find((chapter) => chapter.id === activeId);
   const words = wordCount(passage.text);
   return (
-    <Dialog title={t("Cut passage")} className="stack-dialog split-dialog" onClose={close}>
+    <Dialog title={t("Cut Passage")} className="stack-dialog split-dialog" onClose={close}>
       <p className="muted small">
-        {tnx(words, "{words} word from “{from}”{createdAt}", "{words} words from “{from}”{createdAt}", { words: words.toLocaleString(), from: passage.from || t("Untitled chapter"), createdAt: passage.createdAt > 0 && t(", cut {x}", { x: new Date(passage.createdAt).toLocaleDateString(undefined, { month: "long", day: "numeric", year: "numeric" }) }) })}
+        {tnx(words, "{words} word from “{from}”{createdAt}", "{words} words from “{from}”{createdAt}", { words: words.toLocaleString(), from: passage.from || t("Untitled Chapter"), createdAt: passage.createdAt > 0 && t(", cut {x}", { x: new Date(passage.createdAt).toLocaleDateString(undefined, { month: "long", day: "numeric", year: "numeric" }) }) })}
       </p>
       <div className="split-text">
         {blocks.map((block, index) =>
@@ -280,7 +280,7 @@ function PassageDialog({ passage }: { passage: Passage }) {
             studio.returnPassage(passage.id);
           }}
         >
-          {t("Put back where it was")}
+          {t("Put Back Where It Was")}
         </button>
         <button
           type="button"
@@ -293,7 +293,7 @@ function PassageDialog({ passage }: { passage: Passage }) {
             requestCaret(activeId!, { kind: "insert", text: passage.text, markdown: true });
           }}
         >
-          {t("Insert at cursor")}
+          {t("Insert at Cursor")}
         </button>
         <button type="button" onClick={() => void navigator.clipboard.writeText(passage.text).then(() => studio.notify(t("Copied")))}>
           {t("Copy")}

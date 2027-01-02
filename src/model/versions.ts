@@ -51,7 +51,7 @@ export function addVersion(project: Project, spot: VersionSpot, name: string, pr
   const there = versionsOf(project, spot);
   const id = createId("ver");
   const where = { chapterId: spot.chapterId, ...(spot.beatId ? { beatId: spot.beatId } : {}) };
-  const first: Version[] = there.some((version) => version.onPage) ? [] : [{ id: createId("ver"), ...where, name: t("First version"), at, prose: "", onPage: true }];
+  const first: Version[] = there.some((version) => version.onPage) ? [] : [{ id: createId("ver"), ...where, name: t("First Version"), at, prose: "", onPage: true }];
   const count = there.length + first.length + 1;
   return { project: withVersions(project, [...(project.versions ?? []), ...first, { id, ...where, name: name.trim() || t("Version {count}", { count }), at, prose: tidy(prose, !!spot.beatId), ...(prose.trim() ? { base: tidy(prose, !!spot.beatId) } : {}) }]), id };
 }

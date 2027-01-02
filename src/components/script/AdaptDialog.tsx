@@ -65,7 +65,7 @@ export function AdaptDialog({ novels, onClose }: { novels: LibraryProject[]; onC
     </label>
   );
   return createPortal(
-    <Dialog title={t("Adapt a novel")} className="stack-dialog adapt-dialog" onClose={onClose}>
+    <Dialog title={t("Adapt a Novel")} className="stack-dialog adapt-dialog" onClose={onClose}>
       <select aria-label={t("Novel")} value={id} onChange={(event) => setId(event.target.value)}>
         {novels.map((item) => <option key={item.id} value={item.id}>{item.title}</option>)}
       </select>
@@ -74,21 +74,21 @@ export function AdaptDialog({ novels, onClose }: { novels: LibraryProject[]; onC
         <div className="adapt-scenes" role="group" aria-label={t("Scenes")}>
           {chapters.map(([chapterId, scenes]) => (
             <div key={chapterId}>
-              {box(scenes.map((scene) => scene.key), novel.project.chapters.find((chapter) => chapter.id === chapterId)?.title.trim() || t("Untitled chapter"), "adapt-chapter")}
+              {box(scenes.map((scene) => scene.key), novel.project.chapters.find((chapter) => chapter.id === chapterId)?.title.trim() || t("Untitled Chapter"), "adapt-chapter")}
               {scenes.length > 1 && scenes.map((scene) => box([scene.key], scene.name, "adapt-scene"))}
             </div>
           ))}
         </div>
       )}
-      <div className="segmented" role="group" aria-label={t("What to bring")}>
-        <button type="button" className={words ? "on" : ""} aria-pressed={words} onClick={() => setWords(true)}>{t("Dialogue and action")}</button>
-        <button type="button" className={words ? "" : "on"} aria-pressed={!words} onClick={() => setWords(false)}>{t("Scene cards only")}</button>
+      <div className="segmented" role="group" aria-label={t("What to Bring")}>
+        <button type="button" className={words ? "on" : ""} aria-pressed={words} onClick={() => setWords(true)}>{t("Dialogue and Action")}</button>
+        <button type="button" className={words ? "" : "on"} aria-pressed={!words} onClick={() => setWords(false)}>{t("Scene Cards Only")}</button>
       </div>
       <div className="row">
         <span className="muted small">{all.length > 0 && t("{picked} of {all} scenes", { picked: picked.length.toLocaleString(), all: all.length.toLocaleString() })}</span>
         <span className="spacer" />
         <button type="button" className="ghost" onClick={onClose}>{t("Cancel")}</button>
-        <button type="button" className="primary" disabled={!picked.length || busy} onClick={() => void begin()}>{t("Start screenplay")}</button>
+        <button type="button" className="primary" disabled={!picked.length || busy} onClick={() => void begin()}>{t("Start Screenplay")}</button>
       </div>
     </Dialog>,
     document.body,

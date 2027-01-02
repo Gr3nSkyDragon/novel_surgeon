@@ -10,7 +10,7 @@ export function DeleteBookDialog({ id, title, onClose }: { id: string; title: st
       <p className="muted">{t("You can restore it from Deleted.")}</p>
       <div className="dialog-actions">
         <button type="button" className="ghost" autoFocus onClick={onClose}>
-          {t("Keep it")}
+          {t("Keep It")}
         </button>
         <button
           type="button"

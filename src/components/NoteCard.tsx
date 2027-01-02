@@ -84,7 +84,7 @@ export const NoteCard = memo(function NoteCard({
       />
       <div ref={picker}>
         <footer>
-          <button type="button" className="icon-button" aria-label={t("Note color")} title={t("Color")} aria-expanded={picking} onClick={() => setPicking((open) => !open)}>
+          <button type="button" className="icon-button" aria-label={t("Note Color")} title={t("Color")} aria-expanded={picking} onClick={() => setPicking((open) => !open)}>
             <span className="note-color-dot" />
           </button>
           {(note.pin || canPin) && (
@@ -92,8 +92,8 @@ export const NoteCard = memo(function NoteCard({
               type="button"
               className={note.pin ? "icon-button on" : "icon-button"}
               aria-pressed={!!note.pin}
-              aria-label={note.pin ? t("Unpin from the text") : t("Pin to the text")}
-              title={note.pin ? t("Unpin from the text") : t("Pin to the text")}
+              aria-label={note.pin ? t("Unpin from the Text") : t("Pin to the Text")}
+              title={note.pin ? t("Unpin from the Text") : t("Pin to the Text")}
               onMouseDown={(event) => event.preventDefault()}
               onClick={() => actions.togglePin(note)}
             >
@@ -108,17 +108,17 @@ export const NoteCard = memo(function NoteCard({
             // Keep the cursor where it is in the chapter.
             onMouseDown={(event) => event.preventDefault()}
             onClick={() => actions.insert(note)}
-            title={target ? t("Put a copy in “{target}”", { target }) : t("Open a chapter first")}
+            title={target ? t("Put a Copy in “{target}”", { target }) : t("Open a chapter first")}
           >
-            {t("Put in chapter")}
+            {t("Put in Chapter")}
           </button>
-          <button type="button" className="icon-button" aria-label={t("Delete note")} title={t("Delete")} onClick={() => actions.remove(note.id)}>
+          <button type="button" className="icon-button" aria-label={t("Delete Note")} title={t("Delete")} onClick={() => actions.remove(note.id)}>
             <TrashIcon size={15} />
           </button>
         </footer>
         {picking && (
-          <div className="note-colors" role="group" aria-label={t("Note color")}>
-            {[{ name: t("No color"), hex: undefined }, ...NOTE_COLORS].map((choice) => (
+          <div className="note-colors" role="group" aria-label={t("Note Color")}>
+            {[{ name: t("No Color"), hex: undefined }, ...NOTE_COLORS].map((choice) => (
               <button
                 key={choice.name}
                 type="button"

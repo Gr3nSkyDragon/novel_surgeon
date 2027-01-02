@@ -41,7 +41,7 @@ export function ResearchList({ onShow, chosen }: { onShow: (id: string) => void;
       <div className="research-add">
         <label className="button-label">
           <PlusIcon size={15} />{" "}{t("Files")}
-          <input type="file" multiple accept={RESEARCH_TYPES} aria-label={t("Add files")} onChange={(event) => { addFiles([...(event.target.files ?? [])]); event.target.value = ""; }} />
+          <input type="file" multiple accept={RESEARCH_TYPES} aria-label={t("Add Files")} onChange={(event) => { addFiles([...(event.target.files ?? [])]); event.target.value = ""; }} />
         </label>
         <button type="button" aria-expanded={link !== null} onClick={() => { setLink(link === null ? "" : null); focusSoon(".research-link input"); }}>
           <LinkIcon size={15} />{" "}{t("Link")}
@@ -49,11 +49,11 @@ export function ResearchList({ onShow, chosen }: { onShow: (id: string) => void;
       </div>
       {link !== null && (
         <form className="research-link" onSubmit={(event) => { event.preventDefault(); if (address) addLink(address); }}>
-          <input value={link} placeholder="https://" aria-label={t("Web address")} onChange={(event) => setLink(event.target.value)} onKeyDown={(event) => event.key === "Escape" && setLink(null)} />
+          <input value={link} placeholder="https://" aria-label={t("Web Address")} onChange={(event) => setLink(event.target.value)} onKeyDown={(event) => event.key === "Escape" && setLink(null)} />
           <button type="submit" className="primary" disabled={!address}>{t("Add")}</button>
         </form>
       )}
-      {items.length > 7 && <input type="search" value={query} placeholder={t("Search research")} aria-label={t("Search research")} onChange={(event) => setQuery(event.target.value)} />}
+      {items.length > 7 && <input type="search" value={query} placeholder={t("Search Research")} aria-label={t("Search Research")} onChange={(event) => setQuery(event.target.value)} />}
       {items.length === 0 && link === null && <p className="muted research-empty">{t("Drop PDFs, pictures, saved web pages, or text here.")}</p>}
       <ul className="research-list">
         {shown.map((item) => (

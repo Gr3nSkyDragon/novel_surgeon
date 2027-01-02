@@ -77,7 +77,7 @@ describe("entries", () => {
     const { project, id } = addEntry(book(), "place", "The weir");
     const entry = entryById(project, id)!;
     expect(entry.tier).toBeUndefined();
-    expect(visibleFields(project, entry).map((field) => field.label)).toEqual(["Where it is", "What it's like", "History"]);
+    expect(visibleFields(project, entry).map((field) => field.label)).toEqual(["Where It Is", "What It's Like", "History"]);
   });
 
   it("drops the character's role and sheet when it becomes another kind, keeping its words", () => {
@@ -125,7 +125,7 @@ describe("entries", () => {
     const template = BUILT_IN_TEMPLATES.find((item) => item.id === "want-need")!;
     const project = addFields(start, id, template.fields);
     const labels = entryById(project, id)!.extra.map((field) => field.label);
-    expect(labels).toEqual(["Why they can't have both", "What they'll give up"]);
+    expect(labels).toEqual(["Why They Can't Have Both", "What They'll Give Up"]);
     expect(addFields(project, id, template.fields)).toBe(project);
   });
 

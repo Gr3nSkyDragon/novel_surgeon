@@ -19,7 +19,7 @@ export function WordLayoutFields({ layout, onLayout }: { layout: WordLayout; onL
     <>
       <div className="choices word-layouts" role="radiogroup" aria-label={t("Layout")}>
         <button type="button" role="radio" aria-checked={layout === "docx"} onClick={() => onLayout("docx")}>
-          <strong>{t("Finished book")}</strong>
+          <strong>{t("Finished Book")}</strong>
           <span className="muted">{t("As designed.")}</span>
         </button>
         <button type="button" role="radio" aria-checked={layout === "manuscript"} onClick={() => onLayout("manuscript")}>
@@ -27,7 +27,7 @@ export function WordLayoutFields({ layout, onLayout }: { layout: WordLayout; onL
           <span className="muted">{t("For agents and editors.")}</span>
         </button>
         <button type="button" role="radio" aria-checked={layout === "review"} onClick={() => onLayout("review")}>
-          <strong>{t("Review copy")}</strong>
+          <strong>{t("Review Copy")}</strong>
           <span className="muted">{t("Tracks changes. Bring it back from Tools › Revisions.")}</span>
         </button>
       </div>
@@ -38,16 +38,16 @@ export function WordLayoutFields({ layout, onLayout }: { layout: WordLayout; onL
             <input value={details.author} onChange={(event) => set({ author: event.target.value })} />
           </label>
           <label className="front-field">
-            <span>{t("Contact details")}</span>
+            <span>{t("Contact Details")}</span>
             <textarea rows={4} value={details.contact} placeholder={t("Your name\nAddress\nEmail\nPhone")} onChange={(event) => set({ contact: event.target.value })} />
           </label>
           <div className="submission-pair">
             <label className="front-field">
-              <span>{t("Last name in the header")}</span>
+              <span>{t("Last Name in the Header")}</span>
               <input value={details.surname} placeholder={surnameOf(details.author)} onChange={(event) => set({ surname: event.target.value })} />
             </label>
             <label className="front-field">
-              <span>{t("Title in the header")}</span>
+              <span>{t("Title in the Header")}</span>
               <input value={details.title} onChange={(event) => set({ title: event.target.value })} />
             </label>
           </div>

@@ -8,8 +8,8 @@ const SERIF = '"Iowan Old Style", Palatino, "Palatino Linotype", "Book Antiqua",
 
 /** The first two are the phone's own. The rest come with the app (fonts.css). */
 export const FONTS: { id: string; name: string; stack: string; /** Its letters are wide: the tabs need smaller ones to fit. */ wide?: boolean }[] = [
-  { id: "system", name: t("Phone's own"), stack: SANS },
-  { id: "serif", name: t("Phone's serif"), stack: SERIF },
+  { id: "system", name: t("Phone's Own"), stack: SANS },
+  { id: "serif", name: t("Phone's Serif"), stack: SERIF },
   { id: "literata", name: "Literata", stack: `Literata, ${SERIF}` },
   { id: "garamond", name: "Garamond", stack: `"EB Garamond", ${SERIF}` },
   { id: "typewriter", name: "Typewriter", stack: '"Courier Prime", monospace', wide: true },

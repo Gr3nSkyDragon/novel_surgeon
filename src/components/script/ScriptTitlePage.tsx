@@ -17,9 +17,9 @@ export function ScriptTitlePage({ title, info, onTitle, onChange }: { title: str
   return (
     <div className="script-title-page">
       <div className="script-title-tools">
-        <label><input type="checkbox" checked={info.showTitlePage} onChange={(event) => onChange({ showTitlePage: event.target.checked })} />{" "}{t("Include the title page in exports")}</label>
+        <label><input type="checkbox" checked={info.showTitlePage} onChange={(event) => onChange({ showTitlePage: event.target.checked })} />{" "}{t("Include the Title Page in Exports")}</label>
         <span className="muted small">{t("Kept for your next script.")}</span>
-        {reusable && <button type="button" className="ghost small" onClick={() => onChange({ titlePage: { ...titlePage, ...saved } })}>{t("Use my saved details")}</button>}
+        {reusable && <button type="button" className="ghost small" onClick={() => onChange({ titlePage: { ...titlePage, ...saved } })}>{t("Use My Saved Details")}</button>}
       </div>
       <div className={info.showTitlePage ? "title-sheet" : "title-sheet off"}>
         <div className="title-middle">
@@ -29,7 +29,7 @@ export function ScriptTitlePage({ title, info, onTitle, onChange }: { title: str
           <textarea aria-label={t("Source")} rows={3} value={titlePage.source} placeholder={t("Based on…")} onChange={set("source")} />
         </div>
         <div className="title-foot">
-          <textarea aria-label={t("Contact details")} rows={6} value={titlePage.contact} placeholder={t("Contact details:\naddress, email, phone,\nor your agent’s")} onChange={set("contact")} />
+          <textarea aria-label={t("Contact Details")} rows={6} value={titlePage.contact} placeholder={t("Contact details:\naddress, email, phone,\nor your agent’s")} onChange={set("contact")} />
           <textarea className="sheet-draft" aria-label={t("Draft")} rows={2} value={titlePage.draft} placeholder={t("Draft and date")} onChange={set("draft")} />
         </div>
       </div>

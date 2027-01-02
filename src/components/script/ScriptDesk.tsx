@@ -152,16 +152,16 @@ export function ScriptDesk({ project }: { project: Project }) {
   const passes = passesOf(project).length;
   const tools: (Command & { hint?: string })[] = [
     { name: t("Snapshots"), also: "versions compare restore", run: () => setTool("snapshots") },
-    { name: revising.shown ? t("Hide revision passes") : t("Revision passes"), also: "track changes", hint: passes ? tn(passes, "{passes} pass", "{passes} passes", { passes }) : t("Color what you change"), run: showPasses },
-    { name: reading.phase === "playing" || reading.phase === "waiting" ? t("Pause reading") : t("Read aloud"), keys: `${MOD}Shift+Space`, also: "listen voice", run: read },
-    { name: t("Table read"), also: "voices cast", hint: t("A voice for each character"), run: () => setTool("voices") },
+    { name: revising.shown ? t("Hide Revision Passes") : t("Revision Passes"), also: "track changes", hint: passes ? tn(passes, "{passes} pass", "{passes} passes", { passes }) : t("Color what you change"), run: showPasses },
+    { name: reading.phase === "playing" || reading.phase === "waiting" ? t("Pause Reading") : t("Read Aloud"), keys: `${MOD}Shift+Space`, also: "listen voice", run: read },
+    { name: t("Table Read"), also: "voices cast", hint: t("A voice for each character"), run: () => setTool("voices") },
   ];
   const commands: Command[] = [
     ...PAGES.map(([id, label]) => ({ name: label, run: () => setPage(id) })),
     ...tools,
     ...FORMATS.map(([format, label]) => ({ name: t("Export as {label}", { label }), run: () => save(format) })),
-    ...scenes.map((scene, index) => ({ name: scene.heading || t("Untitled scene"), keys: t("Scene {index}", { index: index + 1 }), run: () => open(index) })),
-    { name: t("All screenplays"), also: "close home", run: () => void studio.closeProject() },
+    ...scenes.map((scene, index) => ({ name: scene.heading || t("Untitled Scene"), keys: t("Scene {index}", { index: index + 1 }), run: () => open(index) })),
+    { name: t("All Screenplays"), also: "close home", run: () => void studio.closeProject() },
   ];
 
   return (
@@ -180,7 +180,7 @@ export function ScriptDesk({ project }: { project: Project }) {
         <button type="button" className="ghost small" disabled={!session.canUndo} onClick={session.undo}>{t("Undo")}</button>
         <button type="button" className="ghost small" disabled={!session.canRedo} onClick={session.redo}>{t("Redo")}</button>
         <TopMenu label={t("Tools")}>
-          {[...tools, { name: t("Go to anything"), keys: `${MOD}P`, run: openPalette } as (typeof tools)[number]].map((item) => (
+          {[...tools, { name: t("Go to Anything"), keys: `${MOD}P`, run: openPalette } as (typeof tools)[number]].map((item) => (
             <button key={item.name} type="button" role="menuitem" onClick={item.run}>{item.name} <span className="muted">{item.keys ?? item.hint}</span></button>
           ))}
         </TopMenu>
@@ -200,8 +200,8 @@ export function ScriptDesk({ project }: { project: Project }) {
             <aside className="script-side">
               <SceneList scenes={scenes} lengths={lengths} current={sceneNow} onOpen={(index) => session.goTo(scenes[index].at)} onMove={move} />
               {sceneNow && <SceneLinks project={project} lines={session.lines} scene={sceneNow} />}
-              <section className="script-elements" aria-label={t("This line is")}>
-                <h2>{t("This line is")}</h2>
+              <section className="script-elements" aria-label={t("This Line Is")}>
+                <h2>{t("This Line Is")}</h2>
                 {ELEMENTS.map(({ id, label }, index) => (
                   <button key={id} type="button" className={session.element === id ? "on" : ""} aria-pressed={session.element === id} onMouseDown={(event) => event.preventDefault()} onClick={() => session.setElement(id)}>
                     {label} <kbd>{MOD}{index + 1}</kbd>
@@ -241,7 +241,7 @@ export function ScriptDesk({ project }: { project: Project }) {
   );
 }
 
-const PAGES = [["write", t("Write")], ["outline", t("Outline")], ["title", t("Title page")], ["bible", t("Story Bible")]] as const;
+const PAGES = [["write", t("Write")], ["outline", t("Outline")], ["title", t("Title Page")], ["bible", t("Story Bible")]] as const;
 const FORMATS = [["pdf", t("PDF")], ["fdx", t("Final Draft (.fdx)")], ["fountain", t("Fountain (.fountain)")]] as const;
 
 /** Who and what in the Story Bible the scene names. */
@@ -254,8 +254,8 @@ function SceneLinks({ project, lines, scene }: { project: Project; lines: Script
     studio.notify(t("Added {name} to the Story Bible", { name }), { action: { label: t("Undo"), run: studio.undo } });
   };
   return (
-    <section className="script-links" aria-label={t("In this scene")}>
-      <h2>{t("In this scene")}</h2>
+    <section className="script-links" aria-label={t("In This Scene")}>
+      <h2>{t("In This Scene")}</h2>
       <div className="bible-chips">
         {entries.map((entry) => (
           <button key={entry.id} type="button" className="bible-chip" title={entry.summary || t("Open in the Story Bible")} onClick={() => { requestEntry(entry.id); studio.setView("bible"); }}>{entry.name}</button>
@@ -336,7 +336,7 @@ function SceneList({ scenes, lengths, current, onOpen, onMove }: { scenes: Scrip
               }}
             >
               <span className="scene-number">{index + 1}</span>
-              <span className="scene-name">{scene.heading || t("Untitled scene")}</span>
+              <span className="scene-name">{scene.heading || t("Untitled Scene")}</span>
               <span className="scene-length" title={t("Eighths of a page")}>{eighthsText(lengths[index])}</span>
             </button>
           </li>

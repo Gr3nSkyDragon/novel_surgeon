@@ -5,7 +5,7 @@ import { t } from "../i18n";
  * format other script apps read, so the file on disk is useful without this one.
  */
 export const ELEMENTS = [
-  { id: "scene", label: t("Scene heading") },
+  { id: "scene", label: t("Scene Heading") },
   { id: "action", label: t("Action") },
   { id: "character", label: t("Character") },
   { id: "parenthetical", label: t("Parenthetical") },

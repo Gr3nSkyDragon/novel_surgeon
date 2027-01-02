@@ -48,7 +48,7 @@ export function BackupsSection({ onClose }: { onClose: () => void }) {
     try {
       if (!(await studio.saveAll())) return;
       const books = (await listLibrary()).projects.map(({ id, title }) => ({ id, title }));
-      if (studio.backupId && !studio.libraryId) books.push({ id: studio.backupId, title: studio.project?.title ?? t("This book") });
+      if (studio.backupId && !studio.libraryId) books.push({ id: studio.backupId, title: studio.project?.title ?? t("This Book") });
       for (const [at, book] of books.entries()) {
         setProgress(t("Copying {at} of {books}: {title}", { at: at + 1, books: books.length, title: book.title }));
         try {
@@ -74,9 +74,9 @@ export function BackupsSection({ onClose }: { onClose: () => void }) {
           {studio.backupId && <BackupList key={round} id={studio.backupId} onDone={onClose} />}
         </Group>
       )}
-      {studio.backupId && <GitGroup id={studio.backupId} title={studio.project?.title ?? t("This book")} />}
+      {studio.backupId && <GitGroup id={studio.backupId} title={studio.project?.title ?? t("This Book")} />}
       <BooksPlace />
-      <Group title={t("Where backups go")} hint={t("Another drive or a synced folder is safest.")}>
+      <Group title={t("Where Backups Go")} hint={t("Another drive or a synced folder is safest.")}>
         <p className="place">{place ? (place.folder ?? t("In your books folder")) : ""}</p>
         {place && !place.found && (
           <p className="danger-text small" role="alert">
@@ -92,20 +92,20 @@ export function BackupsSection({ onClose }: { onClose: () => void }) {
             }}
           >
             <input autoFocus aria-label={t("Folder")} placeholder={t("The folder’s full path")} value={typed} onChange={(event) => setTyped(event.target.value)} />
-            <button type="submit">{t("Use this folder")}</button>
+            <button type="submit">{t("Use This Folder")}</button>
           </form>
         )}
         <div className="row">
           <button type="button" disabled={working} onClick={() => void pick()}>
-            {t("Choose a folder")}
+            {t("Choose a Folder")}
           </button>
           {place?.folder && (
             <button type="button" className="ghost" disabled={working} onClick={() => void choose(null)}>
-              {t("Use the books folder")}
+              {t("Use the Books Folder")}
             </button>
           )}
           <button type="button" className="ghost" disabled={working} onClick={() => void everything()}>
-            {t("Back up every book now")}
+            {t("Back Up Every Book Now")}
           </button>
         </div>
         {problem && (

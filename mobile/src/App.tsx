@@ -33,7 +33,7 @@ import { sweepAudio } from "./voice/audioStore";
 import { stopDictation, useDictation, usePartial } from "./voice/dictation";
 import { useLiveText } from "../../src/dictation/liveText";
 
-const nameOf = (book: WriteDoc) => book.title.trim() || t("Untitled project");
+const nameOf = (book: WriteDoc) => book.title.trim() || t("Untitled Project");
 const when = (at: number) => new Date(at).toLocaleString(undefined, { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
 const listed = new Intl.ListFormat("en-US");
 
@@ -171,7 +171,7 @@ export function App() {
     store.change(dropChapter(before, id));
     setTurned({ said, before: [before], after: [store.now(before.id)] });
   });
-  const pageRows = mode !== "scratch" ? [] : pad ? [{ id: pad.id, name: t("Scratchpad"), about: pad.text.trim().split("\n")[0] }, ...loosePages.map(({ id, title }) => ({ id, name: title || t("Untitled page"), about: "" }))] : here.map((item) => ({ id: item.id, name: docName(item), about: when(item.updatedAt) }));
+  const pageRows = mode !== "scratch" ? [] : pad ? [{ id: pad.id, name: t("Scratchpad"), about: pad.text.trim().split("\n")[0] }, ...loosePages.map(({ id, title }) => ({ id, name: title || t("Untitled Page"), about: "" }))] : here.map((item) => ({ id: item.id, name: docName(item), about: when(item.updatedAt) }));
   const pagesButton = pageRows.length > 1 && <LooseButton at={leaf?.id ?? doc.id} rows={pageRows} onOpen={() => setPaging(true)} />;
   const undoes = leaf && book ? book.id : doc.id;
   useEffect(() => {
@@ -217,22 +217,22 @@ export function App() {
             <Icon name="pages" />
           </button>
           <div className="named-in">
-            {many && <small>{book ? nameOf(book) : t("No project")}</small>}
-            <input id="title" aria-label={many ? t("Title") : t("Project title")} placeholder={many ? t("Untitled {page}", { page }) : t("Untitled project")} value={titled.title} autoComplete="off" onChange={(event) => change({ ...titled, title: event.target.value }, "title")} />
+            {many && <small>{book ? nameOf(book) : t("No Project")}</small>}
+            <input id="title" aria-label={many ? t("Title") : t("Project Title")} placeholder={many ? t("Untitled {page}", { page }) : t("Untitled Project")} value={titled.title} autoComplete="off" onChange={(event) => change({ ...titled, title: event.target.value }, "title")} />
           </div>
           {doc.mode === "write" && (
-            <button type="button" className="icon" aria-label={t("Read as a book")} disabled={isBlank(doc)} onClick={() => leave(() => setReader(true))}>
+            <button type="button" className="icon" aria-label={t("Read as a Book")} disabled={isBlank(doc)} onClick={() => leave(() => setReader(true))}>
               <Icon name="book" />
             </button>
           )}
           <button type="button" className="icon" aria-label={t("Undo")} disabled={!store.canUndo(undoes)} onPointerDown={(event) => event.preventDefault()} onClick={() => store.undo(undoes)}>
             <Icon name="undo" />
           </button>
-          <button type="button" className="icon" aria-label={t("Desktop: send or receive")} onClick={() => (tell(""), setSheet("desk"))}>
+          <button type="button" className="icon" aria-label={t("Desktop: Send or Receive")} onClick={() => (tell(""), setSheet("desk"))}>
             <Icon name="desk" />
           </button>
           {pad && (
-            <button type="button" className="icon" aria-label={t("New page")} disabled={!leaf && isBlank(pad)} onClick={newPad}>
+            <button type="button" className="icon" aria-label={t("New Page")} disabled={!leaf && isBlank(pad)} onClick={newPad}>
               <Icon name="plus" />
             </button>
           )}
@@ -283,7 +283,7 @@ export function App() {
                       <small>{when(item.updatedAt)}</small>
                     </button>
                     {!book && books.length > 0 && !isBlank(item) && (
-                      <button type="button" className="icon" aria-label={t("Move {docName} to a project", { docName: docName(item) })} onClick={() => setMoving(item as PageDoc)}>
+                      <button type="button" className="icon" aria-label={t("Move {docName} to a Project", { docName: docName(item) })} onClick={() => setMoving(item as PageDoc)}>
                         <Icon name="next" />
                       </button>
                     )}
@@ -296,7 +296,7 @@ export function App() {
               <button type="button" className="to-settings" onClick={() => leave(() => (store.addDoc(mode as PageDoc["mode"]), setSheet(null)))}>
                 <Icon name="plus" />{" "}{tx("New {page}", { page })}
               </button>
-              <h3>{t("All projects")}</h3>
+              <h3>{t("All Projects")}</h3>
             </section>
           )}
           <ul className="pages">
@@ -312,7 +312,7 @@ export function App() {
                       <small>{[`${length} ${length === 1 ? "chapter" : "chapters"}`, boards && `${boards} ${boards === 1 ? "board" : "boards"}`].filter(Boolean).join(" · ")}</small>
                     </span>
                   </button>
-                  <button type="button" className="icon" aria-label={t("Delete the project {nameOf}", { nameOf: nameOf(item) })} onClick={() => setDeleting(item)}>
+                  <button type="button" className="icon" aria-label={t("Delete the Project {nameOf}", { nameOf: nameOf(item) })} onClick={() => setDeleting(item)}>
                     <Icon name="trash" />
                   </button>
                 </li>
@@ -320,16 +320,16 @@ export function App() {
             })}
             <li className={book ? "" : "current"}>
               <button type="button" onClick={() => leave(() => (store.openProject(LOOSE), setSheet(null)))}>
-                {t("No project")}
+                {t("No Project")}
               </button>
             </li>
           </ul>
           <button type="button" className="to-settings" onClick={() => leave(() => (store.addProject(), setSheet(null)))}>
-            <Icon name="plus" />{" "}{t("New project")}
+            <Icon name="plus" />{" "}{t("New Project")}
           </button>
           <MissivesButton onOpen={() => leave(() => setSheet("loose"))} />
           <button type="button" className="to-settings" onClick={() => (tell(""), setSheet("desk"))}>
-            <Icon name="desk" />{" "}{t("Send or receive")}
+            <Icon name="desk" />{" "}{t("Send or Receive")}
           </button>
           <button type="button" className="to-settings" onClick={() => setSheet("backups")}>
             <Icon name="undo" />{" "}{t("Backups")}
@@ -340,7 +340,7 @@ export function App() {
         </Sheet>
       )}
       {moving && (
-        <Sheet title={t("Move {docName} to", { docName: docName(moving) })} onClose={() => setMoving(null)}>
+        <Sheet title={t("Move {docName} To", { docName: docName(moving) })} onClose={() => setMoving(null)}>
           {moving.mode !== "board" && <p className="hint">{t("Goes at the end of the project's page.")}</p>}
           <div className="options">
             {books.map((item) => <button key={item.id} type="button" onClick={() => leave(() => (store.moveDoc(moving, item), setMoving(null), setSheet(null)))}>{nameOf(item)}</button>)}
@@ -392,7 +392,7 @@ export function App() {
           <p>{[news, unseen.length > 0 && `There's also work in ${listed.format(unseen.map((id) => tabOf(id).name))}.`].filter(Boolean).join(" ")}</p>
           {unseen.length > 0 && (
             <button type="button" onClick={() => (setSettings({ hidden: hidden.filter((id) => !unseen.includes(id)) }), tell(""))}>
-              {unseen.length > 1 ? t("Show tabs") : t("Show tab")}
+              {unseen.length > 1 ? t("Show Tabs") : t("Show Tab")}
             </button>
           )}
           <button type="button" onClick={() => tell("")}>

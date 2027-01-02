@@ -60,7 +60,7 @@ export function GoalsDialog({ onClose }: { onClose: () => void }) {
         </div>
       )}
       <label className="front-field">
-        <span>{t("Daily goal")}</span>
+        <span>{t("Daily Goal")}</span>
         <input
           inputMode="numeric"
           value={daily}
@@ -75,7 +75,7 @@ export function GoalsDialog({ onClose }: { onClose: () => void }) {
         </div>
       )}
       <label className="front-field">
-        <span>{t("Book goal")}</span>
+        <span>{t("Book Goal")}</span>
         <input
           inputMode="numeric"
           value={book}
@@ -92,7 +92,7 @@ export function GoalsDialog({ onClose }: { onClose: () => void }) {
       {project && <Milestones words={bookWords} today={day} />}
       {project && <GoalChart days={project.goals?.days} dayEndsAt={desk.dayEndsAt} dailyGoal={desk.dailyGoal} bookGoal={bookGoal} />}
       <label className="front-field">
-        <span>{t("Writing day ends at")}</span>
+        <span>{t("Writing Day Ends At")}</span>
         <select value={desk.dayEndsAt} onChange={(event) => setDeskGoals({ dayEndsAt: Number(event.target.value) })}>
           {END_HOURS.map((hour) => (
             <option key={hour} value={hour}>
@@ -160,7 +160,7 @@ function GoalChart({
       </svg>
       <div className="stats-legend">
         <span>{t("30 days ago")}</span>
-        <span>{t("Daily words")}</span>
+        <span>{t("Daily Words")}</span>
         <span>{bookGoal ? t("Total · goal") : t("Total")}</span>
         <span>{t("Today")}</span>
       </div>

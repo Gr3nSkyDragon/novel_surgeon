@@ -84,6 +84,6 @@ describe("names", () => {
   it("tidies names for people to read", () => {
     expect(tidyName("my_vine-header (2).png")).toBe("My vine header");
     expect(sharedName(["gothic-A", "gothic-B"])).toBe("Gothic");
-    expect(sharedName(["A", "B"])).toBe("My letters");
+    expect(sharedName(["A", "B"])).toBe("My Letters");
   });
 });

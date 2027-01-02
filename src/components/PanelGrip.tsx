@@ -49,7 +49,7 @@ export function PanelGrip({ kind }: { kind: "notes" | "beside" }) {
       className="panel-grip"
       role="separator"
       aria-orientation="vertical"
-      aria-label={kind === "notes" ? t("Notes width") : t("Side-by-side width")}
+      aria-label={kind === "notes" ? t("Notes Width") : t("Split View Width")}
       aria-valuenow={value}
       aria-valuemin={kind === "notes" ? low : low * 100}
       aria-valuemax={kind === "notes" ? high : high * 100}

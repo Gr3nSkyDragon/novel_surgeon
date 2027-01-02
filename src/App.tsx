@@ -14,21 +14,12 @@ import { insertBefore, placeAt, useDragSlide } from "./components/dragSlide";
 import { useDragScroll } from "./components/dragScroll";
 import {
   BooksIcon,
-  BulbIcon,
-  ChartIcon,
-  TableIcon,
-  GraphIcon,
-  SubwayIcon,
-  TimelineIcon,
-  OpenBookIcon,
   ChevronDownIcon,
   ChevronLeftIcon,
   ChevronRightIcon,
   CloseIcon,
   KeyboardIcon,
-  ListIcon,
   MoreIcon,
-  PenIcon,
   PhoneIcon,
   PlusIcon,
   ScissorsIcon,
@@ -37,7 +28,6 @@ import {
   ShrinkIcon,
   FitIcon,
   SidebarIcon,
-  ResearchIcon,
   ScratchpadIcon,
   BesideIcon,
   StickyNoteIcon,
@@ -66,6 +56,8 @@ import { clashesOf } from "./model/clashes";
 import { PhoneDialog, openPhone, openScribe } from "./components/PhoneDialog";
 import { NotesImportDialog } from "./components/NotesImportDialog";
 import { LessonsHere } from "./components/Lessons";
+import { VIEW_ICONS } from "./components/viewIcons";
+import { inGarden } from "./model/garden";
 import { LESSONS } from "./model/lessons";
 import { Palette, openPalette, type Command } from "./components/Palette";
 import { pickFile } from "./components/pickFile";
@@ -128,20 +120,6 @@ const SeriesPage = lazy(() => import("./components/SeriesPage").then((module) =>
 const ScriptDesk = lazy(() => import("./components/script/ScriptDesk").then((module) => ({ default: module.ScriptDesk })));
 const ResearchPage = lazy(() => import("./components/Research").then((module) => ({ default: module.ResearchPage })));
 const InsightsView = lazy(() => import("./components/InsightsView").then((module) => ({ default: module.InsightsView })));
-
-const VIEW_ICONS: Record<View, typeof PenIcon> = {
-  manuscript: PenIcon,
-  outline: ListIcon,
-  brainstorm: BulbIcon,
-  analysis: ChartIcon,
-  plotgrid: TableIcon,
-  storygraph: GraphIcon,
-  plotlines: SubwayIcon,
-  timeline: TimelineIcon,
-  bible: OpenBookIcon,
-  scratchpad: ScratchpadIcon,
-  research: ResearchIcon,
-};
 
 export function App() {
   return (
@@ -367,11 +345,11 @@ function MinimalChrome({ keep }: { keep: MinimalPart[] }) {
         type="button"
         className={quiet ? "minimal-exit quiet" : "minimal-exit"}
         onClick={exitMinimal}
-        title={t("Leave minimal mode (Esc or Ctrl+Shift+M)")}
-        aria-label={t("Leave minimal mode")}
+        title={t("Leave Minimal Mode (Esc or Ctrl+Shift+M)")}
+        aria-label={t("Leave Minimal Mode")}
       >
         <ShrinkIcon size={17} />
-        <span>{t("Leave minimal mode")}</span>
+        <span>{t("Leave Minimal Mode")}</span>
       </button>
       <button
         type="button"
@@ -379,7 +357,7 @@ function MinimalChrome({ keep }: { keep: MinimalPart[] }) {
         onMouseDown={(event) => event.preventDefault()}
         onClick={() => setAppearance({ minimalKeep: spelling ? keep.filter((part) => part !== "spelling") : [...keep, "spelling"] })}
       >
-        {spelling ? t("Spellcheck on") : t("Spellcheck off")}
+        {spelling ? t("Spellcheck On") : t("Spellcheck Off")}
       </button>
       {(showCounts || showTrouble) && (
         <div className="minimal-status" aria-live="off">
@@ -409,7 +387,7 @@ function BookTitle({ title }: { title: string }) {
   return (
     <input
       className="book-title-input"
-      aria-label={t("Book title")}
+      aria-label={t("Book Title")}
       value={draft}
       autoFocus
       onChange={(event) => setDraft(event.target.value)}
@@ -545,7 +523,7 @@ const Sidebar = memo(function Sidebar({
           let created: string | null = null;
           actions.changeProject(
             (current) => {
-              const result = startActAt(current, id, t("New act"));
+              const result = startActAt(current, id, t("New Act"));
               created = result.id;
               return result.project;
             },
@@ -568,18 +546,18 @@ const Sidebar = memo(function Sidebar({
   if (collapsed) {
     return (
       <aside className="sidebar rail" aria-label={t("Book")}>
-        <button type="button" className="rail-button" title={t("Show the sidebar (Ctrl+\\\\)")} aria-label={t("Show the sidebar")} onClick={() => setSidebar("open")}>
+        <button type="button" className="rail-button" title={t("Show the sidebar (Ctrl+\\\\)")} aria-label={t("Show the Sidebar")} onClick={() => setSidebar("open")}>
           <SidebarIcon />
         </button>
-        <button type="button" className="rail-button" title={t("Back to the library")} aria-label={t("Back to the library")} onClick={() => void actions.closeProject()}>
+        <button type="button" className="rail-button" title={t("Back to the Library")} aria-label={t("Back to the Library")} onClick={() => void actions.closeProject()}>
           <BooksIcon />
         </button>
         <ViewNav rail view={view} setView={actions.setView} />
         <button
           type="button"
           className="rail-button"
-          title={onPad ? t("New page") : t("New chapter")}
-          aria-label={onPad ? t("New page") : t("New chapter")}
+          title={onPad ? t("New Page") : t("New Chapter")}
+          aria-label={onPad ? t("New Page") : t("New Chapter")}
           onClick={() => {
             const id = onPad ? actions.createLoosePage("", "") : actions.createChapter(activeChapterId ?? undefined);
             if (id) actions.selectChapter(id, { scroll: true });
@@ -599,7 +577,7 @@ const Sidebar = memo(function Sidebar({
         <button type="button" className="back-link" onClick={() => void actions.closeProject()}>
           <ChevronLeftIcon size={16} /> <BooksIcon size={16} />{" "}{t("Library")}
         </button>
-        <button type="button" className="icon-button" title={t("Hide the sidebar ({keys})", { keys: "Ctrl+\\" })} aria-label={t("Hide the sidebar")} onClick={() => setSidebar("collapsed")}>
+        <button type="button" className="icon-button" title={t("Hide the Sidebar ({keys})", { keys: "Ctrl+\\" })} aria-label={t("Hide the Sidebar")} onClick={() => setSidebar("collapsed")}>
           <SidebarIcon size={17} />
         </button>
       </div>
@@ -617,8 +595,8 @@ const Sidebar = memo(function Sidebar({
         <button
           type="button"
           className="icon-button"
-          aria-label={t("New chapter")}
-          title={t("New chapter")}
+          aria-label={t("New Chapter")}
+          title={t("New Chapter")}
           onClick={() => {
             const id = actions.createChapter(activeChapterId ?? undefined);
             if (id) {
@@ -638,7 +616,7 @@ const Sidebar = memo(function Sidebar({
               (renamingAct === act.id ? (
                 <input
                   className="chapter-rename act-rename"
-                  aria-label={t("Act name")}
+                  aria-label={t("Act Name")}
                   defaultValue={act.title}
                   autoFocus
                   onFocus={(event) => event.target.select()}
@@ -663,7 +641,7 @@ const Sidebar = memo(function Sidebar({
                     event.preventDefault();
                     setRenamingAct(act.id);
                   }}
-                  title={t("Double-click to rename this act")}
+                  title={t("Double-Click to Rename This Act")}
                 >
                   {act.title}
                 </div>
@@ -678,7 +656,7 @@ const Sidebar = memo(function Sidebar({
           onClick={() =>
             actions.changeProject(
               (current) => {
-                const next = addAct(current, t("New act"));
+                const next = addAct(current, t("New Act"));
                 setRenamingAct(next.acts[next.acts.length - 1].id);
                 return next;
               },
@@ -686,7 +664,7 @@ const Sidebar = memo(function Sidebar({
             )
           }
         >
-          <PlusIcon size={12} />{" "}{t("Add an act")}
+          <PlusIcon size={12} />{" "}{t("Add an Act")}
         </button>
         <div data-slide="">
           <PagesList kind="back" pages={back} open={view === "manuscript" ? bookPage : null} />
@@ -767,8 +745,8 @@ function LooseList({ project, texts, active, padWords, colorTags }: { project: P
         <button
           type="button"
           className="icon-button"
-          aria-label={t("New page")}
-          title={t("New page")}
+          aria-label={t("New Page")}
+          title={t("New Page")}
           onClick={() => {
             const id = actions.createLoosePage("", "");
             if (!id) return;
@@ -841,8 +819,8 @@ function LooseSidebar({ collapsed }: { collapsed: boolean }) {
         <button
           type="button"
           className="rail-button"
-          title={t("New page")}
-          aria-label={t("New page")}
+          title={t("New Page")}
+          aria-label={t("New Page")}
           onClick={() => {
             const id = studio.createLoosePage("", "");
             if (id) studio.selectChapter(id, { scroll: true });
@@ -900,7 +878,7 @@ function OpenBeside({ id, onDone }: { id: string; onDone: () => void }) {
         showBeside(bookKey(libraryId, project!), { kind: "chapter", id });
       }}
     >
-      {t("Open beside the page")}
+      {t("Open Beside the Page")}
     </button>
   );
 }
@@ -982,8 +960,8 @@ function SidebarChapter({
         }}
         title={aside === "cut" ? t("Cut Content") : undefined}
       >
-        {!chapterTagNames && <span className="tag-dot" style={{ background: tag?.hex ?? "transparent" }} title={tag?.name ?? t("No tag")} />}
-        <span className="chapter-name">{title || t("Untitled chapter")}</span>
+        {!chapterTagNames && <span className="tag-dot" style={{ background: tag?.hex ?? "transparent" }} title={tag?.name ?? t("No Tag")} />}
+        <span className="chapter-name">{title || t("Untitled Chapter")}</span>
         <span
           className={stray ? `chapter-words stray ${stray.side}${stray.far ? " far" : ""}` : "chapter-words"}
           title={stray ? (stray.far ? t("{words} words: very {side} for this book, where a typical chapter is about {typical}", { words: words.toLocaleString(), side: stray.side, typical: typical.toLocaleString() }) : t("{words} words: {side} for this book, where a typical chapter is about {typical}", { words: words.toLocaleString(), side: stray.side, typical: typical.toLocaleString() })) : undefined}
@@ -1009,7 +987,7 @@ function SidebarChapter({
                 void readFrom({ chapterId: id, block: -1, at: 0 });
               }}
             >
-              {t("Read aloud")}
+              {t("Read Aloud")}
             </button>
             {aside ? (
               <button
@@ -1021,12 +999,12 @@ function SidebarChapter({
                   else actions.restoreChapter(id);
                 }}
               >
-                {aside === "cut" ? t("Put back in the manuscript") : t("Make a chapter")}
+                {aside === "cut" ? t("Put Back in the Manuscript") : t("Make a Chapter")}
               </button>
             ) : (
               <>
                 <button type="button" role="menuitem" onClick={onNewAfter}>
-                  {t("New chapter after this")}
+                  {t("New Chapter After This")}
                 </button>
                 {prologue && (
                   <button
@@ -1037,7 +1015,7 @@ function SidebarChapter({
                       actions.makePrologueChapter(id);
                     }}
                   >
-                    {t("Make this Chapter 1")}
+                    {t("Make This Chapter 1")}
                   </button>
                 )}
                 {chapterOne && !prologue && (
@@ -1049,7 +1027,7 @@ function SidebarChapter({
                       actions.makeChapterPrologue(id);
                     }}
                   >
-                    {t("Make this a prologue")}
+                    {t("Make This a Prologue")}
                   </button>
                 )}
                 {!startsAct && (
@@ -1062,7 +1040,7 @@ function SidebarChapter({
                       onNewAct();
                     }}
                   >
-                    {t("New act from here")}
+                    {t("New Act from Here")}
                   </button>
                 )}
                 <OpenBeside id={id} onDone={() => onMenu(false)} />
@@ -1077,7 +1055,7 @@ function SidebarChapter({
                       openChapterTool({ kind, id });
                     }}
                   >
-                    {kind === "snapshots" ? t("Snapshots") : kind === "versions" ? t("Versions") : kind === "split" ? t("Split into chapters") : kind === "merge" ? t("Merge chapters") : t("Export")}
+                    {kind === "snapshots" ? t("Snapshots") : kind === "versions" ? t("Versions") : kind === "split" ? t("Split into Chapters") : kind === "merge" ? t("Merge Chapters") : t("Export")}
                   </button>
                 ))}
                 <button
@@ -1325,26 +1303,27 @@ function TopBar({ onAudio }: { onAudio: () => void }) {
   const current = VIEWS.find((item) => item.id === studio.view);
   const activeId = studio.activeChapterId ?? studio.project?.chapters[0]?.id ?? null;
   const beside = (kind: "research" | "outline" | "bible" | "analysis" | "pad") => studio.project && showBeside(bookKey(studio.libraryId, studio.project), { kind });
+  const { garden } = useAppearance();
   const commands: Command[] = [
-    ...NAV_ORDER.map((id) => ({ name: VIEWS.find((item) => item.id === id)!.label, keys: id === "scratchpad" ? "Ctrl+Shift+K" : shortcutOf(id) ? `Ctrl+${shortcutOf(id)}` : t("Page"), ...(id === "research" ? { also: "files links pdf" } : {}), run: () => (id === "scratchpad" ? openScratchpad(studio) : studio.setView(id)) })),
-    { name: t("New chapter"), run: () => { const id = studio.createChapter(studio.activeChapterId ?? undefined); if (id) studio.selectChapter(id, { scroll: true }); } },
-    { name: t("New note"), keys: "Ctrl+Shift+L", run: () => setNotesPanel({ open: true, tab: "notes", add: notesPanel().add + 1 }) },
-    { name: t("Find in book"), keys: "Ctrl+F", run: () => studio.openFind() },
-    { name: t("Find and replace"), keys: "Ctrl+H", run: () => studio.openFind(undefined, true) },
-    { name: t("Scratchpad beside the page"), also: "side by side split", run: () => { studio.setView("manuscript"); beside("pad"); } },
-    { name: t("Side by side"), also: "split screen reference beside", run: openSplit },
-    { name: t("Research beside the page"), also: "reference files links pdf", run: () => beside("research") },
-    { name: t("Outline beside the page"), also: "reference", run: () => beside("outline") },
-    { name: t("Story Bible beside the page"), also: "reference", run: () => beside("bible") },
-    { name: t("Insights beside the page"), also: "reference", run: () => beside("analysis") },
-    { name: t("Minimal mode"), keys: "Ctrl+Shift+M", also: "focus", run: goMinimal },
-    { name: reading.open ? t("Stop reading") : t("Read aloud"), keys: "Ctrl+Shift+Space", run: () => (reading.open ? stopReading() : toggleReading(reading, readId)) },
-    { name: t("Page view"), also: "font size width", run: () => { if (!onPad) studio.setView("manuscript"); setPageViewOpen(true); } },
+    ...TOP.flatMap((id): View[] => (id === "garden" ? garden : [id])).map((id) => ({ name: VIEWS.find((item) => item.id === id)!.label, keys: id === "scratchpad" ? "Ctrl+Shift+K" : shortcutOf(id) ? `Ctrl+${shortcutOf(id)}` : t("Page"), ...(id === "research" ? { also: "files links pdf" } : {}), run: () => (id === "scratchpad" ? openScratchpad(studio) : studio.setView(id)) })),
+    { name: t("New Chapter"), run: () => { const id = studio.createChapter(studio.activeChapterId ?? undefined); if (id) studio.selectChapter(id, { scroll: true }); } },
+    { name: t("New Note"), keys: "Ctrl+Shift+L", run: () => setNotesPanel({ open: true, tab: "notes", add: notesPanel().add + 1 }) },
+    { name: t("Find in Book"), keys: "Ctrl+F", run: () => studio.openFind() },
+    { name: t("Find and Replace"), keys: "Ctrl+H", run: () => studio.openFind(undefined, true) },
+    { name: t("Scratchpad Beside the Page"), also: "side by side split", run: () => { studio.setView("manuscript"); beside("pad"); } },
+    { name: t("Split View"), also: "side by side split screen reference beside", run: openSplit },
+    { name: t("Research Beside the Page"), also: "reference files links pdf", run: () => beside("research") },
+    { name: t("Outline Beside the Page"), also: "reference", run: () => beside("outline") },
+    { name: t("Story Bible Beside the Page"), also: "reference", run: () => beside("bible") },
+    { name: t("Insights Beside the Page"), also: "reference", run: () => beside("analysis") },
+    { name: t("Minimal Mode"), keys: "Ctrl+Shift+M", also: "focus", run: goMinimal },
+    { name: reading.open ? t("Stop Reading") : t("Read Aloud"), keys: "Ctrl+Shift+Space", run: () => (reading.open ? stopReading() : toggleReading(reading, readId)) },
+    { name: t("Page View"), also: "font size width", run: () => { if (!onPad) studio.setView("manuscript"); setPageViewOpen(true); } },
     ...(activeId ? [{ name: t("Snapshots"), also: "history versions", run: () => openChapterTool({ kind: "snapshots", id: activeId }) }, { name: t("Versions"), also: "draft alternative", run: () => openChapterTool({ kind: "versions", id: activeId }) }] : []),
-    { name: t("Revision passes"), also: "track changes", run: () => { studio.setView("manuscript"); setRevising({ shown: true, current: null }); } },
-    { name: t("Bring in a review"), also: "word comments import tracked changes", run: () => pickFile(".docx", (file) => void studio.importReview(file)) },
-    ...(studio.project && clashesOf(studio.project).length ? [{ name: t("Desktop or phone"), also: "compare conflicts sync", run: openClashes }] : []),
-    { name: t("Import notes"), also: "obsidian markdown folder", run: () => setNotesImport(true) },
+    { name: t("Revision Passes"), also: "track changes", run: () => { studio.setView("manuscript"); setRevising({ shown: true, current: null }); } },
+    { name: t("Bring In a Review"), also: "word comments import tracked changes", run: () => pickFile(".docx", (file) => void studio.importReview(file)) },
+    ...(studio.project && clashesOf(studio.project).length ? [{ name: t("Desktop or Phone"), also: "compare conflicts sync", run: openClashes }] : []),
+    { name: t("Import Notes"), also: "obsidian markdown folder", run: () => setNotesImport(true) },
     { name: t("Goals"), run: () => setGoalsOpen(true) },
     { name: t("Sprints"), also: "timer", run: () => setSprintOpen(true) },
     { name: t("Mood Log"), run: () => setMoodOpen(true) },
@@ -1356,7 +1335,7 @@ function TopBar({ onAudio }: { onAudio: () => void }) {
     ...exportsFor("manuscript", studio, onAudio, () => setWordOpen(true), () => setEpubOpen(true), activeId).map((item) => ({ name: item.name, keys: t("Export"), also: `export ${item.name}`, run: () => void item.run() })),
     { name: t("Settings"), run: () => setSettingsOpen(true) },
     ...LESSONS.map((lesson) => ({ name: t("Learn: {title}", { title: lesson.title }), keys: t("Lesson"), quiet: true as const, also: `${lesson.title} ${lesson.find} how to learn`, run: () => void studio.openLesson(lesson.id) })),
-    { name: t("Back to the library"), also: "close book home shelf", run: () => void studio.closeProject() },
+    { name: t("Back to the Library"), also: "close book home shelf", run: () => void studio.closeProject() },
   ];
   const exports = exportsFor(studio.view, studio, onAudio, () => setWordOpen(true), () => setEpubOpen(true), studio.activeChapterId ?? studio.project?.chapters[0]?.id ?? null);
   return (
@@ -1367,7 +1346,7 @@ function TopBar({ onAudio }: { onAudio: () => void }) {
       <div className="top-actions">
         {(writing || onPad) && <VimBadge />}
         <SaveTrouble />
-        <button type="button" className="icon-button" aria-label={t("Find in book")} title={t("Find in book (Ctrl+F)")} onClick={() => studio.openFind()}>
+        <button type="button" className="icon-button" aria-label={t("Find in Book")} title={t("Find in Book (Ctrl+F)")} onClick={() => studio.openFind()}>
           <SearchIcon />
         </button>
         <button
@@ -1393,32 +1372,32 @@ function TopBar({ onAudio }: { onAudio: () => void }) {
         <button
           type="button"
           className="icon-button"
-          aria-label={t("Minimal mode")}
-          title={t("Minimal mode (Ctrl+Shift+M)")}
+          aria-label={t("Minimal Mode")}
+          title={t("Minimal Mode (Ctrl+Shift+M)")}
           onClick={goMinimal}
         >
           <FitIcon />
         </button>
         {studio.inMemory && (
           <button type="button" className="primary" onClick={() => void studio.saveToFolder()}>
-            {t("Save to my library")}
+            {t("Save to My Library")}
           </button>
         )}
-        <button type="button" className={split ? "icon-button beside-toggle on" : "icon-button beside-toggle"} aria-label={t("Side by side")} aria-pressed={split} title={split ? t("Close side by side") : t("Side by side")} onClick={() => (split ? setNotesPanel({ open: false }) : openSplit())}>
+        <button type="button" className={split ? "icon-button beside-toggle on" : "icon-button beside-toggle"} aria-label={t("Split View")} aria-pressed={split} title={split ? t("Close Split View") : t("Split View")} onClick={() => (split ? setNotesPanel({ open: false }) : openSplit())}>
           <BesideIcon />
+        </button>
+        <button type="button" className="icon-button" aria-label={t("Apprentice")} title={t("Apprentice: send to or receive from the phone")} onClick={openPhone}>
+          <PhoneIcon />
         </button>
         <button
           type="button"
           className={notesOpen && tab === "notes" ? "ghost notes-toggle on" : "ghost notes-toggle"}
           data-tour="notes"
           aria-pressed={notesOpen && tab === "notes"}
-          title={notesOpen && tab === "notes" ? t("Hide notes") : t("Notes (Ctrl+Shift+L)")}
+          title={notesOpen && tab === "notes" ? t("Hide Notes") : t("Notes (Ctrl+Shift+L)")}
           onClick={() => setNotesPanel({ open: !(notesOpen && tab === "notes"), tab: "notes" })}
         >
           <StickyNoteIcon size={17} /> <span className="top-label">{t("Notes")}</span>
-        </button>
-        <button type="button" className="icon-button" aria-label={t("Apprentice")} title={t("Apprentice: send to or receive from the phone")} onClick={openPhone}>
-          <PhoneIcon />
         </button>
         <SprintPill />
         {pageViewOpen && <PageViewDialog onClose={() => setPageViewOpen(false)} />}
@@ -1459,7 +1438,7 @@ function TopBar({ onAudio }: { onAudio: () => void }) {
                       role="menuitemcheckbox"
                       aria-checked={dictatingPage}
                       className="menu-check"
-                      title={t("Type by speaking (Ctrl+Shift+D)")}
+                      title={t("Type by Speaking (Ctrl+Shift+D)")}
                       onMouseEnter={() => pointAt(null)}
                       onMouseDown={(event) => event.preventDefault()}
                       onClick={() => {
@@ -1471,15 +1450,15 @@ function TopBar({ onAudio }: { onAudio: () => void }) {
                       <span className="menu-check-mark" aria-hidden="true">{dictatingPage ? "✓" : ""}</span>
                     </button>
                     {tool(t("Page View"), () => setPageViewOpen(true))}
-                    <div className="menu-zoom" role="group" aria-label={t("Page zoom")} onMouseEnter={() => pointAt(null)}>
+                    <div className="menu-zoom" role="group" aria-label={t("Page Zoom")} onMouseEnter={() => pointAt(null)}>
                       <span>{t("Zoom")}</span>
-                      <button type="button" className="ghost small" aria-label={t("Zoom out (Ctrl+-)")} title={t("Zoom out (Ctrl+-)")} onClick={() => zoomPage(-1)}>
+                      <button type="button" className="ghost small" aria-label={t("Zoom Out (Ctrl+-)")} title={t("Zoom Out (Ctrl+-)")} onClick={() => zoomPage(-1)}>
                         −
                       </button>
-                      <button type="button" className="ghost small" aria-label={t("Usual size (Ctrl+0)")} title={t("Usual size (Ctrl+0)")} onClick={() => zoomPage(0)}>
+                      <button type="button" className="ghost small" aria-label={t("Usual Size (Ctrl+0)")} title={t("Usual Size (Ctrl+0)")} onClick={() => zoomPage(0)}>
                         {Math.round(pageZoom * 100)}%
                       </button>
-                      <button type="button" className="ghost small" aria-label={t("Zoom in (Ctrl+=)")} title={t("Zoom in (Ctrl+=)")} onClick={() => zoomPage(1)}>
+                      <button type="button" className="ghost small" aria-label={t("Zoom In (Ctrl+=)")} title={t("Zoom In (Ctrl+=)")} onClick={() => zoomPage(1)}>
                         +
                       </button>
                     </div>
@@ -1489,7 +1468,7 @@ function TopBar({ onAudio }: { onAudio: () => void }) {
                 <div role="group" aria-label={t("Writing")}>
                   <p className="menu-label">{t("Writing")}</p>
                   {tool("Scratchpad", () => !onPad && toggleScratchpad(studio), "Ctrl+Shift+K")}
-                  {tool("Scribe", openScribe, t("Read handwritten missives"), "scribe")}
+                  {tool("Scribe", openScribe, t("Read Handwritten Missives"), "scribe")}
                   {tool("Goals", () => setGoalsOpen(true))}
                   {tool("Sprints", () => setSprintOpen(true))}
                   {tool(t("Mood Log"), () => setMoodOpen(true))}
@@ -1565,18 +1544,15 @@ function SaveTrouble() {
   );
 }
 
-/** The Board and the other pages for gathering ideas, kept under one heading so more planning pages can join them without crowding the list. */
-const GARDEN: View[] = ["scratchpad", "research", "brainstorm", "plotgrid", "plotlines", "storygraph", "timeline"];
+/** The Board and the other pages for gathering ideas are kept under one heading, in the order set in Settings > Desk. */
 const GARDEN_KEY = "novel-surgeon.ideaGarden";
-/** The sidebar's order. */
-const NAV_ORDER: View[] = ["manuscript", "outline", ...GARDEN, "bible", "analysis"];
 /** The sidebar's top level, in order: Ctrl+1 to Ctrl+5. The Idea Garden's pages are reached from it with the arrow keys. */
 type TopItem = View | "garden";
 const TOP: TopItem[] = ["manuscript", "outline", "garden", "bible", "analysis"];
 /** Ctrl+3 asks the sidebar to take the keyboard to the Idea Garden; canceled when the sidebar is there to do it. */
 const GARDEN_EVENT = "novel-surgeon:idea-garden";
 /** The Idea Garden page opened last, which Ctrl+3 puts the keyboard on. */
-let lastGarden: View = GARDEN[0];
+let lastGarden: View | null = null;
 
 /** The number Ctrl goes with, for a top-level item; none for the Idea Garden's own pages. */
 const shortcutOf = (id: TopItem) => {
@@ -1607,8 +1583,9 @@ function navKeys(event: ReactKeyboardEvent<HTMLElement>, onOpenGarden: (open: bo
 /** The views: Write, Outline, the Idea Garden (its pages folded under a caret), the Story Bible, Insights. Ctrl+1 to Ctrl+5 go to each; the arrow keys go on from there. */
 function ViewNav({ view, setView, rail }: { view: View; setView: (view: View) => void; rail?: boolean }) {
   const onView = (id: View) => (id === "scratchpad" ? openScratchpad({ view, setView }) : setView(id));
-  const inGarden = GARDEN.includes(view);
-  if (inGarden) lastGarden = view;
+  const { garden: pages } = useAppearance();
+  const here = inGarden(view);
+  if (here) lastGarden = view;
   // Folded until the writer opens it; after that it stays as they last left it.
   const [open, setOpen] = useState(() => {
     try {
@@ -1635,7 +1612,7 @@ function ViewNav({ view, setView, rail }: { view: View; setView: (view: View) =>
       event.preventDefault();
       if (rail) setFlyout(true);
       else openGarden(true);
-      focusSoon(`${rail ? ".garden-flyout " : ".nav "}button[data-nav="${lastGarden}"]`);
+      focusSoon(`${rail ? ".garden-flyout " : ".nav "}button[data-nav="${lastGarden ?? pages[0]}"]`);
     };
     window.addEventListener(GARDEN_EVENT, onGarden);
     return () => window.removeEventListener(GARDEN_EVENT, onGarden);
@@ -1672,7 +1649,7 @@ function ViewNav({ view, setView, rail }: { view: View; setView: (view: View) =>
     <div key="garden" className="popover-wrap">
       <button
         type="button"
-        className={inGarden || flyout ? "rail-button active" : "rail-button"}
+        className={here || flyout ? "rail-button active" : "rail-button"}
         aria-label={t("Idea Garden")}
         aria-haspopup="menu"
         aria-expanded={flyout}
@@ -1685,7 +1662,7 @@ function ViewNav({ view, setView, rail }: { view: View; setView: (view: View) =>
       {flyout && (
         <Popover onClose={() => setFlyout(false)}>
           <div className="popover-menu garden-flyout" role="menu" aria-label={t("Idea Garden")}>
-            {GARDEN.map((id) => {
+            {pages.map((id) => {
               const Icon = VIEW_ICONS[id];
               return (
                 <button
@@ -1709,16 +1686,16 @@ function ViewNav({ view, setView, rail }: { view: View; setView: (view: View) =>
     </div>
   ) : (
     <div key="garden" className="nav-group" role="group" aria-label={t("Idea Garden")}>
-      <button type="button" data-nav="garden" className={inGarden && !open ? "nav-link active" : "nav-link"} aria-expanded={open} title={t("Idea Garden (Ctrl+3, then the arrow keys)")} onClick={toggle}>
+      <button type="button" data-nav="garden" className={here && !open ? "nav-link active" : "nav-link"} aria-expanded={open} title={t("Idea Garden (Ctrl+3, then the arrow keys)")} onClick={toggle}>
         <SproutIcon />
         <span>{t("Idea Garden")}</span>
         <kbd>{shortcutOf("garden")}</kbd>
         <ChevronRightIcon size={14} className={open ? "nav-caret open" : "nav-caret"} />
       </button>
-      {open && GARDEN.map((id) => item(id, true))}
+      {open && pages.map((id) => item(id, true))}
     </div>
   );
-  const items = NAV_ORDER.flatMap((id) => (id === GARDEN[0] ? [garden] : GARDEN.includes(id) ? [] : [item(id)]));
+  const items = TOP.map((id) => (id === "garden" ? garden : item(id)));
   return (
     <nav className={rail ? "rail-nav" : "nav"} aria-label={t("Views")} onKeyDown={(event) => navKeys(event, rail ? setFlyout : openGarden)}>
       {items}
@@ -1824,7 +1801,11 @@ function useShortcuts(openHelp: () => void, on: boolean) {
         const top = TOP[Number(event.key) - 1];
         if (top !== "garden") actions.setView(top);
         // The sidebar takes the keyboard to the Idea Garden; with no sidebar showing, open its last page.
-        else if (window.dispatchEvent(new Event(GARDEN_EVENT, { cancelable: true }))) lastGarden === "scratchpad" ? openScratchpad({ view: latest.current.view, setView: actions.setView }) : actions.setView(lastGarden);
+        else if (window.dispatchEvent(new Event(GARDEN_EVENT, { cancelable: true }))) {
+          const page = lastGarden ?? currentAppearance().garden[0];
+          if (page === "scratchpad") openScratchpad({ view: latest.current.view, setView: actions.setView });
+          else actions.setView(page);
+        }
         return;
       }
       // Ctrl+= and Ctrl+- zoom the writing page; Ctrl+0 puts it back. Elsewhere they keep their usual job.
@@ -1943,51 +1924,51 @@ function ShortcutsDialog({ onClose }: { onClose: () => void }) {
     [t("Ctrl + 1 … 5"), t("Write, Outline, Idea Garden, Story Bible, Insights")],
     ["↑ ↓ then Enter", t("In the sidebar: move between pages, and open one (after Ctrl + 3, the Idea Garden's)")],
     [t("Ctrl + P"), t("Go to anything, or find words in every book")],
-    [t("Ctrl + F"), t("Find in book")],
-    [t("Ctrl + H"), t("Find and replace")],
+    [t("Ctrl + F"), t("Find in Book")],
+    [t("Ctrl + H"), t("Find and Replace")],
     [t("Ctrl + Shift + X"), t("Move the selected words to Cut Content")],
-    [t("Ctrl + Shift + P"), t("Insert a [DERF] placeholder")],
-    [t("Ctrl + Shift + L"), t("New note")],
+    [t("Ctrl + Shift + P"), t("Insert a [DERF] Placeholder")],
+    [t("Ctrl + Shift + L"), t("New Note")],
     [t("Ctrl + Shift + K"), t("Scratchpad")],
     [t("Ctrl + Shift + D"), t("Dictate a note, or on the Scratchpad")],
-    [t("Ctrl + Shift + Space"), t("Read aloud")],
-    [t("Ctrl + Shift + M"), t("Minimal mode")],
+    [t("Ctrl + Shift + Space"), t("Read Aloud")],
+    [t("Ctrl + Shift + M"), t("Minimal Mode")],
     [t("Ctrl + = / Ctrl + -"), t("Zoom the writing page in and out (or Ctrl and the mouse wheel)")],
     [t("Ctrl + 0"), t("Writing page back to its usual size")],
-    [t("Ctrl + S"), t("Save now")],
-    [t("Ctrl + \\"), t("Hide or show the sidebar")],
+    [t("Ctrl + S"), t("Save Now")],
+    [t("Ctrl + \\"), t("Hide or Show the Sidebar")],
     [t("Ctrl + Z"), t("Undo")],
     [t("Ctrl + Y"), t("Redo")],
-    [t("Ctrl + B / I / U"), t("Bold, italic, and underline")],
+    [t("Ctrl + B / I / U"), t("Bold, Italic, and Underline")],
     [t("Ctrl + Shift + S"), t("Strikethrough")],
-    [t("Ctrl + Shift + Enter"), t("A line of poetry")],
+    [t("Ctrl + Shift + Enter"), t("A Line of Poetry")],
     [t("Ctrl + L / E / R"), t("Poetry left, center, or right; Ctrl + L / R for a message or response")],
     ["Tab", t("Indent poetry, or switch a message to a response")],
-    [t("Ctrl + Alt + F"), t("Add a footnote")],
+    [t("Ctrl + Alt + F"), t("Add a Footnote")],
     [t("Shift + F7"), t("Thesaurus")],
-    [t("Double-click"), t("Add a board note, edit a bubble, rename a chapter")],
-    ["Tab", t("Add a connected bubble")],
-    [t("Enter / F2"), t("Edit the selected bubble")],
+    [t("Double-Click"), t("Add a board note, edit a bubble, rename a chapter")],
+    ["Tab", t("Add a Connected Bubble")],
+    [t("Enter / F2"), t("Edit the Selected Bubble")],
     ["Delete", t("Remove the selected bubble or line")],
     ["?", t("Show this list")],
   ];
   const vim: [string, string][] = [
-    [t("Esc"), t("Move around the page")],
+    [t("Esc"), t("Move Around the Page")],
     ["i a / I A", t("Write here, or at the start or end of the paragraph")],
     ["o O", t("Write in a new paragraph, below or above")],
-    ["h j k l", t("Left, down, up, and right")],
-    ["w b e", t("By word")],
+    ["h j k l", t("Left, Down, Up, and Right")],
+    ["w b e", t("By Word")],
     ["0 $", t("Start and end of the line")],
-    ["( ) { }", t("By sentence, and by paragraph")],
+    ["( ) { }", t("By Sentence, and by Paragraph")],
     ["gg G", t("Top and end of the chapter")],
-    ["[[ ]]", t("Last and next chapter")],
+    ["[[ ]]", t("Last and Next Chapter")],
     [t("Ctrl + D / Ctrl + U"), t("Half a screen down and up")],
     ["v", "Select; then d, c, or y"],
     ["d c y", t("Delete, change, or copy, as in dw or d)")],
     ["dd cc yy", t("The same for the whole paragraph")],
     ["x r D C", "Delete or replace a letter; delete or change the rest of the paragraph"],
     ["p P", t("Put back what was last taken, after or before")],
-    ["u / Ctrl + R", t("Undo and redo")],
+    ["u / Ctrl + R", t("Undo and Redo")],
     ["/ n N", t("Find, then the next or last match")],
     ["3w, 2dd", t("A number first repeats a key")],
   ];
@@ -1995,7 +1976,7 @@ function ShortcutsDialog({ onClose }: { onClose: () => void }) {
     <div className="modal-back" role="dialog" aria-modal="true" aria-labelledby="shortcuts-title" onClick={onClose}>
       <div className="modal" onClick={(event) => event.stopPropagation()}>
         <div className="modal-head">
-          <h2 id="shortcuts-title">{t("Keyboard shortcuts")}</h2>
+          <h2 id="shortcuts-title">{t("Keyboard Shortcuts")}</h2>
           <button type="button" className="icon-button" aria-label={t("Close")} onClick={onClose}>
             <CloseIcon />
           </button>
@@ -2011,7 +1992,7 @@ function ShortcutsDialog({ onClose }: { onClose: () => void }) {
         </dl>
         {vimKeys && (
           <>
-            <h3>{t("Vim keys")}</h3>
+            <h3>{t("Vim Keys")}</h3>
             <dl className="shortcut-list">
               {vim.map(([keys, text]) => (
                 <div key={keys}>
@@ -2052,7 +2033,7 @@ function TitleImportDialog() {
   const prompt = studio.titlePrompt;
   if (!prompt) return null;
   return (
-    <Dialog title={prompt.choices[0].titles.length === 1 ? t("Chapter title") : t("Chapter titles")} onClose={studio.cancelImport}>
+    <Dialog title={prompt.choices[0].titles.length === 1 ? t("Chapter Title") : t("Chapter Titles")} onClose={studio.cancelImport}>
       <div className="choices">
         {prompt.choices.map((choice, at) => (
           <button key={choice.label} type="button" autoFocus={at === 0} onClick={choice.choose}>
@@ -2075,11 +2056,11 @@ function NoteImportDialog() {
       <p className="muted">{tn(prompt.count, "In {name}. Where should it go?", "In {name}. Where should they go?", { name: prompt.name })}</p>
       <div className="choices">
         <button type="button" autoFocus onClick={() => prompt.choose("footnotes")}>
-          <strong>{t("Keep as footnotes")}</strong>
+          <strong>{t("Keep as Footnotes")}</strong>
           <span className="muted">{t("Printed with the book.")}</span>
         </button>
         <button type="button" onClick={() => prompt.choose("pinned")}>
-          <strong>{t("Make them pinned notes")}</strong>
+          <strong>{t("Make Them Pinned Notes")}</strong>
           <span className="muted">{t("Only for you. Never exported.")}</span>
         </button>
       </div>
@@ -2101,7 +2082,7 @@ function CoverChoice() {
       title={t("For Word, EPUB, Regular PDF, and MP3.")}
       onClick={() => changeProject((current) => ({ ...current, coverInExports: on ? false : undefined }), { label: t("the cover in exports") })}
     >
-      {t("Include the cover")}
+      {t("Include the Cover")}
       <span className="menu-check-mark" aria-hidden="true">{on ? "✓" : ""}</span>
     </button>
   );
@@ -2297,7 +2278,7 @@ function PrintDialog({ job, onClose }: { job: PrintJob; onClose: () => void }) {
   };
   const bookTitle = project?.title?.trim() || t("Untitled");
   const pdfName =
-    job.kind === "book" ? (mode === "regular" ? (part && project ? partTitle(onlyChapters(project, part.ids, part.pages)) : bookTitle) : t("{bookTitle} paperback", { bookTitle })) : `${bookTitle} ${job.kind === "outline" ? "outline" : t("Insights report")}`;
+    job.kind === "book" ? (mode === "regular" ? (part && project ? partTitle(onlyChapters(project, part.ids, part.pages)) : bookTitle) : t("{bookTitle} paperback", { bookTitle })) : `${bookTitle} ${job.kind === "outline" ? "outline" : t("Insights Report")}`;
   const savePdf = async () => {
     try {
       const done = await savePagesPdf(pdfName);
@@ -2332,7 +2313,7 @@ function PrintDialog({ job, onClose }: { job: PrintJob; onClose: () => void }) {
     <div className="modal-back print-back" role="dialog" aria-modal="true" aria-labelledby="print-title" onKeyDown={(event) => event.key === "Escape" && onClose()}>
       <div className="print-panel">
         <div className="toolbar">
-          <h2 id="print-title">{job.kind === "book" ? (mode === "regular" ? t("Regular PDF") : t("Paperback for KDP")) : job.kind === "outline" ? t("Outline") : t("Insights report")}</h2>
+          <h2 id="print-title">{job.kind === "book" ? (mode === "regular" ? t("Regular PDF") : t("Paperback for KDP")) : job.kind === "outline" ? t("Outline") : t("Insights Report")}</h2>
           {job.kind !== "book" ? (
             <label className="field-inline">
               {t("Paper")}
@@ -2346,7 +2327,7 @@ function PrintDialog({ job, onClose }: { job: PrintJob; onClose: () => void }) {
             </label>
           ) : mode === "regular" ? (
             <label className="field-inline" title={t("The pages match your page settings.")}>
-              {t("Page size")}
+              {t("Page Size")}
               <select
                 value={trim}
                 onChange={(event) => {
@@ -2365,7 +2346,7 @@ function PrintDialog({ job, onClose }: { job: PrintJob; onClose: () => void }) {
           ) : (
           <>
           <label className="field-inline">
-            {t("Trim size")}
+            {t("Trim Size")}
             <select
               value={trim}
               onChange={(event) => {
@@ -2408,7 +2389,7 @@ function PrintDialog({ job, onClose }: { job: PrintJob; onClose: () => void }) {
           <span className="spacer" />
           {!cover ? (
             <>
-              <button type="button" className="primary" onClick={print} disabled={busy} title={t("Print the pages")}>
+              <button type="button" className="primary" onClick={print} disabled={busy} title={t("Print the Pages")}>
                 {t("Print")}
               </button>
               <button type="button" onClick={() => void savePdf()} disabled={busy} title={pdfHint}>
@@ -2417,7 +2398,7 @@ function PrintDialog({ job, onClose }: { job: PrintJob; onClose: () => void }) {
             </>
           ) : coverTab === "template" ? (
             <>
-              <button type="button" className="primary" onClick={() => template.current?.contentWindow?.print()} disabled={!measured} title={t("Print the cover template")}>
+              <button type="button" className="primary" onClick={() => template.current?.contentWindow?.print()} disabled={!measured} title={t("Print the Cover Template")}>
                 {t("Print")}
               </button>
               <button type="button" onClick={() => void saveTemplate()} disabled={!measured} title={canSavePdf() ? t("Save the cover template as a PDF file") : t("Opens the print window: choose Save as PDF there")}>
@@ -2444,12 +2425,12 @@ function PrintDialog({ job, onClose }: { job: PrintJob; onClose: () => void }) {
                   : tn(pages, "{trimLabel} · {pages} page{x}{x2}", "{trimLabel} · {pages} pages{x}{x2}", { trimLabel, pages, x: withCover ? t(" and the cover") : "", x2: customSize ? t(" · on KDP, a custom size of {customSize}", { customSize }) : "" })}
           </span>
           {cover && (
-            <div className="segmented" role="group" aria-label={t("Which cover")}>
+            <div className="segmented" role="group" aria-label={t("Which Cover")}>
               {(
                 [
-                  ["made", t("From the ebook cover")],
-                  ["ready", t("My finished cover")],
-                  ["template", t("Blank template")],
+                  ["made", t("From the Ebook Cover")],
+                  ["ready", t("My Finished Cover")],
+                  ["template", t("Blank Template")],
                 ] as const
               ).map(([tab, label]) => (
                 <button key={tab} type="button" className={coverTab === tab ? "on" : ""} aria-pressed={coverTab === tab} onClick={() => openTab(tab)}>
@@ -2470,7 +2451,7 @@ function PrintDialog({ job, onClose }: { job: PrintJob; onClose: () => void }) {
                 }}
               />
               <span className="switch" aria-hidden="true" />
-              {t("Include the cover")}
+              {t("Include the Cover")}
             </label>
           )}
           {wrapReady && (
@@ -2484,7 +2465,7 @@ function PrintDialog({ job, onClose }: { job: PrintJob; onClose: () => void }) {
                 }}
               />
               <span className="switch" aria-hidden="true" />
-              {t("Save the cover with the pages")}
+              {t("Save the Cover with the Pages")}
             </label>
           )}
           {!cover && (
@@ -2499,8 +2480,8 @@ function PrintDialog({ job, onClose }: { job: PrintJob; onClose: () => void }) {
                   rebuild(trim, next);
                 }}
               >
-                <option value="book">{t("Book style")}</option>
-                <option value="page">{t("Match my page settings")}</option>
+                <option value="book">{t("Book Style")}</option>
+                <option value="page">{t("Match My Page Settings")}</option>
               </select>
             </label>
           )}
@@ -2525,7 +2506,7 @@ function PrintDialog({ job, onClose }: { job: PrintJob; onClose: () => void }) {
           <label className="toggle-line small-toggle">
             <input type="checkbox" checked={margins} onChange={(event) => setMargins(event.target.checked)} />
             <span className="switch" aria-hidden="true" />
-            {t("Show margins")}
+            {t("Show Margins")}
           </label>
           <div className="segmented" role="group" aria-label={t("Zoom")}>
             {(
@@ -2553,7 +2534,7 @@ function PrintDialog({ job, onClose }: { job: PrintJob; onClose: () => void }) {
           <iframe
             ref={template}
             className="cover-template"
-            title={t("KDP cover template")}
+            title={t("KDP Cover Template")}
             srcDoc={kdpCoverHtml({
               trim,
               paper,
@@ -2568,7 +2549,7 @@ function PrintDialog({ job, onClose }: { job: PrintJob; onClose: () => void }) {
           className={`paged-preview${cover ? " is-behind" : ""}${margins ? " show-margins" : ""}${zoom === "spread" ? " spreads" : ""}${openBook ? " open-book" : ""}${openBook && mode === "kdp" && paper === "cream" ? " cream" : ""}`}
           style={{ "--preview-zoom": scale } as CSSProperties}
           tabIndex={0}
-          aria-label={t("Page preview")}
+          aria-label={t("Page Preview")}
           aria-hidden={cover}
           onKeyDown={onPreviewKey}
           onClick={onPreviewClick}

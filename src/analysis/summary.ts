@@ -153,14 +153,14 @@ export type SummaryKey = keyof Pick<ChapterSummary, "words" | "avgSentence" | "d
 
 export const SUMMARY_LABELS: Record<SummaryKey, string> = {
   words: t("Words"),
-  avgSentence: t("Avg sentence"),
+  avgSentence: t("Avg Sentence"),
   dialoguePct: t("Dialogue %"),
-  grade: t("Grade level"),
+  grade: t("Grade Level"),
   adverbsPer1k: t("Adverbs / 1k"),
   passivePer1k: t("Passive / 1k"),
-  filtersPer1k: t("Filter words / 1k"),
-  crutchPer1k: t("Crutch words / 1k"),
-  readingEase: t("Reading ease"),
+  filtersPer1k: t("Filter Words / 1k"),
+  crutchPer1k: t("Crutch Words / 1k"),
+  readingEase: t("Reading Ease"),
 };
 
 /** A sentence that may hold links. */
@@ -173,7 +173,7 @@ export const ABOUT_NUMBERS: { term: string; text: Linked }[] = [
     text: [t("Words, sentences, dialogue, adverbs, passives and repeats are counted directly in your text. Passive voice, filter words and -ly adverbs are found by pattern, so treat them as likely, not certain.")],
   },
   {
-    term: t("Word rates in published fiction"),
+    term: t("Word Rates in Published Fiction"),
     text: [
       t("Every “× its rate in published fiction” figure, crutch-word comparison and unusual-word score compares you with "),
       { label: t("Google Books Ngram"), href: MODERN.url },
@@ -181,7 +181,7 @@ export const ABOUT_NUMBERS: { term: string; text: Linked }[] = [
     ],
   },
   {
-    term: t("Novel ranges"),
+    term: t("Novel Ranges"),
     text: [
       t("Chapter lengths, sentence length, dialogue share and the adverb{x} ranges come from {books} public-domain novels from ", { x: novelSpread("filtersPer1k") ? t(", passive and filter word") : t(" and passive"), books: NOVELS.books }),
       { label: t("Project Gutenberg"), href: NOVELS.url },
@@ -189,11 +189,11 @@ export const ABOUT_NUMBERS: { term: string; text: Linked }[] = [
     ],
   },
   {
-    term: t("Reading ease and grade"),
+    term: t("Reading Ease and Grade"),
     text: ["The Flesch Reading Ease and Flesch–Kincaid Grade formulas (Flesch, 1948; Kincaid et al., 1975), with the labels Flesch published. Syllables are counted by spelling rules, which are close for most words but not exact."],
   },
   {
-    term: t("Chapter length flags"),
+    term: t("Chapter Length Flags"),
     text: [
       t("A chapter is “short” or “long for this book” when it is more than 40% away from your median chapter, and “very” when it is about a third of that length or over twice it. The cutoffs are a rule of thumb chosen for Novel Surgeon, not a publishing standard. Nothing is flagged until the book has {MINCHAPTERS} chapters of 300 words or more and {MINBOOKWORDS} words in all, and a chapter under {STARTEDWORDS} words counts as not started.", { MINCHAPTERS: MIN_CHAPTERS, MINBOOKWORDS: MIN_BOOK_WORDS.toLocaleString(), STARTEDWORDS: STARTED_WORDS }),
     ],

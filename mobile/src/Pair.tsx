@@ -84,10 +84,10 @@ export function Pair({ onPaired }: { onPaired: () => void }) {
       {step.at === "stuck" && (
         <>
           <p role="alert">{step.why}</p>
-          <div className="actions"><button type="button" className="primary" onClick={() => void look()}>{t("Look again")}</button></div>
+          <div className="actions"><button type="button" className="primary" onClick={() => void look()}>{t("Look Again")}</button></div>
         </>
       )}
-      <button type="button" className="link" onClick={() => (stop(), setStep({ at: "scanning" }))}>{t("Scan a code instead")}</button>
+      <button type="button" className="link" onClick={() => (stop(), setStep({ at: "scanning" }))}>{t("Scan a Code Instead")}</button>
     </>
   );
 }

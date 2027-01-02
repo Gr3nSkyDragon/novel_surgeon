@@ -34,7 +34,7 @@ export function Milestones({ words, today }: { words: number; today: string }) {
       <header>
         <h3 id="milestones-title">{t("Milestones")}</h3>
         <button type="button" className="ghost small" onClick={add}>
-          <PlusIcon />{" "}{t("Add a milestone")}
+          <PlusIcon />{" "}{t("Add a Milestone")}
         </button>
       </header>
       {rows.some((row) => row.milestone.target?.of === "chapters") && <p className="muted small">{t("Finished means every scene is marked done.")}</p>}
@@ -89,8 +89,8 @@ function Row({ row, met, today, focus, onChange, onRemove }: { row: MilestoneRow
           }}
         >
           <option value="">{t("I’ll tick it off")}</option>
-          <option value="words">{t("Words in the book")}</option>
-          <option value="chapters">{t("Chapters finished")}</option>
+          <option value="words">{t("Words in the Book")}</option>
+          <option value="chapters">{t("Chapters Finished")}</option>
         </select>
         {target && (
           <input

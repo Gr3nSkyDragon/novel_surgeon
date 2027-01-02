@@ -59,13 +59,13 @@ export function RelationFields({ project, relation, label, of }: { project: Proj
         aria-label={t("About {label}", { label })}
         onChange={(event) => actions.changeProject((current) => updateRelation(current, relation.id, { note: event.target.value }), { label: t("the relationship"), coalesce: `relation:${relation.id}` })}
       />
-      <button type="button" className="ghost icon-button" aria-label={t("Remove the link with {label}", { label })} title={t("Remove")} onClick={() => actions.changeProject((current) => removeRelation(current, relation.id), { label: t("a relationship") })}>
+      <button type="button" className="ghost icon-button" aria-label={t("Remove the Link with {label}", { label })} title={t("Remove")} onClick={() => actions.changeProject((current) => removeRelation(current, relation.id), { label: t("a relationship") })}>
         <CloseIcon size={13} />
       </button>
       {inOrder(project, relation.changes ?? []).map((change) => (
         <RelationTurn key={change.id} project={project} relation={relation} change={change} label={label} />
       ))}
-      <select className="bible-chip-add relation-turn-add" value="" aria-label={t("Changes with {label}, from a chapter on", { label })} onChange={(event) => event.target.value && actions.changeProject((current) => addRelationChange(current, relation.id, event.target.value), { label: t("how a relationship turns") })}>
+      <select className="bible-chip-add relation-turn-add" value="" aria-label={t("Changes with {label}, from a Chapter On", { label })} onChange={(event) => event.target.value && actions.changeProject((current) => addRelationChange(current, relation.id, event.target.value), { label: t("how a relationship turns") })}>
         <option value="">{t("Changes in…")}</option>
         <ChapterOptions project={project} />
       </select>
@@ -79,19 +79,19 @@ function RelationTurn({ project, relation, change, label }: { project: Project; 
   const set = (patch: Partial<RelationChange>, coalesce?: string) => actions.changeProject((current) => updateRelationChange(current, relation.id, change.id, patch), { label: t("how a relationship turns"), coalesce });
   return (
     <>
-      <select className="relation-turn-from" value={change.chapterId} aria-label={t("When it changes with {label}", { label })} onChange={(event) => set({ chapterId: event.target.value })}>
+      <select className="relation-turn-from" value={change.chapterId} aria-label={t("When It Changes with {label}", { label })} onChange={(event) => set({ chapterId: event.target.value })}>
         {!storyOrder(project).includes(change.chapterId) && <option value={change.chapterId}>{t("Chapter no longer in the book")}</option>}
         <ChapterOptions project={project} />
       </select>
-      <select value={change.kind} aria-label={t("Relationship with {label} from then on", { label })} style={{ borderColor: relationKind(change.kind).hex }} onChange={(event) => set({ kind: event.target.value as RelationKind })}>
+      <select value={change.kind} aria-label={t("Relationship with {label} from Then On", { label })} style={{ borderColor: relationKind(change.kind).hex }} onChange={(event) => set({ kind: event.target.value as RelationKind })}>
         {RELATION_KINDS.filter((kind) => kind.id !== "parent" || change.kind === "parent").map((kind) => (
           <option key={kind.id} value={kind.id}>
             {kind.label}
           </option>
         ))}
       </select>
-      <input value={change.note ?? ""} maxLength={500} placeholder={t("What happened")} aria-label={t("About {label} from then on", { label })} onChange={(event) => set({ note: event.target.value }, `turn:${change.id}`)} />
-      <button type="button" className="ghost icon-button" aria-label={t("Remove this change with {label}", { label })} title={t("Remove")} onClick={() => actions.changeProject((current) => removeRelationChange(current, relation.id, change.id), { label: t("how a relationship turns") })}>
+      <input value={change.note ?? ""} maxLength={500} placeholder={t("What happened")} aria-label={t("About {label} from Then On", { label })} onChange={(event) => set({ note: event.target.value }, `turn:${change.id}`)} />
+      <button type="button" className="ghost icon-button" aria-label={t("Remove This Change with {label}", { label })} title={t("Remove")} onClick={() => actions.changeProject((current) => removeRelationChange(current, relation.id, change.id), { label: t("how a relationship turns") })}>
         <CloseIcon size={13} />
       </button>
     </>
@@ -108,12 +108,12 @@ export function EntryRelations({ entry, project }: { entry: Entry; project: Proj
   if (!links.length && (entry.kind !== "character" || !others.length)) return null;
   return (
     <section className="bible-entry-section">
-      <h3>{t("Who they know")}</h3>
+      <h3>{t("Who They Know")}</h3>
       {links.map((relation) => (
         <RelationFields key={relation.id} of={entry.id} project={project} relation={relation} label={nameOf(entryById(project, otherEnd(relation, entry.id)))} />
       ))}
-      <select className="bible-chip-add" value="" aria-label={t("Add someone they know")} onChange={(event) => event.target.value && actions.changeProject((current) => addRelation(current, entry.id, event.target.value).project, { label: t("a relationship") })}>
-        <option value="">{t("Add someone")}</option>
+      <select className="bible-chip-add" value="" aria-label={t("Add Someone They Know")} onChange={(event) => event.target.value && actions.changeProject((current) => addRelation(current, entry.id, event.target.value).project, { label: t("a relationship") })}>
+        <option value="">{t("Add Someone")}</option>
         {others.map((item) => (
           <option key={item.id} value={item.id}>
             {nameOf(item)}
@@ -282,11 +282,11 @@ function MapCanvas({ project, onOpen }: { project: Project; onOpen: (id: string)
             <span>{t("Drag from a dot on one person to another to link them.")}</span>
           )}
           {turns.length > 0 && (
-            <select value={asOf && turns.includes(asOf) ? asOf : ""} aria-label={t("As things stand in")} onChange={(event) => setAsOf(event.target.value || null)}>
-              <option value="">{t("At the start")}</option>
+            <select value={asOf && turns.includes(asOf) ? asOf : ""} aria-label={t("As Things Stand In")} onChange={(event) => setAsOf(event.target.value || null)}>
+              <option value="">{t("At the Start")}</option>
               {turns.map((id) => (
                 <option key={id} value={id}>
-                  {t("From")}{" "}{project.chapters.find((chapter) => chapter.id === id)?.title.trim() || t("Untitled chapter")}
+                  {t("From")}{" "}{project.chapters.find((chapter) => chapter.id === id)?.title.trim() || t("Untitled Chapter")}
                 </option>
               ))}
             </select>

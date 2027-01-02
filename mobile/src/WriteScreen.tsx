@@ -134,7 +134,7 @@ export function WriteScreen({ doc, docs, change, turn, undo, voice, leave, reade
 
   const entry = (chapter: (typeof list)[number]) => (
     <button type="button" onClick={() => (setListing(false), go(chapter.id))}>
-      {chapter.title || t("Untitled chapter")}
+      {chapter.title || t("Untitled Chapter")}
       <small>{t("{wordCount} words", { wordCount: wordCount(doc.texts[chapter.id] ?? "").toLocaleString() })}</small>
     </button>
   );
@@ -217,7 +217,7 @@ export function WriteScreen({ doc, docs, change, turn, undo, voice, leave, reade
         after={
           <button type="button" className="onward" onClick={() => (next ? go(next.id) : add())}>
             <Icon name={next ? "next" : "plus"} />
-            {next ? next.title || t("Untitled chapter") : t("New chapter")}
+            {next ? next.title || t("Untitled Chapter") : t("New Chapter")}
           </button>
         }
         chapterButton={
@@ -243,7 +243,7 @@ export function WriteScreen({ doc, docs, change, turn, undo, voice, leave, reade
                 <button type="button" className="icon" aria-label={t("Move {title} down", { title: chapter.title })} disabled={at === list.length - 1} onClick={() => change(shiftChapter(doc, chapter.id, 1))}>
                   <Icon name="down" />
                 </button>
-                <button type="button" className="icon" aria-label={t("Delete {title}", { title: chapter.title })} disabled={list.length < 2} onClick={() => drop(chapter.id, chapter.title || t("Untitled chapter"))}>
+                <button type="button" className="icon" aria-label={t("Delete {title}", { title: chapter.title })} disabled={list.length < 2} onClick={() => drop(chapter.id, chapter.title || t("Untitled Chapter"))}>
                   <Icon name="trash" />
                 </button>
               </li>
@@ -264,7 +264,7 @@ export function WriteScreen({ doc, docs, change, turn, undo, voice, leave, reade
           </ul>
           <div className="actions">
             <button type="button" className="primary" onClick={() => (setListing(false), add())}>
-              {t("New chapter after this one")}
+              {t("New Chapter After This One")}
             </button>
           </div>
         </Sheet>
@@ -344,7 +344,7 @@ export function Chapter({ bare = false, setTyping = NO_TYPING, start = null, nou
     extensions: EXTENSIONS,
     content: proseToDoc(prose),
     editorProps: {
-      attributes: { "aria-label": noun === "chapter" ? t("Chapter text") : t("Page text"), role: "textbox", "aria-multiline": "true", autocapitalize: "sentences", spellcheck: "true" },
+      attributes: { "aria-label": noun === "chapter" ? t("Chapter Text") : t("Page Text"), role: "textbox", "aria-multiline": "true", autocapitalize: "sentences", spellcheck: "true" },
       scrollMargin: { top: 24, bottom: 90, left: 0, right: 0 },
       scrollThreshold: { top: 24, bottom: 90, left: 0, right: 0 },
       handleScrollToSelection: (view) => {
@@ -446,12 +446,12 @@ export function Chapter({ bare = false, setTyping = NO_TYPING, start = null, nou
   return (
     <>
       {bare && (
-        <button type="button" className="icon show-bars" aria-label={t("Show the menu")} onPointerDown={(event) => event.preventDefault()} onMouseDown={(event) => event.preventDefault()} onClick={() => ((bareAt.current.top = caret()), setTyping(false))}>
+        <button type="button" className="icon show-bars" aria-label={t("Show the Menu")} onPointerDown={(event) => event.preventDefault()} onMouseDown={(event) => event.preventDefault()} onClick={() => ((bareAt.current.top = caret()), setTyping(false))}>
           <Icon name="down" />
         </button>
       )}
       <div className={typewriter ? "sheet-of-paper typewriter" : "sheet-of-paper"}>
-        <input id="chapter-title" aria-label={noun === "chapter" ? t("Chapter title") : t("Page title")} placeholder={t("Untitled {noun}", { noun })} autoComplete="off" value={title} onChange={(event) => onTitle(event.target.value)} onKeyDown={(event) => event.key === "Enter" && editor.commands.focus("start")} />
+        <input id="chapter-title" aria-label={noun === "chapter" ? t("Chapter Title") : t("Page Title")} placeholder={t("Untitled {noun}", { noun })} autoComplete="off" value={title} onChange={(event) => onTitle(event.target.value)} onKeyDown={(event) => event.key === "Enter" && editor.commands.focus("start")} />
         {/* Caught as it is pressed: the cursor stays out of the text, and no keyboard slides the number away from under the finger. */}
         <div
           onMouseDownCapture={(event) => {
@@ -517,7 +517,7 @@ function Tools({ editor, onNote, words, onRead, chapterButton }: { editor: Edito
       <button type="button" className="icon" aria-label={t("Italic")} aria-pressed={italic} onClick={() => editor.chain().focus().toggleItalic().run()}>
         <i>{t("I")}</i>
       </button>
-      <button type="button" className="scene" aria-label={t("Scene break")} onClick={() => editor.chain().focus().setHorizontalRule().run()}>
+      <button type="button" className="scene" aria-label={t("Scene Break")} onClick={() => editor.chain().focus().setHorizontalRule().run()}>
         * * *
       </button>
       <button type="button" className="icon" aria-label={t("Footnote")} onClick={onNote}>
@@ -525,7 +525,7 @@ function Tools({ editor, onNote, words, onRead, chapterButton }: { editor: Edito
       </button>
       <span>{words.toLocaleString()} {words === 1 ? t("word") : t("words")}</span>
       {canRead && onRead && (
-        <button type="button" className="icon" aria-label={t("Read aloud")} disabled={!words} onClick={onRead}>
+        <button type="button" className="icon" aria-label={t("Read Aloud")} disabled={!words} onClick={onRead}>
           <Icon name="speaker" />
         </button>
       )}

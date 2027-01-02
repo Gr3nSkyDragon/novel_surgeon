@@ -106,13 +106,13 @@ export function RenamePlaces({ places, onRename, onClose, children }: { places: 
     onRename(JSON.parse(pairs) as NamePair[], left);
   };
   return (
-    <Dialog title={t("Rename “{name}” everywhere", { name: entry.name.trim() })} className="stack-dialog split-dialog rename-dialog" onClose={onClose}>
+    <Dialog title={t("Rename “{name}” Everywhere", { name: entry.name.trim() })} className="stack-dialog split-dialog rename-dialog" onClose={onClose}>
       <label className="front-field">
-        <span>{t("New name")}</span>
+        <span>{t("New Name")}</span>
         <input data-tour="new-name" autoFocus value={name} maxLength={300} onFocus={(event) => event.target.select()} onChange={(event) => setName(event.target.value)} />
       </label>
       {(suggested.length > 1 || added.length > 0) && (
-        <div className="rename-pairs" role="group" aria-label={t("Other names")}>
+        <div className="rename-pairs" role="group" aria-label={t("Other Names")}>
           {suggested.slice(1).map((pair) => (
             <label key={pair.from}>
               <span>{pair.from}</span>
@@ -124,10 +124,10 @@ export function RenamePlaces({ places, onRename, onClose, children }: { places: 
             const edit = (patch: Partial<NamePair>) => setAdded(added.map((item, at) => (at === index ? { ...item, ...patch } : item)));
             return (
               <div key={index} className="rename-own">
-                <input value={pair.from} placeholder={t("Another spelling")} aria-label={t("Another spelling")} onChange={(event) => edit({ from: event.target.value })} />
+                <input value={pair.from} placeholder={t("Another Spelling")} aria-label={t("Another Spelling")} onChange={(event) => edit({ from: event.target.value })} />
                 <span aria-hidden="true">→</span>
                 <input value={pair.to} placeholder={t("Becomes")} aria-label={t("Becomes")} onChange={(event) => edit({ to: event.target.value })} />
-                <button type="button" className="icon-button" aria-label={t("Remove this spelling")} onClick={() => setAdded(added.filter((_, at) => at !== index))}>
+                <button type="button" className="icon-button" aria-label={t("Remove This Spelling")} onClick={() => setAdded(added.filter((_, at) => at !== index))}>
                   <CloseIcon size={13} />
                 </button>
               </div>
@@ -137,7 +137,7 @@ export function RenamePlaces({ places, onRename, onClose, children }: { places: 
       )}
       {suggested.length > 0 && (
         <button type="button" className="link-button small rename-add" onClick={() => setAdded([...added, { from: "", to: "" }])}>
-          <PlusIcon size={12} />{" "}{t("Another spelling")}
+          <PlusIcon size={12} />{" "}{t("Another Spelling")}
         </button>
       )}
       {children}
@@ -207,7 +207,7 @@ function Places({ label, hits, skipped, toggle }: { label: string; hits: RenameH
       ))}
       {hits.length > room && (
         <button type="button" className="link-button small" onClick={() => setRoom(room + PAGE)}>
-          {t("Show more")}
+          {t("Show More")}
         </button>
       )}
     </details>

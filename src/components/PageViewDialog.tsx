@@ -16,7 +16,7 @@ export function PageViewDialog({ onClose }: { onClose: () => void }) {
   const order = manuscriptOrder(project);
   const shown = chaptersIn(order, range);
   const some = shown.length < order.length;
-  const title = (id: string) => project.chapters.find((chapter) => chapter.id === id)?.title || t("Untitled chapter");
+  const title = (id: string) => project.chapters.find((chapter) => chapter.id === id)?.title || t("Untitled Chapter");
   const show = (from: string, to: string) => {
     const next = from === order[0] && to === order[order.length - 1] ? null : { from, to };
     const part = chaptersIn(order, next);
@@ -29,7 +29,7 @@ export function PageViewDialog({ onClose }: { onClose: () => void }) {
       <Toggle
         checked={continuous}
         onChange={(on) => setAppearance({ continuous: on })}
-        label={t("Write across chapters")}
+        label={t("Write Across Chapters")}
         hint={t("The arrow keys carry on into the next chapter, and you can choose which chapters show.")}
       />
       {continuous && order.length > 1 && (
@@ -44,14 +44,14 @@ export function PageViewDialog({ onClose }: { onClose: () => void }) {
                 else if (event.target.value === "all") show(order[0], order[order.length - 1]);
               }}
             >
-              <option value="all">{t("The whole book")}</option>
+              <option value="all">{t("The Whole Book")}</option>
               {acts.map((act) => (
                 <option key={act.id} value={act.id}>
-                  {act.title || t("Untitled act")}
+                  {act.title || t("Untitled Act")}
                 </option>
               ))}
               <option value="some" disabled>
-                {t("Chosen chapters")}
+                {t("Chosen Chapters")}
               </option>
             </select>
           )}

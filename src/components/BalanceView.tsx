@@ -29,7 +29,7 @@ export function BalanceView({ project }: { project: Project }) {
     return new Map((project.bible?.entries ?? []).filter((entry) => seen.has(entry.id)).map((entry, index) => [entry.id, `var(--cat-${index + 1})`]));
   }, [pov.shares, project.bible]);
   const color = (id?: string) => (id ? (colors.get(id) ?? "var(--muted)") : "transparent");
-  const chapterName = (id: string) => project.chapters.find((chapter) => chapter.id === id)?.title.trim() || t("Untitled chapter");
+  const chapterName = (id: string) => project.chapters.find((chapter) => chapter.id === id)?.title.trim() || t("Untitled Chapter");
   const place = (scene: BalanceScene) => `${chapterName(scene.chapterId)}${scene.index ? `, scene ${scene.index + 1}` : ""}`;
   const go = (scene: BalanceScene) => studio.selectChapter(scene.chapterId, { scroll: true });
 
@@ -53,15 +53,15 @@ export function BalanceView({ project }: { project: Project }) {
       {pov.shares.length > 0 && (
         <>
           <div className="tiles">
-            <Tile label={t("Points of view")} value={String(pov.shares.length)} note={t("{name} carries {percent}", { name: name(pov.shares[0].id), percent: percent(pov.shares[0].share) })} />
+            <Tile label={t("Points of View")} value={String(pov.shares.length)} note={t("{name} carries {percent}", { name: name(pov.shares[0].id), percent: percent(pov.shares[0].share) })} />
             <Tile label={t("Switches")} value={String(pov.switches.length)} note={within ? t("{within} in the middle of a chapter", { within }) : pov.switches.length ? t("all between chapters") : t("one voice throughout")} />
             <Tile label={t("Scenes with a POV")} value={`${pov.shares.reduce((sum, item) => sum + item.scenes, 0)}`} note={pov.unset.scenes ? t("{scenes} written without one, {percent} of the words", { scenes: pov.unset.scenes, percent: percent(pov.unset.words / Math.max(1, total)) }) : t("every written scene")} />
           </div>
-          <Card title={t("Share of the book")} subtitle={t("Scenes with a POV.")} wide>
+          <Card title={t("Share of the Book")} subtitle={t("Scenes with a POV.")} wide>
             <BarList rows={pov.shares.map((item) => ({ key: item.id, label: name(item.id), value: item.share, color: color(item.id), note: tn(item.scenes, "{words} words in {scenes} scene, {chapters} {x}{x2}", "{words} words in {scenes} scenes, {chapters} {x}{x2}", { words: item.words.toLocaleString(), scenes: item.scenes, chapters: item.chapters, x: item.chapters === 1 ? t("chapter") : t("chapters"), x2: item.away ? t(". Longest stretch away: {away} words", { away: item.away.toLocaleString() }) : "" }) }))} format={percent} max={1} />
           </Card>
-          <Card title={t("Where the POV switches")} subtitle={t("Click a stretch to go there.")} wide>
-            <div className="pov-strip" role="group" aria-label={t("Points of view through the book")}>
+          <Card title={t("Where the POV Switches")} subtitle={t("Click a stretch to go there.")} wide>
+            <div className="pov-strip" role="group" aria-label={t("Points of View Through the Book")}>
               {pov.runs.map((run) => (
                 <button
                   key={`${run.from.chapterId} ${run.from.index}`}
@@ -96,12 +96,12 @@ export function BalanceView({ project }: { project: Project }) {
                 </tbody>
               </table>
             )}
-            {pov.switches.length > shown.length && <button type="button" className="ghost small" onClick={() => setAll(true)}>{t("Show all {switches}", { switches: pov.switches.length })}</button>}
+            {pov.switches.length > shown.length && <button type="button" className="ghost small" onClick={() => setAll(true)}>{t("Show All {switches}", { switches: pov.switches.length })}</button>}
           </Card>
         </>
       )}
       {cast.people.length > 0 && (
-        <Card title={t("Who shares scenes")} subtitle={t("Click a number to see which.")} wide>
+        <Card title={t("Who Shares Scenes")} subtitle={t("Click a number to see which.")} wide>
           <div className="table-scroll">
             <table className="cast-grid">
               <thead>

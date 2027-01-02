@@ -58,24 +58,24 @@ export function OutlineDialog({ from, text = "", onClose }: { from?: Outline; te
   const order = manuscriptOrder(project);
 
   const cutWords = plan?.cut.reduce((sum, item) => sum + item.words, 0) ?? 0;
-  const action = !plan ? t("Lay out the manuscript") : !plan.hasWriting ? t("Create {count}", { count: many(plan.counts.chapters, "chapter") }) : plan.cut.length ? t("Update, and move {cut} to Cut Content", { cut: plan.cut.length }) : t("Update the manuscript");
+  const action = !plan ? t("Lay Out the Manuscript") : !plan.hasWriting ? t("Create {count}", { count: many(plan.counts.chapters, "chapter") }) : plan.cut.length ? t("Update, and move {cut} to Cut Content", { cut: plan.cut.length }) : t("Update the Manuscript");
   return (
-    <Dialog title={from ? t("Outline from the phone") : t("Manuscript from an outline")} className="outline-dialog" onClose={onClose}>
+    <Dialog title={from ? t("Outline from the Phone") : t("Manuscript from an Outline")} className="outline-dialog" onClose={onClose}>
       <p className="muted small">
         {tx("Acts and chapters as headings ({x} and {x2}), a nested list, or lines such as “Act One” and “Chapter 3: The Storm”. Bullet points under a chapter are its beats; other lines are its synopsis.", { x: <code>#</code>, x2: <code>##</code> })}
       </p>
       <div className="row outline-dialog-sources">
         <button type="button" onClick={() => picker.current?.click()}>
-          {t("Open an outline file")}
+          {t("Open an Outline File")}
         </button>
         <button type="button" className="ghost" onClick={() => {
             setStructure("");
             setSource(outlineMarkdown(project));
           }}>
-          {t("Start from this book’s outline")}
+          {t("Start from This Book’s Outline")}
         </button>
         <select
-          aria-label={t("Start from a story structure")}
+          aria-label={t("Start from a Story Structure")}
           value={structure}
           onChange={(event) => {
             const next = own.find((item) => item.id === event.target.value) ?? structureById(event.target.value);
@@ -85,11 +85,11 @@ export function OutlineDialog({ from, text = "", onClose }: { from?: Outline; te
             setSource(`${begun ? `${outlineMarkdown(project)}\n` : ""}${structureText(next)}`);
           }}
         >
-          <option value="">{t("Start from a story structure")}</option>
+          <option value="">{t("Start from a Story Structure")}</option>
           <StructureOptions own={own} beats />
         </select>
         <button type="button" className="ghost" onClick={() => structurePicker.current?.click()}>
-          {t("Import a structure")}
+          {t("Import a Structure")}
         </button>
         <button
           type="button"
@@ -100,7 +100,7 @@ export function OutlineDialog({ from, text = "", onClose }: { from?: Outline; te
             if (made) studio.notify(t("Saved “{name}” with your structures", { name: keepStructure(made).name }));
           }}
         >
-          {t("Save this book’s outline as a structure")}
+          {t("Save This Book’s Outline as a Structure")}
         </button>
         <input
           ref={structurePicker}
@@ -152,20 +152,20 @@ export function OutlineDialog({ from, text = "", onClose }: { from?: Outline; te
             <button
               type="button"
               className="small"
-              title={t("Marks where each turning point falls, and adds no chapters. Move them in Insights > Chapter lengths.")}
+              title={t("Marks where each turning point falls, and adds no chapters. Move them in Insights > Chapter Lengths.")}
               onClick={() => {
                 studio.changeProject((current) => overlayStructure(current, chosen, words), { label: t("laying a structure over the book") });
                 studio.notify(t("Marked {many} on your chapters", { many: many(chosen.turns.length, "turning point") }), { action: { label: t("Undo"), run: studio.undo } });
                 onClose();
               }}
             >
-              {t("Mark it on my chapters instead")}
+              {t("Mark It on My Chapters Instead")}
             </button>
           )}
           {chosen.group === "Yours" && (
             <>
               <button type="button" className="ghost small" onClick={() => saveBlob(`${chosen.name.replace(/[\\/:*?"<>|]+/g, " ").trim() || t("Structure")}${STRUCTURE_FILE}`, new Blob([structureFile(chosen)], { type: "application/json" }))}>
-                {t("Export it")}
+                {t("Export It")}
               </button>
               <button
                 type="button"
@@ -176,7 +176,7 @@ export function OutlineDialog({ from, text = "", onClose }: { from?: Outline; te
                   studio.notify(t("Removed “{name}”", { name: chosen.name }), { action: { label: t("Undo"), run: () => void keepStructure(chosen) } });
                 }}
               >
-                {t("Remove it")}
+                {t("Remove It")}
               </button>
             </>
           )}

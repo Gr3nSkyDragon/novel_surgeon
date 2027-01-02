@@ -44,7 +44,7 @@ export function EpubExport({ onClose }: { onClose: () => void }) {
             <datalist id="ebook-series">{shelf && <option value={shelf.name} />}</datalist>
           </label>
           <label className="front-field">
-            <span>{t("Number in the series")}</span>
+            <span>{t("Number in the Series")}</span>
             <input value={info.number ?? ""} inputMode="decimal" aria-invalid={odd} onChange={set("number")} />
           </label>
         </div>

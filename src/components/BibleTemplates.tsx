@@ -47,7 +47,7 @@ export function TemplateMenu({ entry, change }: { entry: Entry; project: Project
   return (
     <div className="popover-wrap">
       <button type="button" className="ghost small" aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen(!open)}>
-        {t("Add fields from a template")}
+        {t("Add Fields from a Template")}
       </button>
       <input
         ref={picker}
@@ -88,11 +88,11 @@ export function TemplateMenu({ entry, change }: { entry: Entry; project: Project
               picker.current?.click();
             }}
           >
-            {t("Import from a file")}
+            {t("Import from a File")}
           </button>
           {entry.extra.length > 0 && (
             <button type="button" role="menuitem" title={t("Reuse these fields in every book")} onClick={keepOwn}>
-              {t("Keep these fields as a template")}
+              {t("Keep These Fields as a Template")}
             </button>
           )}
         </div>

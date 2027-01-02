@@ -32,7 +32,7 @@ describe("the almanac", () => {
     const sections = almanac(project);
     expect(sections.map((section) => section.title)).toEqual(["Timeline", "Places", "Characters"]);
     expect(sections[0].entries.map(({ term, definition }) => [term, definition])).toEqual([["1840", "The great flood"], ["1888", project.chapters.find((item) => item.id === chapter)!.title]]);
-    expect(sections[1].entries[0]).toMatchObject({ term: "Harrow", definition: "A port of <salt>", details: [{ label: "Where it is", value: "On the coast" }] });
+    expect(sections[1].entries[0]).toMatchObject({ term: "Harrow", definition: "A port of <salt>", details: [{ label: "Where It Is", value: "On the coast" }] });
     expect(JSON.stringify(sections)).not.toMatch(/She did it|it sinks/);
   });
 
@@ -59,13 +59,13 @@ describe("the almanac", () => {
     const print = buildPrintHtml(project.title, book, "trade", { back });
     expect(print).toContain('back-page almanac opens-right"><h2>Almanac</h2>');
     expect(print).toContain("<h3>Places</h3>");
-    expect(print).toContain('<p class="term"><b>Harrow</b>\u2002A port of &lt;salt&gt;<br/><i>Where it is:</i> On the coast</p>');
+    expect(print).toContain('<p class="term"><b>Harrow</b>\u2002A port of &lt;salt&gt;<br/><i>Where It Is:</i> On the coast</p>');
     const epub = await JSZip.loadAsync(await buildEpub(project.title, book, { back }));
     expect(await epub.file("OEBPS/almanac.xhtml")!.async("string")).toContain("<h2>Timeline</h2>");
     const word = await JSZip.loadAsync(await buildDocx(project.title, book, { back }));
     const xml = await word.file("word/document.xml")!.async("string");
     expect(xml).toContain("The great flood");
     expect(xml).toContain('w:val="Heading2"');
-    expect(buildMarkdown(project, texts)).toContain("### Places\n\n**Harrow**: A port of <salt>  \n*Where it is:* On the coast");
+    expect(buildMarkdown(project, texts)).toContain("### Places\n\n**Harrow**: A port of <salt>  \n*Where It Is:* On the coast");
   });
 });

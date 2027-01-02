@@ -20,7 +20,7 @@ export function buildMarkdown(project: Project, texts: Record<string, string>): 
   for (const page of quotePages(frontPages(project), project.quotes)) parts.push(pageMarkdown(page));
   for (const id of manuscriptOrder(project)) {
     const chapter = project.chapters.find((item) => item.id === id);
-    const title = quoteText(chapter?.title.trim() || "Untitled chapter", project.quotes);
+    const title = quoteText(chapter?.title.trim() || "Untitled Chapter", project.quotes);
     const { prose, count } = listNotes(wordedPictures(quoteProse((texts[id] ?? "").trim(), project.quotes)), noted);
     noted += count;
     const { subtitle, quote, source } = openingOf(chapter ?? {});

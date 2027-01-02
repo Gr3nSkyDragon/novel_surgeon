@@ -50,10 +50,10 @@ function Designer({ draft }: { draft: Draft }) {
   };
 
   return (
-    <Dialog title={draft.use ? t("Add a design") : t("Adjust design")} className="box-designer" onClose={closeDesigner}>
+    <Dialog title={draft.use ? t("Add a Design") : t("Adjust Design")} className="box-designer" onClose={closeDesigner}>
       <div className="designer-halves">
         <div>
-          <div className="segmented" role="group" aria-label={t("What the lines set")}>
+          <div className="segmented" role="group" aria-label={t("What the Lines Set")}>
             {PARTS.map(({ id, label }) => (
               <button key={id} type="button" className={part === id ? "on" : ""} aria-pressed={part === id} onClick={() => setPart(id)}>
                 {label}
@@ -75,8 +75,8 @@ function Designer({ draft }: { draft: Draft }) {
             </p>
           </div>
           <Slider label={t("Size")} value={box.size} min={1} max={12} step={0.1} format={(value) => value.toFixed(1)} onChange={(size) => set({ size })} />
-          <Toggle checked={box.tint} onChange={(next) => set({ tint: next })} label={t("Match the text color")} />
-          <Toggle checked={box.flip} onChange={(flip) => set({ flip })} label={t("Flip for responses")} />
+          <Toggle checked={box.tint} onChange={(next) => set({ tint: next })} label={t("Match the Text Color")} />
+          <Toggle checked={box.flip} onChange={(flip) => set({ flip })} label={t("Flip for Responses")} />
         </div>
       </div>
       <div className="row">

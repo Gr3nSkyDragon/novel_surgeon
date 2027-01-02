@@ -18,7 +18,7 @@ export function InterfaceLanguage() {
   return (
     <Group title={t("Language")} hint={studio.project ? t("Closes this book to start again in that language.") : undefined}>
       <label className="setting-line">
-        <span className="setting-label">{t("App language")}</span>
+        <span className="setting-label">{t("App Language")}</span>
         <select value={interfaceLanguage()} onChange={(event) => void change(event.target.value)}>
           {INTERFACE_LANGUAGES.map(({ id, name }) => <option key={id} value={id}>{name}</option>)}
         </select>

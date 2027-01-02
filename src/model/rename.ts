@@ -25,12 +25,12 @@ export type RenameGroup = "manuscript" | "kept" | "outline" | "plot" | "bible" |
 
 export const RENAME_GROUPS: { id: RenameGroup; label: string }[] = [
   { id: "manuscript", label: t("Manuscript") },
-  { id: "kept", label: t("Versions, cut passages and revisions") },
+  { id: "kept", label: t("Versions, Cut Passages, and Revisions") },
   { id: "outline", label: t("Outline") },
   { id: "plot", label: t("Plot Grid and Timeline") },
   { id: "bible", label: t("Story Bible") },
-  { id: "notes", label: t("Boards and notes") },
-  { id: "cover", label: t("Back cover") },
+  { id: "notes", label: t("Boards and Notes") },
+  { id: "cover", label: t("Back Cover") },
 ];
 
 export type RenameHit = { id: string; group: RenameGroup; where: string; before: string; found: string; to: string; after: string };
@@ -112,14 +112,14 @@ type Swap = (group: RenameGroup, key: string, where: string, text: string, prose
 function mapWriting(project: Project, swap: Swap): Project {
   /** An optional text stays absent when it is. */
   const maybe = <K extends string>(item: { [P in K]?: string }, key: K, group: RenameGroup, id: string, where: string) => (item[key] ? { [key]: swap(group, id, where, item[key]!) } : {});
-  const title = new Map(project.chapters.map((chapter) => [chapter.id, chapter.title || t("Untitled chapter")]));
+  const title = new Map(project.chapters.map((chapter) => [chapter.id, chapter.title || t("Untitled Chapter")]));
   const next: Project = {
     ...project,
     chapters: project.chapters.map((chapter) => {
       const where = title.get(chapter.id)!;
       return {
         ...chapter,
-        title: swap("outline", `title:${chapter.id}`, t("Chapter title"), chapter.title),
+        title: swap("outline", `title:${chapter.id}`, t("Chapter Title"), chapter.title),
         synopsis: swap("outline", `synopsis:${chapter.id}`, t("{where}, synopsis", { where }), chapter.synopsis),
         ...maybe(chapter, "subtitle", "outline", `subtitle:${chapter.id}`, t("{where}, subtitle", { where })),
         ...(chapter.epigraph ? { epigraph: { ...chapter.epigraph, ...maybe(chapter.epigraph, "quote", "outline", `epigraph:${chapter.id}`, t("{where}, epigraph", { where })), ...maybe(chapter.epigraph, "source", "outline", `epigraph-from:${chapter.id}`, t("{where}, epigraph", { where })) } } : {}),
@@ -139,13 +139,13 @@ function mapWriting(project: Project, swap: Swap): Project {
         })),
       };
     }),
-    acts: project.acts.map((act) => ({ ...act, title: swap("outline", `act:${act.id}`, t("Act title"), act.title) })),
-    colorTags: project.colorTags.map((tag) => ({ ...tag, name: swap("outline", `tag:${tag.id}`, t("Color tag"), tag.name) })),
+    acts: project.acts.map((act) => ({ ...act, title: swap("outline", `act:${act.id}`, t("Act Title"), act.title) })),
+    colorTags: project.colorTags.map((tag) => ({ ...tag, name: swap("outline", `tag:${tag.id}`, t("Color Tag"), tag.name) })),
     boards: project.boards.map((board) => {
       const where = t("Board “{name}”", { name: board.name });
       return {
         ...board,
-        name: swap("notes", `board:${board.id}`, t("Board name"), board.name),
+        name: swap("notes", `board:${board.id}`, t("Board Name"), board.name),
         nodes: board.nodes.map((node) => ({ ...node, label: swap("notes", `label:${node.id}`, where, node.label), text: swap("notes", `text:${node.id}`, where, node.text) })),
         ...(board.groups ? { groups: board.groups.map((group) => ({ ...group, name: swap("notes", `group:${group.id}`, where, group.name) })) } : {}),
       };
@@ -158,13 +158,13 @@ function mapWriting(project: Project, swap: Swap): Project {
     next.versions = project.versions.map((version) => {
       const home = (version.beatId && sceneOf(project, version.beatId)?.chapterId) || version.chapterId;
       const where = `${title.get(home) ?? t("Chapter")}, ${version.beatId ? t("scene version") : "version"} “${version.name}”`;
-      return { ...version, name: swap("kept", `versionname:${version.id}`, t("Version name"), version.name), prose: swap("kept", `version:${version.id}`, where, version.prose, true), ...(version.base ? { base: swap("kept", `versionbase:${version.id}`, t("{where}, before its changes", { where }), version.base, true) } : {}) };
+      return { ...version, name: swap("kept", `versionname:${version.id}`, t("Version Name"), version.name), prose: swap("kept", `version:${version.id}`, where, version.prose, true), ...(version.base ? { base: swap("kept", `versionbase:${version.id}`, t("{where}, before its changes", { where }), version.base, true) } : {}) };
     });
   }
   if (project.passages) {
     next.passages = project.passages.map((passage) => ({
       ...passage,
-      from: swap("kept", `passagefrom:${passage.id}`, t("Cut passage, its chapter"), passage.from),
+      from: swap("kept", `passagefrom:${passage.id}`, t("Cut Passage, Its Chapter"), passage.from),
       text: swap("kept", `passage:${passage.id}`, t("Cut from “{from}”", { from: passage.from }), passage.text, true),
     }));
   }
@@ -173,13 +173,13 @@ function mapWriting(project: Project, swap: Swap): Project {
     const names = new Map(passes.map((pass) => [pass.id, pass.name]));
     next.revision = {
       ...project.revision,
-      passes: passes.map((pass) => ({ ...pass, name: swap("kept", `pass:${pass.id}`, t("Revision pass"), pass.name) })),
+      passes: passes.map((pass) => ({ ...pass, name: swap("kept", `pass:${pass.id}`, t("Revision Pass"), pass.name) })),
       bases: Object.fromEntries(
         Object.entries(bases).map(([id, list]) => [id, list.map((base) => ({ ...base, text: swap("kept", `base:${id}:${base.pass}`, t("{get}, before “{get2}”", { get: title.get(id) ?? t("Chapter"), get2: names.get(base.pass) }), base.text, true) }))]),
       ),
     };
   }
-  if (project.paperback) next.paperback = { ...project.paperback, back: { ...project.paperback.back, text: swap("cover", "backcover", t("Back cover"), project.paperback.back.text) } };
+  if (project.paperback) next.paperback = { ...project.paperback, back: { ...project.paperback.back, text: swap("cover", "backcover", t("Back Cover"), project.paperback.back.text) } };
   if (project.plotting) {
     const { plotting: grid } = project;
     const lines = new Map(grid.lines.map((line) => [line.id, line.name || t("Untitled")]));
@@ -199,7 +199,7 @@ function mapWriting(project: Project, swap: Swap): Project {
         : {}),
     };
   }
-  if (project.structure) next.structure = Object.fromEntries(Object.entries(project.structure).map(([key, answer]) => [key, { ...answer, ...maybe(answer, "note", "outline", `structure:${key}`, t("Structural revision")) }]));
+  if (project.structure) next.structure = Object.fromEntries(Object.entries(project.structure).map(([key, answer]) => [key, { ...answer, ...maybe(answer, "note", "outline", `structure:${key}`, t("Structural Revision")) }]));
   if (project.bible) next.bible = mapBible(project.bible, (key, where, text) => swap("bible", key, where, text));
   return next;
 }
@@ -228,7 +228,7 @@ function mapBible(book: StoryBible, swap: (key: string, where: string, text: str
       ? {
           maps: book.maps.map((map) => ({
             ...map,
-            name: swap(`map:${map.id}`, t("Map name"), map.name),
+            name: swap(`map:${map.id}`, t("Map Name"), map.name),
             pins: map.pins.map((pin) => (pin.label ? { ...pin, label: swap(`pin:${pin.id}`, t("Map “{name}”", { name: map.name }), pin.label) } : pin)),
           })),
         }
@@ -272,7 +272,7 @@ const keptHits = (key: string, text: string, look: Finder) => proseHits([key], {
 export function renameHits(project: Project, texts: Record<string, string>, entry: Entry, pairs: NamePair[]): RenameHit[] {
   const look = finder(project, entry, pairs);
   if (!look) return [];
-  const chapters = new Map(project.chapters.map((chapter) => [chapter.id, chapter.title || t("Untitled chapter")]));
+  const chapters = new Map(project.chapters.map((chapter) => [chapter.id, chapter.title || t("Untitled Chapter")]));
   const blocks = new Map<string, string[]>();
   const hits: RenameHit[] = proseHits(proseOrder(project), texts, look).map(({ id, match }) => {
     if (!blocks.has(match.chapterId)) blocks.set(match.chapterId, parseProse(texts[match.chapterId] ?? "").map(plain));

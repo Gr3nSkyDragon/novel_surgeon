@@ -75,7 +75,7 @@ function Card({ editor, pos, picture, onClose }: { editor: Editor; pos: number; 
         <input type="text" placeholder={t("For readers who can’t see it")} maxLength={300} defaultValue={picture.alt ?? ""} onBlur={(event) => cleanAlt(event.target.value) !== (picture.alt ?? "") && set({ alt: cleanAlt(event.target.value) || null })} onKeyDown={(event) => event.key === "Enter" && event.currentTarget.blur()} />
       </label>
       <label title={t("Shows the page as wide as it prints, so words wrap where they will on paper")}>
-        <span>{t("Page size")}</span>
+        <span>{t("Page Size")}</span>
         <select value={size} onChange={(event) => resize(event.target.value)}>
           <option value="">{t("Screen")}</option>
           {TRIM_GROUPS.map((group) => (
@@ -93,19 +93,19 @@ function Card({ editor, pos, picture, onClose }: { editor: Editor; pos: number; 
         <>
           <label className="picture-own">
             <input type="checkbox" checked={!picture.apart} onChange={(event) => set({ apart: event.target.checked ? null : true })} />
-            {t("Wrap words around it")}
+            {t("Wrap Words Around It")}
           </label>
           {!picture.apart && (
             <label className="picture-own">
               <input type="checkbox" checked={!!picture.scenes} onChange={(event) => set({ scenes: event.target.checked || null })} />
-              {t("Wrap scene breaks too")}
+              {t("Wrap Scene Breaks Too")}
             </label>
           )}
         </>
       )}
       <label className="picture-own">
         <input type="checkbox" checked={!!picture.own} onChange={(event) => set({ own: event.target.checked || null })} />
-        {t("Own page in ebooks")}
+        {t("Own Page in Ebooks")}
       </label>
     </div>
   );

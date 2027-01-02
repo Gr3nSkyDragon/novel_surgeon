@@ -432,7 +432,7 @@ export function removeChapter(project: Project, chapterId: string): Project {
 }
 
 export function addAct(project: Project, title: string): Project {
-  const act: Act = { id: createId("act"), title: title.trim() || t("New act"), chapterIds: [] };
+  const act: Act = { id: createId("act"), title: title.trim() || t("New Act"), chapterIds: [] };
   return { ...project, acts: [...project.acts, act] };
 }
 
@@ -442,7 +442,7 @@ export function startActAt(project: Project, chapterId: string, title: string): 
   if (from < 0) return { project, id: null };
   const source = project.acts[from];
   const at = source.chapterIds.indexOf(chapterId);
-  const act: Act = { id: createId("act"), title: title.trim() || t("New act"), chapterIds: source.chapterIds.slice(at) };
+  const act: Act = { id: createId("act"), title: title.trim() || t("New Act"), chapterIds: source.chapterIds.slice(at) };
   const acts = [...project.acts];
   acts.splice(from, 1, { ...source, chapterIds: source.chapterIds.slice(0, at) }, act);
   return { project: { ...project, acts }, id: act.id };
@@ -503,7 +503,7 @@ export function tagGroups(project: Project): TagGroup[] {
 }
 
 export function addColorTag(project: Project, name: string, hex: string): Project {
-  const tag: ColorTag = { id: createId("tag"), name: name.trim() || t("New tag"), hex: normalizeHex(hex) };
+  const tag: ColorTag = { id: createId("tag"), name: name.trim() || t("New Tag"), hex: normalizeHex(hex) };
   return { ...project, colorTags: [...project.colorTags, tag] };
 }
 

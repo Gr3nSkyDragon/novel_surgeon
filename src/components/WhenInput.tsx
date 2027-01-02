@@ -29,8 +29,8 @@ export function WhenInput({ calendar, value, onChange, ...input }: Props) {
       <button
         type="button"
         className="ghost icon-button"
-        aria-label={t("Pick a date")}
-        title={t("Pick a date")}
+        aria-label={t("Pick a Date")}
+        title={t("Pick a Date")}
         aria-expanded={!!at}
         onClick={(event) => {
           const { left, bottom } = event.currentTarget.getBoundingClientRect();
@@ -43,7 +43,7 @@ export function WhenInput({ calendar, value, onChange, ...input }: Props) {
         <FloatingMenu at={at} box={box}>
           <div className="date-pick" role="group" aria-label={t("Date")}>
             {calendar.week.length > 0 && (
-              <select aria-label={t("Day of the week")} value={date.weekday ?? ""} onChange={(event) => set({ weekday: number(event.target.value) })}>
+              <select aria-label={t("Day of the Week")} value={date.weekday ?? ""} onChange={(event) => set({ weekday: number(event.target.value) })}>
                 <option value="">{t("Weekday")}</option>
                 {calendar.week.map((name, index) => (
                   <option key={index} value={index}>

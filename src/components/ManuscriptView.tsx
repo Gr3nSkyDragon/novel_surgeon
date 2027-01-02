@@ -284,16 +284,16 @@ export function ManuscriptView() {
             <span className="muted">{t("Not part of the book.")}</span>
           </div>
           <button type="button" className="ghost small" onClick={() => studio.restoreChapter(cutId)}>
-            {t("Put back in the manuscript")}
+            {t("Put Back in the Manuscript")}
           </button>
           <button type="button" className="ghost small" onClick={() => studio.selectChapter(order[0] ?? cutId, { scroll: true })} disabled={order.length === 0}>
-            {t("Back to the manuscript")}
+            {t("Back to the Manuscript")}
           </button>
         </div>
       )}
       {continuous && (
         <div className="page-bar">
-          <span className="page-bar-title">{chapterById.get(studio.activeChapterId ?? "")?.title || t("Untitled chapter")}</span>
+          <span className="page-bar-title">{chapterById.get(studio.activeChapterId ?? "")?.title || t("Untitled Chapter")}</span>
           <span ref={setTools} />
         </div>
       )}
@@ -349,7 +349,7 @@ function AddChapterButton({ afterId }: { afterId?: string }) {
         if (id) actions.selectChapter(id, { scroll: true });
       }}
     >
-      <PlusIcon size={16} />{" "}{t("Add a chapter")}
+      <PlusIcon size={16} />{" "}{t("Add a Chapter")}
     </button>
   );
 }
@@ -368,7 +368,7 @@ function CopyForPosting({ chapterId, prose, onDone }: { chapterId: string; prose
         if (chapter) void copyForPosting(studio.project!, chapter, prose, studio);
       }}
     >
-      {t("Copy for posting")}
+      {t("Copy for Posting")}
     </button>
   );
 }
@@ -457,7 +457,7 @@ export const ChapterBlock = memo(function ChapterBlock({
         {editingTitle ? (
           <input
             className="chapter-title-input"
-            aria-label={t("Chapter title")}
+            aria-label={t("Chapter Title")}
             defaultValue={title}
             autoFocus
             onFocus={(event) => event.target.select()}
@@ -476,7 +476,7 @@ export const ChapterBlock = memo(function ChapterBlock({
         ) : (
           <h2 title={t("Click to rename")}>
             <button type="button" className="title-button" onClick={() => setEditingTitle(true)}>
-              {title || t("Untitled chapter")}
+              {title || t("Untitled Chapter")}
             </button>
           </h2>
         )}
@@ -484,7 +484,7 @@ export const ChapterBlock = memo(function ChapterBlock({
         <div className="chapter-tools">
         {!loose && <ChapterTag chapterId={id} tag={tag} tags={tags} />}
         {versions > 1 && (
-          <button type="button" className="tag-chip none" title={t("Compare or swap its versions")} onClick={() => openChapterTool({ kind: "versions", id })}>
+          <button type="button" className="tag-chip none" title={t("Compare or Swap Its Versions")} onClick={() => openChapterTool({ kind: "versions", id })}>
             {tx("{versions} versions", { versions })}
           </button>
         )}
@@ -536,7 +536,7 @@ export const ChapterBlock = memo(function ChapterBlock({
                     else actions.restoreChapter(id);
                   }}
                 >
-                  {loose ? t("Make a chapter") : t("Put back in the manuscript")}
+                  {loose ? t("Make a Chapter") : t("Put Back in the Manuscript")}
                 </button>
               ) : (
                 <>
@@ -549,7 +549,7 @@ export const ChapterBlock = memo(function ChapterBlock({
                       if (added) actions.selectChapter(added, { scroll: true });
                     }}
                   >
-                    {t("New chapter after this")}
+                    {t("New Chapter After This")}
                   </button>
                   {prologue && (
                     <button
@@ -560,7 +560,7 @@ export const ChapterBlock = memo(function ChapterBlock({
                         actions.makePrologueChapter(id);
                       }}
                     >
-                      {t("Make this Chapter 1")}
+                      {t("Make This Chapter 1")}
                     </button>
                   )}
                   {chapterOne && !prologue && (
@@ -572,7 +572,7 @@ export const ChapterBlock = memo(function ChapterBlock({
                         actions.makeChapterPrologue(id);
                       }}
                     >
-                      {t("Make this a prologue")}
+                      {t("Make This a Prologue")}
                     </button>
                   )}
                   {(["opening", "snapshots", "versions", "split", "merge", "export"] as const).map((kind) => (
@@ -585,7 +585,7 @@ export const ChapterBlock = memo(function ChapterBlock({
                         openChapterTool({ kind, id });
                       }}
                     >
-                      {kind === "opening" ? t("Subtitle and epigraph") : kind === "snapshots" ? t("Snapshots") : kind === "versions" ? t("Versions") : kind === "split" ? t("Split into chapters") : kind === "merge" ? t("Merge chapters") : t("Export")}
+                      {kind === "opening" ? t("Subtitle and Epigraph") : kind === "snapshots" ? t("Snapshots") : kind === "versions" ? t("Versions") : kind === "split" ? t("Split into Chapters") : kind === "merge" ? t("Merge Chapters") : t("Export")}
                     </button>
                   ))}
                   <CopyForPosting chapterId={id} prose={prose} onDone={() => setMenu(false)} />
@@ -620,7 +620,7 @@ export const ChapterBlock = memo(function ChapterBlock({
                   actions.deleteChapter(id);
                 }}
               >
-                {loose ? t("Delete page") : t("Delete chapter")}
+                {loose ? t("Delete Page") : t("Delete Chapter")}
               </button>
             </div>
           )}
@@ -830,7 +830,7 @@ function ChapterEditor({
   // Only what the editor opens with; parsing the chapter again on every render is wasted work.
   const [content] = useState(() => docFor(source, prose));
   const [editorProps] = useState(() => ({
-    attributes: { class: source ? "writing-surface markdown-source" : "writing-surface", "aria-label": t("Chapter text") },
+    attributes: { class: source ? "writing-surface markdown-source" : "writing-surface", "aria-label": t("Chapter Text") },
     handleKeyDown: (_view: unknown, event: KeyboardEvent) => enterKeys.current(event),
     // Asked after each key that changes or moves in the text, but not for clicks.
     handleScrollToSelection: (view: EditorView) => {
@@ -1358,7 +1358,7 @@ function NoteCard({
     <div
       className="note-card"
       role="dialog"
-      aria-label={t("Line note")}
+      aria-label={t("Line Note")}
       style={{ left, ...(below ? { top: rect.bottom + 6 } : { bottom: window.innerHeight - rect.top + 6 }), ["--note" as string]: GROUP_COLORS[finding.group] }}
       onMouseEnter={onEnter}
       onMouseLeave={onLeave}
@@ -1373,7 +1373,7 @@ function NoteCard({
         <span className="row note-fixes">
           {fixes.map((fix) => (
             <button key={fix} type="button" className="small" onClick={() => onFix(fix)}>
-              {fix || t("Take it out")}
+              {fix || t("Take It Out")}
             </button>
           ))}
         </span>
@@ -1390,7 +1390,7 @@ function NoteCard({
               actions.notify(t("That rule is ignored from now on."), { action: { label: t("Undo"), run: () => setGrammar({ ignored: before }) } });
             }}
           >
-            {t("Ignore this rule")}
+            {t("Ignore This Rule")}
           </button>
         )}
         {onSynonyms && (
@@ -1399,7 +1399,7 @@ function NoteCard({
           </button>
         )}
         <button type="button" className="ghost small" onClick={onShow}>
-          {t("See it in Line notes")}
+          {t("See It in Line Notes")}
         </button>
         <button type="button" className="ghost small" onClick={onDismiss}>
           {t("Dismiss")}
@@ -1426,16 +1426,16 @@ function ChapterTag({ chapterId, tag, tags }: { chapterId: string; tag?: ColorTa
         style={tag ? { background: tag.hex } : undefined}
         aria-haspopup="menu"
         aria-expanded={open}
-        title={t("Change tag")}
+        title={t("Change Tag")}
         onClick={() => setOpen((value) => !value)}
       >
-        {tag?.name ?? t("No tag")}
+        {tag?.name ?? t("No Tag")}
       </button>
       {open && (
         <div className="popover-menu tag-menu" role="menu">
           <button type="button" role="menuitem" className={!tag ? "on" : ""} onClick={() => pick(null)}>
             <span className="tag-dot" />
-            {t("No tag")}
+            {t("No Tag")}
           </button>
           {tags.map((item) => (
             <button key={item.id} type="button" role="menuitem" className={item.id === tag?.id ? "on" : ""} onClick={() => pick(item.id)}>
@@ -1483,7 +1483,7 @@ function OpeningLines({ chapterId, subtitle, epigraph }: { chapterId: string } &
   const { subtitle: under, quote, source } = openingOf({ subtitle, epigraph });
   if (!under && !quote.length) return null;
   return (
-    <button type="button" className="chapter-opening" title={t("Change the subtitle and epigraph")} onClick={() => openChapterTool({ kind: "opening", id: chapterId })}>
+    <button type="button" className="chapter-opening" title={t("Change the Subtitle and Epigraph")} onClick={() => openChapterTool({ kind: "opening", id: chapterId })}>
       {under && <span className="opening-subtitle">{under}</span>}
       {quote.length > 0 && (
         <span className="opening-epigraph">
@@ -1698,8 +1698,8 @@ function FindBar({
           <input
             ref={inputRef}
             type="search"
-            aria-label={t("Find in book")}
-            placeholder={t("Find in book")}
+            aria-label={t("Find in Book")}
+            placeholder={t("Find in Book")}
             value={spotlight.query}
             onChange={(event) => actions.updateFind({ query: event.target.value })}
             onKeyDown={(event) => {
@@ -1722,12 +1722,12 @@ function FindBar({
         </>
       )}
       {isFind && (
-        <div className="segmented find-options" role="group" aria-label={t("Search options")}>
-          <button type="button" className={spotlight.caseSensitive ? "on" : ""} aria-pressed={spotlight.caseSensitive} title={t("Match case")} onClick={() => actions.updateFind({ caseSensitive: !spotlight.caseSensitive })}>
+        <div className="segmented find-options" role="group" aria-label={t("Search Options")}>
+          <button type="button" className={spotlight.caseSensitive ? "on" : ""} aria-pressed={spotlight.caseSensitive} title={t("Match Case")} onClick={() => actions.updateFind({ caseSensitive: !spotlight.caseSensitive })}>
             {t("Aa")}
           </button>
-          <button type="button" className={spotlight.wholeWord ? "on" : ""} aria-pressed={spotlight.wholeWord} title={t("Whole words only")} onClick={() => actions.updateFind({ wholeWord: !spotlight.wholeWord })}>
-            {t("Whole word")}
+          <button type="button" className={spotlight.wholeWord ? "on" : ""} aria-pressed={spotlight.wholeWord} title={t("Whole Words Only")} onClick={() => actions.updateFind({ wholeWord: !spotlight.wholeWord })}>
+            {t("Whole Word")}
           </button>
         </div>
       )}
@@ -1736,7 +1736,7 @@ function FindBar({
           type="button"
           className={spotlight.replace ? "small replace-toggle on" : "small replace-toggle"}
           aria-expanded={spotlight.replace}
-          title={spotlight.replace ? t("Hide replace") : t("Find and replace (Ctrl+H)")}
+          title={spotlight.replace ? t("Hide Replace") : t("Find and Replace (Ctrl+H)")}
           onClick={() => {
             if (!spotlight.replace) focusReplace.current = true;
             actions.updateFind({ replace: !spotlight.replace });
@@ -1749,10 +1749,10 @@ function FindBar({
         {status}
       </span>
       <div className="find-steps">
-        <button type="button" className="icon-button" aria-label={t("Previous match (Shift+Enter)")} title={t("Previous (Shift+Enter)")} disabled={matches.length === 0} onClick={() => step(-1)}>
+        <button type="button" className="icon-button" aria-label={t("Previous Match (Shift+Enter)")} title={t("Previous (Shift+Enter)")} disabled={matches.length === 0} onClick={() => step(-1)}>
           <ChevronDownIcon size={16} style={{ transform: "rotate(180deg)" }} />
         </button>
-        <button type="button" className="icon-button" aria-label={t("Next match (Enter)")} title={t("Next (Enter)")} disabled={matches.length === 0} onClick={() => step(1)}>
+        <button type="button" className="icon-button" aria-label={t("Next Match (Enter)")} title={t("Next (Enter)")} disabled={matches.length === 0} onClick={() => step(1)}>
           <ChevronDownIcon size={16} />
         </button>
       </div>
@@ -1769,7 +1769,7 @@ function FindBar({
           {tx("Back to {label}", { label: spotlight.returnTo?.label ?? t("Insights") })}
         </button>
       )}
-      <button type="button" className="icon-button" aria-label={isFind ? t("Close search (Esc)") : t("Stop highlighting")} onClick={() => close(true)}>
+      <button type="button" className="icon-button" aria-label={isFind ? t("Close Search (Esc)") : t("Stop Highlighting")} onClick={() => close(true)}>
         <CloseIcon size={14} />
       </button>
       {isFind && spotlight.replace && (
@@ -1778,8 +1778,8 @@ function FindBar({
             <input
               ref={replaceRef}
               type="text"
-              aria-label={t("Replace with")}
-              placeholder={t("Replace with")}
+              aria-label={t("Replace With")}
+              placeholder={t("Replace With")}
               value={replacement}
               onChange={(event) => setReplacement(event.target.value)}
               onKeyDown={(event) => {
@@ -1794,7 +1794,7 @@ function FindBar({
             />
           </label>
           <button type="button" className="small" disabled={matches.length === 0} title={t("Replace this one and go to the next (Enter)")} onClick={replaceOne}>
-            {t("Replace one")}
+            {t("Replace One")}
           </button>
           <button
             type="button"
@@ -1805,7 +1805,7 @@ function FindBar({
               if (pattern) actions.replaceAll(pattern, typed(), !spotlight.caseSensitive);
             }}
           >
-            {t("Replace all")}
+            {t("Replace All")}
           </button>
         </div>
       )}

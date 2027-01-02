@@ -42,7 +42,7 @@ export const TIERS: { id: Tier; label: string }[] = [
 ];
 
 /** Suggestions for a character's role; any other wording is fine too. */
-export const ROLES = [t("Protagonist"), t("Antagonist"), t("Deuteragonist"), t("Love interest"), t("Mentor"), t("Sidekick"), t("Foil"), t("Narrator"), t("Confidant"), t("Rival"), t("Suspect"), t("Victim"), t("Catalyst"), t("Supporting")];
+export const ROLES = [t("Protagonist"), t("Antagonist"), t("Deuteragonist"), t("Love Interest"), t("Mentor"), t("Sidekick"), t("Foil"), t("Narrator"), t("Confidant"), t("Rival"), t("Suspect"), t("Victim"), t("Catalyst"), t("Supporting")];
 
 export type Sheet = "short" | "full";
 
@@ -108,15 +108,15 @@ export const OVERVIEW_FIELDS = [
   { key: "premise", label: t("Premise"), placeholder: t("What if… and what it sets in motion.") },
   { key: "pitch", label: t("Elevator Pitch"), placeholder: t("The book in thirty seconds: who, what they want, what stands in the way, and why it matters.") },
   { key: "shape", label: t("Shape"), placeholder: t("A journey, a deadline, a single location…") },
-  { key: "conflict", label: t("Main plot"), placeholder: t("The central conflict: who wants what, and what stands in the way.") },
-  { key: "external", label: t("External conflict"), placeholder: t("The world, an enemy, or events against them.") },
-  { key: "interpersonal", label: t("Interpersonal conflict"), placeholder: t("Who they clash with, and over what.") },
-  { key: "internal", label: t("Internal conflict"), placeholder: t("What they fight in themselves.") },
+  { key: "conflict", label: t("Main Plot"), placeholder: t("The central conflict: who wants what, and what stands in the way.") },
+  { key: "external", label: t("External Conflict"), placeholder: t("The world, an enemy, or events against them.") },
+  { key: "interpersonal", label: t("Interpersonal Conflict"), placeholder: t("Who they clash with, and over what.") },
+  { key: "internal", label: t("Internal Conflict"), placeholder: t("What they fight in themselves.") },
   { key: "stakes", label: t("Stakes"), placeholder: t("What is lost if they fail.") },
   { key: "ending", label: t("Ending"), placeholder: t("How it ends, and what has changed.") },
-  { key: "tone", label: t("Tone and genre"), placeholder: t("Dark, wry, hopeful… Literary, cozy mystery, epic fantasy…") },
-  { key: "pov", label: t("Point of view and tense"), placeholder: t("Close third, past tense, alternating between…") },
-  { key: "comps", label: t("Comparable titles"), placeholder: t("For readers of… One title to a line.") },
+  { key: "tone", label: t("Tone and Genre"), placeholder: t("Dark, wry, hopeful… Literary, cozy mystery, epic fantasy…") },
+  { key: "pov", label: t("Point of View and Tense"), placeholder: t("Close third, past tense, alternating between…") },
+  { key: "comps", label: t("Comparable Titles"), placeholder: t("For readers of… One title to a line.") },
 ] as const;
 
 export type OverviewKey = (typeof OVERVIEW_FIELDS)[number]["key"];
@@ -202,7 +202,7 @@ export const FULL_SHEET: FieldSection[] = [
     fields: [
       { key: "age", label: t("Age"), placeholder: t("Or when they were born.") },
       { key: "occupation", label: t("Occupation"), placeholder: t("What they do, and what they did before.") },
-      { key: "from", label: t("Where they're from"), placeholder: t("Where they grew up, and where they live now.") },
+      { key: "from", label: t("Where They're From"), placeholder: t("Where they grew up, and where they live now.") },
       { key: "family", label: t("Family"), placeholder: t("Parents, siblings, partners, children.") },
     ],
   },
@@ -210,7 +210,7 @@ export const FULL_SHEET: FieldSection[] = [
     title: t("Looks"),
     fields: [
       { key: "appearance", label: t("Appearance"), placeholder: t("Height, build, hair, eyes, skin.") },
-      { key: "marks", label: t("Distinguishing features"), placeholder: t("Scars, tattoos, birthmarks.") },
+      { key: "marks", label: t("Distinguishing Features"), placeholder: t("Scars, tattoos, birthmarks.") },
       { key: "style", label: t("Style"), placeholder: t("Clothes, things they carry, how they stand.") },
       { key: "quirks", label: t("Quirks"), placeholder: t("Habits and mannerisms.") },
     ],
@@ -238,8 +238,8 @@ export const FULL_SHEET: FieldSection[] = [
   {
     title: t("Backstory"),
     fields: [
-      { key: "memories", label: t("Formative memories"), placeholder: t("What made them who they are.") },
-      { key: "accomplishments", label: t("Triumphs and failures"), placeholder: t("What they did, and what they couldn't.") },
+      { key: "memories", label: t("Formative Memories"), placeholder: t("What made them who they are.") },
+      { key: "accomplishments", label: t("Triumphs and Failures"), placeholder: t("What they did, and what they couldn't.") },
       { key: "secrets", label: t("Secrets"), placeholder: t("What they are hiding, and from whom.") },
     ],
   },
@@ -252,26 +252,26 @@ export const FULL_SHEET: FieldSection[] = [
 /** A few fields that suit each kind of world entry. */
 export const KIND_FIELDS: Record<Exclude<EntryKind, "character">, FieldDef[]> = {
   place: [
-    { key: "region", label: t("Where it is"), placeholder: t("Region, city, what is near it.") },
-    { key: "feel", label: t("What it's like"), placeholder: t("Sights, sounds, smells, weather, and who is there.") },
+    { key: "region", label: t("Where It Is"), placeholder: t("Region, city, what is near it.") },
+    { key: "feel", label: t("What It's Like"), placeholder: t("Sights, sounds, smells, weather, and who is there.") },
     { key: "history", label: t("History"), placeholder: t("What happened here.") },
   ],
   race: [
-    { key: "looks", label: t("What they look like"), placeholder: "Height, build, skin, eyes; how to tell one at a glance." },
-    { key: "homeland", label: t("Where they live"), placeholder: t("Their lands, and where else they are found.") },
-    { key: "culture", label: t("Ways and beliefs"), placeholder: t("Customs, faith, language, and what they prize or fear.") },
-    { key: "gifts", label: t("Gifts and limits"), placeholder: t("What they can do that others can't, and what they can't.") },
-    { key: "lifespan", label: t("Life and lifespan"), placeholder: t("How long they live, how they grow up, how they die.") },
-    { key: "others", label: t("With other peoples"), placeholder: t("Allies, old enemies, what others think of them.") },
+    { key: "looks", label: t("What They Look Like"), placeholder: "Height, build, skin, eyes; how to tell one at a glance." },
+    { key: "homeland", label: t("Where They Live"), placeholder: t("Their lands, and where else they are found.") },
+    { key: "culture", label: t("Ways and Beliefs"), placeholder: t("Customs, faith, language, and what they prize or fear.") },
+    { key: "gifts", label: t("Gifts and Limits"), placeholder: t("What they can do that others can't, and what they can't.") },
+    { key: "lifespan", label: t("Life and Lifespan"), placeholder: t("How long they live, how they grow up, how they die.") },
+    { key: "others", label: t("With Other Peoples"), placeholder: t("Allies, old enemies, what others think of them.") },
   ],
   thing: [
-    { key: "what", label: t("What it does"), placeholder: t("What it is for, and what it can do.") },
-    { key: "owner", label: t("Who has it"), placeholder: t("Who has it now, and who had it before.") },
-    { key: "origin", label: t("Where it came from"), placeholder: t("Who made it, and how.") },
+    { key: "what", label: t("What It Does"), placeholder: t("What it is for, and what it can do.") },
+    { key: "owner", label: t("Who Has It"), placeholder: t("Who has it now, and who had it before.") },
+    { key: "origin", label: t("Where It Came From"), placeholder: t("Who made it, and how.") },
   ],
   group: [
-    { key: "leader", label: t("Who leads it"), placeholder: t("Who is in charge, and how they got there.") },
-    { key: "aims", label: t("What it wants"), placeholder: t("Its aims, open and hidden.") },
+    { key: "leader", label: t("Who Leads It"), placeholder: t("Who is in charge, and how they got there.") },
+    { key: "aims", label: t("What It Wants"), placeholder: t("Its aims, open and hidden.") },
     { key: "members", label: t("Members"), placeholder: t("Who belongs, and how they join.") },
   ],
   term: [
@@ -541,12 +541,12 @@ export function setKindInGlossary(project: Project, kind: EntryKind | "all", on:
 export type FieldTemplate = { id: string; name: string; fields: string[] };
 
 export const BUILT_IN_TEMPLATES: FieldTemplate[] = [
-  { id: "want-need", name: t("Want and need"), fields: [t("Want"), t("Need"), t("Why they can't have both"), t("What they'll give up")] },
-  { id: "looks", name: t("Looks"), fields: [t("Appearance"), t("Distinguishing features"), t("Style"), t("Quirks")] },
-  { id: "voice", name: t("Voice and speech"), fields: [t("How they talk"), t("Words they use"), t("Words they'd never say"), t("Accent or dialect")] },
-  { id: "backstory", name: t("Backstory"), fields: [t("Childhood"), t("Formative memories"), t("Wounds"), t("Secrets")] },
-  { id: "arc", name: t("Arc"), fields: [t("At the start"), t("What turns them"), t("At the end")] },
-  { id: "power", name: t("Power system"), fields: [t("Tier"), t("Requirement to advance"), t("Cost or risk"), t("Scarce resource"), t("Who controls it")] },
+  { id: "want-need", name: t("Want and Need"), fields: [t("Want"), t("Need"), t("Why They Can't Have Both"), t("What They'll Give Up")] },
+  { id: "looks", name: t("Looks"), fields: [t("Appearance"), t("Distinguishing Features"), t("Style"), t("Quirks")] },
+  { id: "voice", name: t("Voice and Speech"), fields: [t("How They Talk"), t("Words They Use"), t("Words They'd Never Say"), t("Accent or Dialect")] },
+  { id: "backstory", name: t("Backstory"), fields: [t("Childhood"), t("Formative Memories"), t("Wounds"), t("Secrets")] },
+  { id: "arc", name: t("Arc"), fields: [t("At the Start"), t("What Turns Them"), t("At the End")] },
+  { id: "power", name: t("Power System"), fields: [t("Tier"), t("Requirement to Advance"), t("Cost or Risk"), t("Scarce Resource"), t("Who Controls It")] },
 ];
 
 const MAX_TEMPLATE_FIELDS = 60;

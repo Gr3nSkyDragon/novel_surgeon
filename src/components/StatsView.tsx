@@ -33,10 +33,10 @@ export function StatsView() {
         <p className="muted bible-hint">{t("Levels, skills, and inventory, chapter by chapter.")}</p>
         <div className="row">
           <button type="button" className="primary" title={USUAL_STATS.map(({ name }) => name).join(", ")} onClick={() => change((draft) => addStats(draft, USUAL_STATS).project, t("the stats"))}>
-            {t("Start with the usual stats")}
+            {t("Start with the Usual Stats")}
           </button>
           <button type="button" className="ghost" onClick={() => change((draft) => addStats(draft, [{ name: t("Level") }]).project, t("the stats"))}>
-            {t("Start with only a level")}
+            {t("Start with Only a Level")}
           </button>
         </div>
       </div>
@@ -45,7 +45,7 @@ export function StatsView() {
   return (
     <TooltipLayer>
       <div className="bible-column stats-page">
-        <div className="entry-type-tabs" role="group" aria-label={t("Characters with stats")}>
+        <div className="entry-type-tabs" role="group" aria-label={t("Characters with Stats")}>
           {people.map((track) => (
             <button key={track.entryId} type="button" className={track === who ? "map-tab on" : "map-tab"} aria-pressed={track === who} onClick={() => setChosen(track.entryId)}>
               {nameOf(track.entryId)}
@@ -55,14 +55,14 @@ export function StatsView() {
             <select
               className="bible-chip-add"
               value=""
-              aria-label={t("Add a character")}
+              aria-label={t("Add a Character")}
               onChange={(event) => {
                 const id = event.target.value;
                 change((draft) => addTrack(draft, id), t("a character’s stats"));
                 setChosen(id);
               }}
             >
-              <option value="">{t("Add a character")}</option>
+              <option value="">{t("Add a Character")}</option>
               {others.map((entry) => (
                 <option key={entry.id} value={entry.id}>
                   {nameOf(entry.id)}
@@ -87,7 +87,7 @@ export function StatsView() {
                   studio.notify(t("Removed {nameOf}’s stats", { nameOf: nameOf(who.entryId) }), { action: { label: t("Undo"), run: studio.undo } });
                 }}
               >
-                {tx("Remove {nameOf}’s stats", { nameOf: nameOf(who.entryId) })}
+                {tx("Remove {nameOf}’s Stats", { nameOf: nameOf(who.entryId) })}
               </button>
             </div>
           </>
@@ -121,9 +121,9 @@ function StatRows({ project, entryId, chapterId, setChapterId, change }: { proje
         <span className="spacer" />
         {entryId && (
           <label className="bible-inline">
-            <span>{t("By the end of")}</span>
+            <span>{t("By the End Of")}</span>
             <select value={inBook ? chapterId : START} onChange={(event) => setChapterId(event.target.value)}>
-              <option value={START}>{t("The start")}</option>
+              <option value={START}>{t("The Start")}</option>
               <ChapterOptions project={project} />
             </select>
           </label>
@@ -132,7 +132,7 @@ function StatRows({ project, entryId, chapterId, setChapterId, change }: { proje
       <div className="stat-rows">
         <div className="stat-row head" aria-hidden="true">
           <span>{t("Name")}</span>
-          <span>{entryId && t("Starts at")}</span>
+          <span>{entryId && t("Starts At")}</span>
           <span>{t("Formula")}</span>
           <span style={{ textAlign: "end" }}>{entryId && t("Now")}</span>
           <span />
@@ -147,7 +147,7 @@ function StatRows({ project, entryId, chapterId, setChapterId, change }: { proje
                 value={stat.name}
                 maxLength={60}
                 spellCheck={false}
-                aria-label={t("Name of the stat")}
+                aria-label={t("Name of the Stat")}
                 onFocus={() => setBefore(stat.name)}
                 onChange={(event) => change((draft) => updateStat(draft, stat.id, { name: event.target.value }), t("a stat"), `stat:${stat.id}:name`)}
                 onBlur={() => before.trim() && stat.name.trim() && before !== stat.name && change((draft) => renameInFormulas(draft, before, stat.name), t("a stat"), `stat:${stat.id}:name`)}
@@ -159,7 +159,7 @@ function StatRows({ project, entryId, chapterId, setChapterId, change }: { proje
                 type="button"
                 className="ghost icon-button"
                 aria-label={t("Remove {name}", { name })}
-                title={t("Remove it for everyone")}
+                title={t("Remove It for Everyone")}
                 onClick={() => {
                   change((draft) => removeStat(draft, stat.id), t("a stat"));
                   studio.notify(t("Removed {name}", { name }), { action: { label: t("Undo"), run: studio.undo } });
@@ -173,7 +173,7 @@ function StatRows({ project, entryId, chapterId, setChapterId, change }: { proje
         })}
       </div>
       <button type="button" className="ghost small" onClick={add}>
-        <PlusIcon size={14} />{" "}{t("Add stat")}
+        <PlusIcon size={14} />{" "}{t("Add Stat")}
       </button>
       {(sheet.skills.length > 0 || sheet.items.length > 0) && (
         <div className="stat-holds">
@@ -219,15 +219,15 @@ function Steps({ project, entryId, stats, change }: { project: Project; entryId:
   };
   return (
     <section>
-      <h3>{t("As the story goes on")}</h3>
+      <h3>{t("As the Story Goes On")}</h3>
       {[...ordered, ...lost].map((step) => (
         <div key={step.id} className="stat-step">
-          <select value={step.chapterId === START || inBook.has(step.chapterId) ? step.chapterId : "gone"} aria-label={t("From which chapter")} onChange={(event) => set(step, { chapterId: event.target.value }, "chapter")}>
+          <select value={step.chapterId === START || inBook.has(step.chapterId) ? step.chapterId : "gone"} aria-label={t("From Which Chapter")} onChange={(event) => set(step, { chapterId: event.target.value }, "chapter")}>
             {step.chapterId !== START && !inBook.has(step.chapterId) && <option value="gone">{t("Chapter no longer in the book")}</option>}
-            <option value={START}>{t("The start")}</option>
+            <option value={START}>{t("The Start")}</option>
             <ChapterOptions project={project} />
           </select>
-          <select value={step.kind} aria-label={t("What sort of thing")} onChange={(event) => set(step, { kind: event.target.value as StepKind, name: event.target.value === "stat" ? (stats[0]?.id ?? "") : "" }, "kind")}>
+          <select value={step.kind} aria-label={t("What Sort of Thing")} onChange={(event) => set(step, { kind: event.target.value as StepKind, name: event.target.value === "stat" ? (stats[0]?.id ?? "") : "" }, "kind")}>
             {KINDS.filter((kind) => kind.id !== "stat" || stats.length).map((kind) => (
               <option key={kind.id} value={kind.id}>
                 {kind.label}
@@ -235,7 +235,7 @@ function Steps({ project, entryId, stats, change }: { project: Project; entryId:
             ))}
           </select>
           {step.kind === "stat" ? (
-            <select value={step.name} data-step={step.id} aria-label={t("Which stat")} onChange={(event) => set(step, { name: event.target.value }, "name")}>
+            <select value={step.name} data-step={step.id} aria-label={t("Which Stat")} onChange={(event) => set(step, { name: event.target.value }, "name")}>
               {stats.map((stat) => (
                 <option key={stat.id} value={stat.id}>
                   {stat.name.trim() || t("Untitled")}
@@ -243,14 +243,14 @@ function Steps({ project, entryId, stats, change }: { project: Project; entryId:
               ))}
             </select>
           ) : (
-            <input value={step.name} data-step={step.id} list={`known-${step.kind}`} maxLength={200} aria-label={step.kind === "skill" ? t("Which skill") : t("Which item")} onChange={(event) => set(step, { name: event.target.value }, "name")} />
+            <input value={step.name} data-step={step.id} list={`known-${step.kind}`} maxLength={200} aria-label={step.kind === "skill" ? t("Which Skill") : t("Which Item")} onChange={(event) => set(step, { name: event.target.value }, "name")} />
           )}
-          <select value={step.op} aria-label={t("How it changes")} onChange={(event) => set(step, { op: event.target.value as StatStep["op"] }, "op")}>
+          <select value={step.op} aria-label={t("How It Changes")} onChange={(event) => set(step, { op: event.target.value as StatStep["op"] }, "op")}>
             <option value="add">{t("goes up by")}</option>
             <option value="set">{t("becomes")}</option>
           </select>
-          <input value={step.value} spellCheck={false} maxLength={200} placeholder={step.op === "add" ? t("2, or -2") : t("3, or Adept")} aria-label={t("By how much")} onChange={(event) => set(step, { value: event.target.value }, "value")} />
-          <button type="button" className="ghost icon-button" aria-label={t("Remove this change")} title={t("Remove")} onClick={() => change((draft) => removeStep(draft, entryId, step.id), t("what changes"))}>
+          <input value={step.value} spellCheck={false} maxLength={200} placeholder={step.op === "add" ? t("2, or -2") : t("3, or Adept")} aria-label={t("By How Much")} onChange={(event) => set(step, { value: event.target.value }, "value")} />
+          <button type="button" className="ghost icon-button" aria-label={t("Remove This Change")} title={t("Remove")} onClick={() => change((draft) => removeStep(draft, entryId, step.id), t("what changes"))}>
             <CloseIcon size={13} />
           </button>
         </div>
@@ -262,16 +262,16 @@ function Steps({ project, entryId, stats, change }: { project: Project; entryId:
           ))}
         </datalist>
       ))}
-      <select className="bible-chip-add" value="" aria-label={t("Add a change, from a chapter on")} onChange={(event) => event.target.value && add(event.target.value === "start" ? START : event.target.value)}>
+      <select className="bible-chip-add" value="" aria-label={t("Add a Change, from a Chapter On")} onChange={(event) => event.target.value && add(event.target.value === "start" ? START : event.target.value)}>
         <option value="">{t("Changes in…")}</option>
-        <option value="start">{t("The start")}</option>
+        <option value="start">{t("The Start")}</option>
         <ChapterOptions project={project} />
       </select>
       {ordered.length > 0 && project.kind !== "screenplay" && (
         <p className="muted small">
-          {t("To put their stats on the page, use Bubbles and boxes in the toolbar.")}{" "}
+          {t("To put their stats on the page, use Bubbles and Boxes in the toolbar.")}{" "}
           <button type="button" className="link-button" onClick={() => studio.setView("manuscript")}>
-            {t("Go to the page")}
+            {t("Go to the Page")}
           </button>
         </p>
       )}
@@ -286,7 +286,7 @@ function Curve({ project, who, people, nameOf, stats }: { project: Project; who:
   const options = [...stats.map((stat) => ({ value: `stat:${stat.id}`, label: stat.name.trim() || t("Untitled") })), ...skills.map((name) => ({ value: `skill:${name}`, label: name }))];
   const now = options.find((option) => option.value === pick) ?? options[0];
   const order = manuscriptOrder(project);
-  const titles = order.map((id, index) => `${index + 1}. ${project.chapters.find((chapter) => chapter.id === id)?.title.trim() || t("Untitled chapter")}`);
+  const titles = order.map((id, index) => `${index + 1}. ${project.chapters.find((chapter) => chapter.id === id)?.title.trim() || t("Untitled Chapter")}`);
   const lines = useMemo(() => {
     if (!now) return [];
     const cut = now.value.indexOf(":");
@@ -299,9 +299,9 @@ function Curve({ project, who, people, nameOf, stats }: { project: Project; who:
   return (
     <section>
       <div className="stats-head">
-        <h3>{t("Power curve")}</h3>
+        <h3>{t("Power Curve")}</h3>
         <span className="spacer" />
-        <select value={now.value} aria-label={t("What the curve shows")} onChange={(event) => setPick(event.target.value)}>
+        <select value={now.value} aria-label={t("What the Curve Shows")} onChange={(event) => setPick(event.target.value)}>
           {options.map((option) => (
             <option key={option.value} value={option.value}>
               {option.label}
@@ -313,7 +313,7 @@ function Curve({ project, who, people, nameOf, stats }: { project: Project; who:
         <>
           <StepLines lines={lines} labels={titles} caption={t("{label} by the end of each chapter", { label: now.label })} />
           <details>
-            <summary className="small">{t("As a table")}</summary>
+            <summary className="small">{t("As a Table")}</summary>
             <div className="stat-curve-table">
               <table className="data-table">
                 <thead>

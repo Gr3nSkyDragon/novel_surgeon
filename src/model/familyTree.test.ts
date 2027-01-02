@@ -69,7 +69,7 @@ describe("the family tree", () => {
     const { project, id } = family("Ana Bo Cy", "Ana member Vey, Ana parent Bo", "Vey");
     const housed = updateEntry(project, id("Cy"), { folder: "House Orr/Servants" });
     const tree = familyTree(setTreeLook(housed, { by: "houses" }));
-    expect(tree.boxes.map((box) => box.name)).toEqual(["House Orr", "Vey", "No house"]);
+    expect(tree.boxes.map((box) => box.name)).toEqual(["House Orr", "Vey", "No House"]);
   });
 
   it("makes an SVG with names made safe", () => {

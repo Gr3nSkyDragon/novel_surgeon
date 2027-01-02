@@ -120,7 +120,7 @@ export function BoardView() {
           <BulbIcon size={40} />
           <h2>{t("Board")}</h2>
           <button type="button" className="primary" onClick={createBoard}>
-            <PlusIcon size={16} />{" "}{t("Start a board")}
+            <PlusIcon size={16} />{" "}{t("Start a Board")}
           </button>
         </div>
       </div>
@@ -160,7 +160,7 @@ function BoardTabs({
         <div key={item.id} className={item.id === active.id ? "board-tab active" : "board-tab"}>
           {renaming === item.id ? (
             <input
-              aria-label={t("Board name")}
+              aria-label={t("Board Name")}
               defaultValue={item.name}
               autoFocus
               onFocus={(event) => event.target.select()}
@@ -183,7 +183,7 @@ function BoardTabs({
               aria-selected={item.id === active.id}
               onClick={() => onSelect(item.id)}
               onDoubleClick={() => setRenaming(item.id)}
-              title={t("Double-click to rename")}
+              title={t("Double-Click to Rename")}
             >
               {defaultId === item.id && <StarIcon size={13} className="star" />}
               {item.name}
@@ -213,7 +213,7 @@ function BoardTabs({
                   role="menuitem"
                   onClick={() => actions.changeProject((current) => setDefaultBoard(current, item.id), { label: t("default board") })}
                 >
-                  {defaultId === item.id ? t("Opens first ✓") : t("Open this board first")}
+                  {defaultId === item.id ? t("Opens first ✓") : t("Open This Board First")}
                 </button>
                 <button
                   type="button"
@@ -231,7 +231,7 @@ function BoardTabs({
                     if (created) onSelect(created);
                   }}
                 >
-                  {t("Duplicate board")}
+                  {t("Duplicate Board")}
                 </button>
                 <button
                   type="button"
@@ -242,15 +242,15 @@ function BoardTabs({
                     actions.notify(t("Deleted {name}", { name: item.name }), { action: { label: t("Undo"), run: actions.undo } });
                   }}
                 >
-                  {t("Delete board")}
+                  {t("Delete Board")}
                 </button>
               </div>
             )}
           </span>
         </div>
       ))}
-      <button type="button" className="board-tab-add" aria-label={t("New board")} title={t("New board")} onClick={onCreate}>
-        <PlusIcon size={16} />{" "}{t("New board")}
+      <button type="button" className="board-tab-add" aria-label={t("New Board")} title={t("New Board")} onClick={onCreate}>
+        <PlusIcon size={16} />{" "}{t("New Board")}
       </button>
     </div>
   );
@@ -795,7 +795,7 @@ function BoardCanvas({ board, assetUrls }: { board: Board; assetUrls: Record<str
             />
           )}
           <Controls showInteractive={false} position="bottom-left" />
-          {board.nodes.length > 8 && <MiniMap pannable zoomable position="bottom-right" nodeStrokeWidth={2} ariaLabel={t("Board overview")} />}
+          {board.nodes.length > 8 && <MiniMap pannable zoomable position="bottom-right" nodeStrokeWidth={2} ariaLabel={t("Board Overview")} />}
           <Panel position="top-left" className="board-toolbar">
             <button type="button" onClick={() => addAt("major", viewportCenter())} title={t("A big bubble for a character, plot, or theme")}>
               <TopicIcon size={16} />{" "}{t("Topic")}
@@ -803,11 +803,11 @@ function BoardCanvas({ board, assetUrls }: { board: Board; assetUrls: Record<str
             <button type="button" onClick={() => addAt("sub", viewportCenter())} title={t("A card with a title and a note")}>
               <NoteIcon size={16} />{" "}{t("Note")}
             </button>
-            <button type="button" onClick={() => api.pickImage({})} title={t("Add one or more pictures")}>
+            <button type="button" onClick={() => api.pickImage({})} title={t("Add One or More Pictures")}>
               <ImageIcon size={16} />{" "}{t("Pictures")}
             </button>
             <span className="divider" />
-            <button type="button" onClick={() => void flow.fitView({ padding: 0.25, duration: 300, maxZoom: 1.1 })} title={t("Show the whole board")}>
+            <button type="button" onClick={() => void flow.fitView({ padding: 0.25, duration: 300, maxZoom: 1.1 })} title={t("Show the Whole Board")}>
               <FitIcon size={16} />{" "}{t("Fit")}
             </button>
           </Panel>
@@ -821,17 +821,17 @@ function BoardCanvas({ board, assetUrls }: { board: Board; assetUrls: Record<str
           <div className="board-empty">
             <div className="board-empty-card">
               <BulbIcon size={32} />
-              <h3>{t("Add an idea")}</h3>
+              <h3>{t("Add an Idea")}</h3>
               <p className="muted small">{t("Double-click anywhere, or start with one of these.")}</p>
               <div className="row">
                 <button type="button" className="primary" onClick={() => addAt("major", viewportCenter())}>
-                  {t("Add a topic")}
+                  {t("Add a Topic")}
                 </button>
                 <button type="button" className="ghost" onClick={() => addAt("sub", viewportCenter())}>
-                  {t("Add a note")}
+                  {t("Add a Note")}
                 </button>
                 <button type="button" className="ghost" onClick={() => api.pickImage({})}>
-                  {t("Choose pictures")}
+                  {t("Choose Pictures")}
                 </button>
               </div>
             </div>
@@ -956,7 +956,7 @@ function Swatches({ color, onColor }: { /** Null when several bubbles differ. */
     setOpen(false);
   };
   const button = (
-    <button type="button" className="tool-color" aria-expanded={open} title={t("Change the color")} onClick={() => setOpen(!open)}>
+    <button type="button" className="tool-color" aria-expanded={open} title={t("Change the Color")} onClick={() => setOpen(!open)}>
       <span className={color ? "swatch" : "swatch none"} style={color ? { background: color } : undefined} aria-hidden="true" />{" "}{t("Color")}
     </button>
   );
@@ -965,12 +965,12 @@ function Swatches({ color, onColor }: { /** Null when several bubbles differ. */
     <>
     {button}
     <div className="tool-swatches" role="group" aria-label={t("Color")}>
-      <button type="button" className={color === undefined ? "swatch none on" : "swatch none"} aria-label={t("No color")} autoFocus onClick={() => pick(undefined)} />
+      <button type="button" className={color === undefined ? "swatch none on" : "swatch none"} aria-label={t("No Color")} autoFocus onClick={() => pick(undefined)} />
       {BUBBLE_PALETTE.slice(0, 7).map((item) => (
         <button key={item} type="button" className={color === item ? "swatch on" : "swatch"} style={{ background: item }} aria-label={t("Color {item}", { item })} onClick={() => pick(item)} />
       ))}
-      <label className="swatch custom" title={t("Any color")}>
-        <input type="color" aria-label={t("Custom color")} value={hexOr(color)} onChange={(event) => onColor(event.target.value)} />
+      <label className="swatch custom" title={t("Any Color")}>
+        <input type="color" aria-label={t("Custom Color")} value={hexOr(color)} onChange={(event) => onColor(event.target.value)} />
       </label>
     </div>
     </>
@@ -1020,13 +1020,13 @@ function SeveralTools({ board, ids, onColor, onLine, onGroup, onTidy }: { board:
           <LinkIcon size={15} /> {linesBetween(board, ids[0], ids[1]).length ? t("Disconnect") : t("Connect")}
         </button>
       )}
-      <button type="button" onClick={group ? () => ungroup(group.id) : onGroup} title={group ? t("The bubbles stay") : t("Group these under a name")}>
+      <button type="button" onClick={group ? () => ungroup(group.id) : onGroup} title={group ? t("The bubbles stay") : t("Group These Under a Name")}>
         {group ? t("Ungroup") : t("Group")}
       </button>
       <button type="button" onClick={onTidy} title={t("Move these apart until none overlap")}>
         {t("Tidy")}
       </button>
-      <button type="button" className="danger-text" aria-label={t("Delete {ids} bubbles", { ids: ids.length })} title={t("Delete (Del)")} onClick={() => remove(ids)}>
+      <button type="button" className="danger-text" aria-label={t("Delete {ids} Bubbles", { ids: ids.length })} title={t("Delete (Del)")} onClick={() => remove(ids)}>
         <TrashIcon size={15} />
       </button>
       </ToolMenu>
@@ -1045,17 +1045,17 @@ function BubbleTools({ node }: { node: BoardNode }) {
       <button type="button" onClick={() => board.startEdit(node.id)} title={t("Edit (Enter)")}>
         {t("Edit")}
       </button>
-      <button type="button" onClick={() => board.addConnected(node.id)} title={t("Add a connected bubble (Tab)")}>
+      <button type="button" onClick={() => board.addConnected(node.id)} title={t("Add a Connected Bubble (Tab)")}>
         <LinkIcon size={15} />{" "}{t("Branch")}
       </button>
       {node.kind !== "image" && (
         <button
           type="button"
           onClick={() => board.commit(node.id, { kind: node.kind === "major" ? "sub" : "major" }, t("bubble style"))}
-          title={node.kind === "major" ? t("Turn into a note card") : t("Turn into a big topic bubble")}
+          title={node.kind === "major" ? t("Turn into a Note Card") : t("Turn into a big topic bubble")}
         >
           {node.kind === "major" ? <NoteIcon size={15} /> : <TopicIcon size={15} />}
-          {node.kind === "major" ? t("Make note") : t("Make topic")}
+          {node.kind === "major" ? t("Make Note") : t("Make Topic")}
         </button>
       )}
       {node.kind !== "image" && (
@@ -1068,12 +1068,12 @@ function BubbleTools({ node }: { node: BoardNode }) {
           </button>
         </>
       )}
-      <button type="button" onClick={() => board.pickImage({ nodeId: node.id })} title={node.image ? t("Choose another picture") : t("Put a picture in this")}>
+      <button type="button" onClick={() => board.pickImage({ nodeId: node.id })} title={node.image ? t("Choose Another Picture") : t("Put a Picture in This")}>
         <ImageIcon size={15} /> {node.image ? t("Replace") : t("Picture")}
       </button>
       {node.image && (
         <button type="button" onClick={() => board.removePicture(node.id)}>
-          {t("Remove picture")}
+          {t("Remove Picture")}
         </button>
       )}
       <button type="button" className="danger-text" onClick={() => board.remove([node.id])} title={t("Delete (Del)")}>
@@ -1224,7 +1224,7 @@ function NoteNode({ data, selected }: NodeProps<BubbleNode>) {
         <InlineEditor node={node} fields={["label", "text"]} />
       ) : (
         <>
-          {node.label ? <strong>{node.label}</strong> : !node.text && !node.image && <strong className="placeholder">{t("Untitled note")}</strong>}
+          {node.label ? <strong>{node.label}</strong> : !node.text && !node.image && <strong className="placeholder">{t("Untitled Note")}</strong>}
           {node.text ? <p>{node.text}</p> : !node.label && !node.image && <p className="placeholder">{t("Double-click to write")}</p>}
         </>
       )}
@@ -1243,13 +1243,13 @@ function GroupOutline({ data }: NodeProps<Node<{ group: BoardGroup }>>) {
   return (
     <div className="board-group" style={{ borderColor: group.color }}>
       <span className="board-group-name nodrag nopan">
-        <label className="group-color" title={t("Group color")} style={{ background: group.color }}>
-          <input type="color" aria-label={t("Group color")} value={hexOr(group.color)} onChange={(event) => board.colorGroup(group.id, event.target.value)} />
+        <label className="group-color" title={t("Group Color")} style={{ background: group.color }}>
+          <input type="color" aria-label={t("Group Color")} value={hexOr(group.color)} onChange={(event) => board.colorGroup(group.id, event.target.value)} />
         </label>
         <input
           data-group-name={group.id}
           key={group.name}
-          aria-label={t("Group name")}
+          aria-label={t("Group Name")}
           defaultValue={group.name}
           placeholder={t("Name this group")}
           size={Math.max(8, group.name.length)}
@@ -1260,7 +1260,7 @@ function GroupOutline({ data }: NodeProps<Node<{ group: BoardGroup }>>) {
             if (event.key === "Enter" || event.key === "Escape") event.currentTarget.blur();
           }}
         />
-        <button type="button" className="group-select" title={t("Select the whole group")} onClick={() => board.selectGroup(group.id)}>
+        <button type="button" className="group-select" title={t("Select the Whole Group")} onClick={() => board.selectGroup(group.id)}>
           {t("Select")}
         </button>
         <button type="button" className="icon-button" aria-label={t("Ungroup {name}", { name: group.name || t("these") })} title={t("Ungroup. The bubbles stay.")} onClick={() => board.ungroup(group.id)}>
@@ -1294,7 +1294,7 @@ function PictureNode({ data, selected }: NodeProps<BubbleNode>) {
         ) : (
           <button type="button" className="picture-empty nodrag" onClick={() => board.pickImage({ nodeId: node.id })}>
             <ImageIcon size={22} />
-            <span>{t("Choose, paste or drop a picture")}</span>
+            <span>{t("Choose, Paste or Drop a Picture")}</span>
           </button>
         )}
       </div>
@@ -1408,11 +1408,11 @@ function BendableEdge({ id, sourceX, sourceY, targetX, targetY, sourcePosition, 
         <EdgeLabelRenderer>
           <div className="edge-tools nodrag nopan" style={{ transform: `translate(-50%, -50%) translate(${midX}px, ${midY}px)` }}>
             {(bend.x !== 0 || bend.y !== 0) && (
-              <button type="button" onClick={() => board.commitBend(id, { x: 0, y: 0 })} title={t("Straighten the curve")}>
-                {t("Reset curve")}
+              <button type="button" onClick={() => board.commitBend(id, { x: 0, y: 0 })} title={t("Straighten the Curve")}>
+                {t("Reset Curve")}
               </button>
             )}
-            <button type="button" className="danger-text" aria-label={t("Delete line")} onClick={() => board.removeLine(id)}>
+            <button type="button" className="danger-text" aria-label={t("Delete Line")} onClick={() => board.removeLine(id)}>
               <CloseIcon size={14} />
             </button>
           </div>

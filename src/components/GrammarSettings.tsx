@@ -1,16 +1,19 @@
 import { t, tn } from "../i18n";
 import { useState } from "react";
 import { setGrammar, useGrammar } from "../state/grammar";
+import { setAppearance, useAppearance } from "../state/appearance";
 import { canTeachSpelling } from "../state/pdfSave";
 import { useStudio } from "../state/studio";
 import { Group, Toggle } from "./controls";
 
-/** Settings > Grammar: the grammar check, and the words the spelling check should let by. */
-export function GrammarGroup() {
+/** Settings > Writing: the spelling and grammar checks, and the words they should let by in this book. */
+export function SpellingGroup() {
   const grammar = useGrammar();
+  const { spellcheck } = useAppearance();
   return (
-    <Group title={t("Grammar")}>
-      <Toggle checked={grammar.on} onChange={(on) => setGrammar({ on })} label={t("Check grammar")} hint={t("For books in English. Nothing you write leaves this computer.")} />
+    <Group title={t("Spelling and Grammar")} wide>
+      <Toggle checked={spellcheck} onChange={(next) => setAppearance({ spellcheck: next })} label={t("Spellcheck")} hint={t("Minimal Mode has its own switch.")} />
+      <Toggle checked={grammar.on} onChange={(on) => setGrammar({ on })} label={t("Grammar Check")} hint={t("For books in English. Nothing you write leaves this computer.")} />
       <div className="grammar-settings">
         {grammar.on && grammar.trouble && (
           <p className="danger-text small" role="status">
@@ -25,7 +28,7 @@ export function GrammarGroup() {
                 <li key={rule.id}>
                   <span>{rule.label || rule.id}</span>
                   <button type="button" className="ghost small" onClick={() => setGrammar({ ignored: grammar.ignored.filter((item) => item !== rule) })}>
-                    {t("Bring back")}
+                    {t("Bring Back")}
                   </button>
                 </li>
               ))}
@@ -52,7 +55,7 @@ function BookWords() {
     }, { label: t("the dictionary") });
   return (
     <details>
-      <summary className="small">{words.length ? tn(words.length, "{words} word in this book’s dictionary", "{words} words in this book’s dictionary", { words: words.length }) : t("This book’s dictionary")}</summary>
+      <summary className="small">{words.length ? t("Book Dictionary ({words})", { words: words.length }) : t("Book Dictionary")}</summary>
       <form
         className="row grammar-add"
         onSubmit={(event) => {

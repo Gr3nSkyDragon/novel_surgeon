@@ -67,11 +67,11 @@ export const CRUTCH_LABELS: Record<CrutchCategory, { label: string; tip: string 
     tip: t("Very, so, and totally."),
   },
   gesture: {
-    label: t("Stock gestures"),
+    label: t("Stock Gestures"),
     tip: t("Nods, shrugs, sighs, and smiles."),
   },
   sudden: {
-    label: t("Sudden words"),
+    label: t("Sudden Words"),
     tip: t("Suddenly and immediately."),
   },
   hedge: {
@@ -79,7 +79,7 @@ export const CRUTCH_LABELS: Record<CrutchCategory, { label: string; tip: string 
     tip: t("Somehow, maybe, almost, a little."),
   },
   starter: {
-    label: t("Stalling verbs"),
+    label: t("Stalling Verbs"),
     tip: t("Began to and started to."),
   },
 };

@@ -5,6 +5,7 @@ import { keepSettings } from "./keptSettings";
 import { ACCENT_PRESETS, CUSTOM_DESK, DEFAULT_CUSTOM, DESK_THEMES, deskTheme, parseCustomDesk, readableInk, type CustomDesk, type DeskTheme } from "../model/deskThemes";
 import { RECENT_SYMBOLS } from "../model/symbols";
 import { DEFAULT_TOOLBAR, parseToolbar, type Toolbar } from "../model/toolbar";
+import { parseGarden, type GardenPage } from "../model/garden";
 import { parseMoves, type OrnamentMoves } from "../model/ornaments";
 
 /**
@@ -24,18 +25,18 @@ export type FloatSpot = { x: number; y: number };
 export const FLOAT_SPOTS: Record<FloatCard, FloatSpot> = { goals: { x: 1, y: 0.25 }, sprints: { x: 1, y: 0.95 } };
 
 export const MINIMAL_PARTS: { id: MinimalPart; label: string }[] = [
-  { id: "titles", label: t("Chapter titles") },
-  { id: "subtitles", label: t("Chapter subtitles") },
+  { id: "titles", label: t("Chapter Titles") },
+  { id: "subtitles", label: t("Chapter Subtitles") },
   { id: "epigraphs", label: t("Epigraphs") },
-  { id: "ornaments", label: t("Headpieces and tailpieces") },
-  { id: "counts", label: t("Word counts") },
-  { id: "toolbar", label: t("Formatting buttons") },
-  { id: "notes", label: t("Line note highlights") },
+  { id: "ornaments", label: t("Headpieces and Tailpieces") },
+  { id: "counts", label: t("Word Counts") },
+  { id: "toolbar", label: t("Formatting Buttons") },
+  { id: "notes", label: t("Line Note Highlights") },
   { id: "spelling", label: t("Spellcheck") },
   { id: "goals", label: t("Goals") },
   { id: "sprints", label: t("Sprints") },
   { id: "sidebar", label: t("Sidebar") },
-  { id: "topbar", label: t("Top bar") },
+  { id: "topbar", label: t("Top Bar") },
 ];
 
 export type Appearance = {
@@ -125,6 +126,8 @@ export type Appearance = {
   ornamentMoves: OrnamentMoves;
   /** The formatting buttons above the page: their order, and which are off it. */
   toolbar: Toolbar;
+  /** The Idea Garden's pages, in the order the sidebar lists them. */
+  garden: GardenPage[];
   /** The formatting bar is unfolded. */
   toolbarOpen: boolean;
   /** Symbols put on the page lately, the newest first. */
@@ -134,7 +137,7 @@ export type Appearance = {
 const KEY = "novel-surgeon.appearance";
 /** Where choices were kept before the app was renamed. */
 const OLD_KEY = "bookplate.appearance";
-const DEFAULTS: Appearance = { desk: "ember", customDesk: DEFAULT_CUSTOM, accent: "#c4842d", sidebar: "open", frontOpen: false, backOpen: false, cutOpen: false, panel: "closed", notesWidth: 340, besideShare: 0.5, besideSwapped: false, besideSidebar: "collapsed", padSidebar: "open", looseSidebar: "open", hideChapters: false, hideLoose: false, floats: FLOAT_SPOTS, sidebarFold: true, minimal: false, minimalKeep: [], minimalFullscreen: true, migrated: false, enterFlow: false, liveWords: true, footnotes: true, suggestNames: false, focusOn: "off", smartPunctuation: false, markdownMode: true, spellcheck: true, showMarkdown: false, vimKeys: false, typewriter: false, continuous: false, moodLog: false, tempUnit: "F", bookInfo: true, homeArt: "library", homeArtStrength: 30, goalsDash: false, sprintDash: false, chapterTagNames: false, pageZoom: 1, minimalZoom: 1, ornamentMoves: {}, toolbar: DEFAULT_TOOLBAR, toolbarOpen: true, recentSymbols: [] };
+const DEFAULTS: Appearance = { desk: "ember", customDesk: DEFAULT_CUSTOM, accent: "#c4842d", sidebar: "open", frontOpen: false, backOpen: false, cutOpen: false, panel: "closed", notesWidth: 340, besideShare: 0.5, besideSwapped: false, besideSidebar: "collapsed", padSidebar: "open", looseSidebar: "open", hideChapters: false, hideLoose: false, floats: FLOAT_SPOTS, sidebarFold: true, minimal: false, minimalKeep: [], minimalFullscreen: true, migrated: false, enterFlow: false, liveWords: true, footnotes: true, suggestNames: false, focusOn: "off", smartPunctuation: false, markdownMode: true, spellcheck: true, showMarkdown: false, vimKeys: false, typewriter: false, continuous: false, moodLog: false, tempUnit: "F", bookInfo: true, homeArt: "library", homeArtStrength: 30, goalsDash: false, sprintDash: false, chapterTagNames: false, pageZoom: 1, minimalZoom: 1, ornamentMoves: {}, toolbar: DEFAULT_TOOLBAR, garden: parseGarden(null), toolbarOpen: true, recentSymbols: [] };
 
 /** The writing page's zoom levels, smallest to largest. Above `load`, which needs them as this file starts. */
 export const PAGE_ZOOMS = [0.5, 0.6, 0.7, 0.8, 0.9, 1, 1.1, 1.2, 1.3, 1.4, 1.5, 1.75, 2, 2.25, 2.5];
@@ -198,6 +201,7 @@ function load(): Appearance {
       minimalZoom: zoomOf(parsed.minimalZoom),
       ornamentMoves: parseMoves(parsed.ornamentMoves),
       toolbar: parseToolbar(parsed.toolbar),
+      garden: parseGarden(parsed.garden),
       toolbarOpen: parsed.toolbarOpen !== false,
       recentSymbols: (Array.isArray(parsed.recentSymbols) ? parsed.recentSymbols : []).filter((item): item is string => typeof item === "string" && item.length < 40).slice(0, RECENT_SYMBOLS),
     };

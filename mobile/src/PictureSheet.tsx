@@ -44,9 +44,9 @@ export function PictureSheet({ title = "Picture", many, trouble, onPick, onRemov
   return createPortal(
     <Sheet title={title} onClose={onClose}>
       <div className="actions">
-        <PictureButton label={t("Take a picture")} icon="camera" capture onPick={onPick} />
-        <PictureButton label={many ? t("Choose pictures") : t("Choose a picture")} icon="picture" many={many} onPick={onPick} />
-        {onRemove && <button type="button" onClick={onRemove}>{t("Remove picture")}</button>}
+        <PictureButton label={t("Take a Picture")} icon="camera" capture onPick={onPick} />
+        <PictureButton label={many ? t("Choose Pictures") : t("Choose a Picture")} icon="picture" many={many} onPick={onPick} />
+        {onRemove && <button type="button" onClick={onRemove}>{t("Remove Picture")}</button>}
       </div>
       {trouble && <p role="alert">{trouble}</p>}
     </Sheet>,

@@ -71,12 +71,12 @@ export type PaperbackCover = {
 };
 
 export const LOGO_SPOTS: { id: LogoSpot; label: string }[] = [
-  { id: "top-left", label: t("Top left") },
-  { id: "top-center", label: t("Top center") },
-  { id: "top-right", label: t("Top right") },
-  { id: "bottom-left", label: t("Bottom left") },
-  { id: "bottom-center", label: t("Bottom center") },
-  { id: "bottom-right", label: t("Bottom right, above the barcode") },
+  { id: "top-left", label: t("Top Left") },
+  { id: "top-center", label: t("Top Center") },
+  { id: "top-right", label: t("Top Right") },
+  { id: "bottom-left", label: t("Bottom Left") },
+  { id: "bottom-center", label: t("Bottom Center") },
+  { id: "bottom-right", label: t("Bottom Right, Above the Barcode") },
 ];
 
 /** KDP prints nothing on the spine of a book thinner than this. */
@@ -184,7 +184,7 @@ function parseReady(value: unknown): ReadyCover | undefined {
   // Only a file in the book's own assets folder, never a path that climbs out of it.
   if (typeof file !== "string" || !READY_FILE.test(file)) return undefined;
   const side = (item: unknown) => (typeof item === "number" && Number.isFinite(item) && item > 0 ? item : 0);
-  return { file, name: typeof name === "string" ? name : t("Paperback cover"), w: side(w), h: side(h) };
+  return { file, name: typeof name === "string" ? name : t("Paperback Cover"), w: side(w), h: side(h) };
 }
 
 export type SpineWords = { title: string; author: string; number: string };

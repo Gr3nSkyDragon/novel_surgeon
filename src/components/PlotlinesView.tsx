@@ -126,20 +126,20 @@ export function PlotlinesView() {
       <div className="outline-top">
         <div className="outline-tools">
           <button type="button" data-tour="add-plotline" onClick={add}>
-            <PlusIcon size={15} />{" "}{t("Add plotline")}
+            <PlusIcon size={15} />{" "}{t("Add Plotline")}
           </button>
           <button type="button" disabled={!tagsLeft} onClick={() => change(linesFromTags, t("plotlines from tags"))} title={tagsLeft ? t("A plotline for each chapter tag") : t("Every tag already has a plotline")}>
-            {t("One for each tag")}
+            {t("One for Each Tag")}
           </button>
           {mode === "map" && current.lines.length > 0 && (
             <div className="popover-wrap">
               <button type="button" className={hidden.length ? "on" : undefined} aria-haspopup="menu" aria-expanded={filterOpen} onClick={() => setFilterOpen(!filterOpen)}>
-                {hidden.length ? t("{hidden} hidden", { hidden: hidden.length }) : t("Show or hide")}
+                {hidden.length ? t("{hidden} hidden", { hidden: hidden.length }) : t("Show or Hide")}
               </button>
               {filterOpen && (
                 <div className="popover-menu plotlines-filter" role="menu" onMouseLeave={() => setFilterOpen(false)}>
                   <button type="button" role="menuitem" disabled={!hidden.length} onClick={() => setHidden([])}>
-                    {t("Show all")}
+                    {t("Show All")}
                   </button>
                   {current.lines.map((line) => {
                     const off = hidden.includes(line.id);
@@ -163,11 +163,11 @@ export function PlotlinesView() {
           )}
           {mode === "map" && (
             <button type="button" className={notes ? "on" : undefined} aria-pressed={notes} title={t("Show Plot Grid notes beside the stops")} onClick={() => setNotes(!notes)}>
-              {t("Notes at stops")}
+              {t("Notes at Stops")}
             </button>
           )}
           {mode === "map" && (
-            <div className="segmented" role="group" aria-label={t("Which way the lines run")}>
+            <div className="segmented" role="group" aria-label={t("Which Way the Lines Run")}>
               <button type="button" className={layout === "across" ? "on" : ""} aria-pressed={layout === "across"} title={t("Plotlines run left to right, chapters across the top")} onClick={() => setLayout("across")}>
                 {t("Horizontal")}
               </button>
@@ -178,7 +178,7 @@ export function PlotlinesView() {
           )}
           <div className="segmented" role="group" aria-label={t("View")}>
             <button type="button" data-tour="subway-map" className={mode === "map" ? "on" : ""} aria-pressed={mode === "map"} onClick={() => setMode("map")}>
-              {t("Subway map")}
+              {t("Subway Map")}
             </button>
             <button type="button" className={mode === "list" ? "on" : ""} aria-pressed={mode === "list"} onClick={() => setMode("list")}>
               {t("List")}
@@ -209,11 +209,11 @@ export function PlotlinesView() {
           </p>
           <div className="plot-empty-actions">
             <button type="button" className="primary" onClick={add}>
-              <PlusIcon size={15} />{" "}{t("Add plotline")}
+              <PlusIcon size={15} />{" "}{t("Add Plotline")}
             </button>
             {tagsLeft && (
               <button type="button" onClick={() => change(linesFromTags, t("plotlines from tags"))}>
-                {t("One for each tag")}
+                {t("One for Each Tag")}
               </button>
             )}
           </div>
@@ -339,7 +339,7 @@ function SubwayMap({
                   data-plotline-name={line.id}
                   value={line.name}
                   placeholder={t("Untitled")}
-                  aria-label={t("Plotline name")}
+                  aria-label={t("Plotline Name")}
                   onChange={(event) => studio.changeProject((draft) => updateLine(draft, line.id, { name: event.target.value }), { label: t("the plotline name"), coalesce: `line-name:${line.id}` })}
                 />
                 <span className="subway-count">{stops[lane].length}</span>
@@ -353,7 +353,7 @@ function SubwayMap({
             const first = index.get(act.chapterIds[0]) ?? 0;
             const last = index.get(act.chapterIds[act.chapterIds.length - 1]) ?? first;
             const edge = along(first) - size.step / 2;
-            const name = (act.title.trim() || t("Untitled act")).toUpperCase();
+            const name = (act.title.trim() || t("Untitled Act")).toUpperCase();
             return (
               <g key={act.id}>
                 {acts.length > 1 &&
@@ -530,7 +530,7 @@ function StopCard({ project, line, chapterId, onClose, change }: { project: Proj
   const on = onLine(current, chapterId, line.id);
   const moment = isMoment(current, chapterId, line.id);
   return (
-    <aside className="subway-card" style={{ "--plot": line.hex } as CSSProperties} aria-label={t("The picked stop")}>
+    <aside className="subway-card" style={{ "--plot": line.hex } as CSSProperties} aria-label={t("The Picked Stop")}>
       <header>
         <span className="plotlines-swatch" style={{ background: line.hex }} />
         <strong>{line.name.trim() || t("Untitled")}</strong>
@@ -556,7 +556,7 @@ function StopCard({ project, line, chapterId, onClose, change }: { project: Proj
             <label className="toggle-line small-toggle" title={t("A turning point, drawn as a diamond")}>
               <input type="checkbox" checked={moment} onChange={(event) => change((draft) => setMoment(draft, chapterId, line.id, event.target.checked), t("a key moment"))} />
               <span className="switch" aria-hidden="true" />
-              <span>{t("Key moment")}</span>
+              <span>{t("Key Moment")}</span>
             </label>
             <span className="spacer" />
             <button
@@ -569,7 +569,7 @@ function StopCard({ project, line, chapterId, onClose, change }: { project: Proj
                 onClose();
               }}
             >
-              {t("Take off this plotline")}
+              {t("Take Off This Plotline")}
             </button>
           </div>
         </>
@@ -594,7 +594,7 @@ function PlotlineList({ project, change }: { project: Project; change: (recipe: 
           <section key={line.id} className="plotlines-list-line" style={{ "--plot": line.hex } as CSSProperties}>
             <h3>
               <span className="plotlines-swatch" style={{ background: line.hex }} />
-              <input data-plotline-name={line.id} value={line.name} placeholder={t("Untitled")} aria-label={t("Plotline name")} onChange={(event) => change((draft) => updateLine(draft, line.id, { name: event.target.value }), t("the plotline name"), `line-name:${line.id}`)} />
+              <input data-plotline-name={line.id} value={line.name} placeholder={t("Untitled")} aria-label={t("Plotline Name")} onChange={(event) => change((draft) => updateLine(draft, line.id, { name: event.target.value }), t("the plotline name"), `line-name:${line.id}`)} />
               <span className="muted small">
                 {list.length} {list.length === 1 ? t("chapter") : t("chapters")}
               </span>

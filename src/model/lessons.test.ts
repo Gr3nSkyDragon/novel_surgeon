@@ -1,12 +1,13 @@
 import { readFileSync, readdirSync } from "node:fs";
+import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
-import { LESSONS, SUGGESTED, lessonAfter, lessonById, lightsOf, pagesOf, watched } from "./lessons";
+import { LESSONS, LESSON_TOPICS, SUGGESTED, lessonAfter, lessonById, lightsOf, pagesOf, watched } from "./lessons";
 import { createPracticeDraft } from "./practiceDraft";
 import { parseTutorial } from "./tutorial";
 import { createEmptyProject } from "./project";
 
 const asks = LESSONS.flatMap((lesson) => lesson.asks.map((ask) => ({ lesson, ask })));
-const SRC = new URL("../", import.meta.url).pathname;
+const SRC = fileURLToPath(new URL("../", import.meta.url));
 const source = (readdirSync(SRC, { recursive: true }) as string[])
   .filter((file) => /\.tsx$/.test(file) || /(model|analysis)\/\w+\.ts$/.test(file))
   .filter((file) => !/lessons|\.test\./.test(file))
@@ -22,6 +23,10 @@ describe("More to try", () => {
     expect(lessonAfter("beats")?.id).toBe("moving");
     // One on the projects page would close the book.
     for (const { id, home } of LESSONS) expect(lessonAfter(id)?.home ?? home, id).toBe(home);
+  });
+
+  it("has every lesson in one topic", () => {
+    expect(LESSON_TOPICS.flatMap(({ lessons }) => lessons).sort()).toEqual(LESSONS.map(({ id }) => id).sort());
   });
 
   it("asks for one short thing at a time, and can tell when it is done", () => {

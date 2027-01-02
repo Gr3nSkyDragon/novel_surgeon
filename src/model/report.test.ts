@@ -64,7 +64,7 @@ describe("reports", () => {
     const report = insights();
     checkTables(report);
     const html = reportHtml(report, "letter");
-    for (const part of ["Overview", "Word choice", "Style", "Rhythm and dialogue", "Structure and tags", "Line notes", "Writing history", "About these numbers"]) expect(html, part).toMatch(new RegExp(`<h2[^>]*>${part}</h2>`));
+    for (const part of ["Overview", "Word Choice", "Style", "Rhythm and Dialogue", "Structure and Tags", "Line Notes", "Writing History", "About These Numbers"]) expect(html, part).toMatch(new RegExp(`<h2[^>]*>${part}</h2>`));
     for (const chapter of stats.chapters) expect(html).toContain(chapter.title);
     expect(html.match(/class="report-note"/g)?.length).toBe(order.length);
     expect(html).toContain("Note &lt;1&gt;");

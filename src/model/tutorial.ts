@@ -204,7 +204,7 @@ const showStep = (next: SceneId): Step => ({
 });
 const minimalStep = (next: SceneId, chapter: (now: Now) => string): Step => ({
   opens: (now) => ({ chapter: chapter(now) }),
-  lights: () => [{ at: `.topbar [aria-label="${t("Minimal mode")}"]` }],
+  lights: () => [{ at: `.topbar [aria-label="${t("Minimal Mode")}"]` }],
   done: ({ here }) => here.minimal,
   next: () => next,
 });
@@ -236,7 +236,7 @@ const endOf = ({ start }: Run): SceneId => (start === "own" ? "ownEnd" : "polish
 
 export const STEPS: Record<SceneId, Step> = {
   planStructure: {
-    lights: (now) => outline(now, [{ at: ".outline-dialog .primary:not(:disabled)" }, { at: `.outline-dialog [aria-label="${t("Start from a story structure")}"]`, choose: "three-act" }, { at: '[data-tour="from-outline"]' }]),
+    lights: (now) => outline(now, [{ at: ".outline-dialog .primary:not(:disabled)" }, { at: `.outline-dialog [aria-label="${t("Start from a Story Structure")}"]`, choose: "three-act" }, { at: '[data-tour="from-outline"]' }]),
     done: (now) => (added(now)?.chapters ?? 0) >= 2,
     next: () => "planBeat",
   },
@@ -253,7 +253,7 @@ export const STEPS: Record<SceneId, Step> = {
   writeChapters: {
     // Time to name them, for whoever wants to.
     typed: true,
-    lights: () => [{ at: `.sidebar [aria-label="${t("New chapter")}"]` }],
+    lights: () => [{ at: `.sidebar [aria-label="${t("New Chapter")}"]` }],
     done: (now) => (added(now)?.chapters ?? 0) >= 2,
     next: () => "writeOutline",
   },
@@ -391,7 +391,7 @@ export const STEPS: Record<SceneId, Step> = {
   },
 
   ownImport: {
-    lights: () => [{ at: ".modal .choices button", theirs: true }, { at: '[data-tour="import"]', theirs: true }, { at: `.sidebar [aria-label="${t("Show the sidebar")}"]` }],
+    lights: () => [{ at: ".modal .choices button", theirs: true }, { at: '[data-tour="import"]', theirs: true }, { at: `.sidebar [aria-label="${t("Show the Sidebar")}"]` }],
     done: ({ marks }) => marks.words >= 50,
     typed: true,
     next: () => "ownFill",
@@ -443,7 +443,7 @@ export const STEPS: Record<SceneId, Step> = {
   },
   pages: {
     typed: true,
-    lights: (now) => [{ at: `.book-turner [aria-label="${t("Next pages")}"]` }, ...inView(now, "manuscript", [{ at: '[data-tour="book-preview"]' }, tools])],
+    lights: (now) => [{ at: `.book-turner [aria-label="${t("Next Pages")}"]` }, ...inView(now, "manuscript", [{ at: '[data-tour="book-preview"]' }, tools])],
     done: ({ here }) => here.turned,
     next: ({ run }) => endOf(run),
   },

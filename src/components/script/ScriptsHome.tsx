@@ -46,7 +46,7 @@ export function ScriptsHome({ scripts, rowEnd }: { scripts: LibraryProject[]; ro
                 <button type="submit" className="primary small">{t("Create")}</button>
               </form>
             ) : (
-              <button type="button" className="script-sheet" onClick={() => setNaming(true)}><PlusIcon />{" "}{t("New screenplay")}</button>
+              <button type="button" className="script-sheet" onClick={() => setNaming(true)}><PlusIcon />{" "}{t("New Screenplay")}</button>
             )}
           </div>
           {sorted.map((script) => <ScriptTile key={script.id} script={script} />)}
@@ -54,15 +54,15 @@ export function ScriptsHome({ scripts, rowEnd }: { scripts: LibraryProject[]; ro
       </section>
       <section className="home-more">
         <label className="link-button import-project" title={t("Fountain, Final Draft or PDF")}>
-          <UploadIcon /> {busy ? t("Reading…") : t("Import a script (.fountain, .fdx, .pdf)")}
+          <UploadIcon /> {busy ? t("Reading…") : t("Import a Script (.fountain, .fdx, .pdf)")}
           <input type="file" accept={SCRIPT_FILES} disabled={busy} onChange={(event) => {
             const file = event.target.files?.[0];
             event.target.value = "";
             if (file) void bring(file);
           }} />
         </label>
-        <button type="button" className="link-button" onClick={() => setPasting(true)}><UploadIcon />{" "}{t("Paste Fountain text")}</button>
-        {novels.length > 0 && <button type="button" className="link-button" onClick={() => setAdapting(true)}><BooksIcon size={16} />{" "}{t("Adapt a novel")}</button>}
+        <button type="button" className="link-button" onClick={() => setPasting(true)}><UploadIcon />{" "}{t("Paste Fountain Text")}</button>
+        {novels.length > 0 && <button type="button" className="link-button" onClick={() => setAdapting(true)}><BooksIcon size={16} />{" "}{t("Adapt a Novel")}</button>}
         {rowEnd}
       </section>
       {adapting && <AdaptDialog novels={novels} onClose={() => setAdapting(false)} />}
@@ -77,13 +77,13 @@ function PasteDialog({ onClose }: { onClose: () => void }) {
   const script = useMemo(() => parseFountain(text), [text]);
   const scenes = script.lines.filter((line) => line.type === "scene").length;
   return createPortal(
-    <Dialog title={t("Paste Fountain text")} className="script-paste" onClose={onClose}>
-      <textarea aria-label={t("Fountain text")} autoFocus value={text} placeholder={t("INT. KITCHEN - NIGHT\n\nRain on the window.\n\nMARA\nYou came back.")} onChange={(event) => setText(event.target.value)} />
+    <Dialog title={t("Paste Fountain Text")} className="script-paste" onClose={onClose}>
+      <textarea aria-label={t("Fountain Text")} autoFocus value={text} placeholder={t("INT. KITCHEN - NIGHT\n\nRain on the window.\n\nMARA\nYou came back.")} onChange={(event) => setText(event.target.value)} />
       <div className="row">
         <span className="muted small">{script.lines.length ? tn(scenes, "{scenes} scene found", "{scenes} scenes found", { scenes }) : ""}</span>
         <span className="spacer" />
         <button type="button" className="ghost" onClick={onClose}>{t("Cancel")}</button>
-        <button type="button" className="primary" disabled={!script.lines.length} onClick={() => void studio.newScript("Untitled", script)}>{t("Make a screenplay")}</button>
+        <button type="button" className="primary" disabled={!script.lines.length} onClick={() => void studio.newScript("Untitled", script)}>{t("Make a Screenplay")}</button>
       </div>
     </Dialog>,
     document.body,
@@ -111,7 +111,7 @@ function ScriptTile({ script }: { script: LibraryProject }) {
     <div className="script-tile" onContextMenu={(event) => { event.preventDefault(); setMenu({ x: event.clientX, y: event.clientY }); }}>
       <button type="button" className="script-sheet" aria-label={t("Open {title}", { title: script.title })} onClick={() => void studio.openLibraryProject(script.id)}>
         <strong>{script.title}</strong>
-        {script.author && <><span>{t("Written by")}</span><span>{script.author}</span></>}
+        {script.author && <><span>{t("Written By")}</span><span>{script.author}</span></>}
       </button>
       {draft !== null && <input aria-label={t("Title")} autoFocus value={draft} onChange={(event) => setDraft(event.target.value)} onBlur={finish} onKeyDown={(event) => { if (event.key === "Enter") event.currentTarget.blur(); if (event.key === "Escape") setDraft(null); }} />}
       <div className="script-tile-foot">
@@ -124,7 +124,7 @@ function ScriptTile({ script }: { script: LibraryProject }) {
         <FloatingMenu at={menu} box={box}>
           <button type="button" role="menuitem" onClick={choose(() => void studio.openLibraryProject(script.id))}>{t("Open")}</button>
           <button type="button" role="menuitem" onClick={choose(() => setDraft(script.title))}>{t("Rename")}</button>
-          <button type="button" role="menuitem" onClick={choose(() => void studio.exportProject(script))}>{t("Export project")}</button>
+          <button type="button" role="menuitem" onClick={choose(() => void studio.exportProject(script))}>{t("Export Project")}</button>
           <button type="button" role="menuitem" onClick={choose(() => setBackups(true))}>{t("Backups")}</button>
           <button type="button" role="menuitem" className="danger-text" onClick={choose(() => setAsking(true))}><TrashIcon size={16} />{" "}{t("Delete")}</button>
         </FloatingMenu>

@@ -60,13 +60,21 @@ body:has(.fleming.bare) .minimal-exit.quiet:not(.minimal-spelling) { opacity: 1;
 
 /* More to try: lessons to choose from. */
 .lesson-list { display: grid; gap: 0.7rem; }
-.lesson-list h4 { margin: 0 0 0.35rem; }
+.lesson-list h4 { margin: 0 0 0.35rem; color: var(--muted); font-size: 0.82rem; }
+.lesson-rows { list-style: none; margin: 0; padding: 0; columns: 2; column-gap: 0.6rem; }
+.lesson-rows li { break-inside: avoid; }
+.lesson-rows button { width: 100%; display: flex; align-items: center; justify-content: flex-start; gap: 0.6rem; padding: 0.4rem 0.5rem; border: 0; background: transparent; text-align: start; }
+.lesson-rows button:hover { background: var(--hover); }
+.lesson-rows .done { color: var(--muted); }
+.lesson-mark { flex: none; display: grid; place-items: center; width: 1.1rem; height: 1.1rem; border: 1px solid var(--line-strong); border-radius: 50%; }
+.done .lesson-mark { border-color: var(--accent); color: var(--accent); }
+@media (max-width: 760px) { .lesson-rows { columns: 1; } }
 .lesson-chips { display: flex; flex-wrap: wrap; gap: 0.4rem; }
 .lesson-chips button { display: inline-flex; align-items: center; gap: 0.3rem; }
 .lesson-chips svg { color: var(--accent); }
 .lesson-next { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; }
-.lesson-chips + .shortcut-list { margin-top: 1rem; }
-.modal-head + h3:has(+ .lesson-chips) { margin: 0 0 0.5rem; font-size: 0.95rem; }
+.lesson-rows + .shortcut-list { margin-top: 1rem; }
+.modal-head + h3:has(+ .lesson-rows) { margin: 0 0 0.5rem; font-size: 0.95rem; }
 
 /* Settings has the same starts, and more: the offer waits behind it. */
 body:has(.settings-dialog) .fleming.offer {

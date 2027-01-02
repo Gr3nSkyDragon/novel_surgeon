@@ -85,17 +85,17 @@ export function VersionsDialog({ id, beatId, onClose }: { id: string; beatId?: s
     return t("Scene {index}{x}", { index: index + 1, x: words ? `: ${words.length > 50 ? `${words.slice(0, 50)}…` : words}` : "" });
   };
   return (
-    <Dialog title={t("Versions of “{title}”", { title: chapter.title || t("Untitled chapter") })} className="stack-dialog snapshots-dialog" onClose={onClose}>
+    <Dialog title={t("Versions of “{title}”", { title: chapter.title || t("Untitled Chapter") })} className="stack-dialog snapshots-dialog" onClose={onClose}>
       <div className="row versions-tools">
         <select
           value={scene}
-          aria-label={t("Versions of")}
+          aria-label={t("Versions Of")}
           onChange={(event) => {
             setScene(Number(event.target.value));
             setChosen(null);
           }}
         >
-          <option value={-1}>{t("The whole chapter")}</option>
+          <option value={-1}>{t("The Whole Chapter")}</option>
           {Array.from({ length: count }, (_, index) => (
             <option key={index} value={index}>
               {name(index)}
@@ -103,10 +103,10 @@ export function VersionsDialog({ id, beatId, onClose }: { id: string; beatId?: s
           ))}
         </select>
         <button type="button" className="primary" onClick={() => add(now)}>
-          <PlusIcon size={14} />{" "}{t("New version from the page")}
+          <PlusIcon size={14} />{" "}{t("New Version from the Page")}
         </button>
         <button type="button" className="ghost" onClick={() => add("")}>
-          {t("Start blank")}
+          {t("Start Blank")}
         </button>
       </div>
       {!versions.length ? (
@@ -140,7 +140,7 @@ export function VersionsDialog({ id, beatId, onClose }: { id: string; beatId?: s
           {current && (
             <div className="snapshot-compare" key={current.id}>
               <div className="snapshot-compare-head">
-                <input value={current.name} maxLength={200} aria-label={t("Version name")} onChange={(event) => studio.changeProject((book) => updateVersion(book, current.id, { name: event.target.value }), { label: t("a version’s name"), coalesce: `version-name:${current.id}` })} />
+                <input value={current.name} maxLength={200} aria-label={t("Version Name")} onChange={(event) => studio.changeProject((book) => updateVersion(book, current.id, { name: event.target.value }), { label: t("a version’s name"), coalesce: `version-name:${current.id}` })} />
                 {!current.onPage && (
                   <>
                     <div className="segmented" role="group" aria-label={t("Show")}>
@@ -152,8 +152,8 @@ export function VersionsDialog({ id, beatId, onClose }: { id: string; beatId?: s
                       </button>
                     </div>
                     {!editing && others.length > 0 && (
-                      <select aria-label={t("Compare with")} value={other?.id ?? ""} onChange={(event) => setAgainst(event.target.value)}>
-                        <option value="">{t("Compare with the page")}</option>
+                      <select aria-label={t("Compare With")} value={other?.id ?? ""} onChange={(event) => setAgainst(event.target.value)}>
+                        <option value="">{t("Compare with the Page")}</option>
                         {others.map((item) => (
                           <option key={item.id} value={item.id}>
                             {nameOf(item)}
@@ -188,7 +188,7 @@ export function VersionsDialog({ id, beatId, onClose }: { id: string; beatId?: s
                         setEditing(false);
                       }}
                     >
-                      {t("Put on the page")}
+                      {t("Put on the Page")}
                     </button>
                   </>
                 )}
@@ -203,13 +203,13 @@ export function VersionsDialog({ id, beatId, onClose }: { id: string; beatId?: s
               ) : (
                 <>
                   {clashes && clashes.length > 0 && (
-                    <div className="merge-ask" role="group" aria-label={t("Changed in both")}>
+                    <div className="merge-ask" role="group" aria-label={t("Changed in Both")}>
                       <p>
                         <strong>{tx("{x} in both.", { x: tn(clashes.length, "1 paragraph changed", "{clashes} paragraphs changed", { clashes: clashes.length }) })}</strong>{" "}{t("Choose which to keep.")}
                       </p>
                       <div className="merge-list">
                         {clashes.map((clash) => (
-                          <Sides key={clash.id} clash={clash} names={[t("On the page"), current.name || t("This version")]} picked={sides[clash.id] ?? "mine"} onPick={(side) => setSides({ ...sides, [clash.id]: side })} />
+                          <Sides key={clash.id} clash={clash} names={[t("On the Page"), current.name || t("This version")]} picked={sides[clash.id] ?? "mine"} onPick={(side) => setSides({ ...sides, [clash.id]: side })} />
                         ))}
                       </div>
                       <div className="row">
@@ -226,7 +226,7 @@ export function VersionsDialog({ id, beatId, onClose }: { id: string; beatId?: s
                     (other ? (
                       <CompareText key={other.id} before={other.prose} after={current.prose} from={t("From “{nameOf}” to “{nameOf2}”", { nameOf: nameOf(other), nameOf2: nameOf(current) })} sides={[nameOf(other), nameOf(current)]} whole={t("All of it")} />
                     ) : (
-                      <CompareText before={page} after={current.prose} from={t("From the page to this version")} sides={[t("On the page"), nameOf(current)]} whole={t("All of it")} putLabel={t("Use")} onPutBack={take} />
+                      <CompareText before={page} after={current.prose} from={t("From the page to this version")} sides={[t("On the Page"), nameOf(current)]} whole={t("All of it")} putLabel={t("Use")} onPutBack={take} />
                     ))}
                 </>
               )}
@@ -241,7 +241,7 @@ export function VersionsDialog({ id, beatId, onClose }: { id: string; beatId?: s
             <p key={version.id}>
               <strong>{version.name}</strong>{" "}
               <button type="button" className="link-button" onClick={() => void navigator.clipboard.writeText(version.prose).then(() => studio.notify(t("Copied")))}>
-                {t("Copy its words")}
+                {t("Copy Its Words")}
               </button>
             </p>
           ))}

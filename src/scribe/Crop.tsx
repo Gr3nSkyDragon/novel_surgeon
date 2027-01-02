@@ -2,7 +2,7 @@ import { t } from "../i18n";
 import { useCallback, useRef } from "react";
 import { sound, type Corners, type Spot } from "./shape";
 
-const CORNERS = [t("Top left"), t("Top right"), t("Bottom right"), t("Bottom left")];
+const CORNERS = [t("Top Left"), t("Top Right"), t("Bottom Right"), t("Bottom Left")];
 const STEPS: Record<string, Spot> = { ArrowLeft: { x: -1, y: 0 }, ArrowRight: { x: 1, y: 0 }, ArrowUp: { x: 0, y: -1 }, ArrowDown: { x: 0, y: 1 } };
 
 /** A photo with a corner to drag to each corner of the page. */

@@ -46,7 +46,7 @@ export type Mark = {
 
 export const PASS_COLORS = ["#2f7fc4", "#c2513c", "#3f9a5c", "#9259b8", "#c08a1c", "#1f9a9a", "#c2478a", "#6a7683"];
 /** What passes are usually for, in the order they are usually done. */
-export const PASS_IDEAS = [t("Structure"), t("Character"), t("Scenes"), t("Dialogue"), t("Line edit"), t("Proofread")];
+export const PASS_IDEAS = [t("Structure"), t("Character"), t("Scenes"), t("Dialogue"), t("Line Edit"), t("Proofread")];
 
 const inlinesOf = (block: ProseBlock): Inline[] => (block.type === "scene" ? [] : block.inlines);
 const textOf = (block: ProseBlock) => inlinesText(inlinesOf(block));

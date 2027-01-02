@@ -38,7 +38,7 @@ export function SnapshotsSheet({ bookId, chapterId, title, prose, onRestore, onC
         {trouble && <p role="alert">{trouble}</p>}
         <div className="actions">
           <button type="button" className="primary" onClick={() => void run(() => dropSnapshot(bookId, chapterId, chosen.id)).then((done) => done && (setSure(false), setOpen(null)))}>{t("Delete")}</button>
-          <button type="button" onClick={() => setSure(false)}>{t("Keep it")}</button>
+          <button type="button" onClick={() => setSure(false)}>{t("Keep It")}</button>
         </div>
       </Sheet>
     );
@@ -59,19 +59,19 @@ export function SnapshotsSheet({ bookId, chapterId, title, prose, onRestore, onC
         {trouble && <p role="alert">{trouble}</p>}
         <div className="actions">
           <button type="button" className="primary" onClick={() => void restore()}>{t("Restore")}</button>
-          <button type="button" onClick={() => setSure(true)}>{t("Delete here")}</button>
+          <button type="button" onClick={() => setSure(true)}>{t("Delete Here")}</button>
         </div>
       </Sheet>
     );
   }
   return (
-    <Sheet title={t("Snapshots of {title}", { title: title || t("Untitled chapter") })} onClose={onClose}>
+    <Sheet title={t("Snapshots of {title}", { title: title || t("Untitled Chapter") })} onClose={onClose}>
       <form className="take" onSubmit={(event) => {
         event.preventDefault();
         void run(() => takeSnapshot(bookId, chapterId, name, prose)).then((done) => done && setName(""));
       }}>
-        <input aria-label={t("Name for a new snapshot")} placeholder={t("Name (optional)")} maxLength={200} autoComplete="off" value={name} onChange={(event) => setName(event.target.value)} />
-        <button type="submit" disabled={!prose.trim()}>{t("Save as it is now")}</button>
+        <input aria-label={t("Name for a New Snapshot")} placeholder={t("Name (optional)")} maxLength={200} autoComplete="off" value={name} onChange={(event) => setName(event.target.value)} />
+        <button type="submit" disabled={!prose.trim()}>{t("Save as It Is Now")}</button>
       </form>
       {trouble && <p role="alert">{trouble}</p>}
       {list && !list.length && <p className="hint">{t("No snapshots yet.")}</p>}

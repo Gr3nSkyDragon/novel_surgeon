@@ -24,15 +24,15 @@ export function ClashesDialog() {
     else studio.rewriteChapter(clash.chapterId, next, t("choosing a paragraph"), (book) => withoutClash(book, clash.id));
   };
   return (
-    <Dialog title={t("Desktop or phone")} className="stack-dialog clashes-dialog" onClose={closeClashes}>
+    <Dialog title={t("Desktop or Phone")} className="stack-dialog clashes-dialog" onClose={closeClashes}>
       <ul className="clashes">
         {clashes.map((clash) => (
           <li key={clash.id}>
             <div className="clash-head">
-              <strong>{project.chapters.find((chapter) => chapter.id === clash.chapterId)?.title || t("Untitled chapter")}</strong>
+              <strong>{project.chapters.find((chapter) => chapter.id === clash.chapterId)?.title || t("Untitled Chapter")}</strong>
               {clash.mine && clash.theirs && (
                 <button type="button" className="ghost small" onClick={() => choose(clash, "both")}>
-                  {t("Keep both")}
+                  {t("Keep Both")}
                 </button>
               )}
             </div>

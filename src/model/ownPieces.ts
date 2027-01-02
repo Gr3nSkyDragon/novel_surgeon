@@ -138,7 +138,7 @@ export async function maskOf(picture: Blob): Promise<Blob> {
 /** "my_vine-header (2).png" → "My vine header" */
 export function tidyName(filename: string): string {
   const words = filename.replace(/\.[^.]+$/, "").replace(/\(\d+\)/g, " ").replace(/[_\-.]+/g, " ").replace(/\s+/g, " ").trim();
-  return words ? words[0].toUpperCase() + words.slice(1, 60) : t("My own");
+  return words ? words[0].toUpperCase() + words.slice(1, 60) : t("My Own");
 }
 
 /* ---------- Drop caps ---------- */
@@ -262,7 +262,7 @@ export function sharedName(names: string[]): string {
   let shared = names.length > 1 ? names[0] : "";
   for (const name of names) while (shared && !name.startsWith(shared)) shared = shared.slice(0, -1);
   const tidy = tidyName(`${shared}.x`);
-  return shared.replace(/[^\p{L}]/gu, "").length > 2 ? tidy : t("My letters");
+  return shared.replace(/[^\p{L}]/gu, "").length > 2 ? tidy : t("My Letters");
 }
 
 /** Traced outlines, with fine detail given up only as far as it must be. */

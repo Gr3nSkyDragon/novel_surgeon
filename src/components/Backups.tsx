@@ -82,7 +82,7 @@ export function BackupList({ id, onDone, showPlace }: { id: string; /** The book
               ) : (
                 <span className="row">
                   <button type="button" className="ghost small" disabled={busy} title={t("Adds it to your library beside this book")} onClick={() => void run(() => studio.copyBackup(id, backup.stamp), onDone)}>
-                    {t("Open as a copy")}
+                    {t("Open as a Copy")}
                   </button>
                   <button type="button" className="ghost small" disabled={busy} onClick={() => setConfirm(backup.stamp)}>
                     {t("Restore")}
@@ -95,7 +95,7 @@ export function BackupList({ id, onDone, showPlace }: { id: string; /** The book
       )}
       <div className="row">
         <button type="button" disabled={busy} onClick={() => void run(async () => (await studio.makeBackup(id), await load(), false))}>
-          {t("Back up now")}
+          {t("Back Up Now")}
         </button>
       </div>
     </>

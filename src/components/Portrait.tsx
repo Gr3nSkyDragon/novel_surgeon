@@ -62,8 +62,8 @@ export function Portrait({ entry, onSet }: { entry: Entry; onSet: (picture: stri
       <button
         type="button"
         className={`portrait${url ? " filled" : ""}${over ? " over" : ""}`}
-        aria-label={url ? t("Change the picture of {name}", { name }) : t("Add a picture of {name}", { name })}
-        title={url ? t("Change the picture") : t("Add a picture")}
+        aria-label={url ? t("Change the Picture of {name}", { name }) : t("Add a Picture of {name}", { name })}
+        title={url ? t("Change the Picture") : t("Add a Picture")}
         onClick={() => input.current?.click()}
         onDragOver={(event) => {
           if (![...event.dataTransfer.types].includes("Files")) return;
@@ -80,7 +80,7 @@ export function Portrait({ entry, onSet }: { entry: Entry; onSet: (picture: stri
         {url ? <img src={url} alt="" draggable={false} /> : <><ImageIcon size={20} /><span>{t("Picture")}</span></>}
       </button>
       {entry.picture && (
-        <button type="button" className="portrait-remove" aria-label={t("Remove the picture of {name}", { name })} title={t("Remove the picture")} onClick={() => onSet(undefined)}>
+        <button type="button" className="portrait-remove" aria-label={t("Remove the Picture of {name}", { name })} title={t("Remove the Picture")} onClick={() => onSet(undefined)}>
           <CloseIcon size={12} />
         </button>
       )}

@@ -1557,10 +1557,13 @@ strong.caption + p.caption { margin-top: 0; }
 .settings-controls { display: flex; flex-direction: column; gap: 0.6rem; margin-top: 0.5rem; }
 /* The desk's switches, two to a row. */
 .desk-groups { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1.3rem 1.6rem; }
-.desk-groups .wide { grid-column: 1 / -1; }
-.desk-groups .wide .settings-controls { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.6rem 1.6rem; }
-.desk-groups .wide .setting-line { grid-column: 1 / -1; }
-@media (max-width: 760px) { .desk-groups, .desk-groups .wide .settings-controls { grid-template-columns: minmax(0, 1fr); } }
+.settings-group.wide .settings-controls { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.6rem 1.6rem; }
+.settings-group.wide :is(.setting-line, .grammar-settings) { grid-column: 1 / -1; }
+.writing-groups > .settings-group + .settings-group { padding-top: 1.2rem; border-top: 1px solid var(--line); }
+.garden-order { display: grid; gap: 2px; padding: 0.3rem; border: 1px solid var(--line); border-radius: 9px; background: var(--panel); }
+.garden-row { display: flex; align-items: center; justify-content: flex-start; gap: 0.6rem; padding: 0.35rem 0.5rem; border: 0; border-radius: 6px; background: transparent; cursor: grab; }
+.garden-row:hover { background: var(--hover); }
+@media (max-width: 760px) { .desk-groups, .settings-group.wide .settings-controls { grid-template-columns: minmax(0, 1fr); } }
 .settings-fieldset { border: 0; padding: 0; margin: 0; display: flex; flex-direction: column; gap: 1.3rem; min-width: 0; }
 .settings-fieldset:disabled { opacity: 0.45; }
 .setting-line { display: grid; grid-template-columns: 6.2rem minmax(0, 1fr) auto; align-items: center; gap: 0.8rem; }
@@ -1928,36 +1931,26 @@ strong.caption + p.caption { margin-top: 0; }
 .ornament-tile.on { outline: 2px solid var(--accent); outline-offset: 1px; border-color: transparent; }
 .ornament-tile img { width: 100%; height: 100%; object-fit: contain; }
 .ornament-plain { font-family: "Novel Surgeon Scene Marks", var(--serif); font-size: 0.95rem; }
-.ornament-tile.add, .dropfont-tile.add { gap: 0.35rem; align-items: center; justify-content: center; border-style: dashed; border-color: var(--line-strong); background: transparent; color: var(--text); font-size: 0.82rem; }
-.ornament-tile.add:hover, .dropfont-tile.add:hover { background: var(--hover); border-color: var(--accent); }
-.dropfont-tile.add span { text-align: center; line-height: 1.2; }
+.ornament-tile.add { gap: 0.35rem; align-items: center; justify-content: center; border-style: dashed; border-color: var(--line-strong); background: transparent; color: var(--text); font-size: 0.82rem; }
+.ornament-tile.add:hover { background: var(--hover); border-color: var(--accent); }
 .own-row { display: flex; flex-direction: column; gap: 0.5rem; padding: 0.65rem 0.8rem; border: 1px solid var(--line); border-radius: 10px; }
 .own-name { display: flex; align-items: baseline; gap: 0.6rem; min-width: 0; }
 .own-name strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .own-name button { margin-inline-start: auto; }
 .font-own { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.25rem 0.9rem; }
 .font-own .muted { flex-basis: 100%; }
-.dropfont-picker { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 0.6rem; }
-.genre-chips { display: flex; flex-wrap: wrap; gap: 0.3rem; }
-.genre-chips button { padding: 0.22rem 0.6rem; border-radius: 999px; font-size: 0.8rem; border: 1px solid var(--line); background: transparent; color: var(--muted); }
-.genre-chips button:hover { color: var(--text); border-color: var(--line-strong); }
-.genre-chips button.on { background: color-mix(in srgb, var(--accent) 16%, transparent); border-color: color-mix(in srgb, var(--accent) 55%, transparent); color: var(--text); }
-.dropfont-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(84px, 1fr)); gap: 0.45rem; }
-.dropfont-tile {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 0.15rem;
-  padding: 0.45rem 0.3rem 0.4rem;
-  border-radius: 10px;
-  border: 1px solid var(--line);
-  background: var(--paper, #f7f1e3);
-  color: var(--ink, #2a241a);
+/* The open list shows the sample letter in each face. Where a browser can't, it is a plain list of names. */
+@supports (appearance: base-select) {
+  .dropfont-select, .dropfont-select::picker(select) { appearance: base-select; }
+  .dropfont-select { display: inline-flex; align-items: center; justify-content: space-between; }
+  .dropfont-select::picker(select) { max-height: 22rem; margin-block: 4px; padding: 0.3rem; border: 1px solid var(--line-strong); border-radius: 10px; background: var(--panel); color: var(--text); box-shadow: 0 12px 32px rgb(0 0 0 / 0.28); }
+  .dropfont-select optgroup { color: var(--muted); font-size: 0.8rem; font-weight: 600; }
+  .dropfont-select option { display: flex; align-items: center; gap: 0.7rem; min-height: 2.5rem; padding: 0.1rem 0.6rem; border-radius: 6px; color: var(--text); font-size: 0.92rem; font-weight: 400; }
+  .dropfont-select option::before { content: attr(data-letter); flex: none; width: 2.6rem; font: var(--drop-weight) 1.7rem/1.3 var(--face); text-align: center; }
+  .dropfont-select option:is(:hover, :focus-visible) { background: var(--hover); outline: none; }
+  .dropfont-select option:checked { background: var(--accent-soft); }
+  .dropfont-select option::checkmark { display: none; }
 }
-.dropfont-tile:hover { border-color: var(--line-strong); background: var(--paper, #f7f1e3); }
-.dropfont-tile.on { border-color: var(--accent); box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent) 45%, transparent); }
-.dropfont-letter { font-size: 2.3rem; line-height: 1.1; height: 2.6rem; display: grid; place-items: center; }
-.dropfont-name { font-size: 0.68rem; line-height: 1.2; text-align: center; color: color-mix(in srgb, var(--ink, #2a241a) 70%, transparent); max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .act-label { cursor: default; user-select: none; }
 .act-rename { width: calc(100% - 0.6rem); font-size: 0.78rem; font-weight: 600; margin: 0.4rem 0.3rem 0.1rem; }
 .callout-dismiss { opacity: 0.55; }

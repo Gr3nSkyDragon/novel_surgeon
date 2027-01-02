@@ -16,7 +16,7 @@ export function TimeLabelPick({ project, value, of, onChange }: { project: Proje
         maxLength={40}
         defaultValue={value && isCustomLabel(value) ? value : ""}
         placeholder={t("Name it")}
-        aria-label={t("Your own time label for {of}", { of })}
+        aria-label={t("Your Own Time Label for {of}", { of })}
         onKeyDown={(event) => {
           if (event.key === "Enter") event.currentTarget.blur();
           if (event.key !== "Escape") return;
@@ -37,11 +37,11 @@ export function TimeLabelPick({ project, value, of, onChange }: { project: Proje
       className={value ? "time-label on" : "time-label"}
       style={value ? ({ "--label": timeLabelColor(value) } as CSSProperties) : undefined}
       value={value ?? ""}
-      aria-label={t("Time label for {of}", { of })}
+      aria-label={t("Time Label for {of}", { of })}
       title={value ? timeLabelName(value) : t("Say why it is out of order: a flashback, a dream, a frame")}
       onChange={(event) => (event.target.value === CUSTOM ? setTyping(true) : onChange(event.target.value || undefined))}
     >
-      <option value="">{value ? t("No label") : t("Label")}</option>
+      <option value="">{value ? t("No Label") : t("Label")}</option>
       {TIME_LABELS.map((label) => (
         <option key={label.id} value={label.id}>
           {label.name}

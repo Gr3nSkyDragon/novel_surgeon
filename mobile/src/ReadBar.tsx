@@ -19,14 +19,14 @@ export function ReadBar() {
   }, [playing]);
 
   return (
-    <div className="writing-tools reading" role="toolbar" aria-label={t("Reading aloud")}>
+    <div className="writing-tools reading" role="toolbar" aria-label={t("Reading Aloud")}>
       <button type="button" className="which" onClick={() => setChoosing(true)}>
         {tx("Voice · {speed}×", { speed })}
       </button>
-      <button type="button" className="icon" aria-label={t("Previous line")} onClick={() => stepReading(-1)}><Icon name="back" /></button>
-      <button type="button" className="icon play" aria-label={playing ? t("Pause reading") : t("Carry on reading")} onClick={playing ? pauseReading : resumeReading}><Icon name={playing ? "pause" : "play"} /></button>
-      <button type="button" className="icon" aria-label={t("Next line")} onClick={() => stepReading(1)}><Icon name="next" /></button>
-      <button type="button" className="icon last" aria-label={t("Stop reading")} onClick={stopReading}><Icon name="close" /></button>
+      <button type="button" className="icon" aria-label={t("Previous Line")} onClick={() => stepReading(-1)}><Icon name="back" /></button>
+      <button type="button" className="icon play" aria-label={playing ? t("Pause Reading") : t("Carry On Reading")} onClick={playing ? pauseReading : resumeReading}><Icon name={playing ? "pause" : "play"} /></button>
+      <button type="button" className="icon" aria-label={t("Next Line")} onClick={() => stepReading(1)}><Icon name="next" /></button>
+      <button type="button" className="icon last" aria-label={t("Stop Reading")} onClick={stopReading}><Icon name="close" /></button>
       {error && <p role="alert">{error}</p>}
       {choosing && <VoiceSheet onClose={() => setChoosing(false)} />}
     </div>
@@ -42,14 +42,14 @@ function VoiceSheet({ onClose }: { onClose: () => void }) {
     return () => void (live = false);
   }, []);
   return (
-    <Sheet title={t("Reading voice")} onClose={onClose}>
+    <Sheet title={t("Reading Voice")} onClose={onClose}>
       <label className="setting">
         {t("Speed")}
         <input type="range" min={0.6} max={1.8} step={0.1} value={speed} onChange={(event) => setReadingTaste({ speed: Number(event.target.value) })} />
         <output>{speed}×</output>
       </label>
       <ul className="pages">
-        {[{ id: "", name: t("Usual voice") }, ...named(voices ?? [])].map(({ id, name }) => (
+        {[{ id: "", name: t("Usual Voice") }, ...named(voices ?? [])].map(({ id, name }) => (
           <li key={id} className={id === voice ? "current" : ""}>
             <button type="button" aria-pressed={id === voice} onClick={() => setReadingTaste({ voice: id })}>{name}</button>
           </li>

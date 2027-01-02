@@ -41,7 +41,7 @@ export function References({ entryId, images = [], of, change }: { entryId: stri
   return (
     <section
       className={`bible-entry-section references${over ? " over" : ""}`}
-      aria-label={t("Reference images")}
+      aria-label={t("Reference Images")}
       onDragOver={(event) => {
         if (![...event.dataTransfer.types].includes("Files")) return;
         event.preventDefault();
@@ -54,10 +54,10 @@ export function References({ entryId, images = [], of, change }: { entryId: stri
         void take([...event.dataTransfer.files]);
       }}
     >
-      <h3>{t("Reference images")}</h3>
+      <h3>{t("Reference Images")}</h3>
       <div className="reference-grid">
         {images.map((path, index) => (
-          <button key={path} type="button" className="reference" aria-label={t("Open reference image {index}", { index: index + 1 })} onClick={() => setOpen(path)}>
+          <button key={path} type="button" className="reference" aria-label={t("Open Reference Image {index}", { index: index + 1 })} onClick={() => setOpen(path)}>
             {studio.assetUrls[path] ? <img src={studio.assetUrls[path]} alt="" loading="lazy" draggable={false} /> : <span className="muted small">{t("Missing")}</span>}
           </button>
         ))}
@@ -68,7 +68,7 @@ export function References({ entryId, images = [], of, change }: { entryId: stri
             type="file"
             accept="image/*"
             multiple
-            aria-label={t("Add reference images to {of}", { of })}
+            aria-label={t("Add Reference Images to {of}", { of })}
             onChange={(event) => {
               const files = [...(event.target.files ?? [])];
               event.target.value = "";
@@ -78,8 +78,8 @@ export function References({ entryId, images = [], of, change }: { entryId: stri
         </label>
       </div>
       {open && at >= 0 && (
-        <Dialog title={images.length > 1 ? t("Reference image {at} of {images}", { at: at + 1, images: images.length }) : t("Reference image")} className="reference-dialog" onClose={() => setOpen(null)}>
-          <img src={studio.assetUrls[open]} alt={t("Reference image {at} of {of}", { at: at + 1, of })} />
+        <Dialog title={images.length > 1 ? t("Reference Image {at} of {images}", { at: at + 1, images: images.length }) : t("Reference Image")} className="reference-dialog" onClose={() => setOpen(null)}>
+          <img src={studio.assetUrls[open]} alt={t("Reference Image {at} of {of}", { at: at + 1, of })} />
           <div className="modal-actions reference-actions">
             <button
               type="button"

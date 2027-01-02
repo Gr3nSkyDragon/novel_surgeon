@@ -41,16 +41,16 @@ export function DialogueView({ project, scope }: { project: Project; scope: stri
     <div className="insights-body">
       <div className="tiles">
         <Tile label={t("Lines")} value={report.lines.toLocaleString()} note={report.unknown ? t("{unknown} with no speaker found", { unknown: report.unknown.toLocaleString() }) : t("every one has a speaker")} />
-        <Tile label={t("Characters heard")} value={String(speakers.length)} note={t("{name} says the most", { name: name(speakers[0].id) })} />
-        <Tile label={t("Speakers guessed")} value={guessed.toLocaleString()} note={t("lines without a tag such as “said Mara”")} />
+        <Tile label={t("Characters Heard")} value={String(speakers.length)} note={t("{name} says the most", { name: name(speakers[0].id) })} />
+        <Tile label={t("Speakers Guessed")} value={guessed.toLocaleString()} note={t("lines without a tag such as “said Mara”")} />
       </div>
-      <Card title={t("How they talk")} subtitle={t("Contractions: “don’t” where “do not” would fit.")} wide>
+      <Card title={t("How They Talk")} subtitle={t("Contractions: “don’t” where “do not” would fit.")} wide>
         <div className="table-scroll">
           <table className="data-table">
             <thead>
               <tr>
                 <th scope="col">{t("Character")}</th>
-                {["Lines", t("Words a line"), "Contractions", "Questions", "Exclamations"].map((label) => <th key={label} scope="col" className="num">{label}</th>)}
+                {["Lines", t("Words a Line"), "Contractions", "Questions", "Exclamations"].map((label) => <th key={label} scope="col" className="num">{label}</th>)}
               </tr>
             </thead>
             <tbody>
@@ -69,10 +69,10 @@ export function DialogueView({ project, scope }: { project: Project; scope: stri
         </div>
         {speakers.some((one) => one.lines < FEW) && <p className="muted small">{tx("Pale rows: under {FEW} lines, too few to go by.", { FEW })}</p>}
       </Card>
-      <Card title={t("Their words")} subtitle={t("Names and everyday words left out.")} wide>
+      <Card title={t("Their Words")} subtitle={t("Names and everyday words left out.")} wide>
         <div className="table-scroll">
           <table className="data-table voice-words">
-            <thead><tr><th scope="col">{t("Character")}</th><th scope="col">{t("Theirs alone, or nearly")}</th><th scope="col">{t("Said most")}</th></tr></thead>
+            <thead><tr><th scope="col">{t("Character")}</th><th scope="col">{t("Theirs Alone, or Nearly")}</th><th scope="col">{t("Said Most")}</th></tr></thead>
             <tbody>
               {speakers.map((one) => (
                 <tr key={one.id}>

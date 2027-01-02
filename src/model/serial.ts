@@ -14,9 +14,9 @@ import type { Chapter, Project } from "./types";
  * last. Days are plain calendar days, "2026-03-09", so no time zone moves them.
  */
 export const COPY_FORMATS = [
-  { id: "rich", label: t("Rich text"), about: t("Paste into most sites’ editors") },
+  { id: "rich", label: t("Rich Text"), about: t("Paste into most sites’ editors") },
   { id: "html", label: t("HTML"), about: t("For a site’s HTML or source box") },
-  { id: "text", label: t("Plain text"), about: t("No bold or italics") },
+  { id: "text", label: t("Plain Text"), about: t("No bold or italics") },
 ] as const;
 export type CopyFormat = (typeof COPY_FORMATS)[number]["id"];
 
@@ -299,7 +299,7 @@ export function serialCalendar(project: Project, now = new Date()): { text: stri
   const events = manuscriptOrder(project).flatMap((id) => {
     const { date, posted } = plan.posts[id] ?? {};
     if (!date || posted) return [];
-    const title = project.chapters.find((chapter) => chapter.id === id)?.title.trim() || t("Untitled chapter");
+    const title = project.chapters.find((chapter) => chapter.id === id)?.title.trim() || t("Untitled Chapter");
     return [[
       "BEGIN:VEVENT",
       `UID:${id}-${project.createdAt ?? 0}@novel-surgeon`,

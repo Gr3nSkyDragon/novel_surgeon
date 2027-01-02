@@ -7,9 +7,9 @@ import type { Project } from "./types";
 /** The structural questions to ask of a finished draft, before the sentences are worth fixing. */
 export const STRUCTURE_QUESTIONS = [
   { key: "filler", name: t("Filler"), ask: t("Could a scene go without anything after it changing?") },
-  { key: "repeats", name: t("Repeated beats"), ask: t("Do two scenes do the same job?") },
-  { key: "links", name: t("Weak scene links"), ask: t("Does each scene happen because of the one before?") },
-  { key: "themes", name: t("Theme drift"), ask: t("Does any stretch lose sight of what the book is about?") },
+  { key: "repeats", name: t("Repeated Beats"), ask: t("Do two scenes do the same job?") },
+  { key: "links", name: t("Weak Scene Links"), ask: t("Does each scene happen because of the one before?") },
+  { key: "themes", name: t("Theme Drift"), ask: t("Does any stretch lose sight of what the book is about?") },
 ] as const;
 
 export type StructureKey = (typeof STRUCTURE_QUESTIONS)[number]["key"];

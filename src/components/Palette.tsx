@@ -124,7 +124,7 @@ function PaletteBox({ commands, onClose }: { commands: Command[]; onClose: () =>
     const best = named.filter((item) => item.score > 30).sort((left, right) => right.score - left.score).slice(0, 9).map((item) => item.row);
     return [
       { name: "", rows: best },
-      { name: project ? (project.kind === "screenplay" ? t("In this script") : t("In this book")) : "", rows: project ? findWords(project, texts, sought, 30).map(row) : [] },
+      { name: project ? (project.kind === "screenplay" ? t("In This Script") : t("In This Book")) : "", rows: project ? findWords(project, texts, sought, 30).map(row) : [] },
       // What the last word found stays until the next is looked for, unless it can't be right.
       ...(others.query === sought ? others.books : []).map((other) => ({ name: other.title, rows: other.hits.map((hit) => ({ ...row(hit), key: `${other.id}:${JSON.stringify(hit.place)}`, run: () => openBook(other.id, hit) })) })),
     ];
@@ -150,7 +150,7 @@ function PaletteBox({ commands, onClose }: { commands: Command[]; onClose: () =>
   let index = -1;
   return (
     <div className="modal-back palette-back" onMouseDown={(event) => event.target === event.currentTarget && close()}>
-      <div className="palette" role="dialog" aria-modal="true" aria-label={t("Go to anything")}>
+      <div className="palette" role="dialog" aria-modal="true" aria-label={t("Go to Anything")}>
         <label className="palette-field">
           <SearchIcon size={18} />
           <input

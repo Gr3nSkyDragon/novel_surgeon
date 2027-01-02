@@ -43,7 +43,7 @@ export type SeriesReading = { bookOf: (id: string) => string; /** The calendar i
 export function storyChecks(project: Project, texts: Record<string, string>, series?: SeriesReading): StoryCheck[] {
   const order = manuscriptOrder(project);
   const beats = bookBeats(project);
-  const names = new Map(project.chapters.map((chapter) => [chapter.id, chapter.title.trim() || t("Untitled chapter")]));
+  const names = new Map(project.chapters.map((chapter) => [chapter.id, chapter.title.trim() || t("Untitled Chapter")]));
   const chapter = (id: string) => `“${names.get(id)}”`;
   const person = (id: string) => entryById(project, id)?.name.trim() || t("Unnamed");
   const byChapter = new Map<string, Scene[]>();
@@ -156,7 +156,7 @@ function backwards(project: Project, byChapter: Map<string, Scene[]>, chapter: (
   const { when, events } = plotting(project);
   const stops = storyOrder(project).flatMap((id): { id: string; name: string; when: string; chapterId?: string }[] => {
     const event = events.find((item) => item.id === id);
-    if (event) return event.when ? [{ id, name: `“${event.title.trim() || t("Untitled event")}”`, when: event.when }] : [];
+    if (event) return event.when ? [{ id, name: `“${event.title.trim() || t("Untitled Event")}”`, when: event.when }] : [];
     const scenes = (byChapter.get(id) ?? []).flatMap((scene) => (scene.beat.scene?.when && !scene.beat.scene.label ? [{ id: scene.beat.id, name: chapter(id), when: scene.beat.scene.when, chapterId: id }] : []));
     // A scene with a label of its own, such as a flashback, is meant to be out of its chapter's time.
     // The chapter's own date stands in for scenes that have none.

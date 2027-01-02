@@ -138,7 +138,7 @@ export function DeskSheet({ doc, book, docs, onImport, importing, problem, onClo
 
   if (scanning) {
     return (
-      <Sheet title={t("Pair with your desktop")} onClose={() => setScanning(null)}>
+      <Sheet title={t("Pair with Your Desktop")} onClose={() => setScanning(null)}>
         <Pair onPaired={() => (setPaired(true), setScanning(null), scanning === "send" ? void send() : fetch())} />
       </Sheet>
     );
@@ -147,34 +147,34 @@ export function DeskSheet({ doc, book, docs, onImport, importing, problem, onClo
     <Sheet title={t("Desktop")} onClose={onClose}>
       {(!isBlank(doc) || !!book) && (
         <section className="way" aria-labelledby="send-way">
-          <h3 id="send-way">{t("Send to desktop")}</h3>
+          <h3 id="send-way">{t("Send to Desktop")}</h3>
           {book && (
-            <div className="choice" role="group" aria-label={t("What to send")}>
-              <button type="button" aria-pressed={!whole} onClick={() => setWhole(false)}>{doc.mode === "write" ? t("This chapter") : doc.mode === "board" ? t("This board") : t("Only {name}", { name: tabOf(doc.mode).name })}</button>
-              <button type="button" aria-pressed={whole} onClick={() => setWhole(true)}>{t("Whole project")}</button>
+            <div className="choice" role="group" aria-label={t("What to Send")}>
+              <button type="button" aria-pressed={!whole} onClick={() => setWhole(false)}>{doc.mode === "write" ? t("This Chapter") : doc.mode === "board" ? t("This Board") : t("Only {name}", { name: tabOf(doc.mode).name })}</button>
+              <button type="button" aria-pressed={whole} onClick={() => setWhole(true)}>{t("Whole Project")}</button>
             </div>
           )}
           {doc.mode !== "board" && !(whole && doc.mode !== "write") && markdown && <pre tabIndex={0}>{doc.mode === "outline" ? toNumbered(doc.points) : markdown.length > 5000 ? `${markdown.slice(0, 5000)}…` : markdown}</pre>}
           {hint && <p className="hint">{hint}</p>}
           <div className="actions">
-            {native && <button type="button" className="primary" disabled={working || (!whole && isBlank(doc))} onClick={() => route("send")}>{busy ? t("Working…") : t("Send over Wi-Fi")}</button>}
-            {native && <button type="button" disabled={working || (!whole && isBlank(doc))} onClick={share}>{t("Send as a file")}</button>}
-            {markdown && !(whole && doc.mode !== "write") && <button type="button" className={native ? "" : "primary"} onClick={() => copy(markdown)}>{t("Copy text")}</button>}
-            {doc.mode === "outline" && !whole && <button type="button" onClick={() => copy(toNumbered(doc.points))}>{t("Copy with numbers")}</button>}
+            {native && <button type="button" className="primary" disabled={working || (!whole && isBlank(doc))} onClick={() => route("send")}>{busy ? t("Working…") : t("Send Over Wi-Fi")}</button>}
+            {native && <button type="button" disabled={working || (!whole && isBlank(doc))} onClick={share}>{t("Send as a File")}</button>}
+            {markdown && !(whole && doc.mode !== "write") && <button type="button" className={native ? "" : "primary"} onClick={() => copy(markdown)}>{t("Copy Text")}</button>}
+            {doc.mode === "outline" && !whole && <button type="button" onClick={() => copy(toNumbered(doc.points))}>{t("Copy with Numbers")}</button>}
           </div>
           <p role={wrong ? "alert" : "status"}>{said}</p>
         </section>
       )}
       <section className="way" aria-labelledby="import-way">
-        <h3 id="import-way">{t("Receive from desktop")}</h3>
+        <h3 id="import-way">{t("Receive from Desktop")}</h3>
         <p className="hint">{t("Brings the project open there. Keeps what you wrote here.")}</p>
         <div className="actions">
-          {native && <button type="button" className="primary" disabled={working} onClick={() => route("import")}>{importing ? t("Working…") : t("Receive over Wi-Fi")}</button>}
+          {native && <button type="button" className="primary" disabled={working} onClick={() => route("import")}>{importing ? t("Working…") : t("Receive Over Wi-Fi")}</button>}
           <label className={working ? "pick busy" : "pick"}>
-            {importing && !native ? t("Working…") : t("Import from a file")}
+            {importing && !native ? t("Working…") : t("Import from a File")}
             <input
               type="file"
-              aria-label={t("Import from a file")}
+              aria-label={t("Import from a File")}
               disabled={working}
               onChange={(event) => {
                 const file = event.target.files?.[0];
@@ -189,7 +189,7 @@ export function DeskSheet({ doc, book, docs, onImport, importing, problem, onClo
       {native && paired && (
         <section className="way">
           <label className="switch">
-            <span>{t("Sync automatically")}</span>
+            <span>{t("Sync Automatically")}</span>
             <input type="checkbox" role="switch" checked={sync} onChange={(event) => setSettings({ sync: event.target.checked })} />
           </label>
           <p className="hint" role="status">{sync ? syncing : t("Turn it on in the desktop’s phone window too.")}</p>
@@ -197,7 +197,7 @@ export function DeskSheet({ doc, book, docs, onImport, importing, problem, onClo
       )}
       <p className="hint">
         {native ? t("For Wi-Fi, click the phone button at the top of the desktop app. For a file, use Tools > Export > Novel Surgeon Project there.") : t("Wi-Fi needs the phone app. For a file, use Tools > Export > Novel Surgeon Project there.")}
-        {native && paired && <button type="button" className="link" onClick={() => (unpair(), setPaired(false))}>{t("Forget this desktop")}</button>}
+        {native && paired && <button type="button" className="link" onClick={() => (unpair(), setPaired(false))}>{t("Forget This Desktop")}</button>}
       </p>
     </Sheet>
   );

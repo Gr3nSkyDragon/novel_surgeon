@@ -116,7 +116,7 @@ export function DeletedBin({ onClose, onChanged }: { onClose: () => void; onChan
                   }}
                   onChange={() => setSelected(allSelected ? new Set() : new Set(entries.map((entry) => entry.id)))}
                 />
-                {selected.size ? t("{size} selected", { size: selected.size }) : t("Select all")}
+                {selected.size ? t("{size} selected", { size: selected.size }) : t("Select All")}
               </label>
               <div className="row">
                 {selected.size > 0 && (
@@ -125,7 +125,7 @@ export function DeletedBin({ onClose, onChanged }: { onClose: () => void; onChan
                       {t("Restore")}
                     </button>
                     <button type="button" className="danger-outline small" disabled={busy} onClick={() => setConfirm([...selected])}>
-                      {t("Delete forever")}
+                      {t("Delete Forever")}
                     </button>
                   </>
                 )}
@@ -155,7 +155,7 @@ export function DeletedBin({ onClose, onChanged }: { onClose: () => void; onChan
                       {t("Restore")}
                     </button>
                     <button type="button" className="danger-text small" disabled={busy} onClick={() => setConfirm([entry.id])}>
-                      {t("Delete forever")}
+                      {t("Delete Forever")}
                     </button>
                   </span>
                 </li>
@@ -182,10 +182,10 @@ export function DeletedBin({ onClose, onChanged }: { onClose: () => void; onChan
             )}
             <div className="row">
               <button type="button" className="danger" disabled={busy} onClick={() => void purge(confirm)}>
-                {tn(confirmItems.length, "Delete forever", "Delete {confirmItems} forever", { confirmItems: confirmItems.length })}
+                {tn(confirmItems.length, "Delete Forever", "Delete {confirmItems} Forever", { confirmItems: confirmItems.length })}
               </button>
               <button type="button" className="ghost" autoFocus onClick={() => setConfirm(null)}>
-                {tn(confirmItems.length, "Keep it", "Keep them")}
+                {tn(confirmItems.length, "Keep It", "Keep Them")}
               </button>
             </div>
           </div>
@@ -211,7 +211,7 @@ export function DeletedButton({ refreshKey }: { refreshKey: unknown }) {
   if (count === null) return null;
   return (
     <>
-      <button type="button" className="link-button" onClick={() => setOpen(true)} title={t("Deleted books, chapters and covers")}>
+      <button type="button" className="link-button" onClick={() => setOpen(true)} title={t("Deleted Books, Chapters, and Covers")}>
         <TrashIcon />{" "}{t("Deleted")}{count > 0 ? <span className="bin-count">{count}</span> : null}
       </button>
       {open && (

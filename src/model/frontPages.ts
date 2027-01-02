@@ -52,7 +52,7 @@ export function logoInches(logo: Pick<PublisherLogo, "w" | "h" | "size">): { wid
 }
 
 export const FRONT_PAGES: { id: FrontPageKind; label: string }[] = [
-  { id: "copyright", label: t("Copyright page") },
+  { id: "copyright", label: t("Copyright Page") },
   { id: "dedication", label: t("Dedication") },
   { id: "contents", label: t("Contents") },
   { id: "maps", label: t("Maps") },
@@ -101,7 +101,7 @@ export function contentsActs(project: Project): ContentsAct[] {
       chapters: act.chapterIds
         .map((id) => project.chapters.find((chapter) => chapter.id === id))
         .filter((chapter): chapter is NonNullable<typeof chapter> => !!chapter && !chapter.omitFromContents && !(project.cut ?? []).includes(chapter.id))
-        .map((chapter) => ({ id: chapter.id, title: chapter.title.trim() || "Untitled chapter" })),
+        .map((chapter) => ({ id: chapter.id, title: chapter.title.trim() || "Untitled Chapter" })),
     }))
     .filter((act) => act.chapters.length > 0);
 }

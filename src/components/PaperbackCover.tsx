@@ -41,7 +41,7 @@ export function MadeCover({ size }: { size: CoverSize }) {
         <strong>{has ? t("Make a paperback cover from your ebook cover") : t("This book has no ebook cover yet")}</strong>
         <span className="muted">{has ? t("It becomes the front. You design the spine and back.") : t("Add one to use as the front.")}</span>
         <button type="button" className="primary" onClick={() => (has ? void start().catch(fail) : setPicking(true))}>
-          {has ? t("Make the cover") : t("Add an ebook cover")}
+          {has ? t("Make the Cover") : t("Add an Ebook Cover")}
         </button>
         {picking && <CoverEditor title={project.title} store={store} onClose={() => setPicking(false)} onSaved={() => undefined} />}
       </div>
@@ -128,7 +128,7 @@ function madeNotes(plan: PaperbackPlan, cover: Cover, size: CoverSize): CoverNot
   const notes: CoverNote[] = [];
   if (plan.front) {
     const { lost, dpi } = plan.front;
-    if (lost > 0.02) notes.push({ tone: "note", text: t("About {lost}% of the ebook cover is cut off to fill this trim size. “Show all of it” keeps the whole cover.", { lost: Math.round(lost * 100) }) });
+    if (lost > 0.02) notes.push({ tone: "note", text: t("About {lost}% of the ebook cover is cut off to fill this trim size. “Show All of It” keeps the whole cover.", { lost: Math.round(lost * 100) }) });
     if (dpi < 299) {
       const { front } = coverParts(size);
       notes.push({
@@ -177,24 +177,24 @@ function Designer({ project, store, cover, size }: { project: Project; store: Pr
       {art && plan ? <Sheet project={project} cover={made} size={size} art={art} plan={plan} guides={guides} /> : <div className="wrap-stage" />}
       <div className="wrap-side">
         {plan && <Notes notes={madeNotes(plan, cover, size)} />}
-        <Toggle checked={guides} onChange={setGuides} label={t("Show the trim, folds and barcode")} hint={t("On screen only. KDP prints the barcode.")} />
+        <Toggle checked={guides} onChange={setGuides} label={t("Show the Trim, Folds and Barcode")} hint={t("On screen only. KDP prints the barcode.")} />
 
-        <Group title={t("Front and color")}>
+        <Group title={t("Front and Color")}>
           <Choice
-            label={t("Ebook cover")}
+            label={t("Ebook Cover")}
             value={cover.fit}
             options={[
-              ["fill", t("Fill the front")],
-              ["whole", t("Show all of it")],
+              ["fill", t("Fill the Front")],
+              ["whole", t("Show All of It")],
             ]}
             onChange={(fit) => edit((now) => ({ ...now, fit }))}
           />
           <div className="setting-line">
-            <span className="setting-label">{t("Spine and back")}</span>
+            <span className="setting-label">{t("Spine and Back")}</span>
             <span className="row">
-              <ColorField label={t("Spine and back color")} value={cover.color} onChange={recolor} />
+              <ColorField label={t("Spine and Back Color")} value={cover.color} onChange={recolor} />
               <button type="button" className="ghost small" onClick={() => void edgeColor(store).then((color) => color && recolor(color)).catch(() => undefined)}>
-                {t("Match the cover")}
+                {t("Match the Cover")}
               </button>
             </span>
           </div>
@@ -220,7 +220,7 @@ function Designer({ project, store, cover, size }: { project: Project; store: Pr
           <SpineControls label={t("Title")} words={words.title} value={cover.spine.title} onChange={spine("title")} />
           <SpineControls label={t("Author")} words={words.author} value={cover.spine.author} onChange={spine("author")} />
           <SpineControls
-            label={t("Series number")}
+            label={t("Series Number")}
             words={words.number}
             value={cover.spine.number}
             // Switched on with no number to show, it starts with the book's place on its shelf.
@@ -251,7 +251,7 @@ function Designer({ project, store, cover, size }: { project: Project; store: Pr
           <textarea
             className="wrap-text"
             rows={6}
-            aria-label={t("Words on the back")}
+            aria-label={t("Words on the Back")}
             placeholder={t("Blurb, praise, or a line about you. Optional.")}
             value={back.text}
             onChange={(event) => setBack({ text: event.target.value }, "back-text")}
@@ -262,7 +262,7 @@ function Designer({ project, store, cover, size }: { project: Project; store: Pr
               <Slider label={t("Size")} value={back.size} min={8} max={24} step={0.5} format={(value) => t("{value} pt", { value })} onChange={(value) => setBack({ size: value }, "back-size")} />
               <div className="setting-line">
                 <span className="setting-label">{t("Color")}</span>
-                <ColorField label={t("Color of the words on the back")} value={back.color} onChange={(color) => setBack({ color }, "back-color")} />
+                <ColorField label={t("Color of the Words on the Back")} value={back.color} onChange={(color) => setBack({ color }, "back-color")} />
               </div>
               <Choice
                 label={t("Lines")}
@@ -282,12 +282,12 @@ function Designer({ project, store, cover, size }: { project: Project; store: Pr
                 ]}
                 onChange={(place) => setBack({ place })}
               />
-              <Toggle checked={back.shade} onChange={(shade) => setBack({ shade })} label={t("Shaded background behind the words")} />
+              <Toggle checked={back.shade} onChange={(shade) => setBack({ shade })} label={t("Shaded Background Behind the Words")} />
               {back.shade && (
                 <>
                   <div className="setting-line">
                     <span className="setting-label">{t("Shading")}</span>
-                    <ColorField label={t("Shading color")} value={back.shadeColor} onChange={(shadeColor) => setBack({ shadeColor }, "shade-color")} />
+                    <ColorField label={t("Shading Color")} value={back.shadeColor} onChange={(shadeColor) => setBack({ shadeColor }, "shade-color")} />
                   </div>
                   <Slider label={t("Strength")} value={back.shadeStrength} min={0.1} max={1} step={0.05} format={(value) => `${Math.round(value * 100)}%`} onChange={(shadeStrength) => setBack({ shadeStrength }, "shade-strength")} />
                 </>
@@ -296,15 +296,15 @@ function Designer({ project, store, cover, size }: { project: Project; store: Pr
           )}
         </Group>
 
-        <Group title={t("Publisher logo")} hint={logo ? undefined : t("Add a logo to the copyright page to use it here.")}>
+        <Group title={t("Publisher Logo")} hint={logo ? undefined : t("Add a logo to the copyright page to use it here.")}>
           {logo && (
             <>
-              <Toggle checked={cover.logo.back} onChange={(on) => setLogo({ back: on })} label={t("On the back")} />
+              <Toggle checked={cover.logo.back} onChange={(on) => setLogo({ back: on })} label={t("On the Back")} />
               {cover.logo.back && (
                 <>
                   <div className="setting-line">
                     <span className="setting-label">{t("Place")}</span>
-                    <select aria-label={t("Place of the logo on the back")} value={cover.logo.spot} onChange={(event) => setLogo({ spot: event.target.value as Cover["logo"]["spot"] })}>
+                    <select aria-label={t("Place of the Logo on the Back")} value={cover.logo.spot} onChange={(event) => setLogo({ spot: event.target.value as Cover["logo"]["spot"] })}>
                       {LOGO_SPOTS.map((spot) => (
                         <option key={spot.id} value={spot.id}>
                           {spot.label}
@@ -315,22 +315,22 @@ function Designer({ project, store, cover, size }: { project: Project; store: Pr
                   <Choice label={t("Size")} value={cover.logo.size} options={LOGO_SIZES.map((item) => [item.id, item.label] as [typeof item.id, string])} onChange={(next) => setLogo({ size: next })} />
                 </>
               )}
-              <Toggle checked={cover.spine.logo} onChange={(on) => edit((now) => ({ ...now, spine: { ...now.spine, logo: on } }))} label={t("At the foot of the spine")} />
+              <Toggle checked={cover.spine.logo} onChange={(on) => edit((now) => ({ ...now, spine: { ...now.spine, logo: on } }))} label={t("At the Foot of the Spine")} />
               {(cover.logo.back || cover.spine.logo) && (
                 <>
                   <Choice
                     label={t("Color")}
                     value={cover.logo.color ? "one" : "own"}
                     options={[
-                      ["own", t("Its own")],
-                      ["one", t("One color")],
+                      ["own", t("Its Own")],
+                      ["one", t("One Color")],
                     ]}
                     onChange={(next) => setLogo({ color: next === "one" ? inkOn(cover.color) : null })}
                   />
                   {cover.logo.color && (
                     <div className="setting-line">
                       <span className="setting-label" />
-                      <ColorField label={t("Logo color")} value={cover.logo.color} onChange={(color) => setLogo({ color })} />
+                      <ColorField label={t("Logo Color")} value={cover.logo.color} onChange={(color) => setLogo({ color })} />
                     </div>
                   )}
                 </>
@@ -479,7 +479,7 @@ export function ReadyCoverPage({ size }: { size: CoverSize }) {
         )}
         <div className="row">
           <label className="ghost small file-button">
-            {tx("Choose a different file{input}", { input })}
+            {tx("Choose a Different File{input}", { input })}
           </label>
           <button
             type="button"

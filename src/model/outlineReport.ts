@@ -14,11 +14,11 @@ export function outlineReport(project: Project, texts: Record<string, string>, n
   for (const act of project.acts) {
     const chapters = act.chapterIds.flatMap((id) => project.chapters.find((chapter) => chapter.id === id) ?? []);
     // Acts flow on from one another: an outline reads best with as much as possible on a page.
-    blocks.push({ type: "heading", level: 1, flow: true, text: act.title || t("Untitled act") });
+    blocks.push({ type: "heading", level: 1, flow: true, text: act.title || t("Untitled Act") });
     blocks.push({ type: "text", muted: true, text: `${many(chapters.length, "chapter")} · ${many(words(act.chapterIds), "word")}` });
     for (const chapter of chapters) {
       const tag = project.colorTags.find((item) => item.id === chapter.colorTagId);
-      blocks.push({ type: "heading", level: 2, dot: tag?.hex, text: `${order.indexOf(chapter.id) + 1}. ${chapter.title || t("Untitled chapter")}` });
+      blocks.push({ type: "heading", level: 2, dot: tag?.hex, text: `${order.indexOf(chapter.id) + 1}. ${chapter.title || t("Untitled Chapter")}` });
       blocks.push({ type: "text", muted: true, text: [tag?.name, many(words([chapter.id]), "word")].filter(Boolean).join(" · ") });
       const synopsis = chapter.synopsis.trim();
       if (synopsis) blocks.push(...synopsis.split(/\n\s*\n/).map((text): ReportBlock => ({ type: "text", text })));

@@ -43,7 +43,7 @@ export function EntryTypesDialog({ onClose }: { onClose: () => void }) {
   return (
     <Dialog title={t("Types")} className="entry-types" onClose={onClose}>
       {types.length > 0 && (
-        <div className="entry-type-tabs" role="group" aria-label={t("Your types")}>
+        <div className="entry-type-tabs" role="group" aria-label={t("Your Types")}>
           {types.map((type) => (
             <button key={type.id} type="button" className={type.id === open ? "map-tab on" : "map-tab"} aria-pressed={type.id === open} onClick={() => setOpen(type.id)}>
               {type.plural || t("Untitled")}
@@ -55,8 +55,8 @@ export function EntryTypesDialog({ onClose }: { onClose: () => void }) {
         <TypeFields key={type.id} type={type} onRemoved={() => setOpen(types.find((other) => other !== type)?.id ?? null)} />
       ))}
       <div className="row entry-type-add">
-        <button type="button" className={types.length ? "ghost small" : "primary"} onClick={() => add({ name: t("New type"), plural: t("New types"), kind: "thing", fields: [] })}>
-          <PlusIcon size={14} />{" "}{t("New type")}
+        <button type="button" className={types.length ? "ghost small" : "primary"} onClick={() => add({ name: t("New Type"), plural: t("New Types"), kind: "thing", fields: [] })}>
+          <PlusIcon size={14} />{" "}{t("New Type")}
         </button>
         {starters.map((plan) => (
           <button key={plan.name} type="button" className="ghost small" title={plan.fields.join(", ")} onClick={() => add(plan)}>
@@ -71,7 +71,7 @@ export function EntryTypesDialog({ onClose }: { onClose: () => void }) {
           type="file"
           hidden
           accept=".md,.markdown,.txt,.docx"
-          aria-label={t("Import a type")}
+          aria-label={t("Import a Type")}
           onChange={(event) => {
             const file = event.target.files?.[0];
             event.target.value = "";
@@ -99,7 +99,7 @@ function TypeFields({ type, onRemoved }: { type: EntryType; onRemoved: () => voi
           <input value={type.plural} maxLength={120} onChange={(event) => set({ plural: event.target.value }, "plural")} />
         </label>
         <label className="bible-field" title={t("Where it goes in the almanac and the glossary")}>
-          <span>{t("A kind of")}</span>
+          <span>{t("A Kind Of")}</span>
           <select value={type.kind} onChange={(event) => set({ kind: event.target.value as WorldKind }, "kind")}>
             {KINDS.map((kind) => (
               <option key={kind.id} value={kind.id}>
@@ -128,14 +128,14 @@ function TypeFields({ type, onRemoved }: { type: EntryType; onRemoved: () => voi
           type="button"
           className="ghost small"
           onClick={() => {
-            let label = t("New field");
-            for (let n = 2; type.fields.some((field) => field.label === label); n += 1) label = t("New field {n}", { n });
+            let label = t("New Field");
+            for (let n = 2; type.fields.some((field) => field.label === label); n += 1) label = t("New Field {n}", { n });
             const fields = relabeled(type.fields, [...type.fields.map((field) => field.label), label]);
             set({ fields }, `add:${fields.length}`);
             focusSoon(`[data-type-field="${fields[fields.length - 1].id}"]`, { select: true });
           }}
         >
-          <PlusIcon size={14} />{" "}{t("Add a field")}
+          <PlusIcon size={14} />{" "}{t("Add a Field")}
         </button>
       </div>
       <div className="row">

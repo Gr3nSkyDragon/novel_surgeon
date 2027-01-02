@@ -54,7 +54,7 @@ export function AudiobookDialog({ onClose, onTableRead }: { onClose: () => void;
     title: project.title,
     author: author.trim(),
     cover: null,
-    chapters: ids.map((id) => ({ id, title: titles.get(id) || t("Untitled chapter"), prose: texts[id] ?? "" })),
+    chapters: ids.map((id) => ({ id, title: titles.get(id) || t("Untitled Chapter"), prose: texts[id] ?? "" })),
     voice: reader,
     speed: taste.speed,
     own: heard,
@@ -101,7 +101,7 @@ export function AudiobookDialog({ onClose, onTableRead }: { onClose: () => void;
     <div className="modal-back" role="dialog" aria-modal="true" aria-labelledby="audio-title" onClick={onClose}>
       <div className="modal audio-modal" onClick={(event) => event.stopPropagation()}>
         <div className="modal-head">
-          <h2 id="audio-title">{job.phase === "working" ? t("Making your MP3") : job.phase === "done" ? t("Your MP3 is ready") : t("MP3 audiobook")}</h2>
+          <h2 id="audio-title">{job.phase === "working" ? t("Making your MP3") : job.phase === "done" ? t("Your MP3 is ready") : t("MP3 Audiobook")}</h2>
           <button type="button" className="icon-button" aria-label={t("Close")} onClick={onClose}>
             <CloseIcon />
           </button>
@@ -125,7 +125,7 @@ export function AudiobookDialog({ onClose, onTableRead }: { onClose: () => void;
                 {t("Stop")}
               </button>
               <button type="button" className="primary" onClick={onClose}>
-                {t("Keep writing")}
+                {t("Keep Writing")}
               </button>
             </div>
           </>
@@ -136,10 +136,10 @@ export function AudiobookDialog({ onClose, onTableRead }: { onClose: () => void;
             </p>
             <div className="row">
               <button type="button" className="ghost" onClick={closeAudiobook}>
-                {t("Make another")}
+                {t("Make Another")}
               </button>
               <button type="button" className="primary" onClick={() => job.file && saveBlob(job.file.name, job.file.blob)}>
-                {t("Save it again")}
+                {t("Save It Again")}
               </button>
             </div>
           </>
@@ -158,7 +158,7 @@ export function AudiobookDialog({ onClose, onTableRead }: { onClose: () => void;
                 </button>
                 {studio.activeChapterId && order.includes(studio.activeChapterId) && (
                   <button type="button" className="ghost" onClick={() => setChosen(new Set([studio.activeChapterId!]))}>
-                    {t("Only the open one")}
+                    {t("Only the Open One")}
                   </button>
                 )}
               </legend>
@@ -175,7 +175,7 @@ export function AudiobookDialog({ onClose, onTableRead }: { onClose: () => void;
                         setChosen(next);
                       }}
                     />
-                    <span>{titles.get(id) || t("Untitled chapter")}</span>
+                    <span>{titles.get(id) || t("Untitled Chapter")}</span>
                     <span className="muted small">{kept.has(id) && chosen.has(id) ? t("already read") : duration((texts[id]?.length ?? 0) / LETTERS_PER_SECOND / taste.speed)}</span>
                   </label>
                 ))}
@@ -194,9 +194,9 @@ export function AudiobookDialog({ onClose, onTableRead }: { onClose: () => void;
                   }}
                 />
                 <span className="switch" aria-hidden="true" />
-                {t("Table read: a voice for each character")}
+                {t("Table Read: A Voice for Each Character")}
               </label>
-              <button type="button" className="ghost small" onClick={onTableRead}>{t("Choose voices")}</button>
+              <button type="button" className="ghost small" onClick={onTableRead}>{t("Choose Voices")}</button>
             </div>
             {table?.on && voiceReady() && <MissingVoices />}
             <SpeedSlider value={taste.speed} onChange={(speed) => setReadingTaste({ speed })} />
@@ -206,10 +206,10 @@ export function AudiobookDialog({ onClose, onTableRead }: { onClose: () => void;
                 {t("Files")}
                 <div className="segmented" role="group" aria-label={t("Files")}>
                   <button type="button" className={split === "chapters" ? "on" : ""} aria-pressed={split === "chapters"} title={t("In one zip file, numbered in order")} onClick={() => setSplit("chapters")}>
-                    {t("One for each chapter")}
+                    {t("One for Each Chapter")}
                   </button>
                   <button type="button" className={split === "book" ? "on" : ""} aria-pressed={split === "book"} title={t("With chapter marks")} onClick={() => setSplit("book")}>
-                    {t("One for the whole book")}
+                    {t("One for the Whole Book")}
                   </button>
                 </div>
               </div>
@@ -218,7 +218,7 @@ export function AudiobookDialog({ onClose, onTableRead }: { onClose: () => void;
               <label className="toggle-line small-toggle">
                 <input type="checkbox" checked={announce} onChange={(event) => setAnnounce(event.target.checked)} />
                 <span className="switch" aria-hidden="true" />
-                {t("Begin with the title and author")}
+                {t("Begin with the Title and Author")}
               </label>
               <input aria-label={t("Author")} placeholder={t("Author")} value={author} onChange={(event) => setAuthor(event.target.value)} />
             </div>
@@ -233,7 +233,7 @@ export function AudiobookDialog({ onClose, onTableRead }: { onClose: () => void;
                   }}
                 />
                 <span className="switch" aria-hidden="true" />
-                {t("Include the cover")}
+                {t("Include the Cover")}
               </label>
             )}
             <p className="muted small">

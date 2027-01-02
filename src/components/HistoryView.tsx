@@ -56,23 +56,23 @@ export function HistoryView() {
     <div className="insights-body history">
       <div className="tiles">
         <Tile
-          label={studio.project?.createdAt ? t("Book started") : t("History began")}
+          label={studio.project?.createdAt ? t("Book Started") : t("History Began")}
           value={started.toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" })}
           note={ago(summary.startedAt)}
         />
-        <Tile label={t("Days written")} value={summary.daysWritten.toLocaleString()} note={streakNote(summary)} />
-        <Tile label={t("Time writing")} value={duration(summary.minutes)} note={t("minutes with edits, added up")} />
-        <Tile label={t("Words written")} value={summary.added.toLocaleString()} note={t("{removed} deleted along the way", { removed: summary.removed.toLocaleString() })} />
-        <Tile label={t("Last 7 days")} value={t("{last7} words", { last7: summary.last7.toLocaleString() })} note={t("{last30} in the last 30", { last30: summary.last30.toLocaleString() })} />
-        {summary.bestMonth && <Tile label={t("Most productive month")} value={monthName(summary.bestMonth.key)} note={t("{added} words", { added: summary.bestMonth.added.toLocaleString() })} />}
+        <Tile label={t("Days Written")} value={summary.daysWritten.toLocaleString()} note={streakNote(summary)} />
+        <Tile label={t("Time Writing")} value={duration(summary.minutes)} note={t("minutes with edits, added up")} />
+        <Tile label={t("Words Written")} value={summary.added.toLocaleString()} note={t("{removed} deleted along the way", { removed: summary.removed.toLocaleString() })} />
+        <Tile label={t("Last 7 Days")} value={t("{last7} words", { last7: summary.last7.toLocaleString() })} note={t("{last30} in the last 30", { last30: summary.last30.toLocaleString() })} />
+        {summary.bestMonth && <Tile label={t("Most Productive Month")} value={monthName(summary.bestMonth.key)} note={t("{added} words", { added: summary.bestMonth.added.toLocaleString() })} />}
         {summary.bestDay && (
           <Tile
-            label={t("Best day")}
+            label={t("Best Day")}
             value={parseDay(summary.bestDay.key).toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" })}
             note={t("{added} words", { added: summary.bestDay.added.toLocaleString() })}
           />
         )}
-        {!fresh && <Tile label={t("Favorite hour")} value={hourName(peak(summary.byHour))} note={t("{x}s are your busiest day", { x: WEEKDAYS[peak(summary.byWeekday)] })} />}
+        {!fresh && <Tile label={t("Favorite Hour")} value={hourName(peak(summary.byHour))} note={t("{x}s are your busiest day", { x: WEEKDAYS[peak(summary.byWeekday)] })} />}
       </div>
 
       {fresh ? (
@@ -81,23 +81,23 @@ export function HistoryView() {
         </Card>
       ) : (
         <>
-          <Card title={t("Your book over time")} subtitle={t("Words in the manuscript, without Cut Content.")} wide>
+          <Card title={t("Your Book Over Time")} subtitle={t("Words in the manuscript, without Cut Content.")} wide>
             <GrowthChart log={history.log} />
           </Card>
 
-          <Card title={t("Writing calendar")} subtitle={t("Darker days have more words added.")} wide>
+          <Card title={t("Writing Calendar")} subtitle={t("Darker days have more words added.")} wide>
             <Calendar history={history} />
           </Card>
 
           <div className="grid-2">
-            <Card title={t("Words by month")} subtitle={t("Words typed or pasted each month.")}>
+            <Card title={t("Words by Month")} subtitle={t("Words typed or pasted each month.")}>
               <Columns
                 items={summary.byMonth.map((month) => ({ key: month.key, label: month.label, value: month.added, color: "var(--accent)", detail: t("{duration} writing", { duration: duration(month.minutes) }) }))}
                 format={(value) => t("{value} words", { value: value.toLocaleString() })}
                 caption={summary.bestMonth ? t("Most productive: {monthName}", { monthName: monthName(summary.bestMonth.key) }) : undefined}
               />
             </Card>
-            <Card title={t("When you write")} subtitle={t("Words added by hour of the day.")}>
+            <Card title={t("When You Write")} subtitle={t("Words added by hour of the day.")}>
               <Columns
                 items={summary.byHour.map((value, hour) => ({ key: String(hour), label: hourShort(hour), value, color: "var(--accent)", detail: hourName(hour) }))}
                 format={(value) => t("{value} words", { value: value.toLocaleString() })}
@@ -113,12 +113,12 @@ export function HistoryView() {
       )}
 
       <Card
-        title={t("How the words arrived")}
+        title={t("How the Words Arrived")}
         subtitle={t("Typed, pasted, or imported.")}
         wide
         action={
           <button type="button" className="ghost small" onClick={() => downloadLog(history, summary, title)}>
-            <DownloadIcon size={15} />{" "}{t("Download writing log")}
+            <DownloadIcon size={15} />{" "}{t("Download Writing Log")}
           </button>
         }
       >
@@ -131,7 +131,7 @@ export function HistoryView() {
 function Provenance({ summary, history, chain }: { summary: HistorySummary; history: WritingHistory; chain: number | null }) {
   const slices: Slice[] = [
     { key: "typed", label: t("Typed in Novel Surgeon"), value: summary.typed, color: TYPED },
-    { key: "pasted", label: t("Pasted in large blocks"), value: summary.pasted, color: PASTED },
+    { key: "pasted", label: t("Pasted in Large Blocks"), value: summary.pasted, color: PASTED },
     { key: "imported", label: t("Brought in with Import"), value: summary.imported, color: IMPORTED },
   ];
   const total = slices.reduce((sum, slice) => sum + slice.value, 0);

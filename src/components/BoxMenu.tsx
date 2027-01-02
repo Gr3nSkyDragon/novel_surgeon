@@ -71,13 +71,13 @@ export function BoxMenu({ editor, onClose }: { editor: Editor; onClose: () => vo
     </button>
   );
   return (
-    <div ref={fit} className="popover-menu box-menu" role="menu" aria-label={t("Bubbles and boxes")} onMouseDown={stay}>
+    <div ref={fit} className="popover-menu box-menu" role="menu" aria-label={t("Bubbles and Boxes")} onMouseDown={stay}>
       {side && <Sides label={t("Side")} on={side} sides={[["left", t("Message")], ["right", t("Response")]]} onPick={(to) => setSide(editor, to)} />}
       <div className="box-arts" role="group" aria-label={t("Messages")}>
         {FOUND_ART.map(shape)}
       </div>
-      <h4>{t("Your designs")}</h4>
-      <div className="box-arts" role="group" aria-label={t("Your designs")}>
+      <h4>{t("Your Designs")}</h4>
+      <div className="box-arts" role="group" aria-label={t("Your Designs")}>
         {mine.map((box) => {
           const picture = `url("${heldBox(box.id)?.picture}")`;
           return drawn(box.id, box.name, box.tint ? { WebkitMaskImage: picture } : { background: `${picture} center / contain no-repeat` });
@@ -102,7 +102,7 @@ export function BoxMenu({ editor, onClose }: { editor: Editor; onClose: () => vo
       <hr />
       {sheets.length > 0 && (
         <>
-          <h4>{t("Stats so far")}</h4>
+          <h4>{t("Stats So Far")}</h4>
           {sheets.map(({ entryId }) => (
             <button key={entryId} type="button" role="menuitem" title={t("Puts their stats, skills, and inventory in a system box")} onClick={() => (onClose(), insertBox(editor, statBox(project!, entryId, activeChapterId ?? "")))}>
               <span className="box-sample system" aria-hidden="true" />
@@ -112,8 +112,8 @@ export function BoxMenu({ editor, onClose }: { editor: Editor; onClose: () => vo
           <hr />
         </>
       )}
-      {item(t("System box"), { type: "system" }, name === "system")}
-      {item(t("Letter or note"), { type: "letter" }, name === "letter")}
+      {item(t("System Box"), { type: "system" }, name === "system")}
+      {item(t("Letter or Note"), { type: "letter" }, name === "letter")}
     </div>
   );
 }
@@ -125,7 +125,7 @@ export function VerseMenu({ editor, onClose }: { editor: Editor; onClose: () => 
     <div className="popover-menu box-menu" role="menu" aria-label={t("Poetry")} onMouseDown={stay}>
       <Sides label={t("Align")} on={side} sides={[["left", t("Left")], ["center", t("Center")], ["right", t("Right")]]} onPick={(to) => setSide(editor, to)} />
       <button type="button" role="menuitem" onClick={() => (onClose(), toggleVerse(editor))}>
-        {t("Back to prose")}
+        {t("Back to Prose")}
       </button>
     </div>
   );

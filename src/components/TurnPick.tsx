@@ -22,10 +22,10 @@ export function TurnPick({ project, structureId, turn }: { project: Project; str
         actions.changeProject((current) => pinTurn(current, structureId, turn.name, chapterId ? { chapterId, ...(beatId ? { beatId } : {}) } : null), { label: t("moving a turning point") });
       }}
     >
-      <option value="">{named ? t("By name: {short}", { short: short(named) }) : t("Not set")}</option>
+      <option value="">{named ? t("By Name: {short}", { short: short(named) }) : t("Not Set")}</option>
       {manuscriptOrder(project).flatMap((id, index) => {
         const chapter = byId.get(id)!;
-        const title = `${index + 1}. ${short(chapter.title.trim() || t("Untitled chapter"))}`;
+        const title = `${index + 1}. ${short(chapter.title.trim() || t("Untitled Chapter"))}`;
         return [
           <option key={id} value={id}>
             {title}

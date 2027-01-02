@@ -45,7 +45,7 @@ export function ExportChapters({ id, onClose }: { id: string; onClose: () => voi
     onClose();
   };
   return (
-    <Dialog title={t("Export chapters")} className="audio-modal" onClose={onClose}>
+    <Dialog title={t("Export Chapters")} className="audio-modal" onClose={onClose}>
       <fieldset className="audio-chapters">
         <legend>
           {t("Chapters")}
@@ -69,7 +69,7 @@ export function ExportChapters({ id, onClose }: { id: string; onClose: () => voi
                 {group.map((item) => (
                   <label key={item}>
                     <input type="checkbox" checked={chosen.has(item)} onChange={(event) => toggle([item], event.target.checked)} />
-                    <span>{titles.get(item) || t("Untitled chapter")}</span>
+                    <span>{titles.get(item) || t("Untitled Chapter")}</span>
                     <span className="muted small">{t("{cachedWordCount} words", { cachedWordCount: cachedWordCount(studio.texts[item] ?? "").toLocaleString() })}</span>
                   </label>
                 ))}
@@ -93,7 +93,7 @@ export function ExportChapters({ id, onClose }: { id: string; onClose: () => voi
         <label className="toggle-line small-toggle">
           <input type="checkbox" checked={pages} onChange={(event) => setPages(event.target.checked)} />
           <span className="switch" aria-hidden="true" />
-          {t("Include the front pages, back pages, and cover")}
+          {t("Include the Front Pages, Back Pages, and Cover")}
         </label>
       )}
       <p className="muted small">

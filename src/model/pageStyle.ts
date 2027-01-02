@@ -243,7 +243,7 @@ export const GENRE_FONTS: { id: string; label: string; fonts: FontChoice[] }[] =
   },
   {
     id: "scifi",
-    label: t("Science fiction"),
+    label: t("Science Fiction"),
     fonts: [
       bundled("orbitron", "Orbitron", "scifi", "sans-serif"),
       bundled("audiowide", "Audiowide", "scifi", "sans-serif"),
@@ -265,7 +265,7 @@ export const GENRE_FONTS: { id: string; label: string; fonts: FontChoice[] }[] =
   },
   {
     id: "mystery",
-    label: t("Mystery & thriller"),
+    label: t("Mystery & Thriller"),
     fonts: [
       bundled("special-elite", "Special Elite", "mystery", "serif"),
       bundled("poiret-one", "Poiret One", "mystery", "serif"),
@@ -311,7 +311,7 @@ export const GENRE_FONTS: { id: string; label: string; fonts: FontChoice[] }[] =
   },
   {
     id: "playful",
-    label: t("Playful & retro"),
+    label: t("Playful & Retro"),
     fonts: [
       bundled("henny-penny", "Henny Penny", "playful", "fantasy, serif"),
       bundled("mystery-quest", "Mystery Quest", "playful", "fantasy, serif"),
@@ -321,7 +321,7 @@ export const GENRE_FONTS: { id: string; label: string; fonts: FontChoice[] }[] =
   },
   {
     id: "framed",
-    label: t("Illustrated, framed"),
+    label: t("Illustrated, Framed"),
     fonts: [
       initials("field", "Wildflowers"),
       initials("gothic", "Gothic"),
@@ -337,7 +337,7 @@ export const GENRE_FONTS: { id: string; label: string; fonts: FontChoice[] }[] =
   },
   {
     id: "flourished",
-    label: t("Illustrated, open"),
+    label: t("Illustrated, Open"),
     fonts: [
       initials("illuminated-1490", "Illuminated 1490"),
       initials("english-15th", "English, 15th c."),
@@ -384,7 +384,7 @@ export const TEXT_FONTS: FontChoice[] = [
   { id: "sitka", name: "Sitka", probe: "Sitka Text", stack: '"Sitka Text", "Sitka Small", Georgia, serif', kind: "text" },
   { id: "charter", name: "Charter", probe: "Charter", stack: 'Charter, "Bitstream Charter", "Sitka Text", Georgia, serif', kind: "text" },
   { id: "times", name: t("Times New Roman"), probe: "Times New Roman", stack: '"Times New Roman", Times, serif', kind: "text" },
-  { id: "sans", name: t("Clean sans (Segoe UI)"), probe: "Segoe UI", stack: '"Segoe UI Variable Text", "Segoe UI", system-ui, -apple-system, sans-serif', kind: "text" },
+  { id: "sans", name: t("Clean Sans (Segoe UI)"), probe: "Segoe UI", stack: '"Segoe UI Variable Text", "Segoe UI", system-ui, -apple-system, sans-serif', kind: "text" },
   { id: "humanist", name: t("Gill Sans"), probe: "Gill Sans MT", stack: '"Gill Sans MT", "Gill Sans", Calibri, sans-serif', kind: "text" },
   { id: "typewriter", name: "Typewriter", probe: "Courier New", stack: '"Courier Prime", "Courier New", Courier, monospace', kind: "text" },
   textFont("eb-garamond", "EB Garamond"),
@@ -403,10 +403,10 @@ export const TEXT_FONTS: FontChoice[] = [
 /** Decorative faces that only make sense for a drop cap. */
 export const DISPLAY_FONTS: FontChoice[] = [
   { id: "blackletter", name: "Blackletter", probe: "Old English Text MT", stack: '"Old English Text MT", "UnifrakturMaguntia", "Palatino Linotype", serif', kind: "display" },
-  { id: "engraved", name: t("Engraved capitals"), probe: "Castellar", stack: 'Castellar, "Trajan Pro", "Palatino Linotype", serif', kind: "display" },
-  { id: "classic", name: t("Classic display"), probe: "Algerian", stack: 'Algerian, "Copperplate Gothic Bold", Copperplate, serif', kind: "display" },
+  { id: "engraved", name: t("Engraved Capitals"), probe: "Castellar", stack: 'Castellar, "Trajan Pro", "Palatino Linotype", serif', kind: "display" },
+  { id: "classic", name: t("Classic Display"), probe: "Algerian", stack: 'Algerian, "Copperplate Gothic Bold", Copperplate, serif', kind: "display" },
   { id: "script", name: "Script", probe: "Edwardian Script ITC", stack: '"Edwardian Script ITC", "Monotype Corsiva", "Brush Script MT", cursive', kind: "display" },
-  { id: "poster", name: t("Bold poster"), probe: "Bodoni MT Black", stack: '"Bodoni MT Black", "Bodoni MT", Didot, serif', kind: "display" },
+  { id: "poster", name: t("Bold Poster"), probe: "Bodoni MT Black", stack: '"Bodoni MT Black", "Bodoni MT", Didot, serif', kind: "display" },
 ];
 
 export type PageStyle = {

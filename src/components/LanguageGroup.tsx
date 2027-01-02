@@ -21,13 +21,13 @@ export function LanguageGroup() {
   return (
     <Group title={t("Language")} hint={studio.project?.quotes && t("Exports use these marks throughout. Your chapters keep what you typed.")}>
       <label className="setting-line">
-        <span className="setting-label">{t("Written in")}</span>
+        <span className="setting-label">{t("Written In")}</span>
         <select value={language} onChange={(event) => studio.changeProject((current) => setBookLanguage(current, event.target.value), { label: t("the book’s language") })}>
           {languages.map(({ id, name }) => <option key={id} value={id}>{name}</option>)}
         </select>
       </label>
       <label className="setting-line">
-        <span className="setting-label">{t("Quotation marks")}</span>
+        <span className="setting-label">{t("Quotation Marks")}</span>
         <select value={bookQuotes(studio.project)} onChange={(event) => studio.changeProject((current) => ({ ...current, quotes: event.target.value as QuoteStyle }), { label: t("the book’s quotation marks") })}>
           {QUOTE_STYLES.map((style) => <option key={style} value={style}>{quoteSample(style)}</option>)}
         </select>

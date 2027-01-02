@@ -89,7 +89,7 @@ export function RevisionBar({ marks }: { marks: Map<string, ShownMark[]> }) {
     how(list[index].chapterId, list[index].mark);
   };
   return (
-    <div className="spotlight-bar revision-bar" role="toolbar" aria-label={t("Revision passes")}>
+    <div className="spotlight-bar revision-bar" role="toolbar" aria-label={t("Revision Passes")}>
       <div className="pass-chips">
         {passes.map((pass, at) => (
           <PassChip key={pass.id} pass={pass} newest={at === passes.length - 1} />
@@ -102,10 +102,10 @@ export function RevisionBar({ marks }: { marks: Map<string, ShownMark[]> }) {
             {list.length ? `${index >= 0 ? t("{index} of ", { index: (index + 1).toLocaleString() }) : ""}${many(list.length, "change")}` : t("No changes yet")}
           </span>
           <div className="find-steps">
-            <button type="button" className="icon-button" aria-label={t("Previous change")} title={t("Previous change")} disabled={!list.length} onClick={() => step(-1)}>
+            <button type="button" className="icon-button" aria-label={t("Previous Change")} title={t("Previous Change")} disabled={!list.length} onClick={() => step(-1)}>
               <ChevronDownIcon size={16} style={{ transform: "rotate(180deg)" }} />
             </button>
-            <button type="button" className="icon-button" aria-label={t("Next change")} title={t("Next change")} disabled={!list.length} onClick={() => step(1)}>
+            <button type="button" className="icon-button" aria-label={t("Next Change")} title={t("Next Change")} disabled={!list.length} onClick={() => step(1)}>
               <ChevronDownIcon size={16} />
             </button>
           </div>
@@ -113,11 +113,11 @@ export function RevisionBar({ marks }: { marks: Map<string, ShownMark[]> }) {
             <CheckIcon size={14} />{" "}{t("Keep")}
           </button>
           <button type="button" className="small" disabled={index < 0} title={t("Go back to what it said")} onClick={() => settle(back)}>
-            <UndoIcon size={14} />{" "}{t("Put back")}
+            <UndoIcon size={14} />{" "}{t("Put Back")}
           </button>
         </>
       )}
-      <button type="button" className="icon-button" aria-label={t("Close, and stop showing changes")} title={t("Close, and stop showing changes")} onClick={() => setRevising({ shown: false, current: null })}>
+      <button type="button" className="icon-button" aria-label={t("Close, and Stop Showing Changes")} title={t("Close, and Stop Showing Changes")} onClick={() => setRevising({ shown: false, current: null })}>
         <CloseIcon size={14} />
       </button>
     </div>
@@ -147,7 +147,7 @@ function NewPass({ first }: { first: boolean }) {
         begin(name);
       }}
     >
-      <input autoFocus value={name} maxLength={80} placeholder={t("Name the pass")} aria-label={t("Name the pass")} onChange={(event) => setName(event.target.value)} />
+      <input autoFocus value={name} maxLength={80} placeholder={t("Name the Pass")} aria-label={t("Name the Pass")} onChange={(event) => setName(event.target.value)} />
       <button type="submit" className="primary small">
         {t("Start")}
       </button>
@@ -163,7 +163,7 @@ function NewPass({ first }: { first: boolean }) {
   if (first) return form;
   return (
     <span className="popover-wrap" ref={wrap}>
-      <button type="button" className="icon-button" aria-label={t("New pass")} title={t("New pass")} aria-expanded={open} onClick={() => setOpen(!open)}>
+      <button type="button" className="icon-button" aria-label={t("New Pass")} title={t("New Pass")} aria-expanded={open} onClick={() => setOpen(!open)}>
         <PlusIcon size={15} />
       </button>
       {open && <div className="popover-menu new-pass-menu">{form}</div>}
@@ -191,7 +191,7 @@ function PassChip({ pass, newest }: { pass: RevisionPass; newest: boolean }) {
       </button>
       {menu && (
         <div className="popover-menu pass-menu" role="dialog" aria-label={pass.name}>
-          <input value={pass.name} maxLength={80} aria-label={t("Pass name")} onChange={(event) => change((current) => updatePass(current, pass.id, { name: event.target.value }), t("a pass’s name"), `pass:${pass.id}`)} />
+          <input value={pass.name} maxLength={80} aria-label={t("Pass Name")} onChange={(event) => change((current) => updatePass(current, pass.id, { name: event.target.value }), t("a pass’s name"), `pass:${pass.id}`)} />
           <div className="pass-colors" role="group" aria-label={t("Color")}>
             {PASS_COLORS.map((color) => (
               <button key={color} type="button" className={color === pass.color ? "on" : ""} style={{ background: color }} aria-label={t("Color {color}", { color })} aria-pressed={color === pass.color} onClick={() => change((current) => updatePass(current, pass.id, { color }), t("a pass’s color"))} />
@@ -202,11 +202,11 @@ function PassChip({ pass, newest }: { pass: RevisionPass; newest: boolean }) {
           </p>
           {newest && (
             <button type="button" onClick={() => change((current) => setActive(current, !active), active ? t("pausing a pass") : t("going on with a pass"))}>
-              {active ? t("Stop marking new changes") : t("Go on marking changes")}
+              {active ? t("Stop Marking New Changes") : t("Go On Marking Changes")}
             </button>
           )}
           <button type="button" onClick={() => setRevising({ hidden: off ? hidden.filter((id) => id !== pass.id) : [...hidden, pass.id] })}>
-            {off ? t("Show its changes") : t("Hide its changes")}
+            {off ? t("Show Its Changes") : t("Hide Its Changes")}
           </button>
           <button
             type="button"
@@ -215,17 +215,17 @@ function PassChip({ pass, newest }: { pass: RevisionPass; newest: boolean }) {
               studio.notify(t("Kept everything from “{name}”", { name: pass.name }), { action: { label: t("Undo"), run: studio.undo } });
             }}
           >
-            {t("Keep all and finish the pass")}
+            {t("Keep All and Finish the Pass")}
           </button>
           <button
             type="button"
             className="danger-text"
             onClick={() => {
               studio.reviseWords((current, texts) => withoutPass(current, texts, pass.id), t("putting a pass back"));
-              studio.notify(t("Put back everything from “{name}”", { name: pass.name }), { action: { label: t("Undo"), run: studio.undo } });
+              studio.notify(t("Put Back Everything from “{name}”", { name: pass.name }), { action: { label: t("Undo"), run: studio.undo } });
             }}
           >
-            {t("Put all back and drop the pass")}
+            {t("Put All Back and Drop the Pass")}
           </button>
         </div>
       )}
@@ -263,7 +263,7 @@ export function MarkCard({ chapterId, mark, rect, onClose }: { chapterId: string
           {t("Keep")}
         </button>
         <button type="button" className="ghost small" onClick={() => act(back)}>
-          {was ? t("Put back") : t("Take out")}
+          {was ? t("Put Back") : t("Take Out")}
         </button>
       </span>
     </div>

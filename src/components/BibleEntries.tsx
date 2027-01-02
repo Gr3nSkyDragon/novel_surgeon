@@ -145,7 +145,7 @@ export function BibleEntries({ group, initial }: { group: Group; initial?: strin
             <span className="bible-list-name">
               {entry.name.trim() || t("Unnamed")}
               {counts.get(entry.id) ? (
-                <span className="bible-list-count" title={t("Times named in the manuscript")}>
+                <span className="bible-list-count" title={t("Times Named in the Manuscript")}>
                   {counts.get(entry.id)}
                 </span>
               ) : null}
@@ -164,11 +164,11 @@ export function BibleEntries({ group, initial }: { group: Group; initial?: strin
 
   return (
     <div className="bible-entries">
-      <aside ref={list} {...slide.area} className="bible-list" aria-label={group === "characters" ? t("Characters") : t("The world")}>
+      <aside ref={list} {...slide.area} className="bible-list" aria-label={group === "characters" ? t("Characters") : t("The World")}>
         <div className="bible-list-tools">
           <label className="bible-search">
             <SearchIcon size={15} />
-            <input value={query} placeholder={t("Find")} aria-label={t("Find by name")} onChange={(event) => setQuery(event.target.value)} />
+            <input value={query} placeholder={t("Find")} aria-label={t("Find by Name")} onChange={(event) => setQuery(event.target.value)} />
           </label>
           {group === "characters" ? (
             <AddMenu label={t("Character")} tour="add-character" items={TIERS.map((tier) => ({ id: tier.id, label: t("{label} character", { label: tier.label }) }))} onAdd={(tier) => add("character", "", tier)} />
@@ -181,7 +181,7 @@ export function BibleEntries({ group, initial }: { group: Group; initial?: strin
                 const type = types.find((item) => item.id === id);
                 add(type?.kind ?? (id as EntryKind), "", undefined, type);
               }}
-              more={{ label: types.length ? t("Edit types") : t("Your own types"), run: () => setTyping(true) }}
+              more={{ label: types.length ? t("Edit Types") : t("Your Own Types"), run: () => setTyping(true) }}
             />
           )}
         </div>
@@ -229,7 +229,7 @@ function EntryLinks({ entry, project, change }: { entry: Entry; project: Project
         {name}
       </button>
       {tied && (
-        <button type="button" aria-label={t("Remove the link to {name}", { name })} title={t("Remove the link")} onClick={() => change((draft) => unlink(draft, entry.id, id), t("a link"))}>
+        <button type="button" aria-label={t("Remove the Link to {name}", { name })} title={t("Remove the Link")} onClick={() => change((draft) => unlink(draft, entry.id, id), t("a link"))}>
           <CloseIcon size={11} />
         </button>
       )}
@@ -240,7 +240,7 @@ function EntryLinks({ entry, project, change }: { entry: Entry; project: Project
       <h3>{t("Linked")}</h3>
       <div className="bible-chips">
         {entries.map(({ entry: other, tied }) => chip(other.id, other.name.trim() || "Unnamed", () => requestEntry(other.id), tied))}
-        {chapterIds.map((id) => chip(id, project.chapters.find((chapter) => chapter.id === id)?.title.trim() || t("Untitled chapter"), () => selectChapter(id, { scroll: true }), true))}
+        {chapterIds.map((id) => chip(id, project.chapters.find((chapter) => chapter.id === id)?.title.trim() || t("Untitled Chapter"), () => selectChapter(id, { scroll: true }), true))}
       </div>
     </section>
   );
@@ -264,7 +264,7 @@ function FolderRow({ folder, shut, onShut, onRename, children }: { folder: Folde
           <input
             autoFocus
             defaultValue={folder.name}
-            aria-label={t("Subgroup name")}
+            aria-label={t("Subgroup Name")}
             onKeyDown={(event) => {
               if (event.key === "Enter") event.currentTarget.blur();
               if (event.key === "Escape") setNaming(false);
@@ -339,7 +339,7 @@ function BookSheet({ project, onChange }: { project: Project; onChange: (sheet: 
   return (
     <div className="bible-book-sheet" title={t("The default character sheet")}>
       <span className="muted small">{t("Sheet")}</span>
-      <div className="segmented" role="group" aria-label={t("The book's character sheet")}>
+      <div className="segmented" role="group" aria-label={t("The Book's Character Sheet")}>
         <button type="button" className={sheet === "short" ? "on" : ""} aria-pressed={sheet === "short"} onClick={() => onChange("short")}>
           {t("Short")}
         </button>
@@ -364,8 +364,8 @@ function EntryPage({ entry, project, book, change, onRemoved }: { entry: Entry; 
     const before = new Set(entry.extra.map((field) => field.id));
     let fresh = "";
     change((draft) => {
-      let label = t("New field");
-      for (let n = 2; entry.extra.some((field) => field.label === label); n += 1) label = t("New field {n}", { n });
+      let label = t("New Field");
+      for (let n = 2; entry.extra.some((field) => field.label === label); n += 1) label = t("New Field {n}", { n });
       const next = addFields(draft, entry.id, [label]);
       fresh = next.bible?.entries.find((item) => item.id === entry.id)?.extra.find((field) => !before.has(field.id))?.id ?? "";
       return next;
@@ -420,10 +420,10 @@ function EntryPage({ entry, project, book, change, onRemoved }: { entry: Entry; 
           {menu && (
             <div className="popover-menu right" role="menu" onClick={() => setMenu(false)}>
               <button type="button" role="menuitem" data-tour="rename-everywhere" disabled={!entry.name.trim()} onClick={() => setRenaming(true)}>
-                {t("Rename everywhere")}
+                {t("Rename Everywhere")}
               </button>
               <button type="button" role="menuitem" onClick={() => showBeside(bookKey(studio.libraryId, project), { kind: "entry", id: entry.id })}>
-                {t("Open beside the page")}
+                {t("Open Beside the Page")}
               </button>
               <button type="button" role="menuitem" className="danger-text" onClick={remove}>
                 {t("Remove")}
@@ -446,7 +446,7 @@ function EntryPage({ entry, project, book, change, onRemoved }: { entry: Entry; 
               ))}
             </datalist>
           </label>
-          <div className="segmented" role="group" aria-label={t("Main, side or minor")}>
+          <div className="segmented" role="group" aria-label={t("Main, Side or Minor")}>
             {TIERS.map((tier) => (
               <button key={tier.id} type="button" className={(entry.tier ?? "side") === tier.id ? "on" : ""} aria-pressed={(entry.tier ?? "side") === tier.id} onClick={() => entry.tier !== tier.id && set({ tier: tier.id, place: undefined }, t("main, side or minor"))}>
                 {tier.label}
@@ -462,19 +462,19 @@ function EntryPage({ entry, project, book, change, onRemoved }: { entry: Entry; 
           </div>
           {entry.sheet && (
             <button type="button" className="link-button small" onClick={() => set({ sheet: undefined }, t("the sheet"))}>
-              {t("Use the book’s")}
+              {t("Use the Book’s")}
             </button>
           )}
         </div>
       )}
 
       <label className="bible-field">
-        <span>{t("In one line")}</span>
+        <span>{t("In One Line")}</span>
         <input data-entry-summary={entry.id} value={entry.summary} placeholder={isCharacter ? t("Who they are, in a line.") : t("What it is, in a line. Used in the glossary.")} onChange={(event) => set({ summary: event.target.value }, t("the one line"), "summary")} />
       </label>
       <div className="bible-entry-row">
         <label className="bible-inline grow">
-          <span>{t("Other names")}</span>
+          <span>{t("Other Names")}</span>
           <input
             key={entry.aliases.join("|")}
             defaultValue={entry.aliases.join(", ")}
@@ -511,7 +511,7 @@ function EntryPage({ entry, project, book, change, onRemoved }: { entry: Entry; 
         {project.kind !== "screenplay" && <label className="toggle-line small-toggle" title={t("Print it in the book's glossary")}>
           <input type="checkbox" checked={!!entry.inGlossary} onChange={(event) => set({ inGlossary: event.target.checked || undefined }, t("the printed glossary"))} />
           <span className="switch" aria-hidden="true" />
-          <span>{t("In the printed glossary")}</span>
+          <span>{t("In the Printed Glossary")}</span>
         </label>}
       </div>
 
@@ -547,17 +547,17 @@ function EntryPage({ entry, project, book, change, onRemoved }: { entry: Entry; 
                   className="bible-extra-label"
                   data-field-label={field.id}
                   value={field.label}
-                  aria-label={t("Field name")}
+                  aria-label={t("Field Name")}
                   onChange={(event) => change((draft) => setExtra(draft, entry.id, field.id, { label: event.target.value }), t("the field's name"), `extra-label:${field.id}`)}
                 />
                 <span className="bible-extra-actions">
-                  <button type="button" className="ghost icon-button" disabled={index === 0} aria-label={t("Move up")} title={t("Move up")} onClick={() => change((draft) => moveExtra(draft, entry.id, field.id, -1), t("the field order"))}>
+                  <button type="button" className="ghost icon-button" disabled={index === 0} aria-label={t("Move Up")} title={t("Move Up")} onClick={() => change((draft) => moveExtra(draft, entry.id, field.id, -1), t("the field order"))}>
                     <ChevronUpIcon size={13} />
                   </button>
-                  <button type="button" className="ghost icon-button" disabled={index === entry.extra.length - 1} aria-label={t("Move down")} title={t("Move down")} onClick={() => change((draft) => moveExtra(draft, entry.id, field.id, 1), t("the field order"))}>
+                  <button type="button" className="ghost icon-button" disabled={index === entry.extra.length - 1} aria-label={t("Move Down")} title={t("Move Down")} onClick={() => change((draft) => moveExtra(draft, entry.id, field.id, 1), t("the field order"))}>
                     <ChevronDownIcon size={13} />
                   </button>
-                  <button type="button" className="ghost icon-button" aria-label={t("Remove {label}", { label: field.label })} title={t("Remove the field")} onClick={() => change((draft) => removeExtra(draft, entry.id, field.id), t("a field"))}>
+                  <button type="button" className="ghost icon-button" aria-label={t("Remove {label}", { label: field.label })} title={t("Remove the Field")} onClick={() => change((draft) => removeExtra(draft, entry.id, field.id), t("a field"))}>
                     <CloseIcon size={13} />
                   </button>
                 </span>
@@ -569,7 +569,7 @@ function EntryPage({ entry, project, book, change, onRemoved }: { entry: Entry; 
       )}
       <div className="bible-entry-row">
         <button type="button" className="ghost small" onClick={addField}>
-          <PlusIcon size={14} />{" "}{t("Add a field")}
+          <PlusIcon size={14} />{" "}{t("Add a Field")}
         </button>
         <TemplateMenu entry={entry} project={project} change={change} />
       </div>
@@ -580,11 +580,11 @@ function EntryPage({ entry, project, book, change, onRemoved }: { entry: Entry; 
 
       {pinnedOn.length > 0 && (
         <section className="bible-entry-section">
-          <h3>{pinnedOn.every((map) => map.chart) ? t("On the chart") : t("On the map")}</h3>
+          <h3>{pinnedOn.every((map) => map.chart) ? t("On the Chart") : t("On the Map")}</h3>
           <div className="bible-chips">
             {pinnedOn.map((map) => (
               <button key={map.id} type="button" className="bible-chip" onClick={() => requestMap(map.id, map.chart ? "charts" : "maps")}>
-                {map.name.trim() || (map.chart ? t("Untitled chart") : t("Untitled map"))}
+                {map.name.trim() || (map.chart ? t("Untitled Chart") : t("Untitled Map"))}
               </button>
             ))}
           </div>

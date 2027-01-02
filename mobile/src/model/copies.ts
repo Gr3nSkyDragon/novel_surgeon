@@ -21,7 +21,7 @@ export const COPY_EXTENSION = ".novelsurgeon";
 export const pagesOf = (docs: Doc[], project: string) => docs.filter((doc) => projectOf(doc) === project);
 /** The projects with anything in them, and the loose pages when there are some. */
 export const worthKeeping = (docs: Doc[]): string[] => [...new Set(docs.filter(hasWork).map(projectOf))];
-export const titleOf = (docs: Doc[], project: string) => (project === LOOSE ? t("Loose pages") : booksIn(docs).find((book) => book.id === project)?.title.trim() || t("Untitled project"));
+export const titleOf = (docs: Doc[], project: string) => (project === LOOSE ? t("Loose pages") : booksIn(docs).find((book) => book.id === project)?.title.trim() || t("Untitled Project"));
 
 /** Changes when anything written does, and not when a chapter is only looked at. */
 export const contentsOf = ({ docs, snapshots }: Pick<Copy, "docs" | "snapshots">): string =>
@@ -56,7 +56,7 @@ const two = (value: number) => String(value).padStart(2, "0");
 
 /** One folder for each project. The end of its id tells it from another of the same name, and finds it again when it is renamed. */
 export function folderName(title: string, project: string): string {
-  const safe = title.replace(/[^\p{L}\p{N} _'’-]/gu, "").replace(/\s+/g, " ").trim().slice(0, 60).trim() || t("Untitled project");
+  const safe = title.replace(/[^\p{L}\p{N} _'’-]/gu, "").replace(/\s+/g, " ").trim().slice(0, 60).trim() || t("Untitled Project");
   return project === LOOSE ? safe : `${safe} (${project.slice(-8)})`;
 }
 export const isFolderOf = (folder: string, project: string) => (project === LOOSE ? folder === "Loose pages" : folder.endsWith(`(${project.slice(-8)})`));

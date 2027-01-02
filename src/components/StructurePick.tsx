@@ -28,7 +28,7 @@ export function StructurePick({ project }: { project: Project }) {
   const own = [...kept, ...brought];
   return (
     <label className="field-inline small">
-      {t("Turning points")}
+      {t("Turning Points")}
       <select
         value={project.pacing ?? ""}
         onChange={(event) => {
@@ -36,7 +36,7 @@ export function StructurePick({ project }: { project: Project }) {
           actions.changeProject((current) => chooseStructure(current, chosen), { label: t("changing the story structure on the charts") });
         }}
       >
-        <option value="">{t("Don’t show")}</option>
+        <option value="">{t("Don’t Show")}</option>
         <StructureOptions own={own} />
       </select>
     </label>

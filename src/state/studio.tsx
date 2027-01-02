@@ -924,8 +924,8 @@ export function StudioProvider({ children }: { children: ReactNode }) {
       const heading = ownHeading(blocks);
       askTitles(
         [
-          { label: t("Document name"), titles: [titleFromFilename(name)] },
-          heading ? { label: t("Heading"), titles: [heading] } : { label: t("Next chapter"), titles: [nextChapterTitle(book)] },
+          { label: t("Document Name"), titles: [titleFromFilename(name)] },
+          heading ? { label: t("Heading"), titles: [heading] } : { label: t("Next Chapter"), titles: [nextChapterTitle(book)] },
         ],
         ([title]) => openFromImport([{ ...drafts[0], title }], name),
       );
@@ -1510,7 +1510,7 @@ export function StudioProvider({ children }: { children: ReactNode }) {
         try {
           const choose = folderChooser();
           if (choose) {
-            const folder = await choose(t("Open a book folder"));
+            const folder = await choose(t("Open a Book Folder"));
             if (folder) await openOutside(folder);
             return;
           }
@@ -1629,7 +1629,7 @@ export function StudioProvider({ children }: { children: ReactNode }) {
         const singles = found.filter((piece) => piece.kind === "chapter");
         const headings = singles.map((piece) => piece.title);
         const names = singles.map((piece) => titleFromFilename(piece.source));
-        askTitles(begun() ? [{ label: t("Document names"), titles: names }, { label: t("Headings"), titles: headings }] : [{ label: t("Headings"), titles: headings }], (titles) => {
+        askTitles(begun() ? [{ label: t("Document Names"), titles: names }, { label: t("Headings"), titles: headings }] : [{ label: t("Headings"), titles: headings }], (titles) => {
         const pieces = found.map((piece) => (piece.kind === "chapter" ? { ...piece, title: titles[singles.indexOf(piece)] } : piece));
         const chapters = pieces.flatMap((piece) => (piece.kind === "act" ? piece.chapters.map((chapter) => chapter.markdown) : [piece.markdown]));
         askNotes(chapters, t("{pieces} files", { pieces: pieces.length }), (how) => {
@@ -1775,7 +1775,7 @@ export function StudioProvider({ children }: { children: ReactNode }) {
         const { project: book, texts: prose } = live.current;
         const chapter = book?.chapters.find((item) => item.id === chapterId);
         if (!book || !chapter) return;
-        const title = chapter.title.trim() || t("Untitled chapter");
+        const title = chapter.title.trim() || t("Untitled Chapter");
         const label = t("adding a page to {title}", { title });
         if (pageId === PAD) {
           const words = padProse(book.pad ?? "");
@@ -2007,7 +2007,7 @@ export function StudioProvider({ children }: { children: ReactNode }) {
         rewrite({ [chapterId]: edits }, t("putting a passage back"), (project) => ({ ...project, passages: project.passages?.filter((item) => item.id !== id) }));
         openPage(chapterId);
         requestCaret(chapterId, { kind: "place", pin: { chapterId, ...back.spot, length: 0, quote: "" } });
-        notify(t("Put back where it was"), { action: { label: t("Undo"), run: undo } });
+        notify(t("Put Back Where It Was"), { action: { label: t("Undo"), run: undo } });
       },
       deletePassage: (id) => {
         const current = live.current.project;

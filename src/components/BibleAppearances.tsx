@@ -36,7 +36,7 @@ export function BibleAppearances({ onOpen }: { onOpen: (id: string) => void }) {
       .map((entry) => ({ name: entry.name.trim(), terms: entryNames(entry), appearance: entryAppearance(project, order, entry, entryMentions(book, entry)) }));
   }, [project, order, book, rows]);
   if (!project) return null;
-  const titles = new Map(project.chapters.map((chapter) => [chapter.id, chapter.title || t("Untitled chapter")]));
+  const titles = new Map(project.chapters.map((chapter) => [chapter.id, chapter.title || t("Untitled Chapter")]));
   const povs = rows === "characters" ? povCounts(project, order) : [];
   const go = (line: Line, cell: AppearanceCell) => {
     if (cell.count) studio.setSpotlight({ label: line.name, terms: line.terms }, { chapterId: cell.chapterId, returnTo: { view: "bible", label: t("the Story Bible") } });

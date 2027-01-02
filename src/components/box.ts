@@ -24,7 +24,7 @@ function grip(right: boolean) {
     button.contentEditable = "false";
     button.tabIndex = -1;
     button.title = t("Drag or click to switch sides (Tab)");
-    button.setAttribute("aria-label", t("Switch sides"));
+    button.setAttribute("aria-label", t("Switch Sides"));
     button.addEventListener("pointerdown", (event) => {
       event.preventDefault();
       event.stopPropagation();

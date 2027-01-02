@@ -166,7 +166,7 @@ export function SeriesPage({ place }: { place: SeriesPlace }) {
           <button type="button" className="ghost icon-button" disabled={!undoLabel} aria-label={undoLabel ? t("Undo {undoLabel}", { undoLabel }) : t("Undo")} title={undoLabel ? t("Undo {undoLabel} (Ctrl+Z)", { undoLabel }) : t("Undo (Ctrl+Z)")} onClick={undo}>
             <UndoIcon size={17} />
           </button>
-          {shelf && <Toggle checked={!!shelf.synced} onChange={(synced) => save({ synced: synced || undefined })} label={t("Keep entries the same in every book")} />}
+          {shelf && <Toggle checked={!!shelf.synced} onChange={(synced) => save({ synced: synced || undefined })} label={t("Keep Entries the Same in Every Book")} />}
         </span>
       </header>
       <div className="outline-tools bible-tabs" role="tablist" aria-label={t("Series")}>
@@ -234,22 +234,22 @@ function SeriesBible({ desk, start }: { desk: Desk; start?: SeriesPlace["entry"]
   });
   return (
     <div className="bible-entries">
-      <aside className="bible-list" aria-label={t("Everyone and everything")}>
+      <aside className="bible-list" aria-label={t("Everyone and Everything")}>
         <div className="bible-list-tools">
           <label className="bible-search">
             <SearchIcon size={15} />
-            <input value={query} placeholder={t("Find")} aria-label={t("Find by name")} onChange={(event) => setQuery(event.target.value)} />
+            <input value={query} placeholder={t("Find")} aria-label={t("Find by Name")} onChange={(event) => setQuery(event.target.value)} />
           </label>
         </div>
-        <select className="series-which" aria-label={t("Which book")} value={book?.id ?? ""} onChange={(event) => setOnly(event.target.value || null)}>
-          <option value="">{t("Every book")}</option>
+        <select className="series-which" aria-label={t("Which Book")} value={book?.id ?? ""} onChange={(event) => setOnly(event.target.value || null)}>
+          <option value="">{t("Every Book")}</option>
           {books.map((item) => (
             <option key={item.id} value={item.id}>
               {item.title}
             </option>
           ))}
         </select>
-        <div className="segmented series-shown" role="group" aria-label={t("Which entries")}>
+        <div className="segmented series-shown" role="group" aria-label={t("Which Entries")}>
           {SHOWN.map((item) => (
             <button key={item.id} type="button" className={shown === item.id ? "on" : ""} aria-pressed={shown === item.id} onClick={() => setShown(item.id)}>
               {item.label}
@@ -278,7 +278,7 @@ function SeriesBible({ desk, start }: { desk: Desk; start?: SeriesPlace["entry"]
                 <button key={group.key} type="button" className={`bible-list-item${group === inView ? " on" : ""}`} aria-current={group === inView} onClick={() => setChosen({ bookId: group.places[0].bookId, entryId: group.places[0].entry.id })}>
                   <span className="bible-list-name">
                     {placeIn(group).entry.name.trim() || group.name}
-                    <span className="bible-list-count series-dots" aria-label={t("In {places} of {books} books", { places: group.places.length, books: books.length })}>
+                    <span className="bible-list-count series-dots" aria-label={t("In {places} of {books} Books", { places: group.places.length, books: books.length })}>
                       {differs.has(group.key) && <span title={t("The books say different things")}>≠</span>}
                       {books.map((book) => (
                         <i key={book.id} title={book.title} className={group.places.some((item) => item.bookId === book.id) ? "on" : ""} style={{ "--plot": color(books, book.id) } as CSSProperties} />
@@ -313,9 +313,9 @@ function SeriesEntry({ desk, group: whole, shared, only }: { desk: Desk; group: 
   const fields = compareFields(group);
   const absent = books.filter((book) => !whole.places.some((item) => item.bookId === book.id));
   const defs = (group.kind === "character" ? FULL_SHEET.flatMap((section) => section.fields) : KIND_FIELDS[group.kind]).map((field) => ({ key: `value:${field.key}`, label: field.label, long: true }));
-  const options = [{ key: "summary", label: t("In one line"), long: true }, ...defs, { key: "page", label: t("Notes"), long: true }].filter((field) => !fields.some((item) => item.key === field.key) && !added.includes(field.key));
+  const options = [{ key: "summary", label: t("In One Line"), long: true }, ...defs, { key: "page", label: t("Notes"), long: true }].filter((field) => !fields.some((item) => item.key === field.key) && !added.includes(field.key));
   const blank = added.filter((key) => !fields.some((field) => field.key === key)).flatMap((key): FieldState[] => {
-    const field = [{ key: "summary", label: t("In one line"), long: true }, ...defs, { key: "page", label: t("Notes"), long: true }].find((item) => item.key === key);
+    const field = [{ key: "summary", label: t("In One Line"), long: true }, ...defs, { key: "page", label: t("Notes"), long: true }].find((item) => item.key === key);
     return field ? [{ ...field, values: group.places.map(() => ""), state: "same" }] : [];
   });
   const others = only ? [] : shared.filter((other) => other.kind === group.kind && other !== whole && joinEntries(group, other));
@@ -331,7 +331,7 @@ function SeriesEntry({ desk, group: whole, shared, only }: { desk: Desk; group: 
         <h2>{group.name}</h2>
         {!only && (
           <button type="button" className="ghost small" onClick={() => setRenaming(true)}>
-            {t("Rename everywhere")}
+            {t("Rename Everywhere")}
           </button>
         )}
         {!only && <span className="popover-wrap" ref={menuRef}>
@@ -342,7 +342,7 @@ function SeriesEntry({ desk, group: whole, shared, only }: { desk: Desk; group: 
             <div className="popover-menu right" role="menu" onClick={() => setMenu(false)}>
               {several && (
                 <button type="button" role="menuitem" onClick={() => desk.change(fillGaps(group), t("filling the gaps"))}>
-                  {t("Fill in what a book is missing")}
+                  {t("Fill In What a Book Is Missing")}
                 </button>
               )}
               {absent.map((book) => {
@@ -380,14 +380,14 @@ function SeriesEntry({ desk, group: whole, shared, only }: { desk: Desk; group: 
             {title(bookId)}
           </span>
         ))}
-        {absent.length > 0 && <span className="muted small">{t("Not in")}{" "}{absent.map((book) => book.title).join(", ")}</span>}
+        {absent.length > 0 && <span className="muted small">{t("Not In")}{" "}{absent.map((book) => book.title).join(", ")}</span>}
       </p>
       {[...fields.filter((field) => field.key !== "name" || field.state === "differs"), ...blank].map((field) => (
         <SeriesFieldRow key={field.key} desk={desk} group={group} field={field} only={only} />
       ))}
       {lines.length > 0 && (
         <div className="bible-field">
-          <span>{t("Who they know")}</span>
+          <span>{t("Who They Know")}</span>
           <ul className="series-ties">
             {lines.map((tie) => (
               <li key={`${tie.kind}|${tie.name}`}>
@@ -400,8 +400,8 @@ function SeriesEntry({ desk, group: whole, shared, only }: { desk: Desk; group: 
       )}
       <div className="row series-more">
         {options.length > 0 && (
-          <select value="" aria-label={t("Add a detail")} onChange={(event) => { setAdded([...added, event.target.value]); focusSoon(`[data-series-field="${event.target.value}"]`); }}>
-            <option value="">{t("Add a detail")}</option>
+          <select value="" aria-label={t("Add a Detail")} onChange={(event) => { setAdded([...added, event.target.value]); focusSoon(`[data-series-field="${event.target.value}"]`); }}>
+            <option value="">{t("Add a Detail")}</option>
             {options.map((field) => (
               <option key={field.key} value={field.key}>
                 {field.label}
@@ -412,14 +412,14 @@ function SeriesEntry({ desk, group: whole, shared, only }: { desk: Desk; group: 
         {others.length > 0 && (
           <select
             value=""
-            aria-label={t("The same as")}
+            aria-label={t("The Same As")}
             onChange={(event) => {
               const other = others.find((item) => item.key === event.target.value);
               const changes = other && joinEntries(group, other);
               if (changes) desk.change(changes, t("joining two entries"));
             }}
           >
-            <option value="">{t("The same as…")}</option>
+            <option value="">{t("The Same As…")}</option>
             {others.map((other) => (
               <option key={other.key} value={other.key}>
                 {other.name} ({other.places.map((item) => title(item.bookId)).join(", ")})
@@ -462,7 +462,7 @@ function SeriesFieldRow({ desk, group, field, only }: { desk: Desk; group: Share
               <img src={desk.pictureUrl(item.bookId, item.path)} alt={t("{name}, in {title}", { name: group.name, title: title(item.bookId) })} />
               {field.state !== "same" && (
                 <button type="button" className="link-button small" onClick={() => everywhere(item.path)}>
-                  {t("Use in every book")}
+                  {t("Use in Every Book")}
                 </button>
               )}
             </figure>
@@ -484,7 +484,7 @@ function SeriesFieldRow({ desk, group, field, only }: { desk: Desk; group: Share
           <span className="muted small">
             {t("Not in {without}.", { without: without.join(", ") })}{" "}
             <button type="button" className="link-button" onClick={() => everywhere(value)}>
-              {t("Add it there")}
+              {t("Add It There")}
             </button>
           </span>
         )}
@@ -500,7 +500,7 @@ function SeriesFieldRow({ desk, group, field, only }: { desk: Desk; group: Share
             <span className="muted small">{title(bookId)}</span>
             {field.key !== "name" && field.values[index].trim() && (
               <button type="button" className="link-button small" onClick={() => everywhere(field.values[index])}>
-                {t("Use in every book")}
+                {t("Use in Every Book")}
               </button>
             )}
           </span>
@@ -562,15 +562,15 @@ function SeriesTimeline({ desk }: { desk: Desk }) {
         <div className="story-card-top">
           <span className="story-badge">{event ? t("Event") : book.title}</span>
           <span className="story-arrows">
-            <button type="button" className="ghost icon-button" disabled={column === 0} aria-label={t("Earlier in the story")} title={t("Earlier in the story")} onClick={() => move(item, column - 1)}>
+            <button type="button" className="ghost icon-button" disabled={column === 0} aria-label={t("Earlier in the Story")} title={t("Earlier in the Story")} onClick={() => move(item, column - 1)}>
               <ChevronLeftIcon size={14} />
             </button>
-            <button type="button" className="ghost icon-button" disabled={column === order.length - 1} aria-label={t("Later in the story")} title={t("Later in the story")} onClick={() => move(item, column + 1)}>
+            <button type="button" className="ghost icon-button" disabled={column === order.length - 1} aria-label={t("Later in the Story")} title={t("Later in the Story")} onClick={() => move(item, column + 1)}>
               <ChevronRightIcon size={14} />
             </button>
           </span>
           {event && (
-            <button type="button" className="ghost icon-button" aria-label={t("Remove event")} title={t("Remove event")} onClick={() => change((project) => removeEvent(project, id), t("removing an event"))}>
+            <button type="button" className="ghost icon-button" aria-label={t("Remove Event")} title={t("Remove Event")} onClick={() => change((project) => removeEvent(project, id), t("removing an event"))}>
               <CloseIcon size={14} />
             </button>
           )}
@@ -600,15 +600,15 @@ function SeriesTimeline({ desk }: { desk: Desk }) {
       <div className="outline-tools">
         <div className="segmented" role="group" aria-label={t("Lanes")}>
           <button type="button" className={lanes ? "on" : ""} aria-pressed={lanes} onClick={() => setLanes(true)}>
-            {t("By book")}
+            {t("By Book")}
           </button>
           <button type="button" className={lanes ? "" : "on"} aria-pressed={!lanes} onClick={() => setLanes(false)}>
-            {t("One line")}
+            {t("One Line")}
           </button>
         </div>
         <span className="popover-wrap" ref={addRef}>
           <button type="button" aria-expanded={adding} onClick={() => setAdding(!adding)}>
-            <PlusIcon size={15} />{" "}{t("Add event")}
+            <PlusIcon size={15} />{" "}{t("Add Event")}
           </button>
           {adding && (
             <div className="popover-menu" role="menu">
@@ -632,12 +632,12 @@ function SeriesTimeline({ desk }: { desk: Desk }) {
         </span>
         {!same(byDate) && (
           <button type="button" title={t("Each book keeps its own order")} onClick={() => desk.setStory(byDate, new Map(), t("the story order"))}>
-            {t("Put in date order")}
+            {t("Put in Date Order")}
           </button>
         )}
         {!same(plain) && (
           <button type="button" onClick={() => desk.setStory(undefined, new Map(), t("the story order"))}>
-            {t("One book after another")}
+            {t("One Book After Another")}
           </button>
         )}
       </div>
@@ -686,7 +686,7 @@ function SeriesAppearances({ desk }: { desk: Desk }) {
       .filter((entry) => entry.name.trim())
       .map((entry) => ({ name: entry.name.trim(), terms: entryNames(entry), appearance: entryAppearance(project, order, entry, entryMentions(text, entry)) }));
   }, [bound, order, rows]);
-  const titles = new Map(books.flatMap((book) => book.project.chapters.map((chapter) => [seriesId(book.id, chapter.id), chapter.title || t("Untitled chapter")] as const)));
+  const titles = new Map(books.flatMap((book) => book.project.chapters.map((chapter) => [seriesId(book.id, chapter.id), chapter.title || t("Untitled Chapter")] as const)));
   const [seen, setSeen] = useState<string | null>(null);
   const group = bound.shared.find((item) => item.key === seen);
   if (group) {
@@ -711,10 +711,10 @@ function SeriesAppearances({ desk }: { desk: Desk }) {
         </div>
         <div className="segmented" role="group" aria-label={t("Columns")}>
           <button type="button" className={byBook ? "" : "on"} aria-pressed={!byBook} onClick={() => setByBook(false)}>
-            {t("By chapter")}
+            {t("By Chapter")}
           </button>
           <button type="button" className={byBook ? "on" : ""} aria-pressed={byBook} onClick={() => setByBook(true)}>
-            {t("By book")}
+            {t("By Book")}
           </button>
         </div>
         {!byBook && lines.length > 0 && (
@@ -809,11 +809,11 @@ function SeriesContinuity({ desk }: { desk: Desk }) {
   const name = (value: string) => {
     const { bookId, id } = fromSeriesId(value);
     const book = books.find((item) => item.id === bookId);
-    return `${book?.project.chapters.find((chapter) => chapter.id === id)?.title || t("Untitled chapter")}, ${book?.title}`;
+    return `${book?.project.chapters.find((chapter) => chapter.id === id)?.title || t("Untitled Chapter")}, ${book?.title}`;
   };
   return (
     <div className="insights-body series-checks">
-      <Card title={t("Between the books")} subtitle={t("Slips inside one book are in its Insights.")} wide>
+      <Card title={t("Between the Books")} subtitle={t("Slips inside one book are in its Insights.")} wide>
         {!checks.length ? (
           <p className="muted">{t("The books don’t contradict each other.")}</p>
         ) : (
@@ -826,7 +826,7 @@ function SeriesContinuity({ desk }: { desk: Desk }) {
                 </div>
                 <div className="row">
                   {check.chapterIds.slice(0, 3).map((id) => (
-                    <button key={id} type="button" className="ghost small" title={t("Open this chapter")} onClick={() => desk.openBook(fromSeriesId(id).bookId, fromSeriesId(id).id)}>
+                    <button key={id} type="button" className="ghost small" title={t("Open This Chapter")} onClick={() => desk.openBook(fromSeriesId(id).bookId, fromSeriesId(id).id)}>
                       {name(id)}
                     </button>
                   ))}
@@ -842,7 +842,7 @@ function SeriesContinuity({ desk }: { desk: Desk }) {
           <p className="muted small callout-hidden">
             {tx("{away} hidden ·", { away })}{" "}
             <button type="button" className="link-button" onClick={() => desk.hide([])}>
-              {t("Bring back")}
+              {t("Bring Back")}
             </button>
           </p>
         )}
@@ -862,7 +862,7 @@ function SeriesSetups({ desk }: { desk: Desk }) {
   const all = new Set(books.flatMap((book) => bookBeats(book.project).map((scene) => seriesId(book.id, scene.beat.id))));
   if (!rows.length) return null;
   return (
-    <Card title={t("Setups and payoffs")} wide>
+    <Card title={t("Setups and Payoffs")} wide>
       <ul className="setup-list">
         {rows.map(({ book, setup, from }) => {
           const payoff = payoffOf(setup, book.project.setups!);

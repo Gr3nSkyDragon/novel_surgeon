@@ -40,7 +40,7 @@ export function StoryGraphView() {
   const points = graphPoints(project, (id) => sceneIds(cards.get(id)));
   const chapterId = points.some((point) => point.chapterId === opened) ? opened : null;
   const summary = graphSummary(points);
-  const titles = new Map(project.chapters.map((chapter) => [chapter.id, chapter.title.trim() || t("Untitled chapter")]));
+  const titles = new Map(project.chapters.map((chapter) => [chapter.id, chapter.title.trim() || t("Untitled Chapter")]));
   const change = (recipe: (current: Project) => Project, label: string) => studio.changeProject(recipe, { label });
   const number = new Map(points.map((point, index) => [point.chapterId, index + 1]));
   const reading = manuscriptOrder(project);
@@ -123,7 +123,7 @@ export function StoryGraphView() {
                 <th className="num">#</th>
                 <th>{t("Chapter")}</th>
                 <th>{t("Graph")}</th>
-                <th>{t("How it ends")}</th>
+                <th>{t("How It Ends")}</th>
                 <th>{t("Heading")}</th>
                 <th className="num">{t("Total")}</th>
               </tr>
@@ -132,7 +132,7 @@ export function StoryGraphView() {
               <tbody key={act.id}>
                 {acts.length > 1 && (
                   <tr className="story-graph-act">
-                    <th colSpan={6}>{act.title.trim() || t("Untitled section")}</th>
+                    <th colSpan={6}>{act.title.trim() || t("Untitled Section")}</th>
                   </tr>
                 )}
                 {act.chapterIds.map((id) => {
@@ -146,7 +146,7 @@ export function StoryGraphView() {
                         </button>
                       </td>
                       <td>
-                        <button type="button" className="story-graph-open" aria-label={t("Graph of {get}", { get: titles.get(id) })} title={t("Open this chapter’s graph")} onClick={() => setOpened(id)}>
+                        <button type="button" className="story-graph-open" aria-label={t("Graph of {get}", { get: titles.get(id) })} title={t("Open This Chapter’s Graph")} onClick={() => setOpened(id)}>
                           <ArcLine arc={point.arc} />
                         </button>
                       </td>
@@ -225,7 +225,7 @@ function ChapterGraph({
       <div className="story-graph-tools">
         {levels}
         <div className="story-graph-chapters">
-          <button type="button" className="ghost small" aria-label={t("Previous chapter")} disabled={at === 0} onClick={() => onOpen(reading[at - 1])}>
+          <button type="button" className="ghost small" aria-label={t("Previous Chapter")} disabled={at === 0} onClick={() => onOpen(reading[at - 1])}>
             <ChevronLeftIcon size={16} />
           </button>
           <select aria-label={t("Chapter")} value={chapterId} onChange={(event) => onOpen(event.target.value)}>
@@ -235,7 +235,7 @@ function ChapterGraph({
               </option>
             ))}
           </select>
-          <button type="button" className="ghost small" aria-label={t("Next chapter")} disabled={at === reading.length - 1} onClick={() => onOpen(reading[at + 1])}>
+          <button type="button" className="ghost small" aria-label={t("Next Chapter")} disabled={at === reading.length - 1} onClick={() => onOpen(reading[at + 1])}>
             <ChevronRightIcon size={16} />
           </button>
         </div>
@@ -262,7 +262,7 @@ function ChapterGraph({
             focusSoon(`[data-graph-scene="${next}"]`, { scroll: true });
           }}
         >
-          <PlusIcon size={14} />{" "}{t("Add scene")}
+          <PlusIcon size={14} />{" "}{t("Add Scene")}
         </button>
       </div>
       <div className="story-graph-scenes">
@@ -423,7 +423,7 @@ function GraphChart({
             <g key={act.id}>
               {first > 0 && <line className="story-graph-act-line" x1={x(first)} x2={x(first)} y1={PAD.top - 8} y2={HEIGHT - PAD.bottom} />}
               <text className="story-graph-act-label" x={x(first) + 6} y={PAD.top - 10}>
-                {act.title.trim() || t("Untitled section")}
+                {act.title.trim() || t("Untitled Section")}
               </text>
             </g>
           );

@@ -22,14 +22,14 @@ export function TableMenu({ editor }: { editor: Editor }) {
         ))}
       </div>
       <button type="button" role="menuitemcheckbox" aria-checked={look.head} className={look.head ? "on" : ""} onClick={() => TABLE_ACTS.head(editor)}>
-        {t("Heading row")}
+        {t("Heading Row")}
       </button>
-      {act(t("Add row"), "row")}
-      {act(t("Add column"), "column")}
+      {act(t("Add Row"), "row")}
+      {act(t("Add Column"), "column")}
       <hr />
-      {act(t("Delete row"), "dropRow")}
-      {act(t("Delete column"), "dropColumn")}
-      {act(t("Delete table"), "drop")}
+      {act(t("Delete Row"), "dropRow")}
+      {act(t("Delete Column"), "dropColumn")}
+      {act(t("Delete Table"), "drop")}
     </div>
   );
 }

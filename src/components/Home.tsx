@@ -63,7 +63,7 @@ export function Home() {
   const rowEnd = (
     <div className="home-more-end">
       {page === "novels" && (
-        <button type="button" className="link-button" title={t("Covers without a book")} onClick={() => setCovers(true)}>
+        <button type="button" className="link-button" title={t("Covers Without a Book")} onClick={() => setCovers(true)}>
           <ImageIcon />{" "}{t("Spare Covers")}
         </button>
       )}
@@ -90,7 +90,7 @@ export function Home() {
             <button type="button" className="ghost small" title={t("Send to or receive from the phone")} onClick={openPhone}>
               <PhoneIcon size={16} />{" "}{t("Apprentice")}
             </button>
-            <button type="button" className="ghost small" title={t("Read handwritten missives")} onClick={openScribe}>
+            <button type="button" className="ghost small" title={t("Read Handwritten Missives")} onClick={openScribe}>
               <QuillIcon size={16} />{" "}{t("Scribe")}
             </button>
             <button type="button" className="ghost small" onClick={() => setApothecary(true)}>
@@ -208,7 +208,7 @@ function NovelsHome({ projects, rowEnd }: { projects: LibraryProject[]; rowEnd: 
           <button type="button" className="continue-card" onClick={() => void studio.openLibraryProject(recent.id)}>
             <Cover book={recent} size="large" />
             <span className="continue-text">
-              <span className="continue-label">{t("Continue writing")}</span>
+              <span className="continue-label">{t("Continue Writing")}</span>
               <strong>{recent.title}</strong>
               <span className="muted">
                 {summary(recent)}
@@ -256,7 +256,7 @@ function NovelsHome({ projects, rowEnd }: { projects: LibraryProject[]; rowEnd: 
           onFolder={() => void studio.openProject()}
         />
         <button type="button" className="link-button" onClick={studio.openSample}>
-          <SparkIcon />{" "}{t("Open sample book")}
+          <SparkIcon />{" "}{t("Open Sample Book")}
         </button>
         {rowEnd}
       </section>
@@ -265,11 +265,11 @@ function NovelsHome({ projects, rowEnd }: { projects: LibraryProject[]; rowEnd: 
     {twin && (
       <Dialog title={t("“{title}” is already here", { title: twin.title })} onClose={() => setTwin(null)}>
         <div className="dialog-actions">
-          <button type="button" onClick={() => (setTwin(null), void studio.importProject(twin.file))}>{t("Add as a separate copy")}</button>
+          <button type="button" onClick={() => (setTwin(null), void studio.importProject(twin.file))}>{t("Add as a Separate Copy")}</button>
           {twin.phone ? (
-            <button type="button" className="primary" onClick={() => (setTwin(null), void studio.importFromPhone(twin.file))}>{t("Bring in the phone's changes")}</button>
+            <button type="button" className="primary" onClick={() => (setTwin(null), void studio.importFromPhone(twin.file))}>{t("Bring In the Phone's Changes")}</button>
           ) : (
-            <button type="button" className="primary" onClick={() => (setTwin(null), void studio.openLibraryProject(twin.id))}>{t("Open the one here")}</button>
+            <button type="button" className="primary" onClick={() => (setTwin(null), void studio.openLibraryProject(twin.id))}>{t("Open the One Here")}</button>
           )}
         </div>
       </Dialog>
@@ -304,10 +304,10 @@ function ImportMenu({ onProject, onScrivener, onNotes, onFolder }: { onProject: 
       </button>
       {open && (
         <div className="popover-menu home-import" role="menu" aria-label={t("Import")}>
-          {item(t("Novel Surgeon project"), () => picker.current?.click(), t("A .novelsurgeon file, or a zipped book folder"))}
-          {item(t("Scrivener project"), onScrivener)}
-          {item(t("Obsidian or Markdown folder"), onNotes)}
-          {item(t("Open a book folder"), onFolder)}
+          {item(t("Novel Surgeon Project"), () => picker.current?.click(), t("A .novelsurgeon file, or a zipped book folder"))}
+          {item(t("Scrivener Project"), onScrivener)}
+          {item(t("Obsidian or Markdown Folder"), onNotes)}
+          {item(t("Open a Book Folder"), onFolder)}
           {item("Missives", openScribe)}
         </div>
       )}
@@ -316,7 +316,7 @@ function ImportMenu({ onProject, onScrivener, onNotes, onFolder }: { onProject: 
         ref={picker}
         type="file"
         hidden
-        aria-label={t("Novel Surgeon project")}
+        aria-label={t("Novel Surgeon Project")}
         accept=".novelsurgeon,.zip"
         onChange={(event) => {
           const file = event.target.files?.[0];
@@ -347,14 +347,14 @@ function FirstBook() {
         }}
       >
         <input
-          aria-label={t("Book title")}
+          aria-label={t("Book Title")}
           placeholder={t("Untitled")}
           value={title}
           autoFocus
           onChange={(event) => setTitle(event.target.value)}
         />
         <button type="submit" className="primary" disabled={busy}>
-          {t("Start writing")}{" "}<ArrowRightIcon />
+          {t("Start Writing")}{" "}<ArrowRightIcon />
         </button>
       </form>
       <p className="muted">
@@ -482,7 +482,7 @@ function Shelves({
         // Always here, so a book can be started on no shelf, or taken off one.
         { id: "", name: t("Unshelved"), books: loose },
       ]
-    : [{ id: "", name: t("Your books"), books: tidyOrder(order, books.map((book) => book.id)).map((id) => byId.get(id)).filter((book): book is LibraryProject => !!book) }];
+    : [{ id: "", name: t("Your Books"), books: tidyOrder(order, books.map((book) => book.id)).map((id) => byId.get(id)).filter((book): book is LibraryProject => !!book) }];
 
   const scope = useRef<HTMLElement>(null);
   const slide = useDragSlide<HomeSpot>(scope, (id, spot) => {
@@ -507,7 +507,7 @@ function Shelves({
     <section
       ref={scope}
       className="shelf"
-      aria-label={t("Your books")}
+      aria-label={t("Your Books")}
       {...slide.area}
       onDragOver={(event) => {
         if (spot?.kind === "shelf") slide.over(event, { kind: "shelf", index: placeAt(event.currentTarget, ".shelf-row[data-shelf]", event) });
@@ -515,7 +515,7 @@ function Shelves({
       }}
     >
       <div className="shelf-head">
-        <h2>{shelves.length ? t("Shelves") : t("Your books")}</h2>
+        <h2>{shelves.length ? t("Shelves") : t("Your Books")}</h2>
         <span className="muted">{projectCount}</span>
         {addingShelf ? (
           <form
@@ -525,7 +525,7 @@ function Shelves({
               addShelf();
             }}
           >
-            <input aria-label={t("Shelf name")} placeholder={t("Shelf name")} value={shelfName} autoFocus onChange={(event) => onShelfName(event.target.value)} />
+            <input aria-label={t("Shelf Name")} placeholder={t("Shelf Name")} value={shelfName} autoFocus onChange={(event) => onShelfName(event.target.value)} />
             <button type="submit" className="primary small">
               {t("Add")}
             </button>
@@ -535,17 +535,17 @@ function Shelves({
           </form>
         ) : (
           <button type="button" className="ghost small" data-tour="add-shelf" onClick={() => onAddingShelf(true)}>
-            {t("Add shelf")}
+            {t("Add Shelf")}
           </button>
         )}
         <div className="shelf-tools">
           {projectCount > 4 && (
             <label className="search">
               <SearchIcon />
-              <input aria-label={t("Search books")} placeholder={t("Search")} value={query} onChange={(event) => onQuery(event.target.value)} />
+              <input aria-label={t("Search Books")} placeholder={t("Search")} value={query} onChange={(event) => onQuery(event.target.value)} />
             </label>
           )}
-          <div className="segmented" role="group" aria-label={t("Sort books")}>
+          <div className="segmented" role="group" aria-label={t("Sort Books")}>
             <button type="button" className={sort === "recent" ? "on" : ""} onClick={() => onSort("recent")}>
               {t("Recent")}
             </button>
@@ -585,7 +585,7 @@ function Shelves({
                 {row.id ? (
                   <input
                     className="shelf-name"
-                    aria-label={t("Shelf name")}
+                    aria-label={t("Shelf Name")}
                     value={row.name}
                     onChange={(event) => onShelves(shelves.map((shelf) => (shelf.id === row.id ? { ...shelf, name: event.target.value } : shelf)))}
                     onMouseDown={(event) => event.stopPropagation()}
@@ -622,7 +622,7 @@ function Shelves({
                 <span className="new-book-icon">
                   <PlusIcon size={26} />
                 </span>
-                <strong>{t("New book")}</strong>
+                <strong>{t("New Book")}</strong>
               </button>
             )}
             {row.books.length === 0 && query && <p className="muted shelf-empty">{tx("No books match “{query}”.", { query })}</p>}
@@ -641,7 +641,7 @@ function Shelves({
               if (row && row.books.length >= 2) setOmnibus({ id: row.id, name: row.name, books: row.books });
             }}
           >
-            {t("Make an omnibus")}
+            {t("Make an Omnibus")}
           </button>
           <button
             type="button"
@@ -652,7 +652,7 @@ function Shelves({
               setShelfMenu(null);
             }}
           >
-            {t("Remove shelf")}
+            {t("Remove Shelf")}
           </button>
         </FloatingMenu>
       )}
@@ -725,7 +725,7 @@ function BookCard({
       {showTitleOverlay && (renaming ? (
         <input
           className="book-title book-title-edit"
-          aria-label={t("Book title")}
+          aria-label={t("Book Title")}
           value={draft}
           autoFocus
           onChange={(event) => setDraft(event.target.value)}
@@ -743,7 +743,7 @@ function BookCard({
         <button
           type="button"
           className="book-title book-title-rename"
-          title={t("Double-click to rename")}
+          title={t("Double-Click to Rename")}
           onClick={(event) => {
             event.stopPropagation();
             // One click opens the book, as the cover does; it waits a moment in case this is a double-click.
@@ -775,7 +775,7 @@ function BookCard({
               setCoverOpen(true);
             }}
           >
-            <ImageIcon size={16} /> {book.cover ? t("Change or crop the cover") : t("Add a cover")}
+            <ImageIcon size={16} /> {book.cover ? t("Change or Crop the Cover") : t("Add a Cover")}
           </button>
           {book.cover ? (
             <>
@@ -791,7 +791,7 @@ function BookCard({
                   });
                 }}
               >
-                {book.hideShelfTitle ? t("Show title on shelf") : t("Hide title on shelf")}
+                {book.hideShelfTitle ? t("Show Title on Shelf") : t("Hide Title on Shelf")}
               </button>
               <button
                 type="button"
@@ -804,7 +804,7 @@ function BookCard({
                   });
                 }}
               >
-                {t("Remove the cover")}
+                {t("Remove the Cover")}
               </button>
             </>
           ) : null}
@@ -827,7 +827,7 @@ function BookCard({
               void studio.exportProject(book);
             }}
           >
-            {t("Export project")}
+            {t("Export Project")}
           </button>
           <button
             type="button"

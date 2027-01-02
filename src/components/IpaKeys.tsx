@@ -36,7 +36,7 @@ export function IpaKeys({ field, onChange }: { field: RefObject<HTMLInputElement
         {t("IPA")}
       </button>
       {open && (
-        <div className="ipa-keys" role="group" aria-label={t("IPA letters")}>
+        <div className="ipa-keys" role="group" aria-label={t("IPA Letters")}>
           {SOUNDS.map(({ label, keys }) => (
             <div key={label} className="ipa-row">
               <span className="muted small">{label}</span>

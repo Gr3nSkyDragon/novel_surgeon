@@ -19,10 +19,10 @@ const MAX_FIELDS = 60;
 const WORLD: WorldKind[] = ["place", "race", "thing", "group", "term"];
 
 export const STARTER_TYPES: TypePlan[] = [
-  { name: t("Culture"), plural: t("Cultures"), kind: "group", fields: [t("Where it is found"), t("Language"), t("Beliefs"), t("Customs"), t("Food and dress"), t("What it prizes"), t("What it forbids")] },
-  { name: t("Ship"), plural: t("Ships"), kind: "thing", fields: [t("Class"), t("Captain"), t("Crew"), t("Speed and range"), t("Weapons and defenses"), t("History")] },
-  { name: t("Spell"), plural: t("Spells"), kind: "term", fields: [t("Effect"), t("Cost"), t("How it is cast"), t("Who can cast it"), t("Limits")] },
-  { name: t("God"), plural: t("Gods"), kind: "group", fields: [t("Domain"), t("Symbols"), t("Followers"), t("Rites"), t("Allies and rivals")] },
+  { name: t("Culture"), plural: t("Cultures"), kind: "group", fields: [t("Where It Is Found"), t("Language"), t("Beliefs"), t("Customs"), t("Food and Dress"), t("What It Prizes"), t("What It Forbids")] },
+  { name: t("Ship"), plural: t("Ships"), kind: "thing", fields: [t("Class"), t("Captain"), t("Crew"), t("Speed and Range"), t("Weapons and Defenses"), t("History")] },
+  { name: t("Spell"), plural: t("Spells"), kind: "term", fields: [t("Effect"), t("Cost"), t("How It Is Cast"), t("Who Can Cast It"), t("Limits")] },
+  { name: t("God"), plural: t("Gods"), kind: "group", fields: [t("Domain"), t("Symbols"), t("Followers"), t("Rites"), t("Allies and Rivals")] },
 ];
 
 export const entryTypes = (project: Project): EntryType[] => bible(project).types ?? [];

@@ -273,7 +273,7 @@ function Scene({ run }: { run: Run }) {
       <section className={["fleming", lines.goal && "task", corner].filter(Boolean).join(" ")} aria-label={t("Fleming")} onPointerDown={quiet} onMouseDown={quiet}>
         <header>
           <Name badge={naming ? BADGE.createEnd : BADGE[partOf(run.start)]} />
-          <button type="button" className="icon-button" aria-label={t("Fold Fleming away")} aria-expanded={true} onClick={() => setFolded(true)}>
+          <button type="button" className="icon-button" aria-label={t("Fold Fleming Away")} aria-expanded={true} onClick={() => setFolded(true)}>
             <ChevronDownIcon />
           </button>
         </header>
@@ -297,7 +297,7 @@ function Scene({ run }: { run: Run }) {
         ) : (
           <>
             {goal}
-            {naming && <input aria-label={t("Book title")} placeholder={project.title} value={title} onChange={(event) => setTitle(event.target.value)} />}
+            {naming && <input aria-label={t("Book Title")} placeholder={project.title} value={title} onChange={(event) => setTitle(event.target.value)} />}
             {step.answers && <Answers answers={step.answers(now).map((answer) => ({ label: answer.label, run: () => void pick(answer) }))} />}
             {naming && <TryNext part="create" onPick={() => void (title.trim() && studio.renameProject(title.trim()), keep({ ...run, status: "done" }))} />}
             <footer>
@@ -315,7 +315,7 @@ function Scene({ run }: { run: Run }) {
               )}
               {!done && stuck >= LOST && (step.shows || (lit.current && !lit.current.light.theirs)) && (
                 <button type="button" className="small" disabled={showing} onClick={() => void show()}>
-                  {showing ? t("Showing…") : t("Show me")}
+                  {showing ? t("Showing…") : t("Show Me")}
                 </button>
               )}
               {done && !closing && (

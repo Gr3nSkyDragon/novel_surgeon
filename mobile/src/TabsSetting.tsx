@@ -24,7 +24,7 @@ export function TabsSetting() {
   return (
     <div className="tabs-setting" role="group" aria-label={t("Tabs")}>
       <h3>{t("Tabs")}</h3>
-      <div className="choice" role="group" aria-label={t("Show tabs as")}>
+      <div className="choice" role="group" aria-label={t("Show Tabs As")}>
         <button type="button" aria-pressed={tabStyle === "icons"} onClick={() => setSettings({ tabStyle: "icons" })}>{t("Icons")}</button>
         <button type="button" aria-pressed={tabStyle === "text"} onClick={() => setSettings({ tabStyle: "text" })}>{t("Text")}</button>
       </div>

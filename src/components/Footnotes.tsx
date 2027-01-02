@@ -98,11 +98,11 @@ export function FootnoteSection({ editor }: { editor: Editor }) {
     <section className="footnotes" aria-label={t("Footnotes")}>
       {notes.map((note, index) => (
         <div key={index} className="footnote-row">
-          <button type="button" className="footnote-number" title={t("Go to it in the text")} aria-label={t("Go to footnote {index} in the text", { index: index + 1 })} onClick={() => editor.chain().focus().setTextSelection(note.pos + 1).scrollIntoView().run()}>
+          <button type="button" className="footnote-number" title={t("Go to it in the text")} aria-label={t("Go to Footnote {index} in the Text", { index: index + 1 })} onClick={() => editor.chain().focus().setTextSelection(note.pos + 1).scrollIntoView().run()}>
             {index + 1}
           </button>
           <NoteField editor={editor} note={note} number={index + 1} />
-          <button type="button" className="ghost small footnote-delete" aria-label={t("Delete footnote {index}", { index: index + 1 })} onClick={() => remove(editor, note.pos)}>
+          <button type="button" className="ghost small footnote-delete" aria-label={t("Delete Footnote {index}", { index: index + 1 })} onClick={() => remove(editor, note.pos)}>
             {t("Delete")}
           </button>
         </div>

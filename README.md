@@ -29,7 +29,7 @@ Desktop updates download by themselves, and install only when you choose *Restar
 
 ## Your files
 
-Books are in `Documents/Novel Surgeon`, or a folder you choose in *Settings > Books and backups*, one folder each:
+Books are in `Documents/Novel Surgeon`, or a folder you choose in *Settings > Books and Backups*, one folder each:
 
 | Path | Holds |
 |---|---|

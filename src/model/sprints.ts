@@ -36,9 +36,9 @@ export type DashCard = "goals" | "timer" | "words" | "pace";
 
 export const DASH_CARDS: { id: DashCard; label: string; sprint: boolean }[] = [
   { id: "goals", label: t("Goals"), sprint: false },
-  { id: "timer", label: t("Sprint timer"), sprint: true },
-  { id: "words", label: t("Words this sprint"), sprint: true },
-  { id: "pace", label: t("Sprint pace"), sprint: true },
+  { id: "timer", label: t("Sprint Timer"), sprint: true },
+  { id: "words", label: t("Words This Sprint"), sprint: true },
+  { id: "pace", label: t("Sprint Pace"), sprint: true },
 ];
 
 export const DEFAULT_LAYOUT: DashCard[] = DASH_CARDS.map((card) => card.id);

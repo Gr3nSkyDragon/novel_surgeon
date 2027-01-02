@@ -97,7 +97,7 @@ export function ScratchpadPage({ beside = false }: { beside?: boolean }) {
             if (id) studio.selectChapter(id, { scroll: true });
           }}
         >
-          <PlusIcon size={16} />{" "}{t("Add a page")}
+          <PlusIcon size={16} />{" "}{t("Add a Page")}
         </button>
       </article>
     </div>
@@ -111,10 +111,10 @@ function PadBar({ beside }: { beside: boolean }) {
   const id = studio.padPageId;
   const prose = id === PAD ? padProse(project.pad ?? "") : (studio.texts[id] ?? "");
   const blank = !prose.trim();
-  const title = id === PAD ? t("Scratchpad") : project.chapters.find((chapter) => chapter.id === id)?.title || t("Untitled page");
+  const title = id === PAD ? t("Scratchpad") : project.chapters.find((chapter) => chapter.id === id)?.title || t("Untitled Page");
   const open = project.chapters.find((chapter) => chapter.id === studio.activeChapterId);
   return (
-    <div className="page-bar pad-bar" role="toolbar" aria-label={t("Scratchpad page")}>
+    <div className="page-bar pad-bar" role="toolbar" aria-label={t("Scratchpad Page")}>
       <span className="page-bar-title">{title}</span>
       <DictateButton
         what={t("to this page")}
@@ -131,12 +131,12 @@ function PadBar({ beside }: { beside: boolean }) {
           onMouseDown={(event) => event.preventDefault()}
           onClick={() => requestCaret(open.id, { kind: "insert", text: selectedProse(id) || prose, markdown: true })}
         >
-          {t("Insert at cursor")}
+          {t("Insert at Cursor")}
         </button>
       )}
       <AddToChapter pageId={id} disabled={blank} />
       <button type="button" disabled={blank} onClick={() => studio.makePageChapter(id)}>
-        {t("Make a chapter")}
+        {t("Make a Chapter")}
       </button>
     </div>
   );
@@ -153,7 +153,7 @@ function AddToChapter({ pageId, disabled }: { pageId: string; disabled: boolean 
   return (
     <span className="popover-wrap" ref={wrap}>
       <button type="button" disabled={disabled || !order.length} aria-haspopup="menu" aria-expanded={open} title={t("Moves this page to the end of a chapter")} onClick={() => setOpen(!open)}>
-        {t("Add to a chapter")}{" "}<ChevronDownIcon size={14} />
+        {t("Add to a Chapter")}{" "}<ChevronDownIcon size={14} />
       </button>
       {open && (
         <div className="popover-menu right pad-chapters" role="menu">
@@ -168,7 +168,7 @@ function AddToChapter({ pageId, disabled }: { pageId: string; disabled: boolean 
                 studio.addPageTo(id, pageId);
               }}
             >
-              {project.chapters.find((chapter) => chapter.id === id)?.title || t("Untitled chapter")}
+              {project.chapters.find((chapter) => chapter.id === id)?.title || t("Untitled Chapter")}
             </button>
           ))}
         </div>

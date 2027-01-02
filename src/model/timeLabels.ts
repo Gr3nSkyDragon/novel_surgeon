@@ -8,7 +8,7 @@ import type { Project } from "./types";
  */
 export const TIME_LABELS = [
   { id: "flashback", name: t("Flashback"), hex: "#b7791f" },
-  { id: "flash-forward", name: t("Flash-forward"), hex: "#2f7fc4" },
+  { id: "flash-forward", name: t("Flash-Forward"), hex: "#2f7fc4" },
   { id: "parallel", name: t("Parallel"), hex: "#3f9a5c" },
   { id: "frame", name: t("Frame"), hex: "#6a7683" },
   { id: "dream", name: t("Dream"), hex: "#9259b8" },

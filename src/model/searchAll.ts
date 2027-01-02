@@ -49,7 +49,7 @@ export function findNames(project: Project, query: string): (Hit & { score: numb
   for (const { name, words } of languages(project)) {
     for (const word of words) add(Math.max(0, ...[word.word, ...(word.forms ?? [])].map((form) => nameScore(form, query))) - 1, { place: { kind: "language" }, title: word.word, what: name.trim() || t("Language") });
   }
-  for (const board of project.boards) add(nameScore(board.name, query), { place: { kind: "board", id: board.id }, title: board.name || t("Untitled board"), what: t("Board") });
+  for (const board of project.boards) add(nameScore(board.name, query), { place: { kind: "board", id: board.id }, title: board.name || t("Untitled Board"), what: t("Board") });
   for (const item of researchOf(project)) add(nameScore(item.title || hostOf(item.url), query), { place: { kind: "item", id: item.id }, title: item.title || hostOf(item.url), what: KIND_NAMES[item.kind] });
   return hits.sort((left, right) => right.score - left.score);
 }
@@ -115,7 +115,7 @@ export function findWords(project: Project, texts: Record<string, string>, query
     for (const word of language.words) look({ kind: "language" }, word.word, language.name.trim() || "Language", [word.meaning, word.etymology, word.morphology].filter(Boolean).join("\n"));
   }
   for (const note of project.scratch ?? []) look({ kind: "note", id: note.id }, chapters.get(note.pin?.chapterId ?? "")?.title ?? "Note", "Note", note.text);
-  for (const board of project.boards) look({ kind: "board", id: board.id }, board.name || t("Untitled board"), "Board", board.nodes.map((node) => [node.label, node.text].filter(Boolean).join(": ")).join("\n"));
+  for (const board of project.boards) look({ kind: "board", id: board.id }, board.name || t("Untitled Board"), "Board", board.nodes.map((node) => [node.label, node.text].filter(Boolean).join(": ")).join("\n"));
   for (const item of researchOf(project)) look({ kind: "item", id: item.id }, item.title || hostOf(item.url), KIND_NAMES[item.kind], item.note);
   look({ kind: "view", view: "scratchpad" }, "Scratchpad", "Scratchpad", project.pad);
   return hits.slice(0, limit);

@@ -17,7 +17,7 @@ export type RelationChange = { id: string; chapterId: string; kind: RelationKind
 /** The fields of an entry that can change: its name, one line and role, and all its sheet shows. */
 export function changeFields(project: Project, entry: Entry): { key: string; label: string }[] {
   return [
-    { key: "summary", label: t("In one line") },
+    { key: "summary", label: t("In One Line") },
     { key: "name", label: t("Name") },
     ...(entry.kind === "character" ? [{ key: "role", label: t("Role") }] : []),
     ...visibleFields(project, entry).map((field) => ({ key: field.extra ? `extra:${field.key}` : `value:${field.key}`, label: field.label })),

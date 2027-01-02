@@ -33,7 +33,7 @@ export function CalendarDialog({ project, onClose }: { project: Project; onClose
   };
   const tools = (list: "months" | "eras", index: number, name: string) => (
     <>
-      <button type="button" className="ghost icon-button" disabled={index === 0} aria-label={t("Move {name} up", { name: name || t("it") })} title={t("Move up")} onClick={() => raise(list, index)}>
+      <button type="button" className="ghost icon-button" disabled={index === 0} aria-label={t("Move {name} up", { name: name || t("it") })} title={t("Move Up")} onClick={() => raise(list, index)}>
         <ChevronUpIcon size={13} />
       </button>
       <button type="button" className="ghost icon-button" aria-label={t("Remove {name}", { name: name || t("it") })} title={t("Remove")} onClick={() => drop(list, index)}>
@@ -56,8 +56,8 @@ export function CalendarDialog({ project, onClose }: { project: Project; onClose
         }}
       >
         {sources.length > 0 && (
-          <select className="calendar-copy" value="" aria-label={t("Copy from another book")} onChange={(event) => setDraft(open(sources.find((book) => book.id === event.target.value)?.project.calendar, false))}>
-            <option value="">{t("Copy from another book…")}</option>
+          <select className="calendar-copy" value="" aria-label={t("Copy from Another Book")} onChange={(event) => setDraft(open(sources.find((book) => book.id === event.target.value)?.project.calendar, false))}>
+            <option value="">{t("Copy from Another Book…")}</option>
             {sources.map((book) => (
               <option key={book.id} value={book.id}>
                 {book.title}
@@ -69,7 +69,7 @@ export function CalendarDialog({ project, onClose }: { project: Project; onClose
           <h3>{t("Months")}</h3>
           {draft.months.map((month, index) => (
             <div key={index} className="calendar-row">
-              <input value={month.name} placeholder={t("Frostmoon")} aria-label={t("Name of month {index}", { index: index + 1 })} onChange={(event) => patch("months", index, { name: event.target.value })} />
+              <input value={month.name} placeholder={t("Frostmoon")} aria-label={t("Name of Month {index}", { index: index + 1 })} onChange={(event) => patch("months", index, { name: event.target.value })} />
               <label>
                 <input type="number" min={1} max={999} value={month.days || ""} aria-label={t("Days in {name}", { name: month.name || t("month {index}", { index: index + 1 }) })} onChange={(event) => patch("months", index, { days: Number(event.target.value) })} />{" "}{t("days")}
               </label>
@@ -77,27 +77,27 @@ export function CalendarDialog({ project, onClose }: { project: Project; onClose
             </div>
           ))}
           <button type="button" className="ghost small" onClick={() => setDraft({ ...draft, months: [...draft.months, { name: "", days: draft.months.at(-1)?.days || 30 }] })}>
-            <PlusIcon size={13} />{" "}{t("Add a month")}
+            <PlusIcon size={13} />{" "}{t("Add a Month")}
           </button>
         </section>
         <section>
-          <h3>{t("Days of the week")}</h3>
+          <h3>{t("Days of the Week")}</h3>
           <input value={draft.week} placeholder={t("Moonday, Tideday, Restday")} aria-label={t("Days of the week, separated by commas")} onChange={(event) => setDraft({ ...draft, week: event.target.value })} />
         </section>
         <section>
-          <h3>{t("Eras, earliest first")}</h3>
+          <h3>{t("Eras, Earliest First")}</h3>
           {draft.eras.map((era, index) => (
             <div key={index} className="calendar-row">
-              <input value={era.name} placeholder={t("Third Age")} aria-label={t("Name of era {index}", { index: index + 1 })} onChange={(event) => patch("eras", index, { name: event.target.value })} />
+              <input value={era.name} placeholder={t("Third Age")} aria-label={t("Name of Era {index}", { index: index + 1 })} onChange={(event) => patch("eras", index, { name: event.target.value })} />
               <input className="calendar-short" value={era.short ?? ""} placeholder={t("TA")} aria-label={t("Short for {name}", { name: era.name || t("era {index}", { index: index + 1 }) })} onChange={(event) => patch("eras", index, { short: event.target.value })} />
               <label title={t("Its years count down, as BC does")}>
-                <input type="checkbox" checked={!!era.back} onChange={(event) => patch("eras", index, { back: event.target.checked })} />{" "}{t("Counts down")}
+                <input type="checkbox" checked={!!era.back} onChange={(event) => patch("eras", index, { back: event.target.checked })} />{" "}{t("Counts Down")}
               </label>
               {tools("eras", index, era.name)}
             </div>
           ))}
           <button type="button" className="ghost small" onClick={() => setDraft({ ...draft, eras: [...draft.eras, { name: "" }] })}>
-            <PlusIcon size={13} />{" "}{t("Add an era")}
+            <PlusIcon size={13} />{" "}{t("Add an Era")}
           </button>
         </section>
         <div className="row">

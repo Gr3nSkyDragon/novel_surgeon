@@ -133,7 +133,7 @@ function useLine(studio: ReturnType<typeof useStudio>, shownNow: Shown | null, a
         came = await unseal(key, "phone", mine, sealed);
       } catch {
         // Not from a phone that has this code: it gets nothing back.
-        tell(t("Something tried to connect without being paired. If it was your phone, tap Forget this desktop on it and pair again."));
+        tell(t("Something tried to connect without being paired. If it was your phone, tap Forget This Desktop on it and pair again."));
         return new Uint8Array();
       }
       const { reply, file } = await act(came.message, came.file).catch(() => ({ reply: { type: "done", ok: false, said: t("Couldn't import that.") } as Message, file: undefined }));
@@ -196,7 +196,7 @@ function Waiting({ line: { code, problem, news, missives, asking, forget }, auto
           <p>{t("A phone wants to pair. Allow it if it shows this number:")}</p>
           <strong>{asking.number}</strong>
           <div className="dialog-actions">
-            <button type="button" onClick={() => asking.answer(false)}>{t("Don't allow")}</button>
+            <button type="button" onClick={() => asking.answer(false)}>{t("Don't Allow")}</button>
             <button type="button" className="primary" onClick={() => asking.answer(true)}>{t("Allow")}</button>
           </div>
         </div>
@@ -211,10 +211,10 @@ function Waiting({ line: { code, problem, news, missives, asking, forget }, auto
           <details>
             <summary>{t("Phone can't find it?")}</summary>
             <p className="muted small">{t("Use the same home network, and allow Novel Surgeon through the firewall. Or scan this.")}</p>
-            {code && <div className="phone-code" role="img" aria-label={t("Pairing code for Apprentice")} data-code={code} dangerouslySetInnerHTML={{ __html: renderSVG(code, { border: 2 }) }} />}
+            {code && <div className="phone-code" role="img" aria-label={t("Pairing Code for Apprentice")} data-code={code} dangerouslySetInnerHTML={{ __html: renderSVG(code, { border: 2 }) }} />}
           </details>
           <label className="phone-auto">
-            <input type="checkbox" checked={auto} onChange={(event) => onAuto(event.target.checked)} />{" "}{t("Sync paired phones automatically")}
+            <input type="checkbox" checked={auto} onChange={(event) => onAuto(event.target.checked)} />{" "}{t("Sync Paired Phones Automatically")}
           </label>
           <ul className="phone-news" aria-live="polite">
             {missives > 0 && <li>{tx("{x} came in.", { x: tn(missives, "A missive", "{missives} missives", { missives }) })}{" "}<button type="button" className="small" onClick={openScribe}>{t("Open Scribe")}</button></li>}
@@ -222,7 +222,7 @@ function Waiting({ line: { code, problem, news, missives, asking, forget }, auto
             {!news.length && !missives && <li className="muted">{t("Waiting for the phone…")}</li>}
           </ul>
           <button type="button" className="ghost" onClick={forget} title={t("Each phone has to pair again")}>
-            {t("Forget paired phones")}
+            {t("Forget Paired Phones")}
           </button>
         </>
       )}

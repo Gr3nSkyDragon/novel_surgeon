@@ -26,7 +26,7 @@ export function OmnibusDialog({
     setOrder(copy);
   };
   return (
-    <Dialog title={t("Make an omnibus")} className="omnibus-dialog" onClose={onClose}>
+    <Dialog title={t("Make an Omnibus")} className="omnibus-dialog" onClose={onClose}>
       <p className="muted small">{t("Each book becomes a part. The originals stay.")}</p>
       <label className="front-field">
         <span>{t("Title")}</span>
@@ -58,7 +58,7 @@ export function OmnibusDialog({
             void onBundle(title.trim(), order).finally(() => setBusy(false));
           }}
         >
-          {busy ? t("Bundling…") : t("Bundle {order} books", { order: order.length })}
+          {busy ? t("Bundling…") : t("Bundle {order} Books", { order: order.length })}
         </button>
         <button type="button" className="ghost" onClick={onClose}>
           {t("Cancel")}

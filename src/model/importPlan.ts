@@ -40,7 +40,7 @@ export function previewSplit(blocks: Block[]): SplitPreview {
     auto: false,
     choices: [
       ...sparse.map(([level, titles]) => choiceFor(level, titles)),
-      { level: 0, label: t("Import as one chapter"), titles: [t("Entire document")] },
+      { level: 0, label: t("Import as One Chapter"), titles: [t("Entire Document")] },
     ],
   };
 }
@@ -49,7 +49,7 @@ function choiceFor(level: number, titles: string[]): SplitChoice {
   const named = titles.length > 0 && titles.every((title) => chapterBreak(title) !== null);
   return {
     level,
-    label: named ? t("Chapter titles in the text") : t("Heading {level}", { level }),
+    label: named ? t("Chapter Titles in the Text") : t("Heading {level}", { level }),
     titles,
   };
 }

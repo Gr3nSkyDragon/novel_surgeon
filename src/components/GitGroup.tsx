@@ -29,7 +29,7 @@ export function GitGroup({ id, title }: { id: string; title: string }) {
   const trouble = problem || status.trouble;
   return (
     <Group title={t("Git")} hint={t("Commits the folder of “{title}” for you, on this computer. Nothing is pushed.", { title })}>
-      <Choice<GitMode> label={t("Commit")} value={status.mode} options={[["off", t("Never")], ["snapshots", t("With snapshots")], ["saves", t("After saves")]]} onChange={(mode) => void choose(mode)} />
+      <Choice<GitMode> label={t("Commit")} value={status.mode} options={[["off", t("Never")], ["snapshots", t("With Snapshots")], ["saves", t("After Saves")]]} onChange={(mode) => void choose(mode)} />
       {trouble ? (
         <p className="danger-text small" role="alert">
           {trouble}

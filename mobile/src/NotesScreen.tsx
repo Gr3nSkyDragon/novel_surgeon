@@ -50,7 +50,7 @@ export function NotesScreen({ doc, change, voice }: { doc: NotesDoc; change: (do
   return (
     <main className="notes">
       <button type="button" className="add" onClick={write}>
-        <Icon name="plus" />{" "}{t("Write a note")}
+        <Icon name="plus" />{" "}{t("Write a Note")}
       </button>
       {notes.length === 0 && !coming && <p className="none">{t("Say a note, or write one.")}</p>}
       <ul ref={list}>
@@ -77,8 +77,8 @@ export function NotesScreen({ doc, change, voice }: { doc: NotesDoc; change: (do
               <Player key={recording.id} recording={recording} onRemove={() => put(patchNote(notes, note.id, (now) => ({ recordings: now.recordings.filter((item) => item !== recording) })))} />
             ))}
             {painting === note.id && (
-              <div className="note-colors" role="group" aria-label={t("Note color")} onMouseDown={(event) => event.preventDefault()}>
-                {[{ name: t("No color"), hex: undefined }, ...NOTE_COLORS].map(({ name, hex }) => (
+              <div className="note-colors" role="group" aria-label={t("Note Color")} onMouseDown={(event) => event.preventDefault()}>
+                {[{ name: t("No Color"), hex: undefined }, ...NOTE_COLORS].map(({ name, hex }) => (
                   <button key={name} type="button" aria-label={name} aria-pressed={note.color === hex} onClick={() => (put(patchNote(notes, note.id, () => ({ color: hex }))), setPainting(null))}>
                     <i style={{ background: hex }} />
                   </button>
@@ -87,14 +87,14 @@ export function NotesScreen({ doc, change, voice }: { doc: NotesDoc; change: (do
             )}
             {/* A tap here must not take the cursor away, or a note still empty would go with it. */}
             <div className="foot" onMouseDown={(event) => event.preventDefault()}>
-              <button type="button" className="icon grip" aria-label={t("Move note")} title={t("Drag to move")} {...handle(note.id)}>
+              <button type="button" className="icon grip" aria-label={t("Move Note")} title={t("Drag to move")} {...handle(note.id)}>
                 <Icon name="grip" />
               </button>
               <time dateTime={new Date(note.createdAt).toISOString()}>{new Date(note.createdAt).toLocaleString(undefined, { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" })}</time>
-              <button type="button" className="icon paint" aria-label={t("Note color")} aria-expanded={painting === note.id} onClick={() => setPainting(painting === note.id ? null : note.id)}>
+              <button type="button" className="icon paint" aria-label={t("Note Color")} aria-expanded={painting === note.id} onClick={() => setPainting(painting === note.id ? null : note.id)}>
                 <i />
               </button>
-              <button type="button" className="icon" aria-label={t("Delete note")} onClick={() => put(notes.filter((item) => item.id !== note.id))}>
+              <button type="button" className="icon" aria-label={t("Delete Note")} onClick={() => put(notes.filter((item) => item.id !== note.id))}>
                 <Icon name="trash" />
               </button>
             </div>
@@ -172,16 +172,16 @@ function Player({ recording, onRemove }: { recording: Recording; onRemove: () =>
 
   return (
     <div className="player">
-      <button type="button" className="icon" aria-label={on ? t("Pause recording") : t("Play recording")} onClick={() => void toggle()}>
+      <button type="button" className="icon" aria-label={on ? t("Pause Recording") : t("Play Recording")} onClick={() => void toggle()}>
         <Icon name={on ? "pause" : "play"} />
       </button>
-      <input type="range" aria-label={t("Place in the recording")} min={0} max={recording.seconds} step={0.1} value={Math.min(at, recording.seconds)} disabled={!audio.current}
+      <input type="range" aria-label={t("Place in the Recording")} min={0} max={recording.seconds} step={0.1} value={Math.min(at, recording.seconds)} disabled={!audio.current}
         onChange={(event) => {
           if (audio.current) audio.current.currentTime = Number(event.target.value);
           setAt(Number(event.target.value));
         }} />
       <span>{clock(on || at ? at : recording.seconds)}</span>
-      {Capacitor.isNativePlatform() && <button type="button" className="icon" aria-label={t("Share recording")} onClick={() => void share()}><Icon name="send" /></button>}
+      {Capacitor.isNativePlatform() && <button type="button" className="icon" aria-label={t("Share Recording")} onClick={() => void share()}><Icon name="send" /></button>}
       <button type="button" className="icon" aria-label={t("Delete recording, keep the words")} onClick={onRemove}><Icon name="close" /></button>
       {problem && <p role="alert">{problem}</p>}
     </div>

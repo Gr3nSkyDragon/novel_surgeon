@@ -9,11 +9,11 @@ export function BookTurner({ opening, pages, cover, onTurn }: { opening: number;
   const label = openingLabel(opening, pages);
   return (
     <div className="book-turner">
-      <button type="button" className="ghost icon-button" aria-label={t("Previous pages")} title={t("Previous pages (←)")} disabled={opening <= first} onClick={() => onTurn(opening - 1)}>
+      <button type="button" className="ghost icon-button" aria-label={t("Previous Pages")} title={t("Previous Pages (←)")} disabled={opening <= first} onClick={() => onTurn(opening - 1)}>
         <ChevronLeftIcon size={18} />
       </button>
-      <input type="range" min={first} max={last} step={1} value={opening} aria-label={t("Place in the book")} aria-valuetext={label} onChange={(event) => onTurn(Number(event.target.value))} />
-      <button type="button" className="ghost icon-button" aria-label={t("Next pages")} title={t("Next pages (→)")} disabled={opening >= last} onClick={() => onTurn(opening + 1)}>
+      <input type="range" min={first} max={last} step={1} value={opening} aria-label={t("Place in the Book")} aria-valuetext={label} onChange={(event) => onTurn(Number(event.target.value))} />
+      <button type="button" className="ghost icon-button" aria-label={t("Next Pages")} title={t("Next Pages (→)")} disabled={opening >= last} onClick={() => onTurn(opening + 1)}>
         <ChevronRightIcon size={18} />
       </button>
       <span className="muted small book-turner-label" aria-live="polite">{label}</span>

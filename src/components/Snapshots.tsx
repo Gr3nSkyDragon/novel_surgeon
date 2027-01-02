@@ -20,7 +20,7 @@ export function SnapshotsDialog({ id, onClose }: { id: string; onClose: () => vo
   // The words as they are when the dialog opens, the last few typed included.
   useEffect(settleTyping, []);
   const prose = studio.texts[id] ?? "";
-  const title = studio.project!.chapters.find((chapter) => chapter.id === id)?.title || t("Untitled chapter");
+  const title = studio.project!.chapters.find((chapter) => chapter.id === id)?.title || t("Untitled Chapter");
   const shown = studio.project!.kind === "screenplay" ? studio.project!.title : title;
   const [snapshots, setSnapshots] = useState<Snapshot[] | null>(null);
   const [chosen, setChosen] = useState<string | null>(null);
@@ -92,9 +92,9 @@ export function SnapshotsDialog({ id, onClose }: { id: string; onClose: () => vo
           if (prose.trim()) void save();
         }}
       >
-        <input value={name} maxLength={120} placeholder={t("Name it, such as “Before the big cut”")} aria-label={t("Snapshot name")} onChange={(event) => setName(event.target.value)} />
+        <input value={name} maxLength={120} placeholder={t("Name it, such as “Before the big cut”")} aria-label={t("Snapshot Name")} onChange={(event) => setName(event.target.value)} />
         <button type="submit" className="primary" disabled={busy || !prose.trim()}>
-          {t("Save snapshot")}
+          {t("Save Snapshot")}
         </button>
       </form>
       {problem && (
@@ -169,13 +169,13 @@ function Compare({ id, snapshot, others, prose, busy, onRename, onRestore }: { i
           defaultValue={snapshot.name}
           placeholder={label(snapshot)}
           maxLength={120}
-          aria-label={t("Rename this snapshot")}
+          aria-label={t("Rename This Snapshot")}
           onBlur={(event) => event.target.value.trim() !== snapshot.name && onRename(event.target.value)}
           onKeyDown={(event) => event.key === "Enter" && event.currentTarget.blur()}
         />
         {others.length + versions.length > 0 && (
-          <select aria-label={t("Compare with")} value={against?.id ?? ""} onChange={(event) => setAgainst(event.target.value)}>
-            <option value="">{t("Compare with now")}</option>
+          <select aria-label={t("Compare With")} value={against?.id ?? ""} onChange={(event) => setAgainst(event.target.value)}>
+            <option value="">{t("Compare with Now")}</option>
             {others.map((item) => (
               <option key={item.id} value={item.id}>
                 {label(item)}
@@ -260,7 +260,7 @@ export function CompareText({ before, after, from, sides, whole, paper = PROSE, 
             </span>
             <span className="row">
               <label>
-                <input type="checkbox" checked={beside} onChange={(event) => setBeside(event.target.checked)} />{" "}{t("Side by side")}
+                <input type="checkbox" checked={beside} onChange={(event) => setBeside(event.target.checked)} />{" "}{t("Side by Side")}
               </label>
               <label>
                 <input type="checkbox" checked={all} onChange={(event) => setAll(event.target.checked)} /> {whole}
@@ -269,7 +269,7 @@ export function CompareText({ before, after, from, sides, whole, paper = PROSE, 
           </>
         )}
       </div>
-      <div className={beside && !same ? "split-text compare-text beside" : "split-text compare-text"} tabIndex={0} role="region" aria-label={t("What changed")}>
+      <div className={beside && !same ? "split-text compare-text beside" : "split-text compare-text"} tabIndex={0} role="region" aria-label={t("What Changed")}>
         {beside && !same && (
           <div className="compare-sides compare-names small">
             <strong>{sides[0]}</strong>
@@ -326,7 +326,7 @@ const Skipped = ({ count, what }: { count: number; what: string }) => <p classNa
 
 export function Row({ row }: { row: CompareRow }) {
   if (row.type === "scene") {
-    const mark = <span aria-label={t("Scene break")}>* * *</span>;
+    const mark = <span aria-label={t("Scene Break")}>* * *</span>;
     return <p className="compare-scene">{row.op === "gone" ? <del>{mark}</del> : row.op === "new" ? <ins>{mark}</ins> : mark}</p>;
   }
   if (row.type === "picture") return <p className="compare-scene">{row.op === "gone" ? <del>{t("Picture")}</del> : row.op === "new" ? <ins>{t("Picture")}</ins> : t("Picture")}</p>;

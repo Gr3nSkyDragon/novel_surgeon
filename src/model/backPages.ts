@@ -14,13 +14,13 @@ import type { BackPage, BackPageKind, BookPageKind, Project } from "./types";
  * from there and the Timeline.
  */
 export const BACK_PAGES: { id: BackPageKind; label: string; placeholder: string }[] = [
-  { id: "family", label: t("Family tree"), placeholder: "" },
+  { id: "family", label: t("Family Tree"), placeholder: "" },
   { id: "almanac", label: t("Almanac"), placeholder: t("An optional line before the entries.") },
   { id: "glossary", label: t("Glossary"), placeholder: t("An optional line before the list.") },
   { id: "lexicon", label: t("Dictionary"), placeholder: t("An optional line before the words.") },
-  { id: "about", label: t("About the author"), placeholder: t("Your name lives in…") },
-  { id: "website", label: t("Author website"), placeholder: t("Sign up for news and a free short story at:") },
-  { id: "works", label: t("Other works"), placeholder: t("One title to a line…") },
+  { id: "about", label: t("About the Author"), placeholder: t("Your name lives in…") },
+  { id: "website", label: t("Author Website"), placeholder: t("Sign up for news and a free short story at:") },
+  { id: "works", label: t("Other Works"), placeholder: t("One title to a line…") },
 ];
 
 /** The heading a page has until the writer changes it. */

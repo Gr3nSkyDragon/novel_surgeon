@@ -34,14 +34,14 @@ const TAB_GROUPS: TabGroup<BibleTab>[] = [
     tabs: [
       { id: "characters", label: t("Profiles") },
       { id: "relationships", label: t("Relationships") },
-      { id: "family", label: t("Family tree") },
+      { id: "family", label: t("Family Tree") },
       { id: "stats", label: t("Stats") },
     ],
   },
   {
     label: t("World"),
     tabs: [
-      { id: "world", label: t("Places and things") },
+      { id: "world", label: t("Places and Things") },
       { id: "maps", label: t("Maps") },
       { id: "charts", label: t("Charts") },
       { id: "languages", label: t("Languages") },
@@ -113,7 +113,7 @@ export function StoryBibleView() {
             <BooksIcon size={15} /> {siblings.shelf.name}
           </button>
         )}
-        {!script && <AutofillButton className="ghost small bible-autofill" label={t("Fill in from the manuscript")} />}
+        {!script && <AutofillButton className="ghost small bible-autofill" label={t("Fill In from the Manuscript")} />}
       </div>
       <div className="bible-scroll">
         <Suspense fallback={<div className="view-loading">{t("Opening…")}</div>}>
@@ -144,8 +144,8 @@ function Field({ label, value, placeholder, onChange, rows = 2 }: { label: strin
 }
 
 const GROUPS: { title: string; keys: OverviewKey[] }[] = [
-  { title: t("The story"), keys: ["logline", "premise", "pitch", "shape"] },
-  { title: t("Main plot"), keys: ["conflict", "stakes", "ending"] },
+  { title: t("The Story"), keys: ["logline", "premise", "pitch", "shape"] },
+  { title: t("Main Plot"), keys: ["conflict", "stakes", "ending"] },
   { title: t("Style"), keys: ["tone", "pov", "comps"] },
 ];
 
@@ -203,7 +203,7 @@ function BibleOverview() {
               {field(key)}
               {key === "conflict" && (
                 <details className="conflict-layers" open={layered}>
-                  <summary>{t("Layers of conflict")}</summary>
+                  <summary>{t("Layers of Conflict")}</summary>
                   {CONFLICT_LAYERS.map(field)}
                 </details>
               )}
@@ -216,7 +216,7 @@ function BibleOverview() {
         <div className="bible-section-head">
           <h2>{t("Themes")}</h2>
           <button type="button" className="ghost small" onClick={newTheme}>
-            <PlusIcon size={14} />{" "}{t("Add theme")}
+            <PlusIcon size={14} />{" "}{t("Add Theme")}
           </button>
         </div>
         {!themes.length && <p className="muted bible-hint">{t("What the book is really about, as a statement: “Grief can’t be outrun.”")}</p>}
@@ -232,33 +232,33 @@ function BibleOverview() {
                 aria-label={t("Theme")}
                 onChange={(event) => change((current) => updateTheme(current, theme.id, { statement: event.target.value }), t("the theme"), `theme:${theme.id}`)}
               />
-              <button type="button" className="ghost icon-button" aria-label={t("Remove theme")} title={t("Remove theme")} onClick={() => change((current) => removeTheme(current, theme.id), t("a theme"))}>
+              <button type="button" className="ghost icon-button" aria-label={t("Remove Theme")} title={t("Remove Theme")} onClick={() => change((current) => removeTheme(current, theme.id), t("a theme"))}>
                 <CloseIcon size={14} />
               </button>
             </div>
             <Field
-              label={t("How it shows")}
+              label={t("How It Shows")}
               value={theme.shows}
               placeholder={t("Images, choices and turns that carry it.")}
               onChange={(value) => change((current) => updateTheme(current, theme.id, { shows: value }), t("how the theme shows"), `theme-shows:${theme.id}`)}
             />
-            {!script && <div className="bible-chips" aria-label={t("Chapters where it is strongest")}>
+            {!script && <div className="bible-chips" aria-label={t("Chapters Where It Is Strongest")}>
               <span className="muted small">{t("Strongest in")}</span>
               {theme.chapterIds
                 .filter((id) => chapters.has(id))
                 .sort((a, b) => reading.indexOf(a) - reading.indexOf(b))
                 .map((id) => (
-                  <button key={id} type="button" className="bible-chip" title={t("Take it out")} onClick={() => change((current) => toggleThemeChapter(current, theme.id, id), t("the theme's chapters"))}>
+                  <button key={id} type="button" className="bible-chip" title={t("Take It Out")} onClick={() => change((current) => toggleThemeChapter(current, theme.id, id), t("the theme's chapters"))}>
                     {chapters.get(id)!.title || t("Untitled")} <CloseIcon size={11} />
                   </button>
                 ))}
               <select
                 className="bible-chip-add"
                 value=""
-                aria-label={t("Add a chapter")}
+                aria-label={t("Add a Chapter")}
                 onChange={(event) => event.target.value && change((current) => toggleThemeChapter(current, theme.id, event.target.value), t("the theme's chapters"))}
               >
-                <option value="">{t("Add a chapter")}</option>
+                <option value="">{t("Add a Chapter")}</option>
                 {reading
                   .filter((id) => !theme.chapterIds.includes(id))
                   .map((id) => (
@@ -276,7 +276,7 @@ function BibleOverview() {
         <div className="bible-section-head">
           <h2>{t("Subplots")}</h2>
           <button type="button" className="ghost small" onClick={newSubplot}>
-            <PlusIcon size={14} />{" "}{t("Add subplot")}
+            <PlusIcon size={14} />{" "}{t("Add Subplot")}
           </button>
         </div>
         <p className="muted bible-hint">
@@ -294,7 +294,7 @@ function BibleOverview() {
                 data-subplot={line.id}
                 value={line.name}
                 placeholder={t("Untitled")}
-                aria-label={t("Subplot name")}
+                aria-label={t("Subplot Name")}
                 onChange={(event) => change((current) => updateLine(current, line.id, { name: event.target.value }), t("the plotline name"), `line-name:${line.id}`)}
               />
             </div>

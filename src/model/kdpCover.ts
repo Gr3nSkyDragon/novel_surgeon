@@ -10,9 +10,9 @@ export const KDP_PAPER = { white: 0.002252, cream: 0.0025, groundwood: 0.00235 }
 export type KdpPaper = keyof typeof KDP_PAPER;
 
 export const KDP_PAPERS: { id: KdpPaper; label: string }[] = [
-  { id: "white", label: t("White paper") },
-  { id: "cream", label: t("Cream paper") },
-  { id: "groundwood", label: t("Groundwood paper") },
+  { id: "white", label: t("White Paper") },
+  { id: "cream", label: t("Cream Paper") },
+  { id: "groundwood", label: t("Groundwood Paper") },
 ];
 
 export const KDP_BLEED = 0.125;

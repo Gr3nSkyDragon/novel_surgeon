@@ -63,7 +63,7 @@ describe("entries across a series", () => {
   it("holds a tie through a rename and a save, and can be told apart or joined", () => {
     let books = [book("a", "One", ["x"]), book("b", "Two", ["x"]), book("c", "Three", ["x"])];
     for (const item of books) entry(item, "character", "Mara");
-    books = apply(books, setEverywhere(sharedEntries(books)[0], { key: "summary", label: "In one line" }, "A diver"));
+    books = apply(books, setEverywhere(sharedEntries(books)[0], { key: "summary", label: "In One Line" }, "A diver"));
     books[1] = { ...books[1], project: parseProject(JSON.stringify(writeField(books[1].project, books[1].project.bible!.entries[0].id, "name", "Nora"))) };
     expect(sharedEntries(books)[0].places).toHaveLength(3);
     books = apply(books, partEntry(sharedEntries(books)[0], "c"));
@@ -80,9 +80,9 @@ describe("entries across a series", () => {
     books[0].project = writeField(setValue(updateEntry(books[0].project, first, { summary: "A port" }), first, "region", "North"), first, "extra:motto", "Salt first", "Motto");
     books[1].project = setValue(books[1].project, second, "region", "South");
     const states = () => Object.fromEntries(compareFields(sharedEntries(books)[0]).map((field) => [field.label, field.state]));
-    expect(states()).toEqual({ Name: "same", "In one line": "gaps", "Where it is": "differs", Motto: "gaps" });
+    expect(states()).toEqual({ Name: "same", "In One Line": "gaps", "Where It Is": "differs", Motto: "gaps" });
     books = apply(books, fillGaps(sharedEntries(books)[0]));
-    expect(states()).toEqual({ Name: "same", "In one line": "same", "Where it is": "differs", Motto: "same" });
+    expect(states()).toEqual({ Name: "same", "In One Line": "same", "Where It Is": "differs", Motto: "same" });
     expect(readField(entryById(books[1].project, second)!, "value:region")).toBe("South");
   });
 

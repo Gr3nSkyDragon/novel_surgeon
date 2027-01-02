@@ -36,27 +36,27 @@ export function FamilyTreeView({ onOpen }: { onOpen: (id: string) => void }) {
   return (
     <div className="family-page">
       <div className="family-tools">
-        <div className="segmented" role="group" aria-label={t("Arranged by")}>
+        <div className="segmented" role="group" aria-label={t("Arranged By")}>
           <button type="button" className={look.by ? "" : "on"} aria-pressed={!look.by} onClick={() => change((draft) => setTreeLook(draft, { by: undefined }), t("the family tree"))}>
             {t("Generations")}
           </button>
           <button type="button" className={look.by ? "on" : ""} aria-pressed={!!look.by} title={t("By the group each is a member of, or their subgroup")} onClick={() => change((draft) => setTreeLook(draft, { by: "houses" }), t("the family tree"))}>
-            {t("Houses and factions")}
+            {t("Houses and Factions")}
           </button>
         </div>
         <label className="toggle-line small-toggle">
           <input type="checkbox" checked={!!look.ties} onChange={(event) => change((draft) => setTreeLook(draft, { ties: event.target.checked || undefined }), t("the family tree"))} />
           <span className="switch" aria-hidden="true" />
-          <span>{t("Loves and rivals")}</span>
+          <span>{t("Loves and Rivals")}</span>
         </label>
         <span className="family-tools-end">
           {project.kind !== "screenplay" && (
             <label className="bible-inline">
               <span>{t("Print")}</span>
               <select value={treePlace(project)} onChange={(event) => change((draft) => printTree(draft, event.target.value as TreePlace), t("the printed family tree"))}>
-                <option value="no">{t("Not in the book")}</option>
-                <option value="front">{t("At the front, with the maps")}</option>
-                <option value="back">{t("At the back")}</option>
+                <option value="no">{t("Not in the Book")}</option>
+                <option value="front">{t("At the Front, with the Maps")}</option>
+                <option value="back">{t("At the Back")}</option>
               </select>
             </label>
           )}
@@ -89,10 +89,10 @@ export function FamilyTreeView({ onOpen }: { onOpen: (id: string) => void }) {
             />
           </div>
           <div className="family-zoom" role="group" aria-label={t("Zoom")}>
-            <button type="button" className="ghost icon-button" aria-label={t("Zoom out")} title={t("Zoom out")} disabled={zoom <= 0.3} onClick={() => setZoom(Math.max(0.3, zoom / 1.25))}>
+            <button type="button" className="ghost icon-button" aria-label={t("Zoom Out")} title={t("Zoom Out")} disabled={zoom <= 0.3} onClick={() => setZoom(Math.max(0.3, zoom / 1.25))}>
               <MinusIcon size={15} />
             </button>
-            <button type="button" className="ghost icon-button" aria-label={t("Zoom in")} title={t("Zoom in")} disabled={zoom >= 2} onClick={() => setZoom(Math.min(2, zoom * 1.25))}>
+            <button type="button" className="ghost icon-button" aria-label={t("Zoom In")} title={t("Zoom In")} disabled={zoom >= 2} onClick={() => setZoom(Math.min(2, zoom * 1.25))}>
               <PlusIcon size={15} />
             </button>
           </div>
@@ -139,7 +139,7 @@ function AddTie({ project, change }: { project: Project; change: (recipe: (draft
       </select>
       <select
         value={how}
-        aria-label={t("How they are related")}
+        aria-label={t("How They Are Related")}
         onChange={(event) => {
           setHow(event.target.value as typeof how);
           setOther("");
@@ -150,7 +150,7 @@ function AddTie({ project, change }: { project: Project; change: (recipe: (draft
         <option value="member">{t("is a member of")}</option>
       </select>
       <select value={others.some((entry) => entry.id === other) ? other : ""} aria-label={t("Whom")} onChange={(event) => setOther(event.target.value)}>
-        <option value="">{how === "member" ? (others.length ? t("A group") : t("No groups yet")) : t("Someone")}</option>
+        <option value="">{how === "member" ? (others.length ? t("A Group") : t("No groups yet")) : t("Someone")}</option>
         {options(others)}
       </select>
       <button type="submit" className="ghost small" disabled={!one || !others.some((entry) => entry.id === other)}>

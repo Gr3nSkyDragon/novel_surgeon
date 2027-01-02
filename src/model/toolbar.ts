@@ -5,15 +5,15 @@ export const TOOLS = [
   { id: "italic", label: t("Italic"), keys: "Ctrl+I" },
   { id: "underline", label: t("Underline"), keys: "Ctrl+U" },
   { id: "strike", label: t("Strikethrough"), keys: "Ctrl+Shift+S" },
-  { id: "scene", label: t("Scene break") },
+  { id: "scene", label: t("Scene Break") },
   { id: "symbols", label: t("Symbols") },
   { id: "image", label: t("Picture") },
-  { id: "boxes", label: t("Bubbles and boxes") },
+  { id: "boxes", label: t("Bubbles and Boxes") },
   { id: "table", label: t("Table") },
   { id: "verse", label: t("Poetry"), keys: t("Ctrl+Shift+Enter starts a line") },
   { id: "footnote", label: t("Footnote"), keys: "Ctrl+Alt+F" },
   { id: "thesaurus", label: t("Thesaurus"), keys: "Shift+F7" },
-  { id: "placeholder", label: t("[DERF] placeholder"), keys: "Ctrl+Shift+P" },
+  { id: "placeholder", label: t("[DERF] Placeholder"), keys: "Ctrl+Shift+P" },
   { id: "cut", label: t("Move to Cut Content"), keys: "Ctrl+Shift+X" },
 ] as const satisfies { id: string; label: string; keys?: string }[];
 
@@ -22,9 +22,9 @@ export type ToolId = (typeof TOOLS)[number]["id"];
 export type Toolbar = { main: ToolId[]; more: ToolId[]; off: ToolId[] };
 export type ToolGroup = keyof Toolbar;
 export const TOOL_GROUPS: { id: ToolGroup; label: string }[] = [
-  { id: "main", label: t("Most used") },
+  { id: "main", label: t("Most Used") },
   { id: "more", label: t("Special") },
-  { id: "off", label: t("Not on the bar") },
+  { id: "off", label: t("Not on the Bar") },
 ];
 
 export const DEFAULT_TOOLBAR: Toolbar = {

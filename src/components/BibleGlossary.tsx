@@ -51,10 +51,10 @@ export function BibleGlossary() {
       <div className="bible-glossary-tools">
         <label className="bible-search">
           <SearchIcon size={15} />
-          <input value={query} placeholder={t("Find")} aria-label={t("Find in the glossary")} onChange={(event) => setQuery(event.target.value)} />
+          <input value={query} placeholder={t("Find")} aria-label={t("Find in the Glossary")} onChange={(event) => setQuery(event.target.value)} />
         </label>
         <select value={kind} aria-label={t("Kind")} onChange={(event) => setKind(event.target.value as EntryKind | "all")}>
-          <option value="all">{t("Every kind")}</option>
+          <option value="all">{t("Every Kind")}</option>
           {ENTRY_KINDS.map((item) => (
             <option key={item.id} value={item.id}>
               {item.plural}
@@ -64,7 +64,7 @@ export function BibleGlossary() {
         <label className="toggle-line small-toggle">
           <input type="checkbox" checked={printedOnly} onChange={(event) => setPrintedOnly(event.target.checked)} />
           <span className="switch" aria-hidden="true" />
-          <span>{t("Printed only")}</span>
+          <span>{t("Printed Only")}</span>
         </label>
       </div>
       <div className="bible-glossary-sum">
@@ -73,7 +73,7 @@ export function BibleGlossary() {
         </span>
         <span className="spacer" />
         <button type="button" className="ghost small" title={t("The glossary page at the back of the book")} onClick={() => studio.openBookPage("glossary")}>
-          {hasBookPage(project, "glossary") ? t("Open the glossary page") : t("Add a glossary page to the book")}
+          {hasBookPage(project, "glossary") ? t("Open the Glossary Page") : t("Add a Glossary Page to the Book")}
         </button>
         <button type="button" className="ghost small" disabled={!everything.length} onClick={() => change((draft) => setKindInGlossary(draft, kind, true), t("the printed glossary"))}>
           {tx("Print {scope}", { scope })}
@@ -97,7 +97,7 @@ export function BibleGlossary() {
               {entries.map((entry) => (
                 <div key={entry.id} className={entry.inGlossary ? "bible-gloss printed" : "bible-gloss"}>
                   <dt>
-                    <button type="button" className="bible-gloss-name" title={t("Open its page")} onClick={() => requestEntry(entry.id)}>
+                    <button type="button" className="bible-gloss-name" title={t("Open Its Page")} onClick={() => requestEntry(entry.id)}>
                       {entry.name}
                     </button>
                     <span className="bible-gloss-kind">{kindName(project, entry, ENTRY_KINDS)}</span>
@@ -110,7 +110,7 @@ export function BibleGlossary() {
                       aria-label={t("{name}, in one line", { name: entry.name })}
                       onChange={(event) => change((draft) => updateEntry(draft, entry.id, { summary: event.target.value }), t("the one line"), `summary:${entry.id}`)}
                     />
-                    <label className="bible-gloss-print" title={t("Printed in the book's glossary")}>
+                    <label className="bible-gloss-print" title={t("Printed in the Book's Glossary")}>
                       <input type="checkbox" checked={!!entry.inGlossary} onChange={(event) => change((draft) => updateEntry(draft, entry.id, { inGlossary: event.target.checked || undefined }), t("the printed glossary"))} />
                       {t("Print")}
                     </label>

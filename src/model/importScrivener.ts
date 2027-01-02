@@ -167,7 +167,7 @@ export async function readScrivener(files: ScrivenerFiles, fallbackTitle = "Unti
       // Breaks inside one document make scenes of their own.
       if (beats.length) for (let extra = writtenScenes(scene.prose).length; extra > 1; extra -= 1) beats.push({ id: createId("beat"), text: t("{title} (continued)", { title: scene.title || name }) });
     }
-    const chapter: Chapter = { id, title: name || t("Untitled chapter"), filename: "", colorTagId: null, synopsis, beats };
+    const chapter: Chapter = { id, title: name || t("Untitled Chapter"), filename: "", colorTagId: null, synopsis, beats };
     texts[id] = parts.join("\n\n---\n\n").trim();
     project = { ...project, chapters: [...project.chapters, chapter] };
     if (to === "cut") {

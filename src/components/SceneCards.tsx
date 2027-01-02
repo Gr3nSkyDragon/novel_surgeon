@@ -17,7 +17,7 @@ const COLORS = [
   { id: "status", label: t("Status") },
   { id: "pov", label: t("POV") },
   { id: "line", label: t("Plotline") },
-  { id: "tag", label: t("Chapter tag") },
+  { id: "tag", label: t("Chapter Tag") },
 ] as const;
 type ColorBy = (typeof COLORS)[number]["id"];
 const KEY = "novel-surgeon.sceneColors";
@@ -88,9 +88,9 @@ export function SceneCards({ groups, flow, scroller, topCover, tools }: { groups
         {tools}
         {lines.length > 0 && pick("Plotline", active.line, lines.map((line) => ({ id: line.id, label: line.name || t("Untitled") })), (line) => setFilter((old) => ({ ...old, line })))}
         {povs.length > 0 && pick("POV", active.pov, povs.map((entry) => ({ id: entry.id, label: entry.name.trim() || t("Unnamed") })), (pov) => setFilter((old) => ({ ...old, pov })))}
-        {pick("Status", active.status, [...SCENE_STATUSES, { id: "none", label: t("Not set") }], (status) => setFilter((old) => ({ ...old, status })))}
+        {pick("Status", active.status, [...SCENE_STATUSES, { id: "none", label: t("Not Set") }], (status) => setFilter((old) => ({ ...old, status })))}
         <label className="field-inline small">
-          {t("Color by")}
+          {t("Color By")}
           <select
             value={colorBy}
             onChange={(event) => {
@@ -112,7 +112,7 @@ export function SceneCards({ groups, flow, scroller, topCover, tools }: { groups
             <>
               {" · "}
               <button type="button" className="link-button" onClick={() => setFilter({})}>
-                {t("Show all")}
+                {t("Show All")}
               </button>
             </>
           )}
@@ -138,8 +138,8 @@ export function SceneCards({ groups, flow, scroller, topCover, tools }: { groups
                       data-slide=""
                       onDragOver={(event) => slide.over(event, { chapterId: id, index: placeAt(event.currentTarget, ".scene-card", event, down ? "down" : "grid") })}
                     >
-                      <button type="button" className="scene-board-title" title={t("Open this chapter")} onClick={() => studio.selectChapter(id, { scroll: true })}>
-                        {chapter.title || t("Untitled chapter")}
+                      <button type="button" className="scene-board-title" title={t("Open This Chapter")} onClick={() => studio.selectChapter(id, { scroll: true })}>
+                        {chapter.title || t("Untitled Chapter")}
                       </button>
                       <div className="scene-board-cards">
                         {slide.fill(here, cardId, spot?.chapterId === id ? spot.index : null, (card, at) => (
@@ -275,7 +275,7 @@ function Card({
                 <optgroup key={group.id} label={group.title}>
                   {group.chapterIds.map((id) => (
                     <option key={id} value={id}>
-                      {project.chapters.find((chapter) => chapter.id === id)?.title || t("Untitled chapter")}
+                      {project.chapters.find((chapter) => chapter.id === id)?.title || t("Untitled Chapter")}
                     </option>
                   ))}
                 </optgroup>

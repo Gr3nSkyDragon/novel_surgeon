@@ -39,8 +39,8 @@ const UNSORTED = t("Unsorted");
 
 /** What to do with each missive of a stack once it is read, or with the whole stack as one. */
 type Want = "ask" | KeepKind | "read" | "onePage" | "oneOutline" | "pad";
-const EACH: [Want, string][] = [["ask", t("Ask after each")], ["loose", t("Loose pages")], ["chapter", t("Chapters")], ["outline", t("Outlines")]];
-const TOGETHER: [Want, string][] = [["pad", t("Scratchpad")], ["onePage", t("One loose page")], ["oneOutline", t("One outline")]];
+const EACH: [Want, string][] = [["ask", t("Ask After Each")], ["loose", t("Loose Pages")], ["chapter", t("Chapters")], ["outline", t("Outlines")]];
+const TOGETHER: [Want, string][] = [["pad", t("Scratchpad")], ["onePage", t("One Loose Page")], ["oneOutline", t("One Outline")]];
 const COUNTED: Record<KeepKind, [string, string]> = { loose: [t("loose page"), t("loose pages")], chapter: ["chapter", "chapters"], outline: ["outline", "outlines"] };
 /** The writer's answer about one missive. Its words come as they are shown. */
 type Answer = "stop" | "skip" | { kind: KeepKind; text: string; way: Lines };
@@ -295,7 +295,7 @@ export function Scribe({ onOutline, onLeave }: { onOutline: (text: string) => vo
             <span className="muted small">{waiting.length > 0 && t("{waiting} more", { waiting: waiting.length })}</span>
             <button type="button" disabled={busy} onClick={() => next(waiting)}>{waiting.length ? t("Skip") : t("Cancel")}</button>
             <button type="button" disabled={busy} onClick={() => setCutting({ ...cutting, photo: turn(cutting.photo), corners: turned(cutting.corners, cutting.photo.height) })}>{t("Rotate")}</button>
-            <button type="button" className="primary" disabled={busy} onClick={keepCut}>{cutting.id ? t("Crop") : t("Add missive")}</button>
+            <button type="button" className="primary" disabled={busy} onClick={keepCut}>{cutting.id ? t("Crop") : t("Add Missive")}</button>
           </div>
         </>
       ) : page ? (
@@ -312,7 +312,7 @@ export function Scribe({ onOutline, onLeave }: { onOutline: (text: string) => vo
             {reading}
           </div>
           <div className="scribe-desk">
-            <nav className="scribe-pages" aria-label={t("Missives in this stack")}>
+            <nav className="scribe-pages" aria-label={t("Missives in This Stack")}>
               {stacks.find((stack) => stack.name === (page.stack ?? ""))?.pages.map((item) => (
                 <button key={item.id} type="button" aria-label={labelOf(item)} aria-current={item.id === chosen || undefined} disabled={!!asked} onContextMenu={menuFor(item.id)} onClick={() => (setTrouble(""), setChosen(item.id))}>{thumb(item)}</button>
               ))}
@@ -336,10 +336,10 @@ export function Scribe({ onOutline, onLeave }: { onOutline: (text: string) => vo
           <div className="scribe-tools scribe-head">
             <h3>{t("Missives")}</h3>
             {reading}
-            <button type="button" className="ghost small" onClick={addStack}>{t("Add stack")}</button>
+            <button type="button" className="ghost small" onClick={addStack}>{t("Add Stack")}</button>
             <label className="scribe-add">
-              <PlusIcon size={16} />{" "}{t("Add missives")}
-              <input type="file" accept="image/*,application/pdf,.pdf" multiple disabled={!!batch} aria-label={t("Add photos or PDFs")} onChange={(event) => {
+              <PlusIcon size={16} />{" "}{t("Add Missives")}
+              <input type="file" accept="image/*,application/pdf,.pdf" multiple disabled={!!batch} aria-label={t("Add Photos or PDFs")} onChange={(event) => {
                 const files = [...(event.target.files ?? [])];
                 event.target.value = "";
                 setTrouble("");
@@ -378,20 +378,20 @@ export function Scribe({ onOutline, onLeave }: { onOutline: (text: string) => vo
                       <>
                         {pick === "outline" && <OutlineAsPick />}
                         <label className="scribe-want">
-                          {t("Save as")}
+                          {t("Save As")}
                           <select value={pick} onChange={(event) => setWant(event.target.value as Want)}>
-                            <optgroup label={t("Each on its own")}>{EACH.map(option)}</optgroup>
-                            {unread.length ? option(["read", t("Don't save yet")]) : <optgroup label={t("All together")}>{TOGETHER.map(option)}</optgroup>}
+                            <optgroup label={t("Each on Its Own")}>{EACH.map(option)}</optgroup>
+                            {unread.length ? option(["read", t("Don't save yet")]) : <optgroup label={t("All Together")}>{TOGETHER.map(option)}</optgroup>}
                           </select>
                         </label>
                         {unread.length ? (
-                          reader.able && <button type="button" className="small" onClick={() => void goThrough(unread, pick)}>{read.length ? t("Read {unread} more", { unread: unread.length }) : t("Read stack")}</button>
+                          reader.able && <button type="button" className="small" onClick={() => void goThrough(unread, pick)}>{read.length ? t("Read {unread} More", { unread: unread.length }) : t("Read Stack")}</button>
                         ) : (
-                          <button type="button" className="small" onClick={() => saveStack()}>{t("Save stack")}</button>
+                          <button type="button" className="small" onClick={() => saveStack()}>{t("Save Stack")}</button>
                         )}
                       </>
                     ) : (
-                      unread.length > 0 && reader.able && <button type="button" className="small" onClick={() => void goThrough(unread, "read")}>{read.length ? t("Read {unread} more", { unread: unread.length }) : t("Read stack")}</button>
+                      unread.length > 0 && reader.able && <button type="button" className="small" onClick={() => void goThrough(unread, "read")}>{read.length ? t("Read {unread} More", { unread: unread.length }) : t("Read Stack")}</button>
                     ))}
                     {some.length ? !batch && <Delete count={some.length} disabled={busy} onDelete={() => removeStack(name, some)} /> : <button type="button" className="ghost small" onClick={() => removeStack(name, some)}>{t("Delete")}</button>}
                   </div>
@@ -436,7 +436,7 @@ function StackName({ name, fresh, onName }: { name: string; fresh: boolean; onNa
   return (
     <input
       className="shelf-name"
-      aria-label={t("Stack name")}
+      aria-label={t("Stack Name")}
       autoFocus={fresh}
       onFocus={(event) => fresh && event.currentTarget.select()}
       value={draft}
@@ -451,7 +451,7 @@ function Photo({ address }: { address: string }) {
   const [near, setNear] = useState(false);
   return (
     <div className={near ? "scribe-page near" : "scribe-page"}>
-      <button type="button" aria-label={near ? t("See the whole width") : t("See it larger")} onClick={() => setNear(!near)}>
+      <button type="button" aria-label={near ? t("See the Whole Width") : t("See It Larger")} onClick={() => setNear(!near)}>
         <img src={address} alt={t("The missive")} />
       </button>
     </div>
@@ -462,7 +462,7 @@ function Photo({ address }: { address: string }) {
 function Delete({ disabled, count, role, onDelete }: { disabled?: boolean; /** Of a stack. */ count?: number; role?: string; onDelete: () => void }) {
   const [sure, setSure] = useState(false);
   const look = role ? "" : "ghost small";
-  return <button type="button" role={role} className={sure ? `${look} danger-text` : look} disabled={disabled} onBlur={() => setSure(false)} onClick={() => (sure ? (setSure(false), onDelete()) : setSure(true))}>{sure ? t("Click to delete{x}", { x: count ? ` ${count}` : "" }) : t("Delete")}</button>;
+  return <button type="button" role={role} className={sure ? `${look} danger-text` : look} disabled={disabled} onBlur={() => setSure(false)} onClick={() => (sure ? (setSure(false), onDelete()) : setSure(true))}>{sure ? t("Click to Delete{x}", { x: count ? ` ${count}` : "" }) : t("Delete")}</button>;
 }
 
 function PageMenu({ at, onClose, onDelete }: { at: { x: number; y: number }; onClose: () => void; onDelete: () => void }) {
@@ -591,13 +591,13 @@ function Words({ page, still, queued, onWords, onTrouble, onSave, onSkip }: { pa
         ) : null}
         <div className="dialog-actions">
           {again && !getting && <button type="button" onClick={() => setAgain(false)}>{t("Cancel")}</button>}
-          {model.ready && !getting && <button type="button" onClick={() => void removeModel(model.id).catch((reason) => onTrouble(why(reason)))}>{t("Delete reader")}</button>}
+          {model.ready && !getting && <button type="button" onClick={() => void removeModel(model.id).catch((reason) => onTrouble(why(reason)))}>{t("Delete Reader")}</button>}
           {getting ? (
             <button type="button" onClick={stopReader}>{t("Stop")}</button>
           ) : model.ready ? (
-            <button type="button" className="primary" disabled={still} onClick={() => void read()}>{t("Read missive")}</button>
+            <button type="button" className="primary" disabled={still} onClick={() => void read()}>{t("Read Missive")}</button>
           ) : (
-            <button type="button" className="primary" onClick={() => void getModel(model.id)}>{tx("Download reader, {gigabytes}", { gigabytes: gigabytes(model.size) })}</button>
+            <button type="button" className="primary" onClick={() => void getModel(model.id)}>{tx("Download Reader, {gigabytes}", { gigabytes: gigabytes(model.size) })}</button>
           )}
         </div>
         {reader.trouble && <p className="danger-text small" role="alert">{reader.trouble}</p>}
@@ -607,7 +607,7 @@ function Words({ page, still, queued, onWords, onTrouble, onSave, onSkip }: { pa
   const names = (studio.project?.bible?.entries ?? []).flatMap((entry) => [entry.name, ...(entry.aliases ?? [])]);
   const fixes = nameFixes(words[lines], names);
   const text = words[lines].trim();
-  const ready = { disabled: !text || !studio.project, title: studio.project ? undefined : t("Open a book first") };
+  const ready = { disabled: !text || !studio.project, title: studio.project ? undefined : t("Open a Book First") };
   const as = (kind: KeepKind) => {
     save();
     const way = kind === "outline" ? "outline" : proseWay(lines);
@@ -621,11 +621,11 @@ function Words({ page, still, queued, onWords, onTrouble, onSave, onSkip }: { pa
         </div>
         <span>
           <button type="button" className="ghost small" disabled={!text} onClick={() => void navigator.clipboard.writeText(text).then(() => studio.notify(t("Copied")))}>{t("Copy")}</button>
-          {!queued && <button type="button" className="ghost small" onClick={() => setAgain(true)}>{t("Read again")}</button>}
+          {!queued && <button type="button" className="ghost small" onClick={() => setAgain(true)}>{t("Read Again")}</button>}
         </span>
       </div>
       {fixes.length > 0 && (
-        <div className="scribe-fixes" role="group" aria-label={t("Names from your book")}>
+        <div className="scribe-fixes" role="group" aria-label={t("Names from Your Book")}>
           {fixes.map((fix) => <button key={fix.from} type="button" className="small" onClick={() => change({ written: applyFix(words.written, fix), joined: applyFix(words.joined, fix), outline: applyFix(words.outline, fix) })}>{fix.from} → {fix.to}</button>)}
         </div>
       )}
@@ -633,7 +633,7 @@ function Words({ page, still, queued, onWords, onTrouble, onSave, onSkip }: { pa
       {queued && lines === "outline" && <OutlineAsPick />}
       <div className="dialog-actions">
         {queued && <button type="button" onClick={onSkip}>{t("Skip")}</button>}
-        <span className="muted small">{t("Save to")}</span>
+        <span className="muted small">{t("Save To")}</span>
         {!queued && <button type="button" {...ready} onClick={() => toScratchpad(studio, text)}>{t("Scratchpad")}</button>}
         <button type="button" {...ready} className={lines === "outline" ? "" : "primary"} onClick={() => as("loose")}>{t("Loose Pages")}</button>
         <button type="button" {...ready} onClick={() => as("chapter")}>{t("Chapters")}</button>

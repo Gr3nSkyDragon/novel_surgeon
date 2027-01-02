@@ -40,7 +40,7 @@ export function Lexicon() {
           </button>
         ))}
         <button type="button" className={all.length ? "ghost small" : "primary"} onClick={add}>
-          <PlusIcon size={14} />{" "}{t("Add language")}
+          <PlusIcon size={14} />{" "}{t("Add Language")}
         </button>
       </div>
       {language ? <Words key={language.id} project={project} language={language} change={change} /> : <p className="muted bible-hint">{t("For languages you invent. Spelling and Read Aloud learn their words.")}</p>}
@@ -79,7 +79,7 @@ function Words({ project, language, change }: { project: Project; language: Lang
   return (
     <>
       <div className="lexicon-head">
-        <input className="bible-card-title" data-language={language.id} value={language.name} placeholder={t("Name of the language")} aria-label={t("Name of the language")} onChange={(event) => set({ name: event.target.value }, "name")} />
+        <input className="bible-card-title" data-language={language.id} value={language.name} placeholder={t("Name of the Language")} aria-label={t("Name of the Language")} onChange={(event) => set({ name: event.target.value }, "name")} />
         {!script && <label className="bible-gloss-print" title={t("Goes on the dictionary page")}>
           <input type="checkbox" checked={!language.unprinted} onChange={(event) => set({ unprinted: event.target.checked ? undefined : true }, "print")} />
           {t("Print")}
@@ -102,14 +102,14 @@ function Words({ project, language, change }: { project: Project; language: Lang
       <div className="bible-glossary-tools lexicon-tools">
         <label className="bible-search">
           <SearchIcon size={15} />
-          <input value={query} placeholder={t("Find a word or a meaning")} aria-label={t("Find a word or a meaning")} onChange={(event) => { show(null); setQuery(event.target.value); }} />
+          <input value={query} placeholder={t("Find a Word or a Meaning")} aria-label={t("Find a Word or a Meaning")} onChange={(event) => { show(null); setQuery(event.target.value); }} />
         </label>
         <button type="button" className="primary" onClick={add}>
-          <PlusIcon size={14} />{" "}{t("Add word")}
+          <PlusIcon size={14} />{" "}{t("Add Word")}
         </button>
         <span className="spacer" />
         {!script && <button type="button" className="ghost small" onClick={() => studio.openBookPage("lexicon")}>
-          {hasBookPage(project, "lexicon") ? t("Open the dictionary page") : t("Add a dictionary page to the book")}
+          {hasBookPage(project, "lexicon") ? t("Open the Dictionary Page") : t("Add a Dictionary Page to the Book")}
         </button>}
       </div>
       {query.trim() && !ids.length && <p className="muted bible-hint">{t("Nothing matches.")}</p>}
@@ -120,7 +120,7 @@ function Words({ project, language, change }: { project: Project; language: Lang
           return (
             <div key={id} className={isOpen ? "lexicon-word open" : "lexicon-word"}>
               <button type="button" className="lexicon-row" aria-expanded={isOpen} onClick={() => show(isOpen ? null : id)}>
-                <b>{word.word.trim() || t("New word")}</b>
+                <b>{word.word.trim() || t("New Word")}</b>
                 {word.say?.trim() && <span className="muted">{word.say}</span>}
                 {word.part?.trim() && <i className="muted">{word.part}</i>}
                 <span>{word.meaning}</span>
@@ -157,7 +157,7 @@ function WordFields({ language, word, change, onRemoved }: { language: Language;
           <input data-word={word.id} value={word.word} spellCheck={false} onChange={(event) => set({ word: event.target.value }, "word")} />
         </label>
         <label className="bible-field">
-          <span>{t("Part of speech")}</span>
+          <span>{t("Part of Speech")}</span>
           <input list="parts-of-speech" value={word.part ?? ""} placeholder={t("noun")} onChange={(event) => set({ part: event.target.value || undefined }, "part")} />
           <datalist id="parts-of-speech">
             {PARTS_OF_SPEECH.map((part) => (
@@ -168,11 +168,11 @@ function WordFields({ language, word, change, onRemoved }: { language: Language;
       </div>
       <div className="bible-entry-row bible-finding">
         <label className="bible-inline grow" title={t("As it sounds, “KEER-an”, or in IPA, “/ˈkɪərən/”. One part for each word.")}>
-          <span>{t("How it’s said")}</span>
+          <span>{t("How It’s Said")}</span>
           <input ref={sayField} spellCheck={false} value={word.say ?? ""} placeholder={t("KEER-an or /ˈkɪərən/")} onChange={(event) => set({ say: event.target.value || undefined }, "say")} />
         </label>
         {voiceReady() && said.length > 0 && (
-          <button type="button" className="icon-button" aria-label={t("Hear {word}", { word: word.word })} title={t("Hear it")} onClick={() => void trySaying(`${word.word.trim()}.`, voice, said).catch(() => {})}>
+          <button type="button" className="icon-button" aria-label={t("Hear {word}", { word: word.word })} title={t("Hear It")} onClick={() => void trySaying(`${word.word.trim()}.`, voice, said).catch(() => {})}>
             <PlayIcon size={13} />
           </button>
         )}
@@ -185,7 +185,7 @@ function WordFields({ language, word, change, onRemoved }: { language: Language;
       </label>
       {line("etymology", "Etymology", t("The older word or the roots it comes from."))}
       <label className="bible-field" title={t("Spelling takes these as right too")}>
-        <span>{t("Other forms")}</span>
+        <span>{t("Other Forms")}</span>
         <FormsInput word={word} onChange={(forms) => set({ forms: forms.length ? forms : undefined }, "forms")} />
       </label>
       {line("morphology", "Morphology", t("How it changes: plurals, tenses, cases."))}
@@ -199,7 +199,7 @@ function WordFields({ language, word, change, onRemoved }: { language: Language;
           className="ghost small danger-text"
           onClick={() => {
             change((draft) => removeWord(draft, language.id, word.id), t("a word"));
-            studio.notify(t("Removed “{word}”", { word: word.word.trim() || t("New word") }), { action: { label: t("Undo"), run: studio.undo } });
+            studio.notify(t("Removed “{word}”", { word: word.word.trim() || t("New Word") }), { action: { label: t("Undo"), run: studio.undo } });
             onRemoved();
           }}
         >

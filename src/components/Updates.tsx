@@ -111,7 +111,7 @@ export function Updates() {
           </button>
           {ready ? (
             <button type="button" className="primary" disabled={busy !== null} onClick={() => void restart()}>
-              {busy === "saving" ? t("Saving…") : busy === "restarting" ? t("Restarting…") : unsaved ? t("Restart anyway") : t("Restart now")}
+              {busy === "saving" ? t("Saving…") : busy === "restarting" ? t("Restarting…") : unsaved ? t("Restart Anyway") : t("Restart Now")}
             </button>
           ) : (
             <button

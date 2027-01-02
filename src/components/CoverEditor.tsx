@@ -257,7 +257,7 @@ export function CoverEditor({ title, store, onClose, onSaved }: { title: string;
         {picture ? (
           <label className="cover-shelf-title muted">
             <input type="checkbox" checked={!hideShelfTitle} onChange={(event) => setHideShelfTitle(!event.target.checked)} />
-            {t("Show book title on the shelf")}
+            {t("Show Book Title on the Shelf")}
           </label>
         ) : null}
         <footer className="cover-foot">
@@ -265,7 +265,7 @@ export function CoverEditor({ title, store, onClose, onSaved }: { title: string;
             {t("Cancel")}
           </button>
           <button type="button" className="primary" disabled={!picture || busy} onClick={() => void save()}>
-            {busy ? t("Saving…") : t("Save cover")}
+            {busy ? t("Saving…") : t("Save Cover")}
           </button>
         </footer>
       </div>
@@ -350,10 +350,10 @@ function CropPage({ picture, crop, onCrop, onReplace, onSpares }: { picture: Pic
       <div className="crop-side">
         <div className="crop-facts">
           <span>
-            {t("Your picture")}{" "}<strong>{picture.width.toLocaleString()} × {picture.height.toLocaleString()}</strong>
+            {t("Your Picture")}{" "}<strong>{picture.width.toLocaleString()} × {picture.height.toLocaleString()}</strong>
           </span>
           <span>
-            {t("Kindle cover")}{" "}<strong>{KINDLE.width.toLocaleString()} × {KINDLE.height.toLocaleString()}</strong>
+            {t("Kindle Cover")}{" "}<strong>{KINDLE.width.toLocaleString()} × {KINDLE.height.toLocaleString()}</strong>
           </span>
         </div>
 
@@ -363,8 +363,8 @@ function CropPage({ picture, crop, onCrop, onReplace, onSpares }: { picture: Pic
             <div className="segmented" role="radiogroup" aria-label={t("Fit")}>
               {(
                 [
-                  ["crop", t("Crop to fit")],
-                  ["stretch", t("Stretch to fit")],
+                  ["crop", t("Crop to Fit")],
+                  ["stretch", t("Stretch to Fit")],
                 ] as const
               ).map(([fit, label]) => (
                 <button key={fit} type="button" role="radio" aria-checked={crop.fit === fit} className={crop.fit === fit ? "on" : ""} onClick={() => update({ ...crop, fit })}>
@@ -390,7 +390,7 @@ function CropPage({ picture, crop, onCrop, onReplace, onSpares }: { picture: Pic
           ))}
         </ul>
 
-        <div className="cover-previews" aria-label={t("How it will look")}>
+        <div className="cover-previews" aria-label={t("How It Will Look")}>
           <CoverThumb picture={picture} crop={crop} width={60} />
           <CoverThumb picture={picture} crop={crop} width={80} />
           <span className="muted small">{t("On your shelf")}</span>
@@ -398,7 +398,7 @@ function CropPage({ picture, crop, onCrop, onReplace, onSpares }: { picture: Pic
 
         <div className="row">
           <label className="ghost small file-button">
-            {t("Choose a different picture")}
+            {t("Choose a Different Picture")}
             <input type="file" accept="image/*" onChange={(event) => onReplace(event.target.files?.[0])} />
           </label>
           {onSpares && (
@@ -408,7 +408,7 @@ function CropPage({ picture, crop, onCrop, onReplace, onSpares }: { picture: Pic
           )}
           {!stretched && (crop.zoom !== 1 || crop.cx !== 0.5 || crop.cy !== 0.5) && (
             <button type="button" className="ghost small" onClick={() => update({ ...DEFAULT_CROP, fit: crop.fit })}>
-              {t("Re-center")}
+              {t("Re-Center")}
             </button>
           )}
         </div>

@@ -82,7 +82,7 @@ export function GoalsBox({ grip }: { grip?: ReactNode }) {
       )}
       <DashChart days={project?.goals?.days} dayEndsAt={desk.dayEndsAt} dailyGoal={desk.dailyGoal} />
       <button type="button" className="ghost small" onClick={() => setFullOpen(true)}>
-        {desk.dailyGoal || bookGoal || project?.goals?.milestones?.length ? t("Goals") : t("Set a goal")}
+        {desk.dailyGoal || bookGoal || project?.goals?.milestones?.length ? t("Goals") : t("Set a Goal")}
       </button>
       {/* In the body: a card that floats or moves would hold the window inside it. */}
       {fullOpen && createPortal(<GoalsDialog onClose={() => setFullOpen(false)} />, document.body)}

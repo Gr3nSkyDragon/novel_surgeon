@@ -65,7 +65,7 @@ export const unpair = () => (apart ? keep("") : localStorage.removeItem(KEY));
 export function unreached(code?: string): string {
   if (code === "DENIED") return t("Apprentice needs permission to reach your desktop. Allow Nearby devices for it in the phone's settings, then try again.");
   if (code === "CLOSED") return t("Found the computer, but it isn't waiting. Click the phone button at the top there, then try again.");
-  return t("The desktop didn't answer. Click the phone button at the top there, on the same home network. If it is open, allow Novel Surgeon through the computer's firewall, or tap Forget this desktop and pair again.");
+  return t("The desktop didn't answer. Click the phone button at the top there, on the same home network. If it is open, allow Novel Surgeon through the computer's firewall, or tap Forget This Desktop and pair again.");
 }
 
 type Came = { message: Message; file: Uint8Array<ArrayBuffer> };
@@ -119,7 +119,7 @@ async function talk(message: Message, file?: Uint8Array): Promise<Came> {
   const ask = async (hosts: string[]): Promise<Came> => {
     const { hello, data } = await exchange(hosts, desk.port, (greeting) => seal(desk.key, "phone", greeting, message, file));
     return unseal(desk.key, "desk", hello, data).catch(() => {
-      throw new Error(t("The desktop no longer knows this phone. Tap Forget this desktop and pair again."));
+      throw new Error(t("The desktop no longer knows this phone. Tap Forget This Desktop and pair again."));
     });
   };
   const came = await ask(desk.hosts).catch(async (reason) => {

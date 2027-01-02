@@ -102,7 +102,7 @@ function AutofillDialog({ onClose }: { onClose: () => void }) {
             </option>
           ))}
           {others.length > 0 && (
-            <optgroup label={t("Another name for")}>
+            <optgroup label={t("Another Name For")}>
               {others.slice(0, 40).map((item) => (
                 <option key={item.id} value={`=${item.id}`}>
                   {item.name}
@@ -127,7 +127,7 @@ function AutofillDialog({ onClose }: { onClose: () => void }) {
         <label className="autofill-teller">
           <span>{t("Parts are told by an “I”. Who is it?")}</span>
           <select value={narrator} onChange={(event) => setNarrator(event.target.value)}>
-            <option value="">{t("Not said")}</option>
+            <option value="">{t("Not Said")}</option>
             {people.map((pick) => (
               <option key={pick.id} value={pick.id}>
                 {pick.entry?.name ?? pick.found.name}
@@ -182,7 +182,7 @@ function AutofillDialog({ onClose }: { onClose: () => void }) {
   };
   const found = groups.some((group) => group.rows.length);
   return (
-    <Dialog title={t("Fill in from the manuscript")} className="stack-dialog split-dialog rename-dialog" onClose={onClose}>
+    <Dialog title={t("Fill In from the Manuscript")} className="stack-dialog split-dialog rename-dialog" onClose={onClose}>
       <p className="muted small">{t("Untick what’s wrong. What you’ve filled in stays.")}</p>
       <div className="rename-places">
         {!names || !rest ? (
@@ -195,7 +195,7 @@ function AutofillDialog({ onClose }: { onClose: () => void }) {
       </div>
       <div className="row">
         <button type="button" className="primary" data-tour="fill-in" disabled={!taken || settled !== choices} onClick={apply}>
-          {taken ? tn(taken, "Fill in {taken} thing", "Fill in {taken} things", { taken: taken.toLocaleString() }) : t("Fill in")}
+          {taken ? tn(taken, "Fill In {taken} Thing", "Fill In {taken} Things", { taken: taken.toLocaleString() }) : t("Fill In")}
         </button>
         <button type="button" className="ghost" onClick={onClose}>
           {t("Cancel")}
@@ -241,7 +241,7 @@ function Group({ label, hint, rows, top, onToggle }: { label: string; hint?: str
         ))}
       {rows.length > room && (
         <button type="button" className="link-button small" onClick={() => setRoom(room + PAGE)}>
-          {t("Show more")}
+          {t("Show More")}
         </button>
       )}
     </details>

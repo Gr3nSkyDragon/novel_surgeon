@@ -266,7 +266,7 @@ export function parseBoxes(raw: unknown): OwnBox[] | undefined {
     if (typeof id !== "string" || !/^own-[0-9a-f]{6,}$/.test(id) || !within(w, 1, 5000) || !within(h, 1, 5000)) return [];
     const sides = (value: unknown): value is Sides => Array.isArray(value) && value.length === 4 && value.every((side) => within(side, 0, 5000)) && value[0] + value[2] < h && value[1] + value[3] < w;
     if (!sides(cut) || !sides(frame) || !within(size, 0.5, 40)) return [];
-    return [{ id, name: typeof name === "string" ? name : "My own", file: `${id}.png`, w, h, cut: [...cut], frame: [...frame], size, tint: tint === true, flip: flip !== false }];
+    return [{ id, name: typeof name === "string" ? name : "My Own", file: `${id}.png`, w, h, cut: [...cut], frame: [...frame], size, tint: tint === true, flip: flip !== false }];
   });
   return boxes.length ? boxes : undefined;
 }

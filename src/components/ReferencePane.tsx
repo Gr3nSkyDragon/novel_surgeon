@@ -70,12 +70,12 @@ export function ReferencePane({ looseSidebar }: { looseSidebar: ReactNode }) {
   const chapters = new Map(project.chapters.map((chapter) => [chapter.id, chapter]));
   const entries = [...bible(project).entries].filter((entry) => entry.name.trim()).sort(byName);
   return (
-    <aside className="notes-sidebar reference-pane" data-shown={shown?.kind} aria-label={t("Side by side")}>
+    <aside className="notes-sidebar reference-pane" data-shown={shown?.kind} aria-label={t("Split View")}>
       <PanelGrip kind="beside" />
       <div className="reference-main">
       <div className="reference-pick">
-        <select value={key} aria-label={t("Show beside the manuscript")} onChange={(event) => pin(parseReference(event.target.value))}>
-          <option value="">{t("Choose what to show")}</option>
+        <select value={key} aria-label={t("Show Beside the Manuscript")} onChange={(event) => pin(parseReference(event.target.value))}>
+          <option value="">{t("Choose What to Show")}</option>
           {studio.view !== "scratchpad" && <option value="pad">{t("Scratchpad")}</option>}
           {(["outline", "bible", "analysis"] as const).map(
             (view) =>
@@ -88,7 +88,7 @@ export function ReferencePane({ looseSidebar }: { looseSidebar: ReactNode }) {
           <option value="research">{research.length ? t("Research ({research})", { research: research.length }) : t("Research")}</option>
           {shown?.kind === "item" && <option value={key}>{research.find((item) => item.id === shown.id)!.title || t("Research")}</option>}
           {entries.length > 0 && (
-            <optgroup label={t("Story Bible entries")}>
+            <optgroup label={t("Story Bible Entries")}>
               {entries.map((entry) => (
                 <option key={entry.id} value={`entry:${entry.id}`}>
                   {entry.name.trim()}
@@ -100,7 +100,7 @@ export function ReferencePane({ looseSidebar }: { looseSidebar: ReactNode }) {
             <optgroup label={t("Boards")}>
               {project.boards.map((board) => (
                 <option key={board.id} value={`board:${board.id}`}>
-                  {board.name || t("Untitled board")}
+                  {board.name || t("Untitled Board")}
                 </option>
               ))}
             </optgroup>
@@ -110,7 +110,7 @@ export function ReferencePane({ looseSidebar }: { looseSidebar: ReactNode }) {
               const chapter = chapters.get(id);
               return chapter ? (
                 <option key={id} value={`chapter:${id}`}>
-                  {chapter.title || t("Untitled chapter")}
+                  {chapter.title || t("Untitled Chapter")}
                 </option>
               ) : (
                 []
@@ -120,7 +120,7 @@ export function ReferencePane({ looseSidebar }: { looseSidebar: ReactNode }) {
         </select>
         {shown?.kind === "item" ? (
           <button type="button" className="ghost small" onClick={() => pin({ kind: "research" })}>
-            {t("All research")}
+            {t("All Research")}
           </button>
         ) : (
           shown &&
@@ -130,10 +130,10 @@ export function ReferencePane({ looseSidebar }: { looseSidebar: ReactNode }) {
             </button>
           )
         )}
-        <button type="button" className="icon-button" aria-label={t("Swap sides")} title={t("Swap sides")} onClick={() => setAppearance({ besideSwapped: !besideSwapped })}>
+        <button type="button" className="icon-button" aria-label={t("Swap Sides")} title={t("Swap Sides")} onClick={() => setAppearance({ besideSwapped: !besideSwapped })}>
           <SwapIcon />
         </button>
-        <button type="button" className="icon-button" aria-label={t("Close side by side")} title={t("Close")} onClick={() => setNotesPanel({ open: false })}>
+        <button type="button" className="icon-button" aria-label={t("Close Split View")} title={t("Close")} onClick={() => setNotesPanel({ open: false })}>
           <CloseIcon />
         </button>
       </div>
@@ -150,7 +150,7 @@ export function ReferencePane({ looseSidebar }: { looseSidebar: ReactNode }) {
           <ReferenceBoard key={shown.id} board={project.boards.find((board) => board.id === shown.id)!} assetUrls={studio.assetUrls} />
         </Suspense>
       ) : (
-        <div ref={scroll} className="reference-body" tabIndex={0} role="region" aria-label={t("Reference page")}>
+        <div ref={scroll} className="reference-body" tabIndex={0} role="region" aria-label={t("Reference Page")}>
           {!shown && <p className="muted">{t("Choose something to keep beside the page.")}</p>}
           {whole && <p className="muted">{t("Open on the other side.")}</p>}
           {shown?.kind === "chapter" && <ChapterPage prose={studio.texts[shown.id] ?? ""} />}
@@ -208,7 +208,7 @@ function EntryCard({ entry: own, project, chapterId, assetUrls, onShow }: { entr
           ))}
         {links.length > 0 && (
           <div>
-            <dt>{t("Who they know")}</dt>
+            <dt>{t("Who They Know")}</dt>
             {links.map((relation) => {
               const other = entryById(project, otherEnd(relation, entry.id));
               return (

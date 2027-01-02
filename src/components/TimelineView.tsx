@@ -49,7 +49,7 @@ export function moved(items: string[], id: string, place: number): string[] {
 }
 
 /** Where no plotline is set: a lane of its own at the foot. */
-const OTHER: Plotline = { id: "", name: t("No plotline"), hex: "#8a8178" };
+const OTHER: Plotline = { id: "", name: t("No Plotline"), hex: "#8a8178" };
 
 /**
  * Idea Garden > Timeline: the chapters in the order things happen in the story,
@@ -115,7 +115,7 @@ export function TimelineView() {
       <div className="story-scenes">
         {shown.map((beat) => (
           <div key={beat.id} className="story-scene">
-            <span title={beat.text}>{beat.text.trim() || t("Untitled scene")}</span>
+            <span title={beat.text}>{beat.text.trim() || t("Untitled Scene")}</span>
             <TimeLabelPick project={project} value={beat.scene?.label} of={beat.text.trim() || t("this scene")} onChange={(next) => change((current) => setScene(current, id, beat.id, { label: next }), t("the scene’s time label"))} />
           </div>
         ))}
@@ -130,7 +130,7 @@ export function TimelineView() {
               setOpened(next);
             }}
           >
-            {open ? t("Hide scenes") : shown.length ? t("{rest} more", { rest }) : tn(rest, "{rest} scene", "{rest} scenes", { rest })}
+            {open ? t("Hide Scenes") : shown.length ? t("{rest} more", { rest }) : tn(rest, "{rest} scene", "{rest} scenes", { rest })}
           </button>
         )}
       </div>
@@ -168,7 +168,7 @@ export function TimelineView() {
           <div className="story-card-top">
             <span className="story-badge">{t("Event")}</span>
             {arrows}
-            <button type="button" className="ghost icon-button" aria-label={t("Remove event")} title={t("Remove event")} onClick={() => change((current) => removeEvent(current, id), t("an event"))}>
+            <button type="button" className="ghost icon-button" aria-label={t("Remove Event")} title={t("Remove Event")} onClick={() => change((current) => removeEvent(current, id), t("an event"))}>
               <CloseIcon size={14} />
             </button>
           </div>
@@ -186,7 +186,7 @@ export function TimelineView() {
             className="story-when"
             value={event.when ?? ""}
             placeholder={t("When")}
-            aria-label={t("When it happens")}
+            aria-label={t("When It Happens")}
             onChange={(when) => change((current) => updateEvent(current, id, { when: when || undefined }), t("when the event happens"), `event-when:${id}`)}
           />
           {lines.length > 0 && (
@@ -196,7 +196,7 @@ export function TimelineView() {
               aria-label={t("Plotline")}
               onChange={(input) => change((current) => updateEvent(current, id, { lineId: input.target.value || undefined }), t("the event's plotline"))}
             >
-              <option value="">{t("No plotline")}</option>
+              <option value="">{t("No Plotline")}</option>
               {lines.map((item) => (
                 <option key={item.id} value={item.id}>
                   {item.name || t("Untitled")}
@@ -221,7 +221,7 @@ export function TimelineView() {
           </span>
           {shifted && (
             <span className="story-shift" title={t("Read {ordinal}, happens {ordinal2} of the chapters", { ordinal: ordinal(place.read), ordinal2: ordinal(place.happens) })}>
-              {place.happens < place.read ? t("Happens earlier") : t("Happens later")}
+              {place.happens < place.read ? t("Happens Earlier") : t("Happens Later")}
             </span>
           )}
           {arrows}
@@ -259,7 +259,7 @@ export function TimelineView() {
                 remember(ORDER_KEY, "story");
               }}
             >
-              {t("Story order")}
+              {t("Story Order")}
             </button>
             <button
               type="button"
@@ -271,7 +271,7 @@ export function TimelineView() {
                 remember(ORDER_KEY, "reading");
               }}
             >
-              {t("Reading order")}
+              {t("Reading Order")}
             </button>
           </div>
           <div className="segmented" role="group" aria-label={t("Lanes")}>
@@ -284,7 +284,7 @@ export function TimelineView() {
                 remember(LANES_KEY, "one");
               }}
             >
-              {t("One line")}
+              {t("One Line")}
             </button>
             <button
               type="button"
@@ -297,10 +297,10 @@ export function TimelineView() {
                 remember(LANES_KEY, "lines");
               }}
             >
-              {t("By plotline")}
+              {t("By Plotline")}
             </button>
           </div>
-          <div className="segmented" role="group" aria-label={t("Which way time runs")}>
+          <div className="segmented" role="group" aria-label={t("Which Way Time Runs")}>
             <button
               type="button"
               className={down ? "" : "on"}
@@ -327,14 +327,14 @@ export function TimelineView() {
             </button>
           </div>
           <button type="button" onClick={() => newEvent()} title={t("A story event without a chapter, such as backstory")}>
-            <PlusIcon size={15} />{" "}{t("Add event")}
+            <PlusIcon size={15} />{" "}{t("Add Event")}
           </button>
           <button type="button" title={t("The story’s own months, weeks and eras")} onClick={() => setCalendar(true)}>
             <CalendarIcon size={15} />{" "}{t("Calendar")}
           </button>
           {!reading && reordered && (
             <button type="button" onClick={() => change(resetStoryOrder, t("the story order"))} title={t("Put chapters back in reading order. Events go to the start.")}>
-              {t("Back to reading order")}
+              {t("Back to Reading Order")}
             </button>
           )}
           {reading && <span>{t("Moving a card moves the chapter in the book")}</span>}

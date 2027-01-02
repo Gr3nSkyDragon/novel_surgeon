@@ -66,7 +66,7 @@ export function VoiceBar({ mode, voice, onPage }: { mode: Mode; voice: Voice; /*
                   // The choice still holds until the app closes.
                 }
               }} />
-            {t("Keep recording")}
+            {t("Keep Recording")}
           </label>
         ) : onPage ? (
           <button type="button" className="icon" aria-label={t("Missives")} disabled={busy} onClick={onPage}>
@@ -79,7 +79,7 @@ export function VoiceBar({ mode, voice, onPage }: { mode: Mode; voice: Voice; /*
       {source === "none" ? (
         <p className="hint">{t("No dictation here. Use the phone app or your keyboard's microphone.")}</p>
       ) : (
-        <button type="button" className="mic" aria-label={busy ? t("Stop dictating") : t("Dictate")} aria-pressed={busy} disabled={source === null || phase === "finishing"} style={{ "--level": level } as React.CSSProperties} onClick={busy ? () => void stopDictation() : start}>
+        <button type="button" className="mic" aria-label={busy ? t("Stop Dictating") : t("Dictate")} aria-pressed={busy} disabled={source === null || phase === "finishing"} style={{ "--level": level } as React.CSSProperties} onClick={busy ? () => void stopDictation() : start}>
           <Icon name={busy ? "stop" : "mic"} />
         </button>
       )}

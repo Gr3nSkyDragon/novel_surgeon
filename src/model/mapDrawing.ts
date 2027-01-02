@@ -25,7 +25,7 @@ export const PAPERS = [
   ["spotted", t("Spotted")],
   ["leathery", t("Leathery")],
   ["woven", t("Woven")],
-  ["old-map", t("Old map")],
+  ["old-map", t("Old Map")],
   ["worn", t("Worn")],
   ["folded", t("Folded")],
   ["creased", t("Creased")],
@@ -163,7 +163,7 @@ export const layerOf = (item: MapItem): Layer => (item.kind === "words" ? "words
 
 export const FILLS = {
   land: [["#a8b98a", t("Green")], ["#d9b878", t("Sand")], ["#b8875a", t("Brown")], ["#c98f7c", t("Rose")], ["#a9a79c", t("Gray")]],
-  water: [["#5fa5a8", t("Sea green")], ["#5f9bd0", t("Blue")], ["#2f6b9a", t("Deep blue")], ["#7db58c", t("Green")], ["#8b8f96", t("Gray")]],
+  water: [["#5fa5a8", t("Sea Green")], ["#5f9bd0", t("Blue")], ["#2f6b9a", t("Deep Blue")], ["#7db58c", t("Green")], ["#8b8f96", t("Gray")]],
 } as const;
 
 export const INKS = [
@@ -174,22 +174,22 @@ export const INKS = [
 ] as const;
 export const MAP_FONTS = [
   ["im-fell-english-sc", t("Engraved")],
-  ["im-fell-great-primer-italic", t("Engraved italic")],
+  ["im-fell-great-primer-italic", t("Engraved Italic")],
   ["kauffer-hand", t("Mapmaker")],
-  ["kauffer-hand-italic", t("Mapmaker italic")],
-  ["kauffer-hand-title", t("Mapmaker capitals")],
+  ["kauffer-hand-italic", t("Mapmaker Italic")],
+  ["kauffer-hand-title", t("Mapmaker Capitals")],
   ["myer-scratch", t("Scratched")],
   ["cormorant-garamond", "Garamond"],
-  ["sorts-mill-goudy", t("Old book")],
+  ["sorts-mill-goudy", t("Old Book")],
   ["cinzel", t("Carved")],
-  ["cinzel-decorative", t("Carved flourish")],
+  ["cinzel-decorative", t("Carved Flourish")],
   ["medievalsharp", t("Medieval")],
   ["metamorphous", t("Romanesque")],
   ["uncial-antiqua", t("Uncial")],
   ["almendra", t("Scribe")],
-  ["almendra-sc", t("Scribe capitals")],
+  ["almendra-sc", t("Scribe Capitals")],
   ["fondamento", t("Quill")],
-  ["fondamento-italic", t("Quill italic")],
+  ["fondamento-italic", t("Quill Italic")],
   ["quintessential", t("Chancery")],
   ["felipa", t("Courtier")],
   ["eagle-lake", t("Herald")],
@@ -199,7 +199,7 @@ export const MAP_FONTS = [
   ["henny-penny", t("Storybook")],
   ["unifraktur-maguntia", t("Blackletter")],
   ["manufacturing-consent", t("Olde English")],
-  ["unifraktur-cook", t("Heavy blackletter")],
+  ["unifraktur-cook", t("Heavy Blackletter")],
   ["pirata-one", t("Pirate")],
   ["pinyon-script", t("Script")],
 ] as const;

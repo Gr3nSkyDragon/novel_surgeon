@@ -47,17 +47,17 @@ export function PicturesSheet({ offer: { main, references }, onChoose, onClose }
     <Sheet title={t("Bring in Story Bible pictures?")} onClose={onClose}>
       <div className="options">
         <button type="button" onClick={() => onChoose("all")}>
-          {both ? t("All pictures") : main.paths.length ? t("Main pictures") : t("Reference images")}
+          {both ? t("All Pictures") : main.paths.length ? t("Main Pictures") : t("Reference Images")}
           <small>{many(total)}</small>
         </button>
         {both && (
           <button type="button" onClick={() => onChoose("main")}>
-            {t("Main pictures only")}
+            {t("Main Pictures Only")}
             <small>{t("The one at the top of each page. {many}", { many: many(main) })}</small>
           </button>
         )}
         <button type="button" onClick={() => onChoose("none")}>
-          {t("No pictures")}
+          {t("No Pictures")}
           <small>{t("They stay on the desktop.")}</small>
         </button>
       </div>

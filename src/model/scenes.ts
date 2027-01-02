@@ -17,7 +17,7 @@ export const SCENE_STATUSES: { id: SceneStatus; label: string }[] = [
   { id: "done", label: t("Done") },
 ];
 export const SCENE_MARKS: { id: SceneMark; label: string; title: string }[] = [
-  { id: "irony", label: t("Dramatic irony"), title: t("The reader knows something a character doesn’t") },
+  { id: "irony", label: t("Dramatic Irony"), title: t("The reader knows something a character doesn’t") },
   { id: "reversal", label: t("Reversal"), title: t("Someone’s fortunes turn around") },
 ];
 
@@ -25,7 +25,7 @@ export const SCENE_MARKS: { id: SceneMark; label: string; title: string }[] = [
 export const SCENE_LINKS: { id: SceneLink; label: string }[] = [
   { id: "but", label: t("But") },
   { id: "so", label: t("So") },
-  { id: "then", label: t("And then") },
+  { id: "then", label: t("And Then") },
 ];
 
 /** Each status's color, the same on the desktop and the phone (see DESIGN.md). */

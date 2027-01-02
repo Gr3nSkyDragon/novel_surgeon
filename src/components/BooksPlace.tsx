@@ -79,7 +79,7 @@ export function BooksPlace() {
           }}
         >
           <input autoFocus aria-label={t("Folder")} placeholder={t("The folder’s full path")} value={typed} onChange={(event) => setTyped(event.target.value)} />
-          <button type="submit">{t("Use this folder")}</button>
+          <button type="submit">{t("Use This Folder")}</button>
         </form>
       )}
       {plan ? (
@@ -101,7 +101,7 @@ export function BooksPlace() {
       ) : (
         <div className="row">
           <button type="button" onClick={() => void pick()}>
-            {t("Choose a folder")}
+            {t("Choose a Folder")}
           </button>
           {place && !place.usual && (
             <button type="button" className="ghost" onClick={() => void look(null)}>

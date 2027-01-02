@@ -21,8 +21,8 @@ export class Mishap extends Component<{ children: ReactNode }, { details: string
         <h2>{t("Something went wrong")}</h2>
         <p>{t("Your saved work is still here.")}</p>
         <div className="actions">
-          <button type="button" className="primary" onClick={() => location.reload()}>{t("Open again")}</button>
-          <button type="button" onClick={() => void navigator.clipboard.writeText(details)}>{t("Copy details")}</button>
+          <button type="button" className="primary" onClick={() => location.reload()}>{t("Open Again")}</button>
+          <button type="button" onClick={() => void navigator.clipboard.writeText(details)}>{t("Copy Details")}</button>
         </div>
       </main>
     );

@@ -193,7 +193,7 @@ export function bookBeats(project: Project): { chapterId: string; index: number;
 
 /** A scene's name in a list: its chapter, and its beat's words or its place there. */
 export function sceneName(project: Project, { chapterId, index, beat }: { chapterId: string; index: number; beat: Beat }): string {
-  const title = project.chapters.find((chapter) => chapter.id === chapterId)?.title.trim() || t("Untitled chapter");
+  const title = project.chapters.find((chapter) => chapter.id === chapterId)?.title.trim() || t("Untitled Chapter");
   const words = beat.text.trim();
   return `${title}: ${words ? (words.length > 50 ? `${words.slice(0, 50).trimEnd()}…` : words) : t("scene {index}", { index: index + 1 })}`;
 }

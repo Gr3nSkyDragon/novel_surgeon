@@ -13,10 +13,10 @@ export type FilterKind = "sight" | "sound" | "touch" | "thought" | "seeming" | "
 export const FILTER_KINDS: Record<FilterKind, { label: string; tip: string; before: string; after: string }> = {
   sight: { label: t("Seeing"), tip: t("Show what is there."), before: t("She saw the lamp go out across the river."), after: t("Across the river, the lamp went out.") },
   sound: { label: t("Hearing"), tip: t("Let the sound happen."), before: t("He heard a board creak overhead."), after: t("A board creaked overhead.") },
-  touch: { label: t("Feeling, smelling, tasting"), tip: t("Give the sensation itself."), before: t("She felt the cold come through her coat."), after: t("The cold came through her coat.") },
-  thought: { label: t("Thinking and knowing"), tip: t("The thought can stand on its own."), before: t("He wondered if she would come back."), after: t("Would she come back?") },
+  touch: { label: t("Feeling, Smelling, Tasting"), tip: t("Give the sensation itself."), before: t("She felt the cold come through her coat."), after: t("The cold came through her coat.") },
+  thought: { label: t("Thinking and Knowing"), tip: t("The thought can stand on its own."), before: t("He wondered if she would come back."), after: t("Would she come back?") },
   seeming: { label: t("Seeming"), tip: t("Commit to it, unless the doubt is the point."), before: t("The house seemed to lean toward the water."), after: t("The house leaned toward the water.") },
-  emotion: { label: t("Telling emotions"), tip: t("Show the physical reaction, gesture, or action instead of naming the feeling."), before: t("She was furious at what he had done."), after: t("Her knuckles went white around the mug.") },
+  emotion: { label: t("Telling Emotions"), tip: t("Show the physical reaction, gesture, or action instead of naming the feeling."), before: t("She was furious at what he had done."), after: t("Her knuckles went white around the mug.") },
 };
 
 type FilterVerb = {

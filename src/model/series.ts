@@ -103,10 +103,10 @@ export function seriesFields(entries: Entry[]): SeriesField[] {
     if (!fields.some((item) => item.key === field.key) && entries.some((entry) => readField(entry, field.key))) fields.push(field);
   };
   add({ key: "picture", label: t("Picture"), picture: true });
-  add({ key: "aliases", label: t("Other names") });
-  add({ key: "summary", label: t("In one line"), long: true });
+  add({ key: "aliases", label: t("Other Names") });
+  add({ key: "summary", label: t("In One Line"), long: true });
   add({ key: "role", label: t("Role") });
-  add({ key: "say", label: t("How it’s said") });
+  add({ key: "say", label: t("How It’s Said") });
   for (const key of VALUE_LABELS.keys()) add({ key: `value:${key}`, label: VALUE_LABELS.get(key)!, long: true });
   for (const entry of entries) {
     for (const key of Object.keys(entry.values)) add({ key: `value:${key}`, label: VALUE_LABELS.get(key) ?? key, long: true });
@@ -371,7 +371,7 @@ export function bindSeries(books: SeriesBook[], saved: string[] = []): BoundSeri
     const reading = manuscriptOrder(book.project);
     for (const id of reading) {
       const chapter = byId.get(id)!;
-      chapters.push({ ...chapter, id: at(id), title: `${chapter.title.trim() || t("Untitled chapter")} · ${book.title}`, colorTagId: null, beats: chapter.beats.map((beat) => bindBeat(beat, at, who)) });
+      chapters.push({ ...chapter, id: at(id), title: `${chapter.title.trim() || t("Untitled Chapter")} · ${book.title}`, colorTagId: null, beats: chapter.beats.map((beat) => bindBeat(beat, at, who)) });
       texts[at(id)] = book.texts[id] ?? "";
     }
     const grid = plotting(book.project);

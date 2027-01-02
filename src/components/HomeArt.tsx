@@ -27,8 +27,8 @@ export function HomeArtGroup() {
     </button>
   );
   return (
-    <Group title={t("Projects page background")}>
-      <div className="art-choices" role="radiogroup" aria-label={t("Projects page background")}>
+    <Group title={t("Projects Page Background")}>
+      <div className="art-choices" role="radiogroup" aria-label={t("Projects Page Background")}>
         {choice(NO_ART, "None")}
         {HOME_ART.map((art) => choice(art.id, art.name, art.url))}
         {own && choice(OWN_ART, "Yours", own)}
@@ -38,7 +38,7 @@ export function HomeArtGroup() {
       )}
       <div className="row">
         <button type="button" className="small" onClick={() => file.current?.click()}>
-          {own ? t("Change your picture") : t("Use your own picture")}
+          {own ? t("Change Your Picture") : t("Use Your Own Picture")}
         </button>
         {own && (
           <button
@@ -49,7 +49,7 @@ export function HomeArtGroup() {
               void forgetHomeArt();
             }}
           >
-            {t("Remove your picture")}
+            {t("Remove Your Picture")}
           </button>
         )}
         <input
@@ -57,7 +57,7 @@ export function HomeArtGroup() {
           type="file"
           accept="image/*"
           hidden
-          aria-label={t("Your own background picture")}
+          aria-label={t("Your Own Background Picture")}
           onChange={(event) => {
             const chosen = event.target.files?.[0];
             event.target.value = "";

@@ -73,8 +73,8 @@ export type PrintLayout = "book" | "page";
 
 /** What runs along the top of the paperback's pages. The first page of a chapter never has a header. */
 export const PAGE_HEADERS = [
-  { id: "chapter", label: t("Chapter title") },
-  { id: "both", label: t("Book title left, chapter right") },
+  { id: "chapter", label: t("Chapter Title") },
+  { id: "both", label: t("Book Title Left, Chapter Right") },
   { id: "none", label: t("None") },
 ] as const;
 

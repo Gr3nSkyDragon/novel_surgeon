@@ -11,7 +11,7 @@ export function MoodPrompt() {
   if (!asking) return null;
   return (
     <Dialog title={t("How are you today?")} className="stack-dialog mood-dialog" onClose={doneAsking}>
-      <MoodForm day={asking} onDone={doneAsking} cancel={t("Skip today")} />
+      <MoodForm day={asking} onDone={doneAsking} cancel={t("Skip Today")} />
     </Dialog>
   );
 }
@@ -119,7 +119,7 @@ export function MoodLogDialog({ onClose }: { onClose: () => void }) {
           {error && <p className="danger-text small">{error}</p>}
           {log && !log[now] && (
             <button type="button" onClick={() => setEditing(now)}>
-              {t("Add today")}
+              {t("Add Today")}
             </button>
           )}
           {log && days.length === 0 && <p className="muted">{t("Nothing written down yet.")}</p>}

@@ -76,10 +76,10 @@ export function PlotGridView() {
       <div className="outline-top">
         <div className="outline-tools">
           <button type="button" onClick={add}>
-            <PlusIcon size={15} />{" "}{t("Add plotline")}
+            <PlusIcon size={15} />{" "}{t("Add Plotline")}
           </button>
           <button type="button" disabled={!tagsLeft} onClick={() => change(linesFromTags, t("plotlines from tags"))} title={tagsLeft ? t("A plotline for each chapter tag") : t("Every tag already has a plotline")}>
-            {t("One for each tag")}
+            {t("One for Each Tag")}
           </button>
           <span>
             {lines.length} {lines.length === 1 ? t("plotline") : t("plotlines")} · {reading.length} {reading.length === 1 ? t("chapter") : t("chapters")}
@@ -94,11 +94,11 @@ export function PlotGridView() {
           </p>
           <div className="plot-empty-actions">
             <button type="button" className="primary" onClick={add}>
-              {t("Add plotline")}
+              {t("Add Plotline")}
             </button>
             {tagsLeft && (
               <button type="button" onClick={() => change(linesFromTags, t("plotlines from tags"))}>
-                {t("One for each tag")}
+                {t("One for Each Tag")}
               </button>
             )}
           </div>
@@ -123,19 +123,19 @@ export function PlotGridView() {
                         value={line.name}
                         onKeyDown={(event) => gridKeys(event, -1, index, lines.map((item) => item.id))}
                         placeholder={t("Untitled")}
-                        aria-label={t("Plotline name")}
+                        aria-label={t("Plotline Name")}
                         onChange={(event) => change((current) => updateLine(current, line.id, { name: event.target.value }), t("the plotline name"), `line-name:${line.id}`)}
                       />
                       <span className="plot-line-actions">
-                        <button type="button" className="ghost icon-button" disabled={index === 0} aria-label={t("Move left")} title={t("Move left")} onClick={() => change((current) => moveLine(current, line.id, -1), t("the plotline order"))}>
+                        <button type="button" className="ghost icon-button" disabled={index === 0} aria-label={t("Move Left")} title={t("Move Left")} onClick={() => change((current) => moveLine(current, line.id, -1), t("the plotline order"))}>
                           <ChevronLeftIcon size={14} />
                         </button>
                         <button
                           type="button"
                           className="ghost icon-button"
                           disabled={index === lines.length - 1}
-                          aria-label={t("Move right")}
-                          title={t("Move right")}
+                          aria-label={t("Move Right")}
+                          title={t("Move Right")}
                           onClick={() => change((current) => moveLine(current, line.id, 1), t("the plotline order"))}
                         >
                           <ChevronRightIcon size={14} />
@@ -154,7 +154,7 @@ export function PlotGridView() {
                 {acts.length > 1 && (
                   <tr className="plot-act">
                     <th scope="rowgroup" colSpan={lines.length + 1}>
-                      <span>{act.title || t("Untitled act")}</span>
+                      <span>{act.title || t("Untitled Act")}</span>
                     </th>
                   </tr>
                 )}

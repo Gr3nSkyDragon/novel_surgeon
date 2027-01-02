@@ -7,7 +7,7 @@ import { Dialog } from "./Dialog";
 import { FolderDrop } from "./FolderDrop";
 import { some } from "./ScrivenerDialog";
 
-const USES: { id: FolderUse; label: string }[] = [{ id: "chapters", label: t("Manuscript") }, ...ENTRY_KINDS.map(({ id, plural }) => ({ id, label: plural })), { id: "research", label: t("Research") }, { id: "skip", label: t("Leave out") }];
+const USES: { id: FolderUse; label: string }[] = [{ id: "chapters", label: t("Manuscript") }, ...ENTRY_KINDS.map(({ id, plural }) => ({ id, label: plural })), { id: "research", label: t("Research") }, { id: "skip", label: t("Leave Out") }];
 
 /** A folder of Markdown notes, an Obsidian vault say, as a new book or into the open one. */
 export function NotesImportDialog({ into, onClose }: { into: "new" | "open"; onClose: () => void }) {
@@ -30,11 +30,11 @@ export function NotesImportDialog({ into, onClose }: { into: "new" | "open"; onC
     else onClose();
   };
   return (
-    <Dialog title={t("Import notes")} className="scrivener" onClose={() => !busy && onClose()}>
+    <Dialog title={t("Import Notes")} className="scrivener" onClose={() => !busy && onClose()}>
       {!vault ? (
         <FolderDrop
-          folder={t("Choose the folder")}
-          zip={t("Choose a zip of it")}
+          folder={t("Choose the Folder")}
+          zip={t("Choose a Zip of It")}
           busyText={t("Reading the notes…")}
           onBusy={setBusy}
           onFiles={async (files) => {
@@ -79,6 +79,6 @@ export function NotesImportDialog({ into, onClose }: { into: "new" | "open"; onC
 }
 
 export function notesSaid(title: string, report: NotesReport): string {
-  const came = [...some(report.chapters, "chapter"), ...some(report.entries, t("Story Bible entry"), t("Story Bible entries")), ...some(report.research, t("research file")), ...some(report.notes, "note"), ...some(report.links, "link")];
+  const came = [...some(report.chapters, "chapter"), ...some(report.entries, t("Story Bible entry"), t("Story Bible Entries")), ...some(report.research, t("research file")), ...some(report.notes, "note"), ...some(report.links, "link")];
   return t("Imported {title}{x}.", { title, x: came.length ? `: ${came.join(", ")}` : "" });
 }

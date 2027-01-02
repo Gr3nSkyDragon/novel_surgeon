@@ -131,7 +131,7 @@ function Overview({ shown, doc: { bible }, edit, ear }: { shown: Shown; doc: Bib
   return (
     <>
       {OVERVIEW_FIELDS.map(({ key, label, placeholder }) => CONFLICT_LAYERS.includes(key) && !layers ? key === CONFLICT_LAYERS[0] && (
-        <button key={key} type="button" className="add" onClick={() => setLayers(true)}><Icon name="plus" />{" "}{t("Layers of conflict")}</button>
+        <button key={key} type="button" className="add" onClick={() => setLayers(true)}><Icon name="plus" />{" "}{t("Layers of Conflict")}</button>
       ) : (
         <Fill key={key} id={`over-${key}`} label={label} placeholder={placeholder} value={bible.overview[key] ?? ""} ear={ear} onWrite={(text) => edit((draft) => setOverview(draft, key, text), key)} />
       ))}
@@ -140,12 +140,12 @@ function Overview({ shown, doc: { bible }, edit, ear }: { shown: Shown; doc: Bib
         <div key={theme.id}>
           <div className="theme">
             <Fill id={`theme-${theme.id}`} label={t("Theme")} placeholder={t("“Grief can’t be outrun.”")} value={theme.statement} ear={ear} onWrite={(statement) => edit((draft) => updateTheme(draft, theme.id, { statement }), `theme:${theme.id}`)} />
-            <button type="button" className="icon" aria-label={t("Delete theme {statement}", { statement: theme.statement })} onClick={() => edit((draft) => removeTheme(draft, theme.id))}><Icon name="trash" /></button>
+            <button type="button" className="icon" aria-label={t("Delete Theme {statement}", { statement: theme.statement })} onClick={() => edit((draft) => removeTheme(draft, theme.id))}><Icon name="trash" /></button>
           </div>
-          <Fill id={`shows-${theme.id}`} label={t("How it shows")} placeholder={t("Images, choices, and turns that carry it.")} value={theme.shows} ear={ear} onWrite={(shows) => edit((draft) => updateTheme(draft, theme.id, { shows }), `shows:${theme.id}`)} />
+          <Fill id={`shows-${theme.id}`} label={t("How It Shows")} placeholder={t("Images, choices, and turns that carry it.")} value={theme.shows} ear={ear} onWrite={(shows) => edit((draft) => updateTheme(draft, theme.id, { shows }), `shows:${theme.id}`)} />
         </div>
       ))}
-      <button type="button" className="add" onClick={() => edit((draft) => addTheme(draft).project)}><Icon name="plus" />{" "}{t("Add a theme")}</button>
+      <button type="button" className="add" onClick={() => edit((draft) => addTheme(draft).project)}><Icon name="plus" />{" "}{t("Add a Theme")}</button>
       <References entryId={null} images={bible.images} shown={shown} edit={edit} />
     </>
   );
@@ -164,7 +164,7 @@ function Entries({ book, pictures, part, coming, onOpen, onAdd }: { book: Projec
   return (
     <>
       {part === "characters" ? (
-        <button type="button" className="add" onClick={() => onAdd("character")}><Icon name="plus" />{" "}{t("Add a character")}</button>
+        <button type="button" className="add" onClick={() => onAdd("character")}><Icon name="plus" />{" "}{t("Add a Character")}</button>
       ) : (
         <div className="adds" role="group" aria-label={t("Add")}>
           {WORLD.map((kind) => <button key={kind.id} type="button" onClick={() => onAdd(kind.id)}>+ {kind.label}</button>)}
@@ -223,18 +223,18 @@ function EntryPage({ entry, shown, book, edit, ear, onBack, onRemove }: { entry:
         <button type="button" className="icon" aria-label={t("Delete {name}", { name: entry.name || t("this entry") })} onClick={onRemove}><Icon name="trash" /></button>
       </div>
       <div className="who">
-        <button type="button" className={face ? "portrait filled" : "portrait"} aria-label={entry.picture ? t("Change picture") : t("Add a picture")} onClick={() => (setTrouble(""), setPicking(true))}>
-          {face ? <img src={face} alt="" /> : <><Icon name="picture" /><span>{entry.picture && shown.ready ? t("On desktop") : t("Picture")}</span></>}
+        <button type="button" className={face ? "portrait filled" : "portrait"} aria-label={entry.picture ? t("Change Picture") : t("Add a Picture")} onClick={() => (setTrouble(""), setPicking(true))}>
+          {face ? <img src={face} alt="" /> : <><Icon name="picture" /><span>{entry.picture && shown.ready ? t("On Desktop") : t("Picture")}</span></>}
         </button>
         <Fill id="entry-name" big label={t("Name")} value={entry.name} ear={ear} onWrite={(name) => patch({ name }, "name")} />
       </div>
-      {picking && <PictureSheet title={t("Main picture")} trouble={trouble} onPick={take} onRemove={entry.picture ? () => (patch({ picture: undefined }), setPicking(false)) : undefined} onClose={() => setPicking(false)} />}
-      <Fill id="entry-summary" label={t("In one line")} placeholder={person ? t("Who they are.") : t("What it is.")} value={entry.summary} ear={ear} onWrite={(summary) => patch({ summary }, "summary")} />
+      {picking && <PictureSheet title={t("Main Picture")} trouble={trouble} onPick={take} onRemove={entry.picture ? () => (patch({ picture: undefined }), setPicking(false)) : undefined} onClose={() => setPicking(false)} />}
+      <Fill id="entry-summary" label={t("In One Line")} placeholder={person ? t("Who they are.") : t("What it is.")} value={entry.summary} ear={ear} onWrite={(summary) => patch({ summary }, "summary")} />
       {person ? (
         <>
           <div className="fill">
             <span className="fill-label">{t("Part")}</span>
-            <div className="choice" role="group" aria-label={t("Part in the story")}>
+            <div className="choice" role="group" aria-label={t("Part in the Story")}>
               {TIERS.map((tier) => <button key={tier.id} type="button" aria-pressed={(entry.tier ?? "side") === tier.id} onClick={() => patch({ tier: tier.id })}>{tier.label}</button>)}
             </div>
           </div>
@@ -252,11 +252,11 @@ function EntryPage({ entry, shown, book, edit, ear, onBack, onRemove }: { entry:
           </select>
         </label>
       )}
-      <Fill id="entry-aliases" label={t("Other names")} placeholder={t("Separated by commas")} value={entry.aliases.map((name, at) => (at && /^\S/.test(name) ? ` ${name}` : name)).join(",")} ear={ear} onWrite={(names) => patch({ aliases: names ? names.split(",") : [] }, "aliases")} />
+      <Fill id="entry-aliases" label={t("Other Names")} placeholder={t("Separated by commas")} value={entry.aliases.map((name, at) => (at && /^\S/.test(name) ? ` ${name}` : name)).join(",")} ear={ear} onWrite={(names) => patch({ aliases: names ? names.split(",") : [] }, "aliases")} />
       {person && (
         <div className="fill">
           <span className="fill-label">{t("Sheet")}</span>
-          <div className="choice" role="group" aria-label={t("Character sheet")}>
+          <div className="choice" role="group" aria-label={t("Character Sheet")}>
             <button type="button" aria-pressed={sheet === "short"} onClick={() => patch({ sheet: "short" })}>{t("Short")}</button>
             <button type="button" aria-pressed={sheet === "full"} onClick={() => patch({ sheet: "full" })}>{t("Comprehensive")}</button>
           </div>
@@ -280,7 +280,7 @@ function EntryPage({ entry, shown, book, edit, ear, onBack, onRemove }: { entry:
         if (field.trim()) edit((draft) => addFields(draft, id, [field]));
         setField("");
       }}>
-        <input id="new-field" aria-label={t("New field")} placeholder={t("New field")} autoComplete="off" value={field} onChange={(event) => setField(event.target.value)} />
+        <input id="new-field" aria-label={t("New Field")} placeholder={t("New Field")} autoComplete="off" value={field} onChange={(event) => setField(event.target.value)} />
         <button type="submit" disabled={!field.trim()}>{t("Add")}</button>
       </form>
       <References entryId={id} images={entry.images} shown={shown} edit={edit} />
@@ -304,20 +304,20 @@ function Relationships({ entry, book, edit, ear }: { entry: Entry; book: Project
             <div className="theme">
               <label className="fill">
                 <span>{other}</span>
-                <select aria-label={t("How {name} and {other} are linked", { name: entry.name || t("this one"), other })} value={choiceOf(link, entry.id)} onChange={(event) => edit((draft) => chooseRelation(draft, link, entry.id, event.target.value as RelationChoice))}>
+                <select aria-label={t("How {name} and {other} Are Linked", { name: entry.name || t("this one"), other })} value={choiceOf(link, entry.id)} onChange={(event) => edit((draft) => chooseRelation(draft, link, entry.id, event.target.value as RelationChoice))}>
                   {RELATION_CHOICES.map((kind) => <option key={kind.id} value={kind.id}>{kind.label}</option>)}
                 </select>
               </label>
-              <button type="button" className="icon" aria-label={t("Remove the link with {other}", { other })} onClick={() => edit((draft) => removeRelation(draft, link.id))}><Icon name="trash" /></button>
+              <button type="button" className="icon" aria-label={t("Remove the Link with {other}", { other })} onClick={() => edit((draft) => removeRelation(draft, link.id))}><Icon name="trash" /></button>
             </div>
-            <Fill id={`link-${link.id}`} label={t("More about it")} placeholder={t("Owes him money")} value={link.note ?? ""} ear={ear} onWrite={(note) => edit((draft) => updateRelation(draft, link.id, { note }), `link:${link.id}`)} />
+            <Fill id={`link-${link.id}`} label={t("More About It")} placeholder={t("Owes him money")} value={link.note ?? ""} ear={ear} onWrite={(note) => edit((draft) => updateRelation(draft, link.id, { note }), `link:${link.id}`)} />
           </div>
         );
       })}
       <label className="fill">
-        <span>{t("Link with")}</span>
+        <span>{t("Link With")}</span>
         <select value="" onChange={(event) => event.target.value && edit((draft) => addRelation(draft, entry.id, event.target.value).project)}>
-          <option value="">{t("Choose who or what")}</option>
+          <option value="">{t("Choose Who or What")}</option>
           {others.map((item) => <option key={item.id} value={item.id}>{item.name.trim() || t("Unnamed")}</option>)}
         </select>
       </label>

@@ -11,30 +11,30 @@ import { anyTear, INKS, MAP_FONTS, MOST_RIPS, PAPERS, SHEET, shiftedLine, type M
  * the lines that join them.
  */
 export const CHART_KINDS = [
-  ["stars", t("Star chart")],
-  ["solar", t("Solar system")],
-  ["systems", t("Star systems")],
+  ["stars", t("Star Chart")],
+  ["solar", t("Solar System")],
+  ["systems", t("Star Systems")],
 ] as const;
 export type ChartKind = (typeof CHART_KINDS)[number][0];
 
 /** What a star or a planet can look like. "ink" is drawn in the chart's ink. */
 export const STAR_LOOKS = [
   ["dot", t("Dot")],
-  ["four", t("Four points")],
-  ["five", t("Five points")],
-  ["six", t("Six points")],
-  ["eight", t("Eight points")],
+  ["four", t("Four Points")],
+  ["five", t("Five Points")],
+  ["six", t("Six Points")],
+  ["eight", t("Eight Points")],
   ["burst", t("Engraved")],
   ["ringed", t("Ringed")],
-  ["double", t("Double star")],
+  ["double", t("Double Star")],
   ["glow", t("Glow")],
   ["flare", t("Flare")],
 ] as const;
 export const SUN_LOOKS = [
   ["sun", t("Sun")],
-  ["rays", t("Sun with rays")],
-  ["ball", t("Glowing sun")],
-  ["hole", t("Black hole")],
+  ["rays", t("Sun with Rays")],
+  ["ball", t("Glowing Sun")],
+  ["hole", t("Black Hole")],
 ] as const;
 export const DEEP_LOOKS = [
   ["cluster", t("Cluster")],
@@ -47,10 +47,10 @@ export const PLANET_LOOKS = [
   ["bands", t("Banded")],
   ["craters", t("Cratered")],
   ["storm", t("Stormy")],
-  ["land", t("Seas and land")],
+  ["land", t("Seas and Land")],
   ["crescent", t("Crescent")],
   ["smooth", t("Smooth")],
-  ["gas", t("Gas giant")],
+  ["gas", t("Gas Giant")],
   ...Array.from({ length: 10 }, (_, index) => [`painted-${index}`, t("Painted {index}", { index: index + 1 })] as const),
 ] as const;
 export const isPlanet = (look: string): boolean => PLANET_LOOKS.some(([id]) => id === look);
@@ -92,8 +92,8 @@ export type Title = { id: string; star: string; text: string; dx: number; dy: nu
 export const CHART_LAYERS = [
   ["figures", t("Figures")],
   ["lines", t("Lines")],
-  ["spheres", t("Stars and planets")],
-  ["names", t("Names and words")],
+  ["spheres", t("Stars and Planets")],
+  ["names", t("Names and Words")],
 ] as const;
 export type ChartLayer = (typeof CHART_LAYERS)[number][0];
 
@@ -133,13 +133,13 @@ export const SKIES = [
   ["#14203f", t("Midnight")],
   ["#0b0d16", t("Black")],
   ["#2b2350", t("Violet")],
-  ["#10383d", t("Deep teal")],
+  ["#10383d", t("Deep Teal")],
   ["#3a1d2b", t("Wine")],
 ] as const;
 export const LIGHT_INKS = [
   ["#f3e9d0", t("Ivory")],
   ["#e3b85c", t("Gold")],
-  ["#b9d3ee", t("Pale blue")],
+  ["#b9d3ee", t("Pale Blue")],
   ["#ffffff", t("White")],
   ["#eab3b0", t("Rose")],
 ] as const;
@@ -160,7 +160,7 @@ export const TINTS = [
   ["#b79ae0", t("Violet")],
   ["#c9b394", t("Sand")],
 ] as const;
-export const CHART_FONTS = [...MAP_FONTS, ["orbitron", t("Starship")], ["michroma", t("Console")], ["oxanium", t("Station")], ["audiowide", t("Cruiser")], ["zen-dots", t("Android")], ["poiret-one", t("Art deco")]] as const;
+export const CHART_FONTS = [...MAP_FONTS, ["orbitron", t("Starship")], ["michroma", t("Console")], ["oxanium", t("Station")], ["audiowide", t("Cruiser")], ["zen-dots", t("Android")], ["poiret-one", t("Art Deco")]] as const;
 
 export type FigureArt = { id: string; name: string; w: number; h: number };
 export const FIGURES: FigureArt[] = art;

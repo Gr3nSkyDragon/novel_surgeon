@@ -1,8 +1,9 @@
 import { t, tn, tx } from "../i18n";
-import { GrammarGroup } from "./GrammarSettings";
+import { GardenArranger } from "./GardenArranger";
+import { SpellingGroup } from "./GrammarSettings";
 import { CUSTOM_DESK, contrastOf, customTheme, deskTheme, type CustomDesk } from "../model/deskThemes";
 import { autoNumbers } from "../model/chapterNumbers";
-import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { setTheme } from "../model/project";
 import {
@@ -43,16 +44,17 @@ import { CheckIcon, ChevronDownIcon, CloseIcon, PlusIcon } from "./Icons";
 import { ToolbarArranger } from "./ToolbarArranger";
 import { useDismiss } from "./useDismiss";
 
-type Section = "desk" | "minimal" | "page" | "dropcap" | "ornaments" | "book" | "backups" | "tutorial" | "credits";
+type Section = "desk" | "writing" | "minimal" | "page" | "dropcap" | "ornaments" | "book" | "backups" | "tutorial" | "credits";
 
 const SECTIONS: { id: Section; label: string; needsBook: boolean }[] = [
-  { id: "minimal", label: t("Minimal mode"), needsBook: false },
+  { id: "minimal", label: t("Minimal Mode"), needsBook: false },
   { id: "desk", label: t("Desk"), needsBook: false },
+  { id: "writing", label: t("Writing"), needsBook: false },
   { id: "page", label: t("Page"), needsBook: true },
-  { id: "dropcap", label: t("Drop cap"), needsBook: true },
+  { id: "dropcap", label: t("Drop Cap"), needsBook: true },
   { id: "ornaments", label: t("Ornaments"), needsBook: true },
-  { id: "book", label: t("This book"), needsBook: true },
-  { id: "backups", label: t("Books and backups"), needsBook: false },
+  { id: "book", label: t("This Book"), needsBook: true },
+  { id: "backups", label: t("Books and Backups"), needsBook: false },
   { id: "tutorial", label: t("Tutorial"), needsBook: false },
   { id: "credits", label: t("Credits"), needsBook: false },
 ];
@@ -87,23 +89,24 @@ export function SettingsDialog({ onClose }: { onClose: () => void }) {
       if (event.key === "Escape") onClose();
     };
     window.addEventListener("keydown", onKey);
-    dialog.current?.querySelector<HTMLElement>(".settings-nav button.on")?.focus();
     return () => window.removeEventListener("keydown", onKey);
   }, [onClose]);
+  // Only as it opens: a changed setting must not take the keyboard from its control.
+  useEffect(() => dialog.current?.querySelector<HTMLElement>(".settings-nav button.on")?.focus(), []);
 
   // With a book open, minimal mode comes first; on the projects page the look of the desk does.
-  const sections = hasBook ? SECTIONS : (["desk", "minimal", "backups", "tutorial", "credits"] as const).map((id) => SECTIONS.find((item) => item.id === id)!);
+  const sections = hasBook ? SECTIONS : (["desk", "writing", "minimal", "backups", "tutorial", "credits"] as const).map((id) => SECTIONS.find((item) => item.id === id)!);
   return (
     <div className="modal-back" onMouseDown={(event) => event.target === event.currentTarget && onClose()}>
       <div ref={dialog} className="settings-dialog" role="dialog" aria-modal="true" aria-labelledby="settings-title">
         <header className="settings-head">
           <h2 id="settings-title">{t("Settings")}</h2>
-          <button type="button" className="icon-button" aria-label={t("Close settings")} onClick={onClose}>
+          <button type="button" className="icon-button" aria-label={t("Close Settings")} onClick={onClose}>
             <CloseIcon />
           </button>
         </header>
         <div className="settings-body">
-          <nav className="settings-nav" aria-label={t("Settings sections")}>
+          <nav className="settings-nav" aria-label={t("Settings Sections")}>
             {sections.map((item) => (
               <button key={item.id} type="button" data-tour={`settings-${item.id}`} className={section === item.id ? "on" : ""} aria-current={section === item.id} onClick={() => setSection(item.id)}>
                 <strong>{item.label}</strong>
@@ -112,6 +115,7 @@ export function SettingsDialog({ onClose }: { onClose: () => void }) {
           </nav>
           <div className="settings-content">
             {section === "desk" && <DeskSection />}
+            {section === "writing" && <WritingSection />}
             {section === "minimal" && <MinimalSection onClose={onClose} />}
             {section === "page" && hasBook && <PageSection />}
             {section === "dropcap" && hasBook && <DropCapSection />}
@@ -153,142 +157,68 @@ function DeskSection() {
           ))}
           <span className={custom ? "custom-accent on" : "custom-accent"}>
             <span className="muted small">{t("Custom")}</span>
-            <ColorField label={t("Accent color")} value={appearance.accent} onChange={(hex) => setAppearance({ accent: hex })} />
+            <ColorField label={t("Accent Color")} value={appearance.accent} onChange={(hex) => setAppearance({ accent: hex })} />
           </span>
         </div>
       </Group>
       <HomeArtGroup />
-      <Group title={t("Formatting bar")}>
-        <ToolbarArranger />
-      </Group>
       <div className="desk-groups">
         <Group title={t("Sidebar")}>
-          <Toggle
-            checked={appearance.sidebar === "open"}
-            onChange={(open) => setAppearance({ sidebar: open ? "open" : "collapsed" })}
-            label={t("Show the chapter sidebar")}
-          />
-          <Toggle
-            checked={appearance.hideChapters}
-            onChange={(hideChapters) => setAppearance({ hideChapters })}
-            label={t("Hide the chapter sidebar in side by side")}
-            hint={t("And the Loose Pages sidebar on the Scratchpad.")}
-          />
-          <Toggle
-            checked={appearance.hideLoose}
-            onChange={(hideLoose) => setAppearance({ hideLoose })}
-            label={t("Hide the Loose Pages sidebar in side by side")}
-          />
-          <Toggle
-            checked={appearance.chapterTagNames}
-            onChange={(chapterTagNames) => setAppearance({ chapterTagNames })}
-            label={t("Tag names in the chapter list")}
-            hint={t("Show tag names in the sidebar. When off, a colored dot.")}
-          />
+          <Toggle checked={appearance.sidebar === "open"} onChange={(open) => setAppearance({ sidebar: open ? "open" : "collapsed" })} label={t("Show the Chapter Sidebar")} />
+          <Toggle checked={appearance.chapterTagNames} onChange={(chapterTagNames) => setAppearance({ chapterTagNames })} label={t("Tag Names in the Chapter List")} hint={t("When off, a colored dot.")} />
         </Group>
-        <Group title={t("Notes panel")}>
-          <Toggle
-            checked={appearance.goalsDash}
-            onChange={(goalsDash) => setAppearance({ goalsDash })}
-            label={t("Goals dashboard mode")}
-            hint={t("At the top of the notes panel.")}
-          />
-          <Toggle
-            checked={appearance.sprintDash}
-            onChange={(sprintDash) => setAppearance({ sprintDash })}
-            label={t("Sprint dashboard mode")}
-            hint={t("At the top of the notes panel.")}
-          />
+        <Group title={t("Split View")}>
+          <Toggle checked={appearance.hideChapters} onChange={(hideChapters) => setAppearance({ hideChapters })} label={t("Hide the Chapter Sidebar")} hint={t("And the Loose Pages sidebar on the Scratchpad.")} />
+          <Toggle checked={appearance.hideLoose} onChange={(hideLoose) => setAppearance({ hideLoose })} label={t("Hide the Loose Pages Sidebar")} />
         </Group>
-        <Group title={t("Writing")} wide>
-          <Toggle
-            checked={appearance.enterFlow}
-            onChange={(enterFlow) => setAppearance({ enterFlow })}
-            label={t("Enter, Enter, Enter")}
-            hint={t("Paragraph, scene break, new chapter.")}
-          />
-          <Toggle
-            checked={appearance.smartPunctuation}
-            onChange={(smartPunctuation) => setAppearance({ smartPunctuation })}
-            label={t("Smart punctuation")}
-            hint={t("Curly quotes, em dashes, and ellipses. Backspace undoes one.")}
-          />
-          <Toggle
-            checked={appearance.typewriter}
-            onChange={(typewriter) => setAppearance({ typewriter })}
-            label={t("Typewriter scrolling")}
-            hint={t("Keeps your line in the middle of the page.")}
-          />
-          <Toggle
-            checked={appearance.suggestNames}
-            onChange={(suggestNames) => setAppearance({ suggestNames })}
-            label={t("Suggest Story Bible names")}
-            hint={t("Tab accepts one.")}
-          />
-          <Toggle
-            checked={appearance.footnotes}
-            onChange={(footnotes) => setAppearance({ footnotes })}
-            label={t("Footnotes under each chapter")}
-          />
-          <Toggle
-            checked={appearance.spellcheck}
-            onChange={(spellcheck) => setAppearance({ spellcheck })}
-            label={t("Spellcheck")}
-            hint={t("Minimal mode has its own switch.")}
-          />
-          <Toggle
-            checked={appearance.markdownMode}
-            onChange={(markdownMode) => setAppearance({ markdownMode })}
-            label={t("Markdown mode")}
-            hint={t("*italic*, **bold**, > quote, and --- scene break.")}
-          />
-          <Toggle
-            checked={appearance.showMarkdown}
-            onChange={setShowMarkdown}
-            label={t("Show Markdown")}
-            hint={t("Shows the symbols instead of the formatting.")}
-          />
-          <Toggle
-            checked={appearance.vimKeys}
-            onChange={(vimKeys) => setAppearance({ vimKeys })}
-            label={t("Vim keys")}
-            hint={t("Esc to move, i to write.")}
-          />
-          <Choice
-            label={t("Focus on")}
-            value={appearance.focusOn}
-            options={[["off", t("Whole page")], ["paragraph", t("Paragraph")], ["sentence", t("Sentence")]]}
-            onChange={(focusOn) => setAppearance({ focusOn })}
-          />
+        <Group title={t("Notes Panel")}>
+          <Toggle checked={appearance.goalsDash} onChange={(goalsDash) => setAppearance({ goalsDash })} label={t("Goals Dashboard")} />
+          <Toggle checked={appearance.sprintDash} onChange={(sprintDash) => setAppearance({ sprintDash })} label={t("Sprint Dashboard")} />
         </Group>
-        <InterfaceLanguage />
-        <GrammarGroup />
         <Group title={t("Projects")}>
-          <Toggle
-            checked={appearance.bookInfo}
-            onChange={(bookInfo) => setAppearance({ bookInfo })}
-            label={t("Show book details")}
-            hint={t("Word count, chapters, and last edited.")}
-          />
+          <Toggle checked={appearance.bookInfo} onChange={(bookInfo) => setAppearance({ bookInfo })} label={t("Show Book Details")} hint={t("Word count, chapters, and last edited.")} />
+          <Toggle checked={appearance.moodLog} onChange={(moodLog) => setAppearance({ moodLog })} label={t("Daily Mood Log")} hint={t("Asks once a day, when you open a book.")} />
         </Group>
-        <Group title={t("Dictation")}>
-          <Toggle
-            checked={appearance.liveWords}
-            onChange={(liveWords) => setAppearance({ liveWords })}
-            label={t("Show words as you speak")}
-            hint={t("When off, words appear when you pause.")}
-          />
-        </Group>
-        <Group title={t("Daily mood log")}>
-          <Toggle
-            checked={appearance.moodLog}
-            onChange={(moodLog) => setAppearance({ moodLog })}
-            label={t("Ask about my mood each day")}
-            hint={t("Once a day, when you open a book.")}
-          />
-        </Group>
-        <UpdatesGroup />
+        <GardenArranger />
+        <div className="settings-stack">
+          <InterfaceLanguage />
+          <UpdatesGroup />
+        </div>
       </div>
+    </div>
+  );
+}
+
+/* ---------- Writing ---------- */
+
+/** Everything that changes what happens while the writer types. */
+function WritingSection() {
+  const appearance = useAppearance();
+  return (
+    <div className="settings-stack writing-groups">
+      <Group title={t("Typing")} wide>
+        <Toggle checked={appearance.enterFlow} onChange={(enterFlow) => setAppearance({ enterFlow })} label={t("Enter, Enter, Enter")} hint={t("Paragraph, scene break, new chapter.")} />
+        <Toggle checked={appearance.smartPunctuation} onChange={(smartPunctuation) => setAppearance({ smartPunctuation })} label={t("Smart Punctuation")} hint={t("Curly quotes, em dashes, and ellipses. Backspace undoes one.")} />
+        <Toggle checked={appearance.suggestNames} onChange={(suggestNames) => setAppearance({ suggestNames })} label={t("Suggest Story Bible Names")} hint={t("Tab accepts one.")} />
+        <Toggle checked={appearance.liveWords} onChange={(liveWords) => setAppearance({ liveWords })} label={t("Show Words as You Dictate")} hint={t("When off, words appear when you pause.")} />
+        <Toggle checked={appearance.markdownMode} onChange={(markdownMode) => setAppearance({ markdownMode })} label={t("Markdown Mode")} hint={t("*italic*, **bold**, > quote, and --- scene break.")} />
+        <Toggle checked={appearance.vimKeys} onChange={(vimKeys) => setAppearance({ vimKeys })} label={t("Vim Keys")} hint={t("Esc to move, i to write.")} />
+      </Group>
+      <SpellingGroup />
+      <Group title={t("On the Page")} wide>
+        <Toggle checked={appearance.typewriter} onChange={(typewriter) => setAppearance({ typewriter })} label={t("Typewriter Scrolling")} hint={t("Keeps your line in the middle of the page.")} />
+        <Toggle checked={appearance.footnotes} onChange={(footnotes) => setAppearance({ footnotes })} label={t("Footnotes Under Each Chapter")} />
+        <Toggle checked={appearance.showMarkdown} onChange={setShowMarkdown} label={t("Show Markdown")} hint={t("Shows the symbols instead of the formatting.")} />
+        <Choice
+          label={t("Focus On")}
+          value={appearance.focusOn}
+          options={[["off", t("Whole Page")], ["paragraph", t("Paragraph")], ["sentence", t("Sentence")]]}
+          onChange={(focusOn) => setAppearance({ focusOn })}
+        />
+      </Group>
+      <Group title={t("Formatting Bar")}>
+        <ToolbarArranger />
+      </Group>
     </div>
   );
 }
@@ -310,7 +240,7 @@ function ThemeRows() {
             {kind === id && (
               <span className="theme-row-now">
                 <i style={{ background: `linear-gradient(90deg, ${current.colors.panel} 50%, ${current.colors.raised} 50%)` }} aria-hidden="true" />
-                {id === "custom" ? t("In use") : current.name}
+                {id === "custom" ? t("In Use") : current.name}
               </span>
             )}
             <ChevronDownIcon size={16} className={open === id ? "theme-caret open" : "theme-caret"} />
@@ -349,7 +279,7 @@ function CustomColors() {
         ))}
       </div>
       <label className="custom-desk-start">
-        <span className="muted small">{t("Start from")}</span>
+        <span className="muted small">{t("Start From")}</span>
         <select
           value=""
           onChange={(event) => {
@@ -358,7 +288,7 @@ function CustomColors() {
           }}
         >
           <option value="" disabled>
-            {t("Choose a theme")}
+            {t("Choose a Theme")}
           </option>
           {DESK_THEMES.map((theme) => (
             <option key={theme.id} value={theme.id}>
@@ -395,12 +325,12 @@ function UpdatesGroup() {
       <Toggle
         checked={update.auto}
         onChange={(auto) => void setAutoUpdate(auto)}
-        label={t("Download new versions by itself")}
+        label={t("Download New Versions by Itself")}
         hint={t("Asks before restarting.")}
       />
       <div className="row">
         <button type="button" disabled={busy} onClick={() => void checkForUpdate()}>
-          {t("Check now")}
+          {t("Check Now")}
         </button>
         <UpdateRing />
         <UpdateButton className="ghost" />
@@ -480,7 +410,7 @@ function PageSection() {
             ))}
             <span className={theme.paper === "custom" ? "custom-accent on" : "custom-accent"}>
               <span className="muted small">{t("Custom")}</span>
-              <ColorField label={t("Paper color")} value={paperColor(theme)} onChange={(hex) => setPaper("custom", hex)} />
+              <ColorField label={t("Paper Color")} value={paperColor(theme)} onChange={(hex) => setPaper("custom", hex)} />
             </span>
           </div>
         </Group>
@@ -488,7 +418,7 @@ function PageSection() {
           <TextFontPicker value={page.font} onChange={(font) => set({ font })} />
           <Slider label={t("Size")} value={page.size} min={14} max={26} step={1} format={(value) => t("{value} px", { value })} onChange={(size) => set({ size })} />
           <Choice
-            label={t("Line spacing")}
+            label={t("Line Spacing")}
             value={nearest(page.leading, [1.4, 1.62, 1.85, 2.05])}
             options={[
               [1.4, t("Snug")],
@@ -499,7 +429,7 @@ function PageSection() {
             onChange={(leading) => set({ leading })}
           />
           <Choice
-            label={t("Page width")}
+            label={t("Page Width")}
             value={page.width}
             options={[
               ["narrow", t("Narrow")],
@@ -515,8 +445,8 @@ function PageSection() {
             label={t("Style")}
             value={page.paragraphs}
             options={[
-              ["indent", t("Indented (book)")],
-              ["spaced", t("Spaced (web)")],
+              ["indent", t("Indented (Book)")],
+              ["spaced", t("Spaced (Web)")],
             ]}
             onChange={(paragraphs) => set({ paragraphs })}
           />
@@ -526,7 +456,7 @@ function PageSection() {
               <Toggle
                 checked={page.flushOpening}
                 onChange={(flushOpening) => set({ flushOpening })}
-                label={t("No indent on opening paragraphs")}
+                label={t("No Indent on Opening Paragraphs")}
                 hint={t("First paragraph of a chapter or scene.")}
               />
             </>
@@ -535,15 +465,15 @@ function PageSection() {
             label={t("Alignment")}
             value={page.align}
             options={[
-              ["left", t("Ragged right")],
+              ["left", t("Ragged Right")],
               ["justify", t("Justified")],
             ]}
             onChange={(align) => set({ align })}
           />
-          <Toggle checked={page.hyphenate || page.align === "justify"} disabled={page.align === "justify"} onChange={(hyphenate) => set({ hyphenate })} label={t("Hyphenate long words")} hint={page.align === "justify" ? t("Always on with justified text.") : undefined} />
+          <Toggle checked={page.hyphenate || page.align === "justify"} disabled={page.align === "justify"} onChange={(hyphenate) => set({ hyphenate })} label={t("Hyphenate Long Words")} hint={page.align === "justify" ? t("Always on with justified text.") : undefined} />
         </Group>
         <button type="button" className="link-button" onClick={() => set({ ...pick(DEFAULT_PAGE, ["font", "size", "leading", "width", "paragraphs", "indent", "flushOpening", "align", "hyphenate"]) })}>
-          {t("Reset page to defaults")}
+          {t("Reset Page to Defaults")}
         </button>
       </div>
       <PagePreview />
@@ -558,7 +488,7 @@ function DropCapSection() {
   return (
     <div className="settings-split">
       <div className="settings-stack">
-        <Group title={t("Drop cap")}>
+        <Group title={t("Drop Cap")}>
           <Choice
             label={t("Style")}
             value={page.dropCap}
@@ -588,7 +518,7 @@ function DropCapSection() {
           </Group>
           <Group title={t("Spacing")}>
             <Choice
-              label={t("Space after")}
+              label={t("Space After")}
               value={page.dropGap}
               options={[
                 [0, t("None")],
@@ -601,25 +531,25 @@ function DropCapSection() {
             <Toggle
               checked={page.dropOptical}
               onChange={(dropOptical) => set({ dropOptical })}
-              label={t("Optical spacing")}
+              label={t("Optical Spacing")}
               hint={t("Less space after open letters such as T and Y.")}
             />
-            <Choice label={t("Preview with")} value={sampleLetter} options={SAMPLE_LETTERS.map((letter) => [letter, letter] as [string, string])} onChange={setSampleLetter} />
+            <Choice label={t("Preview With")} value={sampleLetter} options={SAMPLE_LETTERS.map((letter) => [letter, letter] as [string, string])} onChange={setSampleLetter} />
           </Group>
           <Group title={t("Color")}>
             <Choice
               label={t("Color")}
               value={page.dropColor}
               options={[
-                ["ink", t("Same as text")],
+                ["ink", t("Same as Text")],
                 ["accent", t("Accent")],
                 ["custom", t("Custom")],
               ]}
               onChange={(dropColor) => set({ dropColor })}
             />
-            {page.dropColor === "custom" && <ColorField label={t("Drop cap color")} value={page.dropHex} onChange={(dropHex) => set({ dropHex })} />}
+            {page.dropColor === "custom" && <ColorField label={t("Drop Cap Color")} value={page.dropHex} onChange={(dropHex) => set({ dropHex })} />}
           </Group>
-          <Group title={t("Opening line")}>
+          <Group title={t("Opening Line")}>
             <Toggle checked={page.leadIn} onChange={(leadIn) => set({ leadIn })} label={t("Small capitals for the rest of the first line")} />
           </Group>
         </fieldset>
@@ -633,7 +563,7 @@ const ORNAMENT_SIZES: [OrnamentSize, string][] = [
   ["small", t("Small")],
   ["medium", t("Medium")],
   ["large", t("Large")],
-  ["huge", t("Extra large")],
+  ["huge", t("Extra Large")],
 ];
 
 function OrnamentSection() {
@@ -641,7 +571,7 @@ function OrnamentSection() {
   // A headpiece of the writer's own is known only once it has loaded: until then the title choices below would stay hidden.
   useOwnArt();
   const none = [{ id: "none", name: t("None") }];
-  const empty = [{ id: "space", name: t("Empty line"), text: t("Empty line") }];
+  const empty = [{ id: "space", name: t("Empty Line"), text: t("Empty Line") }];
   const typed = Object.entries(SCENE_TEXT)
     .filter(([id]) => id !== "space")
     .map(([id, mark]) => ({ id, name: mark.name, text: mark.text }));
@@ -650,7 +580,7 @@ function OrnamentSection() {
     <div className="settings-split">
       <div className="settings-stack">
         <p className="muted small">{t("Right-click an ornament to change its use.")}</p>
-        <Group title={t("Chapter titles")}>
+        <Group title={t("Chapter Titles")}>
           <Choice
             label={t("Align")}
             value={page.headAlign}
@@ -666,9 +596,9 @@ function OrnamentSection() {
               label={t("Place")}
               value={page.headPlace}
               options={[
-                ["above", t("Above the art")],
-                ["on", t("On the art")],
-                ["below", t("Below the art")],
+                ["above", t("Above the Art")],
+                ["on", t("On the Art")],
+                ["below", t("Below the Art")],
               ]}
               onChange={(headPlace) => set({ headPlace })}
             />
@@ -676,7 +606,7 @@ function OrnamentSection() {
           {chosenOrnament(page, "head") && page.headPlace === "on" && (
             <>
               <Choice
-                label={t("Behind the title")}
+                label={t("Behind the Title")}
                 value={page.headBack}
                 options={[
                   ["blur", t("Blurred")],
@@ -693,13 +623,13 @@ function OrnamentSection() {
           <OrnamentPicker use="head" label={t("Headpieces")} plain={none} value={page.headpiece} onChange={(headpiece) => set({ headpiece })} />
           {chosenOrnament(page, "head") && <Choice label={t("Size")} value={page.headSize} options={ORNAMENT_SIZES} onChange={(headSize) => set({ headSize })} />}
         </Group>
+        <Group title={t("Scene Break")} hint={t("Between scenes. The manuscript keeps a plain break.")}>
+          <OrnamentPicker use="scene" label={t("Scene Breaks")} plain={empty} marks={typed} value={page.sceneBreak} onChange={(sceneBreak) => set({ sceneBreak })} />
+          {chosenOrnament(page, "scene") && <Choice label={t("Size")} value={page.sceneSize} options={ORNAMENT_SIZES} onChange={(sceneSize) => set({ sceneSize })} />}
+        </Group>
         <Group title={t("Tailpiece")} hint={t("Under the last line of every chapter.")}>
           <OrnamentPicker use="tail" label={t("Tailpieces")} plain={none} value={page.tailpiece} onChange={(tailpiece) => set({ tailpiece })} />
           {chosenOrnament(page, "tail") && <Choice label={t("Size")} value={page.tailSize} options={ORNAMENT_SIZES} onChange={(tailSize) => set({ tailSize })} />}
-        </Group>
-        <Group title={t("Scene break")} hint={t("Between scenes. The manuscript keeps a plain break.")}>
-          <OrnamentPicker use="scene" label={t("Scene breaks")} plain={empty} marks={typed} value={page.sceneBreak} onChange={(sceneBreak) => set({ sceneBreak })} />
-          {chosenOrnament(page, "scene") && <Choice label={t("Size")} value={page.sceneSize} options={ORNAMENT_SIZES} onChange={(sceneSize) => set({ sceneSize })} />}
         </Group>
         {anyArt && (
           <Group title={t("Color")}>
@@ -707,17 +637,17 @@ function OrnamentSection() {
               label={t("Color")}
               value={page.ornColor}
               options={[
-                ["ink", t("Same as text")],
+                ["ink", t("Same as Text")],
                 ["accent", t("Accent")],
                 ["custom", t("Custom")],
               ]}
               onChange={(ornColor) => set({ ornColor })}
             />
-            {page.ornColor === "custom" && <ColorField label={t("Ornament color")} value={page.ornHex} onChange={(ornHex) => set({ ornHex })} />}
+            {page.ornColor === "custom" && <ColorField label={t("Ornament Color")} value={page.ornHex} onChange={(ornHex) => set({ ornHex })} />}
           </Group>
         )}
         <button type="button" className="link-button" onClick={() => set(DEFAULT_ORNAMENTS)}>
-          {t("Reset ornaments to defaults")}
+          {t("Reset Ornaments to Defaults")}
         </button>
       </div>
       <PagePreview short />
@@ -797,7 +727,7 @@ function OrnamentPicker({ use, label, plain, marks = [], value, onChange }: { us
             void tintPiece(chosen.id, tint);
             studio.changeProject((project) => ({ ...project, own: { ...project.own, pieces: project.own?.pieces?.map((piece) => (piece.id === chosen.id ? { ...piece, tint } : piece)) } }), { label: t("ornament color") });
           }}
-          label={t("Print in the ornament color")}
+          label={t("Print in the Ornament Color")}
           hint={t("Turn off to keep the picture’s own colors.")}
         />
       </OwnRow>
@@ -859,7 +789,7 @@ function OrnamentMenu({ at, group, onMove, onClose }: { at: { piece: { name: str
       }}
     >
       <span className="ornament-menu-name muted small">{at.piece.name}</span>
-      {(["head", "tail", "scene"] as const).map((use) => (
+      {(["head", "scene", "tail"] as const).map((use) => (
         <button key={use} type="button" role="menuitemradio" aria-checked={group === use} className="menu-check" onClick={() => (group === use ? onClose() : onMove(use))}>
           <span className="menu-check-mark" aria-hidden="true">{group === use ? "✓" : ""}</span>
           {tx("Set as {one}", { one: GROUP_NAMES[use].one })}
@@ -876,7 +806,7 @@ function AddOwn({ accept, busy, onFiles, title, className }: { accept: string; b
   return (
     <>
       <button type="button" className={className} disabled={busy} title={title} onClick={() => input.current?.click()}>
-        <PlusIcon /> <span>{busy ? t("Adding…") : t("Add your own")}</span>
+        <PlusIcon /> <span>{busy ? t("Adding…") : t("Add Your Own")}</span>
       </button>
       <input
         ref={input}
@@ -1027,7 +957,7 @@ function TutorialSection({ onClose }: { onClose: () => void }) {
         </div>
       </Group>
       {studio.project?.kind !== "screenplay" && (
-        <Group title={t("More to try")} hint={studio.project ? t("Short lessons, in the book that’s open. Undo takes back what you add.") : t("Short lessons. From here, most open in the practice draft.")}>
+        <Group title={t("More to Try")} hint={studio.project ? t("Short lessons, in the book that’s open. Undo takes back what you add.") : t("Short lessons. From here, most open in the practice draft.")}>
           <LessonList onPick={onClose} />
         </Group>
       )}
@@ -1072,15 +1002,15 @@ function BookSection({ onClose, onBackups }: { onClose: () => void; onBackups: (
           <Toggle
             checked={autoNumbers(studio.project)}
             onChange={studio.setAutoNumber}
-            label={t("Number chapters automatically")}
+            label={t("Number Chapters Automatically")}
             hint={t("Only titles like “Chapter 12”.")}
           />
         </Group>
       )}
-      <Group title={studio.project?.title ?? t("This book")} hint={studio.inMemory ? t("Not saved to your library yet.") : undefined}>
+      <Group title={studio.project?.title ?? t("This Book")} hint={studio.inMemory ? t("Not saved to your library yet.") : undefined}>
         <div className="row">
           <button type="button" onClick={() => { onClose(); void studio.closeProject(); }}>
-            {t("Close this book")}
+            {t("Close This Book")}
           </button>
           {studio.backupId && (
             <button type="button" onClick={onBackups}>
@@ -1099,13 +1029,13 @@ function BookSection({ onClose, onBackups }: { onClose: () => void; onBackups: (
                   {t("Move to Deleted")}
                 </button>
                 <button type="button" className="ghost" onClick={() => setConfirm(false)}>
-                  {t("Keep it")}
+                  {t("Keep It")}
                 </button>
               </div>
             </div>
           ) : (
             <button type="button" className="danger-outline" onClick={() => setConfirm(true)}>
-              {t("Delete this book")}
+              {t("Delete This Book")}
             </button>
           )}
         </Group>
@@ -1150,7 +1080,7 @@ function BookCoverGroup({ onClose }: { onClose: () => void }) {
         </span>
         <div className="settings-controls">
           <button type="button" data-tour="add-cover" onClick={() => setEditing(true)}>
-            {url ? t("Change or crop the cover") : t("Add a cover")}
+            {url ? t("Change or Crop the Cover") : t("Add a Cover")}
           </button>
           {url && (
             <button
@@ -1158,7 +1088,7 @@ function BookCoverGroup({ onClose }: { onClose: () => void }) {
               className="ghost"
               onClick={() => void removeCover(store).then(() => setVersion((value) => value + 1))}
             >
-              {t("Remove the cover")}
+              {t("Remove the Cover")}
             </button>
           )}
           <button
@@ -1168,7 +1098,7 @@ function BookCoverGroup({ onClose }: { onClose: () => void }) {
               void studio.openPrint(undefined, "book", "kdp", true);
             }}
           >
-            {t("Paperback cover")}
+            {t("Paperback Cover")}
           </button>
         </div>
       </div>
@@ -1176,7 +1106,7 @@ function BookCoverGroup({ onClose }: { onClose: () => void }) {
         <Toggle
           checked={coverInExports(studio.project)}
           onChange={(on) => studio.changeProject((current) => ({ ...current, coverInExports: on ? undefined : false }), { label: t("the cover in exports") })}
-          label={t("Include the cover in exports")}
+          label={t("Include the Cover in Exports")}
           hint={t("Word, EPUB, Regular PDF and MP3.")}
         />
       )}
@@ -1206,13 +1136,13 @@ function MinimalSection({ onClose }: { onClose: () => void }) {
       <p className="muted settings-intro">
         {tx("Hides everything but the page. {x} + {x2} + {x3}, {x4} to leave.", { x: <kbd>{t("Ctrl")}</kbd>, x2: <kbd>{t("Shift")}</kbd>, x3: <kbd>{t("M")}</kbd>, x4: <kbd>{t("Esc")}</kbd> })}
       </p>
-      <Group title={t("Keep on screen")}>
+      <Group title={t("Keep on Screen")}>
         {MINIMAL_PARTS.map((part) => (
           <Toggle key={part.id} checked={keep.includes(part.id)} onChange={(on) => setKeep(part.id, on)} label={part.label} />
         ))}
         {keep.length > 0 && (
           <button type="button" className="ghost small align-start" onClick={() => setAppearance({ minimalKeep: [] })}>
-            {t("Hide everything again")}
+            {t("Hide Everything Again")}
           </button>
         )}
       </Group>
@@ -1220,7 +1150,7 @@ function MinimalSection({ onClose }: { onClose: () => void }) {
         <Toggle
           checked={appearance.minimalFullscreen}
           onChange={(on) => setAppearance({ minimalFullscreen: on })}
-          label={t("Fill the whole screen")}
+          label={t("Fill the Whole Screen")}
           hint={t("Hides the title bar and taskbar.")}
         />
       </Group>
@@ -1234,22 +1164,18 @@ function MinimalSection({ onClose }: { onClose: () => void }) {
             enterMinimal();
           }}
         >
-          {t("Try minimal mode now")}
+          {t("Try Minimal Mode Now")}
         </button>
       )}
     </div>
   );
 }
 
-/**
- * Drop cap typefaces by genre: pick a genre, then a tile showing your letter
- * in each face. "Everyday" holds the text faces and decorative ones already on
- * this computer.
- */
+/** The drop cap typeface: a list by genre, with the sample letter in each face beside its name. "Everyday" holds the text faces and decorative ones already on this computer. */
 function DropFontPicker({ value, letter, bold, onChange }: { value: string; letter: string; bold: boolean; onChange: (id: string) => void }) {
   const everyday = useMemo(
     () => [
-      { id: "body", name: t("Same as the text"), stack: "var(--page-font)" },
+      { id: "body", name: t("Same as the Text"), stack: "var(--page-font)" },
       ...[...TEXT_FONTS, ...DISPLAY_FONTS].filter((font) => isFontInstalled(font.probe)).map((font) => ({ id: font.id, name: font.name, stack: font.stack })),
     ],
     [],
@@ -1260,7 +1186,7 @@ function DropFontPicker({ value, letter, bold, onChange }: { value: string; lett
   const groups = useMemo(
     () => [
       { id: "everyday", label: t("Everyday"), fonts: everyday },
-      { id: "own", label: t("Your own"), fonts: ownFontList(studio.project).map((font) => fontById(font.id)) },
+      { id: "own", label: t("Your Own"), fonts: ownFontList(studio.project).map((font) => fontById(font.id)) },
       ...GENRE_FONTS,
     ],
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -1278,56 +1204,42 @@ function DropFontPicker({ value, letter, bold, onChange }: { value: string; lett
     }
     setBusy(false);
   };
-  const [genre, setGenre] = useState(() => groups.find((group) => group.fonts.some((font) => font.id === value))?.id ?? "everyday");
-  const shown = groups.find((group) => group.id === genre) ?? groups[0];
   const current = groups.flatMap((group) => group.fonts).find((font) => font.id === value);
   const missing = (current as FontChoice | undefined)?.missing;
   return (
-    <div className="setting-line top">
-      <span className="setting-label">{t("Typeface")}</span>
-      <div className="dropfont-picker">
-        <div className="genre-chips" role="tablist" aria-label={t("Typeface genre")}>
-          {groups.map((group) => (
-            <button key={group.id} type="button" role="tab" aria-selected={genre === group.id} className={genre === group.id ? "on" : ""} onClick={() => setGenre(group.id)}>
-              {group.label}
-            </button>
+    <>
+      <label className="setting-line">
+        <span className="setting-label">{t("Typeface")}</span>
+        <select className="dropfont-select" value={current ? value : "body"} style={{ "--drop-weight": bold ? 700 : 400 } as CSSProperties} onChange={(event) => onChange(event.target.value)} onKeyDown={(event) => {
+          // Escape closes the list and leaves Settings open.
+          if (event.key === "Escape" && CSS.supports("selector(:open)") && event.currentTarget.matches(":open")) event.stopPropagation();
+        }}>
+          {groups.map((group) => group.fonts.length > 0 && (
+            <optgroup key={group.id} label={group.label}>
+              {group.fonts.map((font) => (
+                <option key={font.id} value={font.id} data-letter={letter} style={{ "--face": font.stack } as CSSProperties}>
+                  {font.name}
+                </option>
+              ))}
+            </optgroup>
           ))}
-        </div>
-        <div className="dropfont-grid" role="radiogroup" aria-label={t("{label} typefaces", { label: shown.label })}>
-          {shown.fonts.map((font) => (
-            <button
-              key={font.id}
-              type="button"
-              role="radio"
-              aria-checked={value === font.id}
-              className={value === font.id ? "dropfont-tile on" : "dropfont-tile"}
-              onClick={() => onChange(font.id)}
-              title={font.name}
-            >
-              <span className="dropfont-letter" style={{ fontFamily: font.stack, fontWeight: bold ? 700 : 400 }}>
-                {letter}
-              </span>
-              <span className="dropfont-name">{font.name}</span>
-            </button>
-          ))}
-          {shown.id === "own" && <AddOwn className="dropfont-tile add" accept=".ttf,.otf,.woff,.woff2,image/*,.svg" busy={busy} onFiles={(files) => void add(files)} title={t("Add a font file, or pictures of letters")} />}
-        </div>
-        {shown.id === "own" && (
-          <span className="muted small">
-            {t("Font file, or letter pictures named B.png. Only add art you can publish.")}
-          </span>
-        )}
-        {current && (
-          <span className="muted small">
-            {tx("Using {name}{missing}", { name: current.name, missing: missing &&
-              (missing.length > 13
-                ? t(". This alphabet has only {listLetters}, so other letters are set in a plain serif.", { listLetters: listLetters([..."ABCDEFGHIJKLMNOPQRSTUVWXYZ"].filter((item) => !missing.includes(item)).join(""), "and") })
-                : tn(missing.length, ". This alphabet has no {listLetters}, so that letter is set in a plain serif.", ". This alphabet has no {listLetters}, so those letters are set in a plain serif.", { listLetters: listLetters(missing) })) })}
-          </span>
-        )}
-        {current && shown.id === "own" && shown.fonts.some((font) => font.id === value) && <OwnRow id={value} name={current.name} />}
+        </select>
+      </label>
+      <div className="setting-line">
+        <span className="setting-label" />
+        <span className="font-own">
+          <AddOwn className="link-button" accept=".ttf,.otf,.woff,.woff2,image/*,.svg" busy={busy} onFiles={(files) => void add(files)} title={t("Font file, or letter pictures named B.png. Only add art you can publish.")} />
+          {!!missing?.length && (
+            <span className="muted small">
+              {missing.length > 13
+                ? t("This alphabet has only {listLetters}, so other letters are set in a plain serif.", { listLetters: listLetters([..."ABCDEFGHIJKLMNOPQRSTUVWXYZ"].filter((item) => !missing.includes(item)).join(""), "and") })
+                : tn(missing.length, "This alphabet has no {listLetters}, so that letter is set in a plain serif.", "This alphabet has no {listLetters}, so those letters are set in a plain serif.", { listLetters: listLetters(missing) })}
+            </span>
+          )}
+        </span>
       </div>
-    </div>
+      {current && groups.find((group) => group.id === "own")!.fonts.includes(current as FontChoice) && <OwnRow id={value} name={current.name} />}
+    </>
   );
 }
 
@@ -1373,17 +1285,17 @@ function TextFontPicker({ value, onChange }: { value: string; onChange: (id: str
     <>
       <label className="setting-line">
         <span className="setting-label">{t("Font")}</span>
-        <select aria-label={t("Text typeface")} value={value} onChange={(event) => onChange(event.target.value)}>
-          {mine.length > 0 && <optgroup label={t("Your own")}>{mine.map(option)}</optgroup>}
+        <select aria-label={t("Text Typeface")} value={value} onChange={(event) => onChange(event.target.value)}>
+          {mine.length > 0 && <optgroup label={t("Your Own")}>{mine.map(option)}</optgroup>}
           <optgroup label={t("Included")}>{TEXT_FONTS.filter((font) => font.faces).map(option)}</optgroup>
-          <optgroup label={t("On this computer")}>{TEXT_FONTS.filter((font) => !font.faces).map(option)}</optgroup>
+          <optgroup label={t("On This Computer")}>{TEXT_FONTS.filter((font) => !font.faces).map(option)}</optgroup>
         </select>
       </label>
       <div className="setting-line">
         <span className="setting-label" />
         <span className="font-own">
-          <button type="button" className="link-button" disabled={busy} title={t("Choose all its styles together")} onClick={() => input.current?.click()}>
-            {busy ? t("Adding…") : t("Add a font")}
+          <button type="button" className="link-button" disabled={busy} title={t("Choose All Its Styles Together")} onClick={() => input.current?.click()}>
+            {busy ? t("Adding…") : t("Add a Font")}
           </button>
           {current && (
             <button type="button" className="link-button danger-text" onClick={() => void remove()}>
@@ -1398,7 +1310,7 @@ function TextFontPicker({ value, onChange }: { value: string; onChange: (id: str
           hidden
           multiple
           accept=".ttf,.otf,.woff,.woff2"
-          aria-label={t("Add a font")}
+          aria-label={t("Add a Font")}
           onChange={(event) => {
             const files = [...(event.target.files ?? [])];
             event.target.value = "";

@@ -14,11 +14,11 @@ describe("other versions", () => {
   it("swaps a chapter's words with the ones on the page, and back", () => {
     const { project, id } = book();
     const made = addVersion(project, { chapterId: id }, "Colder", "Cold words.");
-    expect(versionsOf(made.project, { chapterId: id }).map((version) => [version.name, !!version.onPage])).toEqual([["First version", true], ["Colder", false]]);
+    expect(versionsOf(made.project, { chapterId: id }).map((version) => [version.name, !!version.onPage])).toEqual([["First Version", true], ["Colder", false]]);
     const swapped = swapVersion(made.project, { [id]: "Warm words." }, made.id)!;
     expect(swapped.prose).toBe("Cold words.");
     const [onPage, other] = versionsOf(swapped.project, { chapterId: id });
-    expect([onPage.name, onPage.prose, other.name, other.prose]).toEqual(["Colder", "", "First version", "Warm words."]);
+    expect([onPage.name, onPage.prose, other.name, other.prose]).toEqual(["Colder", "", "First Version", "Warm words."]);
     expect(swapVersion(swapped.project, { [id]: swapped.prose }, other.id)!.prose).toBe("Warm words.");
   });
 
@@ -46,7 +46,7 @@ describe("other versions", () => {
     const two = { ...project, chapters: [...project.chapters, { ...project.chapters[0], id: "ch2", beats: [] }], acts: [{ ...project.acts[0], chapterIds: [id, "ch2"] }] };
     const made = addVersion(addVersion(two, { chapterId: id }, "A", "a").project, { chapterId: "ch2" }, "B", "b");
     const joined = mergeProject(made.project, [id, "ch2"], { [id]: "x", ch2: "y" }, true).project;
-    expect(versionsOf(joined, { chapterId: id }).map((version) => version.name)).toEqual(["First version", "A", "B"]);
+    expect(versionsOf(joined, { chapterId: id }).map((version) => version.name)).toEqual(["First Version", "A", "B"]);
     const edited = updateVersion(joined, made.id, { prose: "bb" });
     expect(parseProject(JSON.stringify(edited)).versions).toEqual(edited.versions);
   });
