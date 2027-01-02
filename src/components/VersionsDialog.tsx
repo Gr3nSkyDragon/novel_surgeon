@@ -1,9 +1,13 @@
 import { useEffect, useState } from "react";
 import { sceneTexts, withBeat } from "../model/corkboard";
 import { wordCount } from "../model/markdown";
-import { addVersion, pageWords, removeVersion, sceneOf, updateVersion, versionsOf, type VersionSpot } from "../model/versions";
+import type { Side } from "../model/clashes";
+import { takeRows } from "../model/compare";
+import { addVersion, mergeVersion, pageWords, putWords, removeVersion, sceneOf, settleMerge, updateVersion, versionsOf, type VersionMerge, type VersionSpot } from "../model/versions";
+import { listSnapshots, type Snapshot } from "../storage/snapshots";
 import { settleTyping } from "../state/caret";
 import { useStudio } from "../state/studio";
+import { Sides } from "./ClashesDialog";
 import { Dialog } from "./Dialog";
 import { CloseIcon, PlusIcon } from "./Icons";
 import { CompareText } from "./Snapshots";
@@ -29,6 +33,39 @@ export function VersionsDialog({ id, beatId, onClose }: { id: string; beatId?: s
   const now = scene >= 0 ? (scenes[scene] ?? "") : (studio.texts[id] ?? "");
   const current = versions.find((version) => version.id === chosen) ?? versions.find((version) => !version.onPage);
   const lost = (project.versions ?? []).filter((version) => version.beatId && !version.onPage && version.chapterId === id && !sceneOf(project, version.beatId));
+  const page = pageWords(project, studio.texts, spot);
+  const nameOf = (item: { name: string; at: number }) => item.name || new Date(item.at).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" });
+  /** What the version can be set against besides the page: the other versions, and the whole chapter's snapshots. */
+  const [snapshots, setSnapshots] = useState<Snapshot[]>([]);
+  const { store } = studio;
+  useEffect(() => {
+    let here = true;
+    if (store) void listSnapshots(store, id).then((found) => here && setSnapshots(found), () => {});
+    return () => void (here = false);
+  }, [store, id]);
+  const [against, setAgainst] = useState("");
+  const others = [...versions.filter((version) => version !== current && !version.onPage), ...(scene < 0 ? snapshots : [])];
+  const other = others.find((item) => item.id === against);
+  const [merging, setMerging] = useState<VersionMerge | null>(null);
+  const [sides, setSides] = useState<Record<string, Side>>({});
+  const clashes = merging?.clashes;
+  useEffect(() => setMerging(null), [current?.id, scene]);
+  const undoable = (text: string) => studio.notify(text, { action: { label: "Undo", run: studio.undo } });
+  /** The version's changes go into the page, and it is done with. */
+  const finish = (merge: VersionMerge) => {
+    const put = current && putWords(project, studio.texts, spot, settleMerge(merge, sides));
+    setMerging(null);
+    if (!put) return;
+    studio.rewriteChapter(put.chapterId, put.prose, "merging a version", (book) => removeVersion(book, current.id));
+    undoable(`Merged “${nameOf(current)}”`);
+  };
+  /** Only some of its paragraphs. */
+  const take = (rows: number[]) => {
+    const put = current && putWords(project, studio.texts, spot, takeRows(page, current.prose, rows));
+    if (!put) return;
+    studio.rewriteChapter(put.chapterId, put.prose, "using a passage");
+    undoable("Put the passage on the page");
+  };
   const add = (prose: string) => {
     let made = "";
     studio.changeProject(
@@ -73,7 +110,7 @@ export function VersionsDialog({ id, beatId, onClose }: { id: string; beatId?: s
         </button>
       </div>
       {!versions.length ? (
-        <p className="muted">Write it another way, then compare or swap.</p>
+        <p className="muted">Write it another way, then merge it, swap it in, or delete it.</p>
       ) : (
         <div className="snapshots">
           <ul className="snapshot-list" aria-label="Versions">
@@ -114,6 +151,33 @@ export function VersionsDialog({ id, beatId, onClose }: { id: string; beatId?: s
                         Write
                       </button>
                     </div>
+                    {!editing && others.length > 0 && (
+                      <select aria-label="Compare with" value={other?.id ?? ""} onChange={(event) => setAgainst(event.target.value)}>
+                        <option value="">Compare with the page</option>
+                        {others.map((item) => (
+                          <option key={item.id} value={item.id}>
+                            {nameOf(item)}
+                          </option>
+                        ))}
+                      </select>
+                    )}
+                    {current.base !== undefined && (
+                      <button
+                        type="button"
+                        title="Puts this version’s changes into the page, and keeps the page’s own"
+                        disabled={!!merging}
+                        onClick={() => {
+                          const merge = mergeVersion(project, studio.texts, current);
+                          if (!merge) return;
+                          setEditing(false);
+                          setSides({});
+                          if (merge.clashes.length) setMerging(merge);
+                          else finish(merge);
+                        }}
+                      >
+                        Merge
+                      </button>
+                    )}
                     <button
                       type="button"
                       className="primary"
@@ -137,7 +201,34 @@ export function VersionsDialog({ id, beatId, onClose }: { id: string; beatId?: s
                   <p className="muted small">*italic*, **bold**{scene >= 0 ? "" : ", --- scene break"}</p>
                 </>
               ) : (
-                <CompareText before={pageWords(project, studio.texts, spot)} after={current.prose} from="From the page to this version" whole="All of it" />
+                <>
+                  {clashes && clashes.length > 0 && (
+                    <div className="merge-ask" role="group" aria-label="Changed in both">
+                      <p>
+                        <strong>{clashes.length === 1 ? "1 paragraph changed" : `${clashes.length} paragraphs changed`} in both.</strong> Choose which to keep.
+                      </p>
+                      <div className="merge-list">
+                        {clashes.map((clash) => (
+                          <Sides key={clash.id} clash={clash} names={["On the page", current.name || "This version"]} picked={sides[clash.id] ?? "mine"} onPick={(side) => setSides({ ...sides, [clash.id]: side })} />
+                        ))}
+                      </div>
+                      <div className="row">
+                        <button type="button" className="primary" onClick={() => finish(merging!)}>
+                          Merge
+                        </button>
+                        <button type="button" className="ghost" onClick={() => setMerging(null)}>
+                          Cancel
+                        </button>
+                      </div>
+                    </div>
+                  )}
+                  {!merging &&
+                    (other ? (
+                      <CompareText key={other.id} before={other.prose} after={current.prose} from={`From “${nameOf(other)}” to “${nameOf(current)}”`} sides={[nameOf(other), nameOf(current)]} whole="All of it" />
+                    ) : (
+                      <CompareText before={page} after={current.prose} from="From the page to this version" sides={["On the page", nameOf(current)]} whole="All of it" putLabel="Use" onPutBack={take} />
+                    ))}
+                </>
               )}
             </div>
           )}

@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { folderChooser } from "../state/pdfSave";
 import { BackupList } from "./Backups";
 import { BooksPlace } from "./BooksPlace";
+import { GitGroup } from "./GitGroup";
 import { Group } from "./controls";
 import { useStudio } from "../state/studio";
 import { backupPlace, chooseBackupPlace, listLibrary, makeBackup, type BackupPlace } from "../storage/library";
@@ -72,6 +73,7 @@ export function BackupsSection({ onClose }: { onClose: () => void }) {
           {studio.backupId && <BackupList key={round} id={studio.backupId} onDone={onClose} />}
         </Group>
       )}
+      {studio.backupId && <GitGroup id={studio.backupId} title={studio.project?.title ?? "This book"} />}
       <BooksPlace />
       <Group title="Where backups go" hint="Another drive or a synced folder is safest.">
         <p className="place">{place ? (place.folder ?? "In your books folder") : ""}</p>

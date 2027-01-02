@@ -194,6 +194,12 @@ export function putBackRows(before: string, after: string, rows: Iterable<number
   return write(lineUp(read(before), read(after)).flatMap(({ from, to }, index) => (chosen.has(index) ? from : to) ?? []));
 }
 
+/** The earlier version with some of the rows as the later one has them. */
+export function takeRows(before: string, after: string, rows: Iterable<number>, { read, write }: Paper = PROSE): string {
+  const chosen = new Set(rows);
+  return write(lineUp(read(before), read(after)).flatMap(({ from, to }, index) => (chosen.has(index) ? to : from) ?? []));
+}
+
 export function compareProse(before: string, after: string, { read }: Paper = PROSE): Comparison {
   const rows = lineUp(read(before), read(after)).map(({ from, to, op, pieces }): CompareRow => ({ type: (to ?? from)!.type, ...stanzaOf((to ?? from)!), ...(lineOf((to ?? from)!) ? { line: lineOf((to ?? from)!)!.type } : {}), op, pieces }));
   const count = (op: Op) => rows.reduce((sum, row) => sum + row.pieces.reduce((words, piece) => words + (piece.op === op ? (piece.text.match(/[\p{L}\p{N}\p{M}]+(?:['’][\p{L}\p{N}\p{M}]+)*/gu)?.length ?? 0) : 0), 0), 0);

@@ -2888,8 +2888,8 @@ polygon.subway-node { stroke-width: 2; }
 .snapshot-pick:hover { background: transparent; }
 .snapshot-pick strong { max-width: 100%; overflow-wrap: anywhere; }
 .snapshot-compare { display: flex; flex-direction: column; gap: 0.5rem; min-width: 0; min-height: 0; }
-.snapshot-compare-head { display: flex; gap: 0.5rem; }
-.snapshot-compare-head input { flex: 1; min-width: 0; font-weight: 650; border-color: transparent; background: transparent; padding-left: 0.4rem; }
+.snapshot-compare-head { display: flex; flex-wrap: wrap; gap: 0.5rem; }
+.snapshot-compare-head input { flex: 1 1 11rem; min-width: 0; font-weight: 650; border-color: transparent; background: transparent; padding-left: 0.4rem; }
 .snapshot-compare-head input:hover { border-color: var(--line); }
 .snapshot-compare-head input:focus { border-color: var(--accent); background: var(--bg); }
 .snapshot-sum { display: flex; justify-content: space-between; gap: 1rem; flex-wrap: wrap; padding: 0 0.4rem; }
@@ -2902,6 +2902,14 @@ polygon.subway-node { stroke-width: 2; }
 .compare-scene { text-align: center; letter-spacing: 0.3em; }
 .compare-skipped { display: flex; align-items: center; gap: 0.7rem; font-family: var(--sans); font-size: 0.78rem; color: var(--paper-muted); }
 .compare-skipped::before, .compare-skipped::after { content: ""; flex: 1; border-top: 1px dashed color-mix(in srgb, var(--ink) 22%, transparent); }
+.modal.snapshots-dialog:has(.beside) { width: min(1320px, 100%); }
+.compare-sides { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 1.6rem; }
+.compare-sides > div > * { margin: 0 !important; }
+.compare-names { position: sticky; top: -1rem; z-index: 1; margin: -1rem 0 0; padding: 0.6rem 0; background: var(--paper); border-bottom: 1px solid color-mix(in srgb, var(--ink) 18%, transparent); font-family: var(--sans); }
+.compare-names strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.merge-ask { display: flex; flex-direction: column; gap: 0.7rem; min-height: 0; }
+.merge-ask p { margin: 0; }
+.merge-list { display: grid; gap: 0.7rem; overflow-y: auto; min-height: 0; }
 @media (max-width: 760px) { .snapshots { grid-template-columns: 1fr; grid-template-rows: 9rem minmax(0, 1fr); } }
 
 /* ---------- Rename everywhere ---------- */

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { createEmptyProject, parseProject } from "./project";
 import { mergeProject } from "./splitChapter";
-import { addVersion, pageWords, removeVersion, swapVersion, updateVersion, versionsOf } from "./versions";
+import { addVersion, mergeVersion, pageWords, removeVersion, settleMerge, swapVersion, updateVersion, versionsOf } from "./versions";
 
 const book = () => {
   const { project } = createEmptyProject("Book");
@@ -49,5 +49,23 @@ describe("other versions", () => {
     expect(versionsOf(joined, { chapterId: id }).map((version) => version.name)).toEqual(["First version", "A", "B"]);
     const edited = updateVersion(joined, made.id, { prose: "bb" });
     expect(parseProject(JSON.stringify(edited)).versions).toEqual(edited.versions);
+  });
+
+  it("merges a version's own changes and asks about paragraphs changed in both", () => {
+    const { project, id } = book();
+    const start = "One was warm.\n\nTwo was cold.\n\nThree was dark.";
+    const made = addVersion(project, { chapterId: id }, "B", start);
+    const branch = updateVersion(made.project, made.id, { prose: "One was warm and wet.\n\nTwo was gray.\n\nThree was dark.\n\nFour." });
+    const page = { [id]: "One was warm.\n\nTwo was blue.\n\nThree was very dark." };
+    const version = branch.versions!.find((item) => item.id === made.id)!;
+    const merge = mergeVersion(branch, page, version)!;
+    expect(merge.clashes.map(({ mine, theirs }) => [mine, theirs])).toEqual([["Two was blue.", "Two was gray."]]);
+    expect(settleMerge(merge, {})).toBe("One was warm and wet.\n\nTwo was blue.\n\nThree was very dark.\n\nFour.");
+    expect(settleMerge(merge, { 0: "theirs" })).toContain("Two was gray.");
+    // Swapped first, the other way round merges too.
+    const swapped = swapVersion(branch, page, made.id)!;
+    const back = swapped.project.versions!.find((item) => !item.onPage)!;
+    expect(settleMerge(mergeVersion(swapped.project, { ...page, [id]: swapped.prose }, back)!, {})).toBe("One was warm and wet.\n\nTwo was gray.\n\nThree was very dark.\n\nFour.");
+    expect(mergeVersion(branch, page, { ...version, base: undefined })).toBeNull();
   });
 });

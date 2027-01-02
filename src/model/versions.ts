@@ -1,6 +1,8 @@
 import { sceneTexts } from "./corkboard";
 import { createId } from "./ids";
-import { parseProse, serializeProse } from "./markdown";
+import { settled, type Clash, type Side } from "./clashes";
+import { blockMarkdown, isCell, parseProse, serializeProse, type ProseBlock } from "./markdown";
+import { mergeProse } from "./mergeText";
 import type { Project } from "./types";
 
 /**
@@ -21,6 +23,8 @@ export type Version = {
   /** Markdown. Empty for the one on the page. */
   prose: string;
   onPage?: true;
+  /** The words it was started from, which tell its changes from the page's when it is merged. */
+  base?: string;
 };
 
 /** A whole chapter, or one scene of it by its beat. */
@@ -48,7 +52,7 @@ export function addVersion(project: Project, spot: VersionSpot, name: string, pr
   const where = { chapterId: spot.chapterId, ...(spot.beatId ? { beatId: spot.beatId } : {}) };
   const first: Version[] = there.some((version) => version.onPage) ? [] : [{ id: createId("ver"), ...where, name: "First version", at, prose: "", onPage: true }];
   const count = there.length + first.length + 1;
-  return { project: withVersions(project, [...(project.versions ?? []), ...first, { id, ...where, name: name.trim() || `Version ${count}`, at, prose: tidy(prose, !!spot.beatId) }]), id };
+  return { project: withVersions(project, [...(project.versions ?? []), ...first, { id, ...where, name: name.trim() || `Version ${count}`, at, prose: tidy(prose, !!spot.beatId), ...(prose.trim() ? { base: tidy(prose, !!spot.beatId) } : {}) }]), id };
 }
 
 export function updateVersion(project: Project, id: string, patch: { name?: string; prose?: string }): Project {
@@ -80,6 +84,35 @@ export function pageWords(project: Project, texts: Record<string, string>, spot:
   return home ? (sceneTexts(texts[home.chapterId] ?? "")[home.index] ?? "") : "";
 }
 
+/** A chapter with these words in place of one scene's, or of its own when `index` is -1. */
+function withWords(chapter: string, index: number, words: string): string {
+  if (index < 0) return tidy(words, false);
+  const scenes = sceneTexts(chapter);
+  while (scenes.length <= index) scenes.push("");
+  scenes[index] = tidy(words, true);
+  let last = scenes.length;
+  while (last > 1 && !scenes[last - 1]) last -= 1;
+  return scenes.slice(0, last).flatMap((scene, at) => [...(at ? ["---"] : []), ...(scene ? [scene] : [])]).join("\n\n");
+}
+
+/** The chapter a version belongs to, with these words where the version's would go. */
+export function putWords(project: Project, texts: Record<string, string>, { chapterId, beatId }: VersionSpot, words: string): { chapterId: string; prose: string } | null {
+  const home = beatId ? sceneOf(project, beatId) : { chapterId, index: -1 };
+  return home && texts[home.chapterId] !== undefined ? { chapterId: home.chapterId, prose: withWords(texts[home.chapterId], home.index, words) } : null;
+}
+
+/** A version's own changes put into the words on the page. Where both changed the same paragraph the page's stays, and the two are handed back to choose from. */
+export type VersionMerge = { words: string; clashes: Clash[] };
+export function mergeVersion(project: Project, texts: Record<string, string>, version: Version): VersionMerge | null {
+  if (version.onPage || version.base === undefined) return null;
+  const { blocks, clashes } = mergeProse(parseProse(version.base), parseProse(pageWords(project, texts, version)), parseProse(version.prose));
+  const words = (block: ProseBlock | null) => (!block ? "" : isCell(block) ? blockMarkdown(block) : serializeProse([block]));
+  return { words: serializeProse(blocks), clashes: clashes.map(({ block, mine, theirs }, index) => ({ id: String(index), chapterId: version.chapterId, block, mine: words(mine), theirs: words(theirs) })) };
+}
+
+/** The merged words with every choice made, the last first so the places of the others hold. */
+export const settleMerge = ({ words, clashes }: VersionMerge, sides: Record<string, Side>): string => [...clashes].reverse().reduce((text, clash) => settled(text, clash, sides[clash.id] ?? "mine"), words);
+
 /** Puts a version on the page, and the words that were there in its place. Null when there is nowhere to put it. */
 export function swapVersion(project: Project, texts: Record<string, string>, id: string, at = Date.now()): { project: Project; chapterId: string; prose: string } | null {
   const coming = project.versions?.find((version) => version.id === id);
@@ -88,20 +121,16 @@ export function swapVersion(project: Project, texts: Record<string, string>, id:
   const home = coming.beatId ? sceneOf(project, coming.beatId) : { chapterId: coming.chapterId, index: -1 };
   if (!home || texts[home.chapterId] === undefined) return null;
   const now = pageWords(project, texts, spot);
-  let prose = tidy(coming.prose, !!coming.beatId);
-  if (coming.beatId) {
-    const scenes = sceneTexts(texts[home.chapterId]);
-    while (scenes.length <= home.index) scenes.push("");
-    scenes[home.index] = prose;
-    let last = scenes.length;
-    while (last > 1 && !scenes[last - 1]) last -= 1;
-    prose = scenes.slice(0, last).flatMap((scene, index) => [...(index ? ["---"] : []), ...(scene ? [scene] : [])]).join("\n\n");
-  }
+  const prose = withWords(texts[home.chapterId], home.index, coming.prose);
   const versions = project.versions!.map((version): Version => {
-    if (version.id === id) return { ...version, prose: "", onPage: true };
+    if (version.id === id) {
+      const { base: _base, ...rest } = version;
+      return { ...rest, prose: "", onPage: true };
+    }
     if (!version.onPage || !isIn(version, spot)) return version;
     const { onPage: _onPage, ...rest } = version;
-    return { ...rest, prose: now, at };
+    // Both grew from the same words, so they can still be merged the other way.
+    return { ...rest, prose: now, at, ...(coming.base !== undefined ? { base: coming.base } : {}) };
   });
   return { project: withVersions(project, versions), chapterId: home.chapterId, prose };
 }
@@ -134,7 +163,7 @@ export function parseVersions(value: unknown): Version[] | undefined {
         name: typeof item.name === "string" ? item.name.slice(0, 200) : "",
         at: typeof item.at === "number" ? item.at : 0,
         prose: typeof item.prose === "string" ? item.prose : "",
-        ...(item.onPage === true ? { onPage: true as const } : {}),
+        ...(item.onPage === true ? { onPage: true as const } : typeof item.base === "string" ? { base: item.base } : {}),
       },
     ];
   });

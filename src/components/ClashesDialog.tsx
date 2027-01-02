@@ -44,12 +44,12 @@ export function ClashesDialog() {
 }
 
 /** The two versions beside each other, each with its own words marked. */
-function Sides({ clash: { mine, theirs }, onPick }: { clash: Clash; onPick: (side: Side) => void }) {
+export function Sides({ clash: { mine, theirs }, names = ["Desktop", "Phone"], picked, onPick }: { clash: Clash; names?: [string, string]; /** The one chosen so far, where the choice can still change. */ picked?: Side; onPick: (side: Side) => void }) {
   const { rows } = useMemo(() => compareProse(mine, theirs), [mine, theirs]);
   const side = (name: string, id: "mine" | "theirs", without: "gone" | "new") => {
     const text = id === "mine" ? mine : theirs;
     return (
-      <button type="button" className="clash-side" onClick={() => onPick(id)}>
+      <button type="button" className={picked === id ? "clash-side on" : "clash-side"} aria-pressed={picked && picked === id} onClick={() => onPick(id)}>
         <span className="muted small">{name}</span>
         <span className="compare-text">{text ? rows.map((row, index) => row.op !== without && <Row key={index} row={{ ...row, pieces: row.pieces.filter((piece) => piece.op !== without).map((piece) => (piece.op === "same" ? piece : { ...piece, op: "new" })) }} />) : <em className="muted">Deleted</em>}</span>
       </button>
@@ -57,8 +57,8 @@ function Sides({ clash: { mine, theirs }, onPick }: { clash: Clash; onPick: (sid
   };
   return (
     <div className="clash-sides">
-      {side("Desktop", "mine", "new")}
-      {side("Phone", "theirs", "gone")}
+      {side(names[0], "mine", "new")}
+      {side(names[1], "theirs", "gone")}
     </div>
   );
 }

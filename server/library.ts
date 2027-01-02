@@ -3,6 +3,7 @@ import path from "node:path";
 import { backUp, backupsFolder, forgetSession, isReserved, listBackups, moveBackups, purgeBackups, restoreBackup, touched, type BackupReason } from "./backups.ts";
 import { answerCovers, backUpCovers, binCover, coverFile, unbinCover } from "./covers.ts";
 import { booksFolder, libraryRoot, moveBooks, openRoot, planBooks, useBooks } from "./booksFolder.ts";
+import { commitWaiting, gitSaw, gitStatus, setGit, type GitMode } from "./git.ts";
 import { answerGrammar } from "./grammar.ts";
 import { answerPages } from "./pages.ts";
 import { backupPlace, bookFolder, choosePlace, isOutside, openOutside } from "./places.ts";
@@ -74,6 +75,17 @@ export async function answerLibrary(request: LibraryRequest): Promise<LibraryRep
   }
 }
 
+/** Keeps the books where they are while something is done with them outside a request. */
+async function hold(work: () => Promise<void>): Promise<void> {
+  while (moving) await moving;
+  answering += 1;
+  try {
+    await work();
+  } finally {
+    answering -= 1;
+  }
+}
+
 let moving: Promise<void> | null = null;
 let answering = 0;
 
@@ -98,6 +110,7 @@ async function alone<T>(work: () => Promise<T>): Promise<T> {
  * can't be copied never stops the rest, or the app from closing.
  */
 export function backUpSession(): void {
+  commitWaiting();
   const root = libraryRoot();
   for (const id of forgetSession()) {
     try {
@@ -227,6 +240,16 @@ async function handleLibrary(req: LibraryRequest): Promise<LibraryReply> {
     return json(405, { error: "That projects request is not allowed." });
   }
 
+  // Whether a book's folder is committed to Git by itself (see git.ts).
+  if (url.pathname === "/api/library/git" && (req.method === "GET" || req.method === "POST")) {
+    const body = req.method === "POST" ? ((await readJson(req)) as { id?: string; mode?: GitMode }) : { id: url.searchParams.get("id") ?? "" };
+    const folder = projectFolder(root, body.id ?? "");
+    if (req.method === "GET") return json(200, await gitStatus(root, body.id!, folder));
+    const mode = (body as { mode?: GitMode }).mode;
+    if (mode !== "off" && mode !== "snapshots" && mode !== "saves") return json(400, { error: "That isn’t a way to use Git." });
+    return json(200, await setGit(root, body.id!, folder, mode));
+  }
+
   if (url.pathname === "/api/library/bin") {
     if (req.method === "GET") {
       return json(200, { entries: listBin(root) });
@@ -325,7 +348,10 @@ async function handleLibrary(req: LibraryRequest): Promise<LibraryReply> {
   }
   const projectRoot = projectFolder(root, decodeURIComponent(match[1]));
   const action = match[2];
-  if (req.method !== "GET") touched(decodeURIComponent(match[1]));
+  if (req.method !== "GET") {
+    touched(decodeURIComponent(match[1]));
+    gitSaw(root, decodeURIComponent(match[1]), projectRoot, "", "", hold);
+  }
   const rel = url.searchParams.get("path") ?? url.searchParams.get("dir") ?? "";
 
   if (req.method === "GET" && action === "text") {
@@ -337,6 +363,7 @@ async function handleLibrary(req: LibraryRequest): Promise<LibraryReply> {
     const file = safeJoin(projectRoot, body.path ?? "");
     fs.mkdirSync(path.dirname(file), { recursive: true });
     fs.writeFileSync(file, body.contents ?? "", "utf8");
+    if (/^snapshots[\\/]/.test(body.path ?? "")) gitSaw(root, decodeURIComponent(match[1]), projectRoot, body.path!, body.contents ?? "", hold);
     return json(200, { ok: true });
   }
   if (req.method === "GET" && action === "raw") {

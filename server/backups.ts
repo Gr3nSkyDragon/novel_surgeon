@@ -96,11 +96,15 @@ function copiesIn(shelf: string): Backup[] {
   return newestFirst(found);
 }
 
+/** A book's Git history, which holds every version already. It isn't copied with the book, and stays with it when a copy is put back. */
+const GIT = ".git";
+
 /** Changes whenever any file of the book does. */
 function printOf(folder: string): string {
   const hash = crypto.createHash("sha256");
   const walk = (dir: string, rel: string) => {
     for (const entry of fs.readdirSync(dir, { withFileTypes: true }).sort((a, b) => (a.name < b.name ? -1 : 1))) {
+      if (!rel && entry.name === GIT) continue;
       const file = path.join(dir, entry.name);
       if (entry.isDirectory()) walk(file, `${rel}${entry.name}/`);
       else if (entry.isFile()) hash.update(`${rel}${entry.name}\0`).update(fs.readFileSync(file)).update("\0");
@@ -170,7 +174,7 @@ function backUpTo(shelf: string, folder: string, reason: BackupReason, about: Ab
   // Copied under another name first, so a crash never leaves half a backup that looks whole.
   const partial = path.join(shelf, `.partial-${stamp}`);
   try {
-    fs.cpSync(folder, path.join(partial, "book"), { recursive: true, filter: (from) => from !== path.join(folder, RESEARCH) });
+    fs.cpSync(folder, path.join(partial, "book"), { recursive: true, filter: (from) => from !== path.join(folder, RESEARCH) && from !== path.join(folder, GIT) });
     copyResearch(folder, path.join(partial, "book"), latest && path.join(shelf, latest.stamp, "book"));
     const backup: Backup = { stamp, title: about.title, at: now, reason, words: about.words, chapters: about.chapters, print };
     fs.writeFileSync(path.join(partial, "backup.json"), `${JSON.stringify(backup, null, 2)}\n`);
@@ -204,8 +208,13 @@ export function restoreBackup(root: string, id: string, stamp: string, about: Ab
     fs.rmSync(outgoing, { recursive: true, force: true });
     fs.renameSync(live, outgoing);
     try {
+      if (fs.existsSync(path.join(outgoing, GIT))) {
+        fs.rmSync(path.join(incoming, GIT), { recursive: true, force: true });
+        fs.renameSync(path.join(outgoing, GIT), path.join(incoming, GIT));
+      }
       fs.renameSync(incoming, live);
     } catch (reason) {
+      if (fs.existsSync(path.join(incoming, GIT)) && !fs.existsSync(path.join(outgoing, GIT))) fs.renameSync(path.join(incoming, GIT), path.join(outgoing, GIT));
       fs.renameSync(outgoing, live);
       throw reason;
     }

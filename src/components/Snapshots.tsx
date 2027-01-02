@@ -1,7 +1,8 @@
 import { isBox, shownText } from "../model/markdown";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { Fragment, useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { compareProse, putBackRows, type CompareRow } from "../model/compare";
 import { paperOf, PROSE, type Paper } from "../model/paper";
+import { versionsOf } from "../model/versions";
 import { deleteSnapshot, listSnapshots, renameSnapshot, saveSnapshot, type Snapshot } from "../storage/snapshots";
 import { settleTyping } from "../state/caret";
 import { useStudio } from "../state/studio";
@@ -148,7 +149,9 @@ export function SnapshotsDialog({ id, onClose }: { id: string; onClose: () => vo
 function Compare({ id, snapshot, others, prose, busy, onRename, onRestore }: { id: string; snapshot: Snapshot; others: Snapshot[]; prose: string; busy: boolean; onRename: (name: string) => void; onRestore: () => void }) {
   const studio = useStudio();
   const [againstId, setAgainst] = useState("");
-  const against = others.find((item) => item.id === againstId);
+  // The chapter's other versions can be compared too. They hold words, and a time, as a snapshot does.
+  const versions = useMemo(() => versionsOf(studio.project!, { chapterId: id }).filter((version) => !version.onPage).map((version): Snapshot => ({ ...version, words: 0 })), [studio.project, id]);
+  const against = [...others, ...versions].find((item) => item.id === againstId);
   const paper = paperOf(studio.project);
   const whole = paper === PROSE ? "Whole chapter" : "Whole script";
   const same = useMemo(() => compareProse(snapshot.prose, prose, paper).rows.every((row) => row.op === "same"), [snapshot.prose, prose]);
@@ -170,7 +173,7 @@ function Compare({ id, snapshot, others, prose, busy, onRename, onRestore }: { i
           onBlur={(event) => event.target.value.trim() !== snapshot.name && onRename(event.target.value)}
           onKeyDown={(event) => event.key === "Enter" && event.currentTarget.blur()}
         />
-        {others.length > 0 && (
+        {others.length + versions.length > 0 && (
           <select aria-label="Compare with" value={against?.id ?? ""} onChange={(event) => setAgainst(event.target.value)}>
             <option value="">Compare with now</option>
             {others.map((item) => (
@@ -178,6 +181,15 @@ function Compare({ id, snapshot, others, prose, busy, onRename, onRestore }: { i
                 {label(item)}
               </option>
             ))}
+            {versions.length > 0 && (
+              <optgroup label="Versions">
+                {versions.map((item) => (
+                  <option key={item.id} value={item.id}>
+                    {label(item)}
+                  </option>
+                ))}
+              </optgroup>
+            )}
           </select>
         )}
         <button type="button" data-tour="restore" disabled={busy || same} onClick={onRestore} title="The words there now are saved as a snapshot first">
@@ -185,17 +197,48 @@ function Compare({ id, snapshot, others, prose, busy, onRename, onRestore }: { i
         </button>
       </div>
       {against ? (
-        <CompareText before={older.prose} after={newer!.prose} from={`From “${label(older)}” to “${label(newer!)}”`} whole={whole} paper={paper} />
+        <CompareText before={older.prose} after={newer!.prose} from={`From “${label(older)}” to “${label(newer!)}”`} sides={[label(older), label(newer!)]} whole={whole} paper={paper} />
       ) : (
-        <CompareText before={snapshot.prose} after={prose} from="Since then" whole={whole} paper={paper} onPutBack={putBack} />
+        <CompareText before={snapshot.prose} after={prose} from="Since then" sides={[label(snapshot), "Now"]} whole={whole} paper={paper} onPutBack={putBack} />
       )}
     </div>
   );
 }
 
+let inColumns = (() => {
+  try {
+    return localStorage.getItem("novel-surgeon.compare") === "beside";
+  } catch {
+    return false;
+  }
+})();
+const besideWatchers = new Set<() => void>();
+const watchBeside = (watch: () => void) => (besideWatchers.add(watch), () => void besideWatchers.delete(watch));
+function setBeside(on: boolean) {
+  inColumns = on;
+  try {
+    localStorage.setItem("novel-surgeon.compare", on ? "beside" : "inline");
+  } catch {
+    // Kept until the app closes.
+  }
+  besideWatchers.forEach((watch) => watch());
+}
+
+/** One paragraph as each version has it, its changed words marked. */
+function Beside({ row }: { row: CompareRow }) {
+  const side = (without: "gone" | "new") => <div>{row.op !== without && <Row row={{ ...row, pieces: row.pieces.filter((piece) => piece.op !== without) }} />}</div>;
+  return (
+    <div className="compare-sides">
+      {side("new")}
+      {side("gone")}
+    </div>
+  );
+}
+
 /** Two versions of some words, with what changed between them marked. With `onPutBack`, each change can be put back on its own. */
-export function CompareText({ before, after, from, whole, paper = PROSE, onPutBack }: { before: string; after: string; from: string; whole: string; paper?: Paper; onPutBack?: (rows: number[]) => void }) {
+export function CompareText({ before, after, from, sides, whole, paper = PROSE, onPutBack, putLabel = "Restore" }: { before: string; after: string; from: string; /** What each column is, side by side. */ sides: [string, string]; whole: string; paper?: Paper; onPutBack?: (rows: number[]) => void; /** What the button beside a change says. */ putLabel?: string }) {
   const [all, setAll] = useState(false);
+  const beside = useSyncExternalStore(watchBeside, () => inColumns);
   const { rows, added, removed } = useMemo(() => compareProse(before, after, paper), [before, after, paper]);
   const same = rows.every((row) => row.op === "same");
   /** Changed paragraphs one after another are a passage, put back together from its first. */
@@ -215,28 +258,40 @@ export function CompareText({ before, after, from, whole, paper = PROSE, onPutBa
             <span>
               {from}: <ins>{many(added, "word")} added</ins>, <del>{many(removed, "word")} removed</del>
             </span>
-            <label>
-              <input type="checkbox" checked={all} onChange={(event) => setAll(event.target.checked)} /> {whole}
-            </label>
+            <span className="row">
+              <label>
+                <input type="checkbox" checked={beside} onChange={(event) => setBeside(event.target.checked)} /> Side by side
+              </label>
+              <label>
+                <input type="checkbox" checked={all} onChange={(event) => setAll(event.target.checked)} /> {whole}
+              </label>
+            </span>
           </>
         )}
       </div>
-      <div className="split-text compare-text" tabIndex={0} role="region" aria-label="What changed">
+      <div className={beside && !same ? "split-text compare-text beside" : "split-text compare-text"} tabIndex={0} role="region" aria-label="What changed">
+        {beside && !same && (
+          <div className="compare-sides compare-names small">
+            <strong>{sides[0]}</strong>
+            <strong>{sides[1]}</strong>
+          </div>
+        )}
         {(same || all ? rows.map((row, index) => ({ row, index })) : folded(rows)).map((item, key) => {
           if (!("row" in item)) return <Skipped key={key} count={item.skipped} what={paper === PROSE ? "paragraph" : "line"} />;
-          if (!onPutBack || item.row.op === "same") return <Row key={key} row={item.row} />;
+          const words = beside && !same ? <Beside row={item.row} /> : <Row row={item.row} />;
+          if (!onPutBack || item.row.op === "same") return <Fragment key={key}>{words}</Fragment>;
           const run = passage(item.index);
           return (
             <div key={key} className="compare-change">
-              <Row row={item.row} />
+              {words}
               <span className="compare-put">
                 {run.length > 1 && (
                   <button type="button" className="ghost small" onClick={() => onPutBack(run)}>
-                    Restore all {run.length}
+                    {putLabel} all {run.length}
                   </button>
                 )}
-                <button type="button" className="ghost small" aria-label="Restore this paragraph" onClick={() => onPutBack([item.index])}>
-                  Restore
+                <button type="button" className="ghost small" aria-label={`${putLabel} this paragraph`} onClick={() => onPutBack([item.index])}>
+                  {putLabel}
                 </button>
               </span>
             </div>
