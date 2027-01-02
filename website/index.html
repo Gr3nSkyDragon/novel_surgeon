@@ -3,11 +3,11 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Novel Surgeon: Free Offline Novel Writing App for Windows and Mac</title>
-  <meta name="description" content="Free, offline novel writing software for Windows and Mac. Plan, write, edit, and publish your book with no account. Your files stay on your computer.">
+  <title>Novel Surgeon: Free Offline Novel Writing App for Windows, Mac, and Linux</title>
+  <meta name="description" content="Free, offline novel writing software for Windows, Mac, and Linux. Plan, write, edit, and publish your book with no account. Your files stay on your computer.">
   <meta property="og:type" content="website">
-  <meta property="og:title" content="Novel Surgeon: Free Offline Novel Writing App for Windows and Mac">
-  <meta property="og:description" content="Free, offline novel writing software for Windows and Mac. Plan, write, edit, and publish your book with no account. Your files stay on your computer.">
+  <meta property="og:title" content="Novel Surgeon: Free Offline Novel Writing App for Windows, Mac, and Linux">
+  <meta property="og:description" content="Free, offline novel writing software for Windows, Mac, and Linux. Plan, write, edit, and publish your book with no account. Your files stay on your computer.">
   <link rel="canonical" href="https://novelsurgeon.com/">
   <meta property="og:url" content="https://novelsurgeon.com/">
   <meta property="og:image" content="https://novelsurgeon.com/images/share.jpg">
@@ -32,7 +32,7 @@
     "name": "Novel Surgeon",
     "url": "https://novelsurgeon.com/",
     "applicationCategory": "BusinessApplication",
-    "operatingSystem": "Windows, macOS",
+    "operatingSystem": "Windows, macOS, Linux",
     "description": "Free, offline app for planning, writing, editing, and publishing novels.",
     "image": "https://novelsurgeon.com/images/share.jpg",
     "offers": {
@@ -212,6 +212,7 @@
           <button type="button" data-tab="b:relations" aria-pressed="false"><span>Relationships</span></button>
           <button type="button" data-tab="b:world" aria-pressed="false"><span>World</span></button>
           <button type="button" data-tab="b:maps" aria-pressed="false"><span>Maps</span></button>
+          <button type="button" data-tab="b:charts" aria-pressed="false"><span>Charts</span></button>
           <button type="button" data-tab="b:gloss" aria-pressed="false"><span>Glossary</span></button>
           <button type="button" data-tab="b:named" aria-pressed="false"><span>In the Manuscript</span></button>
           <button type="button" data-tab="b:series" aria-pressed="false"><span>Series</span></button>
@@ -253,6 +254,20 @@
             <div data-view="bm:sheet" hidden>
               <img class="shot" src="images/map-maker-parchments.webp" width="1800" height="1125" loading="lazy" alt="Novel Surgeon showing the same map on yellow parchment with burnt edges">
               <p>Choose from 20 parchments, then tear, burn, stain, or fold them.</p>
+            </div>
+          </div>
+          <div data-view="b:charts" hidden>
+            <div class="switch" role="group" aria-label="Charts">
+              <button type="button" data-tab="bc:stars" aria-pressed="true"><span>Star Charts</span></button>
+              <button type="button" data-tab="bc:solar" aria-pressed="false"><span>Solar Systems</span></button>
+            </div>
+            <div data-view="bc:stars">
+              <img class="shot" src="images/star-chart.webp" width="1800" height="1125" loading="lazy" alt="Novel Surgeon showing a star chart with named constellations in the chart maker, beside its engraved figures">
+              <p>Make up your own constellations, or start from the real ones, with engraved figures to go behind them.</p>
+            </div>
+            <div data-view="bc:solar" hidden>
+              <img class="shot" src="images/solar-system.webp" width="1800" height="1125" loading="lazy" alt="Novel Surgeon showing a solar system in the chart maker, beside its planets">
+              <p>Put planets, moons, and belts around a sun, or chart whole star systems.</p>
             </div>
           </div>
           <div data-view="b:gloss" hidden>
@@ -319,16 +334,16 @@
           </div>
           <div data-view="w:scratch" hidden>
             <div class="switch" role="group" aria-label="Scratchpad view">
-              <button type="button" data-tab="ws:panel" aria-pressed="true"><span>In the Sidebar</span></button>
+              <button type="button" data-tab="ws:panel" aria-pressed="true"><span>Beside Your Chapter</span></button>
               <button type="button" data-tab="ws:page" aria-pressed="false"><span>As a Full Page</span></button>
             </div>
             <div data-view="ws:panel">
-              <img class="shot" src="images/scratchpad-sidebar.webp" width="1800" height="1125" loading="lazy" alt="Novel Surgeon showing the scratchpad beside a chapter">
+              <img class="shot" src="images/scratchpad-beside.webp" width="1800" height="1125" loading="lazy" alt="Novel Surgeon showing a chapter and the scratchpad side by side, each with its own sidebar">
             </div>
             <div data-view="ws:page" hidden>
-              <img class="shot" src="images/scratchpad-page.webp" width="1800" height="1125" loading="lazy" alt="Novel Surgeon showing the scratchpad as a full page">
+              <img class="shot" src="images/scratchpad-page.webp" width="1800" height="1125" loading="lazy" alt="Novel Surgeon showing the scratchpad as a full page, with its loose pages in the sidebar">
             </div>
-            <p>Loose writing beside your chapter or on a full page. Turn it into a chapter when it’s ready.</p>
+            <p>Loose pages beside your chapter or on their own. Add one to a chapter, or make it a chapter, when it’s ready.</p>
           </div>
           <div data-view="w:scribe" hidden>
             <img class="shot" src="images/scribe.webp" width="1800" height="1125" loading="lazy" alt="Novel Surgeon showing a missive beside its text">

@@ -1,6 +1,6 @@
 # Novel Surgeon
 
-> Novel Surgeon is a free, offline app for planning, writing, editing, and publishing novels on Windows and Mac. A Linux version and a map maker, for drawing maps from stamps of old engraved ones, are coming soon. There is no account, and each book stays in files on the writer's computer.
+> Novel Surgeon is a free, offline app for planning, writing, editing, and publishing novels on Windows, Mac, and Linux (in beta). It includes a map maker, for drawing maps from stamps of old engraved ones, and a chart maker, for star charts, solar systems, and star systems. There is no account, and each book stays in files on the writer's computer.
 
 Nothing in the app generates, writes, or rewrites the book. Dictation, handwriting transcription, and reading aloud use models that run on the user's own computer. Apprentice is its phone companion, for Android and iPhone.
 
