@@ -51,6 +51,7 @@ npm run ios        # on a Mac: the same for ios/, to open in Xcode
 The *Apprentice* workflow (`.github/workflows/apprentice.yml`) builds the app for both phones, for a version tag or when started by hand on the Actions tab. The builds are attached to the run under *Artifacts*. A push to `main` only runs the *Tests* workflow.
 
 - **Android:** a version tag also puts the `.apk` on the release. Releases are signed with the app's own key, saved as the repository secrets `ANDROID_KEYSTORE` (the PKCS #12 file in base64, alias `apprentice`) and `ANDROID_KEYSTORE_PASSWORD`. **Keep a backup of both.** Android only updates an app signed with the same key; without it, people would have to uninstall the app, which deletes their writing.
+- **Google Play:** the same run makes an `.aab`, signed with the same key, under *Artifacts* as *Google-Play-Bundle*. Upload it in the Play Console by hand. Play takes each `versionCode` only once. Before the first open test or production release, change the key in *Play app signing* to the app's own. Otherwise Play signs with a key of its own, and copies from GitHub and Play can't update each other.
 - **iPhone:** an unsigned `.ipa`, for [AltStore](https://altstore.io), which signs it with your own Apple ID. A version tag puts it on the release with `altstore.json` (`scripts/altstore.py`), the list AltStore reads. In AltStore, add this source once, and new versions show up there:
 
   `https://novelsurgeon.com/altstore.json`

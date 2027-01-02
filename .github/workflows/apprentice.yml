@@ -107,7 +107,7 @@ jobs:
         run: |
           # Its downloads sometimes fail, so those get another try.
           for wait in 20 60 0; do
-            ./gradlew assembleRelease --console=plain 2>&1 | tee build.log && exit 0
+            ./gradlew assembleRelease bundleRelease --console=plain 2>&1 | tee build.log && exit 0
             grep -q "Could not resolve\|Could not GET\|Could not download" build.log || break
             sleep "$wait"
           done
@@ -124,6 +124,15 @@ jobs:
         with:
           name: Apprentice-Android
           path: mobile/*.apk
+          if-no-files-found: error
+      # For Google Play only, to upload there by hand. It can't be installed, so it stays off the release.
+      - if: env.APPRENTICE_KEY
+        run: cp android/app/build/outputs/bundle/release/app-release.aab "Novel.Surgeon.Apprentice-$(node -p "require('./package.json').version").aab"
+      - if: env.APPRENTICE_KEY
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.2
+        with:
+          name: Google-Play-Bundle
+          path: mobile/*.aab
           if-no-files-found: error
 
   # Build makes the release, in about ten minutes, so this waits for it.
