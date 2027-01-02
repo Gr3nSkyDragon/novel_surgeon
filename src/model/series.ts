@@ -1,6 +1,7 @@
 import { addEntry, bible, entryById, FULL_SHEET, KIND_FIELDS, removeExtra, setExtra, setValue, updateEntry, type Entry, type EntryKind } from "./bible";
 import type { StoryCalendar } from "./calendar";
 import { storyChecks, type StoryCheck } from "./continuity";
+import { spelledOut, typeOf, withType } from "./entryTypes";
 import { createId } from "./ids";
 import { cellKey, placeInStory, plotting, storyOrder, type Plotline, type StoryEvent } from "./plotting";
 import { manuscriptOrder } from "./project";
@@ -75,8 +76,8 @@ export function sharedEntries(books: SeriesBook[]): SharedEntry[] {
     }
     for (const entry of entries) {
       const home = homes.get(entry.id);
-      if (home) home.places.push({ bookId: book.id, entry });
-      else groups.push({ key: seriesId(book.id, entry.id), kind: entry.kind, name: entry.name.trim() || "Unnamed", places: [{ bookId: book.id, entry }] });
+      if (home) home.places.push({ bookId: book.id, entry: spelledOut(book.project, entry) });
+      else groups.push({ key: seriesId(book.id, entry.id), kind: entry.kind, name: entry.name.trim() || "Unnamed", places: [{ bookId: book.id, entry: spelledOut(book.project, entry) }] });
     }
   }
   return groups;
@@ -125,12 +126,14 @@ export function readField(entry: Entry, key: string): string {
 /** Puts words in a field, by the same names. A field added by hand in one book is added to the other. */
 export function writeField(project: Project, entryId: string, key: string, value: string, label = key.replace(/^extra:/, "")): Project {
   const entry = entryById(project, entryId);
-  if (!entry || readField(entry, key) === value) return project;
+  if (!entry || readField(spelledOut(project, entry), key) === value) return project;
   if (key === "aliases") return updateEntry(project, entryId, { aliases: value.split(",").map((name) => name.trim()).filter(Boolean) });
   if (key === "name" || key === "summary" || key === "page") return updateEntry(project, entryId, { [key]: value });
   if (key === "role" && entry.kind !== "character") return project;
   if (key === "role" || key === "say" || key === "picture") return updateEntry(project, entryId, { [key]: value || undefined });
   if (key.startsWith("value:")) return setValue(project, entryId, key.slice(6), value);
+  const own = typeOf(project, entry)?.fields.find((item) => `extra:${tidy(item.label)}` === key);
+  if (own) return setValue(project, entryId, own.id, value);
   const field = entry.extra.find((item) => `extra:${tidy(item.label)}` === key);
   if (field) return value ? setExtra(project, entryId, field.id, { value }) : removeExtra(project, entryId, field.id);
   return value ? updateExtras(project, entryId, [...entry.extra, { id: createId("field"), label, value }]) : project;
@@ -208,11 +211,12 @@ export function bringEntry(project: Project, from: Project, source: Entry, tie: 
   const there = counterpart({ ...source, seriesId: tie }, project);
   if (there) return { project: tied(project, there.id, tie), id: there.id };
   // What changes, and when, is told by the chapters of its own book.
-  const { id: _, extra, inGlossary: __, changes: ___, ...rest } = source;
-  const added = addEntry(project, source.kind, source.name);
+  const whole = entryById(from, source.id) ?? source;
+  const { id: _, extra, inGlossary: __, changes: ___, ...rest } = whole;
+  const added = addEntry(withType(project, typeOf(from, whole)), source.kind, source.name);
   let next = updateEntry(added.project, added.id, { ...rest, seriesId: tie });
   next = updateExtras(next, added.id, extra.map((field) => ({ ...field, id: createId("field") })));
-  next = { ...next, bible: { ...bible(next), entries: bible(next).entries.map((entry) => (entry.id === added.id ? { ...entry, values: { ...source.values } } : entry)) } };
+  next = { ...next, bible: { ...bible(next), entries: bible(next).entries.map((entry) => (entry.id === added.id ? { ...entry, values: { ...whole.values } } : entry)) } };
   for (const relation of relationsOf(from, source.id)) {
     const other = entryById(from, relation.from === source.id ? relation.to : relation.from);
     const end = other && counterpart(other, next);
@@ -241,8 +245,9 @@ export function carryChanges(before: Project, after: Project, other: Project): P
     if (!old || old === entry) continue;
     const twin = counterpart(old, next) ?? (entry.seriesId !== old.seriesId ? counterpart(entry, next) : undefined);
     if (!twin) continue;
-    for (const field of seriesFields([old, entry])) {
-      const [was, now, there] = [readField(old, field.key), readField(entry, field.key), readField(twin, field.key)];
+    const [then, today, theirs] = [spelledOut(before, old), spelledOut(after, entry), spelledOut(next, twin)];
+    for (const field of seriesFields([then, today])) {
+      const [was, now, there] = [readField(then, field.key), readField(today, field.key), readField(theirs, field.key)];
       if (was !== now && now !== there && (there === was || !there.trim()) && !(field.key === "name" && !now.trim())) next = writeField(next, twin.id, field.key, now, field.label);
     }
   }

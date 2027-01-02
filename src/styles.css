@@ -2547,6 +2547,22 @@ body.resizing, body.resizing * { cursor: col-resize !important; user-select: non
 .bible-list-name { font-weight: 600; }
 .bible-list-line { font-size: 0.82rem; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 100%; }
 .bible-list-empty { padding: 0 0.4rem; }
+.bible-folder-entries { min-height: 4px; }
+.bible-folder-head { display: flex; align-items: center; }
+.bible-folder-head > input { flex: 1; min-width: 0; }
+.bible-folder-name { display: flex; align-items: center; gap: 0.35rem; flex: 1; min-width: 0; border: 0; background: transparent; text-align: start; padding: 0.35rem 0.4rem; border-radius: 8px; color: var(--muted); font-weight: 600; }
+.bible-folder-name:hover { background: var(--hover); }
+.bible-folder-name.shut svg { transform: rotate(-90deg); }
+.bible-folder-head .icon-button { opacity: 0; }
+.bible-folder-head:hover .icon-button, .bible-folder-head .icon-button:focus-visible { opacity: 1; }
+.bible-folder-in { margin-inline-start: 0.85rem; border-inline-start: 1px solid var(--line); padding-inline-start: 0.3rem; }
+.entry-types { width: min(620px, 94vw); }
+.entry-type-tabs, .entry-type-add { display: flex; flex-wrap: wrap; gap: 0.4rem; }
+.entry-type { border-block: 1px solid var(--line); margin-block: 0.9rem; padding-block: 0.9rem; }
+.entry-type .bible-entry-row > .bible-field { flex: 1; min-width: 0; }
+.entry-type-fields { display: grid; gap: 0.35rem; margin-block: 0.4rem 0.9rem; justify-items: start; }
+.entry-type-fields > div { display: flex; gap: 0.3rem; width: 100%; }
+.entry-type-fields input { flex: 1; min-width: 0; }
 .bible-add-menu, .bible-template-menu { position: absolute; z-index: 20; top: calc(100% + 4px); right: 0; min-width: 11rem; }
 .bible-template-menu { left: 0; right: auto; }
 .bible-entry-pane { min-width: 0; }

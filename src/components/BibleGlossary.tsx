@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { hasBookPage } from "../model/backPages";
+import { kindName } from "../model/entryTypes";
 import { ENTRY_KINDS, glossary, setKindInGlossary, updateEntry, type EntryKind } from "../model/bible";
 import type { Project } from "../model/types";
 import { requestEntry } from "../state/bibleNav";
@@ -98,7 +99,7 @@ export function BibleGlossary() {
                     <button type="button" className="bible-gloss-name" title="Open its page" onClick={() => requestEntry(entry.id)}>
                       {entry.name}
                     </button>
-                    <span className="bible-gloss-kind">{ENTRY_KINDS.find((item) => item.id === entry.kind)!.label}</span>
+                    <span className="bible-gloss-kind">{kindName(project, entry, ENTRY_KINDS)}</span>
                     {entry.aliases.length > 0 && <span className="muted small">also {entry.aliases.join(", ")}</span>}
                   </dt>
                   <dd>

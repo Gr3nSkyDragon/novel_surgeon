@@ -4,6 +4,7 @@ import { createId } from "./ids";
 import { parseMaps, type WorldMap } from "./maps";
 import { parseRelations, parseSpots, type Relation } from "./relations";
 import { forgetInScenes } from "./scenes";
+import { parseEntryTypes, typeOf, type EntryType } from "./entryTypes";
 import type { Project } from "./types";
 
 /*
@@ -47,6 +48,10 @@ export type EntryField = { id: string; label: string; value: string };
 export type Entry = {
   id: string;
   kind: EntryKind;
+  /** The writer's own type, such as a ship or a god (see model/entryTypes). Its kind says what the rest of the app treats it as. */
+  type?: string;
+  /** The subgroup it is in, from the outside in: "House Vey/Servants". */
+  folder?: string;
   name: string;
   /** Other names it goes by, found in the prose too. */
   aliases: string[];
@@ -131,6 +136,8 @@ export type StoryBible = {
   images?: string[];
   /** Maps of the world, with pins on them (see model/maps). */
   maps?: WorldMap[];
+  /** The writer's own types of entry. */
+  types?: EntryType[];
 };
 
 /** Pictures are named by their contents. */
@@ -269,6 +276,8 @@ export function sheetOf(project: Project, entry: Entry): Sheet {
 
 /** The sheet's own fields for an entry, in order, by section. */
 export function sheetSections(project: Project, entry: Entry): FieldSection[] {
+  const own = typeOf(project, entry);
+  if (own) return [{ title: "", fields: own.fields.map(({ id, label }) => ({ key: id, label, placeholder: "" })) }];
   if (entry.kind !== "character") return [{ title: "", fields: KIND_FIELDS[entry.kind] }];
   return sheetOf(project, entry) === "full" ? FULL_SHEET : [{ title: "", fields: SHORT_SHEET }];
 }
@@ -375,6 +384,8 @@ export function updateEntry(project: Project, entryId: string, patch: Partial<Om
         delete next.role;
         delete next.tier;
       }
+      // Another kind is no longer the writer's own type, unless it is given one.
+      if (patch.kind && !("type" in patch)) delete next.type;
       for (const [key, value] of Object.entries(patch)) if (value === undefined) delete next[key as keyof Entry];
       return next;
     }),
@@ -468,16 +479,22 @@ export function entriesOf(project: Project, kind: EntryKind): Entry[] {
     .sort((a, b) => (kind === "character" ? tierRank(a) - tierRank(b) : 0) || (a.place ?? Infinity) - (b.place ?? Infinity) || byName(a, b));
 }
 
-/** Puts an entry somewhere in its list, or a character among the main, side, or minor ones. `index` counts the list without it. */
-export function placeEntry(project: Project, id: string, index: number, tier?: Tier): Project {
+/** Puts an entry somewhere in its list, or a character among the main, side, or minor ones. With a subgroup ("" for none), the list is only what is in it. `index` counts the list without it. */
+export function placeEntry(project: Project, id: string, index: number, tier?: Tier, folder?: string): Project {
   const moved = entryById(project, id);
   if (!moved) return project;
-  const list = entriesOf(project, moved.kind).filter((entry) => entry.id !== id && (!tier || (entry.tier ?? "side") === tier));
+  const list = entriesOf(project, moved.kind).filter((entry) => entry.id !== id && entry.type === moved.type && (!tier || (entry.tier ?? "side") === tier) && (folder === undefined || (entry.folder ?? "") === folder));
   list.splice(index, 0, moved);
   const places = new Map(list.map((entry, place) => [entry.id, place]));
   return withBible(project, (current) => ({
     ...current,
-    entries: current.entries.map((entry) => (places.has(entry.id) ? { ...entry, place: places.get(entry.id), ...(entry.id === id && tier ? { tier } : {}) } : entry)),
+    entries: current.entries.map((entry) => {
+      if (!places.has(entry.id)) return entry;
+      const next = { ...entry, place: places.get(entry.id), ...(entry.id === id && tier ? { tier } : {}) };
+      if (entry.id !== id || folder === undefined) return next;
+      const { folder: _, ...rest } = next;
+      return folder ? { ...rest, folder } : rest;
+    }),
   }));
 }
 
@@ -585,6 +602,14 @@ const words = (value: unknown, max = 200): string[] =>
         .filter(Boolean)
     : [];
 
+/** A subgroup as it is kept: names with single slashes between them. */
+export const folderPath = (value: unknown): string =>
+  text(value, 400)
+    .split("/")
+    .map((part) => part.trim())
+    .filter(Boolean)
+    .join("/");
+
 function parseEntry(value: unknown, chapterIds: Set<string>): Entry | null {
   const raw = value as Record<string, unknown> | null;
   if (!raw || typeof raw.id !== "string") return null;
@@ -603,6 +628,9 @@ function parseEntry(value: unknown, chapterIds: Set<string>): Entry | null {
     if (typeof raw.role === "string" && raw.role.trim()) entry.role = raw.role.slice(0, 120);
     entry.tier = TIERS.some((tier) => tier.id === raw.tier) ? (raw.tier as Tier) : "side";
   }
+  if (typeof raw.type === "string" && raw.type) entry.type = raw.type.slice(0, 100);
+  const folder = folderPath(raw.folder);
+  if (folder) entry.folder = folder;
   if (typeof raw.place === "number" && Number.isFinite(raw.place)) entry.place = raw.place;
   if (typeof raw.picture === "string" && PICTURE_PATH.test(raw.picture)) entry.picture = raw.picture;
   const images = pictureList(raw.images);
@@ -641,6 +669,7 @@ export function parseBible(value: unknown, chapterIds: string[]): StoryBible | u
   const relations = parseRelations(raw.relations, known, chapters);
   const spots = parseSpots(raw.spots, known);
   const maps = parseMaps(raw.maps, known);
-  if (!Object.keys(overview).length && !themes.length && !entries.length && !sheet && !ignoredNames.length && !images.length && !maps) return undefined;
-  return { overview, themes, entries, ...(sheet ? { sheet } : {}), ...(ignoredNames.length ? { ignoredNames } : {}), ...(images.length ? { images } : {}), ...(relations.length ? { relations } : {}), ...(spots ? { spots } : {}), ...(maps ? { maps } : {}) };
+  const types = parseEntryTypes(raw.types);
+  if (!Object.keys(overview).length && !themes.length && !entries.length && !sheet && !ignoredNames.length && !images.length && !maps && !types.length) return undefined;
+  return { overview, themes, entries, ...(sheet ? { sheet } : {}), ...(ignoredNames.length ? { ignoredNames } : {}), ...(images.length ? { images } : {}), ...(relations.length ? { relations } : {}), ...(spots ? { spots } : {}), ...(maps ? { maps } : {}), ...(types.length ? { types } : {}) };
 }

@@ -1,4 +1,4 @@
-import { KIND_FIELDS, entriesOf, type Entry, type EntryKind } from "./bible";
+import { entriesOf, sheetSections, type Entry, type EntryKind } from "./bible";
 import { plotting, storyOrder } from "./plotting";
 import { manuscriptOrder } from "./project";
 import type { Project } from "./types";
@@ -49,9 +49,9 @@ const toggled = <T>(list: T[] | undefined, item: T, on: boolean) => [...(list ??
 export const setAlmanacPart = (project: Project, part: AlmanacPart, on: boolean): Project => setAlmanac(project, { off: toggled(choices(project).off, part, !on) });
 export const leaveOut = (project: Project, id: string, out: boolean): Project => setAlmanac(project, { leftOut: toggled(choices(project).leftOut, id, out) });
 
-function worldDetails(entry: Entry): AlmanacEntry["details"] {
+function worldDetails(project: Project, entry: Entry): AlmanacEntry["details"] {
   if (entry.kind === "character") return undefined;
-  const found = KIND_FIELDS[entry.kind].flatMap(({ key, label }) => (entry.values[key]?.trim() ? [{ label, value: entry.values[key].trim() }] : []));
+  const found = sheetSections(project, entry).flatMap(({ fields }) => fields).flatMap(({ key, label }) => (entry.values[key]?.trim() ? [{ label, value: entry.values[key].trim() }] : []));
   return found.length ? found : undefined;
 }
 
@@ -76,7 +76,7 @@ export function almanac(project: Project, everything = false): AlmanacSection[] 
     const entries = entriesOf(project, kind as EntryKind).flatMap((entry): AlmanacEntry[] => {
       if (!entry.name.trim() || !shown(entry.id)) return [];
       const say = project.back?.almanac?.say && entry.say?.trim();
-      const details = brief ? undefined : worldDetails(entry);
+      const details = brief ? undefined : worldDetails(project, entry);
       return [{ id: entry.id, term: entry.name.trim(), definition: entry.summary.trim(), ...(say ? { say } : {}), ...(details ? { details } : {}) }];
     });
     if (entries.length) sections.push({ title, entries });

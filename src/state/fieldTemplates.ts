@@ -60,11 +60,13 @@ export function forgetTemplate(id: string): void {
 }
 
 /** A character sheet from another app or a book: Markdown or text as it is, a Word document by its headings and lists. */
-export async function readTemplateFile(file: File): Promise<Omit<FieldTemplate, "id">> {
+export const readTemplateFile = async (file: File): Promise<Omit<FieldTemplate, "id">> => (await readTemplateText(file)).template;
+
+export async function readTemplateText(file: File): Promise<{ text: string; template: Omit<FieldTemplate, "id"> }> {
   let text: string;
   if (/\.docx$/i.test(file.name)) {
     const mammoth = await import("mammoth");
     text = outlineSourceFromHtml((await mammoth.convertToHtml({ arrayBuffer: await file.arrayBuffer() })).value);
   } else text = await file.text();
-  return templateFromText(text, file.name);
+  return { text, template: templateFromText(text, file.name) };
 }

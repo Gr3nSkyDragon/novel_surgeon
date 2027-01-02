@@ -23,6 +23,7 @@ import {
   type Entry,
   type EntryKind,
 } from "../../src/model/bible";
+import { entryTypes, typeOf } from "../../src/model/entryTypes";
 import { RELATION_KINDS, addRelation, otherEnd, relationsOf, removeRelation, updateRelation, type RelationKind } from "../../src/model/relations";
 import { joinSpoken } from "../../src/model/scratch";
 import type { Project } from "../../src/model/types";
@@ -153,7 +154,10 @@ function Entries({ book, pictures, part, coming, onOpen, onAdd }: { book: Projec
   const groups =
     part === "characters"
       ? TIERS.map((tier) => ({ title: tier.label, entries: entriesOf(book, "character").filter((entry) => (entry.tier ?? "side") === tier.id) }))
-      : WORLD.map((kind) => ({ title: kind.plural, entries: entriesOf(book, kind.id) }));
+      : [
+          ...WORLD.map((kind) => ({ title: kind.plural, entries: entriesOf(book, kind.id).filter((entry) => !typeOf(book, entry)) })),
+          ...entryTypes(book).map((type) => ({ title: type.plural, entries: entriesOf(book, type.kind).filter((entry) => entry.type === type.id) })),
+        ];
   /** Once one entry has a picture, the rest show their initial, so the names stay in line. */
   const faced = groups.some((group) => group.entries.some((entry) => entry.picture));
   return (
@@ -176,7 +180,7 @@ function Entries({ book, pictures, part, coming, onOpen, onAdd }: { book: Projec
                   {faced && <span className="face" aria-hidden="true">{entry.picture && pictures[entry.picture] ? <img src={pictures[entry.picture]} alt="" /> : [...entry.name.trim()][0]?.toUpperCase()}</span>}
                   <span>
                     {entry.name.trim() || "Unnamed"}
-                    {(entry.role || entry.summary) && <small>{[entry.role, entry.summary].filter(Boolean).join(" · ")}</small>}
+                    {(entry.folder || entry.role || entry.summary) && <small>{[entry.folder?.split("/").join(" / "), entry.role, entry.summary].filter(Boolean).join(" · ")}</small>}
                   </span>
                 </button>
               </li>
@@ -238,8 +242,12 @@ function EntryPage({ entry, shown, book, edit, ear, onBack, onRemove }: { entry:
       ) : (
         <label className="fill">
           <span>Kind</span>
-          <select value={entry.kind} onChange={(event) => patch({ kind: event.target.value as EntryKind })}>
+          <select value={typeOf(book, entry)?.id ?? entry.kind} onChange={(event) => {
+            const type = entryTypes(book).find((item) => item.id === event.target.value);
+            patch(type ? { kind: type.kind, type: type.id } : { kind: event.target.value as EntryKind });
+          }}>
             {WORLD.map((kind) => <option key={kind.id} value={kind.id}>{kind.label}</option>)}
+            {entryTypes(book).map((type) => <option key={type.id} value={type.id}>{type.name}</option>)}
           </select>
         </label>
       )}

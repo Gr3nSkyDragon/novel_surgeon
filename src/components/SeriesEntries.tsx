@@ -1,5 +1,6 @@
 import { useMemo, useState } from "react";
 import { ENTRY_KINDS, type Entry } from "../model/bible";
+import { spelledOut } from "../model/entryTypes";
 import { bringEntry, counterpart, seriesFields, readField, sharedEntries, type SharedEntry } from "../model/series";
 import { createId } from "../model/ids";
 import type { Project } from "../model/types";
@@ -115,10 +116,11 @@ export function AlsoIn({ entry }: { entry: Entry }) {
   if (!siblings || !studio.libraryId) return null;
   const twins = siblings.books.flatMap((book) => {
     const twin = counterpart(entry, book.project);
-    return twin ? [{ book, twin }] : [];
+    return twin ? [{ book, twin: spelledOut(book.project, twin) }] : [];
   });
   if (!twins.length) return null;
-  const differs = seriesFields([entry, ...twins.map((item) => item.twin)]).filter((field) => new Set([entry, ...twins.map((item) => item.twin)].map((item) => readField(item, field.key).trim()).filter(Boolean)).size > 1);
+  const here = spelledOut(studio.project!, entry);
+  const differs = seriesFields([here, ...twins.map((item) => item.twin)]).filter((field) => new Set([here, ...twins.map((item) => item.twin)].map((item) => readField(item, field.key).trim()).filter(Boolean)).size > 1);
   return (
     <p className="muted small also-in">
       <BooksIcon size={14} /> Also in {twins.map((item) => item.book.title).join(", ")}

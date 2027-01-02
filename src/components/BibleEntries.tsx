@@ -5,6 +5,7 @@ import {
   bible,
   ENTRY_KINDS,
   entriesOf,
+  folderPath,
   hiddenFields,
   moveExtra,
   newEntry,
@@ -26,11 +27,12 @@ import {
   unlink,
 } from "../model/bible";
 import { tierFor } from "../model/autofill";
+import { entryTypes, folderPaths, inFolders, kindName, renameFolder, sizeOf, typeOf, type EntryType, type Folder } from "../model/entryTypes";
 import type { Project } from "../model/types";
 import { useStudio } from "../state/studio";
 import { placeAt, useDragSlide } from "./dragSlide";
 import { focusSoon } from "./focusSoon";
-import { ChevronDownIcon, ChevronUpIcon, CloseIcon, MoreIcon, PlusIcon, SearchIcon } from "./Icons";
+import { ChevronDownIcon, ChevronUpIcon, CloseIcon, MoreIcon, PenIcon, PlusIcon, SearchIcon } from "./Icons";
 import { entryMentions, linkedWith, type BookText } from "../model/bibleMentions";
 import { EntryMentions, UnlistedNames, useBookText } from "./BibleMentions";
 import { EntryChanges } from "./EntryChanges";
@@ -45,10 +47,12 @@ import { showBeside } from "../state/reference";
 import { Portrait } from "./Portrait";
 import { References } from "./References";
 import { TemplateMenu } from "./BibleTemplates";
+import { EntryTypesDialog } from "./EntryTypes";
 
 type Group = "characters" | "world";
-/** Which list (a tier, or a kind of entry), and where in it. */
-type EntrySpot = { section: string; index: number };
+/** Which list (a tier, a kind of entry, or a type), which subgroup of it, and where in that. */
+type EntrySpot = { section: string; folder: string; index: number };
+type EntryList = { id: string; title: string; entries: Entry[] };
 
 const WORLD_KINDS = ENTRY_KINDS.filter((kind) => kind.id !== "character");
 
@@ -74,11 +78,29 @@ export function BibleEntries({ group, initial }: { group: Group; initial?: strin
   const book = useBookText();
   const entries = project?.bible?.entries;
   const counts = useMemo(() => new Map((entries ?? []).map((entry) => [entry.id, entryMentions(book, entry).count])), [book, entries]);
+  const [typing, setTyping] = useState(false);
+  const [shut, setShut] = useState<Set<string>>(new Set());
+  const fold = (key: string, now: boolean) =>
+    setShut((old) => {
+      const next = new Set(old);
+      if (now) next.add(key);
+      else next.delete(key);
+      return next;
+    });
   const list = useRef<HTMLElement>(null);
-  const slide = useDragSlide<EntrySpot>(list, (id, spot) => studio.changeProject((draft) => placeEntry(draft, id, spot.index, TIERS.find((tier) => tier.id === spot.section)?.id), { label: "the order" }));
+  const slide = useDragSlide<EntrySpot>(list, (id, spot) => studio.changeProject((draft) => placeEntry(draft, id, spot.index, TIERS.find((tier) => tier.id === spot.section)?.id, spot.folder), { label: "the order" }));
   if (!project) return null;
   const kinds = kindsOf(group);
-  const lists = kinds.map((kind) => ({ kind, entries: entriesOf(project, kind).filter((entry) => matches(entry, query)) }));
+  const types = group === "world" ? entryTypes(project) : [];
+  /** One list for each tier of character, kind of entry, and type of the writer's own. */
+  const lists: EntryList[] = (
+    group === "characters"
+      ? TIERS.map((tier) => ({ id: tier.id as string, title: `${tier.label} characters`, entries: entriesOf(project, "character").filter((entry) => (entry.tier ?? "side") === tier.id) }))
+      : [
+          ...WORLD_KINDS.map((kind) => ({ id: kind.id as string, title: kind.plural, entries: entriesOf(project, kind.id).filter((entry) => !typeOf(project, entry)) })),
+          ...types.map((type) => ({ id: type.id, title: type.plural || "Untitled", entries: entriesOf(project, type.kind).filter((entry) => entry.type === type.id) })),
+        ]
+  ).map((list) => ({ ...list, entries: list.entries.filter((entry) => matches(entry, query)) }));
   const all = kinds.flatMap((kind) => entriesOf(project, kind));
   const current = all.find((entry) => entry.id === chosen) ?? (chosen === null ? all[0] : undefined);
   /** Once one entry has a picture, the rest show their initial, so the names stay in line. */
@@ -86,13 +108,13 @@ export function BibleEntries({ group, initial }: { group: Group; initial?: strin
   const movedAway = chosen !== null && !current && bible(project).entries.find((entry) => entry.id === chosen);
   const change = (recipe: (draft: Project) => Project, label: string, coalesce?: string) => studio.changeProject(recipe, { label, coalesce });
 
-  const add = (kind: EntryKind, name = "", tier?: Tier) => {
+  const add = (kind: EntryKind, name = "", tier?: Tier, type?: EntryType) => {
     let id = "";
     change((draft) => {
       const added = addEntry(draft, kind, name, tier);
       id = added.id;
-      return added.project;
-    }, `a new ${ENTRY_KINDS.find((item) => item.id === kind)!.label.toLowerCase()}`);
+      return type ? updateEntry(added.project, id, { type: type.id }) : added.project;
+    }, `a new ${(type?.name ?? ENTRY_KINDS.find((item) => item.id === kind)!.label).toLowerCase()}`);
     setQuery("");
     setChosen(id);
     focusSoon(name ? `[data-entry-summary="${id}"]` : `[data-entry-name="${id}"]`);
@@ -105,6 +127,40 @@ export function BibleEntries({ group, initial }: { group: Group; initial?: strin
     add("character", name, tierFor(count, Math.max(1, count, ...all.map((entry) => counts.get(entry.id) ?? 0))));
   };
 
+  /** What is in a subgroup, and the subgroups in it. */
+  const folderRows = (section: string, folder: Folder): ReactNode => (
+    <>
+      <div
+        className="bible-folder-entries"
+        onDragOver={(event) => {
+          const from = slide.drag?.home.section;
+          if (!from || (group !== "characters" && from !== section)) return;
+          slide.over(event, { section, folder: folder.path, index: placeAt(event.currentTarget, ".bible-list-item", event) });
+        }}
+      >
+        {slide.fill(folder.entries, (entry) => entry.id, slide.drag?.spot.section === section && slide.drag.spot.folder === folder.path ? slide.drag.spot.index : null, (entry, index): ReactNode => (
+          <button key={entry.id} type="button" data-slide draggable={!query} onDragStart={(event) => slide.start(event, entry.id, { section, folder: folder.path, index })} onDragEnd={slide.cancel} className={`bible-list-item${slide.away(entry.id)}${entry.id === current?.id ? " on" : ""}${pictured ? " faced" : ""}`} aria-current={entry.id === current?.id} onClick={() => setChosen(entry.id)}>
+            {pictured && <Face entry={entry} url={entry.picture && studio.assetUrls[entry.picture]} />}
+            <span className="bible-list-name">
+              {entry.name.trim() || "Unnamed"}
+              {counts.get(entry.id) ? (
+                <span className="bible-list-count" title="Times named in the manuscript">
+                  {counts.get(entry.id)}
+                </span>
+              ) : null}
+            </span>
+            {(entry.role || entry.summary) && <span className="bible-list-line">{[entry.role, entry.summary].filter(Boolean).join(" · ")}</span>}
+          </button>
+        ))}
+      </div>
+      {folder.folders.map((inner) => (
+        <FolderRow key={inner.path} folder={inner} shut={!query && shut.has(`${section}|${inner.path}`)} onShut={(now) => fold(`${section}|${inner.path}`, now)} onRename={(name) => change((draft) => renameFolder(draft, (entry) => lists.find((list) => list.id === section)!.entries.some((item) => item.id === entry.id), inner.path, name), "a subgroup")}>
+          {folderRows(section, inner)}
+        </FolderRow>
+      ))}
+    </>
+  );
+
   return (
     <div className="bible-entries">
       <aside ref={list} {...slide.area} className="bible-list" aria-label={group === "characters" ? "Characters" : "The world"}>
@@ -116,7 +172,16 @@ export function BibleEntries({ group, initial }: { group: Group; initial?: strin
           {group === "characters" ? (
             <AddMenu label="Character" tour="add-character" items={TIERS.map((tier) => ({ id: tier.id, label: `${tier.label} character` }))} onAdd={(tier) => add("character", "", tier)} />
           ) : (
-            <AddMenu label="Add" tour="add-world" items={WORLD_KINDS} onAdd={(kind) => add(kind)} />
+            <AddMenu
+              label="Add"
+              tour="add-world"
+              items={[...WORLD_KINDS, ...types.map((type) => ({ id: type.id, label: type.name || "Untitled" }))]}
+              onAdd={(id) => {
+                const type = types.find((item) => item.id === id);
+                add(type?.kind ?? (id as EntryKind), "", undefined, type);
+              }}
+              more={{ label: types.length ? "Edit types" : "Your own types", run: () => setTyping(true) }}
+            />
           )}
         </div>
         {group === "characters" && <BookSheet project={project} onChange={(sheet) => change((draft) => setBookSheet(draft, sheet), "the book's character sheet")} />}
@@ -125,46 +190,20 @@ export function BibleEntries({ group, initial }: { group: Group; initial?: strin
             {group === "characters" ? "Everyone in the story: who they are, what they want, and how they change." : "The story’s places, races, things, groups, and terms."}
           </p>
         )}
-        {lists.map(({ kind, entries }) => {
-          const sections =
-            kind === "character"
-              ? TIERS.map((tier) => ({ id: tier.id as string, title: `${tier.label} characters`, entries: entries.filter((entry) => (entry.tier ?? "side") === tier.id) }))
-              : [{ id: kind as string, title: ENTRY_KINDS.find((item) => item.id === kind)!.plural, entries }];
-          return sections
-            // While a character is dragged, every tier is there to drop it in.
-            .filter((section) => section.entries.length || (kind === "character" && slide.drag))
-            .map((section) => (
-              <div
-                key={section.id}
-                className="bible-list-group"
-                onDragOver={(event) => {
-                  const from = slide.drag?.home.section;
-                  if (!from || (kind !== "character" && from !== section.id)) return;
-                  slide.over(event, { section: section.id, index: placeAt(event.currentTarget, ".bible-list-item", event) });
-                }}
-              >
-                <h3>{section.title}</h3>
-                {slide.fill(section.entries, (entry) => entry.id, slide.drag?.spot.section === section.id ? slide.drag.spot.index : null, (entry, index): ReactNode => (
-                  <button key={entry.id} type="button" data-slide draggable={!query} onDragStart={(event) => slide.start(event, entry.id, { section: section.id, index })} onDragEnd={slide.cancel} className={`bible-list-item${slide.away(entry.id)}${entry.id === current?.id ? " on" : ""}${pictured ? " faced" : ""}`} aria-current={entry.id === current?.id} onClick={() => setChosen(entry.id)}>
-                    {pictured && <Face entry={entry} url={entry.picture && studio.assetUrls[entry.picture]} />}
-                    <span className="bible-list-name">
-                      {entry.name.trim() || "Unnamed"}
-                      {counts.get(entry.id) ? (
-                        <span className="bible-list-count" title="Times named in the manuscript">
-                          {counts.get(entry.id)}
-                        </span>
-                      ) : null}
-                    </span>
-                    {(entry.role || entry.summary) && <span className="bible-list-line">{[entry.role, entry.summary].filter(Boolean).join(" · ")}</span>}
-                  </button>
-                ))}
-              </div>
-            ));
-        })}
+        {lists
+          // While a character is dragged, every tier is there to drop it in.
+          .filter((list) => list.entries.length || (group === "characters" && slide.drag))
+          .map((list) => (
+            <div key={list.id} className="bible-list-group">
+              <h3>{list.title}</h3>
+              {folderRows(list.id, inFolders(list.entries))}
+            </div>
+          ))}
         {query && lists.every((list) => !list.entries.length) && <p className="muted bible-hint bible-list-empty">Nothing by that name.</p>}
         <FromTheSeries project={project} characters={group === "characters"} />
         <UnlistedNames project={project} adds={group === "characters" ? "a character" : "a place"} onAdd={addNamed} />
       </aside>
+      {typing && <EntryTypesDialog onClose={() => setTyping(false)} />}
       <div className="bible-entry-pane">
         {current ? (
           <EntryPage key={current.id} entry={current} project={project} book={book} change={change} onRemoved={() => setChosen(null)} />
@@ -214,7 +253,44 @@ function Face({ entry, url }: { entry: Entry; url?: string }) {
   );
 }
 
-function AddMenu<Id extends string>({ label, tour, items, onAdd }: { label: string; tour?: string; items: { id: Id; label: string }[]; onAdd: (id: Id) => void }) {
+/** A subgroup's name, which folds it, or can be typed over. */
+function FolderRow({ folder, shut, onShut, onRename, children }: { folder: Folder; shut: boolean; onShut: (shut: boolean) => void; onRename: (name: string) => void; children: ReactNode }) {
+  const [naming, setNaming] = useState(false);
+  return (
+    <div className="bible-folder" role="group" aria-label={folder.name}>
+      <div className="bible-folder-head">
+        {naming ? (
+          <input
+            autoFocus
+            defaultValue={folder.name}
+            aria-label="Subgroup name"
+            onKeyDown={(event) => {
+              if (event.key === "Enter") event.currentTarget.blur();
+              if (event.key === "Escape") setNaming(false);
+            }}
+            onBlur={(event) => {
+              setNaming(false);
+              if (event.target.value.trim() !== folder.name) onRename(event.target.value);
+            }}
+          />
+        ) : (
+          <>
+            <button type="button" className={shut ? "bible-folder-name shut" : "bible-folder-name"} aria-expanded={!shut} onClick={() => onShut(!shut)}>
+              <ChevronDownIcon size={13} /> {folder.name}
+              <span className="bible-list-count">{sizeOf(folder)}</span>
+            </button>
+            <button type="button" className="ghost icon-button" aria-label={`Rename ${folder.name}`} title="Rename" onClick={() => setNaming(true)}>
+              <PenIcon size={13} />
+            </button>
+          </>
+        )}
+      </div>
+      {!shut && <div className="bible-folder-in">{children}</div>}
+    </div>
+  );
+}
+
+function AddMenu<Id extends string>({ label, tour, items, onAdd, more }: { label: string; tour?: string; items: { id: Id; label: string }[]; onAdd: (id: Id) => void; more?: { label: string; run: () => void } }) {
   const [open, setOpen] = useState(false);
   return (
     <div className="popover-wrap">
@@ -236,6 +312,21 @@ function AddMenu<Id extends string>({ label, tour, items, onAdd }: { label: stri
               {kind.label}
             </button>
           ))}
+          {more && (
+            <>
+              <div className="menu-rule" />
+              <button
+                type="button"
+                role="menuitem"
+                onClick={() => {
+                  setOpen(false);
+                  more.run();
+                }}
+              >
+                {more.label}
+              </button>
+            </>
+          )}
         </div>
       )}
     </div>
@@ -298,14 +389,26 @@ function EntryPage({ entry, project, book, change, onRemoved }: { entry: Entry; 
           className="bible-entry-name"
           data-entry-name={entry.id}
           value={entry.name}
-          placeholder={isCharacter ? "Name" : `Name of the ${ENTRY_KINDS.find((kind) => kind.id === entry.kind)!.label.toLowerCase()}`}
+          placeholder={isCharacter ? "Name" : `Name of the ${kindName(project, entry, ENTRY_KINDS).toLowerCase()}`}
           aria-label="Name"
           onChange={(event) => set({ name: event.target.value }, "the name", "name")}
         />
-        <select value={entry.kind} aria-label="Kind" onChange={(event) => set({ kind: event.target.value as EntryKind }, "the kind")}>
+        <select
+          value={typeOf(project, entry)?.id ?? entry.kind}
+          aria-label="Kind"
+          onChange={(event) => {
+            const type = entryTypes(project).find((item) => item.id === event.target.value);
+            set(type ? { kind: type.kind, type: type.id } : { kind: event.target.value as EntryKind }, "the kind");
+          }}
+        >
           {ENTRY_KINDS.map((kind) => (
             <option key={kind.id} value={kind.id}>
               {kind.label}
+            </option>
+          ))}
+          {entryTypes(project).map((type) => (
+            <option key={type.id} value={type.id}>
+              {type.name || "Untitled"}
             </option>
           ))}
         </select>
@@ -388,6 +491,22 @@ function EntryPage({ entry, project, book, change, onRemoved }: { entry: Entry; 
             }
           />
         </label>
+        <label className="bible-inline">
+          <span>Subgroup</span>
+          <input
+            key={entry.folder ?? ""}
+            list="bible-folders"
+            defaultValue={entry.folder?.split("/").join(" / ") ?? ""}
+            placeholder="House Vey / Servants"
+            onKeyDown={(event) => event.key === "Enter" && event.currentTarget.blur()}
+            onBlur={(event) => folderPath(event.target.value) !== (entry.folder ?? "") && set({ folder: folderPath(event.target.value) || undefined, place: undefined }, "the subgroup")}
+          />
+          <datalist id="bible-folders">
+            {folderPaths(bible(project).entries.filter((item) => (item.kind === "character") === isCharacter)).map((path) => (
+              <option key={path} value={path.split("/").join(" / ")} />
+            ))}
+          </datalist>
+        </label>
         {project.kind !== "screenplay" && <label className="toggle-line small-toggle" title="Print it in the book's glossary">
           <input type="checkbox" checked={!!entry.inGlossary} onChange={(event) => set({ inGlossary: event.target.checked || undefined }, "the printed glossary")} />
           <span className="switch" aria-hidden="true" />
@@ -413,7 +532,7 @@ function EntryPage({ entry, project, book, change, onRemoved }: { entry: Entry; 
       ))}
       {hidden.length > 0 && (
         <p className="muted small bible-hidden">
-          {hidden.length === 1 ? "One more field has" : `${hidden.length} more fields have`} words in {sheet === "short" ? "the comprehensive sheet" : "the short sheet"}; switch to see {hidden.length === 1 ? "it" : "them"}.
+          {hidden.length === 1 ? "One more field has" : `${hidden.length} more fields have`} words in {!isCharacter ? "another kind’s sheet" : sheet === "short" ? "the comprehensive sheet" : "the short sheet"}; switch to see {hidden.length === 1 ? "it" : "them"}.
         </p>
       )}
 

@@ -1,4 +1,5 @@
 import type { View } from "../state/studio";
+import { kindName } from "./entryTypes";
 import { bible, ENTRY_KINDS, OVERVIEW_FIELDS, visibleFields } from "./bible";
 import { plain } from "./find";
 import { paperOf } from "./paper";
@@ -40,7 +41,7 @@ export function findNames(project: Project, query: string): (Hit & { score: numb
   for (const chapter of project.chapters) add(nameScore(chapter.title, query), { place: { kind: "chapter", id: chapter.id }, title: chapter.title, what: cut.has(chapter.id) ? "Cut" : "Chapter" });
   for (const entry of bible(project).entries) {
     const alias = Math.max(0, ...entry.aliases.map((name) => nameScore(name, query)));
-    add(Math.max(nameScore(entry.name, query), alias - 5), { place: { kind: "entry", id: entry.id }, title: entry.name, what: ENTRY_KINDS.find((kind) => kind.id === entry.kind)!.label });
+    add(Math.max(nameScore(entry.name, query), alias - 5), { place: { kind: "entry", id: entry.id }, title: entry.name, what: kindName(project, entry, ENTRY_KINDS) });
   }
   for (const board of project.boards) add(nameScore(board.name, query), { place: { kind: "board", id: board.id }, title: board.name || "Untitled board", what: "Board" });
   for (const item of researchOf(project)) add(nameScore(item.title || hostOf(item.url), query), { place: { kind: "item", id: item.id }, title: item.title || hostOf(item.url), what: KIND_NAMES[item.kind] });
@@ -100,7 +101,7 @@ export function findWords(project: Project, texts: Record<string, string>, query
     if (hits.length >= limit) return hits.slice(0, limit);
   }
   for (const entry of bible(project).entries) {
-    look({ kind: "entry", id: entry.id }, entry.name, ENTRY_KINDS.find((kind) => kind.id === entry.kind)!.label, [entry.summary, ...visibleFields(project, entry).map((field) => field.value), entry.page, ...(entry.changes ?? []).map((change) => change.value)].filter(Boolean).join("\n"));
+    look({ kind: "entry", id: entry.id }, entry.name, kindName(project, entry, ENTRY_KINDS), [entry.summary, ...visibleFields(project, entry).map((field) => field.value), entry.page, ...(entry.changes ?? []).map((change) => change.value)].filter(Boolean).join("\n"));
   }
   look({ kind: "overview" }, "Overview", "Story Bible", [...OVERVIEW_FIELDS.map(({ key }) => bible(project).overview[key]), ...bible(project).themes.flatMap((theme) => [theme.statement, theme.shows])].filter(Boolean).join("\n"));
   for (const note of project.scratch ?? []) look({ kind: "note", id: note.id }, chapters.get(note.pin?.chapterId ?? "")?.title ?? "Note", "Note", note.text);
