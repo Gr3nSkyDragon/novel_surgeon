@@ -1,7 +1,7 @@
 {
   "name": "novel-surgeon",
   "private": true,
-  "version": "0.9.1",
+  "version": "0.9.2",
   "description": "A local writing desk for novels",
   "homepage": "https://novelsurgeon.com",
   "desktopName": "novel-surgeon.desktop",
