@@ -1,0 +1,1 @@
+export{o as paperbackPdf}from"./App-BEtJv0bu.js";

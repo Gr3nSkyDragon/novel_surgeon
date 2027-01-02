@@ -217,7 +217,10 @@ export const GENRE_FONTS: { id: string; label: string; fonts: FontChoice[] }[] =
       bundled("uncial-antiqua", "Uncial Antiqua", "fantasy", "serif"),
       bundled("medievalsharp", "MedievalSharp", "fantasy", "serif"),
       bundled("almendra-display", "Almendra Display", "fantasy", "serif"),
+      bundled("almendra", "Almendra", "fantasy", "serif"),
       bundled("macondo-swash-caps", "Macondo Swash Caps", "fantasy", "serif"),
+      bundled("fondamento", "Fondamento", "fantasy", "serif"),
+      bundled("kings", "Kings", "fantasy", "serif"),
     ],
   },
   {
@@ -239,6 +242,7 @@ export const GENRE_FONTS: { id: string; label: string; fonts: FontChoice[] }[] =
       bundled("butcherman", "Butcherman", "horror", "fantasy, serif"),
       bundled("eater", "Eater", "horror", "fantasy, serif"),
       bundled("jolly-lodger", "Jolly Lodger", "horror", "fantasy, serif"),
+      bundled("griffy", "Griffy", "horror", "fantasy, serif"),
     ],
   },
   {

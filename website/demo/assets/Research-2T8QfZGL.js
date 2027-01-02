@@ -1,1 +1,0 @@
-export{gt as ResearchPage}from"./App-DicoAfEC.js";

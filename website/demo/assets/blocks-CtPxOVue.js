@@ -1,1 +1,0 @@
-export{lr as WORD_STYLES,ur as blocksFromFile,dr as blocksFromHtml,fr as blocksFromMarkdown,pr as blocksFromPlain,mr as blocksFromRtf,hr as chapterBreak,gr as decodeText}from"./App-DicoAfEC.js";

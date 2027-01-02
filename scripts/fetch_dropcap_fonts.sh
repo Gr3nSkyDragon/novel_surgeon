@@ -18,6 +18,9 @@ cinzel-decorative ofl/cinzeldecorative/CinzelDecorative-Bold.ttf ofl/cinzeldecor
 uncial-antiqua ofl/uncialantiqua/UncialAntiqua-Regular.ttf ofl/uncialantiqua/OFL.txt
 medievalsharp ofl/medievalsharp/MedievalSharp.ttf ofl/medievalsharp/OFL.txt
 almendra-display ofl/almendradisplay/AlmendraDisplay-Regular.ttf ofl/almendradisplay/OFL.txt
+almendra ofl/almendra/Almendra-Regular.ttf ofl/almendra/OFL.txt
+fondamento ofl/fondamento/Fondamento-Regular.ttf ofl/fondamento/OFL.txt
+kings ofl/kings/Kings-Regular.ttf ofl/kings/OFL.txt
 macondo-swash-caps ofl/macondoswashcaps/MacondoSwashCaps-Regular.ttf ofl/macondoswashcaps/OFL.txt
 unifraktur-maguntia ofl/unifrakturmaguntia/UnifrakturMaguntia-Book.ttf ofl/unifrakturmaguntia/OFL.txt
 unifraktur-cook ofl/unifrakturcook/UnifrakturCook-Bold.ttf ofl/unifrakturcook/OFL.txt
@@ -27,6 +30,7 @@ creepster ofl/creepster/Creepster-Regular.ttf ofl/creepster/OFL.txt
 nosifer ofl/nosifer/Nosifer-Regular.ttf ofl/nosifer/OFL.txt
 butcherman ofl/butcherman/Butcherman-Regular.ttf ofl/butcherman/OFL.txt
 eater ofl/eater/Eater-Regular.ttf ofl/eater/OFL.txt
+griffy ofl/griffy/Griffy-Regular.ttf ofl/griffy/OFL.txt
 jolly-lodger ofl/jollylodger/JollyLodger-Regular.ttf ofl/jollylodger/OFL.txt
 orbitron ofl/orbitron/Orbitron[wght].ttf ofl/orbitron/OFL.txt
 audiowide ofl/audiowide/Audiowide-Regular.ttf ofl/audiowide/OFL.txt

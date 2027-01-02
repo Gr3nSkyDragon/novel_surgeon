@@ -11,9 +11,9 @@ Cormorant Garamond, used on maps, and Stardos Stencil.
 
 | Genre | Fonts |
 |---|---|
-| Fantasy | Cinzel Decorative, Uncial Antiqua, MedievalSharp, Almendra Display, Macondo Swash Caps |
+| Fantasy | Cinzel Decorative, Uncial Antiqua, MedievalSharp, Almendra Display, Almendra, Macondo Swash Caps, Fondamento, Kings |
 | Blackletter | UnifrakturMaguntia, UnifrakturCook, Pirata One, Grenze Gotisch |
-| Horror | Creepster, Nosifer, Butcherman, Eater, Jolly Lodger |
+| Horror | Creepster, Nosifer, Butcherman, Eater, Jolly Lodger, Griffy |
 | Science fiction | Orbitron, Audiowide, Michroma, Oxanium, Zen Dots |
 | Romance | Great Vibes, Pinyon Script, Parisienne, Alex Brush, Rouge Script |
 | Mystery & thriller | Special Elite, Poiret One, Limelight, Abril Fatface, Federo, Stardos Stencil |
