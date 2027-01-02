@@ -27,6 +27,7 @@ const PAGE_NOTES: Record<NotePage, { title: string; empty: string }> = {
   storygraph: { title: t("Story Graph notes"), empty: t("No Story Graph notes yet.") },
   plotlines: { title: t("Plotlines notes"), empty: t("No Plotlines notes yet.") },
   timeline: { title: t("Timeline notes"), empty: t("No timeline notes yet.") },
+  research: { title: t("Research notes"), empty: t("No Research notes yet.") },
   bible: { title: t("Story Bible notes"), empty: t("No Story Bible notes yet.") },
 };
 

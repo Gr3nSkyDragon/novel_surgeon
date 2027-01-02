@@ -114,11 +114,12 @@ import { verifyLog, type WritingHistory } from "../model/history";
 import { reportHtml, usualPaper, type Paper, type Report } from "../model/report";
 
 /** The Board goes by "brainstorm", its old name, which the notes in every book use. */
-export type View = "manuscript" | "outline" | "brainstorm" | "analysis" | "plotgrid" | "timeline" | "bible" | "storygraph" | "plotlines" | "scratchpad";
+export type View = "manuscript" | "outline" | "brainstorm" | "analysis" | "plotgrid" | "timeline" | "bible" | "storygraph" | "plotlines" | "scratchpad" | "research";
 
 export const VIEWS: { id: View; label: string }[] = [
   { id: "manuscript", label: t("Write") },
   { id: "scratchpad", label: t("Scratchpad") },
+  { id: "research", label: t("Research") },
   { id: "outline", label: t("Outline") },
   { id: "brainstorm", label: t("Board") },
   { id: "analysis", label: t("Insights") },

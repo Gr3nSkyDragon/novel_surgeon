@@ -34,6 +34,13 @@ export function toggleScratchpad(studio: Pick<StudioValue, "view" | "padPageId" 
   studio.selectChapter(studio.padPageId, { scroll: true });
 }
 
+/** From the sidebar, it always takes over the page. */
+export function openScratchpad({ view, setView }: Pick<StudioValue, "view" | "setView">): void {
+  if (view === "scratchpad") return;
+  cameFrom = view;
+  setView("scratchpad");
+}
+
 const NO_BEATS: Beat[] = [];
 const NO_FINDINGS: Finding[] = [];
 const NO_MARKS: ShownMark[] = [];

@@ -3662,6 +3662,16 @@ button.series-book:hover { background: var(--hover); }
 
 /* ---------- Research ---------- */
 .research { display: flex; flex-direction: column; gap: 0.7rem; min-height: 100%; border-radius: 12px; }
+.research-desk { flex: 1; min-height: 0; display: grid; grid-template: minmax(0, 1fr) / minmax(190px, 290px) minmax(0, 1fr); }
+.research-desk.empty { grid-template-columns: minmax(0, 34rem); justify-content: center; }
+.research-side { overflow-y: auto; padding: 1rem 0.9rem 2rem; }
+.research-desk:not(.empty) .research-side { border-inline-end: 1px solid var(--line); background: var(--panel); }
+.research-desk > .research-view { overflow-y: auto; padding: 1rem max(1.4rem, (100% - 56rem) / 2) 3rem; }
+.research-list button.on, .research-list button.on:hover { background: var(--accent-soft); }
+@media (max-width: 760px) {
+  .research-desk { grid-template: auto auto / minmax(0, 1fr); }
+  .research-desk:not(.empty) .research-side { max-height: 45vh; border-inline-end: 0; border-block-end: 1px solid var(--line); }
+}
 .research.over { outline: 2px dashed var(--accent); outline-offset: 4px; }
 .research-add { display: flex; gap: 0.5rem; }
 .research-add > * { flex: 1; justify-content: center; }

@@ -37,6 +37,7 @@ import {
   ShrinkIcon,
   FitIcon,
   SidebarIcon,
+  ResearchIcon,
   ScratchpadIcon,
   BesideIcon,
   StickyNoteIcon,
@@ -69,7 +70,7 @@ import { LESSONS } from "./model/lessons";
 import { Palette, openPalette, type Command } from "./components/Palette";
 import { pickFile } from "./components/pickFile";
 import { setRevising } from "./state/revising";
-import { ScratchpadPage, splitFrom, toggleScratchpad } from "./components/Scratchpad";
+import { openScratchpad, ScratchpadPage, splitFrom, toggleScratchpad } from "./components/Scratchpad";
 import { bookKey, ReferencePane } from "./components/ReferencePane";
 import { padBeside, pinReference, setPadBeside, showBeside, useReference } from "./state/reference";
 import { BackupsDialog } from "./components/Backups";
@@ -125,6 +126,7 @@ const TimelineView = lazy(() => import("./components/TimelineView").then((module
 const StoryBibleView = lazy(() => import("./components/StoryBibleView").then((module) => ({ default: module.StoryBibleView })));
 const SeriesPage = lazy(() => import("./components/SeriesPage").then((module) => ({ default: module.SeriesPage })));
 const ScriptDesk = lazy(() => import("./components/script/ScriptDesk").then((module) => ({ default: module.ScriptDesk })));
+const ResearchPage = lazy(() => import("./components/Research").then((module) => ({ default: module.ResearchPage })));
 const InsightsView = lazy(() => import("./components/InsightsView").then((module) => ({ default: module.InsightsView })));
 
 const VIEW_ICONS: Record<View, typeof PenIcon> = {
@@ -138,6 +140,7 @@ const VIEW_ICONS: Record<View, typeof PenIcon> = {
   timeline: TimelineIcon,
   bible: OpenBookIcon,
   scratchpad: ScratchpadIcon,
+  research: ResearchIcon,
 };
 
 export function App() {
@@ -278,6 +281,7 @@ function Shell() {
           {studio.view === "timeline" && <TimelineView />}
           {studio.view === "analysis" && <InsightsView />}
           {studio.view === "scratchpad" && <ScratchpadPage />}
+          {studio.view === "research" && <ResearchPage />}
         </Suspense>
       </div>
       {beside === "notes" ? <NotesSidebar /> : beside && <ReferencePane looseSidebar={!appearance.hideLoose && <LooseSidebar collapsed={appearance.looseSidebar === "collapsed"} />} />}
@@ -570,7 +574,7 @@ const Sidebar = memo(function Sidebar({
         <button type="button" className="rail-button" title={t("Back to the library")} aria-label={t("Back to the library")} onClick={() => void actions.closeProject()}>
           <BooksIcon />
         </button>
-        <ViewNav rail view={view} onView={actions.setView} />
+        <ViewNav rail view={view} setView={actions.setView} />
         <button
           type="button"
           className="rail-button"
@@ -605,7 +609,7 @@ const Sidebar = memo(function Sidebar({
           {tn(inBook.length, "{total} words · {inBook} chapter", "{total} words · {inBook} chapters", { total: total.toLocaleString(), inBook: inBook.length })}
         </span>
       </div>
-      <ViewNav view={view} onView={actions.setView} />
+      <ViewNav view={view} setView={actions.setView} />
 
       {onPad ? <LooseList project={{ chapters, cut, loose }} texts={texts} active={padPageId} padWords={padWords} colorTags={colorTags} /> : <>
       <div className="chapters-head">
@@ -1242,6 +1246,7 @@ function exportsFor(view: View, actions: StudioActions, onAudio: () => void, onW
     case "timeline":
     case "storygraph":
     case "plotlines":
+    case "research":
     case "bible":
       // Part of the book's planning: it goes wherever the book goes.
       return [{ name: t("Novel Surgeon Project"), hint: t("Everything"), run: () => actions.exportProject() }];
@@ -1321,15 +1326,14 @@ function TopBar({ onAudio }: { onAudio: () => void }) {
   const activeId = studio.activeChapterId ?? studio.project?.chapters[0]?.id ?? null;
   const beside = (kind: "research" | "outline" | "bible" | "analysis" | "pad") => studio.project && showBeside(bookKey(studio.libraryId, studio.project), { kind });
   const commands: Command[] = [
-    ...NAV_ORDER.map((id) => ({ name: VIEWS.find((item) => item.id === id)!.label, keys: shortcutOf(id) ? `Ctrl+${shortcutOf(id)}` : "Page", run: () => studio.setView(id) })),
+    ...NAV_ORDER.map((id) => ({ name: VIEWS.find((item) => item.id === id)!.label, keys: id === "scratchpad" ? "Ctrl+Shift+K" : shortcutOf(id) ? `Ctrl+${shortcutOf(id)}` : t("Page"), ...(id === "research" ? { also: "files links pdf" } : {}), run: () => (id === "scratchpad" ? openScratchpad(studio) : studio.setView(id)) })),
     { name: t("New chapter"), run: () => { const id = studio.createChapter(studio.activeChapterId ?? undefined); if (id) studio.selectChapter(id, { scroll: true }); } },
     { name: t("New note"), keys: "Ctrl+Shift+L", run: () => setNotesPanel({ open: true, tab: "notes", add: notesPanel().add + 1 }) },
     { name: t("Find in book"), keys: "Ctrl+F", run: () => studio.openFind() },
     { name: t("Find and replace"), keys: "Ctrl+H", run: () => studio.openFind(undefined, true) },
-    { name: t("Scratchpad"), keys: "Ctrl+Shift+K", run: () => !onPad && toggleScratchpad(studio) },
     { name: t("Scratchpad beside the page"), also: "side by side split", run: () => { studio.setView("manuscript"); beside("pad"); } },
     { name: t("Side by side"), also: "split screen reference beside", run: openSplit },
-    { name: t("Research"), also: "reference files links pdf", run: () => beside("research") },
+    { name: t("Research beside the page"), also: "reference files links pdf", run: () => beside("research") },
     { name: t("Outline beside the page"), also: "reference", run: () => beside("outline") },
     { name: t("Story Bible beside the page"), also: "reference", run: () => beside("bible") },
     { name: t("Insights beside the page"), also: "reference", run: () => beside("analysis") },
@@ -1400,9 +1404,6 @@ function TopBar({ onAudio }: { onAudio: () => void }) {
             {t("Save to my library")}
           </button>
         )}
-        <button type="button" className={onPad ? "ghost notes-toggle pad-toggle on" : "ghost notes-toggle pad-toggle"} aria-pressed={onPad} title={onPad ? t("Back to the page (Ctrl+Shift+K)") : t("Scratchpad (Ctrl+Shift+K)")} onClick={() => toggleScratchpad(studio)}>
-          <ScratchpadIcon size={17} /> <span className="top-label">{t("Scratchpad")}</span>
-        </button>
         <button type="button" className={split ? "icon-button beside-toggle on" : "icon-button beside-toggle"} aria-label={t("Side by side")} aria-pressed={split} title={split ? t("Close side by side") : t("Side by side")} onClick={() => (split ? setNotesPanel({ open: false }) : openSplit())}>
           <BesideIcon />
         </button>
@@ -1565,7 +1566,7 @@ function SaveTrouble() {
 }
 
 /** The Board and the other pages for gathering ideas, kept under one heading so more planning pages can join them without crowding the list. */
-const GARDEN: View[] = ["brainstorm", "plotgrid", "plotlines", "storygraph", "timeline"];
+const GARDEN: View[] = ["scratchpad", "research", "brainstorm", "plotgrid", "plotlines", "storygraph", "timeline"];
 const GARDEN_KEY = "novel-surgeon.ideaGarden";
 /** The sidebar's order. */
 const NAV_ORDER: View[] = ["manuscript", "outline", ...GARDEN, "bible", "analysis"];
@@ -1604,7 +1605,8 @@ function navKeys(event: ReactKeyboardEvent<HTMLElement>, onOpenGarden: (open: bo
 }
 
 /** The views: Write, Outline, the Idea Garden (its pages folded under a caret), the Story Bible, Insights. Ctrl+1 to Ctrl+5 go to each; the arrow keys go on from there. */
-function ViewNav({ view, onView, rail }: { view: View; onView: (view: View) => void; rail?: boolean }) {
+function ViewNav({ view, setView, rail }: { view: View; setView: (view: View) => void; rail?: boolean }) {
+  const onView = (id: View) => (id === "scratchpad" ? openScratchpad({ view, setView }) : setView(id));
   const inGarden = GARDEN.includes(view);
   if (inGarden) lastGarden = view;
   // Folded until the writer opens it; after that it stays as they last left it.
@@ -1642,7 +1644,7 @@ function ViewNav({ view, onView, rail }: { view: View; onView: (view: View) => v
     const { label } = VIEWS.find((entry) => entry.id === id)!;
     const Icon = VIEW_ICONS[id];
     const number = shortcutOf(id);
-    const title = number ? `${label} (Ctrl+${number})` : label;
+    const title = number ? `${label} (Ctrl+${number})` : id === "scratchpad" ? t("Scratchpad (Ctrl+Shift+K)") : label;
     if (rail) {
       return (
         <button key={id} type="button" data-nav={id} className={view === id ? "rail-button active" : "rail-button"} aria-current={view === id ? "page" : undefined} aria-label={label} title={title} onClick={() => onView(id)}>
@@ -1822,7 +1824,7 @@ function useShortcuts(openHelp: () => void, on: boolean) {
         const top = TOP[Number(event.key) - 1];
         if (top !== "garden") actions.setView(top);
         // The sidebar takes the keyboard to the Idea Garden; with no sidebar showing, open its last page.
-        else if (window.dispatchEvent(new Event(GARDEN_EVENT, { cancelable: true }))) actions.setView(lastGarden);
+        else if (window.dispatchEvent(new Event(GARDEN_EVENT, { cancelable: true }))) lastGarden === "scratchpad" ? openScratchpad({ view: latest.current.view, setView: actions.setView }) : actions.setView(lastGarden);
         return;
       }
       // Ctrl+= and Ctrl+- zoom the writing page; Ctrl+0 puts it back. Elsewhere they keep their usual job.

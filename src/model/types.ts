@@ -269,7 +269,7 @@ export type OwnBox = {
 export type BookPageKind = FrontPageKind | BackPageKind;
 
 /** The parts of the desk that keep their own notes. Notes without one belong to the manuscript. */
-export type NotePage = "outline" | "brainstorm" | "analysis" | "plotgrid" | "timeline" | "storygraph" | "plotlines" | "bible";
+export type NotePage = "outline" | "brainstorm" | "analysis" | "plotgrid" | "timeline" | "storygraph" | "plotlines" | "bible" | "research";
 
 /** The place in the manuscript a note belongs to (see model/notePins). */
 export type NotePin = {

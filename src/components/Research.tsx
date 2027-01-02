@@ -13,7 +13,7 @@ const icon = (item: ResearchItem) => (item.kind === "picture" ? <ImageIcon size=
 const nameOf = (item: ResearchItem) => item.title.trim() || hostOf(item.url) || t("Untitled");
 
 /** Everything gathered for the book, newest first. */
-export function ResearchList({ onShow }: { onShow: (id: string) => void }) {
+export function ResearchList({ onShow, chosen }: { onShow: (id: string) => void; /** The one open beside the list. */ chosen?: string }) {
   const studio = useStudio();
   const items = researchOf(studio.project);
   const [query, setQuery] = useState("");
@@ -58,7 +58,7 @@ export function ResearchList({ onShow }: { onShow: (id: string) => void }) {
       <ul className="research-list">
         {shown.map((item) => (
           <li key={item.id}>
-            <button type="button" onClick={() => onShow(item.id)}>
+            <button type="button" className={item.id === chosen ? "on" : undefined} aria-current={item.id === chosen || undefined} onClick={() => onShow(item.id)}>
               {icon(item)}
               <span>
                 <strong>{nameOf(item)}</strong>
@@ -69,6 +69,21 @@ export function ResearchList({ onShow }: { onShow: (id: string) => void }) {
         ))}
       </ul>
       {needle && !shown.length && <p className="muted">{t("Nothing found.")}</p>}
+    </div>
+  );
+}
+
+/** Idea Garden > Research: the list, with the piece that is open beside it. */
+export function ResearchPage() {
+  const items = researchOf(useStudio().project);
+  const [chosen, setChosen] = useState<string | null>(null);
+  const item = items.find(({ id }) => id === chosen) ?? items.at(-1);
+  return (
+    <div className={item ? "research-desk" : "research-desk empty"}>
+      <div className="research-side">
+        <ResearchList chosen={item?.id} onShow={setChosen} />
+      </div>
+      {item && <ResearchView key={item.id} item={item} onList={() => setChosen(null)} />}
     </div>
   );
 }

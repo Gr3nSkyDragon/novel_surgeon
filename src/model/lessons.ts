@@ -17,7 +17,7 @@ import type { Project } from "./types";
  * knows it was done. lessons.test checks that whatever is lit is still in the app.
  */
 
-export type LessonView = "manuscript" | "scratchpad" | "outline" | "brainstorm" | "plotgrid" | "plotlines" | "storygraph" | "timeline" | "bible" | "analysis";
+export type LessonView = "manuscript" | "scratchpad" | "outline" | "brainstorm" | "plotgrid" | "plotlines" | "storygraph" | "timeline" | "bible" | "analysis" | "research";
 export type Ask = {
   /** Seven words or fewer. */
   goal: string;
@@ -387,8 +387,7 @@ export const LESSONS: Lesson[] = [
     title: t("Research"),
     find: "pdf link website files sources save",
     asks: [
-      { goal: t("Show Research beside the page"), view: "manuscript", lights: [theirs(".reference-pick select"), besideButton], sees: { at: ".research" } },
-      { goal: t("Add a file or a link"), say: t("PDFs, pictures, saved web pages, and text all work."), view: "manuscript", lights: [theirs(".research-link"), theirs(".research-add"), besideButton], changes: (project) => project.research },
+      { goal: t("Add a file or a link"), say: t("PDFs, pictures, saved web pages, and text all work."), view: "research", lights: [theirs(".research-link"), theirs(".research-add")], changes: (project) => project.research },
     ],
   },
   {
@@ -769,7 +768,7 @@ export function lessonAfter(id: string): Lesson | undefined {
   return next?.group === lesson?.group && next?.home === lesson?.home ? next : undefined;
 }
 
-const GARDEN = new Set<string>(["brainstorm", "plotgrid", "plotlines", "storygraph", "timeline"]);
+const GARDEN = new Set<string>(["scratchpad", "research", "brainstorm", "plotgrid", "plotlines", "storygraph", "timeline"]);
 /** What to light for a step: its own things on its page, or else the way there. */
 export function lightsOf(ask: Ask, view: string): Light[] {
   const back: Light[] = [{ at: ".minimal-exit" }, { at: `[aria-label="${t("Show the sidebar")}"]` }];

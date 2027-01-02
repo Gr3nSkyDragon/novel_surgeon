@@ -89,6 +89,7 @@ export const SunIcon = make(<><circle cx="12" cy="12" r="4" /><path d="M12 2v2M1
 export const MoonIcon = make(<path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8Z" />, "MoonIcon");
 export const ArrowRightIcon = make(<><path d="M5 12h14" /><path d="m13 6 6 6-6 6" /></>, "ArrowRightIcon", true);
 export const ScratchpadIcon = make(<><path d="M5 6.500h14v11l-3.500 3.500H5Z" /><path d="M8.500 3.500v5M12 3.500v5M15.500 3.500v5M8.500 12.500h7M8.500 16h4" /></>, "ScratchpadIcon");
+export const ResearchIcon = make(<><path d="M10 20.500H5v-17h9l5 5V10" /><path d="M8.500 8.500h3M8.500 12.500h2" /><circle cx="15.500" cy="15.500" r="3.500" /><path d="m18 18 3 3" /></>, "ResearchIcon");
 export const BesideIcon = make(<><rect x="3" y="4" width="18" height="16" rx="2" /><path d="M12 4v16M6 8.500h3M15 8.500h3M6 12h3M15 12h3" /></>, "BesideIcon");
 export const SwapIcon = make(<><path d="M4 8h15M15.500 4.500 19 8l-3.500 3.500" /><path d="M20 16H5M8.500 12.500 5 16l3.500 3.500" /></>, "SwapIcon");
 export const SidebarIcon = make(<><rect x="3" y="4" width="18" height="16" rx="2" /><path d="M9 4v16" /></>, "SidebarIcon");
