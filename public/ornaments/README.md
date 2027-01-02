@@ -9,7 +9,7 @@ Word document, e-book or PDF never depends on these files.
 |---|---|---|
 | `muse-and-lamps.svg` | [publicdomainvectors.org, no. 30131](https://publicdomainvectors.org/en/free-clipart/Vector-clip-art-of-woman-themed-decorative-divider/30131.html) | Public domain, as stated on that page |
 | `printers-workshop.svg` | Louis Trinquier (1853–1922), from *Nouveau dictionnaire encyclopédique universel illustré*, Paris, 1885–1891. Traced from the scan at [Old Book Illustrations](https://www.oldbookillustrations.com/illustrations/title-illustration-1/) | The engraving is in the public domain by age |
-| `three-dots.svg`, `three-diamonds.svg`, `short-rule.svg` | Drawn for Novel Surgeon | Same as the app |
+| `three-dots.svg`, `three-diamonds.svg` | The circle and the diamond of [Noto Sans Symbols 2](https://fonts.google.com/noto/specimen/Noto+Sans+Symbols+2), three in a row | SIL Open Font License 1.1, in `../fonts/symbols/scene-marks-OFL.txt` |
 | `commons-*.svg` | [Wikimedia Commons](https://commons.wikimedia.org): files from the categories [Typographic ornaments in SVG](https://commons.wikimedia.org/wiki/Category:Typographic_ornaments_in_SVG), [SVG text dividers](https://commons.wikimedia.org/wiki/Category:SVG_text_dividers) and [Fleurons in SVG](https://commons.wikimedia.org/wiki/Category:Fleurons_in_SVG). `scripts/build_commons_ornaments.py` names the file each one comes from | Only files marked public domain or CC0 on Commons; the script checks each license again when it runs |
 | All others | [Rapier gallery](https://rapier.website/gallery#elements) | Rapier dedicates its tracings to the public domain, CC0 1.0 |
 

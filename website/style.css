@@ -177,6 +177,24 @@ h1 { max-width: 940px; font-size: clamp(40px, 5.2vw, 70px); line-height: 1.08; l
 .chest p + h3 { margin-top: 26px; }
 .chest p { padding: 4px 22px 14px; color: #cbb99c; font-size: 14px; line-height: 1.4; }
 
+/* Who makes this */
+.maker { border-top: 1px solid var(--line); }
+.maker p { max-width: 680px; margin-top: 20px; color: var(--soft); text-wrap: pretty; }
+
+/* The sample book: a bar, and the app under it */
+.sample { height: 100vh; height: 100dvh; margin: 0; display: flex; flex-direction: column; }
+.sample header { padding: 8px 20px; display: flex; align-items: center; gap: 12px 24px; border-bottom: 1px solid var(--line); background: var(--shelf); }
+.sample header p { flex: 1; margin: 0; color: var(--soft); font-size: 15px; }
+.sample .brand img { width: 26px; height: 30px; }
+.sample .name { font-size: 20px; }
+.sample iframe { flex: 1; width: 100%; min-height: 0; border: 0; }
+.sample main { display: none; }
+@media (max-width: 899px) {
+  .sample iframe, .sample header p, .wide-only { display: none; }
+  .sample header { justify-content: space-between; }
+  .sample main { display: block; padding: 64px 20px; }
+}
+
 /* Apothecary page: the desktop's, with the lists on the paper of the drawers' labels */
 .apothecary { max-width: 1024px; padding-top: 64px; }
 .apothecary h1 { max-width: none; font-size: clamp(40px, 4.4vw, 56px); text-align: center; }

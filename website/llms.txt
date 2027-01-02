@@ -7,6 +7,7 @@ Nothing in the app generates, writes, or rewrites the book. Dictation, handwriti
 ## Pages
 
 - [Home](https://novelsurgeon.com/): what the app does, with screenshots and downloads
+- [Sample book](https://novelsurgeon.com/sample-book): the app in a browser, with nothing saved
 - [Frequently Asked Questions](https://novelsurgeon.com/faq): price, platforms, offline use, AI, files, and formats
 - [Privacy Policy](https://novelsurgeon.com/privacy): what Apprentice uses, and when data leaves your phone
 - [Terms of Service](https://novelsurgeon.com/terms): the apps are free, and everything written in them belongs to the writer

@@ -100,6 +100,8 @@ export function needsSceneFont(style: OrnamentStyle): boolean {
 export const ORNAMENTS = pieces as Ornament[];
 
 const BY_ID = new Map(ORNAMENTS.map((piece) => [piece.id, piece]));
+// A rule the app drew itself once. Books that have it get the plainest one that came from a printer.
+BY_ID.set("short-rule", BY_ID.get("dividers-654")!);
 
 /** Make a piece of the writer's own available everywhere the built-in ones are, or (null) take it away again. */
 export function registerOrnament(id: string, piece: Ornament | null): void {

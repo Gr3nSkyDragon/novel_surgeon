@@ -17,47 +17,72 @@ export const CHART_KINDS = [
 ] as const;
 export type ChartKind = (typeof CHART_KINDS)[number][0];
 
-/** What a star or a planet can look like. "ink" is drawn in the chart's ink. */
+/** What a star or a planet can look like. All of them were made by people: public/charts names each one. */
 export const STAR_LOOKS = [
   ["dot", t("Dot")],
   ["four", t("Four Points")],
+  ["four-open", t("Four Open Points")],
   ["five", t("Five Points")],
   ["six", t("Six Points")],
   ["eight", t("Eight Points")],
+  ["eight-fine", t("Eight Fine Points")],
+  ["eight-thin", t("Eight Thin Points")],
   ["burst", t("Engraved")],
+  ["twelve", t("Twelve Points")],
+  ["sixteen", t("Sixteen Points")],
   ["ringed", t("Ringed")],
-  ["double", t("Double Star")],
-  ["glow", t("Glow")],
-  ["flare", t("Flare")],
+  ["circled", t("Circled Dot")],
+  ["rapier-star", t("Hand-Cut Star")],
+  ["rapier-compass", t("Compass Star")],
+  ["rapier-fine", t("Fine Compass")],
+  ["rapier-crossed", t("Crossed Points")],
+  ["glow-bright", t("Bright Star")],
+  ["glow-long", t("Shining Star")],
+  ["glow-crossed", t("Crossed Rays")],
+  ["glow-halo", t("Star with a Halo")],
 ] as const;
 export const SUN_LOOKS = [
   ["sun", t("Sun")],
   ["rays", t("Sun with Rays")],
-  ["ball", t("Glowing Sun")],
-  ["hole", t("Black Hole")],
+  ["sun-open", t("Open Sun")],
+  ["sun-plain", t("Plain Sun")],
+  ["sun-disc", t("Banded Sun")],
+  ["sun-wheel", t("Sun Wheel")],
+  ["sun-waves", t("Sun with Wavy Rays")],
+  ["sun-flames", t("Burning Sun")],
+  ["sun-uruguay", t("Sun of May")],
+  ["sun-emblem", t("Sun Emblem")],
+  ["hole", t("Eclipse")],
 ] as const;
 export const DEEP_LOOKS = [
   ["cluster", t("Cluster")],
-  ["cloud", t("Nebula")],
-  ["spiral", t("Galaxy")],
   ["comet", t("Comet")],
+  ["comet-mark", t("Comet Mark")],
 ] as const;
+/** Only for show. */
+export const DECORATION_LOOKS = [["astrolabe", t("Astrolabe")]] as const;
 export const PLANET_LOOKS = [
-  ["plain", t("Shaded")],
   ["bands", t("Banded")],
+  ["gas", t("Ringed Planet")],
+  ["saturn-drawn", t("Saturn, Drawn")],
   ["craters", t("Cratered")],
-  ["storm", t("Stormy")],
-  ["land", t("Seas and Land")],
-  ["crescent", t("Crescent")],
-  ["smooth", t("Smooth")],
-  ["gas", t("Gas Giant")],
-  ...Array.from({ length: 10 }, (_, index) => [`painted-${index}`, t("Painted {index}", { index: index + 1 })] as const),
+  ["storm", t("Jupiter")],
+  ["saturn", t("Saturn")],
+  ["land", t("Mars")],
+  ["crescent", t("Moon")],
+  ...Array.from({ length: 18 }, (_, index) => [`painted-${index}`, t("Painted {index}", { index: index + 1 })] as const),
 ] as const;
+/** Looks the app drew itself once, and what stands in for them in a chart that has one. */
+const GONE: Record<string, string> = { double: "ringed", glow: "dot", flare: "four", ball: "sun-plain", cloud: "cluster", spiral: "cluster", plain: "craters", smooth: "craters" };
 export const isPlanet = (look: string): boolean => PLANET_LOOKS.some(([id]) => id === look);
-export const isPainted = (look: string): boolean => look.startsWith("painted-");
-const LOOKS = new Set<string>([...STAR_LOOKS, ...SUN_LOOKS, ...DEEP_LOOKS, ...PLANET_LOOKS].map(([id]) => id));
+const IN_COLOR = new Set(["storm", "saturn", "land", "crescent"]);
+/** In colors of its own, unless the writer picks one. */
+export const isPainted = (look: string): boolean => look.startsWith("painted-") || IN_COLOR.has(look);
+/** Where a look keeps the color picked for it. Painted ones once ignored `color`, and old charts must stay as they were. */
+export const colored = (look: string, color: string | undefined): Pick<Sphere, "color" | "wash"> => (isPainted(look) ? { wash: color } : { color });
+const LOOKS = new Set<string>([...STAR_LOOKS, ...SUN_LOOKS, ...DEEP_LOOKS, ...DECORATION_LOOKS, ...PLANET_LOOKS].map(([id]) => id));
 /** How wide each usually is on a sheet 2700 across. */
-export const usualSize = (look: string): number => (isPlanet(look) ? 120 : SUN_LOOKS.some(([id]) => id === look) ? 260 : DEEP_LOOKS.some(([id]) => id === look) ? 240 : 46);
+export const usualSize = (look: string): number => (isPlanet(look) ? 120 : SUN_LOOKS.some(([id]) => id === look) ? 260 : DEEP_LOOKS.some(([id]) => id === look) ? 240 : look === "astrolabe" ? 800 : look.startsWith("glow-") ? 110 : 46);
 
 export type Side = "below" | "above" | "left" | "right";
 /** Something in the sky. `size` is how wide it is. `turn` is in degrees. */
@@ -69,6 +94,8 @@ export type Sphere = {
   size: number;
   /** Unset is the ink of the chart, or the look's own color. */
   color?: string;
+  /** The color over a painted one, in place of its own. */
+  wash?: string;
   turn?: number;
   name?: string;
   side?: Side;
@@ -112,7 +139,8 @@ export type Chart = {
   glowColor: string;
   seed: number;
   frame: "full" | "round";
-  grid: boolean;
+  /** `true` is plain circles and lines. */
+  grid: boolean | "astrolabe";
   /** How far the orbits lean away, from 0, seen from above, to 1. */
   tilt: number;
   font: string;
@@ -390,16 +418,19 @@ export function parseChart(value: unknown): Chart | undefined {
   const join = (raw.join ?? {}) as Record<string, unknown>;
   const dashes = ["solid", "dashed", "dotted"] as const;
   const spheres = list(raw.spheres).flatMap((item): Sphere[] => {
-    if (typeof item.look !== "string" || !LOOKS.has(item.look)) return [];
+    const look = typeof item.look === "string" ? (Object.hasOwn(GONE, item.look) ? GONE[item.look] : item.look) : "";
+    if (!LOOKS.has(look)) return [];
     const round = item.round as Record<string, unknown> | undefined;
     const color = hue(item.color, "");
+    const wash = hue(item.wash, "");
     return [
       {
         id: item.id,
-        look: item.look,
+        look,
         ...place(item),
-        size: number(item.size, 2, 2000, usualSize(item.look)),
+        size: number(item.size, 2, 2000, usualSize(look)),
         ...(color ? { color } : {}),
+        ...(wash ? { wash } : {}),
         ...turned(item),
         ...(text(item.name) ? { name: text(item.name) } : {}),
         ...(["above", "left", "right", "below"].includes(item.side as string) ? { side: item.side as Side } : {}),
@@ -445,7 +476,7 @@ export function parseChart(value: unknown): Chart | undefined {
     glowColor: hue(raw.glowColor, blank.glowColor),
     seed: Math.round(number(raw.seed, 0, 99999, 0)),
     frame: pick(raw.frame, ["full", "round"] as const, "full"),
-    grid: raw.grid === true,
+    grid: raw.grid === "astrolabe" ? raw.grid : raw.grid === true,
     tilt: number(raw.tilt, 0, 1, 0),
     font: pick<string>(raw.font, fonts, blank.font),
     nameSize: number(raw.nameSize, 10, 400, blank.nameSize),

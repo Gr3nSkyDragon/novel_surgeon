@@ -1,7 +1,6 @@
 [
   {"id": "three-dots", "name": "Three dots", "use": "scene", "w": 1000, "h": 80},
   {"id": "three-diamonds", "name": "Three diamonds", "use": "scene", "w": 1000, "h": 120},
-  {"id": "short-rule", "name": "Short rule", "use": "scene", "w": 1000, "h": 6},
   {"id": "printers-workshop", "name": "Printer’s workshop", "use": "head", "w": 2400, "h": 1757},
   {"id": "muse-and-lamps", "name": "Muse and lamps", "use": "head", "w": 2000, "h": 1012},
   {"id": "dividers-293", "name": "Star", "use": "scene", "w": 84, "h": 72},

@@ -1,0 +1,1 @@
+onmessage=({data:e})=>e.type===`unsure`?postMessage({type:`unsure`,id:e.id,words:[]}):postMessage({type:`failed`,message:`only in the desktop app`});

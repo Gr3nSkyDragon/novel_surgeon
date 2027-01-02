@@ -19,6 +19,7 @@
     "test": "vitest run",
     "language": "node scripts/language.mjs",
     "apothecary": "node scripts/apothecary-page.ts",
+    "demo": "vite build --config demo/vite.config.ts",
     "designs": "node scripts/message-designs.ts",
     "desktop": "electron electron/main.cjs",
     "release": "npm run build && vite build --config server/vite.config.ts && electron-builder --publish never"

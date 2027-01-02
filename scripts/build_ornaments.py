@@ -18,6 +18,7 @@ Usage (needs the fonttools package; build_headpieces.py needs a few more):
   python scripts/measure_dropcap_fonts.py
 """
 import gzip
+import io
 import json
 import re
 import sys
@@ -27,7 +28,11 @@ from pathlib import Path
 
 from fontTools.fontBuilder import FontBuilder
 from fontTools.pens.cu2quPen import Cu2QuPen
+from fontTools.pens.basePen import BasePen
+from fontTools.pens.boundsPen import BoundsPen
+from fontTools.pens.transformPen import TransformPen
 from fontTools.pens.ttGlyphPen import TTGlyphPen
+from fontTools.ttLib import TTFont
 
 from build_commons_ornaments import PIECES_FROM_COMMONS
 
@@ -98,12 +103,9 @@ SCENES = {
     "dividers-414": "Pearls", "dividers-522": "Stepping stones", "dividers-413": "Crown scroll", "dividers-417": "Bat",
     "dividers-288": "Acorns", "dividers-289": "Clovers", "bands-655": "Clasp", "dividers-528": "Crossed reeds",
 }
-# Two plain marks of our own, and the two every typewriter has.
-DRAWN = [
-    ("three-dots", "Three dots", 1000, 80, "".join(f"M{x - 40} 40a40 40 0 1 0 80 0a40 40 0 1 0 -80 0z" for x in (200, 500, 800))),
-    ("three-diamonds", "Three diamonds", 1000, 120, "".join(f"M{x} 0l60 60l-60 60l-60 -60z" for x in (200, 500, 800))),
-    ("short-rule", "Short rule", 1000, 6, "M0 0h1000v6h-1000z"),
-]
+# Three of a mark in a row, from Noto Sans Symbols 2 (SIL Open Font License 1.1): (id, name, height, mark).
+NOTO = "https://raw.githubusercontent.com/google/fonts/main/ofl/notosanssymbols2/NotoSansSymbols2-Regular.ttf"
+TYPED = [("three-dots", "Three dots", 80, 0x25CF), ("three-diamonds", "Three diamonds", 120, 0x25C6)]
 
 # Headpieces from elsewhere, written by build_headpieces.py.
 OTHERS = {"printers-workshop": "Printer’s workshop", "muse-and-lamps": "Muse and lamps"}
@@ -208,6 +210,43 @@ def build_font(name, title, data):
     return "".join(sorted(missing))
 
 
+class PlainPen(BasePen):
+    """Writes an outline the way every other piece here is written: M, and then l, c, and z from point to point."""
+
+    def __init__(self, glyphs):
+        super().__init__(glyphs)
+        self.out, self.at = [], (0, 0)
+
+    def put(self, command, *points):
+        x, y = self.at if command != "M" else (0, 0)
+        self.out.append(command + " ".join(f"{value:.1f}".removesuffix(".0") for px, py in points for value in (px - x, py - y)))
+        self.at = tuple(round(value, 1) for value in points[-1])
+
+    def _moveTo(self, point):
+        self.put("M", point)
+
+    def _lineTo(self, point):
+        self.put("l", point)
+
+    def _curveToOne(self, *points):
+        self.put("c", *points)
+
+    def _closePath(self):
+        self.out.append("z")
+
+
+def typed(font, height, mark):
+    """A mark of the font's three times over, `height` tall, across a width of 1000."""
+    glyphs, name = font.getGlyphSet(), font.getBestCmap()[mark]
+    bounds, pen = BoundsPen(glyphs), PlainPen(glyphs)
+    glyphs[name].draw(bounds)
+    x0, y0, x1, y1 = bounds.bounds
+    scale = height / (y1 - y0)
+    for x in (200, 500, 800):
+        glyphs[name].draw(TransformPen(pen, (scale, 0, 0, -scale, x - (x0 + x1) / 2 * scale, y1 * scale)))
+    return "".join(pen.out)
+
+
 def main():
     PIECES.mkdir(parents=True, exist_ok=True)
     with ThreadPoolExecutor(8) as pool:
@@ -223,8 +262,9 @@ def main():
         )
         index.append({"id": slug, "name": name, "use": use, "w": width, "h": height})
 
-    for slug, name, width, height, path in DRAWN:
-        piece(slug, name, "scene", width, height, path)
+    noto = TTFont(io.BytesIO(urllib.request.urlopen(NOTO, timeout=60).read()))
+    for slug, name, height, mark in TYPED:
+        piece(slug, name, "scene", 1000, height, typed(noto, height, mark))
     for slug, name in OTHERS.items():
         width, height = re.search(r'width="(\d+)" height="(\d+)"', (PIECES / f"{slug}.svg").read_text(encoding="utf8")).groups()
         index.append({"id": slug, "name": name, "use": "head", "w": int(width), "h": int(height)})

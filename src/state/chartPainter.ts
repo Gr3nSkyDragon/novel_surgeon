@@ -1,4 +1,5 @@
 import { figureOf, flatness, isPainted, spots, titleSpot, type Belt, type Chart, type Dash, type Figure, type Sphere, type Spot } from "../model/charts";
+import marks from "../model/data/chartMarks.json";
 import { chance, drift } from "../model/mapChance";
 import { blankDrawing, SHEET, type MapDrawing, type MapWords } from "../model/mapDrawing";
 import { jpeg, loadMapFont, MapPainter, picture, prepare, SPARE_FONT, trace, words, wordsSize } from "./mapPainter";
@@ -15,11 +16,14 @@ function board(w: number, h: number): [Canvas, Pen] {
 
 /* ---------- Pictures ---------- */
 
+type Mark = { d: string; x: number; y: number; r: number; up?: boolean };
+const MARKS: Record<string, Mark> = marks;
 const loading = new Map<string, Promise<unknown>>();
 const images = new Map<string, HTMLImageElement>();
 const inked = new Map<string, Canvas>();
-const planetUrl = (look: string) => `/charts/planets/${look}.webp`;
-export const figureUrl = (id: string) => `/charts/figures/${id}.webp`;
+/** Where a look's picture is. The plain marks have none: they are outlines. */
+export const lookUrl = (look: string): string | null => (look in MARKS ? null : `${import.meta.env.BASE_URL}charts/${look.startsWith("painted-") ? "planets" : "symbols"}/${look}.webp`);
+export const figureUrl = (id: string) => `${import.meta.env.BASE_URL}charts/figures/${id}.webp`;
 
 function load(url: string): Promise<unknown> {
   let now = loading.get(url);
@@ -34,11 +38,17 @@ function load(url: string): Promise<unknown> {
 const empty = blankDrawing();
 const sheetOf = ({ w, h, paper, ink }: Chart): MapDrawing => ({ ...empty, w, h, paper, ink });
 
+/** The grid that is a picture. */
+const ASTROLABE = "astrolabe-grid";
+
+/** Fetches one look, for showing it alone. */
+export const prepareLook = async (look: string): Promise<unknown> => load(lookUrl(look) ?? "");
+
 /** Fetches whatever a chart needs that isn't here yet. */
 export async function prepareChart(chart: Chart): Promise<void> {
   const fonts = new Set([...chart.words.map(({ font }) => font), ...(chart.titles.length || chart.spheres.some(({ name }) => name) ? [chart.font] : [])]);
   if (fonts.size) fonts.add(SPARE_FONT);
-  const urls = new Set([...chart.spheres.filter(({ look }) => isPainted(look)).map(({ look }) => planetUrl(look)), ...chart.figures.map(({ art }) => figureUrl(art))]);
+  const urls = new Set([...chart.spheres.flatMap(({ look }) => lookUrl(look) ?? []), ...chart.figures.map(({ art }) => figureUrl(art)), ...(chart.grid === "astrolabe" ? [lookUrl(ASTROLABE)!] : [])]);
   await Promise.all([prepare(sheetOf(chart)), ...[...fonts].map(loadMapFont), ...[...urls].map(load)]);
 }
 
@@ -78,340 +88,111 @@ const disc = (pen: Pen, x: number, y: number, r: number) => {
   pen.beginPath();
   pen.arc(x, y, Math.max(0, r), 0, TAU);
 };
-function points(pen: Pen, count: number, far: number, near: number, from = -Math.PI / 2): void {
-  pen.beginPath();
-  for (let index = 0; index < count * 2; index += 1) {
-    const [angle, out] = [from + (index * Math.PI) / count, index % 2 ? near : far];
-    pen.lineTo(Math.cos(angle) * out, Math.sin(angle) * out);
+
+/** A cutout in the writer's color: white becomes `light`, and the lines on it `dark`. */
+function tinted(look: string, light: string, dark: string): Canvas | null {
+  const key = `${look} ${light} ${dark}`;
+  const known = inked.get(key);
+  if (known) return known;
+  const image = images.get(lookUrl(look)!);
+  if (!image) return null;
+  const [canvas, pen] = board(image.naturalWidth, image.naturalHeight);
+  pen.drawImage(image, 0, 0);
+  const all = pen.getImageData(0, 0, canvas.width, canvas.height);
+  const { data } = all;
+  const [from, to] = [rgb(dark), rgb(light)];
+  for (let at = 0; at < data.length; at += 4) {
+    const much = data[at] / 255;
+    for (let one = 0; one < 3; one += 1) data[at + one] = from[one] + (to[one] - from[one]) * much;
   }
-  pen.closePath();
+  pen.putImageData(all, 0, 0);
+  inked.set(key, canvas);
+  return canvas;
 }
-function halo(pen: Pen, r: number, color: string, much: number, from = 0): void {
-  const fade = pen.createRadialGradient(0, 0, from, 0, 0, r);
-  fade.addColorStop(0, see(color, much));
-  fade.addColorStop(0.35, see(color, much * 0.35));
-  fade.addColorStop(1, see(color, 0));
-  pen.fillStyle = fade;
-  disc(pen, 0, 0, r);
-  pen.fill();
+
+/** A painted planet in one color, from nearly black through the color to nearly white. */
+function washed(look: string, color: string): Canvas | null {
+  const key = `${look} ${color}`;
+  const known = inked.get(key);
+  if (known) return known;
+  const image = images.get(lookUrl(look)!);
+  if (!image) return null;
+  const [canvas, pen] = board(image.naturalWidth, image.naturalHeight);
+  pen.drawImage(image, 0, 0);
+  const all = pen.getImageData(0, 0, canvas.width, canvas.height);
+  const { data } = all;
+  const lightness = (at: number) => data[at] * 0.3 + data[at + 1] * 0.59 + data[at + 2] * 0.11;
+  // The darkest and the lightest of it, as some are dark all over.
+  const some: number[] = [];
+  for (let at = 0; at < data.length; at += 4 * 37) if (data[at + 3] > 200) some.push(lightness(at));
+  some.sort((a, b) => a - b);
+  const [low, high] = [some[Math.floor(some.length * 0.02)] ?? 0, some[Math.floor(some.length * 0.98)] ?? 255];
+  const [dark, middle, light] = [mix(color, "#08080c", 0.85), color, mix(color, "#ffffff", 0.75)].map(rgb);
+  for (let at = 0; at < data.length; at += 4) {
+    const much = Math.min(1, Math.max(0, (lightness(at) - low) / Math.max(1, high - low)));
+    const [from, to, part] = much < 0.6 ? [dark, middle, much / 0.6] : [middle, light, (much - 0.6) / 0.4];
+    for (let one = 0; one < 3; one += 1) data[at + one] = from[one] + (to[one] - from[one]) * part;
+  }
+  pen.putImageData(all, 0, 0);
+  inked.set(key, canvas);
+  return canvas;
 }
+
+const bright = (hex: string) => rgb(hex).reduce((sum, value, index) => sum + value * [0.3, 0.59, 0.11][index], 0);
+const paths = new Map<string, Path2D>();
 
 /** Anything in the sky, around 0, 0. `ground` is the color behind it. */
-export function drawSphere(pen: Pen, { look, size, color, turn = 0, ring }: Pick<Sphere, "look" | "size" | "color" | "turn" | "ring">, ink: string, ground: string): void {
+export function drawSphere(pen: Pen, { look, size, color, wash, turn = 0, ring }: Pick<Sphere, "look" | "size" | "color" | "wash" | "turn" | "ring">, ink: string, ground: string): void {
   const r = size / 2;
-  const main = color ?? ink;
-  const fine = Math.max(1, r * 0.045);
   pen.save();
   pen.rotate((turn * Math.PI) / 180);
-  [pen.fillStyle, pen.strokeStyle, pen.lineWidth, pen.lineCap, pen.lineJoin] = [main, main, fine, "round", "round"];
-  const star = (count: number, near: number) => (points(pen, count, r, r * near), pen.fill());
-  const draw: Record<string, () => void> = {
-    dot: () => (disc(pen, 0, 0, r * 0.55), pen.fill()),
-    four: () => star(4, 0.2),
-    five: () => star(5, 0.4),
-    six: () => star(6, 0.36),
-    eight: () => {
-      points(pen, 4, r * 0.66, r * 0.16, -Math.PI / 4);
-      pen.fill();
-      star(4, 0.17);
-    },
-    burst: () => {
-      // One side of each point is dark and the other open, as engravers drew them.
-      for (const [far, from] of [[0.7, -Math.PI / 4], [1, -Math.PI / 2]]) {
-        for (let index = 0; index < 4; index += 1) {
-          const angle = from + (index * Math.PI) / 2;
-          const tip = [Math.cos(angle) * r * far, Math.sin(angle) * r * far];
-          for (const side of [-1, 1]) {
-            const near = angle + (side * Math.PI) / 4;
-            pen.beginPath();
-            pen.moveTo(0, 0);
-            pen.lineTo(tip[0], tip[1]);
-            pen.lineTo(Math.cos(near) * r * 0.24, Math.sin(near) * r * 0.24);
-            pen.closePath();
-            pen.fillStyle = side > 0 ? main : ground;
-            pen.fill();
-            pen.stroke();
-          }
-        }
-      }
-    },
-    ringed: () => {
-      disc(pen, 0, 0, r * 0.42);
-      pen.fill();
-      pen.lineWidth = r * 0.12;
-      disc(pen, 0, 0, r * 0.82);
-      pen.stroke();
-    },
-    double: () => {
-      disc(pen, 0, 0, r * 0.5);
-      pen.fill();
-      pen.lineWidth = r * 0.16;
-      pen.beginPath();
-      pen.moveTo(-r, 0);
-      pen.lineTo(r, 0);
-      pen.stroke();
-    },
-    glow: () => {
-      halo(pen, r, main, 0.9);
-      pen.fillStyle = mix(main, "#ffffff", 0.6);
-      disc(pen, 0, 0, r * 0.2);
-      pen.fill();
-    },
-    flare: () => {
-      halo(pen, r * 0.75, main, 0.8);
-      pen.fillStyle = mix(main, "#ffffff", 0.5);
-      star(4, 0.07);
-      disc(pen, 0, 0, r * 0.2);
-      pen.fill();
-    },
-    sun: () => {
-      points(pen, 16, r, r * 0.74);
-      pen.fill();
-      pen.fillStyle = ground;
-      disc(pen, 0, 0, r * 0.7);
-      pen.fill();
-      pen.fillStyle = main;
-      disc(pen, 0, 0, r * 0.62);
-      pen.fill();
-    },
-    rays: () => {
-      for (let index = 0; index < 16; index += 1) {
-        pen.save();
-        pen.rotate((index * TAU) / 16);
-        pen.beginPath();
-        pen.moveTo(r * 0.5, -r * 0.085);
-        if (index % 2) {
-          pen.bezierCurveTo(r * 0.64, -r * 0.16, r * 0.72, r * 0.07, r * 0.9, 0);
-          pen.bezierCurveTo(r * 0.74, r * 0.16, r * 0.64, 0, r * 0.5, r * 0.085);
-        } else {
-          pen.lineTo(r, 0);
-          pen.lineTo(r * 0.5, r * 0.085);
-        }
-        pen.fill();
-        pen.restore();
-      }
-      disc(pen, 0, 0, r * 0.47);
-      pen.fillStyle = color ?? ground;
-      pen.fill();
-      pen.lineWidth = r * 0.03;
-      pen.stroke();
-      disc(pen, 0, 0, r * 0.4);
-      pen.strokeStyle = color ? mix(color, "#000000", 0.35) : ink;
-      pen.stroke();
-    },
-    ball: () => {
-      halo(pen, r, main, 0.9, r * 0.4);
-      const fire = pen.createRadialGradient(0, 0, 0, 0, 0, r * 0.55);
-      fire.addColorStop(0, mix(main, "#ffffff", 0.85));
-      fire.addColorStop(0.7, mix(main, "#ffffff", 0.25));
-      fire.addColorStop(1, main);
-      pen.fillStyle = fire;
-      disc(pen, 0, 0, r * 0.55);
-      pen.fill();
-    },
-    hole: () => {
-      halo(pen, r, main, 0.55, r * 0.2);
-      const half = (from: number) => {
-        for (let index = 0; index < 7; index += 1) {
-          pen.strokeStyle = see(mix(main, "#ffffff", index / 9), 0.85);
-          pen.lineWidth = r * 0.045;
-          pen.beginPath();
-          pen.ellipse(0, 0, r * (0.98 - index * 0.06), r * (0.27 - index * 0.022), 0, from, from + Math.PI);
-          pen.stroke();
-        }
-      };
-      half(Math.PI);
-      pen.fillStyle = "#050507";
-      disc(pen, 0, 0, r * 0.42);
-      pen.fill();
-      pen.strokeStyle = mix(main, "#ffffff", 0.5);
-      pen.lineWidth = r * 0.04;
-      pen.stroke();
-      half(0);
-    },
-    cluster: () => {
-      for (let index = 0; index < 70; index += 1) {
-        const [angle, out] = [chance(index, 1, 7) * TAU, chance(index, 2, 7) ** 1.5 * r * 0.95];
-        disc(pen, Math.cos(angle) * out, Math.sin(angle) * out, r * (0.018 + 0.045 * chance(index, 3, 7) ** 3));
-        pen.fill();
-      }
-    },
-    cloud: () => {
-      for (let index = 0; index < 16; index += 1) {
-        const [angle, out] = [chance(index, 1, 21) * TAU, chance(index, 2, 21) * r * 0.5];
-        pen.save();
-        pen.translate(Math.cos(angle) * out, Math.sin(angle) * out * 0.7);
-        halo(pen, r * (0.25 + 0.25 * chance(index, 3, 21)), index % 4 ? main : mix(main, "#ffffff", 0.5), 0.34);
-        pen.restore();
-      }
-      pen.fillStyle = mix(main, "#ffffff", 0.6);
-      for (let index = 0; index < 7; index += 1) {
-        disc(pen, (chance(index, 4, 21) - 0.5) * r, (chance(index, 5, 21) - 0.5) * r * 0.7, r * 0.02);
-        pen.fill();
-      }
-    },
-    spiral: () => {
-      pen.scale(1, 0.62);
-      halo(pen, r * 0.45, main, 0.95);
-      for (let index = 0; index < 420; index += 1) {
-        const along = chance(index, 1, 5) ** 0.8;
-        const stray = (chance(index, 2, 5) - 0.5) * (0.5 + along * 0.3);
-        const angle = (index % 2) * Math.PI + along * 5.4 + stray;
-        pen.fillStyle = see(index % 5 ? main : mix(main, "#ffffff", 0.6), 0.9 - along * 0.55);
-        disc(pen, Math.cos(angle) * r * (0.1 + along * 0.88), Math.sin(angle) * r * (0.1 + along * 0.88), r * (0.008 + 0.022 * chance(index, 3, 5)));
-        pen.fill();
-      }
-    },
-    comet: () => {
-      for (let index = -3; index <= 3; index += 1) {
-        const far = r * (1 - Math.abs(index) * 0.12);
-        const fade = pen.createLinearGradient(-r * 0.6, 0, far, 0);
-        fade.addColorStop(0, main);
-        fade.addColorStop(1, see(main, 0));
-        pen.strokeStyle = fade;
-        pen.lineWidth = r * 0.04;
-        pen.beginPath();
-        pen.moveTo(-r * 0.65, index * r * 0.05);
-        pen.quadraticCurveTo(0, index * r * 0.1, far, index * r * 0.16);
-        pen.stroke();
-      }
-      pen.fillStyle = main;
-      disc(pen, -r * 0.72, 0, r * 0.2);
-      pen.fill();
-    },
-  };
-  if (draw[look]) draw[look]();
-  else {
-    const half = (from: number) => {
-      pen.save();
-      pen.rotate(-0.3);
-      pen.strokeStyle = color ?? ink;
-      for (const [out, wide] of [[1.62, 0.05], [1.45, 0.14], [1.28, 0.05]]) {
-        pen.lineWidth = r * wide * 0.7;
-        pen.beginPath();
-        pen.ellipse(0, 0, r * 0.62 * out, r * 0.62 * out * 0.3, 0, from, from + Math.PI);
-        pen.stroke();
-      }
-      pen.restore();
-    };
-    // With a ring, all of it still fits its size.
-    if (ring) half(Math.PI);
-    planet(pen, look, ring ? r * 0.62 : r, color, ink, ground);
-    if (ring) half(0);
+  const mark = MARKS[look];
+  if (mark) {
+    if (!paths.has(look)) paths.set(look, new Path2D(mark.d));
+    pen.fillStyle = color ?? ink;
+    // Letters of a font are measured upward.
+    pen.scale(r / mark.r, (mark.up ? -r : r) / mark.r);
+    pen.translate(-mark.x, -mark.y);
+    pen.fill(paths.get(look)!);
+    pen.restore();
+    return;
   }
+  const half = (from: number) => {
+    pen.save();
+    pen.rotate(-0.3);
+    pen.strokeStyle = (isPainted(look) && wash) || (color ?? ink);
+    for (const [out, wide] of [[1.62, 0.05], [1.45, 0.14], [1.28, 0.05]]) {
+      pen.lineWidth = r * wide * 0.7;
+      pen.beginPath();
+      pen.ellipse(0, 0, r * 0.62 * out, r * 0.62 * out * 0.3, 0, from, from + Math.PI);
+      pen.stroke();
+    }
+    pen.restore();
+  };
+  // With a ring, all of it still fits its size.
+  if (ring) half(Math.PI);
+  const image = isPainted(look) ? (wash ? washed(look, wash) : images.get(lookUrl(look)!)) : picked(look, color, ink, ground);
+  if (image) {
+    const [w, h] = "naturalWidth" in image ? [image.naturalWidth, image.naturalHeight] : [image.width, image.height];
+    const scale = ((ring ? 0.62 : 1) * size) / Math.max(w, h);
+    pen.drawImage(image, (-w * scale) / 2, (-h * scale) / 2, w * scale, h * scale);
+  }
+  if (ring) half(0);
   pen.restore();
 }
 
-function planet(pen: Pen, look: string, r: number, color: string | undefined, ink: string, ground: string): void {
-  if (isPainted(look)) {
-    const image = images.get(planetUrl(look));
-    if (image) pen.drawImage(image, -r, -r, r * 2, r * 2);
-    return;
-  }
-  const line = color ? mix(color, "#101014", 0.55) : ink;
-  const soft = look === "smooth" || look === "gas";
-  const base = color ?? (soft ? ink : ground);
-  pen.save();
-  disc(pen, 0, 0, r);
-  pen.fillStyle = base;
-  pen.fill();
-  pen.clip();
-  [pen.strokeStyle, pen.fillStyle, pen.lineWidth] = [line, line, Math.max(1, r * 0.035)];
-  /** A line across it that bows as it goes around. */
-  const belt = (at: number, wide: number, much: number) => {
-    pen.globalAlpha = much;
-    pen.lineWidth = r * wide;
-    pen.beginPath();
-    pen.ellipse(0, at * r - r * 0.18, r * 1.05, r * 0.3, 0, 0.1, Math.PI - 0.1);
-    pen.stroke();
-    pen.globalAlpha = 1;
-  };
-  /** Engraved shade down one side. */
-  const shade = (from: number) => {
-    pen.lineWidth = Math.max(1, r * 0.028);
-    for (let at = -0.96; at < 1; at += 0.085) {
-      const wide = Math.sqrt(1 - at * at);
-      const start = wide * from + 0.06 * Math.sin(at * 40);
-      if (start >= wide) continue;
-      pen.beginPath();
-      pen.moveTo(start * r, at * r);
-      pen.lineTo(wide * r, at * r);
-      pen.stroke();
-    }
-  };
-  if (look === "plain") shade(0.25);
-  else if (look === "bands" || look === "storm") {
-    for (const [at, wide] of [[-0.62, 0.05], [-0.4, 0.14], [-0.12, 0.05], [0.12, 0.17], [0.42, 0.06], [0.64, 0.1]]) belt(at, wide, 0.85);
-    if (look === "storm") {
-      pen.fillStyle = base;
-      pen.beginPath();
-      pen.ellipse(-r * 0.28, r * 0.3, r * 0.3, r * 0.17, 0, 0, TAU);
-      pen.fill();
-      pen.lineWidth = r * 0.04;
-      pen.stroke();
-      pen.beginPath();
-      pen.ellipse(-r * 0.28, r * 0.3, r * 0.15, r * 0.07, 0, 0, TAU);
-      pen.stroke();
-    }
-  } else if (look === "craters") {
-    for (const [x, y, wide] of [[-0.35, -0.35, 0.24], [0.3, -0.52, 0.13], [0.18, 0.12, 0.3], [-0.5, 0.28, 0.15], [-0.1, 0.62, 0.17], [0.62, 0.42, 0.14], [-0.02, -0.75, 0.08], [0.66, -0.14, 0.1], [-0.74, -0.06, 0.08]]) {
-      pen.lineWidth = r * 0.03;
-      disc(pen, x * r, y * r, wide * r);
-      pen.stroke();
-      pen.lineWidth = r * 0.07;
-      pen.beginPath();
-      pen.arc(x * r, y * r, wide * r * 0.86, Math.PI * 0.85, Math.PI * 1.65);
-      pen.stroke();
-    }
-  } else if (look === "land") {
-    pen.globalAlpha = 0.75;
-    for (const [x, y, wide, seed] of [[-0.45, -0.3, 0.42, 3], [0.45, 0.05, 0.38, 8], [-0.15, 0.62, 0.3, 14], [0.35, -0.72, 0.2, 31], [-0.8, 0.35, 0.16, 40]]) {
-      pen.beginPath();
-      for (let step = 0; step < 40; step += 1) {
-        const angle = (step / 40) * TAU;
-        const out = wide * (1 + 0.55 * drift(Math.cos(angle) * 1.7 + seed, Math.sin(angle) * 1.7 + seed, 2) + 0.2 * drift(Math.cos(angle) * 5 + seed, Math.sin(angle) * 5, 4));
-        pen.lineTo((x + Math.cos(angle) * out) * r, (y + Math.sin(angle) * out) * r);
-      }
-      pen.fill();
-    }
-    pen.globalAlpha = 1;
-  } else if (look === "crescent") {
-    pen.fillStyle = color ? mix(color, "#0a0c14", 0.82) : ground;
-    pen.fillRect(-r, -r, 2 * r, 2 * r);
-    pen.fillStyle = color ?? ink;
-    pen.beginPath();
-    pen.arc(0, 0, r, Math.PI / 2, Math.PI * 1.5);
-    pen.ellipse(0, 0, r * 0.5, r, 0, Math.PI * 1.5, Math.PI / 2, true);
-    pen.fill();
-  }
-  if (soft) {
-    if (look === "gas") {
-      for (const [at, wide, tint] of [[-0.66, 0.18, "#ffffff"], [-0.36, 0.13, "#2a1a14"], [-0.08, 0.2, "#ffffff"], [0.2, 0.16, "#2a1a14"], [0.48, 0.12, "#ffffff"], [0.7, 0.14, "#2a1a14"]] as const) {
-        pen.strokeStyle = tint;
-        belt(at, wide, 0.26);
-      }
-    }
-    const light = pen.createRadialGradient(-r * 0.4, -r * 0.45, r * 0.05, -r * 0.15, -r * 0.15, r * 1.25);
-    light.addColorStop(0, "rgba(255,255,255,0.55)");
-    light.addColorStop(0.35, "rgba(255,255,255,0)");
-    light.addColorStop(0.55, "rgba(6,8,20,0.1)");
-    light.addColorStop(1, "rgba(6,8,20,0.82)");
-    pen.fillStyle = light;
-    pen.fillRect(-r, -r, 2 * r, 2 * r);
-  } else if (color && look !== "crescent") {
-    const dark = pen.createLinearGradient(-r, -r, r, r);
-    dark.addColorStop(0.45, "rgba(6,8,20,0)");
-    dark.addColorStop(1, "rgba(6,8,20,0.45)");
-    pen.fillStyle = dark;
-    pen.fillRect(-r, -r, 2 * r, 2 * r);
-  }
-  pen.restore();
-  if (!soft) {
-    pen.strokeStyle = line;
-    pen.lineWidth = Math.max(1, r * 0.05);
-    disc(pen, 0, 0, r - pen.lineWidth / 2);
-    pen.stroke();
-  }
+/** What has no lines on it, and so is all in one color. */
+const PLAIN = new Set(["glow-bright", "glow-long", "glow-crossed", "glow-halo", "astrolabe", "sun-disc", "sun-plain", "sun-wheel", "sun-waves", "cluster", "comet"]);
+function picked(look: string, color: string | undefined, ink: string, ground: string): Canvas | null {
+  const main = color ?? ink;
+  if (PLAIN.has(look)) return tinted(look, main, main);
+  // The moon in front of the sun is dark on any sky.
+  if (look === "hole") return tinted(look, main, "#050507");
+  // Its flames are its lines, so they are what shines.
+  if (look === "sun-flames") return tinted(look, ground, main);
+  if (color) return tinted(look, color, mix(color, "#101014", 0.82));
+  // Without a color it is as it was printed, dark lines on light, whichever of the two the ink is.
+  return bright(ink) > bright(ground) ? tinted(look, ink, ground) : tinted(look, ground, ink);
 }
 
 /* ---------- Words by things ---------- */
@@ -634,7 +415,15 @@ function sky(chart: Chart, scale: number): Canvas {
     disc(pen, x, y, 0.9 + 2.3 * bright ** 6);
     pen.fill();
   }
-  if (chart.grid) {
+  const drawn = chart.grid === "astrolabe" && tinted(ASTROLABE, ink, ink);
+  if (drawn) {
+    const far = (round || Math.min(w, h) * 0.5) * 0.94;
+    pen.globalAlpha = 0.5;
+    pen.imageSmoothingQuality = "high";
+    pen.drawImage(drawn, cx - far, cy - far, far * 2, far * 2);
+    pen.globalAlpha = 1;
+  }
+  if (chart.grid === true) {
     pen.strokeStyle = see(ink, 0.26);
     pen.lineWidth = 2;
     const far = round || Math.hypot(cx, cy);

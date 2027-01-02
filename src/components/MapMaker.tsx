@@ -776,7 +776,7 @@ export function PaperPanel({ paper, onChange, children }: { paper: Paper; onChan
       <div className="mm-papers" role="radiogroup" aria-label={t("Paper")}>
         {PAPERS.map(([id, name]) => (
           <button key={id} type="button" role="radio" aria-checked={paper.sheet === id} className={paper.sheet === id ? "on" : ""} onClick={() => change({ sheet: id })}>
-            <img src={`/maps/paper/${id}-small.webp`} alt="" />
+            <img src={`${import.meta.env.BASE_URL}maps/paper/${id}-small.webp`} alt="" />
             {name}
           </button>
         ))}

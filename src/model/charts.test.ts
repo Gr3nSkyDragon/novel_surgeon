@@ -1,7 +1,9 @@
+import { existsSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { addMap, mapAlt, printedMaps } from "./maps";
 import { createEmptyProject } from "./project";
-import { blankChart, carried, CONSTELLATIONS, constellation, joined, newSphere, orbitThrough, parseChart, satellites, settled, spots, spun, titled, titleOf, titleSpot, withKnown, without, type Chart } from "./charts";
+import { blankChart, carried, colored, CONSTELLATIONS, constellation, DECORATION_LOOKS, DEEP_LOOKS, joined, newSphere, orbitThrough, parseChart, PLANET_LOOKS, satellites, settled, spots, spun, STAR_LOOKS, SUN_LOOKS, titled, titleOf, titleSpot, withKnown, without, type Chart } from "./charts";
+import { lookUrl } from "../state/chartPainter";
 
 const three = (): Chart => {
   const chart = blankChart("stars");
@@ -91,6 +93,31 @@ describe("charts", () => {
     chart = { ...chart, ...titled(chart, chart.spheres[0].id, "The Needle"), hidden: ["figures"], trails: [{ id: "t", at: [0, 0, 5, 5], wide: 4, dash: "dotted" }], figures: [{ id: "f", art: "lion", x: 5, y: 5, size: 1, much: 0.5, painted: true }], words: [{ id: "w", kind: "words", text: "North", x: 1, y: 2, size: 80, font: "orbitron", bend: 20 }] };
     expect(parseChart(JSON.parse(JSON.stringify(chart)))).toEqual(chart);
     for (const kind of ["stars", "solar", "systems"] as const) expect(parseChart(blankChart(kind))?.kind).toBe(kind);
+  });
+
+  it("puts a look that was made by a person in place of one that the app drew", () => {
+    const chart = blankChart("stars");
+    const old = ["double", "glow", "flare", "ball", "cloud", "spiral", "plain", "smooth"].map((look, index) => ({ ...newSphere("dot", 0, 0), id: `s${index}`, look }));
+    expect(parseChart({ ...chart, spheres: old })!.spheres.map(({ look }) => look)).toEqual(["ringed", "dot", "four", "sun-plain", "cluster", "cluster", "craters", "craters"]);
+  });
+
+  it("has a mark or a picture for every look", () => {
+    for (const [look] of [...STAR_LOOKS, ...SUN_LOOKS, ...DEEP_LOOKS, ...DECORATION_LOOKS, ...PLANET_LOOKS]) {
+      const url = lookUrl(look);
+      if (url) expect(existsSync(`public${url}`), look).toBe(true);
+    }
+  });
+
+  it("keeps the color over a painted planet apart from the one old charts ignored", () => {
+    expect([colored("painted-3", "#ff0000"), colored("bands", "#ff0000")]).toEqual([{ wash: "#ff0000" }, { color: "#ff0000" }]);
+    const old = { ...newSphere("painted-3", 0, 0), color: "#ff0000" };
+    const [before, after] = parseChart({ ...blankChart("solar"), spheres: [old, { ...old, id: "b", wash: "#00ff00" }] })!.spheres;
+    expect([before.wash, after.wash]).toEqual([undefined, "#00ff00"]);
+  });
+
+  it("keeps either grid, and nothing else", () => {
+    const grids = [true, false, "astrolabe", "graph", undefined].map((grid) => parseChart({ ...blankChart("stars"), grid })!.grid);
+    expect(grids).toEqual([true, false, "astrolabe", false, false]);
   });
 
   it("drops what can't be drawn", () => {

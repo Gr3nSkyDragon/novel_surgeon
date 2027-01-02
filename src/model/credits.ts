@@ -51,6 +51,22 @@ export const CREDITS: { title: string; hint?: string; items: Credit[] }[] = [
     ],
   },
   {
+    title: "Chart maker",
+    items: [
+      { name: "The Trouvelot Astronomical Drawings", by: "Étienne Léopold Trouvelot", href: "https://commons.wikimedia.org/wiki/Category:The_Trouvelot_Astronomical_Drawings", what: "The cluster, comet, eclipse, moon, Jupiter, Saturn, and Mars.", terms: "Public domain" },
+      { name: "Urania’s Mirror", by: "Sidney Hall", href: "https://www.loc.gov/item/2002695513/", what: "The constellation figures, from the Library of Congress.", terms: "Public domain" },
+      { name: "Openclipart", by: "Karolus_BR, j4p4n, hwpplayer1, Firkin, qubodup, Magirly, Falco276, and GDJ", href: "https://openclipart.org", what: "The suns and the engraved planets.", terms: "CC0" },
+      { name: "Planets", by: "Kenney", href: "https://opengameart.org/content/planets-8", what: "Ten of the painted planets.", terms: "CC0" },
+      { name: "20 CC0 Planet Sprites", by: "Wisedawn", href: "https://opengameart.org/content/20-cc0-planet-sprites", what: "Eight of the painted planets.", terms: "CC0" },
+      { name: "Particle Pack", by: "Kenney", href: "https://kenney.nl/assets/particle-pack", what: "The glowing stars.", terms: "CC0" },
+      { name: "Astrolabe plan", by: "François Nau", href: "https://commons.wikimedia.org/wiki/File:Astrolabe_plan_fig3.jpg", what: "The astrolabe, from 1899.", terms: "Public domain" },
+      { name: "Chaucer Astrolabe (Rete)", by: "Inductiveload", href: "https://commons.wikimedia.org/wiki/File:Chaucer_Astrolabe_(Rete).svg", what: "The astrolabe grid.", terms: "Public domain" },
+      { name: "Noto Sans Symbols 2", by: "the Noto Project Authors", href: "https://fonts.google.com/noto/specimen/Noto+Sans+Symbols+2", what: "The plain stars, and the three dots and three diamonds between scenes.", terms: "SIL Open Font License 1.1" },
+      { name: "Rapier gallery", by: "Rapier", href: "https://rapier.website/gallery#elements", what: "Four of the stars.", terms: "CC0" },
+      { name: "d3-celestial", by: "Olaf Frohn", href: "https://github.com/ofrohn/d3-celestial", what: "The shapes of the real constellations.", terms: "BSD 3-Clause" },
+    ],
+  },
+  {
     title: "Thesaurus",
     items: [{ name: "WordNet 3.1", by: "Princeton University", href: "https://wordnet.princeton.edu", what: "The other words and their meanings.", terms: "WordNet License" }],
   },

@@ -10,3 +10,6 @@ website/apothecary.html text eol=lf
 
 # The same, from npm run designs.
 website/designs/* text eol=lf
+
+# Built by npm run demo: kept as it was made, and left out of diffs.
+website/demo/** -text -diff

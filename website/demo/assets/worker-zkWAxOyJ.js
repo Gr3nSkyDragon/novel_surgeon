@@ -1,0 +1,1 @@
+onmessage=({data:e})=>postMessage({type:`failed`,message:`only in the desktop app`});

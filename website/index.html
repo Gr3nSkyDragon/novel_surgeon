@@ -21,7 +21,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Newsreader:opsz,wght@6..72,400;6..72,500&amp;family=Inter:wght@400;500;600&amp;display=swap">
-  <link rel="stylesheet" href="style.css?9">
+  <link rel="stylesheet" href="style.css?10">
   <script src="site.js?4" defer></script>
   <!-- Without scripts the buttons can't switch pictures, so show them all. -->
   <noscript><style>[hidden] { display: block !important } .enlarge { display: none }</style></noscript>
@@ -392,6 +392,7 @@
         <div class="cabinet" role="group" aria-label="Editing tools">
           <button type="button" data-tab="e:insights" aria-pressed="true"><span>Insights</span></button>
           <button type="button" data-tab="e:revisions" aria-pressed="false"><span>Revisions</span></button>
+          <button type="button" data-tab="e:reviews" aria-pressed="false"><span>Word Reviews</span></button>
           <button type="button" data-tab="e:line" aria-pressed="false"><span>Line Notes</span></button>
           <button type="button" data-tab="e:filter" aria-pressed="false"><span>Filter Words</span></button>
           <button type="button" data-tab="e:unique" aria-pressed="false"><span>Unique Words</span></button>
@@ -419,6 +420,10 @@
               <img class="shot" src="images/versions.webp" width="1800" height="1125" loading="lazy" alt="Novel Surgeon showing two versions of a scene compared">
             </div>
             <p>Color your changes by pass, then keep them or put them back. Write a scene two ways and swap them.</p>
+          </div>
+          <div data-view="e:reviews" hidden>
+            <img class="shot" src="images/word-reviews.webp" width="1800" height="1125" loading="lazy" alt="Novel Surgeon showing an editor’s tracked changes and comments from Word">
+            <p>Send your editor or beta readers a Word copy. Bring it back with their comments and tracked changes, then decide what stays.</p>
           </div>
           <div data-view="e:line" hidden>
             <div class="switch" role="group" aria-label="Line Notes">
@@ -661,6 +666,7 @@
       <h2>Download Novel Surgeon</h2>
       <p>Free, with no account and no cloud. Your book stays on your computer, in files you can open without the app.</p>
       <p>Updates download on their own and install when you say so.</p>
+      <p class="wide-only"><a href="/sample-book">Open the sample book</a> to try it in your browser first.</p>
     </div>
     <div class="chest">
       <h3>Novel Surgeon</h3>
@@ -684,6 +690,14 @@
   </div>
 </section>
 
+<section class="maker" id="maker">
+  <div class="wrap">
+    <h2>Who Makes This</h2>
+    <p>I’m Taylor A. Green. I started developing Novel Surgeon after I decided to stop using Google Docs and couldn’t find a writing app that fit my needs. I wanted something that could handle the whole writing process, but could shift modes depending on the story’s state, so the program wouldn’t be overwhelming.</p>
+    <p>If something breaks or gets in your way, write to me at <a href="mailto:author@tayloragreen.com">author@tayloragreen.com</a>.</p>
+  </div>
+</section>
+
 </main>
 
 <footer>
@@ -693,6 +707,7 @@
     <a href="/privacy">Privacy</a>
     <a href="/terms">Terms</a>
     <a href="/projects">Incorporated Projects</a>
+    <a href="mailto:author@tayloragreen.com">Contact</a>
     <a href="https://github.com/Gr3nSkyDragon/novel_surgeon">GitHub</a>
     <a href="https://github.com/Gr3nSkyDragon/novel_surgeon/releases">All Releases</a>
   </div>

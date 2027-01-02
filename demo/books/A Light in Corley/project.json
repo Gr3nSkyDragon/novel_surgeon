@@ -1,0 +1,437 @@
+{
+  "version": 1,
+  "title": "A Light in Corley",
+  "autoNumber": true,
+  "createdAt": 1798894295678,
+  "chapters": [
+    {
+      "id": "ch_c13d0b93282f0b3d",
+      "title": "Chapter 1",
+      "filename": "001-chapter-1.md",
+      "colorTagId": null,
+      "synopsis": "",
+      "beats": [
+        {
+          "id": "ch_c13d0b93282f0b3db",
+          "text": "",
+          "scene": {
+            "pov": "lc1",
+            "cast": [
+              "lc1",
+              "e5"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "ch_028da5a16612d277",
+      "title": "Chapter 2",
+      "filename": "002-chapter-2.md",
+      "colorTagId": null,
+      "synopsis": "",
+      "beats": [
+        {
+          "id": "ch_028da5a16612d277b",
+          "text": "",
+          "scene": {
+            "pov": "lc1",
+            "cast": [
+              "lc1",
+              "e3"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "ch_fa66eb5229db8fb1",
+      "title": "Chapter 3",
+      "filename": "003-chapter-3.md",
+      "colorTagId": null,
+      "synopsis": "",
+      "beats": [
+        {
+          "id": "ch_fa66eb5229db8fb1b",
+          "text": "",
+          "scene": {
+            "pov": "lc1",
+            "cast": [
+              "lc1",
+              "e7"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "ch_e8c9415ce25dfa28",
+      "title": "Chapter 4",
+      "filename": "004-chapter-4.md",
+      "colorTagId": null,
+      "synopsis": "",
+      "beats": [
+        {
+          "id": "ch_e8c9415ce25dfa28b",
+          "text": "",
+          "scene": {
+            "pov": "lc1",
+            "cast": [
+              "lc1",
+              "e5"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "ch_8d07a701b5b85b2e",
+      "title": "Chapter 5",
+      "filename": "005-chapter-5.md",
+      "colorTagId": null,
+      "synopsis": "",
+      "beats": [
+        {
+          "id": "ch_8d07a701b5b85b2eb",
+          "text": "",
+          "scene": {
+            "pov": "lc1",
+            "cast": [
+              "lc1",
+              "e3"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "ch_4c4b8c855da9f7e5",
+      "title": "Chapter 6",
+      "filename": "006-chapter-6.md",
+      "colorTagId": null,
+      "synopsis": "",
+      "beats": [
+        {
+          "id": "ch_4c4b8c855da9f7e5b",
+          "text": "",
+          "scene": {
+            "pov": "lc1",
+            "cast": [
+              "lc1",
+              "e7"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "ch_d6402988aa3647a7",
+      "title": "Chapter 7",
+      "filename": "007-chapter-7.md",
+      "colorTagId": null,
+      "synopsis": "",
+      "beats": [
+        {
+          "id": "ch_d6402988aa3647a7b",
+          "text": "",
+          "scene": {
+            "pov": "lc1",
+            "cast": [
+              "lc1",
+              "e5"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "ch_5d3b9ccf84f564b1",
+      "title": "Chapter 8",
+      "filename": "008-chapter-8.md",
+      "colorTagId": null,
+      "synopsis": "",
+      "beats": [
+        {
+          "id": "ch_5d3b9ccf84f564b1b",
+          "text": "",
+          "scene": {
+            "pov": "lc1",
+            "cast": [
+              "lc1",
+              "e3"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "ch_57531b1a39703fc0",
+      "title": "Chapter 9",
+      "filename": "009-chapter-9.md",
+      "colorTagId": null,
+      "synopsis": "",
+      "beats": [
+        {
+          "id": "ch_57531b1a39703fc0b",
+          "text": "",
+          "scene": {
+            "pov": "lc1",
+            "cast": [
+              "lc1",
+              "e7"
+            ]
+          }
+        }
+      ]
+    }
+  ],
+  "acts": [
+    {
+      "id": "act_90faf37e91500637",
+      "title": "Draft",
+      "chapterIds": [
+        "ch_c13d0b93282f0b3d",
+        "ch_028da5a16612d277",
+        "ch_fa66eb5229db8fb1",
+        "ch_e8c9415ce25dfa28",
+        "ch_8d07a701b5b85b2e",
+        "ch_4c4b8c855da9f7e5",
+        "ch_d6402988aa3647a7",
+        "ch_5d3b9ccf84f564b1",
+        "ch_57531b1a39703fc0"
+      ]
+    }
+  ],
+  "colorTags": [
+    {
+      "name": "Rose",
+      "hex": "#e11d48",
+      "id": "tag_f9e4de9e5f50f6d3"
+    },
+    {
+      "name": "Red",
+      "hex": "#dc2626",
+      "id": "tag_ffad9087c569ec08"
+    },
+    {
+      "name": "Orange",
+      "hex": "#ea580c",
+      "id": "tag_5698df82c8a9036e"
+    },
+    {
+      "name": "Amber",
+      "hex": "#d97706",
+      "id": "tag_91d6bdb5271315b4"
+    },
+    {
+      "name": "Gold",
+      "hex": "#ca8a04",
+      "id": "tag_509786f54d0df4ab"
+    },
+    {
+      "name": "Lime",
+      "hex": "#65a30d",
+      "id": "tag_abf359c144c2809b"
+    },
+    {
+      "name": "Green",
+      "hex": "#16a34a",
+      "id": "tag_d38a291361f12543"
+    },
+    {
+      "name": "Teal",
+      "hex": "#0f766e",
+      "id": "tag_ff2e9af17a5770e1"
+    },
+    {
+      "name": "Cyan",
+      "hex": "#0891b2",
+      "id": "tag_7568467859add61a"
+    },
+    {
+      "name": "Blue",
+      "hex": "#2563eb",
+      "id": "tag_9a5609e2d8802a04"
+    },
+    {
+      "name": "Indigo",
+      "hex": "#4f46e5",
+      "id": "tag_d0ab84eb608e4010"
+    },
+    {
+      "name": "Violet",
+      "hex": "#7c3aed",
+      "id": "tag_5644b91f6ab664ef"
+    },
+    {
+      "name": "Magenta",
+      "hex": "#c026d3",
+      "id": "tag_8e11da80a4c6b870"
+    },
+    {
+      "name": "Pink",
+      "hex": "#db2777",
+      "id": "tag_78c95ce4cd2a5d19"
+    },
+    {
+      "name": "Slate",
+      "hex": "#475569",
+      "id": "tag_b6530ef1cf829331"
+    },
+    {
+      "name": "Brown",
+      "hex": "#92400e",
+      "id": "tag_487a4cb0362364c4"
+    }
+  ],
+  "boards": [],
+  "theme": {
+    "chrome": "dark",
+    "accent": "amber",
+    "paper": "sepia",
+    "paperHex": "#f4ecd8"
+  },
+  "bible": {
+    "overview": {},
+    "themes": [],
+    "entries": [
+      {
+        "id": "e3",
+        "kind": "character",
+        "name": "Edith Vance",
+        "aliases": [
+          "Edith"
+        ],
+        "summary": "She buys one stamp a week, and never says who for.",
+        "page": "",
+        "values": {
+          "want": "Her children in one room.",
+          "need": "To be forgiven.",
+          "flaw": "She saves good news for later.",
+          "arc": ""
+        },
+        "extra": [],
+        "inGlossary": false,
+        "role": "Catalyst",
+        "tier": "side"
+      },
+      {
+        "id": "e5",
+        "kind": "character",
+        "name": "Ruth Calloway",
+        "aliases": [
+          "Ruth"
+        ],
+        "summary": "In her first year behind the counter.",
+        "page": "",
+        "values": {},
+        "extra": [],
+        "inGlossary": false,
+        "role": "Confidant",
+        "tier": "side"
+      },
+      {
+        "id": "e7",
+        "kind": "character",
+        "name": "Sheriff Pike",
+        "aliases": [],
+        "summary": "Tells people what they can already see.",
+        "page": "",
+        "values": {},
+        "extra": [],
+        "inGlossary": false,
+        "tier": "minor",
+        "role": "Supporting"
+      },
+      {
+        "id": "p1",
+        "kind": "place",
+        "name": "Tallis Landing",
+        "aliases": [],
+        "summary": "A river town with a ferry and no bridge.",
+        "page": "",
+        "values": {
+          "region": "Four hundred miles south of Mara’s apartment, where the long road meets the water.",
+          "feel": "Willows, wet boards, kerosene. Everybody knows by noon.",
+          "history": "The county has been promising a bridge since before the flood."
+        },
+        "extra": [],
+        "inGlossary": true
+      },
+      {
+        "id": "t2",
+        "kind": "thing",
+        "name": "The ferry bell",
+        "aliases": [
+          "ferry bell"
+        ],
+        "summary": "Rung twice to call the boat, and to bring it in.",
+        "page": "",
+        "values": {},
+        "extra": [],
+        "inGlossary": true
+      },
+      {
+        "id": "p4",
+        "kind": "place",
+        "name": "Corley",
+        "aliases": [],
+        "summary": "The nearest station, an hour off by bus.",
+        "page": "",
+        "values": {},
+        "extra": [],
+        "inGlossary": true
+      },
+      {
+        "id": "p6",
+        "kind": "place",
+        "name": "The post office",
+        "aliases": [],
+        "summary": "Ruth’s counter, and everybody’s news.",
+        "page": "",
+        "values": {},
+        "extra": [],
+        "inGlossary": true
+      },
+      {
+        "id": "lc1",
+        "kind": "character",
+        "name": "Nell Orley",
+        "aliases": [
+          "Nell"
+        ],
+        "summary": "She keeps the station lamp lit, and won’t say why.",
+        "page": "",
+        "values": {},
+        "extra": [],
+        "inGlossary": false,
+        "role": "Protagonist",
+        "tier": "main"
+      }
+    ]
+  },
+  "plotting": {
+    "lines": [
+      {
+        "id": "l1",
+        "name": "Main story",
+        "hex": "#c9a227",
+        "note": ""
+      }
+    ],
+    "cells": {},
+    "moments": [],
+    "when": {
+      "ch_c13d0b93282f0b3d": "February 1961",
+      "ch_028da5a16612d277": "June 1961",
+      "ch_fa66eb5229db8fb1": "September 1961",
+      "ch_e8c9415ce25dfa28": "January 1962",
+      "ch_8d07a701b5b85b2e": "March 1962",
+      "ch_4c4b8c855da9f7e5": "June 1962",
+      "ch_d6402988aa3647a7": "September 1962",
+      "ch_5d3b9ccf84f564b1": "November 1962",
+      "ch_57531b1a39703fc0": "January 1963"
+    },
+    "events": []
+  }
+}

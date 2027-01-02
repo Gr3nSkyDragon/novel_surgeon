@@ -2,11 +2,11 @@ import { t } from "../i18n";
 import { useEffect, useMemo, useRef, useState, type CSSProperties, type PointerEvent, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { entriesOf } from "../model/bible";
-import { blankChart, CHART_FONTS, CHART_KINDS, CHART_LAYERS, CONSTELLATIONS, constellation, carried, DEEP_LOOKS, FIGURE_SIZE, figureOf, FIGURES, flatness, GLOWS, isPainted, isPlanet, joined, LIGHT_INKS, newSphere, orbitThrough, PLANET_LOOKS, reshapedChart, satellites, settled, SKIES, spots, spun, STAR_LOOKS, SUN_LOOKS, TINTS, titled, titleOf, underSky, usualSize, withKnown, without, type Belt, type Chart, type ChartKind, type ChartWords, type Dash, type Figure, type Known, type Side, type Sphere, type Spot, type Title, type Trail } from "../model/charts";
+import { blankChart, colored, CHART_FONTS, CHART_KINDS, CHART_LAYERS, CONSTELLATIONS, constellation, carried, DECORATION_LOOKS, DEEP_LOOKS, FIGURE_SIZE, figureOf, FIGURES, flatness, GLOWS, isPainted, isPlanet, joined, LIGHT_INKS, newSphere, orbitThrough, PLANET_LOOKS, reshapedChart, satellites, settled, SKIES, spots, spun, STAR_LOOKS, SUN_LOOKS, TINTS, titled, titleOf, underSky, usualSize, withKnown, without, type Belt, type Chart, type ChartKind, type ChartWords, type Dash, type Figure, type Known, type Side, type Sphere, type Spot, type Title, type Trail } from "../model/charts";
 import { createId } from "../model/ids";
 import { anyTear, distanceTo, INKS, SHAPES, SHEET, shiftedLine, thin } from "../model/mapDrawing";
 import { maps } from "../model/maps";
-import { ChartPainter, drawnChart, drawSphere, figureUrl, nameOf, PAPER, prepareChart, titleWords } from "../state/chartPainter";
+import { ChartPainter, drawnChart, drawSphere, figureUrl, lookUrl, nameOf, PAPER, prepareChart, prepareLook, titleWords } from "../state/chartPainter";
 import { wordsSize } from "../state/mapPainter";
 import { useStudio } from "../state/studio";
 import { Choice, Slider, Toggle } from "./controls";
@@ -131,7 +131,7 @@ export function ChartMaker({ chartId, kind: wanted, onClose }: { chartId: string
   const [broken, setBroken] = useState(false);
 
   const [star, setStar] = useState<Stamping>({ look: kind === "stars" ? "eight" : "dot", size: 1, spread: 400 });
-  const [planet, setPlanet] = useState<Stamping>({ look: kind === "solar" ? "plain" : "bands", size: 1, spread: 0 });
+  const [planet, setPlanet] = useState<Stamping>({ look: "bands", size: 1, spread: 0 });
   const [around, setAround] = useState<string>("");
   const [belt, setBelt] = useState<Pick<Belt, "wide" | "how">>({ wide: 90, how: "rocks" });
   const [lining, setLining] = useState<"join" | "hand">("join");
@@ -277,7 +277,7 @@ export function ChartMaker({ chartId, kind: wanted, onClose }: { chartId: string
       },
     };
   };
-  const made = (stamping: Stamping, { x, y }: Spot, more: Partial<Sphere> = {}) => newSphere(stamping.look, x, y, { size: Math.max(2, Math.round(usualSize(stamping.look) * stamping.size)), ...(stamping.color ? { color: stamping.color } : {}), ...more });
+  const made = (stamping: Stamping, { x, y }: Spot, more: Partial<Sphere> = {}) => newSphere(stamping.look, x, y, { size: Math.max(2, Math.round(usualSize(stamping.look) * stamping.size)), ...(stamping.color ? colored(stamping.look, stamping.color) : {}), ...more });
   /** The star to make constellations of. A sun or a galaxy that was stamped last isn't one. */
   const joinable: Stamping = STAR_LOOKS.some(([id]) => id === star.look) ? star : { ...star, look: "eight" };
   const press = (event: PointerEvent<HTMLDivElement>) => {
@@ -472,7 +472,7 @@ export function ChartMaker({ chartId, kind: wanted, onClose }: { chartId: string
   const centers = <Around chart={chart} value={center?.id ?? ""} onChange={setAround} />;
   const panel: Record<Tool, () => ReactNode> = {
     sky: () => <SkyPanel chart={chart} edit={edit} />,
-    stars: () => <LookPanel groups={[[t("Stars"), STAR_LOOKS], [t("Suns"), SUN_LOOKS], [t("Deep Sky"), DEEP_LOOKS]]} value={star} ink={chart.ink} ground={chart.color} night={night} scatter onChange={setStar} />,
+    stars: () => <LookPanel groups={[[t("Stars"), STAR_LOOKS], [t("Suns"), SUN_LOOKS], [t("Deep Sky"), DEEP_LOOKS], [t("Decoration"), DECORATION_LOOKS]]} value={star} ink={chart.ink} ground={chart.color} night={night} scatter onChange={setStar} />,
     planets: () => (
       <LookPanel groups={[[t("Planets"), PLANET_LOOKS]]} value={planet} ink={chart.ink} ground={chart.color} night={night} scatter={kind !== "solar"} onChange={setPlanet}>
         {kind === "solar" && centers}
@@ -694,7 +694,7 @@ function SkyPanel({ chart, edit }: { chart: Chart; edit: Edit }) {
       {chart.glow > 0 && <Colors label={t("Glow")} from={GLOWS} value={chart.glowColor} onChange={(glowColor, key) => glowColor && edit({ glowColor }, key)} />}
       {chart.kind === "solar" && <Slider label={t("Tilt")} value={chart.tilt} min={0} max={1} step={0.05} format={percent} onChange={(tilt) => edit({ tilt }, "tilt")} />}
       <Choice label={t("Frame")} value={chart.frame} options={[["full", t("Full Page")], ["round", t("Round")]]} onChange={(frame) => edit({ frame })} />
-      <Toggle label={t("Grid")} checked={chart.grid} onChange={(grid) => edit({ grid })} />
+      <Choice label={t("Grid")} value={chart.grid === true ? "lines" : chart.grid || "none"} options={[["none", t("None")], ["lines", t("Lines")], ["astrolabe", t("Astrolabe")]]} onChange={(grid) => edit({ grid: grid === "astrolabe" ? grid : grid === "lines" })} />
       <Choice<string> label={t("Shape")} value={shape} options={SHAPES.map(([id, name]) => [id, name])} onChange={(id) => {
         const [, , w, h] = SHAPES.find(([one]) => one === id)!;
         edit(reshapedChart(chart, w, h));
@@ -725,13 +725,21 @@ function Look({ look, color, ink, ground }: { look: string; color?: string; ink:
   useEffect(() => {
     const on = canvas.current;
     if (!on) return;
-    const pen = on.getContext("2d")!;
-    pen.setTransform(1, 0, 0, 1, 0, 0);
-    pen.clearRect(0, 0, 96, 96);
-    pen.translate(48, 48);
-    drawSphere(pen, { look, color, size: 84 }, ink, ground);
+    let gone = false;
+    const draw = () => {
+      if (gone) return;
+      const pen = on.getContext("2d")!;
+      pen.setTransform(1, 0, 0, 1, 0, 0);
+      pen.clearRect(0, 0, 96, 96);
+      pen.translate(48, 48);
+      pen.imageSmoothingQuality = "high";
+      drawSphere(pen, { look, ...colored(look, color), size: 84 }, ink, ground);
+    };
+    if (lookUrl(look)) prepareLook(look).then(draw, () => undefined);
+    else draw();
+    return () => void (gone = true);
   }, [look, color, ink, ground]);
-  return isPainted(look) ? <img src={`/charts/planets/${look}.webp`} alt="" loading="lazy" /> : <canvas ref={canvas} width={96} height={96} />;
+  return look.startsWith("painted-") && !color ? <img src={lookUrl(look)!} alt="" loading="lazy" /> : <canvas ref={canvas} width={96} height={96} />;
 }
 
 function LookPanel({ groups, value, ink, ground, night, scatter, onChange, children }: { groups: [string, readonly (readonly [string, string])[]][]; value: Stamping; ink: string; ground: string; night: boolean; scatter: boolean; onChange: (value: Stamping) => void; children?: ReactNode }) {
@@ -741,7 +749,7 @@ function LookPanel({ groups, value, ink, ground, night, scatter, onChange, child
       {children}
       <Slider label={t("Size")} value={value.size} min={0.2} max={4} step={0.05} format={percent} onChange={(size) => onChange({ ...value, size })} />
       {scatter && <Slider label={t("Scatter")} value={value.spread} min={0} max={1200} step={50} format={(spread) => (spread ? String(spread) : t("Off"))} onChange={(spread) => onChange({ ...value, spread })} />}
-      {!isPainted(value.look) && <Colors label={t("Color")} from={TINTS} value={value.color} none={t("Ink")} onChange={(color) => onChange({ ...value, color })} />}
+      <Colors label={t("Color")} from={TINTS} value={value.color} none={isPainted(value.look) ? t("Its Own Colors") : t("Ink")} onChange={(color) => onChange({ ...value, color })} />
       <div className="mm-stamps cm-looks" style={{ "--sky": behind } as CSSProperties}>
         {groups.map(([group, looks]) => (
           <section key={group} aria-label={group}>
@@ -791,7 +799,7 @@ function SpherePanel({ chart, one, names, change, edit }: { chart: Chart; one: S
       <label className="bible-field">
         <span>{t("Look")}</span>
         <select value={one.look} onChange={(event) => change({ look: event.target.value })}>
-          {(planet ? [[t("Planets"), PLANET_LOOKS] as const] : [[t("Stars"), STAR_LOOKS] as const, [t("Suns"), SUN_LOOKS] as const, [t("Deep Sky"), DEEP_LOOKS] as const]).map(([group, looks]) => (
+          {(planet ? [[t("Planets"), PLANET_LOOKS] as const] : [[t("Stars"), STAR_LOOKS] as const, [t("Suns"), SUN_LOOKS] as const, [t("Deep Sky"), DEEP_LOOKS] as const, [t("Decoration"), DECORATION_LOOKS] as const]).map(([group, looks]) => (
             <optgroup key={group} label={group}>
               {looks.map(([id, name]) => (
                 <option key={id} value={id}>{name}</option>
@@ -801,7 +809,7 @@ function SpherePanel({ chart, one, names, change, edit }: { chart: Chart; one: S
         </select>
       </label>
       <Slider label={t("Size")} value={one.size} min={6} max={900} step={2} format={String} onChange={(size) => change({ size }, "size")} />
-      {!isPainted(one.look) && <Colors label={t("Color")} from={TINTS} value={one.color} none={t("Ink")} onChange={(color, key) => change({ color }, key)} />}
+      <Colors label={t("Color")} from={TINTS} value={isPainted(one.look) ? one.wash : one.color} none={isPainted(one.look) ? t("Its Own Colors") : t("Ink")} onChange={(color, key) => change(colored(one.look, color), key)} />
       {planet && <Toggle label={t("Rings")} checked={!!one.ring} onChange={(ring) => change({ ring: ring || undefined })} />}
       {(planet || one.round || chart.kind === "solar") && (
         <Around

@@ -23,7 +23,7 @@ const board = (w: number, h: number): [Canvas, Pen] => {
 export type Look = { url: string; w: number; h: number; plain: boolean; body: Body; /** Can be filled with the color of the water. */ wet?: boolean };
 export function lookOf(id: string): Look | null {
   const known = stampOf(id);
-  if (known) return { url: `/maps/stamps/${id}.webp`, w: known.w, h: known.h, plain: true, body: bodyFor(known.group), wet: isWet(id) };
+  if (known) return { url: `${import.meta.env.BASE_URL}maps/stamps/${id}.webp`, w: known.w, h: known.h, plain: true, body: bodyFor(known.group), wet: isWet(id) };
   const own = ownStamp(id);
   return own ? { ...own, body: "whole", wet: true } : null;
 }
@@ -235,7 +235,7 @@ export const SPARE_FONT = "im-fell-english-sc";
 export function loadMapFont(font: string): Promise<unknown> {
   let loading = fonts.get(font);
   if (!loading) {
-    loading = new FontFace(familyOf(font), `url(/${mapFontFile(font)})`).load().then((face) => document.fonts.add(face));
+    loading = new FontFace(familyOf(font), `url(${import.meta.env.BASE_URL}${mapFontFile(font)})`).load().then((face) => document.fonts.add(face));
     loading.catch(() => fonts.delete(font));
     fonts.set(font, loading);
   }
@@ -247,7 +247,7 @@ export async function prepare(drawing: MapDrawing): Promise<void> {
   const { sheet } = drawing.paper;
   let paper = sheets.get(sheet);
   if (!paper) {
-    paper = picture(`/maps/paper/${sheet}.webp`).then((image) => (sheetsGot.set(sheet, image), image));
+    paper = picture(`${import.meta.env.BASE_URL}maps/paper/${sheet}.webp`).then((image) => (sheetsGot.set(sheet, image), image));
     paper.catch(() => sheets.delete(sheet));
     sheets.set(sheet, paper);
   }
