@@ -6,6 +6,7 @@ import { printedLexicon } from "../model/lexicon";
 import { printedTree } from "../model/familyTree";
 import { maps, pinName, printMap } from "../model/maps";
 import { bookFromProject } from "../model/book";
+import { bookLanguage } from "../model/bookLanguage";
 import { buildPrintHtml, trimSize } from "../model/exportPrint";
 import { chapterPageNumbers } from "../model/fastPages";
 import { FRONT_PAGES, contentsActs, LOGO_SIZES, contentsHeading, copyrightText, frontPages, logoInches, updateFrontPage } from "../model/frontPages";
@@ -96,6 +97,7 @@ function ContentsSheet({ projectTitle, onHeading }: { projectTitle: string; onHe
         back: backPages(project),
         page: resolvePage(project.theme.page),
         pages: plan,
+        language: bookLanguage(project),
       });
       const numbers = chapterPageNumbers(html, trimSize("trade"), plan);
       setPages(Object.fromEntries(Object.entries(numbers).map(([id, label]) => [id, label.text])));

@@ -1,6 +1,7 @@
 import { ProseTable } from "../../src/components/ProseTable";
 import { Capacitor, SystemBars } from "@capacitor/core";
 import { Fragment, memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { isRtl } from "../../src/model/bookLanguage";
 import { openingOf, type Opening } from "../../src/model/openings";
 import { boxClassAt, sceneClass, senderLength, verseClassAt, verseInlines } from "../../src/model/book";
 import { readPicture } from "../../src/model/pictures";
@@ -25,7 +26,7 @@ import { canRead, readFrom, stopReading, useReading } from "./voice/reading";
  * a place in the text, so it holds when the pages change size.
  */
 type Shown = { id: string; title: string; prose: string } & Opening;
-type Props = { bookId: string; title: string; chapters: Shown[]; writing: string; /** Notes pinned to these chapters. */ notes: Note[]; onNote: (note: Pick<Note, "text"> & Partial<Note>) => void; onClose: () => void; onEdit: (place: Bookmark) => void };
+type Props = { bookId: string; /** What the book is written in, which its pages follow. */ language: string; title: string; chapters: Shown[]; writing: string; /** Notes pinned to these chapters. */ notes: Note[]; onNote: (note: Pick<Note, "text"> & Partial<Note>) => void; onClose: () => void; onEdit: (place: Bookmark) => void };
 /** The note being written: one that is there already, or a new one for a place. */
 type Noting = { id?: string; pin: NotePin; text: string };
 
@@ -37,7 +38,7 @@ const BAR = 58;
 /** The screen stays lit this long after a page is turned. */
 const AWAKE = 5 * 60_000;
 
-export function ReaderScreen({ bookId, title, chapters, writing, notes, onNote, onClose, onEdit }: Props) {
+export function ReaderScreen({ bookId, language, title, chapters, writing, notes, onNote, onClose, onEdit }: Props) {
   const taste = useReaderTaste();
   const { phase, chapterId: readId, line } = useReading();
   const [place, setPlace] = useState<Bookmark>(() => {
@@ -66,11 +67,13 @@ export function ReaderScreen({ bookId, title, chapters, writing, notes, onNote, 
   const element = (id: string) => strip.current!.querySelector<HTMLElement>(`[data-chapter="${CSS.escape(id)}"]`);
   const pagesIn = (chapter: HTMLElement) => Math.max(1, Math.round((chapter.scrollWidth + MARGIN * 2) / spot.current.width));
 
+  // Pages follow each other the way the book is read.
+  const toward = isRtl(language) ? -1 : 1;
   const slide = useCallback((smooth: boolean, by = 0) => {
     const { start, page: at, width } = spot.current;
     strip.current!.style.transition = smooth ? "" : "none";
-    strip.current!.style.transform = `translateX(${by - start - at * width}px)`;
-  }, []);
+    strip.current!.style.transform = `translateX(${by - toward * (start + at * width)}px)`;
+  }, [toward]);
 
   /** Sets the chapters out beside the open one, which stays where it is. */
   const lay = useCallback(() => {
@@ -84,9 +87,9 @@ export function ReaderScreen({ bookId, title, chapters, writing, notes, onNote, 
     const [before, after] = [all[here - 1] && element(all[here - 1].id), all[here + 1] && element(all[here + 1].id)];
     for (const chapter of [before, middle, after]) if (chapter) chapter.style.width = chapter.style.columnWidth = `${width - MARGIN * 2}px`;
     const { start } = spot.current;
-    middle.style.left = `${start + MARGIN}px`;
-    if (before) before.style.left = `${start - pagesIn(before) * width + MARGIN}px`;
-    if (after) after.style.left = `${start + pagesIn(middle) * width + MARGIN}px`;
+    middle.style.insetInlineStart = `${start + MARGIN}px`;
+    if (before) before.style.insetInlineStart = `${start - pagesIn(before) * width + MARGIN}px`;
+    if (after) after.style.insetInlineStart = `${start + pagesIn(middle) * width + MARGIN}px`;
     return middle;
   }, []);
 
@@ -138,7 +141,7 @@ export function ReaderScreen({ bookId, title, chapters, writing, notes, onNote, 
       if (beside) {
         const chapter = element(beside.id);
         if (!chapter) return;
-        spot.current = { start: parseFloat(chapter.style.left) - MARGIN, page: next < 0 ? pagesIn(chapter) - 1 : 0, width };
+        spot.current = { start: parseFloat(chapter.style.insetInlineStart) - MARGIN, page: next < 0 ? pagesIn(chapter) - 1 : 0, width };
         slide(true);
         setPlace({ chapterId: beside.id, ...firstOn(chapter, spot.current.page, width) });
       } else {
@@ -189,14 +192,14 @@ export function ReaderScreen({ bookId, title, chapters, writing, notes, onNote, 
       if (document.querySelector(".scrim")) return;
       if (event.key === "Escape") onClose();
       else if (event.target instanceof HTMLButtonElement && (event.key === " " || event.key === "Enter")) return;
-      else if (["ArrowRight", "PageDown", " "].includes(event.key)) turn(1);
-      else if (["ArrowLeft", "PageUp"].includes(event.key)) turn(-1);
+      else if ([toward > 0 ? "ArrowRight" : "ArrowLeft", "PageDown", " "].includes(event.key)) turn(1);
+      else if ([toward > 0 ? "ArrowLeft" : "ArrowRight", "PageUp"].includes(event.key)) turn(-1);
       else return;
       event.preventDefault();
     };
     window.addEventListener("keydown", key);
     return () => window.removeEventListener("keydown", key);
-  }, [onClose, turn]);
+  }, [onClose, turn, toward]);
 
   /* ---------- Touch ---------- */
 
@@ -236,7 +239,7 @@ export function ReaderScreen({ bookId, title, chapters, writing, notes, onNote, 
     clearTimeout(holding.current);
     start.moved = true;
     // The ends of the book give a little, and no more.
-    const end = by > 0 ? index === 0 && page.at === 0 : index === chapters.length - 1 && page.at === page.of - 1;
+    const end = by * toward > 0 ? index === 0 && page.at === 0 : index === chapters.length - 1 && page.at === page.of - 1;
     slide(false, end ? by / 5 : by);
   };
   const release = (event: React.PointerEvent) => {
@@ -248,11 +251,11 @@ export function ReaderScreen({ bookId, title, chapters, writing, notes, onNote, 
     const by = event.clientX - start.x;
     if (start.moved) {
       const fast = Math.abs(by) / Math.max(1, event.timeStamp - start.at) > 0.35;
-      return turn(Math.abs(by) > spot.current.width / 4 || (fast && Math.abs(by) > 24) ? (by < 0 ? 1 : -1) : 0);
+      return turn(Math.abs(by) > spot.current.width / 4 || (fast && Math.abs(by) > 24) ? (by * toward < 0 ? 1 : -1) : 0);
     }
     if (Math.abs(event.clientY - start.y) > 16) return;
     const box = view.current!.getBoundingClientRect();
-    const across = (event.clientX - box.left) / box.width;
+    const across = (toward > 0 ? event.clientX - box.left : box.right - event.clientX) / box.width;
     if (onCover) turn(1);
     else if (bars) setBars(false);
     else if (across < 0.3) turn(-1);
@@ -270,7 +273,7 @@ export function ReaderScreen({ bookId, title, chapters, writing, notes, onNote, 
   return (
     <div className={`reader ${taste.look} ${taste.font}`} style={{ "--size": `${taste.size}px` } as React.CSSProperties} role="region" aria-label={`Reading ${title || "Untitled book"}`}>
       <div className={bars ? "leaf under" : "leaf"} ref={view} onPointerDown={press} onPointerMove={drag} onPointerUp={release} onPointerCancel={release}>
-        <div className="strip" ref={strip}>
+        <div className="strip" ref={strip} dir={toward > 0 ? "ltr" : "rtl"} lang={language}>
           {near.map((chapter) => (
             <Pages key={chapter.id} chapter={chapter} noted={noted.get(chapter.id)!} hidden={chapter.id !== open.id} lit={phase !== "idle" && readId === chapter.id ? line : null} />
           ))}
@@ -443,7 +446,7 @@ function pageAt(chapter: HTMLElement, box: DOMRect, width: number): number {
   const at = chapter.getBoundingClientRect();
   // Under the menu, everything measures smaller than it was laid out.
   const shrunk = at.width / chapter.offsetWidth || 1;
-  return Math.max(0, Math.floor(((box.left - at.left) / shrunk + MARGIN) / width));
+  return Math.max(0, Math.floor(((getComputedStyle(chapter).direction === "rtl" ? at.right - box.right : box.left - at.left) / shrunk + MARGIN) / width));
 }
 
 function pageOf(chapter: HTMLElement, { block, at }: { block: number; at: number }, width: number): number {

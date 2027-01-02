@@ -28,6 +28,8 @@ import { inset, picture } from "../../src/components/picture";
 import { picturesIn } from "../../src/model/pictures";
 import { setPictureUrls } from "../../src/state/pictureUrls";
 import { usePictures } from "./PictureSheet";
+import { bookLanguage } from "../../src/model/bookLanguage";
+import { applyBookLanguage } from "../../src/state/bookSheet";
 import { box } from "../../src/components/box";
 import { verse } from "../../src/components/verse";
 import type { Voice } from "./VoiceBar";
@@ -147,6 +149,7 @@ export function WriteScreen({ doc, docs, change, turn, undo, voice, leave, reade
   const inText = useMemo(() => picturesIn(Object.values(texts)), [texts]);
   const { pictures } = usePictures(inText, doc.id);
   useEffect(() => setPictureUrls(pictures), [pictures]);
+  useEffect(() => void applyBookLanguage(project, ":root :is(.prose, .strip)"), [project]);
   /** A place to open the chapter at, from the reader. */
   const [start, setStart] = useState<Bookmark | null>(null);
   const shut = useCallback(() => (stopReading(), setStart(null), closeReader()), [closeReader]);
@@ -163,7 +166,7 @@ export function WriteScreen({ doc, docs, change, turn, undo, voice, leave, reade
     const edit = (place: Bookmark) => (stopReading(), setStart(place), turn({ ...latest.current, at: place.chapterId }), closeReader());
     return (
       <main className="write">
-        <ReaderScreen bookId={doc.id} title={doc.title} chapters={book} notes={pinned} onNote={note} writing={open.id} onClose={shut} onEdit={edit} />
+        <ReaderScreen bookId={doc.id} language={bookLanguage(doc.project)} title={doc.title} chapters={book} notes={pinned} onNote={note} writing={open.id} onClose={shut} onEdit={edit} />
       </main>
     );
   }

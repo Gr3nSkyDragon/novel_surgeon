@@ -773,6 +773,19 @@ export function wordCount(markdown: string): number {
       for (let at = 0; at < text.length; at += 1) {
         const code = text.charCodeAt(at);
         if (code === 0x2060) continue;
+        // Written without spaces, so each character is counted, as their publishers do.
+        if (code >= 0x3040 && (code <= 0x30ff || (code >= 0x3400 && code <= 0x9fff) || (code >= 0xf900 && code <= 0xfaff) || (code >= 0xd840 && code <= 0xd87f))) {
+          count += 1;
+          inWord = false;
+          continue;
+        }
+        // Their marks are no words.
+        if ((code >= 0x3000 && code <= 0x303f) || (code >= 0xff00 && code <= 0xff0f) || (code >= 0xff1a && code <= 0xff20)) {
+          inWord = false;
+          continue;
+        }
+        // The second half of a character counted above.
+        if (code >= 0xdc00 && code <= 0xdfff && !inWord) continue;
         const space = code === 32 || (code < 33 ? code >= 9 && code <= 13 : code >= 0xa0 && /\s/.test(text[at]));
         if (!space && !inWord) count += 1;
         inWord = !space;

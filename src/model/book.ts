@@ -1,3 +1,4 @@
+import { quoteBlocks, quoteText } from "./bookLanguage";
 import { alike, escapeHtml, inlinesText, isBox, isCell, tableAt, type Cell, type CellAlign, noteInlines, parseProse, standsAlone, type Side, type BoxLook, type BoxType, type Inline, type ProseBlock } from "./markdown";
 import type { Opening } from "./openings";
 import { sliceInlines } from "./passages";
@@ -30,12 +31,14 @@ export type BookChapter = {
 /** A chapter's id as the name of a place in a Word file, which may only have letters, digits and underscores. */
 export const chapterMark = (id: string) => `ch_${id.replace(/\W/g, "_")}`.slice(0, 40);
 
-export function bookFromProject(project: Project, texts: Record<string, string>): BookChapter[] {
+/** `asTyped` leaves the quotation marks alone, for a copy whose words will come back. */
+export function bookFromProject(project: Project, texts: Record<string, string>, asTyped = false): BookChapter[] {
+  const quotes = asTyped ? undefined : project.quotes;
   return manuscriptOrder(project).map((id) => {
     const chapter = project.chapters.find((item) => item.id === id);
-    const blocks = markOpening(parseProse(texts[id] ?? ""));
+    const blocks = markOpening(quoteBlocks(parseProse(texts[id] ?? ""), quotes));
     const { subtitle, epigraph, omitFromContents } = chapter ?? {};
-    return { id, title: chapter?.title ?? "Chapter", blocks, ...(subtitle ? { subtitle } : {}), ...(epigraph ? { epigraph } : {}), ...(omitFromContents ? { omit: true as const } : {}) };
+    return { id, title: quoteText(chapter?.title ?? "Chapter", quotes), blocks, ...(subtitle ? { subtitle: quoteText(subtitle, quotes) } : {}), ...(epigraph ? { epigraph: { ...epigraph, ...(epigraph.quote ? { quote: quoteText(epigraph.quote, quotes) } : {}) } } : {}), ...(omitFromContents ? { omit: true as const } : {}) };
   });
 }
 

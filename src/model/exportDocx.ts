@@ -30,6 +30,7 @@ import {
   XmlComponent,
   type ParagraphChild,
 } from "docx";
+import { isCjk, isRtl } from "./bookLanguage";
 import { chapterMark, isBoxLine, sceneClass, type BookBlock, type BookTable, type BookChapter, type BoxLine } from "./book";
 import { COVER_RATIO } from "./cover";
 import { INK, printLeading } from "./exportPrint";
@@ -61,6 +62,8 @@ export type DocxDesign = {
 };
 
 export type DocxOptions = {
+  /** What the book is written in. English when not given. */
+  language?: string;
   front?: BookPage[];
   back?: BookPage[];
   /** Set the file like the finished book. Without it, the file is a plain manuscript for editors and agents. */
@@ -79,8 +82,8 @@ export type DocxOptions = {
 const POINTS = 11;
 const CAPITAL = 0.68 * POINTS;
 
-export async function buildDocx(title: string, chapters: BookChapter[], { front = [], back = [], design, cover, submission, review, pictures = {} }: DocxOptions = {}): Promise<Uint8Array> {
-  if (submission) return standardManuscript(title, chapters, submission);
+export async function buildDocx(title: string, chapters: BookChapter[], { front = [], back = [], design, cover, submission, review, pictures = {}, language = "en" }: DocxOptions = {}): Promise<Uint8Array> {
+  if (submission) return inLanguage(await standardManuscript(title, chapters, submission), language);
   const children: (Paragraph | Table)[] = [];
   const notes: Notes = Object.assign([], { pictures });
   front.forEach((page, pageIndex) => {
@@ -124,7 +127,36 @@ export async function buildDocx(title: string, chapters: BookChapter[], { front 
     sections: [...(cover ? [coverSection(cover, title)] : []), { children }],
   });
   const file = new Uint8Array(await Packer.toArrayBuffer(document));
-  return design?.textFont?.length ? joinStyles(file) : file;
+  return inLanguage(design?.textFont?.length ? await joinStyles(file) : file, language);
+}
+
+/** Tells Word what the book is written in, and for a right-to-left language turns its paragraphs, tables and binding round. English is left as it is. */
+async function inLanguage(file: Uint8Array, language: string): Promise<Uint8Array> {
+  if (language === "en") return file;
+  const { default: JSZip } = await import("jszip");
+  const zip = await JSZip.loadAsync(file);
+  const rtl = isRtl(language);
+  const change = async (path: string, work: (xml: string) => string) => {
+    const xml = await zip.file(path)?.async("string");
+    if (xml) zip.file(path, work(xml));
+  };
+  const tag = `<w:lang w:${isCjk(language) ? "eastAsia" : rtl ? "bidi" : "val"}="${language}"/>`;
+  await change("word/styles.xml", (xml) => {
+    // Everything else builds on these two. They are added where the file has none.
+    const whole = /<w:docDefaults>/.test(xml) ? xml : xml.replace(/(<w:styles[^>]*>)/, "$1<w:docDefaults></w:docDefaults>");
+    const filled = whole
+      .replace(/<w:rPrDefault\/>|<w:rPrDefault><w:rPr\/><\/w:rPrDefault>/, "<w:rPrDefault><w:rPr></w:rPr></w:rPrDefault>")
+      .replace(/<w:pPrDefault\/>|<w:pPrDefault><w:pPr\/><\/w:pPrDefault>/, "<w:pPrDefault><w:pPr></w:pPr></w:pPrDefault>");
+    const runs = filled.includes("<w:rPrDefault>") ? filled : filled.replace("<w:docDefaults>", "<w:docDefaults><w:rPrDefault><w:rPr></w:rPr></w:rPrDefault>");
+    const both = runs.includes("<w:pPrDefault>") ? runs : runs.replace("</w:docDefaults>", "<w:pPrDefault><w:pPr></w:pPr></w:pPrDefault></w:docDefaults>");
+    return both
+      .replace(/(<w:rPrDefault><w:rPr>.*?)(<\/w:rPr>)/s, (_, start: string, end: string) => `${start.replace(/<w:lang [^>]*\/>/, "")}${rtl ? "<w:rtl/>" : ""}${tag}${end}`)
+      .replace(/(<w:pPrDefault><w:pPr>)/, rtl ? "$1<w:bidi/>" : "$1");
+  });
+  if (rtl) {
+    await change("word/document.xml", (xml) => xml.replace(/<w:tblPr>(<w:tblStyle [^>]*\/>)?/g, "$&<w:bidiVisual/>").replace(/<w:rPr>(.*?)<\/w:rPr>/gs, (_, inner: string) => `<w:rPr>${inner}<w:rtl/></w:rPr>`).replace(/<w:r>(?!<w:rPr)/g, "<w:r><w:rPr><w:rtl/></w:rPr>").replace(/<\/w:sectPr>/g, "<w:bidi/></w:sectPr>"));
+  }
+  return zip.generateAsync({ type: "uint8array", compression: "DEFLATE" });
 }
 
 /** Names for what is not ordinary prose, so Word shows them in its list of styles and an import knows them again. */

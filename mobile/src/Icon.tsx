@@ -36,11 +36,14 @@ const PATHS = {
   pause: "M8 5v14M16 5v14",
 } as const;
 
+/** These point along the line, so they point the other way in a language read from right to left. */
+const TURNS = new Set<string>(["pages", "out", "in", "next", "back", "outline"]);
+
 export type IconName = keyof typeof PATHS;
 
 export function Icon({ name }: { name: IconName }) {
   return (
-    <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+    <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" data-turns={TURNS.has(name) || undefined}>
       <path d={PATHS[name]} />
     </svg>
   );

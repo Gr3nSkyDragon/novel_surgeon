@@ -3,7 +3,8 @@ import type { ReactNode, SVGProps } from "react";
 // A small hand-rolled icon set (24px grid, 1.75 stroke) so the app needs no icon dependency.
 type IconProps = SVGProps<SVGSVGElement> & { size?: number };
 
-function make(paths: ReactNode, displayName: string) {
+/** `turns`: it points along the line, so it points the other way in a language read from right to left. */
+function make(paths: ReactNode, displayName: string, turns = false) {
   const Icon = ({ size = 18, ...rest }: IconProps) => (
     <svg
       width={size}
@@ -16,6 +17,7 @@ function make(paths: ReactNode, displayName: string) {
       strokeLinejoin="round"
       aria-hidden="true"
       focusable="false"
+      data-turns={turns || undefined}
       {...rest}
     >
       {paths}
@@ -26,7 +28,7 @@ function make(paths: ReactNode, displayName: string) {
 }
 
 export const PenIcon = make(<><path d="M12 20h9" /><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z" /></>, "PenIcon");
-export const ListIcon = make(<><path d="M8 6h13M8 12h13M8 18h13" /><circle cx="3.5" cy="6" r="1" /><circle cx="3.5" cy="12" r="1" /><circle cx="3.5" cy="18" r="1" /></>, "ListIcon");
+export const ListIcon = make(<><path d="M8 6h13M8 12h13M8 18h13" /><circle cx="3.5" cy="6" r="1" /><circle cx="3.5" cy="12" r="1" /><circle cx="3.5" cy="18" r="1" /></>, "ListIcon", true);
 export const BulbIcon = make(<><path d="M9 18h6M10 22h4" /><path d="M12 2a7 7 0 0 0-4 12.7c.6.5 1 1.3 1 2.1V17h6v-.2c0-.8.4-1.6 1-2.1A7 7 0 0 0 12 2Z" /></>, "BulbIcon");
 export const SproutIcon = make(<><path d="M12 21v-9" /><path d="M12 12c0-3.5-2.5-6-7-6 0 3.8 2.6 6 7 6Z" /><path d="M12 14c0-3.3 2.2-5.5 6.5-5.5 0 3.5-2.4 5.5-6.5 5.5Z" /><path d="M8 21h8" /></>, "SproutIcon");
 export const TimerIcon = make(<><circle cx="12" cy="13" r="8" /><path d="M12 9v4l2.5 2.5" /><path d="M10 2h4" /></>, "TimerIcon");
@@ -50,8 +52,8 @@ export const ScissorsIcon = make(<><circle cx="6" cy="6" r="3" /><circle cx="6" 
 export const TrashIcon = make(<><path d="M3 6h18" /><path d="M8 6V4h8v2" /><path d="M19 6l-1 14H6L5 6" /></>, "TrashIcon");
 export const CloseIcon = make(<path d="M18 6 6 18M6 6l12 12" />, "CloseIcon");
 export const CheckIcon = make(<path d="M20 6 9 17l-5-5" />, "CheckIcon");
-export const ChevronLeftIcon = make(<path d="m15 18-6-6 6-6" />, "ChevronLeftIcon");
-export const ChevronRightIcon = make(<path d="m9 18 6-6-6-6" />, "ChevronRightIcon");
+export const ChevronLeftIcon = make(<path d="m15 18-6-6 6-6" />, "ChevronLeftIcon", true);
+export const ChevronRightIcon = make(<path d="m9 18 6-6-6-6" />, "ChevronRightIcon", true);
 export const ChevronDownIcon = make(<path d="m6 9 6 6 6-6" />, "ChevronDownIcon");
 export const ChevronUpIcon = make(<path d="m6 15 6-6 6 6" />, "ChevronUpIcon");
 export const MoreIcon = make(<><circle cx="5" cy="12" r="1" /><circle cx="12" cy="12" r="1" /><circle cx="19" cy="12" r="1" /></>, "MoreIcon");
@@ -85,7 +87,7 @@ export const PhoneIcon = make(<><rect x="6.5" y="2" width="11" height="20" rx="2
 export const QuillIcon = make(<><path d="M20.5 3.5C12 3.5 6.5 8 6 17.5c8.5 0.2 13.5-5 14.5-14Z" /><path d="M3 21 14.5 9.5" /></>, "QuillIcon");
 export const SunIcon = make(<><circle cx="12" cy="12" r="4" /><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4" /></>, "SunIcon");
 export const MoonIcon = make(<path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8Z" />, "MoonIcon");
-export const ArrowRightIcon = make(<><path d="M5 12h14" /><path d="m13 6 6 6-6 6" /></>, "ArrowRightIcon");
+export const ArrowRightIcon = make(<><path d="M5 12h14" /><path d="m13 6 6 6-6 6" /></>, "ArrowRightIcon", true);
 export const ScratchpadIcon = make(<><path d="M5 6.500h14v11l-3.500 3.500H5Z" /><path d="M8.500 3.500v5M12 3.500v5M15.500 3.500v5M8.500 12.500h7M8.500 16h4" /></>, "ScratchpadIcon");
 export const BesideIcon = make(<><rect x="3" y="4" width="18" height="16" rx="2" /><path d="M12 4v16M6 8.500h3M15 8.500h3M6 12h3M15 12h3" /></>, "BesideIcon");
 export const SwapIcon = make(<><path d="M4 8h15M15.500 4.500 19 8l-3.500 3.500" /><path d="M20 16H5M8.500 12.500 5 16l3.500 3.500" /></>, "SwapIcon");
@@ -93,8 +95,8 @@ export const SidebarIcon = make(<><rect x="3" y="4" width="18" height="16" rx="2
 export const SpeakerIcon = make(<><path d="M4 9.5v5h3.5L12 19V5L7.5 9.5Z" /><path d="M15.5 9a4.2 4.2 0 0 1 0 6M18.3 6.2a8.2 8.2 0 0 1 0 11.6" /></>, "SpeakerIcon");
 export const PlayIcon = make(<path d="M7 4.5v15l12-7.5Z" fill="currentColor" />, "PlayIcon");
 export const PauseIcon = make(<path d="M8 5v14M16 5v14" strokeWidth={3.5} />, "PauseIcon");
-export const LineBackIcon = make(<><path d="M18 5.5v13L8 12Z" fill="currentColor" /><path d="M5.5 5v14" /></>, "LineBackIcon");
-export const LineNextIcon = make(<><path d="M6 5.5v13L16 12Z" fill="currentColor" /><path d="M18.5 5v14" /></>, "LineNextIcon");
+export const LineBackIcon = make(<><path d="M18 5.5v13L8 12Z" fill="currentColor" /><path d="M5.5 5v14" /></>, "LineBackIcon", true);
+export const LineNextIcon = make(<><path d="M6 5.5v13L16 12Z" fill="currentColor" /><path d="M18.5 5v14" /></>, "LineNextIcon", true);
 export const MoveIcon = make(<path d="m5 3 14 8-6.300 1.700L9.500 19Z" />, "MoveIcon");
 export const SheetIcon = make(<><path d="M6 3h12v15a3 3 0 0 1-3 3H6a3 3 0 0 0 3-3V3" /><path d="M12.500 8H15M12.500 12H15" /><path d="M6 21a3 3 0 0 1-3-3h6" /></>, "SheetIcon");
 export const LayersIcon = make(<><path d="m12 3 9 5-9 5-9-5Z" /><path d="m3 12.500 9 5 9-5" /><path d="m3 17 9 5 9-5" /></>, "LayersIcon");

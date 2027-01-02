@@ -635,6 +635,8 @@ function projectTitle(folder: string, fallback: string): string {
 }
 
 /** Words are runs of letters, digits, apostrophes and hyphens with a letter or digit in them. Comments don't count. */
+const CHARACTER = /[\u3040-\u30ff\u3400-\u9fff\uf900-\ufaff\ud840-\ud87f]/;
+const OTHER_LETTER = /[\p{L}\p{M}\p{N}]/u;
 export function countWords(raw: string): number {
   let count = 0;
   let counted = false;
@@ -642,6 +644,13 @@ export function countWords(raw: string): number {
   for (let at = 0; at < raw.length; at += 1) {
     const code = raw.charCodeAt(at);
     if ((code >= 97 && code <= 122) || (code >= 65 && code <= 90) || (code >= 48 && code <= 57) || (code >= 0xc0 && code <= 0x24f)) {
+      if (!counted) count += 1;
+      counted = true;
+    } else if (code > 0x24f && CHARACTER.test(raw[at])) {
+      // Chinese and Japanese have no spaces, so each character is counted.
+      count += 1;
+      counted = false;
+    } else if (code > 0x24f && OTHER_LETTER.test(raw[at])) {
       if (!counted) count += 1;
       counted = true;
     } else if (code !== 0x27 && code !== 0x2019 && code !== 0x2d) {

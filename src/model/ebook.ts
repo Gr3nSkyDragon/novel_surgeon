@@ -14,8 +14,7 @@ export type EbookInfo = {
   accessibility?: string;
 };
 
-/** Those written left to right, as the book's pages are set. */
-export const LANGUAGES = ["en", "en-US", "en-GB", "en-AU", "en-CA", "cs", "cy", "da", "de", "el", "es", "es-MX", "et", "fi", "fil", "fr", "fr-CA", "ga", "hr", "hu", "id", "is", "it", "ja", "ko", "la", "lt", "lv", "ms", "nb", "nl", "pl", "pt", "pt-BR", "ro", "ru", "sk", "sl", "sv", "tr", "uk", "vi", "zh-Hans", "zh-Hant"];
+export const LANGUAGES = ["en", "en-US", "en-GB", "en-AU", "en-CA", "ar", "bg", "cs", "cy", "da", "de", "el", "es", "es-MX", "et", "fa", "fi", "fil", "fr", "fr-CA", "ga", "he", "hr", "hu", "id", "is", "it", "ja", "ko", "la", "lt", "lv", "ms", "nb", "nl", "pl", "pt", "pt-BR", "ro", "ru", "sk", "sl", "sv", "tr", "uk", "ur", "vi", "yi", "zh-Hans", "zh-Hant"];
 
 export const DEFAULT_ACCESSIBILITY = "The text can be read aloud, resized and searched. Chapters are listed in the contents.";
 

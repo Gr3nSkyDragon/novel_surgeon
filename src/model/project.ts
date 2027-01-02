@@ -13,6 +13,7 @@ import { parseStructure } from "./ownStructures";
 import { parseTableRead } from "./speakers";
 import { parseSerial } from "./serial";
 import { parseSubmission } from "./submission";
+import { parseQuotes } from "./bookLanguage";
 import { parseEbook } from "./ebook";
 import { parseBible } from "./bible";
 import { parseScene } from "./scenes";
@@ -649,6 +650,7 @@ export function parseProject(raw: string): Project {
     clashes: parseClashes(data.clashes, new Set(data.chapters.map((chapter) => chapter.id))),
     submission: parseSubmission(data.submission),
     ebook: parseEbook(data.ebook),
+    quotes: parseQuotes(data.quotes),
     serial: parseSerial(data.serial, new Set(data.chapters.map((chapter) => chapter.id))),
     kind: data.kind === "screenplay" ? "screenplay" : undefined,
     script: data.kind === "screenplay" ? parseScriptInfo(data.script, String(data.title ?? "")) : undefined,

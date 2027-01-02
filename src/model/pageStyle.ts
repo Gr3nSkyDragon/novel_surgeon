@@ -510,7 +510,7 @@ export function pageStyleVars(style: PageStyle, printed = 36): { vars: Record<st
       "--page-leading": String(style.leading),
       "--page-width": style.width === "print" ? `calc(${Math.round(printed * style.size)}px + 7.2rem)` : (PAGE_WIDTHS[style.width] ?? PAGE_WIDTHS.medium),
       "--page-indent": `${style.indent}em`,
-      "--page-align": style.align,
+      "--page-align": style.align === "left" ? "start" : style.align,
       "--page-hyphens": style.hyphenate || style.align === "justify" ? "auto" : "manual",
       "--drop-font": drop,
       "--drop-color": dropColor,

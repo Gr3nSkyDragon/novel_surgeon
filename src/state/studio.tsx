@@ -23,6 +23,8 @@ import { COVER_FILE, coverInExports } from "../model/cover";
 import type { CoverSize } from "../model/kdpCover";
 import { noteDay, reachMilestones, writingDay } from "../model/goals";
 import { finishedChapters } from "../model/serial";
+import { bookLanguage, languageFonts, languageIndent, quotePages } from "../model/bookLanguage";
+import { applyBookLanguage } from "./bookSheet";
 import { pagePlan } from "../model/pageNumbers";
 import { cachedWordCount } from "../model/wordcache";
 import { INK, buildPrintHtml, printedEms, type PrintLayout, type TrimSize } from "../model/exportPrint";
@@ -949,7 +951,7 @@ export function StudioProvider({ children }: { children: ReactNode }) {
       const face = fontById(page.font);
       if (face.faces) await Promise.all(["", "italic ", "bold "].map((style) => document.fonts.load(`${style}16px ${face.stack}`).catch(() => undefined)));
       const art = await loadBookArt(page, { ink: INK, accent });
-      return { page, accent, art, front: await withMaps(await withLogo(frontPages(current), store), store), back: await withMaps(backPages(current), store), pages: pagePlan(current) };
+      return { page, accent, art, front: await withMaps(await withLogo(quotePages(frontPages(current), current.quotes), store), store), back: await withMaps(quotePages(backPages(current), current.quotes), store), pages: pagePlan(current), language: bookLanguage(current) };
     };
 
     /** The pictures in these chapters, read from the book's folder. The writer is told of any whose file is gone. */
@@ -1057,7 +1059,7 @@ export function StudioProvider({ children }: { children: ReactNode }) {
       if (!current.project) return;
       const whole = current.project;
       const project = part ? onlyChapters(whole, part.ids, part.pages) : whole;
-      const book = bookFromProject(project, current.texts);
+      const book = bookFromProject(project, current.texts, kind === "review");
       const slug = fileName(part ? partTitle(project) : whole.title);
       try {
         if (kind === "markdown") {
@@ -1067,7 +1069,7 @@ export function StudioProvider({ children }: { children: ReactNode }) {
           notify("Exported a Markdown file");
           return;
         }
-        const { page, accent, art, front, back } = await dressing(project, current.store);
+        const { page, accent, art, front, back, language } = await dressing(project, current.store);
         const cover = part && !part.pages ? undefined : await exportCover(project, current.store);
         const pictures = await chapterPictures(book, current.store);
         if (kind === "epub") {
@@ -1078,7 +1080,7 @@ export function StudioProvider({ children }: { children: ReactNode }) {
           const { buildDocx } = await import("../model/exportDocx");
           const design = kind === "docx" ? { page, accent, art, dropFont: await loadDropFont(page), sceneFont: await loadSceneFont(page), textFont: await loadTextFont(page) } : undefined;
           const submission = kind === "manuscript" ? submissionOf(whole, bookAuthor(whole), savedContact().contact) : undefined;
-          const bytes = await buildDocx(project.title, book, submission ? { submission } : kind === "review" ? { review: true, pictures } : { front, back, design, cover, pictures });
+          const bytes = await buildDocx(project.title, book, submission ? { submission, language } : kind === "review" ? { review: true, pictures, language } : { front, back, design, cover, pictures, language });
           // What was sent, so that what comes back can be told from work done since.
           if (kind === "review" && current.store) await snapshotChapters(current.store, current.texts, book.map((chapter) => chapter.id), REVIEW_SNAPSHOT, true);
           await saveBytes(kind === "docx" ? `${slug}.docx` : `${slug}-${kind}.docx`, bytes, DOCX_TYPE);
@@ -2480,10 +2482,13 @@ export function StudioProvider({ children }: { children: ReactNode }) {
     root.style.setProperty("--paper", paper);
     root.style.setProperty("--ink", ink);
     root.style.setProperty("--paper-muted", muted);
+    const language = applyBookLanguage(project, ":root :is(.writing-surface, .prose-preview, .split-text, .page-sample, .footnotes, .front-text, .chapter-title)");
     const { vars, data } = pageStyleVars(resolvePage(theme.page), printedEms(project?.print?.trim ?? "trade"));
+    vars["--page-font"] = languageFonts(vars["--page-font"], language);
+    vars["--page-indent"] = languageIndent(language) ?? vars["--page-indent"];
     for (const [name, value] of Object.entries(vars)) root.style.setProperty(name, value);
     for (const [name, value] of Object.entries(data)) root.dataset[name] = value;
-  }, [project?.theme, project?.print?.trim, ownArt]);
+  }, [project?.theme, project?.print?.trim, project?.ebook?.language, project?.quotes, ownArt]);
 
   // The writer's own ornaments and drop caps: first what this book carries, then the rest of the collection.
   const own = project?.own;

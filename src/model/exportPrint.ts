@@ -4,6 +4,7 @@ import { boxArtCss, heldBox, ownBoxCss } from "./boxArt";
 import { boxClass, boxWords, tableHtml, isBoxLine, noteCounter, sceneClass, verseClass, type BookChapter } from "./book";
 import { logoInches, type BookPage } from "./frontPages";
 import { fitMap, mapAlt } from "./maps";
+import { isRtl, languageCss, languageFonts, languageIndent, mirrorCss } from "./bookLanguage";
 import { openingOf } from "./openings";
 import { escapeHtml, inlinesToHtml } from "./markdown";
 import { HEADING_SIZE, blurredArt, titleRoom } from "./headings";
@@ -79,6 +80,8 @@ export const PAGE_HEADERS = [
 export type PageHeaders = (typeof PAGE_HEADERS)[number]["id"];
 
 export type PrintOptions = {
+  /** What the book is written in. English when not given. */
+  language?: string;
   /** The book's page style (font, indent, drop cap...). */
   page?: PageStyle;
   /** "book": indented, justified and hyphenated whatever the screen uses. "page": exactly the page settings. */
@@ -205,16 +208,17 @@ export function buildPrintHtml(title: string, chapters: BookChapter[], trim: Tri
   const looks = new Set(chapters.flatMap(({ blocks }) => blocks.flatMap((block) => (isBoxLine(block) && block.look) || [])));
   const drawn = ownBoxCss(BOX_PRINT, [...looks].flatMap((look) => heldBox(look) ?? []));
   return `<!DOCTYPE html>
-<html lang="en">
+<html lang="${escapeHtml(options.language ?? "en")}"${isRtl(options.language ?? "en") ? ` dir="rtl"` : ""}>
 <head>
 <meta charset="utf-8"/>
 <title>${escapeHtml(title)}</title>
 <style>
-${printCss(size, options)}${drawn && `\n${drawn}`}${art.head && headPlace === "on" ? `\n${titledCss(art.head, size, options.page ?? DEFAULT_PAGE, blurred)}` : ""}
+${printCss(size, options)}${drawn && `\n${drawn}`}
+${languageCss(".book-print", options.language ?? "en")}${art.head && headPlace === "on" ? `\n${titledCss(art.head, size, options.page ?? DEFAULT_PAGE, blurred)}` : ""}
 </style>
 </head>
 <body>
-<div class="book-print" data-headers="${options.headers ?? "chapter"}">
+<div class="book-print" lang="${escapeHtml(options.language ?? "en")}" data-headers="${options.headers ?? "chapter"}">
 <h1 class="book">${escapeHtml(title)}</h1>
 ${frontHtml}${articles}${backHtml}
 </div>
@@ -283,12 +287,18 @@ export function printLeading(screen: number): number {
 }
 
 export function printCss(size: string, options: PrintOptions = {}): string {
+  const css = pageCss(size, options);
+  // Bound on the right, its first page is a left-hand one: every margin changes sides.
+  return isRtl(options.language ?? "en") ? mirrorCss(css) : css;
+}
+
+function pageCss(size: string, options: PrintOptions): string {
   const page = options.page ?? { ...DEFAULT_PAGE, dropCap: "drop" as const };
   const book = (options.layout ?? "book") === "book";
   const indented = book || page.paragraphs === "indent";
   const justify = book || page.align === "justify";
   const hyphens = justify || page.hyphenate ? "auto" : "manual";
-  const body = fontById(page.font).stack;
+  const body = languageFonts(fontById(page.font).stack, options.language ?? "en");
   const dropFont = page.dropFont === "body" ? body : fontById(page.dropFont).stack;
   const dropColor = page.dropColor === "accent" ? options.accent ?? INK : page.dropColor === "custom" ? page.dropHex : INK;
   const gap = `${Math.round(page.dropGap * 11 * 100) / 100}pt`;
@@ -334,7 +344,7 @@ ${options.headers === "both" ? "@page :left { @top-center { content: string(book
 .book-print .back-page, .back-page { break-before: page; page: back; }
 .book-print .back-page.opens-right, .back-page.opens-right { break-before: right; }
 .book-print h1, article.chapter h1 { string-set: running content(); text-align: ${page.headAlign}; font-weight: 600; font-size: 16pt; margin: 1.1in 0 0.45in; color: ${INK}; }
-.book-print p { font-size: 1em; line-height: ${printLeading(page.leading)}; margin: 0${indented ? "" : " 0 0.7em"}; text-indent: ${indented ? `${page.indent}em` : "0"}; text-align: ${justify ? "justify" : "left"}; hyphens: ${hyphens}; orphans: 2; widows: 2; color: ${INK}; }
+.book-print p { font-size: 1em; line-height: ${printLeading(page.leading)}; margin: 0${indented ? "" : " 0 0.7em"}; text-indent: ${indented ? languageIndent(options.language ?? "en") ?? `${page.indent}em` : "0"}; text-align: ${justify ? "justify" : "left"}; hyphens: ${hyphens}; orphans: 2; widows: 2; color: ${INK}; }
 .book-print p.chapter-open${indented && page.flushOpening ? ", .book-print p.after-scene" : ""} { text-indent: 0; }
 ${page.leadIn ? ".book-print p.chapter-open::first-line { font-variant-caps: small-caps; letter-spacing: 0.03em; }" : ""}
 ${dropCap}

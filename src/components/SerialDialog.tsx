@@ -1,6 +1,7 @@
 import { useMemo, useState } from "react";
 import { saveBlob, useStudio, type StudioActions } from "../state/studio";
 import type { Chapter, Project } from "../model/types";
+import { quoteProse } from "../model/bookLanguage";
 import { cachedWordCount } from "../model/wordcache";
 import { COPY_FORMATS, SITE_IDEAS, addSite, chapterForPosting, dateOf, dayOf, daysBetween, fillDates, postStyle, removeSite, serial, serialCalendar, serialPlan, setPost, setPostStyle, setSerial, siteOf, type SerialRow } from "../model/serial";
 import { Dialog } from "./Dialog";
@@ -14,7 +15,7 @@ const many = (count: number, one: string, more = `${one}s`) => `${count.toLocale
 export async function copyForPosting(project: Project, chapter: Chapter, prose: string, actions: Pick<StudioActions, "notify" | "changeProject">): Promise<void> {
   const plan = serial(project);
   const style = postStyle(plan);
-  const { html, text } = chapterForPosting(chapter, prose, style);
+  const { html, text } = chapterForPosting(chapter, quoteProse(prose, project.quotes), style);
   const name = chapter.title.trim() || "Chapter";
   if (!text.trim()) return actions.notify(`${name} has no words yet`);
   try {

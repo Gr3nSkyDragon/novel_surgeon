@@ -1,4 +1,5 @@
 import { backPages } from "./backPages";
+import { quotePages, quoteProse, quoteText } from "./bookLanguage";
 import { bookAuthor, frontPages, type BookPage } from "./frontPages";
 import { noteSpan, serializeInlines } from "./markdown";
 import { openingOf } from "./openings";
@@ -16,17 +17,17 @@ export function buildMarkdown(project: Project, texts: Record<string, string>): 
   const parts: string[] = [`# ${project.title.trim() || "Untitled"}`];
   const author = bookAuthor(project);
   if (author) parts.push(author);
-  for (const page of frontPages(project)) parts.push(pageMarkdown(page));
+  for (const page of quotePages(frontPages(project), project.quotes)) parts.push(pageMarkdown(page));
   for (const id of manuscriptOrder(project)) {
     const chapter = project.chapters.find((item) => item.id === id);
-    const title = chapter?.title.trim() || "Untitled chapter";
-    const { prose, count } = listNotes(wordedPictures((texts[id] ?? "").trim()), noted);
+    const title = quoteText(chapter?.title.trim() || "Untitled chapter", project.quotes);
+    const { prose, count } = listNotes(wordedPictures(quoteProse((texts[id] ?? "").trim(), project.quotes)), noted);
     noted += count;
     const { subtitle, quote, source } = openingOf(chapter ?? {});
-    const plain = (text: string) => serializeInlines([{ text }]);
+    const plain = (text: string) => serializeInlines([{ text: quoteText(text, project.quotes) }]);
     parts.push([`## ${title}`, subtitle && `*${plain(subtitle)}*`, quote.length && [...quote, source].filter(Boolean).map((line) => `> ${plain(line)}`).join("  \n"), prose].filter(Boolean).join("\n\n"));
   }
-  for (const page of backPages(project)) parts.push(pageMarkdown(page));
+  for (const page of quotePages(backPages(project), project.quotes)) parts.push(pageMarkdown(page));
   return `${parts.join("\n\n")}\n`;
 }
 

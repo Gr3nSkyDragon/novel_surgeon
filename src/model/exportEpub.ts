@@ -10,6 +10,7 @@ import { allArt, artOf, isAiArt } from "./boxArt";
 import { boxName, escapeHtml, inlinesText, inlinesToHtml, isOwn } from "./markdown";
 import { titledArt } from "./headings";
 import { SCENE_FONT, artPng, needsSceneFont, sceneText, type Art, type BookArt, type OrnamentUse } from "./ornaments";
+import { isRtl, languageCss, languageIndent, mirrorCss } from "./bookLanguage";
 import { DEFAULT_ACCESSIBILITY, isSeriesNumber, type EbookInfo } from "./ebook";
 import { DEFAULT_PAGE, dropLetter, dropSpace, fontById, initialOf, type PageStyle } from "./pageStyle";
 
@@ -200,7 +201,10 @@ export async function buildEpub(title: string, chapters: BookChapter[], options:
   // Named in the manifest and given no page of its own: Kindle shows it as the cover, and would show a page of it a second time.
   if (cover) oebps.file("images/cover.jpg", cover);
 
-  oebps.file("style.css", STYLE + artCss(new Set(chapters.flatMap(({ blocks }) => blocks.flatMap((block) => (isBoxLine(block) && block.look) || [])))) + (page.headAlign === "center" ? "" : `h1.chapter-title { text-align: ${page.headAlign}; }\np.chapter-subtitle { text-align: ${page.headAlign}; }\n`) + dropCapCss(page, letters, !!embedded, options.accent) + (marks ? SCENE_CSS : "") + textCss(text));
+  const language = info.language || "en";
+  const indent = languageIndent(language);
+  const own = `${indent ? `p { text-indent: ${indent}; }\np.chapter-open, p.scene, blockquote p { text-indent: 0; }\n` : ""}${languageCss("body", language)}`;
+  oebps.file("style.css", (isRtl(language) ? mirrorCss : String)(STYLE + artCss(new Set(chapters.flatMap(({ blocks }) => blocks.flatMap((block) => (isBoxLine(block) && block.look) || [])))) + (page.headAlign === "center" ? "" : `h1.chapter-title { text-align: ${page.headAlign}; }\np.chapter-subtitle { text-align: ${page.headAlign}; }\n`) + dropCapCss(page, letters, !!embedded, options.accent) + (marks ? SCENE_CSS : "") + textCss(text)) + own);
   oebps.file("title.xhtml", xhtml("title", `<h1>${escapeHtml(title)}</h1>`));
   oebps.file("nav.xhtml", navDocument(title, chapters, front, back, xhtml));
   for (const item of front) {
@@ -389,7 +393,7 @@ function chapterFile(index: number): string {
 
 function xhtmlPage(title: string, body: string, language: string): string {
   return `<?xml version="1.0" encoding="utf-8"?>
-<html xmlns="http://www.w3.org/1999/xhtml" xmlns:epub="http://www.idpf.org/2007/ops" xml:lang="${escapeHtml(language)}" lang="${escapeHtml(language)}">
+<html xmlns="http://www.w3.org/1999/xhtml" xmlns:epub="http://www.idpf.org/2007/ops" xml:lang="${escapeHtml(language)}" lang="${escapeHtml(language)}"${isRtl(language) ? ` dir="rtl"` : ""}>
 <head>
   <title>${escapeHtml(title)}</title>
   <link rel="stylesheet" type="text/css" href="style.css"/>
@@ -442,7 +446,7 @@ ${details(info, images.length > 0 || cover)}
   <manifest>
     ${manifest}
   </manifest>
-  <spine>
+  <spine${isRtl(info.language || "en") ? ` page-progression-direction="rtl"` : ""}>
     ${spine}
   </spine>
 </package>

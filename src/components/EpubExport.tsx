@@ -1,8 +1,10 @@
-import { useMemo, useState } from "react";
-import { DEFAULT_ACCESSIBILITY, LANGUAGES, isSeriesNumber, setEbook, type EbookInfo } from "../model/ebook";
+import { useState } from "react";
+import { DEFAULT_ACCESSIBILITY, isSeriesNumber, setEbook, type EbookInfo } from "../model/ebook";
+import { setBookLanguage } from "../model/bookLanguage";
 import { useSiblings } from "../state/series";
 import { useStudio } from "../state/studio";
 import { Dialog } from "./Dialog";
+import { useLanguageNames } from "./LanguageGroup";
 
 /** Tools > Export > EPUB E-Book: what stores and readers are told about the book. */
 export function EpubExport({ onClose }: { onClose: () => void }) {
@@ -11,11 +13,7 @@ export function EpubExport({ onClose }: { onClose: () => void }) {
   const shelf = useSiblings()?.shelf;
   const [busy, setBusy] = useState(false);
   const info = project.ebook ?? {};
-  const languages = useMemo(() => {
-    const names = new Intl.DisplayNames(undefined, { type: "language" });
-    const known = info.language && !LANGUAGES.includes(info.language) ? [info.language, ...LANGUAGES] : LANGUAGES;
-    return known.map((id) => ({ id, name: names.of(id) ?? id }));
-  }, [info.language]);
+  const languages = useLanguageNames(info.language);
   const set = (key: keyof EbookInfo) => (event: { target: { value: string } }) => {
     const { value } = event.target;
     studio.changeProject((current) => setEbook(current, { [key]: value }), { label: "the ebook’s details", coalesce: `ebook:${key}` });
@@ -26,7 +24,7 @@ export function EpubExport({ onClose }: { onClose: () => void }) {
       <div className="submission-fields">
         <label className="front-field">
           <span>Language</span>
-          <select value={info.language ?? "en"} onChange={set("language")}>
+          <select value={info.language ?? "en"} onChange={(event) => studio.changeProject((current) => setBookLanguage(current, event.target.value), { label: "the book’s language" })}>
             {languages.map(({ id, name }) => (
               <option key={id} value={id}>
                 {name}

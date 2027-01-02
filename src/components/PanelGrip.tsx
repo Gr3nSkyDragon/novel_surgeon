@@ -10,7 +10,8 @@ const width = (selector: string) => document.querySelector(selector)?.getBoundin
 export function PanelGrip({ kind }: { kind: "notes" | "beside" }) {
   const { notesWidth, besideShare, besideSwapped } = useAppearance();
   const moving = useRef<number | null>(null);
-  const swapped = kind === "beside" && besideSwapped;
+  // The panel is at the end of the line, so on the left in a language read from right to left.
+  const swapped = (kind === "beside" && besideSwapped) !== (document.documentElement.dir === "rtl");
   const keep = (value: number) => setAppearance(kind === "notes" ? { notesWidth: Math.round(value) } : { besideShare: Math.round(value * 1000) / 1000 });
   /** What the panel would be with its edge at `x`. */
   const sizeAt = (x: number) => {

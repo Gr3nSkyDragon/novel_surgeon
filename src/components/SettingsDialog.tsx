@@ -20,6 +20,7 @@ import {
 import { DEFAULT_ORNAMENTS, ORNAMENTS, SCENE_TEXT, chosenOrnament, groupOf, moveOrnament, ornamentUrl, ownOrnament, type Ornament, type OrnamentSize, type OrnamentUse } from "../model/ornaments";
 import { PAPER_COLORS, pageInk, paperColor, type PaperPreset, type Project } from "../model/types";
 import { addDropCaps, addPieces, addTextFonts, carryOwn, forgetOwn, forgetTextFont, loadCollection, ownFontList, ownPieces, tintPiece, useOwnArt } from "../state/ownArt";
+import { LanguageGroup } from "./LanguageGroup";
 import { ACCENT_PRESETS, DESK_THEMES, MINIMAL_PARTS, setAppearance, setShowMarkdown, useAppearance, type DeskTheme } from "../state/appearance";
 import { enterMinimal } from "../state/minimal";
 import { COVER_FILE, KINDLE, coverInExports } from "../model/cover";
@@ -1062,6 +1063,7 @@ function BookSection({ onClose, onBackups }: { onClose: () => void; onBackups: (
   return (
     <div className="settings-stack">
       <BookCoverGroup onClose={onClose} />
+      {studio.project && !studio.project.kind && <LanguageGroup />}
       {studio.project && (
         <Group title="Chapters">
           <Toggle

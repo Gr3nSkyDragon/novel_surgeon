@@ -372,6 +372,8 @@ export type Project = {
   submission?: Partial<Submission>;
   /** What an EPUB says about the book (see model/ebook). */
   ebook?: EbookInfo;
+  /** The quotation marks smart punctuation types and exports print (see model/bookLanguage). Unset, they are left as typed. */
+  quotes?: import("./bookLanguage").QuoteStyle;
   /** Line notes the writer dismissed, by noteKey(). */
   dismissedNotes?: string[];
   /**
