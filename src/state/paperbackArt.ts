@@ -1,3 +1,4 @@
+import { t } from "../i18n";
 import { picturePdf } from "../model/boardPicture";
 import { cropRect, type CoverCrop } from "../model/cover";
 import { bookAuthor, hasFrontPage } from "../model/frontPages";
@@ -87,12 +88,12 @@ export async function edgeColor(store: Reads): Promise<string | null> {
 /* ---------- Letters ---------- */
 
 const loaded = new Map<string, Promise<unknown>>();
-const familyOf = (id: string) => `Novel Surgeon Cover ${id}`;
+const familyOf = (id: string) => t("Novel Surgeon Cover {id}", { id });
 
 /** What a canvas calls this font. The bundled faces are loaded again under a name of their own, since the app's copies are resized to suit drop caps. */
 function stackOf(id: string): string {
   const font = fontById(id);
-  return font.file ? `"${familyOf(font.id)}", serif` : font.stack;
+  return font.file ? t("\"{familyOf}\", serif", { familyOf: familyOf(font.id) }) : font.stack;
 }
 
 export async function loadCoverFonts(cover: PaperbackCover): Promise<void> {
@@ -148,7 +149,7 @@ export function drawPaperback(canvas: HTMLCanvasElement, size: CoverSize, cover:
   canvas.width = Math.round(size.width * dpi);
   canvas.height = Math.round(size.height * dpi);
   const context = canvas.getContext("2d");
-  if (!context) throw new Error("Couldn’t draw the cover.");
+  if (!context) throw new Error(t("Couldn’t draw the cover."));
   context.imageSmoothingQuality = "high";
   const picture = (image: HTMLImageElement, to: Box, from: Box = { x: 0, y: 0, w: image.naturalWidth, h: image.naturalHeight }) =>
     context.drawImage(image, from.x, from.y, from.w, from.h, to.x * dpi, to.y * dpi, to.w * dpi, to.h * dpi);
@@ -212,15 +213,15 @@ const PRINT_DPI = 400;
 /** The finished cover as a PDF of one page, exactly the size KDP needs. A PDF of the writer's own is passed on untouched. */
 export async function paperbackPdf(project: Project, store: Reads, size: CoverSize): Promise<Uint8Array> {
   const cover = project.paperback;
-  if (!cover) throw new Error("This book has no paperback cover yet.");
+  if (!cover) throw new Error(t("This book has no paperback cover yet."));
   if (cover.kind === "ready" && cover.ready?.file.endsWith(".pdf")) {
     const bytes = await store.readBytes(cover.ready.file).catch(() => null);
-    if (!bytes) throw new Error(`The paperback cover “${cover.ready.name}” is missing. Choose it again.`);
+    if (!bytes) throw new Error(t("The paperback cover “{name}” is missing. Choose it again.", { name: cover.ready.name }));
     return bytes;
   }
   const [art] = await Promise.all([loadPaperbackArt(project, store, cover), loadCoverFonts(cover)]);
-  if (cover.kind === "ready" && !art.ready) throw new Error(`The paperback cover “${cover.ready?.name ?? ""}” is missing. Choose it again.`);
-  if (cover.kind === "made" && !art.front) throw new Error("This book has no ebook cover to make a paperback cover from.");
+  if (cover.kind === "ready" && !art.ready) throw new Error(t("The paperback cover “{name}” is missing. Choose it again.", { name: cover.ready?.name ?? "" }));
+  if (cover.kind === "made" && !art.front) throw new Error(t("This book has no ebook cover to make a paperback cover from."));
   const canvas = document.createElement("canvas");
   drawPaperback(canvas, size, cover, art, planPaperback(project, cover, art, size), PRINT_DPI);
   const jpeg = await canvasBytes(canvas, "image/jpeg", 0.95);

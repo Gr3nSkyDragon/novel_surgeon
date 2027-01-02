@@ -1,3 +1,4 @@
+import { t } from "../../src/i18n";
 import { Capacitor } from "@capacitor/core";
 import { Directory, Filesystem } from "@capacitor/filesystem";
 import { Share } from "@capacitor/share";
@@ -23,10 +24,10 @@ import { toBase64 } from "./voice/wav";
 /** What each level turns into on the desktop. */
 function landing(doc: OutlineDoc): string {
   const deepest = Math.max(...settle(doc.points.filter((point) => point.text.trim())).map((point) => point.depth));
-  if (deepest <= 0 && !doc.home?.outline) return "Points become chapters.";
-  if (deepest === 1 && !doc.home?.outline) return "Numbers become chapters, and letters become beats.";
-  const base = "Numbers become acts, letters chapters, and numerals (i, ii) beats.";
-  return deepest > 2 ? `${base} Deeper points become beats too.` : base;
+  if (deepest <= 0 && !doc.home?.outline) return t("Points become chapters.");
+  if (deepest === 1 && !doc.home?.outline) return t("Numbers become chapters, and letters become beats.");
+  const base = t("Numbers become acts, letters chapters, and numerals (i, ii) beats.");
+  return deepest > 2 ? t("{base} Deeper points become beats too.", { base }) : base;
 }
 
 /** The words on their own, to copy. A board has none worth copying without its layout. */
@@ -41,11 +42,11 @@ function wordsOf(doc: Doc, whole: boolean): string {
 
 /** Only what nobody would guess. */
 function arrives(doc: Doc, whole: boolean, fresh: boolean): string {
-  if (whole && fresh) return "A book the desktop doesn't have yet is added there.";
-  if (whole) return "Outline changes wait for your OK on the desktop.";
-  if (doc.mode === "write") return "Adds a new chapter. To update one, send the whole project.";
+  if (whole && fresh) return t("A book the desktop doesn't have yet is added there.");
+  if (whole) return t("Outline changes wait for your OK on the desktop.");
+  if (doc.mode === "write") return t("Adds a new chapter. To update one, send the whole project.");
   if (doc.mode === "outline") return landing(doc);
-  if (doc.mode === "notes" && doc.notes.some((note) => note.recordings.length)) return "Recordings stay on this phone.";
+  if (doc.mode === "notes" && doc.notes.some((note) => note.recordings.length)) return t("Recordings stay on this phone.");
   return "";
 }
 
@@ -69,9 +70,9 @@ export function DeskSheet({ doc, book, docs, onImport, importing, problem, onClo
 
   const make = async (): Promise<{ name: string; title: string; bytes: Uint8Array<ArrayBuffer>; missing?: boolean; /** Some pictures were left on the desktop. */ left?: boolean }> => {
     const chapter = doc.mode === "write" && !whole ? doc.project.chapters.find((item) => item.id === doc.at)?.title : "";
-    const project = book?.title.trim() || "Untitled";
+    const project = book?.title.trim() || t("Untitled");
     const title = chapter || (whole || doc.mode === "write" ? project : doc.mode === "board" || !book ? docName(doc) : `${project} ${tabOf(doc.mode).name}`);
-    const name = title.replace(/[^\p{L}\p{N} _-]/gu, "").trim() || "Untitled";
+    const name = title.replace(/[^\p{L}\p{N} _-]/gu, "").trim() || t("Untitled");
     if (whole && book) {
       const origin = await originOf(book.id);
       const full = foldIn(book, docs);
@@ -100,7 +101,7 @@ export function DeskSheet({ doc, book, docs, onImport, importing, problem, onClo
     try {
       tell(await act());
     } catch (error) {
-      if (!/cancel/i.test(String(error))) tell(error instanceof Error && !("code" in error) ? error.message : "Couldn't open sharing.", true);
+      if (!/cancel/i.test(String(error))) tell(error instanceof Error && !("code" in error) ? error.message : t("Couldn't open sharing."), true);
     } finally {
       setBusy(false);
     }
@@ -120,14 +121,14 @@ export function DeskSheet({ doc, book, docs, onImport, importing, problem, onClo
         files.push((await Filesystem.writeFile({ path: name, data: await toBase64(new Blob([bytes])), directory: Directory.Cache })).uri);
       }
       await Share.share({ title: file.title, files });
-      return file.left ? "The pictures you left on the desktop aren't in this file. There, use Import Files in the original book to keep them." : file.missing ? "The book's pictures are missing on this phone. On the desktop, use Import Files in the original book to keep them." : "";
+      return file.left ? t("The pictures you left on the desktop aren't in this file. There, use Import Files in the original book to keep them.") : file.missing ? t("The book's pictures are missing on this phone. On the desktop, use Import Files in the original book to keep them.") : "";
     });
   const copy = async (text: string) => {
     try {
       await navigator.clipboard.writeText(text);
       tell("Copied");
     } catch {
-      tell("Couldn't copy. Select the text above.", true);
+      tell(t("Couldn't copy. Select the text above."), true);
     }
   };
 
@@ -137,43 +138,43 @@ export function DeskSheet({ doc, book, docs, onImport, importing, problem, onClo
 
   if (scanning) {
     return (
-      <Sheet title="Pair with your desktop" onClose={() => setScanning(null)}>
+      <Sheet title={t("Pair with your desktop")} onClose={() => setScanning(null)}>
         <Pair onPaired={() => (setPaired(true), setScanning(null), scanning === "send" ? void send() : fetch())} />
       </Sheet>
     );
   }
   return (
-    <Sheet title="Desktop" onClose={onClose}>
+    <Sheet title={t("Desktop")} onClose={onClose}>
       {(!isBlank(doc) || !!book) && (
         <section className="way" aria-labelledby="send-way">
-          <h3 id="send-way">Send to desktop</h3>
+          <h3 id="send-way">{t("Send to desktop")}</h3>
           {book && (
-            <div className="choice" role="group" aria-label="What to send">
-              <button type="button" aria-pressed={!whole} onClick={() => setWhole(false)}>{doc.mode === "write" ? "This chapter" : doc.mode === "board" ? "This board" : `Only ${tabOf(doc.mode).name}`}</button>
-              <button type="button" aria-pressed={whole} onClick={() => setWhole(true)}>Whole project</button>
+            <div className="choice" role="group" aria-label={t("What to send")}>
+              <button type="button" aria-pressed={!whole} onClick={() => setWhole(false)}>{doc.mode === "write" ? t("This chapter") : doc.mode === "board" ? t("This board") : t("Only {name}", { name: tabOf(doc.mode).name })}</button>
+              <button type="button" aria-pressed={whole} onClick={() => setWhole(true)}>{t("Whole project")}</button>
             </div>
           )}
           {doc.mode !== "board" && !(whole && doc.mode !== "write") && markdown && <pre tabIndex={0}>{doc.mode === "outline" ? toNumbered(doc.points) : markdown.length > 5000 ? `${markdown.slice(0, 5000)}…` : markdown}</pre>}
           {hint && <p className="hint">{hint}</p>}
           <div className="actions">
-            {native && <button type="button" className="primary" disabled={working || (!whole && isBlank(doc))} onClick={() => route("send")}>{busy ? "Working…" : "Send over Wi-Fi"}</button>}
-            {native && <button type="button" disabled={working || (!whole && isBlank(doc))} onClick={share}>Send as a file</button>}
-            {markdown && !(whole && doc.mode !== "write") && <button type="button" className={native ? "" : "primary"} onClick={() => copy(markdown)}>Copy text</button>}
-            {doc.mode === "outline" && !whole && <button type="button" onClick={() => copy(toNumbered(doc.points))}>Copy with numbers</button>}
+            {native && <button type="button" className="primary" disabled={working || (!whole && isBlank(doc))} onClick={() => route("send")}>{busy ? t("Working…") : t("Send over Wi-Fi")}</button>}
+            {native && <button type="button" disabled={working || (!whole && isBlank(doc))} onClick={share}>{t("Send as a file")}</button>}
+            {markdown && !(whole && doc.mode !== "write") && <button type="button" className={native ? "" : "primary"} onClick={() => copy(markdown)}>{t("Copy text")}</button>}
+            {doc.mode === "outline" && !whole && <button type="button" onClick={() => copy(toNumbered(doc.points))}>{t("Copy with numbers")}</button>}
           </div>
           <p role={wrong ? "alert" : "status"}>{said}</p>
         </section>
       )}
       <section className="way" aria-labelledby="import-way">
-        <h3 id="import-way">Receive from desktop</h3>
-        <p className="hint">Brings the project open there. Keeps what you wrote here.</p>
+        <h3 id="import-way">{t("Receive from desktop")}</h3>
+        <p className="hint">{t("Brings the project open there. Keeps what you wrote here.")}</p>
         <div className="actions">
-          {native && <button type="button" className="primary" disabled={working} onClick={() => route("import")}>{importing ? "Working…" : "Receive over Wi-Fi"}</button>}
+          {native && <button type="button" className="primary" disabled={working} onClick={() => route("import")}>{importing ? t("Working…") : t("Receive over Wi-Fi")}</button>}
           <label className={working ? "pick busy" : "pick"}>
-            {importing && !native ? "Working…" : "Import from a file"}
+            {importing && !native ? t("Working…") : t("Import from a file")}
             <input
               type="file"
-              aria-label="Import from a file"
+              aria-label={t("Import from a file")}
               disabled={working}
               onChange={(event) => {
                 const file = event.target.files?.[0];
@@ -188,16 +189,15 @@ export function DeskSheet({ doc, book, docs, onImport, importing, problem, onClo
       {native && paired && (
         <section className="way">
           <label className="switch">
-            <span>Sync automatically</span>
+            <span>{t("Sync automatically")}</span>
             <input type="checkbox" role="switch" checked={sync} onChange={(event) => setSettings({ sync: event.target.checked })} />
           </label>
-          <p className="hint" role="status">{sync ? syncing : "Turn it on in the desktop’s phone window too."}</p>
+          <p className="hint" role="status">{sync ? syncing : t("Turn it on in the desktop’s phone window too.")}</p>
         </section>
       )}
       <p className="hint">
-        {native ? "For Wi-Fi, click the phone button at the top of the desktop app. " : "Wi-Fi needs the phone app. "}
-        {"For a file, use Tools > Export > Novel Surgeon Project there."}
-        {native && paired && <button type="button" className="link" onClick={() => (unpair(), setPaired(false))}>Forget this desktop</button>}
+        {native ? t("For Wi-Fi, click the phone button at the top of the desktop app. For a file, use Tools > Export > Novel Surgeon Project there.") : t("Wi-Fi needs the phone app. For a file, use Tools > Export > Novel Surgeon Project there.")}
+        {native && paired && <button type="button" className="link" onClick={() => (unpair(), setPaired(false))}>{t("Forget this desktop")}</button>}
       </p>
     </Sheet>
   );

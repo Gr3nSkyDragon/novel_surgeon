@@ -1,3 +1,4 @@
+import { t } from "../../../src/i18n";
 import { FRAME, SAMPLE_RATE } from "../../../src/dictation/segmenter";
 
 /** Gathers the audio thread's tiny blocks into frames, as the desktop does. */
@@ -25,8 +26,8 @@ export async function listen(onFrame: (frame: Float32Array) => void, onLost: () 
     stream = await navigator.mediaDevices.getUserMedia({ audio: { channelCount: 1, echoCancellation: false, noiseSuppression: true, autoGainControl: true } });
   } catch (reason) {
     const name = reason instanceof DOMException ? reason.name : "";
-    if (name === "NotAllowedError") throw new Error("Allow the microphone for Apprentice in the phone's settings.");
-    throw new Error("Couldn't open the microphone. Another app may be using it.");
+    if (name === "NotAllowedError") throw new Error(t("Allow the microphone for Apprentice in the phone's settings."));
+    throw new Error(t("Couldn't open the microphone. Another app may be using it."));
   }
   const quit = () => stream.getTracks().forEach((track) => track.stop());
   try {
@@ -49,6 +50,6 @@ export async function listen(onFrame: (frame: Float32Array) => void, onLost: () 
     };
   } catch {
     quit();
-    throw new Error("Couldn't read the microphone.");
+    throw new Error(t("Couldn't read the microphone."));
   }
 }

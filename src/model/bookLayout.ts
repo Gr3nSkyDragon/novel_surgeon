@@ -1,3 +1,4 @@
+import { t } from "../i18n";
 import { INK, type PageHeaders } from "./exportPrint";
 import { BESIDE, INSET, MARGINS, PX, openColumn, pageSlices } from "./fastPages";
 
@@ -16,7 +17,7 @@ import { BESIDE, INSET, MARGINS, PX, openColumn, pageSlices } from "./fastPages"
 export async function layOutBook(html: string, into: HTMLElement): Promise<number> {
   const parsed = new DOMParser().parseFromString(html, "text/html");
   const source = parsed.querySelector(".book-print");
-  if (!source) throw new Error("This page has no book in it.");
+  if (!source) throw new Error(t("This page has no book in it."));
   const css = parsed.querySelector("style")?.textContent ?? "";
   const size = /@page\s*\{\s*size:\s*([^;]+);/.exec(css)?.[1].trim() ?? "6in 9in";
   const [width, height] = size.split(/\s+/).map((part) => Number.parseFloat(part));

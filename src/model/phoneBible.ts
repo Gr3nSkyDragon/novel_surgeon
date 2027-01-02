@@ -1,3 +1,4 @@
+import { t, tn } from "../i18n";
 import type { Entry, OverviewKey, StoryBible, Theme } from "./bible";
 import type { Relation } from "./relations";
 import type { PhoneMarks } from "./types";
@@ -259,12 +260,12 @@ export function takeBible(here: StoryBible | undefined, theirs: StoryBible, base
   }
 
   const news: string[] = [];
-  const many = (number: number) => `${number} Story Bible ${number === 1 ? "entry" : "entries"}`;
-  if (entryCount.added) news.push(`${many(entryCount.added)} added`);
-  if (entryCount.updated) news.push(`${many(entryCount.updated)} updated`);
-  if (entryCount.both) news.push(`${many(entryCount.both)} changed in both places, so both versions are kept`);
-  if (entriesGone.length) news.push(`${many(entriesGone.length)} deleted`);
-  if (overviewChanged || themesChanged) news.push(`Story Bible ${[overviewChanged && "overview", themesChanged && "themes"].filter(Boolean).join(" and ")} updated`);
-  if (relations) news.push("relationships updated");
+  const entries = (number: number) => tn(number, "{number} Story Bible entry", "{number} Story Bible entries", { number });
+  if (entryCount.added) news.push(t("{entries} added", { entries: entries(entryCount.added) }));
+  if (entryCount.updated) news.push(t("{entries} updated", { entries: entries(entryCount.updated) }));
+  if (entryCount.both) news.push(t("{both} changed in both places, so both versions are kept", { both: entries(entryCount.both) }));
+  if (entriesGone.length) news.push(t("{entries} deleted", { entries: entries(entriesGone.length) }));
+  if (overviewChanged || themesChanged) news.push(overviewChanged && themesChanged ? t("Story Bible overview and themes updated") : overviewChanged ? t("Story Bible overview updated") : t("Story Bible themes updated"));
+  if (relations) news.push(t("relationships updated"));
   return { bible: news.length ? bible : here ?? bible, news, gone: entriesGone };
 }

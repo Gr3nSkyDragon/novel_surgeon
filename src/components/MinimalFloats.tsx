@@ -1,3 +1,4 @@
+import { t } from "../i18n";
 import { useRef, type KeyboardEvent, type PointerEvent, type ReactNode } from "react";
 import { currentAppearance, setAppearance, useAppearance, type FloatCard, type FloatSpot, type MinimalPart } from "../state/appearance";
 import { GoalsBox } from "./GoalsDash";
@@ -10,8 +11,8 @@ const share = (value: number) => Math.min(1, Math.max(0, value));
 export function MinimalFloats({ keep }: { keep: MinimalPart[] }) {
   return (
     <div className="float-layer">
-      {keep.includes("goals") && <Floating id="goals" label="Goals">{(grip) => <GoalsBox grip={grip} />}</Floating>}
-      {keep.includes("sprints") && <Floating id="sprints" label="Sprints">{(grip) => <SprintFloat grip={grip} />}</Floating>}
+      {keep.includes("goals") && <Floating id="goals" label={t("Goals")}>{(grip) => <GoalsBox grip={grip} />}</Floating>}
+      {keep.includes("sprints") && <Floating id="sprints" label={t("Sprints")}>{(grip) => <SprintFloat grip={grip} />}</Floating>}
     </div>
   );
 }
@@ -48,8 +49,8 @@ function Floating({ id, label, children }: { id: FloatCard; label: string; child
         <button
           type="button"
           className="dash-grip"
-          aria-label={`Move ${label}. Drag, or use the arrow keys.`}
-          title="Drag to move"
+          aria-label={t("Move {label}. Drag, or use the arrow keys.", { label })}
+          title={t("Drag to move")}
           onPointerDown={(event) => {
             if (event.button !== 0) return;
             const box = card.current!.getBoundingClientRect();

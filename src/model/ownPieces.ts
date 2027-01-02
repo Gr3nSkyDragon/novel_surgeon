@@ -1,3 +1,4 @@
+import { t, tn } from "../i18n";
 import { canvasBytes } from "./raster";
 import { fontName } from "./fontName";
 import { buildFont, MOST_POINTS, UNITS, type Glyph } from "./buildFont";
@@ -23,14 +24,14 @@ export type Added<T> = { item: T; bytes: Uint8Array; warning?: string };
 
 /** A picture as pixels, no larger than needed; drawings made of outlines are drawn large. */
 export async function pixelsOf(file: Blob, name: string, widest = WIDEST): Promise<{ canvas: HTMLCanvasElement; context: CanvasRenderingContext2D; outlines: boolean }> {
-  if (file.size > MOST_BYTES) throw new Error(`“${name}” is too large. Pictures can be up to 40 MB.`);
+  if (file.size > MOST_BYTES) throw new Error(t("“{name}” is too large. Pictures can be up to 40 MB.", { name }));
   const outlines = /svg/i.test(file.type) || /\.svg$/i.test(name);
   const url = URL.createObjectURL(outlines ? new Blob([file], { type: "image/svg+xml" }) : file);
   try {
     const image = new Image();
     image.src = url;
     await image.decode().catch(() => {
-      throw new Error(`“${name}” could not be read as a picture.`);
+      throw new Error(t("“{name}” could not be read as a picture.", { name }));
     });
     const [width, height] = [image.naturalWidth || 1000, image.naturalHeight || 1000];
     const fit = Math.min(widest / width, Math.min(widest * 2, TALLEST) / height);
@@ -54,7 +55,7 @@ export async function readPiece(file: File, use: OrnamentUse): Promise<Added<Own
   if (onWhite(image)) liftWhite(image);
   const ink = inkOf(image.data, canvas.width, canvas.height);
   const box = inkBox(ink, 40);
-  if (!box) throw new Error(`“${file.name}” looks empty.`);
+  if (!box) throw new Error(t("“{name}” looks empty.", { name: file.name }));
   const trimmed = document.createElement("canvas");
   trimmed.width = box.right - box.left;
   trimmed.height = box.bottom - box.top;
@@ -65,7 +66,7 @@ export async function readPiece(file: File, use: OrnamentUse): Promise<Added<Own
   return {
     item: { id, name: tidyName(file.name), use, w: trimmed.width, h: trimmed.height, file: `${id}.png`, tint: !ink.colorful },
     bytes,
-    warning: soft ? `“${tidyName(file.name)}” is only ${trimmed.width} dots wide, so it may look soft in print.` : undefined,
+    warning: soft ? t("“{tidyName}” is only {width} dots wide, so it may look soft in print.", { tidyName: tidyName(file.name), width: trimmed.width }) : undefined,
   };
 }
 
@@ -78,7 +79,7 @@ export async function readLogo(file: File): Promise<{ bytes: Uint8Array; w: numb
   const image = context.getImageData(0, 0, canvas.width, canvas.height);
   if (onWhite(image)) liftWhite(image);
   const box = inkBox(inkOf(image.data, canvas.width, canvas.height), 40);
-  if (!box) throw new Error(`“${file.name}” looks empty.`);
+  if (!box) throw new Error(t("“{name}” looks empty.", { name: file.name }));
   const trimmed = document.createElement("canvas");
   trimmed.width = box.right - box.left;
   trimmed.height = box.bottom - box.top;
@@ -90,7 +91,7 @@ export async function readLogo(file: File): Promise<{ bytes: Uint8Array; w: numb
     w: trimmed.width,
     h: trimmed.height,
     name,
-    warning: soft ? `“${name}” is only ${Math.max(trimmed.width, trimmed.height)} dots across, so it may look soft in print.` : undefined,
+    warning: soft ? t("“{name}” is only {max} dots across, so it may look soft in print.", { name, max: Math.max(trimmed.width, trimmed.height) }) : undefined,
   };
 }
 
@@ -137,7 +138,7 @@ export async function maskOf(picture: Blob): Promise<Blob> {
 /** "my_vine-header (2).png" → "My vine header" */
 export function tidyName(filename: string): string {
   const words = filename.replace(/\.[^.]+$/, "").replace(/\(\d+\)/g, " ").replace(/[_\-.]+/g, " ").replace(/\s+/g, " ").trim();
-  return words ? words[0].toUpperCase() + words.slice(1, 60) : "My own";
+  return words ? words[0].toUpperCase() + words.slice(1, 60) : t("My own");
 }
 
 /* ---------- Drop caps ---------- */
@@ -173,14 +174,14 @@ export async function readDropCaps(files: File[]): Promise<Added<OwnFont>> {
 }
 
 async function fromFont(file: File): Promise<Added<OwnFont>> {
-  if (file.size > MOST_BYTES) throw new Error(`“${file.name}” is too large.`);
+  if (file.size > MOST_BYTES) throw new Error(t("“{name}” is too large.", { name: file.name }));
   const data = await file.arrayBuffer();
   const family = `own-import-${Date.now()}`;
   const face = new FontFace(family, data);
   try {
     await face.load();
   } catch {
-    throw new Error(`“${file.name}” could not be read as a font.`);
+    throw new Error(t("“{name}” could not be read as a font.", { name: file.name }));
   }
   document.fonts.add(face);
   try {
@@ -193,8 +194,8 @@ async function fromFont(file: File): Promise<Added<OwnFont>> {
       // Let the window breathe: tracing a whole alphabet takes a second or two.
       if (glyphs.length % 6 === 5) await new Promise((done) => setTimeout(done));
     }
-    if (!glyphs.some((glyph) => CAPITALS.includes(glyph.letter))) throw new Error(`“${file.name}” has no letters from A to Z.`);
-    return await finish(tidyName(file.name), glyphs, mayEmbed(data) ? undefined : `The maker of “${tidyName(file.name)}” marked it as not for embedding. Check its license before you publish with it.`);
+    if (!glyphs.some((glyph) => CAPITALS.includes(glyph.letter))) throw new Error(t("“{name}” has no letters from A to Z.", { name: file.name }));
+    return await finish(tidyName(file.name), glyphs, mayEmbed(data) ? undefined : t("The maker of “{tidyName}” marked it as not for embedding. Check its license before you publish with it.", { tidyName: tidyName(file.name) }));
   } finally {
     document.fonts.delete(face);
   }
@@ -246,14 +247,14 @@ async function fromPictures(files: File[]): Promise<Added<OwnFont>> {
     const { canvas, context } = await pixelsOf(file, file.name);
     const ink = inkOf(context.getImageData(0, 0, canvas.width, canvas.height).data, canvas.width, canvas.height);
     const box = inkBox(ink);
-    if (!box) throw new Error(`“${file.name}” looks empty.`);
+    if (!box) throw new Error(t("“{name}” looks empty.", { name: file.name }));
     // Each picture stands as tall as a capital, sitting on the line.
     const scale = (0.7 * UNITS) / (box.bottom - box.top);
     glyphs.set(letter, { letter, ...place(outlines(ink), scale, box.left, box.bottom, box.right - box.left) });
   }
-  if (glyphs.size === 0) throw new Error("Name each picture after its letter, such as B.png or initial-B.svg, then add them again.");
+  if (glyphs.size === 0) throw new Error(t("Name each picture after its letter, such as B.png or initial-B.svg, then add them again."));
   const names = files.filter((file) => letterOf(file.name)).map((file) => file.name.replace(/\.[^.]+$/, ""));
-  return finish(sharedName(names), [...glyphs.values()], unnamed.length ? `Left out ${unnamed.length === 1 ? `“${unnamed[0]}”` : `${unnamed.length} pictures`}: the name doesn’t say which letter it is.` : undefined);
+  return finish(sharedName(names), [...glyphs.values()], unnamed.length ? t("Left out {x}: the name doesn’t say which letter it is.", { x: tn(unnamed.length, "“{x}”", "{unnamed} pictures", { x: unnamed[0], unnamed: unnamed.length }) }) : undefined);
 }
 
 /** What the names of a set have in common: "gothic-A", "gothic-B" → "Gothic". */
@@ -261,7 +262,7 @@ export function sharedName(names: string[]): string {
   let shared = names.length > 1 ? names[0] : "";
   for (const name of names) while (shared && !name.startsWith(shared)) shared = shared.slice(0, -1);
   const tidy = tidyName(`${shared}.x`);
-  return shared.replace(/[^\p{L}]/gu, "").length > 2 ? tidy : "My letters";
+  return shared.replace(/[^\p{L}]/gu, "").length > 2 ? tidy : t("My letters");
 }
 
 /** Traced outlines, with fine detail given up only as far as it must be. */
@@ -309,11 +310,11 @@ async function finish(name: string, glyphs: Glyph[], warning?: string): Promise<
 /** Keeps a font file for the book's text, just as it is. Its name and style come from its own notes, or else from the file's name. */
 export async function readTextFont(file: File): Promise<Added<OwnFace>> {
   const ending = FONT_FILE.exec(file.name)?.[1].toLowerCase();
-  if (!ending) throw new Error(`“${file.name}” isn’t a font. Add TTF, OTF, WOFF, or WOFF2 files.`);
-  if (file.size > MOST_BYTES) throw new Error(`“${file.name}” is too large. Fonts can be up to 40 MB.`);
+  if (!ending) throw new Error(t("“{name}” isn’t a font. Add TTF, OTF, WOFF, or WOFF2 files.", { name: file.name }));
+  if (file.size > MOST_BYTES) throw new Error(t("“{name}” is too large. Fonts can be up to 40 MB.", { name: file.name }));
   const data = await file.arrayBuffer();
   await new FontFace("own-import-check", data).load().catch(() => {
-    throw new Error(`“${file.name}” could not be read as a font.`);
+    throw new Error(t("“{name}” could not be read as a font.", { name: file.name }));
   });
   const bytes = new Uint8Array(data);
   const { name, style, varies } = faceOf(bytes, file.name);
@@ -322,7 +323,7 @@ export async function readTextFont(file: File): Promise<Added<OwnFace>> {
   return {
     item: { id, name, style, file: `${id}.${ending}`, ...(varies ? { varies } : {}), ...(sealed ? { sealed } : {}) },
     bytes,
-    warning: sealed ? `“${name}” doesn’t allow embedding, so e-books and Word files leave it out.` : undefined,
+    warning: sealed ? t("“{name}” doesn’t allow embedding, so e-books and Word files leave it out.", { name }) : undefined,
   };
 }
 

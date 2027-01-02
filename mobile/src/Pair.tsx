@@ -1,3 +1,4 @@
+import { t } from "../../src/i18n";
 import { useEffect, useRef, useState } from "react";
 import { findDesks, hangUp, meetDesk, pairWith } from "./desk";
 import { Scanner } from "./Scanner";
@@ -20,15 +21,15 @@ export function Pair({ onPaired }: { onPaired: () => void }) {
     try {
       await act(current);
     } catch (reason) {
-      if (current()) setStep({ at: "stuck", why: reason instanceof Error ? reason.message : "That didn't work." });
+      if (current()) setStep({ at: "stuck", why: reason instanceof Error ? reason.message : t("That didn't work.") });
     }
   };
   const start = ({ host, name }: Desk) =>
     attempt(async (current) => {
-      if (name === null) return setStep({ at: "stuck", why: "Found your computer, but its Novel Surgeon is an older version. Update it, or scan its code." });
+      if (name === null) return setStep({ at: "stuck", why: t("Found your computer, but its Novel Surgeon is an older version. Update it, or scan its code.") });
       const code = await meetDesk(host, (number) => current() && setStep({ at: "number", name, number }));
       if (!current()) return;
-      if (code === null) setStep({ at: "stuck", why: "The desktop didn't allow it." });
+      if (code === null) setStep({ at: "stuck", why: t("The desktop didn't allow it.") });
       else setStep((now) => (now.at === "number" ? { ...now, code } : now));
     });
   const look = () =>
@@ -37,7 +38,7 @@ export function Pair({ onPaired }: { onPaired: () => void }) {
       const desks = await findDesks();
       if (!current()) return;
       if (desks.length === 1) return start(desks[0]);
-      setStep(desks.length ? { at: "choosing", desks } : { at: "stuck", why: "No desktop found. Click the phone button at the top there, on the same home network. If it is open, allow Novel Surgeon through the computer's firewall." });
+      setStep(desks.length ? { at: "choosing", desks } : { at: "stuck", why: t("No desktop found. Click the phone button at the top there, on the same home network. If it is open, allow Novel Surgeon through the computer's firewall.") });
     });
   const stop = () => {
     turn.current++;
@@ -56,13 +57,13 @@ export function Pair({ onPaired }: { onPaired: () => void }) {
     if (pairWith(step.code)) {
       done.current = true;
       paired.current();
-    } else setStep({ at: "stuck", why: "That didn't work." });
+    } else setStep({ at: "stuck", why: t("That didn't work.") });
   }, [step]);
 
   if (step.at === "scanning") return <Scanner onPaired={onPaired} />;
   return (
     <>
-      {step.at === "looking" && <p role="status">Looking for your desktop… Click the phone button at the top of Novel Surgeon there.</p>}
+      {step.at === "looking" && <p role="status">{t("Looking for your desktop… Click the phone button at the top of Novel Surgeon there.")}</p>}
       {step.at === "choosing" && (
         <div className="actions">
           {step.desks.map((desk) => <button key={desk.host} type="button" onClick={() => void start(desk)}>{desk.name ?? desk.host}</button>)}
@@ -70,12 +71,12 @@ export function Pair({ onPaired }: { onPaired: () => void }) {
       )}
       {step.at === "number" && (
         <>
-          <p>{step.same ? `Now click Allow on ${step.name}.` : `Does ${step.name} show this number?`}</p>
+          <p>{step.same ? t("Now click Allow on {name}.", { name: step.name }) : t("Does {name} show this number?", { name: step.name })}</p>
           <strong className="pair-number">{step.number}</strong>
           {!step.same && (
             <div className="actions">
-              <button type="button" className="primary" onClick={() => setStep({ ...step, same: true })}>Yes, same number</button>
-              <button type="button" onClick={() => (stop(), setStep({ at: "stuck", why: "Not paired. If the numbers differ, something else on this network may have answered." }))}>No</button>
+              <button type="button" className="primary" onClick={() => setStep({ ...step, same: true })}>{t("Yes, same number")}</button>
+              <button type="button" onClick={() => (stop(), setStep({ at: "stuck", why: t("Not paired. If the numbers differ, something else on this network may have answered.") }))}>{t("No")}</button>
             </div>
           )}
         </>
@@ -83,10 +84,10 @@ export function Pair({ onPaired }: { onPaired: () => void }) {
       {step.at === "stuck" && (
         <>
           <p role="alert">{step.why}</p>
-          <div className="actions"><button type="button" className="primary" onClick={() => void look()}>Look again</button></div>
+          <div className="actions"><button type="button" className="primary" onClick={() => void look()}>{t("Look again")}</button></div>
         </>
       )}
-      <button type="button" className="link" onClick={() => (stop(), setStep({ at: "scanning" }))}>Scan a code instead</button>
+      <button type="button" className="link" onClick={() => (stop(), setStep({ at: "scanning" }))}>{t("Scan a code instead")}</button>
     </>
   );
 }

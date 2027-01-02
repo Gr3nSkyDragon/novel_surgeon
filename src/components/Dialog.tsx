@@ -1,3 +1,4 @@
+import { t } from "../i18n";
 import { useEffect, useId, useRef, type ReactNode } from "react";
 import { CloseIcon } from "./Icons";
 
@@ -26,7 +27,7 @@ export function Dialog({ title, className = "", onClose, children }: { title: st
       <div ref={box} tabIndex={-1} className={`modal ${className}`} onClick={(event) => event.stopPropagation()}>
         <div className="modal-head">
           <h2 id={id}>{title}</h2>
-          <button type="button" className="icon-button" aria-label="Close" onClick={onClose}>
+          <button type="button" className="icon-button" aria-label={t("Close")} onClick={onClose}>
             <CloseIcon />
           </button>
         </div>

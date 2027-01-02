@@ -1,3 +1,4 @@
+import { t } from "../i18n";
 import { bible, entryById, type StoryBible } from "./bible";
 import { entryNames } from "./bibleMentions";
 import { calculate, formulaBody, FormulaError } from "./formula";
@@ -58,12 +59,12 @@ function statValue(stats: Stat[], tally: Tally, id: string, asked: string[] = []
   const stat = stats.find((item) => item.id === id);
   const held = tally.stat.get(id)?.value;
   if (!stat?.formula || !formulaBody(stat.formula)) return held;
-  if (asked.includes(id)) throw new FormulaError(`${[...asked.slice(asked.indexOf(id)), id].map((item) => stats.find((other) => other.id === item)?.name).join(" → ")} goes around in a circle.`);
+  if (asked.includes(id)) throw new FormulaError(t("{map} goes around in a circle.", { map: [...asked.slice(asked.indexOf(id)), id].map((item) => stats.find((other) => other.id === item)?.name).join(" → ") }));
   const names = [...stats.filter((other) => other.name.trim()).map((other) => other.name.trim()), ...[...tally.skill.values()].map(({ name }) => name)];
   const found = calculate(stat.formula, names, (name) => {
     const other = stats.find((item) => keyOf(item.name) === keyOf(name));
     const value = other ? statValue(stats, tally, other.id, [...asked, id]) : tally.skill.get(keyOf(name))?.value;
-    if (typeof value === "string") throw new FormulaError(`${name} isn’t a number.`);
+    if (typeof value === "string") throw new FormulaError(t("{name} isn’t a number.", { name }));
     return value ?? 0;
   });
   return typeof held === "number" ? Math.round((found + held) * 100) / 100 : found;

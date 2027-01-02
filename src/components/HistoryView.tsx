@@ -1,3 +1,4 @@
+import { t, tnx, tx } from "../i18n";
 import { useEffect, useMemo, useState, type PointerEvent } from "react";
 import { WEEKDAYS, dayKey, duration, hourName, hourShort, monthName, parseDay, peak, summarize, verifyLog, type HistorySummary, type LogEntry, type WritingHistory } from "../model/history";
 import { useStudio } from "../state/studio";
@@ -47,7 +48,7 @@ export function HistoryView() {
     );
   }
 
-  const title = studio.project?.title ?? "Book";
+  const title = studio.project?.title ?? t("Book");
   const started = new Date(summary.startedAt);
   const fresh = summary.daysWritten === 0;
 
@@ -55,56 +56,56 @@ export function HistoryView() {
     <div className="insights-body history">
       <div className="tiles">
         <Tile
-          label={studio.project?.createdAt ? "Book started" : "History began"}
+          label={studio.project?.createdAt ? t("Book started") : t("History began")}
           value={started.toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" })}
           note={ago(summary.startedAt)}
         />
-        <Tile label="Days written" value={summary.daysWritten.toLocaleString()} note={streakNote(summary)} />
-        <Tile label="Time writing" value={duration(summary.minutes)} note="minutes with edits, added up" />
-        <Tile label="Words written" value={summary.added.toLocaleString()} note={`${summary.removed.toLocaleString()} deleted along the way`} />
-        <Tile label="Last 7 days" value={`${summary.last7.toLocaleString()} words`} note={`${summary.last30.toLocaleString()} in the last 30`} />
-        {summary.bestMonth && <Tile label="Most productive month" value={monthName(summary.bestMonth.key)} note={`${summary.bestMonth.added.toLocaleString()} words`} />}
+        <Tile label={t("Days written")} value={summary.daysWritten.toLocaleString()} note={streakNote(summary)} />
+        <Tile label={t("Time writing")} value={duration(summary.minutes)} note={t("minutes with edits, added up")} />
+        <Tile label={t("Words written")} value={summary.added.toLocaleString()} note={t("{removed} deleted along the way", { removed: summary.removed.toLocaleString() })} />
+        <Tile label={t("Last 7 days")} value={t("{last7} words", { last7: summary.last7.toLocaleString() })} note={t("{last30} in the last 30", { last30: summary.last30.toLocaleString() })} />
+        {summary.bestMonth && <Tile label={t("Most productive month")} value={monthName(summary.bestMonth.key)} note={t("{added} words", { added: summary.bestMonth.added.toLocaleString() })} />}
         {summary.bestDay && (
           <Tile
-            label="Best day"
+            label={t("Best day")}
             value={parseDay(summary.bestDay.key).toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" })}
-            note={`${summary.bestDay.added.toLocaleString()} words`}
+            note={t("{added} words", { added: summary.bestDay.added.toLocaleString() })}
           />
         )}
-        {!fresh && <Tile label="Favorite hour" value={hourName(peak(summary.byHour))} note={`${WEEKDAYS[peak(summary.byWeekday)]}s are your busiest day`} />}
+        {!fresh && <Tile label={t("Favorite hour")} value={hourName(peak(summary.byHour))} note={t("{x}s are your busiest day", { x: WEEKDAYS[peak(summary.byWeekday)] })} />}
       </div>
 
       {fresh ? (
-        <Card title="History starts now" wide>
-          <p className="muted">History starts after you write for a while.</p>
+        <Card title={t("History starts now")} wide>
+          <p className="muted">{t("History starts after you write for a while.")}</p>
         </Card>
       ) : (
         <>
-          <Card title="Your book over time" subtitle="Words in the manuscript, without Cut Content." wide>
+          <Card title={t("Your book over time")} subtitle={t("Words in the manuscript, without Cut Content.")} wide>
             <GrowthChart log={history.log} />
           </Card>
 
-          <Card title="Writing calendar" subtitle="Darker days have more words added." wide>
+          <Card title={t("Writing calendar")} subtitle={t("Darker days have more words added.")} wide>
             <Calendar history={history} />
           </Card>
 
           <div className="grid-2">
-            <Card title="Words by month" subtitle="Words typed or pasted each month.">
+            <Card title={t("Words by month")} subtitle={t("Words typed or pasted each month.")}>
               <Columns
-                items={summary.byMonth.map((month) => ({ key: month.key, label: month.label, value: month.added, color: "var(--accent)", detail: `${duration(month.minutes)} writing` }))}
-                format={(value) => `${value.toLocaleString()} words`}
-                caption={summary.bestMonth ? `Most productive: ${monthName(summary.bestMonth.key)}` : undefined}
+                items={summary.byMonth.map((month) => ({ key: month.key, label: month.label, value: month.added, color: "var(--accent)", detail: t("{duration} writing", { duration: duration(month.minutes) }) }))}
+                format={(value) => t("{value} words", { value: value.toLocaleString() })}
+                caption={summary.bestMonth ? t("Most productive: {monthName}", { monthName: monthName(summary.bestMonth.key) }) : undefined}
               />
             </Card>
-            <Card title="When you write" subtitle="Words added by hour of the day.">
+            <Card title={t("When you write")} subtitle={t("Words added by hour of the day.")}>
               <Columns
                 items={summary.byHour.map((value, hour) => ({ key: String(hour), label: hourShort(hour), value, color: "var(--accent)", detail: hourName(hour) }))}
-                format={(value) => `${value.toLocaleString()} words`}
+                format={(value) => t("{value} words", { value: value.toLocaleString() })}
                 labelEvery={3}
               />
               <BarList
                 rows={[1, 2, 3, 4, 5, 6, 0].map((day) => ({ key: String(day), label: WEEKDAYS[day], value: summary.byWeekday[day], color: "var(--accent)" }))}
-                unit="words"
+                unit={t("words")}
               />
             </Card>
           </div>
@@ -112,12 +113,12 @@ export function HistoryView() {
       )}
 
       <Card
-        title="How the words arrived"
-        subtitle="Typed, pasted, or imported."
+        title={t("How the words arrived")}
+        subtitle={t("Typed, pasted, or imported.")}
         wide
         action={
           <button type="button" className="ghost small" onClick={() => downloadLog(history, summary, title)}>
-            <DownloadIcon size={15} /> Download writing log
+            <DownloadIcon size={15} />{" "}{t("Download writing log")}
           </button>
         }
       >
@@ -129,9 +130,9 @@ export function HistoryView() {
 
 function Provenance({ summary, history, chain }: { summary: HistorySummary; history: WritingHistory; chain: number | null }) {
   const slices: Slice[] = [
-    { key: "typed", label: "Typed in Novel Surgeon", value: summary.typed, color: TYPED },
-    { key: "pasted", label: "Pasted in large blocks", value: summary.pasted, color: PASTED },
-    { key: "imported", label: "Brought in with Import", value: summary.imported, color: IMPORTED },
+    { key: "typed", label: t("Typed in Novel Surgeon"), value: summary.typed, color: TYPED },
+    { key: "pasted", label: t("Pasted in large blocks"), value: summary.pasted, color: PASTED },
+    { key: "imported", label: t("Brought in with Import"), value: summary.imported, color: IMPORTED },
   ];
   const total = slices.reduce((sum, slice) => sum + slice.value, 0);
   const typedShare = total ? Math.round((summary.typed / total) * 100) : 0;
@@ -154,24 +155,23 @@ function Provenance({ summary, history, chain }: { summary: HistorySummary; hist
           </ul>
         </div>
       ) : (
-        <p className="muted">No words recorded yet.</p>
+        <p className="muted">{t("No words recorded yet.")}</p>
       )}
       <ul className="provenance-facts">
         <li>
-          <strong>Writing log:</strong> {history.log.length.toLocaleString()} fingerprint{history.log.length === 1 ? "" : "s"} of the manuscript
-          {first && last ? `, ${new Date(first.t).toLocaleDateString()} to ${new Date(last.t).toLocaleDateString()}` : ""}.{" "}
+          <strong>{t("Writing log:")}</strong> {tnx(history.log.length, "{log} fingerprint of the manuscript{x}.", "{log} fingerprints of the manuscript{x}.", { log: history.log.length.toLocaleString(), x: first && last ? t(", {x} to {x2}", { x: new Date(first.t).toLocaleDateString(), x2: new Date(last.t).toLocaleDateString() }) : "" })}{" "}
           {history.log.length === 0 ? (
-            <span className="muted">The first comes a few seconds after you start writing.</span>
+            <span className="muted">{t("The first comes a few seconds after you start writing.")}</span>
           ) : chain === null ? (
-            <span className="muted">Checking…</span>
+            <span className="muted">{t("Checking…")}</span>
           ) : chain === -1 ? (
-            <span className="chain-ok">✓ The chain is unbroken.</span>
+            <span className="chain-ok">{t("✓ The chain is unbroken.")}</span>
           ) : (
-            <span className="chain-bad">The chain breaks at entry {chain + 1}: the log was edited outside Novel Surgeon.</span>
+            <span className="chain-bad">{tx("The chain breaks at entry {chain}: the log was edited outside Novel Surgeon.", { chain: chain + 1 })}</span>
           )}
         </li>
         <li className="muted small">
-          Each is a SHA-256 hash of the manuscript, chained to the last. No text is stored.
+          {t("Each is a SHA-256 hash of the manuscript, chained to the last. No text is stored.")}
         </li>
       </ul>
     </div>
@@ -185,7 +185,7 @@ function Provenance({ summary, history, chain }: { summary: HistorySummary; hist
 function GrowthChart({ log }: { log: LogEntry[] }) {
   const [hover, setHover] = useState<number | null>(null);
   if (log.length < 2) {
-    return <p className="muted">Appears after a few minutes of writing.</p>;
+    return <p className="muted">{t("Appears after a few minutes of writing.")}</p>;
   }
   const width = 720;
   const height = 200;
@@ -210,7 +210,7 @@ function GrowthChart({ log }: { log: LogEntry[] }) {
   const point = hover !== null ? log[hover] : null;
   return (
     <div className="growth">
-      <svg viewBox={`0 0 ${width} ${height}`} role="img" aria-label={`Manuscript grew from ${log[0].words} to ${log[log.length - 1].words} words`} onPointerMove={onMove} onPointerLeave={() => setHover(null)}>
+      <svg viewBox={`0 0 ${width} ${height}`} role="img" aria-label={t("Manuscript grew from {words} to {words2} words", { words: log[0].words, words2: log[log.length - 1].words })} onPointerMove={onMove} onPointerLeave={() => setHover(null)}>
         {ticks.map((tick) => (
           <g key={tick}>
             <line x1={pad.left} x2={width - pad.right} y1={y(tick)} y2={y(tick)} className="growth-grid" />
@@ -236,7 +236,7 @@ function GrowthChart({ log }: { log: LogEntry[] }) {
       </svg>
       {point && (
         <div className="growth-tip" style={{ left: `${(x(point.t) / width) * 100}%` }}>
-          <strong>{point.words.toLocaleString()} words</strong>
+          <strong>{t("{words} words", { words: point.words.toLocaleString() })}</strong>
           <span className="muted">{new Date(point.t).toLocaleString(undefined, { month: "short", day: "numeric", year: "numeric", hour: "numeric", minute: "2-digit" })}</span>
         </div>
       )}
@@ -265,25 +265,23 @@ function Calendar({ history }: { history: WritingHistory }) {
   });
   return (
     <div className="calendar">
-      <div className="calendar-grid" role="img" aria-label="Words added per day over the last six months">
+      <div className="calendar-grid" role="img" aria-label={t("Words added per day over the last six months")}>
         {columns.map((column, index) => (
           <div key={index} className="calendar-week">
             {column.map((cell) => (
               <span
                 key={cell.key}
                 className={`calendar-day l${level(cell.added)}`}
-                title={`${cell.date.toLocaleDateString(undefined, { weekday: "short", month: "short", day: "numeric" })}: ${cell.added.toLocaleString()} words`}
+                title={t("{date}: {added} words", { date: cell.date.toLocaleDateString(undefined, { weekday: "short", month: "short", day: "numeric" }), added: cell.added.toLocaleString() })}
               />
             ))}
           </div>
         ))}
       </div>
       <div className="calendar-key muted small">
-        Less
-        {[0, 1, 2, 3, 4].map((step) => (
+        {tx("Less{map}More", { map: [0, 1, 2, 3, 4].map((step) => (
           <span key={step} className={`calendar-day l${step}`} />
-        ))}
-        More
+        )) })}
       </div>
     </div>
   );
@@ -313,7 +311,7 @@ function downloadLog(history: WritingHistory, summary: HistorySummary, title: st
   const url = URL.createObjectURL(blob);
   const link = document.createElement("a");
   link.href = url;
-  link.download = `${title.replace(/[<>:"/\\|?*]+/g, "").trim() || "Book"} - writing log.json`;
+  link.download = `${title.replace(/[<>:"/\\|?*]+/g, "").trim() || t("Book")} - writing log.json`;
   link.click();
   window.setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
@@ -329,13 +327,13 @@ function ago(at: number): string {
   const days = Math.floor((Date.now() - at) / 86400000);
   if (days < 1) return "today";
   if (days === 1) return "yesterday";
-  if (days < 60) return `${days} days ago`;
+  if (days < 60) return t("{days} days ago", { days });
   const months = Math.round(days / 30.4);
-  if (months < 24) return `about ${months} months ago`;
-  return `about ${Math.round(days / 365)} years ago`;
+  if (months < 24) return t("about {months} months ago", { months });
+  return t("about {days} years ago", { days: Math.round(days / 365) });
 }
 
 function streakNote(summary: HistorySummary): string {
-  if (summary.currentStreak > 1) return `${summary.currentStreak}-day streak · best ${summary.longestStreak}`;
-  return summary.longestStreak > 1 ? `longest streak ${summary.longestStreak} days` : "a day counts once you edit";
+  if (summary.currentStreak > 1) return t("{currentStreak}-day streak · best {longestStreak}", { currentStreak: summary.currentStreak, longestStreak: summary.longestStreak });
+  return summary.longestStreak > 1 ? t("longest streak {longestStreak} days", { longestStreak: summary.longestStreak }) : t("a day counts once you edit");
 }

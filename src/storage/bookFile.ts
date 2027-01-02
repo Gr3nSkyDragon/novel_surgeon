@@ -1,3 +1,4 @@
+import { t, tn } from "../i18n";
 import { parseProject } from "../model/project";
 import { HISTORY_FILE } from "../model/history";
 import { ASSETS_DIR, BLUEPENCIL_FILE, CHAPTERS_DIR, PROJECT_FILE, type Project } from "../model/types";
@@ -24,7 +25,7 @@ export async function packBook(store: ProjectStore, project: Project, { phone = 
   for (const path of texts) {
     const text = await store.readText(path);
     if (text !== null) zip.file(path, path === PROJECT_FILE ? leaving(text, phone, desk) : text);
-    else if (path.startsWith(CHAPTERS_DIR) || path === PROJECT_FILE) throw new Error(`${path} could not be read, so the project was not exported.`);
+    else if (path.startsWith(CHAPTERS_DIR) || path === PROJECT_FILE) throw new Error(t("{path} could not be read, so the project was not exported.", { path }));
   }
   for (const name of await store.list(ASSETS_DIR)) {
     const path = `${ASSETS_DIR}/${name}`;
@@ -55,12 +56,12 @@ export type BookFile = { project: Project; files: { path: string; bytes: Uint8Ar
 export async function unpackBook(data: ArrayBuffer | Uint8Array): Promise<BookFile> {
   const { default: JSZip } = await import("jszip");
   const zip = await JSZip.loadAsync(data).catch(() => {
-    throw new Error("That file is not a Novel Surgeon project.");
+    throw new Error(t("That file is not a Novel Surgeon project."));
   });
   const entries = Object.values(zip.files).filter((entry) => !entry.dir);
   // A folder zipped by hand may have everything one level down.
   const main = entries.filter((entry) => entry.name.split("/").pop() === PROJECT_FILE).sort((left, right) => left.name.length - right.name.length)[0];
-  if (!main) throw new Error("That file is not a Novel Surgeon project.");
+  if (!main) throw new Error(t("That file is not a Novel Surgeon project."));
   const root = main.name.slice(0, -PROJECT_FILE.length);
   const files: BookFile["files"] = [];
   let size = 0;
@@ -70,13 +71,13 @@ export async function unpackBook(data: ArrayBuffer | Uint8Array): Promise<BookFi
     if (!BELONGS.test(path) || path.split("/").includes("..")) continue;
     const bytes = await entry.async("uint8array");
     size += bytes.length;
-    if (size > TOO_BIG) throw new Error("That project is too large to import.");
+    if (size > TOO_BIG) throw new Error(t("That project is too large to import."));
     files.push({ path, bytes });
   }
   const read = (path: string) => files.find((file) => file.path === path);
   const project = parseProject(new TextDecoder().decode(read(PROJECT_FILE)!.bytes));
   const missing = project.chapters.filter((chapter) => !read(`${CHAPTERS_DIR}/${chapter.filename}`));
-  if (missing.length) throw new Error(`That project is missing ${missing.length === 1 ? `the chapter “${missing[0].title}”` : `${missing.length} chapters`}, so it was not imported.`);
+  if (missing.length) throw new Error(t("That project is missing {x}, so it was not imported.", { x: tn(missing.length, "the chapter “{title}”", "{missing} chapters", { title: missing[0].title, missing: missing.length }) }));
   return { project, files };
 }
 

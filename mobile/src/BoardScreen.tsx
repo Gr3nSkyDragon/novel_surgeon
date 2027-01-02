@@ -1,3 +1,4 @@
+import { t, tx } from "../../src/i18n";
 import { useCallback, useLayoutEffect, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import { Icon } from "./Icon";
@@ -437,7 +438,7 @@ export function BoardScreen({ doc, bookId, change, voice }: { doc: BoardDoc; /**
             const area = bounds(inside, sizes);
             return (
               <div key={item.id} data-group={item.id} className={item.id === groupId ? "group chosen" : "group"} style={{ left: area.x - 18, top: area.y - 44, width: area.w + 36, height: area.h + 62, "--color": item.color } as React.CSSProperties}>
-                <span>{item.name || "Unnamed group"}</span>
+                <span>{item.name || t("Unnamed group")}</span>
               </div>
             );
           })}
@@ -465,7 +466,7 @@ export function BoardScreen({ doc, bookId, change, voice }: { doc: BoardDoc; /**
                 <Writer idea={idea} live={partial} onWrite={(text) => put(patchIdeas(canvas, [idea.id], () => ({ text })), `text:${idea.id}`)} onDone={finish} />
               ) : (
                 <button type="button" onClick={(event) => event.detail === 0 && write(idea.id)}>
-                  {idea.text || (idea.picture !== undefined && !pictures[idea.picture] ? "Picture" : idea.picture === undefined ? "\u200b" : "")}
+                  {idea.text || (idea.picture !== undefined && !pictures[idea.picture] ? t("Picture") : idea.picture === undefined ? "\u200b" : "")}
                 </button>
               )}
             </div>
@@ -476,7 +477,7 @@ export function BoardScreen({ doc, bookId, change, voice }: { doc: BoardDoc; /**
             </div>
           )}
           {one && !joining && !wire && (
-            <button type="button" className="wire" data-wire={one.id} aria-label="Connect to another idea" style={{ left: one.x, top: one.y + (sizes.get(one.id)?.h ?? 50) / 2 + 2 / view.zoom }} onClick={(event) => event.detail === 0 && setLinking(one.id)}>
+            <button type="button" className="wire" data-wire={one.id} aria-label={t("Connect to another idea")} style={{ left: one.x, top: one.y + (sizes.get(one.id)?.h ?? 50) / 2 + 2 / view.zoom }} onClick={(event) => event.detail === 0 && setLinking(one.id)}>
               <i><Icon name="link" /></i>
             </button>
           )}
@@ -490,60 +491,60 @@ export function BoardScreen({ doc, bookId, change, voice }: { doc: BoardDoc; /**
 
       {canvas.ideas.length === 0 && !coming && (
         <div className="empty">
-          <p>Tap anywhere to add an idea.</p>
+          <p>{t("Tap anywhere to add an idea.")}</p>
           <ul>
-            <li>Drag moves an idea and its links. Hold first to move it alone.</li>
-            <li>Tap an idea, then drag its link button to another to connect.</li>
-            <li>Hold on empty space, then circle ideas to group.</li>
-            <li>Pinch an idea to resize, or the board to zoom.</li>
+            <li>{t("Drag moves an idea and its links. Hold first to move it alone.")}</li>
+            <li>{t("Tap an idea, then drag its link button to another to connect.")}</li>
+            <li>{t("Hold on empty space, then circle ideas to group.")}</li>
+            <li>{t("Pinch an idea to resize, or the board to zoom.")}</li>
           </ul>
         </div>
       )}
-      {drag?.target && <p className="says" role="status">{parting ? "Let go to disconnect" : "Let go to connect"}</p>}
-      {wire && <p className="says" role="status">{!wire.over ? "Let go to add a connected idea" : linkBetween(canvas, wire.from, wire.over) ? "Let go to disconnect" : "Let go to connect"}</p>}
+      {drag?.target && <p className="says" role="status">{parting ? t("Let go to disconnect") : t("Let go to connect")}</p>}
+      {wire && <p className="says" role="status">{!wire.over ? t("Let go to add a connected idea") : linkBetween(canvas, wire.from, wire.over) ? t("Let go to disconnect") : t("Let go to connect")}</p>}
 
       {!drag && !loop && !editing && !wire && (
         <div className="dock">
           {joining ? (
             <div className="panel linking">
-              <p role="status">Tap ideas to connect or disconnect, or a space to add one.</p>
-              <button type="button" onClick={() => setLinking(null)}>Done</button>
+              <p role="status">{t("Tap ideas to connect or disconnect, or a space to add one.")}</p>
+              <button type="button" onClick={() => setLinking(null)}>{t("Done")}</button>
             </div>
           ) : selected.length === 0 ? (
             <>
-              <button type="button" className="icon round" aria-label="Add a picture" onClick={() => pick(undefined)}><Icon name="picture" /></button>
-              <button type="button" className="icon round" aria-label="Show the whole board" onClick={fit}><Icon name="fit" /></button>
+              <button type="button" className="icon round" aria-label={t("Add a picture")} onClick={() => pick(undefined)}><Icon name="picture" /></button>
+              <button type="button" className="icon round" aria-label={t("Show the whole board")} onClick={fit}><Icon name="fit" /></button>
             </>
           ) : (
             <div className="panel">
-              {group && <input id="group-name" aria-label="Group name" placeholder="Name this group" autoComplete="off" value={group.name} onChange={(event) => put({ ...canvas, groups: canvas.groups.map((item) => (item.id === group.id ? { ...item, name: event.target.value } : item)) }, `group:${group.id}`)} />}
-              <div className="swatches" role="group" aria-label="Color">
+              {group && <input id="group-name" aria-label={t("Group name")} placeholder={t("Name this group")} autoComplete="off" value={group.name} onChange={(event) => put({ ...canvas, groups: canvas.groups.map((item) => (item.id === group.id ? { ...item, name: event.target.value } : item)) }, `group:${group.id}`)} />}
+              <div className="swatches" role="group" aria-label={t("Color")}>
                 {COLORS.map((color) => (
-                  <button key={color} type="button" aria-label={`Color ${color}`} style={{ background: color }}
+                  <button key={color} type="button" aria-label={t("Color {color}", { color })} style={{ background: color }}
                     onClick={() => put(group ? { ...canvas, groups: canvas.groups.map((item) => (item.id === group.id ? { ...item, color } : item)) } : patchIdeas(canvas, selected, () => ({ color })))} />
                 ))}
               </div>
-              {one?.picture !== undefined && <button type="button" className="unpicture" onClick={() => put(withoutPicture(canvas, one.id))}>Remove picture</button>}
+              {one?.picture !== undefined && <button type="button" className="unpicture" onClick={() => put(withoutPicture(canvas, one.id))}>{t("Remove picture")}</button>}
               <div className="does">
-                {selected.length === 1 && !group && <button type="button" onClick={() => write(selected[0])}><Icon name="edit" />Write</button>}
-                {selected.length === 1 && !group && <button type="button" onClick={() => setLinking(selected[0])}><Icon name="link" />Connect</button>}
-                {selected.length === 1 && !group && <button type="button" onClick={() => pick(selected[0])}><Icon name="picture" />Picture</button>}
-                {selected.length === 2 && !group && <button type="button" onClick={() => put(toggleLink(canvas, selected[0], selected[1]))}><Icon name="link" />{linkBetween(canvas, selected[0], selected[1]) ? "Disconnect" : "Connect"}</button>}
+                {selected.length === 1 && !group && <button type="button" onClick={() => write(selected[0])}><Icon name="edit" />{t("Write")}</button>}
+                {selected.length === 1 && !group && <button type="button" onClick={() => setLinking(selected[0])}><Icon name="link" />{t("Connect")}</button>}
+                {selected.length === 1 && !group && <button type="button" onClick={() => pick(selected[0])}><Icon name="picture" />{t("Picture")}</button>}
+                {selected.length === 2 && !group && <button type="button" onClick={() => put(toggleLink(canvas, selected[0], selected[1]))}><Icon name="link" />{linkBetween(canvas, selected[0], selected[1]) ? t("Disconnect") : t("Connect")}</button>}
                 {selected.length > 1 && !group && (
                   <button type="button" onClick={() => {
                     const made = groupIdeas(canvas, selected, canvas.ideas.find((idea) => idea.id === selected[0])!.color);
                     flushSync(() => (put(made.canvas), setGroupId(made.id)));
                     document.getElementById("group-name")?.focus();
-                  }}><Icon name="group" />Group</button>
+                  }}><Icon name="group" />{t("Group")}</button>
                 )}
                 {selected.length > 1 && (
                   <button type="button" onClick={() => {
                     const spots = spreadOut(canvas.ideas.filter((idea) => selected.includes(idea.id)), (id) => sizes.get(id) ?? { w: WIDTH, h: 50 });
                     put(patchIdeas(canvas, selected, (idea) => spots.get(idea.id)!));
-                  }}><Icon name="spread" />Tidy</button>
+                  }}><Icon name="spread" />{t("Tidy")}</button>
                 )}
-                {group && <button type="button" onClick={() => (put({ ...canvas, groups: canvas.groups.filter((item) => item.id !== group.id) }), setGroupId(null))}><Icon name="close" />Ungroup</button>}
-                <button type="button" onClick={() => (put(removeIdeas(canvas, selected)), setSelected([]), setGroupId(null))}><Icon name="trash" />Delete{selected.length > 1 ? ` ${selected.length}` : ""}</button>
+                {group && <button type="button" onClick={() => (put({ ...canvas, groups: canvas.groups.filter((item) => item.id !== group.id) }), setGroupId(null))}><Icon name="close" />{t("Ungroup")}</button>}
+                <button type="button" onClick={() => (put(removeIdeas(canvas, selected)), setSelected([]), setGroupId(null))}><Icon name="trash" />{tx("Delete{x}", { x: selected.length > 1 ? ` ${selected.length}` : "" })}</button>
               </div>
             </div>
           )}
@@ -552,8 +553,8 @@ export function BoardScreen({ doc, bookId, change, voice }: { doc: BoardDoc; /**
       {editing && (
         // A tap here must not take the cursor before the idea is known.
         <div className="dock" onMouseDown={(event) => event.preventDefault()}>
-          <button type="button" className="icon round" aria-label="Add a picture" onClick={() => pick(editing)}><Icon name="picture" /></button>
-          <button type="button" className="done" onClick={finish}>Done</button>
+          <button type="button" className="icon round" aria-label={t("Add a picture")} onClick={() => pick(editing)}><Icon name="picture" /></button>
+          <button type="button" className="done" onClick={finish}>{t("Done")}</button>
         </div>
       )}
       {picking && (
@@ -574,12 +575,12 @@ function Writer({ idea, live, onWrite, onDone }: { idea: Idea; live: string; onW
   const shown = live ? withLive(idea.text, live) : null;
   return (
     <>
-    <div className="typed" aria-hidden="true">{(shown?.value ?? idea.text) || "Type or dictate"}{"\u200b"}</div>
+    <div className="typed" aria-hidden="true">{(shown?.value ?? idea.text) || t("Type or dictate")}{"\u200b"}</div>
     <textarea
       id="idea-text"
       rows={1}
-      aria-label="Idea"
-      placeholder="Type or dictate"
+      aria-label={t("Idea")}
+      placeholder={t("Type or dictate")}
       autoCapitalize="sentences"
       enterKeyHint="enter"
       value={shown?.value ?? idea.text}

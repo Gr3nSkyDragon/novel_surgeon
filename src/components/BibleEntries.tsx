@@ -1,3 +1,4 @@
+import { t, tn, tnx, tx } from "../i18n";
 import { useMemo, useRef, useState, type ReactNode } from "react";
 import {
   addEntry,
@@ -88,17 +89,17 @@ export function BibleEntries({ group, initial }: { group: Group; initial?: strin
       return next;
     });
   const list = useRef<HTMLElement>(null);
-  const slide = useDragSlide<EntrySpot>(list, (id, spot) => studio.changeProject((draft) => placeEntry(draft, id, spot.index, TIERS.find((tier) => tier.id === spot.section)?.id, spot.folder), { label: "the order" }));
+  const slide = useDragSlide<EntrySpot>(list, (id, spot) => studio.changeProject((draft) => placeEntry(draft, id, spot.index, TIERS.find((tier) => tier.id === spot.section)?.id, spot.folder), { label: t("the order") }));
   if (!project) return null;
   const kinds = kindsOf(group);
   const types = group === "world" ? entryTypes(project) : [];
   /** One list for each tier of character, kind of entry, and type of the writer's own. */
   const lists: EntryList[] = (
     group === "characters"
-      ? TIERS.map((tier) => ({ id: tier.id as string, title: `${tier.label} characters`, entries: entriesOf(project, "character").filter((entry) => (entry.tier ?? "side") === tier.id) }))
+      ? TIERS.map((tier) => ({ id: tier.id as string, title: t("{label} characters", { label: tier.label }), entries: entriesOf(project, "character").filter((entry) => (entry.tier ?? "side") === tier.id) }))
       : [
           ...WORLD_KINDS.map((kind) => ({ id: kind.id as string, title: kind.plural, entries: entriesOf(project, kind.id).filter((entry) => !typeOf(project, entry)) })),
-          ...types.map((type) => ({ id: type.id, title: type.plural || "Untitled", entries: entriesOf(project, type.kind).filter((entry) => entry.type === type.id) })),
+          ...types.map((type) => ({ id: type.id, title: type.plural || t("Untitled"), entries: entriesOf(project, type.kind).filter((entry) => entry.type === type.id) })),
         ]
   ).map((list) => ({ ...list, entries: list.entries.filter((entry) => matches(entry, query)) }));
   const all = kinds.flatMap((kind) => entriesOf(project, kind));
@@ -114,7 +115,7 @@ export function BibleEntries({ group, initial }: { group: Group; initial?: strin
       const added = addEntry(draft, kind, name, tier);
       id = added.id;
       return type ? updateEntry(added.project, id, { type: type.id }) : added.project;
-    }, `a new ${(type?.name ?? ENTRY_KINDS.find((item) => item.id === kind)!.label).toLowerCase()}`);
+    }, t("a new {label}", { label: (type?.name ?? ENTRY_KINDS.find((item) => item.id === kind)!.label).toLowerCase() }));
     setQuery("");
     setChosen(id);
     focusSoon(name ? `[data-entry-summary="${id}"]` : `[data-entry-name="${id}"]`);
@@ -142,9 +143,9 @@ export function BibleEntries({ group, initial }: { group: Group; initial?: strin
           <button key={entry.id} type="button" data-slide draggable={!query} onDragStart={(event) => slide.start(event, entry.id, { section, folder: folder.path, index })} onDragEnd={slide.cancel} className={`bible-list-item${slide.away(entry.id)}${entry.id === current?.id ? " on" : ""}${pictured ? " faced" : ""}`} aria-current={entry.id === current?.id} onClick={() => setChosen(entry.id)}>
             {pictured && <Face entry={entry} url={entry.picture && studio.assetUrls[entry.picture]} />}
             <span className="bible-list-name">
-              {entry.name.trim() || "Unnamed"}
+              {entry.name.trim() || t("Unnamed")}
               {counts.get(entry.id) ? (
-                <span className="bible-list-count" title="Times named in the manuscript">
+                <span className="bible-list-count" title={t("Times named in the manuscript")}>
                   {counts.get(entry.id)}
                 </span>
               ) : null}
@@ -154,7 +155,7 @@ export function BibleEntries({ group, initial }: { group: Group; initial?: strin
         ))}
       </div>
       {folder.folders.map((inner) => (
-        <FolderRow key={inner.path} folder={inner} shut={!query && shut.has(`${section}|${inner.path}`)} onShut={(now) => fold(`${section}|${inner.path}`, now)} onRename={(name) => change((draft) => renameFolder(draft, (entry) => lists.find((list) => list.id === section)!.entries.some((item) => item.id === entry.id), inner.path, name), "a subgroup")}>
+        <FolderRow key={inner.path} folder={inner} shut={!query && shut.has(`${section}|${inner.path}`)} onShut={(now) => fold(`${section}|${inner.path}`, now)} onRename={(name) => change((draft) => renameFolder(draft, (entry) => lists.find((list) => list.id === section)!.entries.some((item) => item.id === entry.id), inner.path, name), t("a subgroup"))}>
           {folderRows(section, inner)}
         </FolderRow>
       ))}
@@ -163,31 +164,31 @@ export function BibleEntries({ group, initial }: { group: Group; initial?: strin
 
   return (
     <div className="bible-entries">
-      <aside ref={list} {...slide.area} className="bible-list" aria-label={group === "characters" ? "Characters" : "The world"}>
+      <aside ref={list} {...slide.area} className="bible-list" aria-label={group === "characters" ? t("Characters") : t("The world")}>
         <div className="bible-list-tools">
           <label className="bible-search">
             <SearchIcon size={15} />
-            <input value={query} placeholder="Find" aria-label="Find by name" onChange={(event) => setQuery(event.target.value)} />
+            <input value={query} placeholder={t("Find")} aria-label={t("Find by name")} onChange={(event) => setQuery(event.target.value)} />
           </label>
           {group === "characters" ? (
-            <AddMenu label="Character" tour="add-character" items={TIERS.map((tier) => ({ id: tier.id, label: `${tier.label} character` }))} onAdd={(tier) => add("character", "", tier)} />
+            <AddMenu label={t("Character")} tour="add-character" items={TIERS.map((tier) => ({ id: tier.id, label: t("{label} character", { label: tier.label }) }))} onAdd={(tier) => add("character", "", tier)} />
           ) : (
             <AddMenu
-              label="Add"
+              label={t("Add")}
               tour="add-world"
-              items={[...WORLD_KINDS, ...types.map((type) => ({ id: type.id, label: type.name || "Untitled" }))]}
+              items={[...WORLD_KINDS, ...types.map((type) => ({ id: type.id, label: type.name || t("Untitled") }))]}
               onAdd={(id) => {
                 const type = types.find((item) => item.id === id);
                 add(type?.kind ?? (id as EntryKind), "", undefined, type);
               }}
-              more={{ label: types.length ? "Edit types" : "Your own types", run: () => setTyping(true) }}
+              more={{ label: types.length ? t("Edit types") : t("Your own types"), run: () => setTyping(true) }}
             />
           )}
         </div>
-        {group === "characters" && <BookSheet project={project} onChange={(sheet) => change((draft) => setBookSheet(draft, sheet), "the book's character sheet")} />}
+        {group === "characters" && <BookSheet project={project} onChange={(sheet) => change((draft) => setBookSheet(draft, sheet), t("the book's character sheet"))} />}
         {!all.length && (
           <p className="muted bible-hint bible-list-empty">
-            {group === "characters" ? "Everyone in the story: who they are, what they want, and how they change." : "The story’s places, races, things, groups, and terms."}
+            {group === "characters" ? t("Everyone in the story: who they are, what they want, and how they change.") : t("The story’s places, races, things, groups, and terms.")}
           </p>
         )}
         {lists
@@ -199,18 +200,18 @@ export function BibleEntries({ group, initial }: { group: Group; initial?: strin
               {folderRows(list.id, inFolders(list.entries))}
             </div>
           ))}
-        {query && lists.every((list) => !list.entries.length) && <p className="muted bible-hint bible-list-empty">Nothing by that name.</p>}
+        {query && lists.every((list) => !list.entries.length) && <p className="muted bible-hint bible-list-empty">{t("Nothing by that name.")}</p>}
         <FromTheSeries project={project} characters={group === "characters"} />
-        <UnlistedNames project={project} adds={group === "characters" ? "a character" : "a place"} onAdd={addNamed} />
+        <UnlistedNames project={project} adds={group === "characters" ? t("a character") : t("a place")} onAdd={addNamed} />
       </aside>
       {typing && <EntryTypesDialog onClose={() => setTyping(false)} />}
       <div className="bible-entry-pane">
         {current ? (
           <EntryPage key={current.id} entry={current} project={project} book={book} change={change} onRemoved={() => setChosen(null)} />
         ) : movedAway ? (
-          <p className="muted bible-hint bible-entry-empty">{movedAway.name.trim() || "It"} is now in {movedAway.kind === "character" ? "Characters" : "World"}.</p>
+          <p className="muted bible-hint bible-entry-empty">{movedAway.kind === "character" ? tx("{name} is now in Characters.", { name: movedAway.name.trim() || t("It") }) : tx("{name} is now in World.", { name: movedAway.name.trim() || t("It") })}</p>
         ) : (
-          <p className="muted bible-hint bible-entry-empty">{all.length ? "Choose one on the left." : group === "characters" ? "Add a character to start." : "Add a place, race, thing, group, or term."}</p>
+          <p className="muted bible-hint bible-entry-empty">{all.length ? t("Choose one on the left.") : group === "characters" ? t("Add a character to start.") : t("Add a place, race, thing, group, or term.")}</p>
         )}
       </div>
     </div>
@@ -228,7 +229,7 @@ function EntryLinks({ entry, project, change }: { entry: Entry; project: Project
         {name}
       </button>
       {tied && (
-        <button type="button" aria-label={`Remove the link to ${name}`} title="Remove the link" onClick={() => change((draft) => unlink(draft, entry.id, id), "a link")}>
+        <button type="button" aria-label={t("Remove the link to {name}", { name })} title={t("Remove the link")} onClick={() => change((draft) => unlink(draft, entry.id, id), t("a link"))}>
           <CloseIcon size={11} />
         </button>
       )}
@@ -236,10 +237,10 @@ function EntryLinks({ entry, project, change }: { entry: Entry; project: Project
   );
   return (
     <section className="bible-entry-section">
-      <h3>Linked</h3>
+      <h3>{t("Linked")}</h3>
       <div className="bible-chips">
         {entries.map(({ entry: other, tied }) => chip(other.id, other.name.trim() || "Unnamed", () => requestEntry(other.id), tied))}
-        {chapterIds.map((id) => chip(id, project.chapters.find((chapter) => chapter.id === id)?.title.trim() || "Untitled chapter", () => selectChapter(id, { scroll: true }), true))}
+        {chapterIds.map((id) => chip(id, project.chapters.find((chapter) => chapter.id === id)?.title.trim() || t("Untitled chapter"), () => selectChapter(id, { scroll: true }), true))}
       </div>
     </section>
   );
@@ -263,7 +264,7 @@ function FolderRow({ folder, shut, onShut, onRename, children }: { folder: Folde
           <input
             autoFocus
             defaultValue={folder.name}
-            aria-label="Subgroup name"
+            aria-label={t("Subgroup name")}
             onKeyDown={(event) => {
               if (event.key === "Enter") event.currentTarget.blur();
               if (event.key === "Escape") setNaming(false);
@@ -279,7 +280,7 @@ function FolderRow({ folder, shut, onShut, onRename, children }: { folder: Folde
               <ChevronDownIcon size={13} /> {folder.name}
               <span className="bible-list-count">{sizeOf(folder)}</span>
             </button>
-            <button type="button" className="ghost icon-button" aria-label={`Rename ${folder.name}`} title="Rename" onClick={() => setNaming(true)}>
+            <button type="button" className="ghost icon-button" aria-label={t("Rename {name}", { name: folder.name })} title={t("Rename")} onClick={() => setNaming(true)}>
               <PenIcon size={13} />
             </button>
           </>
@@ -336,14 +337,14 @@ function AddMenu<Id extends string>({ label, tour, items, onAdd, more }: { label
 function BookSheet({ project, onChange }: { project: Project; onChange: (sheet: Sheet) => void }) {
   const sheet = bible(project).sheet ?? "short";
   return (
-    <div className="bible-book-sheet" title="The default character sheet">
-      <span className="muted small">Sheet</span>
-      <div className="segmented" role="group" aria-label="The book's character sheet">
+    <div className="bible-book-sheet" title={t("The default character sheet")}>
+      <span className="muted small">{t("Sheet")}</span>
+      <div className="segmented" role="group" aria-label={t("The book's character sheet")}>
         <button type="button" className={sheet === "short" ? "on" : ""} aria-pressed={sheet === "short"} onClick={() => onChange("short")}>
-          Short
+          {t("Short")}
         </button>
         <button type="button" className={sheet === "full" ? "on" : ""} aria-pressed={sheet === "full"} onClick={() => onChange("full")}>
-          Comprehensive
+          {t("Comprehensive")}
         </button>
       </div>
     </div>
@@ -363,12 +364,12 @@ function EntryPage({ entry, project, book, change, onRemoved }: { entry: Entry; 
     const before = new Set(entry.extra.map((field) => field.id));
     let fresh = "";
     change((draft) => {
-      let label = "New field";
-      for (let n = 2; entry.extra.some((field) => field.label === label); n += 1) label = `New field ${n}`;
+      let label = t("New field");
+      for (let n = 2; entry.extra.some((field) => field.label === label); n += 1) label = t("New field {n}", { n });
       const next = addFields(draft, entry.id, [label]);
       fresh = next.bible?.entries.find((item) => item.id === entry.id)?.extra.find((field) => !before.has(field.id))?.id ?? "";
       return next;
-    }, "a field");
+    }, t("a field"));
     if (fresh) focusSoon(`[data-field-label="${fresh}"]`, { select: true });
   };
   const [menu, setMenu] = useState(false);
@@ -376,29 +377,29 @@ function EntryPage({ entry, project, book, change, onRemoved }: { entry: Entry; 
   useDismiss(menu, () => setMenu(false), menuRef);
   const [renaming, setRenaming] = useState(false);
   const remove = () => {
-    change((draft) => removeEntry(draft, entry.id), `“${entry.name.trim() || "Unnamed"}”`);
-    studio.notify(`Removed “${entry.name.trim() || "Unnamed"}”`, { action: { label: "Undo", run: studio.undo } });
+    change((draft) => removeEntry(draft, entry.id), `“${entry.name.trim() || t("Unnamed")}”`);
+    studio.notify(t("Removed “{name}”", { name: entry.name.trim() || t("Unnamed") }), { action: { label: t("Undo"), run: studio.undo } });
     onRemoved();
   };
 
   return (
     <article className="bible-entry">
       <header className="bible-entry-head">
-        <Portrait entry={entry} onSet={(picture) => set({ picture }, "the picture")} />
+        <Portrait entry={entry} onSet={(picture) => set({ picture }, t("the picture"))} />
         <input
           className="bible-entry-name"
           data-entry-name={entry.id}
           value={entry.name}
-          placeholder={isCharacter ? "Name" : `Name of the ${kindName(project, entry, ENTRY_KINDS).toLowerCase()}`}
-          aria-label="Name"
-          onChange={(event) => set({ name: event.target.value }, "the name", "name")}
+          placeholder={isCharacter ? t("Name") : t("Name of the {kindName}", { kindName: kindName(project, entry, ENTRY_KINDS).toLowerCase() })}
+          aria-label={t("Name")}
+          onChange={(event) => set({ name: event.target.value }, t("the name"), "name")}
         />
         <select
           value={typeOf(project, entry)?.id ?? entry.kind}
-          aria-label="Kind"
+          aria-label={t("Kind")}
           onChange={(event) => {
             const type = entryTypes(project).find((item) => item.id === event.target.value);
-            set(type ? { kind: type.kind, type: type.id } : { kind: event.target.value as EntryKind }, "the kind");
+            set(type ? { kind: type.kind, type: type.id } : { kind: event.target.value as EntryKind }, t("the kind"));
           }}
         >
           {ENTRY_KINDS.map((kind) => (
@@ -408,24 +409,24 @@ function EntryPage({ entry, project, book, change, onRemoved }: { entry: Entry; 
           ))}
           {entryTypes(project).map((type) => (
             <option key={type.id} value={type.id}>
-              {type.name || "Untitled"}
+              {type.name || t("Untitled")}
             </option>
           ))}
         </select>
         <span className="popover-wrap" ref={menuRef}>
-          <button type="button" className="ghost icon-button" aria-label="More" title="More" aria-expanded={menu} onClick={() => setMenu(!menu)}>
+          <button type="button" className="ghost icon-button" aria-label={t("More")} title={t("More")} aria-expanded={menu} onClick={() => setMenu(!menu)}>
             <MoreIcon size={16} />
           </button>
           {menu && (
             <div className="popover-menu right" role="menu" onClick={() => setMenu(false)}>
               <button type="button" role="menuitem" data-tour="rename-everywhere" disabled={!entry.name.trim()} onClick={() => setRenaming(true)}>
-                Rename everywhere
+                {t("Rename everywhere")}
               </button>
               <button type="button" role="menuitem" onClick={() => showBeside(bookKey(studio.libraryId, project), { kind: "entry", id: entry.id })}>
-                Open beside the page
+                {t("Open beside the page")}
               </button>
               <button type="button" role="menuitem" className="danger-text" onClick={remove}>
-                Remove
+                {t("Remove")}
               </button>
             </div>
           )}
@@ -437,47 +438,47 @@ function EntryPage({ entry, project, book, change, onRemoved }: { entry: Entry; 
       {isCharacter && (
         <div className="bible-entry-row">
           <label className="bible-inline">
-            <span>Role</span>
-            <input list="bible-roles" value={entry.role ?? ""} placeholder="Protagonist, mentor…" onChange={(event) => set({ role: event.target.value || undefined }, "the role", "role")} />
+            <span>{t("Role")}</span>
+            <input list="bible-roles" value={entry.role ?? ""} placeholder={t("Protagonist, mentor…")} onChange={(event) => set({ role: event.target.value || undefined }, t("the role"), "role")} />
             <datalist id="bible-roles">
               {ROLES.map((role) => (
                 <option key={role} value={role} />
               ))}
             </datalist>
           </label>
-          <div className="segmented" role="group" aria-label="Main, side or minor">
+          <div className="segmented" role="group" aria-label={t("Main, side or minor")}>
             {TIERS.map((tier) => (
-              <button key={tier.id} type="button" className={(entry.tier ?? "side") === tier.id ? "on" : ""} aria-pressed={(entry.tier ?? "side") === tier.id} onClick={() => entry.tier !== tier.id && set({ tier: tier.id, place: undefined }, "main, side or minor")}>
+              <button key={tier.id} type="button" className={(entry.tier ?? "side") === tier.id ? "on" : ""} aria-pressed={(entry.tier ?? "side") === tier.id} onClick={() => entry.tier !== tier.id && set({ tier: tier.id, place: undefined }, t("main, side or minor"))}>
                 {tier.label}
               </button>
             ))}
           </div>
-          <div className="segmented" role="group" aria-label="Sheet" title={entry.sheet ? "This character's own sheet" : "The book's sheet. Choose another for this character"}>
+          <div className="segmented" role="group" aria-label={t("Sheet")} title={entry.sheet ? t("This character's own sheet") : t("The book's sheet. Choose another for this character")}>
             {(["short", "full"] as const).map((item) => (
-              <button key={item} type="button" className={sheet === item ? "on" : ""} aria-pressed={sheet === item} onClick={() => set({ sheet: item }, "the sheet")}>
-                {item === "short" ? "Short" : "Comprehensive"}
+              <button key={item} type="button" className={sheet === item ? "on" : ""} aria-pressed={sheet === item} onClick={() => set({ sheet: item }, t("the sheet"))}>
+                {item === "short" ? t("Short") : t("Comprehensive")}
               </button>
             ))}
           </div>
           {entry.sheet && (
-            <button type="button" className="link-button small" onClick={() => set({ sheet: undefined }, "the sheet")}>
-              Use the book’s
+            <button type="button" className="link-button small" onClick={() => set({ sheet: undefined }, t("the sheet"))}>
+              {t("Use the book’s")}
             </button>
           )}
         </div>
       )}
 
       <label className="bible-field">
-        <span>In one line</span>
-        <input data-entry-summary={entry.id} value={entry.summary} placeholder={isCharacter ? "Who they are, in a line." : "What it is, in a line. Used in the glossary."} onChange={(event) => set({ summary: event.target.value }, "the one line", "summary")} />
+        <span>{t("In one line")}</span>
+        <input data-entry-summary={entry.id} value={entry.summary} placeholder={isCharacter ? t("Who they are, in a line.") : t("What it is, in a line. Used in the glossary.")} onChange={(event) => set({ summary: event.target.value }, t("the one line"), "summary")} />
       </label>
       <div className="bible-entry-row">
         <label className="bible-inline grow">
-          <span>Other names</span>
+          <span>{t("Other names")}</span>
           <input
             key={entry.aliases.join("|")}
             defaultValue={entry.aliases.join(", ")}
-            placeholder="Nicknames, titles, and spellings, separated by commas"
+            placeholder={t("Nicknames, titles, and spellings, separated by commas")}
             onBlur={(event) =>
               set(
                 {
@@ -486,20 +487,20 @@ function EntryPage({ entry, project, book, change, onRemoved }: { entry: Entry; 
                     .map((name) => name.trim())
                     .filter(Boolean),
                 },
-                "other names",
+                t("other names"),
               )
             }
           />
         </label>
         <label className="bible-inline">
-          <span>Subgroup</span>
+          <span>{t("Subgroup")}</span>
           <input
             key={entry.folder ?? ""}
             list="bible-folders"
             defaultValue={entry.folder?.split("/").join(" / ") ?? ""}
-            placeholder="House Vey / Servants"
+            placeholder={t("House Vey / Servants")}
             onKeyDown={(event) => event.key === "Enter" && event.currentTarget.blur()}
-            onBlur={(event) => folderPath(event.target.value) !== (entry.folder ?? "") && set({ folder: folderPath(event.target.value) || undefined, place: undefined }, "the subgroup")}
+            onBlur={(event) => folderPath(event.target.value) !== (entry.folder ?? "") && set({ folder: folderPath(event.target.value) || undefined, place: undefined }, t("the subgroup"))}
           />
           <datalist id="bible-folders">
             {folderPaths(bible(project).entries.filter((item) => (item.kind === "character") === isCharacter)).map((path) => (
@@ -507,10 +508,10 @@ function EntryPage({ entry, project, book, change, onRemoved }: { entry: Entry; 
             ))}
           </datalist>
         </label>
-        {project.kind !== "screenplay" && <label className="toggle-line small-toggle" title="Print it in the book's glossary">
-          <input type="checkbox" checked={!!entry.inGlossary} onChange={(event) => set({ inGlossary: event.target.checked || undefined }, "the printed glossary")} />
+        {project.kind !== "screenplay" && <label className="toggle-line small-toggle" title={t("Print it in the book's glossary")}>
+          <input type="checkbox" checked={!!entry.inGlossary} onChange={(event) => set({ inGlossary: event.target.checked || undefined }, t("the printed glossary"))} />
           <span className="switch" aria-hidden="true" />
-          <span>In the printed glossary</span>
+          <span>{t("In the printed glossary")}</span>
         </label>}
       </div>
 
@@ -532,13 +533,13 @@ function EntryPage({ entry, project, book, change, onRemoved }: { entry: Entry; 
       ))}
       {hidden.length > 0 && (
         <p className="muted small bible-hidden">
-          {hidden.length === 1 ? "One more field has" : `${hidden.length} more fields have`} words in {!isCharacter ? "another kind’s sheet" : sheet === "short" ? "the comprehensive sheet" : "the short sheet"}; switch to see {hidden.length === 1 ? "it" : "them"}.
+          {tnx(hidden.length, "{x} words in {x2}; switch to see it.", "{x} words in {x2}; switch to see them.", { x: tn(hidden.length, "One more field has", "{hidden} more fields have", { hidden: hidden.length }), x2: !isCharacter ? t("another kind’s sheet") : sheet === "short" ? t("the comprehensive sheet") : t("the short sheet") })}
         </p>
       )}
 
       {entry.extra.length > 0 && (
         <section className="bible-entry-section">
-          <h3>More</h3>
+          <h3>{t("More")}</h3>
           {entry.extra.map((field, index) => (
             <div key={field.id} className="bible-field bible-extra">
               <div className="bible-extra-head">
@@ -546,17 +547,17 @@ function EntryPage({ entry, project, book, change, onRemoved }: { entry: Entry; 
                   className="bible-extra-label"
                   data-field-label={field.id}
                   value={field.label}
-                  aria-label="Field name"
-                  onChange={(event) => change((draft) => setExtra(draft, entry.id, field.id, { label: event.target.value }), "the field's name", `extra-label:${field.id}`)}
+                  aria-label={t("Field name")}
+                  onChange={(event) => change((draft) => setExtra(draft, entry.id, field.id, { label: event.target.value }), t("the field's name"), `extra-label:${field.id}`)}
                 />
                 <span className="bible-extra-actions">
-                  <button type="button" className="ghost icon-button" disabled={index === 0} aria-label="Move up" title="Move up" onClick={() => change((draft) => moveExtra(draft, entry.id, field.id, -1), "the field order")}>
+                  <button type="button" className="ghost icon-button" disabled={index === 0} aria-label={t("Move up")} title={t("Move up")} onClick={() => change((draft) => moveExtra(draft, entry.id, field.id, -1), t("the field order"))}>
                     <ChevronUpIcon size={13} />
                   </button>
-                  <button type="button" className="ghost icon-button" disabled={index === entry.extra.length - 1} aria-label="Move down" title="Move down" onClick={() => change((draft) => moveExtra(draft, entry.id, field.id, 1), "the field order")}>
+                  <button type="button" className="ghost icon-button" disabled={index === entry.extra.length - 1} aria-label={t("Move down")} title={t("Move down")} onClick={() => change((draft) => moveExtra(draft, entry.id, field.id, 1), t("the field order"))}>
                     <ChevronDownIcon size={13} />
                   </button>
-                  <button type="button" className="ghost icon-button" aria-label={`Remove ${field.label}`} title="Remove the field" onClick={() => change((draft) => removeExtra(draft, entry.id, field.id), "a field")}>
+                  <button type="button" className="ghost icon-button" aria-label={t("Remove {label}", { label: field.label })} title={t("Remove the field")} onClick={() => change((draft) => removeExtra(draft, entry.id, field.id), t("a field"))}>
                     <CloseIcon size={13} />
                   </button>
                 </span>
@@ -568,7 +569,7 @@ function EntryPage({ entry, project, book, change, onRemoved }: { entry: Entry; 
       )}
       <div className="bible-entry-row">
         <button type="button" className="ghost small" onClick={addField}>
-          <PlusIcon size={14} /> Add a field
+          <PlusIcon size={14} />{" "}{t("Add a field")}
         </button>
         <TemplateMenu entry={entry} project={project} change={change} />
       </div>
@@ -579,11 +580,11 @@ function EntryPage({ entry, project, book, change, onRemoved }: { entry: Entry; 
 
       {pinnedOn.length > 0 && (
         <section className="bible-entry-section">
-          <h3>{pinnedOn.every((map) => map.chart) ? "On the chart" : "On the map"}</h3>
+          <h3>{pinnedOn.every((map) => map.chart) ? t("On the chart") : t("On the map")}</h3>
           <div className="bible-chips">
             {pinnedOn.map((map) => (
               <button key={map.id} type="button" className="bible-chip" onClick={() => requestMap(map.id, map.chart ? "charts" : "maps")}>
-                {map.name.trim() || (map.chart ? "Untitled chart" : "Untitled map")}
+                {map.name.trim() || (map.chart ? t("Untitled chart") : t("Untitled map"))}
               </button>
             ))}
           </div>
@@ -591,13 +592,13 @@ function EntryPage({ entry, project, book, change, onRemoved }: { entry: Entry; 
       )}
 
       <section className="bible-entry-section">
-        <h3>Page</h3>
-        <textarea className="bible-entry-page" rows={6} value={entry.page} placeholder="Anything else: history, notes, scraps of dialogue." onChange={(event) => set({ page: event.target.value }, "the page", "page")} />
+        <h3>{t("Page")}</h3>
+        <textarea className="bible-entry-page" rows={6} value={entry.page} placeholder={t("Anything else: history, notes, scraps of dialogue.")} onChange={(event) => set({ page: event.target.value }, t("the page"), "page")} />
       </section>
 
       <EntryLinks entry={entry} project={project} change={change} />
       <EntryMentions entry={entry} project={project} book={book} change={change} />
-      <References entryId={entry.id} images={entry.images} of={entry.name.trim() || "this entry"} change={change} />
+      <References entryId={entry.id} images={entry.images} of={entry.name.trim() || t("this entry")} change={change} />
     </article>
   );
 }

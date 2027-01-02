@@ -1,3 +1,4 @@
+import { t } from "../../../src/i18n";
 import { bringHome, marksOf, rememberDesks, sameBook, withStart, type Homecoming } from "../../../src/model/phone";
 import { filesByPath, snapshotMarks, type SnapshotFiles } from "../../../src/model/phoneSnapshots";
 import { snapshotFiles } from "../../../src/storage/snapshots";
@@ -92,7 +93,7 @@ export function titleChapter<T extends Book>(book: T, id: string, title: string)
 /** One chapter, or the whole book, as the desktop's Import Files reads it. */
 export function bookMarkdown(book: Book, title: string, id?: string): string {
   const only = id ? book.project.chapters.find((chapter) => chapter.id === id) : undefined;
-  if (only) return `# ${only.title.trim() || "Untitled chapter"}\n\n${(book.texts[only.id] ?? "").trim()}\n`;
+  if (only) return `# ${only.title.trim() || t("Untitled chapter")}\n\n${(book.texts[only.id] ?? "").trim()}\n`;
   return buildMarkdown({ ...book.project, title }, book.texts);
 }
 

@@ -1,3 +1,4 @@
+import { t } from "../i18n";
 import type { Editor } from "@tiptap/react";
 import { useEditorState } from "@tiptap/react";
 import { useLayoutEffect, useRef, useState } from "react";
@@ -48,12 +49,12 @@ function Card({ editor, pos, picture, onClose }: { editor: Editor; pos: number; 
   const resize = (trim: string) =>
     changeProject(
       (draft) => ({ ...draft, ...(trim ? { print: { ...draft.print, trim: trim as TrimSize } } : {}), theme: { ...draft.theme, page: { ...page, width: trim ? "print" : "medium" } } }),
-      { label: "the page size" },
+      { label: t("the page size") },
     );
   return (
-    <div ref={card} className="note-card picture-card" role="dialog" aria-label="Picture" style={at ?? { left: 0, top: 0, visibility: "hidden" }}>
+    <div ref={card} className="note-card picture-card" role="dialog" aria-label={t("Picture")} style={at ?? { left: 0, top: 0, visibility: "hidden" }}>
       <div className="row">
-        <div className="segmented" role="group" aria-label="Place">
+        <div className="segmented" role="group" aria-label={t("Place")}>
           {(["left", "center", "right"] as const).map((place) => (
             <button key={place} type="button" className={picture.place === place ? "on" : ""} aria-pressed={picture.place === place} onClick={() => set({ place })}>
               {place[0].toUpperCase() + place.slice(1)}
@@ -61,22 +62,22 @@ function Card({ editor, pos, picture, onClose }: { editor: Editor; pos: number; 
           ))}
         </div>
         <button type="button" className="ghost small danger-text" onClick={() => editor.chain().focus().deleteSelection().run()}>
-          Remove
+          {t("Remove")}
         </button>
       </div>
       <label>
-        <span>Width</span>
+        <span>{t("Width")}</span>
         <input type="range" min={PICTURE_WIDTHS.min} max={PICTURE_WIDTHS.max} value={picture.width} onChange={(event) => set({ width: Number(event.target.value) })} />
         <output>{picture.width}%</output>
       </label>
       <label>
-        <span>Shows</span>
-        <input type="text" placeholder="For readers who can’t see it" maxLength={300} defaultValue={picture.alt ?? ""} onBlur={(event) => cleanAlt(event.target.value) !== (picture.alt ?? "") && set({ alt: cleanAlt(event.target.value) || null })} onKeyDown={(event) => event.key === "Enter" && event.currentTarget.blur()} />
+        <span>{t("Shows")}</span>
+        <input type="text" placeholder={t("For readers who can’t see it")} maxLength={300} defaultValue={picture.alt ?? ""} onBlur={(event) => cleanAlt(event.target.value) !== (picture.alt ?? "") && set({ alt: cleanAlt(event.target.value) || null })} onKeyDown={(event) => event.key === "Enter" && event.currentTarget.blur()} />
       </label>
-      <label title="Shows the page as wide as it prints, so words wrap where they will on paper">
-        <span>Page size</span>
+      <label title={t("Shows the page as wide as it prints, so words wrap where they will on paper")}>
+        <span>{t("Page size")}</span>
         <select value={size} onChange={(event) => resize(event.target.value)}>
-          <option value="">Screen</option>
+          <option value="">{t("Screen")}</option>
           {TRIM_GROUPS.map((group) => (
             <optgroup key={group.label} label={group.label}>
               {group.sizes.map((item) => (
@@ -92,19 +93,19 @@ function Card({ editor, pos, picture, onClose }: { editor: Editor; pos: number; 
         <>
           <label className="picture-own">
             <input type="checkbox" checked={!picture.apart} onChange={(event) => set({ apart: event.target.checked ? null : true })} />
-            Wrap words around it
+            {t("Wrap words around it")}
           </label>
           {!picture.apart && (
             <label className="picture-own">
               <input type="checkbox" checked={!!picture.scenes} onChange={(event) => set({ scenes: event.target.checked || null })} />
-              Wrap scene breaks too
+              {t("Wrap scene breaks too")}
             </label>
           )}
         </>
       )}
       <label className="picture-own">
         <input type="checkbox" checked={!!picture.own} onChange={(event) => set({ own: event.target.checked || null })} />
-        Own page in ebooks
+        {t("Own page in ebooks")}
       </label>
     </div>
   );

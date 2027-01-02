@@ -1,3 +1,4 @@
+import { t } from "../i18n";
 import { joinChapterFile } from "../model/markdown";
 import { filenameRenames } from "../model/project";
 import { upsertBluepencilToml } from "../model/toml";
@@ -115,7 +116,7 @@ export function createSaver(
       .then(write)
       .catch((reason: unknown) => {
         dirty = true;
-        onState("error", reason instanceof Error ? reason.message : "Could not save the project.");
+        onState("error", reason instanceof Error ? reason.message : t("Could not save the project."));
         // Try again shortly; a locked file or a hiccup in the dev server usually clears.
         if (!disposed && timer === null) timer = window.setTimeout(run, 3000);
       });

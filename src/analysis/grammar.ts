@@ -1,3 +1,4 @@
+import { t } from "../i18n";
 import { entryNames } from "../model/bibleMentions";
 import { bible } from "../model/bible";
 import { lexiconSpellings } from "../model/lexicon";
@@ -40,8 +41,8 @@ export function sortMatches(answer: Answer, starts: number[], lengths: number[])
     out[index].push({
       at,
       length: match.length,
-      message: match.message?.trim() || match.shortMessage?.trim() || rule?.description?.trim() || "Worth a look.",
-      label: rule?.category?.name?.trim() || "Grammar",
+      message: match.message?.trim() || match.shortMessage?.trim() || rule?.description?.trim() || t("Worth a look."),
+      label: rule?.category?.name?.trim() || t("Grammar"),
       rule: { id: rule?.id ?? "", label: rule?.description?.trim() || rule?.id || "" },
       // "Misspelling" is also what it calls "a apple". Only these rules read a dictionary.
       spelling: /MORFOLOGIK|HUNSPELL|SPELL/.test(rule?.id ?? ""),

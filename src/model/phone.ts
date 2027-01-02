@@ -1,3 +1,4 @@
+import { many, t, tn } from "../i18n";
 import { blockMarkdown, isCell, parseProse, serializeProse } from "./markdown";
 import { PICTURE_PATH, emptyBible, parseBible, removeEntry, type StoryBible } from "./bible";
 import { moveNotePins } from "./notePins";
@@ -207,8 +208,8 @@ export function bringHome(desk: Copy, phone: Copy, at?: string, onPhone = false)
           const free = second && printOf(texts[second.id] ?? "") === brought[second.id]?.text;
           const copyId = second && !free ? createId("ch") : `${id}-phone`;
           if (free) update(second, text);
-          else add({ ...theirs, id: copyId, title: `${theirs.title} (from phone)`, beats: [], synopsis: "" }, text, undefined, true);
-          brought[copyId] = { ...now, title: `${theirs.title} (from phone)` };
+          else add({ ...theirs, id: copyId, title: t("{title} (from phone)", { title: theirs.title }), beats: [], synopsis: "" }, text, undefined, true);
+          brought[copyId] = { ...now, title: t("{title} (from phone)", { title: theirs.title }) };
           report.both.push(theirs.title);
           clashed.add(id);
         }
@@ -269,7 +270,7 @@ function insert(project: Project, chapter: Chapter, after: string | undefined, c
   if (cut) return { ...project, chapters, cut: [...(project.cut ?? []), chapter.id] };
   const place = (ids: string[], at: number) => [...ids.slice(0, at), chapter.id, ...ids.slice(at)];
   if (after && project.cut?.includes(after)) return { ...project, chapters, cut: place(project.cut, project.cut.indexOf(after) + 1) };
-  if (!project.acts.length) return { ...project, chapters, acts: [{ id: createId("act"), title: "Draft", chapterIds: [chapter.id] }] };
+  if (!project.acts.length) return { ...project, chapters, acts: [{ id: createId("act"), title: t("Draft"), chapterIds: [chapter.id] }] };
   const home = Math.max(0, project.acts.findIndex((act) => after && act.chapterIds.includes(after)));
   return {
     ...project,
@@ -280,17 +281,17 @@ function insert(project: Project, chapter: Chapter, after: string | undefined, c
 
 /** What happened, in a sentence or two. */
 export function homecomingText({ updated, added, both, kept, removed, clashes, also }: Homecoming): string {
-  const count = (list: string[]) => `${list.length} chapter${list.length === 1 ? "" : "s"}`;
+  const count = (list: string[]) => many(list.length, "chapter");
   const parts: string[] = [];
-  if (updated.length) parts.push(`${count(updated)} updated`);
-  if (added.length) parts.push(`${count(added)} added`);
-  if (both.length) parts.push(`${count(both)} changed in both places, so the phone's version is in Cut Content as “${both[0]} (from phone)”${both.length > 1 ? " and so on" : ""}`);
-  if (removed.length) parts.push(`${count(removed)} deleted there ${removed.length === 1 ? "is" : "are"} in Cut Content`);
+  if (updated.length) parts.push(t("{count} updated", { count: count(updated) }));
+  if (added.length) parts.push(t("{count} added", { count: count(added) }));
+  if (both.length) parts.push((both.length > 1 ? t("{count} changed in both places, so the phone's version is in Cut Content as “{x} (from phone)” and so on", { count: count(both), x: both[0] }) : t("{count} changed in both places, so the phone's version is in Cut Content as “{x} (from phone)”", { count: count(both), x: both[0] })));
+  if (removed.length) parts.push(tn(removed.length, "{count} deleted there is in Cut Content", "{count} deleted there are in Cut Content", { count: count(removed) }));
   parts.push(...also);
-  if (clashes) parts.push(`${clashes} paragraph${clashes === 1 ? "" : "s"} changed in both places`);
-  if (!parts.length) parts.push("Nothing new from the phone");
+  if (clashes) parts.push(tn(clashes, "{clashes} paragraph changed in both places", "{clashes} paragraphs changed in both places", { clashes }));
+  if (!parts.length) parts.push(t("Nothing new from the phone"));
   const said = `${sentence(parts)}.`;
-  return kept.length ? `${said} ${count(kept)} deleted on the phone ${kept.length === 1 ? "is" : "are"} still here.` : said;
+  return kept.length ? tn(kept.length, "{said} {count} deleted on the phone is still here.", "{said} {count} deleted on the phone are still here.", { said, count: count(kept) }) : said;
 }
 
 const sentence = (parts: string[]) => parts.join(", ").replace(/^./, (letter) => letter.toUpperCase());
@@ -337,7 +338,6 @@ function judge(now: string, mine: string | undefined, was?: string, had?: string
 /** Notes, boards and scratchpad pages brought into a book. Sending a page again updates it, and nothing written here is lost. */
 export function takePages(book: Project, pages: Pages, base: PhoneMarks): { project: Project; news: string[] } {
   const brought: PhoneMarks = { ...book.phone?.brought };
-  const count = (many: number, thing: string) => `${many} ${thing}${many === 1 ? "" : "s"}`;
   const news: string[] = [];
 
   // The old mark means the same as the new one, so a board nobody touched doesn't look changed.
@@ -390,24 +390,24 @@ export function takePages(book: Project, pages: Pages, base: PhoneMarks): { proj
     () => "",
     (note) => !note.text.trim(),
   );
-  if (notes.added.length) news.push(`${count(notes.added.length, "note")} added`);
-  if (notes.removed.length) news.push(`${count(notes.removed.length, "note")} deleted`);
-  if (notes.updated.length) news.push(`${count(notes.updated.length, "note")} updated`);
-  if (notes.both.length) news.push(`${count(notes.both.length, "note")} changed in both places, so both versions are kept`);
+  if (notes.added.length) news.push(t("{count} added", { count: many(notes.added.length, "note") }));
+  if (notes.removed.length) news.push(t("{count} deleted", { count: many(notes.removed.length, "note") }));
+  if (notes.updated.length) news.push(t("{count} updated", { count: many(notes.updated.length, "note") }));
+  if (notes.both.length) news.push(t("{count} changed in both places, so both versions are kept", { count: many(notes.both.length, "note") }));
 
   const boards = take(
     book.boards,
     pages.boards,
     boardPrint,
     (_, board) => board,
-    (board) => ({ ...board, id: `${board.id}-phone`, name: `${board.name} (from phone)` }),
+    (board) => ({ ...board, id: `${board.id}-phone`, name: t("{name} (from phone)", { name: board.name }) }),
     (board) => board.name,
   );
   const named = (list: Board[]) => list.map((board) => `“${board.name}”`).join(" and ");
-  if (boards.added.length) news.push(`board ${named(boards.added)} added`);
-  if (boards.removed.length) news.push(`board ${named(boards.removed)} deleted`);
-  if (boards.updated.length) news.push(`board ${named(boards.updated)} updated`);
-  if (boards.both.length) news.push(`board ${named(boards.both)} changed in both places, so the phone's version is beside it`);
+  if (boards.added.length) news.push(t("board {added} added", { added: named(boards.added) }));
+  if (boards.removed.length) news.push(t("board {removed} deleted", { removed: named(boards.removed) }));
+  if (boards.updated.length) news.push(t("board {updated} updated", { updated: named(boards.updated) }));
+  if (boards.both.length) news.push(t("board {named} changed in both places, so the phone's version is beside it", { named: named(boards.both) }));
 
   // Pages go into the one scratchpad, each where it already is, or at the end.
   let pad = book.pad ?? "";
@@ -439,7 +439,7 @@ export function takePages(book: Project, pages: Pages, base: PhoneMarks): { proj
     else put(had?.words ? newLines(words, had.words) : words);
     brought[page.id] = { text: now, title: title ?? "", words };
   }
-  if (padded) news.push("scratchpad updated");
+  if (padded) news.push(t("scratchpad updated"));
 
   const story = pages.bible && takeBible(book.bible, pages.bible, base, brought, hash);
   if (story) news.push(...story.news);

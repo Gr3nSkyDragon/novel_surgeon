@@ -1,3 +1,4 @@
+import { t } from "../../../src/i18n";
 import { emptyBible } from "../../../src/model/bible";
 import { boardEdges, nodeSize, removeLink } from "../../../src/model/board";
 import { createId } from "../../../src/model/ids";
@@ -129,7 +130,7 @@ export function pointsOf(outline: Outline, project?: Project): Point[] {
     return beat?.id ?? createId("point");
   };
   const points = outline.flatMap((act): Point[] => [
-    { id: act.id ?? createId("point"), text: act.title ?? "Draft", depth: 0 },
+    { id: act.id ?? createId("point"), text: act.title ?? t("Draft"), depth: 0 },
     ...act.chapters.flatMap((chapter): Point[] => [
       { id: chapter.id ?? createId("point"), text: chapter.title, depth: 1, ...(chapter.synopsis.trim() ? { note: chapter.synopsis.trim() } : {}) },
       ...chapter.beats.map((text) => ({ id: beatId(chapter.id, text), text, depth: 2 })),

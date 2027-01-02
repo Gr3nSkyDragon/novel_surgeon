@@ -1,3 +1,4 @@
+import { t } from "../i18n";
 import { useEffect, useState } from "react";
 import { addImages, removeImage } from "../model/bible";
 import type { Project } from "../model/types";
@@ -25,8 +26,8 @@ export function References({ entryId, images = [], of, change }: { entryId: stri
         failed += 1;
       }
     }
-    if (paths.length) change((draft) => addImages(draft, entryId, paths), paths.length > 1 ? "reference images" : "a reference image");
-    if (failed) studio.notify(failed === files.length ? "Couldn’t read that picture. Try another." : `${failed} of ${files.length} pictures couldn’t be read.`);
+    if (paths.length) change((draft) => addImages(draft, entryId, paths), paths.length > 1 ? t("reference images") : t("a reference image"));
+    if (failed) studio.notify(failed === files.length ? t("Couldn’t read that picture. Try another.") : t("{failed} of {files} pictures couldn’t be read.", { failed, files: files.length }));
   };
   useEffect(() => {
     if (at < 0) return;
@@ -40,7 +41,7 @@ export function References({ entryId, images = [], of, change }: { entryId: stri
   return (
     <section
       className={`bible-entry-section references${over ? " over" : ""}`}
-      aria-label="Reference images"
+      aria-label={t("Reference images")}
       onDragOver={(event) => {
         if (![...event.dataTransfer.types].includes("Files")) return;
         event.preventDefault();
@@ -53,21 +54,21 @@ export function References({ entryId, images = [], of, change }: { entryId: stri
         void take([...event.dataTransfer.files]);
       }}
     >
-      <h3>Reference images</h3>
+      <h3>{t("Reference images")}</h3>
       <div className="reference-grid">
         {images.map((path, index) => (
-          <button key={path} type="button" className="reference" aria-label={`Open reference image ${index + 1}`} onClick={() => setOpen(path)}>
-            {studio.assetUrls[path] ? <img src={studio.assetUrls[path]} alt="" loading="lazy" draggable={false} /> : <span className="muted small">Missing</span>}
+          <button key={path} type="button" className="reference" aria-label={t("Open reference image {index}", { index: index + 1 })} onClick={() => setOpen(path)}>
+            {studio.assetUrls[path] ? <img src={studio.assetUrls[path]} alt="" loading="lazy" draggable={false} /> : <span className="muted small">{t("Missing")}</span>}
           </button>
         ))}
-        <label className="reference reference-add" title="Add pictures, or drop them here">
+        <label className="reference reference-add" title={t("Add pictures, or drop them here")}>
           <PlusIcon size={16} />
-          <span>Add</span>
+          <span>{t("Add")}</span>
           <input
             type="file"
             accept="image/*"
             multiple
-            aria-label={`Add reference images to ${of}`}
+            aria-label={t("Add reference images to {of}", { of })}
             onChange={(event) => {
               const files = [...(event.target.files ?? [])];
               event.target.value = "";
@@ -77,23 +78,23 @@ export function References({ entryId, images = [], of, change }: { entryId: stri
         </label>
       </div>
       {open && at >= 0 && (
-        <Dialog title={images.length > 1 ? `Reference image ${at + 1} of ${images.length}` : "Reference image"} className="reference-dialog" onClose={() => setOpen(null)}>
-          <img src={studio.assetUrls[open]} alt={`Reference image ${at + 1} of ${of}`} />
+        <Dialog title={images.length > 1 ? t("Reference image {at} of {images}", { at: at + 1, images: images.length }) : t("Reference image")} className="reference-dialog" onClose={() => setOpen(null)}>
+          <img src={studio.assetUrls[open]} alt={t("Reference image {at} of {of}", { at: at + 1, of })} />
           <div className="modal-actions reference-actions">
             <button
               type="button"
               className="ghost"
               onClick={() => {
-                change((draft) => removeImage(draft, entryId, open), "a reference image");
+                change((draft) => removeImage(draft, entryId, open), t("a reference image"));
                 setOpen(images[at + 1] ?? images[at - 1] ?? null);
               }}
             >
-              Remove
+              {t("Remove")}
             </button>
             {images.length > 1 && (
               <>
-                <button type="button" onClick={() => step(-1)}>Previous</button>
-                <button type="button" onClick={() => step(1)}>Next</button>
+                <button type="button" onClick={() => step(-1)}>{t("Previous")}</button>
+                <button type="button" onClick={() => step(1)}>{t("Next")}</button>
               </>
             )}
           </div>

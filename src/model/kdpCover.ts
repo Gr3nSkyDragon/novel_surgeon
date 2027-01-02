@@ -1,3 +1,4 @@
+import { t } from "../i18n";
 import { TRIM_SIZES, type TrimSize } from "./exportPrint";
 
 /**
@@ -9,9 +10,9 @@ export const KDP_PAPER = { white: 0.002252, cream: 0.0025, groundwood: 0.00235 }
 export type KdpPaper = keyof typeof KDP_PAPER;
 
 export const KDP_PAPERS: { id: KdpPaper; label: string }[] = [
-  { id: "white", label: "White paper" },
-  { id: "cream", label: "Cream paper" },
-  { id: "groundwood", label: "Groundwood paper" },
+  { id: "white", label: t("White paper") },
+  { id: "cream", label: t("Cream paper") },
+  { id: "groundwood", label: t("Groundwood paper") },
 ];
 
 export const KDP_BLEED = 0.125;
@@ -63,7 +64,7 @@ export function kdpCoverHtml({
   const size = coverSize(trim, paper, pages);
   const { trimWidth: tw, trimHeight: th, spine, width: W, height: H } = size;
   const bleed = KDP_BLEED;
-  const inch = (n: number) => `${n.toFixed(4)}in`;
+  const inch = (n: number) => t("{n}in", { n: n.toFixed(4) });
   const box = (x: number, y: number, w: number, h: number, cls: string, label = "") =>
     `<div class="${cls}" style="left:${inch(x)};top:${inch(y)};width:${inch(w)};height:${inch(h)}">${label}</div>`;
   const esc = (value: string) => value.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
@@ -103,7 +104,7 @@ ${box(backX + tw - 0.25 - 2, bleed + th - 0.25 - 1.2, 2, 1.2, "barcode", "Barcod
 ${box(frontX + safe + 0.05, bleed + safe + 0.05, tw - 2 * safe - 0.1, 1.6, "lbl info", `<b>${esc(title)}</b>${author ? " · " + esc(author) : ""}<br>
 Full cover: ${fmt(W)} × ${fmt(H)} in (${mm(W)} × ${mm(H)} mm), bleed included<br>
 Trim: ${fmt(tw)} × ${fmt(th)} in · ${size.pages} pages · ${esc(paperName)}<br>
-Spine: ${fmt(spine)} in (${mm(spine)} mm)${spineText ? "" : " · under 79 pages: no text on the spine"}<br>
+Spine: ${fmt(spine)} in (${mm(spine)} mm)${spineText ? "" : t(" · under 79 pages: no text on the spine")}<br>
 <span style="color:#c0392b">Pink: bleed, cut off. Red line: trim.</span> Dashed: keep text inside.<br>
 Use this page as a guide layer and hide it before you export your cover: one PDF, at least 300 DPI.</div>`)}
 ${spine > 0.3 ? box(spineX, bleed, spine, th, "vert", "SPINE") : ""}

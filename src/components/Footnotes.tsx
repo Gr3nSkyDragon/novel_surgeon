@@ -1,3 +1,4 @@
+import { t, tx } from "../i18n";
 import type { Editor } from "@tiptap/react";
 import { useEditorState } from "@tiptap/react";
 import { TextSelection } from "@tiptap/pm/state";
@@ -61,8 +62,8 @@ function NoteField({ editor, note, number, focus, onDone }: { editor: Editor; no
     <textarea
       ref={field}
       rows={1}
-      aria-label={`Footnote ${number}`}
-      placeholder="Write the footnote"
+      aria-label={t("Footnote {number}", { number })}
+      placeholder={t("Write the footnote")}
       value={note.text}
       onChange={(event) => write(editor, note.pos, event.target.value)}
       onKeyDown={(event) => {
@@ -94,15 +95,15 @@ export function FootnoteSection({ editor }: { editor: Editor }) {
   const notes = useEditorState({ editor, selector: ({ editor: page }) => (page.isDestroyed ? [] : placed(page)) });
   if (!footnotes || !notes.length || isSource(editor.schema)) return null;
   return (
-    <section className="footnotes" aria-label="Footnotes">
+    <section className="footnotes" aria-label={t("Footnotes")}>
       {notes.map((note, index) => (
         <div key={index} className="footnote-row">
-          <button type="button" className="footnote-number" title="Go to it in the text" aria-label={`Go to footnote ${index + 1} in the text`} onClick={() => editor.chain().focus().setTextSelection(note.pos + 1).scrollIntoView().run()}>
+          <button type="button" className="footnote-number" title={t("Go to it in the text")} aria-label={t("Go to footnote {index} in the text", { index: index + 1 })} onClick={() => editor.chain().focus().setTextSelection(note.pos + 1).scrollIntoView().run()}>
             {index + 1}
           </button>
           <NoteField editor={editor} note={note} number={index + 1} />
-          <button type="button" className="ghost small footnote-delete" aria-label={`Delete footnote ${index + 1}`} onClick={() => remove(editor, note.pos)}>
-            Delete
+          <button type="button" className="ghost small footnote-delete" aria-label={t("Delete footnote {index}", { index: index + 1 })} onClick={() => remove(editor, note.pos)}>
+            {t("Delete")}
           </button>
         </div>
       ))}
@@ -143,12 +144,12 @@ export function FootnoteCard({ editor, pos, onClose }: { editor: Editor; pos: nu
   const rect = editor.view.coordsAtPos(pos);
   const below = rect.bottom + 190 < window.innerHeight;
   return (
-    <div ref={card} className="note-card footnote-card" role="dialog" aria-label={`Footnote ${index + 1}`} style={{ left: Math.min(Math.max(12, rect.left - 20), window.innerWidth - 332), ...(below ? { top: rect.bottom + 6 } : { bottom: window.innerHeight - rect.top + 6 }) }}>
-      <span className="note-kind">Footnote {index + 1}</span>
+    <div ref={card} className="note-card footnote-card" role="dialog" aria-label={t("Footnote {index}", { index: index + 1 })} style={{ left: Math.min(Math.max(12, rect.left - 20), window.innerWidth - 332), ...(below ? { top: rect.bottom + 6 } : { bottom: window.innerHeight - rect.top + 6 }) }}>
+      <span className="note-kind">{tx("Footnote {index}", { index: index + 1 })}</span>
       <NoteField editor={editor} note={note} number={index + 1} focus onDone={() => close(true)} />
       <span className="row">
         <button type="button" className="ghost small" onClick={() => close(true)}>
-          Done
+          {t("Done")}
         </button>
         <button
           type="button"
@@ -159,7 +160,7 @@ export function FootnoteCard({ editor, pos, onClose }: { editor: Editor; pos: nu
             onClose();
           }}
         >
-          Delete
+          {t("Delete")}
         </button>
       </span>
     </div>

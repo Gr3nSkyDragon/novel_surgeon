@@ -1,3 +1,4 @@
+import { t } from "../i18n";
 /** Each voice is a small file of its own beside the model, downloaded once and kept. */
 export const SOURCE = "https://huggingface.co/onnx-community/Kokoro-82M-v1.0-ONNX/resolve/1939ad2a8e416c0acfeecc08a694d14ef25f2231";
 export const KEPT = "novel-surgeon-voices-1";
@@ -17,11 +18,11 @@ export async function voiceFile(voice: string): Promise<ArrayBuffer> {
       const reply = await fetch(address);
       if (!reply.ok) throw new Error(String(reply.status));
       const bytes = await reply.arrayBuffer();
-      if (bytes.byteLength !== SIZE) throw new Error("cut short");
+      if (bytes.byteLength !== SIZE) throw new Error(t("cut short"));
       await kept?.put(address, new Response(bytes)).catch(() => {});
       return bytes;
     } catch {
-      if (attempt >= TRIES) throw new Error("Couldn't download the voices. Check your connection.");
+      if (attempt >= TRIES) throw new Error(t("Couldn't download the voices. Check your connection."));
       await new Promise((done) => setTimeout(done, attempt * 700));
     }
   }

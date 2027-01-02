@@ -1,3 +1,4 @@
+import { t } from "../i18n";
 import { useMemo, useRef, useState } from "react";
 import type { Finding } from "../analysis/types";
 import { padProse } from "../model/keepAs";
@@ -77,7 +78,7 @@ export function ScratchpadPage({ beside = false }: { beside?: boolean }) {
   return (
     <div ref={setPage} className={["page-scroll", typewriter && "typewriter", focusOn !== "off" && "focus-dim"].filter(Boolean).join(" ")}>
       <PadBar beside={beside} />
-      <article className="paper scratchpad-page" aria-label="Scratchpad">
+      <article className="paper scratchpad-page" aria-label={t("Scratchpad")}>
         {block(PAD, 0, "Scratchpad", padProse(project.pad ?? ""))}
         {loose.map((id, index) => block(id, index + 1, project.chapters.find((chapter) => chapter.id === id)!.title, studio.texts[id] ?? ""))}
         {!beside && <NotePins notes={pins} />}
@@ -89,7 +90,7 @@ export function ScratchpadPage({ beside = false }: { beside?: boolean }) {
             if (id) studio.selectChapter(id, { scroll: true });
           }}
         >
-          <PlusIcon size={16} /> Add a page
+          <PlusIcon size={16} />{" "}{t("Add a page")}
         </button>
       </article>
     </div>
@@ -103,13 +104,13 @@ function PadBar({ beside }: { beside: boolean }) {
   const id = studio.padPageId;
   const prose = id === PAD ? padProse(project.pad ?? "") : (studio.texts[id] ?? "");
   const blank = !prose.trim();
-  const title = id === PAD ? "Scratchpad" : project.chapters.find((chapter) => chapter.id === id)?.title || "Untitled page";
+  const title = id === PAD ? t("Scratchpad") : project.chapters.find((chapter) => chapter.id === id)?.title || t("Untitled page");
   const open = project.chapters.find((chapter) => chapter.id === studio.activeChapterId);
   return (
-    <div className="page-bar pad-bar" role="toolbar" aria-label="Scratchpad page">
+    <div className="page-bar pad-bar" role="toolbar" aria-label={t("Scratchpad page")}>
       <span className="page-bar-title">{title}</span>
       <DictateButton
-        what="to this page"
+        what={t("to this page")}
         onToggle={() => {
           writeBeside(beside ? id : null);
           togglePageDictation();
@@ -119,16 +120,16 @@ function PadBar({ beside }: { beside: boolean }) {
         <button
           type="button"
           disabled={blank}
-          title={`Copies the selected words, or the whole page, into “${open.title}”`}
+          title={t("Copies the selected words, or the whole page, into “{title}”", { title: open.title })}
           onMouseDown={(event) => event.preventDefault()}
           onClick={() => requestCaret(open.id, { kind: "insert", text: selectedProse(id) || prose, markdown: true })}
         >
-          Insert at cursor
+          {t("Insert at cursor")}
         </button>
       )}
       <AddToChapter pageId={id} disabled={blank} />
       <button type="button" disabled={blank} onClick={() => studio.makePageChapter(id)}>
-        Make a chapter
+        {t("Make a chapter")}
       </button>
     </div>
   );
@@ -144,8 +145,8 @@ function AddToChapter({ pageId, disabled }: { pageId: string; disabled: boolean 
   const order = manuscriptOrder(project);
   return (
     <span className="popover-wrap" ref={wrap}>
-      <button type="button" disabled={disabled || !order.length} aria-haspopup="menu" aria-expanded={open} title="Moves this page to the end of a chapter" onClick={() => setOpen(!open)}>
-        Add to a chapter <ChevronDownIcon size={14} />
+      <button type="button" disabled={disabled || !order.length} aria-haspopup="menu" aria-expanded={open} title={t("Moves this page to the end of a chapter")} onClick={() => setOpen(!open)}>
+        {t("Add to a chapter")}{" "}<ChevronDownIcon size={14} />
       </button>
       {open && (
         <div className="popover-menu right pad-chapters" role="menu">
@@ -160,7 +161,7 @@ function AddToChapter({ pageId, disabled }: { pageId: string; disabled: boolean 
                 studio.addPageTo(id, pageId);
               }}
             >
-              {project.chapters.find((chapter) => chapter.id === id)?.title || "Untitled chapter"}
+              {project.chapters.find((chapter) => chapter.id === id)?.title || t("Untitled chapter")}
             </button>
           ))}
         </div>

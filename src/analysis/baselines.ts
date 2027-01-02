@@ -6,6 +6,7 @@
 //    public-domain novels from Project Gutenberg, measured with Novel Surgeon's own
 //    statistics code. Older fiction, so treat them as a reference, not a rule.
 
+import { t } from "../i18n";
 import crutchNorms from "./data/crutch-norms.json";
 import gutenberg from "./data/gutenberg-baselines.json";
 
@@ -79,7 +80,7 @@ export function novelSpread(metric: NovelMetric): Spread | null {
 export function spreadSentence(spread: Spread | null, unit = "", places = 1): string {
   if (!spread) return "";
   const f = (value: number) => value.toLocaleString(undefined, { maximumFractionDigits: places });
-  return `In ${spread.n} public-domain novels measured the same way, the middle half sit between ${f(spread.p25)} and ${f(spread.p75)}${unit} (median ${f(spread.median)}${unit}).`;
+  return t("In {n} public-domain novels measured the same way, the middle half sit between {f} and {f2}{unit} (median {f3}{unit}).", { n: spread.n, f: f(spread.p25), f2: f(spread.p75), unit, f3: f(spread.median) });
 }
 
 /** Quartiles and mean for a list of numbers. */

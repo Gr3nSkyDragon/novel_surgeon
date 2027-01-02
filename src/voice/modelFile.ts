@@ -1,3 +1,4 @@
+import { t } from "../i18n";
 /**
  * The voice model is big (326 MB), so it is kept as a plain file in the
  * browser's private folder. A download that breaks off carries on where it
@@ -17,7 +18,7 @@ export async function modelBytes({ address, name, size, sum }: ModelFile, onProg
       if (have > size) have = 0;
       out.truncate(have);
       const reply = await fetch(address, have ? { headers: { Range: `bytes=${have}-` } } : {});
-      if (!reply.ok || !reply.body) throw new Error(`The download was refused (${reply.status}).`);
+      if (!reply.ok || !reply.body) throw new Error(t("The download was refused ({status}).", { status: reply.status }));
       // A server that ignores the range sends everything again.
       if (have && reply.status !== 206) {
         have = 0;
@@ -39,5 +40,5 @@ export async function modelBytes({ address, name, size, sum }: ModelFile, onProg
   if ([...digest].map((byte) => byte.toString(16).padStart(2, "0")).join("") === sum) return bytes;
   // Cut short: the next try adds the rest. Wrong: the next try starts over.
   if (bytes.byteLength >= size) await folder.removeEntry(name);
-  throw new Error("The download did not arrive whole.");
+  throw new Error(t("The download did not arrive whole."));
 }

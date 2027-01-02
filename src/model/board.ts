@@ -1,3 +1,4 @@
+import { t } from "../i18n";
 import { createId } from "./ids";
 import { spreadOut } from "./spread";
 import type { Board, BoardGroup, BoardLink, BoardNode, Project } from "./types";
@@ -116,7 +117,7 @@ export function setDefaultBoard(project: Project, boardId: string): Project {
 }
 
 export function addBoard(project: Project, name: string): { project: Project; id: string } {
-  const board: Board = { id: createId("board"), name: name.trim() || "Ideas", kind: "brainstorm", nodes: [], links: [] };
+  const board: Board = { id: createId("board"), name: name.trim() || t("Ideas"), kind: "brainstorm", nodes: [], links: [] };
   return { project: { ...project, boards: [...project.boards, board] }, id: board.id };
 }
 
@@ -132,7 +133,7 @@ export function addMajor(project: Project, boardId: string, label: string): Proj
     const node: BoardNode = {
       id: createId("node"),
       kind: "major",
-      label: label.trim() || "New idea",
+      label: label.trim() || t("New idea"),
       text: "",
       tagIds: [],
       x: 80 + (count % 3) * 280,
@@ -293,7 +294,7 @@ export function duplicateBoard(project: Project, boardId: string): { project: Pr
   const copy: Board = {
     ...source,
     id: createId("board"),
-    name: `${source.name} copy`,
+    name: t("{name} copy", { name: source.name }),
     nodes: source.nodes.map((node) => ({ ...node, id: renamed(node.id), tagIds: node.tagIds.map(renamed) })),
     links: (source.links ?? []).map((link) => {
       const bend = link.bend ?? source.bends?.[link.id];

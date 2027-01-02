@@ -1,3 +1,4 @@
+import { many, t, tx } from "../i18n";
 import { isBox, shownText } from "../model/markdown";
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { compareProse, putBackRows, type CompareRow } from "../model/compare";
@@ -11,7 +12,6 @@ import { CloseIcon } from "./Icons";
 
 const when = (at: number) => new Date(at).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" });
 const label = (snapshot: Snapshot) => snapshot.name || when(snapshot.at);
-const many = (count: number, word: string) => `${count.toLocaleString()} ${word}${count === 1 ? "" : "s"}`;
 
 /** A chapter's snapshots: save one, see word by word what has changed since, and go back to it. */
 export function SnapshotsDialog({ id, onClose }: { id: string; onClose: () => void }) {
@@ -20,7 +20,7 @@ export function SnapshotsDialog({ id, onClose }: { id: string; onClose: () => vo
   // The words as they are when the dialog opens, the last few typed included.
   useEffect(settleTyping, []);
   const prose = studio.texts[id] ?? "";
-  const title = studio.project!.chapters.find((chapter) => chapter.id === id)?.title || "Untitled chapter";
+  const title = studio.project!.chapters.find((chapter) => chapter.id === id)?.title || t("Untitled chapter");
   const shown = studio.project!.kind === "screenplay" ? studio.project!.title : title;
   const [snapshots, setSnapshots] = useState<Snapshot[] | null>(null);
   const [chosen, setChosen] = useState<string | null>(null);
@@ -57,7 +57,7 @@ export function SnapshotsDialog({ id, onClose }: { id: string; onClose: () => vo
     load().catch(() => {
       if (!open.current) return;
       setSnapshots([]);
-      setProblem("The snapshots could not be read.");
+      setProblem(t("The snapshots could not be read."));
     });
   }, [load]);
 
@@ -68,23 +68,23 @@ export function SnapshotsDialog({ id, onClose }: { id: string; onClose: () => vo
       if (!open.current) return;
       setName("");
       setChosen(saved.id);
-    }, "The snapshot could not be saved.");
+    }, t("The snapshot could not be saved."));
   const remove = (snapshot: Snapshot) =>
     run(async () => {
       await deleteSnapshot(store!, id, snapshot.id);
-      studio.notify(`Deleted “${label(snapshot)}”`, {
+      studio.notify(t("Deleted “{label}”", { label: label(snapshot) }), {
         action: {
-          label: "Undo",
+          label: t("Undo"),
           run: () =>
             void saveSnapshot(store!, id, snapshot.name, snapshot.prose, snapshot.at)
               .then(() => (open.current ? load() : undefined))
-              .catch(() => studio.notify("The snapshot could not be put back.")),
+              .catch(() => studio.notify(t("The snapshot could not be put back."))),
         },
       });
-    }, "The snapshot could not be deleted.");
+    }, t("The snapshot could not be deleted."));
 
   return (
-    <Dialog title={`Snapshots of “${shown}”`} className="stack-dialog snapshots-dialog" onClose={onClose}>
+    <Dialog title={t("Snapshots of “{shown}”", { shown })} className="stack-dialog snapshots-dialog" onClose={onClose}>
       <form
         className="snapshot-new"
         onSubmit={(event) => {
@@ -92,9 +92,9 @@ export function SnapshotsDialog({ id, onClose }: { id: string; onClose: () => vo
           if (prose.trim()) void save();
         }}
       >
-        <input value={name} maxLength={120} placeholder="Name it, such as “Before the big cut”" aria-label="Snapshot name" onChange={(event) => setName(event.target.value)} />
+        <input value={name} maxLength={120} placeholder={t("Name it, such as “Before the big cut”")} aria-label={t("Snapshot name")} onChange={(event) => setName(event.target.value)} />
         <button type="submit" className="primary" disabled={busy || !prose.trim()}>
-          Save snapshot
+          {t("Save snapshot")}
         </button>
       </form>
       {problem && (
@@ -103,12 +103,12 @@ export function SnapshotsDialog({ id, onClose }: { id: string; onClose: () => vo
         </p>
       )}
       {snapshots === null ? (
-        <p className="muted">Opening…</p>
+        <p className="muted">{t("Opening…")}</p>
       ) : snapshots.length === 0 ? (
-        <p className="muted">No snapshots yet.</p>
+        <p className="muted">{t("No snapshots yet.")}</p>
       ) : (
         <div className="snapshots">
-          <ul className="snapshot-list" aria-label="Snapshots">
+          <ul className="snapshot-list" aria-label={t("Snapshots")}>
             {snapshots.map((snapshot) => (
               <li key={snapshot.id} className={snapshot.id === chosen ? "on" : ""}>
                 <button type="button" className="snapshot-pick" aria-pressed={snapshot.id === chosen} onClick={() => setChosen(snapshot.id)}>
@@ -118,7 +118,7 @@ export function SnapshotsDialog({ id, onClose }: { id: string; onClose: () => vo
                     {many(snapshot.words, "word")}
                   </span>
                 </button>
-                <button type="button" className="icon-button" aria-label={`Delete ${label(snapshot)}`} title="Delete" disabled={busy} onClick={() => void remove(snapshot)}>
+                <button type="button" className="icon-button" aria-label={t("Delete {label}", { label: label(snapshot) })} title={t("Delete")} disabled={busy} onClick={() => void remove(snapshot)}>
                   <CloseIcon size={13} />
                 </button>
               </li>
@@ -132,11 +132,11 @@ export function SnapshotsDialog({ id, onClose }: { id: string; onClose: () => vo
               others={snapshots.filter((item) => item !== current)}
               prose={prose}
               busy={busy}
-              onRename={(next) => void run(() => renameSnapshot(store!, id, current, next), "The snapshot could not be renamed.")}
+              onRename={(next) => void run(() => renameSnapshot(store!, id, current, next), t("The snapshot could not be renamed."))}
               onRestore={() =>
                 void run(async () => {
                   if (await studio.restoreSnapshot(id, current)) onClose();
-                }, "The snapshot could not be restored.")
+                }, t("The snapshot could not be restored."))
               }
             />
           )}
@@ -153,13 +153,13 @@ function Compare({ id, snapshot, others, prose, busy, onRename, onRestore }: { i
   const versions = useMemo(() => versionsOf(studio.project!, { chapterId: id }).filter((version) => !version.onPage).map((version): Snapshot => ({ ...version, words: 0 })), [studio.project, id]);
   const against = [...others, ...versions].find((item) => item.id === againstId);
   const paper = paperOf(studio.project);
-  const whole = paper === PROSE ? "Whole chapter" : "Whole script";
+  const whole = paper === PROSE ? t("Whole chapter") : t("Whole script");
   const same = useMemo(() => compareProse(snapshot.prose, prose, paper).rows.every((row) => row.op === "same"), [snapshot.prose, prose]);
   // Whichever is older is what it said before.
   const [older, newer] = against && against.at < snapshot.at ? [against, snapshot] : [snapshot, against];
   const putBack = (rows: number[]) => {
-    studio.rewriteChapter(id, putBackRows(snapshot.prose, prose, rows, paper), "restoring a passage");
-    studio.notify("Restored the passage", { action: { label: "Undo", run: studio.undo } });
+    studio.rewriteChapter(id, putBackRows(snapshot.prose, prose, rows, paper), t("restoring a passage"));
+    studio.notify(t("Restored the passage"), { action: { label: t("Undo"), run: studio.undo } });
   };
   return (
     <div className="snapshot-compare">
@@ -169,20 +169,20 @@ function Compare({ id, snapshot, others, prose, busy, onRename, onRestore }: { i
           defaultValue={snapshot.name}
           placeholder={label(snapshot)}
           maxLength={120}
-          aria-label="Rename this snapshot"
+          aria-label={t("Rename this snapshot")}
           onBlur={(event) => event.target.value.trim() !== snapshot.name && onRename(event.target.value)}
           onKeyDown={(event) => event.key === "Enter" && event.currentTarget.blur()}
         />
         {others.length + versions.length > 0 && (
-          <select aria-label="Compare with" value={against?.id ?? ""} onChange={(event) => setAgainst(event.target.value)}>
-            <option value="">Compare with now</option>
+          <select aria-label={t("Compare with")} value={against?.id ?? ""} onChange={(event) => setAgainst(event.target.value)}>
+            <option value="">{t("Compare with now")}</option>
             {others.map((item) => (
               <option key={item.id} value={item.id}>
                 {label(item)}
               </option>
             ))}
             {versions.length > 0 && (
-              <optgroup label="Versions">
+              <optgroup label={t("Versions")}>
                 {versions.map((item) => (
                   <option key={item.id} value={item.id}>
                     {label(item)}
@@ -192,14 +192,14 @@ function Compare({ id, snapshot, others, prose, busy, onRename, onRestore }: { i
             )}
           </select>
         )}
-        <button type="button" data-tour="restore" disabled={busy || same} onClick={onRestore} title="The words there now are saved as a snapshot first">
-          Restore
+        <button type="button" data-tour="restore" disabled={busy || same} onClick={onRestore} title={t("The words there now are saved as a snapshot first")}>
+          {t("Restore")}
         </button>
       </div>
       {against ? (
-        <CompareText before={older.prose} after={newer!.prose} from={`From “${label(older)}” to “${label(newer!)}”`} sides={[label(older), label(newer!)]} whole={whole} paper={paper} />
+        <CompareText before={older.prose} after={newer!.prose} from={t("From “{label}” to “{label2}”", { label: label(older), label2: label(newer!) })} sides={[label(older), label(newer!)]} whole={whole} paper={paper} />
       ) : (
-        <CompareText before={snapshot.prose} after={prose} from="Since then" sides={[label(snapshot), "Now"]} whole={whole} paper={paper} onPutBack={putBack} />
+        <CompareText before={snapshot.prose} after={prose} from={t("Since then")} sides={[label(snapshot), t("Now")]} whole={whole} paper={paper} onPutBack={putBack} />
       )}
     </div>
   );
@@ -252,15 +252,15 @@ export function CompareText({ before, after, from, sides, whole, paper = PROSE, 
     <>
       <div className="snapshot-sum small">
         {same ? (
-          <span className="muted">They are the same now.</span>
+          <span className="muted">{t("They are the same now.")}</span>
         ) : (
           <>
             <span>
-              {from}: <ins>{many(added, "word")} added</ins>, <del>{many(removed, "word")} removed</del>
+              {from}: <ins>{t("{many} added", { many: many(added, "word") })}</ins>, <del>{t("{many} removed", { many: many(removed, "word") })}</del>
             </span>
             <span className="row">
               <label>
-                <input type="checkbox" checked={beside} onChange={(event) => setBeside(event.target.checked)} /> Side by side
+                <input type="checkbox" checked={beside} onChange={(event) => setBeside(event.target.checked)} />{" "}{t("Side by side")}
               </label>
               <label>
                 <input type="checkbox" checked={all} onChange={(event) => setAll(event.target.checked)} /> {whole}
@@ -269,7 +269,7 @@ export function CompareText({ before, after, from, sides, whole, paper = PROSE, 
           </>
         )}
       </div>
-      <div className={beside && !same ? "split-text compare-text beside" : "split-text compare-text"} tabIndex={0} role="region" aria-label="What changed">
+      <div className={beside && !same ? "split-text compare-text beside" : "split-text compare-text"} tabIndex={0} role="region" aria-label={t("What changed")}>
         {beside && !same && (
           <div className="compare-sides compare-names small">
             <strong>{sides[0]}</strong>
@@ -287,10 +287,10 @@ export function CompareText({ before, after, from, sides, whole, paper = PROSE, 
               <span className="compare-put">
                 {run.length > 1 && (
                   <button type="button" className="ghost small" onClick={() => onPutBack(run)}>
-                    {putLabel} all {run.length}
+                    {tx("{putLabel} all {run}", { putLabel, run: run.length })}
                   </button>
                 )}
-                <button type="button" className="ghost small" aria-label={`${putLabel} this paragraph`} onClick={() => onPutBack([item.index])}>
+                <button type="button" className="ghost small" aria-label={t("{putLabel} this paragraph", { putLabel })} onClick={() => onPutBack([item.index])}>
                   {putLabel}
                 </button>
               </span>
@@ -322,14 +322,14 @@ function folded(rows: CompareRow[]): Folded[] {
   return out;
 }
 
-const Skipped = ({ count, what }: { count: number; what: string }) => <p className="compare-skipped">{many(count, what)} unchanged</p>;
+const Skipped = ({ count, what }: { count: number; what: string }) => <p className="compare-skipped">{t("{many} unchanged", { many: many(count, what) })}</p>;
 
 export function Row({ row }: { row: CompareRow }) {
   if (row.type === "scene") {
-    const mark = <span aria-label="Scene break">* * *</span>;
+    const mark = <span aria-label={t("Scene break")}>* * *</span>;
     return <p className="compare-scene">{row.op === "gone" ? <del>{mark}</del> : row.op === "new" ? <ins>{mark}</ins> : mark}</p>;
   }
-  if (row.type === "picture") return <p className="compare-scene">{row.op === "gone" ? <del>Picture</del> : row.op === "new" ? <ins>Picture</ins> : "Picture"}</p>;
+  if (row.type === "picture") return <p className="compare-scene">{row.op === "gone" ? <del>{t("Picture")}</del> : row.op === "new" ? <ins>{t("Picture")}</ins> : t("Picture")}</p>;
   const words = row.pieces.map((piece, index) => {
     const styled = piece.italic ? <em>{piece.text}</em> : shownText(piece);
     let text = piece.bold ? <strong>{styled}</strong> : styled;

@@ -1,3 +1,4 @@
+import { t } from "../i18n";
 import { bible, type Entry } from "./bible";
 import { entryPattern } from "./bibleMentions";
 import { calm, plainText, scenesOf, type ScriptLine, type ScriptScene } from "./screenplay";
@@ -27,6 +28,6 @@ export function entryScenes(entry: Entry, lines: ScriptLine[]): { heading: strin
   const spans = scenes[0]?.at ? [{ at: 0, end: scenes[0].at, heading: "" }, ...scenes] : scenes.length ? scenes : [{ at: 0, end: lines.length, heading: "" }];
   return spans.flatMap(({ at: from, end, heading }) => {
     const found = lines.slice(from, end).flatMap((line, index) => [...plainText(line.text).matchAll(pattern)].map((match) => ({ block: from + index, at: match.index, length: match[0].length })));
-    return found.length ? [{ heading: heading || "Before the first scene", count: found.length, ...found[0] }] : [];
+    return found.length ? [{ heading: heading || t("Before the first scene"), count: found.length, ...found[0] }] : [];
   });
 }

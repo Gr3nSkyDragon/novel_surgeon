@@ -1,3 +1,4 @@
+import { many, t, tn, tnx, tx } from "../i18n";
 import { useMemo, useRef, useState } from "react";
 import { outlineDraft } from "../model/keepAs";
 import { manuscriptOrder } from "../model/project";
@@ -13,7 +14,6 @@ import { OutlineAsPick } from "./OutlineAsPick";
 import { StructureOptions } from "./StructurePick";
 import { Dialog } from "./Dialog";
 
-const count = (value: number, unit: string) => `${value.toLocaleString()} ${unit}${value === 1 ? "" : "s"}`;
 
 /** Read an outline file the writer picked: Markdown or plain text as it is, a Word document by its headings and lists. */
 async function readOutlineFile(file: File): Promise<string> {
@@ -58,25 +58,24 @@ export function OutlineDialog({ from, text = "", onClose }: { from?: Outline; te
   const order = manuscriptOrder(project);
 
   const cutWords = plan?.cut.reduce((sum, item) => sum + item.words, 0) ?? 0;
-  const action = !plan ? "Lay out the manuscript" : !plan.hasWriting ? `Create ${count(plan.counts.chapters, "chapter")}` : plan.cut.length ? `Update, and move ${plan.cut.length} to Cut Content` : "Update the manuscript";
+  const action = !plan ? t("Lay out the manuscript") : !plan.hasWriting ? t("Create {count}", { count: many(plan.counts.chapters, "chapter") }) : plan.cut.length ? t("Update, and move {cut} to Cut Content", { cut: plan.cut.length }) : t("Update the manuscript");
   return (
-    <Dialog title={from ? "Outline from the phone" : "Manuscript from an outline"} className="outline-dialog" onClose={onClose}>
+    <Dialog title={from ? t("Outline from the phone") : t("Manuscript from an outline")} className="outline-dialog" onClose={onClose}>
       <p className="muted small">
-        Acts and chapters as headings (<code>#</code> and <code>##</code>), a nested list, or lines such as “Act One” and “Chapter 3: The Storm”. Bullet points under a chapter
-        are its beats; other lines are its synopsis.
+        {tx("Acts and chapters as headings ({x} and {x2}), a nested list, or lines such as “Act One” and “Chapter 3: The Storm”. Bullet points under a chapter are its beats; other lines are its synopsis.", { x: <code>#</code>, x2: <code>##</code> })}
       </p>
       <div className="row outline-dialog-sources">
         <button type="button" onClick={() => picker.current?.click()}>
-          Open an outline file
+          {t("Open an outline file")}
         </button>
         <button type="button" className="ghost" onClick={() => {
             setStructure("");
             setSource(outlineMarkdown(project));
           }}>
-          Start from this book’s outline
+          {t("Start from this book’s outline")}
         </button>
         <select
-          aria-label="Start from a story structure"
+          aria-label={t("Start from a story structure")}
           value={structure}
           onChange={(event) => {
             const next = own.find((item) => item.id === event.target.value) ?? structureById(event.target.value);
@@ -86,22 +85,22 @@ export function OutlineDialog({ from, text = "", onClose }: { from?: Outline; te
             setSource(`${begun ? `${outlineMarkdown(project)}\n` : ""}${structureText(next)}`);
           }}
         >
-          <option value="">Start from a story structure</option>
+          <option value="">{t("Start from a story structure")}</option>
           <StructureOptions own={own} beats />
         </select>
         <button type="button" className="ghost" onClick={() => structurePicker.current?.click()}>
-          Import a structure
+          {t("Import a structure")}
         </button>
         <button
           type="button"
           className="ghost"
-          title="Reuse this book’s acts, chapters and synopses in other books"
+          title={t("Reuse this book’s acts, chapters and synopses in other books")}
           onClick={() => {
             const made = structureFromBook(project, words);
-            if (made) studio.notify(`Saved “${keepStructure(made).name}” with your structures`);
+            if (made) studio.notify(t("Saved “{name}” with your structures", { name: keepStructure(made).name }));
           }}
         >
-          Save this book’s outline as a structure
+          {t("Save this book’s outline as a structure")}
         </button>
         <input
           ref={structurePicker}
@@ -115,7 +114,7 @@ export function OutlineDialog({ from, text = "", onClose }: { from?: Outline; te
             setProblem(null);
             readStructureFile(file)
               .catch(() => null)
-              .then((read) => (read ? studio.notify(`Added “${keepStructure(read).name}” to your structures`) : setProblem(`No structure was found in ${file.name}.`)));
+              .then((read) => (read ? studio.notify(t("Added “{name}” to your structures", { name: keepStructure(read).name })) : setProblem(t("No structure was found in {name}.", { name: file.name }))));
           }}
         />
         <input
@@ -133,40 +132,40 @@ export function OutlineDialog({ from, text = "", onClose }: { from?: Outline; te
                 setStructure("");
                 setSource(text);
               })
-              .catch(() => setProblem(`${file.name} could not be read.`));
+              .catch(() => setProblem(t("{name} could not be read.", { name: file.name })));
           }}
         />
       </div>
       {text && <OutlineAsPick disabled={typed !== null && typed !== draft} />}
       <textarea
         className="outline-dialog-text"
-        aria-label="Outline"
+        aria-label={t("Outline")}
         spellCheck
-        placeholder={"# Act One\n\n## Chapter 1: The Ferry\nMara crosses the river at night.\n- The ferryman warns her\n- The letter is gone\n\n## Chapter 2: The Bank"}
+        placeholder={t("# Act One\n\n## Chapter 1: The Ferry\nMara crosses the river at night.\n- The ferryman warns her\n- The letter is gone\n\n## Chapter 2: The Bank")}
         value={source}
         onChange={(event) => setSource(event.target.value)}
       />
       {chosen && (
         <div className="row outline-structure">
-          <span className="muted small">{[chosen.name, chosen.by].filter(Boolean).join(": ")}. One chapter for each beat.</span>
+          <span className="muted small">{t("{filter}. One chapter for each beat.", { filter: [chosen.name, chosen.by].filter(Boolean).join(": ") })}</span>
           {!from && order.length > 1 && chosen.turns.length > 0 && (
             <button
               type="button"
               className="small"
-              title="Marks where each turning point falls, and adds no chapters. Move them in Insights > Chapter lengths."
+              title={t("Marks where each turning point falls, and adds no chapters. Move them in Insights > Chapter lengths.")}
               onClick={() => {
-                studio.changeProject((current) => overlayStructure(current, chosen, words), { label: "laying a structure over the book" });
-                studio.notify(`Marked ${count(chosen.turns.length, "turning point")} on your chapters`, { action: { label: "Undo", run: studio.undo } });
+                studio.changeProject((current) => overlayStructure(current, chosen, words), { label: t("laying a structure over the book") });
+                studio.notify(t("Marked {many} on your chapters", { many: many(chosen.turns.length, "turning point") }), { action: { label: t("Undo"), run: studio.undo } });
                 onClose();
               }}
             >
-              Mark it on my chapters instead
+              {t("Mark it on my chapters instead")}
             </button>
           )}
           {chosen.group === "Yours" && (
             <>
-              <button type="button" className="ghost small" onClick={() => saveBlob(`${chosen.name.replace(/[\\/:*?"<>|]+/g, " ").trim() || "Structure"}${STRUCTURE_FILE}`, new Blob([structureFile(chosen)], { type: "application/json" }))}>
-                Export it
+              <button type="button" className="ghost small" onClick={() => saveBlob(`${chosen.name.replace(/[\\/:*?"<>|]+/g, " ").trim() || t("Structure")}${STRUCTURE_FILE}`, new Blob([structureFile(chosen)], { type: "application/json" }))}>
+                {t("Export it")}
               </button>
               <button
                 type="button"
@@ -174,41 +173,41 @@ export function OutlineDialog({ from, text = "", onClose }: { from?: Outline; te
                 onClick={() => {
                   forgetStructure(chosen.id);
                   setStructure("");
-                  studio.notify(`Removed “${chosen.name}”`, { action: { label: "Undo", run: () => void keepStructure(chosen) } });
+                  studio.notify(t("Removed “{name}”", { name: chosen.name }), { action: { label: t("Undo"), run: () => void keepStructure(chosen) } });
                 }}
               >
-                Remove it
+                {t("Remove it")}
               </button>
             </>
           )}
         </div>
       )}
       {problem && <p className="danger-text small">{problem}</p>}
-      {source.trim() && !plan && <p className="muted small">No chapters found. Give each its own heading, list item, or line.</p>}
+      {source.trim() && !plan && <p className="muted small">{t("No chapters found. Give each its own heading, list item, or line.")}</p>}
       {plan && (
         <div className="outline-preview" aria-live="polite">
           <p className="small">
             <strong>
-              {count(plan.counts.acts, "act")} · {count(plan.counts.chapters, "chapter")}
+              {many(plan.counts.acts, "act")} · {many(plan.counts.chapters, "chapter")}
             </strong>
             {plan.hasWriting
-              ? ` · ${plan.counts.added} new, ${plan.counts.kept} already in the manuscript${plan.counts.moved ? `, ${plan.counts.moved} moving` : ""}${plan.counts.renamed ? `, ${plan.counts.renamed} renamed` : ""}`
-              : " · each one an empty chapter, ready to write"}
+              ? t(" · {added} new, {kept} already in the manuscript{x}{x2}", { added: plan.counts.added, kept: plan.counts.kept, x: plan.counts.moved ? t(", {moved} moving", { moved: plan.counts.moved }) : "", x2: plan.counts.renamed ? t(", {renamed} renamed", { renamed: plan.counts.renamed }) : "" })
+              : t(" · each one an empty chapter, ready to write")}
           </p>
           <ol className="outline-preview-acts">
             {plan.acts.map((act) => (
               <li key={act.id}>
                 <span className="outline-preview-act">
                   {act.title}
-                  {act.isNew && plan.hasWriting && <em> new act</em>}
+                  {act.isNew && plan.hasWriting && <em>{t("new act")}</em>}
                 </span>
                 <ol>
                   {act.chapters.map((chapter) => (
                     <li key={chapter.id} className={chapter.status}>
                       <span>{chapter.title}</span>
                       <span className="muted">
-                        {chapter.status === "new" ? (plan.hasWriting ? "new" : "") : count(chapter.words, "word")}
-                        {chapter.renamedFrom && ` · was “${chapter.renamedFrom}”`}
+                        {chapter.status === "new" ? (plan.hasWriting ? t("new") : "") : many(chapter.words, "word")}
+                        {chapter.renamedFrom && t(" · was “{renamedFrom}”", { renamedFrom: chapter.renamedFrom })}
                       </span>
                     </li>
                   ))}
@@ -219,13 +218,13 @@ export function OutlineDialog({ from, text = "", onClose }: { from?: Outline; te
           {plan.cut.length > 0 && (
             <div className="outline-warning" role="alert">
               <strong>
-                {plan.cut.length === 1 ? "One chapter" : `${plan.cut.length} chapters`} in the manuscript {plan.cut.length === 1 ? "isn’t" : "aren’t"} in this outline.
+                {tnx(plan.cut.length, "{x} in the manuscript isn’t in this outline.", "{x} in the manuscript aren’t in this outline.", { x: tn(plan.cut.length, "One chapter", "{cut} chapters", { cut: plan.cut.length }) })}
               </strong>{" "}
-              {cutWords > 0 ? `${plan.cut.length === 1 ? "It moves" : "They move"} to Cut Content with ${plan.cut.length === 1 ? "its" : "their"} ${count(cutWords, "word")}, where you can drag ${plan.cut.length === 1 ? "it" : "them"} back.` : `${plan.cut.length === 1 ? "It moves" : "They move"} to Cut Content, notes and all.`}
+              {cutWords > 0 ? tn(plan.cut.length, "{x} to Cut Content with its {many}, where you can drag it back.", "{x} to Cut Content with their {many}, where you can drag them back.", { x: plan.cut.length === 1 ? t("It moves") : t("They move"), many: many(cutWords, "word") }) : t("{x} to Cut Content, notes and all.", { x: plan.cut.length === 1 ? t("It moves") : t("They move") })}
               <ul>
                 {plan.cut.map((item) => (
                   <li key={item.id}>
-                    {item.title} <span className="muted">· {count(item.words, "word")}</span>
+                    {item.title} <span className="muted">· {many(item.words, "word")}</span>
                   </li>
                 ))}
               </ul>
@@ -233,11 +232,10 @@ export function OutlineDialog({ from, text = "", onClose }: { from?: Outline; te
           )}
           {plan.dropped.length > 0 && (
             <p className="muted small">
-              {plan.dropped.length === 1 ? "An empty chapter" : `${plan.dropped.length} empty chapters`} not in the outline {plan.dropped.length === 1 ? "goes" : "go"}:{" "}
-              {plan.dropped.map((item) => `“${item.title}”`).join(", ")}.
+              {tnx(plan.dropped.length, "{x} not in the outline goes: {map}.", "{x} not in the outline go: {map}.", { x: tn(plan.dropped.length, "An empty chapter", "{dropped} empty chapters", { dropped: plan.dropped.length }), map: plan.dropped.map((item) => `“${item.title}”`).join(", ") })}
             </p>
           )}
-          {plan.hasWriting && <p className="muted small">Your writing isn’t changed, and you can undo this.</p>}
+          {plan.hasWriting && <p className="muted small">{t("Your writing isn’t changed, and you can undo this.")}</p>}
         </div>
       )}
       <div className="row">
@@ -254,7 +252,7 @@ export function OutlineDialog({ from, text = "", onClose }: { from?: Outline; te
           {action}
         </button>
         <button type="button" className="ghost" onClick={onClose}>
-          Cancel
+          {t("Cancel")}
         </button>
       </div>
     </Dialog>

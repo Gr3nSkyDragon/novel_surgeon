@@ -1,3 +1,4 @@
+import { t, tn } from "../i18n";
 import { useRef, type ReactNode } from "react";
 import { clashesOf } from "../model/clashes";
 import { cutOrder, looseOrder } from "../model/project";
@@ -45,25 +46,25 @@ export function RevisionsMenu({ onPick, onBackups }: { onPick: () => void; onBac
     </button>
   );
   return (
-    <div ref={menu} className="popover-menu wide export-flyout history-menu" role="menu" aria-label="Revisions">
-      <p className="menu-label">{chapter ? chapter.title || "Untitled chapter" : "Chapter"}</p>
-      {item("Snapshots", chapter ? "Saved copies" : "Open a chapter first", () => openChapterTool({ kind: "snapshots", id: chapter!.id }), !chapter, "revisions-snapshots")}
-      {item("Versions", !chapter ? "Open a chapter first" : versions > 1 ? `${versions} versions` : "Write it another way", () => openChapterTool({ kind: "versions", id: chapter!.id }), !chapter, "revisions-versions")}
-      <p className="menu-label">The whole book</p>
-      {item(marking ? "Hide revision passes" : "Revision passes", passes ? `${passes} ${passes === 1 ? "pass" : "passes"}` : "Color what you change", () => {
+    <div ref={menu} className="popover-menu wide export-flyout history-menu" role="menu" aria-label={t("Revisions")}>
+      <p className="menu-label">{chapter ? chapter.title || t("Untitled chapter") : t("Chapter")}</p>
+      {item("Snapshots", chapter ? t("Saved copies") : t("Open a chapter first"), () => openChapterTool({ kind: "snapshots", id: chapter!.id }), !chapter, "revisions-snapshots")}
+      {item("Versions", !chapter ? t("Open a chapter first") : versions > 1 ? t("{versions} versions", { versions }) : t("Write it another way"), () => openChapterTool({ kind: "versions", id: chapter!.id }), !chapter, "revisions-versions")}
+      <p className="menu-label">{t("The whole book")}</p>
+      {item(marking ? t("Hide revision passes") : t("Revision passes"), passes ? tn(passes, "{passes} pass", "{passes} passes", { passes }) : t("Color what you change"), () => {
         setRevising({ shown: !marking, current: null });
         if (!marking) studio.setView("manuscript");
       })}
-      {clashes > 0 && item("Desktop or phone", `${clashes} ${clashes === 1 ? "paragraph" : "paragraphs"} to choose`, openClashes)}
-      {item("Bring in a review", "Comments and changes from Word", () => pickFile(".docx", (file) => void studio.importReview(file)))}
-      {item("Cut Content", cuts ? `${cuts} set aside` : "", () => {
+      {clashes > 0 && item(t("Desktop or phone"), tn(clashes, "{clashes} paragraph to choose", "{clashes} paragraphs to choose", { clashes }), openClashes)}
+      {item(t("Bring in a review"), t("Comments and changes from Word"), () => pickFile(".docx", (file) => void studio.importReview(file)))}
+      {item(t("Cut Content"), cuts ? t("{cuts} set aside", { cuts }) : "", () => {
         if (studio.view === "scratchpad") studio.setView("manuscript");
         setSidebar("open");
         setAppearance({ cutOpen: true });
         focusSoon(".cut-head", { scroll: true });
       })}
       {backupId && item("Backups", "", onBackups)}
-      {item("Writing history", "", () => {
+      {item(t("Writing history"), "", () => {
         insightsAtTab("history");
         studio.setView("analysis");
       })}

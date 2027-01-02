@@ -1,3 +1,4 @@
+import { t } from "../i18n";
 import { bible, entryById, type Entry } from "./bible";
 import { RELATION_KINDS, mapEntries, relationsOf, type Relation, type RelationKind } from "./relations";
 import { escapeHtml as escapeXml } from "./markdown";
@@ -125,7 +126,7 @@ export function familyTree(project: Project, look: TreeLook = project.bible?.tre
       const wide = Math.max(...lines.map((row) => row.length)) * (CARD.w + GAP) - GAP;
       const top = EDGE + 44;
       lines.forEach((row, n) => row.forEach((id, k) => at.set(id, { x: left + pad + (wide - (row.length * (CARD.w + GAP) - GAP)) / 2 + k * (CARD.w + GAP), y: top + n * ROW })));
-      boxes.push({ name: name || "No house", house: names.indexOf(name), x: left, y: EDGE, w: wide + pad * 2, h: 44 + (lines.length - 1) * ROW + CARD.h + pad });
+      boxes.push({ name: name || t("No house"), house: names.indexOf(name), x: left, y: EDGE, w: wide + pad * 2, h: 44 + (lines.length - 1) * ROW + CARD.h + pad });
       left += wide + pad * 2 + GAP;
     }
     width = left - GAP + EDGE;
@@ -178,7 +179,7 @@ export function familyTree(project: Project, look: TreeLook = project.bible?.tre
     width = left - GAP * 1.6 + EDGE;
   }
 
-  const cards = people.map((entry): TreeCard => ({ id: entry.id, name: entry.name.trim() || "Unnamed", line: entry.role?.trim() || entry.summary.trim(), house: names.indexOf(houseOf(project, entry) ?? ""), ...at.get(entry.id)! }));
+  const cards = people.map((entry): TreeCard => ({ id: entry.id, name: entry.name.trim() || t("Unnamed"), line: entry.role?.trim() || entry.summary.trim(), house: names.indexOf(houseOf(project, entry) ?? ""), ...at.get(entry.id)! }));
   return {
     width: Math.max(Math.ceil(width), CARD.w + EDGE * 2),
     height: Math.ceil(Math.max(0, ...cards.map((card) => card.y + CARD.h), ...boxes.map((box) => box.y + box.h)) + EDGE),

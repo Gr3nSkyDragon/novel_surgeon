@@ -1,3 +1,4 @@
+import { t } from "../i18n";
 import type { AlmanacSection } from "./almanac";
 import { printedTree } from "./familyTree";
 import { printedMaps, type PrintedMap } from "./maps";
@@ -37,9 +38,9 @@ export type BookPage = {
 export const LOGO_INCHES: Record<LogoSize, number> = { small: 0.6, medium: 0.9, large: 1.3 };
 
 export const LOGO_SIZES: { id: LogoSize; label: string }[] = [
-  { id: "small", label: "Small" },
-  { id: "medium", label: "Medium" },
-  { id: "large", label: "Large" },
+  { id: "small", label: t("Small") },
+  { id: "medium", label: t("Medium") },
+  { id: "large", label: t("Large") },
 ];
 
 /** How large a logo prints, in inches: as big as its size allows, keeping its shape. */
@@ -51,10 +52,10 @@ export function logoInches(logo: Pick<PublisherLogo, "w" | "h" | "size">): { wid
 }
 
 export const FRONT_PAGES: { id: FrontPageKind; label: string }[] = [
-  { id: "copyright", label: "Copyright page" },
-  { id: "dedication", label: "Dedication" },
-  { id: "contents", label: "Contents" },
-  { id: "maps", label: "Maps" },
+  { id: "copyright", label: t("Copyright page") },
+  { id: "dedication", label: t("Dedication") },
+  { id: "contents", label: t("Contents") },
+  { id: "maps", label: t("Maps") },
 ];
 
 export function newCopyrightPage(now = new Date()): CopyrightPage {

@@ -1,3 +1,4 @@
+import { t } from "../i18n";
 import { useRef, useState } from "react";
 import type { Entry } from "../model/bible";
 import { useStudio } from "../state/studio";
@@ -45,7 +46,7 @@ export function Portrait({ entry, onSet }: { entry: Entry; onSet: (picture: stri
   const input = useRef<HTMLInputElement>(null);
   const [over, setOver] = useState(false);
   const url = entry.picture && studio.assetUrls[entry.picture];
-  const name = entry.name.trim() || "this entry";
+  const name = entry.name.trim() || t("this entry");
   const take = async (file: File | undefined) => {
     if (!file) return;
     try {
@@ -53,7 +54,7 @@ export function Portrait({ entry, onSet }: { entry: Entry; onSet: (picture: stri
       const path = await studio.storeImage(bytes, mime);
       if (path) onSet(path);
     } catch {
-      studio.notify("Couldn’t read that picture. Try another.");
+      studio.notify(t("Couldn’t read that picture. Try another."));
     }
   };
   return (
@@ -61,8 +62,8 @@ export function Portrait({ entry, onSet }: { entry: Entry; onSet: (picture: stri
       <button
         type="button"
         className={`portrait${url ? " filled" : ""}${over ? " over" : ""}`}
-        aria-label={url ? `Change the picture of ${name}` : `Add a picture of ${name}`}
-        title={url ? "Change the picture" : "Add a picture"}
+        aria-label={url ? t("Change the picture of {name}", { name }) : t("Add a picture of {name}", { name })}
+        title={url ? t("Change the picture") : t("Add a picture")}
         onClick={() => input.current?.click()}
         onDragOver={(event) => {
           if (![...event.dataTransfer.types].includes("Files")) return;
@@ -76,10 +77,10 @@ export function Portrait({ entry, onSet }: { entry: Entry; onSet: (picture: stri
           void take(event.dataTransfer.files[0]);
         }}
       >
-        {url ? <img src={url} alt="" draggable={false} /> : <><ImageIcon size={20} /><span>Picture</span></>}
+        {url ? <img src={url} alt="" draggable={false} /> : <><ImageIcon size={20} /><span>{t("Picture")}</span></>}
       </button>
       {entry.picture && (
-        <button type="button" className="portrait-remove" aria-label={`Remove the picture of ${name}`} title="Remove the picture" onClick={() => onSet(undefined)}>
+        <button type="button" className="portrait-remove" aria-label={t("Remove the picture of {name}", { name })} title={t("Remove the picture")} onClick={() => onSet(undefined)}>
           <CloseIcon size={12} />
         </button>
       )}

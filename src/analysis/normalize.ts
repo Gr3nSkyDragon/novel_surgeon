@@ -1,3 +1,4 @@
+import { t } from "../i18n";
 import { unescapeText } from "../model/markdown";
 import type { Finding, FindingGroup } from "./types";
 
@@ -58,11 +59,11 @@ function groupFrom(name: string, inherited: FindingGroup): FindingGroup {
 }
 
 function labelFor(group: FindingGroup): string {
-  if (group === "repetition") return "Repeated language";
-  if (group === "rhythm") return "Rhythm";
-  if (group === "dialogue") return "Dialogue";
-  if (group === "narrative") return "Narrative shift";
-  return "Style";
+  if (group === "repetition") return t("Repeated language");
+  if (group === "rhythm") return t("Rhythm");
+  if (group === "dialogue") return t("Dialogue");
+  if (group === "narrative") return t("Narrative shift");
+  return t("Style");
 }
 
 function stringFrom(...values: unknown[]): string | undefined {

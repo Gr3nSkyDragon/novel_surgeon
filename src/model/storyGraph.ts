@@ -1,3 +1,4 @@
+import { t } from "../i18n";
 import { manuscriptOrder } from "./project";
 import type { Project } from "./types";
 
@@ -24,17 +25,17 @@ export type SceneMark = Arc & { part?: Part };
 export type StoryGraph = { marks: Record<string, ChapterMark>; scenes?: Record<string, SceneMark>; /** One of Vonnegut's shapes, drawn behind the line to compare it with. */ shape?: StoryShapeId };
 
 export const PARTS: { id: Part; label: string }[] = [
-  { id: "beginning", label: "Beginning" },
-  { id: "middle", label: "Middle" },
-  { id: "end", label: "End" },
+  { id: "beginning", label: t("Beginning") },
+  { id: "middle", label: t("Middle") },
+  { id: "end", label: t("End") },
 ];
 
 export const RATINGS: { value: Rating; label: string; delta: number }[] = [
-  { value: 1, label: "Terrible", delta: -2 },
-  { value: 2, label: "Bad", delta: -1 },
-  { value: 3, label: "Mixed", delta: 0 },
-  { value: 4, label: "Good", delta: 1 },
-  { value: 5, label: "Amazing", delta: 2 },
+  { value: 1, label: t("Terrible"), delta: -2 },
+  { value: 2, label: t("Bad"), delta: -1 },
+  { value: 3, label: t("Mixed"), delta: 0 },
+  { value: 4, label: t("Good"), delta: 1 },
+  { value: 5, label: t("Amazing"), delta: 2 },
 ];
 
 export type StoryShapeId = "man-in-a-hole" | "boy-meets-girl" | "cinderella" | "bad-to-worse" | "creation" | "old-testament" | "new-testament" | "which-way";
@@ -43,14 +44,14 @@ export type StoryShape = { id: StoryShapeId; name: string; about: string; points
 
 /** Kurt Vonnegut's shapes of stories. */
 export const STORY_SHAPES: StoryShape[] = [
-  { id: "man-in-a-hole", name: "Man in a Hole", about: "Falls into trouble, and climbs out better off.", points: [[0, 0.1], [0.35, -0.8], [0.7, 0], [1, 0.7]] },
-  { id: "boy-meets-girl", name: "Boy Meets Girl", about: "Finds something wonderful, loses it, and gets it back.", points: [[0, 0], [0.3, 0.7], [0.65, -0.7], [1, 0.85]] },
-  { id: "cinderella", name: "Cinderella", about: "Rises from misery, loses it all at midnight, then wins for good.", points: [[0, -0.8], [0.25, -0.4], [0.55, 0.65], [0.75, -0.85], [1, 1]] },
-  { id: "bad-to-worse", name: "From Bad to Worse", about: "Starts low and keeps sinking.", points: [[0, -0.2], [0.35, -0.45], [0.7, -0.75], [1, -1]] },
-  { id: "creation", name: "Creation Story", about: "Rises steadily from nothing.", points: [[0, -0.9], [0.33, -0.3], [0.66, 0.35], [1, 0.9]] },
-  { id: "old-testament", name: "Old Testament", about: "Rises steadily, then falls for good.", points: [[0, -0.7], [0.4, 0.2], [0.65, 0.85], [0.8, -0.75], [1, -0.9]] },
-  { id: "new-testament", name: "New Testament", about: "Rises, falls suddenly, then climbs higher than ever.", points: [[0, -0.7], [0.35, 0.2], [0.55, 0.75], [0.72, -0.8], [1, 1]] },
-  { id: "which-way", name: "Which Way Is Up?", about: "Never says what is good news and what is bad.", points: [[0, 0], [0.25, 0.12], [0.5, -0.1], [0.75, 0.1], [1, 0]] },
+  { id: "man-in-a-hole", name: t("Man in a Hole"), about: t("Falls into trouble, and climbs out better off."), points: [[0, 0.1], [0.35, -0.8], [0.7, 0], [1, 0.7]] },
+  { id: "boy-meets-girl", name: t("Boy Meets Girl"), about: t("Finds something wonderful, loses it, and gets it back."), points: [[0, 0], [0.3, 0.7], [0.65, -0.7], [1, 0.85]] },
+  { id: "cinderella", name: t("Cinderella"), about: t("Rises from misery, loses it all at midnight, then wins for good."), points: [[0, -0.8], [0.25, -0.4], [0.55, 0.65], [0.75, -0.85], [1, 1]] },
+  { id: "bad-to-worse", name: t("From Bad to Worse"), about: t("Starts low and keeps sinking."), points: [[0, -0.2], [0.35, -0.45], [0.7, -0.75], [1, -1]] },
+  { id: "creation", name: t("Creation Story"), about: t("Rises steadily from nothing."), points: [[0, -0.9], [0.33, -0.3], [0.66, 0.35], [1, 0.9]] },
+  { id: "old-testament", name: t("Old Testament"), about: t("Rises steadily, then falls for good."), points: [[0, -0.7], [0.4, 0.2], [0.65, 0.85], [0.8, -0.75], [1, -0.9]] },
+  { id: "new-testament", name: t("New Testament"), about: t("Rises, falls suddenly, then climbs higher than ever."), points: [[0, -0.7], [0.35, 0.2], [0.55, 0.75], [0.72, -0.8], [1, 1]] },
+  { id: "which-way", name: t("Which Way Is Up?"), about: t("Never says what is good news and what is bad."), points: [[0, 0], [0.25, 0.12], [0.5, -0.1], [0.75, 0.1], [1, 0]] },
 ];
 export const storyShape = (id: unknown): StoryShape | undefined => STORY_SHAPES.find((shape) => shape.id === id);
 

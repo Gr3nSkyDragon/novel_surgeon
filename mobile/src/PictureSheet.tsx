@@ -1,3 +1,4 @@
+import { t } from "../../src/i18n";
 import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import { Sheet } from "./App";
@@ -43,9 +44,9 @@ export function PictureSheet({ title = "Picture", many, trouble, onPick, onRemov
   return createPortal(
     <Sheet title={title} onClose={onClose}>
       <div className="actions">
-        <PictureButton label="Take a picture" icon="camera" capture onPick={onPick} />
-        <PictureButton label={many ? "Choose pictures" : "Choose a picture"} icon="picture" many={many} onPick={onPick} />
-        {onRemove && <button type="button" onClick={onRemove}>Remove picture</button>}
+        <PictureButton label={t("Take a picture")} icon="camera" capture onPick={onPick} />
+        <PictureButton label={many ? t("Choose pictures") : t("Choose a picture")} icon="picture" many={many} onPick={onPick} />
+        {onRemove && <button type="button" onClick={onRemove}>{t("Remove picture")}</button>}
       </div>
       {trouble && <p role="alert">{trouble}</p>}
     </Sheet>,

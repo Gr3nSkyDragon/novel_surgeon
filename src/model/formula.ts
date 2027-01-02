@@ -1,3 +1,4 @@
+import { t } from "../i18n";
 /**
  * Small sums for a game's stats: `CON * 10 + Level`, `floor(STR / 2)`. Numbers,
  * + - * / ^, parentheses, a few functions, and the names of other stats, which
@@ -38,13 +39,13 @@ function tokens(text: string, names: string[]): Token[] {
     }
     const word = /^[\p{L}_][\p{L}\p{N}_]*/u.exec(rest);
     if (word) {
-      if (!Object.hasOwn(FUNCTIONS, word[0].toLowerCase())) throw new FormulaError(`No stat is called “${word[0]}”.`);
+      if (!Object.hasOwn(FUNCTIONS, word[0].toLowerCase())) throw new FormulaError(t("No stat is called “{x}”.", { x: word[0] }));
       out.push({ kind: "call", value: word[0].toLowerCase() });
       at += word[0].length;
       continue;
     }
     const mark = { "×": "*", "÷": "/", "−": "-", "–": "-" }[rest[0]] ?? rest[0];
-    if (!"+-*/^(),".includes(mark)) throw new FormulaError(`“${rest[0]}” can’t be used here.`);
+    if (!"+-*/^(),".includes(mark)) throw new FormulaError(t("“{x}” can’t be used here.", { x: rest[0] }));
     out.push({ kind: "mark", value: mark });
     at += 1;
   }
@@ -58,11 +59,11 @@ export function calculate(text: string, names: string[], value: (name: string) =
   const is = (mark: string) => list[at]?.kind === "mark" && list[at].value === mark;
   const take = (mark: string) => is(mark) && !!(at += 1);
   const expect = (mark: string) => {
-    if (!take(mark)) throw new FormulaError(`A “${mark}” is missing.`);
+    if (!take(mark)) throw new FormulaError(t("A “{mark}” is missing.", { mark }));
   };
   const atom = (): number => {
     const token = list[at];
-    if (!token) throw new FormulaError("It stops too soon.");
+    if (!token) throw new FormulaError(t("It stops too soon."));
     at += 1;
     if (token.kind === "number") return token.value;
     if (token.kind === "name") return value(token.value);
@@ -78,7 +79,7 @@ export function calculate(text: string, names: string[], value: (name: string) =
       expect(")");
       return inside;
     }
-    throw new FormulaError(`“${token.value}” is out of place.`);
+    throw new FormulaError(t("“{value}” is out of place.", { value: token.value }));
   };
   const power = (): number => {
     const base = atom();
@@ -102,7 +103,7 @@ export function calculate(text: string, names: string[], value: (name: string) =
     }
   };
   const total = sum();
-  if (at < list.length) throw new FormulaError(`“${list[at].value}” is out of place.`);
-  if (!Number.isFinite(total)) throw new FormulaError("It divides by zero.");
+  if (at < list.length) throw new FormulaError(t("“{value}” is out of place.", { value: list[at].value }));
+  if (!Number.isFinite(total)) throw new FormulaError(t("It divides by zero."));
   return Math.round(total * 100) / 100;
 }

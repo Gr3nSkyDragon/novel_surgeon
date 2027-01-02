@@ -1,3 +1,4 @@
+import { t } from "../i18n";
 import { useEffect, useState } from "react";
 import { MOODS, WEATHER, parseTemp, type MoodEntry, type TempUnit } from "../model/mood";
 import { setAppearance, useAppearance } from "../state/appearance";
@@ -9,8 +10,8 @@ export function MoodPrompt() {
   const { asking } = useMood();
   if (!asking) return null;
   return (
-    <Dialog title="How are you today?" className="stack-dialog mood-dialog" onClose={doneAsking}>
-      <MoodForm day={asking} onDone={doneAsking} cancel="Skip today" />
+    <Dialog title={t("How are you today?")} className="stack-dialog mood-dialog" onClose={doneAsking}>
+      <MoodForm day={asking} onDone={doneAsking} cancel={t("Skip today")} />
     </Dialog>
   );
 }
@@ -38,7 +39,7 @@ function MoodForm({ day, entry, onDone, cancel = "Cancel" }: { day: string; entr
         void setMood(day, next).then((saved) => saved && onDone());
       }}
     >
-      <div className="mood-faces" role="radiogroup" aria-label="Mood">
+      <div className="mood-faces" role="radiogroup" aria-label={t("Mood")}>
         {MOODS.map((item) => (
           <button key={item.value} type="button" role="radio" aria-checked={mood === item.value} className={mood === item.value ? "on" : ""} onClick={() => setMoodValue(item.value)}>
             <span aria-hidden="true">{item.face}</span>
@@ -48,19 +49,19 @@ function MoodForm({ day, entry, onDone, cancel = "Cancel" }: { day: string; entr
       </div>
       <div className="mood-extras">
         <label className="front-field">
-          <span>Weather</span>
-          <input list="mood-weather" value={weather} placeholder="Optional" maxLength={40} onChange={(event) => setWeather(event.target.value)} />
+          <span>{t("Weather")}</span>
+          <input list="mood-weather" value={weather} placeholder={t("Optional")} maxLength={40} onChange={(event) => setWeather(event.target.value)} />
           <datalist id="mood-weather">
             {WEATHER.map((name) => (
-              <option key={name} value={name} />
+              <option key={name} value={t(name)} />
             ))}
           </datalist>
         </label>
         <div className="front-field">
-          <label htmlFor="mood-temp">Temperature</label>
+          <label htmlFor="mood-temp">{t("Temperature")}</label>
           <span className="temp-field">
-            <input id="mood-temp" inputMode="decimal" className={badTemp ? "invalid" : ""} aria-invalid={badTemp} value={temp} placeholder="Optional" onChange={(event) => setTemp(event.target.value)} />
-            <span className="segmented" role="group" aria-label="Unit">
+            <input id="mood-temp" inputMode="decimal" className={badTemp ? "invalid" : ""} aria-invalid={badTemp} value={temp} placeholder={t("Optional")} onChange={(event) => setTemp(event.target.value)} />
+            <span className="segmented" role="group" aria-label={t("Unit")}>
               {(["F", "C"] as const).map((item) => (
                 <button
                   key={item}
@@ -80,13 +81,13 @@ function MoodForm({ day, entry, onDone, cancel = "Cancel" }: { day: string; entr
         </div>
       </div>
       <label className="front-field">
-        <span>Note</span>
-        <textarea rows={2} value={note} placeholder="Optional" maxLength={2000} onChange={(event) => setNote(event.target.value)} />
+        <span>{t("Note")}</span>
+        <textarea rows={2} value={note} placeholder={t("Optional")} maxLength={2000} onChange={(event) => setNote(event.target.value)} />
       </label>
       {error && <p className="danger-text small">{error}</p>}
       <div className="row">
         <button type="submit" className="primary" disabled={!mood || badTemp}>
-          Save
+          {t("Save")}
         </button>
         <button type="button" className="ghost" onClick={onDone}>
           {cancel}
@@ -107,7 +108,7 @@ export function MoodLogDialog({ onClose }: { onClose: () => void }) {
   const days = Object.keys(log ?? {}).sort().reverse();
   const now = today();
   return (
-    <Dialog title="Mood Log" className="stack-dialog mood-dialog" onClose={onClose}>
+    <Dialog title={t("Mood Log")} className="stack-dialog mood-dialog" onClose={onClose}>
       {editing ? (
         <>
           <p className="muted">{dayLabel(editing)}</p>
@@ -118,10 +119,10 @@ export function MoodLogDialog({ onClose }: { onClose: () => void }) {
           {error && <p className="danger-text small">{error}</p>}
           {log && !log[now] && (
             <button type="button" onClick={() => setEditing(now)}>
-              Add today
+              {t("Add today")}
             </button>
           )}
-          {log && days.length === 0 && <p className="muted">Nothing written down yet.</p>}
+          {log && days.length === 0 && <p className="muted">{t("Nothing written down yet.")}</p>}
           {days.length > 0 && (
             <ul className="mood-days">
               {days.map((day) => {
@@ -139,10 +140,10 @@ export function MoodLogDialog({ onClose }: { onClose: () => void }) {
                       {entry.note && <span className="mood-note">{entry.note}</span>}
                     </span>
                     <button type="button" className="ghost small" onClick={() => setEditing(day)}>
-                      Edit
+                      {t("Edit")}
                     </button>
                     <button type="button" className="ghost small danger-text" onClick={() => void setMood(day, null)}>
-                      Remove
+                      {t("Remove")}
                     </button>
                   </li>
                 );
@@ -152,7 +153,7 @@ export function MoodLogDialog({ onClose }: { onClose: () => void }) {
           <label className="toggle-line">
             <input type="checkbox" checked={moodLog} onChange={(event) => setAppearance({ moodLog: event.target.checked })} />
             <span className="switch" aria-hidden="true" />
-            Ask me the first time I open a book each day
+            {t("Ask me the first time I open a book each day")}
           </label>
         </>
       )}

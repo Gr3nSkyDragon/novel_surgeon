@@ -1,3 +1,4 @@
+import { t } from "../i18n";
 import type { Editor } from "@tiptap/react";
 import { useEditorState } from "@tiptap/react";
 import { TABLE_ACTS, alignColumns, tableLook } from "./table";
@@ -12,8 +13,8 @@ export function TableMenu({ editor }: { editor: Editor }) {
     </button>
   );
   return (
-    <div className="popover-menu table-menu" role="menu" aria-label="Table" onMouseDown={(event) => event.preventDefault()}>
-      <div className="segmented" role="group" aria-label="Column">
+    <div className="popover-menu table-menu" role="menu" aria-label={t("Table")} onMouseDown={(event) => event.preventDefault()}>
+      <div className="segmented" role="group" aria-label={t("Column")}>
         {([["left", "Left"], ["center", "Center"], ["right", "Right"]] as const).map(([side, name]) => (
           <button key={side} type="button" className={look.align === side ? "on" : ""} aria-pressed={look.align === side} onClick={() => alignColumns(editor, side === "left" ? null : side)}>
             {name}
@@ -21,14 +22,14 @@ export function TableMenu({ editor }: { editor: Editor }) {
         ))}
       </div>
       <button type="button" role="menuitemcheckbox" aria-checked={look.head} className={look.head ? "on" : ""} onClick={() => TABLE_ACTS.head(editor)}>
-        Heading row
+        {t("Heading row")}
       </button>
-      {act("Add row", "row")}
-      {act("Add column", "column")}
+      {act(t("Add row"), "row")}
+      {act(t("Add column"), "column")}
       <hr />
-      {act("Delete row", "dropRow")}
-      {act("Delete column", "dropColumn")}
-      {act("Delete table", "drop")}
+      {act(t("Delete row"), "dropRow")}
+      {act(t("Delete column"), "dropColumn")}
+      {act(t("Delete table"), "drop")}
     </div>
   );
 }

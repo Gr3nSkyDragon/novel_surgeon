@@ -1,3 +1,4 @@
+import { t, tn, tx } from "../i18n";
 import { CUSTOM_DESK, customTheme } from "../model/deskThemes";
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { renderSVG } from "uqr";
@@ -39,7 +40,7 @@ export function PhoneDialog() {
   if (outline) return <OutlineDialog text={outline} onClose={() => setOutline("")} />;
   if (shown === "scribe")
     return (
-      <Dialog title="Scribe" className="scribe" onClose={() => show(null)}>
+      <Dialog title={t("Scribe")} className="scribe" onClose={() => show(null)}>
         <Scribe onOutline={(text) => (show(null), setOutline(text))} onLeave={() => show(null)} />
       </Dialog>
     );
@@ -105,22 +106,22 @@ function useLine(studio: ReturnType<typeof useStudio>, shownNow: Shown | null, a
       if (message.type === "sync") return wanted.current ? latest.current.syncPhone(message, file) : { reply: { type: "wait", why: "off" } };
       if (message.type === "fetch") {
         const book = await latest.current.bookForPhone();
-        if (!book) return { reply: { type: "done", ok: false, said: "Open a book on the desktop first." } };
-        tell(`Sent the whole project “${book.name}” to the phone.`);
+        if (!book) return { reply: { type: "done", ok: false, said: t("Open a book on the desktop first.") } };
+        tell(t("Sent the whole project “{name}” to the phone.", { name: book.name }));
         return { reply: { type: "book", name: book.name }, file: book.bytes };
       }
       if (message.type === "page") {
         await keepPage(message.id, file, message.at, message.stack);
         if (here.current === "apprentice") setMissives((count) => count + 1);
-        else if (!here.current) latest.current.notify("A missive from the phone is in Scribe.", { action: { label: "Open", run: openScribe } });
-        return { reply: { type: "done", ok: true, said: "It's in Scribe." } };
+        else if (!here.current) latest.current.notify(t("A missive from the phone is in Scribe."), { action: { label: t("Open"), run: openScribe } });
+        return { reply: { type: "done", ok: true, said: t("It's in Scribe.") } };
       }
-      if (message.type !== "send") return { reply: { type: "done", ok: false, said: "Update both apps, then try again." } };
+      if (message.type !== "send") return { reply: { type: "done", ok: false, said: t("Update both apps, then try again.") } };
       const came = new File([file], message.name);
       if (!/\.novelsurgeon$/i.test(message.name)) {
         await latest.current.importFiles([came]);
-        tell("A chapter came in.");
-        return { reply: { type: "done", ok: true, said: "The desktop has it." } };
+        tell(t("A chapter came in."));
+        return { reply: { type: "done", ok: true, said: t("The desktop has it.") } };
       }
       const { ok, said } = await latest.current.importFromPhone(came);
       tell(said);
@@ -132,10 +133,10 @@ function useLine(studio: ReturnType<typeof useStudio>, shownNow: Shown | null, a
         came = await unseal(key, "phone", mine, sealed);
       } catch {
         // Not from a phone that has this code: it gets nothing back.
-        tell("Something tried to connect without being paired. If it was your phone, tap Forget this desktop on it and pair again.");
+        tell(t("Something tried to connect without being paired. If it was your phone, tap Forget this desktop on it and pair again."));
         return new Uint8Array();
       }
-      const { reply, file } = await act(came.message, came.file).catch(() => ({ reply: { type: "done", ok: false, said: "Couldn't import that." } as Message, file: undefined }));
+      const { reply, file } = await act(came.message, came.file).catch(() => ({ reply: { type: "done", ok: false, said: t("Couldn't import that.") } as Message, file: undefined }));
       const { desk: chosen, customDesk, accent } = currentAppearance();
       const custom = chosen === CUSTOM_DESK ? customDesk : undefined;
       const theme = custom ? (customTheme(custom).mode === "light" ? "daylight" : "ember") : chosen;
@@ -152,7 +153,7 @@ function useLine(studio: ReturnType<typeof useStudio>, shownNow: Shown | null, a
           clearTimeout(late);
           decide = () => {};
           setAsking(null);
-          if (yes) tell("Phone paired.");
+          if (yes) tell(t("Phone paired."));
           resolve(yes);
         };
         setAsking({ number, answer: (yes) => decide(yes) });
@@ -172,7 +173,7 @@ function useLine(studio: ReturnType<typeof useStudio>, shownNow: Shown | null, a
       if ("problem" in found) return setProblem(found.problem);
       at = found;
       const pairing = pairingText({ key, ...at });
-      meeting = createMeeting({ name: at.name || "Desktop", approve, code: () => pairing });
+      meeting = createMeeting({ name: at.name || t("Desktop"), approve, code: () => pairing });
       setCode(pairing);
     });
     return () => {
@@ -189,39 +190,39 @@ function useLine(studio: ReturnType<typeof useStudio>, shownNow: Shown | null, a
 function Waiting({ line: { code, problem, news, missives, asking, forget }, auto, onAuto, onClose }: { line: Line; auto: boolean; onAuto: (on: boolean) => void; onClose: () => void }) {
   const link = phoneLink();
   return (
-    <Dialog title="Novel Surgeon Apprentice" className="phone-dialog" onClose={onClose}>
+    <Dialog title={t("Novel Surgeon Apprentice")} className="phone-dialog" onClose={onClose}>
       {asking && (
-        <div className="phone-asking" role="alertdialog" aria-label="A phone wants to pair">
-          <p>A phone wants to pair. Allow it if it shows this number:</p>
+        <div className="phone-asking" role="alertdialog" aria-label={t("A phone wants to pair")}>
+          <p>{t("A phone wants to pair. Allow it if it shows this number:")}</p>
           <strong>{asking.number}</strong>
           <div className="dialog-actions">
-            <button type="button" onClick={() => asking.answer(false)}>Don't allow</button>
-            <button type="button" className="primary" onClick={() => asking.answer(true)}>Allow</button>
+            <button type="button" onClick={() => asking.answer(false)}>{t("Don't allow")}</button>
+            <button type="button" className="primary" onClick={() => asking.answer(true)}>{t("Allow")}</button>
           </div>
         </div>
       )}
       {!link ? (
-        <p>Pairing needs the installed app. Here, share files from the phone and import them.</p>
+        <p>{t("Pairing needs the installed app. Here, share files from the phone and import them.")}</p>
       ) : problem ? (
         <p className="danger-text">{problem}</p>
       ) : (
         <>
-          {!asking && <p>In Apprentice, tap the desktop button{auto ? " to pair, send or receive" : ", then send or receive"}.</p>}
+          {!asking && <p>{auto ? t("In Apprentice, tap the desktop button to pair, send or receive.") : t("In Apprentice, tap the desktop button, then send or receive.")}</p>}
           <details>
-            <summary>Phone can't find it?</summary>
-            <p className="muted small">Use the same home network, and allow Novel Surgeon through the firewall. Or scan this.</p>
-            {code && <div className="phone-code" role="img" aria-label="Pairing code for Apprentice" data-code={code} dangerouslySetInnerHTML={{ __html: renderSVG(code, { border: 2 }) }} />}
+            <summary>{t("Phone can't find it?")}</summary>
+            <p className="muted small">{t("Use the same home network, and allow Novel Surgeon through the firewall. Or scan this.")}</p>
+            {code && <div className="phone-code" role="img" aria-label={t("Pairing code for Apprentice")} data-code={code} dangerouslySetInnerHTML={{ __html: renderSVG(code, { border: 2 }) }} />}
           </details>
           <label className="phone-auto">
-            <input type="checkbox" checked={auto} onChange={(event) => onAuto(event.target.checked)} /> Sync paired phones automatically
+            <input type="checkbox" checked={auto} onChange={(event) => onAuto(event.target.checked)} />{" "}{t("Sync paired phones automatically")}
           </label>
           <ul className="phone-news" aria-live="polite">
-            {missives > 0 && <li>{missives === 1 ? "A missive" : `${missives} missives`} came in. <button type="button" className="small" onClick={openScribe}>Open Scribe</button></li>}
+            {missives > 0 && <li>{tx("{x} came in.", { x: tn(missives, "A missive", "{missives} missives", { missives }) })}{" "}<button type="button" className="small" onClick={openScribe}>{t("Open Scribe")}</button></li>}
             {news.map((item, index) => <li key={news.length - index}>{item}</li>)}
-            {!news.length && !missives && <li className="muted">Waiting for the phone…</li>}
+            {!news.length && !missives && <li className="muted">{t("Waiting for the phone…")}</li>}
           </ul>
-          <button type="button" className="ghost" onClick={forget} title="Each phone has to pair again">
-            Forget paired phones
+          <button type="button" className="ghost" onClick={forget} title={t("Each phone has to pair again")}>
+            {t("Forget paired phones")}
           </button>
         </>
       )}

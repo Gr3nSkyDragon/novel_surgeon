@@ -1,3 +1,4 @@
+import { t } from "../i18n";
 import groups from "./data/mapStamps.json";
 import type { Body } from "./mapDrawing";
 
@@ -6,20 +7,20 @@ export type StampGroup = { id: string; kind: string; name: string; pack: string;
 export const STAMP_GROUPS: StampGroup[] = groups;
 
 export const STAMP_KINDS = [
-  ["mountains", "Mountains"],
-  ["hills", "Hills"],
-  ["forests", "Forests"],
-  ["trees", "Trees"],
-  ["wild", "Wetlands and wilds"],
-  ["slopes", "Slopes and cliffs"],
-  ["fields", "Fields"],
-  ["towns", "Towns"],
-  ["marks", "Compasses"],
-  ["ships", "Ships"],
-  ["sea", "Sea monsters"],
-  ["beasts", "Beasts and figures"],
-  ["heraldry", "Heraldry"],
-  ["frames", "Frames"],
+  ["mountains", t("Mountains")],
+  ["hills", t("Hills")],
+  ["forests", t("Forests")],
+  ["trees", t("Trees")],
+  ["wild", t("Wetlands and wilds")],
+  ["slopes", t("Slopes and cliffs")],
+  ["fields", t("Fields")],
+  ["towns", t("Towns")],
+  ["marks", t("Compasses")],
+  ["ships", t("Ships")],
+  ["sea", t("Sea monsters")],
+  ["beasts", t("Beasts and figures")],
+  ["heraldry", t("Heraldry")],
+  ["frames", t("Frames")],
 ] as const;
 
 export const stampIds = (group: StampGroup): string[] => group.sizes.map((_, index) => `${group.id}-${index}`);

@@ -1,3 +1,4 @@
+import { t } from "../../src/i18n";
 import { useEffect, useRef, useState } from "react";
 import { pairWith } from "./desk";
 
@@ -40,7 +41,7 @@ export function Scanner({ onPaired }: { onPaired: () => void }) {
         };
         look();
       } catch (reason) {
-        if (!gone) setProblem((reason as Error).name === "NotAllowedError" ? "Allow the camera for Apprentice in the phone's settings." : "Couldn't open the camera.");
+        if (!gone) setProblem((reason as Error).name === "NotAllowedError" ? t("Allow the camera for Apprentice in the phone's settings.") : t("Couldn't open the camera."));
       }
     })();
     return () => {
@@ -53,8 +54,8 @@ export function Scanner({ onPaired }: { onPaired: () => void }) {
   if (problem) return <p role="alert">{problem}</p>;
   return (
     <>
-      <video ref={video} className="scanner" aria-label="Camera" muted playsInline />
-      <p>{other ? "Wrong code. " : ""}On the desktop, click the phone button at the top, then Scan a code.</p>
+      <video ref={video} className="scanner" aria-label={t("Camera")} muted playsInline />
+      <p>{other ? t("Wrong code. On the desktop, click the phone button at the top, then Scan a code.") : t("On the desktop, click the phone button at the top, then Scan a code.")}</p>
     </>
   );
 }

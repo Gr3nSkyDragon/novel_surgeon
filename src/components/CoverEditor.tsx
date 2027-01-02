@@ -1,3 +1,4 @@
+import { t, tx } from "../i18n";
 import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type PointerEvent as ReactPointerEvent } from "react";
 import { createPortal } from "react-dom";
 import {
@@ -32,14 +33,14 @@ async function renderCover(picture: Picture, crop: CoverCrop): Promise<Uint8Arra
   canvas.width = KINDLE.width;
   canvas.height = KINDLE.height;
   const context = canvas.getContext("2d");
-  if (!context) throw new Error("Couldn’t draw the cover.");
+  if (!context) throw new Error(t("Couldn’t draw the cover."));
   context.imageSmoothingQuality = "high";
   context.fillStyle = "#ffffff";
   context.fillRect(0, 0, canvas.width, canvas.height);
   const rect = cropRect(picture.width, picture.height, crop);
   context.drawImage(image, rect.x, rect.y, rect.w, rect.h, 0, 0, canvas.width, canvas.height);
   const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, "image/jpeg", 0.9));
-  if (!blob) throw new Error("Couldn’t save the cover.");
+  if (!blob) throw new Error(t("Couldn’t save the cover."));
   return new Uint8Array(await blob.arrayBuffer());
 }
 
@@ -74,7 +75,7 @@ async function saveCover(store: CoverStore, picture: Picture, crop: CoverCrop, a
 
 async function spareCoverPicture(cover: SpareCover): Promise<Picture> {
   const answer = await fetch(spareCoverUrl(cover));
-  if (!answer.ok) throw new Error("That cover is gone.");
+  if (!answer.ok) throw new Error(t("That cover is gone."));
   return decodePicture(new Uint8Array(await answer.arrayBuffer()), mimeFor(cover.name), true);
 }
 
@@ -160,7 +161,7 @@ export function CoverEditor({ title, store, onClose, onSaved }: { title: string;
     if (!file) return;
     setProblem(null);
     if (!file.type.startsWith("image/")) {
-      setProblem(`${file.name} is not a picture. Choose a JPEG, PNG or WebP image.`);
+      setProblem(t("{name} is not a picture. Choose a JPEG, PNG or WebP image.", { name: file.name }));
       return;
     }
     try {
@@ -169,7 +170,7 @@ export function CoverEditor({ title, store, onClose, onSaved }: { title: string;
       setSpare(undefined);
       setCrop(DEFAULT_CROP);
     } catch {
-      setProblem(`Novel Surgeon could not open ${file.name}. Try saving it as a JPEG or PNG first.`);
+      setProblem(t("Novel Surgeon could not open {name}. Try saving it as a JPEG or PNG first.", { name: file.name }));
     }
   };
 
@@ -180,7 +181,7 @@ export function CoverEditor({ title, store, onClose, onSaved }: { title: string;
       setSpare(cover.name);
       setCrop(DEFAULT_CROP);
     } catch {
-      setProblem(`Novel Surgeon could not open ${cover.name}.`);
+      setProblem(t("Novel Surgeon could not open {name}.", { name: cover.name }));
     }
   };
 
@@ -193,7 +194,7 @@ export function CoverEditor({ title, store, onClose, onSaved }: { title: string;
       onSaved();
       onClose();
     } catch (reason) {
-      setProblem(reason instanceof Error ? reason.message : "The cover could not be saved.");
+      setProblem(reason instanceof Error ? reason.message : t("The cover could not be saved."));
       setBusy(false);
     }
   };
@@ -203,13 +204,13 @@ export function CoverEditor({ title, store, onClose, onSaved }: { title: string;
     <div className="modal-back" onMouseDown={(event) => event.target === event.currentTarget && onClose()}>
       <div className="cover-dialog" role="dialog" aria-modal="true" aria-labelledby="cover-title">
         <header className="settings-head">
-          <h2 id="cover-title">Cover for “{title}”</h2>
-          <button type="button" className="icon-button" aria-label="Close" onClick={onClose}>
+          <h2 id="cover-title">{tx("Cover for “{title}”", { title })}</h2>
+          <button type="button" className="icon-button" aria-label={t("Close")} onClick={onClose}>
             <CloseIcon />
           </button>
         </header>
         {loading ? (
-          <p className="muted cover-loading">Opening…</p>
+          <p className="muted cover-loading">{t("Opening…")}</p>
         ) : !picture ? (
           <>
           <label
@@ -226,15 +227,15 @@ export function CoverEditor({ title, store, onClose, onSaved }: { title: string;
             }}
           >
             <ImageIcon size={34} />
-            <strong>Choose a picture, or drop one here</strong>
+            <strong>{t("Choose a picture, or drop one here")}</strong>
             <span className="muted">
-              Kindle size {KINDLE.width.toLocaleString()} × {KINDLE.height.toLocaleString()}. Other shapes can be cropped.
+              {t("Kindle size {width} × {height}. Other shapes can be cropped.", { width: KINDLE.width.toLocaleString(), height: KINDLE.height.toLocaleString() })}
             </span>
             <input type="file" accept="image/*" onChange={(event) => void choose(event.target.files?.[0])} />
           </label>
           {spares.length > 0 && (
             <section className="cover-spares" aria-labelledby="cover-spares">
-              <h3 id="cover-spares">Spare Covers</h3>
+              <h3 id="cover-spares">{t("Spare Covers")}</h3>
               <div className="spare-grid small">
                 {spares.map((cover) => (
                   <button key={cover.name} type="button" className="spare-cover" title={spareCoverTitle(cover)} aria-label={spareCoverTitle(cover)} onClick={() => void chooseSpare(cover)}>
@@ -256,15 +257,15 @@ export function CoverEditor({ title, store, onClose, onSaved }: { title: string;
         {picture ? (
           <label className="cover-shelf-title muted">
             <input type="checkbox" checked={!hideShelfTitle} onChange={(event) => setHideShelfTitle(!event.target.checked)} />
-            Show book title on the shelf
+            {t("Show book title on the shelf")}
           </label>
         ) : null}
         <footer className="cover-foot">
           <button type="button" className="ghost" onClick={onClose}>
-            Cancel
+            {t("Cancel")}
           </button>
           <button type="button" className="primary" disabled={!picture || busy} onClick={() => void save()}>
-            {busy ? "Saving…" : "Save cover"}
+            {busy ? t("Saving…") : t("Save cover")}
           </button>
         </footer>
       </div>
@@ -319,7 +320,7 @@ function CropPage({ picture, crop, onCrop, onReplace, onSpares }: { picture: Pic
         style={{ width: stageW, height: stageH }}
         tabIndex={0}
         role="application"
-        aria-label="Cover crop. Drag or use the arrow keys to move the picture; scroll or use plus and minus to zoom."
+        aria-label={t("Cover crop. Drag or use the arrow keys to move the picture; scroll or use plus and minus to zoom.")}
         onPointerDown={onPointerDown}
         onPointerMove={onPointerMove}
         onPointerUp={() => (drag.current = null)}
@@ -349,21 +350,21 @@ function CropPage({ picture, crop, onCrop, onReplace, onSpares }: { picture: Pic
       <div className="crop-side">
         <div className="crop-facts">
           <span>
-            Your picture <strong>{picture.width.toLocaleString()} × {picture.height.toLocaleString()}</strong>
+            {t("Your picture")}{" "}<strong>{picture.width.toLocaleString()} × {picture.height.toLocaleString()}</strong>
           </span>
           <span>
-            Kindle cover <strong>{KINDLE.width.toLocaleString()} × {KINDLE.height.toLocaleString()}</strong>
+            {t("Kindle cover")}{" "}<strong>{KINDLE.width.toLocaleString()} × {KINDLE.height.toLocaleString()}</strong>
           </span>
         </div>
 
         {!shapeMatches && (
           <div className="setting-line">
-            <span className="setting-label">Fit</span>
-            <div className="segmented" role="radiogroup" aria-label="Fit">
+            <span className="setting-label">{t("Fit")}</span>
+            <div className="segmented" role="radiogroup" aria-label={t("Fit")}>
               {(
                 [
-                  ["crop", "Crop to fit"],
-                  ["stretch", "Stretch to fit"],
+                  ["crop", t("Crop to fit")],
+                  ["stretch", t("Stretch to fit")],
                 ] as const
               ).map(([fit, label]) => (
                 <button key={fit} type="button" role="radio" aria-checked={crop.fit === fit} className={crop.fit === fit ? "on" : ""} onClick={() => update({ ...crop, fit })}>
@@ -376,7 +377,7 @@ function CropPage({ picture, crop, onCrop, onReplace, onSpares }: { picture: Pic
 
         {!stretched && (
           <label className="crop-zoom">
-            <span className="setting-label">Zoom</span>
+            <span className="setting-label">{t("Zoom")}</span>
             <input type="range" min={1} max={5} step={0.01} value={crop.zoom} onChange={(event) => update({ ...crop, zoom: Number(event.target.value) })} />
           </label>
         )}
@@ -389,25 +390,25 @@ function CropPage({ picture, crop, onCrop, onReplace, onSpares }: { picture: Pic
           ))}
         </ul>
 
-        <div className="cover-previews" aria-label="How it will look">
+        <div className="cover-previews" aria-label={t("How it will look")}>
           <CoverThumb picture={picture} crop={crop} width={60} />
           <CoverThumb picture={picture} crop={crop} width={80} />
-          <span className="muted small">On your shelf</span>
+          <span className="muted small">{t("On your shelf")}</span>
         </div>
 
         <div className="row">
           <label className="ghost small file-button">
-            Choose a different picture
+            {t("Choose a different picture")}
             <input type="file" accept="image/*" onChange={(event) => onReplace(event.target.files?.[0])} />
           </label>
           {onSpares && (
             <button type="button" className="ghost small" onClick={onSpares}>
-              Spare Covers
+              {t("Spare Covers")}
             </button>
           )}
           {!stretched && (crop.zoom !== 1 || crop.cx !== 0.5 || crop.cy !== 0.5) && (
             <button type="button" className="ghost small" onClick={() => update({ ...DEFAULT_CROP, fit: crop.fit })}>
-              Re-center
+              {t("Re-center")}
             </button>
           )}
         </div>

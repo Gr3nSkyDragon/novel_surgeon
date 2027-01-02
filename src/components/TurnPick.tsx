@@ -1,3 +1,4 @@
+import { t } from "../i18n";
 import { pinTurn, type TurningPoint } from "../model/pacing";
 import { manuscriptOrder } from "../model/project";
 import type { Project } from "../model/types";
@@ -14,22 +15,22 @@ export function TurnPick({ project, structureId, turn }: { project: Project; str
   return (
     <select
       className="turn-pick"
-      aria-label={`Where ${turn.name} is`}
+      aria-label={t("Where {name} is", { name: turn.name })}
       value={value}
       onChange={(event) => {
         const [chapterId, beatId] = event.target.value.split(" ");
-        actions.changeProject((current) => pinTurn(current, structureId, turn.name, chapterId ? { chapterId, ...(beatId ? { beatId } : {}) } : null), { label: "moving a turning point" });
+        actions.changeProject((current) => pinTurn(current, structureId, turn.name, chapterId ? { chapterId, ...(beatId ? { beatId } : {}) } : null), { label: t("moving a turning point") });
       }}
     >
-      <option value="">{named ? `By name: ${short(named)}` : "Not set"}</option>
+      <option value="">{named ? t("By name: {short}", { short: short(named) }) : t("Not set")}</option>
       {manuscriptOrder(project).flatMap((id, index) => {
         const chapter = byId.get(id)!;
-        const title = `${index + 1}. ${short(chapter.title.trim() || "Untitled chapter")}`;
+        const title = `${index + 1}. ${short(chapter.title.trim() || t("Untitled chapter"))}`;
         return [
           <option key={id} value={id}>
             {title}
           </option>,
-          ...chapter.beats.flatMap((beat, scene) => (beat.text.trim() || chapter.beats.length > 1 ? [<option key={beat.id} value={`${id} ${beat.id}`}>{`\u2003${short(beat.text.trim()) || `Scene ${scene + 1}`}`}</option>] : [])),
+          ...chapter.beats.flatMap((beat, scene) => (beat.text.trim() || chapter.beats.length > 1 ? [<option key={beat.id} value={`${id} ${beat.id}`}>{`\u2003${short(beat.text.trim()) || t("Scene {scene}", { scene: scene + 1 })}`}</option>] : [])),
         ];
       })}
     </select>

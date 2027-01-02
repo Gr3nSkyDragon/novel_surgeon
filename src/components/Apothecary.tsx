@@ -1,3 +1,4 @@
+import { t } from "../i18n";
 import { useState } from "react";
 import { DISCLOSURE, DRAWERS, hasAffiliates } from "../model/apothecary";
 import { BooksIcon, ChevronLeftIcon } from "./Icons";
@@ -9,11 +10,11 @@ export function Apothecary({ onClose }: { onClose: () => void }) {
     <div className="apothecary-page">
       <header className="series-head">
         <button type="button" className="back-link" autoFocus onClick={onClose}>
-          <ChevronLeftIcon size={16} /> <BooksIcon size={16} /> Library
+          <ChevronLeftIcon size={16} /> <BooksIcon size={16} />{" "}{t("Library")}
         </button>
       </header>
       <main className="apothecary">
-        <h1>Apothecary</h1>
+        <h1>{t("Apothecary")}</h1>
         <div className="cabinet">
           {DRAWERS.map((drawer) => (
             <button key={drawer.name} type="button" aria-pressed={drawer === open} onClick={() => setOpen(drawer)}>
@@ -29,7 +30,7 @@ export function Apothecary({ onClose }: { onClose: () => void }) {
               {sources.map((source) => (
                 <li key={source.title}>
                   <a href={source.url} target="_blank" rel="noreferrer">
-                    <strong>{source.title}</strong> {source.by && <span>{source.by}</span>} {(source.isbn || source.kind) && <small>{source.isbn ? "Buy on Bookshop (Affiliate)" : source.kind}</small>}
+                    <strong>{source.title}</strong> {source.by && <span>{source.by}</span>} {(source.isbn || source.kind) && <small>{source.isbn ? t("Buy on Bookshop (Affiliate)") : source.kind}</small>}
                   </a>
                 </li>
               ))}

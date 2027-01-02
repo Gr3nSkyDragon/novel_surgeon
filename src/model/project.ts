@@ -1,3 +1,4 @@
+import { t } from "../i18n";
 import { parseStructurePass } from "./structuralPass";
 import { parseOpening } from "./openings";
 import { parseScriptInfo } from "./screenplay";
@@ -134,20 +135,20 @@ export function createEmptyProject(title: string): { project: Project; texts: Re
   const chapterId = createId("ch");
   const project: Project = {
     version: 1,
-    title: title.trim() || "Untitled",
+    title: title.trim() || t("Untitled"),
     autoNumber: true,
     createdAt: Date.now(),
     chapters: [
       {
         id: chapterId,
-        title: "Chapter One",
+        title: t("Chapter One"),
         filename: "001-chapter-one.md",
         colorTagId: null,
         synopsis: "",
         beats: [],
       },
     ],
-    acts: [{ id: createId("act"), title: "Draft", chapterIds: [chapterId] }],
+    acts: [{ id: createId("act"), title: t("Draft"), chapterIds: [chapterId] }],
     colorTags,
     boards: [],
     theme: defaultTheme(),
@@ -176,9 +177,9 @@ export function projectFromChapters(
   });
   const project: Project = {
     version: 1,
-    title: title.trim() || "Untitled",
+    title: title.trim() || t("Untitled"),
     chapters,
-    acts: [{ id: createId("act"), title: "Imported", chapterIds: chapters.map((chapter) => chapter.id) }],
+    acts: [{ id: createId("act"), title: t("Imported"), chapterIds: chapters.map((chapter) => chapter.id) }],
     colorTags,
     boards: [],
     theme,
@@ -351,7 +352,7 @@ export function addChapter(project: Project, title?: string, actId?: string): { 
   const target = project.acts.find((act) => act.id === actId) ?? project.acts[project.acts.length - 1];
   const acts = project.acts.length
     ? project.acts.map((act) => (act === target ? { ...act, chapterIds: [...act.chapterIds, id] } : act))
-    : [{ id: createId("act"), title: "Draft", chapterIds: [id] }];
+    : [{ id: createId("act"), title: t("Draft"), chapterIds: [id] }];
   return { project: withFilenames({ ...project, chapters: [...project.chapters, chapter], acts }).project, id };
 }
 
@@ -367,7 +368,7 @@ export function loosenChapter(project: Project, chapterId: string, index?: numbe
 
 /** A new loose page. A title that is taken gets a number. */
 export function addLoosePage(project: Project, title: string): { project: Project; id: string } {
-  const base = title.trim() || "Loose Page";
+  const base = title.trim() || t("Loose Page");
   const taken = new Set(project.chapters.map((chapter) => chapter.title));
   let name = base;
   for (let count = 2; taken.has(name); count++) name = `${base} ${count}`;
@@ -395,7 +396,7 @@ export function restoreChapter(project: Project, chapterId: string, actId?: stri
   const next = { ...project, cut: cutOrder(project).filter((id) => id !== chapterId), loose: looseOrder(project).filter((id) => id !== chapterId) };
   const target = (actId && next.acts.find((act) => act.id === actId)) ?? next.acts[next.acts.length - 1];
   if (!target) {
-    return withFilenames({ ...next, acts: [{ id: createId("act"), title: "Draft", chapterIds: [chapterId] }] }).project;
+    return withFilenames({ ...next, acts: [{ id: createId("act"), title: t("Draft"), chapterIds: [chapterId] }] }).project;
   }
   return placeChapter(next, chapterId, target.id, index ?? Number.MAX_SAFE_INTEGER);
 }
@@ -431,7 +432,7 @@ export function removeChapter(project: Project, chapterId: string): Project {
 }
 
 export function addAct(project: Project, title: string): Project {
-  const act: Act = { id: createId("act"), title: title.trim() || "New act", chapterIds: [] };
+  const act: Act = { id: createId("act"), title: title.trim() || t("New act"), chapterIds: [] };
   return { ...project, acts: [...project.acts, act] };
 }
 
@@ -441,7 +442,7 @@ export function startActAt(project: Project, chapterId: string, title: string): 
   if (from < 0) return { project, id: null };
   const source = project.acts[from];
   const at = source.chapterIds.indexOf(chapterId);
-  const act: Act = { id: createId("act"), title: title.trim() || "New act", chapterIds: source.chapterIds.slice(at) };
+  const act: Act = { id: createId("act"), title: title.trim() || t("New act"), chapterIds: source.chapterIds.slice(at) };
   const acts = [...project.acts];
   acts.splice(from, 1, { ...source, chapterIds: source.chapterIds.slice(0, at) }, act);
   return { project: { ...project, acts }, id: act.id };
@@ -497,12 +498,12 @@ export function tagGroups(project: Project): TagGroup[] {
   const groups: TagGroup[] = project.colorTags
     .filter((tag) => byTag.has(tag.id))
     .map((tag) => ({ id: `tag:${tag.id}`, title: tag.name, chapterIds: byTag.get(tag.id)!, hex: tag.hex }));
-  if (byTag.has("")) groups.push({ id: "tag:", title: "Untagged", chapterIds: byTag.get("")! });
+  if (byTag.has("")) groups.push({ id: "tag:", title: t("Untagged"), chapterIds: byTag.get("")! });
   return groups;
 }
 
 export function addColorTag(project: Project, name: string, hex: string): Project {
-  const tag: ColorTag = { id: createId("tag"), name: name.trim() || "New tag", hex: normalizeHex(hex) };
+  const tag: ColorTag = { id: createId("tag"), name: name.trim() || t("New tag"), hex: normalizeHex(hex) };
   return { ...project, colorTags: [...project.colorTags, tag] };
 }
 
@@ -617,14 +618,14 @@ const CHAPTER_ID = /^[A-Za-z0-9_-]+$/;
 export function parseProject(raw: string): Project {
   const data = JSON.parse(raw) as Project;
   if (!data || data.version !== 1 || !Array.isArray(data.chapters) || !Array.isArray(data.acts)) {
-    throw new Error("This project.json is not a Novel Surgeon project.");
+    throw new Error(t("This project.json is not a Novel Surgeon project."));
   }
   if (!data.chapters.every((chapter) => typeof chapter?.id === "string" && CHAPTER_ID.test(chapter.id))) {
-    throw new Error("This book has a chapter Novel Surgeon did not make, so it was not opened.");
+    throw new Error(t("This book has a chapter Novel Surgeon did not make, so it was not opened."));
   }
   return {
     ...data,
-    title: data.title || "Untitled",
+    title: data.title || t("Untitled"),
     colorTags: Array.isArray(data.colorTags) ? data.colorTags : [],
     boards: parseBoards(data.boards),
     theme: data.theme ?? defaultTheme(),

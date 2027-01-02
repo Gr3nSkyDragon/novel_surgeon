@@ -1,3 +1,4 @@
+import { t } from "../i18n";
 import { useSyncExternalStore } from "react";
 import { settleTyping } from "./caret";
 import { keepSettings } from "./keptSettings";
@@ -23,18 +24,18 @@ export type FloatSpot = { x: number; y: number };
 export const FLOAT_SPOTS: Record<FloatCard, FloatSpot> = { goals: { x: 1, y: 0.25 }, sprints: { x: 1, y: 0.95 } };
 
 export const MINIMAL_PARTS: { id: MinimalPart; label: string }[] = [
-  { id: "titles", label: "Chapter titles" },
-  { id: "subtitles", label: "Chapter subtitles" },
-  { id: "epigraphs", label: "Epigraphs" },
-  { id: "ornaments", label: "Headpieces and tailpieces" },
-  { id: "counts", label: "Word counts" },
-  { id: "toolbar", label: "Formatting buttons" },
-  { id: "notes", label: "Line note highlights" },
-  { id: "spelling", label: "Spellcheck" },
-  { id: "goals", label: "Goals" },
-  { id: "sprints", label: "Sprints" },
-  { id: "sidebar", label: "Sidebar" },
-  { id: "topbar", label: "Top bar" },
+  { id: "titles", label: t("Chapter titles") },
+  { id: "subtitles", label: t("Chapter subtitles") },
+  { id: "epigraphs", label: t("Epigraphs") },
+  { id: "ornaments", label: t("Headpieces and tailpieces") },
+  { id: "counts", label: t("Word counts") },
+  { id: "toolbar", label: t("Formatting buttons") },
+  { id: "notes", label: t("Line note highlights") },
+  { id: "spelling", label: t("Spellcheck") },
+  { id: "goals", label: t("Goals") },
+  { id: "sprints", label: t("Sprints") },
+  { id: "sidebar", label: t("Sidebar") },
+  { id: "topbar", label: t("Top bar") },
 ];
 
 export type Appearance = {

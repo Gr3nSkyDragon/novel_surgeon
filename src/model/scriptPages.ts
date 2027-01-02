@@ -1,3 +1,4 @@
+import { t } from "../i18n";
 import { continued, shownRuns, type Run, type ScriptLine } from "./screenplay";
 
 /**
@@ -79,7 +80,7 @@ export function layOut(lines: ScriptLine[]): ScriptLayout {
     const again = contd.has(index) ? undefined : shapes.get(line);
     if (again) return again;
     let runs = shownRuns(line);
-    if (line.type === "character" && contd.has(index)) runs = [...runs, { text: " (CONT'D)" }];
+    if (line.type === "character" && contd.has(index)) runs = [...runs, { text: t(" (CONT'D)") }];
     if (line.type === "parenthetical") runs = [{ text: "(" }, ...runs, { text: ")" }];
     const text = runs.map((run) => run.text).join("");
     const shape: Shape = { ...COLUMNS[line.type], runs, text, rows: wrap(text, COLUMNS[line.type].width) };
@@ -182,6 +183,6 @@ export function sceneLengths(layout: ScriptLayout, scenes: { at: number; end: nu
 /** About a minute a page. */
 export function runtime(layout: ScriptLayout): string {
   const minutes = Math.round(layout.length / PAGE_LINES);
-  if (minutes < 1) return "Under a minute";
-  return minutes < 60 ? `About ${minutes} min` : `About ${Math.floor(minutes / 60)} h ${minutes % 60} min`;
+  if (minutes < 1) return t("Under a minute");
+  return minutes < 60 ? t("About {minutes} min", { minutes }) : t("About {floor} h {minutes} min", { floor: Math.floor(minutes / 60), minutes: minutes % 60 });
 }

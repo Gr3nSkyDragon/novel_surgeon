@@ -1,3 +1,4 @@
+import { t } from "../i18n";
 import { useEffect, useRef, useState } from "react";
 import {
   addAct,
@@ -96,7 +97,7 @@ export function OutlineView() {
   };
   const turns = chapterTurns(project);
   const rowToggle = (
-    <div className="segmented" role="group" aria-label="Card rows">
+    <div className="segmented" role="group" aria-label={t("Card rows")}>
       <button
         type="button"
         className={cardFlow === "across" ? "on" : ""}
@@ -106,7 +107,7 @@ export function OutlineView() {
       keepSettings();
         }}
       >
-        Horizontal rows
+        {t("Horizontal rows")}
       </button>
       <button
         type="button"
@@ -117,7 +118,7 @@ export function OutlineView() {
       keepSettings();
         }}
       >
-        Vertical rows
+        {t("Vertical rows")}
       </button>
     </div>
   );
@@ -126,25 +127,25 @@ export function OutlineView() {
       {/* The toolbar and the tag editor stay at the top of the screen while the outline scrolls. */}
       <div className="outline-top" ref={toolbar}>
       <div className="outline-tools">
-        <button type="button" disabled={byTags} title={byTags ? "Turn off Group by tags to show acts" : undefined} onClick={() => studio.changeProject((current) => addAct(current, "New act"))}>
-          Add act
+        <button type="button" disabled={byTags} title={byTags ? t("Turn off Group by tags to show acts") : undefined} onClick={() => studio.changeProject((current) => addAct(current, t("New act")))}>
+          {t("Add act")}
         </button>
-        <button type="button" onClick={addChapter} title={activeAct ? `Add chapter at the end of “${activeAct.title}”` : undefined}>
-          Add chapter
+        <button type="button" onClick={addChapter} title={activeAct ? t("Add chapter at the end of “{title}”", { title: activeAct.title }) : undefined}>
+          {t("Add chapter")}
         </button>
-        <button type="button" data-tour="from-outline" onClick={() => setFromOutline(true)} title="From an outline or a story structure">
-          From an outline
+        <button type="button" data-tour="from-outline" onClick={() => setFromOutline(true)} title={t("From an outline or a story structure")}>
+          {t("From an outline")}
         </button>
-        <AutofillButton label="From the manuscript" />
+        <AutofillButton label={t("From the manuscript")} />
         <button type="button" onClick={() => setTagsOpen((open) => !open)}>
-          Edit tags
+          {t("Edit tags")}
         </button>
         <button
           type="button"
           className={byTags ? "on" : ""}
           data-tour="by-tags"
           aria-pressed={byTags}
-          title={byTags ? "Back to the acts" : "Show chapters by tag. Your acts don’t change."}
+          title={byTags ? t("Back to the acts") : t("Show chapters by tag. Your acts don’t change.")}
           onClick={() => {
             const next = !byTags;
             setByTags(next);
@@ -152,7 +153,7 @@ export function OutlineView() {
             keepSettings();
           }}
         >
-          Group by tags
+          {t("Group by tags")}
         </button>
         <button
           type="button"
@@ -166,10 +167,10 @@ export function OutlineView() {
             keepSettings();
           }}
         >
-          Index cards
+          {t("Index cards")}
         </button>
         {cards && (
-          <div className="segmented" role="group" aria-label="A card for each">
+          <div className="segmented" role="group" aria-label={t("A card for each")}>
             {[false, true].map((on) => (
               <button
                 key={String(on)}
@@ -182,19 +183,19 @@ export function OutlineView() {
                   keepSettings();
                 }}
               >
-                {on ? "Scenes" : "Chapters"}
+                {on ? t("Scenes") : t("Chapters")}
               </button>
             ))}
           </div>
         )}
         {cards && !scenes && rowToggle}
-        {!(cards && scenes) && <span>{order.reduce((sum, id) => sum + cachedWordCount(studio.texts[id] ?? ""), 0).toLocaleString()} words</span>}
+        {!(cards && scenes) && <span>{order.reduce((sum, id) => sum + cachedWordCount(studio.texts[id] ?? ""), 0).toLocaleString()}{" "}{t("words")}</span>}
       </div>
       {tagsOpen && (
-        <div className="tag-manager" role="region" aria-label="Edit tags">
+        <div className="tag-manager" role="region" aria-label={t("Edit tags")}>
           <div className="tag-manager-head">
-            <h3>Tags</h3>
-            <button type="button" className="icon-button" aria-label="Close the tags" title="Close" onClick={() => setTagsOpen(false)}>
+            <h3>{t("Tags")}</h3>
+            <button type="button" className="icon-button" aria-label={t("Close the tags")} title={t("Close")} onClick={() => setTagsOpen(false)}>
               <CloseIcon />
             </button>
           </div>
@@ -202,35 +203,35 @@ export function OutlineView() {
             <div key={tag.id} className="tag-row">
               <span className="tag-splash" style={{ background: tag.hex, color: inkForPaper(tag.hex) }} aria-hidden="true" />
               <input
-                aria-label={`${tag.name || "Tag"} name`}
+                aria-label={t("{name} name", { name: tag.name || t("Tag") })}
                 value={tag.name}
                 onChange={(event) =>
-                  studio.changeProject((current) => updateColorTag(current, tag.id, { name: event.target.value }), { label: "tag rename", coalesce: `tag:${tag.id}` })
+                  studio.changeProject((current) => updateColorTag(current, tag.id, { name: event.target.value }), { label: t("tag rename"), coalesce: `tag:${tag.id}` })
                 }
                 onBlur={(event) => {
                   if (!event.target.value.trim()) {
-                    studio.changeProject((current) => updateColorTag(current, tag.id, { name: "New tag" }));
+                    studio.changeProject((current) => updateColorTag(current, tag.id, { name: t("New tag") }));
                   }
                 }}
               />
               <ColorField
-                label={`${tag.name || "Tag"} color`}
+                label={t("{name} color", { name: tag.name || t("Tag") })}
                 value={tag.hex}
                 onChange={(hex) =>
-                  studio.changeProject((current) => updateColorTag(current, tag.id, { hex }), { label: "tag color", coalesce: `taghex:${tag.id}` })
+                  studio.changeProject((current) => updateColorTag(current, tag.id, { hex }), { label: t("tag color"), coalesce: `taghex:${tag.id}` })
                 }
               />
               <button type="button" onClick={() => studio.changeProject((current) => removeColorTag(current, tag.id))}>
-                Remove
+                {t("Remove")}
               </button>
             </div>
           ))}
           <div className="tag-manager-foot">
-            <button type="button" onClick={() => studio.changeProject((current) => addColorTag(current, "New tag", "#7c6f64"))}>
-              Add a tag
+            <button type="button" onClick={() => studio.changeProject((current) => addColorTag(current, t("New tag"), "#7c6f64"))}>
+              {t("Add a tag")}
             </button>
             <button type="button" className="primary" onClick={() => setTagsOpen(false)}>
-              Done
+              {t("Done")}
             </button>
           </div>
         </div>
@@ -265,7 +266,7 @@ export function OutlineView() {
               <span className="tag-splash" style={{ background: act.hex ?? "transparent" }} aria-hidden="true" />
               <h3>{act.title}</h3>
               <span className="muted small">
-                {act.chapterIds.length} {act.chapterIds.length === 1 ? "chapter" : "chapters"}
+                {act.chapterIds.length} {act.chapterIds.length === 1 ? t("chapter") : t("chapters")}
               </span>
             </div>
           ) : (
@@ -283,16 +284,16 @@ export function OutlineView() {
               />
               <TitleInput
                 className="act-title card-text"
-                aria-label="Act name"
+                aria-label={t("Act name")}
                 value={act.title}
-                placeholder="Act name"
-                onCommit={(title) => studio.changeProject((current) => renameAct(current, act.id, title), { label: "act rename", coalesce: `act:${act.id}` })}
+                placeholder={t("Act name")}
+                onCommit={(title) => studio.changeProject((current) => renameAct(current, act.id, title), { label: t("act rename"), coalesce: `act:${act.id}` })}
               />
               {act.id === activeAct?.id ? (
-                <span className="act-active-badge">New chapters go here</span>
+                <span className="act-active-badge">{t("New chapters go here")}</span>
               ) : (
                 <button type="button" className="ghost small" onClick={() => setChosenAct(act.id)}>
-                  Add new chapters here
+                  {t("Add new chapters here")}
                 </button>
               )}
               <button
@@ -300,7 +301,7 @@ export function OutlineView() {
                 disabled={project.acts.length <= 1}
                 onClick={() => studio.changeProject((current) => removeAct(current, act.id))}
               >
-                Remove
+                {t("Remove")}
               </button>
             </div>
           )}
@@ -325,27 +326,27 @@ export function OutlineView() {
                       tag={tag}
                       tags={project.colorTags}
                       label={chapter.title}
-                      onPick={(tagId) => studio.changeProject((current) => setChapterColor(current, id, tagId), { label: "chapter tag" })}
+                      onPick={(tagId) => studio.changeProject((current) => setChapterColor(current, id, tagId), { label: t("chapter tag") })}
                       onEditTags={() => setTagsOpen(true)}
                     />
                     <TitleInput
                       className="card-text"
-                      aria-label="Chapter title"
+                      aria-label={t("Chapter title")}
                       value={chapter.title}
-                      placeholder="Chapter title"
+                      placeholder={t("Chapter title")}
                       onCommit={(title) =>
-                        studio.changeProject((current) => renameChapter(current, id, title), { label: "chapter rename", coalesce: `rename:${id}` })
+                        studio.changeProject((current) => renameChapter(current, id, title), { label: t("chapter rename"), coalesce: `rename:${id}` })
                       }
                     />
                     <textarea
                       className="card-text"
-                      aria-label="Synopsis"
-                      placeholder="Synopsis"
+                      aria-label={t("Synopsis")}
+                      placeholder={t("Synopsis")}
                       value={chapter.synopsis}
                       onChange={(event) => studio.changeProject((current) => setSynopsis(current, id, event.target.value), { label: "synopsis", coalesce: `syn:${id}` })}
                     />
                     <TurnChips names={turns.get(id)} />
-                    <span className="muted small">{cachedWordCount(studio.texts[id] ?? "").toLocaleString()} words</span>
+                    <span className="muted small">{t("{cachedWordCount} words", { cachedWordCount: cachedWordCount(studio.texts[id] ?? "").toLocaleString() })}</span>
                   </article>
                 </div>
               );
@@ -357,7 +358,7 @@ export function OutlineView() {
                 <div className="chapter-arrows" style={byTags ? { visibility: "hidden" } : undefined}>
                   <button
                     type="button"
-                    aria-label={`Move ${chapter.title} up`}
+                    aria-label={t("Move {title} up", { title: chapter.title })}
                     onClick={() => studio.changeProject((current) => moveChapter(current, id, -1))}
                   >
                     ↑
@@ -365,7 +366,7 @@ export function OutlineView() {
                   <button
                     type="button"
                     data-tour="move-down"
-                    aria-label={`Move ${chapter.title} down`}
+                    aria-label={t("Move {title} down", { title: chapter.title })}
                     onClick={() => studio.changeProject((current) => moveChapter(current, id, 1))}
                   >
                     ↓
@@ -384,28 +385,28 @@ export function OutlineView() {
                     tag={tag}
                     tags={project.colorTags}
                     label={chapter.title}
-                    onPick={(tagId) => studio.changeProject((current) => setChapterColor(current, id, tagId), { label: "chapter tag" })}
+                    onPick={(tagId) => studio.changeProject((current) => setChapterColor(current, id, tagId), { label: t("chapter tag") })}
                     onEditTags={() => setTagsOpen(true)}
                   />
                   <TitleInput
-                    className="card-text"
-                    aria-label="Chapter title"
+                    className="card-text chapter-heading"
+                    aria-label={t("Chapter title")}
                     value={chapter.title}
-                    placeholder="Chapter title"
+                    placeholder={t("Chapter title")}
                     onCommit={(title) =>
-                      studio.changeProject((current) => renameChapter(current, id, title), { label: "chapter rename", coalesce: `rename:${id}` })
+                      studio.changeProject((current) => renameChapter(current, id, title), { label: t("chapter rename"), coalesce: `rename:${id}` })
                     }
                   />
                   <TurnChips names={turns.get(id)} />
                   <span>{cachedWordCount(studio.texts[id] ?? "").toLocaleString()}</span>
                   <button type="button" onClick={() => studio.deleteChapter(id)}>
-                    Remove
+                    {t("Remove")}
                   </button>
                 </div>
                 <textarea
                   className="card-text"
-                  aria-label="Synopsis"
-                  placeholder="Synopsis"
+                  aria-label={t("Synopsis")}
+                  placeholder={t("Synopsis")}
                   value={chapter.synopsis}
                   onChange={(event) => studio.changeProject((current) => setSynopsis(current, id, event.target.value), { label: "synopsis", coalesce: `syn:${id}` })}
                 />
@@ -423,33 +424,33 @@ export function OutlineView() {
                         <div className="beat-row">
                           <input
                             className="card-text"
-                            aria-label={`Beat ${scene + 1}`}
+                            aria-label={t("Beat {scene}", { scene: scene + 1 })}
                             value={beat.text}
                             onChange={(event) =>
                               studio.changeProject((current) => updateBeat(current, id, beat.id, event.target.value), { label: "beat", coalesce: `beat:${beat.id}` })
                             }
                           />
                           {written ? (
-                            <span className="beat-written muted small" title={`Scene ${scene + 1} of this chapter has words in it`}>
-                              Written
+                            <span className="beat-written muted small" title={t("Scene {scene} of this chapter has words in it", { scene: scene + 1 })}>
+                              {t("Written")}
                             </span>
                           ) : (
-                            <label className="beat-show" title={`Show this beat in scene ${scene + 1} of the chapter until you write it`}>
+                            <label className="beat-show" title={t("Show this beat in scene {scene} of the chapter until you write it", { scene: scene + 1 })}>
                               <input
                                 type="checkbox"
                                 checked={beat.show === true}
                                 onChange={(event) =>
-                                  studio.changeProject((current) => showBeat(current, id, beat.id, event.target.checked), { label: event.target.checked ? "showing a beat" : "hiding a beat" })
+                                  studio.changeProject((current) => showBeat(current, id, beat.id, event.target.checked), { label: event.target.checked ? t("showing a beat") : t("hiding a beat") })
                                 }
                               />{" "}
-                              Show in chapter
+                              {t("Show in chapter")}
                             </label>
                           )}
-                          <button type="button" data-tour="details" className="ghost small" aria-expanded={sceneOpen === beat.id} title="POV, place, who is there, when, and status" onClick={() => toggleScene(beat.id)}>
-                            Details
+                          <button type="button" data-tour="details" className="ghost small" aria-expanded={sceneOpen === beat.id} title={t("POV, place, who is there, when, and status")} onClick={() => toggleScene(beat.id)}>
+                            {t("Details")}
                           </button>
                           <button type="button" onClick={() => studio.changeProject((current) => removeBeat(current, id, beat.id))}>
-                            Delete beat
+                            {t("Delete beat")}
                           </button>
                         </div>
                         <SceneLine project={project} beat={beat} open={sceneOpen === beat.id} onToggle={() => toggleScene(beat.id)} />
@@ -458,7 +459,7 @@ export function OutlineView() {
                     );
                   })}
                   <button type="button" data-tour="add-beat" onClick={() => studio.changeProject((current) => addBeat(current, id))}>
-                    Add beat
+                    {t("Add beat")}
                   </button>
                 </div>
               </article>
@@ -496,10 +497,10 @@ function ReorderButtons({
 }) {
   return (
     <div className="reorder">
-      <button type="button" aria-label={`Move ${label} up`} onClick={onUp}>
+      <button type="button" aria-label={t("Move {label} up", { label })} onClick={onUp}>
         ↑
       </button>
-      <button type="button" aria-label={`Move ${label} down`} onClick={onDown}>
+      <button type="button" aria-label={t("Move {label} down", { label })} onClick={onDown}>
         ↓
       </button>
     </div>

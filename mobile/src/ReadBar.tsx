@@ -1,3 +1,4 @@
+import { t, tx } from "../../src/i18n";
 import { useEffect, useState } from "react";
 import { Sheet } from "./App";
 import { Icon } from "./Icon";
@@ -18,14 +19,14 @@ export function ReadBar() {
   }, [playing]);
 
   return (
-    <div className="writing-tools reading" role="toolbar" aria-label="Reading aloud">
+    <div className="writing-tools reading" role="toolbar" aria-label={t("Reading aloud")}>
       <button type="button" className="which" onClick={() => setChoosing(true)}>
-        Voice · {speed}×
+        {tx("Voice · {speed}×", { speed })}
       </button>
-      <button type="button" className="icon" aria-label="Previous line" onClick={() => stepReading(-1)}><Icon name="back" /></button>
-      <button type="button" className="icon play" aria-label={playing ? "Pause reading" : "Carry on reading"} onClick={playing ? pauseReading : resumeReading}><Icon name={playing ? "pause" : "play"} /></button>
-      <button type="button" className="icon" aria-label="Next line" onClick={() => stepReading(1)}><Icon name="next" /></button>
-      <button type="button" className="icon last" aria-label="Stop reading" onClick={stopReading}><Icon name="close" /></button>
+      <button type="button" className="icon" aria-label={t("Previous line")} onClick={() => stepReading(-1)}><Icon name="back" /></button>
+      <button type="button" className="icon play" aria-label={playing ? t("Pause reading") : t("Carry on reading")} onClick={playing ? pauseReading : resumeReading}><Icon name={playing ? "pause" : "play"} /></button>
+      <button type="button" className="icon" aria-label={t("Next line")} onClick={() => stepReading(1)}><Icon name="next" /></button>
+      <button type="button" className="icon last" aria-label={t("Stop reading")} onClick={stopReading}><Icon name="close" /></button>
       {error && <p role="alert">{error}</p>}
       {choosing && <VoiceSheet onClose={() => setChoosing(false)} />}
     </div>
@@ -41,20 +42,20 @@ function VoiceSheet({ onClose }: { onClose: () => void }) {
     return () => void (live = false);
   }, []);
   return (
-    <Sheet title="Reading voice" onClose={onClose}>
+    <Sheet title={t("Reading voice")} onClose={onClose}>
       <label className="setting">
-        Speed
+        {t("Speed")}
         <input type="range" min={0.6} max={1.8} step={0.1} value={speed} onChange={(event) => setReadingTaste({ speed: Number(event.target.value) })} />
         <output>{speed}×</output>
       </label>
       <ul className="pages">
-        {[{ id: "", name: "Usual voice" }, ...named(voices ?? [])].map(({ id, name }) => (
+        {[{ id: "", name: t("Usual voice") }, ...named(voices ?? [])].map(({ id, name }) => (
           <li key={id} className={id === voice ? "current" : ""}>
             <button type="button" aria-pressed={id === voice} onClick={() => setReadingTaste({ voice: id })}>{name}</button>
           </li>
         ))}
       </ul>
-      <p className="hint">Add voices in the phone's text-to-speech settings.</p>
+      <p className="hint">{t("Add voices in the phone's text-to-speech settings.")}</p>
     </Sheet>
   );
 }

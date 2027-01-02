@@ -1,3 +1,4 @@
+import { t } from "../i18n";
 import { useSyncExternalStore } from "react";
 import type { Respelling } from "./pronounce";
 import { downloadVoices } from "./voiceDownload";
@@ -74,7 +75,7 @@ export function loadVoice(): Promise<void> {
       rest(new Error(message));
       reject(new Error(message));
     };
-    created.addEventListener("error", () => failed("The voice stopped. Try again."));
+    created.addEventListener("error", () => failed(t("The voice stopped. Try again.")));
     created.addEventListener("message", ({ data: reply }: MessageEvent<VoiceReply>) => {
       if (reply.type === "progress") set({ download: reply.done });
       else if (reply.type === "ready") {
@@ -88,7 +89,7 @@ export function loadVoice(): Promise<void> {
         set({ phase: "ready", download: null, engine: reply.engine });
         resolve();
       } else if (reply.type === "failed") {
-        failed(known ? `The voice could not start (${reply.message}).` : `Couldn't download the voice. Check your internet connection and try again. (${reply.message})`);
+        failed(known ? t("The voice could not start ({message}).", { message: reply.message }) : t("Couldn't download the voice. Check your internet connection and try again. ({message})", { message: reply.message }));
       } else if (reply.type !== "unsure") {
         const job = sent.get(reply.id);
         sent.delete(reply.id);
@@ -125,7 +126,7 @@ function next(): void {
     worker.postMessage(request);
   }
   window.clearTimeout(restTimer);
-  if (sent.size === 0 && waiting.length === 0) restTimer = window.setTimeout(() => rest(new Error("Stopped")), REST_AFTER);
+  if (sent.size === 0 && waiting.length === 0) restTimer = window.setTimeout(() => rest(new Error(t("Stopped"))), REST_AFTER);
 }
 
 function rest(why: Error): void {

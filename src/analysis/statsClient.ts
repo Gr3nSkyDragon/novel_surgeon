@@ -1,3 +1,4 @@
+import { language, spoken, t } from "../i18n";
 import type { BookStats, StatsChapterInput } from "./stats";
 
 let worker: Worker | null = null;
@@ -7,15 +8,16 @@ const waiting = new Map<number, { channel: string; resolve: (stats: BookStats) =
 function ensureWorker(): Worker {
   if (worker) return worker;
   const created = new Worker(new URL("./statsWorker.ts", import.meta.url), { type: "module" });
+  if (language() !== "en") created.postMessage({ speak: spoken() });
   created.addEventListener("message", (event: MessageEvent<{ id: number; stats?: BookStats; error?: string }>) => {
     const pending = waiting.get(event.data.id);
     if (!pending) return;
     waiting.delete(event.data.id);
     if (event.data.stats) pending.resolve(event.data.stats);
-    else pending.reject(new Error(event.data.error ?? "The statistics could not be computed."));
+    else pending.reject(new Error(event.data.error ?? t("The statistics could not be computed.")));
   });
   created.addEventListener("error", () => {
-    for (const pending of waiting.values()) pending.reject(new Error("The statistics worker stopped."));
+    for (const pending of waiting.values()) pending.reject(new Error(t("The statistics worker stopped.")));
     waiting.clear();
     if (worker === created) worker = null;
     created.terminate();

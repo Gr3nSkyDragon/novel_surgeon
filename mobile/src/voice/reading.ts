@@ -1,3 +1,4 @@
+import { t } from "../../../src/i18n";
 import { Capacitor, registerPlugin } from "@capacitor/core";
 import { useSyncExternalStore } from "react";
 import { chapterLines, type Line } from "../../../src/voice/lines";
@@ -76,14 +77,14 @@ async function speak(line: Line, signal: AbortSignal): Promise<void> {
     const usual = usable.find(({ lang }) => lang === navigator.language) ?? usable.find(({ lang }) => spoken(lang) === spoken(navigator.language));
     const wanted = usable.find(({ id }) => id === taste.voice) ?? usual;
     const voice = localVoices().find((item) => item.voiceURI === wanted?.id);
-    if (!voice) throw new Error("This browser has no voice. Try the phone app.");
+    if (!voice) throw new Error(t("This browser has no voice. Try the phone app."));
     await new Promise<void>((done, fail) => {
       const words = new SpeechSynthesisUtterance(line.text);
       words.voice = voice;
       words.lang = voice.lang;
       words.rate = taste.speed;
       words.onend = () => done();
-      words.onerror = () => (signal.aborted ? done() : fail(new Error("The voice stopped. Try another one.")));
+      words.onerror = () => (signal.aborted ? done() : fail(new Error(t("The voice stopped. Try another one."))));
       signal.addEventListener("abort", () => (speechSynthesis.cancel(), done()), { once: true });
       speechSynthesis.speak(words);
     });
@@ -133,7 +134,7 @@ async function readOn(start: Place): Promise<void> {
   } catch (reason) {
     if (mine.signal.aborted) return;
     run = null;
-    set({ phase: "paused", error: reason instanceof Error && reason.message ? reason.message : "Reading stopped." });
+    set({ phase: "paused", error: reason instanceof Error && reason.message ? reason.message : t("Reading stopped.") });
   }
 }
 

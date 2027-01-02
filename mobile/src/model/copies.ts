@@ -1,3 +1,4 @@
+import { t, tn } from "../../../src/i18n";
 import { wordCount } from "../../../src/model/markdown";
 import { MODES, hasWork, type Doc, type WriteDoc } from "./docs";
 import { foldIn } from "./pages";
@@ -20,7 +21,7 @@ export const COPY_EXTENSION = ".novelsurgeon";
 export const pagesOf = (docs: Doc[], project: string) => docs.filter((doc) => projectOf(doc) === project);
 /** The projects with anything in them, and the loose pages when there are some. */
 export const worthKeeping = (docs: Doc[]): string[] => [...new Set(docs.filter(hasWork).map(projectOf))];
-export const titleOf = (docs: Doc[], project: string) => (project === LOOSE ? "Loose pages" : booksIn(docs).find((book) => book.id === project)?.title.trim() || "Untitled project");
+export const titleOf = (docs: Doc[], project: string) => (project === LOOSE ? t("Loose pages") : booksIn(docs).find((book) => book.id === project)?.title.trim() || t("Untitled project"));
 
 /** Changes when anything written does, and not when a chapter is only looked at. */
 export const contentsOf = ({ docs, snapshots }: Pick<Copy, "docs" | "snapshots">): string =>
@@ -46,7 +47,7 @@ export async function readCopy(file: Blob): Promise<(Copy & { pictures: { path: 
   if (!zip || !pages) return null;
   const copy = JSON.parse(pages) as Copy;
   const whole = typeof copy.project === "string" && Array.isArray(copy.docs) && copy.docs.length > 0 && copy.docs.every((doc) => typeof doc?.id === "string" && MODES.includes(doc.mode) && projectOf(doc) === copy.project);
-  if (!whole || (copy.project !== LOOSE && !booksIn(copy.docs).length)) throw new Error("That backup can't be read.");
+  if (!whole || (copy.project !== LOOSE && !booksIn(copy.docs).length)) throw new Error(t("That backup can't be read."));
   const pictures = await Promise.all(Object.values(zip.files).filter((entry) => !entry.dir && PICTURE.test(entry.name)).map(async (entry) => ({ path: entry.name, bytes: new Uint8Array(await entry.async("uint8array")) })));
   return { project: copy.project, title: String(copy.title), at: Number(copy.at), docs: copy.docs, snapshots: copy.snapshots ?? {}, pictures };
 }
@@ -55,7 +56,7 @@ const two = (value: number) => String(value).padStart(2, "0");
 
 /** One folder for each project. The end of its id tells it from another of the same name, and finds it again when it is renamed. */
 export function folderName(title: string, project: string): string {
-  const safe = title.replace(/[^\p{L}\p{N} _'’-]/gu, "").replace(/\s+/g, " ").trim().slice(0, 60).trim() || "Untitled project";
+  const safe = title.replace(/[^\p{L}\p{N} _'’-]/gu, "").replace(/\s+/g, " ").trim().slice(0, 60).trim() || t("Untitled project");
   return project === LOOSE ? safe : `${safe} (${project.slice(-8)})`;
 }
 export const isFolderOf = (folder: string, project: string) => (project === LOOSE ? folder === "Loose pages" : folder.endsWith(`(${project.slice(-8)})`));
@@ -66,7 +67,7 @@ export function copyName({ docs, at }: Pick<Copy, "docs" | "at">): string {
   const [book] = booksIn(docs);
   const pages = docs.filter(hasWork).length;
   const words = book ? book.project.chapters.reduce((sum, chapter) => sum + wordCount(book.texts[chapter.id] ?? ""), 0) : 0;
-  const much = book ? `${words} ${words === 1 ? "word" : "words"}` : `${pages} ${pages === 1 ? "page" : "pages"}`;
+  const much = book ? tn(words, "{words} word", "{words} words", { words }) : tn(pages, "{pages} page", "{pages} pages", { pages });
   return `${day.getFullYear()}-${two(day.getMonth() + 1)}-${two(day.getDate())} ${two(day.getHours())}-${two(day.getMinutes())}-${two(day.getSeconds())} (${much})${COPY_EXTENSION}`;
 }
 /** Null for a file that isn't one of ours. */

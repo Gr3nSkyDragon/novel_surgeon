@@ -1,3 +1,4 @@
+import { t } from "../i18n";
 import { heldBox, holdBox, parseBoxes, type HeldBox } from "./boxArt";
 import { INK } from "./exportPrint";
 import { liftWhite, onWhite, pixelsOf, tidyName, type Added } from "./ownPieces";
@@ -25,14 +26,14 @@ export async function readBox(file: File): Promise<Added<OwnBox>> {
   // One that is see-through already has no page behind it, and its white is drawn.
   if (onWhite(image) && !seeThrough(image)) (colorful ? floodWhite : liftWhite)(image);
   const area = drawnArea(image);
-  if (!area) throw new Error(`“${file.name}” looks empty.`);
+  if (!area) throw new Error(t("“{name}” looks empty.", { name: file.name }));
   const trimmed = document.createElement("canvas");
   const [w, h] = [area.right - area.left, area.bottom - area.top];
   trimmed.width = w;
   trimmed.height = h;
   const pen = trimmed.getContext("2d", { willReadFrequently: true })!;
   pen.putImageData(image, -area.left, -area.top);
-  if (Math.min(w, h) < 8) throw new Error(`“${file.name}” is too small.`);
+  if (Math.min(w, h) < 8) throw new Error(t("“{name}” is too small.", { name: file.name }));
   const bytes = await canvasBytes(trimmed, "image/png");
   const id = `own-${(await hashBytes(bytes)).slice(0, 12)}`;
   const { cut, frame: edge } = measureBox(pen.getImageData(0, 0, w, h));

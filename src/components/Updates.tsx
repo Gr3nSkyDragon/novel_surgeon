@@ -1,3 +1,4 @@
+import { t, tx } from "../i18n";
 import { useEffect, useRef, useState } from "react";
 import { useAudiobook } from "../state/audiobook";
 import { useStudio } from "../state/studio";
@@ -11,9 +12,9 @@ const openDialog = () => window.dispatchEvent(new Event(OPEN));
 export function UpdateButton({ className, compact }: { className: string; compact?: boolean }) {
   const update = useUpdates();
   if (!update?.latest || (update.state !== "ready" && update.state !== "manual")) return null;
-  const label = update.state === "ready" ? "Restart to Update" : "New Version";
+  const label = update.state === "ready" ? t("Restart to Update") : t("New Version");
   return (
-    <button type="button" className={`${className} update-button`} title={`Novel Surgeon ${update.latest} is ${update.state === "ready" ? "ready" : "out"}`} aria-label={compact ? label : undefined} onClick={openDialog}>
+    <button type="button" className={`${className} update-button`} title={(update.state === "ready" ? t("Novel Surgeon {latest} is ready", { latest: update.latest }) : t("Novel Surgeon {latest} is out", { latest: update.latest }))} aria-label={compact ? label : undefined} onClick={openDialog}>
       <DownloadIcon size={compact ? 18 : 16} /> {!compact && label}
     </button>
   );
@@ -25,7 +26,7 @@ export function UpdateRing() {
   if (update?.state !== "downloading") return null;
   const done = Math.round(update.progress * 100);
   return (
-    <span className="update-ring" role="progressbar" aria-valuenow={done} aria-label={`Downloading ${update.latest}`} title={`Downloading ${update.latest}: ${done}%`}>
+    <span className="update-ring" role="progressbar" aria-valuenow={done} aria-label={t("Downloading {latest}", { latest: update.latest })} title={t("Downloading {latest}: {done}%", { latest: update.latest, done })}>
       <svg viewBox="0 0 24 24" aria-hidden="true">
         <circle cx="12" cy="12" r="9" pathLength={100} />
         <circle cx="12" cy="12" r="9" pathLength={100} strokeDasharray={`${done} 100`} />
@@ -55,13 +56,13 @@ export function Updates() {
   useEffect(() => {
     if (update?.outcome) {
       const { ok, version } = update.outcome;
-      if (ok) notify(`Updated to ${version}.`);
-      else notify(`Couldn’t install ${version}. Nothing was lost.`, { action: { label: "Download", run: openDialog } });
+      if (ok) notify(t("Updated to {version}.", { version }));
+      else notify(t("Couldn’t install {version}. Nothing was lost.", { version }), { action: { label: t("Download"), run: openDialog } });
       void outcomeSeen();
     }
     if (update?.state === "ready" && update.latest !== told.current) {
       told.current = update.latest;
-      notify(`Version ${update.latest} is ready.`, { action: { label: "Update", run: openDialog } });
+      notify(t("Version {latest} is ready.", { latest: update.latest }), { action: { label: t("Update"), run: openDialog } });
     }
   }, [update, notify]);
 
@@ -92,25 +93,25 @@ export function Updates() {
     <div className="modal-back" role="dialog" aria-modal="true" aria-labelledby="update-title" onClick={() => setOpen(false)}>
       <div className="modal update-modal" onClick={(event) => event.stopPropagation()}>
         <div className="modal-head">
-          <h2 id="update-title">{ready ? `Update to ${update.latest}` : `Version ${update.latest} is available`}</h2>
-          <button type="button" className="icon-button" aria-label="Close" onClick={() => setOpen(false)}>
+          <h2 id="update-title">{ready ? t("Update to {latest}", { latest: update.latest }) : t("Version {latest} is available", { latest: update.latest })}</h2>
+          <button type="button" className="icon-button" aria-label={t("Close")} onClick={() => setOpen(false)}>
             <CloseIcon />
           </button>
         </div>
         {ready ? (
-          <p>Your work is saved, and the app restarts.</p>
+          <p>{t("Your work is saved, and the app restarts.")}</p>
         ) : (
-          <p>{update.message ?? "It can’t install by itself."} Download it and run the installer.</p>
+          <p>{tx("{message} Download it and run the installer.", { message: update.message ?? t("It can’t install by itself.") })}</p>
         )}
-        {ready && recording && <p>Stops the MP3 in progress. Finished chapters are kept.</p>}
-        {ready && unsaved && <p className="danger-text">This book isn’t saved and will be lost. Save it to your library first.</p>}
+        {ready && recording && <p>{t("Stops the MP3 in progress. Finished chapters are kept.")}</p>}
+        {ready && unsaved && <p className="danger-text">{t("This book isn’t saved and will be lost. Save it to your library first.")}</p>}
         <div className="row">
           <button type="button" className="ghost" onClick={() => setOpen(false)}>
-            Later
+            {t("Later")}
           </button>
           {ready ? (
             <button type="button" className="primary" disabled={busy !== null} onClick={() => void restart()}>
-              {busy === "saving" ? "Saving…" : busy === "restarting" ? "Restarting…" : unsaved ? "Restart anyway" : "Restart now"}
+              {busy === "saving" ? t("Saving…") : busy === "restarting" ? t("Restarting…") : unsaved ? t("Restart anyway") : t("Restart now")}
             </button>
           ) : (
             <button
@@ -121,7 +122,7 @@ export function Updates() {
                 setOpen(false);
               }}
             >
-              Download
+              {t("Download")}
             </button>
           )}
         </div>

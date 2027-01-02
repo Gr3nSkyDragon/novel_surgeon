@@ -1,3 +1,4 @@
+import { t, tn } from "../i18n";
 /**
  * The printed book held open: two facing pages at a time.
  *
@@ -28,7 +29,7 @@ export function clampOpening(opening: number, pages: number, cover: boolean): nu
 
 /** "PDF page 1 of 240", "PDF pages 12 and 13 of 240", or "Cover". Counted as the PDF does; the printed numbers skip the title page. */
 export function openingLabel(opening: number, pages: number): string {
-  if (opening === COVER_OPENING) return "Cover";
+  if (opening === COVER_OPENING) return t("Cover");
   const shown = facingPages(opening, pages).filter((page) => page !== null).map((page) => page + 1);
-  return `${shown.length === 1 ? "PDF page" : "PDF pages"} ${shown.join(" and ")} of ${pages}`;
+  return tn(shown.length, "PDF page {shown} of {pages}", "PDF pages {shown} of {pages}", { shown: shown.join(" and "), pages });
 }

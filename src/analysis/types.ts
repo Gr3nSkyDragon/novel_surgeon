@@ -1,3 +1,4 @@
+import { t } from "../i18n";
 export type FindingGroup = "repetition" | "style" | "rhythm" | "dialogue" | "narrative" | "grammar";
 
 export type Finding = {
@@ -19,12 +20,12 @@ export type Finding = {
 };
 
 export const GROUP_LABELS: Record<FindingGroup, string> = {
-  repetition: "Repetition",
-  style: "Style",
-  rhythm: "Rhythm",
-  dialogue: "Dialogue",
-  narrative: "Narrative",
-  grammar: "Grammar",
+  repetition: t("Repetition"),
+  style: t("Style"),
+  rhythm: t("Rhythm"),
+  dialogue: t("Dialogue"),
+  narrative: t("Narrative"),
+  grammar: t("Grammar"),
 };
 
 /** One highlight color per kind of note, used in the text and in the list. */
@@ -47,18 +48,18 @@ export function noteKey(finding: Finding): string {
 }
 
 const EXPLANATIONS: [RegExp, string][] = [
-  [/filter/, "A filter word puts the character between the reader and the moment. Try showing the thing itself."],
-  [/echo|repeat/, "The same word returns within a few words. Try a synonym, or recast the sentence."],
-  [/intensif|very|really/, "Intensifiers often weaken. Try one exact word."],
-  [/hedge|qualif|a little|somewhat|rather/, "A hedge can sound unsure, unless it's a character's voice."],
-  [/adverb/, "An adverb doing a verb's work. Try a stronger verb."],
-  [/passive/, "Passive voice hides who did it. Name the doer if it matters."],
-  [/clich/, "A familiar phrase. Try something fresher."],
-  [/starter|opening|begin/, "Several sentences start the same way. Vary the openings."],
-  [/long.?sentence|rhythm|monoton/, "These sentences are close in length. Vary the rhythm."],
-  [/dialog|tag|speaker/, "A dialogue tag drawing attention to itself. \"Said\" or an action beat is usually invisible in the best way."],
-  [/tense|pov|person|narrat/, "The narration may shift tense or point of view here."],
-  [/wordy|nominal/, "Wordy. Try fewer words."],
+  [/filter/, t("A filter word puts the character between the reader and the moment. Try showing the thing itself.")],
+  [/echo|repeat/, t("The same word returns within a few words. Try a synonym, or recast the sentence.")],
+  [/intensif|very|really/, t("Intensifiers often weaken. Try one exact word.")],
+  [/hedge|qualif|a little|somewhat|rather/, t("A hedge can sound unsure, unless it's a character's voice.")],
+  [/adverb/, t("An adverb doing a verb's work. Try a stronger verb.")],
+  [/passive/, t("Passive voice hides who did it. Name the doer if it matters.")],
+  [/clich/, t("A familiar phrase. Try something fresher.")],
+  [/starter|opening|begin/, t("Several sentences start the same way. Vary the openings.")],
+  [/long.?sentence|rhythm|monoton/, t("These sentences are close in length. Vary the rhythm.")],
+  [/dialog|tag|speaker/, t("A dialogue tag drawing attention to itself. \"Said\" or an action beat is usually invisible in the best way.")],
+  [/tense|pov|person|narrat/, t("The narration may shift tense or point of view here.")],
+  [/wordy|nominal/, t("Wordy. Try fewer words.")],
 ];
 
 /** A plain-English line for notes whose message is only the flagged word. */

@@ -1,3 +1,4 @@
+import { t, tn } from "../i18n";
 import { Fragment, useDeferredValue, useEffect, useMemo, useState, type ReactNode } from "react";
 import type { Entry } from "../model/bible";
 import { RENAME_GROUPS, renameEverywhere, renameHits, suggestPairs, type NamePair, type RenameHit } from "../model/rename";
@@ -50,13 +51,13 @@ export function RenameDialog({ entry, onClose }: { entry: Entry; onClose: () => 
   const rename = (pairs: NamePair[], skipped: Map<string, Set<string>>) => {
     const count = studio.renameEntry(entry.id, pairs, skipped.get("") ?? new Set());
     const changes = new Map(others.map(({ book, entry: twin }) => [book.id, renameIn(twin, pairs, skipped.get(book.id) ?? new Set())]));
-    const more = !!desk?.change(changes, "the new name", { backup: "asked" });
+    const more = !!desk?.change(changes, t("the new name"), { backup: "asked" });
     onClose();
     if (desk && more) inSeriesTurn(studio.libraryId, () => desk.flush());
     if (!count && !more) return;
-    studio.notify(more ? "Renamed through the series" : `Renamed in ${count === 1 ? "one place" : `${count.toLocaleString()} places`}`, {
+    studio.notify(more ? t("Renamed through the series") : t("Renamed in {x}", { x: tn(count, "one place", "{count} places", { count: count.toLocaleString() }) }), {
       action: {
-        label: "Undo",
+        label: t("Undo"),
         run: () => {
           // On the series page by now, where the other books are open: Undo there does it.
           if (more && !stillOpen(studio.libraryId)) return;
@@ -70,7 +71,7 @@ export function RenameDialog({ entry, onClose }: { entry: Entry; onClose: () => 
   };
   return (
     <RenamePlaces places={places} onRename={rename} onClose={onClose}>
-      {shared.length > 0 && <Toggle checked={series} onChange={setSeries} label={`Also in ${names}`} hint={!desk && series ? "Reading…" : "Backed up first."} />}
+      {shared.length > 0 && <Toggle checked={series} onChange={setSeries} label={t("Also in {names}", { names })} hint={!desk && series ? t("Reading…") : t("Backed up first.")} />}
     </RenamePlaces>
   );
 }
@@ -105,28 +106,28 @@ export function RenamePlaces({ places, onRename, onClose, children }: { places: 
     onRename(JSON.parse(pairs) as NamePair[], left);
   };
   return (
-    <Dialog title={`Rename “${entry.name.trim()}” everywhere`} className="stack-dialog split-dialog rename-dialog" onClose={onClose}>
+    <Dialog title={t("Rename “{name}” everywhere", { name: entry.name.trim() })} className="stack-dialog split-dialog rename-dialog" onClose={onClose}>
       <label className="front-field">
-        <span>New name</span>
+        <span>{t("New name")}</span>
         <input data-tour="new-name" autoFocus value={name} maxLength={300} onFocus={(event) => event.target.select()} onChange={(event) => setName(event.target.value)} />
       </label>
       {(suggested.length > 1 || added.length > 0) && (
-        <div className="rename-pairs" role="group" aria-label="Other names">
+        <div className="rename-pairs" role="group" aria-label={t("Other names")}>
           {suggested.slice(1).map((pair) => (
             <label key={pair.from}>
               <span>{pair.from}</span>
               <span aria-hidden="true">→</span>
-              <input value={pair.to} aria-label={`${pair.from} becomes`} placeholder="Leave as it is" onChange={(event) => setOwn({ ...own, [pair.from]: event.target.value })} />
+              <input value={pair.to} aria-label={t("{from} becomes", { from: pair.from })} placeholder={t("Leave as it is")} onChange={(event) => setOwn({ ...own, [pair.from]: event.target.value })} />
             </label>
           ))}
           {added.map((pair, index) => {
             const edit = (patch: Partial<NamePair>) => setAdded(added.map((item, at) => (at === index ? { ...item, ...patch } : item)));
             return (
               <div key={index} className="rename-own">
-                <input value={pair.from} placeholder="Another spelling" aria-label="Another spelling" onChange={(event) => edit({ from: event.target.value })} />
+                <input value={pair.from} placeholder={t("Another spelling")} aria-label={t("Another spelling")} onChange={(event) => edit({ from: event.target.value })} />
                 <span aria-hidden="true">→</span>
-                <input value={pair.to} placeholder="Becomes" aria-label="Becomes" onChange={(event) => edit({ to: event.target.value })} />
-                <button type="button" className="icon-button" aria-label="Remove this spelling" onClick={() => setAdded(added.filter((_, at) => at !== index))}>
+                <input value={pair.to} placeholder={t("Becomes")} aria-label={t("Becomes")} onChange={(event) => edit({ to: event.target.value })} />
+                <button type="button" className="icon-button" aria-label={t("Remove this spelling")} onClick={() => setAdded(added.filter((_, at) => at !== index))}>
                   <CloseIcon size={13} />
                 </button>
               </div>
@@ -136,7 +137,7 @@ export function RenamePlaces({ places, onRename, onClose, children }: { places: 
       )}
       {suggested.length > 0 && (
         <button type="button" className="link-button small rename-add" onClick={() => setAdded([...added, { from: "", to: "" }])}>
-          <PlusIcon size={12} /> Another spelling
+          <PlusIcon size={12} />{" "}{t("Another spelling")}
         </button>
       )}
       {children}
@@ -152,16 +153,16 @@ export function RenamePlaces({ places, onRename, onClose, children }: { places: 
             </Fragment>
           ))
         ) : (
-          <p className="muted small">{suggested.length ? "Not found anywhere." : "Type the new name."}</p>
+          <p className="muted small">{suggested.length ? t("Not found anywhere.") : t("Type the new name.")}</p>
         )}
       </div>
-      {entry.say && taken > 0 && <p className="muted small">Its pronunciation is cleared.</p>}
+      {entry.say && taken > 0 && <p className="muted small">{t("Its pronunciation is cleared.")}</p>}
       <div className="row">
         <button type="button" className="primary" data-tour="rename-go" disabled={!taken || !settled} onClick={rename}>
-          {taken ? `Rename in ${taken === 1 ? "1 place" : `${taken.toLocaleString()} places`}` : "Rename"}
+          {taken ? t("Rename in {x}", { x: tn(taken, "1 place", "{taken} places", { taken: taken.toLocaleString() }) }) : t("Rename")}
         </button>
         <button type="button" className="ghost" onClick={onClose}>
-          Cancel
+          {t("Cancel")}
         </button>
       </div>
     </Dialog>
@@ -182,7 +183,7 @@ function Places({ label, hits, skipped, toggle }: { label: string; hits: RenameH
       <summary>
         <input
           type="checkbox"
-          aria-label={`All in ${label}`}
+          aria-label={t("All in {label}", { label })}
           checked={on === hits.length}
           ref={(box) => {
             if (box) box.indeterminate = on > 0 && on < hits.length;
@@ -191,7 +192,7 @@ function Places({ label, hits, skipped, toggle }: { label: string; hits: RenameH
           onChange={(event) => toggle(hits.map((hit) => hit.id), event.target.checked)}
         />
         <strong>{label}</strong>
-        <span className="muted small">{on === hits.length ? hits.length.toLocaleString() : `${on.toLocaleString()} of ${hits.length.toLocaleString()}`}</span>
+        <span className="muted small">{on === hits.length ? hits.length.toLocaleString() : t("{on} of {hits}", { on: on.toLocaleString(), hits: hits.length.toLocaleString() })}</span>
       </summary>
       {hits.slice(0, room).map((hit) => (
         <label key={hit.id} className="rename-hit">
@@ -206,7 +207,7 @@ function Places({ label, hits, skipped, toggle }: { label: string; hits: RenameH
       ))}
       {hits.length > room && (
         <button type="button" className="link-button small" onClick={() => setRoom(room + PAGE)}>
-          Show more
+          {t("Show more")}
         </button>
       )}
     </details>

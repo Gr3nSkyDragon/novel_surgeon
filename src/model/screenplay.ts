@@ -1,16 +1,17 @@
+import { t } from "../i18n";
 /**
  * A screenplay as a list of lines, each one kind of thing: a scene heading,
  * some action, a character's name. It is saved as Fountain, the plain text
  * format other script apps read, so the file on disk is useful without this one.
  */
 export const ELEMENTS = [
-  { id: "scene", label: "Scene heading" },
-  { id: "action", label: "Action" },
-  { id: "character", label: "Character" },
-  { id: "parenthetical", label: "Parenthetical" },
-  { id: "dialogue", label: "Dialogue" },
-  { id: "transition", label: "Transition" },
-  { id: "shot", label: "Shot" },
+  { id: "scene", label: t("Scene heading") },
+  { id: "action", label: t("Action") },
+  { id: "character", label: t("Character") },
+  { id: "parenthetical", label: t("Parenthetical") },
+  { id: "dialogue", label: t("Dialogue") },
+  { id: "transition", label: t("Transition") },
+  { id: "shot", label: t("Shot") },
 ] as const;
 export type Element = (typeof ELEMENTS)[number]["id"];
 

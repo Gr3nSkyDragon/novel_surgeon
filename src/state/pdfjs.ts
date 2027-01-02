@@ -1,3 +1,4 @@
+import { t } from "../i18n";
 import type { PDFDocumentProxy } from "pdfjs-dist";
 
 /** What PDFs may need besides the reader: the letters every PDF may count on, and what unpacks scanned pages. */
@@ -6,7 +7,7 @@ const EXTRAS = import.meta.glob(["/node_modules/pdfjs-dist/standard_fonts/*.{pfb
 class Extras {
   async fetch({ filename }: { filename: string }): Promise<Uint8Array> {
     const found = Object.keys(EXTRAS).find((path) => path.endsWith(`/${filename}`));
-    if (!found) throw new Error(`No ${filename}`);
+    if (!found) throw new Error(t("No {filename}", { filename }));
     return new Uint8Array(await (await fetch(await EXTRAS[found]())).arrayBuffer());
   }
 }
@@ -33,4 +34,4 @@ export async function openPdf(bytes: Uint8Array): Promise<PDFDocumentProxy> {
 
 /** What went wrong opening a PDF, in words for the writer. */
 export const pdfTrouble = (reason: { name?: string; message?: string }) =>
-  reason.name === "PasswordException" ? "That PDF is locked with a password." : reason.name === "InvalidPDFException" ? "That file is not a PDF that can be read." : (reason.message ?? "That PDF could not be read.");
+  reason.name === "PasswordException" ? t("That PDF is locked with a password.") : reason.name === "InvalidPDFException" ? t("That file is not a PDF that can be read.") : (reason.message ?? t("That PDF could not be read."));

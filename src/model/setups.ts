@@ -1,3 +1,4 @@
+import { t } from "../i18n";
 import { bookBeats } from "./corkboard";
 import { createId } from "./ids";
 import type { Beat, Project } from "./types";
@@ -28,15 +29,15 @@ export type SetupKind = "question" | "clue" | "twist" | "herring";
 type KindWords = { id: SetupKind | "setup"; label: string; /** Said while it has no payoff. */ waiting: string; /** Before the name of the scene that answers it. */ paid: string; example: string };
 
 export const SETUP_KINDS: KindWords[] = [
-  { id: "setup", label: "Setup", waiting: "Not paid off yet", paid: "Pays off", example: "The gun on the wall" },
-  { id: "question", label: "Open question", waiting: "Not answered yet", paid: "Answers", example: "Who sent the letter?" },
-  { id: "clue", label: "Clue", waiting: "Not paid off yet", paid: "Pays off", example: "Mud on his good shoes" },
-  { id: "twist", label: "Twist", waiting: "Revealed here", paid: "Reveals", example: "The narrator did it" },
-  { id: "herring", label: "Red herring", waiting: "Not ruled out yet", paid: "Rules out", example: "The gardener’s alibi" },
+  { id: "setup", label: t("Setup"), waiting: t("Not paid off yet"), paid: t("Pays off"), example: t("The gun on the wall") },
+  { id: "question", label: t("Open question"), waiting: t("Not answered yet"), paid: t("Answers"), example: t("Who sent the letter?") },
+  { id: "clue", label: t("Clue"), waiting: t("Not paid off yet"), paid: t("Pays off"), example: t("Mud on his good shoes") },
+  { id: "twist", label: t("Twist"), waiting: t("Revealed here"), paid: t("Reveals"), example: t("The narrator did it") },
+  { id: "herring", label: t("Red herring"), waiting: t("Not ruled out yet"), paid: t("Rules out"), example: t("The gardener’s alibi") },
 ];
 export const setupKind = (setup: Setup): KindWords => SETUP_KINDS.find((item) => item.id === setup.kind) ?? SETUP_KINDS[0];
 /** What it is called in a list, or what sort of thing it is when nobody has said. */
-export const setupName = (setup: Setup): string => setup.text.trim() || `Untitled ${setupKind(setup).label.toLowerCase()}`;
+export const setupName = (setup: Setup): string => setup.text.trim() || t("Untitled {label}", { label: setupKind(setup).label.toLowerCase() });
 
 /** A list's choice of a payoff can be a twist instead of a scene. */
 export const TWIST = "twist:";

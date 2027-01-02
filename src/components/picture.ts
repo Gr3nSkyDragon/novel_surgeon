@@ -1,3 +1,4 @@
+import { t } from "../i18n";
 import { closeHistory, undo } from "@tiptap/pm/history";
 import { Node, type Editor, type NodeViewRendererProps } from "@tiptap/core";
 import { Fragment, Slice, type DOMOutputSpec, type Node as PmNode } from "@tiptap/pm/model";
@@ -57,7 +58,7 @@ const drawnAs = (tag: string) => ({ node: first, view, getPos }: Pick<NodeViewRe
         dom.style.width = `${width}%`;
         image.style.aspectRatio = gone.style.aspectRatio = String(ratio);
         image.alt = alt ?? "";
-        gone.textContent = alt || "Picture";
+        gone.textContent = alt || t("Picture");
         if (url && image.getAttribute("src") !== url) image.src = url;
         dom.replaceChildren(url ? image : gone, grip);
       };

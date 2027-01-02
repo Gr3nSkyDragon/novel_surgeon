@@ -1,3 +1,4 @@
+import { t } from "../i18n";
 import type { Editor } from "@tiptap/react";
 import { useEditorState } from "@tiptap/react";
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from "react";
@@ -61,7 +62,7 @@ export function BoxMenu({ editor, onClose }: { editor: Editor; onClose: () => vo
   const shape = (design: BoxArt) => drawn(design.id, design.label, { WebkitMaskImage: sampleOf(design) });
   const add = () => {
     onClose();
-    pickFile("image/*,.svg", (file) => void addDesign(file, (id) => setBox(editor, { type: "text", look: id })).catch((reason) => notify(reason instanceof Error ? reason.message : `“${file.name}” could not be added.`)));
+    pickFile("image/*,.svg", (file) => void addDesign(file, (id) => setBox(editor, { type: "text", look: id })).catch((reason) => notify(reason instanceof Error ? reason.message : t("“{name}” could not be added.", { name: file.name }))));
   };
   const item = (label: string, design: BoxDesign, on: boolean) => (
     <button key={label} type="button" role="menuitemradio" aria-checked={on} className={on ? "on" : ""} onClick={() => (onClose(), setBox(editor, on ? null : design))}>
@@ -70,30 +71,30 @@ export function BoxMenu({ editor, onClose }: { editor: Editor; onClose: () => vo
     </button>
   );
   return (
-    <div ref={fit} className="popover-menu box-menu" role="menu" aria-label="Bubbles and boxes" onMouseDown={stay}>
-      {side && <Sides label="Side" on={side} sides={[["left", "Message"], ["right", "Response"]]} onPick={(to) => setSide(editor, to)} />}
-      <div className="box-arts" role="group" aria-label="Messages">
+    <div ref={fit} className="popover-menu box-menu" role="menu" aria-label={t("Bubbles and boxes")} onMouseDown={stay}>
+      {side && <Sides label={t("Side")} on={side} sides={[["left", t("Message")], ["right", t("Response")]]} onPick={(to) => setSide(editor, to)} />}
+      <div className="box-arts" role="group" aria-label={t("Messages")}>
         {FOUND_ART.map(shape)}
       </div>
-      <h4>Your designs</h4>
-      <div className="box-arts" role="group" aria-label="Your designs">
+      <h4>{t("Your designs")}</h4>
+      <div className="box-arts" role="group" aria-label={t("Your designs")}>
         {mine.map((box) => {
           const picture = `url("${heldBox(box.id)?.picture}")`;
           return drawn(box.id, box.name, box.tint ? { WebkitMaskImage: picture } : { background: `${picture} center / contain no-repeat` });
         })}
-        <button type="button" className="add" role="menuitem" title="SVG, PNG, JPEG, WebP, or GIF" onClick={add}>
-          <PlusIcon /> Add
+        <button type="button" className="add" role="menuitem" title={t("SVG, PNG, JPEG, WebP, or GIF")} onClick={add}>
+          <PlusIcon />{" "}{t("Add")}
         </button>
       </div>
       {chosen && (
         <button type="button" role="menuitem" onClick={() => (onClose(), changeDesign(chosen))}>
-          Adjust “{chosen.name}”
+          {t("Adjust “{name}”", { name: chosen.name })}
         </button>
       )}
       {withAi.length > 0 && (
         <>
-          <h4>Drawn with AI</h4>
-          <div className="box-arts" role="group" aria-label="Drawn with AI">
+          <h4>{t("Drawn with AI")}</h4>
+          <div className="box-arts" role="group" aria-label={t("Drawn with AI")}>
             {withAi.map(shape)}
           </div>
         </>
@@ -101,18 +102,18 @@ export function BoxMenu({ editor, onClose }: { editor: Editor; onClose: () => vo
       <hr />
       {sheets.length > 0 && (
         <>
-          <h4>Stats so far</h4>
+          <h4>{t("Stats so far")}</h4>
           {sheets.map(({ entryId }) => (
-            <button key={entryId} type="button" role="menuitem" title="Puts their stats, skills, and inventory in a system box" onClick={() => (onClose(), insertBox(editor, statBox(project!, entryId, activeChapterId ?? "")))}>
+            <button key={entryId} type="button" role="menuitem" title={t("Puts their stats, skills, and inventory in a system box")} onClick={() => (onClose(), insertBox(editor, statBox(project!, entryId, activeChapterId ?? "")))}>
               <span className="box-sample system" aria-hidden="true" />
-              {entryById(project!, entryId)?.name.trim() || "Unnamed"}
+              {entryById(project!, entryId)?.name.trim() || t("Unnamed")}
             </button>
           ))}
           <hr />
         </>
       )}
-      {item("System box", { type: "system" }, name === "system")}
-      {item("Letter or note", { type: "letter" }, name === "letter")}
+      {item(t("System box"), { type: "system" }, name === "system")}
+      {item(t("Letter or note"), { type: "letter" }, name === "letter")}
     </div>
   );
 }
@@ -121,10 +122,10 @@ export function BoxMenu({ editor, onClose }: { editor: Editor; onClose: () => vo
 export function VerseMenu({ editor, onClose }: { editor: Editor; onClose: () => void }) {
   const side = useEditorState({ editor, selector: ({ editor: page }) => verseSide(page) });
   return (
-    <div className="popover-menu box-menu" role="menu" aria-label="Poetry" onMouseDown={stay}>
-      <Sides label="Align" on={side} sides={[["left", "Left"], ["center", "Center"], ["right", "Right"]]} onPick={(to) => setSide(editor, to)} />
+    <div className="popover-menu box-menu" role="menu" aria-label={t("Poetry")} onMouseDown={stay}>
+      <Sides label={t("Align")} on={side} sides={[["left", t("Left")], ["center", t("Center")], ["right", t("Right")]]} onPick={(to) => setSide(editor, to)} />
       <button type="button" role="menuitem" onClick={() => (onClose(), toggleVerse(editor))}>
-        Back to prose
+        {t("Back to prose")}
       </button>
     </div>
   );

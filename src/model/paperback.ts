@@ -1,3 +1,4 @@
+import { t } from "../i18n";
 import { COVER_RATIO, type CoverCrop, cropRect } from "./cover";
 import { logoInches } from "./frontPages";
 import { KDP_BLEED, type CoverSize } from "./kdpCover";
@@ -70,12 +71,12 @@ export type PaperbackCover = {
 };
 
 export const LOGO_SPOTS: { id: LogoSpot; label: string }[] = [
-  { id: "top-left", label: "Top left" },
-  { id: "top-center", label: "Top center" },
-  { id: "top-right", label: "Top right" },
-  { id: "bottom-left", label: "Bottom left" },
-  { id: "bottom-center", label: "Bottom center" },
-  { id: "bottom-right", label: "Bottom right, above the barcode" },
+  { id: "top-left", label: t("Top left") },
+  { id: "top-center", label: t("Top center") },
+  { id: "top-right", label: t("Top right") },
+  { id: "bottom-left", label: t("Bottom left") },
+  { id: "bottom-center", label: t("Bottom center") },
+  { id: "bottom-right", label: t("Bottom right, above the barcode") },
 ];
 
 /** KDP prints nothing on the spine of a book thinner than this. */
@@ -183,7 +184,7 @@ function parseReady(value: unknown): ReadyCover | undefined {
   // Only a file in the book's own assets folder, never a path that climbs out of it.
   if (typeof file !== "string" || !READY_FILE.test(file)) return undefined;
   const side = (item: unknown) => (typeof item === "number" && Number.isFinite(item) && item > 0 ? item : 0);
-  return { file, name: typeof name === "string" ? name : "Paperback cover", w: side(w), h: side(h) };
+  return { file, name: typeof name === "string" ? name : t("Paperback cover"), w: side(w), h: side(h) };
 }
 
 export type SpineWords = { title: string; author: string; number: string };
@@ -370,7 +371,7 @@ export function spinePlan(size: CoverSize, cover: PaperbackCover, words: SpineWo
   const empty: SpinePlan = { pieces: [], logo: null, note: null };
   const wanted = !!(words.title || words.author || words.number || (cover.spine.logo && logo));
   if (!wanted) return empty;
-  if (size.pages < SPINE_TEXT_PAGES) return { ...empty, note: `KDP prints nothing on the spine of a book under ${SPINE_TEXT_PAGES} pages, so the spine is left plain. This one has ${size.pages}.` };
+  if (size.pages < SPINE_TEXT_PAGES) return { ...empty, note: t("KDP prints nothing on the spine of a book under {SPINETEXTPAGES} pages, so the spine is left plain. This one has {pages}.", { SPINETEXTPAGES: SPINE_TEXT_PAGES, pages: size.pages }) };
 
   const room = size.spine - 2 * SPINE_EDGE;
   const center = coverParts(size).spine.x + size.spine / 2;
@@ -438,7 +439,7 @@ export function spinePlan(size: CoverSize, cover: PaperbackCover, words: SpineWo
   const least = Math.min(...all.map((item) => item.letter * 72));
   const note =
     all.length && least < SMALLEST_POINTS
-      ? `The smallest letters on the spine come out at ${least.toFixed(1)} points. KDP asks for at least ${SMALLEST_POINTS}.${turned ? "" : " Rotated text has more room on a thin spine."}`
+      ? t("The smallest letters on the spine come out at {least} points. KDP asks for at least {SMALLESTPOINTS}.{x}", { least: least.toFixed(1), SMALLESTPOINTS: SMALLEST_POINTS, x: turned ? "" : t(" Rotated text has more room on a thin spine.") })
       : null;
   return { pieces, logo: mark, note };
 }
@@ -463,16 +464,16 @@ const inches = (value: number) => value.toFixed(3).replace(/\.?0+$/, "");
 export function readyNotes(ready: ReadyCover, size: CoverSize): CoverNote[] {
   const needed = `${inches(size.width)} × ${inches(size.height)} in`;
   if (/\.pdf$/.test(ready.file)) {
-    if (!ready.w || !ready.h) return [{ tone: "note", text: `This PDF doesn’t say its size where it can be read. For this book it should be ${needed}.` }];
+    if (!ready.w || !ready.h) return [{ tone: "note", text: t("This PDF doesn’t say its size where it can be read. For this book it should be {needed}.", { needed }) }];
     // KDP allows a sixteenth of an inch either way.
     const fits = Math.abs(ready.w - size.width) <= 0.0625 && Math.abs(ready.h - size.height) <= 0.0625;
-    return [fits ? { tone: "good", text: `The right size for this book: ${needed}.` } : { tone: "warn", text: `This PDF is ${inches(ready.w)} × ${inches(ready.h)} in, but this book needs ${needed}. KDP may reject it.` }];
+    return [fits ? { tone: "good", text: t("The right size for this book: {needed}.", { needed }) } : { tone: "warn", text: t("This PDF is {inches} × {inches2} in, but this book needs {needed}. KDP may reject it.", { inches: inches(ready.w), inches2: inches(ready.h), needed }) }];
   }
   const notes: CoverNote[] = [];
   const off = ready.w / ready.h / (size.width / size.height);
-  if (Math.abs(off - 1) < 0.006) notes.push({ tone: "good", text: `The right shape for this book. It is saved as a PDF of ${needed}.` });
-  else notes.push({ tone: "warn", text: `The picture’s shape doesn’t match this book, which needs ${needed}. ${Math.round((1 - Math.min(off, 1 / off)) * 1000) / 10}% is cut off its ${off > 1 ? "sides" : "top and bottom"}, and the spine may not line up.` });
+  if (Math.abs(off - 1) < 0.006) notes.push({ tone: "good", text: t("The right shape for this book. It is saved as a PDF of {needed}.", { needed }) });
+  else notes.push({ tone: "warn", text: t("The picture’s shape doesn’t match this book, which needs {needed}. {off}% is cut off its {off2}, and the spine may not line up.", { needed, off: Math.round((1 - Math.min(off, 1 / off)) * 1000) / 10, off2: off > 1 ? "sides" : "top and bottom" }) });
   const dpi = Math.min(ready.w / size.width, ready.h / size.height);
-  if (dpi < 299) notes.push({ tone: "warn", text: `The picture prints at ${Math.round(dpi)} dots per inch. KDP asks for 300, which is ${Math.ceil(size.width * 300).toLocaleString()} × ${Math.ceil(size.height * 300).toLocaleString()} dots.` });
+  if (dpi < 299) notes.push({ tone: "warn", text: t("The picture prints at {round} dots per inch. KDP asks for 300, which is {ceil} × {ceil2} dots.", { round: Math.round(dpi), ceil: Math.ceil(size.width * 300).toLocaleString(), ceil2: Math.ceil(size.height * 300).toLocaleString() }) });
   return notes;
 }

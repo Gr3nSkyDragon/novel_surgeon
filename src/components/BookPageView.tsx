@@ -1,3 +1,4 @@
+import { t, tn } from "../i18n";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { BACK_PAGES, backPages, bookPageLabel, glossaryTerms, isBackPage, stockHeading, updateBackPage, webLink } from "../model/backPages";
 import { bibleAtTab } from "../state/bibleNav";
@@ -26,14 +27,14 @@ export function BookPageView({ kind, backTo }: { kind: BookPageKind; backTo: str
       <div className="cut-banner front-banner" role="note">
         <div>
           <strong>{info.label}</strong>
-          <span className="muted">Included in exports.</span>
+          <span className="muted">{t("Included in exports.")}</span>
         </div>
         <button type="button" className="ghost small" onClick={() => studio.removeBookPage(kind)}>
-          Remove from book
+          {t("Remove from book")}
         </button>
         {backTo && (
           <button type="button" className="ghost small" onClick={() => studio.selectChapter(backTo, { scroll: true })}>
-            Back to the manuscript
+            {t("Back to the manuscript")}
           </button>
         )}
       </div>
@@ -51,7 +52,7 @@ function FrontSheet({ kind }: { kind: FrontPageKind }) {
   if (!project) return null;
 
   const update = (patch: Partial<CopyrightPage> & Partial<DedicationPage> & Partial<ContentsPage>, field: string) =>
-    studio.changeProject((current) => updateFrontPage(current, kind, patch), { label: `editing the ${bookPageLabel(kind)}`, coalesce: `front:${kind}:${field}` });
+    studio.changeProject((current) => updateFrontPage(current, kind, patch), { label: t("editing the {bookPageLabel}", { bookPageLabel: bookPageLabel(kind) }), coalesce: `front:${kind}:${field}` });
 
   return (
     <>
@@ -59,20 +60,20 @@ function FrontSheet({ kind }: { kind: FrontPageKind }) {
       <article className={`paper front-paper ${kind}`}>
         {kind === "copyright" && copyright && (
           <PageText
-            label="Copyright page text"
+            label={t("Copyright page text")}
             value={copyrightText(project.title, copyright)}
-            placeholder={copyright.logo ? "Only the logo will be on this page." : "The copyright page is empty and will be left out."}
+            placeholder={copyright.logo ? t("Only the logo will be on this page.") : t("The copyright page is empty and will be left out.")}
             onChange={(text) => update({ text }, "text")}
           />
         )}
         {kind === "copyright" && copyright?.logo && <LogoOnPage logo={copyright.logo} url={studio.assetUrls[copyright.logo.file]} />}
         {kind === "dedication" && dedication && (
-          <PageText label="Dedication" value={dedication.text} placeholder="For…" autoFocus onChange={(text) => update({ text }, "text")} />
+          <PageText label={t("Dedication")} value={dedication.text} placeholder={t("For…")} autoFocus onChange={(text) => update({ text }, "text")} />
         )}
         {kind === "contents" && contents && <ContentsSheet projectTitle={contentsHeading(project)} onHeading={(heading) => update({ heading }, "heading")} />}
         {kind === "maps" && (
           <>
-            {project.front?.maps?.tree && <TreeSheet heading="Family Tree" />}
+            {project.front?.maps?.tree && <TreeSheet heading={t("Family Tree")} />}
             {(!project.front?.maps?.tree || maps(project).length > 0) && <MapsSheet />}
           </>
         )}
@@ -110,43 +111,43 @@ function ContentsSheet({ projectTitle, onHeading }: { projectTitle: string; onHe
 
   return (
     <div className="contents-sheet">
-      <input className="back-heading" aria-label="Contents heading" value={project.front?.contents?.heading ?? projectTitle} placeholder="Contents" onChange={(event) => onHeading(event.target.value)} />
+      <input className="back-heading" aria-label={t("Contents heading")} value={project.front?.contents?.heading ?? projectTitle} placeholder={t("Contents")} onChange={(event) => onHeading(event.target.value)} />
       <div className="contents-numbering">
         <label className="contents-page-one">
-          Page 1 starts on
+          {t("Page 1 starts on")}
           <select
             value={project.print?.pageOne ?? "chapter1"}
             onChange={(event) => {
               const pageOne = event.target.value === "prologue" ? "prologue" : "chapter1";
-              studio.changeProject((current) => ({ ...current, print: { ...current.print, pageOne } }), { label: "page numbering" });
+              studio.changeProject((current) => ({ ...current, print: { ...current.print, pageOne } }), { label: t("page numbering") });
             }}
           >
-            <option value="prologue">Prologue</option>
-            <option value="chapter1">Chapter 1</option>
+            <option value="prologue">{t("Prologue")}</option>
+            <option value="chapter1">{t("Chapter 1")}</option>
           </select>
         </label>
         {plan.romanPrologue && plan.prologueIds.length > 1 && (
           // An omnibus: each book can bring a prologue of its own.
           <label className="contents-page-one">
-            Later prologues
+            {t("Later prologues")}
             <select
               value={plan.laterPrologues}
               onChange={(event) => {
                 const laterPrologues = event.target.value === "pages" ? "pages" : "carry";
-                studio.changeProject((current) => ({ ...current, print: { ...current.print, laterPrologues } }), { label: "prologue numbering" });
+                studio.changeProject((current) => ({ ...current, print: { ...current.print, laterPrologues } }), { label: t("prologue numbering") });
               }}
             >
-              <option value="carry">Carry on the roman numerals</option>
-              <option value="pages">Use the book's page numbers</option>
+              <option value="carry">{t("Carry on the roman numerals")}</option>
+              <option value="pages">{t("Use the book's page numbers")}</option>
             </select>
             <span className="muted small">
-              {plan.laterPrologues === "carry" ? "If the first prologue ends on iv, the next starts on v." : "Each later prologue is numbered like the chapters around it."}
+              {plan.laterPrologues === "carry" ? t("If the first prologue ends on iv, the next starts on v.") : t("Each later prologue is numbered like the chapters around it.")}
             </span>
           </label>
         )}
       </div>
       {acts.length === 0 ? (
-        <p className="muted">Add chapters to the outline and they will appear here.</p>
+        <p className="muted">{t("Add chapters to the outline and they will appear here.")}</p>
       ) : (
         acts.map((act) => (
           <section key={act.title} className="contents-act-block">
@@ -176,26 +177,26 @@ function BackSheet({ kind }: { kind: BackPageKind }) {
   if (!project || !page) return null;
 
   const update = (patch: Partial<BackPage>, field: string) =>
-    studio.changeProject((current) => updateBackPage(current, kind, patch), { label: `editing the ${bookPageLabel(kind)}`, coalesce: `back:${kind}:${field}` });
+    studio.changeProject((current) => updateBackPage(current, kind, patch), { label: t("editing the {bookPageLabel}", { bookPageLabel: bookPageLabel(kind) }), coalesce: `back:${kind}:${field}` });
   const url = page.url ?? "";
   const link = webLink(url);
 
   return (
     <>
       {kind === "website" && (
-        <section className="front-form" aria-label="Website details">
+        <section className="front-form" aria-label={t("Website details")}>
           <div className="front-fields">
             <label className="front-field">
-              <span>Web address</span>
-              <input type="url" inputMode="url" value={url} placeholder="www.yourname.com" onChange={(event) => update({ url: event.target.value }, "url")} />
+              <span>{t("Web address")}</span>
+              <input type="url" inputMode="url" value={url} placeholder={t("www.yourname.com")} onChange={(event) => update({ url: event.target.value }, "url")} />
             </label>
           </div>
-          {url.trim() !== "" && !link && <p className="danger-text small">Not a web address yet. It will be left out.</p>}
+          {url.trim() !== "" && !link && <p className="danger-text small">{t("Not a web address yet. It will be left out.")}</p>}
         </section>
       )}
       <article className={`paper front-paper back ${kind}`}>
-        <input className="back-heading" aria-label="Page heading" value={page.heading ?? stockHeading(project, kind)} placeholder="No heading" onChange={(event) => update({ heading: event.target.value }, "heading")} />
-        {kind === "family" ? <TreeSheet /> : <PageText label={`${bookPageLabel(kind)} text`} value={page.text} placeholder={BACK_PAGES.find((item) => item.id === kind)!.placeholder} autoFocus={!page.text} onChange={(text) => update({ text }, "text")} />}
+        <input className="back-heading" aria-label={t("Page heading")} value={page.heading ?? stockHeading(project, kind)} placeholder={t("No heading")} onChange={(event) => update({ heading: event.target.value }, "heading")} />
+        {kind === "family" ? <TreeSheet /> : <PageText label={t("{bookPageLabel} text", { bookPageLabel: bookPageLabel(kind) })} value={page.text} placeholder={BACK_PAGES.find((item) => item.id === kind)!.placeholder} autoFocus={!page.text} onChange={(text) => update({ text }, "text")} />}
         {kind === "website" && link && <p className="back-link-line">{link.label}</p>}
         {kind === "glossary" && <GlossaryTerms />}
         {kind === "almanac" && <AlmanacEntries />}
@@ -218,7 +219,7 @@ function TreeSheet({ heading }: { heading?: string }) {
         </figure>
       )}
       <p className="glossary-terms-note muted small">
-        {!tree && "Nobody is on the family tree yet, so it is left out. "}
+        {!tree && t("Nobody is on the family tree yet, so it is left out. ")}
         <button
           type="button"
           className="link-button"
@@ -227,7 +228,7 @@ function TreeSheet({ heading }: { heading?: string }) {
             studio.setView("bible");
           }}
         >
-          Change it in the Story Bible
+          {t("Change it in the Story Bible")}
         </button>
       </p>
     </div>
@@ -245,12 +246,12 @@ function MapsSheet() {
       {all.map((map) => (
         <figure key={map.id} className={map.leftOut ? "left-out" : undefined}>
           <label>
-            <input type="checkbox" checked={!map.leftOut} onChange={(event) => studio.changeProject((draft) => printMap(draft, map.id, event.target.checked), { label: "the printed maps" })} />
-            {map.name.trim() || (map.chart ? "Untitled chart" : "Untitled map")}
+            <input type="checkbox" checked={!map.leftOut} onChange={(event) => studio.changeProject((draft) => printMap(draft, map.id, event.target.checked), { label: t("the printed maps") })} />
+            {map.name.trim() || (map.chart ? t("Untitled chart") : t("Untitled map"))}
           </label>
           {!map.leftOut && (
             <div className="maps-sheet-map">
-              {studio.assetUrls[map.image] ? <img src={studio.assetUrls[map.image]} alt="" /> : <span className="muted">This map’s picture is missing.</span>}
+              {studio.assetUrls[map.image] ? <img src={studio.assetUrls[map.image]} alt="" /> : <span className="muted">{t("This map’s picture is missing.")}</span>}
               {!map.bare &&
                 map.pins.map((pin) => (
                   <span key={pin.id} className={pin.x > 0.8 ? "map-mark left" : "map-mark"} style={{ left: `${pin.x * 100}%`, top: `${pin.y * 100}%` }}>
@@ -263,7 +264,7 @@ function MapsSheet() {
         </figure>
       ))}
       <p className="glossary-terms-note muted small">
-        {all.length ? "Each one prints on a page of its own. " : "There are no maps or charts yet, so this page is left out. "}
+        {all.length ? t("Each one prints on a page of its own. ") : t("There are no maps or charts yet, so this page is left out. ")}
         <button
           type="button"
           className="link-button"
@@ -272,7 +273,7 @@ function MapsSheet() {
             studio.setView("bible");
           }}
         >
-          {all.length ? "Change them in the Story Bible" : "Add one in the Story Bible"}
+          {all.length ? t("Change them in the Story Bible") : t("Add one in the Story Bible")}
         </button>
       </p>
     </div>
@@ -287,10 +288,10 @@ function AlmanacEntries() {
   if (!project) return null;
   const { off = [], leftOut = [], brief } = project.back?.almanac?.almanac ?? {};
   const sections = almanac(project, choosing);
-  const change = (recipe: Parameters<typeof studio.changeProject>[0]) => studio.changeProject(recipe, { label: "the almanac" });
+  const change = (recipe: Parameters<typeof studio.changeProject>[0]) => studio.changeProject(recipe, { label: t("the almanac") });
   return (
     <div className="glossary-terms almanac-entries">
-      <fieldset className="almanac-parts" aria-label="What goes in">
+      <fieldset className="almanac-parts" aria-label={t("What goes in")}>
         {ALMANAC_PARTS.map((part) => (
           <label key={part.id}>
             <input type="checkbox" checked={!off.includes(part.id)} onChange={(event) => change((draft) => setAlmanacPart(draft, part.id, event.target.checked))} />
@@ -299,14 +300,14 @@ function AlmanacEntries() {
         ))}
         <label>
           <input type="checkbox" checked={!brief} onChange={(event) => change((draft) => setAlmanac(draft, { brief: !event.target.checked }))} />
-          World details
+          {t("World details")}
         </label>
         <label>
           <input type="checkbox" checked={!!project.back?.almanac?.say} onChange={(event) => change((draft) => updateBackPage(draft, "almanac", { say: event.target.checked || undefined }))} />
-          Pronunciations
+          {t("Pronunciations")}
         </label>
         <button type="button" className="link-button" aria-pressed={choosing} onClick={() => setChoosing(!choosing)}>
-          {choosing ? "Done choosing" : "Choose entries"}
+          {choosing ? t("Done choosing") : t("Choose entries")}
         </button>
       </fieldset>
       {sections.map((section) => (
@@ -316,7 +317,7 @@ function AlmanacEntries() {
             const out = leftOut.includes(id);
             return (
               <div key={id} className={out ? "almanac-entry out" : "almanac-entry"}>
-                {choosing && <input type="checkbox" aria-label={`Print ${term || definition}`} checked={!out} onChange={(event) => change((draft) => leaveOut(draft, id, !event.target.checked))} />}
+                {choosing && <input type="checkbox" aria-label={t("Print {term}", { term: term || definition })} checked={!out} onChange={(event) => change((draft) => leaveOut(draft, id, !event.target.checked))} />}
                 <p className="term">
                   {term && <b>{term} </b>}
                   {say && `(${say}) `}
@@ -333,7 +334,7 @@ function AlmanacEntries() {
         </section>
       ))}
       <p className="glossary-terms-note muted small">
-        {sections.length ? "Character sheets and notes are never printed." : "Nothing to print yet, so it’s left out."}
+        {sections.length ? t("Character sheets and notes are never printed.") : t("Nothing to print yet, so it’s left out.")}
       </p>
     </div>
   );
@@ -345,19 +346,19 @@ function LexiconEntries() {
   const project = studio.project;
   if (!project) return null;
   const { say, brief } = project.back?.lexicon ?? {};
-  const change = (patch: { say?: boolean; brief?: boolean }) => studio.changeProject((draft) => updateBackPage(draft, "lexicon", patch), { label: "the dictionary" });
+  const change = (patch: { say?: boolean; brief?: boolean }) => studio.changeProject((draft) => updateBackPage(draft, "lexicon", patch), { label: t("the dictionary") });
   const sections = printedLexicon(project);
   return (
     <div className="glossary-terms almanac-entries">
       {sections.length > 0 && (
-        <fieldset className="almanac-parts" aria-label="What goes in">
+        <fieldset className="almanac-parts" aria-label={t("What goes in")}>
           <label>
             <input type="checkbox" checked={!!say} onChange={(event) => change({ say: event.target.checked || undefined })} />
-            Pronunciations
+            {t("Pronunciations")}
           </label>
           <label>
             <input type="checkbox" checked={!brief} onChange={(event) => change({ brief: !event.target.checked || undefined })} />
-            Forms and origins
+            {t("Forms and origins")}
           </label>
         </fieldset>
       )}
@@ -379,7 +380,7 @@ function LexiconEntries() {
         </section>
       ))}
       <p className="glossary-terms-note muted small">
-        {!sections.length && "No words are marked for print, so this page is left out. "}
+        {!sections.length && t("No words are marked for print, so this page is left out. ")}
         <button
           type="button"
           className="link-button"
@@ -388,7 +389,7 @@ function LexiconEntries() {
             studio.setView("bible");
           }}
         >
-          Choose them in the Story Bible
+          {t("Choose them in the Story Bible")}
         </button>
       </p>
     </div>
@@ -408,10 +409,10 @@ function GlossaryTerms() {
   return (
     <div className="glossary-terms">
       {terms.length > 0 && (
-        <fieldset className="almanac-parts" aria-label="What goes in">
+        <fieldset className="almanac-parts" aria-label={t("What goes in")}>
           <label>
-            <input type="checkbox" checked={!!project.back?.glossary?.say} onChange={(event) => studio.changeProject((draft) => updateBackPage(draft, "glossary", { say: event.target.checked || undefined }), { label: "the glossary" })} />
-            Show pronunciations
+            <input type="checkbox" checked={!!project.back?.glossary?.say} onChange={(event) => studio.changeProject((draft) => updateBackPage(draft, "glossary", { say: event.target.checked || undefined }), { label: t("the glossary") })} />
+            {t("Show pronunciations")}
           </label>
         </fieldset>
       )}
@@ -423,9 +424,9 @@ function GlossaryTerms() {
         </p>
       ))}
       <p className="glossary-terms-note muted small">
-        {terms.length ? `${terms.length} ${terms.length === 1 ? "entry" : "entries"} from the Story Bible. ` : "No entries are marked for print, so this page is left out. "}
+        {terms.length ? tn(terms.length, "{terms} entry from the Story Bible. ", "{terms} entries from the Story Bible. ", { terms: terms.length }) : t("No entries are marked for print, so this page is left out. ")}
         <button type="button" className="link-button" onClick={open}>
-          Choose them in the Story Bible
+          {t("Choose them in the Story Bible")}
         </button>
       </p>
     </div>
@@ -441,33 +442,33 @@ function CopyrightForm({ page, update }: { page: CopyrightPage; update: (patch: 
     </label>
   );
   return (
-    <section className="front-form" aria-label="Copyright details">
+    <section className="front-form" aria-label={t("Copyright details")}>
       {custom ? (
         <div className="front-custom">
-          <span>Off, because you changed the wording.</span>
+          <span>{t("Off, because you changed the wording.")}</span>
           <button type="button" className="ghost small" onClick={() => update({ text: undefined }, "stock")}>
-            Go back to the stock page
+            {t("Go back to the stock page")}
           </button>
         </div>
       ) : (
         <>
           <div className="front-fields">
-            {field("author", "Author", "Your name or pen name")}
+            {field("author", "Author", t("Your name or pen name"))}
             {field("year", "Year")}
             {field("publisher", "Publisher", "Optional")}
-            {field("edition", "Edition", "Optional, e.g. First edition")}
+            {field("edition", "Edition", t("Optional, e.g. First edition"))}
             {field("isbn", "ISBN", "Optional")}
-            {field("credits", "Credits", "Optional, e.g. Cover design by…")}
+            {field("credits", "Credits", t("Optional, e.g. Cover design by…"))}
           </div>
           <div className="front-checks">
             <label>
-              <input type="checkbox" checked={page.fiction} onChange={(event) => update({ fiction: event.target.checked }, "fiction")} /> “Work of fiction” paragraph
+              <input type="checkbox" checked={page.fiction} onChange={(event) => update({ fiction: event.target.checked }, "fiction")} />{" "}{t("“Work of fiction” paragraph")}
             </label>
             <label>
-              <input type="checkbox" checked={page.noAI} onChange={(event) => update({ noAI: event.target.checked }, "noAI")} /> “No AI training” paragraph
+              <input type="checkbox" checked={page.noAI} onChange={(event) => update({ noAI: event.target.checked }, "noAI")} />{" "}{t("“No AI training” paragraph")}
             </label>
           </div>
-          <p className="muted small">Not legal advice.</p>
+          <p className="muted small">{t("Not legal advice.")}</p>
         </>
       )}
       <LogoPicker logo={page.logo} update={update} />
@@ -480,7 +481,7 @@ function LogoOnPage({ logo, url }: { logo: PublisherLogo; url?: string }) {
   const { width, height } = logoInches(logo);
   // The sheet on screen is drawn a little larger than the printed page.
   const style = { width: `${width * 120}px`, height: `${height * 120}px` };
-  return url ? <img className="front-logo" src={url} alt={`${logo.name} logo`} style={style} /> : <p className="front-logo-missing muted small">The logo’s file is missing. Choose it again above.</p>;
+  return url ? <img className="front-logo" src={url} alt={t("{name} logo", { name: logo.name })} style={style} /> : <p className="front-logo-missing muted small">{t("The logo’s file is missing. Choose it again above.")}</p>;
 }
 
 /** Choose, resize or take away the publisher's logo. */
@@ -495,11 +496,11 @@ function LogoPicker({ logo, update }: { logo?: PublisherLogo; update: (patch: Pa
     try {
       const read = await readLogo(file);
       const path = await actions.storeImage(read.bytes, "image/png");
-      if (!path) throw new Error("Open a book first.");
+      if (!path) throw new Error(t("Open a book first."));
       update({ logo: { file: path, w: read.w, h: read.h, size: logo?.size ?? "medium", name: read.name } }, "logo");
       if (read.warning) studio.notify(read.warning);
     } catch (reason) {
-      studio.notify(reason instanceof Error ? reason.message : `“${file.name}” could not be used as a logo.`);
+      studio.notify(reason instanceof Error ? reason.message : t("“{name}” could not be used as a logo.", { name: file.name }));
     } finally {
       setBusy(false);
       if (input.current) input.current.value = "";
@@ -508,13 +509,13 @@ function LogoPicker({ logo, update }: { logo?: PublisherLogo; update: (patch: Pa
   return (
     <div className="front-logo-row">
       <input ref={input} type="file" accept="image/png,image/jpeg,image/webp,image/gif,image/svg+xml,.svg" hidden onChange={(event) => void choose(event.target.files?.[0])} />
-      <span className="front-logo-label">Publisher logo</span>
+      <span className="front-logo-label">{t("Publisher logo")}</span>
       {logo ? (
         <>
           <span className="front-logo-name" title={logo.name}>
             {logo.name}
           </span>
-          <div className="segmented" role="radiogroup" aria-label="Logo size">
+          <div className="segmented" role="radiogroup" aria-label={t("Logo size")}>
             {LOGO_SIZES.map((size) => (
               <button
                 key={size.id}
@@ -529,18 +530,18 @@ function LogoPicker({ logo, update }: { logo?: PublisherLogo; update: (patch: Pa
             ))}
           </div>
           <button type="button" className="ghost small" disabled={busy} onClick={() => input.current?.click()}>
-            {busy ? "Reading…" : "Change"}
+            {busy ? t("Reading…") : t("Change")}
           </button>
           <button type="button" className="ghost small" onClick={() => update({ logo: undefined }, "logo")}>
-            Remove
+            {t("Remove")}
           </button>
         </>
       ) : (
         <>
           <button type="button" className="ghost small" disabled={busy} onClick={() => input.current?.click()}>
-            <ImageIcon size={14} /> {busy ? "Reading…" : "Add a logo"}
+            <ImageIcon size={14} /> {busy ? t("Reading…") : t("Add a logo")}
           </button>
-          <span className="muted small">Optional. Printed under the text, without its white background.</span>
+          <span className="muted small">{t("Optional. Printed under the text, without its white background.")}</span>
         </>
       )}
     </div>

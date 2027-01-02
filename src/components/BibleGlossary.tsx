@@ -1,3 +1,4 @@
+import { t, tnx, tx } from "../i18n";
 import { useState } from "react";
 import { hasBookPage } from "../model/backPages";
 import { kindName } from "../model/entryTypes";
@@ -50,10 +51,10 @@ export function BibleGlossary() {
       <div className="bible-glossary-tools">
         <label className="bible-search">
           <SearchIcon size={15} />
-          <input value={query} placeholder="Find" aria-label="Find in the glossary" onChange={(event) => setQuery(event.target.value)} />
+          <input value={query} placeholder={t("Find")} aria-label={t("Find in the glossary")} onChange={(event) => setQuery(event.target.value)} />
         </label>
-        <select value={kind} aria-label="Kind" onChange={(event) => setKind(event.target.value as EntryKind | "all")}>
-          <option value="all">Every kind</option>
+        <select value={kind} aria-label={t("Kind")} onChange={(event) => setKind(event.target.value as EntryKind | "all")}>
+          <option value="all">{t("Every kind")}</option>
           {ENTRY_KINDS.map((item) => (
             <option key={item.id} value={item.id}>
               {item.plural}
@@ -63,31 +64,31 @@ export function BibleGlossary() {
         <label className="toggle-line small-toggle">
           <input type="checkbox" checked={printedOnly} onChange={(event) => setPrintedOnly(event.target.checked)} />
           <span className="switch" aria-hidden="true" />
-          <span>Printed only</span>
+          <span>{t("Printed only")}</span>
         </label>
       </div>
       <div className="bible-glossary-sum">
         <span className="muted small">
-          {everything.length} {everything.length === 1 ? "entry" : "entries"} · {printed} in the printed glossary
+          {tnx(everything.length, "{everything} entry · {printed} in the printed glossary", "{everything} entries · {printed} in the printed glossary", { everything: everything.length, printed })}
         </span>
         <span className="spacer" />
-        <button type="button" className="ghost small" title="The glossary page at the back of the book" onClick={() => studio.openBookPage("glossary")}>
-          {hasBookPage(project, "glossary") ? "Open the glossary page" : "Add a glossary page to the book"}
+        <button type="button" className="ghost small" title={t("The glossary page at the back of the book")} onClick={() => studio.openBookPage("glossary")}>
+          {hasBookPage(project, "glossary") ? t("Open the glossary page") : t("Add a glossary page to the book")}
         </button>
-        <button type="button" className="ghost small" disabled={!everything.length} onClick={() => change((draft) => setKindInGlossary(draft, kind, true), "the printed glossary")}>
-          Print {scope}
+        <button type="button" className="ghost small" disabled={!everything.length} onClick={() => change((draft) => setKindInGlossary(draft, kind, true), t("the printed glossary"))}>
+          {tx("Print {scope}", { scope })}
         </button>
-        <button type="button" className="ghost small" disabled={!printed} onClick={() => change((draft) => setKindInGlossary(draft, kind, false), "the printed glossary")}>
-          Print none{kind === "all" ? "" : ` of the ${scope}`}
+        <button type="button" className="ghost small" disabled={!printed} onClick={() => change((draft) => setKindInGlossary(draft, kind, false), t("the printed glossary"))}>
+          {tx("Print none{x}", { x: kind === "all" ? "" : t(" of the {scope}", { scope }) })}
         </button>
       </div>
 
       {!everything.length ? (
         <p className="muted bible-hint">
-          Everything you name under Characters and World appears here, A to Z. Its one line is its definition.
+          {t("Everything you name under Characters and World appears here, A to Z. Its one line is its definition.")}
         </p>
       ) : !shown.length ? (
-        <p className="muted bible-hint">Nothing matches.</p>
+        <p className="muted bible-hint">{t("Nothing matches.")}</p>
       ) : (
         letters.map(({ letter, entries }) => (
           <section key={letter} className="bible-letter">
@@ -96,22 +97,22 @@ export function BibleGlossary() {
               {entries.map((entry) => (
                 <div key={entry.id} className={entry.inGlossary ? "bible-gloss printed" : "bible-gloss"}>
                   <dt>
-                    <button type="button" className="bible-gloss-name" title="Open its page" onClick={() => requestEntry(entry.id)}>
+                    <button type="button" className="bible-gloss-name" title={t("Open its page")} onClick={() => requestEntry(entry.id)}>
                       {entry.name}
                     </button>
                     <span className="bible-gloss-kind">{kindName(project, entry, ENTRY_KINDS)}</span>
-                    {entry.aliases.length > 0 && <span className="muted small">also {entry.aliases.join(", ")}</span>}
+                    {entry.aliases.length > 0 && <span className="muted small">{t("also {aliases}", { aliases: entry.aliases.join(", ") })}</span>}
                   </dt>
                   <dd>
                     <input
                       value={entry.summary}
-                      placeholder="What it is, in a line"
-                      aria-label={`${entry.name}, in one line`}
-                      onChange={(event) => change((draft) => updateEntry(draft, entry.id, { summary: event.target.value }), "the one line", `summary:${entry.id}`)}
+                      placeholder={t("What it is, in a line")}
+                      aria-label={t("{name}, in one line", { name: entry.name })}
+                      onChange={(event) => change((draft) => updateEntry(draft, entry.id, { summary: event.target.value }), t("the one line"), `summary:${entry.id}`)}
                     />
-                    <label className="bible-gloss-print" title="Printed in the book's glossary">
-                      <input type="checkbox" checked={!!entry.inGlossary} onChange={(event) => change((draft) => updateEntry(draft, entry.id, { inGlossary: event.target.checked || undefined }), "the printed glossary")} />
-                      Print
+                    <label className="bible-gloss-print" title={t("Printed in the book's glossary")}>
+                      <input type="checkbox" checked={!!entry.inGlossary} onChange={(event) => change((draft) => updateEntry(draft, entry.id, { inGlossary: event.target.checked || undefined }), t("the printed glossary"))} />
+                      {t("Print")}
                     </label>
                   </dd>
                 </div>

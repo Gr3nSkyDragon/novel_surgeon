@@ -1,3 +1,4 @@
+import { t } from "../i18n";
 import { useState } from "react";
 
 const HEX = /^#?([0-9a-fA-F]{6}|[0-9a-fA-F]{3})$/;
@@ -29,12 +30,12 @@ export function ColorField({
   const invalid = draft !== null && parseHex(draft) === null && draft.trim() !== "";
   return (
     <span className="color-field">
-      <label className="color-swatch" style={{ background: safe }} title={`Pick ${label.toLowerCase()}`}>
+      <label className="color-swatch" style={{ background: safe }} title={t("Pick {label}", { label: label.toLowerCase() })}>
         <input type="color" aria-label={label} value={safe} onChange={(event) => onChange(event.target.value)} />
       </label>
       <input
         className={invalid ? "hex-input invalid" : "hex-input"}
-        aria-label={`${label} hex code`}
+        aria-label={t("{label} hex code", { label })}
         spellCheck={false}
         maxLength={7}
         value={draft ?? safe}

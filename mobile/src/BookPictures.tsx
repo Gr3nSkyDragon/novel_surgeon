@@ -1,3 +1,4 @@
+import { t, tn } from "../../src/i18n";
 import { biblePictures } from "../../src/model/bible";
 import { unpackBook } from "../../src/storage/bookFile";
 import { Sheet } from "./App";
@@ -36,28 +37,28 @@ export async function withChoice(file: File, offer: Offer, choice: Choice): Prom
 }
 
 const size = (bytes: number) => (bytes < 1e6 ? `${Math.max(1, Math.round(bytes / 1e3))} KB` : `${(bytes / 1e6).toFixed(1)} MB`);
-const many = ({ paths: { length }, bytes }: Pile) => `${length} ${length === 1 ? "picture" : "pictures"}, ${size(bytes)}`;
+const many = ({ paths: { length }, bytes }: Pile) => tn(length, "{length} picture, {size}", "{length} pictures, {size}", { length, size: size(bytes) });
 
 /** Only offers what the book has. */
 export function PicturesSheet({ offer: { main, references }, onChoose, onClose }: { offer: Offer; onChoose: (choice: Choice) => void; onClose: () => void }) {
   const both = main.paths.length > 0 && references.paths.length > 0;
   const total = { paths: [...main.paths, ...references.paths], bytes: main.bytes + references.bytes };
   return (
-    <Sheet title="Bring in Story Bible pictures?" onClose={onClose}>
+    <Sheet title={t("Bring in Story Bible pictures?")} onClose={onClose}>
       <div className="options">
         <button type="button" onClick={() => onChoose("all")}>
-          {both ? "All pictures" : main.paths.length ? "Main pictures" : "Reference images"}
+          {both ? t("All pictures") : main.paths.length ? t("Main pictures") : t("Reference images")}
           <small>{many(total)}</small>
         </button>
         {both && (
           <button type="button" onClick={() => onChoose("main")}>
-            Main pictures only
-            <small>The one at the top of each page. {many(main)}</small>
+            {t("Main pictures only")}
+            <small>{t("The one at the top of each page. {many}", { many: many(main) })}</small>
           </button>
         )}
         <button type="button" onClick={() => onChoose("none")}>
-          No pictures
-          <small>They stay on the desktop.</small>
+          {t("No pictures")}
+          <small>{t("They stay on the desktop.")}</small>
         </button>
       </div>
     </Sheet>

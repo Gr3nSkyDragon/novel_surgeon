@@ -1,3 +1,4 @@
+import { t } from "../../i18n";
 import { closeHistory, redo, redoDepth, undo, undoDepth } from "@tiptap/pm/history";
 import { keymap } from "@tiptap/pm/keymap";
 import { baseKeymap, chainCommands, toggleMark } from "@tiptap/pm/commands";
@@ -104,7 +105,7 @@ export class ScriptSession {
     const view = new EditorView({ mount: place }, {
       state: this.state,
       dispatchTransaction: this.dispatch,
-      attributes: { role: "textbox", "aria-multiline": "true", "aria-label": "Script", spellcheck: "true" },
+      attributes: { role: "textbox", "aria-multiline": "true", "aria-label": t("Script"), spellcheck: "true" },
       plugins: [keymap(this.keys()), keymap(baseKeymap)],
       handleTextInput: (_view, _from, _to, text) => this.typed(text),
       handlePaste: (_view, event) => this.paste(event),
@@ -230,7 +231,7 @@ export class ScriptSession {
     const { doc } = this.state;
     const blank = doc.childCount === 1 && !doc.firstChild!.content.size;
     const tr = closeHistory(this.state.tr);
-    const added = linesFragment([{ type: "scene", text: "INT. NEW SCENE - DAY" }]);
+    const added = linesFragment([{ type: "scene", text: t("INT. NEW SCENE - DAY") }]);
     this.dispatch(blank ? tr.replaceWith(0, doc.content.size, added) : tr.insert(doc.content.size, added));
   }
   setNote(index: number, note: string) {

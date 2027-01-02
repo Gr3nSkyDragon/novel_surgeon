@@ -1,3 +1,4 @@
+import { t } from "../../src/i18n";
 import { Component, type ErrorInfo, type ReactNode } from "react";
 
 /** Stands in for the app if it can't be drawn, which would otherwise leave a blank screen. What was last saved is what opens again. */
@@ -17,11 +18,11 @@ export class Mishap extends Component<{ children: ReactNode }, { details: string
     if (!details) return this.props.children;
     return (
       <main className="mishap" role="alert">
-        <h2>Something went wrong</h2>
-        <p>Your saved work is still here.</p>
+        <h2>{t("Something went wrong")}</h2>
+        <p>{t("Your saved work is still here.")}</p>
         <div className="actions">
-          <button type="button" className="primary" onClick={() => location.reload()}>Open again</button>
-          <button type="button" onClick={() => void navigator.clipboard.writeText(details)}>Copy details</button>
+          <button type="button" className="primary" onClick={() => location.reload()}>{t("Open again")}</button>
+          <button type="button" onClick={() => void navigator.clipboard.writeText(details)}>{t("Copy details")}</button>
         </div>
       </main>
     );

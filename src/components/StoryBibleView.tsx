@@ -1,3 +1,4 @@
+import { t } from "../i18n";
 import { Fragment, lazy, Suspense, useEffect, useState, type CSSProperties } from "react";
 import { addTheme, bible, CONFLICT_LAYERS, OVERVIEW_FIELDS, removeTheme, setOverview, toggleThemeChapter, updateTheme, type OverviewKey } from "../model/bible";
 import { addLine, plotting, updateLine } from "../model/plotting";
@@ -27,27 +28,27 @@ const Lexicon = lazy(() => import("./Lexicon").then((module) => ({ default: modu
 export type BibleTab = "overview" | "characters" | "world" | "relationships" | "family" | "maps" | "charts" | "appearances" | "glossary" | "languages" | "stats";
 
 const TAB_GROUPS: TabGroup<BibleTab>[] = [
-  { label: "Overview", tabs: [{ id: "overview", label: "Overview" }] },
+  { label: t("Overview"), tabs: [{ id: "overview", label: t("Overview") }] },
   {
-    label: "Characters",
+    label: t("Characters"),
     tabs: [
-      { id: "characters", label: "Profiles" },
-      { id: "relationships", label: "Relationships" },
-      { id: "family", label: "Family tree" },
-      { id: "stats", label: "Stats" },
+      { id: "characters", label: t("Profiles") },
+      { id: "relationships", label: t("Relationships") },
+      { id: "family", label: t("Family tree") },
+      { id: "stats", label: t("Stats") },
     ],
   },
   {
-    label: "World",
+    label: t("World"),
     tabs: [
-      { id: "world", label: "Places and things" },
-      { id: "maps", label: "Maps" },
-      { id: "charts", label: "Charts" },
-      { id: "languages", label: "Languages" },
-      { id: "glossary", label: "Glossary" },
+      { id: "world", label: t("Places and things") },
+      { id: "maps", label: t("Maps") },
+      { id: "charts", label: t("Charts") },
+      { id: "languages", label: t("Languages") },
+      { id: "glossary", label: t("Glossary") },
     ],
   },
-  { label: "Appearances", tabs: [{ id: "appearances", label: "Appearances" }] },
+  { label: t("Appearances"), tabs: [{ id: "appearances", label: t("Appearances") }] },
 ];
 
 /** A screenplay has no chapters to follow a name or a stat through, and prints no glossary. */
@@ -106,16 +107,16 @@ export function StoryBibleView() {
   return (
     <div className="bible-page">
       <div className="outline-top">
-        <GroupedTabs label="Story Bible" groups={groups} value={tab} onChange={setTab} />
+        <GroupedTabs label={t("Story Bible")} groups={groups} value={tab} onChange={setTab} />
         {siblings && (
-          <button type="button" className="ghost small bible-series" title="Every book on this shelf together" onClick={() => void toSeries(studio, siblings.shelf.id)}>
+          <button type="button" className="ghost small bible-series" title={t("Every book on this shelf together")} onClick={() => void toSeries(studio, siblings.shelf.id)}>
             <BooksIcon size={15} /> {siblings.shelf.name}
           </button>
         )}
-        {!script && <AutofillButton className="ghost small bible-autofill" label="Fill in from the manuscript" />}
+        {!script && <AutofillButton className="ghost small bible-autofill" label={t("Fill in from the manuscript")} />}
       </div>
       <div className="bible-scroll">
-        <Suspense fallback={<div className="view-loading">Opening…</div>}>
+        <Suspense fallback={<div className="view-loading">{t("Opening…")}</div>}>
           {tab === "overview" && <BibleOverview />}
           {tab === "characters" && <BibleEntries key={`characters:${opened?.at ?? 0}`} group="characters" initial={opened?.id} />}
           {tab === "world" && <BibleEntries key={`world:${opened?.at ?? 0}`} group="world" initial={opened?.id} />}
@@ -143,9 +144,9 @@ function Field({ label, value, placeholder, onChange, rows = 2 }: { label: strin
 }
 
 const GROUPS: { title: string; keys: OverviewKey[] }[] = [
-  { title: "The story", keys: ["logline", "premise", "pitch", "shape"] },
-  { title: "Main plot", keys: ["conflict", "stakes", "ending"] },
-  { title: "Style", keys: ["tone", "pov", "comps"] },
+  { title: t("The story"), keys: ["logline", "premise", "pitch", "shape"] },
+  { title: t("Main plot"), keys: ["conflict", "stakes", "ending"] },
+  { title: t("Style"), keys: ["tone", "pov", "comps"] },
 ];
 
 function BibleOverview() {
@@ -179,7 +180,7 @@ function BibleOverview() {
       const added = addTheme(current);
       id = added.id;
       return added.project;
-    }, "a theme");
+    }, t("a theme"));
     focusSoon(`[data-theme="${id}"]`);
   };
   const newSubplot = () => {
@@ -188,7 +189,7 @@ function BibleOverview() {
       const added = addLine(current);
       id = added.id;
       return added.project;
-    }, "a plotline");
+    }, t("a plotline"));
     focusSoon(`[data-subplot="${id}"]`, { select: true });
   };
 
@@ -202,7 +203,7 @@ function BibleOverview() {
               {field(key)}
               {key === "conflict" && (
                 <details className="conflict-layers" open={layered}>
-                  <summary>Layers of conflict</summary>
+                  <summary>{t("Layers of conflict")}</summary>
                   {CONFLICT_LAYERS.map(field)}
                 </details>
               )}
@@ -213,12 +214,12 @@ function BibleOverview() {
 
       <section className="bible-section">
         <div className="bible-section-head">
-          <h2>Themes</h2>
+          <h2>{t("Themes")}</h2>
           <button type="button" className="ghost small" onClick={newTheme}>
-            <PlusIcon size={14} /> Add theme
+            <PlusIcon size={14} />{" "}{t("Add theme")}
           </button>
         </div>
-        {!themes.length && <p className="muted bible-hint">What the book is really about, as a statement: “Grief can’t be outrun.”</p>}
+        {!themes.length && <p className="muted bible-hint">{t("What the book is really about, as a statement: “Grief can’t be outrun.”")}</p>}
         {themes.map((theme) => (
           <div key={theme.id} className="bible-card">
             <div className="bible-card-head">
@@ -227,42 +228,42 @@ function BibleOverview() {
                 data-theme={theme.id}
                 rows={1}
                 value={theme.statement}
-                placeholder="The theme, as a statement"
-                aria-label="Theme"
-                onChange={(event) => change((current) => updateTheme(current, theme.id, { statement: event.target.value }), "the theme", `theme:${theme.id}`)}
+                placeholder={t("The theme, as a statement")}
+                aria-label={t("Theme")}
+                onChange={(event) => change((current) => updateTheme(current, theme.id, { statement: event.target.value }), t("the theme"), `theme:${theme.id}`)}
               />
-              <button type="button" className="ghost icon-button" aria-label="Remove theme" title="Remove theme" onClick={() => change((current) => removeTheme(current, theme.id), "a theme")}>
+              <button type="button" className="ghost icon-button" aria-label={t("Remove theme")} title={t("Remove theme")} onClick={() => change((current) => removeTheme(current, theme.id), t("a theme"))}>
                 <CloseIcon size={14} />
               </button>
             </div>
             <Field
-              label="How it shows"
+              label={t("How it shows")}
               value={theme.shows}
-              placeholder="Images, choices and turns that carry it."
-              onChange={(value) => change((current) => updateTheme(current, theme.id, { shows: value }), "how the theme shows", `theme-shows:${theme.id}`)}
+              placeholder={t("Images, choices and turns that carry it.")}
+              onChange={(value) => change((current) => updateTheme(current, theme.id, { shows: value }), t("how the theme shows"), `theme-shows:${theme.id}`)}
             />
-            {!script && <div className="bible-chips" aria-label="Chapters where it is strongest">
-              <span className="muted small">Strongest in</span>
+            {!script && <div className="bible-chips" aria-label={t("Chapters where it is strongest")}>
+              <span className="muted small">{t("Strongest in")}</span>
               {theme.chapterIds
                 .filter((id) => chapters.has(id))
                 .sort((a, b) => reading.indexOf(a) - reading.indexOf(b))
                 .map((id) => (
-                  <button key={id} type="button" className="bible-chip" title="Take it out" onClick={() => change((current) => toggleThemeChapter(current, theme.id, id), "the theme's chapters")}>
-                    {chapters.get(id)!.title || "Untitled"} <CloseIcon size={11} />
+                  <button key={id} type="button" className="bible-chip" title={t("Take it out")} onClick={() => change((current) => toggleThemeChapter(current, theme.id, id), t("the theme's chapters"))}>
+                    {chapters.get(id)!.title || t("Untitled")} <CloseIcon size={11} />
                   </button>
                 ))}
               <select
                 className="bible-chip-add"
                 value=""
-                aria-label="Add a chapter"
-                onChange={(event) => event.target.value && change((current) => toggleThemeChapter(current, theme.id, event.target.value), "the theme's chapters")}
+                aria-label={t("Add a chapter")}
+                onChange={(event) => event.target.value && change((current) => toggleThemeChapter(current, theme.id, event.target.value), t("the theme's chapters"))}
               >
-                <option value="">Add a chapter</option>
+                <option value="">{t("Add a chapter")}</option>
                 {reading
                   .filter((id) => !theme.chapterIds.includes(id))
                   .map((id) => (
                     <option key={id} value={id}>
-                      {chapters.get(id)?.title || "Untitled"}
+                      {chapters.get(id)?.title || t("Untitled")}
                     </option>
                   ))}
               </select>
@@ -273,17 +274,16 @@ function BibleOverview() {
 
       {!script && <section className="bible-section">
         <div className="bible-section-head">
-          <h2>Subplots</h2>
+          <h2>{t("Subplots")}</h2>
           <button type="button" className="ghost small" onClick={newSubplot}>
-            <PlusIcon size={14} /> Add subplot
+            <PlusIcon size={14} />{" "}{t("Add subplot")}
           </button>
         </div>
         <p className="muted bible-hint">
-          These are the Plot Grid’s plotlines.{" "}
+          {t("These are the Plot Grid’s plotlines. ")}
           <button type="button" className="link-button" onClick={() => studio.setView("plotgrid")}>
-            Open the Plot Grid
-          </button>{" "}
-          to follow each one through the chapters.
+            {t("Open the Plot Grid")}
+          </button>{" "}{t("to follow each one through the chapters.")}
         </p>
         {lines.map((line) => (
           <div key={line.id} className="bible-card" style={{ "--plot": line.hex } as CSSProperties}>
@@ -293,17 +293,17 @@ function BibleOverview() {
                 className="bible-card-title"
                 data-subplot={line.id}
                 value={line.name}
-                placeholder="Untitled"
-                aria-label="Subplot name"
-                onChange={(event) => change((current) => updateLine(current, line.id, { name: event.target.value }), "the plotline name", `line-name:${line.id}`)}
+                placeholder={t("Untitled")}
+                aria-label={t("Subplot name")}
+                onChange={(event) => change((current) => updateLine(current, line.id, { name: event.target.value }), t("the plotline name"), `line-name:${line.id}`)}
               />
             </div>
             <textarea
               rows={2}
               value={line.note ?? ""}
-              placeholder="What this thread is about, and where it goes."
-              aria-label={`What ${line.name || "this subplot"} is about`}
-              onChange={(event) => change((current) => updateLine(current, line.id, { note: event.target.value || undefined }), "the plotline's description", `line-note:${line.id}`)}
+              placeholder={t("What this thread is about, and where it goes.")}
+              aria-label={t("What {name} is about", { name: line.name || t("this subplot") })}
+              onChange={(event) => change((current) => updateLine(current, line.id, { note: event.target.value || undefined }), t("the plotline's description"), `line-note:${line.id}`)}
             />
           </div>
         ))}
@@ -313,7 +313,7 @@ function BibleOverview() {
         <h2>{GROUPS[2].title}</h2>
         {GROUPS[2].keys.map(field)}
       </section>
-      <References entryId={null} images={bible(project).images} of="the Overview" change={change} />
+      <References entryId={null} images={bible(project).images} of={t("the Overview")} change={change} />
     </div>
   );
 }

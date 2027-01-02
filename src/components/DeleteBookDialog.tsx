@@ -1,3 +1,4 @@
+import { t } from "../i18n";
 import { createPortal } from "react-dom";
 import { useStudio } from "../state/studio";
 import { Dialog } from "./Dialog";
@@ -5,11 +6,11 @@ import { Dialog } from "./Dialog";
 export function DeleteBookDialog({ id, title, onClose }: { id: string; title: string; onClose: () => void }) {
   const studio = useStudio();
   return createPortal(
-    <Dialog title={`Delete “${title}”?`} onClose={onClose}>
-      <p className="muted">You can restore it from Deleted.</p>
+    <Dialog title={t("Delete “{title}”?", { title })} onClose={onClose}>
+      <p className="muted">{t("You can restore it from Deleted.")}</p>
       <div className="dialog-actions">
         <button type="button" className="ghost" autoFocus onClick={onClose}>
-          Keep it
+          {t("Keep it")}
         </button>
         <button
           type="button"
@@ -19,7 +20,7 @@ export function DeleteBookDialog({ id, title, onClose }: { id: string; title: st
             void studio.deleteProject(id);
           }}
         >
-          Move to Deleted
+          {t("Move to Deleted")}
         </button>
       </div>
     </Dialog>,

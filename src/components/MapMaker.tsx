@@ -1,3 +1,4 @@
+import { t, tn, tnx } from "../i18n";
 import { useEffect, useMemo, useRef, useState, type PointerEvent, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { entriesOf } from "../model/bible";
@@ -14,15 +15,15 @@ import { Choice, Slider, Toggle } from "./controls";
 import { CoastIcon, DropIcon, EraserIcon, EyeIcon, EyeOffIcon, ImageIcon, LayersIcon, FitIcon, LettersIcon, MountainIcon, MoveIcon, PlusIcon, RedoIcon, RiverIcon, SheetIcon, ShuffleIcon, TrashIcon, UndoIcon } from "./Icons";
 
 const TOOLS = [
-  ["sheet", "Sheet", SheetIcon],
-  ["land", "Land", CoastIcon],
-  ["color", "Color", DropIcon],
-  ["stamps", "Stamps", MountainIcon],
-  ["lines", "Lines", RiverIcon],
-  ["words", "Words", LettersIcon],
-  ["move", "Move", MoveIcon],
-  ["erase", "Erase", EraserIcon],
-  ["layers", "Layers", LayersIcon],
+  ["sheet", t("Sheet"), SheetIcon],
+  ["land", t("Land"), CoastIcon],
+  ["color", t("Color"), DropIcon],
+  ["stamps", t("Stamps"), MountainIcon],
+  ["lines", t("Lines"), RiverIcon],
+  ["words", t("Words"), LettersIcon],
+  ["move", t("Move"), MoveIcon],
+  ["erase", t("Erase"), EraserIcon],
+  ["layers", t("Layers"), LayersIcon],
 ] as const;
 type Tool = (typeof TOOLS)[number][0];
 type Point = { x: number; y: number };
@@ -33,22 +34,22 @@ const percent = (value: number) => `${Math.round(value * 100)}%`;
 const degrees = (value: number) => `${Math.round(value)}°`;
 /** What the eraser works on, and what it does there. "whole" takes things away altogether. */
 const RUBBING = [
-  ["items", "Stamps"],
-  ["coast", "Coast"],
-  ["land", "Land"],
-  ["water", "Water"],
+  ["items", t("Stamps")],
+  ["coast", t("Coast")],
+  ["land", t("Land")],
+  ["water", t("Water")],
 ] as const;
 const RUBS = [
-  ["erase", "Erase"],
-  ["smudge", "Smudge"],
-  ["blur", "Blur"],
-  ["whole", "Whole"],
+  ["erase", t("Erase")],
+  ["smudge", t("Smudge")],
+  ["blur", t("Blur")],
+  ["whole", t("Whole")],
 ] as const;
 type RubTool = (typeof RUBS)[number][0];
 const COASTING = [
-  ["land", "Land"],
-  ["water", "Water"],
-  ["push", "Push coast"],
+  ["land", t("Land")],
+  ["water", t("Water")],
+  ["push", t("Push coast")],
 ] as const;
 const LINE_WIDTHS: Record<LineKind, number> = { river: 9, road: 4, trail: 5, border: 4 };
 
@@ -156,7 +157,7 @@ export function MapMaker({ mapId, onClose }: { mapId: string | null; onClose: (m
   /* ---------- Keeping it ---------- */
 
   // Without all its stamps here, the picture it has is better than one that could be made.
-  const { closing, done } = useKeeping({ mapId, first, drawing, now, changed: canUndo, blocked: missing.length > 0, picture: drawnMap, kept: (next) => ({ drawing: next }), label: "drawing on a map", onClose });
+  const { closing, done } = useKeeping({ mapId, first, drawing, now, changed: canUndo, blocked: missing.length > 0, picture: drawnMap, kept: (next) => ({ drawing: next }), label: t("drawing on a map"), onClose });
 
   /* ---------- Showing it ---------- */
 
@@ -371,7 +372,7 @@ export function MapMaker({ mapId, onClose }: { mapId: string | null; onClose: (m
       const index = itemAt(now.current, point, near);
       if (tool === "words" && now.current.items[index]?.kind !== "words") {
         if (picked >= 0) return setPicked(-1);
-        edit({ items: [...now.current.items, { kind: "words", text: "New place", x: Math.round(point.x), y: Math.round(point.y), size: wordSize, font }], ...showing("words") });
+        edit({ items: [...now.current.items, { kind: "words", text: t("New place"), x: Math.round(point.x), y: Math.round(point.y), size: wordSize, font }], ...showing("words") });
         setPicked(now.current.items.length - 1);
         return;
       }
@@ -454,30 +455,30 @@ export function MapMaker({ mapId, onClose }: { mapId: string | null; onClose: (m
   const under = reference && !reference.hidden ? studio.assetUrls[reference.image] : undefined;
 
   return createPortal(
-    <div ref={box} className="map-maker" role="dialog" aria-modal="true" aria-label="Map maker" tabIndex={-1}>
+    <div ref={box} className="map-maker" role="dialog" aria-modal="true" aria-label={t("Map maker")} tabIndex={-1}>
       <div className="mm-top">
-        <button type="button" className="icon-button" aria-label="Undo" title="Undo" disabled={!canUndo} onClick={undo}>
+        <button type="button" className="icon-button" aria-label={t("Undo")} title={t("Undo")} disabled={!canUndo} onClick={undo}>
           <UndoIcon />
         </button>
-        <button type="button" className="icon-button" aria-label="Redo" title="Redo" disabled={!canRedo} onClick={redo}>
+        <button type="button" className="icon-button" aria-label={t("Redo")} title={t("Redo")} disabled={!canRedo} onClick={redo}>
           <RedoIcon />
         </button>
         <span className="spacer" />
-        <button type="button" className="ghost icon-button" aria-label="Zoom out" title="Zoom out" disabled={zoom <= 1} onClick={() => zoomTo(zoom / 1.25)}>
+        <button type="button" className="ghost icon-button" aria-label={t("Zoom out")} title={t("Zoom out")} disabled={zoom <= 1} onClick={() => zoomTo(zoom / 1.25)}>
           −
         </button>
         <span className="mm-zoom">{percent(zoom)}</span>
-        <button type="button" className="ghost icon-button" aria-label="Zoom in" title="Zoom in" disabled={zoom >= 8} onClick={() => zoomTo(zoom * 1.25)}>
+        <button type="button" className="ghost icon-button" aria-label={t("Zoom in")} title={t("Zoom in")} disabled={zoom >= 8} onClick={() => zoomTo(zoom * 1.25)}>
           <PlusIcon size={15} />
         </button>
-        <button type="button" className="icon-button" aria-label="Show the whole map" title="Show the whole map" onClick={() => setZoom(1)}>
+        <button type="button" className="icon-button" aria-label={t("Show the whole map")} title={t("Show the whole map")} onClick={() => setZoom(1)}>
           <FitIcon size={16} />
         </button>
         <button type="button" className="primary" disabled={closing} onClick={() => void done()}>
-          {closing ? "Saving…" : "Done"}
+          {closing ? t("Saving…") : t("Done")}
         </button>
       </div>
-      <div className="mm-tools" role="radiogroup" aria-label="Tools">
+      <div className="mm-tools" role="radiogroup" aria-label={t("Tools")}>
         {TOOLS.map(([name, label, Icon]) => (
           <button key={name} type="button" role="radio" aria-checked={tool === name} className={tool === name ? "on" : ""} onClick={() => (setTool(name), setPicked(-1))}>
             <Icon size={20} />
@@ -492,9 +493,9 @@ export function MapMaker({ mapId, onClose }: { mapId: string | null; onClose: (m
           <SheetPanel drawing={drawing} edit={edit} />
         ) : tool === "land" ? (
           <>
-            <Modes label="Draw" value={coasting} options={COASTING} off={drawing.strokes.length ? [] : ["push"]} onChange={setCoasting} />
-            {coasting !== "push" && <Choice label="With" value={shape} options={[["brush", "Brush"], ["outline", "Outline"]]} onChange={setShape} />}
-            {coasting !== "push" && shape === "outline" ? <Choice label="Fill" value={filled} options={[["in", "Inside"], ["out", "Outside"]]} onChange={setFilled} /> : <Slider label="Size" value={brush} min={20} max={700} step={10} format={String} onChange={setBrush} />}
+            <Modes label={t("Draw")} value={coasting} options={COASTING} off={drawing.strokes.length ? [] : ["push"]} onChange={setCoasting} />
+            {coasting !== "push" && <Choice label={t("With")} value={shape} options={[["brush", t("Brush")], ["outline", t("Outline")]]} onChange={setShape} />}
+            {coasting !== "push" && shape === "outline" ? <Choice label={t("Fill")} value={filled} options={[["in", t("Inside")], ["out", t("Outside")]]} onChange={setFilled} /> : <Slider label={t("Size")} value={brush} min={20} max={700} step={10} format={String} onChange={setBrush} />}
           </>
         ) : tool === "color" ? (
           <ColorPanel drawing={drawing} edit={edit} />
@@ -503,7 +504,7 @@ export function MapMaker({ mapId, onClose }: { mapId: string | null; onClose: (m
         ) : tool === "lines" ? (
           <>
             <label className="bible-field">
-              <span>Kind</span>
+              <span>{t("Kind")}</span>
               <select
                 value={lineKind}
                 onChange={(event) => {
@@ -512,24 +513,24 @@ export function MapMaker({ mapId, onClose }: { mapId: string | null; onClose: (m
                   setLineWide(LINE_WIDTHS[kind]);
                 }}
               >
-                <option value="river">River</option>
-                <option value="road">Road</option>
-                <option value="trail">Trail</option>
-                <option value="border">Border</option>
+                <option value="river">{t("River")}</option>
+                <option value="road">{t("Road")}</option>
+                <option value="trail">{t("Trail")}</option>
+                <option value="border">{t("Border")}</option>
               </select>
             </label>
-            <Slider label="Width" value={lineWide} min={2} max={40} step={1} format={String} onChange={setLineWide} />
-            {lineKind === "river" && <p className="muted small">Start at the source.</p>}
+            <Slider label={t("Width")} value={lineWide} min={2} max={40} step={1} format={String} onChange={setLineWide} />
+            {lineKind === "river" && <p className="muted small">{t("Start at the source.")}</p>}
           </>
         ) : tool === "erase" ? (
           <>
-            <Modes label="Erase" value={rubbing} options={RUBBING} off={drawing.strokes.length ? [] : ["coast", "land", "water"]} onChange={setRubbing} />
-            {!filling && <Modes label="How" value={rub} options={rubbing === "coast" ? RUBS.slice(0, 3) : RUBS} onChange={setRub} />}
-            {(filling || rub !== "whole") && <Slider label="Size" value={rubWide} min={10} max={700} step={10} format={String} onChange={setRubWide} />}
-            {!filling && rub !== "whole" && <Slider label="Strength" value={rubMuch[rub]} min={0.05} max={1} step={0.05} format={percent} onChange={(value) => setRubMuch({ ...rubMuch, [rub]: value })} />}
+            <Modes label={t("Erase")} value={rubbing} options={RUBBING} off={drawing.strokes.length ? [] : ["coast", "land", "water"]} onChange={setRubbing} />
+            {!filling && <Modes label={t("How")} value={rub} options={rubbing === "coast" ? RUBS.slice(0, 3) : RUBS} onChange={setRub} />}
+            {(filling || rub !== "whole") && <Slider label={t("Size")} value={rubWide} min={10} max={700} step={10} format={String} onChange={setRubWide} />}
+            {!filling && rub !== "whole" && <Slider label={t("Strength")} value={rubMuch[rub]} min={0.05} max={1} step={0.05} format={percent} onChange={(value) => setRubMuch({ ...rubMuch, [rub]: value })} />}
             {rubbing === "coast" && drawing.coastRubs && (
               <button type="button" className="ghost small" onClick={() => edit({ coastRubs: undefined })}>
-                <UndoIcon size={14} /> Restore coast
+                <UndoIcon size={14} />{" "}{t("Restore coast")}
               </button>
             )}
           </>
@@ -551,12 +552,12 @@ export function MapMaker({ mapId, onClose }: { mapId: string | null; onClose: (m
           />
         ) : piece ? (
           <button type="button" className="ghost small" onClick={removePiece}>
-            <TrashIcon size={14} /> Remove {piece[0].water ? "water" : "land"}
+            <TrashIcon size={14} />{" "}{piece[0].water ? t("Remove water") : t("Remove land")}
           </button>
         ) : (
-          <p className="muted small">{tool === "words" ? "Click the map to add words." : "Drag anything to move it."}</p>
+          <p className="muted small">{tool === "words" ? t("Click the map to add words.") : t("Drag anything to move it.")}</p>
         )}
-        {broken && <p className="danger-text small">Some of the map couldn’t be loaded.</p>}
+        {broken && <p className="danger-text small">{t("Some of the map couldn’t be loaded.")}</p>}
       </div>
       <div ref={stage} className="mm-stage">
         <div
@@ -577,7 +578,7 @@ export function MapMaker({ mapId, onClose }: { mapId: string | null; onClose: (m
               style={{ width: reference!.w * reference!.size * scale, height: reference!.h * reference!.size * scale, left: reference!.x * scale, top: reference!.y * scale, opacity: reference!.much, transform: `translate(-50%, -50%) rotate(${reference!.turn ?? 0}deg)` }}
             />
           )}
-          <canvas ref={canvas} aria-label="The map" role="img" style={under ? { opacity: reference!.map } : undefined} />
+          <canvas ref={canvas} aria-label={t("The map")} role="img" style={under ? { opacity: reference!.map } : undefined} />
           <svg viewBox={`0 0 ${drawing.w} ${drawing.h}`} aria-hidden="true">
             <path ref={live} className={tool === "move" || (tool === "land" && (coasting === "push" || shape === "outline")) ? "live coast" : filling ? (water ? "live water" : "live land") : "live"} />
             {ringWide > 0 && <circle ref={ring} className="ring" r={ringWide / 2} cx={-9999} cy={-9999} />}
@@ -603,7 +604,7 @@ const sized = (item: MapItem, size: number) => (item.kind === "words" ? Math.rou
 function linePath(at: number[]): string {
   let path = "";
   const say = (name: string) => (...values: number[]) => void (path += `${name}${values.map(Math.round).join(" ")}`);
-  trace({ moveTo: say("M"), lineTo: say("L"), quadraticCurveTo: say("Q") } as unknown as Path2D, at);
+  trace({ moveTo: say(t("M")), lineTo: say(t("L")), quadraticCurveTo: say(t("Q")) } as unknown as Path2D, at);
   return path;
 }
 
@@ -616,7 +617,7 @@ export function Lettering({ value, from = MAP_FONTS, onChange }: { value: string
     if (on) list.current!.scrollTop = on.offsetTop - list.current!.offsetTop - 40;
   }, []);
   return (
-    <div ref={list} className="mm-fonts" role="radiogroup" aria-label="Lettering">
+    <div ref={list} className="mm-fonts" role="radiogroup" aria-label={t("Lettering")}>
       {from.map(([id, name]) => (
         <button key={id} type="button" role="radio" aria-checked={value === id} aria-label={name} className={value === id ? "on" : ""} style={{ fontFamily: `"${familyOf(id)}", Georgia, serif` }} onClick={() => onChange(id)}>
           {name}
@@ -631,7 +632,7 @@ export function Modes<T extends string>({ label, value, options, off = [], onCha
   return (
     <div className="segmented mm-modes" role="radiogroup" aria-label={label}>
       {options.map(([id, name]) => (
-        <button key={id} type="button" role="radio" aria-checked={value === id} className={value === id ? "on" : ""} disabled={off.includes(id)} title={id === "whole" ? "Takes whole stamps, lines, and words" : undefined} onClick={() => onChange(id)}>
+        <button key={id} type="button" role="radio" aria-checked={value === id} className={value === id ? "on" : ""} disabled={off.includes(id)} title={id === "whole" ? t("Takes whole stamps, lines, and words") : undefined} onClick={() => onChange(id)}>
           {name}
         </button>
       ))}
@@ -643,16 +644,16 @@ function ColorPanel({ drawing, edit }: { drawing: MapDrawing; edit: (change: Par
   return (
     <>
       <div className="setting-line">
-        <span className="setting-label">Ink</span>
-        <div className="mm-inks" role="radiogroup" aria-label="Ink">
+        <span className="setting-label">{t("Ink")}</span>
+        <div className="mm-inks" role="radiogroup" aria-label={t("Ink")}>
           {INKS.map(([color, name]) => (
             <button key={color} type="button" role="radio" aria-checked={drawing.ink === color} aria-label={name} title={name} className={drawing.ink === color ? "on" : ""} style={{ background: color }} onClick={() => edit({ ink: color })} />
           ))}
         </div>
       </div>
-      <FillPicker label="Land" from={FILLS.land} fill={drawing.landFill} onChange={(landFill, key) => edit({ landFill }, key)} />
-      <FillPicker label="Water" from={FILLS.water} fill={drawing.waterFill} onChange={(waterFill, key) => edit({ waterFill }, key)} />
-      <Toggle checked={drawing.sea === "lines"} onChange={(on) => edit({ sea: on ? "lines" : "plain" })} label="Sea lines" />
+      <FillPicker label={t("Land")} from={FILLS.land} fill={drawing.landFill} onChange={(landFill, key) => edit({ landFill }, key)} />
+      <FillPicker label={t("Water")} from={FILLS.water} fill={drawing.waterFill} onChange={(waterFill, key) => edit({ waterFill }, key)} />
+      <Toggle checked={drawing.sea === "lines"} onChange={(on) => edit({ sea: on ? "lines" : "plain" })} label={t("Sea lines")} />
     </>
   );
 }
@@ -665,14 +666,14 @@ function FillPicker({ label, from, fill, onChange }: { label: string; from: read
       <div className="setting-line">
         <span className="setting-label">{label}</span>
         <div className="mm-inks" role="radiogroup" aria-label={label}>
-          <button type="button" role="radio" aria-checked={!fill} aria-label="None" title="None" className={fill ? "none" : "none on"} onClick={() => onChange(undefined)} />
+          <button type="button" role="radio" aria-checked={!fill} aria-label={t("None")} title={t("None")} className={fill ? "none" : "none on"} onClick={() => onChange(undefined)} />
           {from.map(([color, name]) => (
             <button key={color} type="button" role="radio" aria-checked={fill?.color === color} aria-label={name} title={name} className={fill?.color === color ? "on" : ""} style={{ background: color }} onClick={() => onChange({ color, much })} />
           ))}
-          <input type="color" aria-label={`${label}: your own`} title="Your own" className={own ? "on" : ""} value={fill?.color ?? from[0][0]} onChange={(event) => onChange({ color: event.target.value, much }, label)} />
+          <input type="color" aria-label={t("{label}: your own", { label })} title={t("Your own")} className={own ? "on" : ""} value={fill?.color ?? from[0][0]} onChange={(event) => onChange({ color: event.target.value, much }, label)} />
         </div>
       </div>
-      {fill && <Slider label="Strength" value={fill.much} min={0.1} max={1} step={0.05} format={percent} onChange={(value) => onChange({ ...fill, much: value }, `${label} strength`)} />}
+      {fill && <Slider label={t("Strength")} value={fill.much} min={0.1} max={1} step={0.05} format={percent} onChange={(value) => onChange({ ...fill, much: value }, t("{label} strength", { label }))} />}
     </>
   );
 }
@@ -692,7 +693,7 @@ function LayersPanel({ drawing, edit }: { drawing: MapDrawing; edit: (change: Pa
       const image = await studio.storeImage(bytes, mime);
       if (image) edit({ reference: { image, x: drawing.w / 2, y: drawing.h / 2, w, h, size: 1, much: 1, map: reference?.map ?? 0.5 } });
     } catch {
-      studio.notify("Couldn’t read that picture. Try another.");
+      studio.notify(t("Couldn’t read that picture. Try another."));
     }
   };
   const change = (next: Partial<NonNullable<typeof reference>>, key?: string) => edit({ reference: { ...reference!, ...next } }, key);
@@ -713,21 +714,21 @@ function LayersPanel({ drawing, edit }: { drawing: MapDrawing; edit: (change: Pa
           <>
             <div className="mm-layer">
               <Eye name="Reference" hidden={reference.hidden} onClick={() => change({ hidden: reference.hidden ? undefined : true })} />
-              <Slider label="Reference" value={reference.much} min={0} max={1} step={0.05} format={percent} onChange={(much) => change({ much }, "reference much")} />
+              <Slider label={t("Reference")} value={reference.much} min={0} max={1} step={0.05} format={percent} onChange={(much) => change({ much }, "reference much")} />
             </div>
-            {!reference.hidden && <Slider label="Map" value={reference.map} min={0} max={1} step={0.05} format={percent} onChange={(map) => change({ map }, "reference map")} />}
+            {!reference.hidden && <Slider label={t("Map")} value={reference.map} min={0} max={1} step={0.05} format={percent} onChange={(map) => change({ map }, "reference map")} />}
             <div className="mm-two">
               <button type="button" className="ghost small" onClick={() => input.current?.click()}>
-                <ImageIcon size={14} /> Replace
+                <ImageIcon size={14} />{" "}{t("Replace")}
               </button>
               <button type="button" className="ghost small" onClick={() => edit({ reference: undefined })}>
-                <TrashIcon size={14} /> Remove
+                <TrashIcon size={14} />{" "}{t("Remove")}
               </button>
             </div>
           </>
         ) : (
-          <button type="button" title="Shows only while you draw" onClick={() => input.current?.click()}>
-            <ImageIcon size={16} /> Trace a picture
+          <button type="button" title={t("Shows only while you draw")} onClick={() => input.current?.click()}>
+            <ImageIcon size={16} />{" "}{t("Trace a picture")}
           </button>
         )}
         <input
@@ -747,7 +748,7 @@ function LayersPanel({ drawing, edit }: { drawing: MapDrawing; edit: (change: Pa
 }
 
 function Eye({ name, hidden, onClick }: { name: string; hidden?: boolean; onClick: () => void }) {
-  const label = `${hidden ? "Show" : "Hide"} ${name.toLowerCase()}`;
+  const label = `${hidden ? t("Show") : t("Hide")} ${name.toLowerCase()}`;
   return (
     <button type="button" className="ghost icon-button" aria-label={label} title={label} onClick={onClick}>
       {hidden ? <EyeOffIcon size={16} /> : <EyeIcon size={16} />}
@@ -759,7 +760,7 @@ function SheetPanel({ drawing, edit }: { drawing: MapDrawing; edit: (change: Par
   const shape = SHAPES.find(([, , w, h]) => w === drawing.w && h === drawing.h)?.[0] ?? "";
   return (
     <PaperPanel paper={drawing.paper} onChange={(paper, key) => edit({ paper }, key)}>
-      <Choice<string> label="Shape" value={shape} options={SHAPES.map(([id, name]) => [id, name])} onChange={(id) => {
+      <Choice<string> label={t("Shape")} value={shape} options={SHAPES.map(([id, name]) => [id, name])} onChange={(id) => {
         const [, , w, h] = SHAPES.find(([one]) => one === id)!;
         edit(reshaped(drawing, w, h));
       }} />
@@ -772,7 +773,7 @@ export function PaperPanel({ paper, onChange, children }: { paper: Paper; onChan
   const change = (next: Partial<Paper>, key?: string) => onChange({ ...paper, ...next }, key);
   return (
     <>
-      <div className="mm-papers" role="radiogroup" aria-label="Paper">
+      <div className="mm-papers" role="radiogroup" aria-label={t("Paper")}>
         {PAPERS.map(([id, name]) => (
           <button key={id} type="button" role="radio" aria-checked={paper.sheet === id} className={paper.sheet === id ? "on" : ""} onClick={() => change({ sheet: id })}>
             <img src={`/maps/paper/${id}-small.webp`} alt="" />
@@ -782,18 +783,18 @@ export function PaperPanel({ paper, onChange, children }: { paper: Paper; onChan
       </div>
       {children}
       <div className="mm-with">
-        <Choice<Edge> label="Edges" value={paper.edge} options={[["straight", "Clean"], ["torn", "Torn"], ["burnt", "Burnt"]]} onChange={(edge) => change({ edge })} />
+        <Choice<Edge> label={t("Edges")} value={paper.edge} options={[["straight", t("Clean")], ["torn", t("Torn")], ["burnt", t("Burnt")]]} onChange={(edge) => change({ edge })} />
         {/* A sheet that came torn has only the one outline. */}
-        {paper.edge !== "straight" && !TORN[paper.sheet] && <Again label="New tear" onClick={() => change({ tear: anyTear() })} />}
+        {paper.edge !== "straight" && !TORN[paper.sheet] && <Again label={t("New tear")} onClick={() => change({ tear: anyTear() })} />}
       </div>
       <div className="mm-with">
-        <Slider label="Rips" value={paper.rips} min={0} max={MOST_RIPS} step={1} format={String} onChange={(rips) => change({ rips }, "rips")} />
-        <Again label="Random rips" onClick={() => change({ rips: paper.rips || 5, ripped: anyTear() })} />
+        <Slider label={t("Rips")} value={paper.rips} min={0} max={MOST_RIPS} step={1} format={String} onChange={(rips) => change({ rips }, "rips")} />
+        <Again label={t("Random rips")} onClick={() => change({ rips: paper.rips || 5, ripped: anyTear() })} />
       </div>
-      <Slider label="Lightness" value={paper.tone} min={-1} max={1} step={0.05} format={(value) => `${value > 0 ? "+" : ""}${Math.round(value * 100)}`} onChange={(tone) => change({ tone }, "tone")} />
-      <Slider label="Stains" value={paper.stains} min={0} max={1} step={0.05} format={percent} onChange={(value) => change({ stains: value }, "stains")} />
-      <Slider label="Folds" value={paper.folds} min={0} max={3} step={1} format={String} onChange={(value) => change({ folds: value }, "folds")} />
-      {paper.folds > 0 && <Slider label="Depth" value={paper.crease} min={0.05} max={1} step={0.05} format={percent} onChange={(crease) => change({ crease }, "crease")} />}
+      <Slider label={t("Lightness")} value={paper.tone} min={-1} max={1} step={0.05} format={(value) => `${value > 0 ? "+" : ""}${Math.round(value * 100)}`} onChange={(tone) => change({ tone }, "tone")} />
+      <Slider label={t("Stains")} value={paper.stains} min={0} max={1} step={0.05} format={percent} onChange={(value) => change({ stains: value }, "stains")} />
+      <Slider label={t("Folds")} value={paper.folds} min={0} max={3} step={1} format={String} onChange={(value) => change({ folds: value }, "folds")} />
+      {paper.folds > 0 && <Slider label={t("Depth")} value={paper.crease} min={0.05} max={1} step={0.05} format={percent} onChange={(crease) => change({ crease }, "crease")} />}
     </>
   );
 }
@@ -855,14 +856,14 @@ function StampPanel({ stamping, onChange, loaded }: { stamping: Stamping; onChan
   }, [kind]);
   return (
     <>
-      <select aria-label="Kind of stamp" value={kind} onChange={(event) => choose(event.target.value)}>
+      <select aria-label={t("Kind of stamp")} value={kind} onChange={(event) => choose(event.target.value)}>
         {STAMP_KINDS.map(([id, name]) => (
           <option key={id} value={id}>
             {name}
           </option>
         ))}
         {ownGroups.length > 0 && (
-          <optgroup label="Your stamps">
+          <optgroup label={t("Your stamps")}>
             {ownGroups.map((name) => (
               <option key={name} value={OWN + name}>
                 {name}
@@ -871,29 +872,29 @@ function StampPanel({ stamping, onChange, loaded }: { stamping: Stamping; onChan
           </optgroup>
         )}
       </select>
-      <Slider label="Size" value={size} min={0.3} max={3} step={0.05} format={percent} onChange={(next) => onChange({ ...stamping, size: next })} />
-      <Slider label="Scatter" value={now.spread} min={0} max={700} step={20} format={String} onChange={(spread) => set({ spread })} />
+      <Slider label={t("Size")} value={size} min={0.3} max={3} step={0.05} format={percent} onChange={(next) => onChange({ ...stamping, size: next })} />
+      <Slider label={t("Scatter")} value={now.spread} min={0} max={700} step={20} format={String} onChange={(spread) => set({ spread })} />
       <div ref={list} className="mm-stamps">
         {groups.map((group) => {
           const all = group.ids.length > 1 && group.ids.length === chosen.length && group.ids.every((id) => chosen.includes(id));
           return (
             <section key={group.id} aria-label={group.name}>
               <div className="mm-group">
-                <button type="button" className={all ? "on" : ""} aria-pressed={all} title="Use a mix of these" onClick={() => onChoose(group.ids)}>
+                <button type="button" className={all ? "on" : ""} aria-pressed={all} title={t("Use a mix of these")} onClick={() => onChoose(group.ids)}>
                   {group.name}
                 </button>
                 {ownGroup !== null && (
                   <button
                     type="button"
                     className={removing ? "danger-text small" : "icon-button"}
-                    aria-label="Remove these stamps"
+                    aria-label={t("Remove these stamps")}
                     onBlur={() => setRemoving(false)}
                     onClick={() => {
                       if (!removing) return setRemoving(true);
                       void forgetStamps(ownGroup);
                     }}
                   >
-                    {removing ? "Remove?" : <TrashIcon size={14} />}
+                    {removing ? t("Remove?") : <TrashIcon size={14} />}
                   </button>
                 )}
               </div>
@@ -926,18 +927,18 @@ function AddStamps() {
     input.value = "";
     if (!list.length) return;
     setBusy(true);
-    setSaid("Adding…");
-    setSaid(await addOwnStamps(list, (share) => setSaid(`Adding… ${percent(share)}`)).catch((error: Error) => error.message));
+    setSaid(t("Adding…"));
+    setSaid(await addOwnStamps(list, (share) => setSaid(t("Adding… {percent}", { percent: percent(share) }))).catch((error: Error) => error.message));
     setBusy(false);
   };
   return (
     <div className="mm-add">
       <div className="row">
-        <button type="button" className="small" disabled={busy} title="PNG pictures, or a zip of them" onClick={() => files.current?.click()}>
-          <PlusIcon size={13} /> Add stamps
+        <button type="button" className="small" disabled={busy} title={t("PNG pictures, or a zip of them")} onClick={() => files.current?.click()}>
+          <PlusIcon size={13} />{" "}{t("Add stamps")}
         </button>
         <button type="button" className="ghost small" disabled={busy} onClick={() => folder.current?.click()}>
-          Add folder
+          {t("Add folder")}
         </button>
       </div>
       <input ref={files} type="file" hidden multiple accept="image/*,.zip,.abr,.brushset" onChange={(event) => void add(event.currentTarget)} />
@@ -955,28 +956,28 @@ function Missing({ count, onDrop }: { count: number; onDrop: () => void }) {
   return (
     <>
       <p>
-        {count} {count === 1 ? "stamp isn’t" : "stamps aren’t"} on this computer. Add {count === 1 ? "its" : "their"} pack to keep drawing.
+        {tnx(count, "{count} stamp isn’t on this computer. Add its pack to keep drawing.", "{count} stamps aren’t on this computer. Add their pack to keep drawing.", { count })}
       </p>
       <AddStamps />
       <button type="button" className="ghost small" onClick={onDrop}>
-        Draw without {count === 1 ? "it" : "them"}
+        {tn(count, "Draw without it", "Draw without them")}
       </button>
     </>
   );
 }
 
 function ItemPanel({ item, watered, places, fresh, edit, onRemove }: { item: MapItem; watered: boolean; places: string[]; fresh: boolean; edit: (change: Partial<MapItem> & { font?: string }, key?: string) => void; onRemove: () => void }) {
-  const turn = item.kind !== "line" && <Slider label="Turn" value={item.turn ?? 0} min={-180} max={180} step={1} format={degrees} onChange={(value) => edit({ turn: value || undefined }, "turn")} />;
+  const turn = item.kind !== "line" && <Slider label={t("Turn")} value={item.turn ?? 0} min={-180} max={180} step={1} format={degrees} onChange={(value) => edit({ turn: value || undefined }, "turn")} />;
   const controls: ReactNode =
     item.kind === "words" ? (
       <>
         <input
-          aria-label="Words"
+          aria-label={t("Words")}
           value={item.text}
           maxLength={200}
           list="mm-places"
           autoFocus={fresh}
-          onFocus={(event) => event.target.value === "New place" && event.target.select()}
+          onFocus={(event) => event.target.value === t("New place") && event.target.select()}
           onChange={(event) => edit({ text: event.target.value }, "text")}
         />
         <datalist id="mm-places">
@@ -985,32 +986,32 @@ function ItemPanel({ item, watered, places, fresh, edit, onRemove }: { item: Map
           ))}
         </datalist>
         <Lettering value={item.font} onChange={(font) => edit({ font })} />
-        <Slider label="Size" value={item.size} min={20} max={400} step={2} format={String} onChange={(size) => edit({ size }, "size")} />
-        <Slider label="Arch" value={item.bend ?? 0} min={-180} max={180} step={2} format={degrees} onChange={(value) => edit({ bend: value || undefined }, "bend")} />
+        <Slider label={t("Size")} value={item.size} min={20} max={400} step={2} format={String} onChange={(size) => edit({ size }, "size")} />
+        <Slider label={t("Arch")} value={item.bend ?? 0} min={-180} max={180} step={2} format={degrees} onChange={(value) => edit({ bend: value || undefined }, "bend")} />
         {turn}
       </>
     ) : item.kind === "stamp" ? (
       <>
-        <Slider label="Size" value={item.size} min={0.2} max={5} step={0.05} format={percent} onChange={(size) => edit({ size }, "size")} />
+        <Slider label={t("Size")} value={item.size} min={0.2} max={5} step={0.05} format={percent} onChange={(size) => edit({ size }, "size")} />
         {turn}
-        {watered && lookOf(item.stamp)?.wet && <Toggle checked={hasWater(item, isWet(item.stamp))} onChange={(wet) => edit({ wet })} label="Water color" />}
+        {watered && lookOf(item.stamp)?.wet && <Toggle checked={hasWater(item, isWet(item.stamp))} onChange={(wet) => edit({ wet })} label={t("Water color")} />}
         <button type="button" className="ghost small" onClick={() => edit({ flip: item.flip ? undefined : true })}>
-          Flip
+          {t("Flip")}
         </button>
         {item.rubs && (
           <button type="button" className="ghost small" onClick={() => edit({ rubs: undefined })}>
-            <UndoIcon size={14} /> Restore
+            <UndoIcon size={14} />{" "}{t("Restore")}
           </button>
         )}
       </>
     ) : (
-      <Slider label="Width" value={item.wide} min={2} max={40} step={1} format={String} onChange={(wide) => edit({ wide }, "wide")} />
+      <Slider label={t("Width")} value={item.wide} min={2} max={40} step={1} format={String} onChange={(wide) => edit({ wide }, "wide")} />
     );
   return (
     <>
       {controls}
       <button type="button" className="ghost small" onClick={onRemove}>
-        <TrashIcon size={14} /> Remove
+        <TrashIcon size={14} />{" "}{t("Remove")}
       </button>
     </>
   );

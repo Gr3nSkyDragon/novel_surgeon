@@ -1,3 +1,4 @@
+import { t, tn } from "../i18n";
 import type { StoryCalendar } from "./calendar";
 import { entryAppearance, LONG_GAP } from "./appearances";
 import { bible, entryById } from "./bible";
@@ -42,9 +43,9 @@ export type SeriesReading = { bookOf: (id: string) => string; /** The calendar i
 export function storyChecks(project: Project, texts: Record<string, string>, series?: SeriesReading): StoryCheck[] {
   const order = manuscriptOrder(project);
   const beats = bookBeats(project);
-  const names = new Map(project.chapters.map((chapter) => [chapter.id, chapter.title.trim() || "Untitled chapter"]));
+  const names = new Map(project.chapters.map((chapter) => [chapter.id, chapter.title.trim() || t("Untitled chapter")]));
   const chapter = (id: string) => `“${names.get(id)}”`;
-  const person = (id: string) => entryById(project, id)?.name.trim() || "Unnamed";
+  const person = (id: string) => entryById(project, id)?.name.trim() || t("Unnamed");
   const byChapter = new Map<string, Scene[]>();
   for (const scene of beats) byChapter.set(scene.chapterId, [...(byChapter.get(scene.chapterId) ?? []), scene]);
   /** Scenes in the order they happen, as the Timeline has the chapters. */
@@ -67,7 +68,7 @@ export function storyChecks(project: Project, texts: Record<string, string>, ser
 function statChecks(project: Project, texts: Record<string, string>, person: (id: string) => string, chapter: (id: string) => string): StoryCheck[] {
   return statClashes(project, texts).map((clash): StoryCheck => {
     if (clash.kind === "formula") {
-      return { kind: "stats", key: `story-stat-formula-${clash.statId}-${clash.error}`, text: `The formula for **${clash.name}** can’t be worked out.`, detail: clash.error, chapterIds: [] };
+      return { kind: "stats", key: `story-stat-formula-${clash.statId}-${clash.error}`, text: t("The formula for **{name}** can’t be worked out.", { name: clash.name }), detail: clash.error, chapterIds: [] };
     }
     const about = [clash.entryId];
     if (clash.kind === "short") {
@@ -75,8 +76,8 @@ function statChecks(project: Project, texts: Record<string, string>, person: (id
         kind: "stats",
         about,
         key: `story-stat-short-${clash.entryId}-${clash.name}-${clash.has}`,
-        text: `**${person(clash.entryId)}** uses more **${clash.name}** in ${clash.chapterId ? chapter(clash.chapterId) : "the start"} than they have.`,
-        detail: `It would leave ${showAmount(clash.has)}.`,
+        text: t("**{person}** uses more **{name}** in {x} than they have.", { person: person(clash.entryId), name: clash.name, x: clash.chapterId ? chapter(clash.chapterId) : t("the start") }),
+        detail: t("It would leave {showAmount}.", { showAmount: showAmount(clash.has) }),
         chapterIds: clash.chapterId ? [clash.chapterId] : [],
       };
     }
@@ -84,15 +85,15 @@ function statChecks(project: Project, texts: Record<string, string>, person: (id
       kind: "stats",
       about,
       key: `story-stat-${clash.entryId}-${clash.chapterId}-${clash.name}-${clash.says}-${clash.has}`,
-      text: `**${person(clash.entryId)}**’s ${clash.name} is **${showAmount(clash.says)}** in a system box in ${chapter(clash.chapterId)}, but their stats make it **${showAmount(clash.has)}**.`,
-      detail: "Change the box, or their stats in the Story Bible.",
+      text: t("**{person}**’s {name} is **{showAmount}** in a system box in {chapter}, but their stats make it **{showAmount2}**.", { person: person(clash.entryId), name: clash.name, showAmount: showAmount(clash.says), chapter: chapter(clash.chapterId), showAmount2: showAmount(clash.has) }),
+      detail: t("Change the box, or their stats in the Story Bible."),
       chapterIds: [clash.chapterId],
     };
   });
 }
 
 const uniq = (ids: string[]) => [...new Set(ids)];
-const list = (items: string[]) => (items.length > 3 ? `${items.slice(0, 3).join(", ")} and ${items.length - 3} more` : items.join(", "));
+const list = (items: string[]) => (items.length > 3 ? t("{items} and {items2} more", { items: items.slice(0, 3).join(", "), items2: items.length - 3 }) : items.join(", "));
 const people = (beat: Beat) => uniq([beat.scene?.pov, ...(beat.scene?.cast ?? [])].filter((id): id is string => !!id));
 
 function backFromLeaving(project: Project, happening: Scene[], person: (id: string) => string, chapter: (id: string) => string): StoryCheck[] {
@@ -112,8 +113,8 @@ function backFromLeaving(project: Project, happening: Scene[], person: (id: stri
         kind: "exit",
         about: [id],
         key: `story-exit-${id}-${after.length}`,
-        text: `**${person(id)}** leaves the story in ${chapter(scene.chapterId)} but is in ${after.length === 1 ? "a scene" : `${after.length} scenes`} after that.`,
-        detail: `In ${list(chapters.map(chapter))}. If one is a flashback, label it as one on the Timeline.`,
+        text: t("**{person}** leaves the story in {chapter} but is in {tn} after that.", { person: person(id), chapter: chapter(scene.chapterId), tn: tn(after.length, "a scene", "{after} scenes", { after: after.length }) }),
+        detail: t("In {list}. If one is a flashback, label it as one on the Timeline.", { list: list(chapters.map(chapter)) }),
         chapterIds: uniq([scene.chapterId, ...chapters]),
       },
     ];
@@ -139,8 +140,8 @@ function twoPlaces(project: Project, happening: Scene[], person: (id: string) =>
       found.push({
         kind: "places",
         key: `story-places-${other.scene.beat.id}-${scene.beat.id}`,
-        text: `**${list(both.map(person))}** ${both.length === 1 ? "is" : "are"} in two places at once: ${person(other.scene.beat.scene!.place!)} and ${person(place)}.`,
-        detail: `Both scenes are set at “${when!.trim()}”, in ${uniq([other.scene.chapterId, scene.chapterId]).map(chapter).join(" and ")}.`,
+        text: tn(both.length, "**{list}** is in two places at once: {person} and {person2}.", "**{list}** are in two places at once: {person} and {person2}.", { list: list(both.map(person)), person: person(other.scene.beat.scene!.place!), person2: person(place) }),
+        detail: t("Both scenes are set at “{when}”, in {map}.", { when: when!.trim(), map: uniq([other.scene.chapterId, scene.chapterId]).map(chapter).join(" and ") }),
         chapterIds: uniq([other.scene.chapterId, scene.chapterId]),
       });
     }
@@ -155,7 +156,7 @@ function backwards(project: Project, byChapter: Map<string, Scene[]>, chapter: (
   const { when, events } = plotting(project);
   const stops = storyOrder(project).flatMap((id): { id: string; name: string; when: string; chapterId?: string }[] => {
     const event = events.find((item) => item.id === id);
-    if (event) return event.when ? [{ id, name: `“${event.title.trim() || "Untitled event"}”`, when: event.when }] : [];
+    if (event) return event.when ? [{ id, name: `“${event.title.trim() || t("Untitled event")}”`, when: event.when }] : [];
     const scenes = (byChapter.get(id) ?? []).flatMap((scene) => (scene.beat.scene?.when && !scene.beat.scene.label ? [{ id: scene.beat.id, name: chapter(id), when: scene.beat.scene.when, chapterId: id }] : []));
     // A scene with a label of its own, such as a flashback, is meant to be out of its chapter's time.
     // The chapter's own date stands in for scenes that have none.
@@ -174,9 +175,9 @@ function backwards(project: Project, byChapter: Map<string, Scene[]>, chapter: (
         about: [last.stop.id, stop.id],
         key: `story-order-${last.stop.id}-${stop.id}`,
         text: inside
-          ? `Time runs backwards inside **${stop.name}**: “${last.stop.when.trim()}”, then “${stop.when.trim()}”.`
-          : `**${stop.name}** (“${stop.when.trim()}”) comes after ${last.stop.name} (“${last.stop.when.trim()}”) on the Timeline.`,
-        detail: inside ? "If one is a flashback, label its scene as one on the Timeline." : "One of the dates, or the order on the Timeline, may need changing.",
+          ? t("Time runs backwards inside **{name}**: “{when}”, then “{when2}”.", { name: stop.name, when: last.stop.when.trim(), when2: stop.when.trim() })
+          : t("**{name}** (“{when}”) comes after {name2} (“{when2}”) on the Timeline.", { name: stop.name, when: stop.when.trim(), name2: last.stop.name, when2: last.stop.when.trim() }),
+        detail: inside ? t("If one is a flashback, label its scene as one on the Timeline.") : t("One of the dates, or the order on the Timeline, may need changing."),
         chapterIds: uniq([last.stop.chapterId, stop.chapterId].filter((id): id is string => !!id)),
       });
     }
@@ -192,9 +193,9 @@ function setupChecks(setups: PlacedSetup[], chapter: (id: string) => string): St
   return [
     ...setups.flatMap((item): StoryCheck[] =>
       item.state === "early"
-        ? [{ kind: "early", about: [item.setup.from, item.to?.beat.id ?? item.setup.to ?? ""].filter(Boolean), key: `story-early-${item.setup.id}`, text: `**${name(item)}** is paid off before it is set up.`, detail: `Set up in ${chapter(item.from.chapterId)}, paid off in ${chapter(item.to!.chapterId)}.`, chapterIds: uniq([item.from.chapterId, item.to!.chapterId]) }]
+        ? [{ kind: "early", about: [item.setup.from, item.to?.beat.id ?? item.setup.to ?? ""].filter(Boolean), key: `story-early-${item.setup.id}`, text: t("**{name}** is paid off before it is set up.", { name: name(item) }), detail: t("Set up in {chapter}, paid off in {chapter2}.", { chapter: chapter(item.from.chapterId), chapter2: chapter(item.to!.chapterId) }), chapterIds: uniq([item.from.chapterId, item.to!.chapterId]) }]
         : item.state === "gone"
-          ? [{ kind: "gone", about: [item.setup.from, item.to?.beat.id ?? item.setup.to ?? ""].filter(Boolean), key: `story-gone-${item.setup.id}`, text: `**${name(item)}** was paid off in a scene that is no longer in the book.`, detail: `Set up in ${chapter(item.from.chapterId)}.`, chapterIds: [item.from.chapterId] }]
+          ? [{ kind: "gone", about: [item.setup.from, item.to?.beat.id ?? item.setup.to ?? ""].filter(Boolean), key: `story-gone-${item.setup.id}`, text: t("**{name}** was paid off in a scene that is no longer in the book.", { name: name(item) }), detail: t("Set up in {chapter}.", { chapter: chapter(item.from.chapterId) }), chapterIds: [item.from.chapterId] }]
           : [],
     ),
     ...(open.length
@@ -202,8 +203,8 @@ function setupChecks(setups: PlacedSetup[], chapter: (id: string) => string): St
           {
             kind: "open" as const,
             key: `story-open-${open.length}`,
-            text: open.length === 1 ? `**${name(open[0])}** is set up but not paid off yet.` : `**${open.length} setups** are not paid off yet.`,
-            detail: open.length === 1 ? `Set up in ${chapter(open[0].from.chapterId)}.` : `${list(open.map(name))}.`,
+            text: tn(open.length, "**{name}** is set up but not paid off yet.", "**{open} setups** are not paid off yet.", { name: name(open[0]), open: open.length }),
+            detail: open.length === 1 ? t("Set up in {chapter}.", { chapter: chapter(open[0].from.chapterId) }) : `${list(open.map(name))}.`,
             chapterIds: uniq(open.map((item) => item.from.chapterId)).slice(0, 3),
           },
         ]
@@ -223,8 +224,8 @@ function unearnedTwists(setups: PlacedSetup[], beats: Scene[], chapter: (id: str
         kind: "twist" as const,
         about: [item.from.beat.id, (item.to ?? item.from).beat.id],
         key: `story-twist-${item.setup.id}`,
-        text: `The twist **“${setupName(item.setup)}”** has no clue before it.`,
-        detail: linked ? `It comes out in ${chapter(at)}, and its clues are no earlier.` : `It comes out in ${chapter(at)}. Link one by choosing the twist as a clue’s payoff.`,
+        text: t("The twist **“{setupName}”** has no clue before it.", { setupName: setupName(item.setup) }),
+        detail: linked ? t("It comes out in {chapter}, and its clues are no earlier.", { chapter: chapter(at) }) : t("It comes out in {chapter}. Link one by choosing the twist as a clue’s payoff.", { chapter: chapter(at) }),
         chapterIds: [at],
       },
     ];
@@ -245,8 +246,8 @@ function andThen(beats: Scene[], chapter: (id: string) => string): StoryCheck[] 
         kind: "links",
         about: [run[0].beat.id],
         key: `story-then-${run[0].beat.id}-${run.length}`,
-        text: `**${run.length} scenes in a row** follow with “And then”.`,
-        detail: `In ${list(chapters.map(chapter))}. A “But” or a “So” would make one cause the next.`,
+        text: t("**{run} scenes in a row** follow with “And then”.", { run: run.length }),
+        detail: t("In {list}. A “But” or a “So” would make one cause the next.", { list: list(chapters.map(chapter)) }),
         chapterIds: chapters.slice(0, 3),
       });
     }
@@ -277,8 +278,8 @@ function droppedLines(project: Project, order: string[], texts: Record<string, s
         kind: "line" as const,
         about: [line.id],
         key: `story-line-${line.id}-${order[last]}`,
-        text: `The plotline **${line.name.trim() || "Untitled"}** drops off after ${chapter(order[last])} and doesn’t come back.`,
-        detail: `${silent} chapters follow without it. If it ends there, mark that stop as a key moment on Plotlines.`,
+        text: t("The plotline **{name}** drops off after {chapter} and doesn’t come back.", { name: line.name.trim() || t("Untitled"), chapter: chapter(order[last]) }),
+        detail: t("{silent} chapters follow without it. If it ends there, mark that stop as a key moment on Plotlines.", { silent }),
         chapterIds: [order[last]],
       },
     ];
@@ -303,8 +304,8 @@ function vanished(project: Project, order: string[], texts: Record<string, strin
         kind: "vanished" as const,
         about: [entry.id],
         key: `story-vanish-${entry.id}-${last}`,
-        text: `**${entry.name.trim()}** is a main character but isn’t seen or named after ${chapter(last)}.`,
-        detail: `${since} chapters follow. If they are gone for good, say so in that scene’s details.`,
+        text: t("**{name}** is a main character but isn’t seen or named after {chapter}.", { name: entry.name.trim(), chapter: chapter(last) }),
+        detail: t("{since} chapters follow. If they are gone for good, say so in that scene’s details.", { since }),
         chapterIds: [last],
       },
     ];
@@ -324,8 +325,8 @@ function neverMeet(project: Project, beats: Scene[], person: (id: string) => str
         kind: "apart" as const,
         about: [a, b],
         key: `story-apart-${relation.id}`,
-        text: `**${person(a)}** and **${person(b)}** never share a scene.`,
-        detail: `The Story Bible has them as ${relationKind(relation.kind).label.toLowerCase()}. ${person(a)} is in ${scenes(a)} scenes, ${person(b)} in ${scenes(b)}.`,
+        text: t("**{person}** and **{person2}** never share a scene.", { person: person(a), person2: person(b) }),
+        detail: t("The Story Bible has them as {label}. {person} is in {scenes} scenes, {person2} in {scenes2}.", { label: relationKind(relation.kind).label.toLowerCase(), person: person(a), scenes: scenes(a), person2: person(b), scenes2: scenes(b) }),
         chapterIds: [],
       },
     ];

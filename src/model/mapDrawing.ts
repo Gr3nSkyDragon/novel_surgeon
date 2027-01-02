@@ -1,3 +1,4 @@
+import { t } from "../i18n";
 import torn from "./data/tornPapers.json";
 
 /**
@@ -10,26 +11,26 @@ import torn from "./data/tornPapers.json";
 export const SHEET = 2700;
 
 export const PAPERS = [
-  ["aged", "Aged"],
-  ["warm", "Warm"],
-  ["cream", "Cream"],
-  ["tan", "Tan"],
-  ["straw", "Straw"],
-  ["yellow", "Yellow"],
-  ["golden", "Golden"],
-  ["hide", "Hide"],
-  ["olive", "Olive"],
-  ["brown", "Brown"],
-  ["clouded", "Clouded"],
-  ["spotted", "Spotted"],
-  ["leathery", "Leathery"],
-  ["woven", "Woven"],
-  ["old-map", "Old map"],
-  ["worn", "Worn"],
-  ["folded", "Folded"],
-  ["creased", "Creased"],
-  ["plain", "Pale"],
-  ["ashen", "Ashen"],
+  ["aged", t("Aged")],
+  ["warm", t("Warm")],
+  ["cream", t("Cream")],
+  ["tan", t("Tan")],
+  ["straw", t("Straw")],
+  ["yellow", t("Yellow")],
+  ["golden", t("Golden")],
+  ["hide", t("Hide")],
+  ["olive", t("Olive")],
+  ["brown", t("Brown")],
+  ["clouded", t("Clouded")],
+  ["spotted", t("Spotted")],
+  ["leathery", t("Leathery")],
+  ["woven", t("Woven")],
+  ["old-map", t("Old map")],
+  ["worn", t("Worn")],
+  ["folded", t("Folded")],
+  ["creased", t("Creased")],
+  ["plain", t("Pale")],
+  ["ashen", t("Ashen")],
 ] as const;
 export const MOST_RIPS = 15;
 /** Picks a tear, or a set of rips. */
@@ -133,10 +134,10 @@ export type Sea = "lines" | "plain";
 /** A color laid over the paper. `much` is how strongly, up to 1. */
 export type Fill = { color: string; much: number };
 export const LAYERS = [
-  ["words", "Words"],
-  ["stamps", "Stamps"],
-  ["lines", "Lines"],
-  ["land", "Coast"],
+  ["words", t("Words")],
+  ["stamps", t("Stamps")],
+  ["lines", t("Lines")],
+  ["land", t("Coast")],
 ] as const;
 export type Layer = (typeof LAYERS)[number][0];
 export type LayerLook = { much: number; hidden?: true };
@@ -161,46 +162,46 @@ export type MapDrawing = {
 export const layerOf = (item: MapItem): Layer => (item.kind === "words" ? "words" : item.kind === "line" ? "lines" : "stamps");
 
 export const FILLS = {
-  land: [["#a8b98a", "Green"], ["#d9b878", "Sand"], ["#b8875a", "Brown"], ["#c98f7c", "Rose"], ["#a9a79c", "Gray"]],
-  water: [["#5fa5a8", "Sea green"], ["#5f9bd0", "Blue"], ["#2f6b9a", "Deep blue"], ["#7db58c", "Green"], ["#8b8f96", "Gray"]],
+  land: [["#a8b98a", t("Green")], ["#d9b878", t("Sand")], ["#b8875a", t("Brown")], ["#c98f7c", t("Rose")], ["#a9a79c", t("Gray")]],
+  water: [["#5fa5a8", t("Sea green")], ["#5f9bd0", t("Blue")], ["#2f6b9a", t("Deep blue")], ["#7db58c", t("Green")], ["#8b8f96", t("Gray")]],
 } as const;
 
 export const INKS = [
-  ["#221c14", "Black"],
-  ["#5a3518", "Brown"],
-  ["#6b231a", "Red"],
-  ["#1f3350", "Blue"],
+  ["#221c14", t("Black")],
+  ["#5a3518", t("Brown")],
+  ["#6b231a", t("Red")],
+  ["#1f3350", t("Blue")],
 ] as const;
 export const MAP_FONTS = [
-  ["im-fell-english-sc", "Engraved"],
-  ["im-fell-great-primer-italic", "Engraved italic"],
-  ["kauffer-hand", "Mapmaker"],
-  ["kauffer-hand-italic", "Mapmaker italic"],
-  ["kauffer-hand-title", "Mapmaker capitals"],
-  ["myer-scratch", "Scratched"],
+  ["im-fell-english-sc", t("Engraved")],
+  ["im-fell-great-primer-italic", t("Engraved italic")],
+  ["kauffer-hand", t("Mapmaker")],
+  ["kauffer-hand-italic", t("Mapmaker italic")],
+  ["kauffer-hand-title", t("Mapmaker capitals")],
+  ["myer-scratch", t("Scratched")],
   ["cormorant-garamond", "Garamond"],
-  ["sorts-mill-goudy", "Old book"],
-  ["cinzel", "Carved"],
-  ["cinzel-decorative", "Carved flourish"],
-  ["medievalsharp", "Medieval"],
-  ["metamorphous", "Romanesque"],
-  ["uncial-antiqua", "Uncial"],
-  ["almendra", "Scribe"],
-  ["almendra-sc", "Scribe capitals"],
-  ["fondamento", "Quill"],
-  ["fondamento-italic", "Quill italic"],
-  ["quintessential", "Chancery"],
-  ["felipa", "Courtier"],
-  ["eagle-lake", "Herald"],
-  ["kings", "Royal"],
-  ["jim-nightshade", "Spellbook"],
-  ["macondo-swash-caps", "Swash"],
-  ["henny-penny", "Storybook"],
-  ["unifraktur-maguntia", "Blackletter"],
-  ["manufacturing-consent", "Olde English"],
-  ["unifraktur-cook", "Heavy blackletter"],
-  ["pirata-one", "Pirate"],
-  ["pinyon-script", "Script"],
+  ["sorts-mill-goudy", t("Old book")],
+  ["cinzel", t("Carved")],
+  ["cinzel-decorative", t("Carved flourish")],
+  ["medievalsharp", t("Medieval")],
+  ["metamorphous", t("Romanesque")],
+  ["uncial-antiqua", t("Uncial")],
+  ["almendra", t("Scribe")],
+  ["almendra-sc", t("Scribe capitals")],
+  ["fondamento", t("Quill")],
+  ["fondamento-italic", t("Quill italic")],
+  ["quintessential", t("Chancery")],
+  ["felipa", t("Courtier")],
+  ["eagle-lake", t("Herald")],
+  ["kings", t("Royal")],
+  ["jim-nightshade", t("Spellbook")],
+  ["macondo-swash-caps", t("Swash")],
+  ["henny-penny", t("Storybook")],
+  ["unifraktur-maguntia", t("Blackletter")],
+  ["manufacturing-consent", t("Olde English")],
+  ["unifraktur-cook", t("Heavy blackletter")],
+  ["pirata-one", t("Pirate")],
+  ["pinyon-script", t("Script")],
 ] as const;
 
 /** The ones kept for maps alone. The others are drop caps too. */
@@ -208,9 +209,9 @@ const OWN_FONTS = new Set(["kauffer-hand", "kauffer-hand-italic", "myer-scratch"
 export const mapFontFile = (font: string): string => `fonts/${OWN_FONTS.has(font) ? "maps" : "dropcaps"}/${font}.ttf`;
 
 export const SHAPES = [
-  ["landscape", "Wide", 2700, 1900],
-  ["square", "Square", 2700, 2700],
-  ["portrait", "Tall", 1800, 2700],
+  ["landscape", t("Wide"), 2700, 1900],
+  ["square", t("Square"), 2700, 2700],
+  ["portrait", t("Tall"), 1800, 2700],
 ] as const;
 
 export const blankDrawing = (): MapDrawing => ({

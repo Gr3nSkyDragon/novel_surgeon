@@ -1,3 +1,4 @@
+import { t, tx } from "../i18n";
 import { lazy, Suspense, useEffect, useRef, useState, type CSSProperties, type KeyboardEvent, type PointerEvent } from "react";
 import { addEntry, entriesOf } from "../model/bible";
 import { CHART_KINDS, type ChartKind } from "../model/charts";
@@ -32,7 +33,7 @@ function useMapFile() {
       const image = await studio.storeImage(bytes, mime);
       return image ? { image, w, h } : null;
     } catch {
-      studio.notify("Couldn’t read that picture. Try another.");
+      studio.notify(t("Couldn’t read that picture. Try another."));
       return null;
     }
   };
@@ -90,7 +91,7 @@ export function BibleMaps({ charts = false, onOpen }: { charts?: boolean; onOpen
         id = added.id;
         return added.project;
       },
-      { label: "a map" },
+      { label: t("a map") },
     );
     setChosen(id);
   };
@@ -102,7 +103,7 @@ export function BibleMaps({ charts = false, onOpen }: { charts?: boolean; onOpen
   // The maker keeps its place here while the first map joins the book behind it.
   const page = !map && charts ? (
     <div className="bible-column map-empty">
-      <p className="muted">Chart your skies, then pin their places.</p>
+      <p className="muted">{t("Chart your skies, then pin their places.")}</p>
       <div className="chart-start">
         {CHART_KINDS.map(([kind, name]) => {
           const Icon = CHART_ICONS[kind];
@@ -116,12 +117,12 @@ export function BibleMaps({ charts = false, onOpen }: { charts?: boolean; onOpen
     </div>
   ) : !map ? (
     <div className="bible-column map-empty">
-      <p className="muted">Draw your world, or add a picture of it, then pin its places.</p>
+      <p className="muted">{t("Draw your world, or add a picture of it, then pin its places.")}</p>
       <div className="map-start">
         <button type="button" className="primary" onClick={() => setDrawing({ id: null })}>
-          <PenIcon size={15} /> Draw a map
+          <PenIcon size={15} />{" "}{t("Draw a map")}
         </button>
-        <FileButton label={<><ImageIcon size={15} /> Add a picture</>} onPick={(file) => void add(file)} />
+        <FileButton label={<><ImageIcon size={15} />{" "}{t("Add a picture")}</>} onPick={(file) => void add(file)} />
       </div>
     </div>
   ) : (
@@ -129,21 +130,21 @@ export function BibleMaps({ charts = false, onOpen }: { charts?: boolean; onOpen
       <div className="maps-tools">
         {all.map((item) => (
           <button key={item.id} type="button" className={item.id === map.id ? "map-tab on" : "map-tab"} aria-pressed={item.id === map.id} onClick={() => setChosen(item.id)}>
-            {item.name.trim() || (charts ? "Untitled chart" : "Untitled map")}
+            {item.name.trim() || (charts ? t("Untitled chart") : t("Untitled map"))}
           </button>
         ))}
         {charts ? (
           CHART_KINDS.map(([kind, name]) => (
-            <button key={kind} type="button" className="ghost small" aria-label={`New ${name.toLowerCase()}`} onClick={() => setDrawing({ id: null, kind })}>
+            <button key={kind} type="button" className="ghost small" aria-label={t("New {name}", { name: name.toLowerCase() })} onClick={() => setDrawing({ id: null, kind })}>
               <PlusIcon size={13} /> {name}
             </button>
           ))
         ) : (
           <>
             <button type="button" className="ghost small" onClick={() => setDrawing({ id: null })}>
-              <PenIcon size={13} /> Draw a map
+              <PenIcon size={13} />{" "}{t("Draw a map")}
             </button>
-            <FileButton className="ghost small" label={<><PlusIcon size={13} /> Add a picture</>} onPick={(file) => void add(file)} />
+            <FileButton className="ghost small" label={<><PlusIcon size={13} />{" "}{t("Add a picture")}</>} onPick={(file) => void add(file)} />
           </>
         )}
       </div>
@@ -171,7 +172,7 @@ function Redraw({ map }: { map: WorldMap }) {
     let gone = false;
     const keep = async ({ w, h }: { w: number; h: number }, bytes: Uint8Array) => {
       const image = await studio.storeImage(bytes, "image/jpeg");
-      if (image && !gone) studio.changeProject((draft) => updateMap(draft, map.id, { image, w, h, behind: undefined }), { label: chart ? "the chart's picture" : "the map's picture" });
+      if (image && !gone) studio.changeProject((draft) => updateMap(draft, map.id, { image, w, h, behind: undefined }), { label: chart ? t("the chart's picture") : t("the map's picture") });
     };
     void (async () => {
       if (chart) return keep(chart, await (await import("../state/chartPainter")).drawnChart(chart));
@@ -211,7 +212,7 @@ function MapEditor({ project, map, count, at, onOpen, onDraw }: { project: Proje
       const added = addPin(draft, map.id, { ...where, entryId });
       id = added.id;
       return added.project;
-    }, "a pin");
+    }, t("a pin"));
     setPicked(id);
   };
   const nudge = (event: KeyboardEvent, item: MapPin) => {
@@ -219,10 +220,10 @@ function MapEditor({ project, map, count, at, onOpen, onDraw }: { project: Proje
     const by = { ArrowLeft: [-step, 0], ArrowRight: [step, 0], ArrowUp: [0, -step], ArrowDown: [0, step] }[event.key];
     if (by) {
       event.preventDefault();
-      change((draft) => updatePin(draft, map.id, item.id, { x: item.x + by[0], y: item.y + by[1] }), "moving a pin", `pin:${item.id}`);
+      change((draft) => updatePin(draft, map.id, item.id, { x: item.x + by[0], y: item.y + by[1] }), t("moving a pin"), `pin:${item.id}`);
     } else if (event.key === "Delete" || event.key === "Backspace") {
       event.preventDefault();
-      change((draft) => removePin(draft, map.id, item.id), "a pin");
+      change((draft) => removePin(draft, map.id, item.id), t("a pin"));
     } else if (event.key === "Escape") setPicked(null);
   };
   const waiting = unpinned(project, map);
@@ -230,33 +231,33 @@ function MapEditor({ project, map, count, at, onOpen, onDraw }: { project: Proje
   const who = going.find((item) => `${item.kind}:${item.id}` === shownRoute);
   const route = who && routeOn(project, map, who);
   const { lines } = plotting(project);
-  const entryName = (id: string) => project.bible?.entries.find((entry) => entry.id === id)?.name.trim() || "Unnamed";
+  const entryName = (id: string) => project.bible?.entries.find((entry) => entry.id === id)?.name.trim() || t("Unnamed");
   const routeColor = (who?.kind === "line" && lines.find((line) => line.id === who.id)?.hex) || "#c0392b";
   const script = project.kind === "screenplay";
   const printed = !script && isPrinted(project, map);
   return (
     <div className="map-editor">
       <div className="map-side">
-        <input className="bible-entry-name map-name" aria-label={`Name of the ${word}`} placeholder={`Name of the ${word}`} value={map.name} onChange={(event) => change((draft) => updateMap(draft, map.id, { name: event.target.value }), `the ${word}'s name`, `map:${map.id}`)} />
-        {!script && <Toggle label="Print at the front of the book" checked={printed} onChange={(on) => change((draft) => printMap(draft, map.id, on), `${on ? "printing" : "leaving out"} the ${word}`)} />}
-        {printed && <Toggle label="Print the pins" checked={!map.bare} onChange={(on) => change((draft) => updateMap(draft, map.id, { bare: !on }), "the printed pins")} />}
+        <input className="bible-entry-name map-name" aria-label={t("Name of the {word}", { word })} placeholder={t("Name of the {word}", { word })} value={map.name} onChange={(event) => change((draft) => updateMap(draft, map.id, { name: event.target.value }), t("the {word}'s name", { word }), `map:${map.id}`)} />
+        {!script && <Toggle label={t("Print at the front of the book")} checked={printed} onChange={(on) => change((draft) => printMap(draft, map.id, on), (on ? t("printing the {word}", { word }) : t("leaving out the {word}", { word })))} />}
+        {printed && <Toggle label={t("Print the pins")} checked={!map.bare} onChange={(on) => change((draft) => updateMap(draft, map.id, { bare: !on }), t("the printed pins"))} />}
         {printed && (
           <button type="button" className="link-button" onClick={() => studio.openBookPage("maps")}>
-            See the page
+            {t("See the page")}
           </button>
         )}
         {going.length > 0 && (
           <label className="map-route-pick">
-            <span>Route</span>
+            <span>{t("Route")}</span>
             <select value={who ? shownRoute : ""} onChange={(event) => (setShownRoute(event.target.value), setPicked(null))}>
-              <option value="">None</option>
+              <option value="">{t("None")}</option>
               {(["entry", "line"] as const).map((kind) => {
                 const some = going.filter((item) => item.kind === kind);
                 return some.length ? (
-                  <optgroup key={kind} label={kind === "entry" ? "Characters" : "Plotlines"}>
+                  <optgroup key={kind} label={kind === "entry" ? t("Characters") : t("Plotlines")}>
                     {some.map((item) => (
                       <option key={item.id} value={`${kind}:${item.id}`}>
-                        {kind === "entry" ? entryName(item.id) : lines.find((line) => line.id === item.id)?.name || "Untitled"}
+                        {kind === "entry" ? entryName(item.id) : lines.find((line) => line.id === item.id)?.name || t("Untitled")}
                       </option>
                     ))}
                   </optgroup>
@@ -268,7 +269,7 @@ function MapEditor({ project, map, count, at, onOpen, onDraw }: { project: Proje
         {pin ? (
           <PinForm project={project} map={map} pin={pin} change={change} onOpen={onOpen} onClose={() => setPicked(null)} />
         ) : route ? (
-          <section aria-label="Stops along the route">
+          <section aria-label={t("Stops along the route")}>
             <ol className="map-stops">
               {route.stops.map((stop, index) => (
                 <li key={index}>
@@ -277,14 +278,14 @@ function MapEditor({ project, map, count, at, onOpen, onDraw }: { project: Proje
                 </li>
               ))}
             </ol>
-            {route.missing.length > 0 && <p className="muted small">Not on this {word}: {route.missing.map(entryName).join(", ")}</p>}
+            {route.missing.length > 0 && <p className="muted small">{tx("Not on this {word}:", { word })}{" "}{route.missing.map(entryName).join(", ")}</p>}
           </section>
         ) : (
           <>
-            <p className="muted small">Click to pin. Drag to move.</p>
+            <p className="muted small">{t("Click to pin. Drag to move.")}</p>
             {waiting.length > 0 && (
               <section>
-                <h3>Not on this {word} yet</h3>
+                <h3>{tx("Not on this {word} yet", { word })}</h3>
                 <div className="bible-chips">
                   {waiting.map((entry) => (
                     <button
@@ -292,7 +293,7 @@ function MapEditor({ project, map, count, at, onOpen, onDraw }: { project: Proje
                       type="button"
                       className="bible-chip map-place"
                       draggable
-                      title={`Drag onto the ${word}`}
+                      title={t("Drag onto the {word}", { word })}
                       onDragStart={(event) => event.dataTransfer.setData("text/x-map-place", entry.id)}
                       onClick={() => drop({ x: 0.5, y: 0.5 }, entry.id)}
                     >
@@ -307,31 +308,31 @@ function MapEditor({ project, map, count, at, onOpen, onDraw }: { project: Proje
         <div className="map-actions">
           {count > 1 && (
             <>
-              <button type="button" className="ghost icon-button" aria-label={`Move this ${word} earlier`} title="Earlier" disabled={at === 0} onClick={() => change((draft) => moveMap(draft, map.id, -1), `the order of the ${word}s`)}>
+              <button type="button" className="ghost icon-button" aria-label={t("Move this {word} earlier", { word })} title={t("Earlier")} disabled={at === 0} onClick={() => change((draft) => moveMap(draft, map.id, -1), t("the order of the {word}s", { word }))}>
                 <ChevronLeftIcon size={14} />
               </button>
-              <button type="button" className="ghost icon-button" aria-label={`Move this ${word} later`} title="Later" disabled={at === count - 1} onClick={() => change((draft) => moveMap(draft, map.id, 1), `the order of the ${word}s`)}>
+              <button type="button" className="ghost icon-button" aria-label={t("Move this {word} later", { word })} title={t("Later")} disabled={at === count - 1} onClick={() => change((draft) => moveMap(draft, map.id, 1), t("the order of the {word}s", { word }))}>
                 <ChevronRightIcon size={14} />
               </button>
             </>
           )}
           {map.drawing || map.chart ? (
             <button type="button" className="ghost small" onClick={onDraw}>
-              Edit drawing
+              {t("Edit drawing")}
             </button>
           ) : (
             <FileButton
               className="ghost small"
-              label="Change picture"
+              label={t("Change picture")}
               onPick={(file) =>
                 void read(file).then((picture) => {
-                  if (picture) change((draft) => updateMap(draft, map.id, picture), "the map's picture");
+                  if (picture) change((draft) => updateMap(draft, map.id, picture), t("the map's picture"));
                 })
               }
             />
           )}
-          <button type="button" className="ghost small" onClick={() => (change((draft) => removeMap(draft, map.id), `removing a ${word}`), studio.notify(`Removed ${map.name.trim() ? `“${map.name.trim()}”` : `the ${word}`}.`, { action: { label: "Undo", run: studio.undo } }))}>
-            Remove {word}
+          <button type="button" className="ghost small" onClick={() => (change((draft) => removeMap(draft, map.id), t("removing a {word}", { word })), studio.notify(t("Removed {x}.", { x: map.name.trim() ? `“${map.name.trim()}”` : t("the {word}", { word }) }), { action: { label: t("Undo"), run: studio.undo } }))}>
+            {tx("Remove {word}", { word })}
           </button>
         </div>
       </div>
@@ -353,7 +354,7 @@ function MapEditor({ project, map, count, at, onOpen, onDraw }: { project: Proje
             drop(spot(event), id);
           }}
         >
-          {url ? <img src={url} alt={map.name.trim() || (map.chart ? "Chart" : "Map")} draggable={false} /> : <span className="muted">This {word}’s picture is missing.</span>}
+          {url ? <img src={url} alt={map.name.trim() || (map.chart ? t("Chart") : t("Map"))} draggable={false} /> : <span className="muted">{tx("This {word}’s picture is missing.", { word })}</span>}
           {route && (
             <svg className="map-route" viewBox={`0 0 ${map.w} ${map.h}`} aria-hidden="true" style={{ "--route": routeColor } as CSSProperties}>
               <defs>
@@ -375,7 +376,7 @@ function MapEditor({ project, map, count, at, onOpen, onDraw }: { project: Proje
                 className={["map-pin", item.id === picked ? "on" : "", here.x > 0.8 ? "left" : ""].filter(Boolean).join(" ")}
                 style={{ left: `${here.x * 100}%`, top: `${here.y * 100}%` }}
                 aria-pressed={item.id === picked}
-                aria-label={`${pinName(project, item) || "Unnamed pin"}. Arrow keys move it`}
+                aria-label={t("{pinName}. Arrow keys move it", { pinName: pinName(project, item) || t("Unnamed pin") })}
                 onKeyDown={(event) => nudge(event, item)}
                 onPointerDown={(event: PointerEvent<HTMLButtonElement>) => {
                   event.currentTarget.setPointerCapture(event.pointerId);
@@ -390,7 +391,7 @@ function MapEditor({ project, map, count, at, onOpen, onDraw }: { project: Proje
                   setDrag({ id: item.id, ...next, moved: true });
                 }}
                 onPointerUp={() => {
-                  if (drag?.moved) change((draft) => updatePin(draft, map.id, item.id, { x: drag.x, y: drag.y }), "moving a pin");
+                  if (drag?.moved) change((draft) => updatePin(draft, map.id, item.id, { x: drag.x, y: drag.y }), t("moving a pin"));
                   else setPicked(item.id);
                   setDrag(null);
                 }}
@@ -434,13 +435,13 @@ function PinForm({ project, map, pin, change, onOpen, onClose }: { project: Proj
   const [name, setName] = useState("");
   const link = (value: string) => {
     if (value === NEW_PLACE) return setNaming(true);
-    change((draft) => updatePin(draft, map.id, pin.id, { entryId: value || undefined, ...(value ? { label: undefined } : {}) }), "what a pin stands for");
+    change((draft) => updatePin(draft, map.id, pin.id, { entryId: value || undefined, ...(value ? { label: undefined } : {}) }), t("what a pin stands for"));
   };
   return (
-    <section className="pin-form" aria-label="This pin">
+    <section className="pin-form" aria-label={t("This pin")}>
       <div className="pin-head">
-        <h3>Pin</h3>
-        <button type="button" className="ghost icon-button" aria-label="Done with this pin" title="Done" onClick={onClose}>
+        <h3>{t("Pin")}</h3>
+        <button type="button" className="ghost icon-button" aria-label={t("Done with this pin")} title={t("Done")} onClick={onClose}>
           <CloseIcon size={13} />
         </button>
       </div>
@@ -453,40 +454,40 @@ function PinForm({ project, map, pin, change, onOpen, onClose }: { project: Proj
             change((draft) => {
               const added = addEntry(draft, "place", name.trim());
               return updatePin(added.project, map.id, pin.id, { entryId: added.id, label: undefined });
-            }, "a new place");
+            }, t("a new place"));
             setNaming(false);
             setName("");
           }}
         >
-          <input autoFocus value={name} placeholder="Name of the place" aria-label="Name of the new place" onChange={(event) => setName(event.target.value)} />
+          <input autoFocus value={name} placeholder={t("Name of the place")} aria-label={t("Name of the new place")} onChange={(event) => setName(event.target.value)} />
           <button type="submit" className="primary small" disabled={!name.trim()}>
-            Add
+            {t("Add")}
           </button>
           <button type="button" className="ghost small" onClick={() => setNaming(false)}>
-            Cancel
+            {t("Cancel")}
           </button>
         </form>
       ) : (
         <label className="bible-field">
-          <span>Place</span>
+          <span>{t("Place")}</span>
           <select value={pin.entryId ?? ""} onChange={(event) => link(event.target.value)}>
-            <option value="">None</option>
+            <option value="">{t("None")}</option>
             {places.map((entry) => (
               <option key={entry.id} value={entry.id}>
-                {entry.name.trim() || "Unnamed"}
+                {entry.name.trim() || t("Unnamed")}
               </option>
             ))}
-            <option value={NEW_PLACE}>New place…</option>
+            <option value={NEW_PLACE}>{t("New place…")}</option>
           </select>
         </label>
       )}
       <label className="bible-field">
-        <span>{`Words on the ${map.chart ? "chart" : "map"}${linked ? ", if not its name" : ""}`}</span>
-        <input value={pin.label ?? ""} maxLength={200} placeholder={linked?.name ?? "Here be dragons"} onChange={(event) => change((draft) => updatePin(draft, map.id, pin.id, { label: event.target.value }), "a pin's words", `pinlabel:${pin.id}`)} />
+        <span>{t("Words on the {x}{x2}", { x: map.chart ? t("chart") : t("map"), x2: linked ? t(", if not its name") : "" })}</span>
+        <input value={pin.label ?? ""} maxLength={200} placeholder={linked?.name ?? t("Here be dragons")} onChange={(event) => change((draft) => updatePin(draft, map.id, pin.id, { label: event.target.value }), t("a pin's words"), `pinlabel:${pin.id}`)} />
       </label>
       {here.length > 0 && (
         <div className="bible-field">
-          <span>Scenes here</span>
+          <span>{t("Scenes here")}</span>
           <SceneLinks project={project} scenes={here} />
         </div>
       )}
@@ -494,11 +495,11 @@ function PinForm({ project, map, pin, change, onOpen, onClose }: { project: Proj
       <div className="map-actions">
         {linked && (
           <button type="button" className="ghost small" onClick={() => onOpen(linked.id)}>
-            Open {linked.name.trim() || "its page"}
+            {tx("Open {name}", { name: linked.name.trim() || t("its page") })}
           </button>
         )}
-        <button type="button" className="ghost small" onClick={() => (change((draft) => removePin(draft, map.id, pin.id), "a pin"), onClose())}>
-          Remove pin
+        <button type="button" className="ghost small" onClick={() => (change((draft) => removePin(draft, map.id, pin.id), t("a pin")), onClose())}>
+          {t("Remove pin")}
         </button>
       </div>
     </section>

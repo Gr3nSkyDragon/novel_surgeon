@@ -1,3 +1,4 @@
+import { t } from "../i18n";
 import { beatCount, structureById, structuresByGroup, type Structure } from "../model/structures";
 import { chooseStructure } from "../model/pacing";
 import type { Project } from "../model/types";
@@ -8,10 +9,10 @@ import { useStudioActions } from "../state/studio";
 export function StructureOptions({ own, beats }: { own: Structure[]; beats?: boolean }) {
   const groups = own.length ? [{ group: "Yours", structures: own }, ...structuresByGroup] : structuresByGroup;
   return groups.map(({ group, structures }) => (
-    <optgroup key={group} label={group}>
+    <optgroup key={group} label={t(group)}>
       {structures.map((structure) => (
         <option key={structure.id} value={structure.id}>
-          {beats ? `${structure.name} (${beatCount(structure)} beats)` : structure.name}
+          {beats ? t("{name} ({beatCount} beats)", { name: structure.name, beatCount: beatCount(structure) }) : structure.name}
         </option>
       ))}
     </optgroup>
@@ -27,15 +28,15 @@ export function StructurePick({ project }: { project: Project }) {
   const own = [...kept, ...brought];
   return (
     <label className="field-inline small">
-      Turning points
+      {t("Turning points")}
       <select
         value={project.pacing ?? ""}
         onChange={(event) => {
           const chosen = own.find((item) => item.id === event.target.value) ?? structureById(event.target.value);
-          actions.changeProject((current) => chooseStructure(current, chosen), { label: "changing the story structure on the charts" });
+          actions.changeProject((current) => chooseStructure(current, chosen), { label: t("changing the story structure on the charts") });
         }}
       >
-        <option value="">Don’t show</option>
+        <option value="">{t("Don’t show")}</option>
         <StructureOptions own={own} />
       </select>
     </label>

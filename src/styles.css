@@ -1176,7 +1176,7 @@ button.footnote-number:hover { color: var(--ink); text-decoration: underline; }
 .chapter-arrows { display: flex; flex-direction: column; gap: 0.25rem; }
 .chapter-arrows button { flex: 1; min-width: 2.2rem; justify-content: center; border-radius: 8px; padding: 0.3rem; }
 .chapter-row { display: flex; gap: 0.5rem; align-items: center; margin-bottom: 0.5rem; flex-wrap: wrap; }
-.chapter-row input[aria-label="Chapter title"] { flex: 1; font-family: var(--serif); font-size: 1.05rem; font-weight: 600; min-width: 10rem; }
+.chapter-row input.chapter-heading { flex: 1; font-family: var(--serif); font-size: 1.05rem; font-weight: 600; min-width: 10rem; }
 .chapter-row > span:not(.tag-splash) { color: var(--muted); font-size: 0.85rem; }
 .beats { display: flex; flex-direction: column; gap: 0.4rem; margin-top: 0.5rem; }
 .beat-row { display: flex; gap: 0.5rem; align-items: center; }

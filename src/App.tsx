@@ -1,3 +1,4 @@
+import { t, tn, tx } from "./i18n";
 import { Dialog } from "./components/Dialog";
 import { EpubExport } from "./components/EpubExport";
 import { WordExport } from "./components/WordExport";
@@ -212,7 +213,7 @@ function Shell() {
     return (
       <>
         {series ? (
-          <Suspense fallback={<div className="view-loading">Opening…</div>}>
+          <Suspense fallback={<div className="view-loading">{t("Opening…")}</div>}>
             <SeriesPage key={series.shelfId} place={series} />
           </Suspense>
         ) : (
@@ -226,7 +227,7 @@ function Shell() {
   if (script) {
     return (
       <>
-        <Suspense fallback={<div className="view-loading">Opening…</div>}>
+        <Suspense fallback={<div className="view-loading">{t("Opening…")}</div>}>
           <ScriptDesk key={studio.project.chapters[0]?.id} project={studio.project} />
         </Suspense>
         <Updates />
@@ -262,11 +263,11 @@ function Shell() {
           <div className="banner" role="alert">
             <span>{studio.error}</span>
             <button type="button" className="ghost" onClick={studio.dismissError}>
-              Dismiss
+              {t("Dismiss")}
             </button>
           </div>
         )}
-        <Suspense fallback={<div className="view-loading">Opening…</div>}>
+        <Suspense fallback={<div className="view-loading">{t("Opening…")}</div>}>
           {studio.view === "manuscript" && <ManuscriptView />}
           {studio.view === "outline" && <OutlineView />}
           {studio.view === "bible" && <StoryBibleView />}
@@ -362,11 +363,11 @@ function MinimalChrome({ keep }: { keep: MinimalPart[] }) {
         type="button"
         className={quiet ? "minimal-exit quiet" : "minimal-exit"}
         onClick={exitMinimal}
-        title="Leave minimal mode (Esc or Ctrl+Shift+M)"
-        aria-label="Leave minimal mode"
+        title={t("Leave minimal mode (Esc or Ctrl+Shift+M)")}
+        aria-label={t("Leave minimal mode")}
       >
         <ShrinkIcon size={17} />
-        <span>Leave minimal mode</span>
+        <span>{t("Leave minimal mode")}</span>
       </button>
       <button
         type="button"
@@ -374,13 +375,13 @@ function MinimalChrome({ keep }: { keep: MinimalPart[] }) {
         onMouseDown={(event) => event.preventDefault()}
         onClick={() => setAppearance({ minimalKeep: spelling ? keep.filter((part) => part !== "spelling") : [...keep, "spelling"] })}
       >
-        {spelling ? "Spellcheck on" : "Spellcheck off"}
+        {spelling ? t("Spellcheck on") : t("Spellcheck off")}
       </button>
       {(showCounts || showTrouble) && (
         <div className="minimal-status" aria-live="off">
           {showCounts && (
             <span>
-              {pageWords.toLocaleString()} words {onPad ? "on this page" : "in this chapter"} · {bookWords.toLocaleString()} in the book
+              {onPad ? t("{pageWords} words on this page · {bookWords} in the book", { pageWords: pageWords.toLocaleString(), bookWords: bookWords.toLocaleString() }) : t("{pageWords} words in this chapter · {bookWords} in the book", { pageWords: pageWords.toLocaleString(), bookWords: bookWords.toLocaleString() })}
             </span>
           )}
           {showTrouble && <SaveTrouble />}
@@ -396,7 +397,7 @@ function BookTitle({ title }: { title: string }) {
   const [draft, setDraft] = useState(title);
   if (!editing) {
     return (
-      <button type="button" className="book-title-button" title="Click to rename this book" onClick={() => { setDraft(title); setEditing(true); }}>
+      <button type="button" className="book-title-button" title={t("Click to rename this book")} onClick={() => { setDraft(title); setEditing(true); }}>
         {title}
       </button>
     );
@@ -404,7 +405,7 @@ function BookTitle({ title }: { title: string }) {
   return (
     <input
       className="book-title-input"
-      aria-label="Book title"
+      aria-label={t("Book title")}
       value={draft}
       autoFocus
       onChange={(event) => setDraft(event.target.value)}
@@ -540,11 +541,11 @@ const Sidebar = memo(function Sidebar({
           let created: string | null = null;
           actions.changeProject(
             (current) => {
-              const result = startActAt(current, id, "New act");
+              const result = startActAt(current, id, t("New act"));
               created = result.id;
               return result.project;
             },
-            { label: "new act" },
+            { label: t("new act") },
           );
           setRenamingAct(created);
         }}
@@ -562,19 +563,19 @@ const Sidebar = memo(function Sidebar({
 
   if (collapsed) {
     return (
-      <aside className="sidebar rail" aria-label="Book">
-        <button type="button" className="rail-button" title="Show the sidebar (Ctrl+\\)" aria-label="Show the sidebar" onClick={() => setSidebar("open")}>
+      <aside className="sidebar rail" aria-label={t("Book")}>
+        <button type="button" className="rail-button" title={t("Show the sidebar (Ctrl+\\\\)")} aria-label={t("Show the sidebar")} onClick={() => setSidebar("open")}>
           <SidebarIcon />
         </button>
-        <button type="button" className="rail-button" title="Back to the library" aria-label="Back to the library" onClick={() => void actions.closeProject()}>
+        <button type="button" className="rail-button" title={t("Back to the library")} aria-label={t("Back to the library")} onClick={() => void actions.closeProject()}>
           <BooksIcon />
         </button>
         <ViewNav rail view={view} onView={actions.setView} />
         <button
           type="button"
           className="rail-button"
-          title={onPad ? "New page" : "New chapter"}
-          aria-label={onPad ? "New page" : "New chapter"}
+          title={onPad ? t("New page") : t("New chapter")}
+          aria-label={onPad ? t("New page") : t("New chapter")}
           onClick={() => {
             const id = onPad ? actions.createLoosePage("", "") : actions.createChapter(activeChapterId ?? undefined);
             if (id) actions.selectChapter(id, { scroll: true });
@@ -589,31 +590,31 @@ const Sidebar = memo(function Sidebar({
   }
 
   return (
-    <aside className="sidebar" aria-label="Book">
+    <aside className="sidebar" aria-label={t("Book")}>
       <div className="sidebar-top">
         <button type="button" className="back-link" onClick={() => void actions.closeProject()}>
-          <ChevronLeftIcon size={16} /> <BooksIcon size={16} /> Library
+          <ChevronLeftIcon size={16} /> <BooksIcon size={16} />{" "}{t("Library")}
         </button>
-        <button type="button" className="icon-button" title="Hide the sidebar (Ctrl+\\)" aria-label="Hide the sidebar" onClick={() => setSidebar("collapsed")}>
+        <button type="button" className="icon-button" title={t("Hide the sidebar ({keys})", { keys: "Ctrl+\\" })} aria-label={t("Hide the sidebar")} onClick={() => setSidebar("collapsed")}>
           <SidebarIcon size={17} />
         </button>
       </div>
       <div className="book-heading">
         <BookTitle title={title} />
         <span className="muted">
-          {total.toLocaleString()} words · {inBook.length} chapter{inBook.length === 1 ? "" : "s"}
+          {tn(inBook.length, "{total} words · {inBook} chapter", "{total} words · {inBook} chapters", { total: total.toLocaleString(), inBook: inBook.length })}
         </span>
       </div>
       <ViewNav view={view} onView={actions.setView} />
 
       {onPad ? <LooseList project={{ chapters, cut, loose }} texts={texts} active={padPageId} padWords={padWords} colorTags={colorTags} /> : <>
       <div className="chapters-head">
-        <span>Chapters</span>
+        <span>{t("Chapters")}</span>
         <button
           type="button"
           className="icon-button"
-          aria-label="New chapter"
-          title="New chapter"
+          aria-label={t("New chapter")}
+          title={t("New chapter")}
           onClick={() => {
             const id = actions.createChapter(activeChapterId ?? undefined);
             if (id) {
@@ -633,14 +634,14 @@ const Sidebar = memo(function Sidebar({
               (renamingAct === act.id ? (
                 <input
                   className="chapter-rename act-rename"
-                  aria-label="Act name"
+                  aria-label={t("Act name")}
                   defaultValue={act.title}
                   autoFocus
                   onFocus={(event) => event.target.select()}
                   onBlur={(event) => {
                     const value = event.target.value.trim();
                     if (value && value !== act.title) {
-                      actions.changeProject((current) => renameAct(current, act.id, value), { label: "act rename" });
+                      actions.changeProject((current) => renameAct(current, act.id, value), { label: t("act rename") });
                     }
                     setRenamingAct(null);
                   }}
@@ -658,7 +659,7 @@ const Sidebar = memo(function Sidebar({
                     event.preventDefault();
                     setRenamingAct(act.id);
                   }}
-                  title="Double-click to rename this act"
+                  title={t("Double-click to rename this act")}
                 >
                   {act.title}
                 </div>
@@ -673,15 +674,15 @@ const Sidebar = memo(function Sidebar({
           onClick={() =>
             actions.changeProject(
               (current) => {
-                const next = addAct(current, "New act");
+                const next = addAct(current, t("New act"));
                 setRenamingAct(next.acts[next.acts.length - 1].id);
                 return next;
               },
-              { label: "new act" },
+              { label: t("new act") },
             )
           }
         >
-          <PlusIcon size={12} /> Add an act
+          <PlusIcon size={12} />{" "}{t("Add an act")}
         </button>
         <div data-slide="">
           <PagesList kind="back" pages={back} open={view === "manuscript" ? bookPage : null} />
@@ -696,17 +697,17 @@ const Sidebar = memo(function Sidebar({
             className="cut-head"
             aria-expanded={cutOpen}
             onClick={() => setAppearance({ cutOpen: !cutOpen })}
-            title="Chapters and passages set aside"
+            title={t("Chapters and passages set aside")}
           >
             <ChevronDownIcon size={14} className={cutOpen ? "" : "turned"} />
-            <span>Cut Content</span>
+            <span>{t("Cut Content")}</span>
             {cutIds.length + passages.length > 0 && <span className="cut-count">{cutIds.length + passages.length}</span>}
           </button>
           {cutOpen && slide.fill(cutIds, (id) => id, spot?.kind === "cut" ? spot.index : null, (id, index) => row(id, { kind: "cut", index }))}
           {cutOpen &&
             passages.map((passage) => (
               <div key={passage.id} data-slide="" className="chapter-link is-cut passage">
-                <button type="button" className="chapter-link-open" title={`A passage from “${passage.from}”`} onClick={() => openChapterTool({ kind: "passage", id: passage.id })}>
+                <button type="button" className="chapter-link-open" title={t("A passage from “{from}”", { from: passage.from })} onClick={() => openChapterTool({ kind: "passage", id: passage.id })}>
                   <ScissorsIcon size={12} className="passage-icon" />
                   <span className="chapter-name">{passageTitle(passage)}</span>
                   <span className="chapter-words">{shortCount(cachedWordCount(passage.text))}</span>
@@ -714,9 +715,9 @@ const Sidebar = memo(function Sidebar({
               </div>
             ))}
           {slide.drag && !cutOpen ? (
-            <p className="cut-empty">Drop here to move it to Cut Content.</p>
+            <p className="cut-empty">{t("Drop here to move it to Cut Content.")}</p>
           ) : (
-            cutOpen && !slide.drag && cutIds.length + passages.length === 0 && <p className="cut-empty">Drag a chapter here, or select words and press Ctrl+Shift+X.</p>
+            cutOpen && !slide.drag && cutIds.length + passages.length === 0 && <p className="cut-empty">{t("Drag a chapter here, or select words and press Ctrl+Shift+X.")}</p>
           )}
         </div>
       </div>
@@ -725,8 +726,8 @@ const Sidebar = memo(function Sidebar({
       <div className="sidebar-foot">
         <AudiobookButton className="foot-button" onOpen={onAudio} />
         <UpdateButton className="foot-button" />
-        <label className="foot-button" data-tour="import" title="Import .docx, .md, .txt, .rtf, or Apprentice files">
-          <UploadIcon size={16} /> Import Files
+        <label className="foot-button" data-tour="import" title={t("Import .docx, .md, .txt, .rtf, or Apprentice files")}>
+          <UploadIcon size={16} />{" "}{t("Import Files")}
           <input
             type="file"
             multiple
@@ -739,7 +740,7 @@ const Sidebar = memo(function Sidebar({
           />
         </label>
         <button type="button" className="foot-button" onClick={onShortcuts}>
-          <KeyboardIcon size={16} /> Shortcuts
+          <KeyboardIcon size={16} />{" "}{t("Shortcuts")}
         </button>
       </div>
     </aside>
@@ -758,12 +759,12 @@ function LooseList({ project, texts, active, padWords, colorTags }: { project: P
   return (
     <>
       <div className="chapters-head">
-        <span>Loose Pages</span>
+        <span>{t("Loose Pages")}</span>
         <button
           type="button"
           className="icon-button"
-          aria-label="New page"
-          title="New page"
+          aria-label={t("New page")}
+          title={t("New page")}
           onClick={() => {
             const id = actions.createLoosePage("", "");
             if (!id) return;
@@ -778,7 +779,7 @@ function LooseList({ project, texts, active, padWords, colorTags }: { project: P
         <div className={active === PAD ? "chapter-link pad-link active" : "chapter-link pad-link"}>
           <button type="button" className="chapter-link-open" onClick={() => actions.selectChapter(PAD, { scroll: true })}>
             <ScratchpadIcon size={14} />
-            <span className="chapter-name">Scratchpad</span>
+            <span className="chapter-name">{t("Scratchpad")}</span>
             <span className="chapter-words">{shortCount(padWords)}</span>
           </button>
         </div>
@@ -829,15 +830,15 @@ function LooseSidebar({ collapsed }: { collapsed: boolean }) {
   const project = studio.project!;
   if (collapsed) {
     return (
-      <aside className="sidebar rail" aria-label="Loose Pages">
-        <button type="button" className="rail-button" title="Show Loose Pages" aria-label="Show Loose Pages" onClick={() => setAppearance({ looseSidebar: "open" })}>
+      <aside className="sidebar rail" aria-label={t("Loose Pages")}>
+        <button type="button" className="rail-button" title={t("Show Loose Pages")} aria-label={t("Show Loose Pages")} onClick={() => setAppearance({ looseSidebar: "open" })}>
           <SidebarIcon />
         </button>
         <button
           type="button"
           className="rail-button"
-          title="New page"
-          aria-label="New page"
+          title={t("New page")}
+          aria-label={t("New page")}
           onClick={() => {
             const id = studio.createLoosePage("", "");
             if (id) studio.selectChapter(id, { scroll: true });
@@ -849,9 +850,9 @@ function LooseSidebar({ collapsed }: { collapsed: boolean }) {
     );
   }
   return (
-    <aside className="sidebar" aria-label="Loose Pages">
+    <aside className="sidebar" aria-label={t("Loose Pages")}>
       <div className="sidebar-top loose-top">
-        <button type="button" className="icon-button" title="Hide Loose Pages" aria-label="Hide Loose Pages" onClick={() => setAppearance({ looseSidebar: "collapsed" })}>
+        <button type="button" className="icon-button" title={t("Hide Loose Pages")} aria-label={t("Hide Loose Pages")} onClick={() => setAppearance({ looseSidebar: "collapsed" })}>
           <SidebarIcon size={17} />
         </button>
       </div>
@@ -866,7 +867,7 @@ function RenameChapter({ id, title, onDone }: { id: string; title: string; onDon
   return (
     <input
       className="chapter-rename"
-      aria-label="Name"
+      aria-label={t("Name")}
       defaultValue={title}
       autoFocus
       onFocus={(event) => event.target.select()}
@@ -895,7 +896,7 @@ function OpenBeside({ id, onDone }: { id: string; onDone: () => void }) {
         showBeside(bookKey(libraryId, project!), { kind: "chapter", id });
       }}
     >
-      Open beside the page
+      {t("Open beside the page")}
     </button>
   );
 }
@@ -963,7 +964,7 @@ function SidebarChapter({
           tag={tag}
           tags={tags}
           label={title}
-          onPick={(tagId) => actions.changeProject((project) => setChapterColor(project, id, tagId), { label: "chapter tag" })}
+          onPick={(tagId) => actions.changeProject((project) => setChapterColor(project, id, tagId), { label: t("chapter tag") })}
         />
       )}
       <button
@@ -975,25 +976,25 @@ function SidebarChapter({
           event.preventDefault();
           onMenu(true);
         }}
-        title={aside === "cut" ? "Cut Content" : undefined}
+        title={aside === "cut" ? t("Cut Content") : undefined}
       >
-        {!chapterTagNames && <span className="tag-dot" style={{ background: tag?.hex ?? "transparent" }} title={tag?.name ?? "No tag"} />}
-        <span className="chapter-name">{title || "Untitled chapter"}</span>
+        {!chapterTagNames && <span className="tag-dot" style={{ background: tag?.hex ?? "transparent" }} title={tag?.name ?? t("No tag")} />}
+        <span className="chapter-name">{title || t("Untitled chapter")}</span>
         <span
           className={stray ? `chapter-words stray ${stray.side}${stray.far ? " far" : ""}` : "chapter-words"}
-          title={stray ? `${words.toLocaleString()} words: ${stray.far ? "very " : ""}${stray.side} for this book, where a typical chapter is about ${typical.toLocaleString()}` : undefined}
+          title={stray ? (stray.far ? t("{words} words: very {side} for this book, where a typical chapter is about {typical}", { words: words.toLocaleString(), side: stray.side, typical: typical.toLocaleString() }) : t("{words} words: {side} for this book, where a typical chapter is about {typical}", { words: words.toLocaleString(), side: stray.side, typical: typical.toLocaleString() })) : undefined}
         >
           {shortCount(words)}
         </span>
       </button>
       <span ref={menuRef} className="chapter-menu-wrap">
-        <button type="button" className="icon-button chapter-more" aria-label={`More for ${title}`} aria-expanded={menuOpen} onClick={() => onMenu(!menuOpen)}>
+        <button type="button" className="icon-button chapter-more" aria-label={t("More for {title}", { title })} aria-expanded={menuOpen} onClick={() => onMenu(!menuOpen)}>
           <MoreIcon size={16} />
         </button>
         {menuOpen && (
           <ChapterMenu onClose={() => onMenu(false)}>
             <button type="button" role="menuitem" onClick={onRename}>
-              Rename
+              {t("Rename")}
             </button>
             <button
               type="button"
@@ -1004,7 +1005,7 @@ function SidebarChapter({
                 void readFrom({ chapterId: id, block: -1, at: 0 });
               }}
             >
-              Read aloud
+              {t("Read aloud")}
             </button>
             {aside ? (
               <button
@@ -1016,12 +1017,12 @@ function SidebarChapter({
                   else actions.restoreChapter(id);
                 }}
               >
-                {aside === "cut" ? "Put back in the manuscript" : "Make a chapter"}
+                {aside === "cut" ? t("Put back in the manuscript") : t("Make a chapter")}
               </button>
             ) : (
               <>
                 <button type="button" role="menuitem" onClick={onNewAfter}>
-                  New chapter after this
+                  {t("New chapter after this")}
                 </button>
                 {prologue && (
                   <button
@@ -1032,7 +1033,7 @@ function SidebarChapter({
                       actions.makePrologueChapter(id);
                     }}
                   >
-                    Make this Chapter 1
+                    {t("Make this Chapter 1")}
                   </button>
                 )}
                 {chapterOne && !prologue && (
@@ -1044,20 +1045,20 @@ function SidebarChapter({
                       actions.makeChapterPrologue(id);
                     }}
                   >
-                    Make this a prologue
+                    {t("Make this a prologue")}
                   </button>
                 )}
                 {!startsAct && (
                   <button
                     type="button"
                     role="menuitem"
-                    title="Starts a new act at this chapter"
+                    title={t("Starts a new act at this chapter")}
                     onClick={() => {
                       onMenu(false);
                       onNewAct();
                     }}
                   >
-                    New act from here
+                    {t("New act from here")}
                   </button>
                 )}
                 <OpenBeside id={id} onDone={() => onMenu(false)} />
@@ -1072,7 +1073,7 @@ function SidebarChapter({
                       openChapterTool({ kind, id });
                     }}
                   >
-                    {kind === "snapshots" ? "Snapshots" : kind === "versions" ? "Versions" : kind === "split" ? "Split into chapters" : kind === "merge" ? "Merge chapters" : "Export"}
+                    {kind === "snapshots" ? t("Snapshots") : kind === "versions" ? t("Versions") : kind === "split" ? t("Split into chapters") : kind === "merge" ? t("Merge chapters") : t("Export")}
                   </button>
                 ))}
                 <button
@@ -1083,7 +1084,7 @@ function SidebarChapter({
                     actions.cutChapter(id);
                   }}
                 >
-                  Move to Cut Content
+                  {t("Move to Cut Content")}
                 </button>
                 <button
                   type="button"
@@ -1093,7 +1094,7 @@ function SidebarChapter({
                     actions.loosenChapter(id);
                   }}
                 >
-                  Move to Scratchpad
+                  {t("Move to Scratchpad")}
                 </button>
               </>
             )}
@@ -1106,7 +1107,7 @@ function SidebarChapter({
                   actions.cutChapter(id);
                 }}
               >
-                Move to Cut Content
+                {t("Move to Cut Content")}
               </button>
             )}
             <button
@@ -1118,7 +1119,7 @@ function SidebarChapter({
                 actions.deleteChapter(id);
               }}
             >
-              Delete
+              {t("Delete")}
             </button>
           </ChapterMenu>
         )}
@@ -1159,8 +1160,8 @@ function ChapterMenu({ children, onClose }: { children: ReactNode; onClose: () =
 }
 
 const PAGE_LISTS = {
-  front: { title: "Front Pages", rows: FRONT_PAGES, flag: "frontOpen" },
-  back: { title: "Back Pages", rows: BACK_PAGES, flag: "backOpen" },
+  front: { title: t("Front Pages"), rows: FRONT_PAGES, flag: "frontOpen" },
+  back: { title: t("Back Pages"), rows: BACK_PAGES, flag: "backOpen" },
 } as const;
 
 /** The pages around the chapters: front pages above them, back pages below. Ones not in the book yet show as "Add ..." rows. */
@@ -1186,7 +1187,7 @@ function PagesList({ kind, pages, open }: { kind: "front" | "back"; pages: Parti
             <div key={page.id} className={open === page.id ? "chapter-link active" : "chapter-link"}>
               <button type="button" className={inBook ? "chapter-link-open" : "chapter-link-open front-add"} onClick={() => actions.openBookPage(page.id)}>
                 {inBook ? <span className="tag-dot" /> : <PlusIcon size={12} />}
-                <span className="chapter-name">{inBook ? page.label : `Add ${page.label.toLowerCase()}`}</span>
+                <span className="chapter-name">{inBook ? page.label : t("Add {label}", { label: page.label.toLowerCase() })}</span>
               </button>
             </div>
           );
@@ -1209,33 +1210,33 @@ function exportsFor(view: View, actions: StudioActions, onAudio: () => void, onW
   switch (view) {
     case "manuscript":
       return [
-        { name: "Word Document", hint: "As designed, or for submission", run: async () => onWord() },
-        { name: "EPUB E-Book", hint: "For Kindle Direct Publishing", run: async () => onEpub() },
-        { name: "Markdown", hint: "The whole book as one .md file", run: actions.exportMarkdown },
-        { name: "Regular PDF", hint: "Letter, A4, A5 or B5 pages", run: () => actions.openPrint(undefined, "page", "regular") },
-        { name: "Paperback for KDP", hint: "Trim size, preview, and the cover", run: () => actions.openPrint(undefined, "book", "kdp") },
+        { name: t("Word Document"), hint: t("As designed, or for submission"), run: async () => onWord() },
+        { name: t("EPUB E-Book"), hint: t("For Kindle Direct Publishing"), run: async () => onEpub() },
+        { name: t("Markdown"), hint: t("The whole book as one .md file"), run: actions.exportMarkdown },
+        { name: t("Regular PDF"), hint: t("Letter, A4, A5 or B5 pages"), run: () => actions.openPrint(undefined, "page", "regular") },
+        { name: t("Paperback for KDP"), hint: t("Trim size, preview, and the cover"), run: () => actions.openPrint(undefined, "book", "kdp") },
         {
-          name: "Chapters",
-          hint: "One chapter, or several in one file",
+          name: t("Chapters"),
+          hint: t("One chapter, or several in one file"),
           run: async () => {
             if (chapterId) openChapterTool({ kind: "export", id: chapterId });
           },
         },
-        { name: "MP3 Audiobook", hint: "Whole book or selected chapters", run: async () => onAudio() },
-        { name: "Novel Surgeon Project", hint: "Everything", run: () => actions.exportProject() },
+        { name: "MP3 Audiobook", hint: t("Whole book or selected chapters"), run: async () => onAudio() },
+        { name: t("Novel Surgeon Project"), hint: t("Everything"), run: () => actions.exportProject() },
       ];
     case "outline":
     case "analysis": {
       const kind = view === "outline" ? "outline" : "insights";
       return [
-        { name: "Word Document", hint: "", run: () => actions.exportReport(kind, "docx") },
-        { name: "PDF", hint: "With a preview", run: () => actions.exportReport(kind, "pdf") },
+        { name: t("Word Document"), hint: "", run: () => actions.exportReport(kind, "docx") },
+        { name: t("PDF"), hint: t("With a preview"), run: () => actions.exportReport(kind, "pdf") },
       ];
     }
     case "brainstorm":
       return [
-        { name: "PNG Image", hint: "Whole board", run: () => actions.exportBoard("png") },
-        { name: "PDF", hint: "Whole board", run: () => actions.exportBoard("pdf") },
+        { name: t("PNG Image"), hint: t("Whole board"), run: () => actions.exportBoard("png") },
+        { name: t("PDF"), hint: t("Whole board"), run: () => actions.exportBoard("pdf") },
       ];
     case "plotgrid":
     case "timeline":
@@ -1243,10 +1244,10 @@ function exportsFor(view: View, actions: StudioActions, onAudio: () => void, onW
     case "plotlines":
     case "bible":
       // Part of the book's planning: it goes wherever the book goes.
-      return [{ name: "Novel Surgeon Project", hint: "Everything", run: () => actions.exportProject() }];
+      return [{ name: t("Novel Surgeon Project"), hint: t("Everything"), run: () => actions.exportProject() }];
     case "scratchpad":
       // Loose writing goes into the book, and out with it, only once it is a chapter.
-      return [{ name: "Novel Surgeon Project", hint: "Everything", run: () => actions.exportProject() }];
+      return [{ name: t("Novel Surgeon Project"), hint: t("Everything"), run: () => actions.exportProject() }];
   }
 }
 
@@ -1321,37 +1322,37 @@ function TopBar({ onAudio }: { onAudio: () => void }) {
   const beside = (kind: "research" | "outline" | "bible" | "analysis" | "pad") => studio.project && showBeside(bookKey(studio.libraryId, studio.project), { kind });
   const commands: Command[] = [
     ...NAV_ORDER.map((id) => ({ name: VIEWS.find((item) => item.id === id)!.label, keys: shortcutOf(id) ? `Ctrl+${shortcutOf(id)}` : "Page", run: () => studio.setView(id) })),
-    { name: "New chapter", run: () => { const id = studio.createChapter(studio.activeChapterId ?? undefined); if (id) studio.selectChapter(id, { scroll: true }); } },
-    { name: "New note", keys: "Ctrl+Shift+L", run: () => setNotesPanel({ open: true, tab: "notes", add: notesPanel().add + 1 }) },
-    { name: "Find in book", keys: "Ctrl+F", run: () => studio.openFind() },
-    { name: "Find and replace", keys: "Ctrl+H", run: () => studio.openFind(undefined, true) },
-    { name: "Scratchpad", keys: "Ctrl+Shift+K", run: () => !onPad && toggleScratchpad(studio) },
-    { name: "Scratchpad beside the page", also: "side by side split", run: () => { studio.setView("manuscript"); beside("pad"); } },
-    { name: "Side by side", also: "split screen reference beside", run: openSplit },
-    { name: "Research", also: "reference files links pdf", run: () => beside("research") },
-    { name: "Outline beside the page", also: "reference", run: () => beside("outline") },
-    { name: "Story Bible beside the page", also: "reference", run: () => beside("bible") },
-    { name: "Insights beside the page", also: "reference", run: () => beside("analysis") },
-    { name: "Minimal mode", keys: "Ctrl+Shift+M", also: "focus", run: goMinimal },
-    { name: reading.open ? "Stop reading" : "Read aloud", keys: "Ctrl+Shift+Space", run: () => (reading.open ? stopReading() : toggleReading(reading, readId)) },
-    { name: "Page view", also: "font size width", run: () => { if (!onPad) studio.setView("manuscript"); setPageViewOpen(true); } },
-    ...(activeId ? [{ name: "Snapshots", also: "history versions", run: () => openChapterTool({ kind: "snapshots", id: activeId }) }, { name: "Versions", also: "draft alternative", run: () => openChapterTool({ kind: "versions", id: activeId }) }] : []),
-    { name: "Revision passes", also: "track changes", run: () => { studio.setView("manuscript"); setRevising({ shown: true, current: null }); } },
-    { name: "Bring in a review", also: "word comments import tracked changes", run: () => pickFile(".docx", (file) => void studio.importReview(file)) },
-    ...(studio.project && clashesOf(studio.project).length ? [{ name: "Desktop or phone", also: "compare conflicts sync", run: openClashes }] : []),
-    { name: "Import notes", also: "obsidian markdown folder", run: () => setNotesImport(true) },
-    { name: "Goals", run: () => setGoalsOpen(true) },
-    { name: "Sprints", also: "timer", run: () => setSprintOpen(true) },
-    { name: "Mood Log", run: () => setMoodOpen(true) },
-    { name: "Scribe", also: "handwriting missives", run: openScribe },
-    { name: "Apprentice", also: "phone send receive", run: openPhone },
-    { name: "Web Serial", run: () => setSerialOpen(true) },
-    { name: "Book Preview", run: () => void studio.openPrint(undefined, "book", "kdp") },
-    ...(studio.backupId ? [{ name: "Backups", run: () => setBackupsOpen(true) }] : []),
-    ...exportsFor("manuscript", studio, onAudio, () => setWordOpen(true), () => setEpubOpen(true), activeId).map((item) => ({ name: item.name, keys: "Export", also: `export ${item.name}`, run: () => void item.run() })),
-    { name: "Settings", run: () => setSettingsOpen(true) },
-    ...LESSONS.map((lesson) => ({ name: `Learn: ${lesson.title}`, keys: "Lesson", quiet: true as const, also: `${lesson.title} ${lesson.find} how to learn`, run: () => void studio.openLesson(lesson.id) })),
-    { name: "Back to the library", also: "close book home shelf", run: () => void studio.closeProject() },
+    { name: t("New chapter"), run: () => { const id = studio.createChapter(studio.activeChapterId ?? undefined); if (id) studio.selectChapter(id, { scroll: true }); } },
+    { name: t("New note"), keys: "Ctrl+Shift+L", run: () => setNotesPanel({ open: true, tab: "notes", add: notesPanel().add + 1 }) },
+    { name: t("Find in book"), keys: "Ctrl+F", run: () => studio.openFind() },
+    { name: t("Find and replace"), keys: "Ctrl+H", run: () => studio.openFind(undefined, true) },
+    { name: t("Scratchpad"), keys: "Ctrl+Shift+K", run: () => !onPad && toggleScratchpad(studio) },
+    { name: t("Scratchpad beside the page"), also: "side by side split", run: () => { studio.setView("manuscript"); beside("pad"); } },
+    { name: t("Side by side"), also: "split screen reference beside", run: openSplit },
+    { name: t("Research"), also: "reference files links pdf", run: () => beside("research") },
+    { name: t("Outline beside the page"), also: "reference", run: () => beside("outline") },
+    { name: t("Story Bible beside the page"), also: "reference", run: () => beside("bible") },
+    { name: t("Insights beside the page"), also: "reference", run: () => beside("analysis") },
+    { name: t("Minimal mode"), keys: "Ctrl+Shift+M", also: "focus", run: goMinimal },
+    { name: reading.open ? t("Stop reading") : t("Read aloud"), keys: "Ctrl+Shift+Space", run: () => (reading.open ? stopReading() : toggleReading(reading, readId)) },
+    { name: t("Page view"), also: "font size width", run: () => { if (!onPad) studio.setView("manuscript"); setPageViewOpen(true); } },
+    ...(activeId ? [{ name: t("Snapshots"), also: "history versions", run: () => openChapterTool({ kind: "snapshots", id: activeId }) }, { name: t("Versions"), also: "draft alternative", run: () => openChapterTool({ kind: "versions", id: activeId }) }] : []),
+    { name: t("Revision passes"), also: "track changes", run: () => { studio.setView("manuscript"); setRevising({ shown: true, current: null }); } },
+    { name: t("Bring in a review"), also: "word comments import tracked changes", run: () => pickFile(".docx", (file) => void studio.importReview(file)) },
+    ...(studio.project && clashesOf(studio.project).length ? [{ name: t("Desktop or phone"), also: "compare conflicts sync", run: openClashes }] : []),
+    { name: t("Import notes"), also: "obsidian markdown folder", run: () => setNotesImport(true) },
+    { name: t("Goals"), run: () => setGoalsOpen(true) },
+    { name: t("Sprints"), also: "timer", run: () => setSprintOpen(true) },
+    { name: t("Mood Log"), run: () => setMoodOpen(true) },
+    { name: t("Scribe"), also: "handwriting missives", run: openScribe },
+    { name: t("Apprentice"), also: "phone send receive", run: openPhone },
+    { name: t("Web Serial"), run: () => setSerialOpen(true) },
+    { name: t("Book Preview"), run: () => void studio.openPrint(undefined, "book", "kdp") },
+    ...(studio.backupId ? [{ name: t("Backups"), run: () => setBackupsOpen(true) }] : []),
+    ...exportsFor("manuscript", studio, onAudio, () => setWordOpen(true), () => setEpubOpen(true), activeId).map((item) => ({ name: item.name, keys: t("Export"), also: `export ${item.name}`, run: () => void item.run() })),
+    { name: t("Settings"), run: () => setSettingsOpen(true) },
+    ...LESSONS.map((lesson) => ({ name: t("Learn: {title}", { title: lesson.title }), keys: t("Lesson"), quiet: true as const, also: `${lesson.title} ${lesson.find} how to learn`, run: () => void studio.openLesson(lesson.id) })),
+    { name: t("Back to the library"), also: "close book home shelf", run: () => void studio.closeProject() },
   ];
   const exports = exportsFor(studio.view, studio, onAudio, () => setWordOpen(true), () => setEpubOpen(true), studio.activeChapterId ?? studio.project?.chapters[0]?.id ?? null);
   return (
@@ -1362,7 +1363,7 @@ function TopBar({ onAudio }: { onAudio: () => void }) {
       <div className="top-actions">
         {(writing || onPad) && <VimBadge />}
         <SaveTrouble />
-        <button type="button" className="icon-button" aria-label="Find in book" title="Find in book (Ctrl+F)" onClick={() => studio.openFind()}>
+        <button type="button" className="icon-button" aria-label={t("Find in book")} title={t("Find in book (Ctrl+F)")} onClick={() => studio.openFind()}>
           <SearchIcon />
         </button>
         <button
@@ -1370,8 +1371,8 @@ function TopBar({ onAudio }: { onAudio: () => void }) {
           className="icon-button"
           disabled={!studio.canUndo}
           onClick={studio.undo}
-          aria-label="Undo"
-          title={studio.undoLabel ? `Undo ${studio.undoLabel} (Ctrl+Z)` : "Nothing to undo"}
+          aria-label={t("Undo")}
+          title={studio.undoLabel ? t("Undo {undoLabel} (Ctrl+Z)", { undoLabel: studio.undoLabel }) : t("Nothing to undo")}
         >
           <UndoIcon size={16} />
         </button>
@@ -1380,29 +1381,29 @@ function TopBar({ onAudio }: { onAudio: () => void }) {
           className="icon-button"
           disabled={!studio.canRedo}
           onClick={studio.redo}
-          aria-label="Redo"
-          title={studio.redoLabel ? `Redo ${studio.redoLabel} (Ctrl+Y)` : "Nothing to redo"}
+          aria-label={t("Redo")}
+          title={studio.redoLabel ? t("Redo {redoLabel} (Ctrl+Y)", { redoLabel: studio.redoLabel }) : t("Nothing to redo")}
         >
           <RedoIcon size={16} />
         </button>
         <button
           type="button"
           className="icon-button"
-          aria-label="Minimal mode"
-          title="Minimal mode (Ctrl+Shift+M)"
+          aria-label={t("Minimal mode")}
+          title={t("Minimal mode (Ctrl+Shift+M)")}
           onClick={goMinimal}
         >
           <FitIcon />
         </button>
         {studio.inMemory && (
           <button type="button" className="primary" onClick={() => void studio.saveToFolder()}>
-            Save to my library
+            {t("Save to my library")}
           </button>
         )}
-        <button type="button" className={onPad ? "ghost notes-toggle pad-toggle on" : "ghost notes-toggle pad-toggle"} aria-pressed={onPad} title={onPad ? "Back to the page (Ctrl+Shift+K)" : "Scratchpad (Ctrl+Shift+K)"} onClick={() => toggleScratchpad(studio)}>
-          <ScratchpadIcon size={17} /> <span className="top-label">Scratchpad</span>
+        <button type="button" className={onPad ? "ghost notes-toggle pad-toggle on" : "ghost notes-toggle pad-toggle"} aria-pressed={onPad} title={onPad ? t("Back to the page (Ctrl+Shift+K)") : t("Scratchpad (Ctrl+Shift+K)")} onClick={() => toggleScratchpad(studio)}>
+          <ScratchpadIcon size={17} /> <span className="top-label">{t("Scratchpad")}</span>
         </button>
-        <button type="button" className={split ? "icon-button beside-toggle on" : "icon-button beside-toggle"} aria-label="Side by side" aria-pressed={split} title={split ? "Close side by side" : "Side by side"} onClick={() => (split ? setNotesPanel({ open: false }) : openSplit())}>
+        <button type="button" className={split ? "icon-button beside-toggle on" : "icon-button beside-toggle"} aria-label={t("Side by side")} aria-pressed={split} title={split ? t("Close side by side") : t("Side by side")} onClick={() => (split ? setNotesPanel({ open: false }) : openSplit())}>
           <BesideIcon />
         </button>
         <button
@@ -1410,12 +1411,12 @@ function TopBar({ onAudio }: { onAudio: () => void }) {
           className={notesOpen && tab === "notes" ? "ghost notes-toggle on" : "ghost notes-toggle"}
           data-tour="notes"
           aria-pressed={notesOpen && tab === "notes"}
-          title={notesOpen && tab === "notes" ? "Hide notes" : "Notes (Ctrl+Shift+L)"}
+          title={notesOpen && tab === "notes" ? t("Hide notes") : t("Notes (Ctrl+Shift+L)")}
           onClick={() => setNotesPanel({ open: !(notesOpen && tab === "notes"), tab: "notes" })}
         >
-          <StickyNoteIcon size={17} /> <span className="top-label">Notes</span>
+          <StickyNoteIcon size={17} /> <span className="top-label">{t("Notes")}</span>
         </button>
-        <button type="button" className="icon-button" aria-label="Apprentice" title="Apprentice: send to or receive from the phone" onClick={openPhone}>
+        <button type="button" className="icon-button" aria-label={t("Apprentice")} title={t("Apprentice: send to or receive from the phone")} onClick={openPhone}>
           <PhoneIcon />
         </button>
         <SprintPill />
@@ -1437,27 +1438,27 @@ function TopBar({ onAudio }: { onAudio: () => void }) {
             aria-expanded={toolsOpen}
             aria-haspopup="menu"
             data-tour="tools"
-            title="Tools"
+            title={t("Tools")}
             onClick={() => {
               setToolsOpen((open) => !open);
               setFlyout(null);
             }}
           >
-            Tools <ChevronDownIcon size={14} />
+            {t("Tools")}{" "}<ChevronDownIcon size={14} />
           </button>
           {toolsOpen && (
             <Popover onClose={closeTools}>
               <div className="popover-menu tools-menu" role="menu">
                 {(writing || onPad) && (
-                  <div role="group" aria-label="Page">
-                    <p className="menu-label">Page</p>
-                    {(!onPad || readId === studio.padPageId || reading.open) && tool(reading.open ? "Stop Reading" : "Read Aloud", () => (reading.open ? stopReading() : toggleReading(reading, readId)))}
+                  <div role="group" aria-label={t("Page")}>
+                    <p className="menu-label">{t("Page")}</p>
+                    {(!onPad || readId === studio.padPageId || reading.open) && tool(reading.open ? t("Stop Reading") : t("Read Aloud"), () => (reading.open ? stopReading() : toggleReading(reading, readId)))}
                     <button
                       type="button"
                       role="menuitemcheckbox"
                       aria-checked={dictatingPage}
                       className="menu-check"
-                      title="Type by speaking (Ctrl+Shift+D)"
+                      title={t("Type by speaking (Ctrl+Shift+D)")}
                       onMouseEnter={() => pointAt(null)}
                       onMouseDown={(event) => event.preventDefault()}
                       onClick={() => {
@@ -1465,39 +1466,39 @@ function TopBar({ onAudio }: { onAudio: () => void }) {
                         togglePageDictation();
                       }}
                     >
-                      Dictate
+                      {t("Dictate")}
                       <span className="menu-check-mark" aria-hidden="true">{dictatingPage ? "✓" : ""}</span>
                     </button>
-                    {tool("Page View", () => setPageViewOpen(true))}
-                    <div className="menu-zoom" role="group" aria-label="Page zoom" onMouseEnter={() => pointAt(null)}>
-                      <span>Zoom</span>
-                      <button type="button" className="ghost small" aria-label="Zoom out (Ctrl+-)" title="Zoom out (Ctrl+-)" onClick={() => zoomPage(-1)}>
+                    {tool(t("Page View"), () => setPageViewOpen(true))}
+                    <div className="menu-zoom" role="group" aria-label={t("Page zoom")} onMouseEnter={() => pointAt(null)}>
+                      <span>{t("Zoom")}</span>
+                      <button type="button" className="ghost small" aria-label={t("Zoom out (Ctrl+-)")} title={t("Zoom out (Ctrl+-)")} onClick={() => zoomPage(-1)}>
                         −
                       </button>
-                      <button type="button" className="ghost small" aria-label="Usual size (Ctrl+0)" title="Usual size (Ctrl+0)" onClick={() => zoomPage(0)}>
+                      <button type="button" className="ghost small" aria-label={t("Usual size (Ctrl+0)")} title={t("Usual size (Ctrl+0)")} onClick={() => zoomPage(0)}>
                         {Math.round(pageZoom * 100)}%
                       </button>
-                      <button type="button" className="ghost small" aria-label="Zoom in (Ctrl+=)" title="Zoom in (Ctrl+=)" onClick={() => zoomPage(1)}>
+                      <button type="button" className="ghost small" aria-label={t("Zoom in (Ctrl+=)")} title={t("Zoom in (Ctrl+=)")} onClick={() => zoomPage(1)}>
                         +
                       </button>
                     </div>
                   </div>
                 )}
-                {tool("Go to Anything", openPalette, "Ctrl+P")}
-                <div role="group" aria-label="Writing">
-                  <p className="menu-label">Writing</p>
+                {tool(t("Go to Anything"), openPalette, "Ctrl+P")}
+                <div role="group" aria-label={t("Writing")}>
+                  <p className="menu-label">{t("Writing")}</p>
                   {tool("Scratchpad", () => !onPad && toggleScratchpad(studio), "Ctrl+Shift+K")}
-                  {tool("Scribe", openScribe, "Read handwritten missives", "scribe")}
+                  {tool("Scribe", openScribe, t("Read handwritten missives"), "scribe")}
                   {tool("Goals", () => setGoalsOpen(true))}
                   {tool("Sprints", () => setSprintOpen(true))}
-                  {tool("Mood Log", () => setMoodOpen(true))}
+                  {tool(t("Mood Log"), () => setMoodOpen(true))}
                 </div>
-                <div role="group" aria-label="Book">
-                  <p className="menu-label">Book</p>
+                <div role="group" aria-label={t("Book")}>
+                  <p className="menu-label">{t("Book")}</p>
                   {folded("revisions", "Revisions", <RevisionsMenu onPick={closeTools} onBackups={() => setBackupsOpen(true)} />)}
-                  {writing && tool("Book Preview", () => void studio.openPrint(undefined, "book", "kdp"), "Read the book as printed, two pages at a time", "book-preview")}
-                  {tool("Web Serial", () => setSerialOpen(true), "Post the book online a chapter at a time")}
-                  {tool("Import Notes", () => setNotesImport(true), "An Obsidian vault, or a folder of Markdown")}
+                  {writing && tool(t("Book Preview"), () => void studio.openPrint(undefined, "book", "kdp"), t("Read the book as printed, two pages at a time"), "book-preview")}
+                  {tool(t("Web Serial"), () => setSerialOpen(true), t("Post the book online a chapter at a time"))}
+                  {tool(t("Import Notes"), () => setNotesImport(true), t("An Obsidian vault, or a folder of Markdown"))}
                   {folded("export", "Export", (
                     <ExportFlyout>
                       {exports.map((item) => (
@@ -1526,8 +1527,8 @@ function TopBar({ onAudio }: { onAudio: () => void }) {
           <button
             type="button"
             className="icon-button"
-            aria-label="Settings"
-            title="Settings"
+            aria-label={t("Settings")}
+            title={t("Settings")}
             aria-haspopup="dialog"
             onClick={() => setSettingsOpen((open) => !open)}
           >
@@ -1546,8 +1547,8 @@ function VimBadge() {
   const mode = useVimMode();
   if (!vimKeys) return null;
   return (
-    <span className={`vim-badge ${mode}`} role="status" title={mode === "writing" ? "Esc to move around" : "i to write"}>
-      {mode === "writing" ? "Writing" : mode === "selecting" ? "Selecting" : "Moving"}
+    <span className={`vim-badge ${mode}`} role="status" title={mode === "writing" ? t("Esc to move around") : t("i to write")}>
+      {mode === "writing" ? t("Writing") : mode === "selecting" ? t("Selecting") : t("Moving")}
     </span>
   );
 }
@@ -1558,7 +1559,7 @@ function SaveTrouble() {
   if (saveState !== "error" || inMemory) return null;
   return (
     <span className="save-state error" role="status">
-      Can’t save. Trying again…
+      {t("Can’t save. Trying again…")}
     </span>
   );
 }
@@ -1670,18 +1671,18 @@ function ViewNav({ view, onView, rail }: { view: View; onView: (view: View) => v
       <button
         type="button"
         className={inGarden || flyout ? "rail-button active" : "rail-button"}
-        aria-label="Idea Garden"
+        aria-label={t("Idea Garden")}
         aria-haspopup="menu"
         aria-expanded={flyout}
         data-nav="garden"
-        title="Idea Garden (Ctrl+3)"
+        title={t("Idea Garden (Ctrl+3)")}
         onClick={() => setFlyout(!flyout)}
       >
         <SproutIcon />
       </button>
       {flyout && (
         <Popover onClose={() => setFlyout(false)}>
-          <div className="popover-menu garden-flyout" role="menu" aria-label="Idea Garden">
+          <div className="popover-menu garden-flyout" role="menu" aria-label={t("Idea Garden")}>
             {GARDEN.map((id) => {
               const Icon = VIEW_ICONS[id];
               return (
@@ -1705,10 +1706,10 @@ function ViewNav({ view, onView, rail }: { view: View; onView: (view: View) => v
       )}
     </div>
   ) : (
-    <div key="garden" className="nav-group" role="group" aria-label="Idea Garden">
-      <button type="button" data-nav="garden" className={inGarden && !open ? "nav-link active" : "nav-link"} aria-expanded={open} title="Idea Garden (Ctrl+3, then the arrow keys)" onClick={toggle}>
+    <div key="garden" className="nav-group" role="group" aria-label={t("Idea Garden")}>
+      <button type="button" data-nav="garden" className={inGarden && !open ? "nav-link active" : "nav-link"} aria-expanded={open} title={t("Idea Garden (Ctrl+3, then the arrow keys)")} onClick={toggle}>
         <SproutIcon />
-        <span>Idea Garden</span>
+        <span>{t("Idea Garden")}</span>
         <kbd>{shortcutOf("garden")}</kbd>
         <ChevronRightIcon size={14} className={open ? "nav-caret open" : "nav-caret"} />
       </button>
@@ -1717,7 +1718,7 @@ function ViewNav({ view, onView, rail }: { view: View; onView: (view: View) => v
   );
   const items = NAV_ORDER.flatMap((id) => (id === GARDEN[0] ? [garden] : GARDEN.includes(id) ? [] : [item(id)]));
   return (
-    <nav className={rail ? "rail-nav" : "nav"} aria-label="Views" onKeyDown={(event) => navKeys(event, rail ? setFlyout : openGarden)}>
+    <nav className={rail ? "rail-nav" : "nav"} aria-label={t("Views")} onKeyDown={(event) => navKeys(event, rail ? setFlyout : openGarden)}>
       {items}
     </nav>
   );
@@ -1727,7 +1728,7 @@ function ExportFlyout({ children }: { children: ReactNode }) {
   const menu = useRef<HTMLDivElement>(null);
   useFitBeside(menu);
   return (
-    <div ref={menu} className="popover-menu export-flyout" role="menu" aria-label="Export">
+    <div ref={menu} className="popover-menu export-flyout" role="menu" aria-label={t("Export")}>
       {children}
     </div>
   );
@@ -1780,7 +1781,7 @@ function Toasts() {
               {toast.action.label}
             </button>
           )}
-          <button type="button" className="icon-button" aria-label="Dismiss" onClick={() => studio.dismissToast(toast.id)}>
+          <button type="button" className="icon-button" aria-label={t("Dismiss")} onClick={() => studio.dismissToast(toast.id)}>
             <CloseIcon size={14} />
           </button>
         </div>
@@ -1801,7 +1802,7 @@ function ZoomBadge() {
   if (!shown) return null;
   return (
     <div className="zoom-badge" role="status">
-      Zoom {Math.round(zoom * 100)}%
+      {tx("Zoom {round}%", { round: Math.round(zoom * 100) })}
     </div>
   );
 }
@@ -1937,63 +1938,63 @@ function ShortcutsDialog({ onClose }: { onClose: () => void }) {
   }, [onClose]);
   const { vimKeys } = useAppearance();
   const rows: [string, string][] = [
-    ["Ctrl + 1 … 5", "Write, Outline, Idea Garden, Story Bible, Insights"],
-    ["↑ ↓ then Enter", "In the sidebar: move between pages, and open one (after Ctrl + 3, the Idea Garden's)"],
-    ["Ctrl + P", "Go to anything, or find words in every book"],
-    ["Ctrl + F", "Find in book"],
-    ["Ctrl + H", "Find and replace"],
-    ["Ctrl + Shift + X", "Move the selected words to Cut Content"],
-    ["Ctrl + Shift + P", "Insert a [DERF] placeholder"],
-    ["Ctrl + Shift + L", "New note"],
-    ["Ctrl + Shift + K", "Scratchpad"],
-    ["Ctrl + Shift + D", "Dictate a note, or on the Scratchpad"],
-    ["Ctrl + Shift + Space", "Read aloud"],
-    ["Ctrl + Shift + M", "Minimal mode"],
-    ["Ctrl + = / Ctrl + -", "Zoom the writing page in and out (or Ctrl and the mouse wheel)"],
-    ["Ctrl + 0", "Writing page back to its usual size"],
-    ["Ctrl + S", "Save now"],
-    ["Ctrl + \\", "Hide or show the sidebar"],
-    ["Ctrl + Z", "Undo"],
-    ["Ctrl + Y", "Redo"],
-    ["Ctrl + B / I / U", "Bold, italic, and underline"],
-    ["Ctrl + Shift + S", "Strikethrough"],
-    ["Ctrl + Shift + Enter", "A line of poetry"],
-    ["Ctrl + L / E / R", "Poetry left, center, or right; Ctrl + L / R for a message or response"],
-    ["Tab", "Indent poetry, or switch a message to a response"],
-    ["Ctrl + Alt + F", "Add a footnote"],
-    ["Shift + F7", "Thesaurus"],
-    ["Double-click", "Add a board note, edit a bubble, rename a chapter"],
-    ["Tab", "Add a connected bubble"],
-    ["Enter / F2", "Edit the selected bubble"],
-    ["Delete", "Remove the selected bubble or line"],
-    ["?", "Show this list"],
+    [t("Ctrl + 1 … 5"), t("Write, Outline, Idea Garden, Story Bible, Insights")],
+    ["↑ ↓ then Enter", t("In the sidebar: move between pages, and open one (after Ctrl + 3, the Idea Garden's)")],
+    [t("Ctrl + P"), t("Go to anything, or find words in every book")],
+    [t("Ctrl + F"), t("Find in book")],
+    [t("Ctrl + H"), t("Find and replace")],
+    [t("Ctrl + Shift + X"), t("Move the selected words to Cut Content")],
+    [t("Ctrl + Shift + P"), t("Insert a [DERF] placeholder")],
+    [t("Ctrl + Shift + L"), t("New note")],
+    [t("Ctrl + Shift + K"), t("Scratchpad")],
+    [t("Ctrl + Shift + D"), t("Dictate a note, or on the Scratchpad")],
+    [t("Ctrl + Shift + Space"), t("Read aloud")],
+    [t("Ctrl + Shift + M"), t("Minimal mode")],
+    [t("Ctrl + = / Ctrl + -"), t("Zoom the writing page in and out (or Ctrl and the mouse wheel)")],
+    [t("Ctrl + 0"), t("Writing page back to its usual size")],
+    [t("Ctrl + S"), t("Save now")],
+    [t("Ctrl + \\"), t("Hide or show the sidebar")],
+    [t("Ctrl + Z"), t("Undo")],
+    [t("Ctrl + Y"), t("Redo")],
+    [t("Ctrl + B / I / U"), t("Bold, italic, and underline")],
+    [t("Ctrl + Shift + S"), t("Strikethrough")],
+    [t("Ctrl + Shift + Enter"), t("A line of poetry")],
+    [t("Ctrl + L / E / R"), t("Poetry left, center, or right; Ctrl + L / R for a message or response")],
+    ["Tab", t("Indent poetry, or switch a message to a response")],
+    [t("Ctrl + Alt + F"), t("Add a footnote")],
+    [t("Shift + F7"), t("Thesaurus")],
+    [t("Double-click"), t("Add a board note, edit a bubble, rename a chapter")],
+    ["Tab", t("Add a connected bubble")],
+    [t("Enter / F2"), t("Edit the selected bubble")],
+    ["Delete", t("Remove the selected bubble or line")],
+    ["?", t("Show this list")],
   ];
   const vim: [string, string][] = [
-    ["Esc", "Move around the page"],
-    ["i a / I A", "Write here, or at the start or end of the paragraph"],
-    ["o O", "Write in a new paragraph, below or above"],
-    ["h j k l", "Left, down, up, and right"],
-    ["w b e", "By word"],
-    ["0 $", "Start and end of the line"],
-    ["( ) { }", "By sentence, and by paragraph"],
-    ["gg G", "Top and end of the chapter"],
-    ["[[ ]]", "Last and next chapter"],
-    ["Ctrl + D / Ctrl + U", "Half a screen down and up"],
+    [t("Esc"), t("Move around the page")],
+    ["i a / I A", t("Write here, or at the start or end of the paragraph")],
+    ["o O", t("Write in a new paragraph, below or above")],
+    ["h j k l", t("Left, down, up, and right")],
+    ["w b e", t("By word")],
+    ["0 $", t("Start and end of the line")],
+    ["( ) { }", t("By sentence, and by paragraph")],
+    ["gg G", t("Top and end of the chapter")],
+    ["[[ ]]", t("Last and next chapter")],
+    [t("Ctrl + D / Ctrl + U"), t("Half a screen down and up")],
     ["v", "Select; then d, c, or y"],
-    ["d c y", "Delete, change, or copy, as in dw or d)"],
-    ["dd cc yy", "The same for the whole paragraph"],
+    ["d c y", t("Delete, change, or copy, as in dw or d)")],
+    ["dd cc yy", t("The same for the whole paragraph")],
     ["x r D C", "Delete or replace a letter; delete or change the rest of the paragraph"],
-    ["p P", "Put back what was last taken, after or before"],
-    ["u / Ctrl + R", "Undo and redo"],
-    ["/ n N", "Find, then the next or last match"],
-    ["3w, 2dd", "A number first repeats a key"],
+    ["p P", t("Put back what was last taken, after or before")],
+    ["u / Ctrl + R", t("Undo and redo")],
+    ["/ n N", t("Find, then the next or last match")],
+    ["3w, 2dd", t("A number first repeats a key")],
   ];
   return (
     <div className="modal-back" role="dialog" aria-modal="true" aria-labelledby="shortcuts-title" onClick={onClose}>
       <div className="modal" onClick={(event) => event.stopPropagation()}>
         <div className="modal-head">
-          <h2 id="shortcuts-title">Keyboard shortcuts</h2>
-          <button type="button" className="icon-button" aria-label="Close" onClick={onClose}>
+          <h2 id="shortcuts-title">{t("Keyboard shortcuts")}</h2>
+          <button type="button" className="icon-button" aria-label={t("Close")} onClick={onClose}>
             <CloseIcon />
           </button>
         </div>
@@ -2008,7 +2009,7 @@ function ShortcutsDialog({ onClose }: { onClose: () => void }) {
         </dl>
         {vimKeys && (
           <>
-            <h3>Vim keys</h3>
+            <h3>{t("Vim keys")}</h3>
             <dl className="shortcut-list">
               {vim.map(([keys, text]) => (
                 <div key={keys}>
@@ -2029,8 +2030,8 @@ function ImportDialog() {
   const prompt = studio.importPrompt;
   if (!prompt) return null;
   return (
-    <Dialog title="Where do your chapters start?" onClose={studio.cancelImport}>
-      <p className="muted">Pick the headings that start each chapter.</p>
+    <Dialog title={t("Where do your chapters start?")} onClose={studio.cancelImport}>
+      <p className="muted">{t("Pick the headings that start each chapter.")}</p>
       <div className="choices">
         {prompt.preview.choices.map((choice) => (
           <button key={choice.level} type="button" onClick={() => studio.confirmImport(choice.level)}>
@@ -2049,7 +2050,7 @@ function TitleImportDialog() {
   const prompt = studio.titlePrompt;
   if (!prompt) return null;
   return (
-    <Dialog title={prompt.choices[0].titles.length === 1 ? "Chapter title" : "Chapter titles"} onClose={studio.cancelImport}>
+    <Dialog title={prompt.choices[0].titles.length === 1 ? t("Chapter title") : t("Chapter titles")} onClose={studio.cancelImport}>
       <div className="choices">
         {prompt.choices.map((choice, at) => (
           <button key={choice.label} type="button" autoFocus={at === 0} onClick={choice.choose}>
@@ -2068,16 +2069,16 @@ function NoteImportDialog() {
   const prompt = studio.notePrompt;
   if (!prompt) return null;
   return (
-    <Dialog title={prompt.count === 1 ? "There is a footnote" : `There are ${prompt.count.toLocaleString()} footnotes`} onClose={studio.cancelImport}>
-      <p className="muted">In {prompt.name}. Where should {prompt.count === 1 ? "it" : "they"} go?</p>
+    <Dialog title={tn(prompt.count, "There is a footnote", "There are {count} footnotes", { count: prompt.count.toLocaleString() })} onClose={studio.cancelImport}>
+      <p className="muted">{tn(prompt.count, "In {name}. Where should it go?", "In {name}. Where should they go?", { name: prompt.name })}</p>
       <div className="choices">
         <button type="button" autoFocus onClick={() => prompt.choose("footnotes")}>
-          <strong>Keep as footnotes</strong>
-          <span className="muted">Printed with the book.</span>
+          <strong>{t("Keep as footnotes")}</strong>
+          <span className="muted">{t("Printed with the book.")}</span>
         </button>
         <button type="button" onClick={() => prompt.choose("pinned")}>
-          <strong>Make them pinned notes</strong>
-          <span className="muted">Only for you. Never exported.</span>
+          <strong>{t("Make them pinned notes")}</strong>
+          <span className="muted">{t("Only for you. Never exported.")}</span>
         </button>
       </div>
     </Dialog>
@@ -2095,10 +2096,10 @@ function CoverChoice() {
       role="menuitemcheckbox"
       aria-checked={on}
       className="menu-check export-cover"
-      title="For Word, EPUB, Regular PDF, and MP3."
-      onClick={() => changeProject((current) => ({ ...current, coverInExports: on ? false : undefined }), { label: "the cover in exports" })}
+      title={t("For Word, EPUB, Regular PDF, and MP3.")}
+      onClick={() => changeProject((current) => ({ ...current, coverInExports: on ? false : undefined }), { label: t("the cover in exports") })}
     >
-      Include the cover
+      {t("Include the cover")}
       <span className="menu-check-mark" aria-hidden="true">{on ? "✓" : ""}</span>
     </button>
   );
@@ -2228,7 +2229,7 @@ function PrintDialog({ job, onClose }: { job: PrintJob; onClose: () => void }) {
     page.className = "print-cover";
     const picture = document.createElement("img");
     picture.src = url;
-    picture.alt = "Cover";
+    picture.alt = t("Cover");
     page.appendChild(picture);
     sheets.prepend(page);
     return () => {
@@ -2285,16 +2286,16 @@ function PrintDialog({ job, onClose }: { job: PrintJob; onClose: () => void }) {
     setCoverTab(tab);
     // What is being looked at is what gets exported, once there is something to export.
     const next = project?.paperback;
-    if (next && tab !== "template" && next.kind !== tab && (tab === "made" || next.ready)) studio.changeProject((current) => (current.paperback ? { ...current, paperback: { ...current.paperback, kind: tab } } : current), { label: "the paperback cover" });
+    if (next && tab !== "template" && next.kind !== tab && (tab === "made" || next.ready)) studio.changeProject((current) => (current.paperback ? { ...current, paperback: { ...current.paperback, kind: tab } } : current), { label: t("the paperback cover") });
   };
   const print = () => {
     // KDP takes the cover as a file of its own, so it is saved beside the pages.
     if (saveWrap && measured) window.addEventListener("afterprint", () => void studio.exportPaperbackCover(wrap), { once: true });
     window.print();
   };
-  const bookTitle = project?.title?.trim() || "Untitled";
+  const bookTitle = project?.title?.trim() || t("Untitled");
   const pdfName =
-    job.kind === "book" ? (mode === "regular" ? (part && project ? partTitle(onlyChapters(project, part.ids, part.pages)) : bookTitle) : `${bookTitle} paperback`) : `${bookTitle} ${job.kind === "outline" ? "outline" : "Insights report"}`;
+    job.kind === "book" ? (mode === "regular" ? (part && project ? partTitle(onlyChapters(project, part.ids, part.pages)) : bookTitle) : t("{bookTitle} paperback", { bookTitle })) : `${bookTitle} ${job.kind === "outline" ? "outline" : t("Insights report")}`;
   const savePdf = async () => {
     try {
       const done = await savePagesPdf(pdfName);
@@ -2304,22 +2305,22 @@ function PrintDialog({ job, onClose }: { job: PrintJob; onClose: () => void }) {
         return;
       }
       if (done === "canceled") return;
-      studio.notify("Saved the PDF");
+      studio.notify(t("Saved the PDF"));
       if (saveWrap && measured) await studio.exportPaperbackCover(wrap);
     } catch {
-      studio.notify("Could not save the PDF.", { tone: "error" });
+      studio.notify(t("Could not save the PDF."), { tone: "error" });
     }
   };
   const saveTemplate = async () => {
     if (!project) return;
     const html = kdpCoverHtml({ trim, paper, pages, title: project.title ?? "", author: bookAuthor(project) });
     try {
-      if ((await saveHtmlPdf(`${bookTitle} cover template`, html, template.current)) === "saved") studio.notify("Saved the cover template");
+      if ((await saveHtmlPdf(t("{bookTitle} cover template", { bookTitle }), html, template.current)) === "saved") studio.notify(t("Saved the cover template"));
     } catch {
-      studio.notify("Could not save the cover template.", { tone: "error" });
+      studio.notify(t("Could not save the cover template."), { tone: "error" });
     }
   };
-  const pdfHint = canSavePdf() ? "Save the pages as a PDF file" : "Opens the print window: choose Save as PDF there";
+  const pdfHint = canSavePdf() ? t("Save the pages as a PDF file") : t("Opens the print window: choose Save as PDF there");
   const scale =
     zoom === "book" ? (pageWidth && pageHeight ? Math.max(0.1, Math.min(1.5, (hostWidth - 48) / (pageWidth * 2), (hostHeight - 40) / pageHeight)) : 1) : zoom === "fit" ? (pageWidth ? Math.min(1, (hostWidth - 48) / pageWidth) : 1) : zoom === "spread" ? (pageWidth ? Math.min(1, (hostWidth - 72) / (pageWidth * 2)) : 0.5) : zoom;
   const customSize = job.kind === "book" && mode === "kdp" ? kdpCustomSize(trim) : null;
@@ -2329,10 +2330,10 @@ function PrintDialog({ job, onClose }: { job: PrintJob; onClose: () => void }) {
     <div className="modal-back print-back" role="dialog" aria-modal="true" aria-labelledby="print-title" onKeyDown={(event) => event.key === "Escape" && onClose()}>
       <div className="print-panel">
         <div className="toolbar">
-          <h2 id="print-title">{job.kind === "book" ? (mode === "regular" ? "Regular PDF" : "Paperback for KDP") : job.kind === "outline" ? "Outline" : "Insights report"}</h2>
+          <h2 id="print-title">{job.kind === "book" ? (mode === "regular" ? t("Regular PDF") : t("Paperback for KDP")) : job.kind === "outline" ? t("Outline") : t("Insights report")}</h2>
           {job.kind !== "book" ? (
             <label className="field-inline">
-              Paper
+              {t("Paper")}
               <select value={job.paper} onChange={(event) => void studio.exportReport(job.kind, "pdf", event.target.value as Paper)}>
                 {PAPERS.map((item) => (
                   <option key={item.id} value={item.id}>
@@ -2342,13 +2343,13 @@ function PrintDialog({ job, onClose }: { job: PrintJob; onClose: () => void }) {
               </select>
             </label>
           ) : mode === "regular" ? (
-            <label className="field-inline" title="The pages match your page settings.">
-              Page size
+            <label className="field-inline" title={t("The pages match your page settings.")}>
+              {t("Page size")}
               <select
                 value={trim}
                 onChange={(event) => {
                   const next = event.target.value as SheetSize;
-                  setPrint({ sheet: next }, "the page size");
+                  setPrint({ sheet: next }, t("the page size"));
                   rebuild(next, layout);
                 }}
               >
@@ -2362,12 +2363,12 @@ function PrintDialog({ job, onClose }: { job: PrintJob; onClose: () => void }) {
           ) : (
           <>
           <label className="field-inline">
-            Trim size
+            {t("Trim size")}
             <select
               value={trim}
               onChange={(event) => {
                 const next = event.target.value as TrimSize;
-                setPrint({ trim: next }, "the trim size");
+                setPrint({ trim: next }, t("the trim size"));
                 rebuild(next, layout);
               }}
             >
@@ -2383,8 +2384,8 @@ function PrintDialog({ job, onClose }: { job: PrintJob; onClose: () => void }) {
             </select>
           </label>
           <label className="field-inline">
-            Paper
-            <select value={paper} onChange={(event) => setPrint({ paper: event.target.value as KdpPaper }, "the paper")}>
+            {t("Paper")}
+            <select value={paper} onChange={(event) => setPrint({ paper: event.target.value as KdpPaper }, t("the paper"))}>
               {KDP_PAPERS.map((item) => (
                 <option key={item.id} value={item.id}>
                   {item.label}
@@ -2392,12 +2393,12 @@ function PrintDialog({ job, onClose }: { job: PrintJob; onClose: () => void }) {
               ))}
             </select>
           </label>
-          <div className="segmented" role="group" aria-label="Show">
+          <div className="segmented" role="group" aria-label={t("Show")}>
             <button type="button" className={cover ? "" : "on"} aria-pressed={!cover} onClick={() => setCover(false)}>
-              Pages
+              {t("Pages")}
             </button>
             <button type="button" className={cover ? "on" : ""} aria-pressed={cover} onClick={() => setCover(true)}>
-              Cover
+              {t("Cover")}
             </button>
           </div>
           </>
@@ -2405,8 +2406,8 @@ function PrintDialog({ job, onClose }: { job: PrintJob; onClose: () => void }) {
           <span className="spacer" />
           {!cover ? (
             <>
-              <button type="button" className="primary" onClick={print} disabled={busy} title="Print the pages">
-                Print
+              <button type="button" className="primary" onClick={print} disabled={busy} title={t("Print the pages")}>
+                {t("Print")}
               </button>
               <button type="button" onClick={() => void savePdf()} disabled={busy} title={pdfHint}>
                 Save .pdf
@@ -2414,39 +2415,39 @@ function PrintDialog({ job, onClose }: { job: PrintJob; onClose: () => void }) {
             </>
           ) : coverTab === "template" ? (
             <>
-              <button type="button" className="primary" onClick={() => template.current?.contentWindow?.print()} disabled={!measured} title="Print the cover template">
-                Print
+              <button type="button" className="primary" onClick={() => template.current?.contentWindow?.print()} disabled={!measured} title={t("Print the cover template")}>
+                {t("Print")}
               </button>
-              <button type="button" onClick={() => void saveTemplate()} disabled={!measured} title={canSavePdf() ? "Save the cover template as a PDF file" : "Opens the print window: choose Save as PDF there"}>
+              <button type="button" onClick={() => void saveTemplate()} disabled={!measured} title={canSavePdf() ? t("Save the cover template as a PDF file") : t("Opens the print window: choose Save as PDF there")}>
                 Save .pdf
               </button>
             </>
           ) : (
-            <button type="button" className="primary" onClick={() => void studio.exportPaperbackCover(wrap)} disabled={!measured || !wrapReady || project?.paperback?.kind !== coverTab} title="Save the cover as a PDF file">
+            <button type="button" className="primary" onClick={() => void studio.exportPaperbackCover(wrap)} disabled={!measured || !wrapReady || project?.paperback?.kind !== coverTab} title={t("Save the cover as a PDF file")}>
               Save .pdf
             </button>
           )}
-          <button type="button" className="ghost icon-button" onClick={onClose} aria-label="Close">
+          <button type="button" className="ghost icon-button" onClick={onClose} aria-label={t("Close")}>
             <CloseIcon />
           </button>
         </div>
         <div className="toolbar print-subbar">
           <span className="muted small" aria-live="polite">
             {busy
-              ? "Laying out pages…"
+              ? t("Laying out pages…")
               : failed
-                ? "Couldn't lay out pages. This is a plain preview."
+                ? t("Couldn't lay out pages. This is a plain preview.")
                 : cover
-                  ? `${wrap.width.toFixed(3)} × ${wrap.height.toFixed(3)} in · ${wrap.spine.toFixed(3)} in spine for ${pages} ${pages === 1 ? "page" : "pages"}`
-                  : `${trimLabel} · ${pages} ${pages === 1 ? "page" : "pages"}${withCover ? " and the cover" : ""}${customSize ? ` · on KDP, a custom size of ${customSize}` : ""}`}
+                  ? tn(pages, "{width} × {height} in · {spine} in spine for {pages} page", "{width} × {height} in · {spine} in spine for {pages} pages", { width: wrap.width.toFixed(3), height: wrap.height.toFixed(3), spine: wrap.spine.toFixed(3), pages })
+                  : tn(pages, "{trimLabel} · {pages} page{x}{x2}", "{trimLabel} · {pages} pages{x}{x2}", { trimLabel, pages, x: withCover ? t(" and the cover") : "", x2: customSize ? t(" · on KDP, a custom size of {customSize}", { customSize }) : "" })}
           </span>
           {cover && (
-            <div className="segmented" role="group" aria-label="Which cover">
+            <div className="segmented" role="group" aria-label={t("Which cover")}>
               {(
                 [
-                  ["made", "From the ebook cover"],
-                  ["ready", "My finished cover"],
-                  ["template", "Blank template"],
+                  ["made", t("From the ebook cover")],
+                  ["ready", t("My finished cover")],
+                  ["template", t("Blank template")],
                 ] as const
               ).map(([tab, label]) => (
                 <button key={tab} type="button" className={coverTab === tab ? "on" : ""} aria-pressed={coverTab === tab} onClick={() => openTab(tab)}>
@@ -2463,32 +2464,32 @@ function PrintDialog({ job, onClose }: { job: PrintJob; onClose: () => void }) {
                 checked={withCover}
                 onChange={(event) => {
                   const on = event.target.checked;
-                  studio.changeProject((current) => ({ ...current, coverInExports: on ? undefined : false }), { label: "the cover in exports" });
+                  studio.changeProject((current) => ({ ...current, coverInExports: on ? undefined : false }), { label: t("the cover in exports") });
                 }}
               />
               <span className="switch" aria-hidden="true" />
-              Include the cover
+              {t("Include the cover")}
             </label>
           )}
           {wrapReady && (
-            <label className="toggle-line small-toggle" title="A separate PDF, as KDP wants">
+            <label className="toggle-line small-toggle" title={t("A separate PDF, as KDP wants")}>
               <input
                 type="checkbox"
                 checked={saveWrap}
                 onChange={(event) => {
                   const skip = !event.target.checked;
-                  studio.changeProject((current) => (current.paperback ? { ...current, paperback: { ...current.paperback, skip: skip || undefined } } : current), { label: "the paperback cover" });
+                  studio.changeProject((current) => (current.paperback ? { ...current, paperback: { ...current.paperback, skip: skip || undefined } } : current), { label: t("the paperback cover") });
                 }}
               />
               <span className="switch" aria-hidden="true" />
-              Save the cover with the pages
+              {t("Save the cover with the pages")}
             </label>
           )}
           {!cover && (
           <>
           {mode === "kdp" && job.kind === "book" && (
-            <label className="field-inline" title="Book style indents, justifies, and hyphenates.">
-              Layout
+            <label className="field-inline" title={t("Book style indents, justifies, and hyphenates.")}>
+              {t("Layout")}
               <select
                 value={layout}
                 onChange={(event) => {
@@ -2496,18 +2497,18 @@ function PrintDialog({ job, onClose }: { job: PrintJob; onClose: () => void }) {
                   rebuild(trim, next);
                 }}
               >
-                <option value="book">Book style</option>
-                <option value="page">Match my page settings</option>
+                <option value="book">{t("Book style")}</option>
+                <option value="page">{t("Match my page settings")}</option>
               </select>
             </label>
           )}
           {mode === "kdp" && job.kind === "book" && (
-            <label className="field-inline" title="Never on a chapter’s first page">
-              Headers
+            <label className="field-inline" title={t("Never on a chapter’s first page")}>
+              {t("Headers")}
               <select
                 value={project?.print?.headers ?? "chapter"}
                 onChange={(event) => {
-                  setPrint({ headers: event.target.value as PageHeaders }, "the page headers");
+                  setPrint({ headers: event.target.value as PageHeaders }, t("the page headers"));
                   rebuild(trim, layout);
                 }}
               >
@@ -2522,9 +2523,9 @@ function PrintDialog({ job, onClose }: { job: PrintJob; onClose: () => void }) {
           <label className="toggle-line small-toggle">
             <input type="checkbox" checked={margins} onChange={(event) => setMargins(event.target.checked)} />
             <span className="switch" aria-hidden="true" />
-            Show margins
+            {t("Show margins")}
           </label>
-          <div className="segmented" role="group" aria-label="Zoom">
+          <div className="segmented" role="group" aria-label={t("Zoom")}>
             {(
               [
                 ...(job.kind === "book" ? [["book", "Book"]] : []),
@@ -2543,14 +2544,14 @@ function PrintDialog({ job, onClose }: { job: PrintJob; onClose: () => void }) {
           </>
           )}
         </div>
-        {cover && !measured && <p className="muted wrap-empty">{busy ? "Counting pages for the spine…" : "Couldn’t count the pages to measure the spine."}</p>}
+        {cover && !measured && <p className="muted wrap-empty">{busy ? t("Counting pages for the spine…") : t("Couldn’t count the pages to measure the spine.")}</p>}
         {cover && measured && coverTab === "made" && <MadeCover size={wrap} />}
         {cover && measured && coverTab === "ready" && <ReadyCoverPage size={wrap} />}
         {cover && measured && coverTab === "template" && (
           <iframe
             ref={template}
             className="cover-template"
-            title="KDP cover template"
+            title={t("KDP cover template")}
             srcDoc={kdpCoverHtml({
               trim,
               paper,
@@ -2565,7 +2566,7 @@ function PrintDialog({ job, onClose }: { job: PrintJob; onClose: () => void }) {
           className={`paged-preview${cover ? " is-behind" : ""}${margins ? " show-margins" : ""}${zoom === "spread" ? " spreads" : ""}${openBook ? " open-book" : ""}${openBook && mode === "kdp" && paper === "cream" ? " cream" : ""}`}
           style={{ "--preview-zoom": scale } as CSSProperties}
           tabIndex={0}
-          aria-label="Page preview"
+          aria-label={t("Page preview")}
           aria-hidden={cover}
           onKeyDown={onPreviewKey}
           onClick={onPreviewClick}

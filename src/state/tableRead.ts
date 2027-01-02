@@ -1,3 +1,4 @@
+import { t } from "../i18n";
 import { useMemo, useRef } from "react";
 import { addEntry, entriesOf, entryById, updateEntry } from "../model/bible";
 import { bookText, entryMentions } from "../model/bibleMentions";
@@ -27,7 +28,7 @@ export function useTableRead(project: Project | null, texts: Record<string, stri
     };
     // A voice this version doesn't have is the narrator's.
     const voices = Object.fromEntries(Object.entries(read.voices).filter(([, voice]) => voiceById(voice)));
-    return { on: !!read.on, cast, speeches, voices, name: (id) => entryById(project, id)?.name.trim() || "Unnamed" };
+    return { on: !!read.on, cast, speeches, voices, name: (id) => entryById(project, id)?.name.trim() || t("Unnamed") };
   }, [project, texts, cast, read, wanted]); // eslint-disable-line react-hooks/exhaustive-deps
 }
 

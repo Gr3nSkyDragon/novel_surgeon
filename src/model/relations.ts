@@ -1,3 +1,4 @@
+import { t } from "../i18n";
 import { bible, byName, type Entry, type StoryBible } from "./bible";
 import { parseRelationChanges, type RelationChange } from "./changes";
 import { createId } from "./ids";
@@ -14,21 +15,21 @@ export type Relation = { id: string; from: string; to: string; kind: RelationKin
 
 /** Each kind has its own dash as well as its color, so the map can be read without telling the colors apart. */
 export const RELATION_KINDS: { id: RelationKind; label: string; hex: string; dash?: string }[] = [
-  { id: "ally", label: "Ally", hex: "#4f9d69" },
-  { id: "enemy", label: "Enemy", hex: "#d2553f", dash: "9 5" },
-  { id: "family", label: "Family", hex: "#5b8fd0", dash: "16 4" },
-  { id: "romance", label: "Romance", hex: "#cf6a9c", dash: "2 5" },
-  { id: "knows", label: "Knows", hex: "#94897a", dash: "5 5" },
+  { id: "ally", label: t("Ally"), hex: "#4f9d69" },
+  { id: "enemy", label: t("Enemy"), hex: "#d2553f", dash: "9 5" },
+  { id: "family", label: t("Family"), hex: "#5b8fd0", dash: "16 4" },
+  { id: "romance", label: t("Romance"), hex: "#cf6a9c", dash: "2 5" },
+  { id: "knows", label: t("Knows"), hex: "#94897a", dash: "5 5" },
   // From the parent, to the child.
-  { id: "parent", label: "Parent", hex: "#3a78b8" },
-  { id: "spouse", label: "Spouse", hex: "#b8498a" },
-  { id: "rival", label: "Rival", hex: "#d98a2b", dash: "12 4 2 4" },
-  { id: "member", label: "Member", hex: "#8a6fc0", dash: "2 4 8 4" },
+  { id: "parent", label: t("Parent"), hex: "#3a78b8" },
+  { id: "spouse", label: t("Spouse"), hex: "#b8498a" },
+  { id: "rival", label: t("Rival"), hex: "#d98a2b", dash: "12 4 2 4" },
+  { id: "member", label: t("Member"), hex: "#8a6fc0", dash: "2 4 8 4" },
 ];
 
 /** What a link can be made into: a parent link has a direction, so it is two choices. */
 export type RelationChoice = RelationKind | "child";
-export const RELATION_CHOICES: { id: RelationChoice; label: string }[] = RELATION_KINDS.flatMap(({ id, label }): { id: RelationChoice; label: string }[] => (id === "parent" ? [{ id, label }, { id: "child", label: "Child" }] : [{ id, label }]));
+export const RELATION_CHOICES: { id: RelationChoice; label: string }[] = RELATION_KINDS.flatMap(({ id, label }): { id: RelationChoice; label: string }[] => (id === "parent" ? [{ id, label }, { id: "child", label: t("Child") }] : [{ id, label }]));
 
 /** What the other end of a link is to this one: their parent, or their child. */
 export const choiceOf = (relation: Relation, entryId: string): RelationChoice => (relation.kind === "parent" && relation.from === entryId ? "child" : relation.kind);

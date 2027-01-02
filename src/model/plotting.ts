@@ -1,3 +1,4 @@
+import { t } from "../i18n";
 import { createId } from "./ids";
 import { manuscriptOrder } from "./project";
 import { readTimeLabel, type TimeLabel } from "./timeLabels";
@@ -61,7 +62,7 @@ function withPlotting(project: Project, change: (current: Plotting) => Plotting)
 
 /* ---------- Plotlines ---------- */
 
-export function addLine(project: Project, name = "New plotline", hex?: string): { project: Project; id: string } {
+export function addLine(project: Project, name = t("New plotline"), hex?: string): { project: Project; id: string } {
   const id = createId("line");
   const lines = plotting(project).lines;
   const color = hex ?? LINE_COLORS[lines.length % LINE_COLORS.length];

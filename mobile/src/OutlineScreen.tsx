@@ -1,3 +1,4 @@
+import { t } from "../../src/i18n";
 import { useLayoutEffect, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import { Sheet } from "./App";
@@ -97,8 +98,8 @@ export function OutlineScreen({ doc, change, voice }: { doc: OutlineDoc; change:
                 <Field
                   point={point}
                   live={point === speaking ? partial : ""}
-                  label={`Point ${marks.get(point.id)!.path}`}
-                  placeholder={points.length === 1 ? "Your first point" : ""}
+                  label={t("Point {path}", { path: marks.get(point.id)!.path })}
+                  placeholder={points.length === 1 ? t("Your first point") : ""}
                   onFocus={() => setActive(point.id)}
                   onWrite={(box) => write(point.id, box)}
                   onType={(text) => change({ ...doc, points: points.map((item) => (item === point ? { ...item, text } : item)) }, `text:${point.id}`)}
@@ -136,16 +137,16 @@ export function OutlineScreen({ doc, change, voice }: { doc: OutlineDoc; change:
         </ol>
         {points.every((point) => !point.text.trim()) && (
           <button type="button" className="template" onClick={() => setTemplates(true)}>
-            Start from a template
+            {t("Start from a template")}
           </button>
         )}
       </main>
       {templates && (
-        <Sheet title="Outline templates" onClose={() => setTemplates(false)}>
-          <p className="hint">Each beat becomes a chapter.</p>
+        <Sheet title={t("Outline templates")} onClose={() => setTemplates(false)}>
+          <p className="hint">{t("Each beat becomes a chapter.")}</p>
           {structuresByGroup.map(({ group, structures }) => (
             <section key={group}>
-              <h3>{group}</h3>
+              <h3>{t(group)}</h3>
               <ul className="pages">
                 {structures.map((structure) => (
                   <li key={structure.id}>
@@ -229,8 +230,8 @@ function Tools({ points, point, pending, onAdd, onPlace, onIndent, onMove, onRem
   return (
     <div className="tools" onPointerDown={hold} onMouseDown={hold}>
       {places.length > 0 && (
-        <div className="levels" role="group" aria-label={current ? "Move this new point to" : "Add a point at"}>
-          <span>{current ? "Move to" : "Add"}</span>
+        <div className="levels" role="group" aria-label={current ? t("Move this new point to") : t("Add a point at")}>
+          <span>{current ? t("Move to") : t("Add")}</span>
           {places.map(({ presses, path }) => (
             <button key={presses} type="button" aria-pressed={current ? depthMatches(current, presses, places, point, points) : undefined} onClick={() => onPlace(presses)}>
               {path}
@@ -238,13 +239,13 @@ function Tools({ points, point, pending, onAdd, onPlace, onIndent, onMove, onRem
           ))}
         </div>
       )}
-      <div className="moves" role="group" aria-label="This point">
-        <button type="button" className="icon" aria-label="Add a point" onClick={onAdd}><Icon name="plus" /></button>
-        <button type="button" className="icon" aria-label="Move out a level" disabled={shift(points, point.id, -1) === points} onClick={() => onIndent(-1)}><Icon name="out" /></button>
-        <button type="button" className="icon" aria-label="Move in a level" disabled={shift(points, point.id, 1) === points} onClick={() => onIndent(1)}><Icon name="in" /></button>
-        <button type="button" className="icon" aria-label="Move up" disabled={reorder(points, point.id, -1) === points} onClick={() => onMove(-1)}><Icon name="up" /></button>
-        <button type="button" className="icon" aria-label="Move down" disabled={reorder(points, point.id, 1) === points} onClick={() => onMove(1)}><Icon name="down" /></button>
-        <button type="button" className="icon" aria-label="Delete this point and its sub-points" onClick={onRemove}><Icon name="trash" /></button>
+      <div className="moves" role="group" aria-label={t("This point")}>
+        <button type="button" className="icon" aria-label={t("Add a point")} onClick={onAdd}><Icon name="plus" /></button>
+        <button type="button" className="icon" aria-label={t("Move out a level")} disabled={shift(points, point.id, -1) === points} onClick={() => onIndent(-1)}><Icon name="out" /></button>
+        <button type="button" className="icon" aria-label={t("Move in a level")} disabled={shift(points, point.id, 1) === points} onClick={() => onIndent(1)}><Icon name="in" /></button>
+        <button type="button" className="icon" aria-label={t("Move up")} disabled={reorder(points, point.id, -1) === points} onClick={() => onMove(-1)}><Icon name="up" /></button>
+        <button type="button" className="icon" aria-label={t("Move down")} disabled={reorder(points, point.id, 1) === points} onClick={() => onMove(1)}><Icon name="down" /></button>
+        <button type="button" className="icon" aria-label={t("Delete this point and its sub-points")} onClick={onRemove}><Icon name="trash" /></button>
       </div>
     </div>
   );

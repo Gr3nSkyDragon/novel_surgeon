@@ -1,3 +1,4 @@
+import { t } from "../i18n";
 import type { Project } from "./types";
 
 /**
@@ -6,11 +7,11 @@ import type { Project } from "./types";
  * happens earlier than it is read, but not what the writer means by it.
  */
 export const TIME_LABELS = [
-  { id: "flashback", name: "Flashback", hex: "#b7791f" },
-  { id: "flash-forward", name: "Flash-forward", hex: "#2f7fc4" },
-  { id: "parallel", name: "Parallel", hex: "#3f9a5c" },
-  { id: "frame", name: "Frame", hex: "#6a7683" },
-  { id: "dream", name: "Dream", hex: "#9259b8" },
+  { id: "flashback", name: t("Flashback"), hex: "#b7791f" },
+  { id: "flash-forward", name: t("Flash-forward"), hex: "#2f7fc4" },
+  { id: "parallel", name: t("Parallel"), hex: "#3f9a5c" },
+  { id: "frame", name: t("Frame"), hex: "#6a7683" },
+  { id: "dream", name: t("Dream"), hex: "#9259b8" },
 ] as const;
 
 /** The id of one of those, or a name the writer made up. */

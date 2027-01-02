@@ -1,3 +1,4 @@
+import { t } from "../i18n";
 import { useRef, type KeyboardEvent, type PointerEvent } from "react";
 import { currentAppearance, setAppearance, useAppearance } from "../state/appearance";
 
@@ -48,12 +49,12 @@ export function PanelGrip({ kind }: { kind: "notes" | "beside" }) {
       className="panel-grip"
       role="separator"
       aria-orientation="vertical"
-      aria-label={kind === "notes" ? "Notes width" : "Side-by-side width"}
+      aria-label={kind === "notes" ? t("Notes width") : t("Side-by-side width")}
       aria-valuenow={value}
       aria-valuemin={kind === "notes" ? low : low * 100}
       aria-valuemax={kind === "notes" ? high : high * 100}
       tabIndex={0}
-      title="Drag to resize, or double-click to reset"
+      title={t("Drag to resize, or double-click to reset")}
       onPointerDown={(event) => {
         if (event.button !== 0) return;
         event.preventDefault();

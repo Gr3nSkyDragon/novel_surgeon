@@ -1,3 +1,4 @@
+import { t } from "../../src/i18n";
 import { useEffect, useRef, useState, type RefObject } from "react";
 import { flushSync } from "react-dom";
 import { createId } from "../../src/model/ids";
@@ -46,7 +47,7 @@ export function VoiceBar({ mode, voice, onPage }: { mode: Mode; voice: Voice; /*
         const recording = { id: createId("recording"), seconds: sound.seconds, createdAt: Date.now() };
         flushSync(() => current.keep!(recording));
         voice.current?.end?.();
-        saveAudio(recording.id, sound.audio).catch(() => setProblem("Words saved. The recording wasn't."));
+        saveAudio(recording.id, sound.audio).catch(() => setProblem(t("Words saved. The recording wasn't.")));
       },
     });
   };
@@ -65,27 +66,27 @@ export function VoiceBar({ mode, voice, onPage }: { mode: Mode; voice: Voice; /*
                   // The choice still holds until the app closes.
                 }
               }} />
-            Keep recording
+            {t("Keep recording")}
           </label>
         ) : onPage ? (
-          <button type="button" className="icon" aria-label="Missives" disabled={busy} onClick={onPage}>
+          <button type="button" className="icon" aria-label={t("Missives")} disabled={busy} onClick={onPage}>
             <Icon name="camera" />
           </button>
         ) : (
-          mode === "board" && source !== "none" && <span className="hint">Pause for a new idea</span>
+          mode === "board" && source !== "none" && <span className="hint">{t("Pause for a new idea")}</span>
         )}
       </div>
       {source === "none" ? (
-        <p className="hint">No dictation here. Use the phone app or your keyboard's microphone.</p>
+        <p className="hint">{t("No dictation here. Use the phone app or your keyboard's microphone.")}</p>
       ) : (
-        <button type="button" className="mic" aria-label={busy ? "Stop dictating" : "Dictate"} aria-pressed={busy} disabled={source === null || phase === "finishing"} style={{ "--level": level } as React.CSSProperties} onClick={busy ? () => void stopDictation() : start}>
+        <button type="button" className="mic" aria-label={busy ? t("Stop dictating") : t("Dictate")} aria-pressed={busy} disabled={source === null || phase === "finishing"} style={{ "--level": level } as React.CSSProperties} onClick={busy ? () => void stopDictation() : start}>
           <Icon name={busy ? "stop" : "mic"} />
         </button>
       )}
       <div className="side now" role="status">
-        {phase === "starting" && "Starting…"}
-        {phase === "listening" && (source === "page" && !seconds ? "Listening" : <span aria-hidden="true">{clock(seconds)}</span>)}
-        {phase === "finishing" && "Writing it down…"}
+        {phase === "starting" && t("Starting…")}
+        {phase === "listening" && (source === "page" && !seconds ? t("Listening") : <span aria-hidden="true">{clock(seconds)}</span>)}
+        {phase === "finishing" && t("Writing it down…")}
       </div>
       {(problem || error) && <p className="problem">{problem || error}</p>}
     </footer>

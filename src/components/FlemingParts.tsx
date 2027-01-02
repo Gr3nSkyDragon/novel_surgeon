@@ -1,3 +1,4 @@
+import { t } from "../i18n";
 import { useEffect, useRef, useState } from "react";
 import type { Light } from "../model/tutorial";
 import { findClose, findLit, topWindow, type Lit } from "./tour";
@@ -24,7 +25,7 @@ const EDGE = 24;
 export function Name({ badge }: { badge: string }) {
   return (
     <span className="fleming-name">
-      <strong>Fleming</strong> <span className="muted">{badge}</span>
+      <strong>{t("Fleming")}</strong> <span className="muted">{badge}</span>
     </span>
   );
 }

@@ -1,3 +1,4 @@
+import { t, tx } from "../i18n";
 import { createContext, useCallback, useContext, useRef, useState, type FocusEvent, type PointerEvent, type ReactNode } from "react";
 
 /* One floating tooltip for every chart on the page. Tooltips only repeat
@@ -285,7 +286,7 @@ function DonutSlice({ slice, total, radius, inner, start, end }: { slice: Slice;
         <>
           <strong>{slice.label}</strong>
           <span>
-            {slice.value.toLocaleString()} words · {Math.round((slice.value / total) * 100)}%
+            {tx("{value} words · {round}%", { value: slice.value.toLocaleString(), round: Math.round((slice.value / total) * 100) })}
           </span>
         </>
       ),
@@ -298,7 +299,7 @@ function DonutSlice({ slice, total, radius, inner, start, end }: { slice: Slice;
   const d = full
     ? `M${point(radius, 0)} A${radius},${radius} 0 1 1 ${point(radius, Math.PI)} A${radius},${radius} 0 1 1 ${point(radius, 0)} M${point(inner, 0)} A${inner},${inner} 0 1 0 ${point(inner, Math.PI)} A${inner},${inner} 0 1 0 ${point(inner, 0)} Z`
     : `M${point(radius, start)} A${radius},${radius} 0 ${large} 1 ${point(radius, end)} L${point(inner, end)} A${inner},${inner} 0 ${large} 0 ${point(inner, start)} Z`;
-  return <path d={d} fill={slice.color} fillRule="evenodd" className="donut-slice" tabIndex={0} aria-label={`${slice.label}: ${slice.value} words`} {...handlers} />;
+  return <path d={d} fill={slice.color} fillRule="evenodd" className="donut-slice" tabIndex={0} aria-label={t("{label}: {value} words", { label: slice.label, value: slice.value })} {...handlers} />;
 }
 
 /* ------------------------------------------------------------------ */
@@ -360,7 +361,7 @@ export function StepLines({ lines, labels, caption }: { lines: Line[]; labels: s
           preserveAspectRatio="none"
           tabIndex={0}
           role="img"
-          aria-label={`${caption}. Left and right arrows go through the chapters.`}
+          aria-label={t("{caption}. Left and right arrows go through the chapters.", { caption })}
           onPointerMove={(event) => {
             const box = event.currentTarget.getBoundingClientRect();
             tell(Math.max(0, Math.min(labels.length - 1, Math.floor(((event.clientX - box.left) / box.width) * labels.length))), event);
@@ -411,10 +412,10 @@ export function Spark({ values, labels, color }: { values: number[]; labels?: st
     return { sum, height: sum / part.length };
   });
   const top = Math.max(1, ...bars.map((bar) => bar.height));
-  const nameOf = (index: number) => labels?.[index] ?? `Chapter ${index + 1}`;
+  const nameOf = (index: number) => labels?.[index] ?? t("Chapter {index}", { index: index + 1 });
   const barName = (index: number) => {
     const last = Math.min(values.length, (index + 1) * each) - 1;
-    return last > index * each ? `${nameOf(index * each)} to ${nameOf(last)}` : nameOf(last);
+    return last > index * each ? t("{nameOf} to {nameOf2}", { nameOf: nameOf(index * each), nameOf2: nameOf(last) }) : nameOf(last);
   };
   return (
     <span className="spark" aria-hidden="true">

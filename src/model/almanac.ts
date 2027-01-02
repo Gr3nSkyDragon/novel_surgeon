@@ -1,3 +1,4 @@
+import { t } from "../i18n";
 import { entriesOf, sheetSections, type Entry, type EntryKind } from "./bible";
 import { plotting, storyOrder } from "./plotting";
 import { manuscriptOrder } from "./project";
@@ -13,14 +14,14 @@ import type { Project } from "./types";
 export type AlmanacPart = "character" | "place" | "race" | "group" | "thing" | "term" | "events" | "chapters";
 
 export const ALMANAC_PARTS: { id: AlmanacPart; label: string; title: string }[] = [
-  { id: "events", label: "Timeline events", title: "Timeline" },
-  { id: "chapters", label: "Dated chapters", title: "Timeline" },
-  { id: "place", label: "Places", title: "Places" },
-  { id: "race", label: "Races", title: "Peoples" },
-  { id: "group", label: "Groups", title: "Groups" },
-  { id: "character", label: "Characters", title: "Characters" },
-  { id: "thing", label: "Things", title: "Things" },
-  { id: "term", label: "Terms", title: "Terms" },
+  { id: "events", label: t("Timeline events"), title: t("Timeline") },
+  { id: "chapters", label: t("Dated chapters"), title: t("Timeline") },
+  { id: "place", label: t("Places"), title: t("Places") },
+  { id: "race", label: t("Races"), title: t("Peoples") },
+  { id: "group", label: t("Groups"), title: t("Groups") },
+  { id: "character", label: t("Characters"), title: t("Characters") },
+  { id: "thing", label: t("Things"), title: t("Things") },
+  { id: "term", label: t("Terms"), title: t("Terms") },
 ];
 
 export type AlmanacChoices = {
@@ -68,9 +69,9 @@ export function almanac(project: Project, everything = false): AlmanacSection[] 
     if (event) return off.includes("events") || !event.title.trim() ? [] : [{ id, term: event.when?.trim() ?? "", definition: event.title.trim() }];
     const time = when[id]?.trim();
     if (off.includes("chapters") || !time || !reading.has(id)) return [];
-    return [{ id, term: time, definition: project.chapters.find((chapter) => chapter.id === id)?.title.trim() || "Untitled chapter" }];
+    return [{ id, term: time, definition: project.chapters.find((chapter) => chapter.id === id)?.title.trim() || t("Untitled chapter") }];
   });
-  if (dated.length) sections.push({ title: "Timeline", entries: dated });
+  if (dated.length) sections.push({ title: t("Timeline"), entries: dated });
   for (const { id: kind, title } of ALMANAC_PARTS) {
     if (kind === "events" || kind === "chapters" || off.includes(kind)) continue;
     const entries = entriesOf(project, kind as EntryKind).flatMap((entry): AlmanacEntry[] => {

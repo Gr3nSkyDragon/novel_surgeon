@@ -1,3 +1,4 @@
+import { t } from "../i18n";
 import { useRef, useState } from "react";
 import { addFields, BUILT_IN_TEMPLATES, type Entry, type FieldTemplate } from "../model/bible";
 import type { Project } from "../model/types";
@@ -20,33 +21,33 @@ export function TemplateMenu({ entry, change }: { entry: Entry; project: Project
 
   const use = (template: Pick<FieldTemplate, "name" | "fields">) => {
     setOpen(false);
-    change((draft) => addFields(draft, entry.id, template.fields), `the “${template.name}” fields`);
+    change((draft) => addFields(draft, entry.id, template.fields), t("the “{name}” fields", { name: template.name }));
   };
   const importFile = async (file: File) => {
     try {
       const template = await readTemplateFile(file);
       if (!template.fields.length) {
-        studio.notify(`“${file.name}” has no headings or lines to make fields from.`, { tone: "error" });
+        studio.notify(t("“{name}” has no headings or lines to make fields from.", { name: file.name }), { tone: "error" });
         return;
       }
       const kept = keepTemplate(template);
       use(kept);
-      studio.notify(`Added the fields from “${kept.name}”, and kept it for every book`);
+      studio.notify(t("Added the fields from “{name}”, and kept it for every book", { name: kept.name }));
     } catch {
-      studio.notify(`Could not read “${file.name}”.`, { tone: "error" });
+      studio.notify(t("Could not read “{name}”.", { name: file.name }), { tone: "error" });
     }
   };
   const keepOwn = () => {
     setOpen(false);
-    const name = `${entry.name.trim() || "Untitled"}’s fields`;
+    const name = t("{name}’s fields", { name: entry.name.trim() || t("Untitled") });
     keepTemplate({ name, fields: entry.extra.map((field) => field.label.trim()).filter(Boolean) });
-    studio.notify(`Kept “${name}” as a template for every book`);
+    studio.notify(t("Kept “{name}” as a template for every book", { name }));
   };
 
   return (
     <div className="popover-wrap">
       <button type="button" className="ghost small" aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen(!open)}>
-        Add fields from a template
+        {t("Add fields from a template")}
       </button>
       <input
         ref={picker}
@@ -66,13 +67,13 @@ export function TemplateMenu({ entry, change }: { entry: Entry; project: Project
               {template.name}
             </button>
           ))}
-          {own.length > 0 && <div className="menu-label">Yours</div>}
+          {own.length > 0 && <div className="menu-label">{t("Yours")}</div>}
           {own.map((template) => (
             <div key={template.id} className="bible-template-own">
               <button type="button" role="menuitem" title={template.fields.join(", ")} onClick={() => use(template)}>
                 {template.name}
               </button>
-              <button type="button" className="ghost icon-button" aria-label={`Forget ${template.name}`} title="Forget this template. Added fields stay" onClick={() => forgetTemplate(template.id)}>
+              <button type="button" className="ghost icon-button" aria-label={t("Forget {name}", { name: template.name })} title={t("Forget this template. Added fields stay")} onClick={() => forgetTemplate(template.id)}>
                 <CloseIcon size={12} />
               </button>
             </div>
@@ -81,17 +82,17 @@ export function TemplateMenu({ entry, change }: { entry: Entry; project: Project
           <button
             type="button"
             role="menuitem"
-            title="A Markdown, text, or Word sheet. Its headings or lines become fields"
+            title={t("A Markdown, text, or Word sheet. Its headings or lines become fields")}
             onClick={() => {
               setOpen(false);
               picker.current?.click();
             }}
           >
-            Import from a file
+            {t("Import from a file")}
           </button>
           {entry.extra.length > 0 && (
-            <button type="button" role="menuitem" title="Reuse these fields in every book" onClick={keepOwn}>
-              Keep these fields as a template
+            <button type="button" role="menuitem" title={t("Reuse these fields in every book")} onClick={keepOwn}>
+              {t("Keep these fields as a template")}
             </button>
           )}
         </div>

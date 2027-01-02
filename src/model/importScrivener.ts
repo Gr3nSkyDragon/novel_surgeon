@@ -1,3 +1,4 @@
+import { t } from "../i18n";
 import { addEntry, updateEntry, type EntryKind } from "./bible";
 import { blocksFromRtf, chapterBreak, decodeText } from "./blocks";
 import { readRtf } from "./importRtf";
@@ -59,7 +60,7 @@ const MEDIA = /^(?:image|pdf|webarchive|quicktime|other|movie|sound|video)/i;
 
 export async function readScrivener(files: ScrivenerFiles, fallbackTitle = "Untitled"): Promise<ScrivenerBook> {
   const main = [...files.keys()].filter((path) => /\.scrivx$/i.test(path) && !path.includes("__MACOSX")).sort((a, b) => a.split("/").length - b.split("/").length || a.length - b.length)[0];
-  if (!main) throw new Error("No Scrivener project was found there. Choose the folder whose name ends in .scriv.");
+  if (!main) throw new Error(t("No Scrivener project was found there. Choose the folder whose name ends in .scriv."));
   const root = main.slice(0, main.lastIndexOf("/") + 1);
   const byPath = new Map([...files].map(([path, read]) => [path.toLowerCase(), read]));
   const read = async (...paths: string[]): Promise<string | null> => {
@@ -71,7 +72,7 @@ export async function readScrivener(files: ScrivenerFiles, fallbackTitle = "Unti
   };
   const book = parseXml(decodeText(await files.get(main)!()));
   const binder = kidOf(book, "Binder");
-  if (!binder) throw new Error("That Scrivener project has no binder, so there is nothing to import.");
+  if (!binder) throw new Error(t("That Scrivener project has no binder, so there is nothing to import."));
   const names = (settings: string, name: string) => new Map(deep(kidOf(book, settings), name).map((node) => [node.at.ID ?? "", textOf(node).trim()]));
   const labels = names("LabelSettings", "Label");
   const statuses = names("StatusSettings", "Status");
@@ -164,9 +165,9 @@ export async function readScrivener(files: ScrivenerFiles, fallbackTitle = "Unti
       const details = { ...(pov ? { pov: pov.id } : {}), ...(scene.status ? { status: scene.status } : {}) };
       if (!lone || Object.keys(details).length) beats.push({ id: createId("beat"), text: text || scene.title || name, ...(Object.keys(details).length ? { scene: details } : {}) });
       // Breaks inside one document make scenes of their own.
-      if (beats.length) for (let extra = writtenScenes(scene.prose).length; extra > 1; extra -= 1) beats.push({ id: createId("beat"), text: `${scene.title || name} (continued)` });
+      if (beats.length) for (let extra = writtenScenes(scene.prose).length; extra > 1; extra -= 1) beats.push({ id: createId("beat"), text: t("{title} (continued)", { title: scene.title || name }) });
     }
-    const chapter: Chapter = { id, title: name || "Untitled chapter", filename: "", colorTagId: null, synopsis, beats };
+    const chapter: Chapter = { id, title: name || t("Untitled chapter"), filename: "", colorTagId: null, synopsis, beats };
     texts[id] = parts.join("\n\n---\n\n").trim();
     project = { ...project, chapters: [...project.chapters, chapter] };
     if (to === "cut") {

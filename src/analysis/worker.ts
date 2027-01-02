@@ -1,3 +1,4 @@
+import { setWords, t, type Spoken } from "../i18n";
 import init, { analyze } from "bluepencil-node/browser";
 import { chunkText } from "./chunk";
 import { normalizeFindings } from "./normalize";
@@ -10,7 +11,8 @@ function start(): Promise<unknown> {
   return ready;
 }
 
-self.onmessage = (event: MessageEvent<{ id: number; text: string }>) => {
+self.onmessage = (event: MessageEvent<{ id: number; text: string } & { speak?: Spoken }>) => {
+  if (event.data.speak) return setWords(event.data.speak.language, event.data.speak.words);
   const { id, text } = event.data;
   start()
     .then(() => {
@@ -36,13 +38,13 @@ self.onmessage = (event: MessageEvent<{ id: number; text: string }>) => {
         }
       }
       const notes: string[] = [];
-      if (chunks.length > 1) notes.push("This chapter is long, so it was read in sections.");
-      if (truncated) notes.push("Some notes were left out.");
-      if (failed) notes.push("Part of this chapter couldn't be read.");
+      if (chunks.length > 1) notes.push(t("This chapter is long, so it was read in sections."));
+      if (truncated) notes.push(t("Some notes were left out."));
+      if (failed) notes.push(t("Part of this chapter couldn't be read."));
       self.postMessage({ id, findings, note: notes.join(" ") || null });
     })
     .catch((error: unknown) => {
-      const message = error instanceof Error ? error.message : "Blue Pencil could not start.";
+      const message = error instanceof Error ? error.message : t("Blue Pencil could not start.");
       self.postMessage({ id, error: message });
     });
 };

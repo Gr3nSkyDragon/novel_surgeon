@@ -1,3 +1,4 @@
+import { t } from "../i18n";
 import { useLayoutEffect, useRef, useState } from "react";
 import { inkForPaper, type ColorTag } from "../model/types";
 import { useDismiss } from "./useDismiss";
@@ -71,22 +72,22 @@ export function TagPicker({
         style={variant === "chip" ? (tag ? { background: tag.hex } : undefined) : { background: tag?.hex ?? "transparent", color: tag ? inkForPaper(tag.hex) : "var(--muted)" }}
         aria-haspopup="true"
         aria-expanded={open}
-        aria-label={`Tag${label ? ` for ${label}` : ""}: ${tag?.name ?? "none"}. Click to change.`}
-        title={`${tag?.name || "No tag"}. Click to change the tag.`}
+        aria-label={t("Tag{x}: {name}. Click to change.", { x: label ? t(" for {label}", { label }) : "", name: tag?.name ?? t("none") })}
+        title={t("{name}. Click to change the tag.", { name: tag?.name || t("No tag") })}
         draggable={false}
         onClick={() => {
           setPlace(null);
           setOpen((value) => !value);
         }}
       >
-        {tag?.name || (tag ? "Tag" : "No tag")}
+        {tag?.name || (tag ? t("Tag") : t("No tag"))}
       </button>
       {open && (
         <div
           ref={menu}
           className="tag-choices"
           role="group"
-          aria-label="Choose a tag"
+          aria-label={t("Choose a tag")}
           style={place ? { left: place.left, top: place.top } : { visibility: "hidden" }}
           onKeyDown={(event) => {
             // Arrow keys move between the choices.
@@ -109,11 +110,11 @@ export function TagPicker({
                 autoFocus={item.id === tag?.id}
                 onClick={() => pick(item.id)}
               >
-                {item.name || "Tag"}
+                {item.name || t("Tag")}
               </button>
             ))}
             <button type="button" className={!tag ? "tag-choice none on" : "tag-choice none"} aria-pressed={!tag} autoFocus={!tag} onClick={() => pick(null)}>
-              No tag
+              {t("No tag")}
             </button>
           </div>
           {onEditTags && (
@@ -125,7 +126,7 @@ export function TagPicker({
                 onEditTags();
               }}
             >
-              {tags.length ? "Edit tags" : "Make a tag"}
+              {tags.length ? t("Edit tags") : t("Make a tag")}
             </button>
           )}
         </div>

@@ -1,3 +1,4 @@
+import { t } from "../i18n";
 import { Extension, type Editor } from "@tiptap/core";
 import type { Node as PmNode } from "@tiptap/pm/model";
 import { Plugin, PluginKey, TextSelection, type EditorState } from "@tiptap/pm/state";
@@ -97,7 +98,7 @@ function guideElement(view: EditorView, index: number, text: string, withBreak: 
   const box = document.createElement("div");
   box.className = "beat-guide";
   box.contentEditable = "false";
-  box.title = "Click to write this scene";
+  box.title = t("Click to write this scene");
   if (withBreak) {
     const rule = document.createElement("div");
     rule.className = "beat-guide-break";

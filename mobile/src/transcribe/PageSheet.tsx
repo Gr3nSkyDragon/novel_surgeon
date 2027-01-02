@@ -1,3 +1,4 @@
+import { t, tn, tx } from "../../../src/i18n";
 import { Capacitor } from "@capacitor/core";
 import { useEffect, useRef, useState } from "react";
 import { Sheet } from "../App";
@@ -24,11 +25,11 @@ type Cropping = Found & { photo: HTMLCanvasElement; /** The missive it came from
 type Step =
   | { at: "photo" }
   | { at: "pair" }
-  | ({ at: "crop"; busy: "" | "Reading…" | "Saving…" } & Cropping)
+  | ({ at: "crop"; busy: string } & Cropping)
   | ({ at: "model" } & Cropping)
   | ({ at: "check"; page: string; text: Read } & Cropping);
 
-const why = (reason: unknown) => (wasStopped(reason) ? "" : reason instanceof Error ? reason.message : "Something went wrong. Try again.");
+const why = (reason: unknown) => (wasStopped(reason) ? "" : reason instanceof Error ? reason.message : t("Something went wrong. Try again."));
 
 /**
  * Two things done with a handwritten page. Missives are photos kept on the
@@ -69,12 +70,12 @@ export function PageSheet({ stack, outline, names, project, books, onInsert, onL
   };
   const read = async ({ photo, corners, found, from, project }: Cropping) => {
     const page = { photo, corners, found, from, project };
-    go({ at: "crop", ...page, busy: "Reading…" });
+    go({ at: "crop", ...page, busy: t("Reading…") });
     try {
       const jpeg = await cut(page, PAGE);
       const text = tidy(await readPage(await toBase64(jpeg)));
       if (!here.current) return;
-      if (!text) throw new Error("No words found in that missive.");
+      if (!text) throw new Error(t("No words found in that missive."));
       setStep({ at: "check", ...page, page: URL.createObjectURL(jpeg), text: everyWay(text, await rowsOf(jpeg).catch(() => [])) });
     } catch (reason) {
       if (!here.current) return;
@@ -84,7 +85,7 @@ export function PageSheet({ stack, outline, names, project, books, onInsert, onL
   };
   const save = async ({ photo, corners, found, from, project }: Cropping) => {
     const page = { photo, corners, found, from, project };
-    go({ at: "crop", ...page, busy: "Saving…" });
+    go({ at: "crop", ...page, busy: t("Saving…") });
     try {
       const jpeg = await cut(page, KEPT);
       await turning.current;
@@ -114,16 +115,16 @@ export function PageSheet({ stack, outline, names, project, books, onInsert, onL
   };
 
   return (
-    <Sheet title={step.at === "check" ? "Check the words" : step.at === "pair" ? "Pair with your desktop" : loose ? "Missives" : "Read a missive"} onClose={step.at === "pair" ? () => go({ at: "photo" }) : onClose}>
+    <Sheet title={step.at === "check" ? t("Check the words") : step.at === "pair" ? t("Pair with your desktop") : loose ? t("Missives") : t("Read a missive")} onClose={step.at === "pair" ? () => go({ at: "photo" }) : onClose}>
       {step.at === "photo" && !loose && !ready ? (
         <Download onReady={() => setTrouble(null)} onUnable={fail} onLater={() => setLoose(true)} />
       ) : step.at === "photo" ? (
         <>
           <div className="actions">
-            <PictureButton label="Take a picture" icon="camera" capture onPick={(file) => file && pick(file)} />
-            <PictureButton label={loose ? "Choose pictures" : "Choose a picture"} icon="picture" many={loose} onPick={(file, all) => file && ((waiting.current = all.slice(1)), pick(file))} />
+            <PictureButton label={t("Take a picture")} icon="camera" capture onPick={(file) => file && pick(file)} />
+            <PictureButton label={loose ? t("Choose pictures") : t("Choose a picture")} icon="picture" many={loose} onPick={(file, all) => file && ((waiting.current = all.slice(1)), pick(file))} />
           </div>
-          {loose ? <SavedPages books={books} onOpen={(page) => pick(page.jpeg, page)} onTrouble={fail} onPair={() => go({ at: "pair" })} /> : <button type="button" className="to-settings" onClick={() => setLoose(true)}><Icon name="pages" /> Missives</button>}
+          {loose ? <SavedPages books={books} onOpen={(page) => pick(page.jpeg, page)} onTrouble={fail} onPair={() => go({ at: "pair" })} /> : <button type="button" className="to-settings" onClick={() => setLoose(true)}><Icon name="pages" />{" "}{t("Missives")}</button>}
         </>
       ) : step.at === "pair" ? (
         <Pair onPaired={() => go({ at: "photo" })} />
@@ -134,27 +135,27 @@ export function PageSheet({ stack, outline, names, project, books, onInsert, onL
           <Crop photo={step.photo} corners={step.corners} still={!!step.busy} onMove={(corners) => setStep({ ...step, corners })} />
           {loose && books.size > 0 && (
             <label className="setting">
-              Goes with
+              {t("Goes with")}
               <select value={books.has(step.project) ? step.project : ""} disabled={!!step.busy} onChange={(event) => setStep({ ...step, project: event.target.value })}>
-                <option value="">No project</option>
+                <option value="">{t("No project")}</option>
                 {[...books].map(([id, name]) => <option key={id} value={id}>{name}</option>)}
               </select>
             </label>
           )}
           <div className="actions">
             {step.busy ? (
-              step.busy === "Reading…" && <button type="button" onClick={stopReader}>Stop</button>
+              step.busy === t("Reading…") && <button type="button" onClick={stopReader}>{t("Stop")}</button>
             ) : (
               <>
-                <button type="button" onClick={() => ((waiting.current = []), void turning.current.then(() => go({ at: "photo" })))}>Back</button>
-                <button type="button" onClick={() => rotate(step)}>Rotate</button>
+                <button type="button" onClick={() => ((waiting.current = []), void turning.current.then(() => go({ at: "photo" })))}>{t("Back")}</button>
+                <button type="button" onClick={() => rotate(step)}>{t("Rotate")}</button>
                 {step.from && <DeletePage key={step.from} onDelete={() => void turning.current.then(() => dropPage(step.from!)).then(() => go({ at: "photo" }), fail)} />}
-                <button type="button" className={loose ? "primary" : ""} onClick={() => void save(step)}>{step.from ? "Save" : "Add to Missives"}</button>
-                {able && (!loose || step.from) && <button type="button" className={loose ? "" : "primary"} onClick={() => (ready ? void read(step) : go({ ...step, at: "model" }))}>Read</button>}
+                <button type="button" className={loose ? "primary" : ""} onClick={() => void save(step)}>{step.from ? t("Save") : t("Add to Missives")}</button>
+                {able && (!loose || step.from) && <button type="button" className={loose ? "" : "primary"} onClick={() => (ready ? void read(step) : go({ ...step, at: "model" }))}>{t("Read")}</button>}
               </>
             )}
           </div>
-          {(step.busy || !step.found) && <p className="hint" role="status">{step.busy || "Drag the corners to the page."}</p>}
+          {(step.busy || !step.found) && <p className="hint" role="status">{step.busy || t("Drag the corners to the page.")}</p>}
         </>
       ) : (
         <Check page={step.page} text={step.text} lines={lines} onLines={(next) => {
@@ -163,19 +164,19 @@ export function PageSheet({ stack, outline, names, project, books, onInsert, onL
             if (!outline) setSettings({ lines: next });
           }} names={names} onText={(text) => setStep({ ...step, text })} extra={!step.from && (
             <label className="switch">
-              Keep the photo in Missives
+              {t("Keep the photo in Missives")}
               <input type="checkbox" role="switch" checked={keep} onChange={(event) => setKeep(event.target.checked)} />
             </label>
           )}>
-          <button type="button" onClick={() => go({ ...step, at: "crop", busy: "" })}>Back</button>
-          {onInsert && <button type="button" disabled={!step.text[lines].trim()} onClick={() => finish(step, onInsert)}>Insert here</button>}
-          <button type="button" className="primary" disabled={!step.text[lines].trim()} onClick={() => finish(step, (text) => onLoose(text, lines))}>Save as loose page</button>
+          <button type="button" onClick={() => go({ ...step, at: "crop", busy: "" })}>{t("Back")}</button>
+          {onInsert && <button type="button" disabled={!step.text[lines].trim()} onClick={() => finish(step, onInsert)}>{t("Insert here")}</button>}
+          <button type="button" className="primary" disabled={!step.text[lines].trim()} onClick={() => finish(step, (text) => onLoose(text, lines))}>{t("Save as loose page")}</button>
         </Check>
       )}
       {trouble && (
         <p role="alert">
           {trouble.said}
-          {trouble.details && <> <button type="button" className="link" onClick={() => void navigator.clipboard.writeText(trouble.details!)}>Copy details</button></>}
+          {trouble.details && <> <button type="button" className="link" onClick={() => void navigator.clipboard.writeText(trouble.details!)}>{t("Copy details")}</button></>}
         </p>
       )}
     </Sheet>
@@ -185,7 +186,7 @@ export function PageSheet({ stack, outline, names, project, books, onInsert, onL
 /** Nothing brings a page back, so it takes a second tap. */
 function DeletePage({ onDelete }: { onDelete: () => void }) {
   const [sure, setSure] = useState(false);
-  return <button type="button" onClick={() => (sure ? onDelete() : setSure(true))}>{sure ? "Tap to delete" : "Delete"}</button>;
+  return <button type="button" onClick={() => (sure ? onDelete() : setSure(true))}>{sure ? t("Tap to delete") : t("Delete")}</button>;
 }
 
 /** The missives kept on the phone, in their stacks, to send to the desktop. */
@@ -234,23 +235,23 @@ function SavedPages({ books, onOpen, onTrouble, onPair }: { books: Map<string, s
     if (!pairedDesk()) return onPair();
     void run(async () => {
       for (const [index, page] of some.entries()) {
-        if (some.length > 1) setSaid(`Sending ${index + 1} of ${some.length}…`);
+        if (some.length > 1) setSaid(t("Sending {index} of {some}…", { index: index + 1, some: some.length }));
         await sendPage(page, nameOf(page));
         await markSent(page.id);
       }
-      return "Sent. They're in Scribe on the desktop.";
+      return t("Sent. They're in Scribe on the desktop.");
     });
   };
   return (
-    <section className="way" aria-label="Missives">
+    <section className="way" aria-label={t("Missives")}>
       {stacks.map(({ name, pages: some }) => (
         <div key={some[0].id}>
           <h3>{name}</h3>
           <div className="saved-pages">
             {some.map((page) => (
-              <button key={page.id} type="button" disabled={busy} aria-label={`Missive from ${new Date(page.at).toLocaleString()}${page.sent ? ", sent" : ""}`} onClick={() => onOpen(page)}>
+              <button key={page.id} type="button" disabled={busy} aria-label={(page.sent ? t("Missive from {x}, sent", { x: new Date(page.at).toLocaleString() }) : t("Missive from {x}", { x: new Date(page.at).toLocaleString() }))} onClick={() => onOpen(page)}>
                 <img src={page.address} alt="" />
-                {page.sent && <small>Sent</small>}
+                {page.sent && <small>{t("Sent")}</small>}
               </button>
             ))}
           </div>
@@ -259,14 +260,14 @@ function SavedPages({ books, onOpen, onTrouble, onPair }: { books: Map<string, s
       {Capacitor.isNativePlatform() && (
         <div className="actions">
           {waiting.length > 0 ? (
-            <button type="button" className="primary" disabled={busy} onClick={() => send(waiting)}>{busy ? "Working…" : waiting.length === 1 ? "Send 1 to desktop" : `Send ${waiting.length} to desktop`}</button>
+            <button type="button" className="primary" disabled={busy} onClick={() => send(waiting)}>{busy ? t("Working…") : tn(waiting.length, "Send 1 to desktop", "Send {waiting} to desktop", { waiting: waiting.length })}</button>
           ) : (
             <>
-              <button type="button" disabled={busy} onClick={() => send(pages)}>Send again</button>
-              <button type="button" disabled={busy} onClick={() => void run(async () => (await Promise.all(pages.map(({ id }) => dropPage(id))), "Deleted from this phone."))}>Delete sent missives</button>
+              <button type="button" disabled={busy} onClick={() => send(pages)}>{t("Send again")}</button>
+              <button type="button" disabled={busy} onClick={() => void run(async () => (await Promise.all(pages.map(({ id }) => dropPage(id))), t("Deleted from this phone.")))}>{t("Delete sent missives")}</button>
             </>
           )}
-          <button type="button" disabled={busy} onClick={() => void run(async () => (await sharePages(pages).catch((reason) => { throw /cancel/i.test(String(reason)) ? reason : new Error("Couldn't open sharing."); }), ""))}>{pages.length === 1 ? "Send as a file" : "Send as files"}</button>
+          <button type="button" disabled={busy} onClick={() => void run(async () => (await sharePages(pages).catch((reason) => { throw /cancel/i.test(String(reason)) ? reason : new Error(t("Couldn't open sharing.")); }), ""))}>{pages.length === 1 ? t("Send as a file") : t("Send as files")}</button>
         </div>
       )}
       {said && <p role="status">{said}</p>}
@@ -293,24 +294,24 @@ function Download({ onReady, onUnable, onLater }: { onReady: () => void; onUnabl
       .then(() => here.current && onReady())
       .catch((reason) => {
         // Known to the sheet first, which may have put this away already.
-        if (isUnable(reason)) onUnable(new Error("This phone can only save missives."));
+        if (isUnable(reason)) onUnable(new Error(t("This phone can only save missives.")));
         else if (here.current) setTrouble(why(reason));
       })
       .finally(() => (setBusy(false), void lock?.then((held) => held?.release())));
   };
   return (
     <>
-      <p>One-time download, {gigabytes(missing)}</p>
-      {busy && <progress aria-label="Download" max={all.current} value={left === null ? undefined : left < 0 ? undefined : all.current - left} />}
+      <p>{tx("One-time download, {gigabytes}", { gigabytes: gigabytes(missing) })}</p>
+      {busy && <progress aria-label={t("Download")} max={all.current} value={left === null ? undefined : left < 0 ? undefined : all.current - left} />}
       <div className="actions">
-        {busy ? <button type="button" onClick={stopReader}>Stop</button> : (
+        {busy ? <button type="button" onClick={stopReader}>{t("Stop")}</button> : (
           <>
-            {onLater && <button type="button" onClick={onLater}>Only save missives</button>}
-            <button type="button" className="primary" onClick={start}>Download</button>
+            {onLater && <button type="button" onClick={onLater}>{t("Only save missives")}</button>}
+            <button type="button" className="primary" onClick={start}>{t("Download")}</button>
           </>
         )}
       </div>
-      {busy && <p className="hint" role="status">{left === null ? "Checking this phone…" : left < 0 ? "Checking the download…" : `${gigabytes(left)} left. Keep the app open.`}</p>}
+      {busy && <p className="hint" role="status">{left === null ? t("Checking this phone…") : left < 0 ? t("Checking the download…") : t("{gigabytes} left. Keep the app open.", { gigabytes: gigabytes(left) })}</p>}
       {trouble && <p role="alert">{trouble}</p>}
     </>
   );
@@ -323,21 +324,21 @@ function Check({ page, text, lines, onLines, names, onText, extra, children }: {
   return (
     <>
       <div className={near ? "page-photo near" : "page-photo"}>
-        <button type="button" aria-label={near ? "See the whole width" : "See it larger"} onClick={() => setNear(!near)}>
-          <img src={page} alt="The missive" />
+        <button type="button" aria-label={near ? t("See the whole width") : t("See it larger")} onClick={() => setNear(!near)}>
+          <img src={page} alt={t("The missive")} />
         </button>
       </div>
       {fixes.length > 0 && (
-        <div className="fixes" role="group" aria-label="Names from your book">
+        <div className="fixes" role="group" aria-label={t("Names from your book")}>
           {fixes.map((fix) => (
             <button key={fix.from} type="button" onClick={() => onText({ written: applyFix(text.written, fix), joined: applyFix(text.joined, fix), outline: applyFix(text.outline, fix) })}>{fix.from} → {fix.to}</button>
           ))}
         </div>
       )}
-      <div className="choice three" role="group" aria-label="Lines">
+      <div className="choice three" role="group" aria-label={t("Lines")}>
         {WAYS.map(([way, name]) => <button key={way} type="button" aria-pressed={lines === way} onClick={() => onLines(way)}>{name}</button>)}
       </div>
-      <textarea className="page-words" aria-label="Words" value={text[lines]} onChange={(event) => onText({ ...text, [lines]: event.target.value })} />
+      <textarea className="page-words" aria-label={t("Words")} value={text[lines]} onChange={(event) => onText({ ...text, [lines]: event.target.value })} />
       {extra}
       <div className="actions">{children}</div>
     </>

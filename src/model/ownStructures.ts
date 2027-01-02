@@ -1,3 +1,4 @@
+import { t } from "../i18n";
 import { createId } from "./ids";
 import { parseOutline } from "./outlinePlan";
 import { turningPoints, pacingStructure } from "./pacing";
@@ -43,13 +44,13 @@ function usualTurns(acts: Structure["acts"], at: (index: number) => number): Str
 }
 
 /** The book's own outline as a structure for the next book: a beat for each chapter, and its turning points where this book has them. */
-export function structureFromBook(project: Project, words: (chapterId: string) => number, name = `${project.title.trim() || "Untitled"}’s structure`): Structure | null {
+export function structureFromBook(project: Project, words: (chapterId: string) => number, name = t("{title}’s structure", { title: project.title.trim() || t("Untitled") })): Structure | null {
   const order = manuscriptOrder(project);
   const byId = new Map(project.chapters.map((chapter) => [chapter.id, chapter]));
   const names = told(order.map((id) => beatName(byId.get(id)!.title, byId.get(id)!.beats[0]?.text ?? "")));
   const nameOf = new Map(order.map((id, index) => [id, names[index]]));
   const acts = project.acts
-    .map((act) => ({ title: act.title.trim() || "Untitled", beats: act.chapterIds.filter((id) => nameOf.has(id)).map((id): [string, string] => [nameOf.get(id)!, byId.get(id)!.synopsis.trim().slice(0, LIMIT.about)]) }))
+    .map((act) => ({ title: act.title.trim() || t("Untitled"), beats: act.chapterIds.filter((id) => nameOf.has(id)).map((id): [string, string] => [nameOf.get(id)!, byId.get(id)!.synopsis.trim().slice(0, LIMIT.about)]) }))
     .filter((act) => act.beats.length);
   if (!acts.length) return null;
   // A plan with nothing written yet is measured by its chapters.
@@ -70,10 +71,10 @@ export function structureFromText(text: string, name: string): Structure | null 
   const names = told(outline.flatMap((act) => act.chapters.map((chapter) => beatName(chapter.title, chapter.beats[0] ?? ""))));
   let next = 0;
   const acts = outline.map((act, index) => ({
-    title: act.title?.trim() || (outline.length > 1 ? `Act ${index + 1}` : "The Story"),
+    title: act.title?.trim() || (outline.length > 1 ? t("Act {index}", { index: index + 1 }) : t("The Story")),
     beats: act.chapters.map((chapter): [string, string] => [names[next++], [chapter.synopsis, ...chapter.beats].filter(Boolean).join("\n").slice(0, LIMIT.about)]),
   }));
-  return { id: createId("structure"), name: name.trim().slice(0, LIMIT.name) || "Structure", group: "Yours", acts, turns: usualTurns(acts, (index) => Math.round((index / names.length) * 100)) };
+  return { id: createId("structure"), name: name.trim().slice(0, LIMIT.name) || t("Structure"), group: "Yours", acts, turns: usualTurns(acts, (index) => Math.round((index / names.length) * 100)) };
 }
 
 const pair = (value: unknown): value is [string, unknown] => Array.isArray(value) && typeof value[0] === "string" && !!value[0].trim();
@@ -85,7 +86,7 @@ export function parseStructure(value: unknown): Structure | null {
   const acts = raw.acts.slice(0, LIMIT.acts).flatMap((item: unknown): Structure["acts"] => {
     const act = item as { title?: unknown; beats?: unknown } | null;
     const beats = (Array.isArray(act?.beats) ? act.beats : []).filter(pair).slice(0, LIMIT.beats).map(([name, about]): [string, string] => [name.trim().slice(0, LIMIT.name), typeof about === "string" ? about.slice(0, LIMIT.about) : ""]);
-    return beats.length ? [{ title: typeof act?.title === "string" && act.title.trim() ? act.title.trim().slice(0, LIMIT.name) : "Untitled", beats }] : [];
+    return beats.length ? [{ title: typeof act?.title === "string" && act.title.trim() ? act.title.trim().slice(0, LIMIT.name) : t("Untitled"), beats }] : [];
   });
   if (!acts.length) return null;
   const seen = new Set<string>();
@@ -100,7 +101,7 @@ export function parseStructure(value: unknown): Structure | null {
     .slice(0, LIMIT.turns);
   // Its id may not be one of the built-in ones, which would hide it.
   const id = typeof raw.id === "string" && raw.id.startsWith("structure") ? raw.id : createId("structure");
-  return { id, name: raw.name.trim().slice(0, LIMIT.name) || "Structure", ...(typeof raw.by === "string" && raw.by.trim() ? { by: raw.by.trim().slice(0, LIMIT.name) } : {}), group: "Yours", acts, turns };
+  return { id, name: raw.name.trim().slice(0, LIMIT.name) || t("Structure"), ...(typeof raw.by === "string" && raw.by.trim() ? { by: raw.by.trim().slice(0, LIMIT.name) } : {}), group: "Yours", acts, turns };
 }
 
 export function structureFile(structure: Structure): string {

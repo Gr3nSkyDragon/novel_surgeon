@@ -1,3 +1,4 @@
+import { t } from "../i18n";
 import { chapterBreak, type Block } from "./blocks";
 import { paragraphMarkdown } from "./importInlines";
 import { assignChapterNumbers, type ImportedAct, type NumberedDraft } from "./numbers";
@@ -39,7 +40,7 @@ export function previewSplit(blocks: Block[]): SplitPreview {
     auto: false,
     choices: [
       ...sparse.map(([level, titles]) => choiceFor(level, titles)),
-      { level: 0, label: "Import as one chapter", titles: ["Entire document"] },
+      { level: 0, label: t("Import as one chapter"), titles: [t("Entire document")] },
     ],
   };
 }
@@ -48,7 +49,7 @@ function choiceFor(level: number, titles: string[]): SplitChoice {
   const named = titles.length > 0 && titles.every((title) => chapterBreak(title) !== null);
   return {
     level,
-    label: named ? "Chapter titles in the text" : `Heading ${level}`,
+    label: named ? t("Chapter titles in the text") : t("Heading {level}", { level }),
     titles,
   };
 }
@@ -60,7 +61,7 @@ export function splitBlocks(blocks: Block[], level: number): NumberedDraft[] {
   if (level <= 0) {
     const heading = blocks.find((block) => block.type === "heading");
     const prose = blocks.filter((block) => block !== heading);
-    return assignChapterNumbers([{ title: heading?.text ?? "Chapter One", markdown: blocksToMarkdown(prose.length ? prose : blocks) }]);
+    return assignChapterNumbers([{ title: heading?.text ?? t("Chapter One"), markdown: blocksToMarkdown(prose.length ? prose : blocks) }]);
   }
   // One heading above the chapters is the book's title. Several are its parts.
   const above = blocks.filter((block) => block.type === "heading" && block.level < level).length;
@@ -95,10 +96,10 @@ export function splitBlocks(blocks: Block[], level: number): NumberedDraft[] {
     ...(chapter.act ? { act: chapter.act } : {}),
   }));
   if (preamble.some((block) => block.type === "paragraph" && block.markdown.trim())) {
-    drafts.unshift({ title: "Opening", markdown: blocksToMarkdown(preamble) });
+    drafts.unshift({ title: t("Opening"), markdown: blocksToMarkdown(preamble) });
   }
   if (drafts.length === 0) {
-    drafts.push({ title: "Chapter One", markdown: blocksToMarkdown(blocks) });
+    drafts.push({ title: t("Chapter One"), markdown: blocksToMarkdown(blocks) });
   }
   return assignChapterNumbers(drafts);
 }
@@ -123,7 +124,7 @@ export type ImportPiece =
 /** "03_the-long-road.docx" -> "03 the long road" */
 export function titleFromFilename(name: string): string {
   const base = name.replace(/\.[^.]+$/, "").replace(/_+/g, " ").replace(/\s+/g, " ").trim();
-  return base || "Imported";
+  return base || t("Imported");
 }
 
 /** Files in the order a person would expect: "Chapter 2" before "Chapter 10". */

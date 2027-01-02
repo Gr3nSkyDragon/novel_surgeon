@@ -1,3 +1,4 @@
+import { t } from "../i18n";
 import type { Light } from "../model/tutorial";
 
 /** Finding what the tutorial lights up, and pressing it for the reader when they ask to be shown. */
@@ -13,7 +14,7 @@ const onScreen = (element: Element) => {
 export const topWindow = (): Element | null => [...document.querySelectorAll(".modal-back")].at(-1) ?? null;
 
 function closeButton(over: Element): Lit | null {
-  const element = over.querySelector('[aria-label^="Close"]');
+  const element = over.querySelector(`[aria-label^="${t("Close")}"]`);
   return element && { element, light: { at: "" }, close: true };
 }
 

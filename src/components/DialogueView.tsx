@@ -1,3 +1,4 @@
+import { t, tx } from "../i18n";
 import { useMemo } from "react";
 import { fmt } from "../analysis/summary";
 import { entryById } from "../model/bible";
@@ -14,14 +15,14 @@ const percent = (share: number | null) => (share === null ? "–" : `${fmt(share
 export function DialogueView({ project, scope }: { project: Project; scope: string }) {
   const studio = useStudio();
   const report = useMemo(() => dialogueReport(project, studio.texts, scope === "book" ? undefined : [scope]), [project, studio.texts, scope]);
-  const name = (id: string) => entryById(project, id)?.name.trim() || "Unnamed";
+  const name = (id: string) => entryById(project, id)?.name.trim() || t("Unnamed");
   const { speakers } = report;
   if (!speakers.length)
     return (
       <div className="empty-state">
-        <h2>Nobody has been heard yet</h2>
-        <p className="muted">Add the people who speak to the Story Bible.</p>
-        <button type="button" className="primary" onClick={() => studio.setView("bible")}>Open the Story Bible</button>
+        <h2>{t("Nobody has been heard yet")}</h2>
+        <p className="muted">{t("Add the people who speak to the Story Bible.")}</p>
+        <button type="button" className="primary" onClick={() => studio.setView("bible")}>{t("Open the Story Bible")}</button>
       </div>
     );
   const guessed = speakers.reduce((sum, one) => sum + one.guessed, 0);
@@ -39,17 +40,17 @@ export function DialogueView({ project, scope }: { project: Project; scope: stri
   return (
     <div className="insights-body">
       <div className="tiles">
-        <Tile label="Lines" value={report.lines.toLocaleString()} note={report.unknown ? `${report.unknown.toLocaleString()} with no speaker found` : "every one has a speaker"} />
-        <Tile label="Characters heard" value={String(speakers.length)} note={`${name(speakers[0].id)} says the most`} />
-        <Tile label="Speakers guessed" value={guessed.toLocaleString()} note="lines without a tag such as “said Mara”" />
+        <Tile label={t("Lines")} value={report.lines.toLocaleString()} note={report.unknown ? t("{unknown} with no speaker found", { unknown: report.unknown.toLocaleString() }) : t("every one has a speaker")} />
+        <Tile label={t("Characters heard")} value={String(speakers.length)} note={t("{name} says the most", { name: name(speakers[0].id) })} />
+        <Tile label={t("Speakers guessed")} value={guessed.toLocaleString()} note={t("lines without a tag such as “said Mara”")} />
       </div>
-      <Card title="How they talk" subtitle="Contractions: “don’t” where “do not” would fit." wide>
+      <Card title={t("How they talk")} subtitle={t("Contractions: “don’t” where “do not” would fit.")} wide>
         <div className="table-scroll">
           <table className="data-table">
             <thead>
               <tr>
-                <th scope="col">Character</th>
-                {["Lines", "Words a line", "Contractions", "Questions", "Exclamations"].map((label) => <th key={label} scope="col" className="num">{label}</th>)}
+                <th scope="col">{t("Character")}</th>
+                {["Lines", t("Words a line"), "Contractions", "Questions", "Exclamations"].map((label) => <th key={label} scope="col" className="num">{label}</th>)}
               </tr>
             </thead>
             <tbody>
@@ -66,12 +67,12 @@ export function DialogueView({ project, scope }: { project: Project; scope: stri
             </tbody>
           </table>
         </div>
-        {speakers.some((one) => one.lines < FEW) && <p className="muted small">Pale rows: under {FEW} lines, too few to go by.</p>}
+        {speakers.some((one) => one.lines < FEW) && <p className="muted small">{tx("Pale rows: under {FEW} lines, too few to go by.", { FEW })}</p>}
       </Card>
-      <Card title="Their words" subtitle="Names and everyday words left out." wide>
+      <Card title={t("Their words")} subtitle={t("Names and everyday words left out.")} wide>
         <div className="table-scroll">
           <table className="data-table voice-words">
-            <thead><tr><th scope="col">Character</th><th scope="col">Theirs alone, or nearly</th><th scope="col">Said most</th></tr></thead>
+            <thead><tr><th scope="col">{t("Character")}</th><th scope="col">{t("Theirs alone, or nearly")}</th><th scope="col">{t("Said most")}</th></tr></thead>
             <tbody>
               {speakers.map((one) => (
                 <tr key={one.id}>
@@ -84,7 +85,7 @@ export function DialogueView({ project, scope }: { project: Project; scope: stri
           </table>
         </div>
       </Card>
-      {(guessed > 0 || report.unknown > 0) && <p className="muted small">Wrong speaker? Fix it in Read Aloud’s table read.</p>}
+      {(guessed > 0 || report.unknown > 0) && <p className="muted small">{t("Wrong speaker? Fix it in Read Aloud’s table read.")}</p>}
     </div>
   );
 }

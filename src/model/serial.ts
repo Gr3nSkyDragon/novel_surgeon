@@ -1,3 +1,4 @@
+import { t } from "../i18n";
 import { escapeHtml, inlinesText, inlinesToHtml, isBox, isCell, parseProse, tableAt, type Cell, type Inline } from "./markdown";
 import { createId } from "./ids";
 import { noteCounter, senderLength, senderOf, stanzaEnds, verseInlines } from "./book";
@@ -13,9 +14,9 @@ import type { Chapter, Project } from "./types";
  * last. Days are plain calendar days, "2026-03-09", so no time zone moves them.
  */
 export const COPY_FORMATS = [
-  { id: "rich", label: "Rich text", about: "Paste into most sites’ editors" },
-  { id: "html", label: "HTML", about: "For a site’s HTML or source box" },
-  { id: "text", label: "Plain text", about: "No bold or italics" },
+  { id: "rich", label: t("Rich text"), about: t("Paste into most sites’ editors") },
+  { id: "html", label: t("HTML"), about: t("For a site’s HTML or source box") },
+  { id: "text", label: t("Plain text"), about: t("No bold or italics") },
 ] as const;
 export type CopyFormat = (typeof COPY_FORMATS)[number]["id"];
 
@@ -298,7 +299,7 @@ export function serialCalendar(project: Project, now = new Date()): { text: stri
   const events = manuscriptOrder(project).flatMap((id) => {
     const { date, posted } = plan.posts[id] ?? {};
     if (!date || posted) return [];
-    const title = project.chapters.find((chapter) => chapter.id === id)?.title.trim() || "Untitled chapter";
+    const title = project.chapters.find((chapter) => chapter.id === id)?.title.trim() || t("Untitled chapter");
     return [[
       "BEGIN:VEVENT",
       `UID:${id}-${project.createdAt ?? 0}@novel-surgeon`,
@@ -307,7 +308,7 @@ export function serialCalendar(project: Project, now = new Date()): { text: stri
       `SEQUENCE:${Math.floor(now.getTime() / 1000) - 1_700_000_000}`,
       `DTSTART;VALUE=DATE:${date.replace(/-/g, "")}`,
       `DTEND;VALUE=DATE:${addDays(date, 1).replace(/-/g, "")}`,
-      `SUMMARY:${calendarText(`Post ${title}`)}`,
+      `SUMMARY:${calendarText(t("Post {title}", { title }))}`,
       `DESCRIPTION:${calendarText([project.title.trim() || "Untitled", site].filter(Boolean).join(", "))}`,
       "TRANSP:TRANSPARENT",
       "END:VEVENT",

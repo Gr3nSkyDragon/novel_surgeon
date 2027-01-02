@@ -1,3 +1,4 @@
+import { t } from "../i18n";
 import { useState, type DragEvent, type ReactNode } from "react";
 import type { ScrivenerFiles } from "../model/importScrivener";
 import { FolderIcon, UploadIcon } from "./Icons";
@@ -21,10 +22,10 @@ async function dropped(entry: FileSystemEntry, files: ScrivenerFiles): Promise<v
 }
 
 async function unzipped(file: File): Promise<ScrivenerFiles> {
-  if (file.size > TOO_BIG) throw new Error("That file is too large to import.");
+  if (file.size > TOO_BIG) throw new Error(t("That file is too large to import."));
   const { default: JSZip } = await import("jszip");
   const zip = await JSZip.loadAsync(await file.arrayBuffer()).catch(() => {
-    throw new Error("That file is not a zip. Choose the folder itself, or a zip of it.");
+    throw new Error(t("That file is not a zip. Choose the folder itself, or a zip of it."));
   });
   return new Map(Object.values(zip.files).filter((entry) => !entry.dir).map((entry) => [entry.name, () => entry.async("arraybuffer")]));
 }
@@ -41,7 +42,7 @@ export function FolderDrop({ children, folder, zip, busyText, onFiles, onBusy }:
     try {
       await onFiles(await gather());
     } catch (reason) {
-      setError(reason instanceof Error ? reason.message : "That could not be read.");
+      setError(reason instanceof Error ? reason.message : t("That could not be read."));
     } finally {
       setBusy(false);
       onBusy?.(false);

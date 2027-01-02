@@ -1,3 +1,4 @@
+import { t } from "../i18n";
 import { decodeText } from "./blocks";
 
 /**
@@ -58,7 +59,7 @@ function fromMhtml(bytes: Uint8Array): SavedPage {
     if (!main && /^text\/html/i.test(type)) main = { html: decoded(content, /charset="?([\w-]+)/i.exec(type)?.[1]), url: head("Content-Location") || undefined };
     else parts.push({ type: type.split(";")[0].trim(), url: head("Content-Location"), id: head("Content-ID").replace(/^<|>$/g, ""), bytes: content });
   }
-  if (!main) throw new Error("That saved page could not be read.");
+  if (!main) throw new Error(t("That saved page could not be read."));
   return { html: withParts(main.html, main.url, parts), url: main.url };
 }
 
@@ -70,7 +71,7 @@ function fromWebArchive(bytes: Uint8Array): SavedPage {
   const main = get(top, "WebMainResource");
   const text = (value: Plist | undefined) => (typeof value === "string" ? value : "");
   const data = get(main, "WebResourceData");
-  if (!(data instanceof Uint8Array)) throw new Error("That saved page could not be read.");
+  if (!(data instanceof Uint8Array)) throw new Error(t("That saved page could not be read."));
   const url = text(get(main, "WebResourceURL")) || undefined;
   const others = get(top, "WebSubresources");
   const parts = (Array.isArray(others) ? others : []).flatMap((part) => {

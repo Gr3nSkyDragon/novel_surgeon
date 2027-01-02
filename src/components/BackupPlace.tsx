@@ -1,3 +1,4 @@
+import { t, tn } from "../i18n";
 import { useEffect, useState } from "react";
 import { folderChooser } from "../state/pdfSave";
 import { BackupList } from "./Backups";
@@ -18,7 +19,7 @@ export function BackupsSection({ onClose }: { onClose: () => void }) {
   /** Goes up when the copies may be others than those listed. */
   const [round, setRound] = useState(0);
   useEffect(() => {
-    backupPlace().then(setPlace, () => setProblem("The backup folder could not be read."));
+    backupPlace().then(setPlace, () => setProblem(t("The backup folder could not be read.")));
   }, []);
   const choose = async (folder: string | null) => {
     setProblem("");
@@ -28,14 +29,14 @@ export function BackupsSection({ onClose }: { onClose: () => void }) {
       setTyped(null);
       setRound((now) => now + 1);
     } catch (reason) {
-      setProblem(reason instanceof Error ? reason.message : "That folder could not be used.");
+      setProblem(reason instanceof Error ? reason.message : t("That folder could not be used."));
     }
   };
   const pick = async () => {
     const ask = folderChooser();
     // A browser never says where a folder is, so there it has to be typed.
     if (!ask) return setTyped("");
-    const folder = await ask("Choose where backups go");
+    const folder = await ask(t("Choose where backups go"));
     if (folder) await choose(folder);
   };
   /** Every book in the library, and an open one from elsewhere, one after another. */
@@ -47,21 +48,21 @@ export function BackupsSection({ onClose }: { onClose: () => void }) {
     try {
       if (!(await studio.saveAll())) return;
       const books = (await listLibrary()).projects.map(({ id, title }) => ({ id, title }));
-      if (studio.backupId && !studio.libraryId) books.push({ id: studio.backupId, title: studio.project?.title ?? "This book" });
+      if (studio.backupId && !studio.libraryId) books.push({ id: studio.backupId, title: studio.project?.title ?? t("This book") });
       for (const [at, book] of books.entries()) {
-        setProgress(`Copying ${at + 1} of ${books.length}: ${book.title}`);
+        setProgress(t("Copying {at} of {books}: {title}", { at: at + 1, books: books.length, title: book.title }));
         try {
           if (await makeBackup(book.id, "asked")) copied += 1;
         } catch {
           failed.push(book.title);
         }
       }
-      setProgress(copied ? `Backed up ${copied === 1 ? "1 book" : `${copied} books`}.` : failed.length ? "" : "Every book is already backed up.");
-      if (failed.length) setProblem(`Could not back up ${failed.join(", ")}.`);
+      setProgress(copied ? t("Backed up {x}.", { x: tn(copied, "1 book", "{copied} books", { copied }) }) : failed.length ? "" : t("Every book is already backed up."));
+      if (failed.length) setProblem(t("Could not back up {failed}.", { failed: failed.join(", ") }));
       setPlace(await backupPlace());
       setRound((now) => now + 1);
     } catch {
-      setProblem("The books could not be backed up.");
+      setProblem(t("The books could not be backed up."));
     } finally {
       setWorking(false);
     }
@@ -69,17 +70,17 @@ export function BackupsSection({ onClose }: { onClose: () => void }) {
   return (
     <div className="settings-stack">
       {studio.project && (
-        <Group title={`Backups of “${studio.project.title}”`} hint={studio.backupId ? undefined : "Save this book to your library to back it up."}>
+        <Group title={t("Backups of “{title}”", { title: studio.project.title })} hint={studio.backupId ? undefined : t("Save this book to your library to back it up.")}>
           {studio.backupId && <BackupList key={round} id={studio.backupId} onDone={onClose} />}
         </Group>
       )}
-      {studio.backupId && <GitGroup id={studio.backupId} title={studio.project?.title ?? "This book"} />}
+      {studio.backupId && <GitGroup id={studio.backupId} title={studio.project?.title ?? t("This book")} />}
       <BooksPlace />
-      <Group title="Where backups go" hint="Another drive or a synced folder is safest.">
-        <p className="place">{place ? (place.folder ?? "In your books folder") : ""}</p>
+      <Group title={t("Where backups go")} hint={t("Another drive or a synced folder is safest.")}>
+        <p className="place">{place ? (place.folder ?? t("In your books folder")) : ""}</p>
         {place && !place.found && (
           <p className="danger-text small" role="alert">
-            Can’t reach that folder. Using your books folder for now.
+            {t("Can’t reach that folder. Using your books folder for now.")}
           </p>
         )}
         {typed !== null && (
@@ -90,21 +91,21 @@ export function BackupsSection({ onClose }: { onClose: () => void }) {
               if (typed.trim()) void choose(typed.trim());
             }}
           >
-            <input autoFocus aria-label="Folder" placeholder="The folder’s full path" value={typed} onChange={(event) => setTyped(event.target.value)} />
-            <button type="submit">Use this folder</button>
+            <input autoFocus aria-label={t("Folder")} placeholder={t("The folder’s full path")} value={typed} onChange={(event) => setTyped(event.target.value)} />
+            <button type="submit">{t("Use this folder")}</button>
           </form>
         )}
         <div className="row">
           <button type="button" disabled={working} onClick={() => void pick()}>
-            Choose a folder
+            {t("Choose a folder")}
           </button>
           {place?.folder && (
             <button type="button" className="ghost" disabled={working} onClick={() => void choose(null)}>
-              Use the books folder
+              {t("Use the books folder")}
             </button>
           )}
           <button type="button" className="ghost" disabled={working} onClick={() => void everything()}>
-            Back up every book now
+            {t("Back up every book now")}
           </button>
         </div>
         {problem && (

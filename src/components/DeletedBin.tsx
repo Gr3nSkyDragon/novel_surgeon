@@ -1,3 +1,4 @@
+import { t, tn, tx } from "../i18n";
 import { useEffect, useMemo, useState } from "react";
 import { createPortal } from "react-dom";
 import { listBin, purgeFromBin, restoreFromBin, type BinEntry } from "../storage/library";
@@ -56,12 +57,12 @@ export function DeletedBin({ onClose, onChanged }: { onClose: () => void; onChan
       const results = await restoreFromBin(ids);
       const failed = results.filter((result) => !result.ok);
       const done = results.length - failed.length;
-      if (done) studio.notify(done === 1 ? "Restored 1 item" : `Restored ${done} items`);
-      if (failed.length) setMessage(failed[0].message ?? "Some items could not be restored.");
+      if (done) studio.notify(tn(done, "Restored 1 item", "Restored {done} items", { done }));
+      if (failed.length) setMessage(failed[0].message ?? t("Some items could not be restored."));
       onChanged();
       await load();
     } catch (reason) {
-      setMessage(reason instanceof Error ? reason.message : "Could not restore that.");
+      setMessage(reason instanceof Error ? reason.message : t("Could not restore that."));
     } finally {
       setBusy(false);
     }
@@ -72,9 +73,9 @@ export function DeletedBin({ onClose, onChanged }: { onClose: () => void; onChan
     setMessage(null);
     try {
       await purgeFromBin(ids);
-      studio.notify(ids.length === 1 ? "Permanently deleted 1 item" : `Permanently deleted ${ids.length} items`);
+      studio.notify(tn(ids.length, "Permanently deleted 1 item", "Permanently deleted {ids} items", { ids: ids.length }));
     } catch (reason) {
-      setMessage(reason instanceof Error ? reason.message : "Could not delete that.");
+      setMessage(reason instanceof Error ? reason.message : t("Could not delete that."));
     } finally {
       setConfirm(null);
       onChanged();
@@ -91,18 +92,18 @@ export function DeletedBin({ onClose, onChanged }: { onClose: () => void; onChan
       <div className="modal bin-dialog" onClick={(event) => event.stopPropagation()}>
         <div className="bin-head">
           <div>
-            <h2 id="bin-title">Deleted</h2>
-            <p className="muted small">Restore or erase what you deleted.</p>
+            <h2 id="bin-title">{t("Deleted")}</h2>
+            <p className="muted small">{t("Restore or erase what you deleted.")}</p>
           </div>
-          <button type="button" className="icon-button" aria-label="Close" onClick={onClose}>
+          <button type="button" className="icon-button" aria-label={t("Close")} onClick={onClose}>
             <CloseIcon size={18} />
           </button>
         </div>
 
         {entries === null ? (
-          <p className="muted">Loading…</p>
+          <p className="muted">{t("Loading…")}</p>
         ) : entries.length === 0 ? (
-          <p className="bin-empty muted">Nothing deleted.</p>
+          <p className="bin-empty muted">{t("Nothing deleted.")}</p>
         ) : (
           <>
             <div className="bin-toolbar">
@@ -115,21 +116,21 @@ export function DeletedBin({ onClose, onChanged }: { onClose: () => void; onChan
                   }}
                   onChange={() => setSelected(allSelected ? new Set() : new Set(entries.map((entry) => entry.id)))}
                 />
-                {selected.size ? `${selected.size} selected` : "Select all"}
+                {selected.size ? t("{size} selected", { size: selected.size }) : t("Select all")}
               </label>
               <div className="row">
                 {selected.size > 0 && (
                   <>
                     <button type="button" className="ghost small" disabled={busy} onClick={() => void restore([...selected])}>
-                      Restore
+                      {t("Restore")}
                     </button>
                     <button type="button" className="danger-outline small" disabled={busy} onClick={() => setConfirm([...selected])}>
-                      Delete forever
+                      {t("Delete forever")}
                     </button>
                   </>
                 )}
                 <button type="button" className="danger-outline small" disabled={busy} onClick={() => setConfirm(entries.map((entry) => entry.id))}>
-                  Empty Deleted
+                  {t("Empty Deleted")}
                 </button>
               </div>
             </div>
@@ -138,7 +139,7 @@ export function DeletedBin({ onClose, onChanged }: { onClose: () => void; onChan
               {entries.map((entry) => (
                 <li key={entry.id} className={selected.has(entry.id) ? "on" : ""}>
                   <label className="bin-check">
-                    <input type="checkbox" checked={selected.has(entry.id)} onChange={() => toggle(entry.id)} aria-label={`Select ${entry.title}`} />
+                    <input type="checkbox" checked={selected.has(entry.id)} onChange={() => toggle(entry.id)} aria-label={t("Select {title}", { title: entry.title })} />
                   </label>
                   <span className="bin-kind" aria-hidden="true">
                     {entry.kind === "book" ? <BooksIcon size={16} /> : entry.kind === "cover" ? <ImageIcon size={16} /> : <NoteIcon size={16} />}
@@ -146,15 +147,15 @@ export function DeletedBin({ onClose, onChanged }: { onClose: () => void; onChan
                   <span className="bin-text">
                     <strong>{entry.title}</strong>
                     <span className="muted small">
-                      {entry.kind === "cover" ? "Cover" : `${entry.kind === "book" ? "Book" : `Chapter from “${entry.book ?? "a book"}”`} · ${entry.words.toLocaleString()} words`} · deleted {deletedWhen(entry.deletedAt)}
+                      {tx("{x} · deleted {deletedWhen}", { x: entry.kind === "cover" ? t("Cover") : t("{x} · {words} words", { x: entry.kind === "book" ? t("Book") : t("Chapter from “{book}”", { book: entry.book ?? t("a book") }), words: entry.words.toLocaleString() }), deletedWhen: deletedWhen(entry.deletedAt) })}
                     </span>
                   </span>
                   <span className="bin-actions">
                     <button type="button" className="ghost small" disabled={busy} onClick={() => void restore([entry.id])}>
-                      Restore
+                      {t("Restore")}
                     </button>
                     <button type="button" className="danger-text small" disabled={busy} onClick={() => setConfirm([entry.id])}>
-                      Delete forever
+                      {t("Delete forever")}
                     </button>
                   </span>
                 </li>
@@ -166,25 +167,25 @@ export function DeletedBin({ onClose, onChanged }: { onClose: () => void; onChan
         {confirm && (
           <div className="bin-confirm" role="alertdialog" aria-labelledby="bin-confirm-title" aria-describedby="bin-confirm-text">
             <strong id="bin-confirm-title">
-              {confirmItems.length === 1 ? `Permanently delete “${confirmItems[0].title}”?` : `Permanently delete ${confirmItems.length} items?`}
+              {tn(confirmItems.length, "Permanently delete “{title}”?", "Permanently delete {confirmItems} items?", { title: confirmItems[0].title, confirmItems: confirmItems.length })}
             </strong>
             <p id="bin-confirm-text">
-              This is permanent. {confirmItems.length === 1 ? "It" : "They"} can’t be restored.
+              {tn(confirmItems.length, "This is permanent. It can’t be restored.", "This is permanent. They can’t be restored.")}
             </p>
             {confirmItems.length > 1 && (
               <ul className="bin-confirm-list">
                 {confirmItems.slice(0, 6).map((entry) => (
                   <li key={entry.id}>{entry.title}</li>
                 ))}
-                {confirmItems.length > 6 && <li className="muted">and {confirmItems.length - 6} more</li>}
+                {confirmItems.length > 6 && <li className="muted">{tx("and {confirmItems} more", { confirmItems: confirmItems.length - 6 })}</li>}
               </ul>
             )}
             <div className="row">
               <button type="button" className="danger" disabled={busy} onClick={() => void purge(confirm)}>
-                {confirmItems.length === 1 ? "Delete forever" : `Delete ${confirmItems.length} forever`}
+                {tn(confirmItems.length, "Delete forever", "Delete {confirmItems} forever", { confirmItems: confirmItems.length })}
               </button>
               <button type="button" className="ghost" autoFocus onClick={() => setConfirm(null)}>
-                Keep {confirmItems.length === 1 ? "it" : "them"}
+                {tn(confirmItems.length, "Keep it", "Keep them")}
               </button>
             </div>
           </div>
@@ -210,8 +211,8 @@ export function DeletedButton({ refreshKey }: { refreshKey: unknown }) {
   if (count === null) return null;
   return (
     <>
-      <button type="button" className="link-button" onClick={() => setOpen(true)} title="Deleted books, chapters and covers">
-        <TrashIcon /> Deleted{count > 0 ? <span className="bin-count">{count}</span> : null}
+      <button type="button" className="link-button" onClick={() => setOpen(true)} title={t("Deleted books, chapters and covers")}>
+        <TrashIcon />{" "}{t("Deleted")}{count > 0 ? <span className="bin-count">{count}</span> : null}
       </button>
       {open && (
         <DeletedBin
@@ -231,9 +232,9 @@ export function DeletedButton({ refreshKey }: { refreshKey: unknown }) {
 
 function deletedWhen(at: number): string {
   const minutes = Math.round((Date.now() - at) / 60000);
-  if (minutes < 1) return "just now";
-  if (minutes < 60) return `${minutes} min ago`;
+  if (minutes < 1) return t("just now");
+  if (minutes < 60) return t("{minutes} min ago", { minutes });
   const hours = Math.round(minutes / 60);
-  if (hours < 24) return `${hours} h ago`;
+  if (hours < 24) return t("{hours} h ago", { hours });
   return new Date(at).toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" });
 }

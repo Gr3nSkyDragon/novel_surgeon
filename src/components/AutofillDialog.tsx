@@ -1,3 +1,4 @@
+import { t, tn } from "../i18n";
 import { useDeferredValue, useEffect, useMemo, useState, type ReactNode } from "react";
 import { fillIn, proposeNames, proposeRest, withNames, type NameChoice, type NamePick } from "../model/autofill";
 import { entryById, ENTRY_KINDS, type EntryKind } from "../model/bible";
@@ -14,7 +15,7 @@ export function AutofillButton({ label, className }: { label: string; className?
   const written = Object.values(studio.texts).some((text) => text.trim());
   return (
     <>
-      <button type="button" className={className} disabled={!written} title={written ? "Characters, places, scenes and relationships, found in what you’ve written" : "Write something first"} onClick={() => setOpen(true)}>
+      <button type="button" className={className} disabled={!written} title={written ? t("Characters, places, scenes and relationships, found in what you’ve written") : t("Write something first")} onClick={() => setOpen(true)}>
         {label}
       </button>
       {open && <AutofillDialog onClose={() => setOpen(false)} />}
@@ -72,36 +73,36 @@ function AutofillDialog({ onClose }: { onClose: () => void }) {
       return next;
     });
 
-  const titles = new Map(project.chapters.map((chapter) => [chapter.id, chapter.title.trim() || "Untitled"]));
+  const titles = new Map(project.chapters.map((chapter) => [chapter.id, chapter.title.trim() || t("Untitled")]));
   const people = [...(names ?? []).filter((pick) => keptNames.includes(pick) && kindOf(pick) === "character")];
   const nameRow = (pick: NamePick): Row => {
     const { found, entry } = pick;
     const on = keptNames.includes(pick);
     const kind = kindOf(pick);
     const seen = mentionContext(found.first);
-    const others = [...people.filter((item) => item.id !== pick.id).map((item) => ({ id: item.id, name: item.found.name })), ...(project.bible?.entries ?? []).filter((item) => !people.some((other) => other.id === item.id)).map((item) => ({ id: item.id, name: item.name.trim() || "Unnamed" }))];
+    const others = [...people.filter((item) => item.id !== pick.id).map((item) => ({ id: item.id, name: item.found.name })), ...(project.bible?.entries ?? []).filter((item) => !people.some((other) => other.id === item.id)).map((item) => ({ id: item.id, name: item.name.trim() || t("Unnamed") }))];
     return {
       key: pick.id,
       on,
       title: `${seen.before}${seen.name}${seen.after}`,
       body: entry ? (
         <>
-          <strong>{entry.name}</strong> <span className="muted small">is also called {pick.newAliases.join(", ")}</span>
+          <strong>{entry.name}</strong> <span className="muted small">{t("is also called {newAliases}", { newAliases: pick.newAliases.join(", ") })}</span>
         </>
       ) : (
         <>
-          <strong>{found.name}</strong> <span className="muted small">{[found.aliases.join(", "), `${found.count.toLocaleString()} times in ${found.chapters === 1 ? "one chapter" : `${found.chapters} chapters`}`].filter(Boolean).join(" · ")}</span>
+          <strong>{found.name}</strong> <span className="muted small">{[found.aliases.join(", "), t("{count} times in {chapters}", { count: found.count.toLocaleString(), chapters: tn(found.chapters, "one chapter", "{chapters} chapters", { chapters: found.chapters }) })].filter(Boolean).join(" · ")}</span>
         </>
       ),
       side: entry ? undefined : (
-        <select value={kind} disabled={!on} aria-label={`What ${found.name} is`} onChange={(event) => setKinds({ ...kinds, [pick.id]: event.target.value })}>
+        <select value={kind} disabled={!on} aria-label={t("What {name} is", { name: found.name })} onChange={(event) => setKinds({ ...kinds, [pick.id]: event.target.value })}>
           {ENTRY_KINDS.map((item) => (
             <option key={item.id} value={item.id}>
               {item.label}
             </option>
           ))}
           {others.length > 0 && (
-            <optgroup label="Another name for">
+            <optgroup label={t("Another name for")}>
               {others.slice(0, 40).map((item) => (
                 <option key={item.id} value={`=${item.id}`}>
                   {item.name}
@@ -114,19 +115,19 @@ function AutofillDialog({ onClose }: { onClose: () => void }) {
     };
   };
   const worldly = (pick: NamePick) => (pick.entry?.kind ?? pick.found.kind) !== "character";
-  const label = (id: string) => (rest && entryById(rest.project, id)?.name.trim()) || "Unnamed";
+  const label = (id: string) => (rest && entryById(rest.project, id)?.name.trim()) || t("Unnamed");
   const groups: { id: string; label: string; hint?: string; rows: Row[]; top?: ReactNode }[] = [
-    { id: "people", label: "Characters", rows: (names ?? []).filter((pick) => !worldly(pick)).map(nameRow) },
-    { id: "world", label: "World", rows: (names ?? []).filter(worldly).map(nameRow) },
+    { id: "people", label: t("Characters"), rows: (names ?? []).filter((pick) => !worldly(pick)).map(nameRow) },
+    { id: "world", label: t("World"), rows: (names ?? []).filter(worldly).map(nameRow) },
     {
       id: "scenes",
-      label: "Scenes",
-      hint: "in the Outline",
+      label: t("Scenes"),
+      hint: t("in the Outline"),
       top: rest && (rest.needsNarrator || narrator) && people.length > 0 && (
         <label className="autofill-teller">
-          <span>Parts are told by an “I”. Who is it?</span>
+          <span>{t("Parts are told by an “I”. Who is it?")}</span>
           <select value={narrator} onChange={(event) => setNarrator(event.target.value)}>
-            <option value="">Not said</option>
+            <option value="">{t("Not said")}</option>
             {people.map((pick) => (
               <option key={pick.id} value={pick.id}>
                 {pick.entry?.name ?? pick.found.name}
@@ -142,7 +143,7 @@ function AutofillDialog({ onClose }: { onClose: () => void }) {
           <>
             <span className="muted small autofill-where">
               {titles.get(pick.chapterId)}
-              {pick.scene > 0 || rest!.scenes.some((item) => item.chapterId === pick.chapterId && item.scene > 0) ? `, scene ${pick.scene + 1}` : ""}
+              {pick.scene > 0 || rest!.scenes.some((item) => item.chapterId === pick.chapterId && item.scene > 0) ? t(", scene {scene}", { scene: pick.scene + 1 }) : ""}
               {pick.text ? ` · ${pick.text}` : ""}
             </span>
             {sceneLine(rest!.project, { id: "", text: "", scene: pick.details })}
@@ -152,7 +153,7 @@ function AutofillDialog({ onClose }: { onClose: () => void }) {
     },
     {
       id: "relations",
-      label: "Relationships",
+      label: t("Relationships"),
       rows: (rest?.relations ?? []).map((pick) => ({
         key: pick.key,
         on: isOn(pick.key, pick.sure),
@@ -168,36 +169,36 @@ function AutofillDialog({ onClose }: { onClose: () => void }) {
         ),
       })),
     },
-    { id: "overview", label: "Overview", rows: (rest?.overview ?? []).map((pick) => ({ key: pick.key, on: isOn(pick.key, true), body: <><span className="muted small autofill-where">{pick.label}</span>{pick.value}</> })) },
+    { id: "overview", label: t("Overview"), rows: (rest?.overview ?? []).map((pick) => ({ key: pick.key, on: isOn(pick.key, true), body: <><span className="muted small autofill-where">{pick.label}</span>{pick.value}</> })) },
   ];
   const taken = groups.reduce((sum, group) => sum + group.rows.filter((row) => row.on).length, 0);
   const apply = () => {
     if (!rest) return;
     const skipped = new Set(groups.flatMap((group) => group.rows.filter((row) => !row.on).map((row) => row.key)));
     const filled = fillIn(rest, skipped);
-    studio.changeProject(() => filled, { label: "filling in from the manuscript" });
+    studio.changeProject(() => filled, { label: t("filling in from the manuscript") });
     onClose();
-    studio.notify("Filled in from the manuscript", { action: { label: "Undo", run: studio.undo } });
+    studio.notify(t("Filled in from the manuscript"), { action: { label: t("Undo"), run: studio.undo } });
   };
   const found = groups.some((group) => group.rows.length);
   return (
-    <Dialog title="Fill in from the manuscript" className="stack-dialog split-dialog rename-dialog" onClose={onClose}>
-      <p className="muted small">Untick what’s wrong. What you’ve filled in stays.</p>
+    <Dialog title={t("Fill in from the manuscript")} className="stack-dialog split-dialog rename-dialog" onClose={onClose}>
+      <p className="muted small">{t("Untick what’s wrong. What you’ve filled in stays.")}</p>
       <div className="rename-places">
         {!names || !rest ? (
-          <p className="muted small">Reading the manuscript…</p>
+          <p className="muted small">{t("Reading the manuscript…")}</p>
         ) : found ? (
           groups.map((group) => (group.rows.length ? <Group key={group.id} {...group} onToggle={toggle} /> : null))
         ) : (
-          <p className="muted small" data-tour="nothing-found">Nothing new to fill in.</p>
+          <p className="muted small" data-tour="nothing-found">{t("Nothing new to fill in.")}</p>
         )}
       </div>
       <div className="row">
         <button type="button" className="primary" data-tour="fill-in" disabled={!taken || settled !== choices} onClick={apply}>
-          {taken ? `Fill in ${taken.toLocaleString()} ${taken === 1 ? "thing" : "things"}` : "Fill in"}
+          {taken ? tn(taken, "Fill in {taken} thing", "Fill in {taken} things", { taken: taken.toLocaleString() }) : t("Fill in")}
         </button>
         <button type="button" className="ghost" onClick={onClose}>
-          Cancel
+          {t("Cancel")}
         </button>
       </div>
     </Dialog>
@@ -206,14 +207,14 @@ function AutofillDialog({ onClose }: { onClose: () => void }) {
 
 function Group({ label, hint, rows, top, onToggle }: { label: string; hint?: string; rows: Row[]; top?: ReactNode; onToggle: (rows: Row[], on: boolean) => void }) {
   const [room, setRoom] = useState(PAGE);
-  const [open, setOpen] = useState(label === "Characters");
+  const [open, setOpen] = useState(label === t("Characters"));
   const on = rows.filter((row) => row.on).length;
   return (
     <details open={open} onToggle={(event) => setOpen(event.currentTarget.open)}>
       <summary>
         <input
           type="checkbox"
-          aria-label={`All ${label.toLowerCase()}`}
+          aria-label={t("All {label}", { label: label.toLowerCase() })}
           checked={on === rows.length}
           ref={(box) => {
             if (box) box.indeterminate = on > 0 && on < rows.length;
@@ -223,7 +224,7 @@ function Group({ label, hint, rows, top, onToggle }: { label: string; hint?: str
         />
         <strong>{label}</strong>
         <span className="muted small">
-          {on === rows.length ? rows.length.toLocaleString() : `${on.toLocaleString()} of ${rows.length.toLocaleString()}`}
+          {on === rows.length ? rows.length.toLocaleString() : t("{on} of {rows}", { on: on.toLocaleString(), rows: rows.length.toLocaleString() })}
           {hint && ` · ${hint}`}
         </span>
       </summary>
@@ -240,7 +241,7 @@ function Group({ label, hint, rows, top, onToggle }: { label: string; hint?: str
         ))}
       {rows.length > room && (
         <button type="button" className="link-button small" onClick={() => setRoom(room + PAGE)}>
-          Show more
+          {t("Show more")}
         </button>
       )}
     </details>

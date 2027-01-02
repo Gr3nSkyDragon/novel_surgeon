@@ -1,14 +1,15 @@
+import { kept, t } from "../i18n";
 /** The daily mood log: one entry for each writing day, for the writer rather than any one book. */
 
 export const MOODS = [
-  { value: 1, face: "😞", label: "Rough" },
-  { value: 2, face: "😕", label: "Low" },
-  { value: 3, face: "😐", label: "Okay" },
-  { value: 4, face: "🙂", label: "Good" },
-  { value: 5, face: "😄", label: "Great" },
+  { value: 1, face: "😞", label: t("Rough") },
+  { value: 2, face: "😕", label: t("Low") },
+  { value: 3, face: "😐", label: t("Okay") },
+  { value: 4, face: "🙂", label: t("Good") },
+  { value: 5, face: "😄", label: t("Great") },
 ] as const;
 
-export const WEATHER = ["Sunny", "Partly cloudy", "Cloudy", "Rainy", "Stormy", "Snowy", "Foggy", "Windy"] as const;
+export const WEATHER = [kept("Sunny"), kept("Partly cloudy"), kept("Cloudy"), kept("Rainy"), kept("Stormy"), kept("Snowy"), kept("Foggy"), kept("Windy")] as const;
 
 export type TempUnit = "F" | "C";
 export type MoodEntry = {

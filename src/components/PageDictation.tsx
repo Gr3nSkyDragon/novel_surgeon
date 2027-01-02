@@ -1,3 +1,4 @@
+import { t } from "../i18n";
 import { useEffect, useRef } from "react";
 import { aimPageDictation, stopPageDictation, usePageDictation } from "../state/pageDictation";
 import { padBeside } from "../state/reference";
@@ -22,8 +23,8 @@ export function PageDictation() {
   }, [on, writing]);
   if (!on) return null;
   return (
-    <div className="page-dictation" role="region" aria-label="Dictation">
-      <DictateButton onToggle={stopPageDictation} what={open === studio.padPageId ? "to this page" : "into the chapter"} />
+    <div className="page-dictation" role="region" aria-label={t("Dictation")}>
+      <DictateButton onToggle={stopPageDictation} what={open === studio.padPageId ? t("to this page") : t("into the chapter")} />
       <DictationStatus />
     </div>
   );

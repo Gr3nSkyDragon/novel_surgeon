@@ -1,3 +1,4 @@
+import { t } from "../i18n";
 import { useSyncExternalStore } from "react";
 import { currentAppearance } from "../state/appearance";
 import { Phrases } from "./phrases";
@@ -99,7 +100,7 @@ function loadModel(): Promise<void> {
       reject(new Error(message));
       if (state.phase !== "starting") end(message);
     };
-    created.addEventListener("error", () => stopped("Dictation stopped unexpectedly. Please try again."));
+    created.addEventListener("error", () => stopped(t("Dictation stopped unexpectedly. Please try again.")));
     created.addEventListener("message", (event: MessageEvent<DictationReply>) => {
       const reply = event.data;
       if (reply.type === "progress") {
@@ -114,8 +115,8 @@ function loadModel(): Promise<void> {
       } else if (reply.type === "failed") {
         stopped(
           dictationReady()
-            ? `The speech model could not start (${reply.message}).`
-            : "Couldn't download the speech model. Check your internet connection.",
+            ? t("The speech model could not start ({message}).", { message: reply.message })
+            : t("Couldn't download the speech model. Check your internet connection."),
         );
       } else {
         const wanted = asked.get(reply.id);
@@ -170,7 +171,7 @@ export async function startDictation(onText: (text: string) => void, target: Dic
           set({ waiting });
           if (state.phase === "finishing" && waiting === 0) end(state.error);
         },
-        failed: () => session?.phrases === phrases && set({ error: "Some words were missed." }),
+        failed: () => session?.phrases === phrases && set({ error: t("Some words were missed.") }),
       },
       currentAppearance().liveWords,
     );
@@ -190,7 +191,7 @@ export async function startDictation(onText: (text: string) => void, target: Dic
     set({ phase: "listening", download: null, target });
   } catch (reason) {
     stopMic();
-    if (turn === mine) end(reason instanceof Error ? reason.message : "Dictation could not start.");
+    if (turn === mine) end(reason instanceof Error ? reason.message : t("Dictation could not start."));
   }
 }
 
@@ -212,14 +213,14 @@ function write(sound: Float32Array): Promise<string> {
 }
 
 async function openMicrophone(): Promise<MediaStream> {
-  if (!navigator.mediaDevices?.getUserMedia) throw new Error("This window cannot use a microphone.");
+  if (!navigator.mediaDevices?.getUserMedia) throw new Error(t("This window cannot use a microphone."));
   try {
     return await navigator.mediaDevices.getUserMedia({ audio: { channelCount: 1, echoCancellation: true, noiseSuppression: true, autoGainControl: true } });
   } catch (reason) {
     const name = reason instanceof DOMException ? reason.name : "";
-    if (name === "NotFoundError") throw new Error("No microphone found.");
-    if (name === "NotAllowedError") throw new Error("Allow the microphone for Novel Surgeon in your system's privacy settings.");
-    throw new Error("Couldn't open the microphone. Another app may be using it.");
+    if (name === "NotFoundError") throw new Error(t("No microphone found."));
+    if (name === "NotAllowedError") throw new Error(t("Allow the microphone for Novel Surgeon in your system's privacy settings."));
+    throw new Error(t("Couldn't open the microphone. Another app may be using it."));
   }
 }
 

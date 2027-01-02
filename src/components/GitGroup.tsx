@@ -1,3 +1,4 @@
+import { t, tx } from "../i18n";
 import { useEffect, useState } from "react";
 import { gitStatus, setGit, type GitMode, type GitStatus } from "../storage/git";
 import { Choice, Group } from "./controls";
@@ -19,7 +20,7 @@ export function GitGroup({ id, title }: { id: string; title: string }) {
     try {
       setStatus(await setGit(id, mode));
     } catch (reason) {
-      setProblem(reason instanceof Error ? reason.message : "Git could not be reached.");
+      setProblem(reason instanceof Error ? reason.message : t("Git could not be reached."));
     } finally {
       setBusy(false);
     }
@@ -27,8 +28,8 @@ export function GitGroup({ id, title }: { id: string; title: string }) {
   if (!status) return null;
   const trouble = problem || status.trouble;
   return (
-    <Group title="Git" hint={`Commits the folder of “${title}” for you, on this computer. Nothing is pushed.`}>
-      <Choice<GitMode> label="Commit" value={status.mode} options={[["off", "Never"], ["snapshots", "With snapshots"], ["saves", "After saves"]]} onChange={(mode) => void choose(mode)} />
+    <Group title={t("Git")} hint={t("Commits the folder of “{title}” for you, on this computer. Nothing is pushed.", { title })}>
+      <Choice<GitMode> label={t("Commit")} value={status.mode} options={[["off", t("Never")], ["snapshots", t("With snapshots")], ["saves", t("After saves")]]} onChange={(mode) => void choose(mode)} />
       {trouble ? (
         <p className="danger-text small" role="alert">
           {trouble}
@@ -36,7 +37,7 @@ export function GitGroup({ id, title }: { id: string; title: string }) {
       ) : (
         status.last && (
           <p className="muted small" role="status">
-            Last commit: {status.last.message}, {new Date(status.last.at).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" })}
+            {tx("Last commit: {message}, {x}", { message: status.last.message, x: new Date(status.last.at).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" }) })}
           </p>
         )
       )}

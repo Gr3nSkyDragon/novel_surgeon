@@ -1,3 +1,4 @@
+import { t, tn } from "../i18n";
 import { weigh, whole, type Fields, type Print } from "./phoneBible";
 import { tidyScene } from "./scenes";
 import type { Setup } from "./setups";
@@ -72,7 +73,7 @@ function weave(spine: string[], other: string[]): string[] {
   return out;
 }
 
-const scenes = (count: number) => `${count} scene${count === 1 ? "" : "s"}`;
+const scenes = (count: number) => tn(count, "{count} scene", "{count} scenes", { count });
 
 /**
  * `desk` is the book as it was here, and `project` the same with the phone's
@@ -131,7 +132,7 @@ export function takeScenes(desk: Project, project: Project, phone: Project, clas
       both = true;
       if (field === "cast") next = withDetail(next, field, [...new Set([...(old.beat.scene?.cast ?? []), ...(beat.scene?.cast ?? [])])].join(","));
       else {
-        const said = (words: string) => ` (from the phone: ${words})`;
+        const said = (words: string) => t(" (from the phone: {words})", { words });
         next = withDetail(next, field, before && held.includes(said(before)) ? held.replace(said(before), () => said(value.trim())) : `${held}${said(value.trim())}`);
         brought[mark] = { ...brought[mark], words: value.trim() };
       }
@@ -157,11 +158,11 @@ export function takeScenes(desk: Project, project: Project, phone: Project, clas
   const { setups: _, ...rest } = project;
   const { setups, changed } = takeSetups(project.setups ?? [], phone.setups ?? [], new Set(chapters.flatMap((chapter) => chapter.beats.map((beat) => beat.id))), theirs, base, brought, print);
   const news: string[] = [];
-  if (count.added) news.push(`${scenes(count.added)} added`);
-  if (count.updated) news.push(`${scenes(count.updated)} updated`);
-  if (count.both) news.push(`${scenes(count.both)} changed in both places, so both versions are kept`);
-  if (count.ordered) news.push("scenes moved");
-  if (changed) news.push("setups updated");
+  if (count.added) news.push(t("{scenes} added", { scenes: scenes(count.added) }));
+  if (count.updated) news.push(t("{scenes} updated", { scenes: scenes(count.updated) }));
+  if (count.both) news.push(t("{scenes} changed in both places, so both versions are kept", { scenes: scenes(count.both) }));
+  if (count.ordered) news.push(t("scenes moved"));
+  if (changed) news.push(t("setups updated"));
   return { project: { ...rest, chapters, ...(setups.length ? { setups } : {}) }, news };
 }
 
@@ -192,7 +193,7 @@ function takeSetups(here: Setup[], phone: Setup[], scenesHere: Set<string>, scen
         const { [field]: _, ...others } = next;
         next = { ...others, ...(setup[field] || field === "text" ? { [field]: setup[field] ?? "" } : {}) } as Setup;
       }
-      if (verdict === "both" && (field === "text" || field === "changes") && setup[field]?.trim()) next = { ...next, [field]: `${old[field] ?? ""} (from the phone: ${setup[field].trim()})` };
+      if (verdict === "both" && (field === "text" || field === "changes") && setup[field]?.trim()) next = { ...next, [field]: t("{x} (from the phone: {x2})", { x: old[field] ?? "", x2: setup[field].trim() }) };
     }
     brought[setupMark(setup.id)] = { text: print(whole(now)), title: "" };
     if (next !== old) {

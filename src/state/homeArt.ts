@@ -1,3 +1,4 @@
+import { t } from "../i18n";
 import { useSyncExternalStore } from "react";
 import abbeyRuins from "../assets/home-abbey-ruins.webp";
 import apothecary from "../assets/home-apothecary.webp";
@@ -15,17 +16,17 @@ import worldMap from "../assets/home-world-map.webp";
 export type HomeArt = { id: string; name: string; url: string; kind: "photo" | "drawing" | "own" };
 
 export const HOME_ART: HomeArt[] = [
-  { id: "library", name: "Library", url: library, kind: "photo" },
-  { id: "apothecary", name: "Apothecary", url: apothecary, kind: "photo" },
-  { id: "desk", name: "Writing Desk", url: desk, kind: "photo" },
-  { id: "scholars-table", name: "Scholar’s Table", url: scholarsTable, kind: "photo" },
-  { id: "drug-jars", name: "Drug Jars", url: drugJars, kind: "photo" },
-  { id: "moonlit-thames", name: "Moonlit Thames", url: moonlitThames, kind: "photo" },
-  { id: "reading-room", name: "Reading Room", url: readingRoom, kind: "drawing" },
-  { id: "abbey-ruins", name: "Abbey Ruins", url: abbeyRuins, kind: "drawing" },
-  { id: "hands", name: "Hands", url: hands, kind: "drawing" },
-  { id: "world-map", name: "World Map", url: worldMap, kind: "drawing" },
-  { id: "star-chart", name: "Star Chart", url: starChart, kind: "drawing" },
+  { id: "library", name: t("Library"), url: library, kind: "photo" },
+  { id: "apothecary", name: t("Apothecary"), url: apothecary, kind: "photo" },
+  { id: "desk", name: t("Writing Desk"), url: desk, kind: "photo" },
+  { id: "scholars-table", name: t("Scholar’s Table"), url: scholarsTable, kind: "photo" },
+  { id: "drug-jars", name: t("Drug Jars"), url: drugJars, kind: "photo" },
+  { id: "moonlit-thames", name: t("Moonlit Thames"), url: moonlitThames, kind: "photo" },
+  { id: "reading-room", name: t("Reading Room"), url: readingRoom, kind: "drawing" },
+  { id: "abbey-ruins", name: t("Abbey Ruins"), url: abbeyRuins, kind: "drawing" },
+  { id: "hands", name: t("Hands"), url: hands, kind: "drawing" },
+  { id: "world-map", name: t("World Map"), url: worldMap, kind: "drawing" },
+  { id: "star-chart", name: t("Star Chart"), url: starChart, kind: "drawing" },
 ];
 export const NO_ART = "none";
 export const OWN_ART = "own";
@@ -67,7 +68,7 @@ export async function addHomeArt(file: File): Promise<void> {
   canvas.getContext("2d")!.drawImage(picture, 0, 0, canvas.width, canvas.height);
   picture.close();
   const kept = await new Promise<Blob | null>((done) => canvas.toBlob(done, "image/webp", 0.85));
-  if (!kept) throw new Error("That picture could not be read.");
+  if (!kept) throw new Error(t("That picture could not be read."));
   // Without room to keep it, it still shows until the app closes.
   await transact("readwrite", (store) => store.put(kept, OWN_ART)).catch(() => undefined);
   setOwn(kept);

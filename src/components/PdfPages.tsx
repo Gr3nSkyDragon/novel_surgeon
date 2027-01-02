@@ -1,3 +1,4 @@
+import { t } from "../i18n";
 import type { PDFDocumentProxy, PDFPageProxy } from "pdfjs-dist";
 import { useEffect, useRef, useState } from "react";
 import { loadPdfjs, openPdf } from "../state/pdfjs";
@@ -23,7 +24,7 @@ export function PdfPages({ bytes }: { bytes: Uint8Array }) {
     };
   }, [bytes]);
   if (error) return <p className="danger-text">{error}</p>;
-  if (!pdf) return <p className="muted">Opening…</p>;
+  if (!pdf) return <p className="muted">{t("Opening…")}</p>;
   return (
     <div className="pdf-pages">
       {Array.from({ length: pdf.file.numPages }, (_, index) => (
@@ -84,7 +85,7 @@ function PdfPage({ file, number, ratio }: { file: PDFDocumentProxy; number: numb
   }, [near, page, width]);
   const shape = page ? page.getViewport({ scale: 1 }) : null;
   return (
-    <div ref={holder} className="pdf-page" style={{ aspectRatio: shape ? `${shape.width} / ${shape.height}` : `1 / ${ratio}` }} role="group" aria-label={`Page ${number}`}>
+    <div ref={holder} className="pdf-page" style={{ aspectRatio: shape ? `${shape.width} / ${shape.height}` : `1 / ${ratio}` }} role="group" aria-label={t("Page {number}", { number })}>
       {near && <canvas ref={canvas} />}
       {near && <div ref={words} className="pdf-words" />}
     </div>

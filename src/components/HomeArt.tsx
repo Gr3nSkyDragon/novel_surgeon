@@ -1,3 +1,4 @@
+import { t } from "../i18n";
 import { useRef, useState, type CSSProperties } from "react";
 import { setAppearance, useAppearance } from "../state/appearance";
 import { addHomeArt, forgetHomeArt, HOME_ART, NO_ART, OWN_ART, useOwnHomeArt } from "../state/homeArt";
@@ -26,18 +27,18 @@ export function HomeArtGroup() {
     </button>
   );
   return (
-    <Group title="Projects page background">
-      <div className="art-choices" role="radiogroup" aria-label="Projects page background">
+    <Group title={t("Projects page background")}>
+      <div className="art-choices" role="radiogroup" aria-label={t("Projects page background")}>
         {choice(NO_ART, "None")}
         {HOME_ART.map((art) => choice(art.id, art.name, art.url))}
         {own && choice(OWN_ART, "Yours", own)}
       </div>
       {homeArt !== NO_ART && (
-        <Slider label="Strength" value={homeArtStrength} min={5} max={100} step={5} format={(value) => `${value}%`} onChange={(value) => setAppearance({ homeArtStrength: value })} />
+        <Slider label={t("Strength")} value={homeArtStrength} min={5} max={100} step={5} format={(value) => `${value}%`} onChange={(value) => setAppearance({ homeArtStrength: value })} />
       )}
       <div className="row">
         <button type="button" className="small" onClick={() => file.current?.click()}>
-          {own ? "Change your picture" : "Use your own picture"}
+          {own ? t("Change your picture") : t("Use your own picture")}
         </button>
         {own && (
           <button
@@ -48,7 +49,7 @@ export function HomeArtGroup() {
               void forgetHomeArt();
             }}
           >
-            Remove your picture
+            {t("Remove your picture")}
           </button>
         )}
         <input
@@ -56,13 +57,13 @@ export function HomeArtGroup() {
           type="file"
           accept="image/*"
           hidden
-          aria-label="Your own background picture"
+          aria-label={t("Your own background picture")}
           onChange={(event) => {
             const chosen = event.target.files?.[0];
             event.target.value = "";
             if (!chosen) return;
             setProblem("");
-            addHomeArt(chosen).then(() => pick(OWN_ART), () => setProblem(`“${chosen.name}” isn’t a picture this can open.`));
+            addHomeArt(chosen).then(() => pick(OWN_ART), () => setProblem(t("“{name}” isn’t a picture this can open.", { name: chosen.name })));
           }}
         />
         {problem && <span className="muted small" role="status">{problem}</span>}

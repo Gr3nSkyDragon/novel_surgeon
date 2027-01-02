@@ -1,3 +1,4 @@
+import { t } from "../i18n";
 import { useMemo, useState } from "react";
 import { dayWords, hourLabel, lastWritingDays, writingDay } from "../model/goals";
 import { manuscriptOrder } from "../model/project";
@@ -31,7 +32,7 @@ export function GoalsDialog({ onClose }: { onClose: () => void }) {
   const saveDaily = () => setDeskGoals({ dailyGoal: Number(daily) || 0 });
   const saveBook = () => {
     const wordGoal = Number(book) || 0;
-    studio.changeProject((current) => ({ ...current, goals: { ...current.goals, wordGoal: wordGoal || undefined } }), { label: "book goal" });
+    studio.changeProject((current) => ({ ...current, goals: { ...current.goals, wordGoal: wordGoal || undefined } }), { label: t("book goal") });
   };
 
   /** Leaving a field is what saves it, and Escape closes without leaving it. */
@@ -41,29 +42,29 @@ export function GoalsDialog({ onClose }: { onClose: () => void }) {
   };
 
   return (
-    <Dialog title="Goals" className="goals-dialog" onClose={close}>
+    <Dialog title={t("Goals")} className="goals-dialog" onClose={close}>
       {project && (
         <div className="stats-nums">
           <div>
             <div className="big">{bookWords.toLocaleString()}</div>
-            <div className="lbl">total words</div>
+            <div className="lbl">{t("total words")}</div>
           </div>
           <div>
             <div className="big">{today.toLocaleString()}</div>
-            <div className="lbl">today</div>
+            <div className="lbl">{t("today")}</div>
           </div>
           <div>
             <div className="big">{bookGoal ? `${bookPct}%` : "—"}</div>
-            <div className="lbl">of book goal</div>
+            <div className="lbl">{t("of book goal")}</div>
           </div>
         </div>
       )}
       <label className="front-field">
-        <span>Daily goal</span>
+        <span>{t("Daily goal")}</span>
         <input
           inputMode="numeric"
           value={daily}
-          placeholder="No daily goal"
+          placeholder={t("No daily goal")}
           onChange={(event) => setDaily(event.target.value)}
           onBlur={saveDaily}
         />
@@ -74,11 +75,11 @@ export function GoalsDialog({ onClose }: { onClose: () => void }) {
         </div>
       )}
       <label className="front-field">
-        <span>Book goal</span>
+        <span>{t("Book goal")}</span>
         <input
           inputMode="numeric"
           value={book}
-          placeholder="No book goal"
+          placeholder={t("No book goal")}
           onChange={(event) => setBook(event.target.value)}
           onBlur={saveBook}
         />
@@ -91,12 +92,12 @@ export function GoalsDialog({ onClose }: { onClose: () => void }) {
       {project && <Milestones words={bookWords} today={day} />}
       {project && <GoalChart days={project.goals?.days} dayEndsAt={desk.dayEndsAt} dailyGoal={desk.dailyGoal} bookGoal={bookGoal} />}
       <label className="front-field">
-        <span>Writing day ends at</span>
+        <span>{t("Writing day ends at")}</span>
         <select value={desk.dayEndsAt} onChange={(event) => setDeskGoals({ dayEndsAt: Number(event.target.value) })}>
           {END_HOURS.map((hour) => (
             <option key={hour} value={hour}>
               {hourLabel(hour)}
-              {hour > 0 ? " (after midnight)" : ""}
+              {hour > 0 ? t(" (after midnight)") : ""}
             </option>
           ))}
         </select>
@@ -104,9 +105,9 @@ export function GoalsDialog({ onClose }: { onClose: () => void }) {
       <label className="toggle-line small-toggle">
         <input type="checkbox" checked={goalsDash} onChange={(event) => setAppearance({ goalsDash: event.target.checked })} />
         <span className="switch" aria-hidden="true" />
-        Dashboard mode: a goals box at the top of the notes panel
+        {t("Dashboard mode: a goals box at the top of the notes panel")}
       </label>
-      <FloatToggle part="goals" label="Float the goals box over the page in minimal mode" />
+      <FloatToggle part="goals" label={t("Float the goals box over the page in minimal mode")} />
     </Dialog>
   );
 }
@@ -149,7 +150,7 @@ function GoalChart({
 
   return (
     <div className="goal-chart">
-      <svg width={W} height={H} viewBox={`0 0 ${W} ${H}`} role="img" aria-label="Words written over the last 30 days">
+      <svg width={W} height={H} viewBox={`0 0 ${W} ${H}`} role="img" aria-label={t("Words written over the last 30 days")}>
         {daily.map((value, index) => {
           const height = Math.round((value / maxD) * (H * 0.45));
           return <rect key={labels[index]} x={PAD + index * bw} y={H - PAD - height} width={bw - 2} height={height} rx={1.5} className="goal-bar-day" />;
@@ -158,10 +159,10 @@ function GoalChart({
         {bookGoal > 0 && <line x1={PAD} x2={W - PAD} y1={goalY} y2={goalY} className="goal-target" />}
       </svg>
       <div className="stats-legend">
-        <span>30 days ago</span>
-        <span>Daily words</span>
-        <span>Total{bookGoal ? " · goal" : ""}</span>
-        <span>Today</span>
+        <span>{t("30 days ago")}</span>
+        <span>{t("Daily words")}</span>
+        <span>{bookGoal ? t("Total · goal") : t("Total")}</span>
+        <span>{t("Today")}</span>
       </div>
     </div>
   );

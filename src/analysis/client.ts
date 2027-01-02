@@ -1,3 +1,4 @@
+import { language, spoken, t } from "../i18n";
 import { withoutNotes } from "../model/markdown";
 import { normalizeFindings } from "./normalize";
 import type { Finding } from "./types";
@@ -20,6 +21,7 @@ let sequence = 0;
 
 function addReader(): Reader {
   const reader: Reader = { worker: new Worker(new URL("./worker.ts", import.meta.url), { type: "module" }), job: null };
+  if (language() !== "en") reader.worker.postMessage({ speak: spoken() });
   reader.worker.addEventListener("message", ({ data }: MessageEvent<Response>) => {
     const { job } = reader;
     if (!job || data.id !== job.id) return;
@@ -33,7 +35,7 @@ function addReader(): Reader {
     // Whatever stopped it would likely stop the next one too: the rest waits for the next change.
     const stopped = [...(reader.job ? [reader.job] : []), ...queue];
     queue = [];
-    for (const job of stopped) job.reject(new Error("Blue Pencil stopped while reading this chapter."));
+    for (const job of stopped) job.reject(new Error(t("Blue Pencil stopped while reading this chapter.")));
   });
   readers.push(reader);
   return reader;

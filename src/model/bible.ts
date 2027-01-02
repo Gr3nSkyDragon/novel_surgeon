@@ -1,3 +1,4 @@
+import { t } from "../i18n";
 import { picturesIn } from "./pictures";
 import { parseChanges, type EntryChange } from "./changes";
 import { createId } from "./ids";
@@ -24,24 +25,24 @@ import type { Project } from "./types";
 export type EntryKind = "character" | "place" | "race" | "thing" | "group" | "term";
 
 export const ENTRY_KINDS: { id: EntryKind; label: string; plural: string }[] = [
-  { id: "character", label: "Character", plural: "Characters" },
-  { id: "place", label: "Place", plural: "Places" },
-  { id: "race", label: "Race", plural: "Races" },
-  { id: "thing", label: "Thing", plural: "Things" },
-  { id: "group", label: "Group", plural: "Groups" },
-  { id: "term", label: "Term", plural: "Terms" },
+  { id: "character", label: t("Character"), plural: t("Characters") },
+  { id: "place", label: t("Place"), plural: t("Places") },
+  { id: "race", label: t("Race"), plural: t("Races") },
+  { id: "thing", label: t("Thing"), plural: t("Things") },
+  { id: "group", label: t("Group"), plural: t("Groups") },
+  { id: "term", label: t("Term"), plural: t("Terms") },
 ];
 
 export type Tier = "main" | "side" | "minor";
 
 export const TIERS: { id: Tier; label: string }[] = [
-  { id: "main", label: "Main" },
-  { id: "side", label: "Side" },
-  { id: "minor", label: "Minor" },
+  { id: "main", label: t("Main") },
+  { id: "side", label: t("Side") },
+  { id: "minor", label: t("Minor") },
 ];
 
 /** Suggestions for a character's role; any other wording is fine too. */
-export const ROLES = ["Protagonist", "Antagonist", "Deuteragonist", "Love interest", "Mentor", "Sidekick", "Foil", "Narrator", "Confidant", "Rival", "Suspect", "Victim", "Catalyst", "Supporting"];
+export const ROLES = [t("Protagonist"), t("Antagonist"), t("Deuteragonist"), t("Love interest"), t("Mentor"), t("Sidekick"), t("Foil"), t("Narrator"), t("Confidant"), t("Rival"), t("Suspect"), t("Victim"), t("Catalyst"), t("Supporting")];
 
 export type Sheet = "short" | "full";
 
@@ -103,19 +104,19 @@ export type Theme = {
 };
 
 export const OVERVIEW_FIELDS = [
-  { key: "logline", label: "Logline", placeholder: "The book in one sentence." },
-  { key: "premise", label: "Premise", placeholder: "What if… and what it sets in motion." },
-  { key: "pitch", label: "Elevator Pitch", placeholder: "The book in thirty seconds: who, what they want, what stands in the way, and why it matters." },
-  { key: "shape", label: "Shape", placeholder: "A journey, a deadline, a single location…" },
-  { key: "conflict", label: "Main plot", placeholder: "The central conflict: who wants what, and what stands in the way." },
-  { key: "external", label: "External conflict", placeholder: "The world, an enemy, or events against them." },
-  { key: "interpersonal", label: "Interpersonal conflict", placeholder: "Who they clash with, and over what." },
-  { key: "internal", label: "Internal conflict", placeholder: "What they fight in themselves." },
-  { key: "stakes", label: "Stakes", placeholder: "What is lost if they fail." },
-  { key: "ending", label: "Ending", placeholder: "How it ends, and what has changed." },
-  { key: "tone", label: "Tone and genre", placeholder: "Dark, wry, hopeful… Literary, cozy mystery, epic fantasy…" },
-  { key: "pov", label: "Point of view and tense", placeholder: "Close third, past tense, alternating between…" },
-  { key: "comps", label: "Comparable titles", placeholder: "For readers of… One title to a line." },
+  { key: "logline", label: t("Logline"), placeholder: t("The book in one sentence.") },
+  { key: "premise", label: t("Premise"), placeholder: t("What if… and what it sets in motion.") },
+  { key: "pitch", label: t("Elevator Pitch"), placeholder: t("The book in thirty seconds: who, what they want, what stands in the way, and why it matters.") },
+  { key: "shape", label: t("Shape"), placeholder: t("A journey, a deadline, a single location…") },
+  { key: "conflict", label: t("Main plot"), placeholder: t("The central conflict: who wants what, and what stands in the way.") },
+  { key: "external", label: t("External conflict"), placeholder: t("The world, an enemy, or events against them.") },
+  { key: "interpersonal", label: t("Interpersonal conflict"), placeholder: t("Who they clash with, and over what.") },
+  { key: "internal", label: t("Internal conflict"), placeholder: t("What they fight in themselves.") },
+  { key: "stakes", label: t("Stakes"), placeholder: t("What is lost if they fail.") },
+  { key: "ending", label: t("Ending"), placeholder: t("How it ends, and what has changed.") },
+  { key: "tone", label: t("Tone and genre"), placeholder: t("Dark, wry, hopeful… Literary, cozy mystery, epic fantasy…") },
+  { key: "pov", label: t("Point of view and tense"), placeholder: t("Close third, past tense, alternating between…") },
+  { key: "comps", label: t("Comparable titles"), placeholder: t("For readers of… One title to a line.") },
 ] as const;
 
 export type OverviewKey = (typeof OVERVIEW_FIELDS)[number]["key"];
@@ -188,94 +189,94 @@ export type FieldSection = { title: string; fields: FieldDef[] };
 
 /** The short character sheet: what drives them and how they change. */
 export const SHORT_SHEET: FieldDef[] = [
-  { key: "want", label: "Want", placeholder: "What they are after, out loud." },
-  { key: "need", label: "Need", placeholder: "What they really need, often without knowing it." },
-  { key: "flaw", label: "Flaw", placeholder: "What stands in their own way." },
-  { key: "arc", label: "Arc", placeholder: "Who they are at the start, what turns them, who they are at the end." },
+  { key: "want", label: t("Want"), placeholder: t("What they are after, out loud.") },
+  { key: "need", label: t("Need"), placeholder: t("What they really need, often without knowing it.") },
+  { key: "flaw", label: t("Flaw"), placeholder: t("What stands in their own way.") },
+  { key: "arc", label: t("Arc"), placeholder: t("Who they are at the start, what turns them, who they are at the end.") },
 ];
 
 /** The comprehensive character sheet. Every short-sheet field is in it, so switching loses nothing. */
 export const FULL_SHEET: FieldSection[] = [
   {
-    title: "Basics",
+    title: t("Basics"),
     fields: [
-      { key: "age", label: "Age", placeholder: "Or when they were born." },
-      { key: "occupation", label: "Occupation", placeholder: "What they do, and what they did before." },
-      { key: "from", label: "Where they're from", placeholder: "Where they grew up, and where they live now." },
-      { key: "family", label: "Family", placeholder: "Parents, siblings, partners, children." },
+      { key: "age", label: t("Age"), placeholder: t("Or when they were born.") },
+      { key: "occupation", label: t("Occupation"), placeholder: t("What they do, and what they did before.") },
+      { key: "from", label: t("Where they're from"), placeholder: t("Where they grew up, and where they live now.") },
+      { key: "family", label: t("Family"), placeholder: t("Parents, siblings, partners, children.") },
     ],
   },
   {
-    title: "Looks",
+    title: t("Looks"),
     fields: [
-      { key: "appearance", label: "Appearance", placeholder: "Height, build, hair, eyes, skin." },
-      { key: "marks", label: "Distinguishing features", placeholder: "Scars, tattoos, birthmarks." },
-      { key: "style", label: "Style", placeholder: "Clothes, things they carry, how they stand." },
-      { key: "quirks", label: "Quirks", placeholder: "Habits and mannerisms." },
+      { key: "appearance", label: t("Appearance"), placeholder: t("Height, build, hair, eyes, skin.") },
+      { key: "marks", label: t("Distinguishing features"), placeholder: t("Scars, tattoos, birthmarks.") },
+      { key: "style", label: t("Style"), placeholder: t("Clothes, things they carry, how they stand.") },
+      { key: "quirks", label: t("Quirks"), placeholder: t("Habits and mannerisms.") },
     ],
   },
   {
-    title: "Personality",
+    title: t("Personality"),
     fields: [
-      { key: "personality", label: "Personality", placeholder: "Three to five words." },
-      { key: "strengths", label: "Strengths", placeholder: "Their best qualities." },
-      { key: "flaw", label: "Flaw", placeholder: "What stands in their own way." },
-      { key: "fears", label: "Fears", placeholder: "What they fear most." },
-      { key: "belief", label: "Belief", placeholder: "What they believe about themselves." },
-      { key: "misbelief", label: "Misbelief", placeholder: "What they wrongly believe about the world." },
-      { key: "voice", label: "Voice", placeholder: "How they talk: words they use, words they never would." },
+      { key: "personality", label: t("Personality"), placeholder: t("Three to five words.") },
+      { key: "strengths", label: t("Strengths"), placeholder: t("Their best qualities.") },
+      { key: "flaw", label: t("Flaw"), placeholder: t("What stands in their own way.") },
+      { key: "fears", label: t("Fears"), placeholder: t("What they fear most.") },
+      { key: "belief", label: t("Belief"), placeholder: t("What they believe about themselves.") },
+      { key: "misbelief", label: t("Misbelief"), placeholder: t("What they wrongly believe about the world.") },
+      { key: "voice", label: t("Voice"), placeholder: t("How they talk: words they use, words they never would.") },
     ],
   },
   {
-    title: "Motivation",
+    title: t("Motivation"),
     fields: [
-      { key: "want", label: "Want", placeholder: "What they are after, out loud." },
-      { key: "need", label: "Need", placeholder: "What they really need, often without knowing it." },
-      { key: "arc", label: "Arc", placeholder: "Who they are at the start, what turns them, who they are at the end." },
+      { key: "want", label: t("Want"), placeholder: t("What they are after, out loud.") },
+      { key: "need", label: t("Need"), placeholder: t("What they really need, often without knowing it.") },
+      { key: "arc", label: t("Arc"), placeholder: t("Who they are at the start, what turns them, who they are at the end.") },
     ],
   },
   {
-    title: "Backstory",
+    title: t("Backstory"),
     fields: [
-      { key: "memories", label: "Formative memories", placeholder: "What made them who they are." },
-      { key: "accomplishments", label: "Triumphs and failures", placeholder: "What they did, and what they couldn't." },
-      { key: "secrets", label: "Secrets", placeholder: "What they are hiding, and from whom." },
+      { key: "memories", label: t("Formative memories"), placeholder: t("What made them who they are.") },
+      { key: "accomplishments", label: t("Triumphs and failures"), placeholder: t("What they did, and what they couldn't.") },
+      { key: "secrets", label: t("Secrets"), placeholder: t("What they are hiding, and from whom.") },
     ],
   },
   {
-    title: "Relationships",
-    fields: [{ key: "relationships", label: "Relationships", placeholder: "Allies, enemies, loves, debts. One to a line." }],
+    title: t("Relationships"),
+    fields: [{ key: "relationships", label: t("Relationships"), placeholder: t("Allies, enemies, loves, debts. One to a line.") }],
   },
 ];
 
 /** A few fields that suit each kind of world entry. */
 export const KIND_FIELDS: Record<Exclude<EntryKind, "character">, FieldDef[]> = {
   place: [
-    { key: "region", label: "Where it is", placeholder: "Region, city, what is near it." },
-    { key: "feel", label: "What it's like", placeholder: "Sights, sounds, smells, weather, and who is there." },
-    { key: "history", label: "History", placeholder: "What happened here." },
+    { key: "region", label: t("Where it is"), placeholder: t("Region, city, what is near it.") },
+    { key: "feel", label: t("What it's like"), placeholder: t("Sights, sounds, smells, weather, and who is there.") },
+    { key: "history", label: t("History"), placeholder: t("What happened here.") },
   ],
   race: [
-    { key: "looks", label: "What they look like", placeholder: "Height, build, skin, eyes; how to tell one at a glance." },
-    { key: "homeland", label: "Where they live", placeholder: "Their lands, and where else they are found." },
-    { key: "culture", label: "Ways and beliefs", placeholder: "Customs, faith, language, and what they prize or fear." },
-    { key: "gifts", label: "Gifts and limits", placeholder: "What they can do that others can't, and what they can't." },
-    { key: "lifespan", label: "Life and lifespan", placeholder: "How long they live, how they grow up, how they die." },
-    { key: "others", label: "With other peoples", placeholder: "Allies, old enemies, what others think of them." },
+    { key: "looks", label: t("What they look like"), placeholder: "Height, build, skin, eyes; how to tell one at a glance." },
+    { key: "homeland", label: t("Where they live"), placeholder: t("Their lands, and where else they are found.") },
+    { key: "culture", label: t("Ways and beliefs"), placeholder: t("Customs, faith, language, and what they prize or fear.") },
+    { key: "gifts", label: t("Gifts and limits"), placeholder: t("What they can do that others can't, and what they can't.") },
+    { key: "lifespan", label: t("Life and lifespan"), placeholder: t("How long they live, how they grow up, how they die.") },
+    { key: "others", label: t("With other peoples"), placeholder: t("Allies, old enemies, what others think of them.") },
   ],
   thing: [
-    { key: "what", label: "What it does", placeholder: "What it is for, and what it can do." },
-    { key: "owner", label: "Who has it", placeholder: "Who has it now, and who had it before." },
-    { key: "origin", label: "Where it came from", placeholder: "Who made it, and how." },
+    { key: "what", label: t("What it does"), placeholder: t("What it is for, and what it can do.") },
+    { key: "owner", label: t("Who has it"), placeholder: t("Who has it now, and who had it before.") },
+    { key: "origin", label: t("Where it came from"), placeholder: t("Who made it, and how.") },
   ],
   group: [
-    { key: "leader", label: "Who leads it", placeholder: "Who is in charge, and how they got there." },
-    { key: "aims", label: "What it wants", placeholder: "Its aims, open and hidden." },
-    { key: "members", label: "Members", placeholder: "Who belongs, and how they join." },
+    { key: "leader", label: t("Who leads it"), placeholder: t("Who is in charge, and how they got there.") },
+    { key: "aims", label: t("What it wants"), placeholder: t("Its aims, open and hidden.") },
+    { key: "members", label: t("Members"), placeholder: t("Who belongs, and how they join.") },
   ],
   term: [
-    { key: "meaning", label: "Meaning", placeholder: "What it means." },
-    { key: "usage", label: "Usage", placeholder: "Who says it, and how. An example." },
+    { key: "meaning", label: t("Meaning"), placeholder: t("What it means.") },
+    { key: "usage", label: t("Usage"), placeholder: t("Who says it, and how. An example.") },
   ],
 };
 
@@ -540,12 +541,12 @@ export function setKindInGlossary(project: Project, kind: EntryKind | "all", on:
 export type FieldTemplate = { id: string; name: string; fields: string[] };
 
 export const BUILT_IN_TEMPLATES: FieldTemplate[] = [
-  { id: "want-need", name: "Want and need", fields: ["Want", "Need", "Why they can't have both", "What they'll give up"] },
-  { id: "looks", name: "Looks", fields: ["Appearance", "Distinguishing features", "Style", "Quirks"] },
-  { id: "voice", name: "Voice and speech", fields: ["How they talk", "Words they use", "Words they'd never say", "Accent or dialect"] },
-  { id: "backstory", name: "Backstory", fields: ["Childhood", "Formative memories", "Wounds", "Secrets"] },
-  { id: "arc", name: "Arc", fields: ["At the start", "What turns them", "At the end"] },
-  { id: "power", name: "Power system", fields: ["Tier", "Requirement to advance", "Cost or risk", "Scarce resource", "Who controls it"] },
+  { id: "want-need", name: t("Want and need"), fields: [t("Want"), t("Need"), t("Why they can't have both"), t("What they'll give up")] },
+  { id: "looks", name: t("Looks"), fields: [t("Appearance"), t("Distinguishing features"), t("Style"), t("Quirks")] },
+  { id: "voice", name: t("Voice and speech"), fields: [t("How they talk"), t("Words they use"), t("Words they'd never say"), t("Accent or dialect")] },
+  { id: "backstory", name: t("Backstory"), fields: [t("Childhood"), t("Formative memories"), t("Wounds"), t("Secrets")] },
+  { id: "arc", name: t("Arc"), fields: [t("At the start"), t("What turns them"), t("At the end")] },
+  { id: "power", name: t("Power system"), fields: [t("Tier"), t("Requirement to advance"), t("Cost or risk"), t("Scarce resource"), t("Who controls it")] },
 ];
 
 const MAX_TEMPLATE_FIELDS = 60;
@@ -586,7 +587,7 @@ export function templateFromText(text: string, fileName: string): Omit<FieldTemp
   const first = lines.find((line) => line.trim()) ?? "";
   const headings = lines.filter((line) => /^\s{0,3}#{1,6}\s/.test(line)).length;
   const title = headings > 1 ? /^\s{0,3}#\s+(.+?)\s*#*\s*$/.exec(first)?.[1] : undefined;
-  const name = (title ?? fileName.replace(/\.[^.]+$/, "").replace(/[-_]+/g, " ")).trim().slice(0, 120) || "Template";
+  const name = (title ?? fileName.replace(/\.[^.]+$/, "").replace(/[-_]+/g, " ")).trim().slice(0, 120) || t("Template");
   return { name, fields: fieldsFromText(text) };
 }
 
@@ -596,7 +597,7 @@ export function parseTemplates(value: unknown): FieldTemplate[] {
     const raw = item as Record<string, unknown> | null;
     if (!raw || typeof raw.id !== "string" || typeof raw.name !== "string" || !Array.isArray(raw.fields)) return [];
     const fields = raw.fields.filter((field): field is string => typeof field === "string" && !!field.trim()).map((field) => field.trim().slice(0, MAX_LABEL));
-    return fields.length ? [{ id: raw.id, name: raw.name.trim().slice(0, 120) || "Template", fields: fields.slice(0, MAX_TEMPLATE_FIELDS) }] : [];
+    return fields.length ? [{ id: raw.id, name: raw.name.trim().slice(0, 120) || t("Template"), fields: fields.slice(0, MAX_TEMPLATE_FIELDS) }] : [];
   });
 }
 

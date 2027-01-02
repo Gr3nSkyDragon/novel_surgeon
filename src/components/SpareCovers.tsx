@@ -1,3 +1,4 @@
+import { many, t, tn } from "../i18n";
 import { useEffect, useRef, useState, type CSSProperties, type DragEvent } from "react";
 import { createId } from "../model/ids";
 import { dropGroup, moveGroup, moveStack, orderStack, putOnTop, stackOnto, stacksIn, unstack, type Arrangement } from "../model/spareCovers";
@@ -11,7 +12,6 @@ import { placeAt, useDragSlide } from "./dragSlide";
 import { BooksIcon, ChevronLeftIcon, ImageIcon, SearchIcon, TrashIcon } from "./Icons";
 
 const KINDS = ".jpg,.jpeg,.png,.webp,.gif";
-const many = (count: number, one = "cover") => (count === 1 ? `1 ${one}` : `${count} ${one}s`);
 
 /** "" is outside the groups, and WORN the covers there that are on a book. */
 const WORN = "worn";
@@ -59,13 +59,13 @@ export function SpareCovers({ onClose }: { onClose: () => void }) {
       setArrangement(now.arrangement);
     }, () => {
       setCovers((now) => now ?? []);
-      setProblem("The covers could not be read.");
+      setProblem(t("The covers could not be read."));
     });
   useEffect(() => void load(), []);
 
   const arrange = (next: Arrangement) => {
     setArrangement(next);
-    saving.current = saving.current.then(() => arrangeSpareCovers(next)).catch(() => setProblem("The arrangement could not be saved."));
+    saving.current = saving.current.then(() => arrangeSpareCovers(next)).catch(() => setProblem(t("The arrangement could not be saved.")));
   };
 
   const add = async (files: File[]) => {
@@ -74,7 +74,7 @@ export function SpareCovers({ onClose }: { onClose: () => void }) {
     let [added, known] = [0, 0];
     const failed: string[] = [];
     for (const [at, file] of files.entries()) {
-      setProgress(files.length === 1 ? "Adding…" : `Adding ${at + 1} of ${files.length}`);
+      setProgress(tn(files.length, "Adding…", "Adding {at} of {files}", { at: at + 1, files: files.length }));
       try {
         const bytes = new Uint8Array(await file.arrayBuffer());
         // Better to hear now than years from now that a picture is damaged.
@@ -86,8 +86,8 @@ export function SpareCovers({ onClose }: { onClose: () => void }) {
       }
     }
     setProgress("");
-    if (failed.length) setProblem(`Couldn’t add ${failed.slice(0, 5).join(", ")}${failed.length > 5 ? ` and ${failed.length - 5} more` : ""}. Use JPEG, PNG, WebP or GIF.`);
-    if (added || known) studio.notify([added && `Added ${many(added)}`, known && `${known} already here`].filter(Boolean).join(", "));
+    if (failed.length) setProblem(t("Couldn’t add {failed}{x}. Use JPEG, PNG, WebP or GIF.", { failed: failed.slice(0, 5).join(", "), x: failed.length > 5 ? t(" and {failed} more", { failed: failed.length - 5 }) : "" }));
+    if (added || known) studio.notify([added && t("Added {added}", { added: many(added, "cover") }), known && t("{known} already here", { known })].filter(Boolean).join(", "));
     await load();
   };
 
@@ -95,9 +95,9 @@ export function SpareCovers({ onClose }: { onClose: () => void }) {
     setOpen("");
     try {
       const entry = await deleteSpareCover(cover.name);
-      studio.notify(`Deleted ${spareCoverTitle(cover)}`, { action: { label: "Undo", run: () => void restoreFromBin([entry]).then(load) } });
+      studio.notify(t("Deleted {spareCoverTitle}", { spareCoverTitle: spareCoverTitle(cover) }), { action: { label: t("Undo"), run: () => void restoreFromBin([entry]).then(load) } });
     } catch (reason) {
-      setProblem(reason instanceof Error ? reason.message : "That cover could not be deleted.");
+      setProblem(reason instanceof Error ? reason.message : t("That cover could not be deleted."));
     }
     await load();
   };
@@ -131,7 +131,7 @@ export function SpareCovers({ onClose }: { onClose: () => void }) {
     if ((section === WORN) !== wornDrag && (section === WORN || !section)) return slide.over(event, slide.drag!.home);
     slide.over(event, { kind: "cover", section, index: placeAt(event.currentTarget, "[data-stack]", event, "grid") });
   };
-  const picker = <input type="file" accept={KINDS} multiple disabled={!!progress} aria-label="Add covers" onChange={(event) => {
+  const picker = <input type="file" accept={KINDS} multiple disabled={!!progress} aria-label={t("Add covers")} onChange={(event) => {
     const files = [...(event.target.files ?? [])];
     event.target.value = "";
     void add(files);
@@ -162,7 +162,7 @@ export function SpareCovers({ onClose }: { onClose: () => void }) {
             >
               <span className={`spare-pile${stack.length > 1 ? " many" : ""}`}>
                 {stack.map((name, place) => <Cover key={name} cover={byName.get(name) ?? { name, at: 0 }} style={peek(place)} />).reverse()}
-                {stack.length > 1 && <span className="spare-count" aria-label={`${stack.length} variants`}>{stack.length}</span>}
+                {stack.length > 1 && <span className="spare-count" aria-label={t("{stack} variants", { stack: stack.length })}>{stack.length}</span>}
               </span>
               <span>{spareCoverTitle({ name: top })}</span>
               {book && <span className="muted">{book}</span>}
@@ -180,7 +180,7 @@ export function SpareCovers({ onClose }: { onClose: () => void }) {
   const removeGroup = (id: string) => {
     const before = arrangement;
     arrange(dropGroup(arrangement, id));
-    if (stacksIn(before, id).length) studio.notify("Group removed", { action: { label: "Undo", run: () => arrange(before) } });
+    if (stacksIn(before, id).length) studio.notify(t("Group removed"), { action: { label: t("Undo"), run: () => arrange(before) } });
   };
   const found = !!shown("").length || !!shown(WORN).length || !!groups.length;
   const looked = open ? byName.get(open) : undefined;
@@ -202,7 +202,7 @@ export function SpareCovers({ onClose }: { onClose: () => void }) {
     >
       <header className="series-head">
         <button type="button" className="back-link" autoFocus onClick={onClose}>
-          <ChevronLeftIcon size={16} /> <BooksIcon size={16} /> Library
+          <ChevronLeftIcon size={16} /> <BooksIcon size={16} />{" "}{t("Library")}
         </button>
       </header>
       <main
@@ -215,26 +215,26 @@ export function SpareCovers({ onClose }: { onClose: () => void }) {
         }}
       >
         <header>
-          <h1>Spare Covers</h1>
+          <h1>{t("Spare Covers")}</h1>
           {covers && covers.length > 8 && (
             <label className="search">
               <SearchIcon />
-              <input aria-label="Search covers" placeholder="Search" value={query} onChange={(event) => setQuery(event.target.value)} />
+              <input aria-label={t("Search covers")} placeholder={t("Search")} value={query} onChange={(event) => setQuery(event.target.value)} />
             </label>
           )}
-          {!!covers?.length && <button type="button" onClick={addGroup}>Add group</button>}
-          {!!covers?.length && <label className="button-label primary file-button">{progress || "Add covers"}{picker}</label>}
+          {!!covers?.length && <button type="button" onClick={addGroup}>{t("Add group")}</button>}
+          {!!covers?.length && <label className="button-label primary file-button">{progress || t("Add covers")}{picker}</label>}
         </header>
         {problem && <p className="cover-problem" role="alert">{problem}</p>}
         {covers?.length === 0 && (
           <label className="cover-drop">
             <ImageIcon size={34} />
-            <strong>{progress || "Choose covers, or drop them here"}</strong>
+            <strong>{progress || t("Choose covers, or drop them here")}</strong>
             {picker}
           </label>
         )}
         {slide.fill(groups, (group) => group.id, spot?.kind === "group" ? spot.index : null, (group, index) => (
-          <section key={group.id} data-slide="" data-group={group.id} className={`spare-group${slide.away(group.id)}`} aria-label={group.name || "Group"}>
+          <section key={group.id} data-slide="" data-group={group.id} className={`spare-group${slide.away(group.id)}`} aria-label={group.name || t("Group")}>
             <header
               draggable={!needle}
               onDragStart={(event) => {
@@ -245,8 +245,8 @@ export function SpareCovers({ onClose }: { onClose: () => void }) {
             >
               <input
                 className="shelf-name"
-                aria-label="Group name"
-                placeholder="Group name"
+                aria-label={t("Group name")}
+                placeholder={t("Group name")}
                 autoFocus={group.id === named}
                 defaultValue={group.name}
                 maxLength={120}
@@ -256,7 +256,7 @@ export function SpareCovers({ onClose }: { onClose: () => void }) {
                   if (name !== group.name) arrange({ ...arrangement, groups: arrangement.groups.map((item) => (item.id === group.id ? { ...item, name } : item)) });
                 }}
               />
-              <button type="button" className="icon-button" aria-label={`Remove the group ${group.name}`.trim()} title="Remove group" onClick={() => removeGroup(group.id)}>
+              <button type="button" className="icon-button" aria-label={t("Remove the group {name}", { name: group.name }).trim()} title={t("Remove group")} onClick={() => removeGroup(group.id)}>
                 <TrashIcon size={16} />
               </button>
             </header>
@@ -265,17 +265,17 @@ export function SpareCovers({ onClose }: { onClose: () => void }) {
         ))}
         {shown(WORN).length > 0 && (
           <>
-            <h2>On a book</h2>
+            <h2>{t("On a book")}</h2>
             {grid(WORN)}
           </>
         )}
         {arrangement.groups.length === 0 ? shown("").length > 0 && grid("") : (!needle || shown("").length > 0) && (
-          <section className="spare-group" aria-label="Unsorted">
-            <h2>Unsorted</h2>
+          <section className="spare-group" aria-label={t("Unsorted")}>
+            <h2>{t("Unsorted")}</h2>
             {grid("")}
           </section>
         )}
-        {needle && !found && <p className="muted">No covers match “{query.trim()}”.</p>}
+        {needle && !found && <p className="muted">{t("No covers match “{query}”.", { query: query.trim() })}</p>}
       </main>
       {looked && (
         <CoverLook
@@ -324,7 +324,7 @@ function CoverLook({ cover, covers, arrangement, onArrange, onLook, onClose, onC
   };
   const fail = (reason: unknown) => {
     setBusy(false);
-    setProblem(reason instanceof Error ? reason.message : "That didn’t work. Try again.");
+    setProblem(reason instanceof Error ? reason.message : t("That didn’t work. Try again."));
   };
   const close = () => {
     if (!busy) settle().then(onClose, fail);
@@ -333,7 +333,7 @@ function CoverLook({ cover, covers, arrangement, onArrange, onLook, onClose, onC
     setBusy(true);
     try {
       const named = await settle();
-      await studio.newProject(spareCoverTitle(named), undefined, (store) => wearSpareCover(store, named).catch(() => studio.notify("The cover couldn’t be added to the book")));
+      await studio.newProject(spareCoverTitle(named), undefined, (store) => wearSpareCover(store, named).catch(() => studio.notify(t("The cover couldn’t be added to the book"))));
       setBusy(false);
     } catch (reason) {
       fail(reason);
@@ -350,21 +350,21 @@ function CoverLook({ cover, covers, arrangement, onArrange, onLook, onClose, onC
           }}
         >
           <label>
-            Name
+            {t("Name")}
             <input value={name} maxLength={120} onChange={(event) => setName(event.target.value)} />
           </label>
-          <span className="muted small">{cover.book ? `${size} · On “${cover.book}”` : size}</span>
+          <span className="muted small">{cover.book ? t("{size} · On “{book}”", { size, book: cover.book }) : size}</span>
           {arrangement.groups.length > 0 && (
             <label>
-              Group
+              {t("Group")}
               <select value={home} onChange={(event) => onArrange(moveStack(arrangement, stack[0], event.target.value))}>
-                <option value="">None</option>
-                {arrangement.groups.map((group) => <option key={group.id} value={group.id}>{group.name || "Unnamed"}</option>)}
+                <option value="">{t("None")}</option>
+                {arrangement.groups.map((group) => <option key={group.id} value={group.id}>{group.name || t("Unnamed")}</option>)}
               </select>
             </label>
           )}
           {stack.length > 1 && (
-            <div ref={strip} className="spare-variants" role="group" aria-label="Variants" {...slide.area} onDragOver={(event) => slide.over(event, placeAt(event.currentTarget, "[data-slide]", event, "grid"))}>
+            <div ref={strip} className="spare-variants" role="group" aria-label={t("Variants")} {...slide.area} onDragOver={(event) => slide.over(event, placeAt(event.currentTarget, "[data-slide]", event, "grid"))}>
               {slide.fill(stack, (item) => item, slide.drag?.spot, (item, index) => (
                 <button key={item} type="button" data-slide="" className={slide.away(item).trim()} draggable={!busy} onDragStart={(event) => (event.dataTransfer.setData("text/plain", spareCoverTitle({ name: item })), slide.start(event, item, index))} onDragEnd={slide.cancel} aria-label={spareCoverTitle({ name: item })} aria-pressed={item === cover.name} disabled={busy} onClick={() => settle().then(() => onLook(item), fail)}>
                   <Cover cover={covers.get(item) ?? { name: item, at: 0 }} />
@@ -374,14 +374,14 @@ function CoverLook({ cover, covers, arrangement, onArrange, onLook, onClose, onC
           )}
           {stack.length > 1 && (
             <div className="spare-stack-actions">
-              <button type="button" disabled={stack[0] === cover.name} onClick={() => onArrange(putOnTop(arrangement, cover.name))}>Put on top</button>
-              <button type="button" onClick={() => onArrange(unstack(arrangement, cover.name))}>Take out of stack</button>
+              <button type="button" disabled={stack[0] === cover.name} onClick={() => onArrange(putOnTop(arrangement, cover.name))}>{t("Put on top")}</button>
+              <button type="button" onClick={() => onArrange(unstack(arrangement, cover.name))}>{t("Take out of stack")}</button>
             </div>
           )}
           {problem && <p className="danger-text" role="alert">{problem}</p>}
           <div className="dialog-actions">
-            <button type="button" className="ghost danger-text" disabled={busy} onClick={onDelete}>Delete</button>
-            <button type="button" className="primary" disabled={busy} onClick={() => void start()}>Start a book</button>
+            <button type="button" className="ghost danger-text" disabled={busy} onClick={onDelete}>{t("Delete")}</button>
+            <button type="button" className="primary" disabled={busy} onClick={() => void start()}>{t("Start a book")}</button>
           </div>
         </form>
       </div>

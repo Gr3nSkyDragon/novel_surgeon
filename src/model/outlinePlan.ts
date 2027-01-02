@@ -1,3 +1,4 @@
+import { t } from "../i18n";
 import { inlinesText, parseInlines, withoutNotes } from "./markdown";
 import { createId } from "./ids";
 import { manuscriptOrder, withFilenames } from "./project";
@@ -194,7 +195,7 @@ function unnumberExport(outline: Outline): Outline {
     ...act,
     chapters: act.chapters.map((chapter) => {
       const title = chapter.title.replace(/^\d+\.\s+/, "");
-      return { ...chapter, title: title === "Untitled chapter" ? "" : title };
+      return { ...chapter, title: title === t("Untitled chapter") ? "" : title };
     }),
   }));
 }
@@ -317,11 +318,11 @@ export function planFromOutline(project: Project, texts: Record<string, string>,
     else act = actsLeft.find((candidate) => candidate.id === item.id) ?? actsLeft.find((candidate) => key(candidate.title) === key(item.title!) && !outline.some((other) => other.id === candidate.id));
     if (act) actsLeft.splice(actsLeft.indexOf(act), 1);
     const id = act?.id ?? createId("act");
-    const title = item.title ?? act?.title ?? "Draft";
+    const title = item.title ?? act?.title ?? t("Draft");
     const plannedChapters: PlannedChapter[] = [];
     const chapterIds = item.chapters.map((entry) => {
       const found = matched.get(entry);
-      const title = entry.title.trim() || found?.title || "Untitled chapter";
+      const title = entry.title.trim() || found?.title || t("Untitled chapter");
       const beatsFrom = (old: Beat[]): Beat[] =>
         entry.beats.map((text, at) => {
           const same = old.find((beat) => beat.text.trim() === text.trim());
@@ -415,12 +416,12 @@ export function outlineText(outline: Outline): string {
   return outline
     .map((act) => {
       const body = act.chapters.map((chapter) => {
-        const parts = [`## ${chapter.title || "Untitled chapter"}`];
+        const parts = [`## ${chapter.title || t("Untitled chapter")}`];
         if (chapter.synopsis.trim()) parts.push(chapter.synopsis.trim());
         if (chapter.beats.length) parts.push(chapter.beats.map((beat) => `- ${beat}`).join("\n"));
         return parts.join("\n\n");
       });
-      return [...(act.title === null ? [] : [`# ${act.title || "Untitled act"}`]), ...body].join("\n\n");
+      return [...(act.title === null ? [] : [`# ${act.title || t("Untitled act")}`]), ...body].join("\n\n");
     })
     .join("\n\n") + "\n";
 }

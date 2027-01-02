@@ -1,3 +1,4 @@
+import { t } from "../i18n";
 import { useSyncExternalStore } from "react";
 import type { Speech } from "../model/speakers";
 import { bareText } from "../model/markdown";
@@ -191,7 +192,7 @@ function playSystem(line: Line, signal: AbortSignal): Promise<void> {
     const voice = speechSynthesis.getVoices().find((item) => SYSTEM + item.voiceURI === taste.voice);
     if (voice) words.voice = voice;
     words.rate = taste.speed;
-    const silent = () => fail(new Error("That voice didn't answer. Try another."));
+    const silent = () => fail(new Error(t("That voice didn't answer. Try another.")));
     let timer = 0;
     let started = false;
     words.onstart = () => (started = true);
@@ -220,7 +221,7 @@ export async function readFrom(spot: Spot): Promise<void> {
   let here = lineAt(spot);
   if (!here) {
     run = null;
-    set({ open: true, phase: "idle", line: null, error: "Nothing to read here yet." });
+    set({ open: true, phase: "idle", line: null, error: t("Nothing to read here yet.") });
     return;
   }
   if (!taste.voice.startsWith(SYSTEM) && !voiceReady()) {
@@ -276,7 +277,7 @@ async function readOn(start: { chapterId: string; line: Line }, mine: AbortContr
     if (mine.signal.aborted || run !== mine) return;
     run = null;
     const stopped = reason instanceof DOMException && reason.name === "AbortError";
-    set({ phase: "idle", error: stopped ? null : reason instanceof Error ? reason.message : "Reading stopped." });
+    set({ phase: "idle", error: stopped ? null : reason instanceof Error ? reason.message : t("Reading stopped.") });
   }
 }
 

@@ -1,3 +1,4 @@
+import { t, tx } from "../i18n";
 import { ProseTable } from "./ProseTable";
 import { BookPageView } from "./BookPageView";
 import { Extension } from "@tiptap/core";
@@ -183,7 +184,7 @@ export function useWritingDesk(): void {
           const src = await storeImage(kept.bytes, kept.mime);
           return src ? { src, ratio: Math.round((width / height) * 1000) / 1000 } : null;
         } catch {
-          actions.notify(`Couldn’t read ${file.name || "that picture"}.`);
+          actions.notify(t("Couldn’t read {name}.", { name: file.name || t("that picture") }));
           return null;
         }
       }),
@@ -279,20 +280,20 @@ export function ManuscriptView() {
       {cutId && (
         <div className="cut-banner" role="note">
           <div>
-            <strong>Cut Content</strong>
-            <span className="muted">Not part of the book.</span>
+            <strong>{t("Cut Content")}</strong>
+            <span className="muted">{t("Not part of the book.")}</span>
           </div>
           <button type="button" className="ghost small" onClick={() => studio.restoreChapter(cutId)}>
-            Put back in the manuscript
+            {t("Put back in the manuscript")}
           </button>
           <button type="button" className="ghost small" onClick={() => studio.selectChapter(order[0] ?? cutId, { scroll: true })} disabled={order.length === 0}>
-            Back to the manuscript
+            {t("Back to the manuscript")}
           </button>
         </div>
       )}
       {continuous && (
         <div className="page-bar">
-          <span className="page-bar-title">{chapterById.get(studio.activeChapterId ?? "")?.title || "Untitled chapter"}</span>
+          <span className="page-bar-title">{chapterById.get(studio.activeChapterId ?? "")?.title || t("Untitled chapter")}</span>
           <span ref={setTools} />
         </div>
       )}
@@ -348,7 +349,7 @@ function AddChapterButton({ afterId }: { afterId?: string }) {
         if (id) actions.selectChapter(id, { scroll: true });
       }}
     >
-      <PlusIcon size={16} /> Add a chapter
+      <PlusIcon size={16} />{" "}{t("Add a chapter")}
     </button>
   );
 }
@@ -360,14 +361,14 @@ function CopyForPosting({ chapterId, prose, onDone }: { chapterId: string; prose
     <button
       type="button"
       role="menuitem"
-      title="Options are in Tools > Web Serial"
+      title={t("Options are in Tools > Web Serial")}
       onClick={() => {
         onDone();
         const chapter = studio.project?.chapters.find((item) => item.id === chapterId);
         if (chapter) void copyForPosting(studio.project!, chapter, prose, studio);
       }}
     >
-      Copy for posting
+      {t("Copy for posting")}
     </button>
   );
 }
@@ -451,12 +452,12 @@ export const ChapterBlock = memo(function ChapterBlock({
       <div className={cut ? "chapter-top" : "chapter-top with-art"}>
       {!cut && <div className="chapter-headpiece before" aria-hidden="true" />}
       <header className="chapter-head">
-        <span className="chapter-number" title={cut && !loose ? "Cut Content" : undefined}>{loose ? "¶" : cut ? "✂" : index + 1}</span>
+        <span className="chapter-number" title={cut && !loose ? t("Cut Content") : undefined}>{loose ? "¶" : cut ? "✂" : index + 1}</span>
         <div className="chapter-title">
         {editingTitle ? (
           <input
             className="chapter-title-input"
-            aria-label="Chapter title"
+            aria-label={t("Chapter title")}
             defaultValue={title}
             autoFocus
             onFocus={(event) => event.target.select()}
@@ -473,9 +474,9 @@ export const ChapterBlock = memo(function ChapterBlock({
         ) : pad ? (
           <h2>{title}</h2>
         ) : (
-          <h2 title="Click to rename">
+          <h2 title={t("Click to rename")}>
             <button type="button" className="title-button" onClick={() => setEditingTitle(true)}>
-              {title || "Untitled chapter"}
+              {title || t("Untitled chapter")}
             </button>
           </h2>
         )}
@@ -483,16 +484,16 @@ export const ChapterBlock = memo(function ChapterBlock({
         <div className="chapter-tools">
         {!loose && <ChapterTag chapterId={id} tag={tag} tags={tags} />}
         {versions > 1 && (
-          <button type="button" className="tag-chip none" title="Compare or swap its versions" onClick={() => openChapterTool({ kind: "versions", id })}>
-            {versions} versions
+          <button type="button" className="tag-chip none" title={t("Compare or swap its versions")} onClick={() => openChapterTool({ kind: "versions", id })}>
+            {tx("{versions} versions", { versions })}
           </button>
         )}
-        <span className="chapter-meta">{words.toLocaleString()} words</span>
+        <span className="chapter-meta">{t("{words} words", { words: words.toLocaleString() })}</span>
         {(!pad || words > 0) && <span className="popover-wrap" ref={menuRef}>
           <button
             type="button"
             className="icon-button paper-icon"
-            aria-label={`More for ${title}`}
+            aria-label={t("More for {title}", { title })}
             aria-expanded={menu}
             onClick={() => setMenu((open) => !open)}
           >
@@ -509,7 +510,7 @@ export const ChapterBlock = memo(function ChapterBlock({
                   if (made) actions.selectChapter(made, { scroll: true });
                 }}
               >
-                Move to Loose Pages
+                {t("Move to Loose Pages")}
               </button>
             </div>
           )}
@@ -523,7 +524,7 @@ export const ChapterBlock = memo(function ChapterBlock({
                   setEditingTitle(true);
                 }}
               >
-                Rename
+                {t("Rename")}
               </button>
               {cut ? (
                 <button
@@ -535,7 +536,7 @@ export const ChapterBlock = memo(function ChapterBlock({
                     else actions.restoreChapter(id);
                   }}
                 >
-                  {loose ? "Make a chapter" : "Put back in the manuscript"}
+                  {loose ? t("Make a chapter") : t("Put back in the manuscript")}
                 </button>
               ) : (
                 <>
@@ -548,7 +549,7 @@ export const ChapterBlock = memo(function ChapterBlock({
                       if (added) actions.selectChapter(added, { scroll: true });
                     }}
                   >
-                    New chapter after this
+                    {t("New chapter after this")}
                   </button>
                   {prologue && (
                     <button
@@ -559,7 +560,7 @@ export const ChapterBlock = memo(function ChapterBlock({
                         actions.makePrologueChapter(id);
                       }}
                     >
-                      Make this Chapter 1
+                      {t("Make this Chapter 1")}
                     </button>
                   )}
                   {chapterOne && !prologue && (
@@ -571,7 +572,7 @@ export const ChapterBlock = memo(function ChapterBlock({
                         actions.makeChapterPrologue(id);
                       }}
                     >
-                      Make this a prologue
+                      {t("Make this a prologue")}
                     </button>
                   )}
                   {(["opening", "snapshots", "versions", "split", "merge", "export"] as const).map((kind) => (
@@ -584,7 +585,7 @@ export const ChapterBlock = memo(function ChapterBlock({
                         openChapterTool({ kind, id });
                       }}
                     >
-                      {kind === "opening" ? "Subtitle and epigraph" : kind === "snapshots" ? "Snapshots" : kind === "versions" ? "Versions" : kind === "split" ? "Split into chapters" : kind === "merge" ? "Merge chapters" : "Export"}
+                      {kind === "opening" ? t("Subtitle and epigraph") : kind === "snapshots" ? t("Snapshots") : kind === "versions" ? t("Versions") : kind === "split" ? t("Split into chapters") : kind === "merge" ? t("Merge chapters") : t("Export")}
                     </button>
                   ))}
                   <CopyForPosting chapterId={id} prose={prose} onDone={() => setMenu(false)} />
@@ -596,7 +597,7 @@ export const ChapterBlock = memo(function ChapterBlock({
                       actions.cutChapter(id);
                     }}
                   >
-                    Move to Cut Content
+                    {t("Move to Cut Content")}
                   </button>
                   <button
                     type="button"
@@ -606,7 +607,7 @@ export const ChapterBlock = memo(function ChapterBlock({
                       actions.loosenChapter(id);
                     }}
                   >
-                    Move to Scratchpad
+                    {t("Move to Scratchpad")}
                   </button>
                 </>
               )}
@@ -619,7 +620,7 @@ export const ChapterBlock = memo(function ChapterBlock({
                   actions.deleteChapter(id);
                 }}
               >
-                {loose ? "Delete page" : "Delete chapter"}
+                {loose ? t("Delete page") : t("Delete chapter")}
               </button>
             </div>
           )}
@@ -656,7 +657,7 @@ export const ChapterBlock = memo(function ChapterBlock({
         <button
           type="button"
           className="prose-button"
-          aria-label={`Edit ${title}`}
+          aria-label={t("Edit {title}", { title })}
           onClick={(event) => {
             // Keyboard "clicks" have no position: start at the top. A real click
             // puts the cursor right where it landed.
@@ -829,7 +830,7 @@ function ChapterEditor({
   // Only what the editor opens with; parsing the chapter again on every render is wasted work.
   const [content] = useState(() => docFor(source, prose));
   const [editorProps] = useState(() => ({
-    attributes: { class: source ? "writing-surface markdown-source" : "writing-surface", "aria-label": "Chapter text" },
+    attributes: { class: source ? "writing-surface markdown-source" : "writing-surface", "aria-label": t("Chapter text") },
     handleKeyDown: (_view: unknown, event: KeyboardEvent) => enterKeys.current(event),
     // Asked after each key that changes or moves in the text, but not for clicks.
     handleScrollToSelection: (view: EditorView) => {
@@ -1174,7 +1175,7 @@ function ChapterEditor({
         }
         if (request.kind === "insert") {
           insertText(editor, request, visited.current);
-          actions.notify(visited.current ? "Added at your cursor" : "Added to the end of the chapter");
+          actions.notify(visited.current ? t("Added at your cursor") : t("Added to the end of the chapter"));
           return;
         }
         flashTimer = applyCaret(editor, request, spotsRef.current, (id) => {
@@ -1358,7 +1359,7 @@ function NoteCard({
     <div
       className="note-card"
       role="dialog"
-      aria-label="Line note"
+      aria-label={t("Line note")}
       style={{ left, ...(below ? { top: rect.bottom + 6 } : { bottom: window.innerHeight - rect.top + 6 }), ["--note" as string]: GROUP_COLORS[finding.group] }}
       onMouseEnter={onEnter}
       onMouseLeave={onLeave}
@@ -1373,15 +1374,15 @@ function NoteCard({
         <span className="row note-fixes">
           {fixes.map((fix) => (
             <button key={fix} type="button" className="small" onClick={() => onFix(fix)}>
-              {fix || "Take it out"}
+              {fix || t("Take it out")}
             </button>
           ))}
         </span>
       )}
       <span className="row">
         {finding.spelling && (
-          <button type="button" className="ghost small" onClick={() => actions.changeProject((draft) => ({ ...draft, dictionary: [...(draft.dictionary ?? []).filter((item) => item !== word), word] }), { label: "the dictionary" })}>
-            Add to dictionary
+          <button type="button" className="ghost small" onClick={() => actions.changeProject((draft) => ({ ...draft, dictionary: [...(draft.dictionary ?? []).filter((item) => item !== word), word] }), { label: t("the dictionary") })}>
+            {t("Add to dictionary")}
           </button>
         )}
         {rule?.id && !finding.spelling && (
@@ -1392,22 +1393,22 @@ function NoteCard({
             onClick={() => {
               const before = grammarNow().ignored;
               ignoreRule(rule);
-              actions.notify("That rule is ignored from now on.", { action: { label: "Undo", run: () => setGrammar({ ignored: before }) } });
+              actions.notify(t("That rule is ignored from now on."), { action: { label: t("Undo"), run: () => setGrammar({ ignored: before }) } });
             }}
           >
-            Ignore this rule
+            {t("Ignore this rule")}
           </button>
         )}
         {onSynonyms && (
           <button type="button" className="ghost small" onClick={onSynonyms}>
-            Synonyms
+            {t("Synonyms")}
           </button>
         )}
         <button type="button" className="ghost small" onClick={onShow}>
-          See it in Line notes
+          {t("See it in Line notes")}
         </button>
         <button type="button" className="ghost small" onClick={onDismiss}>
-          Dismiss
+          {t("Dismiss")}
         </button>
       </span>
     </div>
@@ -1420,7 +1421,7 @@ function ChapterTag({ chapterId, tag, tags }: { chapterId: string; tag?: ColorTa
   const wrap = useRef<HTMLSpanElement>(null);
   useDismiss(open, () => setOpen(false), wrap);
   const pick = (tagId: string | null) => {
-    actions.changeProject((project) => setChapterColor(project, chapterId, tagId), { label: "chapter tag" });
+    actions.changeProject((project) => setChapterColor(project, chapterId, tagId), { label: t("chapter tag") });
     setOpen(false);
   };
   return (
@@ -1431,16 +1432,16 @@ function ChapterTag({ chapterId, tag, tags }: { chapterId: string; tag?: ColorTa
         style={tag ? { background: tag.hex } : undefined}
         aria-haspopup="menu"
         aria-expanded={open}
-        title="Change tag"
+        title={t("Change tag")}
         onClick={() => setOpen((value) => !value)}
       >
-        {tag?.name ?? "No tag"}
+        {tag?.name ?? t("No tag")}
       </button>
       {open && (
         <div className="popover-menu tag-menu" role="menu">
           <button type="button" role="menuitem" className={!tag ? "on" : ""} onClick={() => pick(null)}>
             <span className="tag-dot" />
-            No tag
+            {t("No tag")}
           </button>
           {tags.map((item) => (
             <button key={item.id} type="button" role="menuitem" className={item.id === tag?.id ? "on" : ""} onClick={() => pick(item.id)}>
@@ -1472,10 +1473,10 @@ function NameMenuCard({ editor }: { editor: Editor }) {
   const { left, bottom, top } = editor.view.coordsAtPos(menu.from);
   const tall = 12 + menu.options.length * 34;
   return createPortal(
-    <div className="popover-menu name-menu" role="listbox" aria-label="Names" style={{ left: Math.min(left, window.innerWidth - 240), top: bottom + 4 + tall < window.innerHeight ? bottom + 4 : top - 4 - tall }} onPointerDown={(event) => event.stopPropagation()}>
+    <div className="popover-menu name-menu" role="listbox" aria-label={t("Names")} style={{ left: Math.min(left, window.innerWidth - 240), top: bottom + 4 + tall < window.innerHeight ? bottom + 4 : top - 4 - tall }} onPointerDown={(event) => event.stopPropagation()}>
       {menu.options.map((option, index) => (
         <button key={option} type="button" role="option" aria-selected={index === menu.index} className={index === menu.index ? "on" : ""} onMouseDown={(event) => event.preventDefault()} onClick={() => takeName(editor.view, option)}>
-          {option} {index === menu.index && <kbd>{menu.chosen ? "Enter" : "Tab"}</kbd>}
+          {option} {index === menu.index && <kbd>{menu.chosen ? t("Enter") : t("Tab")}</kbd>}
         </button>
       ))}
     </div>,
@@ -1488,7 +1489,7 @@ function OpeningLines({ chapterId, subtitle, epigraph }: { chapterId: string } &
   const { subtitle: under, quote, source } = openingOf({ subtitle, epigraph });
   if (!under && !quote.length) return null;
   return (
-    <button type="button" className="chapter-opening" title="Change the subtitle and epigraph" onClick={() => openChapterTool({ kind: "opening", id: chapterId })}>
+    <button type="button" className="chapter-opening" title={t("Change the subtitle and epigraph")} onClick={() => openChapterTool({ kind: "opening", id: chapterId })}>
       {under && <span className="opening-subtitle">{under}</span>}
       {quote.length > 0 && (
         <span className="opening-epigraph">
@@ -1541,7 +1542,7 @@ const ProsePreview = memo(function ProsePreview({ prose, source, beats, marks = 
   const blocks = useMemo(() => parseProse(prose), [prose]);
   const guides = useMemo(() => guideBeats(beats, prose), [beats, prose]);
   if (guides.length) return <GuidedPreview prose={prose} source={source} guides={guides} />;
-  if (blocks.length === 0) return <p className="empty-prose">Start writing.</p>;
+  if (blocks.length === 0) return <p className="empty-prose">{t("Start writing.")}</p>;
   if (source) {
     return (
       <div className="prose-preview markdown-source">
@@ -1691,9 +1692,9 @@ function FindBar({
   const status =
     matches.length === 0
       ? isFind && !spotlight.query.trim()
-        ? "Type to search the whole book"
-        : "No matches"
-      : `${index >= 0 ? index + 1 : 0} of ${matches.length >= MAX_MATCHES ? `${MAX_MATCHES}+` : matches.length}${where ? ` · ${where}` : ""}`;
+        ? t("Type to search the whole book")
+        : t("No matches")
+      : t("{x} of {x2}{x3}", { x: index >= 0 ? index + 1 : 0, x2: matches.length >= MAX_MATCHES ? `${MAX_MATCHES}+` : matches.length, x3: where ? ` · ${where}` : "" });
 
   return (
     <div className={isFind ? "spotlight-bar find-bar" : "spotlight-bar"} role="search">
@@ -1703,8 +1704,8 @@ function FindBar({
           <input
             ref={inputRef}
             type="search"
-            aria-label="Find in book"
-            placeholder="Find in book"
+            aria-label={t("Find in book")}
+            placeholder={t("Find in book")}
             value={spotlight.query}
             onChange={(event) => actions.updateFind({ query: event.target.value })}
             onKeyDown={(event) => {
@@ -1722,17 +1723,17 @@ function FindBar({
         <>
           <span className="spotlight-swatch" aria-hidden="true" />
           <span className="spotlight-label">
-            Highlighting <strong>{spotlight.label}</strong>
+            {t("Highlighting")}{" "}<strong>{spotlight.label}</strong>
           </span>
         </>
       )}
       {isFind && (
-        <div className="segmented find-options" role="group" aria-label="Search options">
-          <button type="button" className={spotlight.caseSensitive ? "on" : ""} aria-pressed={spotlight.caseSensitive} title="Match case" onClick={() => actions.updateFind({ caseSensitive: !spotlight.caseSensitive })}>
-            Aa
+        <div className="segmented find-options" role="group" aria-label={t("Search options")}>
+          <button type="button" className={spotlight.caseSensitive ? "on" : ""} aria-pressed={spotlight.caseSensitive} title={t("Match case")} onClick={() => actions.updateFind({ caseSensitive: !spotlight.caseSensitive })}>
+            {t("Aa")}
           </button>
-          <button type="button" className={spotlight.wholeWord ? "on" : ""} aria-pressed={spotlight.wholeWord} title="Whole words only" onClick={() => actions.updateFind({ wholeWord: !spotlight.wholeWord })}>
-            Whole word
+          <button type="button" className={spotlight.wholeWord ? "on" : ""} aria-pressed={spotlight.wholeWord} title={t("Whole words only")} onClick={() => actions.updateFind({ wholeWord: !spotlight.wholeWord })}>
+            {t("Whole word")}
           </button>
         </div>
       )}
@@ -1741,23 +1742,23 @@ function FindBar({
           type="button"
           className={spotlight.replace ? "small replace-toggle on" : "small replace-toggle"}
           aria-expanded={spotlight.replace}
-          title={spotlight.replace ? "Hide replace" : "Find and replace (Ctrl+H)"}
+          title={spotlight.replace ? t("Hide replace") : t("Find and replace (Ctrl+H)")}
           onClick={() => {
             if (!spotlight.replace) focusReplace.current = true;
             actions.updateFind({ replace: !spotlight.replace });
           }}
         >
-          Replace
+          {t("Replace")}
         </button>
       )}
       <span className="find-status" aria-live="polite">
         {status}
       </span>
       <div className="find-steps">
-        <button type="button" className="icon-button" aria-label="Previous match (Shift+Enter)" title="Previous (Shift+Enter)" disabled={matches.length === 0} onClick={() => step(-1)}>
+        <button type="button" className="icon-button" aria-label={t("Previous match (Shift+Enter)")} title={t("Previous (Shift+Enter)")} disabled={matches.length === 0} onClick={() => step(-1)}>
           <ChevronDownIcon size={16} style={{ transform: "rotate(180deg)" }} />
         </button>
-        <button type="button" className="icon-button" aria-label="Next match (Enter)" title="Next (Enter)" disabled={matches.length === 0} onClick={() => step(1)}>
+        <button type="button" className="icon-button" aria-label={t("Next match (Enter)")} title={t("Next (Enter)")} disabled={matches.length === 0} onClick={() => step(1)}>
           <ChevronDownIcon size={16} />
         </button>
       </div>
@@ -1771,10 +1772,10 @@ function FindBar({
             actions.setView(back?.view ?? "analysis");
           }}
         >
-          Back to {spotlight.returnTo?.label ?? "Insights"}
+          {tx("Back to {label}", { label: spotlight.returnTo?.label ?? t("Insights") })}
         </button>
       )}
-      <button type="button" className="icon-button" aria-label={isFind ? "Close search (Esc)" : "Stop highlighting"} onClick={() => close(true)}>
+      <button type="button" className="icon-button" aria-label={isFind ? t("Close search (Esc)") : t("Stop highlighting")} onClick={() => close(true)}>
         <CloseIcon size={14} />
       </button>
       {isFind && spotlight.replace && (
@@ -1783,8 +1784,8 @@ function FindBar({
             <input
               ref={replaceRef}
               type="text"
-              aria-label="Replace with"
-              placeholder="Replace with"
+              aria-label={t("Replace with")}
+              placeholder={t("Replace with")}
               value={replacement}
               onChange={(event) => setReplacement(event.target.value)}
               onKeyDown={(event) => {
@@ -1798,19 +1799,19 @@ function FindBar({
               }}
             />
           </label>
-          <button type="button" className="small" disabled={matches.length === 0} title="Replace this one and go to the next (Enter)" onClick={replaceOne}>
-            Replace one
+          <button type="button" className="small" disabled={matches.length === 0} title={t("Replace this one and go to the next (Enter)")} onClick={replaceOne}>
+            {t("Replace one")}
           </button>
           <button
             type="button"
             className="small"
             disabled={matches.length === 0 || !pattern}
-            title="Replace every match in the manuscript"
+            title={t("Replace every match in the manuscript")}
             onClick={() => {
               if (pattern) actions.replaceAll(pattern, typed(), !spotlight.caseSensitive);
             }}
           >
-            Replace all
+            {t("Replace all")}
           </button>
         </div>
       )}

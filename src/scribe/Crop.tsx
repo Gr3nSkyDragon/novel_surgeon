@@ -1,7 +1,8 @@
+import { t } from "../i18n";
 import { useCallback, useRef } from "react";
 import { sound, type Corners, type Spot } from "./shape";
 
-const CORNERS = ["Top left", "Top right", "Bottom right", "Bottom left"];
+const CORNERS = [t("Top left"), t("Top right"), t("Bottom right"), t("Bottom left")];
 const STEPS: Record<string, Spot> = { ArrowLeft: { x: -1, y: 0 }, ArrowRight: { x: 1, y: 0 }, ArrowUp: { x: 0, y: -1 }, ArrowDown: { x: 0, y: 1 } };
 
 /** A photo with a corner to drag to each corner of the page. */
@@ -28,7 +29,7 @@ export function Crop({ photo, corners, still, onMove }: { photo: HTMLCanvasEleme
           <button
             key={CORNERS[index]}
             type="button"
-            aria-label={`${CORNERS[index]} corner`}
+            aria-label={t("{x} corner", { x: CORNERS[index] })}
             style={{ left: `${(corner.x / width) * 100}%`, top: `${(corner.y / height) * 100}%` }}
             onPointerDown={(event) => event.currentTarget.setPointerCapture(event.pointerId)}
             onPointerMove={(event) => {

@@ -1,3 +1,4 @@
+import { t } from "../i18n";
 /**
  * Writing history: when and how a book grew.
  *
@@ -317,7 +318,7 @@ function streaks(active: Set<string>, now: number): { longestStreak: number; cur
 
 /* Wording for the figures above */
 
-export const WEEKDAYS = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
+export const WEEKDAYS = [t("Sunday"), t("Monday"), t("Tuesday"), t("Wednesday"), t("Thursday"), t("Friday"), t("Saturday")];
 
 export function peak(values: number[]): number {
   return values.reduce((best, value, index) => (value > values[best] ? index : best), 0);
@@ -339,8 +340,8 @@ export function monthName(key: string): string {
 }
 
 export function duration(minutes: number): string {
-  if (minutes < 60) return `${minutes} min`;
+  if (minutes < 60) return t("{minutes} min", { minutes });
   const hours = Math.floor(minutes / 60);
   const rest = minutes % 60;
-  return rest ? `${hours} h ${rest} min` : `${hours} h`;
+  return rest ? t("{hours} h {rest} min", { hours, rest }) : `${hours} h`;
 }

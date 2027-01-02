@@ -1,3 +1,4 @@
+import { t } from "../i18n";
 import { addEntry, bible, entryById, FULL_SHEET, KIND_FIELDS, removeExtra, setExtra, setValue, updateEntry, type Entry, type EntryKind } from "./bible";
 import type { StoryCalendar } from "./calendar";
 import { storyChecks, type StoryCheck } from "./continuity";
@@ -77,7 +78,7 @@ export function sharedEntries(books: SeriesBook[]): SharedEntry[] {
     for (const entry of entries) {
       const home = homes.get(entry.id);
       if (home) home.places.push({ bookId: book.id, entry: spelledOut(book.project, entry) });
-      else groups.push({ key: seriesId(book.id, entry.id), kind: entry.kind, name: entry.name.trim() || "Unnamed", places: [{ bookId: book.id, entry: spelledOut(book.project, entry) }] });
+      else groups.push({ key: seriesId(book.id, entry.id), kind: entry.kind, name: entry.name.trim() || t("Unnamed"), places: [{ bookId: book.id, entry: spelledOut(book.project, entry) }] });
     }
   }
   return groups;
@@ -97,21 +98,21 @@ const VALUE_LABELS = new Map([...FULL_SHEET.flatMap((section) => section.fields)
 
 /** Every field any of these entries has something in, the name always first. */
 export function seriesFields(entries: Entry[]): SeriesField[] {
-  const fields: SeriesField[] = [{ key: "name", label: "Name" }];
+  const fields: SeriesField[] = [{ key: "name", label: t("Name") }];
   const add = (field: SeriesField) => {
     if (!fields.some((item) => item.key === field.key) && entries.some((entry) => readField(entry, field.key))) fields.push(field);
   };
-  add({ key: "picture", label: "Picture", picture: true });
-  add({ key: "aliases", label: "Other names" });
-  add({ key: "summary", label: "In one line", long: true });
-  add({ key: "role", label: "Role" });
-  add({ key: "say", label: "How it’s said" });
+  add({ key: "picture", label: t("Picture"), picture: true });
+  add({ key: "aliases", label: t("Other names") });
+  add({ key: "summary", label: t("In one line"), long: true });
+  add({ key: "role", label: t("Role") });
+  add({ key: "say", label: t("How it’s said") });
   for (const key of VALUE_LABELS.keys()) add({ key: `value:${key}`, label: VALUE_LABELS.get(key)!, long: true });
   for (const entry of entries) {
     for (const key of Object.keys(entry.values)) add({ key: `value:${key}`, label: VALUE_LABELS.get(key) ?? key, long: true });
     for (const field of entry.extra) add({ key: `extra:${tidy(field.label)}`, label: field.label.trim(), long: true });
   }
-  add({ key: "page", label: "Notes", long: true });
+  add({ key: "page", label: t("Notes"), long: true });
   return fields;
 }
 
@@ -370,7 +371,7 @@ export function bindSeries(books: SeriesBook[], saved: string[] = []): BoundSeri
     const reading = manuscriptOrder(book.project);
     for (const id of reading) {
       const chapter = byId.get(id)!;
-      chapters.push({ ...chapter, id: at(id), title: `${chapter.title.trim() || "Untitled chapter"} · ${book.title}`, colorTagId: null, beats: chapter.beats.map((beat) => bindBeat(beat, at, who)) });
+      chapters.push({ ...chapter, id: at(id), title: `${chapter.title.trim() || t("Untitled chapter")} · ${book.title}`, colorTagId: null, beats: chapter.beats.map((beat) => bindBeat(beat, at, who)) });
       texts[at(id)] = book.texts[id] ?? "";
     }
     const grid = plotting(book.project);
@@ -473,8 +474,8 @@ export function seriesChecks(books: SeriesBook[], bound: BoundSeries): StoryChec
         kind: "facts",
         about: [group.key],
         key: `story-facts-${group.key}-${differs.map((field) => field.key).join("-")}`,
-        text: `**${group.name}** isn’t described the same way in every book: ${differs.map((field) => field.label.toLowerCase()).join(", ")}.`,
-        detail: `In ${group.places.map((place) => titles.get(place.bookId)).join(", ")}. See them side by side under Story Bible.`,
+        text: t("**{name}** isn’t described the same way in every book: {map}.", { name: group.name, map: differs.map((field) => field.label.toLowerCase()).join(", ") }),
+        detail: t("In {map}. See them side by side under Story Bible.", { map: group.places.map((place) => titles.get(place.bookId)).join(", ") }),
         chapterIds: [],
       },
     ];
@@ -484,14 +485,14 @@ export function seriesChecks(books: SeriesBook[], bound: BoundSeries): StoryChec
     if (relation.kind !== "enemy") return [];
     const ally = bound.project.bible!.relations!.find((other) => other.kind === "ally" && bookOf(other.id) !== bookOf(relation.id) && [other.from, other.to].includes(relation.from) && [other.from, other.to].includes(relation.to));
     if (!ally) return [];
-    const name = (id: string) => bound.shared.find((group) => group.key === id)?.name ?? "Unnamed";
+    const name = (id: string) => bound.shared.find((group) => group.key === id)?.name ?? t("Unnamed");
     return [
       {
         kind: "facts",
         about: [relation.from, relation.to],
         key: `story-ties-${relation.id}-${ally.id}`,
-        text: `**${name(relation.from)}** and **${name(relation.to)}** are ${relationKind("ally").label.toLowerCase()} in ${titles.get(bookOf(ally.id))} and ${relationKind("enemy").label.toLowerCase()} in ${titles.get(bookOf(relation.id))}.`,
-        detail: "Fine if something came between them. If not, one of the two links needs changing.",
+        text: t("**{name}** and **{name2}** are {label} in {get} and {label2} in {get2}.", { name: name(relation.from), name2: name(relation.to), label: relationKind("ally").label.toLowerCase(), get: titles.get(bookOf(ally.id)), label2: relationKind("enemy").label.toLowerCase(), get2: titles.get(bookOf(relation.id)) }),
+        detail: t("Fine if something came between them. If not, one of the two links needs changing."),
         chapterIds: [],
       },
     ];

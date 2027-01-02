@@ -1,3 +1,4 @@
+import { t } from "../i18n";
 import { useSyncExternalStore } from "react";
 import { groupOf, registerOrnament, type OrnamentMoves } from "../model/ornaments";
 import { registerOwnFace, registerOwnFont, textFontId, type PageStyle } from "../model/pageStyle";
@@ -178,7 +179,7 @@ export async function addPieces(files: File[], use: OrnamentUse): Promise<{ ids:
       ids.push(item.id);
       if (warning) notes.push(warning);
     } catch (reason) {
-      notes.push(reason instanceof Error ? reason.message : `“${file.name}” could not be added.`);
+      notes.push(reason instanceof Error ? reason.message : t("“{name}” could not be added.", { name: file.name }));
     }
   }
   changed();

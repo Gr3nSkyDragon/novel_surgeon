@@ -1,3 +1,4 @@
+import { t } from "../i18n";
 import { escapeHtml } from "./markdown";
 import { chartSvg, type Chart } from "./reportCharts";
 
@@ -33,8 +34,8 @@ export type Report = { title: string; subtitle: string; blocks: ReportBlock[] };
 export type Paper = "letter" | "a4";
 
 export const PAPERS: { id: Paper; label: string; size: string }[] = [
-  { id: "letter", label: "Letter, 8.5 × 11 in", size: "8.5in 11in" },
-  { id: "a4", label: "A4, 210 × 297 mm", size: "210mm 297mm" },
+  { id: "letter", label: t("Letter, 8.5 × 11 in"), size: "8.5in 11in" },
+  { id: "a4", label: t("A4, 210 × 297 mm"), size: "210mm 297mm" },
 ];
 
 /** Letter in the places that use it, A4 everywhere else. */

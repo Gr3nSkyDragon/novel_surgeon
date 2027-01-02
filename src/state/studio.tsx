@@ -1,3 +1,4 @@
+import { t, tn } from "../i18n";
 import { outlineAs } from "./outlineAs";
 import { outlineOf } from "../model/outlinePlan";
 import { createContext, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
@@ -116,16 +117,16 @@ import { reportHtml, usualPaper, type Paper, type Report } from "../model/report
 export type View = "manuscript" | "outline" | "brainstorm" | "analysis" | "plotgrid" | "timeline" | "bible" | "storygraph" | "plotlines" | "scratchpad";
 
 export const VIEWS: { id: View; label: string }[] = [
-  { id: "manuscript", label: "Write" },
-  { id: "scratchpad", label: "Scratchpad" },
-  { id: "outline", label: "Outline" },
-  { id: "brainstorm", label: "Board" },
-  { id: "analysis", label: "Insights" },
-  { id: "plotgrid", label: "Plot Grid" },
-  { id: "timeline", label: "Timeline" },
-  { id: "bible", label: "Story Bible" },
-  { id: "storygraph", label: "Story Graph" },
-  { id: "plotlines", label: "Plotlines" },
+  { id: "manuscript", label: t("Write") },
+  { id: "scratchpad", label: t("Scratchpad") },
+  { id: "outline", label: t("Outline") },
+  { id: "brainstorm", label: t("Board") },
+  { id: "analysis", label: t("Insights") },
+  { id: "plotgrid", label: t("Plot Grid") },
+  { id: "timeline", label: t("Timeline") },
+  { id: "bible", label: t("Story Bible") },
+  { id: "storygraph", label: t("Story Graph") },
+  { id: "plotlines", label: t("Plotlines") },
 ];
 
 type ImportPrompt = {
@@ -542,7 +543,7 @@ export function StudioProvider({ children }: { children: ReactNode }) {
     const putAway = async (): Promise<boolean> => {
       const open = live.current;
       if (!open.project) return true;
-      if (open.store?.kind === "memory" && !window.confirm("This book is only in memory. Close it without saving?")) return false;
+      if (open.store?.kind === "memory" && !window.confirm(t("This book is only in memory. Close it without saving?"))) return false;
       settleTyping();
       await settleSeries();
       await saver.current?.flush();
@@ -590,7 +591,7 @@ export function StudioProvider({ children }: { children: ReactNode }) {
       await saver.current?.flush();
       await recorder.current?.flush();
       await actions.openLibraryProject(found[0].id);
-      if (!live.current.project || !fits(live.current.project)) throw new Error("Could not open that book.");
+      if (!live.current.project || !fits(live.current.project)) throw new Error(t("Could not open that book."));
       return "open";
     };
     const matching = async (fits: (book: Project) => boolean): Promise<LibraryProject[]> => {
@@ -626,7 +627,7 @@ export function StudioProvider({ children }: { children: ReactNode }) {
         .catch((reason: unknown) => {
           setProjects([]);
           setProjectsLoaded(true);
-          fail(reason, "The projects folder could not be read.");
+          fail(reason, t("The projects folder could not be read."));
         });
     };
 
@@ -649,7 +650,7 @@ export function StudioProvider({ children }: { children: ReactNode }) {
         () => (live.current.project ? { project: live.current.project, texts: live.current.texts } : null),
         (state, message) => {
           setSaveState(state);
-          if (state === "error" && message) setError(`Saving paused: ${message}. Novel Surgeon will keep trying.`);
+          if (state === "error" && message) setError(t("Saving paused: {message}. Novel Surgeon will keep trying.", { message }));
           if (state === "saved") setError((current) => (current?.startsWith("Saving paused") ? null : current));
         },
       );
@@ -700,7 +701,7 @@ export function StudioProvider({ children }: { children: ReactNode }) {
       const nextStore = libraryStore(book);
       const loaded = await loadStudio(nextStore);
       await makeBackup(book.id, "daily").catch(() => undefined);
-      adopt(nextStore, loaded.project, loaded.texts, `Opened ${loaded.project.title}`);
+      adopt(nextStore, loaded.project, loaded.texts, t("Opened {title}", { title: loaded.project.title }));
       setOutsideId(book.id);
       outsideFolder.current = book.folder;
     };
@@ -802,7 +803,7 @@ export function StudioProvider({ children }: { children: ReactNode }) {
           return [id, applyEdits(before, replaceEdits(before, hits, (found) => (keepCase ? matchCase(found, replacement) : replacement)))];
         }),
       );
-      if (matches.length) rewrite(chapters, matches.length === 1 ? "replacing a match" : `replacing ${matches.length.toLocaleString()} matches`);
+      if (matches.length) rewrite(chapters, tn(matches.length, "replacing a match", "replacing {matches} matches", { matches: matches.length.toLocaleString() }));
       return matches.length;
     };
 
@@ -841,7 +842,7 @@ export function StudioProvider({ children }: { children: ReactNode }) {
         showWords(restoredTexts);
         stayOpen(current.project, restored);
       }
-      notify(`Undid ${entry.label}`);
+      notify(t("Undid {label}", { label: entry.label }));
     };
 
     const redo = () => {
@@ -870,7 +871,7 @@ export function StudioProvider({ children }: { children: ReactNode }) {
         showWords(entry.texts);
         stayOpen(current.project, again);
       }
-      notify(`Redid ${entry.label}`);
+      notify(t("Redid {label}", { label: entry.label }));
     };
 
     /** Puts the parts of a chapter in chapters of their own, after it. Returns the new ones. */
@@ -922,8 +923,8 @@ export function StudioProvider({ children }: { children: ReactNode }) {
       const heading = ownHeading(blocks);
       askTitles(
         [
-          { label: "Document name", titles: [titleFromFilename(name)] },
-          heading ? { label: "Heading", titles: [heading] } : { label: "Next chapter", titles: [nextChapterTitle(book)] },
+          { label: t("Document name"), titles: [titleFromFilename(name)] },
+          heading ? { label: t("Heading"), titles: [heading] } : { label: t("Next chapter"), titles: [nextChapterTitle(book)] },
         ],
         ([title]) => openFromImport([{ ...drafts[0], title }], name),
       );
@@ -937,10 +938,10 @@ export function StudioProvider({ children }: { children: ReactNode }) {
       const imported = settleNotes(importIntoProject(current.project, drafts, current.texts, empty), current.texts, how);
       if (empty) imported.project = respectNumbers(imported.project);
       recorder.current?.imported(current.texts, imported.texts);
-      commit(imported.project, imported.texts, { label: `import of ${source}` });
+      commit(imported.project, imported.texts, { label: t("import of {source}", { source }) });
       activate(manuscriptOrder(imported.project)[0] ?? null);
       setViewState("manuscript");
-      notify(`Imported ${drafts.length} chapter${drafts.length === 1 ? "" : "s"} from ${source}`);
+      notify(tn(drafts.length, "Imported {drafts} chapter from {source}", "Imported {drafts} chapters from {source}", { drafts: drafts.length, source }));
     };
 
     /** Everything besides the chapters that a finished book needs, gathered from the project and the app's own files. */
@@ -949,7 +950,7 @@ export function StudioProvider({ children }: { children: ReactNode }) {
       const accent = currentAppearance().accent;
       // Titles are measured in the text's typeface, so it has to be in first.
       const face = fontById(page.font);
-      if (face.faces) await Promise.all(["", "italic ", "bold "].map((style) => document.fonts.load(`${style}16px ${face.stack}`).catch(() => undefined)));
+      if (face.faces) await Promise.all(["", "italic ", "bold "].map((style) => document.fonts.load(t("{style}16px {stack}", { style, stack: face.stack })).catch(() => undefined)));
       const art = await loadBookArt(page, { ink: INK, accent });
       return { page, accent, art, front: await withMaps(await withLogo(quotePages(frontPages(current), current.quotes), store), store), back: await withMaps(quotePages(backPages(current), current.quotes), store), pages: pagePlan(current), language: bookLanguage(current) };
     };
@@ -963,7 +964,7 @@ export function StudioProvider({ children }: { children: ReactNode }) {
         if (bytes) found[name] = bytes;
       }
       const lost = names.size - Object.keys(found).length;
-      if (lost) notify(lost === 1 ? "A picture’s file is missing, so it was left out." : `${lost} pictures’ files are missing, so they were left out.`);
+      if (lost) notify(tn(lost, "A picture’s file is missing, so it was left out.", "{lost} pictures’ files are missing, so they were left out.", { lost }));
       return found;
     };
 
@@ -978,7 +979,7 @@ export function StudioProvider({ children }: { children: ReactNode }) {
           if (!item.logo) return item;
           const bytes = await store?.readBytes(item.logo.file).catch(() => null);
           if (bytes) return { ...item, logo: { ...item.logo, bytes } };
-          notify(`The publisher logo “${item.logo.name}” is missing and was left out. Choose it again on the copyright page.`);
+          notify(t("The publisher logo “{name}” is missing and was left out. Choose it again on the copyright page.", { name: item.logo.name }));
           return { ...item, logo: undefined };
         }),
       );
@@ -993,7 +994,7 @@ export function StudioProvider({ children }: { children: ReactNode }) {
               const bytes = map.svg ? new Uint8Array() : await store?.readBytes(map.file).catch(() => null);
               const picture = bytes && (await drawMap(map, bytes).catch(() => null));
               if (picture) return [{ ...map, bytes: picture }];
-              notify(`The picture of the ${map.chart ? "chart" : "map"} “${map.name || "Untitled"}” is missing, so it was left out. Add it again in the Story Bible.`);
+              notify((map.chart ? t("The picture of the chart “{name}” is missing, so it was left out. Add it again in the Story Bible.", { name: map.name || t("Untitled") }) : t("The picture of the map “{name}” is missing, so it was left out. Add it again in the Story Bible.", { name: map.name || t("Untitled") })));
               return [];
             }),
           );
@@ -1008,7 +1009,7 @@ export function StudioProvider({ children }: { children: ReactNode }) {
       const font = page.dropCap === "off" ? undefined : dropLetter(page, "A").font;
       if (!font?.file) return undefined;
       const response = await fetch(dropFontUrl(font));
-      if (!response.ok) throw new Error("The drop cap font could not be loaded.");
+      if (!response.ok) throw new Error(t("The drop cap font could not be loaded."));
       return new Uint8Array(await response.arrayBuffer());
     };
 
@@ -1019,7 +1020,7 @@ export function StudioProvider({ children }: { children: ReactNode }) {
           .filter((face) => !face.sealed)
           .map(async ({ style, url }) => {
             const response = await fetch(url.startsWith("blob:") ? url : `${import.meta.env.BASE_URL}${url}`);
-            if (!response.ok) throw new Error("The book’s typeface could not be loaded.");
+            if (!response.ok) throw new Error(t("The book’s typeface could not be loaded."));
             return { style, bytes: new Uint8Array(await response.arrayBuffer()) };
           }),
       );
@@ -1028,7 +1029,7 @@ export function StudioProvider({ children }: { children: ReactNode }) {
     const loadSceneFont = async (page: PageStyle): Promise<Uint8Array | undefined> => {
       if (!needsSceneFont(page)) return undefined;
       const response = await fetch(sceneFontUrl());
-      if (!response.ok) throw new Error("The scene break font could not be loaded.");
+      if (!response.ok) throw new Error(t("The scene break font could not be loaded."));
       return new Uint8Array(await response.arrayBuffer());
     };
 
@@ -1046,7 +1047,7 @@ export function StudioProvider({ children }: { children: ReactNode }) {
         import("../model/insightsReport"),
         analyzeStats(input, "report"),
         // The rest of the report is worth having even if the line notes fail.
-        analyzeBook(input).catch((reason: unknown) => ({ findings: [], note: reason instanceof Error ? reason.message : "Blue Pencil could not read this book." })),
+        analyzeBook(input).catch((reason: unknown) => ({ findings: [], note: reason instanceof Error ? reason.message : t("Blue Pencil could not read this book.") })),
         history ? verifyLog(history.log) : undefined,
       ]);
       const dismissed = new Set(book.dismissedNotes ?? []);
@@ -1066,7 +1067,7 @@ export function StudioProvider({ children }: { children: ReactNode }) {
           const { buildMarkdown } = await import("../model/exportMarkdown");
           const markdown = buildMarkdown(project, current.texts);
           await saveBytes(`${slug}.md`, new TextEncoder().encode(markdown), "text/markdown");
-          notify("Exported a Markdown file");
+          notify(t("Exported a Markdown file"));
           return;
         }
         const { page, accent, art, front, back, language } = await dressing(project, current.store);
@@ -1085,9 +1086,9 @@ export function StudioProvider({ children }: { children: ReactNode }) {
           if (kind === "review" && current.store) await snapshotChapters(current.store, current.texts, book.map((chapter) => chapter.id), REVIEW_SNAPSHOT, true);
           await saveBytes(kind === "docx" ? `${slug}.docx` : `${slug}-${kind}.docx`, bytes, DOCX_TYPE);
         }
-        notify(kind === "epub" ? (part ? "Exported an EPUB" : "Exported an EPUB for KDP") : kind === "manuscript" ? "Exported a Word file in Standard Manuscript Format" : kind === "review" ? "Exported a review copy" : "Exported a Word file");
+        notify(kind === "epub" ? (part ? t("Exported an EPUB") : t("Exported an EPUB for KDP")) : kind === "manuscript" ? t("Exported a Word file in Standard Manuscript Format") : kind === "review" ? t("Exported a review copy") : t("Exported a Word file"));
       } catch (reason) {
-        fail(reason, "Could not export.");
+        fail(reason, t("Could not export."));
       }
     };
 
@@ -1106,7 +1107,7 @@ export function StudioProvider({ children }: { children: ReactNode }) {
         const urls = Object.fromEntries(picturesIn(book.map((chapter) => current.texts[chapter.id] ?? "")).map((path) => [path, pictureUrl(path) ?? ""]));
         setPrint({ kind: "book", mode, trim: nextTrim, layout: nextLayout, onCover, cover, part, html: buildPrintHtml(title, book, nextTrim, { ...parts, layout: nextLayout, headers: mode === "kdp" ? current.project.print?.headers : undefined, artUrl: printArtUrl, pictures: urls }) });
       } catch (reason) {
-        fail(reason, "Could not lay out the book.");
+        fail(reason, t("Could not lay out the book."));
       }
     };
 
@@ -1163,30 +1164,30 @@ export function StudioProvider({ children }: { children: ReactNode }) {
         const key = noteKey(finding);
         const dismissed = current.dismissedNotes ?? [];
         if (dismissed.includes(key)) return;
-        commit({ ...current, dismissedNotes: [...dismissed, key] }, undefined, { label: "dismissing a note" });
-        notify("Note dismissed", { action: { label: "Undo", run: undo } });
+        commit({ ...current, dismissedNotes: [...dismissed, key] }, undefined, { label: t("dismissing a note") });
+        notify(t("Note dismissed"), { action: { label: t("Undo"), run: undo } });
       },
       restoreNotes: () => {
         const current = live.current.project;
         if (!current || !current.dismissedNotes?.length) return;
         const count = current.dismissedNotes.length;
-        commit({ ...current, dismissedNotes: [] }, undefined, { label: "restoring notes" });
-        notify(count === 1 ? "1 dismissed note is back" : `${count} dismissed notes are back`);
+        commit({ ...current, dismissedNotes: [] }, undefined, { label: t("restoring notes") });
+        notify(tn(count, "1 dismissed note is back", "{count} dismissed notes are back", { count }));
       },
       dismissCallout: (key) => {
         const current = live.current.project;
         if (!current) return;
         const dismissed = current.dismissedCallouts ?? [];
         if (dismissed.includes(key)) return;
-        commit({ ...current, dismissedCallouts: [...dismissed, key] }, undefined, { label: "dismissing a suggestion" });
-        notify("Suggestion hidden for this book", { action: { label: "Undo", run: undo } });
+        commit({ ...current, dismissedCallouts: [...dismissed, key] }, undefined, { label: t("dismissing a suggestion") });
+        notify(t("Suggestion hidden for this book"), { action: { label: t("Undo"), run: undo } });
       },
       restoreCallouts: () => {
         const current = live.current.project;
         if (!current || !current.dismissedCallouts?.length) return;
         const count = current.dismissedCallouts.length;
-        commit({ ...current, dismissedCallouts: [] }, undefined, { label: "restoring suggestions" });
-        notify(count === 1 ? "1 hidden suggestion is back" : `${count} hidden suggestions are back`);
+        commit({ ...current, dismissedCallouts: [] }, undefined, { label: t("restoring suggestions") });
+        notify(tn(count, "1 hidden suggestion is back", "{count} hidden suggestions are back", { count }));
       },
       showNote: (finding) => {
         setSelectedFindingId(finding.id);
@@ -1236,12 +1237,12 @@ export function StudioProvider({ children }: { children: ReactNode }) {
         const sample = createSample();
         const nextStore = memoryStore();
         void saveStudio(nextStore, sample.project, sample.texts).then(() => {
-          adopt(nextStore, sample.project, sample.texts, "Sample book is open in memory.");
+          adopt(nextStore, sample.project, sample.texts, t("Sample book is open in memory."));
         });
       },
       newProject: async (title, shelfId, dress) => {
         try {
-          const name = title.trim() || "Untitled";
+          const name = title.trim() || t("Untitled");
           const createdFolder = await createLibraryProject(name);
           const created = createEmptyProject(name);
           const nextStore = libraryStore(createdFolder);
@@ -1251,11 +1252,11 @@ export function StudioProvider({ children }: { children: ReactNode }) {
             const shelves = await listShelves();
             if (shelves.some((shelf) => shelf.id === shelfId)) await saveShelves(moveBookToShelf(shelves, createdFolder.id, shelfId));
           }
-          adopt(nextStore, created.project, created.texts, `Created ${created.project.title}.`);
+          adopt(nextStore, created.project, created.texts, t("Created {title}.", { title: created.project.title }));
           setLibraryId(createdFolder.id);
           refreshProjects();
         } catch (reason) {
-          fail(reason, "Could not create a project.");
+          fail(reason, t("Could not create a project."));
         }
       },
       openTutorial: async (start) => {
@@ -1266,13 +1267,13 @@ export function StudioProvider({ children }: { children: ReactNode }) {
           const createdFolder = await createLibraryProject(created.project.title);
           const nextStore = libraryStore(createdFolder);
           await saveStudio(nextStore, created.project, created.texts);
-          adopt(nextStore, created.project, created.texts, `Created ${created.project.title}.`);
+          adopt(nextStore, created.project, created.texts, t("Created {title}.", { title: created.project.title }));
           setLibraryId(createdFolder.id);
           const { runs } = tutorial();
           setTutorial({ ...tutorial(), offered: true, runs: { ...runs, [partOf(start)]: { status: "going", start, ...(start === "own" && runs.polish?.start === "practice" && runs.polish.status === "done" && { again: true }), made: created.project.createdAt, book: createdFolder.id, scene: FIRST[start], before: marksOf(created.project, created.texts) } } });
           refreshProjects();
         } catch (reason) {
-          fail(reason, "Could not open the tutorial.");
+          fail(reason, t("Could not open the tutorial."));
         }
       },
       openLesson: async (id, { book, then } = {}) => {
@@ -1290,7 +1291,7 @@ export function StudioProvider({ children }: { children: ReactNode }) {
               const folder = await createLibraryProject(project.title);
               const nextStore = libraryStore(folder);
               await saveStudio(nextStore, project, texts);
-              adopt(nextStore, project, texts, `Created ${project.title}.`);
+              adopt(nextStore, project, texts, t("Created {title}.", { title: project.title }));
               setLibraryId(folder.id);
               setTutorial({ ...tutorial(), offered: true, draft: folder.id });
               refreshProjects();
@@ -1303,7 +1304,7 @@ export function StudioProvider({ children }: { children: ReactNode }) {
           setNotesPanel({ open: false });
           startLesson(id, then);
         } catch (reason) {
-          fail(reason, "Could not open the lesson.");
+          fail(reason, t("Could not open the lesson."));
         }
       },
       resumeTutorial: async (part) => {
@@ -1323,12 +1324,12 @@ export function StudioProvider({ children }: { children: ReactNode }) {
           const before = tutorial();
           setTutorial({ ...before, runs: { ...before.runs, [part]: { ...run, status: "going" } } });
         } catch (reason) {
-          fail(reason, "Could not open the tutorial.");
+          fail(reason, t("Could not open the tutorial."));
         }
       },
       newScript: async (title, source, novel) => {
         try {
-          const name = (source?.titlePage.title ?? title).replace(/\s+/g, " ").trim() || "Untitled";
+          const name = (source?.titlePage.title ?? title).replace(/\s+/g, " ").trim() || t("Untitled");
           const createdFolder = await createLibraryProject(name);
           const created = createEmptyProject(name);
           const [chapter] = created.project.chapters;
@@ -1336,7 +1337,7 @@ export function StudioProvider({ children }: { children: ReactNode }) {
           // A script that came with a title page keeps to it; a new one starts with the writer's own details.
           const titlePage = { ...emptyTitlePage(name), ...(source ? {} : savedContact()), ...page };
           const along = novel && broughtAlong(novel.project);
-          const project: Project = { ...created.project, ...along?.more, kind: "screenplay", chapters: [{ ...chapter, title: "Script", filename: "001-script.md" }], script: { titlePage, showTitlePage: true, ...(source ? { pages: layOut(source.lines).pages.length, scenes: scenesOf(source.lines).length } : {}), ...(source?.omitted.length ? { omitted: source.omitted } : {}) } };
+          const project: Project = { ...created.project, ...along?.more, kind: "screenplay", chapters: [{ ...chapter, title: t("Script"), filename: "001-script.md" }], script: { titlePage, showTitlePage: true, ...(source ? { pages: layOut(source.lines).pages.length, scenes: scenesOf(source.lines).length } : {}), ...(source?.omitted.length ? { omitted: source.omitted } : {}) } };
           const nextStore = libraryStore(createdFolder);
           const words = { [chapter.id]: source ? buildFountain(source.lines).trim() : "" };
           for (const path of along?.pictures ?? []) {
@@ -1344,17 +1345,17 @@ export function StudioProvider({ children }: { children: ReactNode }) {
             if (bytes) await nextStore.writeBytes(path, bytes);
           }
           await saveStudio(nextStore, project, words);
-          adopt(nextStore, project, words, source && !novel ? `Imported ${name}` : `Created ${name}`);
+          adopt(nextStore, project, words, source && !novel ? t("Imported {name}", { name }) : t("Created {name}", { name }));
           setLibraryId(createdFolder.id);
           refreshProjects();
         } catch (reason) {
-          fail(reason, "Could not create a screenplay.");
+          fail(reason, t("Could not create a screenplay."));
         }
       },
       bundleShelf: async (title, bookIds, shelfId) => {
         try {
-          const name = title.trim() || "Omnibus";
-          if (bookIds.length < 2) throw new Error("An omnibus needs at least two books.");
+          const name = title.trim() || t("Omnibus");
+          if (bookIds.length < 2) throw new Error(t("An omnibus needs at least two books."));
           if (live.current.libraryId && bookIds.includes(live.current.libraryId)) {
             settleTyping();
             await saver.current?.flush();
@@ -1364,7 +1365,7 @@ export function StudioProvider({ children }: { children: ReactNode }) {
           const stores: ProjectStore[] = [];
           for (const id of bookIds) {
             const listed = listing.projects.find((item) => item.id === id);
-            if (!listed) throw new Error("One of those books is no longer in the library.");
+            if (!listed) throw new Error(t("One of those books is no longer in the library."));
             stores.push(libraryStore(listed));
             books.push(await loadStudio(stores[stores.length - 1]));
           }
@@ -1381,11 +1382,11 @@ export function StudioProvider({ children }: { children: ReactNode }) {
               await saveShelfState({ shelves: moveBookToShelf(state.shelves, createdFolder.id, shelfId), order: state.order });
             }
           }
-          adopt(nextStore, bundled.project, bundled.texts, `Created ${bundled.project.title}.`);
+          adopt(nextStore, bundled.project, bundled.texts, t("Created {title}.", { title: bundled.project.title }));
           setLibraryId(createdFolder.id);
           refreshProjects();
         } catch (reason) {
-          fail(reason, "Could not make the omnibus.");
+          fail(reason, t("Could not make the omnibus."));
         }
       },
       renameProject: async (title, id) => {
@@ -1395,18 +1396,18 @@ export function StudioProvider({ children }: { children: ReactNode }) {
           const current = live.current;
           const libraryId = id ?? current.libraryId;
           if (current.project && (!id || id === current.libraryId)) {
-            commit({ ...current.project, title: name }, undefined, { label: "book rename" });
+            commit({ ...current.project, title: name }, undefined, { label: t("book rename") });
           }
           if (libraryId) await renameLibraryProject(libraryId, name);
           refreshProjects();
         } catch (reason) {
-          fail(reason, "Could not rename that book.");
+          fail(reason, t("Could not rename that book."));
         }
       },
       closeProject: async () => {
         const current = live.current;
         if (current.store?.kind === "memory") {
-          const ok = window.confirm("This book is only in memory. Close it without saving?");
+          const ok = window.confirm(t("This book is only in memory. Close it without saving?"));
           if (!ok) return;
         }
         try {
@@ -1425,16 +1426,16 @@ export function StudioProvider({ children }: { children: ReactNode }) {
         try {
           const listing =
             live.current.projects.find((item) => item.id === id) ?? (await listLibrary()).projects.find((item) => item.id === id);
-          if (!listing) throw new Error("That project is no longer in the Novel Surgeon folder.");
+          if (!listing) throw new Error(t("That project is no longer in the Novel Surgeon folder."));
           // The last book may still be telling this one what changed.
           await settleSeries();
           const nextStore = libraryStore(listing);
           // Copied before today's first change, while it is read. A book that can't be copied still opens.
           const [loaded] = await Promise.all([loadStudio(nextStore), makeBackup(listing.id, "daily").catch(() => undefined)]);
-          adopt(nextStore, loaded.project, loaded.texts, `Opened ${loaded.project.title}`);
+          adopt(nextStore, loaded.project, loaded.texts, t("Opened {title}", { title: loaded.project.title }));
           setLibraryId(listing.id);
         } catch (reason) {
-          fail(reason, "Could not open that project.");
+          fail(reason, t("Could not open that project."));
         }
       },
       makeBackup: async (id) => {
@@ -1444,9 +1445,9 @@ export function StudioProvider({ children }: { children: ReactNode }) {
             await saver.current?.flush();
             await recorder.current?.flush();
           }
-          notify((await makeBackup(id, "asked")) ? "Backed up" : "Nothing has changed since the last backup");
+          notify((await makeBackup(id, "asked")) ? t("Backed up") : t("Nothing has changed since the last backup"));
         } catch (reason) {
-          fail(reason, "Could not back up that book.");
+          fail(reason, t("Could not back up that book."));
         }
       },
       restoreBackup: async (id, stamp) => {
@@ -1465,12 +1466,12 @@ export function StudioProvider({ children }: { children: ReactNode }) {
         } catch (reason) {
           // The book is as it was; open it again so it saves again.
           if (open) await reopen(id);
-          fail(reason, "Could not restore that backup.");
+          fail(reason, t("Could not restore that backup."));
           return false;
         }
         if (open) await reopen(id);
         refreshProjects();
-        notify("Restored the backup. The book as it was is in Backups too.");
+        notify(t("Restored the backup. The book as it was is in Backups too."));
         return true;
       },
       copyBackup: async (id, stamp) => {
@@ -1481,26 +1482,26 @@ export function StudioProvider({ children }: { children: ReactNode }) {
           await actions.openLibraryProject(made.id);
           return true;
         } catch (reason) {
-          fail(reason, "Could not open that backup.");
+          fail(reason, t("Could not open that backup."));
           return false;
         }
       },
       deleteProject: async (id) => {
         try {
           if (live.current.libraryId === id) reset();
-          const title = live.current.projects.find((book) => book.id === id)?.title ?? "Book";
+          const title = live.current.projects.find((book) => book.id === id)?.title ?? t("Book");
           const entry = await deleteLibraryProject(id);
           refreshProjects();
-          notify(`Moved “${title}” to Deleted`, entry ? {
+          notify(t("Moved “{title}” to Deleted", { title }), entry ? {
             action: {
-              label: "Undo",
+              label: t("Undo"),
               run: () => {
                 void restoreFromBin([entry]).then(() => refreshProjects());
               },
             },
           } : undefined);
         } catch (reason) {
-          fail(reason, "Could not delete that project.");
+          fail(reason, t("Could not delete that project."));
         }
       },
       refreshProjects,
@@ -1508,25 +1509,25 @@ export function StudioProvider({ children }: { children: ReactNode }) {
         try {
           const choose = folderChooser();
           if (choose) {
-            const folder = await choose("Open a book folder");
+            const folder = await choose(t("Open a book folder"));
             if (folder) await openOutside(folder);
             return;
           }
           const opened = await openFolderStore("");
           if (!opened) return;
           const loaded = await loadStudio(opened.store);
-          adopt(opened.store, loaded.project, loaded.texts, `Opened ${loaded.project.title}`);
+          adopt(opened.store, loaded.project, loaded.texts, t("Opened {title}", { title: loaded.project.title }));
         } catch (reason) {
           if (reason instanceof DOMException && reason.name === "AbortError") return;
-          fail(reason, "Could not open that folder.");
+          fail(reason, t("Could not open that folder."));
         }
       },
       saveNow: async () => {
         try {
           await saver.current?.flush();
-          notify(live.current.store?.kind === "memory" ? "In memory only." : "Saved");
+          notify(live.current.store?.kind === "memory" ? t("In memory only.") : t("Saved"));
         } catch (reason) {
-          fail(reason, "Could not save the project.");
+          fail(reason, t("Could not save the project."));
         }
       },
       saveAll: async () => {
@@ -1536,7 +1537,7 @@ export function StudioProvider({ children }: { children: ReactNode }) {
           await saver.current?.flush();
           return true;
         } catch (reason) {
-          fail(reason, "Could not save the project.");
+          fail(reason, t("Could not save the project."));
           return false;
         }
       },
@@ -1559,7 +1560,7 @@ export function StudioProvider({ children }: { children: ReactNode }) {
           for (const { path, text } of await snapshotFiles(current.store, current.project.chapters.map((chapter) => chapter.id))) await nextStore.writeText(path, text);
           // Edits typed while the copy was being written are kept and saved right after.
           const latest = live.current;
-          adopt(nextStore, current.project, current.texts, `Saved as ${createdFolder.title}`, true);
+          adopt(nextStore, current.project, current.texts, t("Saved as {title}", { title: createdFolder.title }), true);
           if (latest.project && (latest.project !== current.project || latest.texts !== current.texts)) {
             setProject(latest.project);
             setTexts(latest.texts);
@@ -1569,14 +1570,14 @@ export function StudioProvider({ children }: { children: ReactNode }) {
           setLibraryId(createdFolder.id);
           refreshProjects();
         } catch (reason) {
-          fail(reason, "Could not save the folder.");
+          fail(reason, t("Could not save the folder."));
         } finally {
           savingToFolder.current = false;
         }
       },
       importFile: async (file) => {
         if (!live.current.project) {
-          setError("Open or create a book first.");
+          setError(t("Open or create a book first."));
           return;
         }
         try {
@@ -1592,13 +1593,13 @@ export function StudioProvider({ children }: { children: ReactNode }) {
           }
           setImportPrompt({ name: file.name, blocks, preview });
         } catch (reason) {
-          fail(reason, `Could not read ${file.name}.`);
+          fail(reason, t("Could not read {name}.", { name: file.name }));
         }
       },
       importFiles: async (files) => {
         const home = files.filter((file) => file.name.toLowerCase().endsWith(BOOK_FILE_EXTENSION));
         if (home.length) {
-          if (home.length < files.length) setError("Import phone files separately from other files.");
+          if (home.length < files.length) setError(t("Import phone files separately from other files."));
           else for (const file of home) await actions.importFromPhone(file);
           return;
         }
@@ -1607,7 +1608,7 @@ export function StudioProvider({ children }: { children: ReactNode }) {
           return;
         }
         if (!live.current.project || files.length === 0) {
-          if (!live.current.project) setError("Open or create a book first.");
+          if (!live.current.project) setError(t("Open or create a book first."));
           return;
         }
         const ordered = naturalOrder(files);
@@ -1622,28 +1623,28 @@ export function StudioProvider({ children }: { children: ReactNode }) {
         );
         const found = read.filter((item): item is ImportPiece => typeof item !== "string");
         const failed = read.filter((item): item is string => typeof item === "string");
-        if (failed.length) setError(`Could not read ${failed.join(", ")}. The other files were imported.`);
+        if (failed.length) setError(t("Could not read {failed}. The other files were imported.", { failed: failed.join(", ") }));
         if (found.length === 0) return;
         const singles = found.filter((piece) => piece.kind === "chapter");
         const headings = singles.map((piece) => piece.title);
         const names = singles.map((piece) => titleFromFilename(piece.source));
-        askTitles(begun() ? [{ label: "Document names", titles: names }, { label: "Headings", titles: headings }] : [{ label: "Headings", titles: headings }], (titles) => {
+        askTitles(begun() ? [{ label: t("Document names"), titles: names }, { label: t("Headings"), titles: headings }] : [{ label: t("Headings"), titles: headings }], (titles) => {
         const pieces = found.map((piece) => (piece.kind === "chapter" ? { ...piece, title: titles[singles.indexOf(piece)] } : piece));
         const chapters = pieces.flatMap((piece) => (piece.kind === "act" ? piece.chapters.map((chapter) => chapter.markdown) : [piece.markdown]));
-        askNotes(chapters, `${pieces.length} files`, (how) => {
+        askNotes(chapters, t("{pieces} files", { pieces: pieces.length }), (how) => {
         const current = live.current;
         if (!current.project) return;
         const empty = !Object.values(current.texts).some((text) => text.trim());
         const imported = settleNotes(importPiecesIntoProject(current.project, pieces, current.texts, empty), current.texts, how);
         if (empty) imported.project = respectNumbers(imported.project);
         recorder.current?.imported(live.current.texts, imported.texts);
-        commit(imported.project, imported.texts, { label: `import of ${pieces.length} files` });
+        commit(imported.project, imported.texts, { label: t("import of {pieces} files", { pieces: pieces.length }) });
         const firstNew = imported.project.chapters.find((chapter) => !current.project?.chapters.some((item) => item.id === chapter.id));
         activate(firstNew?.id ?? manuscriptOrder(imported.project)[0] ?? null);
         setViewState("manuscript");
-        const actNote = imported.acts ? `, ${imported.acts} as new act${imported.acts === 1 ? "" : "s"}` : "";
-        notify(`Imported ${pieces.length} files: ${imported.chapters} chapter${imported.chapters === 1 ? "" : "s"}${actNote}`, {
-          action: { label: "Undo", run: undo },
+        const actNote = imported.acts ? tn(imported.acts, ", {acts} as new act", ", {acts} as new acts", { acts: imported.acts }) : "";
+        notify(tn(imported.chapters, "Imported {pieces} files: {chapters} chapter{actNote}", "Imported {pieces} files: {chapters} chapters{actNote}", { pieces: pieces.length, chapters: imported.chapters, actNote }), {
+          action: { label: t("Undo"), run: undo },
         });
         });
         });
@@ -1712,7 +1713,7 @@ export function StudioProvider({ children }: { children: ReactNode }) {
             }),
           };
         }
-        commit(next, { ...current.texts, [added.id]: "" }, { label: "new chapter" });
+        commit(next, { ...current.texts, [added.id]: "" }, { label: t("new chapter") });
         activate(added.id);
         return added.id;
       },
@@ -1732,7 +1733,7 @@ export function StudioProvider({ children }: { children: ReactNode }) {
             }),
           };
         }
-        commit(next, { ...current.texts, [added.id]: text.trim() }, { label: "new chapter" });
+        commit(next, { ...current.texts, [added.id]: text.trim() }, { label: t("new chapter") });
         activate(added.id);
         return added.id;
       },
@@ -1740,14 +1741,14 @@ export function StudioProvider({ children }: { children: ReactNode }) {
         const current = live.current;
         if (!current.project) return null;
         const kept = keepProse(current.project, current.texts, "loose", text, title);
-        commit(kept.project, kept.texts, { label: "new loose page" });
+        commit(kept.project, kept.texts, { label: t("new loose page") });
         return kept.id!;
       },
       appendChapter: (text) => {
         const current = live.current;
         if (!current.project) return null;
         const kept = keepProse(current.project, current.texts, "chapter", text);
-        commit(kept.project, kept.texts, { label: "new chapter" });
+        commit(kept.project, kept.texts, { label: t("new chapter") });
         return kept.id!;
       },
       appendOutline: (list) => {
@@ -1755,7 +1756,7 @@ export function StudioProvider({ children }: { children: ReactNode }) {
         if (!current.project) return false;
         const kept = keepOutline(current.project, current.texts, list, outlineAs());
         if (kept.project === current.project) return false;
-        commit(kept.project, kept.texts, { label: "adding to the outline" });
+        commit(kept.project, kept.texts, { label: t("adding to the outline") });
         // The blank chapter that made way may have been the open one.
         const { activeChapterId } = live.current;
         if (activeChapterId && !kept.project.chapters.some((chapter) => chapter.id === activeChapterId)) activate(manuscriptOrder(kept.project)[0]);
@@ -1765,7 +1766,7 @@ export function StudioProvider({ children }: { children: ReactNode }) {
         const current = live.current;
         const kept = current.project && turnPad(current.project, current.texts);
         if (!kept) return null;
-        commit(kept.project, kept.texts, { label: "a new scratchpad page" });
+        commit(kept.project, kept.texts, { label: t("a new scratchpad page") });
         return kept.id!;
       },
       addPageTo: (chapterId, pageId) => {
@@ -1773,8 +1774,8 @@ export function StudioProvider({ children }: { children: ReactNode }) {
         const { project: book, texts: prose } = live.current;
         const chapter = book?.chapters.find((item) => item.id === chapterId);
         if (!book || !chapter) return;
-        const title = chapter.title.trim() || "Untitled chapter";
-        const label = `adding a page to ${title}`;
+        const title = chapter.title.trim() || t("Untitled chapter");
+        const label = t("adding a page to {title}", { title });
         if (pageId === PAD) {
           const words = padProse(book.pad ?? "");
           if (!words) return;
@@ -1787,7 +1788,7 @@ export function StudioProvider({ children }: { children: ReactNode }) {
           commit({ ...merged, cut: merged.cut?.filter((id) => id !== pageId), loose: merged.loose?.filter((id) => id !== pageId) }, nextTexts, { label, words: change });
           showWords(nextTexts);
         }
-        notify(`Added to the end of “${title}”`, { action: { label: "Undo", run: undo } });
+        notify(t("Added to the end of “{title}”", { title }), { action: { label: t("Undo"), run: undo } });
       },
       makePageChapter: (pageId) => {
         settleTyping();
@@ -1802,35 +1803,35 @@ export function StudioProvider({ children }: { children: ReactNode }) {
           const added = addChapter(book, undefined, act?.id);
           id = added.id;
           const placed = act ? dropChapter(added.project, id, { kind: "act", actId: act.id, index: at! }) : added.project;
-          commit({ ...placed, pad: undefined }, { ...prose, [id]: words }, { label: "making a chapter of the scratchpad" });
-        } else commit(restoreChapter(book, pageId, act?.id, at), undefined, { label: "making a chapter of a page" });
+          commit({ ...placed, pad: undefined }, { ...prose, [id]: words }, { label: t("making a chapter of the scratchpad") });
+        } else commit(restoreChapter(book, pageId, act?.id, at), undefined, { label: t("making a chapter of a page") });
         openPage(id);
         requestCaret(id, { kind: "start" });
-        notify("Now a chapter", { action: { label: "Undo", run: undo } });
+        notify(t("Now a chapter"), { action: { label: t("Undo"), run: undo } });
       },
       loosenChapter: (id) => {
         const { project: book, activeChapterId: open } = live.current;
         if (!book) return;
         const next = loosenChapter(book, id);
-        commit(next, undefined, { label: "moving a chapter to the scratchpad" });
+        commit(next, undefined, { label: t("moving a chapter to the scratchpad") });
         if (open === id) {
           const order = manuscriptOrder(book);
           const left = manuscriptOrder(next);
           activate(order.slice(0, order.indexOf(id)).reverse().find((item) => left.includes(item)) ?? left[0] ?? null);
         }
-        notify("Moved to the Scratchpad", { action: { label: "Undo", run: undo } });
+        notify(t("Moved to the Scratchpad"), { action: { label: t("Undo"), run: undo } });
       },
       makePrologueChapter: (id) => {
         const current = live.current.project;
         if (!current) return;
         const next = prologueToChapter(current, id);
-        if (next !== current) commit(next, undefined, { label: "making a chapter of the prologue" });
+        if (next !== current) commit(next, undefined, { label: t("making a chapter of the prologue") });
       },
       makeChapterPrologue: (id) => {
         const current = live.current.project;
         if (!current) return;
         const next = chapterToPrologue(current, id);
-        if (next !== current) commit(next, undefined, { label: "making a prologue" });
+        if (next !== current) commit(next, undefined, { label: t("making a prologue") });
       },
       splitChapter: (id, before, after) => {
         // The last words typed go in first, so undoing the split does not undo them.
@@ -1838,7 +1839,7 @@ export function StudioProvider({ children }: { children: ReactNode }) {
         if (live.current.texts[id] !== whole) actions.updateText(id, whole);
         const { project: book, texts: prose } = live.current;
         if (!book) return null;
-        const added = split(book, prose, id, before, [{ prose: after, glue: "" }], "new chapter");
+        const added = split(book, prose, id, before, [{ prose: after, glue: "" }], t("new chapter"));
         showWords(live.current.texts);
         activate(added[0]);
         requestCaret(added[0], { kind: "resume", block: 0 });
@@ -1850,9 +1851,9 @@ export function StudioProvider({ children }: { children: ReactNode }) {
         if (!book) return;
         const { before, parts } = cutAt(prose[id] ?? "", blocks);
         if (parts.length === 0) return;
-        split(book, prose, id, before, parts, "splitting a chapter");
+        split(book, prose, id, before, parts, t("splitting a chapter"));
         showWords(live.current.texts);
-        notify(`Split into ${parts.length + 1} chapters`, { action: { label: "Undo", run: undo } });
+        notify(t("Split into {parts} chapters", { parts: parts.length + 1 }), { action: { label: t("Undo"), run: undo } });
       },
       mergeChapters: (ids, scenes) => {
         settleTyping();
@@ -1861,7 +1862,7 @@ export function StudioProvider({ children }: { children: ReactNode }) {
         const { project: next, prose: whole, change } = mergeProject(book, ids, prose, scenes);
         const nextTexts = { ...prose, [ids[0]]: whole };
         for (const id of ids.slice(1)) delete nextTexts[id];
-        commit(next, nextTexts, { label: "merging chapters", words: change });
+        commit(next, nextTexts, { label: t("merging chapters"), words: change });
         if (open && ids.includes(open)) {
           if (open === ids[0]) showWords(nextTexts);
           else {
@@ -1870,7 +1871,7 @@ export function StudioProvider({ children }: { children: ReactNode }) {
             if (page === "manuscript") requestCaret(ids[0], { kind: "resume", block: parseProse(whole.slice(0, at)).length, prose: whole });
           }
         } else showWords(nextTexts);
-        notify(`Merged ${ids.length} chapters`, { action: { label: "Undo", run: undo } });
+        notify(t("Merged {ids} chapters", { ids: ids.length }), { action: { label: t("Undo"), run: undo } });
       },
       moveScene: (from, to) => {
         settleTyping();
@@ -1878,17 +1879,17 @@ export function StudioProvider({ children }: { children: ReactNode }) {
         const move = book && moveScene(book, prose, from, to);
         if (!move) return;
         const nextTexts = { ...prose, ...Object.fromEntries(Object.entries(move.chapters).map(([id, { text }]) => [id, text])) };
-        commit(move.project, nextTexts, { label: "moving a scene", words: move.change });
+        commit(move.project, nextTexts, { label: t("moving a scene"), words: move.change });
         if (Object.keys(move.chapters).length) {
           showWords(nextTexts);
-          if (from.chapterId !== to.chapterId) notify("Moved the scene and its words", { action: { label: "Undo", run: undo } });
+          if (from.chapterId !== to.chapterId) notify(t("Moved the scene and its words"), { action: { label: t("Undo"), run: undo } });
         }
       },
       setAutoNumber: (on) => {
         const current = live.current.project;
         if (!current) return;
         const next = { ...current, autoNumber: on };
-        commit(on ? numberChapters(next) : next, undefined, { label: "chapter numbering" });
+        commit(on ? numberChapters(next) : next, undefined, { label: t("chapter numbering") });
       },
       replaceMatches,
       replaceAll: (pattern, replacement, keepCase) => {
@@ -1899,7 +1900,7 @@ export function StudioProvider({ children }: { children: ReactNode }) {
         if (matches.length === 0) return;
         replaceMatches(matches, replacement, keepCase);
         const chapters = new Set(matches.map((match) => match.chapterId)).size;
-        notify(`Replaced ${matches.length.toLocaleString()} in ${chapters} chapter${chapters === 1 ? "" : "s"}`, { action: { label: "Undo", run: undo } });
+        notify(tn(chapters, "Replaced {matches} in {chapters} chapter", "Replaced {matches} in {chapters} chapters", { matches: matches.length.toLocaleString(), chapters }), { action: { label: t("Undo"), run: undo } });
       },
       renameEntry: (entryId, pairs, skipped) => {
         settleTyping();
@@ -1911,7 +1912,7 @@ export function StudioProvider({ children }: { children: ReactNode }) {
         const chapters = Object.fromEntries(Object.entries(edits).map(([id, list]) => [id, applyEdits(prose[id] ?? "", list)]));
         // Chapter files are named after their titles, which may have changed too.
         // What chapters said before each revision pass is renamed along with them, so the new name is not one of the pass's changes.
-        rewrite(chapters, `renaming “${entry.name.trim()}”`, (project) => withFilenames(change(project)).project, true);
+        rewrite(chapters, t("renaming “{name}”", { name: entry.name.trim() }), (project) => withFilenames(change(project)).project, true);
         return count;
       },
       reviseWords: (change, label) => {
@@ -1940,8 +1941,8 @@ export function StudioProvider({ children }: { children: ReactNode }) {
         if (!swap) return;
         const before = prose[swap.chapterId] ?? "";
         recorder.current?.imported({ [swap.chapterId]: before }, { [swap.chapterId]: swap.prose });
-        rewrite({ [swap.chapterId]: applyEdits(before, [diffEdit(before, swap.prose)]) }, "swapping versions", (project) => ({ ...project, versions: swap.project.versions }));
-        notify("Swapped", { action: { label: "Undo", run: undo } });
+        rewrite({ [swap.chapterId]: applyEdits(before, [diffEdit(before, swap.prose)]) }, t("swapping versions"), (project) => ({ ...project, versions: swap.project.versions }));
+        notify(t("Swapped"), { action: { label: t("Undo"), run: undo } });
       },
       snapshotBook: async (name) => {
         settleTyping();
@@ -1950,7 +1951,7 @@ export function StudioProvider({ children }: { children: ReactNode }) {
         try {
           await snapshotChapters(home, prose, manuscriptOrder(book), name);
         } catch (reason) {
-          fail(reason, "The chapters’ snapshots could not be saved.");
+          fail(reason, t("The chapters’ snapshots could not be saved."));
         }
       },
       rewriteChapter: (chapterId, prose, label, change) => {
@@ -1965,11 +1966,11 @@ export function StudioProvider({ children }: { children: ReactNode }) {
         const { store: home } = live.current;
         const now = live.current.texts[chapterId];
         if (!home || now === undefined) return false;
-        const label = snapshot.name || "an earlier version";
+        const label = snapshot.name || t("an earlier version");
         try {
-          if (now.trim()) await saveSnapshot(home, chapterId, `Before restoring “${label}”`, now);
+          if (now.trim()) await saveSnapshot(home, chapterId, t("Before restoring “{label}”", { label }), now);
         } catch (reason) {
-          fail(reason, "Could not save the words that are there now, so nothing was restored.");
+          fail(reason, t("Could not save the words that are there now, so nothing was restored."));
           return false;
         }
         const before = live.current.texts[chapterId];
@@ -1977,8 +1978,8 @@ export function StudioProvider({ children }: { children: ReactNode }) {
         if (live.current.store !== home || before === undefined) return false;
         recorder.current?.imported({ [chapterId]: before }, { [chapterId]: snapshot.prose });
         const { text, back } = applyEdits(before, [diffEdit(before, snapshot.prose)]);
-        rewrite({ [chapterId]: { text, back } }, "restoring a snapshot");
-        notify(`Restored “${label}”`, { action: { label: "Undo", run: undo } });
+        rewrite({ [chapterId]: { text, back } }, t("restoring a snapshot"));
+        notify(t("Restored “{label}”", { label }), { action: { label: t("Undo"), run: undo } });
         return true;
       },
       cutPassage: (chapterId, from, to) => {
@@ -1989,8 +1990,8 @@ export function StudioProvider({ children }: { children: ReactNode }) {
         const cut = cutPassage(before, chapterId, title, from, to);
         if (!cut) return;
         const { text, back } = applyEdits(before, [diffEdit(before, cut.prose)]);
-        rewrite({ [chapterId]: { text, back } }, "cutting a passage", (project) => ({ ...project, passages: [cut.passage, ...(project.passages ?? [])] }));
-        notify("Moved to Cut Content", { action: { label: "Undo", run: undo } });
+        rewrite({ [chapterId]: { text, back } }, t("cutting a passage"), (project) => ({ ...project, passages: [cut.passage, ...(project.passages ?? [])] }));
+        notify(t("Moved to Cut Content"), { action: { label: t("Undo"), run: undo } });
       },
       returnPassage: (id) => {
         settleTyping();
@@ -2002,69 +2003,69 @@ export function StudioProvider({ children }: { children: ReactNode }) {
         if (before === undefined) return;
         const back = returnPassage(before, passage);
         const edits = applyEdits(before, [diffEdit(before, back.prose)]);
-        rewrite({ [chapterId]: edits }, "putting a passage back", (project) => ({ ...project, passages: project.passages?.filter((item) => item.id !== id) }));
+        rewrite({ [chapterId]: edits }, t("putting a passage back"), (project) => ({ ...project, passages: project.passages?.filter((item) => item.id !== id) }));
         openPage(chapterId);
         requestCaret(chapterId, { kind: "place", pin: { chapterId, ...back.spot, length: 0, quote: "" } });
-        notify("Put back where it was", { action: { label: "Undo", run: undo } });
+        notify(t("Put back where it was"), { action: { label: t("Undo"), run: undo } });
       },
       deletePassage: (id) => {
         const current = live.current.project;
         if (!current) return;
-        commit({ ...current, passages: current.passages?.filter((item) => item.id !== id) }, undefined, { label: "deleting a passage" });
-        notify("Passage deleted", { action: { label: "Undo", run: undo } });
+        commit({ ...current, passages: current.passages?.filter((item) => item.id !== id) }, undefined, { label: t("deleting a passage") });
+        notify(t("Passage deleted"), { action: { label: t("Undo"), run: undo } });
       },
       renameChapter: (id, title) => {
         const current = live.current.project;
         if (!current) return;
-        commit(renameChapter(current, id, title), undefined, { label: "chapter rename", coalesce: `rename:${id}` });
+        commit(renameChapter(current, id, title), undefined, { label: t("chapter rename"), coalesce: `rename:${id}` });
       },
       deleteChapter: (id) => {
         const current = live.current;
         if (!current.project) return;
-        const title = current.project.chapters.find((chapter) => chapter.id === id)?.title ?? "Chapter";
+        const title = current.project.chapters.find((chapter) => chapter.id === id)?.title ?? t("Chapter");
         const next = removeChapter(current.project, id);
         const nextTexts = { ...current.texts };
         delete nextTexts[id];
-        commit(next, nextTexts, { label: `deleting ${title}` });
+        commit(next, nextTexts, { label: t("deleting {title}", { title }) });
         activate((active) => (active === id ? manuscriptOrder(next)[0] ?? null : active));
         const binned = live.current.store?.trash ? " (it waits in Deleted on the projects page)" : "";
-        notify(`Deleted ${title}${binned}`, { action: { label: "Undo", run: undo } });
+        notify(t("Deleted {title}{binned}", { title, binned }), { action: { label: t("Undo"), run: undo } });
       },
       applyOutline: (plan) => {
         settleTyping();
         const current = live.current.project;
         if (!current) return;
-        commit(plan.project, plan.texts, { label: "laying out from the outline" });
+        commit(plan.project, plan.texts, { label: t("laying out from the outline") });
         const order = manuscriptOrder(plan.project);
         activate((active) => (active && order.includes(active) ? active : order[0] ?? null));
         const { added, chapters } = plan.counts;
-        const cut = plan.cut.length ? `, ${plan.cut.length} moved to Cut Content` : "";
-        notify(`Laid out ${chapters} chapter${chapters === 1 ? "" : "s"} from the outline (${added} new${cut})`, { action: { label: "Undo", run: undo } });
+        const cut = plan.cut.length ? t(", {cut} moved to Cut Content", { cut: plan.cut.length }) : "";
+        notify(tn(chapters, "Laid out {chapters} chapter from the outline ({added} new{cut})", "Laid out {chapters} chapters from the outline ({added} new{cut})", { chapters, added, cut }), { action: { label: t("Undo"), run: undo } });
       },
       cutChapter: (id) => {
         const current = live.current.project;
         if (!current || (isCut(current, id) && !isLoose(current, id))) return;
-        const title = current.chapters.find((chapter) => chapter.id === id)?.title ?? "Chapter";
-        commit(cutChapter(current, id), undefined, { label: `cutting ${title}` });
-        notify(`Moved “${title}” to Cut Content`, { action: { label: "Undo", run: undo } });
+        const title = current.chapters.find((chapter) => chapter.id === id)?.title ?? t("Chapter");
+        commit(cutChapter(current, id), undefined, { label: t("cutting {title}", { title }) });
+        notify(t("Moved “{title}” to Cut Content", { title }), { action: { label: t("Undo"), run: undo } });
       },
       restoreChapter: (id) => {
         const current = live.current.project;
         if (!current || !isCut(current, id)) return;
-        const title = current.chapters.find((chapter) => chapter.id === id)?.title ?? "Chapter";
-        commit(restoreChapter(current, id), undefined, { label: `restoring ${title}` });
-        notify(`Put “${title}”${isLoose(current, id) ? "" : " back"} at the end of the manuscript`, { action: { label: "Undo", run: undo } });
+        const title = current.chapters.find((chapter) => chapter.id === id)?.title ?? t("Chapter");
+        commit(restoreChapter(current, id), undefined, { label: t("restoring {title}", { title }) });
+        notify((isLoose(current, id) ? t("Put “{title}” at the end of the manuscript", { title }) : t("Put “{title}” back at the end of the manuscript", { title })), { action: { label: t("Undo"), run: undo } });
       },
       dropChapter: (id, spot) => {
         const current = live.current.project;
         if (!current) return;
         const next = dropChapter(current, id, spot);
-        if (next !== current) commit(next, undefined, { label: "moving a chapter" });
+        if (next !== current) commit(next, undefined, { label: t("moving a chapter") });
       },
       openBookPage: (kind) => {
         const current = live.current.project;
         if (!current) return;
-        if (!hasBookPage(current, kind)) commit(addBookPage(current, kind), undefined, { label: `adding the ${bookPageLabel(kind)}` });
+        if (!hasBookPage(current, kind)) commit(addBookPage(current, kind), undefined, { label: t("adding the {bookPageLabel}", { bookPageLabel: bookPageLabel(kind) }) });
         setSpotlightState(null);
         setViewState("manuscript");
         setBookPage(kind);
@@ -2072,9 +2073,9 @@ export function StudioProvider({ children }: { children: ReactNode }) {
       removeBookPage: (kind) => {
         const current = live.current.project;
         if (!current) return;
-        commit(removeBookPage(current, kind), undefined, { label: `removing the ${bookPageLabel(kind)}` });
+        commit(removeBookPage(current, kind), undefined, { label: t("removing the {bookPageLabel}", { bookPageLabel: bookPageLabel(kind) }) });
         setBookPage(null);
-        notify(`Removed the ${bookPageLabel(kind)}.`, { action: { label: "Undo", run: undo } });
+        notify(t("Removed the {bookPageLabel}.", { bookPageLabel: bookPageLabel(kind) }), { action: { label: t("Undo"), run: undo } });
       },
       exportDocx: () => downloadBook("docx"),
       exportChapters: async (ids, kind, pages) => {
@@ -2102,21 +2103,21 @@ export function StudioProvider({ children }: { children: ReactNode }) {
           if (!book || live.current.store !== home) return;
           const result = applyReview(book, before, review, sent);
           const changed = Object.keys(result.texts);
-          const lost = result.lost.length ? ` Not found in this book: ${result.lost.slice(0, 3).join(", ")}${result.lost.length > 3 ? ` and ${result.lost.length - 3} more` : ""}.` : "";
-          if (!changed.length && !result.notes.length) return notify(lost ? `Nothing was brought in.${lost}` : "That file has no comments or changes.");
-          if (changed.length) await snapshotChapters(home, before, changed, "Before the review");
-          const by = review.authors.length > 0 && review.authors.length < 3 ? `${review.authors.join(" and ")}’s review` : "Review";
+          const lost = result.lost.length ? t(" Not found in this book: {lost}{x}.", { lost: result.lost.slice(0, 3).join(", "), x: result.lost.length > 3 ? t(" and {lost} more", { lost: result.lost.length - 3 }) : "" }) : "";
+          if (!changed.length && !result.notes.length) return notify(lost ? t("Nothing was brought in.{lost}", { lost }) : t("That file has no comments or changes."));
+          if (changed.length) await snapshotChapters(home, before, changed, t("Before the review"));
+          const by = review.authors.length > 0 && review.authors.length < 3 ? t("{authors}’s review", { authors: review.authors.join(" and ") }) : t("Review");
           recorder.current?.imported(before, { ...before, ...result.texts });
-          rewrite(Object.fromEntries(changed.map((id) => [id, applyEdits(before[id] ?? "", [diffEdit(before[id] ?? "", result.texts[id])])])), "bringing in a review", (project) => withReview(project, before, result.texts, result, by), true);
+          rewrite(Object.fromEntries(changed.map((id) => [id, applyEdits(before[id] ?? "", [diffEdit(before[id] ?? "", result.texts[id])])])), t("bringing in a review"), (project) => withReview(project, before, result.texts, result, by), true);
           const after = live.current;
           const marks = changed.reduce((sum, id) => sum + (after.project ? chapterMarks(after.project, after.texts, id).length : 0), 0);
           if (live.current.view !== "manuscript") setViewState("manuscript");
           if (changed.length) setRevising({ shown: true, current: null });
           if (result.notes.length) setNotesPanel({ open: true, tab: "notes", mode: "all" });
           const said = [marks ? `${marks.toLocaleString()} ${marks === 1 ? "change" : "changes"}` : "", result.comments ? `${result.comments.toLocaleString()} ${result.comments === 1 ? "comment" : "comments"}` : ""].filter(Boolean).join(" and ");
-          notify(`${by}: ${said || "suggestions in the notes"}.${result.clashes ? ` ${result.clashes} met your own changes and ${result.clashes === 1 ? "is" : "are"} in the notes.` : ""}${lost}`, { action: { label: "Undo", run: undo } });
+          notify(`${by}: ${said || t("suggestions in the notes")}.${result.clashes ? tn(result.clashes, " {clashes} met your own changes and is in the notes.", " {clashes} met your own changes and are in the notes.", { clashes: result.clashes }) : ""}${lost}`, { action: { label: t("Undo"), run: undo } });
         } catch (reason) {
-          fail(reason, "That file could not be read.");
+          fail(reason, t("That file could not be read."));
         }
       },
       exportEpub: () => downloadBook("epub"),
@@ -2135,9 +2136,9 @@ export function StudioProvider({ children }: { children: ReactNode }) {
           }
           if (!from || !book) return;
           await saveBytes(`${fileName(book.title)}${BOOK_FILE_EXTENSION}`, await packBook(from, book, { desk: deskId() }), "application/octet-stream");
-          notify(`Exported ${book.title}`);
+          notify(t("Exported {title}", { title: book.title }));
         } catch (reason) {
-          fail(reason, "Could not export the project.");
+          fail(reason, t("Could not export the project."));
         }
       },
       bookForPhone: async () => {
@@ -2189,14 +2190,14 @@ export function StudioProvider({ children }: { children: ReactNode }) {
               return { ok: false, said };
             };
             const { book: from } = pages;
-            if (from && (await openMatching((book) => book.chapters.some((chapter) => from.chapters.includes(chapter.id)))) === "many") return refuse(`There are several copies of “${from.title}” on the desktop. Open the right one, then try again.`);
+            if (from && (await openMatching((book) => book.chapters.some((chapter) => from.chapters.includes(chapter.id)))) === "many") return refuse(t("There are several copies of “{title}” on the desktop. Open the right one, then try again.", { title: from.title }));
             settleTyping();
             const current = live.current.project;
-            if (!current) return refuse("Open a book on the desktop first.");
-            if (pages.book && !pages.book.chapters.some((id) => current.chapters.some((chapter) => chapter.id === id))) return refuse(`“${pages.book.title}” isn't on this desktop yet. Send the whole project first.`);
+            if (!current) return refuse(t("Open a book on the desktop first."));
+            if (pages.book && !pages.book.chapters.some((id) => current.chapters.some((chapter) => chapter.id === id))) return refuse(t("“{title}” isn't on this desktop yet. Send the whole project first.", { title: pages.book.title }));
             const { project: next, news } = takePages(current, pages, pagesFirstSeen(pages, deskId()));
             await bringPictures(Object.entries(pages.pictures ?? {}).map(([path, data]) => ({ path, bytes: base64ToBytes(data) })));
-            if (news.length) commit(next, undefined, { label: "bringing in work from the phone" });
+            if (news.length) commit(next, undefined, { label: t("bringing in work from the phone") });
             const outline = pages.outline && joinOutline(next, pages.outline);
             // Sent again with nothing new in it, there is nothing to look over.
             const reviewing = !!outline && !sameOutline(outline, outlineOf(next));
@@ -2205,8 +2206,8 @@ export function StudioProvider({ children }: { children: ReactNode }) {
               setViewState("outline");
             }
             const report = { updated: [], added: [], both: [], kept: [], removed: [], clashes: 0, also: news };
-            const said = reviewing ? "The outline is ready to review on the desktop." : homecomingText(report);
-            if (!reviewing) notify(said, news.length ? { action: { label: "Undo", run: undo } } : {});
+            const said = reviewing ? t("The outline is ready to review on the desktop.") : homecomingText(report);
+            if (!reviewing) notify(said, news.length ? { action: { label: t("Undo"), run: undo } } : {});
             return { ok: true, said };
           }
           const { project: theirs, files } = await unpackBook(bytes);
@@ -2215,7 +2216,7 @@ export function StudioProvider({ children }: { children: ReactNode }) {
           const { texts: words } = await loadStudio(away);
           const where = await openMatching((book) => sameBook(book, theirs));
           if (where === "many") {
-            const said = `There are several copies of “${theirs.title}” on the desktop. Open the right one, then try again.`;
+            const said = t("There are several copies of “{title}” on the desktop. Open the right one, then try again.", { title: theirs.title });
             setError(said);
             return { ok: false, said };
           }
@@ -2223,12 +2224,12 @@ export function StudioProvider({ children }: { children: ReactNode }) {
             settleTyping();
             await saver.current?.flush();
             await recorder.current?.flush();
-            await addBook(theirs.title, asNew(files, theirs), (title) => `Added ${title}`);
-            return { ok: true, said: `Added “${theirs.title}” to the desktop.` };
+            await addBook(theirs.title, asNew(files, theirs), (title) => t("Added {title}", { title }));
+            return { ok: true, said: t("Added “{title}” to the desktop.", { title: theirs.title }) };
           }
           settleTyping();
           const current = live.current;
-          if (!current.project) throw new Error("Open a book first.");
+          if (!current.project) throw new Error(t("Open a book first."));
           const home = bringHome({ project: current.project, texts: current.texts }, { project: theirs, texts: words }, deskId());
           const { texts: nextTexts, report } = home;
           let next = home.project;
@@ -2244,8 +2245,8 @@ export function StudioProvider({ children }: { children: ReactNode }) {
             // The writer may have gone on typing, or to another book, in the meantime.
             settleTyping();
             if (live.current.store !== into || live.current.project !== current.project || live.current.texts !== current.texts) {
-              notify("The book changed while the phone’s work was coming in. Send it again.");
-              return { ok: false, said: "The book on the desktop changed just then. Send it again." };
+              notify(t("The book changed while the phone’s work was coming in. Send it again."));
+              return { ok: false, said: t("The book on the desktop changed just then. Send it again.") };
             }
             next = { ...next, phone: { ...next.phone, brought } };
             report.also.push(...took.news);
@@ -2255,14 +2256,14 @@ export function StudioProvider({ children }: { children: ReactNode }) {
             const shown = new Set(bookPictures(next, nextTexts));
             await bringPictures(files.filter((item) => shown.has(item.path)));
             recorder.current?.imported(current.texts, nextTexts);
-            commit(next, nextTexts, { label: "bringing in work from the phone" });
+            commit(next, nextTexts, { label: t("bringing in work from the phone") });
             showWords(nextTexts);
           }
-          notify(homecomingText(report), report.clashes ? { action: { label: "Compare", run: openClashes } } : news ? { action: { label: "Undo", run: undo } } : {});
+          notify(homecomingText(report), report.clashes ? { action: { label: t("Compare"), run: openClashes } } : news ? { action: { label: t("Undo"), run: undo } } : {});
           return { ok: true, said: homecomingText(report) };
         } catch (reason) {
-          fail(reason, `Could not read ${file.name}.`);
-          return { ok: false, said: "The desktop could not read that." };
+          fail(reason, t("Could not read {name}.", { name: file.name }));
+          return { ok: false, said: t("The desktop could not read that.") };
         }
       },
       importScrivener: async (source) => {
@@ -2275,7 +2276,7 @@ export function StudioProvider({ children }: { children: ReactNode }) {
           await addBook(title, [...bookFiles(kept.project, words), ...kept.files], () => scrivenerSaid(title, report));
           return null;
         } catch (reason) {
-          return reason instanceof Error ? reason.message : "Could not import that project.";
+          return reason instanceof Error ? reason.message : t("Could not import that project.");
         }
       },
       importNotes: async (vault, uses, asBook) => {
@@ -2283,7 +2284,7 @@ export function StudioProvider({ children }: { children: ReactNode }) {
           const { importNotes, researchFrom, withPictures } = await import("../model/importNotes");
           settleTyping();
           const { store: home, project: open, texts: before } = live.current;
-          if (!asBook && (!home || !open)) return "There is no book open.";
+          if (!asBook && (!home || !open)) return t("There is no book open.");
           const read = await importNotes(vault, uses, asBook ? null : { project: open!, texts: before });
           const files: BookFile["files"] = [];
           const pictures: { note: string; path: string }[] = [];
@@ -2303,15 +2304,15 @@ export function StudioProvider({ children }: { children: ReactNode }) {
           await writeBook(home!, files);
           // Reading takes a moment. Anything written meanwhile would be lost under it.
           settleTyping();
-          if (live.current.store !== home) return "Another book was opened meanwhile, so nothing was imported.";
-          if (live.current.project !== open || live.current.texts !== before) return "The book changed meanwhile, so nothing was imported. Try again.";
+          if (live.current.store !== home) return t("Another book was opened meanwhile, so nothing was imported.");
+          if (live.current.project !== open || live.current.texts !== before) return t("The book changed meanwhile, so nothing was imported. Try again.");
           recorder.current?.imported(before, read.texts);
-          commit(kept.project, read.texts, { label: "importing notes" });
+          commit(kept.project, read.texts, { label: t("importing notes") });
           void refreshAssets(home!, kept.project, read.texts, setAssetUrls);
-          notify(said, { action: { label: "Undo", run: undo } });
+          notify(said, { action: { label: t("Undo"), run: undo } });
           return null;
         } catch (reason) {
-          return reason instanceof Error ? reason.message : "Could not import those notes.";
+          return reason instanceof Error ? reason.message : t("Could not import those notes.");
         }
       },
       findCopy: async (file) => {
@@ -2329,9 +2330,9 @@ export function StudioProvider({ children }: { children: ReactNode }) {
           const { project: book, files } = await unpackBook(await file.arrayBuffer());
           // A second copy is a book of its own, so the phone's work still finds the first.
           const twin = (await matching((other) => sameBook(other, book))).length > 0;
-          await addBook(book.title, asNew(files, twin ? { ...book, createdAt: Date.now() } : book), (title) => `Imported ${title}`);
+          await addBook(book.title, asNew(files, twin ? { ...book, createdAt: Date.now() } : book), (title) => t("Imported {title}", { title }));
         } catch (reason) {
-          fail(reason, "Could not import that project.");
+          fail(reason, t("Could not import that project."));
         }
       },
       openPrint: layOutBook,
@@ -2341,13 +2342,13 @@ export function StudioProvider({ children }: { children: ReactNode }) {
         try {
           const { paperbackPdf } = await import("./paperbackArt");
           await saveBytes(`${fileName(book.title)}-paperback-cover.pdf`, await paperbackPdf(book, store, size), "application/pdf");
-          notify("Saved the paperback cover");
+          notify(t("Saved the paperback cover"));
         } catch (reason) {
-          fail(reason, "Could not save the paperback cover.");
+          fail(reason, t("Could not save the paperback cover."));
         }
       },
       exportReport: async (kind, format, paper = usualPaper()) => {
-        if (kind === "insights") notify("Putting the report together…");
+        if (kind === "insights") notify(t("Putting the report together…"));
         try {
           const report = await makeReport(kind);
           if (!report) return;
@@ -2357,9 +2358,9 @@ export function StudioProvider({ children }: { children: ReactNode }) {
           }
           const { buildReportDocx } = await import("../model/exportReportDocx");
           await saveBytes(`${fileName(report.title)}-${kind}.docx`, await buildReportDocx(report, paper), DOCX_TYPE);
-          notify(kind === "outline" ? "Exported the outline" : "Exported the Insights report");
+          notify(kind === "outline" ? t("Exported the outline") : t("Exported the Insights report"));
         } catch (reason) {
-          fail(reason, "Could not export.");
+          fail(reason, t("Could not export."));
         }
       },
       exportBoard: async (format) => {
@@ -2369,16 +2370,16 @@ export function StudioProvider({ children }: { children: ReactNode }) {
           const { boardPdf, drawBoard } = await import("../model/boardPicture");
           const picture = await drawBoard();
           if (!picture) {
-            notify("This board is empty.");
+            notify(t("This board is empty."));
             return;
           }
           const name = document.querySelector<HTMLElement>(".board-canvas")?.dataset.board || "board";
           const file = `${fileName(title)}-${fileName(name)}`;
           if (format === "pdf") await saveBytes(`${file}.pdf`, await boardPdf(picture, `${title}: ${name}`), "application/pdf");
           else await saveBytes(`${file}.png`, await canvasBytes(picture.canvas, "image/png"), "image/png");
-          notify(`Exported ${name}`);
+          notify(t("Exported {name}", { name }));
         } catch (reason) {
-          fail(reason, "Could not export the board.");
+          fail(reason, t("Could not export the board."));
         }
       },
       storeImage: async (bytes, mime) => {
@@ -2414,8 +2415,8 @@ export function StudioProvider({ children }: { children: ReactNode }) {
             ids.push(added.id);
             return added.project;
           }, project);
-        }, { label: kept.length === 1 ? "adding research" : `adding ${kept.length} files` });
-        if (left.length) notify(`Could not add ${left.slice(0, 3).join(", ")}${left.length > 3 ? ` and ${left.length - 3} more` : ""}.`);
+        }, { label: tn(kept.length, "adding research", "adding {kept} files", { kept: kept.length }) });
+        if (left.length) notify(t("Could not add {left}{x}.", { left: left.slice(0, 3).join(", "), x: left.length > 3 ? t(" and {left} more", { left: left.length - 3 }) : "" }));
         return ids;
       },
       readFile: async (path) => (await live.current.store?.readBytes(path)) ?? null,
@@ -2496,7 +2497,7 @@ export function StudioProvider({ children }: { children: ReactNode }) {
     const current = live.current;
     if (!current.project || !current.store) return;
     void holdBook(current.project, current.store).then((lost) => {
-      if (lost.length) actions.notify(`Missing art: ${lost.join(", ")}.`);
+      if (lost.length) actions.notify(t("Missing art: {lost}.", { lost: lost.join(", ") }));
       return loadCollection();
     });
   }, [store, own, actions]);
@@ -2513,7 +2514,7 @@ export function StudioProvider({ children }: { children: ReactNode }) {
       live.current = { ...live.current, project: next };
       setProject(next);
       saver.current?.schedule();
-    }, () => actions.notify("Couldn’t copy your design into this book’s folder."));
+    }, () => actions.notify(t("Couldn’t copy your design into this book’s folder.")));
   }, [store, texts, own, ownArt, actions]);
 
   // Analysis only depends on chapter order, titles, tags and prose. A board or
@@ -2553,7 +2554,7 @@ export function StudioProvider({ children }: { children: ReactNode }) {
         .catch((reason: unknown) => {
           if (canceled) return;
           setAnalysisNote(null);
-          setAnalysisError(reason instanceof Error ? reason.message : "Blue Pencil could not read this book.");
+          setAnalysisError(reason instanceof Error ? reason.message : t("Blue Pencil could not read this book."));
         })
         .finally(() => {
           if (!canceled) setAnalyzing(false);
@@ -2732,14 +2733,14 @@ export function StudioProvider({ children }: { children: ReactNode }) {
 /** Everything: state and actions. Re-renders on any state change. */
 export function useStudio(): StudioValue {
   const state = useContext(StateContext);
-  if (!state) throw new Error("Studio is not ready.");
+  if (!state) throw new Error(t("Studio is not ready."));
   return state;
 }
 
 /** Actions only. The object never changes, so memoized components stay put. */
 export function useStudioActions(): StudioActions {
   const actions = useContext(ActionsContext);
-  if (!actions) throw new Error("Studio is not ready.");
+  if (!actions) throw new Error(t("Studio is not ready."));
   return actions;
 }
 
@@ -2806,7 +2807,7 @@ function dropPrintArt(): void {
 function statsInput(project: Project, texts: Record<string, string>): StatsChapterInput[] {
   return manuscriptOrder(project).map((id) => {
     const chapter = project.chapters.find((item) => item.id === id);
-    return { id, title: chapter?.title ?? "Chapter", prose: texts[id] ?? "", tagId: chapter?.colorTagId ?? null };
+    return { id, title: chapter?.title ?? t("Chapter"), prose: texts[id] ?? "", tagId: chapter?.colorTagId ?? null };
   });
 }
 
@@ -2814,7 +2815,7 @@ function statsInput(project: Project, texts: Record<string, string>): StatsChapt
 export function partTitle(part: Project): string {
   const ids = manuscriptOrder(part);
   const only = ids.length === 1 && part.chapters.find((chapter) => chapter.id === ids[0])?.title.trim();
-  return `${part.title.trim() || "Untitled"} ${only || `${ids.length} chapters`}`;
+  return `${part.title.trim() || t("Untitled")} ${only || t("{ids} chapters", { ids: ids.length })}`;
 }
 
 function fileName(title: string): string {

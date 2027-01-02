@@ -1,3 +1,4 @@
+import { t, tn } from "../i18n";
 import { useSyncExternalStore } from "react";
 import { hashBytes } from "../storage/store";
 
@@ -65,9 +66,9 @@ async function found(files: File[]): Promise<Found[]> {
 export async function addOwnStamps(files: File[], progress: (share: number) => void): Promise<string> {
   await loadOwnStamps();
   const pictures = await found(files).catch(() => {
-    throw new Error("Couldn’t open that zip.");
+    throw new Error(t("Couldn’t open that zip."));
   });
-  if (!pictures.length) throw new Error(files.some(({ name }) => /\.(abr|brushset|tpl)$/i.test(name)) ? "Brush files can’t be read. Use the pack’s PNG files." : "There were no pictures in that.");
+  if (!pictures.length) throw new Error(files.some(({ name }) => /\.(abr|brushset|tpl)$/i.test(name)) ? t("Brush files can’t be read. Use the pack’s PNG files.") : t("There were no pictures in that."));
   const fresh: Saved[] = [];
   const known = new Set(held.map(({ id }) => id));
   let [bad, already] = [0, 0];
@@ -86,12 +87,12 @@ export async function addOwnStamps(files: File[], progress: (share: number) => v
       bad += 1;
     }
   }
-  if (!fresh.length) throw new Error(already ? "You already have those." : "Couldn’t read those pictures.");
+  if (!fresh.length) throw new Error(already ? t("You already have those.") : t("Couldn’t read those pictures."));
   const kept = await work("readwrite", (store) => fresh.map((stamp) => store.put(stamp)).pop() ?? store.count()).then(() => true, () => false);
   set([...held, ...fresh.map(show)]);
-  if (!kept) return "There wasn’t room to keep these stamps. They are here until you close the app.";
+  if (!kept) return t("There wasn’t room to keep these stamps. They are here until you close the app.");
   const left = pictures.length - Math.min(MOST, pictures.length) + bad;
-  return `Added ${fresh.length} ${fresh.length === 1 ? "stamp" : "stamps"}.${left ? ` ${left} couldn’t be added.` : ""}`;
+  return tn(fresh.length, "Added {fresh} stamp.{x}", "Added {fresh} stamps.{x}", { fresh: fresh.length, x: left ? t(" {left} couldn’t be added.", { left }) : "" });
 }
 
 /** Takes a group away. Maps keep their pictures. */
@@ -148,7 +149,7 @@ async function pictureOf(bytes: Uint8Array, svg: boolean): Promise<ImageBitmap |
     const image = new Image();
     image.src = url;
     await image.decode();
-    if (!image.width || !image.height) throw new Error("no size");
+    if (!image.width || !image.height) throw new Error(t("no size"));
     return image;
   } finally {
     URL.revokeObjectURL(url);

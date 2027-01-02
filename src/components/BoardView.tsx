@@ -1,3 +1,4 @@
+import { t, tn } from "../i18n";
 import {
   BaseEdge,
   Background,
@@ -103,11 +104,11 @@ export function BoardView() {
     studio.changeProject(
       (current) => {
         const count = current.boards.length;
-        const added = addBoard(current, count ? `Ideas ${count + 1}` : "Ideas");
+        const added = addBoard(current, count ? t("Ideas {count}", { count: count + 1 }) : "Ideas");
         created = added.id;
         return added.project;
       },
-      { label: "new board" },
+      { label: t("new board") },
     );
     if (created) setBoardId(created);
   };
@@ -117,9 +118,9 @@ export function BoardView() {
       <div className="board-screen">
         <div className="board-welcome">
           <BulbIcon size={40} />
-          <h2>Board</h2>
+          <h2>{t("Board")}</h2>
           <button type="button" className="primary" onClick={createBoard}>
-            <PlusIcon size={16} /> Start a board
+            <PlusIcon size={16} />{" "}{t("Start a board")}
           </button>
         </div>
       </div>
@@ -154,19 +155,19 @@ function BoardTabs({
   /** The open menu, and where its button is: it floats, since the row of tabs scrolls and would cut it off. */
   const [menuFor, setMenuFor] = useState<{ id: string; left: number; top: number } | null>(null);
   return (
-    <div className="board-tabs" role="tablist" aria-label="Boards">
+    <div className="board-tabs" role="tablist" aria-label={t("Boards")}>
       {boards.map((item) => (
         <div key={item.id} className={item.id === active.id ? "board-tab active" : "board-tab"}>
           {renaming === item.id ? (
             <input
-              aria-label="Board name"
+              aria-label={t("Board name")}
               defaultValue={item.name}
               autoFocus
               onFocus={(event) => event.target.select()}
               onBlur={(event) => {
                 const value = event.target.value.trim();
                 if (value && value !== item.name) {
-                  actions.changeProject((current) => renameBoard(current, item.id, value), { label: "board rename" });
+                  actions.changeProject((current) => renameBoard(current, item.id, value), { label: t("board rename") });
                 }
                 setRenaming(null);
               }}
@@ -182,7 +183,7 @@ function BoardTabs({
               aria-selected={item.id === active.id}
               onClick={() => onSelect(item.id)}
               onDoubleClick={() => setRenaming(item.id)}
-              title="Double-click to rename"
+              title={t("Double-click to rename")}
             >
               {defaultId === item.id && <StarIcon size={13} className="star" />}
               {item.name}
@@ -193,7 +194,7 @@ function BoardTabs({
             <button
               type="button"
               className="icon-button tab-more"
-              aria-label={`More for ${item.name}`}
+              aria-label={t("More for {name}", { name: item.name })}
               onClick={(event) => {
                 const { left, bottom } = event.currentTarget.getBoundingClientRect();
                 setMenuFor(menuFor?.id === item.id ? null : { id: item.id, left: Math.min(left, window.innerWidth - 220), top: bottom + 6 });
@@ -205,14 +206,14 @@ function BoardTabs({
             {menuFor?.id === item.id && (
               <div className="popover-menu board-tab-menu" role="menu" style={{ left: menuFor.left, top: menuFor.top }}>
                 <button type="button" role="menuitem" onClick={() => setRenaming(item.id)}>
-                  Rename
+                  {t("Rename")}
                 </button>
                 <button
                   type="button"
                   role="menuitem"
-                  onClick={() => actions.changeProject((current) => setDefaultBoard(current, item.id), { label: "default board" })}
+                  onClick={() => actions.changeProject((current) => setDefaultBoard(current, item.id), { label: t("default board") })}
                 >
-                  {defaultId === item.id ? "Opens first ✓" : "Open this board first"}
+                  {defaultId === item.id ? t("Opens first ✓") : t("Open this board first")}
                 </button>
                 <button
                   type="button"
@@ -225,31 +226,31 @@ function BoardTabs({
                         created = result.id;
                         return result.project;
                       },
-                      { label: "duplicating a board" },
+                      { label: t("duplicating a board") },
                     );
                     if (created) onSelect(created);
                   }}
                 >
-                  Duplicate board
+                  {t("Duplicate board")}
                 </button>
                 <button
                   type="button"
                   role="menuitem"
                   className="danger-text"
                   onClick={() => {
-                    actions.changeProject((current) => removeBoard(current, item.id), { label: `deleting ${item.name}` });
-                    actions.notify(`Deleted ${item.name}`, { action: { label: "Undo", run: actions.undo } });
+                    actions.changeProject((current) => removeBoard(current, item.id), { label: t("deleting {name}", { name: item.name }) });
+                    actions.notify(t("Deleted {name}", { name: item.name }), { action: { label: t("Undo"), run: actions.undo } });
                   }}
                 >
-                  Delete board
+                  {t("Delete board")}
                 </button>
               </div>
             )}
           </span>
         </div>
       ))}
-      <button type="button" className="board-tab-add" aria-label="New board" title="New board" onClick={onCreate}>
-        <PlusIcon size={16} /> New board
+      <button type="button" className="board-tab-add" aria-label={t("New board")} title={t("New board")} onClick={onCreate}>
+        <PlusIcon size={16} />{" "}{t("New board")}
       </button>
     </div>
   );
@@ -292,7 +293,7 @@ type BoardApi = {
 const BoardContext = createContext<BoardApi | null>(null);
 const useBoard = () => {
   const api = useContext(BoardContext);
-  if (!api) throw new Error("Board is not ready.");
+  if (!api) throw new Error(t("Board is not ready."));
   return api;
 };
 
@@ -452,7 +453,7 @@ function BoardCanvas({ board, assetUrls }: { board: Board; assetUrls: Record<str
         const result = addNodeAt(project, boardRef.current.id, { kind, x: position.x, y: position.y, ...extra });
         created = result.id;
         return result.project;
-      }, kind === "major" ? "new topic" : kind === "image" ? "new picture" : "new note");
+      }, kind === "major" ? t("new topic") : kind === "image" ? t("new picture") : t("new note"));
       if (created) {
         selectOnly(created);
         if (!extra.image) setEditingId(created);
@@ -471,7 +472,7 @@ function BoardCanvas({ board, assetUrls }: { board: Board; assetUrls: Record<str
         const path = await actions.storeImage(new Uint8Array(await file.arrayBuffer()), file.type || "image/png");
         if (!path) continue;
         if (ontoId && index === 0) {
-          change((project) => putPicture(project, boardRef.current.id, ontoId, path), "picture");
+          change((project) => putPicture(project, boardRef.current.id, ontoId, path), t("picture"));
         } else {
           addAt("image", { x: origin.x + index * 36, y: origin.y + index * 36 }, { image: path });
         }
@@ -494,7 +495,7 @@ function BoardCanvas({ board, assetUrls }: { board: Board; assetUrls: Record<str
           const result = addConnectedNode(project, boardRef.current.id, id);
           created = result.project.boards?.find((item) => item.id === boardRef.current.id)?.nodes.find((node) => node.id === result.id);
           return result.project;
-        }, "new bubble");
+        }, t("new bubble"));
         if (created) {
           selectOnly(created.id);
           setEditingId(created.id);
@@ -504,32 +505,32 @@ function BoardCanvas({ board, assetUrls }: { board: Board; assetUrls: Record<str
       discardIfEmpty: (id) => {
         const node = boardRef.current.nodes.find((item) => item.id === id);
         if (node && node.kind !== "image" && !node.image && !node.label.trim() && !node.text.trim()) {
-          change((project) => removeNodes(project, boardRef.current.id, [id]), "empty bubble");
+          change((project) => removeNodes(project, boardRef.current.id, [id]), t("empty bubble"));
         }
       },
       remove: (ids) => {
         if (ids.length === 0) return;
-        change((project) => removeNodes(project, boardRef.current.id, ids), ids.length === 1 ? "deleting a bubble" : `deleting ${ids.length} bubbles`);
+        change((project) => removeNodes(project, boardRef.current.id, ids), tn(ids.length, "deleting a bubble", "deleting {ids} bubbles", { ids: ids.length }));
         setEditingId(null);
-        actions.notify(ids.length === 1 ? "Bubble deleted" : `${ids.length} bubbles deleted`, { action: { label: "Undo", run: actions.undo } });
+        actions.notify(tn(ids.length, "Bubble deleted", "{ids} bubbles deleted", { ids: ids.length }), { action: { label: t("Undo"), run: actions.undo } });
       },
       pickImage: (target) => {
         pickTarget.current = target;
         fileInput.current?.click();
       },
-      removePicture: (id) => change((project) => takePicture(project, boardRef.current.id, id), "removing a picture"),
+      removePicture: (id) => change((project) => takePicture(project, boardRef.current.id, id), t("removing a picture")),
       previewBend: (id, bend) => setBendPreview(bend ? { id, bend } : null),
       commitBend: (id, bend) => {
         setBendPreview(null);
-        change((project) => bendLink(project, boardRef.current.id, id, bend), "line bend");
+        change((project) => bendLink(project, boardRef.current.id, id, bend), t("line bend"));
       },
       selectLine: (id) => {
         setLineId(id);
         if (id) selectOnly(null);
       },
-      renameGroup: (id, name) => change((project) => renameGroup(project, boardRef.current.id, id, name), "group name"),
-      ungroup: (id) => change((project) => ungroup(project, boardRef.current.id, id), "ungrouping"),
-      colorGroup: (id, color) => change((project) => colorGroup(project, boardRef.current.id, id, color), "group color", `group:${id}`),
+      renameGroup: (id, name) => change((project) => renameGroup(project, boardRef.current.id, id, name), t("group name")),
+      ungroup: (id) => change((project) => ungroup(project, boardRef.current.id, id), t("ungrouping")),
+      colorGroup: (id, color) => change((project) => colorGroup(project, boardRef.current.id, id, color), t("group color"), `group:${id}`),
       selectGroup: (id) => {
         const members = new Set(boardRef.current.groups?.find((group) => group.id === id)?.nodeIds);
         setLineId(null);
@@ -537,7 +538,7 @@ function BoardCanvas({ board, assetUrls }: { board: Board; assetUrls: Record<str
         setNodes((current) => current.map((node) => (node.selected === members.has(node.id) ? node : { ...node, selected: members.has(node.id) })));
       },
       removeLine: (id) => {
-        change((project) => removeLink(project, boardRef.current.id, id), "deleting a line");
+        change((project) => removeLink(project, boardRef.current.id, id), t("deleting a line"));
         setLineId(null);
       },
       soleSelection: selectedIds.length === 1 && !editingId ? selectedIds[0] : null,
@@ -602,7 +603,7 @@ function BoardCanvas({ board, assetUrls }: { board: Board; assetUrls: Record<str
         });
         created = result.id;
         return result.project;
-      }, "new bubble");
+      }, t("new bubble"));
       if (created) {
         selectOnly(created);
         setEditingId(created);
@@ -621,18 +622,18 @@ function BoardCanvas({ board, assetUrls }: { board: Board; assetUrls: Record<str
   const dropped = (moved: BubbleNode[], along: { id: string; x: number; y: number }[] = []) => {
     followers.current = [];
     const moves = [...moved.map((node) => ({ id: node.id, x: node.position.x, y: node.position.y })), ...along];
-    change((project) => moveNodes(project, boardRef.current.id, moves), moves.length > 1 ? "moving bubbles" : "moving a bubble");
+    change((project) => moveNodes(project, boardRef.current.id, moves), moves.length > 1 ? t("moving bubbles") : t("moving a bubble"));
   };
 
   const empty = board.nodes.length === 0;
   const hint = editingId
-    ? "Enter to finish · Shift+Enter for a new line"
+    ? t("Enter to finish · Shift+Enter for a new line")
     : placingLine
-      ? "Click another bubble to connect it · Esc to cancel"
+      ? t("Click another bubble to connect it · Esc to cancel")
       : selectedIds.length === 1
-        ? "Tab adds · Enter edits · Alt+drag moves it alone · Ctrl+click selects more"
+        ? t("Tab adds · Enter edits · Alt+drag moves it alone · Ctrl+click selects more")
         : lineId
-          ? "Drag the line to bend it · Delete removes it"
+          ? t("Drag the line to bend it · Delete removes it")
           : "";
 
   return (
@@ -716,7 +717,7 @@ function BoardCanvas({ board, assetUrls }: { board: Board; assetUrls: Record<str
             change(
               (project) =>
                 connectNodes(project, boardRef.current.id, connection.source, connection.target, connection.sourceHandle, connection.targetHandle),
-              "new line",
+              t("new line"),
             );
           }}
           onConnectEnd={onConnectEnd}
@@ -754,7 +755,7 @@ function BoardCanvas({ board, assetUrls }: { board: Board; assetUrls: Record<str
             if (!from || from.nodeId === node.id) return;
             const nodesById = new Map(boardRef.current.nodes.map((item) => [item.id, item]));
             const [, side] = facingSides(nodesById.get(from.nodeId), nodesById.get(node.id));
-            change((project) => connectNodes(project, boardRef.current.id, from.nodeId, node.id, from.id ?? undefined, side), "new line");
+            change((project) => connectNodes(project, boardRef.current.id, from.nodeId, node.id, from.id ?? undefined, side), t("new line"));
             dropLine();
           }}
           onEdgeClick={(_, edge) => api.selectLine(edge.id)}
@@ -770,7 +771,7 @@ function BoardCanvas({ board, assetUrls }: { board: Board; assetUrls: Record<str
               board={board}
               ids={selectedIds}
               onColor={(color) => change((project) => paintNodes(project, boardRef.current.id, selectedIds, color), "color", "paint")}
-              onLine={() => change((project) => toggleLine(project, boardRef.current.id, selectedIds[0], selectedIds[1]), "a line")}
+              onLine={() => change((project) => toggleLine(project, boardRef.current.id, selectedIds[0], selectedIds[1]), t("a line"))}
               onGroup={() => {
                 let created = "";
                 change((project) => {
@@ -788,26 +789,26 @@ function BoardCanvas({ board, assetUrls }: { board: Board; assetUrls: Record<str
                       const [w, h] = nodeSize(node);
                       return [drawn?.width ?? w, drawn?.height ?? h];
                     }),
-                  "tidying bubbles",
+                  t("tidying bubbles"),
                 )
               }
             />
           )}
           <Controls showInteractive={false} position="bottom-left" />
-          {board.nodes.length > 8 && <MiniMap pannable zoomable position="bottom-right" nodeStrokeWidth={2} ariaLabel="Board overview" />}
+          {board.nodes.length > 8 && <MiniMap pannable zoomable position="bottom-right" nodeStrokeWidth={2} ariaLabel={t("Board overview")} />}
           <Panel position="top-left" className="board-toolbar">
-            <button type="button" onClick={() => addAt("major", viewportCenter())} title="A big bubble for a character, plot, or theme">
-              <TopicIcon size={16} /> Topic
+            <button type="button" onClick={() => addAt("major", viewportCenter())} title={t("A big bubble for a character, plot, or theme")}>
+              <TopicIcon size={16} />{" "}{t("Topic")}
             </button>
-            <button type="button" onClick={() => addAt("sub", viewportCenter())} title="A card with a title and a note">
-              <NoteIcon size={16} /> Note
+            <button type="button" onClick={() => addAt("sub", viewportCenter())} title={t("A card with a title and a note")}>
+              <NoteIcon size={16} />{" "}{t("Note")}
             </button>
-            <button type="button" onClick={() => api.pickImage({})} title="Add one or more pictures">
-              <ImageIcon size={16} /> Pictures
+            <button type="button" onClick={() => api.pickImage({})} title={t("Add one or more pictures")}>
+              <ImageIcon size={16} />{" "}{t("Pictures")}
             </button>
             <span className="divider" />
-            <button type="button" onClick={() => void flow.fitView({ padding: 0.25, duration: 300, maxZoom: 1.1 })} title="Show the whole board">
-              <FitIcon size={16} /> Fit
+            <button type="button" onClick={() => void flow.fitView({ padding: 0.25, duration: 300, maxZoom: 1.1 })} title={t("Show the whole board")}>
+              <FitIcon size={16} />{" "}{t("Fit")}
             </button>
           </Panel>
           {hint ? (
@@ -820,17 +821,17 @@ function BoardCanvas({ board, assetUrls }: { board: Board; assetUrls: Record<str
           <div className="board-empty">
             <div className="board-empty-card">
               <BulbIcon size={32} />
-              <h3>Add an idea</h3>
-              <p className="muted small">Double-click anywhere, or start with one of these.</p>
+              <h3>{t("Add an idea")}</h3>
+              <p className="muted small">{t("Double-click anywhere, or start with one of these.")}</p>
               <div className="row">
                 <button type="button" className="primary" onClick={() => addAt("major", viewportCenter())}>
-                  Add a topic
+                  {t("Add a topic")}
                 </button>
                 <button type="button" className="ghost" onClick={() => addAt("sub", viewportCenter())}>
-                  Add a note
+                  {t("Add a note")}
                 </button>
                 <button type="button" className="ghost" onClick={() => api.pickImage({})}>
-                  Choose pictures
+                  {t("Choose pictures")}
                 </button>
               </div>
             </div>
@@ -930,7 +931,7 @@ function Dots() {
   return (
     <>
       {SIDES.map(([id, position]) => (
-        <Handle key={id} id={id} type="source" position={position} className="dot" aria-label={`Connect from ${id}`} />
+        <Handle key={id} id={id} type="source" position={position} className="dot" aria-label={t("Connect from {id}", { id })} />
       ))}
     </>
   );
@@ -955,21 +956,21 @@ function Swatches({ color, onColor }: { /** Null when several bubbles differ. */
     setOpen(false);
   };
   const button = (
-    <button type="button" className="tool-color" aria-expanded={open} title="Change the color" onClick={() => setOpen(!open)}>
-      <span className={color ? "swatch" : "swatch none"} style={color ? { background: color } : undefined} aria-hidden="true" /> Color
+    <button type="button" className="tool-color" aria-expanded={open} title={t("Change the color")} onClick={() => setOpen(!open)}>
+      <span className={color ? "swatch" : "swatch none"} style={color ? { background: color } : undefined} aria-hidden="true" />{" "}{t("Color")}
     </button>
   );
   if (!open) return button;
   return (
     <>
     {button}
-    <div className="tool-swatches" role="group" aria-label="Color">
-      <button type="button" className={color === undefined ? "swatch none on" : "swatch none"} aria-label="No color" autoFocus onClick={() => pick(undefined)} />
+    <div className="tool-swatches" role="group" aria-label={t("Color")}>
+      <button type="button" className={color === undefined ? "swatch none on" : "swatch none"} aria-label={t("No color")} autoFocus onClick={() => pick(undefined)} />
       {BUBBLE_PALETTE.slice(0, 7).map((item) => (
-        <button key={item} type="button" className={color === item ? "swatch on" : "swatch"} style={{ background: item }} aria-label={`Color ${item}`} onClick={() => pick(item)} />
+        <button key={item} type="button" className={color === item ? "swatch on" : "swatch"} style={{ background: item }} aria-label={t("Color {item}", { item })} onClick={() => pick(item)} />
       ))}
-      <label className="swatch custom" title="Any color">
-        <input type="color" aria-label="Custom color" value={hexOr(color)} onChange={(event) => onColor(event.target.value)} />
+      <label className="swatch custom" title={t("Any color")}>
+        <input type="color" aria-label={t("Custom color")} value={hexOr(color)} onChange={(event) => onColor(event.target.value)} />
       </label>
     </div>
     </>
@@ -1016,16 +1017,16 @@ function SeveralTools({ board, ids, onColor, onLine, onGroup, onTidy }: { board:
       <span className="divider" />
       {ids.length === 2 && (
         <button type="button" onClick={onLine}>
-          <LinkIcon size={15} /> {linesBetween(board, ids[0], ids[1]).length ? "Disconnect" : "Connect"}
+          <LinkIcon size={15} /> {linesBetween(board, ids[0], ids[1]).length ? t("Disconnect") : t("Connect")}
         </button>
       )}
-      <button type="button" onClick={group ? () => ungroup(group.id) : onGroup} title={group ? "The bubbles stay" : "Group these under a name"}>
-        {group ? "Ungroup" : "Group"}
+      <button type="button" onClick={group ? () => ungroup(group.id) : onGroup} title={group ? t("The bubbles stay") : t("Group these under a name")}>
+        {group ? t("Ungroup") : t("Group")}
       </button>
-      <button type="button" onClick={onTidy} title="Move these apart until none overlap">
-        Tidy
+      <button type="button" onClick={onTidy} title={t("Move these apart until none overlap")}>
+        {t("Tidy")}
       </button>
-      <button type="button" className="danger-text" aria-label={`Delete ${ids.length} bubbles`} title="Delete (Del)" onClick={() => remove(ids)}>
+      <button type="button" className="danger-text" aria-label={t("Delete {ids} bubbles", { ids: ids.length })} title={t("Delete (Del)")} onClick={() => remove(ids)}>
         <TrashIcon size={15} />
       </button>
       </ToolMenu>
@@ -1039,43 +1040,43 @@ function BubbleTools({ node }: { node: BoardNode }) {
   return (
     <NodeToolbar isVisible={visible} position={Position.Top} offset={12}>
       <ToolMenu>
-      <Swatches color={node.color} onColor={(color) => board.commit(node.id, { color }, "color")} />
+      <Swatches color={node.color} onColor={(color) => board.commit(node.id, { color }, t("color"))} />
       <span className="divider" />
-      <button type="button" onClick={() => board.startEdit(node.id)} title="Edit (Enter)">
-        Edit
+      <button type="button" onClick={() => board.startEdit(node.id)} title={t("Edit (Enter)")}>
+        {t("Edit")}
       </button>
-      <button type="button" onClick={() => board.addConnected(node.id)} title="Add a connected bubble (Tab)">
-        <LinkIcon size={15} /> Branch
+      <button type="button" onClick={() => board.addConnected(node.id)} title={t("Add a connected bubble (Tab)")}>
+        <LinkIcon size={15} />{" "}{t("Branch")}
       </button>
       {node.kind !== "image" && (
         <button
           type="button"
-          onClick={() => board.commit(node.id, { kind: node.kind === "major" ? "sub" : "major" }, "bubble style")}
-          title={node.kind === "major" ? "Turn into a note card" : "Turn into a big topic bubble"}
+          onClick={() => board.commit(node.id, { kind: node.kind === "major" ? "sub" : "major" }, t("bubble style"))}
+          title={node.kind === "major" ? t("Turn into a note card") : t("Turn into a big topic bubble")}
         >
           {node.kind === "major" ? <NoteIcon size={15} /> : <TopicIcon size={15} />}
-          {node.kind === "major" ? "Make note" : "Make topic"}
+          {node.kind === "major" ? t("Make note") : t("Make topic")}
         </button>
       )}
       {node.kind !== "image" && (
         <>
-          <button type="button" aria-label="Smaller" title="Smaller" disabled={(node.scale ?? 1) <= 0.6} onClick={() => board.commit(node.id, { scale: resized(node, -0.2) }, "bubble size")}>
+          <button type="button" aria-label={t("Smaller")} title={t("Smaller")} disabled={(node.scale ?? 1) <= 0.6} onClick={() => board.commit(node.id, { scale: resized(node, -0.2) }, t("bubble size"))}>
             A−
           </button>
-          <button type="button" aria-label="Larger" title="Larger" disabled={(node.scale ?? 1) >= 3} onClick={() => board.commit(node.id, { scale: resized(node, 0.2) }, "bubble size")}>
+          <button type="button" aria-label={t("Larger")} title={t("Larger")} disabled={(node.scale ?? 1) >= 3} onClick={() => board.commit(node.id, { scale: resized(node, 0.2) }, t("bubble size"))}>
             A+
           </button>
         </>
       )}
-      <button type="button" onClick={() => board.pickImage({ nodeId: node.id })} title={node.image ? "Choose another picture" : "Put a picture in this"}>
-        <ImageIcon size={15} /> {node.image ? "Replace" : "Picture"}
+      <button type="button" onClick={() => board.pickImage({ nodeId: node.id })} title={node.image ? t("Choose another picture") : t("Put a picture in this")}>
+        <ImageIcon size={15} /> {node.image ? t("Replace") : t("Picture")}
       </button>
       {node.image && (
         <button type="button" onClick={() => board.removePicture(node.id)}>
-          Remove picture
+          {t("Remove picture")}
         </button>
       )}
-      <button type="button" className="danger-text" onClick={() => board.remove([node.id])} title="Delete (Del)">
+      <button type="button" className="danger-text" onClick={() => board.remove([node.id])} title={t("Delete (Del)")}>
         <TrashIcon size={15} />
       </button>
       </ToolMenu>
@@ -1097,7 +1098,7 @@ function InlineEditor({ node, fields }: { node: BoardNode; fields: ("label" | "t
 
   const save = () => {
     const { label: nextLabel, text: nextText } = latest.current;
-    if (nextLabel !== node.label || nextText !== node.text) boardRef.current.commit(node.id, { label: nextLabel, text: nextText }, "bubble text");
+    if (nextLabel !== node.label || nextText !== node.text) boardRef.current.commit(node.id, { label: nextLabel, text: nextText }, t("bubble text"));
   };
   const finish = (keep: boolean) => {
     if (done.current) return;
@@ -1177,8 +1178,8 @@ function InlineEditor({ node, fields }: { node: BoardNode; fields: ("label" | "t
             if (element && !first.current) first.current = element;
           }}
           data-field="label"
-          aria-label="Title"
-          placeholder={node.kind === "major" ? "Topic" : "Title"}
+          aria-label={t("Title")}
+          placeholder={node.kind === "major" ? t("Topic") : t("Title")}
           value={label}
           onChange={(event) => setLabel(event.target.value)}
         />
@@ -1189,8 +1190,8 @@ function InlineEditor({ node, fields }: { node: BoardNode; fields: ("label" | "t
             if (element && !fields.includes("label")) first.current = element;
           }}
           data-field="text"
-          aria-label="Note"
-          placeholder={node.kind === "image" ? "Caption" : "Write a note…"}
+          aria-label={t("Note")}
+          placeholder={node.kind === "image" ? t("Caption") : t("Write a note…")}
           value={text}
           rows={Math.min(8, Math.max(2, text.split("\n").length + 1))}
           onChange={(event) => setText(event.target.value)}
@@ -1207,7 +1208,7 @@ function TopicNode({ data, selected }: NodeProps<BubbleNode>) {
       <Dots />
       <BubbleTools node={node} />
       <InnerPicture node={node} url={imageUrl} />
-      {editing ? <InlineEditor node={node} fields={["label"]} /> : (node.label || !node.image) && <span className="topic-label">{node.label || <em className="placeholder">New topic</em>}</span>}
+      {editing ? <InlineEditor node={node} fields={["label"]} /> : (node.label || !node.image) && <span className="topic-label">{node.label || <em className="placeholder">{t("New topic")}</em>}</span>}
     </div>
   );
 }
@@ -1223,8 +1224,8 @@ function NoteNode({ data, selected }: NodeProps<BubbleNode>) {
         <InlineEditor node={node} fields={["label", "text"]} />
       ) : (
         <>
-          {node.label ? <strong>{node.label}</strong> : !node.text && !node.image && <strong className="placeholder">Untitled note</strong>}
-          {node.text ? <p>{node.text}</p> : !node.label && !node.image && <p className="placeholder">Double-click to write</p>}
+          {node.label ? <strong>{node.label}</strong> : !node.text && !node.image && <strong className="placeholder">{t("Untitled note")}</strong>}
+          {node.text ? <p>{node.text}</p> : !node.label && !node.image && <p className="placeholder">{t("Double-click to write")}</p>}
         </>
       )}
     </div>
@@ -1233,7 +1234,7 @@ function NoteNode({ data, selected }: NodeProps<BubbleNode>) {
 
 /** The picture in a topic or a note, above its words. */
 function InnerPicture({ node, url }: { node: BoardNode; url?: string }) {
-  return node.image && url ? <img className="inner-picture" src={url} alt={node.label || node.text || "Picture"} draggable={false} decoding="async" /> : null;
+  return node.image && url ? <img className="inner-picture" src={url} alt={node.label || node.text || t("Picture")} draggable={false} decoding="async" /> : null;
 }
 
 function GroupOutline({ data }: NodeProps<Node<{ group: BoardGroup }>>) {
@@ -1242,15 +1243,15 @@ function GroupOutline({ data }: NodeProps<Node<{ group: BoardGroup }>>) {
   return (
     <div className="board-group" style={{ borderColor: group.color }}>
       <span className="board-group-name nodrag nopan">
-        <label className="group-color" title="Group color" style={{ background: group.color }}>
-          <input type="color" aria-label="Group color" value={hexOr(group.color)} onChange={(event) => board.colorGroup(group.id, event.target.value)} />
+        <label className="group-color" title={t("Group color")} style={{ background: group.color }}>
+          <input type="color" aria-label={t("Group color")} value={hexOr(group.color)} onChange={(event) => board.colorGroup(group.id, event.target.value)} />
         </label>
         <input
           data-group-name={group.id}
           key={group.name}
-          aria-label="Group name"
+          aria-label={t("Group name")}
           defaultValue={group.name}
-          placeholder="Name this group"
+          placeholder={t("Name this group")}
           size={Math.max(8, group.name.length)}
           onBlur={(event) => event.target.value.trim() !== group.name && board.renameGroup(group.id, event.target.value.trim())}
           onKeyDown={(event) => {
@@ -1259,10 +1260,10 @@ function GroupOutline({ data }: NodeProps<Node<{ group: BoardGroup }>>) {
             if (event.key === "Enter" || event.key === "Escape") event.currentTarget.blur();
           }}
         />
-        <button type="button" className="group-select" title="Select the whole group" onClick={() => board.selectGroup(group.id)}>
-          Select
+        <button type="button" className="group-select" title={t("Select the whole group")} onClick={() => board.selectGroup(group.id)}>
+          {t("Select")}
         </button>
-        <button type="button" className="icon-button" aria-label={`Ungroup ${group.name || "these"}`} title="Ungroup. The bubbles stay." onClick={() => board.ungroup(group.id)}>
+        <button type="button" className="icon-button" aria-label={t("Ungroup {name}", { name: group.name || t("these") })} title={t("Ungroup. The bubbles stay.")} onClick={() => board.ungroup(group.id)}>
           <CloseIcon size={13} />
         </button>
       </span>
@@ -1282,18 +1283,18 @@ function PictureNode({ data, selected }: NodeProps<BubbleNode>) {
         lineClassName="resize-line"
         handleClassName="resize-handle"
         onResizeEnd={(_, params) =>
-          board.commit(node.id, { w: Math.round(params.width), h: Math.round(params.height), x: Math.round(params.x), y: Math.round(params.y) }, "resizing a picture")
+          board.commit(node.id, { w: Math.round(params.width), h: Math.round(params.height), x: Math.round(params.x), y: Math.round(params.y) }, t("resizing a picture"))
         }
       />
       <Dots />
       <BubbleTools node={node} />
       <div className="picture-frame">
         {imageUrl ? (
-          <img src={imageUrl} alt={node.text || node.label || "Picture"} draggable={false} loading="lazy" decoding="async" />
+          <img src={imageUrl} alt={node.text || node.label || t("Picture")} draggable={false} loading="lazy" decoding="async" />
         ) : (
           <button type="button" className="picture-empty nodrag" onClick={() => board.pickImage({ nodeId: node.id })}>
             <ImageIcon size={22} />
-            <span>Choose, paste or drop a picture</span>
+            <span>{t("Choose, paste or drop a picture")}</span>
           </button>
         )}
       </div>
@@ -1407,11 +1408,11 @@ function BendableEdge({ id, sourceX, sourceY, targetX, targetY, sourcePosition, 
         <EdgeLabelRenderer>
           <div className="edge-tools nodrag nopan" style={{ transform: `translate(-50%, -50%) translate(${midX}px, ${midY}px)` }}>
             {(bend.x !== 0 || bend.y !== 0) && (
-              <button type="button" onClick={() => board.commitBend(id, { x: 0, y: 0 })} title="Straighten the curve">
-                Reset curve
+              <button type="button" onClick={() => board.commitBend(id, { x: 0, y: 0 })} title={t("Straighten the curve")}>
+                {t("Reset curve")}
               </button>
             )}
-            <button type="button" className="danger-text" aria-label="Delete line" onClick={() => board.removeLine(id)}>
+            <button type="button" className="danger-text" aria-label={t("Delete line")} onClick={() => board.removeLine(id)}>
               <CloseIcon size={14} />
             </button>
           </div>

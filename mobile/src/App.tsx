@@ -1,3 +1,4 @@
+import { t, tx } from "../../src/i18n";
 import { holdArt } from "../../src/model/boxArt";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { joinSpoken } from "../../src/model/scratch";
@@ -32,7 +33,7 @@ import { sweepAudio } from "./voice/audioStore";
 import { stopDictation, useDictation, usePartial } from "./voice/dictation";
 import { useLiveText } from "../../src/dictation/liveText";
 
-const nameOf = (book: WriteDoc) => book.title.trim() || "Untitled project";
+const nameOf = (book: WriteDoc) => book.title.trim() || t("Untitled project");
 const when = (at: number) => new Date(at).toLocaleString(undefined, { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
 const listed = new Intl.ListFormat("en-US");
 
@@ -88,7 +89,7 @@ export function App() {
         setSheet(null);
         tell(said, modes.filter((id) => hidden.includes(id)));
       })
-      .catch((reason) => tell(reason instanceof Error ? reason.message : "Couldn't open that book."))
+      .catch((reason) => tell(reason instanceof Error ? reason.message : t("Couldn't open that book.")))
       .finally(() => setOpening(false));
   };
   const restore = (copy: NonNullable<typeof returning>) => {
@@ -99,9 +100,9 @@ export function App() {
         await returnRest(copy);
         store.returnProject(copy.project, copy.docs);
         setSheet(null);
-        tell(`Restored ${copy.title}.`);
+        tell(t("Restored {title}.", { title: copy.title }));
       })
-      .catch((reason) => (setSheet(null), tell(`Nothing was restored. ${reason instanceof Error ? reason.message : "Try again."}`)));
+      .catch((reason) => (setSheet(null), tell(t("Nothing was restored. {x}", { x: reason instanceof Error ? reason.message : t("Try again.") }))));
   };
   /** Every page as it is this moment, for what goes on after a wait. */
   const latest = useRef(store.docs);
@@ -147,7 +148,7 @@ export function App() {
   const leaf = loosePages.find(({ id }) => id === leafId);
   const newPad = () => leave(() => {
     const now = latest.current.find((item): item is ScratchDoc => item.id === pad?.id && item.mode === "scratch");
-    if (now?.text.trim()) setTurned({ said: "The last page is in Loose Pages", ...store.turnPad(now) });
+    if (now?.text.trim()) setTurned({ said: t("The last page is in Loose Pages"), ...store.turnPad(now) });
     setLeafId("");
   });
   /** The open book as it is this moment. */
@@ -163,14 +164,14 @@ export function App() {
     setKept("");
   });
   const dropPage = (id: string, name: string) => leave(() => {
-    const said = `Deleted ${name}`;
+    const said = t("Deleted {name}", { name });
     const page = latest.current.find((item) => item.id === id);
     if (page) return void (store.removeDoc(page), setGone(isBlank(page) ? null : { name, docs: [page] }));
     const before = bookNow();
     store.change(dropChapter(before, id));
     setTurned({ said, before: [before], after: [store.now(before.id)] });
   });
-  const pageRows = mode !== "scratch" ? [] : pad ? [{ id: pad.id, name: "Scratchpad", about: pad.text.trim().split("\n")[0] }, ...loosePages.map(({ id, title }) => ({ id, name: title || "Untitled page", about: "" }))] : here.map((item) => ({ id: item.id, name: docName(item), about: when(item.updatedAt) }));
+  const pageRows = mode !== "scratch" ? [] : pad ? [{ id: pad.id, name: t("Scratchpad"), about: pad.text.trim().split("\n")[0] }, ...loosePages.map(({ id, title }) => ({ id, name: title || t("Untitled page"), about: "" }))] : here.map((item) => ({ id: item.id, name: docName(item), about: when(item.updatedAt) }));
   const pagesButton = pageRows.length > 1 && <LooseButton at={leaf?.id ?? doc.id} rows={pageRows} onOpen={() => setPaging(true)} />;
   const undoes = leaf && book ? book.id : doc.id;
   useEffect(() => {
@@ -202,7 +203,7 @@ export function App() {
     <div className={bare ? "app only-page" : "app"}>
       <header>
         {shown.length > 1 && (
-          <nav aria-label="Mode" className={tabStyle}>
+          <nav aria-label={t("Mode")} className={tabStyle}>
             {shown.map(tabOf).map(({ id, name, icon }) => (
               <button key={id} type="button" aria-label={name} aria-current={id === mode ? "page" : undefined} onClick={() => (id === "write" && !book ? setSheet("pages") : leave(() => store.setMode(id)))}>
                 {tabStyle === "icons" && <Icon name={icon} />}
@@ -212,36 +213,36 @@ export function App() {
           </nav>
         )}
         <div className="bar">
-          <button type="button" className="icon" aria-label="Projects" onClick={() => (tell(""), setSheet("pages"))}>
+          <button type="button" className="icon" aria-label={t("Projects")} onClick={() => (tell(""), setSheet("pages"))}>
             <Icon name="pages" />
           </button>
           <div className="named-in">
-            {many && <small>{book ? nameOf(book) : "No project"}</small>}
-            <input id="title" aria-label={many ? "Title" : "Project title"} placeholder={many ? `Untitled ${page}` : "Untitled project"} value={titled.title} autoComplete="off" onChange={(event) => change({ ...titled, title: event.target.value }, "title")} />
+            {many && <small>{book ? nameOf(book) : t("No project")}</small>}
+            <input id="title" aria-label={many ? t("Title") : t("Project title")} placeholder={many ? t("Untitled {page}", { page }) : t("Untitled project")} value={titled.title} autoComplete="off" onChange={(event) => change({ ...titled, title: event.target.value }, "title")} />
           </div>
           {doc.mode === "write" && (
-            <button type="button" className="icon" aria-label="Read as a book" disabled={isBlank(doc)} onClick={() => leave(() => setReader(true))}>
+            <button type="button" className="icon" aria-label={t("Read as a book")} disabled={isBlank(doc)} onClick={() => leave(() => setReader(true))}>
               <Icon name="book" />
             </button>
           )}
-          <button type="button" className="icon" aria-label="Undo" disabled={!store.canUndo(undoes)} onPointerDown={(event) => event.preventDefault()} onClick={() => store.undo(undoes)}>
+          <button type="button" className="icon" aria-label={t("Undo")} disabled={!store.canUndo(undoes)} onPointerDown={(event) => event.preventDefault()} onClick={() => store.undo(undoes)}>
             <Icon name="undo" />
           </button>
-          <button type="button" className="icon" aria-label="Desktop: send or receive" onClick={() => (tell(""), setSheet("desk"))}>
+          <button type="button" className="icon" aria-label={t("Desktop: send or receive")} onClick={() => (tell(""), setSheet("desk"))}>
             <Icon name="desk" />
           </button>
           {pad && (
-            <button type="button" className="icon" aria-label="New page" disabled={!leaf && isBlank(pad)} onClick={newPad}>
+            <button type="button" className="icon" aria-label={t("New page")} disabled={!leaf && isBlank(pad)} onClick={newPad}>
               <Icon name="plus" />
             </button>
           )}
           {many && (
-            <button type="button" className="icon" aria-label={`New ${page}`} onClick={() => leave(() => store.addDoc(mode as PageDoc["mode"]))}>
+            <button type="button" className="icon" aria-label={t("New {page}", { page })} onClick={() => leave(() => store.addDoc(mode as PageDoc["mode"]))}>
               <Icon name="plus" />
             </button>
           )}
         </div>
-        {!store.saved && <p className="warning" role="alert">Can't save on this phone. Copy anything you want to keep.</p>}
+        {!store.saved && <p className="warning" role="alert">{t("Can't save on this phone. Copy anything you want to keep.")}</p>}
       </header>
 
       {doc.mode === "scratch" && !leaf && <Scratch key={doc.id} doc={doc} change={change} voice={voice} pages={pagesButton} />}
@@ -270,10 +271,10 @@ export function App() {
       {(dictation || mode !== "write" || talking) && <VoiceBar mode={mode} voice={voice} onPage={mode === "scratch" || mode === "write" || mode === "outline" ? () => leave(() => setSheet("transcribe")) : undefined} />}
 
       {sheet === "pages" && !moving && !deleting && (
-        <Sheet title="Projects" onClose={() => setSheet(null)}>
+        <Sheet title={t("Projects")} onClose={() => setSheet(null)}>
           {many && (
             <section>
-              <h3>{book ? `Boards in ${nameOf(book)}` : mode === "scratch" ? "Loose Pages" : `Loose ${page}s`}</h3>
+              <h3>{book ? t("Boards in {nameOf}", { nameOf: nameOf(book) }) : mode === "scratch" ? t("Loose Pages") : t("Loose {page}s", { page })}</h3>
               <ul className="pages">
                 {here.map((item) => (
                   <li key={item.id} className={item.id === doc.id ? "current" : ""}>
@@ -282,20 +283,20 @@ export function App() {
                       <small>{when(item.updatedAt)}</small>
                     </button>
                     {!book && books.length > 0 && !isBlank(item) && (
-                      <button type="button" className="icon" aria-label={`Move ${docName(item)} to a project`} onClick={() => setMoving(item as PageDoc)}>
+                      <button type="button" className="icon" aria-label={t("Move {docName} to a project", { docName: docName(item) })} onClick={() => setMoving(item as PageDoc)}>
                         <Icon name="next" />
                       </button>
                     )}
-                    <button type="button" className="icon" aria-label={`Delete ${docName(item)}`} onClick={() => leave(() => (store.removeDoc(item), setGone(isBlank(item) ? null : { name: docName(item), docs: [item] })))}>
+                    <button type="button" className="icon" aria-label={t("Delete {docName}", { docName: docName(item) })} onClick={() => leave(() => (store.removeDoc(item), setGone(isBlank(item) ? null : { name: docName(item), docs: [item] })))}>
                       <Icon name="trash" />
                     </button>
                   </li>
                 ))}
               </ul>
               <button type="button" className="to-settings" onClick={() => leave(() => (store.addDoc(mode as PageDoc["mode"]), setSheet(null)))}>
-                <Icon name="plus" /> New {page}
+                <Icon name="plus" />{" "}{tx("New {page}", { page })}
               </button>
-              <h3>All projects</h3>
+              <h3>{t("All projects")}</h3>
             </section>
           )}
           <ul className="pages">
@@ -311,7 +312,7 @@ export function App() {
                       <small>{[`${length} ${length === 1 ? "chapter" : "chapters"}`, boards && `${boards} ${boards === 1 ? "board" : "boards"}`].filter(Boolean).join(" · ")}</small>
                     </span>
                   </button>
-                  <button type="button" className="icon" aria-label={`Delete the project ${nameOf(item)}`} onClick={() => setDeleting(item)}>
+                  <button type="button" className="icon" aria-label={t("Delete the project {nameOf}", { nameOf: nameOf(item) })} onClick={() => setDeleting(item)}>
                     <Icon name="trash" />
                   </button>
                 </li>
@@ -319,28 +320,28 @@ export function App() {
             })}
             <li className={book ? "" : "current"}>
               <button type="button" onClick={() => leave(() => (store.openProject(LOOSE), setSheet(null)))}>
-                No project
+                {t("No project")}
               </button>
             </li>
           </ul>
           <button type="button" className="to-settings" onClick={() => leave(() => (store.addProject(), setSheet(null)))}>
-            <Icon name="plus" /> New project
+            <Icon name="plus" />{" "}{t("New project")}
           </button>
           <MissivesButton onOpen={() => leave(() => setSheet("loose"))} />
           <button type="button" className="to-settings" onClick={() => (tell(""), setSheet("desk"))}>
-            <Icon name="desk" /> Send or receive
+            <Icon name="desk" />{" "}{t("Send or receive")}
           </button>
           <button type="button" className="to-settings" onClick={() => setSheet("backups")}>
-            <Icon name="undo" /> Backups
+            <Icon name="undo" />{" "}{t("Backups")}
           </button>
           <button type="button" className="to-settings" onClick={() => setSheet("settings")}>
-            <Icon name="gear" /> Settings
+            <Icon name="gear" />{" "}{t("Settings")}
           </button>
         </Sheet>
       )}
       {moving && (
-        <Sheet title={`Move ${docName(moving)} to`} onClose={() => setMoving(null)}>
-          {moving.mode !== "board" && <p className="hint">Goes at the end of the project's page.</p>}
+        <Sheet title={t("Move {docName} to", { docName: docName(moving) })} onClose={() => setMoving(null)}>
+          {moving.mode !== "board" && <p className="hint">{t("Goes at the end of the project's page.")}</p>}
           <div className="options">
             {books.map((item) => <button key={item.id} type="button" onClick={() => leave(() => (store.moveDoc(moving, item), setMoving(null), setSheet(null)))}>{nameOf(item)}</button>)}
           </div>
@@ -376,7 +377,7 @@ export function App() {
             setKept(store.keepLoose(text, lines));
             setSheet(null);
           }}
-          onPhoto={(photo) => void photo.catch(() => tell("The words are saved. The photo couldn't be."))}
+          onPhoto={(photo) => void photo.catch(() => tell(t("The words are saved. The photo couldn't be.")))}
           onInsert={mode !== "scratch" && mode !== "write" && mode !== "outline" ? undefined : (text) => {
             // On a line of its own, wherever the cursor is.
             if (voice.current?.points) voice.current.points(text);
@@ -391,11 +392,11 @@ export function App() {
           <p>{[news, unseen.length > 0 && `There's also work in ${listed.format(unseen.map((id) => tabOf(id).name))}.`].filter(Boolean).join(" ")}</p>
           {unseen.length > 0 && (
             <button type="button" onClick={() => (setSettings({ hidden: hidden.filter((id) => !unseen.includes(id)) }), tell(""))}>
-              {unseen.length > 1 ? "Show tabs" : "Show tab"}
+              {unseen.length > 1 ? t("Show tabs") : t("Show tab")}
             </button>
           )}
           <button type="button" onClick={() => tell("")}>
-            OK
+            {t("OK")}
           </button>
         </div>
       )}
@@ -404,23 +405,23 @@ export function App() {
         <div className="toast" role="status">
           <span>{turned.said}</span>
           <button type="button" onClick={() => (turned.before.forEach((item) => change(item)), setTurned(null))}>
-            Undo
+            {t("Undo")}
           </button>
         </div>
       )}
       {kept && !sheet && !news && (
         <div className="toast" role="status">
-          <span>Saved in Loose Pages</span>
+          <span>{t("Saved in Loose Pages")}</span>
           <button type="button" onClick={() => openPage(kept)}>
-            Open
+            {t("Open")}
           </button>
         </div>
       )}
       {gone && (
         <div className="toast" role="status">
-          <span>Deleted {gone.name}</span>
+          <span>{t("Deleted {name}", { name: gone.name })}</span>
           <button type="button" onClick={() => (store.restoreDocs(gone.docs), setGone(null))}>
-            Undo
+            {t("Undo")}
           </button>
         </div>
       )}
@@ -434,7 +435,7 @@ function MissivesButton({ onOpen }: { onOpen: () => void }) {
   useEffect(() => void savedPages().then((pages) => setUnsent(pages.filter((page) => !page.sent).length)).catch(() => {}), []);
   return (
     <button type="button" className="to-settings" onClick={onOpen}>
-      <Icon name="camera" /> Missives {unsent > 0 && <small>{unsent} to send</small>}
+      <Icon name="camera" />{" "}{t("Missives")}{" "}{unsent > 0 && <small>{tx("{unsent} to send", { unsent })}</small>}
     </button>
   );
 }
@@ -452,7 +453,7 @@ export function Sheet({ title, onClose, children }: { title: string; onClose: ()
       <section role="dialog" aria-modal="true" aria-label={title}>
         <div className="sheet-head">
           <h2>{title}</h2>
-          <button ref={close} type="button" className="icon" aria-label="Close" onClick={onClose}>
+          <button ref={close} type="button" className="icon" aria-label={t("Close")} onClick={onClose}>
             <Icon name="close" />
           </button>
         </div>
@@ -490,7 +491,7 @@ function Scratch({ doc, change, voice, pages }: { doc: ScratchDoc; change: (doc:
   }, []);
   return (
     <main className="scratch">
-      <textarea id="pad" ref={start} aria-label="Scratchpad" placeholder="Get it down. Sort it out later." autoCapitalize="sentences" value={live.value} onChange={(event) => live.onChange(event.target.value)} />
+      <textarea id="pad" ref={start} aria-label={t("Scratchpad")} placeholder={t("Get it down. Sort it out later.")} autoCapitalize="sentences" value={live.value} onChange={(event) => live.onChange(event.target.value)} />
       {pages && <div className="writing-tools" onMouseDown={(event) => event.preventDefault()}>{pages}</div>}
     </main>
   );

@@ -1,3 +1,4 @@
+import { t, tn, tx } from "../i18n";
 import { useRef, useState, type CSSProperties, type DragEvent } from "react";
 import { useDragScroll } from "./dragScroll";
 import { placeAt, useDragSlide } from "./dragSlide";
@@ -36,7 +37,7 @@ function remember(key: string, value: string) {
 
 function ordinal(n: number): string {
   const tens = n % 100;
-  if (tens >= 11 && tens <= 13) return `${n}th`;
+  if (tens >= 11 && tens <= 13) return t("{n}th", { n });
   return `${n}${["th", "st", "nd", "rd"][n % 10] ?? "th"}`;
 }
 
@@ -48,7 +49,7 @@ export function moved(items: string[], id: string, place: number): string[] {
 }
 
 /** Where no plotline is set: a lane of its own at the foot. */
-const OTHER: Plotline = { id: "", name: "No plotline", hex: "#8a8178" };
+const OTHER: Plotline = { id: "", name: t("No plotline"), hex: "#8a8178" };
 
 /**
  * Idea Garden > Timeline: the chapters in the order things happen in the story,
@@ -90,14 +91,14 @@ export function TimelineView() {
   };
   // In story order a card moves in time; in reading order it moves in the manuscript itself.
   const move = (id: string, to: number) =>
-    reading ? change((current) => placeInReading(current, id, to), "the chapter order") : change((current) => placeInStory(current, id, to), "the story order");
+    reading ? change((current) => placeInReading(current, id, to), t("the chapter order")) : change((current) => placeInStory(current, id, to), t("the story order"));
   const newEvent = (before?: string) => {
     let id = "";
     change((current) => {
       const added = addEvent(current, { title: "" }, before);
       id = added.id;
       return added.project;
-    }, "an event");
+    }, t("an event"));
     if (reading) {
       setReading(false);
       remember(ORDER_KEY, "story");
@@ -114,8 +115,8 @@ export function TimelineView() {
       <div className="story-scenes">
         {shown.map((beat) => (
           <div key={beat.id} className="story-scene">
-            <span title={beat.text}>{beat.text.trim() || "Untitled scene"}</span>
-            <TimeLabelPick project={project} value={beat.scene?.label} of={beat.text.trim() || "this scene"} onChange={(next) => change((current) => setScene(current, id, beat.id, { label: next }), "the scene’s time label")} />
+            <span title={beat.text}>{beat.text.trim() || t("Untitled scene")}</span>
+            <TimeLabelPick project={project} value={beat.scene?.label} of={beat.text.trim() || t("this scene")} onChange={(next) => change((current) => setScene(current, id, beat.id, { label: next }), t("the scene’s time label"))} />
           </div>
         ))}
         {(rest > 0 || open) && (
@@ -129,7 +130,7 @@ export function TimelineView() {
               setOpened(next);
             }}
           >
-            {open ? "Hide scenes" : shown.length ? `${rest} more` : `${rest} ${rest === 1 ? "scene" : "scenes"}`}
+            {open ? t("Hide scenes") : shown.length ? t("{rest} more", { rest }) : tn(rest, "{rest} scene", "{rest} scenes", { rest })}
           </button>
         )}
       </div>
@@ -149,13 +150,13 @@ export function TimelineView() {
           },
           onDragEnd: slide.cancel,
         };
-    const where = reading ? "in the book" : "in the story";
+    const where = reading ? t("in the book") : t("in the story");
     const arrows = (
       <span className="story-arrows">
-        <button type="button" className="ghost icon-button" disabled={column === 0} aria-label={`Earlier ${where}`} title={`Earlier ${where}`} onClick={() => move(id, column - 1)}>
+        <button type="button" className="ghost icon-button" disabled={column === 0} aria-label={t("Earlier {where}", { where })} title={t("Earlier {where}", { where })} onClick={() => move(id, column - 1)}>
           {down ? <ChevronUpIcon size={14} /> : <ChevronLeftIcon size={14} />}
         </button>
-        <button type="button" className="ghost icon-button" disabled={column === items.length - 1} aria-label={`Later ${where}`} title={`Later ${where}`} onClick={() => move(id, column + 1)}>
+        <button type="button" className="ghost icon-button" disabled={column === items.length - 1} aria-label={t("Later {where}", { where })} title={t("Later {where}", { where })} onClick={() => move(id, column + 1)}>
           {down ? <ChevronDownIcon size={14} /> : <ChevronRightIcon size={14} />}
         </button>
       </span>
@@ -165,9 +166,9 @@ export function TimelineView() {
       return (
         <div className={slide.drag?.id === id ? "story-card story-event dragging" : "story-card story-event"} style={{ "--plot": line?.hex ?? OTHER.hex } as CSSProperties} {...drag}>
           <div className="story-card-top">
-            <span className="story-badge">Event</span>
+            <span className="story-badge">{t("Event")}</span>
             {arrows}
-            <button type="button" className="ghost icon-button" aria-label="Remove event" title="Remove event" onClick={() => change((current) => removeEvent(current, id), "an event")}>
+            <button type="button" className="ghost icon-button" aria-label={t("Remove event")} title={t("Remove event")} onClick={() => change((current) => removeEvent(current, id), t("an event"))}>
               <CloseIcon size={14} />
             </button>
           </div>
@@ -176,29 +177,29 @@ export function TimelineView() {
             data-event-title={id}
             value={event.title}
             rows={1}
-            placeholder="What happens"
-            aria-label="What happens"
-            onChange={(input) => change((current) => updateEvent(current, id, { title: input.target.value }), "the event", `event-title:${id}`)}
+            placeholder={t("What happens")}
+            aria-label={t("What happens")}
+            onChange={(input) => change((current) => updateEvent(current, id, { title: input.target.value }), t("the event"), `event-title:${id}`)}
           />
           <WhenInput
             calendar={project.calendar}
             className="story-when"
             value={event.when ?? ""}
-            placeholder="When"
-            aria-label="When it happens"
-            onChange={(when) => change((current) => updateEvent(current, id, { when: when || undefined }), "when the event happens", `event-when:${id}`)}
+            placeholder={t("When")}
+            aria-label={t("When it happens")}
+            onChange={(when) => change((current) => updateEvent(current, id, { when: when || undefined }), t("when the event happens"), `event-when:${id}`)}
           />
           {lines.length > 0 && (
             <select
               className="story-line-select"
               value={event.lineId ?? ""}
-              aria-label="Plotline"
-              onChange={(input) => change((current) => updateEvent(current, id, { lineId: input.target.value || undefined }), "the event's plotline")}
+              aria-label={t("Plotline")}
+              onChange={(input) => change((current) => updateEvent(current, id, { lineId: input.target.value || undefined }), t("the event's plotline"))}
             >
-              <option value="">No plotline</option>
+              <option value="">{t("No plotline")}</option>
               {lines.map((item) => (
                 <option key={item.id} value={item.id}>
-                  {item.name || "Untitled"}
+                  {item.name || t("Untitled")}
                 </option>
               ))}
             </select>
@@ -215,28 +216,28 @@ export function TimelineView() {
     return (
       <div className={["story-card", shifted ? "shifted" : "", slide.drag?.id === id ? "dragging" : ""].filter(Boolean).join(" ")} style={tint ? ({ "--plot": tint } as CSSProperties) : undefined} {...drag}>
         <div className="story-card-top">
-          <span className="story-badge" title={`Chapter ${place.read} in reading order`}>
-            Ch {place.read}
+          <span className="story-badge" title={t("Chapter {read} in reading order", { read: place.read })}>
+            {tx("Ch {read}", { read: place.read })}
           </span>
           {shifted && (
-            <span className="story-shift" title={`Read ${ordinal(place.read)}, happens ${ordinal(place.happens)} of the chapters`}>
-              {place.happens < place.read ? "Happens earlier" : "Happens later"}
+            <span className="story-shift" title={t("Read {ordinal}, happens {ordinal2} of the chapters", { ordinal: ordinal(place.read), ordinal2: ordinal(place.happens) })}>
+              {place.happens < place.read ? t("Happens earlier") : t("Happens later")}
             </span>
           )}
           {arrows}
         </div>
-        <button type="button" className="story-title" onClick={() => studio.selectChapter(id, { scroll: true })} title={chapter.synopsis || "Open in Write"}>
-          {chapter.title || "Untitled"}
+        <button type="button" className="story-title" onClick={() => studio.selectChapter(id, { scroll: true })} title={chapter.synopsis || t("Open in Write")}>
+          {chapter.title || t("Untitled")}
         </button>
         <WhenInput
           calendar={project.calendar}
           className="story-when"
           value={when[id] ?? ""}
-          placeholder="When"
-          aria-label={`When ${chapter.title || "this chapter"} happens`}
-          onChange={(when) => change((current) => setWhen(current, id, when), "when the chapter happens", `when:${id}`)}
+          placeholder={t("When")}
+          aria-label={t("When {title} happens", { title: chapter.title || t("this chapter") })}
+          onChange={(when) => change((current) => setWhen(current, id, when), t("when the chapter happens"), `when:${id}`)}
         />
-        <TimeLabelPick project={project} value={label} of={chapter.title || "this chapter"} onChange={(next) => change((current) => setLabel(current, id, next), "the time label")} />
+        <TimeLabelPick project={project} value={label} of={chapter.title || t("this chapter")} onChange={(next) => change((current) => setLabel(current, id, next), t("the time label"))} />
         {scenes(id, chapter.beats)}
       </div>
     );
@@ -247,33 +248,33 @@ export function TimelineView() {
       {calendar && <CalendarDialog project={project} onClose={() => setCalendar(false)} />}
       <div className="outline-top">
         <div className="outline-tools">
-          <div className="segmented" role="group" aria-label="Order">
+          <div className="segmented" role="group" aria-label={t("Order")}>
             <button
               type="button"
               className={reading ? "" : "on"}
               aria-pressed={!reading}
-              title="In the order things happen in the story"
+              title={t("In the order things happen in the story")}
               onClick={() => {
                 setReading(false);
                 remember(ORDER_KEY, "story");
               }}
             >
-              Story order
+              {t("Story order")}
             </button>
             <button
               type="button"
               className={reading ? "on" : ""}
               aria-pressed={reading}
-              title="In the order the chapters are read"
+              title={t("In the order the chapters are read")}
               onClick={() => {
                 setReading(true);
                 remember(ORDER_KEY, "reading");
               }}
             >
-              Reading order
+              {t("Reading order")}
             </button>
           </div>
-          <div className="segmented" role="group" aria-label="Lanes">
+          <div className="segmented" role="group" aria-label={t("Lanes")}>
             <button
               type="button"
               className={byLine && lines.length ? "" : "on"}
@@ -283,66 +284,66 @@ export function TimelineView() {
                 remember(LANES_KEY, "one");
               }}
             >
-              One line
+              {t("One line")}
             </button>
             <button
               type="button"
               className={byLine && lines.length ? "on" : ""}
               aria-pressed={byLine && !!lines.length}
               disabled={!lines.length}
-              title={lines.length ? "A lane for each plotline, from the Plot Grid" : "Add plotlines in the Plot Grid first"}
+              title={lines.length ? t("A lane for each plotline, from the Plot Grid") : t("Add plotlines in the Plot Grid first")}
               onClick={() => {
                 setByLine(true);
                 remember(LANES_KEY, "lines");
               }}
             >
-              By plotline
+              {t("By plotline")}
             </button>
           </div>
-          <div className="segmented" role="group" aria-label="Which way time runs">
+          <div className="segmented" role="group" aria-label={t("Which way time runs")}>
             <button
               type="button"
               className={down ? "" : "on"}
               aria-pressed={!down}
-              title="Time runs left to right"
+              title={t("Time runs left to right")}
               onClick={() => {
                 setDown(false);
                 remember(LAYOUT_KEY, "across");
               }}
             >
-              Horizontal
+              {t("Horizontal")}
             </button>
             <button
               type="button"
               className={down ? "on" : ""}
               aria-pressed={down}
-              title="Time runs top to bottom"
+              title={t("Time runs top to bottom")}
               onClick={() => {
                 setDown(true);
                 remember(LAYOUT_KEY, "down");
               }}
             >
-              Vertical
+              {t("Vertical")}
             </button>
           </div>
-          <button type="button" onClick={() => newEvent()} title="A story event without a chapter, such as backstory">
-            <PlusIcon size={15} /> Add event
+          <button type="button" onClick={() => newEvent()} title={t("A story event without a chapter, such as backstory")}>
+            <PlusIcon size={15} />{" "}{t("Add event")}
           </button>
-          <button type="button" title="The story’s own months, weeks and eras" onClick={() => setCalendar(true)}>
-            <CalendarIcon size={15} /> Calendar
+          <button type="button" title={t("The story’s own months, weeks and eras")} onClick={() => setCalendar(true)}>
+            <CalendarIcon size={15} />{" "}{t("Calendar")}
           </button>
           {!reading && reordered && (
-            <button type="button" onClick={() => change(resetStoryOrder, "the story order")} title="Put chapters back in reading order. Events go to the start.">
-              Back to reading order
+            <button type="button" onClick={() => change(resetStoryOrder, t("the story order"))} title={t("Put chapters back in reading order. Events go to the start.")}>
+              {t("Back to reading order")}
             </button>
           )}
-          {reading && <span>Moving a card moves the chapter in the book</span>}
+          {reading && <span>{t("Moving a card moves the chapter in the book")}</span>}
         </div>
       </div>
       {!items.length ? (
         <div className="plot-empty">
-          <h2>No chapters yet</h2>
-          <p>No chapters yet. You can add events now.</p>
+          <h2>{t("No chapters yet")}</h2>
+          <p>{t("No chapters yet. You can add events now.")}</p>
         </div>
       ) : (
         <div ref={scroller} className="timeline-scroll">
@@ -361,8 +362,8 @@ export function TimelineView() {
             {lanes.map((lane, row) => (
               <div key={lane?.id ?? "all"} className="timeline-lane" style={lane ? ({ "--plot": lane.hex } as CSSProperties) : undefined}>
                 {lane && (
-                  <div className="timeline-lane-name" style={at(0, row + 1)} title={lane.name || "Untitled"}>
-                    {lane.name || "Untitled"}
+                  <div className="timeline-lane-name" style={at(0, row + 1)} title={lane.name || t("Untitled")}>
+                    {lane.name || t("Untitled")}
                   </div>
                 )}
                 {!lane && <div className="timeline-lane-name blank" style={at(0, row + 1)} />}

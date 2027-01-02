@@ -1,3 +1,4 @@
+import { t } from "../i18n";
 import { useState, type DragEvent } from "react";
 import { DEFAULT_TOOLBAR, TOOL_GROUPS, placeTool, stepTool, toolOf, type ToolGroup, type ToolId } from "../model/toolbar";
 import { setAppearance, useAppearance } from "../state/appearance";
@@ -73,10 +74,10 @@ export function ToolbarArranger() {
         </div>
       ))}
       <div className="arranger-foot">
-        <span className="muted small">Drag to rearrange, or use the arrow keys.</span>
+        <span className="muted small">{t("Drag to rearrange, or use the arrow keys.")}</span>
         {changed && (
           <button type="button" className="ghost small" onClick={() => setAppearance({ toolbar: DEFAULT_TOOLBAR })}>
-            Reset
+            {t("Reset")}
           </button>
         )}
       </div>

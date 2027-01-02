@@ -1,3 +1,4 @@
+import { t } from "../i18n";
 import { useEffect, useRef, useState, useSyncExternalStore, type KeyboardEvent, type PointerEvent } from "react";
 import { heldCss, type HeldBox } from "../model/boxArt";
 import { drawBox } from "../model/ownBoxes";
@@ -14,10 +15,10 @@ export function BoxDesigner() {
   return draft && <Designer key={draft.box.id} draft={draft} />;
 }
 
-const SIDES = ["Top", "Right", "Bottom", "Left"] as const;
+const SIDES = [t("Top"), t("Right"), t("Bottom"), t("Left")] as const;
 const PARTS = [
-  { id: "cut", label: "Stretch" },
-  { id: "frame", label: "Words" },
+  { id: "cut", label: t("Stretch") },
+  { id: "frame", label: t("Words") },
 ] as const;
 
 function Designer({ draft }: { draft: Draft }) {
@@ -37,22 +38,22 @@ function Designer({ draft }: { draft: Draft }) {
   const save = async () => {
     const kept = { ...box, name: box.name.trim() || draft.box.name };
     await keepBox(kept, draft.bytes);
-    if (project?.own?.boxes?.some(({ id }) => id === kept.id)) changeProject((now) => ({ ...now, own: { ...now.own, boxes: now.own?.boxes?.map((item) => (item.id === kept.id ? kept : item)) } }), { label: "message design" });
+    if (project?.own?.boxes?.some(({ id }) => id === kept.id)) changeProject((now) => ({ ...now, own: { ...now.own, boxes: now.own?.boxes?.map((item) => (item.id === kept.id ? kept : item)) } }), { label: t("message design") });
     closeDesigner();
     draft.use?.(kept.id);
   };
   const remove = () => {
     void forgetBox(box.id);
-    changeProject((now) => ({ ...now, own: { ...now.own, boxes: now.own?.boxes?.filter(({ id }) => id !== box.id) } }), { label: "removing your design" });
+    changeProject((now) => ({ ...now, own: { ...now.own, boxes: now.own?.boxes?.filter(({ id }) => id !== box.id) } }), { label: t("removing your design") });
     closeDesigner();
-    notify(`Removed “${draft.box.name}”`, { action: { label: "Undo", run: () => void keepBox(draft.box, draft.bytes) } });
+    notify(t("Removed “{name}”", { name: draft.box.name }), { action: { label: t("Undo"), run: () => void keepBox(draft.box, draft.bytes) } });
   };
 
   return (
-    <Dialog title={draft.use ? "Add a design" : "Adjust design"} className="box-designer" onClose={closeDesigner}>
+    <Dialog title={draft.use ? t("Add a design") : t("Adjust design")} className="box-designer" onClose={closeDesigner}>
       <div className="designer-halves">
         <div>
-          <div className="segmented" role="group" aria-label="What the lines set">
+          <div className="segmented" role="group" aria-label={t("What the lines set")}>
             {PARTS.map(({ id, label }) => (
               <button key={id} type="button" className={part === id ? "on" : ""} aria-pressed={part === id} onClick={() => setPart(id)}>
                 {label}
@@ -60,37 +61,37 @@ function Designer({ draft }: { draft: Draft }) {
             ))}
           </div>
           {shown && <Lines box={box} part={part} shown={shown} onMove={(sides) => set({ [part]: sides })} />}
-          <p className="muted small">{part === "cut" ? "Only what is between the lines stretches." : "Words go between the lines."}</p>
+          <p className="muted small">{part === "cut" ? t("Only what is between the lines stretches.") : t("Words go between the lines.")}</p>
         </div>
         <div>
           <div className="design-preview">
             {shown && <style>{heldCss({ ...shown, box }, { line: ".design-preview p", page: "var(--paper)", edge: 0 })}</style>}
             <p className={`box box-text ${box.id}`}>
-              <b className="sender">Mara:</b> The tide is coming in faster than you said it would, and the lamp is out.
+              <b className="sender">{t("Mara:")}</b>{" "}{t("The tide is coming in faster than you said it would, and the lamp is out.")}
             </p>
-            <p className={`box box-text ${box.id}`}>It’s cold.</p>
+            <p className={`box box-text ${box.id}`}>{t("It’s cold.")}</p>
             <p className={`box box-text right ${box.id}`}>
-              <b className="sender">Jo:</b> Right behind you.
+              <b className="sender">{t("Jo:")}</b>{" "}{t("Right behind you.")}
             </p>
           </div>
-          <Slider label="Size" value={box.size} min={1} max={12} step={0.1} format={(value) => value.toFixed(1)} onChange={(size) => set({ size })} />
-          <Toggle checked={box.tint} onChange={(next) => set({ tint: next })} label="Match the text color" />
-          <Toggle checked={box.flip} onChange={(flip) => set({ flip })} label="Flip for responses" />
+          <Slider label={t("Size")} value={box.size} min={1} max={12} step={0.1} format={(value) => value.toFixed(1)} onChange={(size) => set({ size })} />
+          <Toggle checked={box.tint} onChange={(next) => set({ tint: next })} label={t("Match the text color")} />
+          <Toggle checked={box.flip} onChange={(flip) => set({ flip })} label={t("Flip for responses")} />
         </div>
       </div>
       <div className="row">
-        <input type="text" aria-label="Name" value={box.name} maxLength={60} onChange={(event) => set({ name: event.target.value })} />
+        <input type="text" aria-label={t("Name")} value={box.name} maxLength={60} onChange={(event) => set({ name: event.target.value })} />
         {!draft.use && (
           <button type="button" className="link-button danger-text" onClick={remove}>
-            Remove
+            {t("Remove")}
           </button>
         )}
         <span className="spacer" />
         <button type="button" className="ghost" onClick={closeDesigner}>
-          Cancel
+          {t("Cancel")}
         </button>
         <button type="button" className="primary" onClick={() => void save()}>
-          {draft.use ? "Add" : "Save"}
+          {draft.use ? t("Add") : t("Save")}
         </button>
       </div>
     </Dialog>

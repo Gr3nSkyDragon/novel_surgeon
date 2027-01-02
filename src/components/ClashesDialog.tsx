@@ -1,3 +1,4 @@
+import { t } from "../i18n";
 import { useMemo, useSyncExternalStore } from "react";
 import { clashesOf, settled, withoutClash, type Clash, type Side } from "../model/clashes";
 import { compareProse } from "../model/compare";
@@ -19,19 +20,19 @@ export function ClashesDialog() {
     if (clashes.length === 1) closeClashes();
     const text = studio.texts[clash.chapterId] ?? "";
     const next = settled(text, clash, side);
-    if (next === text) studio.changeProject((book) => withoutClash(book, clash.id), { label: "choosing a paragraph" });
-    else studio.rewriteChapter(clash.chapterId, next, "choosing a paragraph", (book) => withoutClash(book, clash.id));
+    if (next === text) studio.changeProject((book) => withoutClash(book, clash.id), { label: t("choosing a paragraph") });
+    else studio.rewriteChapter(clash.chapterId, next, t("choosing a paragraph"), (book) => withoutClash(book, clash.id));
   };
   return (
-    <Dialog title="Desktop or phone" className="stack-dialog clashes-dialog" onClose={closeClashes}>
+    <Dialog title={t("Desktop or phone")} className="stack-dialog clashes-dialog" onClose={closeClashes}>
       <ul className="clashes">
         {clashes.map((clash) => (
           <li key={clash.id}>
             <div className="clash-head">
-              <strong>{project.chapters.find((chapter) => chapter.id === clash.chapterId)?.title || "Untitled chapter"}</strong>
+              <strong>{project.chapters.find((chapter) => chapter.id === clash.chapterId)?.title || t("Untitled chapter")}</strong>
               {clash.mine && clash.theirs && (
                 <button type="button" className="ghost small" onClick={() => choose(clash, "both")}>
-                  Keep both
+                  {t("Keep both")}
                 </button>
               )}
             </div>
@@ -51,7 +52,7 @@ export function Sides({ clash: { mine, theirs }, names = ["Desktop", "Phone"], p
     return (
       <button type="button" className={picked === id ? "clash-side on" : "clash-side"} aria-pressed={picked && picked === id} onClick={() => onPick(id)}>
         <span className="muted small">{name}</span>
-        <span className="compare-text">{text ? rows.map((row, index) => row.op !== without && <Row key={index} row={{ ...row, pieces: row.pieces.filter((piece) => piece.op !== without).map((piece) => (piece.op === "same" ? piece : { ...piece, op: "new" })) }} />) : <em className="muted">Deleted</em>}</span>
+        <span className="compare-text">{text ? rows.map((row, index) => row.op !== without && <Row key={index} row={{ ...row, pieces: row.pieces.filter((piece) => piece.op !== without).map((piece) => (piece.op === "same" ? piece : { ...piece, op: "new" })) }} />) : <em className="muted">{t("Deleted")}</em>}</span>
       </button>
     );
   };

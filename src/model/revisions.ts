@@ -1,3 +1,4 @@
+import { t } from "../i18n";
 import { lineUp } from "./compare";
 import { createId } from "./ids";
 import { isCell, standsAlone, inlinesText, sameStyle, type Inline, type ProseBlock } from "./markdown";
@@ -45,7 +46,7 @@ export type Mark = {
 
 export const PASS_COLORS = ["#2f7fc4", "#c2513c", "#3f9a5c", "#9259b8", "#c08a1c", "#1f9a9a", "#c2478a", "#6a7683"];
 /** What passes are usually for, in the order they are usually done. */
-export const PASS_IDEAS = ["Structure", "Character", "Scenes", "Dialogue", "Line edit", "Proofread"];
+export const PASS_IDEAS = [t("Structure"), t("Character"), t("Scenes"), t("Dialogue"), t("Line edit"), t("Proofread")];
 
 const inlinesOf = (block: ProseBlock): Inline[] => (block.type === "scene" ? [] : block.inlines);
 const textOf = (block: ProseBlock) => inlinesText(inlinesOf(block));
@@ -64,7 +65,7 @@ const withRevision = (project: Project, revision: Revision | undefined): Project
 export function startPass(project: Project, name: string, at = Date.now()): Project {
   const { passes, bases } = project.revision ?? { passes: [], bases: {} };
   const used = new Set(passes.map((pass) => pass.color));
-  const pass: RevisionPass = { id: createId("pass"), name: name.trim() || `Pass ${passes.length + 1}`, color: PASS_COLORS.find((color) => !used.has(color)) ?? PASS_COLORS[passes.length % PASS_COLORS.length], at };
+  const pass: RevisionPass = { id: createId("pass"), name: name.trim() || t("Pass {passes}", { passes: passes.length + 1 }), color: PASS_COLORS.find((color) => !used.has(color)) ?? PASS_COLORS[passes.length % PASS_COLORS.length], at };
   return withRevision(project, { passes: [...passes, pass], active: pass.id, bases });
 }
 

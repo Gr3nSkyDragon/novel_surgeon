@@ -1,3 +1,4 @@
+import { t } from "../i18n";
 import { readPicture, writePicture } from "./pictures";
 import { chapterMark, senderOf } from "./book";
 import { isBreak } from "./importInlines";
@@ -36,7 +37,7 @@ export async function readReview(data: ArrayBuffer): Promise<Review> {
   };
   const document = await read("word/document.xml");
   const body = kidOf(document, "w:body");
-  if (!body) throw new Error("That is not a Word document (.docx).");
+  if (!body) throw new Error(t("That is not a Word document (.docx)."));
   const [comments, notes, styles] = await Promise.all([read("word/comments.xml"), read("word/footnotes.xml"), read("word/styles.xml")]);
   return reviewOf(body, comments, notes, styles);
 }
@@ -310,7 +311,7 @@ export function applyReview(project: Project, texts: Record<string, string>, rev
     };
     const who = (author: string) => (author ? `${author}: ` : "");
     const by = review.authors.length === 1 ? review.authors[0] : "";
-    if (part.retitled) result.notes.push({ text: `${who(by)}Suggested title: ${part.retitled}`, pin: pinned(0, 0, "") });
+    if (part.retitled) result.notes.push({ text: t("{who}Suggested title: {retitled}", { who: who(by), retitled: part.retitled }), pin: pinned(0, 0, "") });
     for (const comment of part.comments) {
       const block = merged.theirsAt[Math.min(comment.block, merged.theirsAt.length - 1)] ?? 0;
       const line = words(block);
@@ -321,7 +322,7 @@ export function applyReview(project: Project, texts: Record<string, string>, rev
     }
     for (const clash of merged.clashes) {
       result.clashes += 1;
-      const suggestion = clash.theirs && clash.theirs.type !== "scene" ? `Suggested: ${inlinesText(clash.theirs.inlines).replaceAll(NOTE_MARK, "")}` : `Suggested cutting: ${clash.base ? plainOf(clash.base) : ""}`;
+      const suggestion = clash.theirs && clash.theirs.type !== "scene" ? t("Suggested: {replaceAll}", { replaceAll: inlinesText(clash.theirs.inlines).replaceAll(NOTE_MARK, "") }) : t("Suggested cutting: {x}", { x: clash.base ? plainOf(clash.base) : "" });
       result.notes.push({ text: `${who(by)}${suggestion}`, pin: pinned(clash.block, 0, words(clash.block)) });
     }
   });

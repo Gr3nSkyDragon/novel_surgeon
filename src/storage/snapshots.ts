@@ -1,3 +1,4 @@
+import { t } from "../i18n";
 import { createId } from "../model/ids";
 import { wordCount } from "../model/markdown";
 import type { ProjectStore } from "./store";
@@ -10,7 +11,7 @@ import type { ProjectStore } from "./store";
  */
 export const SNAPSHOTS_DIR = "snapshots";
 /** The name of the ones taken when a copy goes out for review. */
-export const REVIEW_SNAPSHOT = "Sent for review";
+export const REVIEW_SNAPSHOT = t("Sent for review");
 
 export type Snapshot = { id: string; name: string; /** Milliseconds since the epoch. */ at: number; words: number; prose: string };
 

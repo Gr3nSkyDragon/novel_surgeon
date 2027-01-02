@@ -1,3 +1,4 @@
+import { t } from "../i18n";
 import { useSyncExternalStore } from "react";
 import { writingDay } from "../model/goals";
 import { parseMoodLog, type MoodEntry, type MoodLog } from "../model/mood";
@@ -46,7 +47,7 @@ export async function readMoods(): Promise<MoodLog | null> {
     set({ log, error: null });
     return log;
   } catch {
-    set({ error: "Couldn't read the mood log." });
+    set({ error: t("Couldn't read the mood log.") });
     return null;
   }
 }
@@ -91,7 +92,7 @@ export async function setMood(day: string, entry: MoodEntry | null): Promise<boo
     set({ log: next, error: null });
     return true;
   } catch {
-    set({ error: "Couldn't save the mood log." });
+    set({ error: t("Couldn't save the mood log.") });
     return false;
   }
 }

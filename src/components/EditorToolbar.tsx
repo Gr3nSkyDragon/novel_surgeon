@@ -1,3 +1,4 @@
+import { t } from "../i18n";
 import type { Editor } from "@tiptap/react";
 import { useEditorState } from "@tiptap/react";
 import { useRef, useState, type ReactNode } from "react";
@@ -17,10 +18,10 @@ import { toggleVerse } from "./verse";
 
 /** What each button shows, here and where they are arranged in Settings. */
 export const TOOL_FACES: Record<ToolId, ReactNode> = {
-  bold: <strong>B</strong>,
-  italic: <em>I</em>,
-  underline: <u>U</u>,
-  strike: <s>S</s>,
+  bold: <strong>{t("B")}</strong>,
+  italic: <em>{t("I")}</em>,
+  underline: <u>{t("U")}</u>,
+  strike: <s>{t("S")}</s>,
   scene: "⁂",
   symbols: <SigmaIcon size={16} />,
   image: <ImageIcon size={16} />,
@@ -71,8 +72,8 @@ function SymbolsMenu({ onPick }: { onPick: (symbol: string) => void }) {
     </div>
   );
   return (
-    <div className="popover-menu symbols-menu" role="dialog" aria-label="Symbols" onMouseDown={stay}>
-      <div className="segmented" role="group" aria-label="Kind">
+    <div className="popover-menu symbols-menu" role="dialog" aria-label={t("Symbols")} onMouseDown={stay}>
+      <div className="segmented" role="group" aria-label={t("Kind")}>
         {SYMBOL_TABS.map((item) => (
           <button key={item.id} type="button" className={tab === item.id ? "on" : ""} aria-pressed={tab === item.id} onClick={() => setTab(item.id)}>
             {item.label}
@@ -148,12 +149,12 @@ export function EditorToolbar({ editor, onCut, onFootnote, onThesaurus, onImage 
     );
   };
   const fold = (
-    <button type="button" className="toolbar-icon toolbar-fold" aria-label={toolbarOpen ? "Hide the formatting bar" : "Show the formatting bar"} title={toolbarOpen ? "Hide the bar" : "Show the bar"} aria-expanded={toolbarOpen} onMouseDown={stay} onClick={() => setAppearance({ toolbarOpen: !toolbarOpen })}>
+    <button type="button" className="toolbar-icon toolbar-fold" aria-label={toolbarOpen ? t("Hide the formatting bar") : t("Show the formatting bar")} title={toolbarOpen ? t("Hide the bar") : t("Show the bar")} aria-expanded={toolbarOpen} onMouseDown={stay} onClick={() => setAppearance({ toolbarOpen: !toolbarOpen })}>
       {toolbarOpen ? <ChevronUpIcon size={14} /> : <ChevronDownIcon size={14} />}
     </button>
   );
   return (
-    <div className={toolbarOpen ? "editor-toolbar" : "editor-toolbar folded"} role="toolbar" aria-label="Formatting">
+    <div className={toolbarOpen ? "editor-toolbar" : "editor-toolbar folded"} role="toolbar" aria-label={t("Formatting")}>
       {toolbarOpen && (
         <div className="toolbar-tools">
           {toolbar.main.map(tool)}

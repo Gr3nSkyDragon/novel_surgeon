@@ -1,3 +1,4 @@
+import { t, tx } from "../i18n";
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import { manuscriptOrder } from "../model/project";
 import { DASH_CARDS, DEFAULT_LAYOUT, MAX_MINUTES, SPRINT_LENGTHS, addSprint, clock, placeCard, removeSprint, sprintPace, summarize, type DashCard, type SprintRecord } from "../model/sprints";
@@ -57,14 +58,14 @@ function keep(studio: ReturnType<typeof useStudio>, record: SprintRecord | null)
   if (!record) return;
   // A sprint stopped at once, with nothing written, was a false start.
   if (record.seconds < 30 && record.words <= 0) {
-    studio.notify("Sprint stopped.");
+    studio.notify(t("Sprint stopped."));
     return;
   }
-  studio.changeProject((current) => addSprint(current, record), { label: "a sprint" });
+  studio.changeProject((current) => addSprint(current, record), { label: t("a sprint") });
   const pace = sprintPace(record.words, record.seconds);
-  const reached = record.target && record.words >= record.target ? " Target reached!" : "";
-  studio.notify(`Sprint done: ${record.words.toLocaleString()} words in ${clock(record.seconds * 1000)}${pace ? `, ${pace} a minute` : ""}.${reached}`, {
-    action: { label: "See sprints", run: openSprintWindow },
+  const reached = record.target && record.words >= record.target ? t(" Target reached!") : "";
+  studio.notify(t("Sprint done: {words} words in {clock}{x}.{reached}", { words: record.words.toLocaleString(), clock: clock(record.seconds * 1000), x: pace ? t(", {pace} a minute", { pace }) : "", reached }), {
+    action: { label: t("See sprints"), run: openSprintWindow },
   });
 }
 
@@ -107,7 +108,7 @@ export function SprintKeeper() {
   useEffect(() => {
     if (running && running.book !== studio.store) {
       cancelSprint();
-      studio.notify("The sprint stopped because its book was closed.");
+      studio.notify(t("The sprint stopped because its book was closed."));
     }
   }, [running, studio.store, studio]);
   return null;
@@ -119,9 +120,9 @@ export function SprintPill() {
   if (!running) return null;
   const left = remainingOf(running, now);
   return (
-    <button type="button" className={running.phase === "paused" ? "ghost sprint-pill paused" : "ghost sprint-pill"} title="Sprints" onClick={openSprintWindow}>
+    <button type="button" className={running.phase === "paused" ? "ghost sprint-pill paused" : "ghost sprint-pill"} title={t("Sprints")} onClick={openSprintWindow}>
       <TimerIcon size={16} /> <span className="sprint-pill-clock">{clock(left)}</span>
-      {running.phase === "paused" && <span className="sprint-pill-note">paused</span>}
+      {running.phase === "paused" && <span className="sprint-pill-note">{t("paused")}</span>}
     </button>
   );
 }
@@ -144,14 +145,14 @@ function LengthPicker({ minutes, onChange }: { minutes: number; onChange: (minut
   };
   return (
     <div className="sprint-lengths" ref={row}>
-      <div className="sprint-timers" role="radiogroup" aria-label="Sprint length">
+      <div className="sprint-timers" role="radiogroup" aria-label={t("Sprint length")}>
         {lengths.map((length) => (
           <span key={length} className="sprint-length">
             <button
               type="button"
               role="radio"
               aria-checked={minutes === length}
-              aria-label={`${length} minutes`}
+              aria-label={t("{length} minutes", { length })}
               className={minutes === length ? "on" : ""}
               onClick={() => onChange(length)}
               onKeyDown={(event) => {
@@ -160,7 +161,7 @@ function LengthPicker({ minutes, onChange }: { minutes: number; onChange: (minut
             >
               {length}
             </button>
-            <button type="button" className="sprint-length-remove" aria-label={`Remove the ${length}-minute timer`} title="Remove this timer" onClick={() => remove(length)}>
+            <button type="button" className="sprint-length-remove" aria-label={t("Remove the {length}-minute timer", { length })} title={t("Remove this timer")} onClick={() => remove(length)}>
               <CloseIcon size={10} />
             </button>
           </span>
@@ -171,23 +172,23 @@ function LengthPicker({ minutes, onChange }: { minutes: number; onChange: (minut
           type="number"
           min={1}
           max={MAX_MINUTES}
-          aria-label="Minutes"
+          aria-label={t("Minutes")}
           value={minutes}
           onChange={(event) => {
             const value = Math.round(Number(event.target.value));
             if (value >= 1 && value <= MAX_MINUTES) onChange(value);
           }}
         />{" "}
-        min
+        {t("min")}
       </label>
       {!lengths.includes(minutes) && (
-        <button type="button" className="ghost small" title={`Keep ${minutes} minutes in this list`} onClick={() => setDeskSprints({ lengths: [...lengths, minutes] })}>
-          Save timer
+        <button type="button" className="ghost small" title={t("Keep {minutes} minutes in this list", { minutes })} onClick={() => setDeskSprints({ lengths: [...lengths, minutes] })}>
+          {t("Save timer")}
         </button>
       )}
       {!usual && (
-        <button type="button" className="link-button small" title={`Back to ${SPRINT_LENGTHS.join(", ")}`} onClick={() => setDeskSprints({ lengths: SPRINT_LENGTHS })}>
-          Reset timers
+        <button type="button" className="link-button small" title={t("Back to {SPRINTLENGTHS}", { SPRINTLENGTHS: SPRINT_LENGTHS.join(", ") })} onClick={() => setDeskSprints({ lengths: SPRINT_LENGTHS })}>
+          {t("Reset timers")}
         </button>
       )}
     </div>
@@ -200,18 +201,18 @@ function Controls({ running, compact }: { running: Running; compact?: boolean })
     <div className={compact ? "sprint-controls compact" : "sprint-controls"}>
       {running.phase === "running" ? (
         <button type="button" onClick={pauseSprint}>
-          Pause
+          {t("Pause")}
         </button>
       ) : (
         <button type="button" className="primary" onClick={resumeSprint}>
-          Resume
+          {t("Resume")}
         </button>
       )}
-      <button type="button" onClick={() => finish("early")} title="Stop now and keep what you wrote">
-        End now
+      <button type="button" onClick={() => finish("early")} title={t("Stop now and keep what you wrote")}>
+        {t("End now")}
       </button>
-      <button type="button" className="ghost" onClick={cancelSprint} title="Stop without keeping this sprint">
-        Discard
+      <button type="button" className="ghost" onClick={cancelSprint} title={t("Stop without keeping this sprint")}>
+        {t("Discard")}
       </button>
     </div>
   );
@@ -235,7 +236,7 @@ function when(at: number): string {
   const date = new Date(at);
   const today = new Date();
   const time = date.toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" });
-  return date.toDateString() === today.toDateString() ? `Today, ${time}` : `${date.toLocaleDateString(undefined, { month: "short", day: "numeric" })}, ${time}`;
+  return date.toDateString() === today.toDateString() ? t("Today, {time}", { time }) : `${date.toLocaleDateString(undefined, { month: "short", day: "numeric" })}, ${time}`;
 }
 
 /* ---------- The sprint window ---------- */
@@ -266,8 +267,8 @@ export function SprintDialog({ onClose }: { onClose: () => void }) {
     <div className="modal-back" role="dialog" aria-modal="true" aria-labelledby="sprint-title" onClick={onClose}>
       <div className="modal sprint-dialog" onClick={(event) => event.stopPropagation()}>
         <div className="modal-head">
-          <h2 id="sprint-title">Sprints</h2>
-          <button type="button" className="icon-button" aria-label="Close" onClick={onClose}>
+          <h2 id="sprint-title">{t("Sprints")}</h2>
+          <button type="button" className="icon-button" aria-label={t("Close")} onClick={onClose}>
             <CloseIcon />
           </button>
         </div>
@@ -276,31 +277,31 @@ export function SprintDialog({ onClose }: { onClose: () => void }) {
             <div className={running.phase === "paused" ? "sprint-clock paused" : "sprint-clock"} role="timer" aria-live="off">
               {clock(remainingOf(running, now))}
             </div>
-            <Bar value={spent} max={running.length} label="Time used" />
+            <Bar value={spent} max={running.length} label={t("Time used")} />
             <div className="stats-nums">
               <div>
                 <div className="big">{written.toLocaleString()}</div>
-                <div className="lbl">words{running.target ? ` of ${running.target.toLocaleString()}` : ""}</div>
+                <div className="lbl">{tx("words{x}", { x: running.target ? t(" of {target}", { target: running.target.toLocaleString() }) : "" })}</div>
               </div>
               <div>
                 <div className="big">{sprintPace(written, spent / 1000) || "—"}</div>
-                <div className="lbl">words a minute</div>
+                <div className="lbl">{t("words a minute")}</div>
               </div>
             </div>
-            {running.target > 0 && <Bar value={written} max={running.target} label="Words toward the target" />}
+            {running.target > 0 && <Bar value={written} max={running.target} label={t("Words toward the target")} />}
             <Controls running={running} />
-            <p className="muted small">Closing this window doesn’t stop the timer.</p>
+            <p className="muted small">{t("Closing this window doesn’t stop the timer.")}</p>
           </>
         ) : (
           <>
             {last && <LastSprint record={last} />}
             <div className="front-field">
-              <span>Length, in minutes</span>
+              <span>{t("Length, in minutes")}</span>
               <LengthPicker minutes={minutes} onChange={setMinutes} />
             </div>
             <label className="front-field">
-              <span>Word target</span>
-              <input inputMode="numeric" value={target} placeholder="No target" onChange={(event) => setTarget(event.target.value.replace(/[^\d]/g, ""))} />
+              <span>{t("Word target")}</span>
+              <input inputMode="numeric" value={target} placeholder={t("No target")} onChange={(event) => setTarget(event.target.value.replace(/[^\d]/g, ""))} />
             </label>
             <div className="row">
               <button
@@ -312,29 +313,29 @@ export function SprintDialog({ onClose }: { onClose: () => void }) {
                   onClose();
                 }}
               >
-                Start the sprint
+                {t("Start the sprint")}
               </button>
             </div>
           </>
         )}
         {records.length > 0 && (
           <>
-            <h3 className="sprint-subhead">Best sprints</h3>
+            <h3 className="sprint-subhead">{t("Best sprints")}</h3>
             <BestSprints records={records} />
           </>
         )}
-        <h3 className="sprint-subhead">Recent sprints</h3>
+        <h3 className="sprint-subhead">{t("Recent sprints")}</h3>
         {recent.length === 0 ? (
-          <p className="muted small">Finished sprints are kept with this book.</p>
+          <p className="muted small">{t("Finished sprints are kept with this book.")}</p>
         ) : (
           <table className="sprint-table">
             <thead>
               <tr>
-                <th scope="col">When</th>
-                <th scope="col">Time</th>
-                <th scope="col">Words</th>
-                <th scope="col">A minute</th>
-                <th aria-label="Remove" />
+                <th scope="col">{t("When")}</th>
+                <th scope="col">{t("Time")}</th>
+                <th scope="col">{t("Words")}</th>
+                <th scope="col">{t("A minute")}</th>
+                <th aria-label={t("Remove")} />
               </tr>
             </thead>
             <tbody>
@@ -343,21 +344,21 @@ export function SprintDialog({ onClose }: { onClose: () => void }) {
                   <td>{when(record.at)}</td>
                   <td>
                     {clock(record.seconds * 1000)}
-                    {record.ended === "early" && <span className="muted"> of {record.minutes}:00</span>}
+                    {record.ended === "early" && <span className="muted">{tx("of {minutes}:00", { minutes: record.minutes })}</span>}
                   </td>
                   <td>
                     {record.words.toLocaleString()}
-                    {record.target && record.words >= record.target ? <span className="sprint-hit" title={`Target of ${record.target.toLocaleString()} reached`}> ✓</span> : null}
+                    {record.target && record.words >= record.target ? <span className="sprint-hit" title={t("Target of {target} reached", { target: record.target.toLocaleString() })}> ✓</span> : null}
                   </td>
                   <td>{sprintPace(record.words, record.seconds) || "—"}</td>
                   <td>
                     <button
                       type="button"
                       className="icon-button sprint-remove"
-                      aria-label={`Remove the sprint from ${when(record.at)}`}
-                      title="Remove this sprint"
+                      aria-label={t("Remove the sprint from {when}", { when: when(record.at) })}
+                      title={t("Remove this sprint")}
                       onClick={() => {
-                        studio.changeProject((current) => removeSprint(current, record.id), { label: "sprint removed" });
+                        studio.changeProject((current) => removeSprint(current, record.id), { label: t("sprint removed") });
                         if (last?.id === record.id) clearLastSprint();
                       }}
                     >
@@ -372,9 +373,9 @@ export function SprintDialog({ onClose }: { onClose: () => void }) {
         <label className="toggle-line small-toggle">
           <input type="checkbox" checked={sprintDash} onChange={(event) => setAppearance({ sprintDash: event.target.checked })} />
           <span className="switch" aria-hidden="true" />
-          Dashboard mode: the sprint timer, words, and pace at the top of the notes panel
+          {t("Dashboard mode: the sprint timer, words, and pace at the top of the notes panel")}
         </label>
-        <FloatToggle part="sprints" label="Float the sprint timer over the page in minimal mode" />
+        <FloatToggle part="sprints" label={t("Float the sprint timer over the page in minimal mode")} />
       </div>
     </div>
   );
@@ -396,8 +397,7 @@ function LastSprint({ record }: { record: SprintRecord }) {
   const pace = sprintPace(record.words, record.seconds);
   return (
     <div className="sprint-last">
-      <strong>Last sprint:</strong> {record.words.toLocaleString()} words in {clock(record.seconds * 1000)}
-      {pace ? `, ${pace} a minute` : ""}.{record.target ? (record.words >= record.target ? " Target reached." : ` Target was ${record.target.toLocaleString()}.`) : ""}
+      <strong>{t("Last sprint:")}</strong> {tx("{words} words in {clock}{x}.{x2}", { words: record.words.toLocaleString(), clock: clock(record.seconds * 1000), x: pace ? t(", {pace} a minute", { pace }) : "", x2: record.target ? (record.words >= record.target ? t(" Target reached.") : t(" Target was {target}.", { target: record.target.toLocaleString() })) : "" })}
     </div>
   );
 }
@@ -438,7 +438,7 @@ export function Dashboard() {
     <div
       className="dash-cards"
       role="region"
-      aria-label="Dashboard"
+      aria-label={t("Dashboard")}
       ref={scope}
       {...slide.area}
       onDragOver={(event) => slide.over(event, placeAt(event.currentTarget, ".dash-slot", event))}
@@ -450,8 +450,8 @@ export function Dashboard() {
           <button
             type="button"
             className="dash-grip"
-            aria-label={`Move ${label}. Drag, or use the up and down arrow keys.`}
-            title="Drag to move"
+            aria-label={t("Move {label}. Drag, or use the up and down arrow keys.", { label })}
+            title={t("Drag to move")}
             onPointerDown={() => (armed.current = id)}
             onPointerUp={() => (armed.current = null)}
             onKeyDown={keys(id)}
@@ -492,7 +492,7 @@ export function Dashboard() {
                   <h3>{label}</h3>
                   {id === "timer" && (
                     <button type="button" className="ghost small dash-more" onClick={openSprintWindow}>
-                      Sprints
+                      {t("Sprints")}
                     </button>
                   )}
                 </header>
@@ -504,7 +504,7 @@ export function Dashboard() {
       })}
       {moved && shown.length > 1 && (
         <button type="button" className="link-button small dash-reset" onClick={() => setDeskSprints({ layout: DEFAULT_LAYOUT })}>
-          Reset the card order
+          {t("Reset the card order")}
         </button>
       )}
     </div>
@@ -515,12 +515,12 @@ export function Dashboard() {
 export function SprintFloat({ grip }: { grip: ReactNode }) {
   const { running, last } = useSprint();
   return (
-    <section className="dash-card" aria-label="Sprints">
+    <section className="dash-card" aria-label={t("Sprints")}>
       <header className="dash-head">
         {grip}
-        <h3>Sprints</h3>
+        <h3>{t("Sprints")}</h3>
         <button type="button" className="ghost small dash-more" onClick={openSprintWindow}>
-          All sprints
+          {t("All sprints")}
         </button>
       </header>
       <SprintCardBody id="timer" />
@@ -552,7 +552,7 @@ function SprintCardBody({ id }: { id: Exclude<DashCard, "goals"> }) {
           <div className={running.phase === "paused" ? "sprint-clock small paused" : "sprint-clock small"} role="timer" aria-live="off">
             {clock(remainingOf(running, now))}
           </div>
-          <Bar value={spentOf(running, now)} max={running.length} label="Time used" />
+          <Bar value={spentOf(running, now)} max={running.length} label={t("Time used")} />
           <Controls running={running} compact />
         </div>
       );
@@ -561,7 +561,7 @@ function SprintCardBody({ id }: { id: Exclude<DashCard, "goals"> }) {
       <div className="dash-body">
         <LengthPicker minutes={desk.minutes} onChange={(minutes) => setDeskSprints({ minutes })} />
         <button type="button" className="primary" disabled={!studio.project} onClick={() => start(desk.minutes, desk.target)}>
-          Start a {desk.minutes}-minute sprint
+          {tx("Start a {minutes}-minute sprint", { minutes: desk.minutes })}
         </button>
       </div>
     );
@@ -573,15 +573,15 @@ function SprintCardBody({ id }: { id: Exclude<DashCard, "goals"> }) {
       <div className="dash-body">
         <div className="dash-number">
           {shown.toLocaleString()}
-          <span className="lbl">{running ? "words so far" : last ? "words last sprint" : "words"}</span>
+          <span className="lbl">{running ? t("words so far") : last ? t("words last sprint") : t("words")}</span>
         </div>
         {target > 0 && (
           <>
-            <Bar value={shown} max={target} label="Words toward the target" />
-            <span className="muted small">Target {target.toLocaleString()}</span>
+            <Bar value={shown} max={target} label={t("Words toward the target")} />
+            <span className="muted small">{t("Target {target}", { target: target.toLocaleString() })}</span>
           </>
         )}
-        {!running && !last && <span className="muted small">Start a sprint to count its words.</span>}
+        {!running && !last && <span className="muted small">{t("Start a sprint to count its words.")}</span>}
       </div>
     );
   }
@@ -591,11 +591,11 @@ function SprintCardBody({ id }: { id: Exclude<DashCard, "goals"> }) {
       <div className="dash-body dash-pair">
         <div className="dash-number">
           {pace || "—"}
-          <span className="lbl">a minute {running ? "now" : "last sprint"}</span>
+          <span className="lbl">{running ? t("a minute now") : t("a minute last sprint")}</span>
         </div>
         <div className="dash-number">
           {summary.averagePace || "—"}
-          <span className="lbl">your average</span>
+          <span className="lbl">{t("your average")}</span>
         </div>
       </div>
     );
@@ -610,19 +610,19 @@ function BestSprints({ records }: { records: SprintRecord[] }) {
     <div className="sprint-best">
       <div className="dash-number">
         {summary.bestWords.toLocaleString()}
-        <span className="lbl">most words</span>
+        <span className="lbl">{t("most words")}</span>
       </div>
-      <div className="dash-number" title="Your fastest sprint of five minutes or more">
+      <div className="dash-number" title={t("Your fastest sprint of five minutes or more")}>
         {summary.bestPace || "—"}
-        <span className="lbl">best pace, 5+ minutes</span>
+        <span className="lbl">{t("best pace, 5+ minutes")}</span>
       </div>
       <div className="dash-number">
         {summary.count.toLocaleString()}
-        <span className="lbl">sprints</span>
+        <span className="lbl">{t("sprints")}</span>
       </div>
       <div className="dash-number">
         {summary.words.toLocaleString()}
-        <span className="lbl">words in sprints</span>
+        <span className="lbl">{t("words in sprints")}</span>
       </div>
     </div>
   );

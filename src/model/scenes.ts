@@ -1,3 +1,4 @@
+import { t } from "../i18n";
 import { entryById, type Entry } from "./bible";
 import { readTimeLabel, timeLabelName } from "./timeLabels";
 import type { Beat, Project, SceneDetails, SceneLink, SceneMark, SceneStatus } from "./types";
@@ -10,21 +11,21 @@ import type { Beat, Project, SceneDetails, SceneLink, SceneMark, SceneStatus } f
  */
 
 export const SCENE_STATUSES: { id: SceneStatus; label: string }[] = [
-  { id: "idea", label: "Idea" },
-  { id: "draft", label: "Drafted" },
-  { id: "revised", label: "Revised" },
-  { id: "done", label: "Done" },
+  { id: "idea", label: t("Idea") },
+  { id: "draft", label: t("Drafted") },
+  { id: "revised", label: t("Revised") },
+  { id: "done", label: t("Done") },
 ];
 export const SCENE_MARKS: { id: SceneMark; label: string; title: string }[] = [
-  { id: "irony", label: "Dramatic irony", title: "The reader knows something a character doesn’t" },
-  { id: "reversal", label: "Reversal", title: "Someone’s fortunes turn around" },
+  { id: "irony", label: t("Dramatic irony"), title: t("The reader knows something a character doesn’t") },
+  { id: "reversal", label: t("Reversal"), title: t("Someone’s fortunes turn around") },
 ];
 
 /** How one scene leads to the next. */
 export const SCENE_LINKS: { id: SceneLink; label: string }[] = [
-  { id: "but", label: "But" },
-  { id: "so", label: "So" },
-  { id: "then", label: "And then" },
+  { id: "but", label: t("But") },
+  { id: "so", label: t("So") },
+  { id: "then", label: t("And then") },
 ];
 
 /** Each status's color, the same on the desktop and the phone (see DESIGN.md). */
@@ -85,9 +86,9 @@ export function sceneIds(scene: SceneDetails | undefined): string[] {
 /** A scene in one line: "Mara, with Julian · The harbor · Day 3, dawn · Flashback · Drafted". Empty when nothing is filled in. */
 export function sceneLine(project: Project, beat: Beat): string {
   const { pov, place, cast } = sceneEntries(project, beat);
-  const name = (entry: Entry) => entry.name.trim() || "Unnamed";
+  const name = (entry: Entry) => entry.name.trim() || t("Unnamed");
   const others = cast.filter((entry) => entry.id !== pov?.id).map(name).join(", ");
-  const people = pov ? (others ? `${name(pov)}, with ${others}` : name(pov)) : others;
+  const people = pov ? (others ? t("{name}, with {others}", { name: name(pov), others }) : name(pov)) : others;
   const status = SCENE_STATUSES.find((item) => item.id === beat.scene?.status)?.label;
   const marks = SCENE_MARKS.flatMap(({ id, label }) => (beat.scene?.marks?.includes(id) ? [label] : []));
   return [people, place && name(place), beat.scene?.when?.trim(), beat.scene?.label && timeLabelName(beat.scene.label), ...marks, status].filter(Boolean).join(" · ");

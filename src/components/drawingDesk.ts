@@ -1,3 +1,4 @@
+import { t } from "../i18n";
 import { useEffect, useLayoutEffect, useRef, useState, type MutableRefObject, type RefObject } from "react";
 import { createId } from "../model/ids";
 import { addMap, updateMap, type WorldMap } from "../model/maps";
@@ -56,7 +57,7 @@ export function useKeeping<T extends { w: number; h: number }>({ mapId, first, d
         if (id.current && !finish) actions.current.changeProject((draft) => updateMap(draft, id.current!, { ...part(next), behind: true }), options);
         else {
           const image = await actions.current.storeImage(await picture(next), "image/jpeg");
-          if (!image) throw new Error("no book");
+          if (!image) throw new Error(t("no book"));
           const made = { image, w: next.w, h: next.h, ...part(next) };
           actions.current.changeProject((draft) => {
             if (id.current) return updateMap(draft, id.current, { ...made, behind: undefined });
@@ -90,7 +91,7 @@ export function useKeeping<T extends { w: number; h: number }>({ mapId, first, d
       onClose(id.current);
     } catch {
       setClosing(false);
-      studio.notify("Couldn’t save the picture. Try again.");
+      studio.notify(t("Couldn’t save the picture. Try again."));
     }
   };
   return { closing, done };

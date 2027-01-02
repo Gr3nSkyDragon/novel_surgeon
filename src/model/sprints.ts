@@ -1,3 +1,4 @@
+import { t } from "../i18n";
 import type { Project } from "./types";
 
 /**
@@ -34,10 +35,10 @@ const KEPT = 1000;
 export type DashCard = "goals" | "timer" | "words" | "pace";
 
 export const DASH_CARDS: { id: DashCard; label: string; sprint: boolean }[] = [
-  { id: "goals", label: "Goals", sprint: false },
-  { id: "timer", label: "Sprint timer", sprint: true },
-  { id: "words", label: "Words this sprint", sprint: true },
-  { id: "pace", label: "Sprint pace", sprint: true },
+  { id: "goals", label: t("Goals"), sprint: false },
+  { id: "timer", label: t("Sprint timer"), sprint: true },
+  { id: "words", label: t("Words this sprint"), sprint: true },
+  { id: "pace", label: t("Sprint pace"), sprint: true },
 ];
 
 export const DEFAULT_LAYOUT: DashCard[] = DASH_CARDS.map((card) => card.id);

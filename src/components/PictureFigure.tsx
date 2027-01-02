@@ -1,3 +1,4 @@
+import { t } from "../i18n";
 import { escapeHtml, inlinesToHtml, type Inline } from "../model/markdown";
 import { pictureClass, readPicture, type Picture } from "../model/pictures";
 import { pictureUrl, usePictureUrl } from "../state/pictureUrls";
@@ -8,7 +9,7 @@ export function PictureFigure({ picture: { src, alt, place, width, ratio, apart 
   const Tag = inset ? "span" : "figure";
   return (
     <Tag className={`${pictureClass({ place, apart })} ${className}`.trim()} style={{ width: `${width}%` }} {...rest}>
-      {url ? <img src={url} alt={alt ?? ""} style={{ aspectRatio: ratio }} draggable={false} /> : <span className="picture-gone" style={{ aspectRatio: ratio }}>{alt || "Picture"}</span>}
+      {url ? <img src={url} alt={alt ?? ""} style={{ aspectRatio: ratio }} draggable={false} /> : <span className="picture-gone" style={{ aspectRatio: ratio }}>{alt || t("Picture")}</span>}
     </Tag>
   );
 }

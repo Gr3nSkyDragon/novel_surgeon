@@ -1,3 +1,4 @@
+import { t } from "../i18n";
 import { withoutNotes } from "../model/markdown";
 import { ECHO_WINDOW, NAME_ECHO_WINDOW } from "./types";
 import { findEmotions, mayTell } from "./emotions";
@@ -805,7 +806,7 @@ export function aggregate(chapters: StatsChapterInput[], profiles: Profile[]): B
     .sort((left, right) => right.words - left.words)
     .filter((sentence) => sentence.words >= 35)
     .slice(0, 5)
-    .map((sentence) => ({ chapterId: sentence.chapterId, text: `${sentence.text} (${sentence.words} words)` }));
+    .map((sentence) => ({ chapterId: sentence.chapterId, text: t("{text} ({words} words)", { text: sentence.text, words: sentence.words }) }));
 
   const tagTotal = [...tags.values()].reduce((sum, count) => sum + count, 0);
   const plainTags = [...tags.entries()].filter(([word]) => PLAIN_TAGS.has(word)).reduce((sum, [, count]) => sum + count, 0);

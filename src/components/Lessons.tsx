@@ -1,3 +1,4 @@
+import { t, tx } from "../i18n";
 import { useEffect, useRef, useState } from "react";
 import { LESSONS, LESSON_GROUPS, SUGGESTED, lessonAfter, lessonById, lessonsFor, lightsOf, pagesOf, watched, type Ask, type Lesson } from "../model/lessons";
 import { nameScore } from "../model/searchAll";
@@ -36,24 +37,24 @@ export function LessonPanel({ open }: { open: OpenLesson }) {
     return <Step key={at} lesson={lesson} ask={ask} onDone={onward} onSkip={at < lesson.asks.length - 1 ? () => setAt(at + 1) : undefined} />;
   }
   return (
-    <section className="fleming task" aria-label="Fleming" {...quiet}>
+    <section className="fleming task" aria-label={t("Fleming")} {...quiet}>
       <header>
         <Name badge={lesson.title} />
       </header>
-      <Said line={missing ? missing.say : "That’s it."} />
+      <Said line={missing ? missing.say : t("That’s it.")} />
       <footer>
         <button type="button" className="ghost small" onClick={closeLesson}>
-          Close
+          {t("Close")}
         </button>
         {missing
           ? first && (
               <button type="button" className="primary small" onClick={go(first.id, lesson.id)}>
-                {first.title} first
+                {t("{title} first", { title: first.title })}
               </button>
             )
           : next && (
               <button type="button" className="small" onClick={go(next.id)}>
-                Next: {next.title}
+                {t("Next: {title}", { title: next.title })}
               </button>
             )}
       </footer>
@@ -110,7 +111,7 @@ function Step({ lesson, ask, onDone, onSkip }: { lesson: Lesson; ask: Ask; onDon
   return (
     <>
       <div ref={spot} className={stuck >= STUCK ? "fleming-light calling" : "fleming-light"} aria-hidden="true" />
-      <section className={["fleming", minimal ? "slim bare" : "task", !minimal && corner].filter(Boolean).join(" ")} aria-label="Fleming" {...quiet}>
+      <section className={["fleming", minimal ? "slim bare" : "task", !minimal && corner].filter(Boolean).join(" ")} aria-label={t("Fleming")} {...quiet}>
         {minimal ? (
           goal
         ) : (
@@ -122,21 +123,21 @@ function Step({ lesson, ask, onDone, onSkip }: { lesson: Lesson; ask: Ask; onDon
             {goal}
             <footer>
               <button type="button" className="ghost small" onClick={closeLesson}>
-                Leave
+                {t("Leave")}
               </button>
               {onSkip && !done && (
                 <button type="button" className="ghost small" onClick={onSkip}>
-                  Skip
+                  {t("Skip")}
                 </button>
               )}
               {!done && stuck >= LOST && lit.current && !lit.current.light.theirs && (
                 <button type="button" className="small" disabled={showing} onClick={() => void show()}>
-                  {showing ? "Showing…" : "Show me"}
+                  {showing ? t("Showing…") : t("Show me")}
                 </button>
               )}
               {done && (
                 <button type="button" className="primary small" onClick={onDone}>
-                  Next
+                  {t("Next")}
                 </button>
               )}
             </footer>
@@ -157,8 +158,8 @@ function Chips({ lessons, book, onPick }: { lessons: Lesson[]; /** Where they op
           key={id}
           type="button"
           className="small"
-          title={home && studio.project ? "Closes this book, and opens on the projects page" : undefined}
-          aria-label={learned.includes(id) ? `${title}, done` : undefined}
+          title={home && studio.project ? t("Closes this book, and opens on the projects page") : undefined}
+          aria-label={learned.includes(id) ? t("{title}, done", { title }) : undefined}
           onClick={() => {
             onPick();
             void studio.openLesson(id, { book });
@@ -179,19 +180,19 @@ export function LessonList({ onPick }: { onPick: () => void }) {
   const found = sought ? LESSONS.filter((lesson) => Math.max(nameScore(lesson.title, sought), nameScore(`${lesson.title} ${lesson.find}`, sought)) > 30) : LESSONS;
   return (
     <div className="lesson-list">
-      <input type="search" value={query} placeholder="Find a lesson" aria-label="Find a lesson" onChange={(event) => setQuery(event.target.value)} />
+      <input type="search" value={query} placeholder={t("Find a lesson")} aria-label={t("Find a lesson")} onChange={(event) => setQuery(event.target.value)} />
       {LESSON_GROUPS.map((group) => {
         const lessons = found.filter((lesson) => lesson.group === group);
         return (
           lessons.length > 0 && (
             <div key={group}>
-              <h4>{group}</h4>
+              <h4>{t(group)}</h4>
               <Chips lessons={lessons} onPick={onPick} />
             </div>
           )
         );
       })}
-      {!found.length && <p className="muted">Nothing for “{sought}”.</p>}
+      {!found.length && <p className="muted">{tx("Nothing for “{sought}”.", { sought })}</p>}
     </div>
   );
 }
@@ -203,7 +204,7 @@ export function LessonsHere({ onPick }: { onPick: () => void }) {
   if (!studio.project || studio.project.kind === "screenplay" || !lessons.length) return null;
   return (
     <>
-      <h3>Lessons for this page</h3>
+      <h3>{t("Lessons for this page")}</h3>
       <Chips lessons={lessons} onPick={onPick} />
     </>
   );
@@ -213,7 +214,7 @@ export function LessonsHere({ onPick }: { onPick: () => void }) {
 export function TryNext({ part, book, onPick }: { part: Part; book?: string; onPick: () => void }) {
   return (
     <div className="lesson-next">
-      <span className="muted small">More to try</span>
+      <span className="muted small">{t("More to try")}</span>
       <Chips lessons={SUGGESTED[part].map((id) => lessonById(id)!)} book={book} onPick={onPick} />
     </div>
   );

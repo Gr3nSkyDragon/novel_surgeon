@@ -1,3 +1,4 @@
+import { t } from "../i18n";
 import { findPage, LOOK } from "./find";
 import { findRows, ROWS_LOOK, type Row } from "./rows";
 import { flatSize, flatten, wholeOf, type Corners } from "./shape";
@@ -16,7 +17,7 @@ function sheetOf(width: number, height: number): [HTMLCanvasElement, CanvasRende
 
 export async function openPhoto(file: Blob): Promise<HTMLCanvasElement> {
   const found = await createImageBitmap(file).catch(() => {
-    throw new Error("Couldn't open that picture. Try another.");
+    throw new Error(t("Couldn't open that picture. Try another."));
   });
   const shrink = Math.min(1, PHOTO / Math.max(found.width, found.height));
   const [canvas, pen] = sheetOf(Math.max(1, Math.round(found.width * shrink)), Math.max(1, Math.round(found.height * shrink)));
@@ -46,7 +47,7 @@ export function turn(photo: HTMLCanvasElement): HTMLCanvasElement {
 
 export async function jpegOf(canvas: HTMLCanvasElement): Promise<Blob> {
   const jpeg = await new Promise<Blob | null>((done) => canvas.toBlob(done, "image/jpeg", 0.9));
-  if (!jpeg) throw new Error("Couldn't keep that missive. Try again.");
+  if (!jpeg) throw new Error(t("Couldn't keep that missive. Try again."));
   return jpeg;
 }
 

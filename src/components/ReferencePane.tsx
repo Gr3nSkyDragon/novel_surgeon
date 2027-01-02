@@ -1,3 +1,4 @@
+import { t, tx } from "../i18n";
 import { lazy, Suspense, useEffect, useMemo, useRef, type ReactNode } from "react";
 import { bible, byName, entryById, visibleFields, type Entry } from "../model/bible";
 import { entryAt, relationAt } from "../model/changes";
@@ -69,25 +70,25 @@ export function ReferencePane({ looseSidebar }: { looseSidebar: ReactNode }) {
   const chapters = new Map(project.chapters.map((chapter) => [chapter.id, chapter]));
   const entries = [...bible(project).entries].filter((entry) => entry.name.trim()).sort(byName);
   return (
-    <aside className="notes-sidebar reference-pane" data-shown={shown?.kind} aria-label="Side by side">
+    <aside className="notes-sidebar reference-pane" data-shown={shown?.kind} aria-label={t("Side by side")}>
       <PanelGrip kind="beside" />
       <div className="reference-main">
       <div className="reference-pick">
-        <select value={key} aria-label="Show beside the manuscript" onChange={(event) => pin(parseReference(event.target.value))}>
-          <option value="">Choose what to show</option>
-          {studio.view !== "scratchpad" && <option value="pad">Scratchpad</option>}
+        <select value={key} aria-label={t("Show beside the manuscript")} onChange={(event) => pin(parseReference(event.target.value))}>
+          <option value="">{t("Choose what to show")}</option>
+          {studio.view !== "scratchpad" && <option value="pad">{t("Scratchpad")}</option>}
           {(["outline", "bible", "analysis"] as const).map(
             (view) =>
               (studio.view !== view || whole === view) && (
                 <option key={view} value={view}>
-                  {{ outline: "Outline", bible: "Story Bible", analysis: "Insights" }[view]}
+                  {{ outline: t("Outline"), bible: t("Story Bible"), analysis: t("Insights") }[view]}
                 </option>
               ),
           )}
-          <option value="research">{research.length ? `Research (${research.length})` : "Research"}</option>
-          {shown?.kind === "item" && <option value={key}>{research.find((item) => item.id === shown.id)!.title || "Research"}</option>}
+          <option value="research">{research.length ? t("Research ({research})", { research: research.length }) : t("Research")}</option>
+          {shown?.kind === "item" && <option value={key}>{research.find((item) => item.id === shown.id)!.title || t("Research")}</option>}
           {entries.length > 0 && (
-            <optgroup label="Story Bible entries">
+            <optgroup label={t("Story Bible entries")}>
               {entries.map((entry) => (
                 <option key={entry.id} value={`entry:${entry.id}`}>
                   {entry.name.trim()}
@@ -96,20 +97,20 @@ export function ReferencePane({ looseSidebar }: { looseSidebar: ReactNode }) {
             </optgroup>
           )}
           {project.boards.length > 0 && (
-            <optgroup label="Boards">
+            <optgroup label={t("Boards")}>
               {project.boards.map((board) => (
                 <option key={board.id} value={`board:${board.id}`}>
-                  {board.name || "Untitled board"}
+                  {board.name || t("Untitled board")}
                 </option>
               ))}
             </optgroup>
           )}
-          <optgroup label="Chapters">
+          <optgroup label={t("Chapters")}>
             {[...manuscriptOrder(project), ...(project.cut ?? [])].flatMap((id) => {
               const chapter = chapters.get(id);
               return chapter ? (
                 <option key={id} value={`chapter:${id}`}>
-                  {chapter.title || "Untitled chapter"}
+                  {chapter.title || t("Untitled chapter")}
                 </option>
               ) : (
                 []
@@ -119,20 +120,20 @@ export function ReferencePane({ looseSidebar }: { looseSidebar: ReactNode }) {
         </select>
         {shown?.kind === "item" ? (
           <button type="button" className="ghost small" onClick={() => pin({ kind: "research" })}>
-            All research
+            {t("All research")}
           </button>
         ) : (
           shown &&
           shown.kind !== "research" && (
             <button type="button" className="ghost small" onClick={open}>
-              Open
+              {t("Open")}
             </button>
           )
         )}
-        <button type="button" className="icon-button" aria-label="Swap sides" title="Swap sides" onClick={() => setAppearance({ besideSwapped: !besideSwapped })}>
+        <button type="button" className="icon-button" aria-label={t("Swap sides")} title={t("Swap sides")} onClick={() => setAppearance({ besideSwapped: !besideSwapped })}>
           <SwapIcon />
         </button>
-        <button type="button" className="icon-button" aria-label="Close side by side" title="Close" onClick={() => setNotesPanel({ open: false })}>
+        <button type="button" className="icon-button" aria-label={t("Close side by side")} title={t("Close")} onClick={() => setNotesPanel({ open: false })}>
           <CloseIcon />
         </button>
       </div>
@@ -140,18 +141,18 @@ export function ReferencePane({ looseSidebar }: { looseSidebar: ReactNode }) {
         <ScratchpadPage beside />
       ) : whole && whole !== studio.view ? (
         <div className="reference-view">
-          <Suspense fallback={<p className="muted">Opening…</p>}>
+          <Suspense fallback={<p className="muted">{t("Opening…")}</p>}>
             {Whole && <Whole />}
           </Suspense>
         </div>
       ) : shown?.kind === "board" ? (
-        <Suspense fallback={<p className="muted">Opening…</p>}>
+        <Suspense fallback={<p className="muted">{t("Opening…")}</p>}>
           <ReferenceBoard key={shown.id} board={project.boards.find((board) => board.id === shown.id)!} assetUrls={studio.assetUrls} />
         </Suspense>
       ) : (
-        <div ref={scroll} className="reference-body" tabIndex={0} role="region" aria-label="Reference page">
-          {!shown && <p className="muted">Choose something to keep beside the page.</p>}
-          {whole && <p className="muted">Open on the other side.</p>}
+        <div ref={scroll} className="reference-body" tabIndex={0} role="region" aria-label={t("Reference page")}>
+          {!shown && <p className="muted">{t("Choose something to keep beside the page.")}</p>}
+          {whole && <p className="muted">{t("Open on the other side.")}</p>}
           {shown?.kind === "chapter" && <ChapterPage prose={studio.texts[shown.id] ?? ""} />}
           {shown?.kind === "entry" && <EntryCard entry={entryById(project, shown.id)!} project={project} chapterId={studio.activeChapterId} assetUrls={studio.assetUrls} onShow={(id) => pin({ kind: "entry", id })} />}
           {shown?.kind === "research" && <ResearchList onShow={(id) => pin({ kind: "item", id })} />}
@@ -174,7 +175,7 @@ function exists(project: Project, reference: Reference): boolean {
 
 function ChapterPage({ prose }: { prose: string }) {
   const blocks = useMemo(() => parseProse(prose), [prose]);
-  if (!blocks.length) return <p className="muted">Nothing written yet.</p>;
+  if (!blocks.length) return <p className="muted">{t("Nothing written yet.")}</p>;
   return <ProseView blocks={blocks} />;
 }
 
@@ -192,8 +193,8 @@ function EntryCard({ entry: own, project, chapterId, assetUrls, onShow }: { entr
       {pictures.map((url) => (
         <img key={url} src={url} alt={entry.name} />
       ))}
-      <h2 className={mark("name")}>{entry.name.trim() || "Unnamed"}</h2>
-      {now && <p className="muted small">As of {now.title.trim() || "this chapter"}</p>}
+      <h2 className={mark("name")}>{entry.name.trim() || t("Unnamed")}</h2>
+      {now && <p className="muted small">{tx("As of {title}", { title: now.title.trim() || t("this chapter") })}</p>}
       {(entry.role || entry.aliases.length > 0) && <p className="muted small">{[entry.role, entry.aliases.join(", ")].filter(Boolean).join(" · ")}</p>}
       {entry.summary && <p className={mark("summary")}>{entry.summary}</p>}
       <dl>
@@ -207,13 +208,13 @@ function EntryCard({ entry: own, project, chapterId, assetUrls, onShow }: { entr
           ))}
         {links.length > 0 && (
           <div>
-            <dt>Who they know</dt>
+            <dt>{t("Who they know")}</dt>
             {links.map((relation) => {
               const other = entryById(project, otherEnd(relation, entry.id));
               return (
                 <dd key={relation.id}>
                   <button type="button" className="link-button" onClick={() => other && onShow(other.id)}>
-                    {other?.name.trim() || "Unnamed"}
+                    {other?.name.trim() || t("Unnamed")}
                   </button>{" "}
                   <span className="muted">{[choiceLabel(choiceOf(relation, entry.id)).toLowerCase(), relation.note].filter(Boolean).join(", ")}</span>
                 </dd>

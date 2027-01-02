@@ -1,3 +1,4 @@
+import { t, tn } from "../i18n";
 import { useMemo, useState } from "react";
 import { backPages } from "../model/backPages";
 import { frontPages } from "../model/frontPages";
@@ -8,10 +9,10 @@ import { Dialog } from "./Dialog";
 import { WordLayoutFields, keepWordLayout, lastWordLayout } from "./WordExport";
 
 const FORMATS: { id: ChapterFormat; name: string }[] = [
-  { id: "docx", name: "Word Document" },
-  { id: "epub", name: "EPUB E-Book" },
-  { id: "markdown", name: "Markdown" },
-  { id: "pdf", name: "Regular PDF" },
+  { id: "docx", name: t("Word Document") },
+  { id: "epub", name: t("EPUB E-Book") },
+  { id: "markdown", name: t("Markdown") },
+  { id: "pdf", name: t("Regular PDF") },
 ];
 /** Kept while the app is open, so sending chapter after chapter the same way is quick. */
 let lastFormat: ChapterFormat = "docx";
@@ -44,12 +45,12 @@ export function ExportChapters({ id, onClose }: { id: string; onClose: () => voi
     onClose();
   };
   return (
-    <Dialog title="Export chapters" className="audio-modal" onClose={onClose}>
+    <Dialog title={t("Export chapters")} className="audio-modal" onClose={onClose}>
       <fieldset className="audio-chapters">
         <legend>
-          Chapters
+          {t("Chapters")}
           <button type="button" className="ghost" onClick={() => toggle(order, ids.length !== order.length)}>
-            {ids.length === order.length ? "None" : "All"}
+            {ids.length === order.length ? t("None") : t("All")}
           </button>
         </legend>
         <div className="audio-list">
@@ -68,8 +69,8 @@ export function ExportChapters({ id, onClose }: { id: string; onClose: () => voi
                 {group.map((item) => (
                   <label key={item}>
                     <input type="checkbox" checked={chosen.has(item)} onChange={(event) => toggle([item], event.target.checked)} />
-                    <span>{titles.get(item) || "Untitled chapter"}</span>
-                    <span className="muted small">{cachedWordCount(studio.texts[item] ?? "").toLocaleString()} words</span>
+                    <span>{titles.get(item) || t("Untitled chapter")}</span>
+                    <span className="muted small">{t("{cachedWordCount} words", { cachedWordCount: cachedWordCount(studio.texts[item] ?? "").toLocaleString() })}</span>
                   </label>
                 ))}
               </div>
@@ -78,7 +79,7 @@ export function ExportChapters({ id, onClose }: { id: string; onClose: () => voi
         </div>
       </fieldset>
       <label className="front-field">
-        <span>Format</span>
+        <span>{t("Format")}</span>
         <select value={format} onChange={(event) => setFormat(event.target.value as ChapterFormat)}>
           {FORMATS.map((item) => (
             <option key={item.id} value={item.id}>
@@ -92,18 +93,18 @@ export function ExportChapters({ id, onClose }: { id: string; onClose: () => voi
         <label className="toggle-line small-toggle">
           <input type="checkbox" checked={pages} onChange={(event) => setPages(event.target.checked)} />
           <span className="switch" aria-hidden="true" />
-          Include the front pages, back pages, and cover
+          {t("Include the front pages, back pages, and cover")}
         </label>
       )}
       <p className="muted small">
-        {ids.length === 0 ? "Pick at least one chapter." : `${ids.length} ${ids.length === 1 ? "chapter" : "chapters"}, ${words.toLocaleString()} words, in one file.`}
+        {ids.length === 0 ? t("Pick at least one chapter.") : tn(ids.length, "{ids} chapter, {words} words, in one file.", "{ids} chapters, {words} words, in one file.", { ids: ids.length, words: words.toLocaleString() })}
       </p>
       <div className="row">
         <button type="button" className="ghost" onClick={onClose}>
-          Cancel
+          {t("Cancel")}
         </button>
         <button type="button" className="primary" disabled={ids.length === 0 || busy} onClick={() => void run()}>
-          Export
+          {t("Export")}
         </button>
       </div>
     </Dialog>

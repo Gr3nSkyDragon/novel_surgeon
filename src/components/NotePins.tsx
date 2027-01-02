@@ -1,3 +1,4 @@
+import { t } from "../i18n";
 import { useEffect, useRef, useState } from "react";
 import { byPlace } from "../model/scratch";
 import type { ScratchNote } from "../model/types";
@@ -53,8 +54,8 @@ export function NotePins({ notes }: { notes: ScratchNote[] }) {
             type="button"
             className={mark.id === lit ? "note-pin on" : "note-pin"}
             style={{ top: mark.top, ["--note" as string]: note.color ?? "var(--accent)" }}
-            title={note.text.slice(0, 200) || "Empty note"}
-            aria-label={`Note: ${note.text.slice(0, 60) || "empty"}`}
+            title={note.text.slice(0, 200) || t("Empty note")}
+            aria-label={t("Note: {text}", { text: note.text.slice(0, 60) || t("empty") })}
             onMouseEnter={() => setNotesPanel({ hovered: mark.id })}
             onMouseLeave={() => setNotesPanel({ hovered: null })}
             onClick={() => setNotesPanel({ open: true, tab: "notes", mode: "follow", chosen: mark.id, focusId: mark.id })}

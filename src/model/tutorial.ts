@@ -1,3 +1,4 @@
+import { t } from "../i18n";
 import { bible, entryById } from "./bible";
 import { storyChecks } from "./continuity";
 import { PRACTICE } from "./practiceDraft";
@@ -181,10 +182,10 @@ const outline = (now: Now, lights: Light[]) => inView(now, "outline", [...lights
 const card = (id: string) => `[data-outline-chapter="${id}"]`;
 const revisions = (item: string): Light[] => [{ at: `[data-tour="revisions-${item}"]` }, { at: '[data-tour="menu-revisions"]' }, tools];
 const saveSnapshot: Light[] = [{ at: ".snapshot-new .primary:not(:disabled)" }, ...revisions("snapshots")];
-const restoreSnapshot: Light[] = [{ at: '.snapshots-dialog [data-tour="restore"]:not(:disabled)' }, { at: '.snapshots-dialog ul[aria-label="Snapshots"] .snapshot-pick' }, ...revisions("snapshots")];
-const settings = (...sections: string[]): Light[] => [...sections.map((section) => ({ at: `[data-tour="settings-${section}"]:not(.on)` })), { at: '.topbar [aria-label="Settings"]' }];
+const restoreSnapshot: Light[] = [{ at: '.snapshots-dialog [data-tour="restore"]:not(:disabled)' }, { at: `.snapshots-dialog ul[aria-label="${t("Snapshots")}"] .snapshot-pick` }, ...revisions("snapshots")];
+const settings = (...sections: string[]): Light[] => [...sections.map((section) => ({ at: `[data-tour="settings-${section}"]:not(.on)` })), { at: `.topbar [aria-label="${t("Settings")}"]` }];
 /** Names the app isn't sure of start unticked: someone has to be ticked before it is worth filling in. */
-const fillIn: Light[] = [{ at: '.rename-dialog details:has([aria-label="All characters"]):not(:has(.autofill-row input:checked)) .autofill-row', press: "input" }, { at: '.rename-dialog [data-tour="fill-in"]:not(:disabled)' }, { at: ".autofill-row:has(input:not(:checked))", press: "input" }, { at: ".rename-dialog summary:has(input:not(:checked))", press: "input" }, { at: ".bible-autofill" }];
+const fillIn: Light[] = [{ at: `.rename-dialog details:has([aria-label="${t("All characters")}"]):not(:has(.autofill-row input:checked)) .autofill-row`, press: "input" }, { at: '.rename-dialog [data-tour="fill-in"]:not(:disabled)' }, { at: ".autofill-row:has(input:not(:checked))", press: "input" }, { at: ".rename-dialog summary:has(input:not(:checked))", press: "input" }, { at: ".bible-autofill" }];
 const leaveMinimal: Light = { at: ".minimal-exit" };
 
 const beatStep = (chapter: (now: Now) => string, next: SceneId): Step => ({
@@ -203,7 +204,7 @@ const showStep = (next: SceneId): Step => ({
 });
 const minimalStep = (next: SceneId, chapter: (now: Now) => string): Step => ({
   opens: (now) => ({ chapter: chapter(now) }),
-  lights: () => [{ at: '.topbar [aria-label="Minimal mode"]' }],
+  lights: () => [{ at: `.topbar [aria-label="${t("Minimal mode")}"]` }],
   done: ({ here }) => here.minimal,
   next: () => next,
 });
@@ -235,7 +236,7 @@ const endOf = ({ start }: Run): SceneId => (start === "own" ? "ownEnd" : "polish
 
 export const STEPS: Record<SceneId, Step> = {
   planStructure: {
-    lights: (now) => outline(now, [{ at: ".outline-dialog .primary:not(:disabled)" }, { at: '.outline-dialog [aria-label="Start from a story structure"]', choose: "three-act" }, { at: '[data-tour="from-outline"]' }]),
+    lights: (now) => outline(now, [{ at: ".outline-dialog .primary:not(:disabled)" }, { at: `.outline-dialog [aria-label="${t("Start from a story structure")}"]`, choose: "three-act" }, { at: '[data-tour="from-outline"]' }]),
     done: (now) => (added(now)?.chapters ?? 0) >= 2,
     next: () => "planBeat",
   },
@@ -252,7 +253,7 @@ export const STEPS: Record<SceneId, Step> = {
   writeChapters: {
     // Time to name them, for whoever wants to.
     typed: true,
-    lights: () => [{ at: '.sidebar [aria-label="New chapter"]' }],
+    lights: () => [{ at: `.sidebar [aria-label="${t("New chapter")}"]` }],
     done: (now) => (added(now)?.chapters ?? 0) >= 2,
     next: () => "writeOutline",
   },
@@ -278,7 +279,7 @@ export const STEPS: Record<SceneId, Step> = {
   },
   fillByHand: {
     typed: true,
-    lights: (now) => inView(now, "bible", [{ at: '.bible-entry-name[data-entry-name]', theirs: true }, { at: '[data-tour="add-character"] + .bible-add-menu button' }, { at: '[data-tour="add-character"]' }, { at: '[data-tab="characters"]' }, { at: '[data-tab-group="Characters"]' }]),
+    lights: (now) => inView(now, "bible", [{ at: '.bible-entry-name[data-entry-name]', theirs: true }, { at: '[data-tour="add-character"] + .bible-add-menu button' }, { at: '[data-tour="add-character"]' }, { at: '[data-tab="characters"]' }, { at: `[data-tab-group="${t("Characters")}"]` }]),
     done: ({ marks }) => marks.people.length > 0,
     next: () => "sheetAsk",
     skip: () => "drag",
@@ -294,7 +295,7 @@ export const STEPS: Record<SceneId, Step> = {
   rename: {
     typed: true,
     opens: ({ run }) => ({ entry: run.person }),
-    lights: (now) => inView(now, "bible", [{ at: '.rename-dialog [data-tour="rename-go"]:not(:disabled)' }, { at: '.rename-dialog [data-tour="new-name"]', theirs: true }, { at: '[data-tour="rename-everywhere"]' }, { at: '.bible-entry [aria-label="More"]' }]),
+    lights: (now) => inView(now, "bible", [{ at: '.rename-dialog [data-tour="rename-go"]:not(:disabled)' }, { at: '.rename-dialog [data-tour="new-name"]', theirs: true }, { at: '[data-tour="rename-everywhere"]' }, { at: `.bible-entry [aria-label="${t("More")}"]` }]),
     done: (now) => {
       const old = nameBefore(now);
       return !!old && !!nameNow(now) && nameNow(now) !== old && !mentions(now.texts, old);
@@ -338,7 +339,7 @@ export const STEPS: Record<SceneId, Step> = {
   },
   clash: {
     opens: () => ({ unmark: true }),
-    lights: (now) => inView(now, "analysis", [{ at: '[data-tab="continuity"]' }, { at: '[data-tab-group="Story"]' }]),
+    lights: (now) => inView(now, "analysis", [{ at: '[data-tab="continuity"]' }, { at: `[data-tab-group="${t("Story")}"]` }]),
     done: ({ here }) => here.view === "analysis" && here.tab === "continuity",
     next: () => "clashFix",
   },
@@ -354,7 +355,7 @@ export const STEPS: Record<SceneId, Step> = {
     next: otherHalf("plot"),
   },
   overused: {
-    lights: (now) => (now.here.view === "analysis" ? [{ at: `.show-button[title*="${PRACTICE.word}"]` }, { at: '[data-tab-group="Overview"]' }] : [nav("analysis")]),
+    lights: (now) => (now.here.view === "analysis" ? [{ at: `.show-button[title*="${PRACTICE.word}"]` }, { at: `[data-tab-group="${t("Overview")}"]` }] : [nav("analysis")]),
     done: ({ here }) => here.view === "manuscript" && here.marked.includes(PRACTICE.word),
     next: () => "overusedCut",
     skip: otherHalf("prose"),
@@ -390,7 +391,7 @@ export const STEPS: Record<SceneId, Step> = {
   },
 
   ownImport: {
-    lights: () => [{ at: ".modal .choices button", theirs: true }, { at: '[data-tour="import"]', theirs: true }, { at: '.sidebar [aria-label="Show the sidebar"]' }],
+    lights: () => [{ at: ".modal .choices button", theirs: true }, { at: '[data-tour="import"]', theirs: true }, { at: `.sidebar [aria-label="${t("Show the sidebar")}"]` }],
     done: ({ marks }) => marks.words >= 50,
     typed: true,
     next: () => "ownFill",
@@ -402,13 +403,13 @@ export const STEPS: Record<SceneId, Step> = {
   },
   ownInsights: {
     typed: true,
-    lights: (now) => (now.here.view === "analysis" ? [{ at: '[data-tab-group="Overview"]' }] : [nav("analysis")]),
+    lights: (now) => (now.here.view === "analysis" ? [{ at: `[data-tab-group="${t("Overview")}"]` }] : [nav("analysis")]),
     done: ({ here }) => here.view === "analysis",
     next: () => "ownClash",
   },
   ownClash: {
     typed: true,
-    lights: (now) => inView(now, "analysis", [{ at: '[data-tab="continuity"]' }, { at: '[data-tab-group="Story"]' }]),
+    lights: (now) => inView(now, "analysis", [{ at: '[data-tab="continuity"]' }, { at: `[data-tab-group="${t("Story")}"]` }]),
     done: ({ here }) => here.view === "analysis" && here.tab === "continuity",
     // Straight after the practice draft, the rest has just been done.
     next: ({ run }) => (run.again ? "ownEnd" : "ownSnapshot"),
@@ -425,7 +426,7 @@ export const STEPS: Record<SceneId, Step> = {
 
   dress: {
     typed: true,
-    lights: () => [{ at: '.settings-dialog:has([data-tour="settings-dropcap"].on) [aria-label="Style"] button:not(.on)' }, { at: ".settings-dialog .ornament-tile:not(.on)" }, ...settings("dropcap")],
+    lights: () => [{ at: `.settings-dialog:has([data-tour="settings-dropcap"].on) [aria-label="${t("Style")}"] button:not(.on)` }, { at: ".settings-dialog .ornament-tile:not(.on)" }, ...settings("dropcap")],
     done: ({ run, marks }) => !!run.before && marks.look !== run.before.look,
     next: () => "cover",
   },
@@ -442,7 +443,7 @@ export const STEPS: Record<SceneId, Step> = {
   },
   pages: {
     typed: true,
-    lights: (now) => [{ at: '.book-turner [aria-label="Next pages"]' }, ...inView(now, "manuscript", [{ at: '[data-tour="book-preview"]' }, tools])],
+    lights: (now) => [{ at: `.book-turner [aria-label="${t("Next pages")}"]` }, ...inView(now, "manuscript", [{ at: '[data-tour="book-preview"]' }, tools])],
     done: ({ here }) => here.turned,
     next: ({ run }) => endOf(run),
   },
@@ -472,7 +473,7 @@ export const skipTo = (now: Now): SceneId | null => (isLast(now.run.scene) ? nul
 /** What Fleming says, with the names in it. */
 export function linesOf(now: Now): Lines {
   const lines: Lines = SCRIPT[now.run.scene];
-  const said: Record<string, string> = { person: nameNow(now) || "them", old: nameBefore(now) || "The old name", word: PRACTICE.word };
+  const said: Record<string, string> = { person: nameNow(now) || "them", old: nameBefore(now) || t("The old name"), word: PRACTICE.word };
   const fill = (line: string) => line.replace(/\{(person|old|word)\}/g, (_, key: string) => said[key]);
   return { say: fill(lines.say), goal: lines.goal && fill(lines.goal) };
 }

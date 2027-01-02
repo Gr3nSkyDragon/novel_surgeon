@@ -1,3 +1,4 @@
+import { t } from "../i18n";
 import { useEffect, useRef, useState } from "react";
 import type { Editor } from "@tiptap/react";
 import { PART_NAMES, readThesaurus, synonymsOf, type Synonyms, type Thesaurus } from "../model/thesaurus";
@@ -71,7 +72,7 @@ export function ThesaurusCard({ editor, at, onClose }: { editor: Editor; at: Loo
   const below = rect.bottom + 330 < window.innerHeight || rect.top < window.innerHeight / 2;
   const chips = (words: string[]) =>
     words.map((word) => (
-      <button key={word} type="button" className="synonym" disabled={!at} title={at ? `Put “${word}” in place of “${at.word}”` : undefined} onClick={() => put(word)}>
+      <button key={word} type="button" className="synonym" disabled={!at} title={at ? t("Put “{word}” in place of “{word2}”", { word, word2: at.word }) : undefined} onClick={() => put(word)}>
         {word}
       </button>
     ));
@@ -80,17 +81,17 @@ export function ThesaurusCard({ editor, at, onClose }: { editor: Editor; at: Loo
       ref={card}
       className="note-card thesaurus-card"
       role="dialog"
-      aria-label="Thesaurus"
+      aria-label={t("Thesaurus")}
       style={{ left: Math.min(Math.max(12, rect.left - 20), window.innerWidth - 392), maxHeight: Math.min(380, (below ? window.innerHeight - rect.bottom : rect.top) - 18), ...(below ? { top: rect.bottom + 6 } : { bottom: window.innerHeight - rect.top + 6 }) }}
     >
-      <input autoFocus type="search" aria-label="Look up a word" value={asked} onFocus={(event) => event.target.select()} onChange={(event) => setAsked(event.target.value)} />
+      <input autoFocus type="search" aria-label={t("Look up a word")} value={asked} onFocus={(event) => event.target.select()} onChange={(event) => setAsked(event.target.value)} />
       <div className="synonyms" aria-live="polite">
         {failed ? (
-          <p className="muted small">The thesaurus could not be opened.</p>
+          <p className="muted small">{t("The thesaurus could not be opened.")}</p>
         ) : !book ? (
-          <p className="muted small">Opening…</p>
+          <p className="muted small">{t("Opening…")}</p>
         ) : !found ? (
-          <p className="muted small">{asked.trim() ? `Nothing for “${asked.trim()}”.` : "Type a word to look up."}</p>
+          <p className="muted small">{asked.trim() ? t("Nothing for “{asked}”.", { asked: asked.trim() }) : t("Type a word to look up.")}</p>
         ) : (
           found.groups.map((group) => (
             <section key={`${group.part} ${group.meaning}`}>

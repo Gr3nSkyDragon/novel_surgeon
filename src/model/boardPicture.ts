@@ -1,3 +1,4 @@
+import { t } from "../i18n";
 import { canvasBytes, drawSvg } from "./raster";
 
 /**
@@ -131,7 +132,7 @@ async function embedPhoto(image: HTMLImageElement): Promise<void> {
   image.removeAttribute("loading");
   image.removeAttribute("decoding");
   const response = await fetch(image.src);
-  if (!response.ok) throw new Error("A picture on the board could not be read.");
+  if (!response.ok) throw new Error(t("A picture on the board could not be read."));
   let blob = await response.blob();
   const bitmap = await createImageBitmap(blob).catch(() => null);
   if (bitmap && Math.max(bitmap.width, bitmap.height) > MAX_PHOTO) {
@@ -147,7 +148,7 @@ async function embedPhoto(image: HTMLImageElement): Promise<void> {
   image.src = await new Promise<string>((done, fail) => {
     const reader = new FileReader();
     reader.onload = () => done(String(reader.result));
-    reader.onerror = () => fail(new Error("A picture on the board could not be read."));
+    reader.onerror = () => fail(new Error(t("A picture on the board could not be read.")));
     reader.readAsDataURL(blob);
   });
 }

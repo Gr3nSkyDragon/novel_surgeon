@@ -1,3 +1,4 @@
+import { t } from "../i18n";
 import type { Project } from "./types";
 
 /** What Standard Manuscript Format puts on the title page and along the top of every page after it. */
@@ -32,7 +33,7 @@ export function submissionOf(project: Project, author: string, contact: string):
 /** Editors want to know how long a book is, not how many words exactly. */
 export function aboutWords(words: number): string {
   const step = words >= 40000 ? 1000 : words >= 1000 ? 100 : 10;
-  return `About ${Math.max(step, Math.round(words / step) * step).toLocaleString("en-US")} words`;
+  return t("About {max} words", { max: Math.max(step, Math.round(words / step) * step).toLocaleString("en-US") });
 }
 
 export function parseSubmission(value: unknown): Partial<Submission> | undefined {

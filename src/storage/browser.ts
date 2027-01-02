@@ -1,3 +1,4 @@
+import { t } from "../i18n";
 import type { ProjectStore } from "./store";
 
 type FileHandle = {
@@ -91,7 +92,7 @@ async function directoryHandle(root: DirHandle, parts: string[], create: boolean
 async function fileHandle(root: DirHandle, path: string, create: boolean): Promise<FileHandle> {
   const parts = path.split("/");
   const name = parts.pop();
-  if (!name) throw new Error("Missing file name.");
+  if (!name) throw new Error(t("Missing file name."));
   const dir = await directoryHandle(root, parts, create);
   return dir.getFileHandle(name, { create });
 }
@@ -99,6 +100,6 @@ async function fileHandle(root: DirHandle, path: string, create: boolean): Promi
 export async function pickBrowserFolder(): Promise<DirHandle> {
   const picker = (window as unknown as { showDirectoryPicker?: (options?: { mode?: string }) => Promise<DirHandle> })
     .showDirectoryPicker;
-  if (!picker) throw new Error("This browser cannot pick a folder. Open the desktop app, or use the sample.");
+  if (!picker) throw new Error(t("This browser cannot pick a folder. Open the desktop app, or use the sample."));
   return picker({ mode: "readwrite" });
 }

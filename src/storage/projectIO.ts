@@ -1,3 +1,4 @@
+import { t } from "../i18n";
 import { joinChapterFile, splitChapterFile } from "../model/markdown";
 import { parseProject } from "../model/project";
 import { researchOf } from "../model/research";
@@ -7,7 +8,7 @@ import { applyRenames, type ProjectStore } from "./store";
 
 export async function loadStudio(store: ProjectStore): Promise<{ project: Project; texts: Record<string, string> }> {
   const raw = await store.readText(PROJECT_FILE);
-  if (!raw) throw new Error("This folder has no project.json.");
+  if (!raw) throw new Error(t("This folder has no project.json."));
   const project = parseProject(raw);
   const texts: Record<string, string> = {};
   const files = await Promise.all(project.chapters.map((chapter) => store.readText(`${CHAPTERS_DIR}/${chapter.filename}`)));

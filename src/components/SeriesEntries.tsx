@@ -1,3 +1,4 @@
+import { t, tn, tx } from "../i18n";
 import { useMemo, useState } from "react";
 import { ENTRY_KINDS, type Entry } from "../model/bible";
 import { spelledOut } from "../model/entryTypes";
@@ -26,7 +27,7 @@ export function FromTheSeries({ project, characters }: { project: Project; chara
   return (
     <>
       <button type="button" className="link-button small from-series" onClick={() => setOpen(true)}>
-        <BooksIcon size={14} /> {count} more in “{siblings.shelf.name}”
+        <BooksIcon size={14} /> {tx("{count} more in “{name}”", { count, name: siblings.shelf.name })}
       </button>
       {open && <BringDialog project={project} siblings={siblings} characters={characters} onClose={() => setOpen(false)} />}
     </>
@@ -57,14 +58,14 @@ function BringDialog({ project, siblings, characters, onClose }: { project: Proj
           const { entry } = group.places[group.places.length - 1];
           return bringEntry(next, book.project, entry, entry.seriesId ?? createId("series")).project;
         }, current),
-      { label: taken.length === 1 ? "bringing in an entry" : "bringing in entries" },
+      { label: taken.length === 1 ? t("bringing in an entry") : t("bringing in entries") },
     );
     onClose();
-    studio.notify(taken.length === 1 ? `Added ${taken[0].group.name}` : `Added ${taken.length} entries`, { action: { label: "Undo", run: studio.undo } });
+    studio.notify(tn(taken.length, "Added {name}", "Added {taken} entries", { name: taken[0].group.name, taken: taken.length }), { action: { label: t("Undo"), run: studio.undo } });
   };
   return (
-    <Dialog title={`From “${siblings.shelf.name}”`} className="stack-dialog series-bring" onClose={onClose}>
-      <p className="muted small">Their pages come from the last book they’re in.</p>
+    <Dialog title={t("From “{name}”", { name: siblings.shelf.name })} className="stack-dialog series-bring" onClose={onClose}>
+      <p className="muted small">{t("Their pages come from the last book they’re in.")}</p>
       <div className="series-bring-list">
         {ENTRY_KINDS.map((kind) => {
           const here = groups.filter((group) => group.kind === kind.id);
@@ -96,13 +97,13 @@ function BringDialog({ project, siblings, characters, onClose }: { project: Proj
       </div>
       <div className="row">
         <button type="button" className="primary" disabled={!chosen.size || busy} onClick={() => void bring()}>
-          {chosen.size ? `Add ${chosen.size} to this book` : "Add to this book"}
+          {chosen.size ? t("Add {size} to this book", { size: chosen.size }) : t("Add to this book")}
         </button>
         <button type="button" className="ghost" onClick={() => setChosen(new Set(groups.map((group) => group.key)))}>
-          Choose all
+          {t("Choose all")}
         </button>
         <button type="button" className="ghost" onClick={onClose}>
-          Cancel
+          {t("Cancel")}
         </button>
       </div>
     </Dialog>
@@ -123,10 +124,9 @@ export function AlsoIn({ entry }: { entry: Entry }) {
   const differs = seriesFields([here, ...twins.map((item) => item.twin)]).filter((field) => new Set([here, ...twins.map((item) => item.twin)].map((item) => readField(item, field.key).trim()).filter(Boolean)).size > 1);
   return (
     <p className="muted small also-in">
-      <BooksIcon size={14} /> Also in {twins.map((item) => item.book.title).join(", ")}
-      {differs.length > 0 && ` · ${differs.length} ${differs.length === 1 ? "detail differs" : "details differ"}`}{" "}
+      <BooksIcon size={14} />{" "}{tx("Also in {map}{differs}", { map: twins.map((item) => item.book.title).join(", "), differs: differs.length > 0 && tn(differs.length, " · {differs} detail differs", " · {differs} details differ", { differs: differs.length }) })}{" "}
       <button type="button" className="link-button" onClick={() => void toSeries(studio, siblings.shelf.id, entry.id)}>
-        See the series
+        {t("See the series")}
       </button>
     </p>
   );

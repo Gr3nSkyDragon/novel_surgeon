@@ -1,3 +1,4 @@
+import { t } from "../i18n";
 import heights from "./data/dropcap-heights.json";
 import lineRoom from "./data/dropcap-lines.json";
 import type { FaceStyle, OwnFace, OwnFont } from "./types";
@@ -210,7 +211,7 @@ function bundled(id: string, name: string, genre: string, fallback: string): Fon
 export const GENRE_FONTS: { id: string; label: string; fonts: FontChoice[] }[] = [
   {
     id: "fantasy",
-    label: "Fantasy",
+    label: t("Fantasy"),
     fonts: [
       bundled("cinzel-decorative", "Cinzel Decorative", "fantasy", "serif"),
       bundled("uncial-antiqua", "Uncial Antiqua", "fantasy", "serif"),
@@ -221,7 +222,7 @@ export const GENRE_FONTS: { id: string; label: string; fonts: FontChoice[] }[] =
   },
   {
     id: "gothic",
-    label: "Blackletter",
+    label: t("Blackletter"),
     fonts: [
       bundled("unifraktur-maguntia", "UnifrakturMaguntia", "gothic", "serif"),
       bundled("unifraktur-cook", "UnifrakturCook", "gothic", "serif"),
@@ -231,7 +232,7 @@ export const GENRE_FONTS: { id: string; label: string; fonts: FontChoice[] }[] =
   },
   {
     id: "horror",
-    label: "Horror",
+    label: t("Horror"),
     fonts: [
       bundled("creepster", "Creepster", "horror", "fantasy, serif"),
       bundled("nosifer", "Nosifer", "horror", "fantasy, serif"),
@@ -242,7 +243,7 @@ export const GENRE_FONTS: { id: string; label: string; fonts: FontChoice[] }[] =
   },
   {
     id: "scifi",
-    label: "Science fiction",
+    label: t("Science fiction"),
     fonts: [
       bundled("orbitron", "Orbitron", "scifi", "sans-serif"),
       bundled("audiowide", "Audiowide", "scifi", "sans-serif"),
@@ -253,7 +254,7 @@ export const GENRE_FONTS: { id: string; label: string; fonts: FontChoice[] }[] =
   },
   {
     id: "romance",
-    label: "Romance",
+    label: t("Romance"),
     fonts: [
       bundled("great-vibes", "Great Vibes", "romance", "cursive"),
       bundled("pinyon-script", "Pinyon Script", "romance", "cursive"),
@@ -264,7 +265,7 @@ export const GENRE_FONTS: { id: string; label: string; fonts: FontChoice[] }[] =
   },
   {
     id: "mystery",
-    label: "Mystery & thriller",
+    label: t("Mystery & thriller"),
     fonts: [
       bundled("special-elite", "Special Elite", "mystery", "serif"),
       bundled("poiret-one", "Poiret One", "mystery", "serif"),
@@ -276,7 +277,7 @@ export const GENRE_FONTS: { id: string; label: string; fonts: FontChoice[] }[] =
   },
   {
     id: "historical",
-    label: "Historical",
+    label: t("Historical"),
     fonts: [
       bundled("im-fell-english-sc", "IM Fell English", "historical", "serif"),
       bundled("im-fell-french-canon-sc", "IM Fell French Canon", "historical", "serif"),
@@ -288,7 +289,7 @@ export const GENRE_FONTS: { id: string; label: string; fonts: FontChoice[] }[] =
   },
   {
     id: "literary",
-    label: "Literary",
+    label: t("Literary"),
     fonts: [
       bundled("bodoni-moda", "Bodoni Moda", "literary", "serif"),
       bundled("dm-serif-display", "DM Serif Display", "literary", "serif"),
@@ -299,7 +300,7 @@ export const GENRE_FONTS: { id: string; label: string; fonts: FontChoice[] }[] =
   },
   {
     id: "western",
-    label: "Western",
+    label: t("Western"),
     fonts: [
       bundled("rye", "Rye", "western", "serif"),
       bundled("smokum", "Smokum", "western", "serif"),
@@ -310,7 +311,7 @@ export const GENRE_FONTS: { id: string; label: string; fonts: FontChoice[] }[] =
   },
   {
     id: "playful",
-    label: "Playful & retro",
+    label: t("Playful & retro"),
     fonts: [
       bundled("henny-penny", "Henny Penny", "playful", "fantasy, serif"),
       bundled("mystery-quest", "Mystery Quest", "playful", "fantasy, serif"),
@@ -320,7 +321,7 @@ export const GENRE_FONTS: { id: string; label: string; fonts: FontChoice[] }[] =
   },
   {
     id: "framed",
-    label: "Illustrated, framed",
+    label: t("Illustrated, framed"),
     fonts: [
       initials("field", "Wildflowers"),
       initials("gothic", "Gothic"),
@@ -336,7 +337,7 @@ export const GENRE_FONTS: { id: string; label: string; fonts: FontChoice[] }[] =
   },
   {
     id: "flourished",
-    label: "Illustrated, open",
+    label: t("Illustrated, open"),
     fonts: [
       initials("illuminated-1490", "Illuminated 1490"),
       initials("english-15th", "English, 15th c."),
@@ -374,7 +375,7 @@ export function registerBundledFonts(base = "/"): void {
 
 /** Text faces that come with the app, and ones that ship with Windows, macOS or Office, each with sensible fallbacks. */
 export const TEXT_FONTS: FontChoice[] = [
-  { id: "book", name: "Book (Palatino)", probe: "Palatino Linotype", stack: '"Iowan Old Style", "Palatino Linotype", Palatino, "Book Antiqua", Georgia, serif', kind: "text" },
+  { id: "book", name: t("Book (Palatino)"), probe: "Palatino Linotype", stack: '"Iowan Old Style", "Palatino Linotype", Palatino, "Book Antiqua", Georgia, serif', kind: "text" },
   { id: "garamond", name: "Garamond", probe: "Garamond", stack: 'Garamond, "EB Garamond", "Adobe Garamond Pro", "Palatino Linotype", serif', kind: "text" },
   { id: "georgia", name: "Georgia", probe: "Georgia", stack: "Georgia, serif", kind: "text" },
   { id: "baskerville", name: "Baskerville", probe: "Baskerville Old Face", stack: '"Baskerville Old Face", Baskerville, "Libre Baskerville", Georgia, serif', kind: "text" },
@@ -382,9 +383,9 @@ export const TEXT_FONTS: FontChoice[] = [
   { id: "constantia", name: "Constantia", probe: "Constantia", stack: "Constantia, Georgia, serif", kind: "text" },
   { id: "sitka", name: "Sitka", probe: "Sitka Text", stack: '"Sitka Text", "Sitka Small", Georgia, serif', kind: "text" },
   { id: "charter", name: "Charter", probe: "Charter", stack: 'Charter, "Bitstream Charter", "Sitka Text", Georgia, serif', kind: "text" },
-  { id: "times", name: "Times New Roman", probe: "Times New Roman", stack: '"Times New Roman", Times, serif', kind: "text" },
-  { id: "sans", name: "Clean sans (Segoe UI)", probe: "Segoe UI", stack: '"Segoe UI Variable Text", "Segoe UI", system-ui, -apple-system, sans-serif', kind: "text" },
-  { id: "humanist", name: "Gill Sans", probe: "Gill Sans MT", stack: '"Gill Sans MT", "Gill Sans", Calibri, sans-serif', kind: "text" },
+  { id: "times", name: t("Times New Roman"), probe: "Times New Roman", stack: '"Times New Roman", Times, serif', kind: "text" },
+  { id: "sans", name: t("Clean sans (Segoe UI)"), probe: "Segoe UI", stack: '"Segoe UI Variable Text", "Segoe UI", system-ui, -apple-system, sans-serif', kind: "text" },
+  { id: "humanist", name: t("Gill Sans"), probe: "Gill Sans MT", stack: '"Gill Sans MT", "Gill Sans", Calibri, sans-serif', kind: "text" },
   { id: "typewriter", name: "Typewriter", probe: "Courier New", stack: '"Courier Prime", "Courier New", Courier, monospace', kind: "text" },
   textFont("eb-garamond", "EB Garamond"),
   textFont("cormorant-garamond", "Cormorant Garamond"),
@@ -402,10 +403,10 @@ export const TEXT_FONTS: FontChoice[] = [
 /** Decorative faces that only make sense for a drop cap. */
 export const DISPLAY_FONTS: FontChoice[] = [
   { id: "blackletter", name: "Blackletter", probe: "Old English Text MT", stack: '"Old English Text MT", "UnifrakturMaguntia", "Palatino Linotype", serif', kind: "display" },
-  { id: "engraved", name: "Engraved capitals", probe: "Castellar", stack: 'Castellar, "Trajan Pro", "Palatino Linotype", serif', kind: "display" },
-  { id: "classic", name: "Classic display", probe: "Algerian", stack: 'Algerian, "Copperplate Gothic Bold", Copperplate, serif', kind: "display" },
+  { id: "engraved", name: t("Engraved capitals"), probe: "Castellar", stack: 'Castellar, "Trajan Pro", "Palatino Linotype", serif', kind: "display" },
+  { id: "classic", name: t("Classic display"), probe: "Algerian", stack: 'Algerian, "Copperplate Gothic Bold", Copperplate, serif', kind: "display" },
   { id: "script", name: "Script", probe: "Edwardian Script ITC", stack: '"Edwardian Script ITC", "Monotype Corsiva", "Brush Script MT", cursive', kind: "display" },
-  { id: "poster", name: "Bold poster", probe: "Bodoni MT Black", stack: '"Bodoni MT Black", "Bodoni MT", Didot, serif', kind: "display" },
+  { id: "poster", name: t("Bold poster"), probe: "Bodoni MT Black", stack: '"Bodoni MT Black", "Bodoni MT", Didot, serif', kind: "display" },
 ];
 
 export type PageStyle = {

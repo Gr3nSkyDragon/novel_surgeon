@@ -1,3 +1,4 @@
+import { t } from "../../../src/i18n";
 import { Capacitor, registerPlugin } from "@capacitor/core";
 import { useSyncExternalStore } from "react";
 import { flushSync } from "react-dom";
@@ -117,7 +118,7 @@ export async function startDictation(options: { onText: (text: string) => void; 
         mine.waiting = count;
         if (count === 0 && state.phase === "finishing") finish(mine);
       },
-      failed: () => set({ error: "Some words were missed." }),
+      failed: () => set({ error: t("Some words were missed.") }),
     },
     currentSettings().liveWords,
     mendParagraphs,
@@ -144,17 +145,17 @@ export async function startDictation(options: { onText: (text: string) => void; 
       await open();
       if (session === mine) set({ phase: "listening" });
       await Speech.prepare().catch(() => {
-        throw new Error("Dictation couldn't start.");
+        throw new Error(t("Dictation couldn't start."));
       });
     } else {
       // Asked for first, straight from the tap, as the page requires.
       const started = page!.start();
-      if (options.sound) open().catch(() => ((mine.sound = null), set({ error: "Can't record sound here. Only the words are kept." })));
+      if (options.sound) open().catch(() => ((mine.sound = null), set({ error: t("Can't record sound here. Only the words are kept.") })));
       await started;
       if (session === mine) set({ phase: "listening" });
     }
   } catch (reason) {
-    const said = reason instanceof Error && native ? reason.message : "Dictation isn't allowed here.";
+    const said = reason instanceof Error && native ? reason.message : t("Dictation isn't allowed here.");
     finish(mine, said);
   }
 }

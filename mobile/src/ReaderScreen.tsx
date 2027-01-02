@@ -1,3 +1,4 @@
+import { t, tn } from "../../src/i18n";
 import { ProseTable } from "../../src/components/ProseTable";
 import { Capacitor, SystemBars } from "@capacitor/core";
 import { Fragment, memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
@@ -271,40 +272,40 @@ export function ReaderScreen({ bookId, language, title, chapters, writing, notes
   const left = page.of - page.at - 1;
 
   return (
-    <div className={`reader ${taste.look} ${taste.font}`} style={{ "--size": `${taste.size}px` } as React.CSSProperties} role="region" aria-label={`Reading ${title || "Untitled book"}`}>
+    <div className={`reader ${taste.look} ${taste.font}`} style={{ "--size": `${taste.size}px` } as React.CSSProperties} role="region" aria-label={t("Reading {title}", { title: title || t("Untitled book") })}>
       <div className={bars ? "leaf under" : "leaf"} ref={view} onPointerDown={press} onPointerMove={drag} onPointerUp={release} onPointerCancel={release}>
         <div className="strip" ref={strip} dir={toward > 0 ? "ltr" : "rtl"} lang={language}>
           {near.map((chapter) => (
             <Pages key={chapter.id} chapter={chapter} noted={noted.get(chapter.id)!} hidden={chapter.id !== open.id} lit={phase !== "idle" && readId === chapter.id ? line : null} />
           ))}
         </div>
-        {cover && <img className={onCover ? "front" : "front turned"} src={cover} alt={onCover ? `The cover of ${title || "the book"}` : ""} draggable={false} />}
+        {cover && <img className={onCover ? "front" : "front turned"} src={cover} alt={onCover ? t("The cover of {title}", { title: title || t("the book") }) : ""} draggable={false} />}
       </div>
       <p className="where">
-        <span>{onCover ? "Cover" : last ? "End of the book" : left ? `${left} ${left === 1 ? "page" : "pages"} left in chapter` : "Last page of chapter"}</span>
+        <span>{onCover ? t("Cover") : last ? t("End of the book") : left ? tn(left, "{left} page left in chapter", "{left} pages left in chapter", { left }) : t("Last page of chapter")}</span>
         <span>{percent}%</span>
       </p>
       {bars && (
-        <div className="reader-bar" role="toolbar" aria-label="Reader">
-          <button type="button" className="icon" aria-label="Back to writing" onClick={onClose}><Icon name="back" /></button>
-          <button type="button" className="contents" aria-label="Contents" onClick={() => setSheet("contents")}><Icon name="pages" /><span>{open.title || "Untitled chapter"}</span></button>
+        <div className="reader-bar" role="toolbar" aria-label={t("Reader")}>
+          <button type="button" className="icon" aria-label={t("Back to writing")} onClick={onClose}><Icon name="back" /></button>
+          <button type="button" className="contents" aria-label={t("Contents")} onClick={() => setSheet("contents")}><Icon name="pages" /><span>{open.title || t("Untitled chapter")}</span></button>
           {canRead && phase === "idle" && (
-            <button type="button" className="icon" aria-label="Read aloud" disabled={!total} onClick={() => (setBars(false), readFrom(place))}><Icon name="speaker" /></button>
+            <button type="button" className="icon" aria-label={t("Read aloud")} disabled={!total} onClick={() => (setBars(false), readFrom(place))}><Icon name="speaker" /></button>
           )}
-          <button type="button" className="icon" aria-label="Write a note here" disabled={onCover} onClick={() => write(place)}><Icon name="note" /></button>
-          <button type="button" className="icon" aria-label="Edit here" onClick={() => onEdit(place)}><Icon name="edit" /></button>
-          <button type="button" className="icon" aria-label="Text and page color" onClick={() => setSheet("look")}>Aa</button>
+          <button type="button" className="icon" aria-label={t("Write a note here")} disabled={onCover} onClick={() => write(place)}><Icon name="note" /></button>
+          <button type="button" className="icon" aria-label={t("Edit here")} onClick={() => onEdit(place)}><Icon name="edit" /></button>
+          <button type="button" className="icon" aria-label={t("Text and page color")} onClick={() => setSheet("look")}>{t("Aa")}</button>
         </div>
       )}
       {phase !== "idle" && <ReadBar />}
       {sheet === "contents" && (
-        <Sheet title="Contents" onClose={() => setSheet(null)}>
+        <Sheet title={t("Contents")} onClose={() => setSheet(null)}>
           <ul className="pages">
             {chapters.map((chapter, at) => (
               <li key={chapter.id} className={chapter.id === open.id ? "current" : ""}>
                 <button type="button" onClick={() => (stopReading(), setSheet(null), jump({ chapterId: chapter.id, ...TOP }))}>
-                  {chapter.title || "Untitled chapter"}
-                  <small>{words[at].toLocaleString()} words{chapter.id === writing ? " · open in Write" : ""}</small>
+                  {chapter.title || t("Untitled chapter")}
+                  <small>{chapter.id === writing ? t("{x} words · open in Write", { x: words[at].toLocaleString() }) : t("{x} words", { x: words[at].toLocaleString() })}</small>
                 </button>
               </li>
             ))}
@@ -312,7 +313,7 @@ export function ReaderScreen({ bookId, language, title, chapters, writing, notes
         </Sheet>
       )}
       {noting && (
-        <Sheet title="Note" onClose={() => setNoting(null)}>
+        <Sheet title={t("Note")} onClose={() => setNoting(null)}>
           <form
             className="pinned-note"
             onSubmit={(event) => {
@@ -322,23 +323,23 @@ export function ReaderScreen({ bookId, language, title, chapters, writing, notes
             }}
           >
             <blockquote>{noting.pin.quote}</blockquote>
-            <textarea autoFocus rows={4} aria-label="Note" autoCapitalize="sentences" value={noting.text} onChange={(event) => setNoting({ ...noting, text: event.target.value })} />
+            <textarea autoFocus rows={4} aria-label={t("Note")} autoCapitalize="sentences" value={noting.text} onChange={(event) => setNoting({ ...noting, text: event.target.value })} />
             <div className="actions">
-              <button type="submit" className="primary" disabled={!noting.id && !noting.text.trim()}>Save</button>
-              {noting.id && <button type="button" onClick={() => (onNote({ ...noting, text: "" }), setNoting(null))}>Delete</button>}
+              <button type="submit" className="primary" disabled={!noting.id && !noting.text.trim()}>{t("Save")}</button>
+              {noting.id && <button type="button" onClick={() => (onNote({ ...noting, text: "" }), setNoting(null))}>{t("Delete")}</button>}
             </div>
           </form>
         </Sheet>
       )}
       {sheet === "look" && (
-        <Sheet title="Text and page color" onClose={() => setSheet(null)}>
+        <Sheet title={t("Text and page color")} onClose={() => setSheet(null)}>
           <label className="setting">
-            Text size
+            {t("Text size")}
             <input type="range" min={SIZES.min} max={SIZES.max} step={1} value={taste.size} onChange={(event) => setReaderTaste({ size: Number(event.target.value) })} />
             <output>{taste.size}</output>
           </label>
-          <Choice label="Font" value={taste.font} options={{ serif: "Serif", sans: "Sans" }} onPick={(font) => setReaderTaste({ font })} />
-          <Choice label="Page color" value={taste.look} options={{ paper: "Paper", white: "White", dark: "Dark" }} onPick={(look) => setReaderTaste({ look })} />
+          <Choice label={t("Font")} value={taste.font} options={{ serif: t("Serif"), sans: t("Sans") }} onPick={(font) => setReaderTaste({ font })} />
+          <Choice label={t("Page color")} value={taste.look} options={{ paper: t("Paper"), white: t("White"), dark: t("Dark") }} onPick={(look) => setReaderTaste({ look })} />
         </Sheet>
       )}
     </div>

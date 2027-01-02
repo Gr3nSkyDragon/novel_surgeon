@@ -1,15 +1,16 @@
+import { t } from "../i18n";
 import { createId } from "./ids";
 import type { NotePage, NotePin, Project, ScratchNote } from "./types";
 
 /** The notes sidebar: typed or dictated, kept with the book but never part of it. */
 
 export const NOTE_COLORS: { name: string; hex: string }[] = [
-  { name: "Yellow", hex: "#e0b83a" },
-  { name: "Orange", hex: "#dd7a35" },
-  { name: "Pink", hex: "#d6608c" },
-  { name: "Purple", hex: "#9368c9" },
-  { name: "Blue", hex: "#4a8cc7" },
-  { name: "Green", hex: "#5a9f62" },
+  { name: t("Yellow"), hex: "#e0b83a" },
+  { name: t("Orange"), hex: "#dd7a35" },
+  { name: t("Pink"), hex: "#d6608c" },
+  { name: t("Purple"), hex: "#9368c9" },
+  { name: t("Blue"), hex: "#4a8cc7" },
+  { name: t("Green"), hex: "#5a9f62" },
 ];
 
 type NoteExtras = Pick<ScratchNote, "pin" | "color" | "page">;

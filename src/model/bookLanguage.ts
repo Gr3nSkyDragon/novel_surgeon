@@ -1,3 +1,4 @@
+import { t } from "../i18n";
 import { setEbook } from "./ebook";
 import type { BookPage } from "./frontPages";
 import { parseProse, serializeProse, type ProseBlock } from "./markdown";
@@ -59,9 +60,9 @@ export const isCjk = (language: string) => ["ja", "zh", "ko"].includes(primary(l
 
 /** Serif faces that have the language's characters, for when the book's own font has none. */
 function cjkFonts(language: string): string {
-  if (primary(language) === "ja") return `"Hiragino Mincho ProN", "Yu Mincho", "Noto Serif CJK JP", "Noto Serif JP", "MS Mincho"`;
-  if (primary(language) === "ko") return `"AppleMyungjo", "Batang", "Noto Serif CJK KR", "Noto Serif KR"`;
-  return /^zh-(hant|tw|hk)/i.test(language) ? `"Songti TC", "PMingLiU", "Noto Serif CJK TC", "Noto Serif TC"` : `"Songti SC", "SimSun", "Noto Serif CJK SC", "Noto Serif SC"`;
+  if (primary(language) === "ja") return t("\"Hiragino Mincho ProN\", \"Yu Mincho\", \"Noto Serif CJK JP\", \"Noto Serif JP\", \"MS Mincho\"");
+  if (primary(language) === "ko") return t("\"AppleMyungjo\", \"Batang\", \"Noto Serif CJK KR\", \"Noto Serif KR\"");
+  return /^zh-(hant|tw|hk)/i.test(language) ? t("\"Songti TC\", \"PMingLiU\", \"Noto Serif CJK TC\", \"Noto Serif TC\"") : t("\"Songti SC\", \"SimSun\", \"Noto Serif CJK SC\", \"Noto Serif SC\"");
 }
 
 /** What the language asks of the pages in `scope`, a CSS selector: their direction, and for Chinese, Japanese and Korean how lines break, paragraphs begin and words are stressed. */

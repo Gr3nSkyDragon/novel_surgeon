@@ -1,3 +1,4 @@
+import { t } from "../i18n";
 import type { PdfPage, PdfWord } from "./importScriptPdf";
 
 /** The bit of pdf.js used here, so the browser's copy and the tests' can both be handed in. */
@@ -17,7 +18,7 @@ export async function pdfPages(pdfjs: PdfJs, data: Uint8Array): Promise<PdfPage[
   const job = pdfjs.getDocument({ data, isEvalSupported: false, disableFontFace: true, fontExtraProperties: true });
   try {
     const document = await job.promise;
-    if (document.numPages > MOST_PAGES) throw new Error("That PDF has more pages than any script. Choose a shorter one.");
+    if (document.numPages > MOST_PAGES) throw new Error(t("That PDF has more pages than any script. Choose a shorter one."));
     const pages: PdfPage[] = [];
     const styles = new Map<string, { bold?: boolean; italic?: boolean }>();
     for (let number = 1; number <= document.numPages; number += 1) {

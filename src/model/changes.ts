@@ -1,3 +1,4 @@
+import { t } from "../i18n";
 import { bible, entryById, visibleFields, type Entry } from "./bible";
 import { createId } from "./ids";
 import { storyOrder } from "./plotting";
@@ -16,9 +17,9 @@ export type RelationChange = { id: string; chapterId: string; kind: RelationKind
 /** The fields of an entry that can change: its name, one line and role, and all its sheet shows. */
 export function changeFields(project: Project, entry: Entry): { key: string; label: string }[] {
   return [
-    { key: "summary", label: "In one line" },
-    { key: "name", label: "Name" },
-    ...(entry.kind === "character" ? [{ key: "role", label: "Role" }] : []),
+    { key: "summary", label: t("In one line") },
+    { key: "name", label: t("Name") },
+    ...(entry.kind === "character" ? [{ key: "role", label: t("Role") }] : []),
     ...visibleFields(project, entry).map((field) => ({ key: field.extra ? `extra:${field.key}` : `value:${field.key}`, label: field.label })),
   ];
 }

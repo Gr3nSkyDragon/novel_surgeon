@@ -1,3 +1,4 @@
+import { t } from "../i18n";
 import { Extension, Node, type Editor } from "@tiptap/core";
 import { Fragment, Slice, type Node as PmNode } from "@tiptap/pm/model";
 import { Plugin, Selection, TextSelection, type Command, type EditorState } from "@tiptap/pm/state";
@@ -164,7 +165,7 @@ const ROWS = 3;
 export function insertTable(editor: Editor): boolean {
   const { state, view } = editor;
   if (shown(editor)) {
-    const lines = [`| ${Array.from({ length: COLUMNS }, (_, at) => `Column ${at + 1}`).join(" | ")} |`, `| ${Array.from({ length: COLUMNS }, () => "---").join(" | ")} |`, `| ${Array.from({ length: COLUMNS }, () => "").join(" | ")} |`];
+    const lines = [`| ${Array.from({ length: COLUMNS }, (_, at) => t("Column {at}", { at: at + 1 })).join(" | ")} |`, `| ${Array.from({ length: COLUMNS }, () => "---").join(" | ")} |`, `| ${Array.from({ length: COLUMNS }, () => "").join(" | ")} |`];
     const { paragraph } = state.schema.nodes;
     const at = state.selection.$from.after(1);
     const tr = state.tr.insert(at, lines.map((line) => paragraph.create(null, state.schema.text(line))));

@@ -1,3 +1,4 @@
+import { t, tn, tx } from "../i18n";
 import { useEffect, useMemo, useState } from "react";
 import { proposeNames, type NamePick } from "../model/autofill";
 import { allSayings, bookText } from "../model/bibleMentions";
@@ -18,7 +19,7 @@ import { Dialog } from "./Dialog";
 import { PlayIcon, PlusIcon } from "./Icons";
 import { MissingVoices } from "./ReadAloud";
 
-const lines = (count: number) => `${count.toLocaleString()} ${count === 1 ? "line" : "lines"}`;
+const lines = (count: number) => tn(count, "{count} line", "{count} lines", { count: count.toLocaleString() });
 
 /** A voice for the narrator and each character, and a look at who says what before it is read. */
 export function TableReadDialog({ onClose }: { onClose: () => void }) {
@@ -61,36 +62,36 @@ export function TableReadDialog({ onClose }: { onClose: () => void }) {
   if (!project) return null;
 
   const change = (recipe: (current: Project) => Project, label: string) => studio.changeProject(recipe, { label });
-  const addPeople = (picks: NamePick[]) => change((current) => castNames(current, texts, picks, narrator), picks.length === 1 ? `adding ${picks[0].found.name}` : "adding characters");
+  const addPeople = (picks: NamePick[]) => change((current) => castNames(current, texts, picks, narrator), tn(picks.length, "adding {name}", "adding characters", { name: picks[0].found.name }));
   const sure = (unlisted ?? []).filter((pick) => pick.found.sure);
   const own = allSayings(project) ?? [];
   const silent = table.cast.filter((person) => !speakers.some((speaker) => speaker.id === person.id));
   const speeches = chapterId ? table.speeches(chapterId) : [];
   const blocks = paperTexts(project, texts[chapterId] ?? "");
   const shown = speeches.map((speech, index) => ({ speech, index })).filter(({ speech }) => !unsure || !speech.sure);
-  const titleOf = (id: string) => project.chapters.find((chapter) => chapter.id === id)?.title.trim() || "Untitled chapter";
+  const titleOf = (id: string) => project.chapters.find((chapter) => chapter.id === id)?.title.trim() || t("Untitled chapter");
 
   return (
-    <Dialog title="Table read" className="table-read" onClose={onClose}>
+    <Dialog title={t("Table read")} className="table-read" onClose={onClose}>
       <label className="toggle-line small-toggle">
-        <input type="checkbox" checked={table.on} onChange={(event) => { const on = event.target.checked; change((current) => ({ ...current, tableRead: { ...tableRead(current), on } }), "the table read"); }} />
+        <input type="checkbox" checked={table.on} onChange={(event) => { const on = event.target.checked; change((current) => ({ ...current, tableRead: { ...tableRead(current), on } }), t("the table read")); }} />
         <span className="switch" aria-hidden="true" />
-        Read with a voice for each character
+        {t("Read with a voice for each character")}
       </label>
-      {!voiceReady() && <p className="muted small">Needs a 340 MB download.</p>}
+      {!voiceReady() && <p className="muted small">{t("Needs a 340 MB download.")}</p>}
       {voiceReady() && <MissingVoices />}
 
       <section>
         <header className="table-read-head">
-          <h3>Voices</h3>
+          <h3>{t("Voices")}</h3>
           {speakers.some((speaker) => !table.voices[speaker.id]) && (
-            <button type="button" className="ghost small" title="For everyone without one" onClick={() => change((current) => ({ ...current, tableRead: { ...tableRead(current), on: true, voices: suggestVoices(speakers, tableRead(current).voices, narrator) } }), "casting voices")}>
-              Cast everyone
+            <button type="button" className="ghost small" title={t("For everyone without one")} onClick={() => change((current) => ({ ...current, tableRead: { ...tableRead(current), on: true, voices: suggestVoices(speakers, tableRead(current).voices, narrator) } }), t("casting voices"))}>
+              {t("Cast everyone")}
             </button>
           )}
         </header>
         <div className="table-read-voices">
-          <VoiceRow name="Narrator" note="and anyone without a voice" value={narrator} onChange={(voice) => voice && setReadingTaste({ voice })} onHear={() => void trySaying("The river kept the cold long after the sun had gone, and nobody on the bank said a word.", narrator, own).catch(() => {})} />
+          <VoiceRow name="Narrator" note={t("and anyone without a voice")} value={narrator} onChange={(voice) => voice && setReadingTaste({ voice })} onHear={() => void trySaying("The river kept the cold long after the sun had gone, and nobody on the bank said a word.", narrator, own).catch(() => {})} />
           {speakers.map((speaker) => (
             <VoiceRow
               key={speaker.id}
@@ -98,19 +99,19 @@ export function TableReadDialog({ onClose }: { onClose: () => void }) {
               note={lines(speaker.count)}
               value={table.voices[speaker.id] ?? ""}
               narrator
-              onChange={(voice) => change((current) => setVoice(current, speaker.id, voice || undefined), "a character's voice")}
+              onChange={(voice) => change((current) => setVoice(current, speaker.id, voice || undefined), t("a character's voice"))}
               onHear={() => void trySaying(speaker.sample.slice(0, 220), table.voices[speaker.id] ?? narrator, own).catch(() => {})}
             />
           ))}
         </div>
-        {!speakers.length && table.cast.length > 0 && <p className="muted small">{script ? "Nobody speaks yet." : "No speech found in quotation marks."}</p>}
+        {!speakers.length && table.cast.length > 0 && <p className="muted small">{script ? t("Nobody speaks yet.") : t("No speech found in quotation marks.")}</p>}
         {!!unlisted?.length && (
           <div className="table-read-found">
             <div className="table-read-head">
-              <span>{script ? "Not in the Story Bible" : "Found in your book"}</span>
+              <span>{script ? t("Not in the Story Bible") : t("Found in your book")}</span>
               {sure.length > 1 && (
                 <button type="button" className={speakers.length ? "ghost small" : "primary small"} onClick={() => addPeople(sure)}>
-                  Add {sure.length === unlisted.length ? "everyone" : `the ${sure.length} likeliest`}
+                  {tx("Add {x}", { x: sure.length === unlisted.length ? t("everyone") : t("the {sure} likeliest", { sure: sure.length }) })}
                 </button>
               )}
             </div>
@@ -128,36 +129,36 @@ export function TableReadDialog({ onClose }: { onClose: () => void }) {
           onSubmit={(event) => {
             event.preventDefault();
             const name = newName.trim();
-            if (name) change((current) => castNew(current, texts, name, narrator), `adding ${name}`);
+            if (name) change((current) => castNew(current, texts, name, narrator), t("adding {name}", { name }));
             setNewName("");
           }}
         >
-          <input aria-label="Character's name" placeholder="Add a character" value={newName} onChange={(event) => setNewName(event.target.value)} />
-          <button type="submit" className="ghost small" disabled={!newName.trim()}>Add</button>
+          <input aria-label={t("Character's name")} placeholder={t("Add a character")} value={newName} onChange={(event) => setNewName(event.target.value)} />
+          <button type="submit" className="ghost small" disabled={!newName.trim()}>{t("Add")}</button>
         </form>
-        {silent.length > 0 && speakers.length > 0 && <p className="muted small">No lines found for {silent.slice(0, 8).map((person) => table.name(person.id)).join(", ")}{silent.length > 8 ? ` and ${silent.length - 8} more` : ""}.</p>}
+        {silent.length > 0 && speakers.length > 0 && <p className="muted small">{tx("No lines found for {map}{x}.", { map: silent.slice(0, 8).map((person) => table.name(person.id)).join(", "), x: silent.length > 8 ? t(" and {silent} more", { silent: silent.length - 8 }) : "" })}</p>}
       </section>
 
       {!script && <section>
         <header className="table-read-head">
-          <h3>Who says what</h3>
-          <select aria-label="Chapter" value={chapterId} onChange={(event) => setChapterId(event.target.value)}>
+          <h3>{t("Who says what")}</h3>
+          <select aria-label={t("Chapter")} value={chapterId} onChange={(event) => setChapterId(event.target.value)}>
             {order.map((id) => {
               const guesses = table.speeches(id).filter((speech) => !speech.sure).length;
-              return <option key={id} value={id}>{titleOf(id)}{guesses ? ` (${guesses} to check)` : ""}</option>;
+              return <option key={id} value={id}>{titleOf(id)}{guesses ? t(" ({guesses} to check)", { guesses }) : ""}</option>;
             })}
           </select>
-          <div className="segmented" role="group" aria-label="Which lines">
-            <button type="button" className={unsure ? "on" : ""} aria-pressed={unsure} onClick={() => setUnsure(true)}>To check</button>
-            <button type="button" className={unsure ? "" : "on"} aria-pressed={!unsure} onClick={() => setUnsure(false)}>All</button>
+          <div className="segmented" role="group" aria-label={t("Which lines")}>
+            <button type="button" className={unsure ? "on" : ""} aria-pressed={unsure} onClick={() => setUnsure(true)}>{t("To check")}</button>
+            <button type="button" className={unsure ? "" : "on"} aria-pressed={!unsure} onClick={() => setUnsure(false)}>{t("All")}</button>
           </div>
         </header>
         {shown.length === 0 ? (
-          <p className="muted">{speeches.length ? "Every line here is tagged or checked." : "Nobody speaks in this chapter."}</p>
+          <p className="muted">{speeches.length ? t("Every line here is tagged or checked.") : t("Nobody speaks in this chapter.")}</p>
         ) : (
           <ul className="table-read-lines">
             {shown.map(({ speech, index }) => (
-              <SpeechRow key={`${speech.block} ${speech.from}`} speech={speech} text={blocks[speech.block]} table={table} onPick={(who) => change((current) => fixSpeech(current, chapterId, texts[chapterId] ?? "", speeches, index, who), "who says a line")} />
+              <SpeechRow key={`${speech.block} ${speech.from}`} speech={speech} text={blocks[speech.block]} table={table} onPick={(who) => change((current) => fixSpeech(current, chapterId, texts[chapterId] ?? "", speeches, index, who), t("who says a line"))} />
             ))}
           </ul>
         )}
@@ -176,15 +177,15 @@ function VoiceRow({ name, note, value, narrator, onChange, onHear }: { name: str
   return (
     <div className="table-read-voice">
       <span>{name} <span className="muted small">{note}</span></span>
-      <select aria-label={`Voice for ${name}`} value={value} onChange={(event) => onChange(event.target.value)}>
-        {narrator && <option value="">Narrator</option>}
+      <select aria-label={t("Voice for {name}", { name })} value={value} onChange={(event) => onChange(event.target.value)}>
+        {narrator && <option value="">{t("Narrator")}</option>}
         {VOICE_GROUPS.map((group) => (
           <optgroup key={group.label} label={group.label}>
             {group.voices.map((voice) => <option key={voice.id} value={voice.id}>{voice.name} ({voice.about})</option>)}
           </optgroup>
         ))}
       </select>
-      <button type="button" className="icon-button" aria-label={`Hear ${name}`} title={voiceReady() ? "Hear it" : "Hear it. The voices download first."} onClick={onHear}><PlayIcon size={14} /></button>
+      <button type="button" className="icon-button" aria-label={t("Hear {name}", { name })} title={voiceReady() ? t("Hear it") : t("Hear it. The voices download first.")} onClick={onHear}><PlayIcon size={14} /></button>
     </div>
   );
 }
@@ -194,12 +195,12 @@ function SpeechRow({ speech, text, table, onPick }: { speech: Speech; text: stri
   const after = text.slice(speech.to, speech.to + 60);
   return (
     <li>
-      <select aria-label={`Who says ${said.slice(0, 60)}`} value={speech.who ?? ""} onChange={(event) => onPick(event.target.value)}>
-        <option value="">Narrator</option>
+      <select aria-label={t("Who says {said}", { said: said.slice(0, 60) })} value={speech.who ?? ""} onChange={(event) => onPick(event.target.value)}>
+        <option value="">{t("Narrator")}</option>
         {table.cast.map((person) => <option key={person.id} value={person.id}>{table.name(person.id)}</option>)}
       </select>
       <span>{said.length > 160 ? `${said.slice(0, 160)}…` : said} <span className="muted">{after}{text.length > speech.to + 60 ? "…" : ""}</span></span>
-      {!speech.sure && <button type="button" className="ghost small" onClick={() => onPick(speech.who ?? "")}>Right</button>}
+      {!speech.sure && <button type="button" className="ghost small" onClick={() => onPick(speech.who ?? "")}>{t("Right")}</button>}
     </li>
   );
 }

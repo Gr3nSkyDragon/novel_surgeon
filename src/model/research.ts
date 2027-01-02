@@ -1,3 +1,4 @@
+import { t } from "../i18n";
 import { createId } from "./ids";
 import type { Project } from "./types";
 
@@ -18,7 +19,7 @@ const KINDS: Record<string, ResearchKind> = {
 };
 export const RESEARCH_TYPES = Object.keys(KINDS).map((extension) => `.${extension}`).join(",");
 export const RESEARCH_FILE = /^research\/[0-9a-f]{24}\.([a-z0-9]{2,10})$/;
-export const KIND_NAMES: Record<ResearchKind, string> = { pdf: "PDF", picture: "Picture", page: "Web page", text: "Text", link: "Link" };
+export const KIND_NAMES: Record<ResearchKind, string> = { pdf: t("PDF"), picture: t("Picture"), page: t("Web page"), text: t("Text"), link: t("Link") };
 
 export const extensionOf = (name: string) => /\.([a-z0-9]+)$/i.exec(name)?.[1].toLowerCase() ?? "";
 /** What a file would be shown as, or null for one that can't be. */

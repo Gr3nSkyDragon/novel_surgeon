@@ -1,3 +1,4 @@
+import { t } from "../i18n";
 import { sceneTexts } from "./corkboard";
 import { createId } from "./ids";
 import { settled, type Clash, type Side } from "./clashes";
@@ -50,9 +51,9 @@ export function addVersion(project: Project, spot: VersionSpot, name: string, pr
   const there = versionsOf(project, spot);
   const id = createId("ver");
   const where = { chapterId: spot.chapterId, ...(spot.beatId ? { beatId: spot.beatId } : {}) };
-  const first: Version[] = there.some((version) => version.onPage) ? [] : [{ id: createId("ver"), ...where, name: "First version", at, prose: "", onPage: true }];
+  const first: Version[] = there.some((version) => version.onPage) ? [] : [{ id: createId("ver"), ...where, name: t("First version"), at, prose: "", onPage: true }];
   const count = there.length + first.length + 1;
-  return { project: withVersions(project, [...(project.versions ?? []), ...first, { id, ...where, name: name.trim() || `Version ${count}`, at, prose: tidy(prose, !!spot.beatId), ...(prose.trim() ? { base: tidy(prose, !!spot.beatId) } : {}) }]), id };
+  return { project: withVersions(project, [...(project.versions ?? []), ...first, { id, ...where, name: name.trim() || t("Version {count}", { count }), at, prose: tidy(prose, !!spot.beatId), ...(prose.trim() ? { base: tidy(prose, !!spot.beatId) } : {}) }]), id };
 }
 
 export function updateVersion(project: Project, id: string, patch: { name?: string; prose?: string }): Project {

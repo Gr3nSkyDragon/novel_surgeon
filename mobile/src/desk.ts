@@ -1,3 +1,4 @@
+import { t } from "../../src/i18n";
 import { Capacitor, registerPlugin } from "@capacitor/core";
 import { LINK_PORT, pairingText, readPairing, seal, unseal, type Message, type Pairing, type SyncAsk } from "../../src/model/link";
 import { askName, meet } from "../../src/model/meet";
@@ -62,9 +63,9 @@ export const unpair = () => (apart ? keep("") : localStorage.removeItem(KEY));
 
 /** Why the desktop could not be reached, as far as the phone can tell. */
 export function unreached(code?: string): string {
-  if (code === "DENIED") return "Apprentice needs permission to reach your desktop. Allow Nearby devices for it in the phone's settings, then try again.";
-  if (code === "CLOSED") return "Found the computer, but it isn't waiting. Click the phone button at the top there, then try again.";
-  return "The desktop didn't answer. Click the phone button at the top there, on the same home network. If it is open, allow Novel Surgeon through the computer's firewall, or tap Forget this desktop and pair again.";
+  if (code === "DENIED") return t("Apprentice needs permission to reach your desktop. Allow Nearby devices for it in the phone's settings, then try again.");
+  if (code === "CLOSED") return t("Found the computer, but it isn't waiting. Click the phone button at the top there, then try again.");
+  return t("The desktop didn't answer. Click the phone button at the top there, on the same home network. If it is open, allow Novel Surgeon through the computer's firewall, or tap Forget this desktop and pair again.");
 }
 
 type Came = { message: Message; file: Uint8Array<ArrayBuffer> };
@@ -81,7 +82,7 @@ async function exchange(hosts: string[], port: number, message: (hello: Uint8Arr
   });
   const greeting = base64ToBytes(hello);
   const { data } = await Desktop.exchange({ data: bytesToBase64(await message(greeting)) }).catch(() => {
-    throw new Error("The desktop stopped answering. Try again.");
+    throw new Error(t("The desktop stopped answering. Try again."));
   });
   return { hello: greeting, data: base64ToBytes(data) };
 }
@@ -114,11 +115,11 @@ let searched = 0;
 
 async function talk(message: Message, file?: Uint8Array): Promise<Came> {
   const desk = pairedDesk();
-  if (!desk) throw new Error("Pair with the desktop first.");
+  if (!desk) throw new Error(t("Pair with the desktop first."));
   const ask = async (hosts: string[]): Promise<Came> => {
     const { hello, data } = await exchange(hosts, desk.port, (greeting) => seal(desk.key, "phone", greeting, message, file));
     return unseal(desk.key, "desk", hello, data).catch(() => {
-      throw new Error("The desktop no longer knows this phone. Tap Forget this desktop and pair again.");
+      throw new Error(t("The desktop no longer knows this phone. Tap Forget this desktop and pair again."));
     });
   };
   const came = await ask(desk.hosts).catch(async (reason) => {
@@ -147,15 +148,15 @@ export const syncWithDesk = (ask: SyncAsk, file?: Uint8Array): Promise<Came> => 
 /** What the desktop says came of it. */
 export async function sendToDesk(name: string, file: Uint8Array): Promise<string> {
   const { message } = await talk({ type: "send", name }, file);
-  if (message.type !== "done") throw new Error("Update both apps, then try again.");
+  if (message.type !== "done") throw new Error(t("Update both apps, then try again."));
   if (!message.ok) throw new Error(message.said);
-  return `Sent. ${message.said}`;
+  return t("Sent. {said}", { said: message.said });
 }
 
 /** A missive, for Scribe, and the stack it goes in. One sent again takes the place of the first. */
 export async function sendPage({ id, at, jpeg }: { id: string; at: number; jpeg: Blob }, stack: string): Promise<void> {
   const { message } = await talk({ type: "page", id, at, stack }, new Uint8Array(await jpeg.arrayBuffer()));
-  if (message.type !== "done") throw new Error("Update both apps, then try again.");
+  if (message.type !== "done") throw new Error(t("Update both apps, then try again."));
   if (!message.ok) throw new Error(message.said);
 }
 
@@ -163,6 +164,6 @@ export async function sendPage({ id, at, jpeg }: { id: string; at: number; jpeg:
 export async function bookFromDesk(): Promise<File> {
   const { message, file } = await talk({ type: "fetch" });
   if (message.type === "done") throw new Error(message.said);
-  if (message.type !== "book") throw new Error("Update both apps, then try again.");
+  if (message.type !== "book") throw new Error(t("Update both apps, then try again."));
   return new File([file], `${message.name}.novelsurgeon`);
 }

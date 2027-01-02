@@ -1,3 +1,4 @@
+import { t } from "../../src/i18n";
 import { useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import { Icon } from "./Icon";
@@ -21,11 +22,11 @@ export function TabsSetting() {
     return at < drag.from && at >= drag.to ? start.current.row : 0;
   };
   return (
-    <div className="tabs-setting" role="group" aria-label="Tabs">
-      <h3>Tabs</h3>
-      <div className="choice" role="group" aria-label="Show tabs as">
-        <button type="button" aria-pressed={tabStyle === "icons"} onClick={() => setSettings({ tabStyle: "icons" })}>Icons</button>
-        <button type="button" aria-pressed={tabStyle === "text"} onClick={() => setSettings({ tabStyle: "text" })}>Text</button>
+    <div className="tabs-setting" role="group" aria-label={t("Tabs")}>
+      <h3>{t("Tabs")}</h3>
+      <div className="choice" role="group" aria-label={t("Show tabs as")}>
+        <button type="button" aria-pressed={tabStyle === "icons"} onClick={() => setSettings({ tabStyle: "icons" })}>{t("Icons")}</button>
+        <button type="button" aria-pressed={tabStyle === "text"} onClick={() => setSettings({ tabStyle: "text" })}>{t("Text")}</button>
       </div>
       <ul className={drag ? "dragging" : ""}>
         {tabs.map((id, at) => {
@@ -37,7 +38,7 @@ export function TabsSetting() {
                 type="button"
                 id={`move-${id}`}
                 className="icon grip"
-                aria-label={`Move ${name}`}
+                aria-label={t("Move {name}", { name })}
                 onPointerDown={(event) => {
                   if (event.button || drag) return;
                   event.currentTarget.setPointerCapture(event.pointerId);

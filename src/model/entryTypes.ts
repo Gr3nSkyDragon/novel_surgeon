@@ -1,3 +1,4 @@
+import { t } from "../i18n";
 import { bible, type Entry, type EntryField, type EntryKind, type StoryBible } from "./bible";
 import { createId } from "./ids";
 import type { Project } from "./types";
@@ -18,10 +19,10 @@ const MAX_FIELDS = 60;
 const WORLD: WorldKind[] = ["place", "race", "thing", "group", "term"];
 
 export const STARTER_TYPES: TypePlan[] = [
-  { name: "Culture", plural: "Cultures", kind: "group", fields: ["Where it is found", "Language", "Beliefs", "Customs", "Food and dress", "What it prizes", "What it forbids"] },
-  { name: "Ship", plural: "Ships", kind: "thing", fields: ["Class", "Captain", "Crew", "Speed and range", "Weapons and defenses", "History"] },
-  { name: "Spell", plural: "Spells", kind: "term", fields: ["Effect", "Cost", "How it is cast", "Who can cast it", "Limits"] },
-  { name: "God", plural: "Gods", kind: "group", fields: ["Domain", "Symbols", "Followers", "Rites", "Allies and rivals"] },
+  { name: t("Culture"), plural: t("Cultures"), kind: "group", fields: [t("Where it is found"), t("Language"), t("Beliefs"), t("Customs"), t("Food and dress"), t("What it prizes"), t("What it forbids")] },
+  { name: t("Ship"), plural: t("Ships"), kind: "thing", fields: [t("Class"), t("Captain"), t("Crew"), t("Speed and range"), t("Weapons and defenses"), t("History")] },
+  { name: t("Spell"), plural: t("Spells"), kind: "term", fields: [t("Effect"), t("Cost"), t("How it is cast"), t("Who can cast it"), t("Limits")] },
+  { name: t("God"), plural: t("Gods"), kind: "group", fields: [t("Domain"), t("Symbols"), t("Followers"), t("Rites"), t("Allies and rivals")] },
 ];
 
 export const entryTypes = (project: Project): EntryType[] => bible(project).types ?? [];
@@ -134,7 +135,7 @@ export function parseEntryTypes(value: unknown): EntryType[] {
       ids.add(field.id);
       return [{ id: field.id, label: words(field.label, 80) }];
     });
-    const name = words(raw.name, 120) || "Untitled";
+    const name = words(raw.name, 120) || t("Untitled");
     return [{ id: raw.id, name, plural: words(raw.plural, 120) || name, kind: WORLD.includes(raw.kind as WorldKind) ? (raw.kind as WorldKind) : "thing", fields }];
   });
 }

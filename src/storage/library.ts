@@ -1,3 +1,4 @@
+import { t } from "../i18n";
 import { splitChapterFile } from "../model/markdown";
 import { parseProject } from "../model/project";
 import { findNames, findWords, type Hit } from "../model/searchAll";
@@ -222,7 +223,7 @@ export function libraryStore(project: LibraryProject): ProjectStore {
 async function request<T>(url: string, init?: RequestInit): Promise<T> {
   const response = await fetch(url, init);
   const body = (await response.json()) as T & { error?: string };
-  if (!response.ok) throw new Error(body.error || "The projects folder could not be read.");
+  if (!response.ok) throw new Error(body.error || t("The projects folder could not be read."));
   return body;
 }
 

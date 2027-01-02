@@ -1,3 +1,4 @@
+import { t } from "../i18n";
 /** Named shelves of books on the project page. Kept in shelves.json beside the books. */
 
 export type Shelf = {
@@ -29,7 +30,7 @@ export function parseShelves(value: unknown): Shelf[] {
     const bookIds = Array.isArray(raw.bookIds) ? raw.bookIds.filter((book): book is string => typeof book === "string" && !!book) : [];
     shelves.push({
       id,
-      name: typeof raw.name === "string" && raw.name.trim() ? raw.name.trim() : "Shelf",
+      name: typeof raw.name === "string" && raw.name.trim() ? raw.name.trim() : t("Shelf"),
       bookIds: [...new Set(bookIds)],
       ...(raw.synced === true ? { synced: true } : {}),
       ...(strings(raw.story).length ? { story: strings(raw.story) } : {}),

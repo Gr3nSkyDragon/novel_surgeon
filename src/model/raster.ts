@@ -1,3 +1,4 @@
+import { t } from "../i18n";
 /** Drawing SVG as pictures, for files that can't hold outlines. Needs a browser. */
 
 /** The address must be a data URL when the SVG holds HTML: browsers refuse to read a canvas back otherwise. */
@@ -19,7 +20,7 @@ export async function drawSvg(address: string, width: number, height: number, ba
 
 export async function canvasBytes(canvas: HTMLCanvasElement, type: "image/png" | "image/jpeg", quality?: number): Promise<Uint8Array> {
   const blob = await new Promise<Blob | null>((done) => canvas.toBlob(done, type, quality));
-  if (!blob) throw new Error("The picture could not be drawn.");
+  if (!blob) throw new Error(t("The picture could not be drawn."));
   return new Uint8Array(await blob.arrayBuffer());
 }
 

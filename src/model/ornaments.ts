@@ -1,3 +1,4 @@
+import { t } from "../i18n";
 import { colored, svgPng } from "./raster";
 import pieces from "./data/ornaments.json";
 
@@ -57,27 +58,27 @@ export const DEFAULT_ORNAMENTS: OrnamentStyle = {
  * finished book, since most e-readers have no font with these characters.
  */
 export const SCENE_TEXT: Record<string, { name: string; text: string }> = {
-  stars: { name: "Three stars", text: "* * *" },
-  asterism: { name: "Asterism", text: "⁂" },
-  fleuron: { name: "Fleuron", text: "❦" },
-  "fleuron-right": { name: "Leaf, pointing right", text: "❧" },
-  "fleuron-left": { name: "Leaf, pointing left", text: "☙" },
-  "fleuron-pair": { name: "Facing leaves", text: "☙ ❧" },
-  "star-four": { name: "Four-pointed star", text: "✦" },
-  "star-open": { name: "Open star", text: "✧" },
-  "star-three": { name: "Star trio", text: "✦ ✦ ✦" },
-  pinwheel: { name: "Pinwheel star", text: "✵" },
-  propeller: { name: "Teardrop asterisk", text: "❋" },
-  "teardrop-spokes": { name: "Spoked asterisk", text: "✽" },
-  diamond: { name: "Diamond", text: "◆" },
-  "diamond-open": { name: "Open diamond", text: "◇" },
-  "diamond-three": { name: "Diamond trio", text: "◇ ◆ ◇" },
-  "diamond-cross": { name: "Four diamonds", text: "❖" },
-  florette: { name: "Florette", text: "✿" },
-  "florette-open": { name: "Open florette", text: "❀" },
-  "florette-eight": { name: "Eight-petal florette", text: "❁" },
-  fleur: { name: "Fleur-de-lis", text: "⚜" },
-  space: { name: "Empty line", text: "" },
+  stars: { name: t("Three stars"), text: "* * *" },
+  asterism: { name: t("Asterism"), text: "⁂" },
+  fleuron: { name: t("Fleuron"), text: "❦" },
+  "fleuron-right": { name: t("Leaf, pointing right"), text: "❧" },
+  "fleuron-left": { name: t("Leaf, pointing left"), text: "☙" },
+  "fleuron-pair": { name: t("Facing leaves"), text: "☙ ❧" },
+  "star-four": { name: t("Four-pointed star"), text: "✦" },
+  "star-open": { name: t("Open star"), text: "✧" },
+  "star-three": { name: t("Star trio"), text: "✦ ✦ ✦" },
+  pinwheel: { name: t("Pinwheel star"), text: "✵" },
+  propeller: { name: t("Teardrop asterisk"), text: "❋" },
+  "teardrop-spokes": { name: t("Spoked asterisk"), text: "✽" },
+  diamond: { name: t("Diamond"), text: "◆" },
+  "diamond-open": { name: t("Open diamond"), text: "◇" },
+  "diamond-three": { name: t("Diamond trio"), text: "◇ ◆ ◇" },
+  "diamond-cross": { name: t("Four diamonds"), text: "❖" },
+  florette: { name: t("Florette"), text: "✿" },
+  "florette-open": { name: t("Open florette"), text: "❀" },
+  "florette-eight": { name: t("Eight-petal florette"), text: "❁" },
+  fleur: { name: t("Fleur-de-lis"), text: "⚜" },
+  space: { name: t("Empty line"), text: "" },
 };
 
 /** The font the typed marks are set in: made from Noto fonts by scripts/build_scene_font.py. */
@@ -214,7 +215,7 @@ export async function loadBookArt(style: OrnamentStyle, colors: { ink: string; a
         return;
       }
       const path = / d="([^"]+)"/.exec(await read(piece.id))?.[1];
-      if (!path) throw new Error(`The ornament “${piece.name}” could not be read.`);
+      if (!path) throw new Error(t("The ornament “{name}” could not be read.", { name: piece.name }));
       art[use] = { use, w: piece.w, h: piece.h, path, color, em };
     }),
   );
@@ -223,7 +224,7 @@ export async function loadBookArt(style: OrnamentStyle, colors: { ink: string; a
 
 async function readPiece(id: string): Promise<string> {
   const response = await fetch(ornamentUrl(id));
-  if (!response.ok) throw new Error("An ornament could not be loaded.");
+  if (!response.ok) throw new Error(t("An ornament could not be loaded."));
   return response.text();
 }
 

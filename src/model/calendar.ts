@@ -1,3 +1,4 @@
+import { t } from "../i18n";
 import type { Moment } from "./storyTime";
 import { plotting } from "./plotting";
 import type { Project } from "./types";
@@ -88,7 +89,7 @@ export function readOwnDate(value: string, calendar: StoryCalendar): Omit<Moment
 export function writeDate(calendar: StoryCalendar, { weekday, date, month, year, era }: CalendarDate): string {
   const named = month ? calendar.months[month - 1]?.name.trim() : undefined;
   const age = era !== undefined ? calendar.eras[era] : undefined;
-  const when = [named && date ? date : "", named ?? "", year === undefined ? "" : named || age ? year : `year ${year}`, age ? age.short?.trim() || age.name.trim() : ""].filter((part) => part !== "").join(" ");
+  const when = [named && date ? date : "", named ?? "", year === undefined ? "" : named || age ? year : t("year {year}", { year }), age ? age.short?.trim() || age.name.trim() : ""].filter((part) => part !== "").join(" ");
   return [weekday === undefined ? "" : (calendar.week[weekday]?.trim() ?? ""), when].filter(Boolean).join(", ");
 }
 

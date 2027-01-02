@@ -1,3 +1,4 @@
+import { t } from "../i18n";
 /** How many filter words of one chapter are listed with their sentences. All of them are counted. */
 export const MAX_FILTER_EXAMPLES = 300;
 
@@ -10,12 +11,12 @@ export const MAX_FILTER_EXAMPLES = 300;
 export type FilterKind = "sight" | "sound" | "touch" | "thought" | "seeming" | "emotion";
 
 export const FILTER_KINDS: Record<FilterKind, { label: string; tip: string; before: string; after: string }> = {
-  sight: { label: "Seeing", tip: "Show what is there.", before: "She saw the lamp go out across the river.", after: "Across the river, the lamp went out." },
-  sound: { label: "Hearing", tip: "Let the sound happen.", before: "He heard a board creak overhead.", after: "A board creaked overhead." },
-  touch: { label: "Feeling, smelling, tasting", tip: "Give the sensation itself.", before: "She felt the cold come through her coat.", after: "The cold came through her coat." },
-  thought: { label: "Thinking and knowing", tip: "The thought can stand on its own.", before: "He wondered if she would come back.", after: "Would she come back?" },
-  seeming: { label: "Seeming", tip: "Commit to it, unless the doubt is the point.", before: "The house seemed to lean toward the water.", after: "The house leaned toward the water." },
-  emotion: { label: "Telling emotions", tip: "Show the physical reaction, gesture, or action instead of naming the feeling.", before: "She was furious at what he had done.", after: "Her knuckles went white around the mug." },
+  sight: { label: t("Seeing"), tip: t("Show what is there."), before: t("She saw the lamp go out across the river."), after: t("Across the river, the lamp went out.") },
+  sound: { label: t("Hearing"), tip: t("Let the sound happen."), before: t("He heard a board creak overhead."), after: t("A board creaked overhead.") },
+  touch: { label: t("Feeling, smelling, tasting"), tip: t("Give the sensation itself."), before: t("She felt the cold come through her coat."), after: t("The cold came through her coat.") },
+  thought: { label: t("Thinking and knowing"), tip: t("The thought can stand on its own."), before: t("He wondered if she would come back."), after: t("Would she come back?") },
+  seeming: { label: t("Seeming"), tip: t("Commit to it, unless the doubt is the point."), before: t("The house seemed to lean toward the water."), after: t("The house leaned toward the water.") },
+  emotion: { label: t("Telling emotions"), tip: t("Show the physical reaction, gesture, or action instead of naming the feeling."), before: t("She was furious at what he had done."), after: t("Her knuckles went white around the mug.") },
 };
 
 type FilterVerb = {

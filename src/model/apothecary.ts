@@ -1,3 +1,4 @@
+import { t } from "../i18n";
 /** The Apothecary: where to read, watch, and look things up. */
 export type Source = { title: string; by?: string; url: string; kind?: string; isbn?: string };
 export type Drawer = { name: string; shelves: { title?: string; sources: Source[] }[] };
@@ -5,7 +6,7 @@ export type Drawer = { name: string; shelves: { title?: string; sources: Source[
 /** Novel Surgeon's affiliate ID at Bookshop.org. */
 const AFFILIATE = "134422";
 /** Must be in sight, in the app and on the website, wherever the links are. */
-export const DISCLOSURE = "I get a commission when you buy a book through a link marked Affiliate. It doesn’t change what you pay.";
+export const DISCLOSURE = t("I get a commission when you buy a book through a link marked Affiliate. It doesn’t change what you pay.");
 
 const read = (title: string, by: string, url: string): Source => ({ title, by, url, kind: "Article" });
 const watch = (title: string, by: string, length: string, url: string): Source => ({ title, by, url, kind: `Video, ${length}` });
@@ -99,7 +100,7 @@ export const DRAWERS: Drawer[] = [
           read("Transracial Writing for the Sincere", "Nisi Shawl", "https://web.archive.org/web/20210125045701/https://www.sfwa.org/2009/12/04/transracial-writing-for-the-sincere/"),
           read("How to Write a Red Herring", "Tana French, Vulture", "https://www.vulture.com/2018/10/tana-french-on-how-to-write-a-red-herring.html"),
           hear("Small Evils", "Writing Excuses", "https://writingexcuses.com/15-28-small-evils/"),
-          { title: "On Speaking as an Other", by: "Viet Thanh Nguyen", url: "https://www.youtube.com/watch?v=G0V7adNVDTg", kind: "Video" },
+          { title: t("On Speaking as an Other"), by: "Viet Thanh Nguyen", url: "https://www.youtube.com/watch?v=G0V7adNVDTg", kind: "Video" },
           watch("The Character Arc Meets Story Structure", "Ellen Brock", "61 min", "https://www.youtube.com/watch?v=GG5cFar-Wio"),
         ],
       },
@@ -128,7 +129,7 @@ export const DRAWERS: Drawer[] = [
     name: "Perspective",
     shelves: [
       {
-        title: "Start Here",
+        title: t("Start Here"),
         sources: [
           asBook(shop("How to Write a Lot", "Paul J. Silvia", "9781433829734")),
           asBook(book("2k to 10k", "Rachel Aaron", "https://rachelaaron.net/2k-to-10k")),
@@ -136,7 +137,7 @@ export const DRAWERS: Drawer[] = [
         ],
       },
       {
-        title: "Getting Unstuck",
+        title: t("Getting Unstuck"),
         sources: [
           read("Walking Improves Creativity", "Stanford Report", "https://news.stanford.edu/stories/2014/04/walking-vs-sitting-042414"),
           read("Allowing the Mind to Wander Aids Creativity", "Scientific American", "https://www.scientificamerican.com/article/allowing-the-mind-to-wander-aids-creativity/"),
@@ -147,7 +148,7 @@ export const DRAWERS: Drawer[] = [
         ],
       },
       {
-        title: "Writing More",
+        title: t("Writing More"),
         sources: [
           read("How I Went from 2,000 to 10,000 Words a Day", "Rachel Aaron", "https://www.goodreads.com/author_blog_posts/1273134-how-i-went-from-writing-2-000-words-a-day-to-10-000-words-a-day"),
           read("A Program for Writing", "Brian Martin", "https://www.bmartin.cc/pubs/20aur.html"),
@@ -166,7 +167,7 @@ export const DRAWERS: Drawer[] = [
         ],
       },
       {
-        title: "New Ideas",
+        title: t("New Ideas"),
         sources: [
           asBook(shop("What It Is", "Lynda Barry", "9781770467378")),
           asBook(shop("Zig Zag", "Keith Sawyer", "9781118297704")),
@@ -214,7 +215,7 @@ export const DRAWERS: Drawer[] = [
     name: "Books",
     shelves: [
       {
-        title: "Free to Read",
+        title: t("Free to Read"),
         sources: [
           book("Aspects of the Novel", "E. M. Forster", "https://www.gutenberg.org/ebooks/70492"),
           book("The Writing of Fiction", "Edith Wharton", "https://www.gutenberg.org/ebooks/72446"),
@@ -223,7 +224,7 @@ export const DRAWERS: Drawer[] = [
         ],
       },
       {
-        title: "Prose",
+        title: t("Prose"),
         sources: [
           shop("Steering the Craft", "Ursula K. Le Guin", "9780544611610"),
           shop("Several Short Sentences About Writing", "Verlyn Klinkenborg", "9780307279415"),
@@ -233,7 +234,7 @@ export const DRAWERS: Drawer[] = [
         ],
       },
       {
-        title: "General Craft",
+        title: t("General Craft"),
         sources: [
           shop("Writing Fiction", "Janet Burroway", "9780226616698"),
           shop("On Writing", "Stephen King", "9781982159375"),
@@ -243,7 +244,7 @@ export const DRAWERS: Drawer[] = [
         ],
       },
       {
-        title: "Structure",
+        title: t("Structure"),
         sources: [
           shop("A Swim in a Pond in the Rain", "George Saunders", "9781984856036"),
           shop("Techniques of the Selling Writer", "Dwight V. Swain", "9780806111919"),
@@ -254,7 +255,7 @@ export const DRAWERS: Drawer[] = [
         ],
       },
       {
-        title: "Character",
+        title: t("Character"),
         sources: [
           shop("The Art of Subtext", "Charles Baxter", "9781555974732"),
           shop("The Emotional Craft of Fiction", "Donald Maass", "9781440348372"),
@@ -262,27 +263,27 @@ export const DRAWERS: Drawer[] = [
         ],
       },
       {
-        title: "Worldbuilding",
+        title: t("Worldbuilding"),
         sources: [
           shop("Wonderbook, Revised and Expanded", "Jeff VanderMeer", "9781419729669"),
         ],
       },
       {
-        title: "Drafting",
+        title: t("Drafting"),
         sources: [
           shop("Writing into the Dark", "Dean Wesley Smith", "9781561466337"),
           book("5,000 Words Per Hour", "Chris Fox", "https://www.amazon.com/dp/1548182494"),
         ],
       },
       {
-        title: "Revision",
+        title: t("Revision"),
         sources: [
           shop("Self-Editing for Fiction Writers", "Renni Browne and Dave King", "9780060545697"),
           shop("Refuse to Be Done", "Matt Bell", "9781641293419"),
         ],
       },
       {
-        title: "Publishing",
+        title: t("Publishing"),
         sources: [
           shop("The Business of Being a Writer, 2nd Edition", "Jane Friedman", "9780226838656"),
         ],

@@ -1,3 +1,4 @@
+import { t } from "../i18n";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { startDictation, stopDictation, useDictation, useLiveWords } from "../dictation/dictation";
 import { stackCards } from "../model/notePins";
@@ -19,14 +20,14 @@ import { pinnedNotes } from "./NotePins";
 const NONE: ScratchNote[] = [];
 /** What the notes of each page are for, apart from the manuscript's. */
 const PAGE_NOTES: Record<NotePage, { title: string; empty: string }> = {
-  outline: { title: "Outline notes", empty: "No outline notes yet." },
-  brainstorm: { title: "Board notes", empty: "No Board notes yet." },
-  analysis: { title: "Insights notes", empty: "No Insights notes yet." },
-  plotgrid: { title: "Plot Grid notes", empty: "No Plot Grid notes yet." },
-  storygraph: { title: "Story Graph notes", empty: "No Story Graph notes yet." },
-  plotlines: { title: "Plotlines notes", empty: "No Plotlines notes yet." },
-  timeline: { title: "Timeline notes", empty: "No timeline notes yet." },
-  bible: { title: "Story Bible notes", empty: "No Story Bible notes yet." },
+  outline: { title: t("Outline notes"), empty: t("No outline notes yet.") },
+  brainstorm: { title: t("Board notes"), empty: t("No Board notes yet.") },
+  analysis: { title: t("Insights notes"), empty: t("No Insights notes yet.") },
+  plotgrid: { title: t("Plot Grid notes"), empty: t("No Plot Grid notes yet.") },
+  storygraph: { title: t("Story Graph notes"), empty: t("No Story Graph notes yet.") },
+  plotlines: { title: t("Plotlines notes"), empty: t("No Plotlines notes yet.") },
+  timeline: { title: t("Timeline notes"), empty: t("No timeline notes yet.") },
+  bible: { title: t("Story Bible notes"), empty: t("No Story Bible notes yet.") },
 };
 
 /**
@@ -74,7 +75,7 @@ export function NotesSidebar() {
         id = added.id;
         return added.project;
       },
-      { label: "new note" },
+      { label: t("new note") },
     );
     setNotesPanel({ chosen: id, focusId: id });
   };
@@ -152,21 +153,21 @@ export function NotesSidebar() {
   const activeId = studio.activeChapterId;
   const card = useMemo<CardActions>(
     () => ({
-      edit: (id, text) => actions.changeProject((current) => updateScratchNote(current, id, { text }), { label: "a note", coalesce: `note:${id}` }),
+      edit: (id, text) => actions.changeProject((current) => updateScratchNote(current, id, { text }), { label: t("a note"), coalesce: `note:${id}` }),
       paint: (id, hex) => {
         color.current = hex;
-        actions.changeProject((current) => updateScratchNote(current, id, { color: hex }), { label: "a note's color" });
+        actions.changeProject((current) => updateScratchNote(current, id, { color: hex }), { label: t("a note's color") });
       },
       remove: (id) => {
-        actions.changeProject((current) => removeScratchNote(current, id), { label: "deleting a note" });
+        actions.changeProject((current) => removeScratchNote(current, id), { label: t("deleting a note") });
         setNotesPanel({ hovered: null });
-        actions.notify("Note deleted", { action: { label: "Undo", run: actions.undo } });
+        actions.notify(t("Note deleted"), { action: { label: t("Undo"), run: actions.undo } });
       },
       togglePin: (note) => {
         const pin = note.pin ? undefined : currentPlace(texts.current);
         if (!note.pin && !pin) return;
-        actions.changeProject((current) => updateScratchNote(current, note.id, { pin }), { label: pin ? "pinning a note" : "unpinning a note" });
-        if (!pin) actions.notify("Unpinned. The note is under All", { action: { label: "Undo", run: actions.undo } });
+        actions.changeProject((current) => updateScratchNote(current, note.id, { pin }), { label: pin ? t("pinning a note") : t("unpinning a note") });
+        if (!pin) actions.notify(t("Unpinned. The note is under All"), { action: { label: t("Undo"), run: actions.undo } });
       },
       visit: (note) => {
         if (!note.pin) return;
@@ -200,21 +201,21 @@ export function NotesSidebar() {
   );
 
   return (
-    <aside className="notes-sidebar" aria-label="Notes">
+    <aside className="notes-sidebar" aria-label={t("Notes")}>
       <PanelGrip kind="notes" />
       <div className="notes-which">
-        <h2>{page ? PAGE_NOTES[page].title : "Notes"}</h2>
+        <h2>{page ? PAGE_NOTES[page].title : t("Notes")}</h2>
         {onPage && (
-          <div className="segmented" role="group" aria-label="Which notes">
-            <button type="button" className={follow ? "on" : ""} aria-pressed={follow} onClick={() => setNotesPanel({ mode: "follow" })} title="Notes for the text on screen">
-              On this page
+          <div className="segmented" role="group" aria-label={t("Which notes")}>
+            <button type="button" className={follow ? "on" : ""} aria-pressed={follow} onClick={() => setNotesPanel({ mode: "follow" })} title={t("Notes for the text on screen")}>
+              {t("On this page")}
             </button>
-            <button type="button" className={follow ? "" : "on"} aria-pressed={!follow} onClick={() => setNotesPanel({ mode: "all" })} title="Every note">
-              All {notes.length > 0 && <span className="count">{notes.length}</span>}
+            <button type="button" className={follow ? "" : "on"} aria-pressed={!follow} onClick={() => setNotesPanel({ mode: "all" })} title={t("Every note")}>
+              {t("All")}{" "}{notes.length > 0 && <span className="count">{notes.length}</span>}
             </button>
           </div>
         )}
-        <button type="button" className="icon-button" aria-label="Close the notes" title="Close" onClick={() => setNotesPanel({ open: false })}>
+        <button type="button" className="icon-button" aria-label={t("Close the notes")} title={t("Close")} onClick={() => setNotesPanel({ open: false })}>
           <CloseIcon />
         </button>
       </div>
@@ -227,11 +228,11 @@ export function NotesSidebar() {
           className="primary"
           onMouseDown={(event) => event.preventDefault()}
           onClick={newNote}
-          title="Ctrl+Shift+L"
+          title={t("Ctrl+Shift+L")}
         >
-          <PlusIcon size={16} /> New note
+          <PlusIcon size={16} />{" "}{t("New note")}
         </button>
-        <DictateButton onToggle={toggle} what="a note" />
+        <DictateButton onToggle={toggle} what={t("a note")} />
       </div>
 
       <DictationStatus />
@@ -344,8 +345,8 @@ function FollowingNotes({
       {visible.length === 0 && (
         <p className="muted notes-empty">
           {pinned.length === 0
-            ? "New notes pin to your cursor."
-            : "No notes for this part of the book."}
+            ? t("New notes pin to your cursor.")
+            : t("No notes for this part of the book.")}
         </p>
       )}
       {visible.map((id) => {
@@ -381,12 +382,12 @@ function AllNotes({
 }) {
   return (
     <div className="notes-all">
-      {notes.length === 0 && <p className="muted notes-empty">{empty ?? "No notes yet."}</p>}
+      {notes.length === 0 && <p className="muted notes-empty">{empty ?? t("No notes yet.")}</p>}
       {groupNotes(notes, order).map((group) => (
         <section key={group.chapterId ?? "loose"}>
           <h3 hidden={!!empty}>
-            {group.chapterId ? titles.get(group.chapterId) || "Untitled chapter" : "Not pinned"}
-            {group.chapterId && cut.includes(group.chapterId) && " · Cut Content"}
+            {group.chapterId ? titles.get(group.chapterId) || t("Untitled chapter") : t("Not pinned")}
+            {group.chapterId && cut.includes(group.chapterId) && t(" · Cut Content")}
             <span className="count">{group.notes.length}</span>
           </h3>
           {group.notes.map(show)}

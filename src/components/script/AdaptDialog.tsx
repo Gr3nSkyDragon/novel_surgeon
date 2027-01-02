@@ -1,3 +1,4 @@
+import { t } from "../../i18n";
 import { useEffect, useMemo, useState } from "react";
 import { createPortal } from "react-dom";
 import { adaptScenes, novelScenes, type NovelScene } from "../../model/adapt";
@@ -28,7 +29,7 @@ export function AdaptDialog({ novels, onClose }: { novels: LibraryProject[]; onC
     const store = libraryStore(novels.find((item) => item.id === id)!);
     loadStudio(store)
       .then(({ project, texts }) => gone || setNovel({ project, texts, store }))
-      .catch(() => gone || setProblem("That novel could not be opened."));
+      .catch(() => gone || setProblem(t("That novel could not be opened.")));
     return () => {
       gone = true;
     };
@@ -64,30 +65,30 @@ export function AdaptDialog({ novels, onClose }: { novels: LibraryProject[]; onC
     </label>
   );
   return createPortal(
-    <Dialog title="Adapt a novel" className="stack-dialog adapt-dialog" onClose={onClose}>
-      <select aria-label="Novel" value={id} onChange={(event) => setId(event.target.value)}>
+    <Dialog title={t("Adapt a novel")} className="stack-dialog adapt-dialog" onClose={onClose}>
+      <select aria-label={t("Novel")} value={id} onChange={(event) => setId(event.target.value)}>
         {novels.map((item) => <option key={item.id} value={item.id}>{item.title}</option>)}
       </select>
       {problem && <p className="danger-text small" role="alert">{problem}</p>}
-      {!novel ? !problem && <p className="muted">Opening…</p> : !all.length ? <p className="muted">No scenes in this novel yet.</p> : (
-        <div className="adapt-scenes" role="group" aria-label="Scenes">
+      {!novel ? !problem && <p className="muted">{t("Opening…")}</p> : !all.length ? <p className="muted">{t("No scenes in this novel yet.")}</p> : (
+        <div className="adapt-scenes" role="group" aria-label={t("Scenes")}>
           {chapters.map(([chapterId, scenes]) => (
             <div key={chapterId}>
-              {box(scenes.map((scene) => scene.key), novel.project.chapters.find((chapter) => chapter.id === chapterId)?.title.trim() || "Untitled chapter", "adapt-chapter")}
+              {box(scenes.map((scene) => scene.key), novel.project.chapters.find((chapter) => chapter.id === chapterId)?.title.trim() || t("Untitled chapter"), "adapt-chapter")}
               {scenes.length > 1 && scenes.map((scene) => box([scene.key], scene.name, "adapt-scene"))}
             </div>
           ))}
         </div>
       )}
-      <div className="segmented" role="group" aria-label="What to bring">
-        <button type="button" className={words ? "on" : ""} aria-pressed={words} onClick={() => setWords(true)}>Dialogue and action</button>
-        <button type="button" className={words ? "" : "on"} aria-pressed={!words} onClick={() => setWords(false)}>Scene cards only</button>
+      <div className="segmented" role="group" aria-label={t("What to bring")}>
+        <button type="button" className={words ? "on" : ""} aria-pressed={words} onClick={() => setWords(true)}>{t("Dialogue and action")}</button>
+        <button type="button" className={words ? "" : "on"} aria-pressed={!words} onClick={() => setWords(false)}>{t("Scene cards only")}</button>
       </div>
       <div className="row">
-        <span className="muted small">{all.length > 0 && `${picked.length.toLocaleString()} of ${all.length.toLocaleString()} scenes`}</span>
+        <span className="muted small">{all.length > 0 && t("{picked} of {all} scenes", { picked: picked.length.toLocaleString(), all: all.length.toLocaleString() })}</span>
         <span className="spacer" />
-        <button type="button" className="ghost" onClick={onClose}>Cancel</button>
-        <button type="button" className="primary" disabled={!picked.length || busy} onClick={() => void begin()}>Start screenplay</button>
+        <button type="button" className="ghost" onClick={onClose}>{t("Cancel")}</button>
+        <button type="button" className="primary" disabled={!picked.length || busy} onClick={() => void begin()}>{t("Start screenplay")}</button>
       </div>
     </Dialog>,
     document.body,

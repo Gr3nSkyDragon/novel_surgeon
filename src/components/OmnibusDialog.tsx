@@ -1,3 +1,4 @@
+import { t } from "../i18n";
 import { useState } from "react";
 import type { LibraryProject } from "../storage/library";
 import { Dialog } from "./Dialog";
@@ -25,10 +26,10 @@ export function OmnibusDialog({
     setOrder(copy);
   };
   return (
-    <Dialog title="Make an omnibus" className="omnibus-dialog" onClose={onClose}>
-      <p className="muted small">Each book becomes a part. The originals stay.</p>
+    <Dialog title={t("Make an omnibus")} className="omnibus-dialog" onClose={onClose}>
+      <p className="muted small">{t("Each book becomes a part. The originals stay.")}</p>
       <label className="front-field">
-        <span>Title</span>
+        <span>{t("Title")}</span>
         <input value={title} onChange={(event) => setTitle(event.target.value)} />
       </label>
       <ol className="omnibus-list">
@@ -37,11 +38,11 @@ export function OmnibusDialog({
             <span className="omnibus-num">{index + 1}</span>
             <strong>{book.title}</strong>
             <span className="omnibus-move">
-              <button type="button" className="ghost small" disabled={index === 0} onClick={() => move(index, -1)} aria-label={`Move ${book.title} up`}>
-                Up
+              <button type="button" className="ghost small" disabled={index === 0} onClick={() => move(index, -1)} aria-label={t("Move {title} up", { title: book.title })}>
+                {t("Up")}
               </button>
-              <button type="button" className="ghost small" disabled={index === order.length - 1} onClick={() => move(index, 1)} aria-label={`Move ${book.title} down`}>
-                Down
+              <button type="button" className="ghost small" disabled={index === order.length - 1} onClick={() => move(index, 1)} aria-label={t("Move {title} down", { title: book.title })}>
+                {t("Down")}
               </button>
             </span>
           </li>
@@ -57,10 +58,10 @@ export function OmnibusDialog({
             void onBundle(title.trim(), order).finally(() => setBusy(false));
           }}
         >
-          {busy ? "Bundling…" : `Bundle ${order.length} books`}
+          {busy ? t("Bundling…") : t("Bundle {order} books", { order: order.length })}
         </button>
         <button type="button" className="ghost" onClick={onClose}>
-          Cancel
+          {t("Cancel")}
         </button>
       </div>
     </Dialog>

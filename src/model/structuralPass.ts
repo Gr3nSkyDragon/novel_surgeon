@@ -1,3 +1,4 @@
+import { t } from "../i18n";
 import { bible } from "./bible";
 import { bookBeats } from "./corkboard";
 import { manuscriptOrder } from "./project";
@@ -5,10 +6,10 @@ import type { Project } from "./types";
 
 /** The structural questions to ask of a finished draft, before the sentences are worth fixing. */
 export const STRUCTURE_QUESTIONS = [
-  { key: "filler", name: "Filler", ask: "Could a scene go without anything after it changing?" },
-  { key: "repeats", name: "Repeated beats", ask: "Do two scenes do the same job?" },
-  { key: "links", name: "Weak scene links", ask: "Does each scene happen because of the one before?" },
-  { key: "themes", name: "Theme drift", ask: "Does any stretch lose sight of what the book is about?" },
+  { key: "filler", name: t("Filler"), ask: t("Could a scene go without anything after it changing?") },
+  { key: "repeats", name: t("Repeated beats"), ask: t("Do two scenes do the same job?") },
+  { key: "links", name: t("Weak scene links"), ask: t("Does each scene happen because of the one before?") },
+  { key: "themes", name: t("Theme drift"), ask: t("Does any stretch lose sight of what the book is about?") },
 ] as const;
 
 export type StructureKey = (typeof STRUCTURE_QUESTIONS)[number]["key"];

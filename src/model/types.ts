@@ -1,3 +1,4 @@
+import { t } from "../i18n";
 import type { BoxArt } from "./boxArt";
 import type { Clash } from "./clashes";
 import type { ScriptInfo } from "./screenplay";
@@ -453,22 +454,22 @@ export const ACCENT_COLORS: Record<Accent, string> = {
 };
 
 export const DEFAULT_TAG_DEFS: { name: string; hex: string }[] = [
-  { name: "Rose", hex: "#e11d48" },
-  { name: "Red", hex: "#dc2626" },
-  { name: "Orange", hex: "#ea580c" },
-  { name: "Amber", hex: "#d97706" },
-  { name: "Gold", hex: "#ca8a04" },
-  { name: "Lime", hex: "#65a30d" },
-  { name: "Green", hex: "#16a34a" },
-  { name: "Teal", hex: "#0f766e" },
-  { name: "Cyan", hex: "#0891b2" },
-  { name: "Blue", hex: "#2563eb" },
-  { name: "Indigo", hex: "#4f46e5" },
-  { name: "Violet", hex: "#7c3aed" },
-  { name: "Magenta", hex: "#c026d3" },
-  { name: "Pink", hex: "#db2777" },
-  { name: "Slate", hex: "#475569" },
-  { name: "Brown", hex: "#92400e" },
+  { name: t("Rose"), hex: "#e11d48" },
+  { name: t("Red"), hex: "#dc2626" },
+  { name: t("Orange"), hex: "#ea580c" },
+  { name: t("Amber"), hex: "#d97706" },
+  { name: t("Gold"), hex: "#ca8a04" },
+  { name: t("Lime"), hex: "#65a30d" },
+  { name: t("Green"), hex: "#16a34a" },
+  { name: t("Teal"), hex: "#0f766e" },
+  { name: t("Cyan"), hex: "#0891b2" },
+  { name: t("Blue"), hex: "#2563eb" },
+  { name: t("Indigo"), hex: "#4f46e5" },
+  { name: t("Violet"), hex: "#7c3aed" },
+  { name: t("Magenta"), hex: "#c026d3" },
+  { name: t("Pink"), hex: "#db2777" },
+  { name: t("Slate"), hex: "#475569" },
+  { name: t("Brown"), hex: "#92400e" },
 ];
 
 export function defaultTheme(): ThemeSettings {

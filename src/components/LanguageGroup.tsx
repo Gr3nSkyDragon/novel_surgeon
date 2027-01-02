@@ -1,3 +1,4 @@
+import { t } from "../i18n";
 import { useMemo } from "react";
 import { QUOTE_STYLES, bookLanguage, bookQuotes, quoteSample, setBookLanguage, type QuoteStyle } from "../model/bookLanguage";
 import { LANGUAGES } from "../model/ebook";
@@ -18,16 +19,16 @@ export function LanguageGroup() {
   const language = bookLanguage(studio.project);
   const languages = useLanguageNames(language);
   return (
-    <Group title="Language" hint={studio.project?.quotes && "Exports use these marks throughout. Your chapters keep what you typed."}>
+    <Group title={t("Language")} hint={studio.project?.quotes && t("Exports use these marks throughout. Your chapters keep what you typed.")}>
       <label className="setting-line">
-        <span className="setting-label">Written in</span>
-        <select value={language} onChange={(event) => studio.changeProject((current) => setBookLanguage(current, event.target.value), { label: "the book’s language" })}>
+        <span className="setting-label">{t("Written in")}</span>
+        <select value={language} onChange={(event) => studio.changeProject((current) => setBookLanguage(current, event.target.value), { label: t("the book’s language") })}>
           {languages.map(({ id, name }) => <option key={id} value={id}>{name}</option>)}
         </select>
       </label>
       <label className="setting-line">
-        <span className="setting-label">Quotation marks</span>
-        <select value={bookQuotes(studio.project)} onChange={(event) => studio.changeProject((current) => ({ ...current, quotes: event.target.value as QuoteStyle }), { label: "the book’s quotation marks" })}>
+        <span className="setting-label">{t("Quotation marks")}</span>
+        <select value={bookQuotes(studio.project)} onChange={(event) => studio.changeProject((current) => ({ ...current, quotes: event.target.value as QuoteStyle }), { label: t("the book’s quotation marks") })}>
           {QUOTE_STYLES.map((style) => <option key={style} value={style}>{quoteSample(style)}</option>)}
         </select>
       </label>

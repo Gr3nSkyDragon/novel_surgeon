@@ -1,3 +1,4 @@
+import { t } from "../i18n";
 import { addEntry, addImages, bible, ENTRY_KINDS, entryById, FULL_SHEET, KIND_FIELDS, updateEntry, type Entry, type EntryKind } from "./bible";
 import { blocksFromMarkdown, decodeText } from "./blocks";
 import { blocksToMarkdown, titleFromFilename } from "./importPlan";
@@ -56,7 +57,7 @@ export async function readNotes(source: ScrivenerFiles): Promise<Vault> {
     if (/\.(?:md|markdown)$/i.test(path)) notes.push(readNote(short(path), decodeText(await read())));
     else files.push({ path: short(path), read });
   }
-  if (!notes.length) throw new Error("There are no Markdown notes in that folder.");
+  if (!notes.length) throw new Error(t("There are no Markdown notes in that folder."));
   const folders: NoteFolder[] = [];
   const all = new Set([...notes.map((note) => note.folder), ...files.filter((file) => /\.(?:pdf|png|jpe?g|webp|gif|html?|mhtml?|docx|rtf|txt)$/i.test(file.path)).map((file) => folderOf(file.path))]);
   // A folder that only holds folders is still named, so that they can be read under it.
@@ -69,7 +70,7 @@ export async function readNotes(source: ScrivenerFiles): Promise<Vault> {
     const use = (path ? guess(path.split("/").pop()!) : undefined) ?? most ?? (over && over.path && over.use !== "research" ? over.use : undefined) ?? (here.length > 0 && here.filter((note) => CHAPTERISH.test(note.name)).length * 2 > here.length ? "chapters" : "research");
     folders.push({ path, notes: here.length, files: files.filter((file) => folderOf(file.path) === path).length, use });
   }
-  return { name: inside ? top : "Notes", notes, files, folders };
+  return { name: inside ? top : t("Notes"), notes, files, folders };
 }
 
 function kindOf(note: Note): EntryKind | null {

@@ -1,3 +1,4 @@
+import { t } from "../i18n";
 import { useRef } from "react";
 import { clampGoal, milestoneNote, milestoneRows, targetMet, type Milestone, type MilestoneRow } from "../model/goals";
 import { createId } from "../model/ids";
@@ -5,7 +6,7 @@ import { finishedChapters } from "../model/serial";
 import { useStudio } from "../state/studio";
 import { PlusIcon, TrashIcon } from "./Icons";
 
-const IDEAS = ["First act done", "Halfway", "First draft done", "Second draft done", "Off to beta readers", "Line edits done", "Sent to agents", "Off to the printer"];
+const IDEAS = [t("First act done"), t("Halfway"), t("First draft done"), t("Second draft done"), t("Off to beta readers"), t("Line edits done"), t("Sent to agents"), t("Off to the printer")];
 
 /** The points on the way to a finished book, in the Goals window. */
 export function Milestones({ words, today }: { words: number; today: string }) {
@@ -25,18 +26,18 @@ export function Milestones({ words, today }: { words: number; today: string }) {
   const add = () => {
     const id = createId("milestone");
     fresh.current = id;
-    change((list) => [...list, { id, name: "" }], "new milestone");
+    change((list) => [...list, { id, name: "" }], t("new milestone"));
   };
 
   return (
     <section className="milestones" aria-labelledby="milestones-title">
       <header>
-        <h3 id="milestones-title">Milestones</h3>
+        <h3 id="milestones-title">{t("Milestones")}</h3>
         <button type="button" className="ghost small" onClick={add}>
-          <PlusIcon /> Add a milestone
+          <PlusIcon />{" "}{t("Add a milestone")}
         </button>
       </header>
-      {rows.some((row) => row.milestone.target?.of === "chapters") && <p className="muted small">Finished means every scene is marked done.</p>}
+      {rows.some((row) => row.milestone.target?.of === "chapters") && <p className="muted small">{t("Finished means every scene is marked done.")}</p>}
       <datalist id="milestone-ideas">
         {IDEAS.map((idea) => <option key={idea} value={idea} />)}
       </datalist>
@@ -48,8 +49,8 @@ export function Milestones({ words, today }: { words: number; today: string }) {
             met={targetMet(row.milestone, progress)}
             today={today}
             focus={fresh.current === row.milestone.id}
-            onChange={(next) => change((list) => list.map((item) => (item.id === next.id ? next : item)), "milestone")}
-            onRemove={() => change((list) => list.filter((item) => item.id !== row.milestone.id), "delete milestone")}
+            onChange={(next) => change((list) => list.map((item) => (item.id === next.id ? next : item)), t("milestone"))}
+            onRemove={() => change((list) => list.filter((item) => item.id !== row.milestone.id), t("delete milestone"))}
           />
         ))}
       </ul>
@@ -60,7 +61,7 @@ export function Milestones({ words, today }: { words: number; today: string }) {
 function Row({ row, met, today, focus, onChange, onRemove }: { row: MilestoneRow; met: boolean; today: string; focus: boolean; onChange: (next: Milestone) => void; onRemove: () => void }) {
   const { milestone, reached, percent } = row;
   const { target } = milestone;
-  const name = milestone.name || "this milestone";
+  const name = milestone.name || t("this milestone");
   const note = milestoneNote(row);
   /** What a box says is kept when it is left, so the list doesn't reorder under someone still typing a date. */
   const keep = (next: Partial<Milestone>) => {
@@ -70,26 +71,26 @@ function Row({ row, met, today, focus, onChange, onRemove }: { row: MilestoneRow
   const enter = (event: React.KeyboardEvent<HTMLInputElement>) => event.key === "Enter" && event.currentTarget.blur();
   return (
     <li className={`milestone ${reached ? "reached" : ""}`}>
-      <label className="toggle-line" title={met ? "The book is there" : undefined}>
-        <input type="checkbox" checked={reached} disabled={met} aria-label={`Reached ${name}`} onChange={(event) => keep({ done: event.target.checked ? today : undefined })} />
+      <label className="toggle-line" title={met ? t("The book is there") : undefined}>
+        <input type="checkbox" checked={reached} disabled={met} aria-label={t("Reached {name}", { name })} onChange={(event) => keep({ done: event.target.checked ? today : undefined })} />
         <span className="switch" aria-hidden="true" />
       </label>
-      <input className="milestone-name" key={milestone.name} defaultValue={milestone.name} autoFocus={focus} list="milestone-ideas" placeholder="First draft done" aria-label="Milestone" onKeyDown={enter} onBlur={(event) => keep({ name: event.target.value.trim() })} />
-      <button type="button" className="icon-button" aria-label={`Delete ${name}`} onClick={onRemove}>
+      <input className="milestone-name" key={milestone.name} defaultValue={milestone.name} autoFocus={focus} list="milestone-ideas" placeholder={t("First draft done")} aria-label={t("Milestone")} onKeyDown={enter} onBlur={(event) => keep({ name: event.target.value.trim() })} />
+      <button type="button" className="icon-button" aria-label={t("Delete {name}", { name })} onClick={onRemove}>
         <TrashIcon />
       </button>
       <div className="milestone-target">
         <select
-          aria-label={`What ${name} takes`}
+          aria-label={t("What {name} takes", { name })}
           value={target?.of ?? ""}
           onChange={(event) => {
             const of = event.target.value;
             keep({ target: of === "words" || of === "chapters" ? { of, count: 0 } : undefined });
           }}
         >
-          <option value="">I’ll tick it off</option>
-          <option value="words">Words in the book</option>
-          <option value="chapters">Chapters finished</option>
+          <option value="">{t("I’ll tick it off")}</option>
+          <option value="words">{t("Words in the book")}</option>
+          <option value="chapters">{t("Chapters finished")}</option>
         </select>
         {target && (
           <input
@@ -98,13 +99,13 @@ function Row({ row, met, today, focus, onChange, onRemove }: { row: MilestoneRow
             inputMode="numeric"
             defaultValue={target.count ? target.count.toLocaleString() : ""}
             placeholder={target.of === "words" ? "80,000" : "10"}
-            aria-label={target.of === "words" ? "Words" : "Chapters"}
+            aria-label={target.of === "words" ? t("Words") : t("Chapters")}
             onKeyDown={enter}
             onBlur={(event) => keep({ target: { of: target.of, count: clampGoal(event.target.value.replace(/\D/g, "")) } })}
           />
         )}
         <label>
-          By
+          {t("By")}
           <input type="date" key={milestone.due ?? ""} defaultValue={milestone.due ?? ""} onKeyDown={enter} onBlur={(event) => keep({ due: event.target.value || undefined })} />
         </label>
       </div>

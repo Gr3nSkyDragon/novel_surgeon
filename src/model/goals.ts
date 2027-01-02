@@ -1,3 +1,4 @@
+import { t, tn } from "../i18n";
 /**
  * Writing goals. The daily goal and the hour the writing day ends belong to
  * the desk. The book goal and each day's tally belong to the book.
@@ -117,10 +118,10 @@ export function milestoneRows(goals: BookGoals | undefined, progress: BookProgre
 /** How a milestone stands, in a few words. */
 export function milestoneNote({ milestone, reached, daysLeft, perDay }: MilestoneRow): string {
   const day = (value: string) => new Date(`${value}T12:00:00`).toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" });
-  if (reached) return milestone.done ? `Reached ${day(milestone.done)}` : "Reached";
+  if (reached) return milestone.done ? t("Reached {day}", { day: day(milestone.done) }) : t("Reached");
   if (daysLeft === undefined) return "";
-  const when = daysLeft < 0 ? `${-daysLeft} ${daysLeft === -1 ? "day" : "days"} late` : daysLeft === 0 ? "Due today" : daysLeft === 1 ? "Due tomorrow" : `${daysLeft} days left`;
-  return perDay ? `${when}, ${perDay.toLocaleString()} words a day` : when;
+  const when = daysLeft < 0 ? `${-daysLeft} ${daysLeft === -1 ? "day" : "days"} late` : daysLeft === 0 ? t("Due today") : tn(daysLeft, "Due tomorrow", "{daysLeft} days left", { daysLeft });
+  return perDay ? t("{when}, {perDay} words a day", { when, perDay: perDay.toLocaleString() }) : when;
 }
 
 function parseMilestones(value: unknown): Milestone[] {
@@ -179,7 +180,7 @@ export function lastWritingDays(dayEndsAt = 0, count = 30, now = new Date()): st
 
 export function hourLabel(hour: number): string {
   const value = clampHour(hour);
-  if (value === 0) return "Midnight";
-  if (value === 12) return "Noon";
+  if (value === 0) return t("Midnight");
+  if (value === 12) return t("Noon");
   return value < 12 ? `${value}:00 AM` : `${value - 12}:00 PM`;
 }

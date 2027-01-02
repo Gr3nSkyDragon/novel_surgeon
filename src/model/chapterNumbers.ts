@@ -1,3 +1,4 @@
+import { t } from "../i18n";
 import { parseEnglishNumber, parseRoman } from "./numbers";
 import { roman } from "./pageNumbers";
 import { isPrologueTitle, prologueSubtitle } from "./prologue";
@@ -44,7 +45,7 @@ function inWords(value: number): string {
   if (value < 20) return ONES[value];
   if (value < 100) return TENS[Math.floor(value / 10)] + (value % 10 ? `-${ONES[value % 10]}` : "");
   const left = value % 100;
-  return `${ONES[Math.floor(value / 100)]} hundred${left ? ` ${inWords(left)}` : ""}`;
+  return t("{x} hundred{x2}", { x: ONES[Math.floor(value / 100)], x2: left ? ` ${inWords(left)}` : "" });
 }
 
 /** The number written the way another one is: digits, words or numerals, in the same case. */
@@ -66,7 +67,7 @@ export function countedChapters(project: Project): number {
 
 /** "Chapter One" or "Chapter 1". Null for a title that takes no number, such as a prologue. */
 export function chapterLabel(value: number, style: "word" | "digit", title = ""): string | null {
-  return counts(title) ? `Chapter ${writeLike({ number: "One", style }, value)}` : null;
+  return counts(title) ? t("Chapter {writeLike}", { writeLike: writeLike({ number: "One", style }, value) }) : null;
 }
 
 /** The book with its numbered titles counted afresh. The same object when they were already right. */
@@ -110,7 +111,7 @@ export function nextChapterTitle(project: Project): string {
     const numbered = readNumber(titles.get(id) ?? "");
     if (numbered) return numbered.lead + writeLike(numbered, value);
   }
-  return `Chapter ${value}`;
+  return t("Chapter {value}", { value });
 }
 
 const PROLOGUE = /^prologue\b/i;
@@ -133,7 +134,7 @@ function titleLike(project: Project, value: number): string {
     const numbered = readNumber(titles.get(id) ?? "");
     if (numbered) return numbered.lead + writeLike(numbered, value);
   }
-  return `Chapter ${value}`;
+  return t("Chapter {value}", { value });
 }
 
 function withSubtitle(head: string, rest: string): string {
@@ -173,5 +174,5 @@ export function chapterToPrologue(project: Project, chapterId: string): Project 
   if (!chapter) return project;
   const numbered = readNumber(chapter.title);
   const rest = numbered ? numbered.rest : chapter.title.trim() && !/^chapter\b/i.test(chapter.title.trim()) ? chapter.title.trim() : "";
-  return renameAndCount(project, chapterId, rest.trim() ? withSubtitle("Prologue", rest) : "Prologue");
+  return renameAndCount(project, chapterId, rest.trim() ? withSubtitle("Prologue", rest) : t("Prologue"));
 }

@@ -1,3 +1,4 @@
+import { t, tn } from "../../i18n";
 import { lazy, Suspense, useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { addEntry } from "../../model/bible";
@@ -90,7 +91,7 @@ export function ScriptDesk({ project }: { project: Project }) {
     window.setTimeout(() => toggleReading(reading, chapterId));
   };
 
-  const change = (next: Partial<ScriptInfo>, coalesce = "script") => latest.current.changeProject((current) => ({ ...current, script: { ...current.script!, ...next } }), { label: "title page", coalesce });
+  const change = (next: Partial<ScriptInfo>, coalesce = "script") => latest.current.changeProject((current) => ({ ...current, script: { ...current.script!, ...next } }), { label: t("title page"), coalesce });
   // How long it is goes on its card on the Screenplays page.
   useEffect(() => {
     if (info.pages === pages && info.scenes === scenes.length) return;
@@ -128,15 +129,15 @@ export function ScriptDesk({ project }: { project: Project }) {
     return () => window.removeEventListener("keydown", onKey);
   }, [session, page]);
 
-  const undoable = (said: string) => studio.notify(said, { action: { label: "Undo", run: () => void session.undo() } });
+  const undoable = (said: string) => studio.notify(said, { action: { label: t("Undo"), run: () => void session.undo() } });
   const move = (from: number, before: number) => {
-    const name = scenes[from]?.heading || "the scene";
-    if (session.moveScene(from, before)) undoable(`Moved ${name}`);
+    const name = scenes[from]?.heading || t("the scene");
+    if (session.moveScene(from, before)) undoable(t("Moved {name}", { name }));
   };
   const remove = (index: number) => {
-    const name = scenes[index]?.heading || "the scene";
+    const name = scenes[index]?.heading || t("the scene");
     session.removeScene(index);
-    undoable(`Deleted ${name}`);
+    undoable(t("Deleted {name}", { name }));
   };
   const open = (index: number) => {
     setPage("write");
@@ -147,50 +148,50 @@ export function ScriptDesk({ project }: { project: Project }) {
   const sceneNow = scenes.filter((scene) => scene.at <= current).at(-1) ?? null;
   const pageNow = layout.starts.reduce((found, start) => (start.line < current || (start.line === current && start.at === 0) ? start.page : found), 1);
 
-  const save = (format: ScriptFormat) => void exportScript(format, project.title, info, session.lines).catch((reason: unknown) => studio.notify(reason instanceof Error ? reason.message : "That could not be exported.", { tone: "error" }));
+  const save = (format: ScriptFormat) => void exportScript(format, project.title, info, session.lines).catch((reason: unknown) => studio.notify(reason instanceof Error ? reason.message : t("That could not be exported."), { tone: "error" }));
   const passes = passesOf(project).length;
   const tools: (Command & { hint?: string })[] = [
-    { name: "Snapshots", also: "versions compare restore", run: () => setTool("snapshots") },
-    { name: revising.shown ? "Hide revision passes" : "Revision passes", also: "track changes", hint: passes ? `${passes} ${passes === 1 ? "pass" : "passes"}` : "Color what you change", run: showPasses },
-    { name: reading.phase === "playing" || reading.phase === "waiting" ? "Pause reading" : "Read aloud", keys: `${MOD}Shift+Space`, also: "listen voice", run: read },
-    { name: "Table read", also: "voices cast", hint: "A voice for each character", run: () => setTool("voices") },
+    { name: t("Snapshots"), also: "versions compare restore", run: () => setTool("snapshots") },
+    { name: revising.shown ? t("Hide revision passes") : t("Revision passes"), also: "track changes", hint: passes ? tn(passes, "{passes} pass", "{passes} passes", { passes }) : t("Color what you change"), run: showPasses },
+    { name: reading.phase === "playing" || reading.phase === "waiting" ? t("Pause reading") : t("Read aloud"), keys: `${MOD}Shift+Space`, also: "listen voice", run: read },
+    { name: t("Table read"), also: "voices cast", hint: t("A voice for each character"), run: () => setTool("voices") },
   ];
   const commands: Command[] = [
     ...PAGES.map(([id, label]) => ({ name: label, run: () => setPage(id) })),
     ...tools,
-    ...FORMATS.map(([format, label]) => ({ name: `Export as ${label}`, run: () => save(format) })),
-    ...scenes.map((scene, index) => ({ name: scene.heading || "Untitled scene", keys: `Scene ${index + 1}`, run: () => open(index) })),
-    { name: "All screenplays", also: "close home", run: () => void studio.closeProject() },
+    ...FORMATS.map(([format, label]) => ({ name: t("Export as {label}", { label }), run: () => save(format) })),
+    ...scenes.map((scene, index) => ({ name: scene.heading || t("Untitled scene"), keys: t("Scene {index}", { index: index + 1 }), run: () => open(index) })),
+    { name: t("All screenplays"), also: "close home", run: () => void studio.closeProject() },
   ];
 
   return (
     <div className="script-desk">
       <header className="script-top">
-        <button type="button" className="ghost small script-back" onClick={() => void studio.closeProject()} title="Save and go back to your screenplays">
-          <span className="turned" aria-hidden="true"><ArrowRightIcon size={15} /></span> Screenplays
+        <button type="button" className="ghost small script-back" onClick={() => void studio.closeProject()} title={t("Save and go back to your screenplays")}>
+          <span className="turned" aria-hidden="true"><ArrowRightIcon size={15} /></span>{" "}{t("Screenplays")}
         </button>
         <h1>{project.title}</h1>
-        <div className="segmented" role="tablist" aria-label="Pages">
+        <div className="segmented" role="tablist" aria-label={t("Pages")}>
           {PAGES.map(([id, label]) => (
             <button key={id} type="button" role="tab" aria-selected={page === id} className={page === id ? "on" : ""} onClick={() => setPage(id)}>{label}</button>
           ))}
         </div>
         <span className="spacer" />
-        <button type="button" className="ghost small" disabled={!session.canUndo} onClick={session.undo}>Undo</button>
-        <button type="button" className="ghost small" disabled={!session.canRedo} onClick={session.redo}>Redo</button>
-        <TopMenu label="Tools">
-          {[...tools, { name: "Go to anything", keys: `${MOD}P`, run: openPalette } as (typeof tools)[number]].map((item) => (
+        <button type="button" className="ghost small" disabled={!session.canUndo} onClick={session.undo}>{t("Undo")}</button>
+        <button type="button" className="ghost small" disabled={!session.canRedo} onClick={session.redo}>{t("Redo")}</button>
+        <TopMenu label={t("Tools")}>
+          {[...tools, { name: t("Go to anything"), keys: `${MOD}P`, run: openPalette } as (typeof tools)[number]].map((item) => (
             <button key={item.name} type="button" role="menuitem" onClick={item.run}>{item.name} <span className="muted">{item.keys ?? item.hint}</span></button>
           ))}
         </TopMenu>
-        <TopMenu label="Export" primary>
+        <TopMenu label={t("Export")} primary>
           {FORMATS.map(([format, label]) => <button key={format} type="button" role="menuitem" onClick={() => save(format)}>{label}</button>)}
         </TopMenu>
       </header>
       {studio.error && (
         <div className="banner" role="alert">
           <span>{studio.error}</span>
-          <button type="button" className="ghost" onClick={studio.dismissError}>Dismiss</button>
+          <button type="button" className="ghost" onClick={studio.dismissError}>{t("Dismiss")}</button>
         </div>
       )}
       <div className="script-body">
@@ -199,8 +200,8 @@ export function ScriptDesk({ project }: { project: Project }) {
             <aside className="script-side">
               <SceneList scenes={scenes} lengths={lengths} current={sceneNow} onOpen={(index) => session.goTo(scenes[index].at)} onMove={move} />
               {sceneNow && <SceneLinks project={project} lines={session.lines} scene={sceneNow} />}
-              <section className="script-elements" aria-label="This line is">
-                <h2>This line is</h2>
+              <section className="script-elements" aria-label={t("This line is")}>
+                <h2>{t("This line is")}</h2>
                 {ELEMENTS.map(({ id, label }, index) => (
                   <button key={id} type="button" className={session.element === id ? "on" : ""} aria-pressed={session.element === id} onMouseDown={(event) => event.preventDefault()} onClick={() => session.setElement(id)}>
                     {label} <kbd>{MOD}{index + 1}</kbd>
@@ -215,14 +216,14 @@ export function ScriptDesk({ project }: { project: Project }) {
         )}
         {page === "outline" && <ScriptCards session={session} scenes={scenes} lengths={lengths} omitted={info.omitted ?? []} onOpen={open} onMove={move} onRemove={remove} />}
         {page === "title" && <ScriptTitlePage title={project.title} info={info} onTitle={(title) => void studio.renameProject(title)} onChange={change} />}
-        {page === "bible" && <Suspense fallback={<div className="view-loading">Opening…</div>}><StoryBibleView /></Suspense>}
+        {page === "bible" && <Suspense fallback={<div className="view-loading">{t("Opening…")}</div>}><StoryBibleView /></Suspense>}
       </div>
       <footer className="script-foot">
-        <span>{page === "write" ? `Page ${pageNow} of ${pages}` : `${pages} page${pages === 1 ? "" : "s"}`}</span>
-        <span>{page === "write" && sceneNow ? `Scene ${scenes.indexOf(sceneNow) + 1} of ${scenes.length}` : `${scenes.length} scene${scenes.length === 1 ? "" : "s"}`}</span>
-        <span title="About a minute a page">{runtime(layout)}</span>
+        <span>{page === "write" ? t("Page {pageNow} of {pages}", { pageNow, pages }) : tn(pages, "{pages} page", "{pages} pages", { pages })}</span>
+        <span>{page === "write" && sceneNow ? t("Scene {indexOf} of {scenes}", { indexOf: scenes.indexOf(sceneNow) + 1, scenes: scenes.length }) : tn(scenes.length, "{scenes} scene", "{scenes} scenes", { scenes: scenes.length })}</span>
+        <span title={t("About a minute a page")}>{runtime(layout)}</span>
         <span className="spacer" />
-        {studio.saveState === "error" && <span className="save-state error" role="status">Can’t save. Trying again…</span>}
+        {studio.saveState === "error" && <span className="save-state error" role="status">{t("Can’t save. Trying again…")}</span>}
       </footer>
       <ReadAloud
         onTableRead={() => setTool("voices")}
@@ -240,8 +241,8 @@ export function ScriptDesk({ project }: { project: Project }) {
   );
 }
 
-const PAGES = [["write", "Write"], ["outline", "Outline"], ["title", "Title page"], ["bible", "Story Bible"]] as const;
-const FORMATS = [["pdf", "PDF"], ["fdx", "Final Draft (.fdx)"], ["fountain", "Fountain (.fountain)"]] as const;
+const PAGES = [["write", t("Write")], ["outline", t("Outline")], ["title", t("Title page")], ["bible", t("Story Bible")]] as const;
+const FORMATS = [["pdf", t("PDF")], ["fdx", t("Final Draft (.fdx)")], ["fountain", t("Fountain (.fountain)")]] as const;
 
 /** Who and what in the Story Bible the scene names. */
 function SceneLinks({ project, lines, scene }: { project: Project; lines: ScriptLine[]; scene: ScriptScene }) {
@@ -249,18 +250,18 @@ function SceneLinks({ project, lines, scene }: { project: Project; lines: Script
   const { entries, missing } = useMemo(() => sceneLinks(project, lines, scene), [project, lines, scene]);
   if (!entries.length && !missing.length) return null;
   const add = (name: string) => {
-    studio.changeProject((current) => addEntry(current, "character", name).project, { label: `adding ${name}` });
-    studio.notify(`Added ${name} to the Story Bible`, { action: { label: "Undo", run: studio.undo } });
+    studio.changeProject((current) => addEntry(current, "character", name).project, { label: t("adding {name}", { name }) });
+    studio.notify(t("Added {name} to the Story Bible", { name }), { action: { label: t("Undo"), run: studio.undo } });
   };
   return (
-    <section className="script-links" aria-label="In this scene">
-      <h2>In this scene</h2>
+    <section className="script-links" aria-label={t("In this scene")}>
+      <h2>{t("In this scene")}</h2>
       <div className="bible-chips">
         {entries.map((entry) => (
-          <button key={entry.id} type="button" className="bible-chip" title={entry.summary || "Open in the Story Bible"} onClick={() => { requestEntry(entry.id); studio.setView("bible"); }}>{entry.name}</button>
+          <button key={entry.id} type="button" className="bible-chip" title={entry.summary || t("Open in the Story Bible")} onClick={() => { requestEntry(entry.id); studio.setView("bible"); }}>{entry.name}</button>
         ))}
         {missing.map((name) => (
-          <button key={name} type="button" className="bible-chip missing" title={`Add ${name} to the Story Bible`} onClick={() => add(name)}><PlusIcon size={11} /> {name}</button>
+          <button key={name} type="button" className="bible-chip missing" title={t("Add {name} to the Story Bible", { name })} onClick={() => add(name)}><PlusIcon size={11} /> {name}</button>
         ))}
       </div>
     </section>
@@ -293,10 +294,10 @@ function ScriptPage({ session, pages, marks, chapterId, children }: { session: S
         <div ref={place} className="script-paper" />
       </div>
       {menu && (
-        <div className="popover-menu script-menu" role="listbox" aria-label="Suggestions" style={{ left: menu.left, top: Math.min(menu.top, window.innerHeight - 40 - menu.options.length * 32) }}>
+        <div className="popover-menu script-menu" role="listbox" aria-label={t("Suggestions")} style={{ left: menu.left, top: Math.min(menu.top, window.innerHeight - 40 - menu.options.length * 32) }}>
           {menu.options.map((option, index) => (
             <button key={option} type="button" role="option" aria-selected={index === menu.index && menu.chosen} className={index === menu.index ? "on" : ""} onMouseDown={(event) => event.preventDefault()} onClick={() => session.pick(option)}>
-              {option} {index === menu.index && <kbd>{menu.chosen ? "Enter" : "Tab"}</kbd>}
+              {option} {index === menu.index && <kbd>{menu.chosen ? t("Enter") : t("Tab")}</kbd>}
             </button>
           ))}
         </div>
@@ -314,15 +315,15 @@ function SceneList({ scenes, lengths, current, onOpen, onMove }: { scenes: Scrip
     list.current?.children[at]?.scrollIntoView({ block: "nearest" });
   }, [at]);
   return (
-    <nav className="script-scenes" aria-label="Scenes">
-      <h2>Scenes</h2>
-      {scenes.length === 0 && <p className="muted small">Type INT. or EXT. to start one.</p>}
+    <nav className="script-scenes" aria-label={t("Scenes")}>
+      <h2>{t("Scenes")}</h2>
+      {scenes.length === 0 && <p className="muted small">{t("Type INT. or EXT. to start one.")}</p>}
       <ol ref={list} {...slide.area} onDragOver={(event) => slide.over(event, placeAt(event.currentTarget, "li[data-slide]", event))}>
         {slide.fill(scenes, (scene) => String(scenes.indexOf(scene)), slide.drag?.spot, (scene, index) => (
           <li key={index} className={(index === at ? "on" : "") + slide.away(String(index))} data-slide="" draggable onDragStart={(event) => (event.dataTransfer.setData("text/plain", ""), slide.start(event, String(index), index))} onDragEnd={slide.cancel}>
             <button
               type="button"
-              title="Drag to move, or press Alt+Up or Alt+Down"
+              title={t("Drag to move, or press Alt+Up or Alt+Down")}
               aria-current={index === at || undefined}
               onClick={() => onOpen(index)}
               onKeyDown={(event) => {
@@ -335,8 +336,8 @@ function SceneList({ scenes, lengths, current, onOpen, onMove }: { scenes: Scrip
               }}
             >
               <span className="scene-number">{index + 1}</span>
-              <span className="scene-name">{scene.heading || "Untitled scene"}</span>
-              <span className="scene-length" title="Eighths of a page">{eighthsText(lengths[index])}</span>
+              <span className="scene-name">{scene.heading || t("Untitled scene")}</span>
+              <span className="scene-length" title={t("Eighths of a page")}>{eighthsText(lengths[index])}</span>
             </button>
           </li>
         ), "li")}

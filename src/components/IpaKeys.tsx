@@ -1,10 +1,11 @@
+import { t } from "../i18n";
 import { useLayoutEffect, useRef, useState, type RefObject } from "react";
 
 /** The sounds of English, each with a word that has it. */
 const SOUNDS: { label: string; keys: [string, string][] }[] = [
-  { label: "Marks", keys: [["ˈ", "before the stressed syllable"], ["ˌ", "before a lighter stress"], ["ː", "after a long vowel"], [".", "between syllables"]] },
-  { label: "Vowels", keys: [["iː", "see"], ["ɪ", "sit"], ["ɛ", "bed"], ["æ", "cat"], ["ɑː", "father"], ["ɒ", "hot, in Britain"], ["ɔː", "thought"], ["ʊ", "book"], ["uː", "moon"], ["ʌ", "cup"], ["ə", "about"], ["ɜː", "bird"], ["eɪ", "day"], ["aɪ", "my"], ["ɔɪ", "boy"], ["aʊ", "cow"], ["oʊ", "go"]] },
-  { label: "Consonants", keys: [["ʃ", "she"], ["ʒ", "vision"], ["tʃ", "church"], ["dʒ", "judge"], ["θ", "thin"], ["ð", "this"], ["ŋ", "sing"], ["j", "yes"], ["ɹ", "red"], ["ɡ", "go"], ["x", "loch"]] },
+  { label: t("Marks"), keys: [["ˈ", t("before the stressed syllable")], ["ˌ", t("before a lighter stress")], ["ː", t("after a long vowel")], [".", t("between syllables")]] },
+  { label: t("Vowels"), keys: [["iː", "see"], ["ɪ", "sit"], ["ɛ", "bed"], ["æ", "cat"], ["ɑː", "father"], ["ɒ", t("hot, in Britain")], ["ɔː", "thought"], ["ʊ", "book"], ["uː", "moon"], ["ʌ", "cup"], ["ə", "about"], ["ɜː", "bird"], ["eɪ", "day"], ["aɪ", "my"], ["ɔɪ", "boy"], ["aʊ", "cow"], ["oʊ", "go"]] },
+  { label: t("Consonants"), keys: [["ʃ", "she"], ["ʒ", "vision"], ["tʃ", "church"], ["dʒ", "judge"], ["θ", "thin"], ["ð", "this"], ["ŋ", "sing"], ["j", "yes"], ["ɹ", "red"], ["ɡ", "go"], ["x", "loch"]] },
 ];
 
 /** A button that opens the IPA letters a keyboard doesn't have. Each goes in at the field's cursor. */
@@ -31,16 +32,16 @@ export function IpaKeys({ field, onChange }: { field: RefObject<HTMLInputElement
   };
   return (
     <>
-      <button type="button" className={open ? "small ipa-toggle on" : "small ipa-toggle"} aria-expanded={open} title="Letters of the International Phonetic Alphabet" onClick={() => setOpen(!open)}>
-        IPA
+      <button type="button" className={open ? "small ipa-toggle on" : "small ipa-toggle"} aria-expanded={open} title={t("Letters of the International Phonetic Alphabet")} onClick={() => setOpen(!open)}>
+        {t("IPA")}
       </button>
       {open && (
-        <div className="ipa-keys" role="group" aria-label="IPA letters">
+        <div className="ipa-keys" role="group" aria-label={t("IPA letters")}>
           {SOUNDS.map(({ label, keys }) => (
             <div key={label} className="ipa-row">
               <span className="muted small">{label}</span>
               {keys.map(([sound, word]) => (
-                <button key={sound} type="button" title={label === "Marks" ? `Goes ${word}` : `As in ${word}`} aria-label={`${sound}, ${label === "Marks" ? word : `as in ${word}`}`} onMouseDown={(event) => event.preventDefault()} onClick={() => put(sound)}>
+                <button key={sound} type="button" title={label === t("Marks") ? t("Goes {word}", { word }) : t("As in {word}", { word })} aria-label={`${sound}, ${label === t("Marks") ? word : t("as in {word}", { word })}`} onMouseDown={(event) => event.preventDefault()} onClick={() => put(sound)}>
                   {sound}
                 </button>
               ))}

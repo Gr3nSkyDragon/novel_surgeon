@@ -1,3 +1,4 @@
+import { t } from "../i18n";
 import { useEffect, useState, useSyncExternalStore } from "react";
 import { bookPictures } from "../model/bible";
 import { withFilenames } from "../model/project";
@@ -61,7 +62,7 @@ export class BookDesk {
         const store = libraryStore(item);
         const words = await loadStudio(store);
         const next = { listed: item, store, book: { id: item.id, title: words.project.title || item.title, ...words } } as Held;
-        next.saver = createSaver(store, () => next.book, (state, message) => state === "error" && this.onError(`“${next.book.title}” could not be saved: ${message}`));
+        next.saver = createSaver(store, () => next.book, (state, message) => state === "error" && this.onError(t("“{title}” could not be saved: {message}", { title: next.book.title, message })));
         next.saver.prime(words);
         return next;
       }),
@@ -133,7 +134,7 @@ export class BookDesk {
       .catch(() => undefined)
       .then(() => copyPictures(pictures, item.store, this.held.map((other) => other.store)));
     item.book = { ...item.book, title: words.project.title || item.book.title, project: words.project, texts: words.texts };
-    void item.saved.then(() => item.saver.schedule()).catch(() => this.onError(`A picture could not be copied to “${item.book.title}”.`));
+    void item.saved.then(() => item.saver.schedule()).catch(() => this.onError(t("A picture could not be copied to “{title}”.", { title: item.book.title })));
   }
 
   /** Everything written, before another page reads these books. */
@@ -272,7 +273,7 @@ export function SeriesKeeper() {
             await store.writeText(PROJECT_FILE, `${JSON.stringify(next, null, 2)}\n`);
             sibling.project = next;
           } catch {
-            notify(`“${sibling.title}” could not be kept in step. The series page shows what differs.`, { tone: "error" });
+            notify(t("“{title}” could not be kept in step. The series page shows what differs.", { title: sibling.title }), { tone: "error" });
           }
         }
         watchers.forEach((watcher) => watcher());

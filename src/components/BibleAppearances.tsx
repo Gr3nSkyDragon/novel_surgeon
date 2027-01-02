@@ -1,3 +1,4 @@
+import { t, tn, tx } from "../i18n";
 import { useMemo, useState, type CSSProperties } from "react";
 import { entryAppearance, lineAppearance, LONG_GAP, povCounts, type Appearance, type AppearanceCell } from "../model/appearances";
 import { entriesOf, entryById, ENTRY_KINDS } from "../model/bible";
@@ -8,15 +9,15 @@ import { useStudio } from "../state/studio";
 import { useBookText } from "./BibleMentions";
 
 export const ROWS = [
-  { id: "characters", label: "Characters" },
-  { id: "world", label: "World" },
-  { id: "lines", label: "Plotlines" },
+  { id: "characters", label: t("Characters") },
+  { id: "world", label: t("World") },
+  { id: "lines", label: t("Plotlines") },
 ] as const;
 export type Rows = (typeof ROWS)[number]["id"];
 
 export type Line = { name: string; terms: string[]; appearance: Appearance };
 
-const chapters = (count: number) => `${count} chapter${count === 1 ? "" : "s"}`;
+const chapters = (count: number) => tn(count, "{count} chapter", "{count} chapters", { count });
 
 /** The Story Bible's Appearances tab: who and what is in each chapter, with the long absences marked. */
 export function BibleAppearances({ onOpen }: { onOpen: (id: string) => void }) {
@@ -27,7 +28,7 @@ export function BibleAppearances({ onOpen }: { onOpen: (id: string) => void }) {
   const order = useMemo(() => (project ? manuscriptOrder(project) : []), [project]);
   const lines = useMemo<Line[]>(() => {
     if (!project) return [];
-    if (rows === "lines") return plotting(project).lines.map((line) => ({ name: line.name || "Untitled", terms: [], appearance: lineAppearance(project, order, line.id) }));
+    if (rows === "lines") return plotting(project).lines.map((line) => ({ name: line.name || t("Untitled"), terms: [], appearance: lineAppearance(project, order, line.id) }));
     const kinds = ENTRY_KINDS.map((kind) => kind.id).filter((kind) => (kind === "character") === (rows === "characters"));
     return kinds
       .flatMap((kind) => entriesOf(project, kind))
@@ -35,16 +36,16 @@ export function BibleAppearances({ onOpen }: { onOpen: (id: string) => void }) {
       .map((entry) => ({ name: entry.name.trim(), terms: entryNames(entry), appearance: entryAppearance(project, order, entry, entryMentions(book, entry)) }));
   }, [project, order, book, rows]);
   if (!project) return null;
-  const titles = new Map(project.chapters.map((chapter) => [chapter.id, chapter.title || "Untitled chapter"]));
+  const titles = new Map(project.chapters.map((chapter) => [chapter.id, chapter.title || t("Untitled chapter")]));
   const povs = rows === "characters" ? povCounts(project, order) : [];
   const go = (line: Line, cell: AppearanceCell) => {
-    if (cell.count) studio.setSpotlight({ label: line.name, terms: line.terms }, { chapterId: cell.chapterId, returnTo: { view: "bible", label: "the Story Bible" } });
+    if (cell.count) studio.setSpotlight({ label: line.name, terms: line.terms }, { chapterId: cell.chapterId, returnTo: { view: "bible", label: t("the Story Bible") } });
     else studio.selectChapter(cell.chapterId, { scroll: true });
   };
   return (
     <div className="appearances">
       <div className="appearances-tools">
-        <div className="segmented" role="group" aria-label="Rows">
+        <div className="segmented" role="group" aria-label={t("Rows")}>
           {ROWS.map((item) => (
             <button key={item.id} type="button" className={rows === item.id ? "on" : ""} aria-pressed={rows === item.id} onClick={() => setRows(item.id)}>
               {item.label}
@@ -53,17 +54,17 @@ export function BibleAppearances({ onOpen }: { onOpen: (id: string) => void }) {
         </div>
         {lines.length > 0 && (
           <span className="appearances-key muted small">
-            <i className="gap" /> Missing for {LONG_GAP} chapters or more
+            <i className="gap" />{" "}{tx("Missing for {LONGGAP} chapters or more", { LONGGAP: LONG_GAP })}
           </span>
         )}
         {povs.length > 0 && (
           <span className="muted small">
-            Scenes by POV: {povs.map(({ id, scenes }) => `${entryById(project, id)?.name.trim() || "Unnamed"} ${scenes}`).join(", ")}
+            {t("Scenes by POV:")}{" "}{povs.map(({ id, scenes }) => `${entryById(project, id)?.name.trim() || t("Unnamed")} ${scenes}`).join(", ")}
           </span>
         )}
       </div>
       {!lines.length ? (
-        <p className="muted bible-hint bible-entry-empty">{rows === "lines" ? "Plotlines from the Plot Grid show here." : rows === "characters" ? "Add characters to see which chapters they are in." : "Add places and things to see which chapters they are in."}</p>
+        <p className="muted bible-hint bible-entry-empty">{rows === "lines" ? t("Plotlines from the Plot Grid show here.") : rows === "characters" ? t("Add characters to see which chapters they are in.") : t("Add places and things to see which chapters they are in.")}</p>
       ) : (
         <AppearancesGrid lines={lines} order={order} titles={titles} named={rows === "lines"} onOpen={onOpen} onGo={go} />
       )}
@@ -82,12 +83,12 @@ export function AppearancesGrid({ lines, order, titles, named, groups, onOpen, o
             <thead>
               {groups && (
                 <tr className="appearances-books">
-                  <th aria-label="Book" />
+                  <th aria-label={t("Book")} />
                   {groups.map((group, index) => (group.count ? <th key={index} scope="colgroup" colSpan={group.count} title={group.title}><span>{group.title}</span></th> : null))}
                 </tr>
               )}
               <tr>
-                <th scope="col" aria-label="Name" />
+                <th scope="col" aria-label={t("Name")} />
                 {order.map((id, index) => (
                   <th key={id} scope="col" title={titles.get(id)} className={starts.has(index) ? "book-start" : undefined}>
                     <span className="appearances-title">{titles.get(id)}</span>
@@ -124,17 +125,17 @@ export function AppearancesGrid({ lines, order, titles, named, groups, onOpen, o
 }
 
 function summary({ chapters: count, gap, since }: Appearance): string {
-  if (!count) return "Not in the book yet";
-  if (gap >= LONG_GAP) return `Gone for ${chapters(gap)}`;
-  if (since >= LONG_GAP) return `Not in the last ${chapters(since)}`;
-  return `In ${chapters(count)}`;
+  if (!count) return t("Not in the book yet");
+  if (gap >= LONG_GAP) return t("Gone for {chapters}", { chapters: chapters(gap) });
+  if (since >= LONG_GAP) return t("Not in the last {chapters}", { chapters: chapters(since) });
+  return t("In {chapters}", { chapters: chapters(count) });
 }
 
 function Cell({ line, cell, most, title, onGo }: { line: Line; cell: AppearanceCell; most: number; title: string; onGo: () => void }) {
   const here = cell.count > 0 || cell.planned;
   const said = [
-    here ? (cell.count ? `named ${cell.count === 1 ? "once" : `${cell.count} times`}` : line.terms.length ? "in a scene, not named" : "on this plotline") : cell.gap >= LONG_GAP ? `missing, one of ${cell.gap} chapters in a row` : "not here",
-    cell.pov && "point of view",
+    here ? (cell.count ? t("named {count}", { count: tn(cell.count, "once", "{count} times", { count: cell.count }) }) : line.terms.length ? t("in a scene, not named") : t("on this plotline")) : cell.gap >= LONG_GAP ? t("missing, one of {gap} chapters in a row", { gap: cell.gap }) : t("not here"),
+    cell.pov && t("point of view"),
   ]
     .filter(Boolean)
     .join(", ");

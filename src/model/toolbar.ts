@@ -1,19 +1,20 @@
+import { t } from "../i18n";
 /** The buttons above the writing page, and the order the writer keeps them in. */
 export const TOOLS = [
-  { id: "bold", label: "Bold", keys: "Ctrl+B" },
-  { id: "italic", label: "Italic", keys: "Ctrl+I" },
-  { id: "underline", label: "Underline", keys: "Ctrl+U" },
-  { id: "strike", label: "Strikethrough", keys: "Ctrl+Shift+S" },
-  { id: "scene", label: "Scene break" },
-  { id: "symbols", label: "Symbols" },
-  { id: "image", label: "Picture" },
-  { id: "boxes", label: "Bubbles and boxes" },
-  { id: "table", label: "Table" },
-  { id: "verse", label: "Poetry", keys: "Ctrl+Shift+Enter starts a line" },
-  { id: "footnote", label: "Footnote", keys: "Ctrl+Alt+F" },
-  { id: "thesaurus", label: "Thesaurus", keys: "Shift+F7" },
-  { id: "placeholder", label: "[DERF] placeholder", keys: "Ctrl+Shift+P" },
-  { id: "cut", label: "Move to Cut Content", keys: "Ctrl+Shift+X" },
+  { id: "bold", label: t("Bold"), keys: "Ctrl+B" },
+  { id: "italic", label: t("Italic"), keys: "Ctrl+I" },
+  { id: "underline", label: t("Underline"), keys: "Ctrl+U" },
+  { id: "strike", label: t("Strikethrough"), keys: "Ctrl+Shift+S" },
+  { id: "scene", label: t("Scene break") },
+  { id: "symbols", label: t("Symbols") },
+  { id: "image", label: t("Picture") },
+  { id: "boxes", label: t("Bubbles and boxes") },
+  { id: "table", label: t("Table") },
+  { id: "verse", label: t("Poetry"), keys: t("Ctrl+Shift+Enter starts a line") },
+  { id: "footnote", label: t("Footnote"), keys: "Ctrl+Alt+F" },
+  { id: "thesaurus", label: t("Thesaurus"), keys: "Shift+F7" },
+  { id: "placeholder", label: t("[DERF] placeholder"), keys: "Ctrl+Shift+P" },
+  { id: "cut", label: t("Move to Cut Content"), keys: "Ctrl+Shift+X" },
 ] as const satisfies { id: string; label: string; keys?: string }[];
 
 export type ToolId = (typeof TOOLS)[number]["id"];
@@ -21,9 +22,9 @@ export type ToolId = (typeof TOOLS)[number]["id"];
 export type Toolbar = { main: ToolId[]; more: ToolId[]; off: ToolId[] };
 export type ToolGroup = keyof Toolbar;
 export const TOOL_GROUPS: { id: ToolGroup; label: string }[] = [
-  { id: "main", label: "Most used" },
-  { id: "more", label: "Special" },
-  { id: "off", label: "Not on the bar" },
+  { id: "main", label: t("Most used") },
+  { id: "more", label: t("Special") },
+  { id: "off", label: t("Not on the bar") },
 ];
 
 export const DEFAULT_TOOLBAR: Toolbar = {

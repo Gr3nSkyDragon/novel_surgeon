@@ -1,3 +1,4 @@
+import { t } from "../i18n";
 import { useSyncExternalStore } from "react";
 import type { Ask, GrammarRule, GrammarTaste } from "../analysis/grammar";
 import { keepSettings } from "./keptSettings";
@@ -60,7 +61,7 @@ export const ignoreRule = (rule: GrammarRule) => setGrammar({ ignored: [...now()
 async function post(act: string, body: object): Promise<unknown> {
   const reply = await fetch(`${ROUTE}${act}`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
   const answer = (await reply.json()) as { error?: string };
-  if (!reply.ok) throw new Error(answer.error ?? "LanguageTool isn’t running.");
+  if (!reply.ok) throw new Error(answer.error ?? t("LanguageTool isn’t running."));
   return answer;
 }
 
@@ -92,7 +93,7 @@ export async function openGrammar(): Promise<void> {
       }
     }
     if (!current()) return;
-    set(found.up ? { status: "up", trouble: "", languages: found.languages } : { status: "down", trouble: found.trouble || (now().folder ? "LanguageTool didn’t start." : "") });
+    set(found.up ? { status: "up", trouble: "", languages: found.languages } : { status: "down", trouble: found.trouble || (now().folder ? t("LanguageTool didn’t start.") : "") });
   } catch (reason) {
     if (current()) set({ status: "down", trouble: reason instanceof Error ? reason.message : "" });
   }

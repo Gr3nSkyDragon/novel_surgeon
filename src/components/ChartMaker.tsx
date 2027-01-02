@@ -1,3 +1,4 @@
+import { t } from "../i18n";
 import { useEffect, useMemo, useRef, useState, type CSSProperties, type PointerEvent, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { entriesOf } from "../model/bible";
@@ -14,17 +15,17 @@ import { BeltIcon, EraserIcon, EyeIcon, EyeOffIcon, FigureIcon, FitIcon, JoinIco
 import { Again, Lettering, Modes, PaperPanel } from "./MapMaker";
 
 const TOOLS = [
-  ["sky", "Sky", MoonIcon],
-  ["stars", "Stars", StarIcon],
-  ["planets", "Planets", PlanetIcon],
-  ["belts", "Belts", BeltIcon],
-  ["lines", "Lines", JoinIcon],
-  ["library", "Library", LibraryIcon],
-  ["figures", "Figures", FigureIcon],
-  ["words", "Words", LettersIcon],
-  ["move", "Move", MoveIcon],
-  ["erase", "Erase", EraserIcon],
-  ["layers", "Layers", LayersIcon],
+  ["sky", t("Sky"), MoonIcon],
+  ["stars", t("Stars"), StarIcon],
+  ["planets", t("Planets"), PlanetIcon],
+  ["belts", t("Belts"), BeltIcon],
+  ["lines", t("Lines"), JoinIcon],
+  ["library", t("Library"), LibraryIcon],
+  ["figures", t("Figures"), FigureIcon],
+  ["words", t("Words"), LettersIcon],
+  ["move", t("Move"), MoveIcon],
+  ["erase", t("Erase"), EraserIcon],
+  ["layers", t("Layers"), LayersIcon],
 ] as const;
 type Tool = (typeof TOOLS)[number][0];
 /** Belts go around a sun, and the real constellations have no place in a solar system. */
@@ -33,8 +34,8 @@ const toolsFor = (kind: ChartKind) => TOOLS.filter(([tool]) => tool !== (kind ==
 const PREVIEW = 1800 / SHEET;
 const percent = (value: number) => `${Math.round(value * 100)}%`;
 const degrees = (value: number) => `${Math.round(value)}°`;
-const DASHES: [Dash, string][] = [["solid", "Solid"], ["dashed", "Dashed"], ["dotted", "Dotted"]];
-const SIDES: [Side, string][] = [["below", "Below"], ["above", "Above"], ["left", "Left"], ["right", "Right"]];
+const DASHES: [Dash, string][] = [["solid", t("Solid")], ["dashed", t("Dashed")], ["dotted", t("Dotted")]];
+const SIDES: [Side, string][] = [["below", t("Below")], ["above", t("Above")], ["left", t("Left")], ["right", t("Right")]];
 const between = (value: number, least: number, most: number) => Math.min(most, Math.max(least, value));
 
 /* ---------- What is under the pointer ---------- */
@@ -181,7 +182,7 @@ export function ChartMaker({ chartId, kind: wanted, onClose }: { chartId: string
   /** What is added shows, even if its layer was hidden. */
   const showing = (layer: (typeof CHART_LAYERS)[number][0]): Partial<Chart> => (now.current.hidden?.includes(layer) ? { hidden: now.current.hidden.filter((one) => one !== layer) } : {});
 
-  const { closing, done } = useKeeping({ mapId: chartId, first, drawing: chart, now, changed: canUndo, blocked: false, picture: drawnChart, kept: (next) => ({ chart: next }), label: "drawing a chart", onClose });
+  const { closing, done } = useKeeping({ mapId: chartId, first, drawing: chart, now, changed: canUndo, blocked: false, picture: drawnChart, kept: (next) => ({ chart: next }), label: t("drawing a chart"), onClose });
 
   useEffect(() => {
     let old = false;
@@ -390,7 +391,7 @@ export function ChartMaker({ chartId, kind: wanted, onClose }: { chartId: string
       const on = thingAt(c, point, near);
       if (tool === "words" && thingBy(c, on)?.what !== "words") {
         if (picked) return setPicked(null);
-        const one: ChartWords = { id: createId("words"), kind: "words", text: "New words", x: Math.round(point.x), y: Math.round(point.y), size: wordSize, font };
+        const one: ChartWords = { id: createId("words"), kind: "words", text: t("New words"), x: Math.round(point.x), y: Math.round(point.y), size: wordSize, font };
         edit({ words: [...c.words, one], ...showing("names") });
         return setPicked(one.id);
       }
@@ -471,38 +472,38 @@ export function ChartMaker({ chartId, kind: wanted, onClose }: { chartId: string
   const centers = <Around chart={chart} value={center?.id ?? ""} onChange={setAround} />;
   const panel: Record<Tool, () => ReactNode> = {
     sky: () => <SkyPanel chart={chart} edit={edit} />,
-    stars: () => <LookPanel groups={[["Stars", STAR_LOOKS], ["Suns", SUN_LOOKS], ["Deep sky", DEEP_LOOKS]]} value={star} ink={chart.ink} ground={chart.color} night={night} scatter onChange={setStar} />,
+    stars: () => <LookPanel groups={[[t("Stars"), STAR_LOOKS], [t("Suns"), SUN_LOOKS], [t("Deep sky"), DEEP_LOOKS]]} value={star} ink={chart.ink} ground={chart.color} night={night} scatter onChange={setStar} />,
     planets: () => (
-      <LookPanel groups={[["Planets", PLANET_LOOKS]]} value={planet} ink={chart.ink} ground={chart.color} night={night} scatter={kind !== "solar"} onChange={setPlanet}>
+      <LookPanel groups={[[t("Planets"), PLANET_LOOKS]]} value={planet} ink={chart.ink} ground={chart.color} night={night} scatter={kind !== "solar"} onChange={setPlanet}>
         {kind === "solar" && centers}
       </LookPanel>
     ),
     belts: () => (
       <>
         {centers}
-        <Choice label="Of" value={belt.how} options={[["rocks", "Rocks"], ["dust", "Dust"]]} onChange={(how) => setBelt({ ...belt, how })} />
-        <Slider label="Width" value={belt.wide} min={20} max={500} step={10} format={String} onChange={(wide) => setBelt({ ...belt, wide })} />
+        <Choice label={t("Of")} value={belt.how} options={[["rocks", t("Rocks")], ["dust", t("Dust")]]} onChange={(how) => setBelt({ ...belt, how })} />
+        <Slider label={t("Width")} value={belt.wide} min={20} max={500} step={10} format={String} onChange={(wide) => setBelt({ ...belt, wide })} />
       </>
     ),
     lines: () => (
       <>
-        <Modes label="Lines" value={lining} options={[["join", "Join stars"], ["hand", "By hand"]]} onChange={(next) => (setLining(next), setFrom(null))} />
-        <Slider label="Width" value={chart.join.wide} min={1} max={20} step={1} format={String} onChange={(wide) => edit({ join: { ...chart.join, wide } }, "join wide")} />
-        <Choice<Dash> label="Style" value={chart.join.dash} options={DASHES} onChange={(dash) => edit({ join: { ...chart.join, dash } })} />
-        {lining === "join" && <p className="muted small">Click from star to star. Esc ends the line.</p>}
+        <Modes label={t("Lines")} value={lining} options={[["join", t("Join stars")], ["hand", t("By hand")]]} onChange={(next) => (setLining(next), setFrom(null))} />
+        <Slider label={t("Width")} value={chart.join.wide} min={1} max={20} step={1} format={String} onChange={(wide) => edit({ join: { ...chart.join, wide } }, "join wide")} />
+        <Choice<Dash> label={t("Style")} value={chart.join.dash} options={DASHES} onChange={(dash) => edit({ join: { ...chart.join, dash } })} />
+        {lining === "join" && <p className="muted small">{t("Click from star to star. Esc ends the line.")}</p>}
       </>
     ),
     library: () => (
       <LibraryPanel known={known} onKnown={setKnown}>
-        <Choice label="As" value={knownAs} options={[["star", "Stars"], ["planet", "Planets"]]} onChange={setKnownAs} />
-        <Slider label="Size" value={knownSize} min={200} max={2400} step={50} format={String} onChange={setKnownSize} />
-        <Toggle label="With its name" checked={named} onChange={setNamed} />
+        <Choice label={t("As")} value={knownAs} options={[["star", t("Stars")], ["planet", t("Planets")]]} onChange={setKnownAs} />
+        <Slider label={t("Size")} value={knownSize} min={200} max={2400} step={50} format={String} onChange={setKnownSize} />
+        <Toggle label={t("With its name")} checked={named} onChange={setNamed} />
       </LibraryPanel>
     ),
     figures: () => (
       <>
         <FigureLook much={figured.much} painted={figured.painted} onChange={(next) => setFigured({ ...figured, ...next })} />
-        <div className="mm-grid mm-stamps cm-figures" role="radiogroup" aria-label="Figures">
+        <div className="mm-grid mm-stamps cm-figures" role="radiogroup" aria-label={t("Figures")}>
           {FIGURES.map(({ id, name }) => (
             <button key={id} type="button" role="radio" aria-checked={figure === id} aria-label={name} title={name} className={figure === id ? "on" : ""} onClick={() => (setFigure(id), setPicked(null))}>
               <img src={figureUrl(id)} alt="" loading="lazy" />
@@ -511,13 +512,13 @@ export function ChartMaker({ chartId, kind: wanted, onClose }: { chartId: string
         </div>
       </>
     ),
-    words: () => <p className="muted small">Click the chart to add words.</p>,
-    move: () => <p className="muted small">Drag anything to move it.</p>,
-    erase: () => <p className="muted small">Drag over anything to take it off.</p>,
+    words: () => <p className="muted small">{t("Click the chart to add words.")}</p>,
+    move: () => <p className="muted small">{t("Drag anything to move it.")}</p>,
+    erase: () => <p className="muted small">{t("Drag over anything to take it off.")}</p>,
     layers: () =>
       CHART_LAYERS.map(([id, name]) => {
         const off = !!chart.hidden?.includes(id);
-        const label = `${off ? "Show" : "Hide"} ${name.toLowerCase()}`;
+        const label = `${off ? t("Show") : t("Hide")} ${name.toLowerCase()}`;
         return (
           <div key={id} className="mm-layer">
             <button type="button" className="ghost icon-button" aria-label={label} title={label} onClick={() => edit({ hidden: off ? chart.hidden!.filter((one) => one !== id) : [...(chart.hidden ?? []), id] })}>
@@ -530,18 +531,18 @@ export function ChartMaker({ chartId, kind: wanted, onClose }: { chartId: string
   };
   const removal = (
     <button type="button" className="ghost small" onClick={remove}>
-      <TrashIcon size={14} /> Remove
+      <TrashIcon size={14} />{" "}{t("Remove")}
     </button>
   );
   const picking = thing && (
     <>
       {thing.what === "sphere" ? (
         <>
-          {linked.length > 1 && <Modes label="Change" value={whole ? "all" : "one"} options={[["one", isPlanet(thing.it.look) ? "Planet" : "Star"], ["all", "Constellation"]]} onChange={(next) => setWhole(next === "all")} />}
+          {linked.length > 1 && <Modes label={t("Change")} value={whole ? "all" : "one"} options={[["one", isPlanet(thing.it.look) ? t("Planet") : t("Star")], ["all", t("Constellation")]]} onChange={(next) => setWhole(next === "all")} />}
           {together ? (
             <>
-              <NameField key={`title-${picked}`} label="Name" value={title?.text ?? ""} names={names} onChange={(text) => edit(titled(now.current, thing.it.id, text), `title:${picked}`)} />
-              {title && <Slider label="Size" value={title.size} min={20} max={300} step={2} format={String} onChange={(size) => swapOne("titles", title.id, { size }, "title size")} />}
+              <NameField key={`title-${picked}`} label={t("Name")} value={title?.text ?? ""} names={names} onChange={(text) => edit(titled(now.current, thing.it.id, text), `title:${picked}`)} />
+              {title && <Slider label={t("Size")} value={title.size} min={20} max={300} step={2} format={String} onChange={(size) => swapOne("titles", title.id, { size }, "title size")} />}
             </>
           ) : (
             <SpherePanel chart={chart} one={thing.it} names={names} change={change} edit={edit} />
@@ -550,34 +551,34 @@ export function ChartMaker({ chartId, kind: wanted, onClose }: { chartId: string
       ) : thing.what === "figure" ? (
         <>
           <FigureLook much={thing.it.much} painted={!!thing.it.painted} onChange={(next, key) => change({ ...next, ...("painted" in next ? { painted: next.painted || undefined } : {}) }, key)} />
-          <Slider label="Size" value={thing.it.size} min={0.1} max={4} step={0.05} format={percent} onChange={(size) => change({ size }, "size")} />
-          <Slider label="Turn" value={thing.it.turn ?? 0} min={-180} max={180} step={1} format={degrees} onChange={(turn) => change({ turn: turn || undefined }, "turn")} />
-          <Toggle label="Flip" checked={!!thing.it.flip} onChange={(flip) => change({ flip: flip || undefined })} />
+          <Slider label={t("Size")} value={thing.it.size} min={0.1} max={4} step={0.05} format={percent} onChange={(size) => change({ size }, "size")} />
+          <Slider label={t("Turn")} value={thing.it.turn ?? 0} min={-180} max={180} step={1} format={degrees} onChange={(turn) => change({ turn: turn || undefined }, "turn")} />
+          <Toggle label={t("Flip")} checked={!!thing.it.flip} onChange={(flip) => change({ flip: flip || undefined })} />
         </>
       ) : thing.what === "words" ? (
         <>
-          <NameField key={thing.it.id} label="Words" value={thing.it.text} names={names} fresh={tool === "words"} onChange={(text) => text && change({ text }, "text")} />
+          <NameField key={thing.it.id} label={t("Words")} value={thing.it.text} names={names} fresh={tool === "words"} onChange={(text) => text && change({ text }, "text")} />
           <Lettering value={thing.it.font} from={CHART_FONTS} onChange={(next) => (setFont(next), change({ font: next }))} />
-          <Slider label="Size" value={thing.it.size} min={20} max={400} step={2} format={String} onChange={(size) => (setWordSize(size), change({ size }, "size"))} />
-          <Slider label="Bend" value={thing.it.bend ?? 0} min={-180} max={180} step={5} format={degrees} onChange={(bend) => change({ bend: bend || undefined }, "bend")} />
-          <Slider label="Turn" value={thing.it.turn ?? 0} min={-180} max={180} step={1} format={degrees} onChange={(turn) => change({ turn: turn || undefined }, "turn")} />
+          <Slider label={t("Size")} value={thing.it.size} min={20} max={400} step={2} format={String} onChange={(size) => (setWordSize(size), change({ size }, "size"))} />
+          <Slider label={t("Bend")} value={thing.it.bend ?? 0} min={-180} max={180} step={5} format={degrees} onChange={(bend) => change({ bend: bend || undefined }, "bend")} />
+          <Slider label={t("Turn")} value={thing.it.turn ?? 0} min={-180} max={180} step={1} format={degrees} onChange={(turn) => change({ turn: turn || undefined }, "turn")} />
         </>
       ) : thing.what === "title" ? (
         <>
-          <NameField key={thing.it.id} label="Name" value={thing.it.text} names={names} onChange={(text) => text && change({ text }, "text")} />
-          <Slider label="Size" value={thing.it.size} min={20} max={300} step={2} format={String} onChange={(size) => change({ size }, "size")} />
+          <NameField key={thing.it.id} label={t("Name")} value={thing.it.text} names={names} onChange={(text) => text && change({ text }, "text")} />
+          <Slider label={t("Size")} value={thing.it.size} min={20} max={300} step={2} format={String} onChange={(size) => change({ size }, "size")} />
           <AllNames chart={chart} edit={edit} />
         </>
       ) : thing.what === "trail" ? (
         <>
-          <Slider label="Width" value={thing.it.wide} min={1} max={20} step={1} format={String} onChange={(wide) => change({ wide }, "wide")} />
-          <Choice<Dash> label="Style" value={thing.it.dash} options={DASHES} onChange={(dash) => change({ dash })} />
+          <Slider label={t("Width")} value={thing.it.wide} min={1} max={20} step={1} format={String} onChange={(wide) => change({ wide }, "wide")} />
+          <Choice<Dash> label={t("Style")} value={thing.it.dash} options={DASHES} onChange={(dash) => change({ dash })} />
         </>
       ) : thing.what === "belt" ? (
         <>
-          <Choice label="Of" value={thing.it.how} options={[["rocks", "Rocks"], ["dust", "Dust"]]} onChange={(how) => change({ how })} />
-          <Slider label="Width" value={thing.it.wide} min={20} max={500} step={10} format={String} onChange={(wide) => change({ wide }, "wide")} />
-          <Slider label="Distance" value={thing.it.far} min={40} max={1600} step={10} format={String} onChange={(far) => change({ far }, "far")} />
+          <Choice label={t("Of")} value={thing.it.how} options={[["rocks", t("Rocks")], ["dust", t("Dust")]]} onChange={(how) => change({ how })} />
+          <Slider label={t("Width")} value={thing.it.wide} min={20} max={500} step={10} format={String} onChange={(wide) => change({ wide }, "wide")} />
+          <Slider label={t("Distance")} value={thing.it.far} min={40} max={1600} step={10} format={String} onChange={(far) => change({ far }, "far")} />
         </>
       ) : null}
       {removal}
@@ -588,30 +589,30 @@ export function ChartMaker({ chartId, kind: wanted, onClose }: { chartId: string
   const joining = tool === "lines" && from ? where.get(from) : null;
 
   return createPortal(
-    <div ref={box} className="map-maker chart-maker" role="dialog" aria-modal="true" aria-label={`${CHART_KINDS.find(([id]) => id === kind)![1]} maker`} tabIndex={-1}>
+    <div ref={box} className="map-maker chart-maker" role="dialog" aria-modal="true" aria-label={t("{x} maker", { x: CHART_KINDS.find(([id]) => id === kind)![1] })} tabIndex={-1}>
       <div className="mm-top">
-        <button type="button" className="icon-button" aria-label="Undo" title="Undo" disabled={!canUndo} onClick={undo}>
+        <button type="button" className="icon-button" aria-label={t("Undo")} title={t("Undo")} disabled={!canUndo} onClick={undo}>
           <UndoIcon />
         </button>
-        <button type="button" className="icon-button" aria-label="Redo" title="Redo" disabled={!canRedo} onClick={redo}>
+        <button type="button" className="icon-button" aria-label={t("Redo")} title={t("Redo")} disabled={!canRedo} onClick={redo}>
           <RedoIcon />
         </button>
         <span className="spacer" />
-        <button type="button" className="ghost icon-button" aria-label="Zoom out" title="Zoom out" disabled={zoom <= 1} onClick={() => zoomTo(zoom / 1.25)}>
+        <button type="button" className="ghost icon-button" aria-label={t("Zoom out")} title={t("Zoom out")} disabled={zoom <= 1} onClick={() => zoomTo(zoom / 1.25)}>
           −
         </button>
         <span className="mm-zoom">{percent(zoom)}</span>
-        <button type="button" className="ghost icon-button" aria-label="Zoom in" title="Zoom in" disabled={zoom >= 8} onClick={() => zoomTo(zoom * 1.25)}>
+        <button type="button" className="ghost icon-button" aria-label={t("Zoom in")} title={t("Zoom in")} disabled={zoom >= 8} onClick={() => zoomTo(zoom * 1.25)}>
           <PlusIcon size={15} />
         </button>
-        <button type="button" className="icon-button" aria-label="Show the whole chart" title="Show the whole chart" onClick={() => setZoom(1)}>
+        <button type="button" className="icon-button" aria-label={t("Show the whole chart")} title={t("Show the whole chart")} onClick={() => setZoom(1)}>
           <FitIcon size={16} />
         </button>
         <button type="button" className="primary" disabled={closing} onClick={() => void done()}>
-          {closing ? "Saving…" : "Done"}
+          {closing ? t("Saving…") : t("Done")}
         </button>
       </div>
-      <div className="mm-tools" role="radiogroup" aria-label="Tools">
+      <div className="mm-tools" role="radiogroup" aria-label={t("Tools")}>
         {toolsFor(kind).map(([name, label, Icon]) => (
           <button key={name} type="button" role="radio" aria-checked={tool === name} className={tool === name ? "on" : ""} onClick={() => (setTool(name), setPicked(null), setFrom(null))}>
             <Icon size={20} />
@@ -622,11 +623,11 @@ export function ChartMaker({ chartId, kind: wanted, onClose }: { chartId: string
       <div className="mm-panel">
         {/* A tool keeps its own choices while it is used. What was picked is changed with Move. */}
         {((tool === "move" || tool === "words") && picking) || panel[tool]()}
-        {broken && <p className="danger-text small">Some of the chart couldn’t be loaded.</p>}
+        {broken && <p className="danger-text small">{t("Some of the chart couldn’t be loaded.")}</p>}
       </div>
       <div ref={stage} className="mm-stage">
         <div className={`mm-sheet ${tool}`} style={{ width: chart.w * scale, height: chart.h * scale }} onMouseDown={(event) => event.preventDefault()} onPointerDown={press} onPointerMove={track} onPointerUp={release} onPointerCancel={release}>
-          <canvas ref={canvas} aria-label="The chart" role="img" />
+          <canvas ref={canvas} aria-label={t("The chart")} role="img" />
           <svg viewBox={`0 0 ${chart.w} ${chart.h}`} aria-hidden="true">
             <path ref={live} className="live" style={{ stroke: chart.ink }} />
             {ringWide > 0 && !picked && <circle ref={ring} className="ring" r={ringWide / 2} cx={-9999} cy={-9999} />}
@@ -671,7 +672,7 @@ function Colors({ label, from, value, none, onChange }: { label: string; from: r
         {from.map(([color, name]) => (
           <button key={color} type="button" role="radio" aria-checked={value === color} aria-label={name} title={name} className={value === color ? "on" : ""} style={{ background: color }} onClick={() => onChange(color)} />
         ))}
-        <input type="color" aria-label={`${label}: your own`} title="Your own" className={own ? "on" : ""} value={value ?? from[0][0]} onChange={(event) => onChange(event.target.value, label)} />
+        <input type="color" aria-label={t("{label}: your own", { label })} title={t("Your own")} className={own ? "on" : ""} value={value ?? from[0][0]} onChange={(event) => onChange(event.target.value, label)} />
       </div>
     </div>
   );
@@ -682,25 +683,25 @@ function SkyPanel({ chart, edit }: { chart: Chart; edit: Edit }) {
   const shape = SHAPES.find(([, , w, h]) => w === chart.w && h === chart.h)?.[0] ?? "";
   return (
     <>
-      <Modes label="Sky" value={chart.sky} options={[["night", "Night sky"], ["paper", "Paper"]]} onChange={(sky) => edit(underSky(chart, sky))} />
-      {night && <Colors label="Sky" from={SKIES} value={chart.color} onChange={(color, key) => color && edit({ color }, key)} />}
-      <Colors label="Ink" from={night ? LIGHT_INKS : INKS} value={chart.ink} onChange={(ink, key) => ink && edit({ ink }, key)} />
+      <Modes label={t("Sky")} value={chart.sky} options={[["night", t("Night sky")], ["paper", t("Paper")]]} onChange={(sky) => edit(underSky(chart, sky))} />
+      {night && <Colors label={t("Sky")} from={SKIES} value={chart.color} onChange={(color, key) => color && edit({ color }, key)} />}
+      <Colors label={t("Ink")} from={night ? LIGHT_INKS : INKS} value={chart.ink} onChange={(ink, key) => ink && edit({ ink }, key)} />
       <div className="mm-with">
-        <Slider label="Stars" value={chart.dust} min={0} max={1} step={0.05} format={percent} onChange={(dust) => edit({ dust }, "dust")} />
-        <Again label="Other stars" onClick={() => edit({ seed: anyTear() })} />
+        <Slider label={t("Stars")} value={chart.dust} min={0} max={1} step={0.05} format={percent} onChange={(dust) => edit({ dust }, "dust")} />
+        <Again label={t("Other stars")} onClick={() => edit({ seed: anyTear() })} />
       </div>
-      <Slider label="Milky Way" value={chart.glow} min={0} max={1} step={0.05} format={percent} onChange={(glow) => edit({ glow }, "glow")} />
-      {chart.glow > 0 && <Colors label="Glow" from={GLOWS} value={chart.glowColor} onChange={(glowColor, key) => glowColor && edit({ glowColor }, key)} />}
-      {chart.kind === "solar" && <Slider label="Tilt" value={chart.tilt} min={0} max={1} step={0.05} format={percent} onChange={(tilt) => edit({ tilt }, "tilt")} />}
-      <Choice label="Frame" value={chart.frame} options={[["full", "Full page"], ["round", "Round"]]} onChange={(frame) => edit({ frame })} />
-      <Toggle label="Grid" checked={chart.grid} onChange={(grid) => edit({ grid })} />
-      <Choice<string> label="Shape" value={shape} options={SHAPES.map(([id, name]) => [id, name])} onChange={(id) => {
+      <Slider label={t("Milky Way")} value={chart.glow} min={0} max={1} step={0.05} format={percent} onChange={(glow) => edit({ glow }, "glow")} />
+      {chart.glow > 0 && <Colors label={t("Glow")} from={GLOWS} value={chart.glowColor} onChange={(glowColor, key) => glowColor && edit({ glowColor }, key)} />}
+      {chart.kind === "solar" && <Slider label={t("Tilt")} value={chart.tilt} min={0} max={1} step={0.05} format={percent} onChange={(tilt) => edit({ tilt }, "tilt")} />}
+      <Choice label={t("Frame")} value={chart.frame} options={[["full", t("Full page")], ["round", t("Round")]]} onChange={(frame) => edit({ frame })} />
+      <Toggle label={t("Grid")} checked={chart.grid} onChange={(grid) => edit({ grid })} />
+      <Choice<string> label={t("Shape")} value={shape} options={SHAPES.map(([id, name]) => [id, name])} onChange={(id) => {
         const [, , w, h] = SHAPES.find(([one]) => one === id)!;
         edit(reshapedChart(chart, w, h));
       }} />
       <AllNames chart={chart} edit={edit} />
       <details className="cm-paper">
-        <summary>Paper</summary>
+        <summary>{t("Paper")}</summary>
         <PaperPanel paper={chart.paper} onChange={(paper, key) => edit({ paper }, key)} />
       </details>
     </>
@@ -711,9 +712,9 @@ function SkyPanel({ chart, edit }: { chart: Chart; edit: Edit }) {
 function AllNames({ chart, edit }: { chart: Chart; edit: Edit }) {
   return (
     <details className="cm-paper">
-      <summary>Lettering of names</summary>
+      <summary>{t("Lettering of names")}</summary>
       <Lettering value={chart.font} from={CHART_FONTS} onChange={(font) => edit({ font })} />
-      <Slider label="Size" value={chart.nameSize} min={16} max={140} step={2} format={String} onChange={(nameSize) => edit({ nameSize }, "name size")} />
+      <Slider label={t("Size")} value={chart.nameSize} min={16} max={140} step={2} format={String} onChange={(nameSize) => edit({ nameSize }, "name size")} />
     </details>
   );
 }
@@ -738,9 +739,9 @@ function LookPanel({ groups, value, ink, ground, night, scatter, onChange, child
   return (
     <>
       {children}
-      <Slider label="Size" value={value.size} min={0.2} max={4} step={0.05} format={percent} onChange={(size) => onChange({ ...value, size })} />
-      {scatter && <Slider label="Scatter" value={value.spread} min={0} max={1200} step={50} format={(spread) => (spread ? String(spread) : "Off")} onChange={(spread) => onChange({ ...value, spread })} />}
-      {!isPainted(value.look) && <Colors label="Color" from={TINTS} value={value.color} none="Ink" onChange={(color) => onChange({ ...value, color })} />}
+      <Slider label={t("Size")} value={value.size} min={0.2} max={4} step={0.05} format={percent} onChange={(size) => onChange({ ...value, size })} />
+      {scatter && <Slider label={t("Scatter")} value={value.spread} min={0} max={1200} step={50} format={(spread) => (spread ? String(spread) : t("Off"))} onChange={(spread) => onChange({ ...value, spread })} />}
+      {!isPainted(value.look) && <Colors label={t("Color")} from={TINTS} value={value.color} none={t("Ink")} onChange={(color) => onChange({ ...value, color })} />}
       <div className="mm-stamps cm-looks" style={{ "--sky": behind } as CSSProperties}>
         {groups.map(([group, looks]) => (
           <section key={group} aria-label={group}>
@@ -765,13 +766,13 @@ function Around({ chart, value, not = [], onChange }: { chart: Chart; value: str
   const list = chart.spheres.map((one) => {
     const planet = isPlanet(one.look);
     const at = (count[planet ? "planet" : "sun"] += 1);
-    return { id: one.id, name: one.name || (planet ? `Planet ${at}` : at > 1 ? `Sun ${at}` : "The sun") };
+    return { id: one.id, name: one.name || (planet ? t("Planet {at}", { at }) : at > 1 ? t("Sun {at}", { at }) : t("The sun")) };
   }).filter(({ id }) => !not.includes(id));
   return (
     <label className="bible-field">
-      <span>Goes around</span>
+      <span>{t("Goes around")}</span>
       <select value={value} onChange={(event) => onChange(event.target.value)}>
-        {(!list.length || not.length > 0) && <option value="">Nothing</option>}
+        {(!list.length || not.length > 0) && <option value="">{t("Nothing")}</option>}
         {list.map(({ id, name }) => (
           <option key={id} value={id}>{name}</option>
         ))}
@@ -785,12 +786,12 @@ function SpherePanel({ chart, one, names, change, edit }: { chart: Chart; one: S
   const where = spots(chart);
   return (
     <>
-      <NameField key={one.id} label="Name" value={one.name ?? ""} names={names} onChange={(name) => change({ name: name || undefined }, "name")} />
-      {one.name && <Modes<Side> label="Where the name goes" value={one.side ?? "below"} options={SIDES} onChange={(side) => change({ side })} />}
+      <NameField key={one.id} label={t("Name")} value={one.name ?? ""} names={names} onChange={(name) => change({ name: name || undefined }, "name")} />
+      {one.name && <Modes<Side> label={t("Where the name goes")} value={one.side ?? "below"} options={SIDES} onChange={(side) => change({ side })} />}
       <label className="bible-field">
-        <span>Look</span>
+        <span>{t("Look")}</span>
         <select value={one.look} onChange={(event) => change({ look: event.target.value })}>
-          {(planet ? [["Planets", PLANET_LOOKS] as const] : [["Stars", STAR_LOOKS] as const, ["Suns", SUN_LOOKS] as const, ["Deep sky", DEEP_LOOKS] as const]).map(([group, looks]) => (
+          {(planet ? [[t("Planets"), PLANET_LOOKS] as const] : [[t("Stars"), STAR_LOOKS] as const, [t("Suns"), SUN_LOOKS] as const, [t("Deep sky"), DEEP_LOOKS] as const]).map(([group, looks]) => (
             <optgroup key={group} label={group}>
               {looks.map(([id, name]) => (
                 <option key={id} value={id}>{name}</option>
@@ -799,9 +800,9 @@ function SpherePanel({ chart, one, names, change, edit }: { chart: Chart; one: S
           ))}
         </select>
       </label>
-      <Slider label="Size" value={one.size} min={6} max={900} step={2} format={String} onChange={(size) => change({ size }, "size")} />
-      {!isPainted(one.look) && <Colors label="Color" from={TINTS} value={one.color} none="Ink" onChange={(color, key) => change({ color }, key)} />}
-      {planet && <Toggle label="Rings" checked={!!one.ring} onChange={(ring) => change({ ring: ring || undefined })} />}
+      <Slider label={t("Size")} value={one.size} min={6} max={900} step={2} format={String} onChange={(size) => change({ size }, "size")} />
+      {!isPainted(one.look) && <Colors label={t("Color")} from={TINTS} value={one.color} none={t("Ink")} onChange={(color, key) => change({ color }, key)} />}
+      {planet && <Toggle label={t("Rings")} checked={!!one.ring} onChange={(ring) => change({ ring: ring || undefined })} />}
       {(planet || one.round || chart.kind === "solar") && (
         <Around
           chart={chart}
@@ -814,7 +815,7 @@ function SpherePanel({ chart, one, names, change, edit }: { chart: Chart; one: S
           }}
         />
       )}
-      {one.round && <Slider label="Distance" value={one.round.far} min={20} max={1600} step={5} format={String} onChange={(far) => change({ round: { ...one.round, far } }, "far")} />}
+      {one.round && <Slider label={t("Distance")} value={one.round.far} min={20} max={1600} step={5} format={String} onChange={(far) => change({ round: { ...one.round, far } }, "far")} />}
       {one.name && <AllNames chart={chart} edit={edit} />}
     </>
   );
@@ -852,8 +853,8 @@ function NameField({ label, value, names, fresh, onChange }: { label: string; va
 function FigureLook({ much, painted, onChange }: { much: number; painted: boolean; onChange: (next: { much?: number; painted?: boolean }, key?: string) => void }) {
   return (
     <>
-      <Choice label="Color" value={painted ? "painted" : "ink"} options={[["ink", "Ink"], ["painted", "Original"]]} onChange={(next) => onChange({ painted: next === "painted" })} />
-      <Slider label="Strength" value={much} min={0.05} max={1} step={0.05} format={percent} onChange={(next) => onChange({ much: next }, "much")} />
+      <Choice label={t("Color")} value={painted ? "painted" : "ink"} options={[["ink", t("Ink")], ["painted", t("Original")]]} onChange={(next) => onChange({ painted: next === "painted" })} />
+      <Slider label={t("Strength")} value={much} min={0.05} max={1} step={0.05} format={percent} onChange={(next) => onChange({ much: next }, "much")} />
     </>
   );
 }
@@ -868,9 +869,9 @@ function LibraryPanel({ known, onKnown, children }: { known: Known; onKnown: (kn
       {children}
       <label className="cm-search">
         <SearchIcon size={15} />
-        <input type="search" aria-label="Find a constellation" placeholder="Find a constellation" value={query} onChange={(event) => setQuery(event.target.value)} />
+        <input type="search" aria-label={t("Find a constellation")} placeholder={t("Find a constellation")} value={query} onChange={(event) => setQuery(event.target.value)} />
       </label>
-      <div className="mm-stamps cm-library" role="radiogroup" aria-label="Constellations">
+      <div className="mm-stamps cm-library" role="radiogroup" aria-label={t("Constellations")}>
         {list.map((one) => (
           <button key={one.id} type="button" role="radio" aria-checked={one.id === known.id} className={one.id === known.id ? "on" : ""} onClick={() => onKnown(one)}>
             <svg viewBox={`${one.w / 2 - 560} ${one.h / 2 - 560} 1120 1120`} aria-hidden="true">
@@ -887,7 +888,7 @@ function LibraryPanel({ known, onKnown, children }: { known: Known; onKnown: (kn
             </span>
           </button>
         ))}
-        {!list.length && <p className="muted small">No matches.</p>}
+        {!list.length && <p className="muted small">{t("No matches.")}</p>}
       </div>
     </>
   );

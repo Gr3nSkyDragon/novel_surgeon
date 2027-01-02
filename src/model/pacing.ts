@@ -1,3 +1,4 @@
+import { t } from "../i18n";
 import { manuscriptOrder } from "./project";
 import { STRUCTURES, structureById, type Structure } from "./structures";
 import type { Project, TurnPin } from "./types";
@@ -136,7 +137,7 @@ export function actShares(project: Project, words: Map<string, number>): ActShar
   const acts = project.acts
     .map((act) => ({ act, ids: act.chapterIds.filter((id) => inBook.has(id)) }))
     .filter(({ ids }) => ids.length)
-    .map(({ act, ids }) => ({ id: act.id, title: act.title.trim() || "Untitled section", words: ids.reduce((sum, id) => sum + (words.get(id) ?? 0), 0) }));
+    .map(({ act, ids }) => ({ id: act.id, title: act.title.trim() || t("Untitled section"), words: ids.reduce((sum, id) => sum + (words.get(id) ?? 0), 0) }));
   const total = acts.reduce((sum, act) => sum + act.words, 0) || 1;
   let before = 0;
   return acts.map((act) => {

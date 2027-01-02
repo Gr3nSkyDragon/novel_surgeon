@@ -5,6 +5,7 @@
 // 2000–2019, CC BY 3.0), built by scripts/baselines/. See data/*.json for the
 // source details stored alongside the numbers.
 
+import { t } from "../i18n";
 import crutchNorms from "./data/crutch-norms.json";
 import fictionWords from "./data/fiction-words.json";
 
@@ -58,28 +59,28 @@ export type CrutchCategory = "softener" | "intensifier" | "gesture" | "sudden" |
 
 export const CRUTCH_LABELS: Record<CrutchCategory, { label: string; tip: string }> = {
   softener: {
-    label: "Softeners",
-    tip: "Just, really, and quite.",
+    label: t("Softeners"),
+    tip: t("Just, really, and quite."),
   },
   intensifier: {
-    label: "Intensifiers",
-    tip: "Very, so, and totally.",
+    label: t("Intensifiers"),
+    tip: t("Very, so, and totally."),
   },
   gesture: {
-    label: "Stock gestures",
-    tip: "Nods, shrugs, sighs, and smiles.",
+    label: t("Stock gestures"),
+    tip: t("Nods, shrugs, sighs, and smiles."),
   },
   sudden: {
-    label: "Sudden words",
-    tip: "Suddenly and immediately.",
+    label: t("Sudden words"),
+    tip: t("Suddenly and immediately."),
   },
   hedge: {
-    label: "Hedges",
-    tip: "Somehow, maybe, almost, a little.",
+    label: t("Hedges"),
+    tip: t("Somehow, maybe, almost, a little."),
   },
   starter: {
-    label: "Stalling verbs",
-    tip: "Began to and started to.",
+    label: t("Stalling verbs"),
+    tip: t("Began to and started to."),
   },
 };
 

@@ -1,3 +1,4 @@
+import { t } from "../i18n";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { findNames, findWords, nameScore, type Hit } from "../model/searchAll";
@@ -107,13 +108,13 @@ function PaletteBox({ commands, onClose }: { commands: Command[]; onClose: () =>
   });
 
   const groups = useMemo((): Group[] => {
-    const row = (hit: Hit): Row => ({ key: JSON.stringify([hit.place, hit.context?.found]), title: hit.title.trim() || "Untitled", what: hit.what, context: hit.context, run: () => go(hit) });
+    const row = (hit: Hit): Row => ({ key: JSON.stringify([hit.place, hit.context?.found]), title: hit.title.trim() || t("Untitled"), what: hit.what, context: hit.context, run: () => go(hit) });
     const command = (item: Command): Row => ({ key: `do:${item.name}`, title: item.name, what: item.keys ?? "", run: item.run });
-    const shelf = (item: LibraryProject): Row => ({ key: `book:${item.id}`, title: item.title, what: item.kind === "screenplay" ? "Screenplay" : "Book", run: () => openBook(item.id) });
+    const shelf = (item: LibraryProject): Row => ({ key: `book:${item.id}`, title: item.title, what: item.kind === "screenplay" ? t("Screenplay") : t("Book"), run: () => openBook(item.id) });
     if (!sought) {
       const plain = commands.filter((item) => !item.quiet);
       const last = recent.filter((item) => item.book === book).slice(0, 6).map((item) => row(item.hit));
-      return [{ name: "Recent", rows: last }, project ? { name: "Commands", rows: plain.map(command) } : { name: "Books", rows: projects.map(shelf) }, ...(project ? [] : [{ name: "Commands", rows: plain.map(command) }])];
+      return [{ name: t("Recent"), rows: last }, project ? { name: t("Commands"), rows: plain.map(command) } : { name: t("Books"), rows: projects.map(shelf) }, ...(project ? [] : [{ name: t("Commands"), rows: plain.map(command) }])];
     }
     const named = [
       ...(project ? findNames(project, sought).map((hit) => ({ score: hit.score, row: row(hit) })) : []),
@@ -123,7 +124,7 @@ function PaletteBox({ commands, onClose }: { commands: Command[]; onClose: () =>
     const best = named.filter((item) => item.score > 30).sort((left, right) => right.score - left.score).slice(0, 9).map((item) => item.row);
     return [
       { name: "", rows: best },
-      { name: project ? (project.kind === "screenplay" ? "In this script" : "In this book") : "", rows: project ? findWords(project, texts, sought, 30).map(row) : [] },
+      { name: project ? (project.kind === "screenplay" ? t("In this script") : t("In this book")) : "", rows: project ? findWords(project, texts, sought, 30).map(row) : [] },
       // What the last word found stays until the next is looked for, unless it can't be right.
       ...(others.query === sought ? others.books : []).map((other) => ({ name: other.title, rows: other.hits.map((hit) => ({ ...row(hit), key: `${other.id}:${JSON.stringify(hit.place)}`, run: () => openBook(other.id, hit) })) })),
     ];
@@ -149,13 +150,13 @@ function PaletteBox({ commands, onClose }: { commands: Command[]; onClose: () =>
   let index = -1;
   return (
     <div className="modal-back palette-back" onMouseDown={(event) => event.target === event.currentTarget && close()}>
-      <div className="palette" role="dialog" aria-modal="true" aria-label="Go to anything">
+      <div className="palette" role="dialog" aria-modal="true" aria-label={t("Go to anything")}>
         <label className="palette-field">
           <SearchIcon size={18} />
           <input
             autoFocus
             value={query}
-            placeholder="Go to, do, or find anything"
+            placeholder={t("Go to, do, or find anything")}
             role="combobox"
             aria-expanded="true"
             aria-controls="palette-list"
@@ -176,9 +177,9 @@ function PaletteBox({ commands, onClose }: { commands: Command[]; onClose: () =>
             }}
           />
         </label>
-        <div ref={list} id="palette-list" className="palette-list" role="listbox" aria-label="Results">
+        <div ref={list} id="palette-list" className="palette-list" role="listbox" aria-label={t("Results")}>
           {shown.map((group, place) => (
-            <div key={`${group.name}:${place}`} role="group" aria-label={group.name || "Names"}>
+            <div key={`${group.name}:${place}`} role="group" aria-label={group.name || t("Names")}>
               {group.name && <p className="menu-label">{group.name}</p>}
               {group.rows.map((row): ReactNode => {
                 index += 1;
@@ -201,7 +202,7 @@ function PaletteBox({ commands, onClose }: { commands: Command[]; onClose: () =>
               })}
             </div>
           ))}
-          {sought && !rows.length && <p className="muted palette-none">Nothing found.</p>}
+          {sought && !rows.length && <p className="muted palette-none">{t("Nothing found.")}</p>}
         </div>
       </div>
     </div>

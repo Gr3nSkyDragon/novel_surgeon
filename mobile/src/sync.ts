@@ -1,3 +1,4 @@
+import { t } from "../../src/i18n";
 import { Capacitor } from "@capacitor/core";
 import { useEffect, useRef, useState, useSyncExternalStore, type RefObject } from "react";
 import { bookPictures } from "../../src/model/bible";
@@ -83,11 +84,11 @@ export async function syncBook(id: string, docs: () => Doc[], { talk, open, hold
   const own = await pictureBytes(shown);
   // What was turned down when the book came stays on the desktop.
   const assets = [...new Set([...(await assetsOf(id, origin)), ...own.map(({ path }) => path), ...(origin ? shown : [])])];
-  const title = book.title.trim() || "Untitled";
+  const title = book.title.trim() || t("Untitled");
   const file = changed ? await bookFile(full, title, origin, own, snapshots, true) : undefined;
   const { message, file: came } = await talk({ type: "sync", name: "phone.novelsurgeon", book: { createdAt: book.project.createdAt, chapters: book.project.chapters.map((chapter) => chapter.id) }, state: last?.state ?? "", assets, ...(hold ? { hold } : {}) }, file);
   if (message.type === "wait") return message.why;
-  if (message.type !== "synced") throw new Error("Update both apps, then try again.");
+  if (message.type !== "synced") throw new Error(t("Update both apps, then try again."));
   const mine = (all: Doc[]) => all.filter((doc) => projectOf(doc) === id);
   if (message.file) {
     const next = await whole(came, origin, message.assets);
@@ -111,7 +112,7 @@ const say = (next: string) => {
 };
 export const useSyncSaid = () => useSyncExternalStore((hear) => (hearers.add(hear), () => void hearers.delete(hear)), () => said);
 
-const SAID: Record<Exclude<Round, "same" | "sent" | "came">, string> = { off: "Turn it on in the desktop’s phone window too.", busy: "Waiting for a pause on the desktop.", closed: "Open this book on the desktop." };
+const SAID: Record<Exclude<Round, "same" | "sent" | "came">, string> = { off: t("Turn it on in the desktop’s phone window too."), busy: t("Waiting for a pause on the desktop."), closed: t("Open this book on the desktop.") };
 
 /** Runs the rounds for the project that is open. `free` is false while something is up that must not change underneath, and `writing` while the keyboard is. */
 export function useSync(latest: RefObject<Doc[]>, now: { project: string | undefined; free: boolean; writing: boolean; open: (file: File) => Promise<void> }): void {
@@ -142,12 +143,12 @@ export function useSync(latest: RefObject<Doc[]>, now: { project: string | undef
         docs = latest.current;
         away = false;
         next = Date.now() + LOOK * 1000;
-        say(round === "same" || round === "sent" || round === "came" ? "In step with the desktop." : SAID[round]);
+        say(round === "same" || round === "sent" || round === "came" ? t("In step with the desktop.") : SAID[round]);
         if (round === "busy") docs = null;
       } catch (reason) {
         away = true;
         next = Date.now() + AWAY * 1000;
-        say(reason instanceof Error ? reason.message : "The desktop didn't answer.");
+        say(reason instanceof Error ? reason.message : t("The desktop didn't answer."));
       }
     };
     const loop = () => void turn().finally(() => !over && (timer = window.setTimeout(loop, 2000)));

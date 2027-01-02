@@ -1,3 +1,4 @@
+import { t } from "../../i18n";
 import { useEffect, useRef, useState } from "react";
 import type { ScriptScene } from "../../model/screenplay";
 import { eighthsText } from "../../model/scriptPages";
@@ -21,26 +22,26 @@ export function ScriptCards({ session, scenes, lengths, omitted, onOpen, onMove,
           <li key={index} className={`script-card${slide.away(String(index))}`} data-slide="" draggable onDragStart={(event) => (event.dataTransfer.setData("text/plain", scene.heading), slide.start(event, String(index), index))} onDragEnd={slide.cancel}>
             <header>
               <span className="scene-number">{index + 1}</span>
-              <Field key={`h-${scene.heading}`} label={`Heading of scene ${index + 1}`} value={scene.heading} focus={fresh === index} onDone={(heading) => session.setHeading(index, heading)} />
-              <span className="scene-length" title="Eighths of a page">{eighthsText(lengths[index])}</span>
+              <Field key={`h-${scene.heading}`} label={t("Heading of scene {index}", { index: index + 1 })} value={scene.heading} focus={fresh === index} onDone={(heading) => session.setHeading(index, heading)} />
+              <span className="scene-length" title={t("Eighths of a page")}>{eighthsText(lengths[index])}</span>
             </header>
-            <Field key={`n-${scene.at}-${scene.note}`} label={`Notes for scene ${index + 1}`} value={scene.note} placeholder="What happens here?" tall onDone={(note) => session.setNote(index, note)} />
+            <Field key={`n-${scene.at}-${scene.note}`} label={t("Notes for scene {index}", { index: index + 1 })} value={scene.note} placeholder={t("What happens here?")} tall onDone={(note) => session.setNote(index, note)} />
             <footer>
               <span className="card-cast" title={scene.cast.join(", ")}>{scene.cast.join(", ")}</span>
-              <button type="button" className="link-button small" onClick={() => onOpen(index)}>Write</button>
-              <button type="button" className="icon-button" aria-label={`Delete scene ${index + 1}`} onClick={() => onRemove(index)}><TrashIcon size={14} /></button>
+              <button type="button" className="link-button small" onClick={() => onOpen(index)}>{t("Write")}</button>
+              <button type="button" className="icon-button" aria-label={t("Delete scene {index}", { index: index + 1 })} onClick={() => onRemove(index)}><TrashIcon size={14} /></button>
             </footer>
           </li>
         ), "li")}
         <li className="script-card add" data-slide="">
           <button type="button" onClick={() => { setFresh(scenes.length); session.addScene(); }}>
-            <PlusIcon /> {scenes.length ? "Add a card" : "Start with a card"}
+            <PlusIcon /> {scenes.length ? t("Add a card") : t("Start with a card")}
           </button>
         </li>
       </ol>
       {omitted.length > 0 && (
         <details className="script-omitted">
-          <summary>Text the imported script had set aside</summary>
+          <summary>{t("Text the imported script had set aside")}</summary>
           {omitted.map((text, index) => <pre key={index}>{text}</pre>)}
         </details>
       )}

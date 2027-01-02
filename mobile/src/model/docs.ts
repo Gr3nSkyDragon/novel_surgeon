@@ -1,3 +1,4 @@
+import { t } from "../../../src/i18n";
 import { emptyBible, type StoryBible } from "../../../src/model/bible";
 import { createId } from "../../../src/model/ids";
 import { emptyCanvas, type Canvas } from "./board";
@@ -49,7 +50,7 @@ export const hasWork = (doc: Doc): boolean => !isBlank(doc.mode === "write" ? { 
 
 /** What a page is called in the list: its title, or its first words. */
 export function docName(doc: Doc): string {
-  return doc.title.trim() || firstWords(doc)?.trim().split("\n")[0].slice(0, 60) || "Untitled";
+  return doc.title.trim() || firstWords(doc)?.trim().split("\n")[0].slice(0, 60) || t("Untitled");
 }
 
 function firstWords(doc: Doc): string | undefined {

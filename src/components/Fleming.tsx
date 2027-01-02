@@ -1,3 +1,4 @@
+import { t } from "../i18n";
 import { useEffect, useRef, useState } from "react";
 import { PRACTICE } from "../model/practiceDraft";
 import { STEPS, atHome, enter, hasChapter, isSpoiled, linesOf, marksOf, partOf, skipTo, splitPair, type Answer, type Here, type Now, type Run, type SceneId, type Start } from "../model/tutorial";
@@ -58,7 +59,7 @@ function Ending({ run }: { run: Run }) {
   return (
     <>
       <div ref={spot} className="fleming-light" aria-hidden="true" hidden />
-      <section className={["fleming", corner].filter(Boolean).join(" ")} aria-label="Fleming">
+      <section className={["fleming", corner].filter(Boolean).join(" ")} aria-label={t("Fleming")}>
         <header>
           <Name badge={BADGE.end} />
         </header>
@@ -87,7 +88,7 @@ function Offer() {
     whose: [start(ANSWERS.practice, "practice"), start(ANSWERS.own, "own")],
   }[at];
   return (
-    <section className="fleming offer" aria-label="Fleming">
+    <section className="fleming offer" aria-label={t("Fleming")}>
       <header>
         <Name badge={BADGE.offer} />
       </header>
@@ -131,7 +132,7 @@ function Scene({ run }: { run: Run }) {
   /** What was done to the page for a lesson never outlasts it. */
   const putBack = () => {
     const { spoiled } = run;
-    if (spoiled && isSpoiled(run, studio.texts)) studio.reviseWords((current) => ({ project: { ...current }, texts: { [spoiled.id]: spoiled.before } }), "putting a page back");
+    if (spoiled && isSpoiled(run, studio.texts)) studio.reviseWords((current) => ({ project: { ...current }, texts: { [spoiled.id]: spoiled.before } }), t("putting a page back"));
   };
 
   /** Most of a page is deleted, once it is safe in a snapshot. */
@@ -142,7 +143,7 @@ function Scene({ run }: { run: Run }) {
     try {
       await saveSnapshot(store, id, SNAPSHOT_NAME, before);
     } catch {
-      studio.notify("The snapshot could not be saved, so nothing was changed.");
+      studio.notify(t("The snapshot could not be saved, so nothing was changed."));
       if (alive.current) go(skipTo(latest.current)!);
       return;
     }
@@ -154,7 +155,7 @@ function Scene({ run }: { run: Run }) {
       changed = texts[id] === before;
       // A new object, so that it is a step that can be undone.
       return { project: { ...current }, texts: changed ? { [id]: PRACTICE.ruined } : {} };
-    }, "the tutorial’s damage");
+    }, t("the tutorial’s damage"));
     if (!changed) return go(skipTo(latest.current)!);
     keep({ ...latest.current.run, spoiled: { id, before, after: PRACTICE.ruined } });
     studio.selectChapter(id, { scroll: true });
@@ -227,7 +228,7 @@ function Scene({ run }: { run: Run }) {
       let left = 2;
       const text = studio.texts[PRACTICE.wordy] ?? "";
       const after = text.replace(new RegExp(`\\s*\\b${PRACTICE.word}\\b,?`, "gi"), (word) => (left-- > 0 ? "" : word));
-      studio.reviseWords((current) => ({ project: { ...current }, texts: { [PRACTICE.wordy]: after } }), "cutting two words");
+      studio.reviseWords((current) => ({ project: { ...current }, texts: { [PRACTICE.wordy]: after } }), t("cutting two words"));
       return;
     }
     for (let turn = 0; turn < 16 && alive.current; turn += 1) {
@@ -255,10 +256,10 @@ function Scene({ run }: { run: Run }) {
     return (
       <>
         {light}
-        <section className={minimal ? "fleming slim bare" : "fleming slim"} aria-label="Fleming" onPointerDown={quiet} onMouseDown={quiet}>
-          {goal || <strong>Fleming</strong>}
+        <section className={minimal ? "fleming slim bare" : "fleming slim"} aria-label={t("Fleming")} onPointerDown={quiet} onMouseDown={quiet}>
+          {goal || <strong>{t("Fleming")}</strong>}
           {folded && !minimal && (
-            <button type="button" className="icon-button" aria-label="Open Fleming" aria-expanded={false} onClick={() => setFolded(false)}>
+            <button type="button" className="icon-button" aria-label={t("Open Fleming")} aria-expanded={false} onClick={() => setFolded(false)}>
               <ChevronUpIcon />
             </button>
           )}
@@ -269,10 +270,10 @@ function Scene({ run }: { run: Run }) {
   return (
     <>
       {light}
-      <section className={["fleming", lines.goal && "task", corner].filter(Boolean).join(" ")} aria-label="Fleming" onPointerDown={quiet} onMouseDown={quiet}>
+      <section className={["fleming", lines.goal && "task", corner].filter(Boolean).join(" ")} aria-label={t("Fleming")} onPointerDown={quiet} onMouseDown={quiet}>
         <header>
           <Name badge={naming ? BADGE.createEnd : BADGE[partOf(run.start)]} />
-          <button type="button" className="icon-button" aria-label="Fold Fleming away" aria-expanded={true} onClick={() => setFolded(true)}>
+          <button type="button" className="icon-button" aria-label={t("Fold Fleming away")} aria-expanded={true} onClick={() => setFolded(true)}>
             <ChevronDownIcon />
           </button>
         </header>
@@ -287,39 +288,39 @@ function Scene({ run }: { run: Run }) {
                 keep({ ...run, status: "left", ...(run.scene === "ruined" && { spoiled: undefined }) });
               }}
             >
-              Leave
+              {t("Leave")}
             </button>
             <button type="button" className="primary small" onClick={() => setLeaving(false)}>
-              Stay
+              {t("Stay")}
             </button>
           </footer>
         ) : (
           <>
             {goal}
-            {naming && <input aria-label="Book title" placeholder={project.title} value={title} onChange={(event) => setTitle(event.target.value)} />}
+            {naming && <input aria-label={t("Book title")} placeholder={project.title} value={title} onChange={(event) => setTitle(event.target.value)} />}
             {step.answers && <Answers answers={step.answers(now).map((answer) => ({ label: answer.label, run: () => void pick(answer) }))} />}
             {naming && <TryNext part="create" onPick={() => void (title.trim() && studio.renameProject(title.trim()), keep({ ...run, status: "done" }))} />}
             <footer>
               {skip && (
                 <>
                   <button type="button" className="ghost small" onClick={() => setLeaving(true)}>
-                    Leave
+                    {t("Leave")}
                   </button>
                   {!step.answers && (
                     <button type="button" className={run.scene === "cover" ? "small" : "ghost small"} onClick={() => (putBack(), go(skip))}>
-                      Skip
+                      {t("Skip")}
                     </button>
                   )}
                 </>
               )}
               {!done && stuck >= LOST && (step.shows || (lit.current && !lit.current.light.theirs)) && (
                 <button type="button" className="small" disabled={showing} onClick={() => void show()}>
-                  {showing ? "Showing…" : "Show me"}
+                  {showing ? t("Showing…") : t("Show me")}
                 </button>
               )}
               {done && !closing && (
                 <button type="button" className="primary small" onClick={() => onward.current()}>
-                  Next
+                  {t("Next")}
                 </button>
               )}
             </footer>
@@ -341,7 +342,7 @@ function useSeen(): typeof NOTHING_SEEN {
       page ??= place;
       setSeen((old) => {
         const next = {
-          snapshots: Math.max(old.snapshots, document.querySelectorAll('.snapshots-dialog ul[aria-label="Snapshots"] li').length),
+          snapshots: Math.max(old.snapshots, document.querySelectorAll(`.snapshots-dialog ul[aria-label="${t("Snapshots")}"] li`).length),
           nothingFound: old.nothingFound || !!document.querySelector('[data-tour="nothing-found"]'),
           formats: old.formats || !!document.querySelector(".tools-menu .export-flyout:not(.history-menu)"),
           turned: old.turned || turned,

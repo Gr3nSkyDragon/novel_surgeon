@@ -1,3 +1,4 @@
+import { t } from "../../src/i18n";
 import { Capacitor } from "@capacitor/core";
 import { Directory, Filesystem } from "@capacitor/filesystem";
 import { Share } from "@capacitor/share";
@@ -49,9 +50,9 @@ export function NotesScreen({ doc, change, voice }: { doc: NotesDoc; change: (do
   return (
     <main className="notes">
       <button type="button" className="add" onClick={write}>
-        <Icon name="plus" /> Write a note
+        <Icon name="plus" />{" "}{t("Write a note")}
       </button>
-      {notes.length === 0 && !coming && <p className="none">Say a note, or write one.</p>}
+      {notes.length === 0 && !coming && <p className="none">{t("Say a note, or write one.")}</p>}
       <ul ref={list}>
         {coming && (
           <li className="hearing">
@@ -76,8 +77,8 @@ export function NotesScreen({ doc, change, voice }: { doc: NotesDoc; change: (do
               <Player key={recording.id} recording={recording} onRemove={() => put(patchNote(notes, note.id, (now) => ({ recordings: now.recordings.filter((item) => item !== recording) })))} />
             ))}
             {painting === note.id && (
-              <div className="note-colors" role="group" aria-label="Note color" onMouseDown={(event) => event.preventDefault()}>
-                {[{ name: "No color", hex: undefined }, ...NOTE_COLORS].map(({ name, hex }) => (
+              <div className="note-colors" role="group" aria-label={t("Note color")} onMouseDown={(event) => event.preventDefault()}>
+                {[{ name: t("No color"), hex: undefined }, ...NOTE_COLORS].map(({ name, hex }) => (
                   <button key={name} type="button" aria-label={name} aria-pressed={note.color === hex} onClick={() => (put(patchNote(notes, note.id, () => ({ color: hex }))), setPainting(null))}>
                     <i style={{ background: hex }} />
                   </button>
@@ -86,14 +87,14 @@ export function NotesScreen({ doc, change, voice }: { doc: NotesDoc; change: (do
             )}
             {/* A tap here must not take the cursor away, or a note still empty would go with it. */}
             <div className="foot" onMouseDown={(event) => event.preventDefault()}>
-              <button type="button" className="icon grip" aria-label="Move note" title="Drag to move" {...handle(note.id)}>
+              <button type="button" className="icon grip" aria-label={t("Move note")} title={t("Drag to move")} {...handle(note.id)}>
                 <Icon name="grip" />
               </button>
               <time dateTime={new Date(note.createdAt).toISOString()}>{new Date(note.createdAt).toLocaleString(undefined, { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" })}</time>
-              <button type="button" className="icon paint" aria-label="Note color" aria-expanded={painting === note.id} onClick={() => setPainting(painting === note.id ? null : note.id)}>
+              <button type="button" className="icon paint" aria-label={t("Note color")} aria-expanded={painting === note.id} onClick={() => setPainting(painting === note.id ? null : note.id)}>
                 <i />
               </button>
-              <button type="button" className="icon" aria-label="Delete note" onClick={() => put(notes.filter((item) => item.id !== note.id))}>
+              <button type="button" className="icon" aria-label={t("Delete note")} onClick={() => put(notes.filter((item) => item.id !== note.id))}>
                 <Icon name="trash" />
               </button>
             </div>
@@ -116,7 +117,7 @@ function NoteText({ note, live, onFocus, onBlur, onWrite }: { note: Note; live: 
     field.current!.style.height = "0";
     field.current!.style.height = `${field.current!.scrollHeight}px`;
   }, [value]);
-  return <textarea ref={field} id={note.id} rows={1} aria-label="Note" placeholder={note.recordings.length ? "No words heard" : "Write or dictate"} autoCapitalize="sentences" value={value} onFocus={onFocus} onBlur={onBlur} onChange={(event) => edit(event.target.value)} />;
+  return <textarea ref={field} id={note.id} rows={1} aria-label={t("Note")} placeholder={note.recordings.length ? t("No words heard") : t("Write or dictate")} autoCapitalize="sentences" value={value} onFocus={onFocus} onBlur={onBlur} onChange={(event) => edit(event.target.value)} />;
 }
 
 /** Only one recording plays at a time. */
@@ -140,7 +141,7 @@ function Player({ recording, onRemove }: { recording: Recording; onRemove: () =>
     try {
       if (!audio.current) {
         const sound = await readAudio(recording.id);
-        if (!sound) return setProblem("This recording is missing.");
+        if (!sound) return setProblem(t("This recording is missing."));
         const made = new Audio(URL.createObjectURL(sound));
         made.onplay = () => setOn(true);
         made.onpause = () => setOn(false);
@@ -152,36 +153,36 @@ function Player({ recording, onRemove }: { recording: Recording; onRemove: () =>
       playing = audio.current;
       await audio.current.play();
     } catch {
-      setProblem("Couldn't play this recording.");
+      setProblem(t("Couldn't play this recording."));
     }
   };
   const share = async () => {
     try {
       const sound = await readAudio(recording.id);
-      if (!sound) return setProblem("This recording is missing.");
+      if (!sound) return setProblem(t("This recording is missing."));
       const stamp = new Date(recording.createdAt);
       const two = (value: number) => String(value).padStart(2, "0");
       const name = `Voice note ${stamp.getFullYear()}-${two(stamp.getMonth() + 1)}-${two(stamp.getDate())} ${two(stamp.getHours())}.${two(stamp.getMinutes())}.wav`;
       const file = await Filesystem.writeFile({ path: name, data: await toBase64(sound), directory: Directory.Cache });
       await Share.share({ title: name, files: [file.uri] });
     } catch (error) {
-      if (!/cancel/i.test(String(error))) setProblem("Couldn't open sharing.");
+      if (!/cancel/i.test(String(error))) setProblem(t("Couldn't open sharing."));
     }
   };
 
   return (
     <div className="player">
-      <button type="button" className="icon" aria-label={on ? "Pause recording" : "Play recording"} onClick={() => void toggle()}>
+      <button type="button" className="icon" aria-label={on ? t("Pause recording") : t("Play recording")} onClick={() => void toggle()}>
         <Icon name={on ? "pause" : "play"} />
       </button>
-      <input type="range" aria-label="Place in the recording" min={0} max={recording.seconds} step={0.1} value={Math.min(at, recording.seconds)} disabled={!audio.current}
+      <input type="range" aria-label={t("Place in the recording")} min={0} max={recording.seconds} step={0.1} value={Math.min(at, recording.seconds)} disabled={!audio.current}
         onChange={(event) => {
           if (audio.current) audio.current.currentTime = Number(event.target.value);
           setAt(Number(event.target.value));
         }} />
       <span>{clock(on || at ? at : recording.seconds)}</span>
-      {Capacitor.isNativePlatform() && <button type="button" className="icon" aria-label="Share recording" onClick={() => void share()}><Icon name="send" /></button>}
-      <button type="button" className="icon" aria-label="Delete recording, keep the words" onClick={onRemove}><Icon name="close" /></button>
+      {Capacitor.isNativePlatform() && <button type="button" className="icon" aria-label={t("Share recording")} onClick={() => void share()}><Icon name="send" /></button>}
+      <button type="button" className="icon" aria-label={t("Delete recording, keep the words")} onClick={onRemove}><Icon name="close" /></button>
       {problem && <p role="alert">{problem}</p>}
     </div>
   );

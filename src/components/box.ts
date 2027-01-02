@@ -1,3 +1,4 @@
+import { t } from "../i18n";
 import { Node, type Editor } from "@tiptap/core";
 import type { Node as PmNode } from "@tiptap/pm/model";
 import { Plugin, TextSelection } from "@tiptap/pm/state";
@@ -22,8 +23,8 @@ function grip(right: boolean) {
     button.className = "message-grip";
     button.contentEditable = "false";
     button.tabIndex = -1;
-    button.title = "Drag or click to switch sides (Tab)";
-    button.setAttribute("aria-label", "Switch sides");
+    button.title = t("Drag or click to switch sides (Tab)");
+    button.setAttribute("aria-label", t("Switch sides"));
     button.addEventListener("pointerdown", (event) => {
       event.preventDefault();
       event.stopPropagation();
@@ -65,10 +66,10 @@ function grip(right: boolean) {
 function plate(view: EditorView, getPos: () => number | undefined): HTMLElement {
   const button = document.createElement("button");
   button.type = "button";
-  button.className = "sender unnamed";
+  button.className = t("sender unnamed");
   button.contentEditable = "false";
   button.tabIndex = -1;
-  button.textContent = "Name";
+  button.textContent = t("Name");
   button.addEventListener("mousedown", (event) => event.preventDefault());
   button.addEventListener("click", () => {
     const pos = getPos();

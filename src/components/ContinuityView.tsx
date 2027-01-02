@@ -1,3 +1,4 @@
+import { t, tx } from "../i18n";
 import { useMemo } from "react";
 import { storyChecks } from "../model/continuity";
 import { sceneName } from "../model/corkboard";
@@ -18,9 +19,9 @@ export function ContinuityView({ project }: { project: Project }) {
   const setups = placedSetups(project);
   return (
     <div className="insights-body">
-      <Card title="Worth checking" subtitle="From your scene details, plotlines, relationships, and the Timeline." wide>
+      <Card title={t("Worth checking")} subtitle={t("From your scene details, plotlines, relationships, and the Timeline.")} wide>
         {checks.length === 0 ? (
-          <p className="muted">Nothing contradicts itself.</p>
+          <p className="muted">{t("Nothing contradicts itself.")}</p>
         ) : (
           <ul className="callouts">
             {checks.map((check) => (
@@ -31,11 +32,11 @@ export function ContinuityView({ project }: { project: Project }) {
                 </div>
                 <div className="row">
                   {check.chapterIds.slice(0, 3).map((id) => (
-                    <button key={id} type="button" className="ghost small" title="Open this chapter" onClick={() => studio.selectChapter(id, { scroll: true })}>
-                      {project.chapters.find((chapter) => chapter.id === id)?.title || "Untitled chapter"}
+                    <button key={id} type="button" className="ghost small" title={t("Open this chapter")} onClick={() => studio.selectChapter(id, { scroll: true })}>
+                      {project.chapters.find((chapter) => chapter.id === id)?.title || t("Untitled chapter")}
                     </button>
                   ))}
-                  <button type="button" className="icon-button small callout-dismiss" aria-label="It’s meant to be that way: hide it" title="It’s meant to be that way: hide it" onClick={() => studio.dismissCallout(check.key)}>
+                  <button type="button" className="icon-button small callout-dismiss" aria-label={t("It’s meant to be that way: hide it")} title={t("It’s meant to be that way: hide it")} onClick={() => studio.dismissCallout(check.key)}>
                     ✕
                   </button>
                 </div>
@@ -45,26 +46,26 @@ export function ContinuityView({ project }: { project: Project }) {
         )}
         {away > 0 && (
           <p className="muted small callout-hidden">
-            {away} hidden ·{" "}
+            {tx("{away} hidden ·", { away })}{" "}
             <button type="button" className="link-button" onClick={studio.restoreCallouts}>
-              Bring back
+              {t("Bring back")}
             </button>
           </p>
         )}
       </Card>
-      <Card title="Setups and payoffs" wide>
+      <Card title={t("Setups and payoffs")} wide>
         {setups.length === 0 ? (
-          <p className="muted">Add one from a scene’s details.</p>
+          <p className="muted">{t("Add one from a scene’s details.")}</p>
         ) : (
           <ul className="setup-list">
             {setups.map((item) => (
               <li key={item.setup.id}>
                 <SetupRow project={project} item={item} />
                 <span className="muted small">
-                  {item.setup.kind === "twist" ? "In " : "Set up in "}
+                  {item.setup.kind === "twist" ? t("In ") : t("Set up in ")}
                   {sceneName(project, item.from)}
-                  {item.state === "early" && " · paid off before it is set up"}
-                  {item.state === "gone" && " · its payoff is no longer in the book"}
+                  {item.state === "early" && t(" · paid off before it is set up")}
+                  {item.state === "gone" && t(" · its payoff is no longer in the book")}
                 </span>
               </li>
             ))}
@@ -83,7 +84,7 @@ const NAMED = 4;
 function StructuralPass({ project }: { project: Project }) {
   const studio = useStudio();
   return (
-    <Card title="Structural revision" subtitle="Questions for a finished draft." wide>
+    <Card title={t("Structural revision")} subtitle={t("Questions for a finished draft.")} wide>
       <ul className="structural-pass">
         {STRUCTURE_QUESTIONS.map(({ key, name, ask }) => {
           const answer = project.structure?.[key];
@@ -91,23 +92,23 @@ function StructuralPass({ project }: { project: Project }) {
           return (
             <li key={key}>
               <label className="toggle">
-                <input type="checkbox" checked={!!answer?.done} onChange={(event) => studio.changeProject((current) => answerStructure(current, key, { done: event.target.checked }), { label: "the revision checklist" })} />
+                <input type="checkbox" checked={!!answer?.done} onChange={(event) => studio.changeProject((current) => answerStructure(current, key, { done: event.target.checked }), { label: t("the revision checklist") })} />
                 <span>
                   <strong>{name}</strong> <span className="muted">{ask}</span>
                 </span>
               </label>
               {look.length > 0 && !answer?.done && (
                 <div className="row">
-                  <span className="muted small">{key === "links" ? "“And then” in" : "No theme is strongest in"}</span>
+                  <span className="muted small">{key === "links" ? t("“And then” in") : t("No theme is strongest in")}</span>
                   {look.slice(0, NAMED).map((id) => (
-                    <button key={id} type="button" className="ghost small" title="Open this chapter" onClick={() => studio.selectChapter(id, { scroll: true })}>
-                      {project.chapters.find((chapter) => chapter.id === id)?.title || "Untitled chapter"}
+                    <button key={id} type="button" className="ghost small" title={t("Open this chapter")} onClick={() => studio.selectChapter(id, { scroll: true })}>
+                      {project.chapters.find((chapter) => chapter.id === id)?.title || t("Untitled chapter")}
                     </button>
                   ))}
-                  {look.length > NAMED && <span className="muted small">and {look.length - NAMED} more</span>}
+                  {look.length > NAMED && <span className="muted small">{tx("and {look} more", { look: look.length - NAMED })}</span>}
                 </div>
               )}
-              <textarea rows={1} value={answer?.note ?? ""} placeholder="What to fix" aria-label={`${name}: what to fix`} onChange={(event) => studio.changeProject((current) => answerStructure(current, key, { note: event.target.value }), { label: "the revision checklist", coalesce: `structure:${key}` })} />
+              <textarea rows={1} value={answer?.note ?? ""} placeholder={t("What to fix")} aria-label={t("{name}: what to fix", { name })} onChange={(event) => studio.changeProject((current) => answerStructure(current, key, { note: event.target.value }), { label: t("the revision checklist"), coalesce: `structure:${key}` })} />
             </li>
           );
         })}

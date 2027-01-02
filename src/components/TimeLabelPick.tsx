@@ -1,3 +1,4 @@
+import { t } from "../i18n";
 import { useState, type CSSProperties } from "react";
 import { TIME_LABELS, customLabels, isCustomLabel, readTimeLabel, timeLabelColor, timeLabelName, type TimeLabel } from "../model/timeLabels";
 import type { Project } from "../model/types";
@@ -14,8 +15,8 @@ export function TimeLabelPick({ project, value, of, onChange }: { project: Proje
         autoFocus
         maxLength={40}
         defaultValue={value && isCustomLabel(value) ? value : ""}
-        placeholder="Name it"
-        aria-label={`Your own time label for ${of}`}
+        placeholder={t("Name it")}
+        aria-label={t("Your own time label for {of}", { of })}
         onKeyDown={(event) => {
           if (event.key === "Enter") event.currentTarget.blur();
           if (event.key !== "Escape") return;
@@ -36,11 +37,11 @@ export function TimeLabelPick({ project, value, of, onChange }: { project: Proje
       className={value ? "time-label on" : "time-label"}
       style={value ? ({ "--label": timeLabelColor(value) } as CSSProperties) : undefined}
       value={value ?? ""}
-      aria-label={`Time label for ${of}`}
-      title={value ? timeLabelName(value) : "Say why it is out of order: a flashback, a dream, a frame"}
+      aria-label={t("Time label for {of}", { of })}
+      title={value ? timeLabelName(value) : t("Say why it is out of order: a flashback, a dream, a frame")}
       onChange={(event) => (event.target.value === CUSTOM ? setTyping(true) : onChange(event.target.value || undefined))}
     >
-      <option value="">{value ? "No label" : "Label"}</option>
+      <option value="">{value ? t("No label") : t("Label")}</option>
       {TIME_LABELS.map((label) => (
         <option key={label.id} value={label.id}>
           {label.name}
@@ -51,7 +52,7 @@ export function TimeLabelPick({ project, value, of, onChange }: { project: Proje
           {label}
         </option>
       ))}
-      <option value={CUSTOM}>Custom…</option>
+      <option value={CUSTOM}>{t("Custom…")}</option>
     </select>
   );
 }

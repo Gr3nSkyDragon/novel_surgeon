@@ -1,3 +1,4 @@
+import { t } from "../i18n";
 import { MARGINS } from "./fastPages";
 import { pictureClass, type Picture } from "./pictures";
 import { boxArtCss, heldBox, ownBoxCss } from "./boxArt";
@@ -40,8 +41,8 @@ const METRIC_SIZES = [
 
 export const TRIM_SIZES = [...INCH_SIZES, ...METRIC_SIZES];
 export const TRIM_GROUPS = [
-  { label: "Inches", sizes: INCH_SIZES },
-  { label: "European", sizes: METRIC_SIZES },
+  { label: t("Inches"), sizes: INCH_SIZES },
+  { label: t("European"), sizes: METRIC_SIZES },
 ];
 
 export type TrimSize = (typeof TRIM_SIZES)[number]["id"];
@@ -56,7 +57,7 @@ export function kdpCustomSize(trim: TrimSize): string | null {
 
 /** The pages a Regular PDF can have. */
 export const SHEET_SIZES = [
-  { id: "letter", label: "Letter · 8.5 × 11 in" },
+  { id: "letter", label: t("Letter · 8.5 × 11 in") },
   { id: "a4", label: "A4 · 210 × 297 mm" },
   { id: "a5", label: "A5 · 148 × 210 mm" },
   { id: "b5", label: "B5 · 176 × 250 mm" },
@@ -72,9 +73,9 @@ export type PrintLayout = "book" | "page";
 
 /** What runs along the top of the paperback's pages. The first page of a chapter never has a header. */
 export const PAGE_HEADERS = [
-  { id: "chapter", label: "Chapter title" },
-  { id: "both", label: "Book title left, chapter right" },
-  { id: "none", label: "None" },
+  { id: "chapter", label: t("Chapter title") },
+  { id: "both", label: t("Book title left, chapter right") },
+  { id: "none", label: t("None") },
 ] as const;
 
 export type PageHeaders = (typeof PAGE_HEADERS)[number]["id"];

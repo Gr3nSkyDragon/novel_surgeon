@@ -1,3 +1,4 @@
+import { t, tn, tx } from "../i18n";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useDictation } from "../dictation/dictation";
 import { allSayings } from "../model/bibleMentions";
@@ -131,10 +132,10 @@ export function ReadAloud({ onTableRead, onLine }: { onTableRead: () => void; on
   if (!reading.open) return null;
   const busy = phase === "playing" || phase === "waiting";
   const natural = !taste.voice.startsWith(SYSTEM);
-  const name = table?.on && natural ? "Table read" : taste.voice.startsWith(SYSTEM) ? "Computer voice" : (voiceById(taste.voice)?.name ?? "Voice");
+  const name = table?.on && natural ? t("Table read") : taste.voice.startsWith(SYSTEM) ? t("Computer voice") : (voiceById(taste.voice)?.name ?? t("Voice"));
 
   return (
-    <div ref={dock} className="reader" role="region" aria-label="Read aloud">
+    <div ref={dock} className="reader" role="region" aria-label={t("Read aloud")}>
       {phase === "choosing" ? (
         <FirstTime />
       ) : phase === "missing" ? (
@@ -142,19 +143,19 @@ export function ReadAloud({ onTableRead, onLine }: { onTableRead: () => void; on
       ) : (
         <>
           <div className="reader-keys">
-            <button type="button" className="icon-button" aria-label="Back one line" title="Back one line" disabled={!line} onClick={() => stepReading(-1)}>
+            <button type="button" className="icon-button" aria-label={t("Back one line")} title={t("Back one line")} disabled={!line} onClick={() => stepReading(-1)}>
               <LineBackIcon size={17} />
             </button>
             <button
               type="button"
               className="reader-play"
-              aria-label={busy ? "Pause" : "Read aloud"}
-              title={`${busy ? "Pause" : "Read aloud"} (Ctrl+Shift+Space)`}
+              aria-label={busy ? t("Pause") : t("Read aloud")}
+              title={t("{x} (Ctrl+Shift+Space)", { x: busy ? t("Pause") : t("Read aloud") })}
               onClick={() => toggleReading(reading, studio.view === "scratchpad" && studio.padPageId !== PAD ? studio.padPageId : studio.activeChapterId)}
             >
               {busy ? <PauseIcon size={18} /> : <PlayIcon size={18} />}
             </button>
-            <button type="button" className="icon-button" aria-label="Next line" title="Next line" disabled={!line} onClick={() => stepReading(1)}>
+            <button type="button" className="icon-button" aria-label={t("Next line")} title={t("Next line")} disabled={!line} onClick={() => stepReading(1)}>
               <LineNextIcon size={17} />
             </button>
           </div>
@@ -163,18 +164,18 @@ export function ReadAloud({ onTableRead, onLine }: { onTableRead: () => void; on
               <span className="danger-text" role="alert">{reading.error}</span>
             ) : phase === "waiting" && voice.phase === "starting" ? (
               voice.download === null || voice.download >= 1 ? (
-                <span className="muted">{voice.download ? "Setting up the voice…" : "Warming up the voice…"}</span>
+                <span className="muted">{voice.download ? t("Setting up the voice…") : t("Warming up the voice…")}</span>
               ) : (
                 <>
-                  <span className="muted">Downloading the voices, {Math.floor(voice.download * 100)}%. This happens once.</span>
-                  <progress value={voice.download} max={1} aria-label="Voice download" />
+                  <span className="muted">{tx("Downloading the voices, {floor}%. This happens once.", { floor: Math.floor(voice.download * 100) })}</span>
+                  <progress value={voice.download} max={1} aria-label={t("Voice download")} />
                 </>
               )
             ) : line && chapterId ? (
               <button
                 type="button"
                 className="reader-line"
-                title="Show this line on the page"
+                title={t("Show this line on the page")}
                 onClick={() => {
                   if (onLine) return onLine(line, true);
                   studio.openPage(chapterId);
@@ -185,19 +186,19 @@ export function ReadAloud({ onTableRead, onLine }: { onTableRead: () => void; on
                 <span>{line.text}</span>
               </button>
             ) : (
-              <span className="muted">Press play to read from here.</span>
+              <span className="muted">{t("Press play to read from here.")}</span>
             )}
           </div>
-          <button type="button" className="ghost reader-voice" aria-expanded={menu} title="Voice, speed, and names" onClick={() => setMenu(!menu)}>
+          <button type="button" className="ghost reader-voice" aria-expanded={menu} title={t("Voice, speed, and names")} onClick={() => setMenu(!menu)}>
             <SpeakerIcon size={16} /> {name}
           </button>
         </>
       )}
-      <button type="button" className="icon-button" aria-label="Stop reading" title="Stop reading" onClick={stopReading}>
+      <button type="button" className="icon-button" aria-label={t("Stop reading")} title={t("Stop reading")} onClick={stopReading}>
         <CloseIcon size={16} />
       </button>
       {menu && phase !== "choosing" && phase !== "missing" && (
-        <div className="reader-menu" role="dialog" aria-label="Reading settings">
+        <div className="reader-menu" role="dialog" aria-label={t("Reading settings")}>
           <VoicePicker value={taste.voice} onChange={(next) => setReadingTaste({ voice: next })} own={heard} system />
           <SpeedSlider value={taste.speed} onChange={(speed) => setReadingTaste({ speed })} />
           <Sayings own={own} voice={taste.voice} actions={studio} texts={texts} order={project ? manuscriptOrder(project) : []} />
@@ -209,9 +210,9 @@ export function ReadAloud({ onTableRead, onLine }: { onTableRead: () => void; on
               onTableRead();
             }}
           >
-            {table?.on ? "Table read: change the voices" : "Table read: a voice for each character"}
+            {table?.on ? t("Table read: change the voices") : t("Table read: a voice for each character")}
           </button>
-          {table?.on && !natural && <p className="muted small">The table read needs a natural voice.</p>}
+          {table?.on && !natural && <p className="muted small">{t("The table read needs a natural voice.")}</p>}
         </div>
       )}
     </div>
@@ -223,17 +224,17 @@ function FirstTime() {
   const system = useSystemVoices();
   return (
     <div className="reader-first">
-      <strong>Which voice should read to you?</strong>
+      <strong>{t("Which voice should read to you?")}</strong>
       <p className="muted small">
-        Natural voices need a 340 MB download. The system voice is ready now.
+        {t("Natural voices need a 340 MB download. The system voice is ready now.")}
       </p>
       <div className="row">
         <button type="button" className="primary" onClick={() => chooseVoices(FIRST_VOICE)}>
-          Download the natural voices
+          {t("Download the natural voices")}
         </button>
         {system.length > 0 && (
           <button type="button" className="ghost" onClick={() => chooseVoices(SYSTEM + (system.find((voice) => voice.default) ?? system[0]).voiceURI)}>
-            Use the computer’s voice
+            {t("Use the computer’s voice")}
           </button>
         )}
       </div>
@@ -247,8 +248,8 @@ export function MissingVoices({ onDone }: { onDone?: () => void }) {
   if (done !== null) {
     return (
       <div className="voices-missing">
-        <span className="muted">Downloading the voices, {Math.floor(done * 100)}%</span>
-        <progress value={done} max={1} aria-label="Voice download" />
+        <span className="muted">{tx("Downloading the voices, {floor}%", { floor: Math.floor(done * 100) })}</span>
+        <progress value={done} max={1} aria-label={t("Voice download")} />
       </div>
     );
   }
@@ -257,7 +258,7 @@ export function MissingVoices({ onDone }: { onDone?: () => void }) {
     <div className="voices-missing">
       {error && <span className="danger-text" role="alert">{error}</span>}
       <button type="button" className="primary small" onClick={() => void downloadVoices().then(onDone)}>
-        {error ? "Try again" : `Download ${missing.length} ${missing.length === 1 ? "voice" : "voices"} (${megabytes(missing.length)} MB)`}
+        {error ? t("Try again") : tn(missing.length, "Download {missing} voice ({megabytes} MB)", "Download {missing} voices ({megabytes} MB)", { missing: missing.length, megabytes: megabytes(missing.length) })}
       </button>
     </div>
   );
@@ -287,12 +288,12 @@ export function VoicePicker({ value, onChange, own, system = false }: { value: s
   const computer = useSystemVoices();
   const hear = () => {
     const name = voiceById(value)?.name;
-    void trySaying(`${name ? `Hello, I’m ${name}. ` : ""}The river kept the cold long after the sun had gone, and nobody on the bank said a word.`, value, own).catch(() => {});
+    void trySaying(`${name ? t("Hello, I’m {name}. ", { name }) : ""}The river kept the cold long after the sun had gone, and nobody on the bank said a word.`, value, own).catch(() => {});
   };
   return (
     <div className="reader-row">
       <label className="field-inline">
-        Voice
+        {t("Voice")}
         <select value={value} onChange={(event) => onChange(event.target.value)}>
           {VOICE_GROUPS.map((group) => (
             <optgroup key={group.label} label={group.label}>
@@ -304,7 +305,7 @@ export function VoicePicker({ value, onChange, own, system = false }: { value: s
             </optgroup>
           ))}
           {system && computer.length > 0 && (
-            <optgroup label="This computer’s own">
+            <optgroup label={t("This computer’s own")}>
               {computer.map((voice) => (
                 <option key={voice.voiceURI} value={SYSTEM + voice.voiceURI}>
                   {voice.name.replace(/^Microsoft /, "").replace(/ - English.*$/, "")}
@@ -316,7 +317,7 @@ export function VoicePicker({ value, onChange, own, system = false }: { value: s
       </label>
       {(value.startsWith(SYSTEM) || voiceReady()) && (
         <button type="button" className="ghost" onClick={hear}>
-          <PlayIcon size={13} /> Hear it
+          <PlayIcon size={13} />{" "}{t("Hear it")}
         </button>
       )}
     </div>
@@ -326,7 +327,7 @@ export function VoicePicker({ value, onChange, own, system = false }: { value: s
 export function SpeedSlider({ value, onChange }: { value: number; onChange: (speed: number) => void }) {
   return (
     <label className="field-inline reader-speed">
-      Speed
+      {t("Speed")}
       <input type="range" min={0.7} max={1.5} step={0.05} value={value} onChange={(event) => onChange(Number(event.target.value))} />
       <span>{value.toFixed(2).replace(/0$/, "")}×</span>
     </label>
@@ -355,22 +356,22 @@ export function Sayings({ own, voice, actions, texts, order }: { own: Respelling
   const keep = () => {
     const word = draft?.word.trim();
     const as = draft?.as.trim();
-    if (word && as) change([...own.filter((item) => item.word.toLowerCase() !== word.toLowerCase()), { word, as }], "how a name is said");
+    if (word && as) change([...own.filter((item) => item.word.toLowerCase() !== word.toLowerCase()), { word, as }], t("how a name is said"));
     setDraft(null);
   };
   const hear = (item: Respelling) => void trySaying(`${item.word}.`, voice, item.as.trim() ? [item] : []).catch(() => {});
   return (
     <div className="sayings">
-      <strong>How names are said</strong>
+      <strong>{t("How names are said")}</strong>
       {own.map((item) => (
         <div key={item.word} className="saying">
-          <button type="button" className="icon-button" aria-label={`Hear ${item.word}`} title="Hear it" onClick={() => hear(item)}>
+          <button type="button" className="icon-button" aria-label={t("Hear {word}", { word: item.word })} title={t("Hear it")} onClick={() => hear(item)}>
             <PlayIcon size={13} />
           </button>
-          <button type="button" className="saying-words" title="Change it" onClick={() => setDraft(item)}>
-            {item.word} <span className="muted">as {item.as}</span>
+          <button type="button" className="saying-words" title={t("Change it")} onClick={() => setDraft(item)}>
+            {item.word} <span className="muted">{tx("as {as}", { as: item.as })}</span>
           </button>
-          <button type="button" className="icon-button" aria-label={`Forget how ${item.word} is said`} title="Forget this" onClick={() => change(own.filter((other) => other !== item), "how a name is said")}>
+          <button type="button" className="icon-button" aria-label={t("Forget how {word} is said", { word: item.word })} title={t("Forget this")} onClick={() => change(own.filter((other) => other !== item), t("how a name is said"))}>
             <CloseIcon size={13} />
           </button>
         </div>
@@ -383,26 +384,26 @@ export function Sayings({ own, voice, actions, texts, order }: { own: Respelling
             keep();
           }}
         >
-          <input aria-label="Name" placeholder="Caoimhe" value={draft.word} autoFocus={!draft.word} onChange={(event) => setDraft({ ...draft, word: event.target.value })} />
-          <input aria-label="Sounds like" placeholder="KEE-va" value={draft.as} autoFocus={!!draft.word} onChange={(event) => setDraft({ ...draft, as: event.target.value })} />
-          <button type="button" className="icon-button" aria-label="Hear it" title="Hear it" disabled={!draft.word.trim()} onClick={() => hear(draft)}>
+          <input aria-label={t("Name")} placeholder={t("Caoimhe")} value={draft.word} autoFocus={!draft.word} onChange={(event) => setDraft({ ...draft, word: event.target.value })} />
+          <input aria-label={t("Sounds like")} placeholder={t("KEE-va")} value={draft.as} autoFocus={!!draft.word} onChange={(event) => setDraft({ ...draft, as: event.target.value })} />
+          <button type="button" className="icon-button" aria-label={t("Hear it")} title={t("Hear it")} disabled={!draft.word.trim()} onClick={() => hear(draft)}>
             <PlayIcon size={13} />
           </button>
           <button type="submit" className="primary" disabled={!draft.word.trim() || !draft.as.trim()}>
-            Keep
+            {t("Keep")}
           </button>
         </form>
       ) : (
         <button type="button" className="ghost saying-add" onClick={() => setDraft({ word: "", as: "" })}>
-          <PlusIcon size={14} /> Add a name
+          <PlusIcon size={14} />{" "}{t("Add a name")}
         </button>
       )}
       {draft ? (
-        <p className="muted small">As it sounds, KEE-va, or in IPA, /ˈkiːvə/.</p>
+        <p className="muted small">{t("As it sounds, KEE-va, or in IPA, /ˈkiːvə/.")}</p>
       ) : (
         offers.length > 0 && (
           <div className="saying-offers">
-            <span className="muted small">Not in the dictionary:</span>
+            <span className="muted small">{t("Not in the dictionary:")}</span>
             {offers.map((word) => (
               <button
                 key={word}
@@ -426,7 +427,7 @@ export function Sayings({ own, voice, actions, texts, order }: { own: Respelling
 export function AudiobookButton({ className, compact = false, onOpen }: { className: string; compact?: boolean; onOpen: () => void }) {
   const job = useAudiobook();
   if (job.phase === "idle") return null;
-  const text = job.phase === "working" ? `Making MP3, ${Math.floor(job.done * 100)}%` : job.phase === "done" ? "MP3 Ready" : "MP3 Stopped";
+  const text = job.phase === "working" ? t("Making MP3, {done}%", { done: Math.floor(job.done * 100) }) : job.phase === "done" ? t("MP3 Ready") : t("MP3 Stopped");
   return (
     <button type="button" className={className} title={text} aria-label={text} onClick={onOpen}>
       <SpeakerIcon size={compact ? 18 : 16} />

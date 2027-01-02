@@ -1,3 +1,4 @@
+import { t } from "../i18n";
 import { lazy, Suspense, useEffect, useMemo, useState, type DragEvent } from "react";
 import { addResearch, hostOf, KIND_NAMES, removeResearch, RESEARCH_TYPES, researchOf, updateResearch, webAddress, type ResearchItem } from "../model/research";
 import { parseProse, type ProseBlock } from "../model/markdown";
@@ -9,7 +10,7 @@ import { ProseView } from "./ProseView";
 const PdfPages = lazy(() => import("./PdfPages").then((module) => ({ default: module.PdfPages })));
 
 const icon = (item: ResearchItem) => (item.kind === "picture" ? <ImageIcon size={16} /> : item.kind === "link" || item.kind === "page" ? <LinkIcon size={16} /> : item.kind === "pdf" ? <OpenBookIcon size={16} /> : <NoteIcon size={16} />);
-const nameOf = (item: ResearchItem) => item.title.trim() || hostOf(item.url) || "Untitled";
+const nameOf = (item: ResearchItem) => item.title.trim() || hostOf(item.url) || t("Untitled");
 
 /** Everything gathered for the book, newest first. */
 export function ResearchList({ onShow }: { onShow: (id: string) => void }) {
@@ -25,7 +26,7 @@ export function ResearchList({ onShow }: { onShow: (id: string) => void }) {
     if (files.length) void studio.addResearchFiles(files).then((ids) => ids.length === 1 && onShow(ids[0]));
   };
   const addLink = (url: string) => {
-    studio.changeProject((project) => addResearch(project, { title: "", kind: "link", url }).project, { label: "adding a link" });
+    studio.changeProject((project) => addResearch(project, { title: "", kind: "link", url }).project, { label: t("adding a link") });
     setLink(null);
   };
   const drop = (event: DragEvent) => {
@@ -39,21 +40,21 @@ export function ResearchList({ onShow }: { onShow: (id: string) => void }) {
     <div className={over ? "research over" : "research"} onDragOver={(event) => { event.preventDefault(); setOver(true); }} onDragLeave={(event) => !event.currentTarget.contains(event.relatedTarget as Node | null) && setOver(false)} onDrop={drop}>
       <div className="research-add">
         <label className="button-label">
-          <PlusIcon size={15} /> Files
-          <input type="file" multiple accept={RESEARCH_TYPES} aria-label="Add files" onChange={(event) => { addFiles([...(event.target.files ?? [])]); event.target.value = ""; }} />
+          <PlusIcon size={15} />{" "}{t("Files")}
+          <input type="file" multiple accept={RESEARCH_TYPES} aria-label={t("Add files")} onChange={(event) => { addFiles([...(event.target.files ?? [])]); event.target.value = ""; }} />
         </label>
         <button type="button" aria-expanded={link !== null} onClick={() => { setLink(link === null ? "" : null); focusSoon(".research-link input"); }}>
-          <LinkIcon size={15} /> Link
+          <LinkIcon size={15} />{" "}{t("Link")}
         </button>
       </div>
       {link !== null && (
         <form className="research-link" onSubmit={(event) => { event.preventDefault(); if (address) addLink(address); }}>
-          <input value={link} placeholder="https://" aria-label="Web address" onChange={(event) => setLink(event.target.value)} onKeyDown={(event) => event.key === "Escape" && setLink(null)} />
-          <button type="submit" className="primary" disabled={!address}>Add</button>
+          <input value={link} placeholder="https://" aria-label={t("Web address")} onChange={(event) => setLink(event.target.value)} onKeyDown={(event) => event.key === "Escape" && setLink(null)} />
+          <button type="submit" className="primary" disabled={!address}>{t("Add")}</button>
         </form>
       )}
-      {items.length > 7 && <input type="search" value={query} placeholder="Search research" aria-label="Search research" onChange={(event) => setQuery(event.target.value)} />}
-      {items.length === 0 && link === null && <p className="muted research-empty">Drop PDFs, pictures, saved web pages, or text here.</p>}
+      {items.length > 7 && <input type="search" value={query} placeholder={t("Search research")} aria-label={t("Search research")} onChange={(event) => setQuery(event.target.value)} />}
+      {items.length === 0 && link === null && <p className="muted research-empty">{t("Drop PDFs, pictures, saved web pages, or text here.")}</p>}
       <ul className="research-list">
         {shown.map((item) => (
           <li key={item.id}>
@@ -67,7 +68,7 @@ export function ResearchList({ onShow }: { onShow: (id: string) => void }) {
           </li>
         ))}
       </ul>
-      {needle && !shown.length && <p className="muted">Nothing found.</p>}
+      {needle && !shown.length && <p className="muted">{t("Nothing found.")}</p>}
     </div>
   );
 }
@@ -75,20 +76,20 @@ export function ResearchList({ onShow }: { onShow: (id: string) => void }) {
 /** One piece of research, with the writer's note on it. */
 export function ResearchView({ item, onList }: { item: ResearchItem; onList: () => void }) {
   const studio = useStudio();
-  const set = (patch: Parameters<typeof updateResearch>[2], what: string) => studio.changeProject((project) => updateResearch(project, item.id, patch), { label: `the research’s ${what}`, coalesce: `research:${item.id}:${what}` });
+  const set = (patch: Parameters<typeof updateResearch>[2], what: string) => studio.changeProject((project) => updateResearch(project, item.id, patch), { label: t("the research’s {what}", { what }), coalesce: `research:${item.id}:${what}` });
   return (
     <div className="research-view">
       <div className="research-head">
-        <input className="research-title" value={item.title} placeholder={nameOf(item)} aria-label="Title" onChange={(event) => set({ title: event.target.value }, "title")} />
+        <input className="research-title" value={item.title} placeholder={nameOf(item)} aria-label={t("Title")} onChange={(event) => set({ title: event.target.value }, "title")} />
         <button
           type="button"
           className="icon-button"
-          aria-label="Delete"
-          title="Delete"
+          aria-label={t("Delete")}
+          title={t("Delete")}
           onClick={() => {
-            studio.changeProject((project) => removeResearch(project, item.id), { label: "deleting research" });
+            studio.changeProject((project) => removeResearch(project, item.id), { label: t("deleting research") });
             onList();
-            studio.notify(`Deleted ${nameOf(item)}.`, { action: { label: "Undo", run: studio.undo } });
+            studio.notify(t("Deleted {nameOf}.", { nameOf: nameOf(item) }), { action: { label: t("Undo"), run: studio.undo } });
           }}
         >
           <TrashIcon size={16} />
@@ -99,7 +100,7 @@ export function ResearchView({ item, onList }: { item: ResearchItem; onList: () 
           <LinkIcon size={14} /> {item.kind === "link" ? item.url : hostOf(item.url)}
         </a>
       )}
-      <textarea className="research-note" rows={2} value={item.note ?? ""} placeholder="Notes" aria-label="Notes" onChange={(event) => set({ note: event.target.value }, "note")} />
+      <textarea className="research-note" rows={2} value={item.note ?? ""} placeholder={t("Notes")} aria-label={t("Notes")} onChange={(event) => set({ note: event.target.value }, "note")} />
       {item.file && <ResearchFile key={item.file} item={item} />}
     </div>
   );
@@ -117,7 +118,7 @@ function ResearchFile({ item }: { item: ResearchItem }) {
     let url = "";
     const read = async (): Promise<Shown> => {
       const bytes = await readFile(file);
-      if (!bytes) throw new Error("This file is missing from the book’s folder.");
+      if (!bytes) throw new Error(t("This file is missing from the book’s folder."));
       const data = () => bytes.slice().buffer;
       if (item.kind === "pdf") return { pdf: bytes };
       if (item.kind === "picture") return { picture: (url = URL.createObjectURL(new Blob([data()]))) };
@@ -128,7 +129,7 @@ function ResearchFile({ item }: { item: ResearchItem }) {
       const [{ blocksFromFile }, { blocksToMarkdown }] = await Promise.all([import("../model/blocks"), import("../model/importPlan")]);
       return { text: parseProse(blocksToMarkdown((await blocksFromFile(file, data())).map((block) => (block.type === "heading" ? { type: "paragraph", markdown: `**${block.text.replace(/([\\*_])/g, "\\$1")}**` } : block)))) };
     };
-    void read().then((next) => (gone ? URL.revokeObjectURL(url) : setShown(next)), (reason: Error) => !gone && setError(reason.message || "That file could not be read."));
+    void read().then((next) => (gone ? URL.revokeObjectURL(url) : setShown(next)), (reason: Error) => !gone && setError(reason.message || t("That file could not be read.")));
     return () => {
       gone = true;
       if (url) URL.revokeObjectURL(url);
@@ -136,8 +137,8 @@ function ResearchFile({ item }: { item: ResearchItem }) {
   }, [file, item.kind, readFile]);
   const text = useMemo(() => (shown && "text" in shown ? <ProseView blocks={shown.text} /> : null), [shown]);
   if (error) return <p className="danger-text">{error}</p>;
-  if (!shown) return <p className="muted">Opening…</p>;
-  if ("pdf" in shown) return <Suspense fallback={<p className="muted">Opening…</p>}><PdfPages bytes={shown.pdf} /></Suspense>;
+  if (!shown) return <p className="muted">{t("Opening…")}</p>;
+  if ("pdf" in shown) return <Suspense fallback={<p className="muted">{t("Opening…")}</p>}><PdfPages bytes={shown.pdf} /></Suspense>;
   if ("picture" in shown) return <img className="research-picture" src={shown.picture} alt={nameOf(item)} />;
   // Shut in: it can't run anything, load anything, or go anywhere. Its links open in the browser.
   if ("page" in shown) return <iframe className="research-page" title={nameOf(item)} sandbox="allow-popups allow-popups-to-escape-sandbox" srcDoc={shown.page} />;

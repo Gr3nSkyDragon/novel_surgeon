@@ -1,6 +1,7 @@
+import { t } from "../i18n";
 import type { ProjectStore } from "./store";
 
-export function memoryStore(label = "Sample (not saved)"): ProjectStore {
+export function memoryStore(label = t("Sample (not saved)")): ProjectStore {
   const files = new Map<string, string | Uint8Array>();
   return {
     kind: "memory",

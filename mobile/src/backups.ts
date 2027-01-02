@@ -1,3 +1,4 @@
+import { t } from "../../src/i18n";
 import { Capacitor } from "@capacitor/core";
 import { Directory, Filesystem } from "@capacitor/filesystem";
 import { Share } from "@capacitor/share";
@@ -112,7 +113,7 @@ export function backUp(docs: Doc[], { now = false } = {}): Promise<number> {
       }
     }
     note({ failed: !!trouble });
-    if (trouble) throw new Error("Couldn't save a backup. This phone may be out of room.");
+    if (trouble) throw new Error(t("Couldn't save a backup. This phone may be out of room."));
     return made;
   });
   queue = run.catch(() => {});
@@ -123,7 +124,7 @@ export async function openCopy({ place, path }: Kept) {
   const { data } = await Filesystem.readFile({ directory: place, path });
   const file = typeof data === "string" ? await (await fetch(`data:application/octet-stream;base64,${data}`)).blob() : data;
   const copy = await readCopy(file);
-  if (!copy) throw new Error("That backup can't be read.");
+  if (!copy) throw new Error(t("That backup can't be read."));
   return copy;
 }
 
@@ -148,7 +149,7 @@ export async function shareCopy(copy: Kept): Promise<void> {
 
 /** Where to look for them outside the app. */
 export function whereKept(list: Kept[]): string {
-  if (Capacitor.getPlatform() === "ios") return "In Files > On My iPhone > Apprentice. Deleted with the app, so share one to keep it safe.";
-  if (list.some((copy) => copy.place === Directory.Documents) || !list.length) return "In Documents > Apprentice Backups.";
-  return "Kept inside the app. Deleted with it, so share one to keep it safe.";
+  if (Capacitor.getPlatform() === "ios") return t("In Files > On My iPhone > Apprentice. Deleted with the app, so share one to keep it safe.");
+  if (list.some((copy) => copy.place === Directory.Documents) || !list.length) return t("In Documents > Apprentice Backups.");
+  return t("Kept inside the app. Deleted with it, so share one to keep it safe.");
 }

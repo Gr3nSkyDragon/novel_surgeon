@@ -1,3 +1,4 @@
+import { t } from "../i18n";
 import { outlineOf } from "./points";
 import type { Row } from "./rows";
 
@@ -61,7 +62,7 @@ export function joinLines(text: string): string {
 }
 
 /** What each is called in the apps. */
-export const WAYS: [Lines, string][] = [["written", "Lines"], ["joined", "Sentences"], ["outline", "Outline"]];
+export const WAYS: [Lines, string][] = [["written", t("Lines")], ["joined", t("Sentences")], ["outline", t("Outline")]];
 export const linesOf = (kept: unknown): Lines => (kept === "written" || kept === "outline" ? kept : "joined");
 
 /** The words each way. What is changed in one stays there when looking at another. */

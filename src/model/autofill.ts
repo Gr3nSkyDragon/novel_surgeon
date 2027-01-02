@@ -1,3 +1,4 @@
+import { t, tn } from "../i18n";
 import { speechSpans } from "../analysis/filters";
 import { SPEECH_VERBS } from "../analysis/lexicon";
 import { bible, entryById, newEntry, updateEntry, type Entry, type EntryKind, type OverviewKey, type Tier } from "./bible";
@@ -370,7 +371,7 @@ export function proposeRelations(project: Project, scenes: ReadScene[]): Relatio
       if (surname(a) && surname(a) === surname(b) && !stated.has(pair(a.id, b.id)) && namesakes < 12) {
         namesakes += 1;
         stated.add(pair(a.id, b.id));
-        add(a.id, b.id, "family", `Both are named ${surname(a)}`, false);
+        add(a.id, b.id, "family", t("Both are named {a}", { a: surname(a) }), false);
       }
     }
   });
@@ -389,7 +390,7 @@ export function proposeRelations(project: Project, scenes: ReadScene[]): Relatio
     .forEach(([key, count]) => {
       const [a, b] = key.split("|");
       if (stated.has(key) || count < Math.min(2, scenes.length)) return;
-      add(a, b, "knows", `In ${count === 1 ? "one scene" : `${count} scenes`} together`, count >= 3 && count >= Math.min(seen.get(a)!, seen.get(b)!) * 0.25);
+      add(a, b, "knows", t("In {count} together", { count: tn(count, "one scene", "{count} scenes", { count }) }), count >= 3 && count >= Math.min(seen.get(a)!, seen.get(b)!) * 0.25);
     });
   return [...picks.values()].slice(0, 80);
 }
@@ -413,9 +414,9 @@ export function proposeOverview(project: Project, scenes: ReadScene[], picks: Sc
   const count = (pattern: RegExp) => told.match(pattern)?.length ?? 0;
   const past = count(/\b(?:was|were|had|did|said|went|came|looked|took|could)\b/g);
   const present = count(/\b(?:is|are|has|does|says|goes|comes|looks|takes|can|am)\b/g);
-  const tense = past > present * 2 ? "past tense" : present > past * 2 ? "present tense" : "mixed tenses";
+  const tense = past > present * 2 ? t("past tense") : present > past * 2 ? t("present tense") : t("mixed tenses");
   const firsts = firstPersonShare(scenes);
-  const person = firsts > 0.6 ? "First person" : firsts < 0.2 ? "Third person" : "First and third person";
+  const person = firsts > 0.6 ? t("First person") : firsts < 0.2 ? t("Third person") : t("First and third person");
   const eyes = new Map<string, number>();
   const beats = new Map(project.chapters.flatMap((chapter) => chapter.beats.map((beat) => [beat.id, beat] as const)));
   for (const pick of picks) {
@@ -424,7 +425,7 @@ export function proposeOverview(project: Project, scenes: ReadScene[], picks: Sc
   }
   const all = [...eyes.values()].reduce((sum, value) => sum + value, 0);
   const names = [...eyes].filter(([, value]) => value >= Math.max(2, all * 0.1) || scenes.length < 6).sort((a, b) => b[1] - a[1]).slice(0, 6).map(([id]) => entryById(project, id)?.name.trim()).filter(Boolean);
-  return [{ key: "pov", label: "Point of view and tense", value: `${person}, ${tense}${all >= scenes.length * 0.4 && names.length ? `. Seen mostly through ${names.length > 1 ? `${names.slice(0, -1).join(", ")} and ${names.at(-1)}` : names[0]}.` : "."}` }];
+  return [{ key: "pov", label: t("Point of view and tense"), value: `${person}, ${tense}${all >= scenes.length * 0.4 && names.length ? t(". Seen mostly through {x}.", { x: names.length > 1 ? t("{names} and {at}", { names: names.slice(0, -1).join(", "), at: names.at(-1) }) : names[0] }) : "."}` }];
 }
 
 /* ---------- Everything together ---------- */

@@ -1,3 +1,4 @@
+import { t } from "../i18n";
 /**
  * A thesaurus that needs no connection, made from WordNet (see
  * scripts/build_thesaurus.mjs for the file). Words are found whatever form
@@ -45,9 +46,9 @@ const vowels = (word: string) => word.replace(/(?:[^laeiouy]es|[^t]ed|[^laeiouy]
 const doubles = (word: string) => /[^aeiou][aeiou][bdgklmnprtvz]$/.test(word) && !/[aeiou]{2}.$/.test(word) && (vowels(word) === 1 || LATE.test(word));
 
 function add(word: string, ending: "s" | "ed" | "ing" | "er" | "est"): string {
-  if (ending === "s") return /(?:s|x|z|ch|sh)$/.test(word) ? `${word}es` : /[^aeiou]y$/.test(word) ? `${word.slice(0, -1)}ies` : /[^aeiou]o$/.test(word) ? `${word}es` : `${word}s`;
-  if (ending === "ing" && /ie$/.test(word)) return `${word.slice(0, -2)}ying`;
-  if (ending === "ing" && /[^eoy]e$/.test(word)) return `${word.slice(0, -1)}ing`;
+  if (ending === "s") return /(?:s|x|z|ch|sh)$/.test(word) ? t("{word}es", { word }) : /[^aeiou]y$/.test(word) ? t("{word}ies", { word: word.slice(0, -1) }) : /[^aeiou]o$/.test(word) ? t("{word}es", { word }) : `${word}s`;
+  if (ending === "ing" && /ie$/.test(word)) return t("{word}ying", { word: word.slice(0, -2) });
+  if (ending === "ing" && /[^eoy]e$/.test(word)) return t("{word}ing", { word: word.slice(0, -1) });
   if (ending !== "ing" && /e$/.test(word)) return word + ending.slice(1);
   if (ending !== "ing" && /[^aeiou]y$/.test(word)) return `${word.slice(0, -1)}i${ending}`;
   if (/c$/.test(word)) return `${word}k${ending}`;

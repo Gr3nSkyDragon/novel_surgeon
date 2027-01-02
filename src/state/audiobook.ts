@@ -1,3 +1,4 @@
+import { t } from "../i18n";
 import { useSyncExternalStore } from "react";
 import type { Speech } from "../model/speakers";
 import { id3, join, type Mp3Label } from "../voice/id3";
@@ -138,7 +139,7 @@ export async function makeAudiobook(order: AudioOrder): Promise<AudioJob["file"]
       }
       const made = await new Promise<{ bytes: Uint8Array; seconds: number }>((resolve, reject) => {
         encoder.onmessage = ({ data }: MessageEvent<{ bytes: Uint8Array; seconds: number } | { error: string }>) => ("error" in data ? reject(new Error(data.error)) : resolve(data));
-        encoder.onerror = () => reject(new Error("The MP3 could not be written."));
+        encoder.onerror = () => reject(new Error(t("The MP3 could not be written.")));
         const request: Mp3Request = { type: "finish" };
         encoder.postMessage(request);
       });
@@ -154,7 +155,7 @@ export async function makeAudiobook(order: AudioOrder): Promise<AudioJob["file"]
     return file;
   } catch (reason) {
     if (mine.signal.aborted || stop !== mine) return null;
-    set({ phase: "failed", error: reason instanceof Error ? reason.message : "The MP3 could not be made." });
+    set({ phase: "failed", error: reason instanceof Error ? reason.message : t("The MP3 could not be made.") });
     return null;
   } finally {
     encoder.terminate();
@@ -170,7 +171,7 @@ function scriptOf(order: AudioOrder, at: number): Line[] {
   const { id, title, prose } = order.chapters[at];
   const lines = chapterLines(title, prose, order.cast?.speeches[id]?.filter((speech) => speech.who && order.cast!.voices[speech.who]));
   if (at > 0 || !order.announce) return lines;
-  const opening = order.author ? `${order.title}, by ${order.author}.` : `${order.title}.`;
+  const opening = order.author ? t("{title}, by {author}.", { title: order.title, author: order.author }) : `${order.title}.`;
   return [{ block: -1, at: 0, length: 0, text: opening, pause: PAUSE.chapter }, ...lines];
 }
 
@@ -208,7 +209,7 @@ async function pack(order: AudioOrder, finished: { title: string; bytes: Uint8Ar
 }
 
 const mp3 = (label: Mp3Label, parts: Uint8Array[]) => new Blob([id3(label), ...parts] as BlobPart[], { type: "audio/mpeg" });
-const fileWords = (title: string) => title.replace(/[\\/:*?"<>|]+/g, " ").replace(/\s+/g, " ").trim().replace(/\.+$/, "").slice(0, 80) || "Untitled";
+const fileWords = (title: string) => title.replace(/[\\/:*?"<>|]+/g, " ").replace(/\s+/g, " ").trim().replace(/\.+$/, "").slice(0, 80) || t("Untitled");
 
 /** The desktop app keeps the computer from sleeping; a browser has no say in that. */
 async function stayAwake(on: boolean): Promise<void> {

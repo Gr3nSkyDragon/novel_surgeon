@@ -1,13 +1,14 @@
+import { t, tx } from "../i18n";
 import { useEffect, useState } from "react";
 import { backupPlace, listBackups, type Backup, type BackupPlace } from "../storage/library";
 import { useStudio } from "../state/studio";
 import { Dialog } from "./Dialog";
 
-const REASONS: Record<Backup["reason"], string> = { daily: "Daily", close: "On closing", asked: "Made by you", restore: "Before a restore" };
+const REASONS: Record<Backup["reason"], string> = { daily: t("Daily"), close: t("On closing"), asked: t("Made by you"), restore: t("Before a restore") };
 
 export function BackupsDialog({ id, title, onClose }: { id: string; title: string; onClose: () => void }) {
   return (
-    <Dialog title={`Backups of “${title}”`} className="stack-dialog backups-dialog" onClose={onClose}>
+    <Dialog title={t("Backups of “{title}”", { title })} className="stack-dialog backups-dialog" onClose={onClose}>
       <BackupList id={id} onDone={onClose} showPlace />
     </Dialog>
   );
@@ -26,7 +27,7 @@ export function BackupList({ id, onDone, showPlace }: { id: string; /** The book
       .then(setBackups)
       .catch(() => {
         setBackups([]);
-        setProblem("The backups could not be read.");
+        setProblem(t("The backups could not be read."));
       });
   useEffect(() => {
     void load();
@@ -46,7 +47,7 @@ export function BackupList({ id, onDone, showPlace }: { id: string; /** The book
     <>
       {place?.folder && (
         <p className={place.found ? "muted small place" : "danger-text small place"}>
-          {place.found ? `Kept in ${place.folder}` : `${place.folder} can’t be reached. Until it can, copies go in your books folder.`}
+          {place.found ? t("Kept in {folder}", { folder: place.folder }) : t("{folder} can’t be reached. Until it can, copies go in your books folder.", { folder: place.folder })}
         </p>
       )}
       {problem && (
@@ -55,9 +56,9 @@ export function BackupList({ id, onDone, showPlace }: { id: string; /** The book
         </p>
       )}
       {backups === null ? (
-        <p className="muted">Opening…</p>
+        <p className="muted">{t("Opening…")}</p>
       ) : backups.length === 0 ? (
-        <p className="muted">No backups yet.</p>
+        <p className="muted">{t("No backups yet.")}</p>
       ) : (
         <ul className="backup-list">
           {backups.map((backup) => (
@@ -65,27 +66,26 @@ export function BackupList({ id, onDone, showPlace }: { id: string; /** The book
               <span className="backup-text">
                 <strong>{new Date(backup.at).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" })}</strong>
                 <span className="muted small">
-                  {REASONS[backup.reason] ?? "Backup"} · {backup.words.toLocaleString()} words
-                  {backup.beside && " · In your books folder"}
+                  {tx("{x} · {words} words{beside}", { x: REASONS[backup.reason] ?? t("Backup"), words: backup.words.toLocaleString(), beside: backup.beside && t(" · In your books folder") })}
                 </span>
               </span>
               {confirm === backup.stamp ? (
                 <span className="row">
-                  <span className="small">Replace the book as it is now?</span>
+                  <span className="small">{t("Replace the book as it is now?")}</span>
                   <button type="button" className="primary small" disabled={busy} onClick={() => void run(() => studio.restoreBackup(id, backup.stamp), onDone)}>
-                    Restore
+                    {t("Restore")}
                   </button>
                   <button type="button" className="ghost small" disabled={busy} onClick={() => setConfirm(null)}>
-                    Cancel
+                    {t("Cancel")}
                   </button>
                 </span>
               ) : (
                 <span className="row">
-                  <button type="button" className="ghost small" disabled={busy} title="Adds it to your library beside this book" onClick={() => void run(() => studio.copyBackup(id, backup.stamp), onDone)}>
-                    Open as a copy
+                  <button type="button" className="ghost small" disabled={busy} title={t("Adds it to your library beside this book")} onClick={() => void run(() => studio.copyBackup(id, backup.stamp), onDone)}>
+                    {t("Open as a copy")}
                   </button>
                   <button type="button" className="ghost small" disabled={busy} onClick={() => setConfirm(backup.stamp)}>
-                    Restore
+                    {t("Restore")}
                   </button>
                 </span>
               )}
@@ -95,7 +95,7 @@ export function BackupList({ id, onDone, showPlace }: { id: string; /** The book
       )}
       <div className="row">
         <button type="button" disabled={busy} onClick={() => void run(async () => (await studio.makeBackup(id), await load(), false))}>
-          Back up now
+          {t("Back up now")}
         </button>
       </div>
     </>

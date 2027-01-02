@@ -1,3 +1,4 @@
+import { t } from "../i18n";
 import { SCENE_START, runsOf, textOfRuns, withoutContd, type Element, type ReadScript, type Run, type ScriptLine } from "./screenplay";
 import { titleFrom } from "./scriptFdx";
 
@@ -34,7 +35,7 @@ const CONTINUES = /\s*\((?:CONT['’]?D|CONTINUED|CONT\.?)\)\s*$/i;
 
 export function readScriptPdf(pages: PdfPage[]): ReadScript {
   const sheets = pages.map((page) => ({ ...page, rows: rowsOf(page) }));
-  if (!sheets.some((sheet) => sheet.rows.length)) throw new Error("There are no words in that PDF. It may be a scan, which is only pictures of pages.");
+  if (!sheets.some((sheet) => sheet.rows.length)) throw new Error(t("There are no words in that PDF. It may be a scan, which is only pictures of pages."));
   const isHeading = (row: Row) => SCENE_START.test(`${withoutNumber(row.text)} `) && row.text === row.text.toUpperCase();
   const headings = sheets.flatMap((sheet) => sheet.rows.filter(isHeading));
   const numbered = headings.filter((row) => /^[A-Z]?\d+[A-Z]?\.?\s/.test(row.text)).length > headings.length / 2;
@@ -43,7 +44,7 @@ export function readScriptPdf(pages: PdfPage[]): ReadScript {
   for (const sheet of sheets) for (const row of sheet.rows) starts.set(Math.round(row.x / 4) * 4, (starts.get(Math.round(row.x / 4) * 4) ?? 0) + 1);
   const common = [...starts].filter(([, count]) => count > 2).map(([x]) => x);
   const base = headings.length && !numbered ? middleOf(headings.map((row) => row.x)) : common.length ? Math.min(...common.filter((x) => x > 60)) : 108;
-  if (!headings.length && sheets.length > 1 && !common.length) throw new Error("That PDF doesn’t look like a screenplay.");
+  if (!headings.length && sheets.length > 1 && !common.length) throw new Error(t("That PDF doesn’t look like a screenplay."));
 
   let titlePage = {};
   const first = sheets[0];

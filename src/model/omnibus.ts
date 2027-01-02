@@ -1,3 +1,4 @@
+import { t } from "../i18n";
 import { parseOpening } from "./openings";
 import { bibleSayings } from "./bibleMentions";
 import { respectNumbers } from "./chapterNumbers";
@@ -73,7 +74,7 @@ export function bundleOmnibus(title: string, books: OmnibusBook[]): { project: P
       const from = beatIds.get(setup.from);
       if (from) setups.push({ ...setup, id: setupIds.get(setup.id)!, from, ...(twist ? { twist: setupIds.get(twist) } : {}), ...(to && !toBook && beatIds.has(to) ? { to: beatIds.get(to)! } : {}) });
     }
-    acts.push({ id: createId("act"), title: book.project.title.trim() || "Untitled", chapterIds });
+    acts.push({ id: createId("act"), title: book.project.title.trim() || t("Untitled"), chapterIds });
     for (const saying of [...(book.project.sayings ?? []), ...bibleSayings(book.project)]) {
       const key = saying.word.trim().toLowerCase();
       if (!key || said.has(key)) continue;
@@ -84,11 +85,11 @@ export function bundleOmnibus(title: string, books: OmnibusBook[]): { project: P
 
   let project: Project = {
     version: 1,
-    title: title.trim() || "Omnibus",
+    title: title.trim() || t("Omnibus"),
     autoNumber: true,
     createdAt: Date.now(),
     chapters,
-    acts: acts.length ? acts : [{ id: createId("act"), title: "Draft", chapterIds: [] }],
+    acts: acts.length ? acts : [{ id: createId("act"), title: t("Draft"), chapterIds: [] }],
     colorTags: tags.length ? tags : first.colorTags.map((tag) => ({ ...tag, id: createId("tag") })),
     boards: [],
     theme: first.theme,

@@ -1,3 +1,4 @@
+import { t } from "../i18n";
 import { useMemo, useRef, useState, type CSSProperties, type DragEvent, type ReactNode, type RefObject } from "react";
 import { bible, byName } from "../model/bible";
 import { cardShows, chapterCards, sceneLines, withBeat, type CardFilter, type SceneCard, type SceneSpot } from "../model/corkboard";
@@ -13,10 +14,10 @@ import { placeAt, useDragSlide } from "./dragSlide";
 import { ScenePanel } from "./SceneDetails";
 
 const COLORS = [
-  { id: "status", label: "Status" },
-  { id: "pov", label: "POV" },
-  { id: "line", label: "Plotline" },
-  { id: "tag", label: "Chapter tag" },
+  { id: "status", label: t("Status") },
+  { id: "pov", label: t("POV") },
+  { id: "line", label: t("Plotline") },
+  { id: "tag", label: t("Chapter tag") },
 ] as const;
 type ColorBy = (typeof COLORS)[number]["id"];
 const KEY = "novel-surgeon.sceneColors";
@@ -71,7 +72,7 @@ export function SceneCards({ groups, flow, scroller, topCover, tools }: { groups
     <label className="field-inline small">
       {label}
       <select value={value ?? ""} onChange={(event) => onPick(event.target.value || undefined)}>
-        <option value="">All</option>
+        <option value="">{t("All")}</option>
         {options.map((option) => (
           <option key={option.id} value={option.id}>
             {option.label}
@@ -85,11 +86,11 @@ export function SceneCards({ groups, flow, scroller, topCover, tools }: { groups
     <div className="scene-board">
       <div className="scene-board-tools">
         {tools}
-        {lines.length > 0 && pick("Plotline", active.line, lines.map((line) => ({ id: line.id, label: line.name || "Untitled" })), (line) => setFilter((old) => ({ ...old, line })))}
-        {povs.length > 0 && pick("POV", active.pov, povs.map((entry) => ({ id: entry.id, label: entry.name.trim() || "Unnamed" })), (pov) => setFilter((old) => ({ ...old, pov })))}
-        {pick("Status", active.status, [...SCENE_STATUSES, { id: "none", label: "Not set" }], (status) => setFilter((old) => ({ ...old, status })))}
+        {lines.length > 0 && pick("Plotline", active.line, lines.map((line) => ({ id: line.id, label: line.name || t("Untitled") })), (line) => setFilter((old) => ({ ...old, line })))}
+        {povs.length > 0 && pick("POV", active.pov, povs.map((entry) => ({ id: entry.id, label: entry.name.trim() || t("Unnamed") })), (pov) => setFilter((old) => ({ ...old, pov })))}
+        {pick("Status", active.status, [...SCENE_STATUSES, { id: "none", label: t("Not set") }], (status) => setFilter((old) => ({ ...old, status })))}
         <label className="field-inline small">
-          Color by
+          {t("Color by")}
           <select
             value={colorBy}
             onChange={(event) => {
@@ -106,18 +107,18 @@ export function SceneCards({ groups, flow, scroller, topCover, tools }: { groups
           </select>
         </label>
         <span className="muted small">
-          {filtering ? `${count} of ${all.length}` : all.length} {all.length === 1 ? "scene" : "scenes"}
+          {filtering ? t("{count} of {all}", { count, all: all.length }) : all.length} {all.length === 1 ? t("scene") : t("scenes")}
           {filtering && (
             <>
               {" · "}
               <button type="button" className="link-button" onClick={() => setFilter({})}>
-                Show all
+                {t("Show all")}
               </button>
             </>
           )}
         </span>
       </div>
-      {filtering && !count && <p className="muted scene-board-empty">No scenes match.</p>}
+      {filtering && !count && <p className="muted scene-board-empty">{t("No scenes match.")}</p>}
       <div ref={row} className={`scene-board-acts ${flow}`} {...slide.area}>
         {groups.map((group) => {
           const chapterIds = filtering ? group.chapterIds.filter((id) => shown(id).length) : group.chapterIds;
@@ -137,8 +138,8 @@ export function SceneCards({ groups, flow, scroller, topCover, tools }: { groups
                       data-slide=""
                       onDragOver={(event) => slide.over(event, { chapterId: id, index: placeAt(event.currentTarget, ".scene-card", event, down ? "down" : "grid") })}
                     >
-                      <button type="button" className="scene-board-title" title="Open this chapter" onClick={() => studio.selectChapter(id, { scroll: true })}>
-                        {chapter.title || "Untitled chapter"}
+                      <button type="button" className="scene-board-title" title={t("Open this chapter")} onClick={() => studio.selectChapter(id, { scroll: true })}>
+                        {chapter.title || t("Untitled chapter")}
                       </button>
                       <div className="scene-board-cards">
                         {slide.fill(here, cardId, spot?.chapterId === id ? spot.index : null, (card, at) => (
@@ -156,7 +157,7 @@ export function SceneCards({ groups, flow, scroller, topCover, tools }: { groups
                               last={(chapterId) => (cards.get(chapterId)?.at(-1)?.index ?? -1) + 1}
                             />
                         ))}
-                        {!here.length && spot?.chapterId !== id && <p className="muted small scene-board-none">No scenes yet</p>}
+                        {!here.length && spot?.chapterId !== id && <p className="muted small scene-board-none">{t("No scenes yet")}</p>}
                       </div>
                     </div>
                   );
@@ -196,7 +197,7 @@ function Card({
   const studio = useStudio();
   const { chapterId, index, beat } = card;
   const { pov, place, cast } = beat ? sceneEntries(project, beat) : { pov: undefined, place: undefined, cast: [] };
-  const others = cast.filter((entry) => entry.id !== pov?.id).map((entry) => entry.name.trim() || "Unnamed");
+  const others = cast.filter((entry) => entry.id !== pov?.id).map((entry) => entry.name.trim() || t("Unnamed"));
   const status = SCENE_STATUSES.find((item) => item.id === beat?.scene?.status);
   const lines = sceneLines(project, chapterId, beat);
   const where = [place?.name.trim(), beat?.scene?.when?.trim()].filter(Boolean).join(" · ");
@@ -215,8 +216,8 @@ function Card({
     >
       <textarea
         className="card-text"
-        aria-label={`Scene ${index + 1}`}
-        placeholder={card.opening ? `“${card.opening}”` : "What happens"}
+        aria-label={t("Scene {index}", { index: index + 1 })}
+        placeholder={card.opening ? `“${card.opening}”` : t("What happens")}
         value={beat?.text ?? ""}
         onChange={(event) => {
           const text = event.target.value;
@@ -231,17 +232,17 @@ function Card({
       />
       {(pov || others.length > 0) && (
         <p className="scene-card-people">
-          {pov && <strong>{pov.name.trim() || "Unnamed"}</strong>}
-          {others.length > 0 && <span>{pov ? ` with ${others.join(", ")}` : others.join(", ")}</span>}
+          {pov && <strong>{pov.name.trim() || t("Unnamed")}</strong>}
+          {others.length > 0 && <span>{pov ? t(" with {others}", { others: others.join(", ") }) : others.join(", ")}</span>}
         </p>
       )}
       {where && <p className="muted small">{where}</p>}
       <footer>
         {status && <span className="scene-card-status">{status.label}</span>}
         {lines.map((line) => (
-          <i key={line.id} className="scene-card-line" style={{ background: line.hex }} title={line.name || "Untitled"} />
+          <i key={line.id} className="scene-card-line" style={{ background: line.hex }} title={line.name || t("Untitled")} />
         ))}
-        <span className="muted small">{card.words ? `${card.words.toLocaleString()} words` : ""}</span>
+        <span className="muted small">{card.words ? t("{words} words", { words: card.words.toLocaleString() }) : ""}</span>
         <button
           type="button"
           className="ghost small"
@@ -250,18 +251,18 @@ function Card({
             if (beat) return onOpen(beat.id);
             // A scene that has only been written gets its beat when there is something to keep in it.
             const made = withBeat(project, chapterId, index);
-            studio.changeProject(() => made.project, { label: "scene details" });
+            studio.changeProject(() => made.project, { label: t("scene details") });
             onOpen(made.beatId);
           }}
         >
-          Details
+          {t("Details")}
         </button>
       </footer>
       {open && beat && (
         <>
           <ScenePanel project={project} chapterId={chapterId} beat={beat} />
           <label className="scene-field scene-card-move">
-            <span>Move to the end of</span>
+            <span>{t("Move to the end of")}</span>
             <select
               value=""
               onChange={(event) => {
@@ -274,7 +275,7 @@ function Card({
                 <optgroup key={group.id} label={group.title}>
                   {group.chapterIds.map((id) => (
                     <option key={id} value={id}>
-                      {project.chapters.find((chapter) => chapter.id === id)?.title || "Untitled chapter"}
+                      {project.chapters.find((chapter) => chapter.id === id)?.title || t("Untitled chapter")}
                     </option>
                   ))}
                 </optgroup>

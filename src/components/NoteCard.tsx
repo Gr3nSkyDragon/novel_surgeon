@@ -1,3 +1,4 @@
+import { t } from "../i18n";
 import { memo, useEffect, useRef, useState } from "react";
 import { typedAround, withLive } from "../dictation/liveText";
 import { NOTE_COLORS } from "../model/scratch";
@@ -64,7 +65,7 @@ export const NoteCard = memo(function NoteCard({
           className="note-place"
           disabled={!reachable}
           onClick={() => actions.visit(note)}
-          title={reachable ? `Go to this place in “${place}”` : "This note's chapter was deleted"}
+          title={reachable ? t("Go to this place in “{place}”", { place }) : t("This note's chapter was deleted")}
         >
           <PinIcon size={13} />
           <span>{note.pin?.quote || place}</span>
@@ -72,9 +73,9 @@ export const NoteCard = memo(function NoteCard({
       )}
       <textarea
         ref={field}
-        aria-label="Note"
+        aria-label={t("Note")}
         value={shown?.value ?? note.text}
-        placeholder="Write or dictate…"
+        placeholder={t("Write or dictate…")}
         onFocus={() => setNotesPanel({ chosen: note.id })}
         onChange={(event) => {
           const text = shown ? typedAround(shown, event.target.value)?.text : event.target.value;
@@ -83,7 +84,7 @@ export const NoteCard = memo(function NoteCard({
       />
       <div ref={picker}>
         <footer>
-          <button type="button" className="icon-button" aria-label="Note color" title="Color" aria-expanded={picking} onClick={() => setPicking((open) => !open)}>
+          <button type="button" className="icon-button" aria-label={t("Note color")} title={t("Color")} aria-expanded={picking} onClick={() => setPicking((open) => !open)}>
             <span className="note-color-dot" />
           </button>
           {(note.pin || canPin) && (
@@ -91,8 +92,8 @@ export const NoteCard = memo(function NoteCard({
               type="button"
               className={note.pin ? "icon-button on" : "icon-button"}
               aria-pressed={!!note.pin}
-              aria-label={note.pin ? "Unpin from the text" : "Pin to the text"}
-              title={note.pin ? "Unpin from the text" : "Pin to the text"}
+              aria-label={note.pin ? t("Unpin from the text") : t("Pin to the text")}
+              title={note.pin ? t("Unpin from the text") : t("Pin to the text")}
               onMouseDown={(event) => event.preventDefault()}
               onClick={() => actions.togglePin(note)}
             >
@@ -107,17 +108,17 @@ export const NoteCard = memo(function NoteCard({
             // Keep the cursor where it is in the chapter.
             onMouseDown={(event) => event.preventDefault()}
             onClick={() => actions.insert(note)}
-            title={target ? `Put a copy in “${target}”` : "Open a chapter first"}
+            title={target ? t("Put a copy in “{target}”", { target }) : t("Open a chapter first")}
           >
-            Put in chapter
+            {t("Put in chapter")}
           </button>
-          <button type="button" className="icon-button" aria-label="Delete note" title="Delete" onClick={() => actions.remove(note.id)}>
+          <button type="button" className="icon-button" aria-label={t("Delete note")} title={t("Delete")} onClick={() => actions.remove(note.id)}>
             <TrashIcon size={15} />
           </button>
         </footer>
         {picking && (
-          <div className="note-colors" role="group" aria-label="Note color">
-            {[{ name: "No color", hex: undefined }, ...NOTE_COLORS].map((choice) => (
+          <div className="note-colors" role="group" aria-label={t("Note color")}>
+            {[{ name: t("No color"), hex: undefined }, ...NOTE_COLORS].map((choice) => (
               <button
                 key={choice.name}
                 type="button"

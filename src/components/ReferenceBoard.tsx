@@ -1,3 +1,4 @@
+import { t } from "../i18n";
 import { Controls, Handle, Position, ReactFlow, ReactFlowProvider, type Edge, type Node, type NodeProps } from "@xyflow/react";
 import "@xyflow/react/dist/style.css";
 import { useMemo, type CSSProperties } from "react";
@@ -13,7 +14,7 @@ function BubbleShown({ data: { node, url } }: NodeProps<Bubble>) {
     <div className={`bubble ${kind}${node.image && kind === "topic" ? " pictured" : ""}`} style={style}>
       <Handle type="source" position={Position.Bottom} isConnectable={false} />
       <Handle type="target" position={Position.Top} isConnectable={false} />
-      {url && (kind === "picture" ? <div className="picture-frame"><img src={url} alt={node.text || node.label || "Picture"} draggable={false} /></div> : <img className="inner-picture" src={url} alt="" draggable={false} />)}
+      {url && (kind === "picture" ? <div className="picture-frame"><img src={url} alt={node.text || node.label || t("Picture")} draggable={false} /></div> : <img className="inner-picture" src={url} alt="" draggable={false} />)}
       {node.label && (kind === "topic" ? <span className="topic-label">{node.label}</span> : <strong className={kind === "picture" ? "caption" : undefined}>{node.label}</strong>)}
       {node.text && kind !== "topic" && <p className={kind === "picture" ? "caption" : undefined}>{node.text}</p>}
     </div>
@@ -33,7 +34,7 @@ export function ReferenceBoard({ board, assetUrls }: { board: Board; assetUrls: 
     [board.nodes, assetUrls],
   );
   const edges = useMemo<Edge[]>(() => boardEdges(board.nodes, board.links, board.bends).map((edge) => ({ id: edge.id, source: edge.source, target: edge.target, type: "straight" })), [board]);
-  if (!board.nodes.length) return <p className="muted">This board is empty.</p>;
+  if (!board.nodes.length) return <p className="muted">{t("This board is empty.")}</p>;
   return (
     <ReactFlowProvider>
       <div className="reference-board">

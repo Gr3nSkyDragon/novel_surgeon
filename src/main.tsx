@@ -1,4 +1,5 @@
 import "./styles.css";
+import { loadLanguage } from "./language";
 import { restoreSettings } from "./state/keptSettings";
 
 /**
@@ -7,6 +8,7 @@ import { restoreSettings } from "./state/keptSettings";
  */
 async function start(): Promise<void> {
   await restoreSettings();
+  await loadLanguage();
   const [{ StrictMode, createElement }, { createRoot }, { App }, { applyAppearance }, { registerBundledFonts }, { boxArtCss, onOwnBoxes, ownBoxCss }] = await Promise.all([
     import("react"),
     import("react-dom/client"),

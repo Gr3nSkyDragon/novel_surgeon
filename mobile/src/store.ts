@@ -1,3 +1,4 @@
+import { t } from "../../src/i18n";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { firstSeen, homecomingText } from "../../src/model/phone";
 import { catchUp, isSameBook, readBook, startOf } from "./model/book";
@@ -117,7 +118,7 @@ export function useStore() {
       const pages = spreadOut(doc, book, latest.current.docs);
       const fresh = new Set([doc, ...pages].map((item) => item.id));
       const docs = [doc, ...pages, ...latest.current.docs.filter((item) => !fresh.has(item.id))];
-      if (JSON.stringify(docs).length > ROOM) throw new Error("Not enough room on this phone. Delete a book here, then try again.");
+      if (JSON.stringify(docs).length > ROOM) throw new Error(t("Not enough room on this phone. Delete a book here, then try again."));
       await keepOrigin(doc.id, file);
       await bringSnapshots(doc.id, snapshots, here && firstSeen(here.project, book.project, book.project.phone?.desk), { ...book.project.phone?.brought });
       for (const item of [doc, ...pages]) {
@@ -133,9 +134,9 @@ export function useStore() {
       const empty = new Set(booksIn(all).filter((book) => book.id !== doc.id && isBlank(book) && !all.some((item) => projectOf(item) === book.id && hasWork(item))).map((book) => book.id));
       settle({ ...latest.current, docs: all.filter((item) => !empty.has(projectOf(item))), project: doc.id });
       const modes = MODES.filter((mode) => [doc, ...pages].some((item) => item.mode === mode && hasWork(item)));
-      if (!caught) return { said: `Opened “${title}”: its book, and its own page in every tab.`, modes };
+      if (!caught) return { said: t("Opened “{title}”: its book, and its own page in every tab.", { title }), modes };
       const { updated, added, both, clashes, also } = caught.report;
-      const said = updated.length + added.length + both.length + clashes + also.length ? `Up to date with the desktop. From this phone: ${homecomingText(caught.report)}` : "Up to date with the desktop.";
+      const said = updated.length + added.length + both.length + clashes + also.length ? t("Up to date with the desktop. From this phone: {homecomingText}", { homecomingText: homecomingText(caught.report) }) : t("Up to date with the desktop.");
       return { said, modes };
     },
     [apply, change, turn, settle],
@@ -216,7 +217,7 @@ export function useStore() {
   const returnProject = useCallback(
     (project: string, docs: Doc[]) => {
       const others = latest.current.docs.filter((doc) => projectOf(doc) !== project && !docs.some((item) => item.id === doc.id));
-      if (JSON.stringify([...docs, ...others]).length > ROOM) throw new Error("Not enough room on this phone. Delete a book here, then try again.");
+      if (JSON.stringify([...docs, ...others]).length > ROOM) throw new Error(t("Not enough room on this phone. Delete a book here, then try again."));
       // Undo would mix the pages from before with the ones put back.
       for (const doc of [...docs, ...latest.current.docs.filter((item) => projectOf(item) === project)]) past.current.delete(doc.id);
       settle({ ...latest.current, docs: [...docs, ...others], project });

@@ -1,3 +1,4 @@
+import { t } from "../i18n";
 import { useSyncExternalStore } from "react";
 import { bytesToBase64 } from "../storage/store";
 import { everyWay, type Read } from "./lines";
@@ -21,7 +22,7 @@ const bridge = () => (window as unknown as { novelSurgeonDesk?: { scribe?: Bridg
 export class Stopped extends Error {}
 async function settle<T>(asked: Promise<Answer<T>>): Promise<T> {
   const answer = await asked;
-  if (!answer) throw new Error("Reading needs the installed app.");
+  if (!answer) throw new Error(t("Reading needs the installed app."));
   if (answer.ok) return answer.value;
   throw answer.stopped ? new Stopped() : new Error(answer.said);
 }
@@ -50,7 +51,7 @@ export async function getModel(id: ModelId): Promise<void> {
   try {
     await settle(desk.download(id));
   } catch (reason) {
-    if (!(reason instanceof Stopped)) set({ trouble: reason instanceof Error ? reason.message : "The download stopped. Try again to go on from there." });
+    if (!(reason instanceof Stopped)) set({ trouble: reason instanceof Error ? reason.message : t("The download stopped. Try again to go on from there.") });
   } finally {
     off();
     set({ getting: null });
@@ -72,7 +73,7 @@ export const photoOf = ({ id, changed }: Page) => `${AT}/${encodeURIComponent(id
 async function call<T>(path: string, method = "GET", body?: object): Promise<T> {
   const reply = await fetch(`${AT}${path}`, { method, headers: body ? { "Content-Type": "application/json" } : undefined, body: body && JSON.stringify(body) });
   const said = (await reply.json().catch(() => ({}))) as T & { error?: string };
-  if (!reply.ok) throw new Error(said.error ?? "The missives couldn't be reached.");
+  if (!reply.ok) throw new Error(said.error ?? t("The missives couldn't be reached."));
   return said;
 }
 export const listPages = async () => (await call<{ pages: Page[] }>("")).pages.map((page) => (page.words ? { ...page, words: { ...everyWay(page.words.written), ...page.words } } : page));

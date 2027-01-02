@@ -1,3 +1,4 @@
+import { t, tn, tx } from "../../src/i18n";
 import { useCallback, useEffect, useState } from "react";
 import { Capacitor } from "@capacitor/core";
 import { Sheet } from "./App";
@@ -11,7 +12,7 @@ const when = (at: number) => new Date(at).toLocaleString(undefined, { weekday: "
 const much = ({ count, of }: Kept) => `${count.toLocaleString()} ${of}`;
 
 /** Backups of work outside any project keep the name they always had. */
-const named = (title: string) => (title === "Loose pages" ? "No project" : title);
+const named = (title: string) => (title === "Loose pages" ? t("No project") : title);
 
 /** Earlier copies of each project: look through them, put one back, or send one somewhere safe. */
 export function BackupsSheet({ project, docs, onRestore, onClose }: { project: string; docs: Doc[]; onRestore: (copy: Opened) => void; onClose: () => void }) {
@@ -33,18 +34,18 @@ export function BackupsSheet({ project, docs, onRestore, onClose }: { project: s
     try {
       setSaid((await act()) ?? "");
     } catch (reason) {
-      if (!/cancel/i.test(String(reason))) (setWrong(true), setSaid(reason instanceof Error && !("code" in reason) ? reason.message : "That didn't work. The backup may have been moved or deleted."));
+      if (!/cancel/i.test(String(reason))) (setWrong(true), setSaid(reason instanceof Error && !("code" in reason) ? reason.message : t("That didn't work. The backup may have been moved or deleted.")));
     } finally {
       setBusy(false);
     }
   };
   if (open && sure) {
     return (
-      <Sheet title="Delete this backup?" onClose={() => setSure(false)}>
-        <p className="hint">{open.title}, {when(open.at)}. It can't be brought back.</p>
+      <Sheet title={t("Delete this backup?")} onClose={() => setSure(false)}>
+        <p className="hint">{tx("{title}, {when}. It can't be brought back.", { title: open.title, when: when(open.at) })}</p>
         <div className="actions">
-          <button type="button" className="primary" disabled={busy} onClick={() => void run(async () => (await deleteCopy(open), await load(), setSure(false), setOpen(null)))}>Delete</button>
-          <button type="button" disabled={busy} onClick={() => setSure(false)}>Keep it</button>
+          <button type="button" className="primary" disabled={busy} onClick={() => void run(async () => (await deleteCopy(open), await load(), setSure(false), setOpen(null)))}>{t("Delete")}</button>
+          <button type="button" disabled={busy} onClick={() => setSure(false)}>{t("Keep it")}</button>
         </div>
         <p role={wrong ? "alert" : "status"}>{said}</p>
       </Sheet>
@@ -55,9 +56,9 @@ export function BackupsSheet({ project, docs, onRestore, onClose }: { project: s
       <Sheet title={open.title} onClose={() => setOpen(null)}>
         <p className="hint">{when(open.at)} · {much(open)}</p>
         <div className="actions">
-          <button type="button" className="primary" disabled={busy} onClick={() => void run(async () => onRestore(await openCopy(open)))}>Restore</button>
-          {Capacitor.isNativePlatform() && <button type="button" disabled={busy} onClick={() => void run(() => shareCopy(open))}>Share</button>}
-          <button type="button" disabled={busy} onClick={() => (setSaid(""), setSure(true))}>Delete backup</button>
+          <button type="button" className="primary" disabled={busy} onClick={() => void run(async () => onRestore(await openCopy(open)))}>{t("Restore")}</button>
+          {Capacitor.isNativePlatform() && <button type="button" disabled={busy} onClick={() => void run(() => shareCopy(open))}>{t("Share")}</button>}
+          <button type="button" disabled={busy} onClick={() => (setSaid(""), setSure(true))}>{t("Delete backup")}</button>
         </div>
         <p role={wrong ? "alert" : "status"}>{said}</p>
       </Sheet>
@@ -67,20 +68,20 @@ export function BackupsSheet({ project, docs, onRestore, onClose }: { project: s
   const here = folder ?? shown[0]?.folder ?? folderName(titleOf(docs, project), project);
   const others = [...new Map((list ?? []).filter((copy) => copy.folder !== here).map((copy) => [copy.folder, copy])).values()];
   return (
-    <Sheet title="Backups" onClose={onClose}>
-      {lastFailed() && !said && <p role="alert">The last backup failed. This phone may be out of room.</p>}
+    <Sheet title={t("Backups")} onClose={onClose}>
+      {lastFailed() && !said && <p role="alert">{t("The last backup failed. This phone may be out of room.")}</p>}
       <div className="actions">
         <button type="button" className="primary" disabled={busy} onClick={() => void run(async () => {
           const made = await backUp(docs, { now: true });
           await load();
-          return made ? (made === 1 ? "Backed up." : `Backed up ${made} projects.`) : "Nothing has changed since the last backup.";
+          return made ? (tn(made, "Backed up.", "Backed up {made} projects.", { made })) : t("Nothing has changed since the last backup.");
         })}>
-          {busy ? "Working…" : "Back up now"}
+          {busy ? t("Working…") : t("Back up now")}
         </button>
       </div>
       <p role={wrong ? "alert" : "status"}>{said}</p>
       <h3>{named(shown[0]?.title ?? titleOf(docs, project))}</h3>
-      {list && !shown.length && <p className="hint">No backups yet.</p>}
+      {list && !shown.length && <p className="hint">{t("No backups yet.")}</p>}
       <ul className="pages">
         {shown.map((copy) => (
           <li key={copy.stamp}>
@@ -94,13 +95,13 @@ export function BackupsSheet({ project, docs, onRestore, onClose }: { project: s
       </ul>
       {others.length > 0 && (
         <>
-          <h3>Other projects</h3>
+          <h3>{t("Other projects")}</h3>
           <ul className="pages">
             {others.map((copy) => (
               <li key={copy.folder}>
                 <button type="button" onClick={() => setFolder(copy.folder)}>
                   {named(copy.title)}
-                  <small>Last backed up {when(copy.at)}</small>
+                  <small>{tx("Last backed up {when}", { when: when(copy.at) })}</small>
                 </button>
                 <Icon name="next" />
               </li>
@@ -108,7 +109,7 @@ export function BackupsSheet({ project, docs, onRestore, onClose }: { project: s
           </ul>
         </>
       )}
-      {list && <p className="hint">{whereKept(list)} No voice recordings.</p>}
+      {list && <p className="hint">{tx("{whereKept} No voice recordings.", { whereKept: whereKept(list) })}</p>}
     </Sheet>
   );
 }
@@ -124,16 +125,16 @@ export function DeleteSheet({ name, onDelete, onClose }: { name: string; onDelet
       await onDelete();
     } catch {
       setBusy(false);
-      setTrouble(`Not deleted, because ${name} couldn't be backed up. This phone may be out of room.`);
+      setTrouble(t("Not deleted, because {name} couldn't be backed up. This phone may be out of room.", { name }));
     }
   };
   return (
-    <Sheet title={`Delete ${name}?`} onClose={() => !busy && onClose()}>
-      <p className="hint">It's backed up first. A copy on the desktop stays.</p>
+    <Sheet title={t("Delete {name}?", { name })} onClose={() => !busy && onClose()}>
+      <p className="hint">{t("It's backed up first. A copy on the desktop stays.")}</p>
       {trouble && <p role="alert">{trouble}</p>}
       <div className="actions">
-        <button type="button" className="primary" disabled={busy} onClick={() => void remove()}>{busy ? "Backing up…" : "Delete"}</button>
-        <button type="button" disabled={busy} onClick={onClose}>Keep it</button>
+        <button type="button" className="primary" disabled={busy} onClick={() => void remove()}>{busy ? t("Backing up…") : t("Delete")}</button>
+        <button type="button" disabled={busy} onClick={onClose}>{t("Keep it")}</button>
       </div>
     </Sheet>
   );
@@ -143,13 +144,13 @@ export function DeleteSheet({ name, onDelete, onClose }: { name: string; onDelet
 export function RestoreSheet({ copy, docs, onRestore, onClose }: { copy: Opened; docs: Doc[]; onRestore: () => void; onClose: () => void }) {
   const here = docs.some((doc) => (doc.mode === "write" ? doc.id : (doc.book ?? "loose")) === copy.project);
   return (
-    <Sheet title={`Restore ${named(copy.title)}?`} onClose={onClose}>
+    <Sheet title={t("Restore {named}?", { named: named(copy.title) })} onClose={onClose}>
       <p className="hint">
-        {here ? `Every tab goes back to ${when(copy.at)}. What's here now is backed up first.` : `From ${when(copy.at)}.`}
+        {here ? t("Every tab goes back to {when}. What's here now is backed up first.", { when: when(copy.at) }) : t("From {when}.", { when: when(copy.at) })}
       </p>
       <div className="actions">
-        <button type="button" className="primary" onClick={onRestore}>Restore</button>
-        <button type="button" onClick={onClose}>Keep it as it is</button>
+        <button type="button" className="primary" onClick={onRestore}>{t("Restore")}</button>
+        <button type="button" onClick={onClose}>{t("Keep it as it is")}</button>
       </div>
     </Sheet>
   );

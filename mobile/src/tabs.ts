@@ -1,14 +1,15 @@
+import { t } from "../../src/i18n";
 import type { IconName } from "./Icon";
 import type { Mode } from "./store";
 
 /** The modes, in their usual order. Settings can hide some, or put them in another. */
 export const TABS: { id: Mode; name: string; /** What one of its pages is called. */ page: string; icon: IconName }[] = [
-  { id: "scratch", name: "Scratchpad", page: "page", icon: "edit" },
-  { id: "notes", name: "Notes", page: "notebook", icon: "note" },
-  { id: "write", name: "Write", page: "book", icon: "chapter" },
-  { id: "outline", name: "Outline", page: "outline", icon: "outline" },
-  { id: "board", name: "Board", page: "board", icon: "ideas" },
-  { id: "bible", name: "Story Bible", page: "Story Bible", icon: "bible" },
+  { id: "scratch", name: t("Scratchpad"), page: "page", icon: "edit" },
+  { id: "notes", name: t("Notes"), page: "notebook", icon: "note" },
+  { id: "write", name: t("Write"), page: "book", icon: "chapter" },
+  { id: "outline", name: t("Outline"), page: "outline", icon: "outline" },
+  { id: "board", name: t("Board"), page: "board", icon: "ideas" },
+  { id: "bible", name: t("Story Bible"), page: t("Story Bible"), icon: "bible" },
 ];
 export const tabOf = (mode: Mode) => TABS.find((tab) => tab.id === mode)!;
 

@@ -1,3 +1,4 @@
+import { tn } from "../i18n";
 import { readSnapshotFile } from "../storage/snapshots";
 import { SNAPSHOTS, hash } from "./phone";
 import { weigh } from "./phoneBible";
@@ -33,6 +34,6 @@ export function takeSnapshots(here: SnapshotFiles, theirs: SnapshotFiles, base: 
       renamed += 1;
     }
   }
-  const many = (count: number, done: string) => (count ? [`${count} snapshot${count === 1 ? "" : "s"} ${done}`] : []);
+  const many = (count: number, done: string) => (count ? [tn(count, "{count} snapshot {done}", "{count} snapshots {done}", { count, done })] : []);
   return { write, news: [...many(added, "added"), ...many(renamed, "renamed")] };
 }
