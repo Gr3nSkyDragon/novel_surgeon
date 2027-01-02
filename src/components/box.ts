@@ -4,7 +4,7 @@ import { Plugin, TextSelection } from "@tiptap/pm/state";
 import { Decoration, DecorationSet, type EditorView } from "@tiptap/pm/view";
 import { senderLength, sidesOf } from "../model/book";
 import { artOf } from "../model/boxArt";
-import { boxName, fencedLines, isBox, type BoxDesign, type BoxLook, type BoxType } from "../model/markdown";
+import { boxName, fencedLines, proseToDoc, isBox, type BoxDesign, type BoxLook, type BoxType } from "../model/markdown";
 
 /** The sides of a conversation's lines, by what the writer chose and by the names they typed. */
 function sidesIn(node: PmNode): boolean[] {
@@ -224,6 +224,27 @@ export function boxAt(editor: Editor): string | null {
 }
 
 /** Puts the chosen paragraphs in a box, makes their box another kind, or takes it away. */
+/** Puts a box that is already written after the line the cursor is on, or after the box it is in. */
+export function insertBox(editor: Editor, markdown: string): void {
+  const { state, view } = editor;
+  const { $from } = state.selection;
+  const { schema } = state;
+  const source = shown(editor);
+  const fence = source ? fenceAt(state.doc, $from.index(0)) : null;
+  const line = state.doc.child($from.index(0));
+  const empty = !fence && line.isTextblock && !line.content.size;
+  const index = fence ? fence.to : $from.index(0);
+  const start = state.doc.children.slice(0, index).reduce((sum, node) => sum + node.nodeSize, 0);
+  const end = start + state.doc.child(index).nodeSize;
+  const made = source ? markdown.split(/\n+/).map((text) => schema.nodes.paragraph.create(null, schema.text(text))) : proseToDoc(markdown).content.map((node) => schema.nodeFromJSON(node));
+  const tr = state.tr.replaceWith(empty ? start : end, end, made);
+  const after = (empty ? start : end) + made.reduce((sum, node) => sum + node.nodeSize, 0);
+  // Something to write in after it.
+  if (after >= tr.doc.content.size) tr.insert(after, schema.nodes.paragraph.create());
+  view.dispatch(tr.setSelection(TextSelection.near(tr.doc.resolve(after + 1))).scrollIntoView());
+  view.focus();
+}
+
 export function setBox(editor: Editor, design: BoxDesign | null): void {
   const attrs = design && { kind: design.type, look: design.look ?? null };
   const { state, view } = editor;

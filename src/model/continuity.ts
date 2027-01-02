@@ -8,6 +8,7 @@ import { manuscriptOrder } from "./project";
 import { otherEnd, relationKind, relationsOf } from "./relations";
 import { sceneIds } from "./scenes";
 import { earlierClues, placedSetups, setupName, type PlacedSetup } from "./setups";
+import { showAmount, statClashes } from "./statTracker";
 import { compareMoments, readMoment, type Moment } from "./storyTime";
 import { isPast } from "./timeLabels";
 import type { Beat, Project } from "./types";
@@ -22,7 +23,7 @@ export type StoryCheck = {
   /** Changes when what it found changes, so one that was hidden comes back if things get worse. */
   key: string;
   /** What sort of thing it is, and the ids it is about besides its chapters: how the series page tells which are between books. */
-  kind: "exit" | "places" | "order" | "early" | "gone" | "open" | "line" | "vanished" | "apart" | "facts" | "twist" | "links";
+  kind: "exit" | "places" | "order" | "early" | "gone" | "open" | "line" | "vanished" | "apart" | "facts" | "twist" | "links" | "stats";
   about?: string[];
   /** Marks its key words with **two stars**, as Insights' suggestions do. */
   text: string;
@@ -58,7 +59,36 @@ export function storyChecks(project: Project, texts: Record<string, string>, ser
     ...droppedLines(project, order, texts, chapter),
     ...vanished(project, order, texts, beats, chapter),
     ...neverMeet(project, beats, person),
+    ...statChecks(project, texts, person, chapter),
   ];
+}
+
+/** Game stats whose numbers no longer agree with each other or with the page. */
+function statChecks(project: Project, texts: Record<string, string>, person: (id: string) => string, chapter: (id: string) => string): StoryCheck[] {
+  return statClashes(project, texts).map((clash): StoryCheck => {
+    if (clash.kind === "formula") {
+      return { kind: "stats", key: `story-stat-formula-${clash.statId}-${clash.error}`, text: `The formula for **${clash.name}** can’t be worked out.`, detail: clash.error, chapterIds: [] };
+    }
+    const about = [clash.entryId];
+    if (clash.kind === "short") {
+      return {
+        kind: "stats",
+        about,
+        key: `story-stat-short-${clash.entryId}-${clash.name}-${clash.has}`,
+        text: `**${person(clash.entryId)}** uses more **${clash.name}** in ${clash.chapterId ? chapter(clash.chapterId) : "the start"} than they have.`,
+        detail: `It would leave ${showAmount(clash.has)}.`,
+        chapterIds: clash.chapterId ? [clash.chapterId] : [],
+      };
+    }
+    return {
+      kind: "stats",
+      about,
+      key: `story-stat-${clash.entryId}-${clash.chapterId}-${clash.name}-${clash.says}-${clash.has}`,
+      text: `**${person(clash.entryId)}**’s ${clash.name} is **${showAmount(clash.says)}** in a system box in ${chapter(clash.chapterId)}, but their stats make it **${showAmount(clash.has)}**.`,
+      detail: "Change the box, or their stats in the Story Bible.",
+      chapterIds: [clash.chapterId],
+    };
+  });
 }
 
 const uniq = (ids: string[]) => [...new Set(ids)];

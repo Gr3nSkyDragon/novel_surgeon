@@ -7,7 +7,9 @@ import { analyzeStats } from "../analysis/statsClient";
 import { ABOUT_NUMBERS, FICTION_NAME, NO_TAG_COLOR, SUMMARY_LABELS, buildCallouts, storyCallouts, easeLabel, fmt, tagGroups, type InsightsTab, type SummaryKey } from "../analysis/summary";
 import { ECHO_WINDOW, GROUP_COLORS, GROUP_LABELS, NAME_ECHO_WINDOW, explainNote, type FindingGroup } from "../analysis/types";
 import { actShares, pacingStructure, turningPoints, turnRooms } from "../model/pacing";
+import { countWords } from "../model/history";
 import { manuscriptOrder } from "../model/project";
+import { systemShare } from "../model/statTracker";
 import type { Project } from "../model/types";
 import { insightsAtTab, useInsightsTab } from "../state/insightsNav";
 import { useStudio, useStudioActions } from "../state/studio";
@@ -1113,6 +1115,7 @@ function Structure({ stats, project, book }: { stats: BookStats; project: Projec
       <Card title="Words by tag" wide>
         <TagBreakdown stats={stats} project={project} />
       </Card>
+      {book && <SystemBoxes project={project} />}
       {book && stats.chapters.length > 1 && (
         <>
           <ChapterLengths stats={stats} project={project} tagHex={tagHex} />
@@ -1120,6 +1123,31 @@ function Structure({ stats, project, book }: { stats: BookStats; project: Projec
         </>
       )}
     </>
+  );
+}
+
+/** For books with game windows in them: how much of each chapter they take. */
+function SystemBoxes({ project }: { project: Project }) {
+  const studio = useStudio();
+  const shares = useMemo(
+    () => manuscriptOrder(project).map((id, index) => ({ id, label: `${index + 1}. ${project.chapters.find((chapter) => chapter.id === id)?.title || "Untitled chapter"}`, ...systemShare(studio.texts[id] ?? "", countWords) })),
+    [project.chapters, project.acts, studio.texts], // eslint-disable-line react-hooks/exhaustive-deps
+  );
+  const system = shares.reduce((sum, chapter) => sum + chapter.system, 0);
+  if (!system) return null;
+  const words = shares.reduce((sum, chapter) => sum + chapter.words, 0);
+  const percent = (part: number, whole: number) => (whole ? (part / whole) * 100 : 0);
+  const say = (value: number) => (value > 0 && value < 1 ? "under 1%" : `${Math.round(value)}%`);
+  return (
+    <Card title="System boxes and prose" subtitle={`${system.toLocaleString()} words in system boxes and ${(words - system).toLocaleString()} of prose: ${say(percent(system, words))} of the book.`} wide>
+      <Columns
+        items={shares.map((chapter) => ({ key: chapter.id, label: chapter.label, value: percent(chapter.system, chapter.words), detail: `${chapter.system.toLocaleString()} of ${chapter.words.toLocaleString()} words` }))}
+        format={say}
+        height={130}
+        onSelect={(item) => studio.selectChapter(item.key, { scroll: true })}
+        caption="Share of each chapter’s words in system boxes."
+      />
+    </Card>
   );
 }
 

@@ -305,6 +305,100 @@ function DonutSlice({ slice, total, radius, inner, start, end }: { slice: Slice;
 
 const SPARK_BARS = 20;
 
+export type Line = { key: string; label: string; color: string; /** One to a label. Null where there is nothing yet. */ values: (number | null)[] };
+
+const LINES_W = 640;
+const LINES_H = 200;
+
+/** Values that hold until they change, a stepped line for each, with what every line is at under the pointer. */
+export function StepLines({ lines, labels, caption }: { lines: Line[]; labels: string[]; caption: string }) {
+  const tip = useTip();
+  const [at, setAt] = useState<number | null>(null);
+  const all = lines.flatMap((line) => line.values.filter((value): value is number => value !== null));
+  const ticks = niceTicks(Math.max(1, ...all));
+  const top = ticks[ticks.length - 1];
+  const low = Math.min(0, ...all);
+  const wide = LINES_W / labels.length;
+  const y = (value: number) => LINES_H - ((value - low) / (top - low)) * LINES_H;
+  const path = (values: (number | null)[]) => {
+    let down = false;
+    return values.map((value, index) => {
+      if (value === null) return (down = false) || "";
+      const go = `${down ? "L" : "M"}${index * wide},${y(value)}H${(index + 1) * wide}`;
+      down = true;
+      return go;
+    }).join("");
+  };
+  const tell = (index: number, place: { clientX: number; clientY: number }) => {
+    setAt(index);
+    tip.show(
+      place,
+      <>
+        <strong>{labels[index]}</strong>
+        {lines.map((line) => (
+          <span key={line.key}>
+            <i className="legend-swatch" style={{ background: line.color }} /> {line.label}: {line.values[index]?.toLocaleString() ?? "—"}
+          </span>
+        ))}
+      </>,
+    );
+  };
+  const leave = () => {
+    setAt(null);
+    tip.hide();
+  };
+  return (
+    <figure className="step-lines" aria-label={caption}>
+      <div className="step-lines-plot">
+        {ticks.map((tick) => (
+          <div key={tick} className="grid-line" style={{ bottom: `${((tick - low) / (top - low)) * 100}%` }}>
+            <span>{shortNumber(tick)}</span>
+          </div>
+        ))}
+        <svg
+          viewBox={`0 0 ${LINES_W} ${LINES_H}`}
+          preserveAspectRatio="none"
+          tabIndex={0}
+          role="img"
+          aria-label={`${caption}. Left and right arrows go through the chapters.`}
+          onPointerMove={(event) => {
+            const box = event.currentTarget.getBoundingClientRect();
+            tell(Math.max(0, Math.min(labels.length - 1, Math.floor(((event.clientX - box.left) / box.width) * labels.length))), event);
+          }}
+          onPointerLeave={leave}
+          onBlur={leave}
+          onKeyDown={(event) => {
+            const step = { ArrowLeft: -1, ArrowRight: 1 }[event.key];
+            if (!step) return;
+            event.preventDefault();
+            const next = Math.max(0, Math.min(labels.length - 1, (at ?? (step > 0 ? -1 : labels.length)) + step));
+            const box = event.currentTarget.getBoundingClientRect();
+            tell(next, { clientX: box.left + ((next + 0.5) / labels.length) * box.width, clientY: box.top + 20 });
+          }}
+        >
+          {at !== null && <rect className="step-lines-at" x={at * wide} width={wide} y={0} height={LINES_H} />}
+          {lines.map((line) => (
+            <path key={line.key} d={path(line.values)} fill="none" stroke={line.color} strokeWidth={2} strokeLinejoin="round" strokeLinecap="round" vectorEffect="non-scaling-stroke" />
+          ))}
+        </svg>
+      </div>
+      <div className="step-lines-ends muted small">
+        <span>{labels[0]}</span>
+        {labels.length > 1 && <span>{labels[labels.length - 1]}</span>}
+      </div>
+      {lines.length > 1 && (
+        <div className="step-lines-key small">
+          {lines.map((line) => (
+            <span key={line.key}>
+              <i className="legend-swatch" style={{ background: line.color }} /> {line.label}
+            </span>
+          ))}
+        </div>
+      )}
+    </figure>
+  );
+}
+
 /** Tiny per-chapter bars used inside table rows. */
 export function Spark({ values, labels, color }: { values: number[]; labels?: string[]; color?: string }) {
   const tip = useTip();

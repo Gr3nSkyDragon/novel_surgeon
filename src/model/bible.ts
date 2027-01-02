@@ -5,6 +5,7 @@ import { parseMaps, type WorldMap } from "./maps";
 import { parseRelations, parseSpots, type Relation } from "./relations";
 import { parseTree, type TreeLook } from "./familyTree";
 import { forgetInScenes } from "./scenes";
+import { parseStats, type StatTracker } from "./statTracker";
 import { parseLanguages, type Language } from "./lexicon";
 import { parseEntryTypes, typeOf, type EntryType } from "./entryTypes";
 import type { Project } from "./types";
@@ -144,6 +145,8 @@ export type StoryBible = {
   types?: EntryType[];
   /** Invented languages and their words (see model/lexicon). */
   languages?: Language[];
+  /** Game stats, chapter by chapter (see model/statTracker). */
+  stats?: StatTracker;
 };
 
 /** Pictures are named by their contents. */
@@ -416,7 +419,7 @@ export function removeEntry(project: Project, entryId: string): Project {
     const name = rest.entries.find((entry) => entry.id === entryId)?.name.trim();
     const maps = rest.maps?.map((map) => ({ ...map, pins: map.pins.map((pin) => (pin.entryId === entryId ? { id: pin.id, x: pin.x, y: pin.y, ...(pin.label || name ? { label: pin.label || name } : {}) } : pin)) }));
     const entries = rest.entries.filter((entry) => entry.id !== entryId).map((entry) => (entry.links?.includes(entryId) ? withoutLink(entry, entryId) : entry));
-    return { ...rest, entries, ...(links.length ? { relations: links } : {}), ...(Object.keys(places).length ? { spots: places } : {}), ...(maps ? { maps } : {}) };
+    return { ...rest, entries, ...(links.length ? { relations: links } : {}), ...(Object.keys(places).length ? { spots: places } : {}), ...(maps ? { maps } : {}), ...(rest.stats ? { stats: { ...rest.stats, tracks: rest.stats.tracks.filter((track) => track.entryId !== entryId) } } : {}) };
   });
 }
 
@@ -678,6 +681,7 @@ export function parseBible(value: unknown, chapterIds: string[]): StoryBible | u
   const types = parseEntryTypes(raw.types);
   const tree = parseTree(raw.tree);
   const languages = parseLanguages(raw.languages);
-  if (!Object.keys(overview).length && !themes.length && !entries.length && !sheet && !ignoredNames.length && !images.length && !maps && !types.length && !languages.length) return undefined;
-  return { overview, themes, entries, ...(sheet ? { sheet } : {}), ...(ignoredNames.length ? { ignoredNames } : {}), ...(images.length ? { images } : {}), ...(relations.length ? { relations } : {}), ...(spots ? { spots } : {}), ...(maps ? { maps } : {}), ...(types.length ? { types } : {}), ...(tree ? { tree } : {}), ...(languages.length ? { languages } : {}) };
+  const stats = parseStats(raw.stats, known);
+  if (!Object.keys(overview).length && !themes.length && !entries.length && !sheet && !ignoredNames.length && !images.length && !maps && !types.length && !languages.length && !stats) return undefined;
+  return { overview, themes, entries, ...(sheet ? { sheet } : {}), ...(ignoredNames.length ? { ignoredNames } : {}), ...(images.length ? { images } : {}), ...(relations.length ? { relations } : {}), ...(spots ? { spots } : {}), ...(maps ? { maps } : {}), ...(types.length ? { types } : {}), ...(tree ? { tree } : {}), ...(languages.length ? { languages } : {}), ...(stats ? { stats } : {}) };
 }

@@ -3,7 +3,9 @@ import { useEditorState } from "@tiptap/react";
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from "react";
 import { FOUND_ART, artSample, type BoxArt } from "../model/boxArt";
 import { boxName, type BoxDesign, type Side } from "../model/markdown";
-import { boxAt, messageSide, setBox, setSide, sideHome, verseSide } from "./box";
+import { boxAt, insertBox, messageSide, setBox, setSide, sideHome, verseSide } from "./box";
+import { entryById } from "../model/bible";
+import { statBox, statTracker } from "../model/statTracker";
 import { useStudio } from "../state/studio";
 import { loadCollection, ownBoxList, useOwnArt } from "../state/ownArt";
 import { heldBox } from "../model/boxArt";
@@ -45,7 +47,8 @@ export function BoxMenu({ editor, onClose }: { editor: Editor; onClose: () => vo
   const now = name?.startsWith("text") ? name.slice(5) || "framed" : null;
   useOwnArt();
   useEffect(() => void loadCollection(), []);
-  const { project, notify } = useStudio();
+  const { project, notify, activeChapterId } = useStudio();
+  const sheets = project ? statTracker(project).tracks.filter((track) => entryById(project, track.entryId)) : [];
   const mine = ownBoxList(project);
   // The app has none of these, but a book may carry some.
   const withAi = project?.own?.art ?? [];
@@ -96,6 +99,18 @@ export function BoxMenu({ editor, onClose }: { editor: Editor; onClose: () => vo
         </>
       )}
       <hr />
+      {sheets.length > 0 && (
+        <>
+          <h4>Stats so far</h4>
+          {sheets.map(({ entryId }) => (
+            <button key={entryId} type="button" role="menuitem" title="Puts their stats, skills, and inventory in a system box" onClick={() => (onClose(), insertBox(editor, statBox(project!, entryId, activeChapterId ?? "")))}>
+              <span className="box-sample system" aria-hidden="true" />
+              {entryById(project!, entryId)?.name.trim() || "Unnamed"}
+            </button>
+          ))}
+          <hr />
+        </>
+      )}
       {item("System box", { type: "system" }, name === "system")}
       {item("Letter or note", { type: "letter" }, name === "letter")}
     </div>

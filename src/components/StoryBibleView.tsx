@@ -21,9 +21,10 @@ const BibleMaps = lazy(() => import("./BibleMaps").then((module) => ({ default: 
 const BibleAppearances = lazy(() => import("./BibleAppearances").then((module) => ({ default: module.BibleAppearances })));
 const BibleGlossary = lazy(() => import("./BibleGlossary").then((module) => ({ default: module.BibleGlossary })));
 
+const StatsView = lazy(() => import("./StatsView").then((module) => ({ default: module.StatsView })));
 const Lexicon = lazy(() => import("./Lexicon").then((module) => ({ default: module.Lexicon })));
 
-export type BibleTab = "overview" | "characters" | "world" | "relationships" | "family" | "maps" | "charts" | "appearances" | "glossary" | "languages";
+export type BibleTab = "overview" | "characters" | "world" | "relationships" | "family" | "maps" | "charts" | "appearances" | "glossary" | "languages" | "stats";
 
 const TAB_GROUPS: TabGroup<BibleTab>[] = [
   { label: "Overview", tabs: [{ id: "overview", label: "Overview" }] },
@@ -33,6 +34,7 @@ const TAB_GROUPS: TabGroup<BibleTab>[] = [
       { id: "characters", label: "Profiles" },
       { id: "relationships", label: "Relationships" },
       { id: "family", label: "Family tree" },
+      { id: "stats", label: "Stats" },
     ],
   },
   {
@@ -48,8 +50,8 @@ const TAB_GROUPS: TabGroup<BibleTab>[] = [
   { label: "Appearances", tabs: [{ id: "appearances", label: "Appearances" }] },
 ];
 
-/** A screenplay has no chapters to follow a name through, and prints no glossary. */
-const SCRIPT_GROUPS = TAB_GROUPS.map((group) => ({ ...group, tabs: group.tabs.filter((tab) => tab.id !== "appearances" && tab.id !== "glossary") })).filter((group) => group.tabs.length);
+/** A screenplay has no chapters to follow a name or a stat through, and prints no glossary. */
+const SCRIPT_GROUPS = TAB_GROUPS.map((group) => ({ ...group, tabs: group.tabs.filter((tab) => tab.id !== "stats" && tab.id !== "appearances" && tab.id !== "glossary") })).filter((group) => group.tabs.length);
 
 export const BIBLE_TAB_KEY = "novel-surgeon.bibleTab";
 
@@ -71,7 +73,7 @@ export function StoryBibleView() {
   const script = studio.project?.kind === "screenplay";
   const groups = script ? SCRIPT_GROUPS : TAB_GROUPS;
   const [remembered, setTabState] = useState<BibleTab>(rememberedTab);
-  const tab = script && (remembered === "appearances" || remembered === "glossary") ? "overview" : remembered;
+  const tab = script && (remembered === "stats" || remembered === "appearances" || remembered === "glossary") ? "overview" : remembered;
   const siblings = useSiblings();
   const [opened, setOpened] = useState<{ id: string; at: number } | null>(null);
   const setTab = (next: BibleTab) => {
@@ -122,6 +124,7 @@ export function StoryBibleView() {
           {tab === "maps" && <BibleMaps key="maps" onOpen={open} />}
           {tab === "charts" && <BibleMaps key="charts" charts onOpen={open} />}
           {tab === "appearances" && <BibleAppearances onOpen={open} />}
+          {tab === "stats" && <StatsView />}
           {tab === "languages" && <Lexicon />}
           {tab === "glossary" && <BibleGlossary />}
         </Suspense>

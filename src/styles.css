@@ -14,6 +14,7 @@
   --faint: #7d7365;
   --line: #352f29;
   --line-strong: #4a4239;
+  --series-1: #338ced; --series-2: #e76624; --series-3: #00a888; --series-4: #d28e05; --series-5: #e24d8b; --series-6: #0aac23;
   --accent: #c4842d;
   --accent-soft: color-mix(in srgb, var(--accent) 16%, transparent);
   --accent-ink: #1c140a;
@@ -34,6 +35,7 @@
 }
 
 :root[data-chrome="light"] {
+  --series-1: #257de0; --series-2: #f47230; --series-3: #00b894; --series-4: #f2a600; --series-5: #ee7fac; --series-6: #008a17;
   color-scheme: light;
   --bg: #efe9df;
   --panel: #f7f3ec;
@@ -2666,6 +2668,33 @@ body.resizing, body.resizing * { cursor: col-resize !important; user-select: non
 .bible-gloss-print { display: inline-flex; align-items: center; gap: 0.3rem; font-size: 0.82rem; color: var(--muted); white-space: nowrap; cursor: pointer; }
 .bible-gloss-print input { width: auto; accent-color: var(--accent); }
 .bible-gloss.printed .bible-gloss-print { color: var(--accent); }
+.stats-page { max-width: 60rem; }
+.stats-page > section { margin-top: 1.6rem; }
+.stats-page h3 { margin: 0 0 0.6rem; }
+.stats-head { display: flex; flex-wrap: wrap; align-items: center; gap: 0.6rem 1rem; margin-top: 1rem; }
+.stats-head .spacer { flex: 1; }
+.stat-rows { display: grid; gap: 0.35rem; }
+.stat-row { display: grid; grid-template-columns: minmax(6rem, 1fr) 5.5rem minmax(8rem, 1.6fr) 4.5rem auto; gap: 0.5rem; align-items: center; }
+.stat-row.head { font-size: 0.78rem; color: var(--muted); }
+.stat-row output { font-variant-numeric: tabular-nums; font-weight: 650; text-align: end; overflow-wrap: anywhere; }
+.stat-row > .danger-text { grid-column: 1 / -1; margin: 0; }
+.stat-holds { display: grid; grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr)); gap: 1rem 2rem; }
+.stat-holds dl { margin: 0; display: grid; grid-template-columns: 1fr auto; gap: 0.25rem 1rem; }
+.stat-holds dd { margin: 0; text-align: end; font-variant-numeric: tabular-nums; }
+.stat-step { display: grid; grid-template-columns: minmax(7rem, 1.4fr) 6.2rem minmax(6rem, 1.2fr) 8rem minmax(4rem, 0.8fr) auto; gap: 0.4rem; align-items: center; margin-bottom: 0.4rem; }
+.step-lines { margin: 0; }
+.step-lines-plot { position: relative; height: 200px; margin-inline-start: 2.6rem; border-bottom: 1px solid var(--line-strong); }
+.step-lines-plot svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+.step-lines-at { fill: color-mix(in srgb, var(--text) 8%, transparent); }
+.step-lines-ends { display: flex; justify-content: space-between; gap: 1rem; margin: 0.35rem 0 0 2.6rem; }
+.step-lines-key { display: flex; flex-wrap: wrap; gap: 0.3rem 1rem; margin: 0.5rem 0 0 2.6rem; }
+.step-lines-key span { display: inline-flex; align-items: center; gap: 0.4rem; }
+.stat-curve-table { max-height: 18rem; overflow: auto; margin-top: 0.6rem; }
+@media (max-width: 760px) {
+  .stat-row { grid-template-columns: minmax(0, 1fr) 5rem 4rem auto; }
+  .stat-row > :nth-child(3) { grid-column: 1 / -1; grid-row: 2; }
+  .stat-step { grid-template-columns: 1fr 1fr auto; }
+}
 .lexicon-head { display: flex; align-items: center; gap: 0.8rem; margin: 1rem 0 0.6rem; }
 .lexicon-head .bible-card-title { flex: 1; min-width: 0; font-size: 1.2rem; }
 .lexicon > .entry-type-tabs + .bible-hint { margin-top: 0.8rem; }
