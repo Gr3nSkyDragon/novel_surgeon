@@ -157,7 +157,7 @@ function mapWriting(project: Project, swap: Swap): Project {
     next.versions = project.versions.map((version) => {
       const home = (version.beatId && sceneOf(project, version.beatId)?.chapterId) || version.chapterId;
       const where = `${title.get(home) ?? "Chapter"}, ${version.beatId ? "scene version" : "version"} “${version.name}”`;
-      return { ...version, name: swap("kept", `versionname:${version.id}`, "Version name", version.name), prose: swap("kept", `version:${version.id}`, where, version.prose, true) };
+      return { ...version, name: swap("kept", `versionname:${version.id}`, "Version name", version.name), prose: swap("kept", `version:${version.id}`, where, version.prose, true), ...(version.base ? { base: swap("kept", `versionbase:${version.id}`, `${where}, before its changes`, version.base, true) } : {}) };
     });
   }
   if (project.passages) {
