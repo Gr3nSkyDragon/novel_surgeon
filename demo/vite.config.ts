@@ -19,6 +19,10 @@ function inThePage(): Plugin {
       const found = await this.resolve(source, importer, { ...options, skipSelf: true });
       return found?.id.startsWith(at("src/storage/library.ts")) ? at("demo/library.ts") : null;
     },
+    load(id) {
+      // The app's own sample is made up, so the tutorial's book stands in for it here.
+      return id.replaceAll("\\", "/").split("?")[0] === at("src/model/sample.ts") ? 'export { createPracticeDraft as createSample } from "./practiceDraft";' : null;
+    },
     generateBundle() {
       const books: Record<string, Record<string, string | { base64: string }>> = {};
       const from = path.join(here, "books");

@@ -9,6 +9,8 @@ window.fetch = (to, options) => (new URL(to instanceof Request ? to.url : to, lo
 // Dictation says it is only in the desktop app, so it must not ask for the microphone first.
 if (navigator.mediaDevices) navigator.mediaDevices.getUserMedia = async () => new AudioContext().createMediaStreamDestination().stream;
 try {
+  // A visit starts at the novels, where the book that opens is.
+  localStorage.removeItem("novel-surgeon.home-page");
   localStorage.setItem("novel-surgeon.dictation-ready", "yes");
   // The natural voices are left out, so Read Aloud starts with the computer's own.
   if (!localStorage.getItem("novel-surgeon.reading")) localStorage.setItem("novel-surgeon.reading", JSON.stringify({ voice: "system:", speed: 1 }));

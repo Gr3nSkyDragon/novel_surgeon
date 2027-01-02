@@ -1,0 +1,765 @@
+{
+  "version": 1,
+  "title": "The Wonderful Wizard of Oz",
+  "autoNumber": true,
+  "createdAt": 1798901301054,
+  "chapters": [
+    {
+      "id": "ch_6de1aaf1ca51faea",
+      "title": "Script",
+      "filename": "001-script.md",
+      "colorTagId": null,
+      "synopsis": "",
+      "beats": []
+    }
+  ],
+  "acts": [
+    {
+      "id": "act_e3b9c1d0309e06c3",
+      "title": "Draft",
+      "chapterIds": [
+        "ch_6de1aaf1ca51faea"
+      ]
+    }
+  ],
+  "colorTags": [
+    {
+      "name": "Rose",
+      "hex": "#e11d48",
+      "id": "tag_d860c0574aa60bac"
+    },
+    {
+      "name": "Red",
+      "hex": "#dc2626",
+      "id": "tag_92a8be72d682d1aa"
+    },
+    {
+      "name": "Orange",
+      "hex": "#ea580c",
+      "id": "tag_28515e68bf2db350"
+    },
+    {
+      "name": "Amber",
+      "hex": "#d97706",
+      "id": "tag_214e65ebc343a2e4"
+    },
+    {
+      "name": "Gold",
+      "hex": "#ca8a04",
+      "id": "tag_2ce07708a7d8c874"
+    },
+    {
+      "name": "Lime",
+      "hex": "#65a30d",
+      "id": "tag_b22a20112a34af5d"
+    },
+    {
+      "name": "Green",
+      "hex": "#16a34a",
+      "id": "tag_5ebe0312d145aa5a"
+    },
+    {
+      "name": "Teal",
+      "hex": "#0f766e",
+      "id": "tag_ed5e5197fd60a72f"
+    },
+    {
+      "name": "Cyan",
+      "hex": "#0891b2",
+      "id": "tag_f3fc9dd6b64b5c5a"
+    },
+    {
+      "name": "Blue",
+      "hex": "#2563eb",
+      "id": "tag_5940dd039ec27e75"
+    },
+    {
+      "name": "Indigo",
+      "hex": "#4f46e5",
+      "id": "tag_7c9c19b891b22d97"
+    },
+    {
+      "name": "Violet",
+      "hex": "#7c3aed",
+      "id": "tag_445d415a4fdd65d0"
+    },
+    {
+      "name": "Magenta",
+      "hex": "#c026d3",
+      "id": "tag_51469e9905f20c37"
+    },
+    {
+      "name": "Pink",
+      "hex": "#db2777",
+      "id": "tag_69bdf0a740ab8279"
+    },
+    {
+      "name": "Slate",
+      "hex": "#475569",
+      "id": "tag_8bb8b611b04843f9"
+    },
+    {
+      "name": "Brown",
+      "hex": "#92400e",
+      "id": "tag_86dd8e8c94616360"
+    }
+  ],
+  "boards": [],
+  "theme": {
+    "chrome": "dark",
+    "accent": "amber",
+    "paper": "sepia",
+    "paperHex": "#f4ecd8"
+  },
+  "kind": "screenplay",
+  "bible": {
+    "overview": {
+      "logline": "A girl blown out of Kansas walks to the Emerald City to ask a wizard for the way home, and finds she’s been wearing it since the first day.",
+      "premise": "What if everyone you met on the road already had the thing they were looking for?",
+      "pitch": "Dorothy wants Kansas. A scarecrow wants brains, a tin man wants a heart, and a lion wants courage. One wizard could give them all of it, if he were a wizard.",
+      "conflict": "Oz will only help if Dorothy kills the Wicked Witch of the West. The Witch wants Dorothy’s shoes.",
+      "stakes": "If Dorothy fails, she never sees Aunt Em again.",
+      "ending": "The Wizard is a humbug, the three friends had it all along, and the shoes take Dorothy home in three steps.",
+      "tone": "Plain, funny, and a little gray around the edges.",
+      "pov": "Third person, mostly with Dorothy.",
+      "comps": ""
+    },
+    "themes": [
+      {
+        "id": "th1",
+        "statement": "You already have what you’re looking for.",
+        "shows": "The Scarecrow does the thinking, the Tin Woodman does the crying, and the Lion does the jumping.",
+        "chapterIds": [
+          "oz_ch7",
+          "oz_ch9",
+          "oz_ch16"
+        ]
+      },
+      {
+        "id": "th2",
+        "statement": "Home is where you want to be, and that’s all the reason you need.",
+        "shows": "Dorothy tells the Scarecrow about Kansas.",
+        "chapterIds": [
+          "oz_ch4",
+          "oz_ch24"
+        ]
+      }
+    ],
+    "entries": [
+      {
+        "id": "oz_dorothy",
+        "kind": "character",
+        "name": "Dorothy",
+        "aliases": [
+          "Dorothy Gale"
+        ],
+        "summary": "A girl from Kansas who would like to go home.",
+        "page": "An orphan. She laughs easily, which startles her aunt. She has one good dress, blue and white gingham, and she will slap a lion if he goes for her dog.",
+        "values": {
+          "want": "To get back to Aunt Em and Uncle Henry.",
+          "need": "To find out she could have gone at any time.",
+          "flaw": "She asks everyone for the way except her own two feet.",
+          "arc": "From carried off by the wind to choosing where she lands."
+        },
+        "extra": [],
+        "inGlossary": false,
+        "tier": "main",
+        "role": "Protagonist"
+      },
+      {
+        "id": "oz_scarecrow",
+        "kind": "character",
+        "name": "The Scarecrow",
+        "aliases": [
+          "Scarecrow"
+        ],
+        "summary": "Two days old, stuffed with straw, and the cleverest of the four.",
+        "page": "",
+        "values": {
+          "want": "Brains.",
+          "need": "To notice who has been doing the thinking.",
+          "flaw": "He believes the crows.",
+          "arc": "From a pole in a cornfield to the throne of the Emerald City."
+        },
+        "extra": [],
+        "inGlossary": false,
+        "tier": "main",
+        "role": "Companion"
+      },
+      {
+        "id": "oz_tin",
+        "kind": "character",
+        "name": "The Tin Woodman",
+        "aliases": [
+          "Tin Woodman",
+          "Woodman"
+        ],
+        "summary": "Once a man. An enchanted axe took the rest, a piece at a time.",
+        "page": "",
+        "values": {
+          "want": "A heart.",
+          "need": "To see that he cries over beetles.",
+          "flaw": "He rusts when he weeps.",
+          "arc": "From rusted solid to ruling the Winkies."
+        },
+        "extra": [],
+        "inGlossary": false,
+        "tier": "main",
+        "role": "Companion"
+      },
+      {
+        "id": "oz_lion",
+        "kind": "character",
+        "name": "The Cowardly Lion",
+        "aliases": [
+          "Cowardly Lion",
+          "Lion"
+        ],
+        "summary": "He roars so nobody will find out.",
+        "page": "",
+        "values": {
+          "want": "Courage.",
+          "need": "To learn that courage is being afraid and going anyway.",
+          "flaw": "He takes his own word for it.",
+          "arc": "From ashamed of himself to King of Beasts."
+        },
+        "extra": [],
+        "inGlossary": false,
+        "tier": "main",
+        "role": "Companion"
+      },
+      {
+        "id": "oz_toto",
+        "kind": "character",
+        "name": "Toto",
+        "aliases": [],
+        "summary": "A little black dog, and the reason for most of the plot.",
+        "page": "",
+        "values": {},
+        "extra": [],
+        "inGlossary": false,
+        "tier": "side",
+        "role": "Dog"
+      },
+      {
+        "id": "oz_wizard",
+        "kind": "character",
+        "name": "The Wizard of Oz",
+        "aliases": [
+          "Wizard",
+          "Oz, the Great and Terrible"
+        ],
+        "summary": "Great and Terrible, and a balloonist from Omaha.",
+        "page": "",
+        "values": {
+          "want": "Not to be found out.",
+          "need": "To be found out.",
+          "flaw": "He makes promises he can’t keep.",
+          "arc": "From a great Head to a small man with a balloon."
+        },
+        "extra": [],
+        "inGlossary": false,
+        "tier": "side",
+        "role": "Trickster"
+      },
+      {
+        "id": "oz_west",
+        "kind": "character",
+        "name": "The Wicked Witch of the West",
+        "aliases": [
+          "Wicked Witch",
+          "Wicked Witch of the West"
+        ],
+        "summary": "One eye, as powerful as a telescope. Afraid of the dark, and of water.",
+        "page": "",
+        "values": {
+          "want": "The silver shoes."
+        },
+        "extra": [],
+        "inGlossary": false,
+        "tier": "side",
+        "role": "Antagonist"
+      },
+      {
+        "id": "oz_glinda",
+        "kind": "character",
+        "name": "Glinda",
+        "aliases": [
+          "Good Witch of the South"
+        ],
+        "summary": "The Good Witch of the South. She knows what the shoes are for.",
+        "page": "",
+        "values": {},
+        "extra": [],
+        "inGlossary": false,
+        "tier": "side",
+        "role": "Mentor"
+      },
+      {
+        "id": "oz_north",
+        "kind": "character",
+        "name": "The Good Witch of the North",
+        "aliases": [],
+        "summary": "Kind, old, and not as strong as the witches she opposes.",
+        "page": "",
+        "values": {},
+        "extra": [],
+        "inGlossary": false,
+        "tier": "minor",
+        "role": "Helper"
+      },
+      {
+        "id": "oz_em",
+        "kind": "character",
+        "name": "Aunt Em",
+        "aliases": [],
+        "summary": "The sun and wind took the red from her cheeks.",
+        "page": "",
+        "values": {},
+        "extra": [],
+        "inGlossary": false,
+        "tier": "minor",
+        "role": "Family"
+      },
+      {
+        "id": "oz_henry",
+        "kind": "character",
+        "name": "Uncle Henry",
+        "aliases": [],
+        "summary": "He works from morning till night, and never laughs.",
+        "page": "",
+        "values": {},
+        "extra": [],
+        "inGlossary": false,
+        "tier": "minor",
+        "role": "Family"
+      },
+      {
+        "id": "oz_boq",
+        "kind": "character",
+        "name": "Boq",
+        "aliases": [],
+        "summary": "A rich Munchkin who gives Dorothy supper.",
+        "page": "",
+        "values": {},
+        "extra": [],
+        "inGlossary": false,
+        "tier": "minor"
+      },
+      {
+        "id": "oz_guardian",
+        "kind": "character",
+        "name": "The Guardian of the Gates",
+        "aliases": [],
+        "summary": "He keeps the box of green spectacles, and the key.",
+        "page": "",
+        "values": {},
+        "extra": [],
+        "inGlossary": false,
+        "tier": "minor"
+      },
+      {
+        "id": "oz_kansas",
+        "kind": "place",
+        "name": "Kansas",
+        "aliases": [],
+        "summary": "Gray prairie in every direction, and home.",
+        "page": "",
+        "values": {
+          "region": "Across the desert, which nobody has ever crossed on foot.",
+          "feel": "Sun, wind, and cracked ground. Not a tree or a house as far as the sky.",
+          "history": "Aunt Em came here as a young, pretty wife."
+        },
+        "extra": [],
+        "inGlossary": true
+      },
+      {
+        "id": "oz_munchkins",
+        "kind": "place",
+        "name": "Munchkin Country",
+        "aliases": [],
+        "summary": "The East, where the houses, the fences, and the hats are blue.",
+        "page": "",
+        "values": {
+          "region": "East of the Emerald City.",
+          "feel": "Brooks, fruit trees, round blue houses with big domes.",
+          "history": "The Wicked Witch of the East kept its people as slaves for many years."
+        },
+        "extra": [],
+        "inGlossary": true
+      },
+      {
+        "id": "oz_forest",
+        "kind": "place",
+        "name": "The Great Forest",
+        "aliases": [],
+        "summary": "Where the yellow bricks are broken, and the Kalidahs live.",
+        "page": "",
+        "values": {},
+        "extra": [],
+        "inGlossary": true
+      },
+      {
+        "id": "oz_poppies",
+        "kind": "place",
+        "name": "The Poppy Field",
+        "aliases": [],
+        "summary": "So many flowers that their scent is deadly.",
+        "page": "",
+        "values": {},
+        "extra": [],
+        "inGlossary": true
+      },
+      {
+        "id": "oz_city",
+        "kind": "place",
+        "name": "The Emerald City",
+        "aliases": [
+          "Emerald City"
+        ],
+        "summary": "Green glass, green marble, and green spectacles that lock at the back.",
+        "page": "",
+        "values": {
+          "region": "The exact center of Oz, where the yellow brick road ends.",
+          "feel": "Everything is green, as long as you keep your spectacles on.",
+          "history": "The Wizard had it built so the people would have something to do."
+        },
+        "extra": [],
+        "inGlossary": true
+      },
+      {
+        "id": "oz_castle",
+        "kind": "place",
+        "name": "The Castle of the West",
+        "aliases": [],
+        "summary": "The Wicked Witch’s castle, in yellow Winkie Country.",
+        "page": "",
+        "values": {},
+        "extra": [],
+        "inGlossary": true
+      },
+      {
+        "id": "oz_trees",
+        "kind": "place",
+        "name": "The Fighting Trees",
+        "aliases": [],
+        "summary": "The front row of the southern forest. They throw people.",
+        "page": "",
+        "values": {},
+        "extra": [],
+        "inGlossary": true
+      },
+      {
+        "id": "oz_china",
+        "kind": "place",
+        "name": "The China Country",
+        "aliases": [
+          "Dainty China Country"
+        ],
+        "summary": "A white wall, and a town nobody should sneeze in.",
+        "page": "",
+        "values": {},
+        "extra": [],
+        "inGlossary": true
+      },
+      {
+        "id": "oz_south",
+        "kind": "place",
+        "name": "Quadling Country",
+        "aliases": [],
+        "summary": "The South, where everything is red and Glinda keeps her castle.",
+        "page": "",
+        "values": {},
+        "extra": [],
+        "inGlossary": true
+      },
+      {
+        "id": "oz_shoes",
+        "kind": "thing",
+        "name": "The silver shoes",
+        "aliases": [
+          "silver shoes",
+          "Silver Shoes"
+        ],
+        "summary": "They belonged to the Wicked Witch of the East. Three steps will take you anywhere.",
+        "page": "",
+        "values": {
+          "what": "Carries the wearer anywhere in the world in three steps.",
+          "owner": "The Wicked Witch of the East, then Dorothy.",
+          "origin": "Nobody in the book says. Glinda only knows how they work."
+        },
+        "extra": [],
+        "inGlossary": true
+      },
+      {
+        "id": "oz_cap",
+        "kind": "thing",
+        "name": "The Golden Cap",
+        "aliases": [
+          "Golden Cap"
+        ],
+        "summary": "Diamonds and rubies all around it. Three wishes for each owner, and no more.",
+        "page": "",
+        "values": {},
+        "extra": [],
+        "inGlossary": true
+      },
+      {
+        "id": "oz_road",
+        "kind": "thing",
+        "name": "The road of yellow brick",
+        "aliases": [
+          "road of yellow brick"
+        ],
+        "summary": "It goes to the Emerald City, and it needs repair.",
+        "page": "",
+        "values": {},
+        "extra": [],
+        "inGlossary": true
+      },
+      {
+        "id": "oz_monkeys",
+        "kind": "group",
+        "name": "The Winged Monkeys",
+        "aliases": [
+          "Winged Monkeys"
+        ],
+        "summary": "They were free, until they played a joke on a bridegroom.",
+        "page": "",
+        "values": {},
+        "extra": [],
+        "inGlossary": true
+      },
+      {
+        "id": "oz_mice",
+        "kind": "group",
+        "name": "The field mice",
+        "aliases": [
+          "field mice"
+        ],
+        "summary": "Thousands of them, and a queen with a whistle.",
+        "page": "",
+        "values": {},
+        "extra": [],
+        "inGlossary": true
+      },
+      {
+        "id": "oz_kalidahs",
+        "kind": "species",
+        "name": "Kalidahs",
+        "aliases": [],
+        "summary": "Bodies like bears, and heads like tigers.",
+        "page": "",
+        "values": {},
+        "extra": [],
+        "inGlossary": true
+      },
+      {
+        "id": "oz_hammer",
+        "kind": "species",
+        "name": "Hammer-Heads",
+        "aliases": [],
+        "summary": "No arms, and necks that shoot out like a fist.",
+        "page": "",
+        "values": {},
+        "extra": [],
+        "inGlossary": true
+      },
+      {
+        "id": "oz_humbug",
+        "kind": "term",
+        "name": "Humbug",
+        "aliases": [],
+        "summary": "A fraud, or the person committing it. The Wizard says he’s a very good one.",
+        "page": "",
+        "values": {},
+        "extra": [],
+        "inGlossary": true
+      },
+      {
+        "id": "oz_cyclone",
+        "kind": "term",
+        "name": "Cyclone",
+        "aliases": [],
+        "summary": "What people in Kansas called a tornado.",
+        "page": "",
+        "values": {},
+        "extra": [],
+        "inGlossary": true
+      }
+    ],
+    "ignoredNames": [],
+    "languages": [
+      {
+        "id": "lg1",
+        "name": "The Charm of the Golden Cap",
+        "notes": "Written inside the cap, in three lines. Stand on the left foot for the first, the right foot for the second, and both feet for the third.",
+        "words": [
+          {
+            "id": "lw0",
+            "word": "Ep-pe, pep-pe, kak-ke",
+            "part": "phrase",
+            "meaning": "The first line, said on the left foot."
+          },
+          {
+            "id": "lw1",
+            "word": "Hil-lo, hol-lo, hel-lo",
+            "part": "phrase",
+            "meaning": "The second line, said on the right foot."
+          },
+          {
+            "id": "lw2",
+            "word": "Ziz-zy, zuz-zy, zik",
+            "part": "phrase",
+            "meaning": "The last line, said on both feet. The Winged Monkeys come."
+          }
+        ]
+      }
+    ],
+    "relations": [
+      {
+        "id": "rel_b89d329b852a067c",
+        "from": "oz_dorothy",
+        "to": "oz_em",
+        "kind": "family",
+        "note": "She wants to get home to her"
+      },
+      {
+        "id": "rel_2bb88ac4580b2ade",
+        "from": "oz_dorothy",
+        "to": "oz_henry",
+        "kind": "family"
+      },
+      {
+        "id": "rel_c0aece6c325219b0",
+        "from": "oz_em",
+        "to": "oz_henry",
+        "kind": "romance",
+        "note": "Married"
+      },
+      {
+        "id": "rel_84b008959d502e41",
+        "from": "oz_dorothy",
+        "to": "oz_toto",
+        "kind": "ally",
+        "note": "She goes back for him twice"
+      },
+      {
+        "id": "rel_1d0b78df2808008c",
+        "from": "oz_dorothy",
+        "to": "oz_scarecrow",
+        "kind": "ally",
+        "note": "She’ll miss him most"
+      },
+      {
+        "id": "rel_1c53a5a2e15d5b2f",
+        "from": "oz_dorothy",
+        "to": "oz_tin",
+        "kind": "ally",
+        "note": "Oils his joints"
+      },
+      {
+        "id": "rel_a4b58fc2c5384a0c",
+        "from": "oz_dorothy",
+        "to": "oz_lion",
+        "kind": "ally",
+        "note": "Slapped him when they met"
+      },
+      {
+        "id": "rel_40d7e4e1212e1144",
+        "from": "oz_dorothy",
+        "to": "oz_west",
+        "kind": "enemy",
+        "note": "Has her sister’s shoes"
+      },
+      {
+        "id": "rel_e957455b5bfc8b3e",
+        "from": "oz_wizard",
+        "to": "oz_west",
+        "kind": "enemy",
+        "note": "Afraid of her"
+      },
+      {
+        "id": "rel_366f7121bd3c5a21",
+        "from": "oz_glinda",
+        "to": "oz_dorothy",
+        "kind": "ally",
+        "note": "Tells her about the shoes"
+      },
+      {
+        "id": "rel_ae100f0e8b40cc83",
+        "from": "oz_wizard",
+        "to": "oz_dorothy",
+        "kind": "knows",
+        "note": "Owes her a trip to Kansas"
+      }
+    ],
+    "spots": {
+      "oz_dorothy": {
+        "x": 0,
+        "y": 0
+      },
+      "oz_toto": {
+        "x": -360,
+        "y": 10
+      },
+      "oz_em": {
+        "x": -280,
+        "y": -240
+      },
+      "oz_henry": {
+        "x": 30,
+        "y": -260
+      },
+      "oz_scarecrow": {
+        "x": -330,
+        "y": 250
+      },
+      "oz_tin": {
+        "x": -40,
+        "y": 300
+      },
+      "oz_lion": {
+        "x": 250,
+        "y": 260
+      },
+      "oz_west": {
+        "x": 400,
+        "y": -40
+      },
+      "oz_wizard": {
+        "x": 400,
+        "y": -280
+      },
+      "oz_glinda": {
+        "x": 530,
+        "y": 190
+      },
+      "oz_north": {
+        "x": -640,
+        "y": -240
+      },
+      "oz_boq": {
+        "x": -640,
+        "y": -60
+      },
+      "oz_guardian": {
+        "x": -640,
+        "y": 120
+      }
+    }
+  },
+  "script": {
+    "titlePage": {
+      "title": "The Wonderful Wizard of Oz",
+      "credit": "Written by",
+      "author": "L. Frank Baum",
+      "source": "Adapted from the novel by\nL. Frank Baum",
+      "draft": "First draft",
+      "contact": ""
+    },
+    "showTitlePage": true,
+    "pages": 3,
+    "scenes": 8
+  }
+}

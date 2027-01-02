@@ -1,0 +1,4963 @@
+{
+  "version": 1,
+  "title": "The Wonderful Wizard of Oz",
+  "autoNumber": true,
+  "createdAt": 1793717300549,
+  "chapters": [
+    {
+      "id": "oz_ch1",
+      "title": "Chapter 1: The Cyclone",
+      "filename": "001-chapter-1-the-cyclone.md",
+      "colorTagId": "tag_a33a42abd0c224df",
+      "synopsis": "A cyclone lifts Dorothy’s house off the prairie, with Dorothy and Toto inside.",
+      "beats": [
+        {
+          "id": "oz_b1_0",
+          "text": "Dorothy and Toto on the gray prairie",
+          "scene": {
+            "pov": "oz_dorothy",
+            "place": "oz_kansas",
+            "cast": [
+              "oz_dorothy",
+              "oz_toto",
+              "oz_em",
+              "oz_henry"
+            ],
+            "status": "done"
+          }
+        },
+        {
+          "id": "oz_b1_1",
+          "text": "The cyclone takes the house",
+          "scene": {
+            "pov": "oz_dorothy",
+            "place": "oz_kansas",
+            "cast": [
+              "oz_dorothy",
+              "oz_toto",
+              "oz_em",
+              "oz_henry"
+            ],
+            "status": "done"
+          }
+        }
+      ]
+    },
+    {
+      "id": "oz_ch2",
+      "title": "Chapter 2: The Council with the Munchkins",
+      "filename": "002-chapter-2-the-council-with-the-munchkins.md",
+      "colorTagId": "tag_816c4f45ca759a3d",
+      "synopsis": "The house lands on a witch, and Dorothy is thanked for it.",
+      "beats": [
+        {
+          "id": "oz_b2_0",
+          "text": "The house comes down on a witch",
+          "scene": {
+            "pov": "oz_dorothy",
+            "place": "oz_munchkins",
+            "cast": [
+              "oz_dorothy",
+              "oz_toto",
+              "oz_north"
+            ],
+            "status": "done"
+          }
+        },
+        {
+          "id": "oz_b2_1",
+          "text": "The kiss, the silver shoes, and the road to Oz",
+          "scene": {
+            "pov": "oz_dorothy",
+            "place": "oz_munchkins",
+            "cast": [
+              "oz_dorothy",
+              "oz_toto",
+              "oz_north"
+            ],
+            "status": "done"
+          }
+        }
+      ]
+    },
+    {
+      "id": "oz_ch3",
+      "title": "Chapter 3: How Dorothy Saved the Scarecrow",
+      "filename": "003-chapter-3-how-dorothy-saved-the-scarecrow.md",
+      "colorTagId": "tag_816c4f45ca759a3d",
+      "synopsis": "Dorothy lifts a talking scarecrow off his pole.",
+      "beats": [
+        {
+          "id": "oz_b3_0",
+          "text": "Supper with Boq the Munchkin",
+          "scene": {
+            "pov": "oz_dorothy",
+            "place": "oz_munchkins",
+            "cast": [
+              "oz_dorothy",
+              "oz_toto",
+              "oz_boq"
+            ],
+            "status": "done"
+          }
+        },
+        {
+          "id": "oz_b3_1",
+          "text": "A scarecrow winks at her",
+          "scene": {
+            "pov": "oz_dorothy",
+            "place": "oz_munchkins",
+            "cast": [
+              "oz_dorothy",
+              "oz_toto",
+              "oz_scarecrow"
+            ],
+            "status": "done"
+          }
+        }
+      ]
+    },
+    {
+      "id": "oz_ch4",
+      "title": "Chapter 4: The Road Through the Forest",
+      "filename": "004-chapter-4-the-road-through-the-forest.md",
+      "colorTagId": "tag_816c4f45ca759a3d",
+      "synopsis": "The Scarecrow tells his story, and the road goes into the trees.",
+      "beats": [
+        {
+          "id": "oz_b4_0",
+          "text": "Why anyone would go back to Kansas",
+          "scene": {
+            "pov": "oz_dorothy",
+            "place": "oz_munchkins",
+            "cast": [
+              "oz_dorothy",
+              "oz_toto",
+              "oz_scarecrow"
+            ],
+            "status": "done"
+          }
+        },
+        {
+          "id": "oz_b4_1",
+          "text": "A cottage in the dark",
+          "scene": {
+            "pov": "oz_dorothy",
+            "place": "oz_munchkins",
+            "cast": [
+              "oz_dorothy",
+              "oz_toto",
+              "oz_scarecrow"
+            ],
+            "status": "done"
+          }
+        }
+      ]
+    },
+    {
+      "id": "oz_ch5",
+      "title": "Chapter 5: The Rescue of the Tin Woodman",
+      "filename": "005-chapter-5-the-rescue-of-the-tin-woodman.md",
+      "colorTagId": "tag_816c4f45ca759a3d",
+      "synopsis": "They find a man made of tin, rusted solid for a year.",
+      "beats": [
+        {
+          "id": "oz_b5_0",
+          "text": "Breakfast by the spring",
+          "scene": {
+            "pov": "oz_dorothy",
+            "place": "oz_forest",
+            "cast": [
+              "oz_dorothy",
+              "oz_toto",
+              "oz_scarecrow"
+            ],
+            "status": "done"
+          }
+        },
+        {
+          "id": "oz_b5_1",
+          "text": "A groan in the trees, and an oil-can",
+          "scene": {
+            "pov": "oz_dorothy",
+            "place": "oz_forest",
+            "cast": [
+              "oz_dorothy",
+              "oz_toto",
+              "oz_scarecrow",
+              "oz_tin"
+            ],
+            "status": "done"
+          }
+        }
+      ]
+    },
+    {
+      "id": "oz_ch6",
+      "title": "Chapter 6: The Cowardly Lion",
+      "filename": "006-chapter-6-the-cowardly-lion.md",
+      "colorTagId": "tag_816c4f45ca759a3d",
+      "synopsis": "A lion knocks them all down, then bursts into tears.",
+      "beats": [
+        {
+          "id": "oz_b6_0",
+          "text": "Dorothy slaps a lion",
+          "scene": {
+            "pov": "oz_dorothy",
+            "place": "oz_forest",
+            "cast": [
+              "oz_dorothy",
+              "oz_toto",
+              "oz_scarecrow",
+              "oz_tin",
+              "oz_lion"
+            ],
+            "status": "done"
+          }
+        },
+        {
+          "id": "oz_b6_1",
+          "text": "The Tin Woodman steps on a beetle",
+          "scene": {
+            "pov": "oz_tin",
+            "place": "oz_forest",
+            "cast": [
+              "oz_dorothy",
+              "oz_tin",
+              "oz_lion"
+            ],
+            "status": "done"
+          }
+        }
+      ]
+    },
+    {
+      "id": "oz_ch7",
+      "title": "Chapter 7: The Journey to the Great Oz",
+      "filename": "007-chapter-7-the-journey-to-the-great-oz.md",
+      "colorTagId": "tag_816c4f45ca759a3d",
+      "synopsis": "Two ditches and the Kalidahs stand between them and the river.",
+      "beats": [
+        {
+          "id": "oz_b7_0",
+          "text": "The Lion jumps the ditch",
+          "scene": {
+            "pov": "oz_lion",
+            "place": "oz_forest",
+            "cast": [
+              "oz_dorothy",
+              "oz_toto",
+              "oz_scarecrow",
+              "oz_tin",
+              "oz_lion"
+            ],
+            "status": "done"
+          }
+        },
+        {
+          "id": "oz_b7_1",
+          "text": "Kalidahs on the tree bridge",
+          "scene": {
+            "pov": "oz_scarecrow",
+            "place": "oz_forest",
+            "cast": [
+              "oz_dorothy",
+              "oz_toto",
+              "oz_scarecrow",
+              "oz_tin",
+              "oz_lion"
+            ],
+            "status": "done"
+          }
+        }
+      ]
+    },
+    {
+      "id": "oz_ch8",
+      "title": "Chapter 8: The Deadly Poppy Field",
+      "filename": "008-chapter-8-the-deadly-poppy-field.md",
+      "colorTagId": "tag_816c4f45ca759a3d",
+      "synopsis": "The river takes the Scarecrow, and the poppies take Dorothy.",
+      "beats": [
+        {
+          "id": "oz_b8_0",
+          "text": "The Scarecrow is left on his pole",
+          "scene": {
+            "pov": "oz_scarecrow",
+            "place": "oz_poppies",
+            "cast": [
+              "oz_dorothy",
+              "oz_toto",
+              "oz_scarecrow",
+              "oz_tin",
+              "oz_lion"
+            ],
+            "status": "done"
+          }
+        },
+        {
+          "id": "oz_b8_1",
+          "text": "Asleep in the poppies",
+          "scene": {
+            "pov": "oz_tin",
+            "place": "oz_poppies",
+            "cast": [
+              "oz_dorothy",
+              "oz_toto",
+              "oz_scarecrow",
+              "oz_tin",
+              "oz_lion"
+            ],
+            "status": "done"
+          }
+        }
+      ]
+    },
+    {
+      "id": "oz_ch9",
+      "title": "Chapter 9: The Queen of the Field Mice",
+      "filename": "009-chapter-9-the-queen-of-the-field-mice.md",
+      "colorTagId": "tag_816c4f45ca759a3d",
+      "synopsis": "The Tin Woodman saves a mouse, and thousands of mice save the Lion.",
+      "beats": [
+        {
+          "id": "oz_b9_0",
+          "text": "A wildcat loses its head",
+          "scene": {
+            "pov": "oz_tin",
+            "place": "oz_poppies",
+            "cast": [
+              "oz_tin",
+              "oz_mice"
+            ],
+            "status": "done"
+          }
+        },
+        {
+          "id": "oz_b9_1",
+          "text": "Thousands of mice, one truck",
+          "scene": {
+            "pov": "oz_scarecrow",
+            "place": "oz_poppies",
+            "cast": [
+              "oz_scarecrow",
+              "oz_tin",
+              "oz_lion",
+              "oz_mice"
+            ],
+            "status": "done"
+          }
+        }
+      ]
+    },
+    {
+      "id": "oz_ch10",
+      "title": "Chapter 10: The Guardian of the Gate",
+      "filename": "010-chapter-10-the-guardian-of-the-gate.md",
+      "colorTagId": "tag_751a809010f18bdc",
+      "synopsis": "Nobody in the city has ever seen the Wizard’s face.",
+      "beats": [
+        {
+          "id": "oz_b10_0",
+          "text": "Supper at a green farmhouse",
+          "scene": {
+            "pov": "oz_dorothy",
+            "place": "oz_city",
+            "cast": [
+              "oz_dorothy",
+              "oz_toto",
+              "oz_scarecrow",
+              "oz_tin",
+              "oz_lion"
+            ],
+            "status": "done"
+          }
+        },
+        {
+          "id": "oz_b10_1",
+          "text": "Green spectacles, locked on",
+          "scene": {
+            "pov": "oz_dorothy",
+            "place": "oz_city",
+            "cast": [
+              "oz_dorothy",
+              "oz_toto",
+              "oz_scarecrow",
+              "oz_tin",
+              "oz_lion",
+              "oz_guardian"
+            ],
+            "status": "done"
+          }
+        }
+      ]
+    },
+    {
+      "id": "oz_ch11",
+      "title": "Chapter 11: The Wonderful City of Oz",
+      "filename": "011-chapter-11-the-wonderful-city-of-oz.md",
+      "colorTagId": "tag_751a809010f18bdc",
+      "synopsis": "Oz shows each of them a different face, and names one price.",
+      "beats": [
+        {
+          "id": "oz_b11_0",
+          "text": "The great Head",
+          "scene": {
+            "pov": "oz_dorothy",
+            "place": "oz_city",
+            "cast": [
+              "oz_dorothy",
+              "oz_wizard"
+            ],
+            "status": "done"
+          }
+        },
+        {
+          "id": "oz_b11_1",
+          "text": "A Lady, a Beast, and a Ball of Fire",
+          "scene": {
+            "pov": "oz_scarecrow",
+            "place": "oz_city",
+            "cast": [
+              "oz_scarecrow",
+              "oz_tin",
+              "oz_lion",
+              "oz_wizard"
+            ],
+            "status": "done"
+          }
+        }
+      ]
+    },
+    {
+      "id": "oz_ch12",
+      "title": "Chapter 12: The Search for the Wicked Witch",
+      "filename": "012-chapter-12-the-search-for-the-wicked-witch.md",
+      "colorTagId": "tag_b154f3594a64978d",
+      "synopsis": "The Witch sends wolves, crows, bees, and monkeys. Dorothy throws a bucket of water.",
+      "beats": [
+        {
+          "id": "oz_b12_0",
+          "text": "Wolves, crows, bees, and Winged Monkeys",
+          "scene": {
+            "pov": "oz_scarecrow",
+            "place": "oz_castle",
+            "cast": [
+              "oz_dorothy",
+              "oz_toto",
+              "oz_scarecrow",
+              "oz_tin",
+              "oz_lion",
+              "oz_west",
+              "oz_monkeys"
+            ],
+            "status": "done"
+          }
+        },
+        {
+          "id": "oz_b12_1",
+          "text": "The bucket of water",
+          "scene": {
+            "pov": "oz_dorothy",
+            "place": "oz_castle",
+            "cast": [
+              "oz_dorothy",
+              "oz_toto",
+              "oz_west"
+            ],
+            "status": "done"
+          }
+        }
+      ]
+    },
+    {
+      "id": "oz_ch13",
+      "title": "Chapter 13: The Rescue",
+      "filename": "013-chapter-13-the-rescue.md",
+      "colorTagId": "tag_b154f3594a64978d",
+      "synopsis": "The Winkies mend the Tin Woodman and find the Scarecrow’s clothes.",
+      "beats": [
+        {
+          "id": "oz_b13_0",
+          "text": "The Winkie tinsmiths",
+          "scene": {
+            "pov": "oz_dorothy",
+            "place": "oz_castle",
+            "cast": [
+              "oz_dorothy",
+              "oz_lion",
+              "oz_tin"
+            ],
+            "status": "done"
+          }
+        },
+        {
+          "id": "oz_b13_1",
+          "text": "The Scarecrow, restuffed",
+          "scene": {
+            "pov": "oz_tin",
+            "place": "oz_castle",
+            "cast": [
+              "oz_dorothy",
+              "oz_lion",
+              "oz_tin",
+              "oz_scarecrow"
+            ],
+            "status": "done"
+          }
+        }
+      ]
+    },
+    {
+      "id": "oz_ch14",
+      "title": "Chapter 14: The Winged Monkeys",
+      "filename": "014-chapter-14-the-winged-monkeys.md",
+      "colorTagId": "tag_b154f3594a64978d",
+      "synopsis": "Lost in the buttercups, Dorothy learns what the Golden Cap is for.",
+      "beats": [
+        {
+          "id": "oz_b14_0",
+          "text": "Lost in the buttercups",
+          "scene": {
+            "pov": "oz_dorothy",
+            "place": "oz_castle",
+            "cast": [
+              "oz_dorothy",
+              "oz_toto",
+              "oz_scarecrow",
+              "oz_tin",
+              "oz_lion",
+              "oz_mice"
+            ],
+            "status": "done"
+          }
+        },
+        {
+          "id": "oz_b14_1",
+          "text": "The story of the Golden Cap",
+          "scene": {
+            "pov": "oz_dorothy",
+            "place": "oz_castle",
+            "cast": [
+              "oz_dorothy",
+              "oz_monkeys"
+            ],
+            "status": "done"
+          }
+        }
+      ]
+    },
+    {
+      "id": "oz_ch15",
+      "title": "Chapter 15: The Discovery of Oz, the Terrible",
+      "filename": "015-chapter-15-the-discovery-of-oz-the-terrible.md",
+      "colorTagId": "tag_751a809010f18bdc",
+      "synopsis": "Toto tips over a screen, and there is the Wizard.",
+      "beats": [
+        {
+          "id": "oz_b15_0",
+          "text": "Toto tips over the screen",
+          "scene": {
+            "pov": "oz_dorothy",
+            "place": "oz_city",
+            "cast": [
+              "oz_dorothy",
+              "oz_toto",
+              "oz_scarecrow",
+              "oz_tin",
+              "oz_lion",
+              "oz_wizard"
+            ],
+            "status": "revised"
+          }
+        },
+        {
+          "id": "oz_b15_1",
+          "text": "A balloonist from Omaha",
+          "scene": {
+            "pov": "oz_wizard",
+            "place": "oz_city",
+            "cast": [
+              "oz_dorothy",
+              "oz_scarecrow",
+              "oz_tin",
+              "oz_lion",
+              "oz_wizard"
+            ],
+            "status": "revised"
+          }
+        }
+      ]
+    },
+    {
+      "id": "oz_ch16",
+      "title": "Chapter 16: The Magic Art of the Great Humbug",
+      "filename": "016-chapter-16-the-magic-art-of-the-great-humbug.md",
+      "colorTagId": "tag_751a809010f18bdc",
+      "synopsis": "Bran, silk, and a green bottle do what magic couldn’t.",
+      "beats": [
+        {
+          "id": "oz_b16_0",
+          "text": "Bran and pins, and a silk heart",
+          "scene": {
+            "pov": "oz_scarecrow",
+            "place": "oz_city",
+            "cast": [
+              "oz_scarecrow",
+              "oz_tin",
+              "oz_wizard"
+            ],
+            "status": "revised"
+          }
+        },
+        {
+          "id": "oz_b16_1",
+          "text": "A dish of courage",
+          "scene": {
+            "pov": "oz_lion",
+            "place": "oz_city",
+            "cast": [
+              "oz_lion",
+              "oz_wizard"
+            ],
+            "status": "revised"
+          }
+        }
+      ]
+    },
+    {
+      "id": "oz_ch17",
+      "title": "Chapter 17: How the Balloon Was Launched",
+      "filename": "017-chapter-17-how-the-balloon-was-launched.md",
+      "colorTagId": "tag_751a809010f18bdc",
+      "synopsis": "The balloon leaves for Kansas without Dorothy.",
+      "beats": [
+        {
+          "id": "oz_b17_0",
+          "text": "Sewing the balloon",
+          "scene": {
+            "pov": "oz_dorothy",
+            "place": "oz_city",
+            "cast": [
+              "oz_dorothy",
+              "oz_wizard"
+            ],
+            "status": "revised"
+          }
+        },
+        {
+          "id": "oz_b17_1",
+          "text": "Toto chases a kitten",
+          "scene": {
+            "pov": "oz_dorothy",
+            "place": "oz_city",
+            "cast": [
+              "oz_dorothy",
+              "oz_toto",
+              "oz_wizard"
+            ],
+            "status": "revised"
+          }
+        }
+      ]
+    },
+    {
+      "id": "oz_ch18",
+      "title": "Chapter 18: Away to the South",
+      "filename": "018-chapter-18-away-to-the-south.md",
+      "colorTagId": "tag_24353218d131247d",
+      "synopsis": "The soldier with the green whiskers says to ask Glinda.",
+      "beats": [
+        {
+          "id": "oz_b18_0",
+          "text": "The Scarecrow sits on the throne",
+          "scene": {
+            "pov": "oz_scarecrow",
+            "place": "oz_city",
+            "cast": [
+              "oz_scarecrow",
+              "oz_tin",
+              "oz_lion"
+            ],
+            "status": "revised"
+          }
+        },
+        {
+          "id": "oz_b18_1",
+          "text": "Ask Glinda",
+          "scene": {
+            "pov": "oz_dorothy",
+            "place": "oz_city",
+            "cast": [
+              "oz_dorothy",
+              "oz_scarecrow",
+              "oz_tin",
+              "oz_lion"
+            ],
+            "status": "revised"
+          }
+        }
+      ]
+    },
+    {
+      "id": "oz_ch19",
+      "title": "Chapter 19: Attacked by the Fighting Trees",
+      "filename": "019-chapter-19-attacked-by-the-fighting-trees.md",
+      "colorTagId": "tag_24353218d131247d",
+      "synopsis": "The trees have been told to let nobody past.",
+      "beats": [
+        {
+          "id": "oz_b19_0",
+          "text": "A tree throws the Scarecrow",
+          "scene": {
+            "pov": "oz_scarecrow",
+            "place": "oz_trees",
+            "cast": [
+              "oz_dorothy",
+              "oz_toto",
+              "oz_scarecrow",
+              "oz_tin",
+              "oz_lion"
+            ],
+            "status": "revised"
+          }
+        },
+        {
+          "id": "oz_b19_1",
+          "text": "The white wall",
+          "scene": {
+            "pov": "oz_tin",
+            "place": "oz_trees",
+            "cast": [
+              "oz_dorothy",
+              "oz_scarecrow",
+              "oz_tin",
+              "oz_lion"
+            ],
+            "status": "revised"
+          }
+        }
+      ]
+    },
+    {
+      "id": "oz_ch20",
+      "title": "Chapter 20: The Dainty China Country",
+      "filename": "020-chapter-20-the-dainty-china-country.md",
+      "colorTagId": "tag_24353218d131247d",
+      "synopsis": "Everyone here breaks easily, and nobody wants to be rescued.",
+      "beats": [
+        {
+          "id": "oz_b20_0",
+          "text": "Over the wall into a china town",
+          "scene": {
+            "pov": "oz_dorothy",
+            "place": "oz_china",
+            "cast": [
+              "oz_dorothy",
+              "oz_toto",
+              "oz_scarecrow",
+              "oz_tin",
+              "oz_lion"
+            ],
+            "status": "revised"
+          }
+        },
+        {
+          "id": "oz_b20_1",
+          "text": "The princess who won’t be packed",
+          "scene": {
+            "pov": "oz_dorothy",
+            "place": "oz_china",
+            "cast": [
+              "oz_dorothy"
+            ],
+            "status": "revised"
+          }
+        }
+      ]
+    },
+    {
+      "id": "oz_ch21",
+      "title": "Chapter 21: The Lion Becomes the King of Beasts",
+      "filename": "021-chapter-21-the-lion-becomes-the-king-of-beasts.md",
+      "colorTagId": "tag_24353218d131247d",
+      "synopsis": "The Lion finds a monster asleep, and a job.",
+      "beats": [
+        {
+          "id": "oz_b21_0",
+          "text": "A council of beasts",
+          "scene": {
+            "pov": "oz_lion",
+            "place": "oz_trees",
+            "cast": [
+              "oz_lion",
+              "oz_dorothy"
+            ],
+            "status": "revised"
+          }
+        },
+        {
+          "id": "oz_b21_1",
+          "text": "The spider’s thin neck",
+          "scene": {
+            "pov": "oz_lion",
+            "place": "oz_trees",
+            "cast": [
+              "oz_lion"
+            ],
+            "status": "revised"
+          }
+        }
+      ]
+    },
+    {
+      "id": "oz_ch22",
+      "title": "Chapter 22: The Country of the Quadlings",
+      "filename": "022-chapter-22-the-country-of-the-quadlings.md",
+      "colorTagId": "tag_24353218d131247d",
+      "synopsis": "The Hammer-Heads won’t let them over the hill, so they fly.",
+      "beats": [
+        {
+          "id": "oz_b22_0",
+          "text": "The Hammer-Heads hold the hill",
+          "scene": {
+            "pov": "oz_scarecrow",
+            "place": "oz_south",
+            "cast": [
+              "oz_dorothy",
+              "oz_scarecrow",
+              "oz_tin",
+              "oz_lion"
+            ],
+            "status": "revised"
+          }
+        },
+        {
+          "id": "oz_b22_1",
+          "text": "The last wish of the Golden Cap",
+          "scene": {
+            "pov": "oz_dorothy",
+            "place": "oz_south",
+            "cast": [
+              "oz_dorothy",
+              "oz_monkeys"
+            ],
+            "status": "revised"
+          }
+        }
+      ]
+    },
+    {
+      "id": "oz_ch23",
+      "title": "Chapter 23: Glinda The Good Witch Grants Dorothy’s Wish",
+      "filename": "023-chapter-23-glinda-the-good-witch-grants-dorothys-wish.md",
+      "colorTagId": "tag_24353218d131247d",
+      "synopsis": "Dorothy could have gone home on the first day.",
+      "beats": [
+        {
+          "id": "oz_b23_0",
+          "text": "Glinda and the Golden Cap",
+          "scene": {
+            "pov": "oz_dorothy",
+            "place": "oz_south",
+            "cast": [
+              "oz_dorothy",
+              "oz_scarecrow",
+              "oz_tin",
+              "oz_lion",
+              "oz_glinda"
+            ],
+            "status": "revised"
+          }
+        },
+        {
+          "id": "oz_b23_1",
+          "text": "Three knocks of the heels",
+          "scene": {
+            "pov": "oz_dorothy",
+            "place": "oz_south",
+            "cast": [
+              "oz_dorothy",
+              "oz_toto",
+              "oz_scarecrow",
+              "oz_tin",
+              "oz_lion",
+              "oz_glinda"
+            ],
+            "status": "revised"
+          }
+        }
+      ]
+    },
+    {
+      "id": "oz_ch24",
+      "title": "Chapter 24: Home Again",
+      "filename": "024-chapter-24-home-again.md",
+      "colorTagId": "tag_a33a42abd0c224df",
+      "synopsis": "Aunt Em is watering the cabbages.",
+      "beats": [
+        {
+          "id": "oz_b24_0",
+          "text": "Aunt Em drops everything",
+          "scene": {
+            "pov": "oz_dorothy",
+            "place": "oz_kansas",
+            "cast": [
+              "oz_dorothy",
+              "oz_toto",
+              "oz_em"
+            ],
+            "status": "revised"
+          }
+        }
+      ]
+    },
+    {
+      "id": "ch_9ec25bf2df71ceb4",
+      "title": "Where the shoes went",
+      "filename": "cut/001-where-the-shoes-went.md",
+      "colorTagId": null,
+      "synopsis": "",
+      "beats": []
+    },
+    {
+      "id": "ch_bd41cee6ad0522e7",
+      "title": "Names for the Lion",
+      "filename": "cut/002-names-for-the-lion.md",
+      "colorTagId": null,
+      "synopsis": "",
+      "beats": []
+    },
+    {
+      "id": "ch_63fb062940effb64",
+      "title": "What the Wizard shows them",
+      "filename": "cut/003-what-the-wizard-shows-them.md",
+      "colorTagId": null,
+      "synopsis": "",
+      "beats": []
+    }
+  ],
+  "acts": [
+    {
+      "id": "oz_act1",
+      "title": "Part One: The Yellow Brick Road",
+      "chapterIds": [
+        "oz_ch1",
+        "oz_ch2",
+        "oz_ch3",
+        "oz_ch4",
+        "oz_ch5",
+        "oz_ch6",
+        "oz_ch7",
+        "oz_ch8",
+        "oz_ch9",
+        "oz_ch10"
+      ]
+    },
+    {
+      "id": "oz_act2",
+      "title": "Part Two: The Emerald City",
+      "chapterIds": [
+        "oz_ch11",
+        "oz_ch12",
+        "oz_ch13",
+        "oz_ch14",
+        "oz_ch15",
+        "oz_ch16",
+        "oz_ch17"
+      ]
+    },
+    {
+      "id": "oz_act3",
+      "title": "Part Three: The Road South",
+      "chapterIds": [
+        "oz_ch18",
+        "oz_ch19",
+        "oz_ch20",
+        "oz_ch21",
+        "oz_ch22",
+        "oz_ch23",
+        "oz_ch24"
+      ]
+    }
+  ],
+  "colorTags": [
+    {
+      "name": "Quadling Country",
+      "hex": "#dc2626",
+      "id": "tag_24353218d131247d"
+    },
+    {
+      "name": "Winkie Country",
+      "hex": "#ca8a04",
+      "id": "tag_b154f3594a64978d"
+    },
+    {
+      "name": "Emerald City",
+      "hex": "#16a34a",
+      "id": "tag_751a809010f18bdc"
+    },
+    {
+      "name": "Munchkin Country",
+      "hex": "#0f766e",
+      "id": "tag_816c4f45ca759a3d"
+    },
+    {
+      "name": "Kansas",
+      "hex": "#7c3aed",
+      "id": "tag_a33a42abd0c224df"
+    }
+  ],
+  "boards": [
+    {
+      "id": "board_b",
+      "name": "What they want",
+      "kind": "brainstorm",
+      "links": [],
+      "nodes": [
+        {
+          "id": "m1",
+          "kind": "major",
+          "label": "Who already has what they want?",
+          "text": "",
+          "tagIds": [],
+          "x": 300,
+          "y": 210,
+          "color": "#c4842d"
+        },
+        {
+          "id": "m2",
+          "kind": "major",
+          "label": "What does the Wizard show them?",
+          "text": "",
+          "tagIds": [],
+          "x": 930,
+          "y": 60,
+          "color": "#3d7ea6"
+        },
+        {
+          "id": "m3",
+          "kind": "major",
+          "label": "Who stands in the way?",
+          "text": "",
+          "tagIds": [],
+          "x": 930,
+          "y": 470,
+          "color": "#4f8f6a"
+        },
+        {
+          "id": "s1",
+          "kind": "sub",
+          "label": "",
+          "text": "The Scarecrow has every good idea in the book",
+          "tagIds": [
+            "m1"
+          ],
+          "x": 640,
+          "y": 90
+        },
+        {
+          "id": "s2",
+          "kind": "sub",
+          "label": "",
+          "text": "The Tin Woodman cries over a beetle",
+          "tagIds": [
+            "m1"
+          ],
+          "x": 640,
+          "y": 220
+        },
+        {
+          "id": "s3",
+          "kind": "sub",
+          "label": "",
+          "text": "The Lion jumps first",
+          "tagIds": [
+            "m1"
+          ],
+          "x": 640,
+          "y": 350
+        },
+        {
+          "id": "s4",
+          "kind": "sub",
+          "label": "",
+          "text": "A great Head, for Dorothy",
+          "tagIds": [
+            "m2"
+          ],
+          "x": 1260,
+          "y": 0
+        },
+        {
+          "id": "s5",
+          "kind": "sub",
+          "label": "",
+          "text": "A lovely Lady, for the Scarecrow",
+          "tagIds": [
+            "m2"
+          ],
+          "x": 1260,
+          "y": 110
+        },
+        {
+          "id": "s6",
+          "kind": "sub",
+          "label": "",
+          "text": "A Beast, and a Ball of Fire",
+          "tagIds": [
+            "m2"
+          ],
+          "x": 1260,
+          "y": 220
+        },
+        {
+          "id": "s7",
+          "kind": "sub",
+          "label": "",
+          "text": "The Witch wants the shoes",
+          "tagIds": [
+            "m3"
+          ],
+          "x": 1260,
+          "y": 420
+        },
+        {
+          "id": "s8",
+          "kind": "sub",
+          "label": "",
+          "text": "The Wizard is afraid of her",
+          "tagIds": [
+            "m3"
+          ],
+          "x": 1260,
+          "y": 530
+        },
+        {
+          "id": "b1",
+          "kind": "image",
+          "label": "",
+          "text": "",
+          "tagIds": [],
+          "x": 20,
+          "y": 0,
+          "w": 220,
+          "h": 295,
+          "image": "assets/a000000f0123456789abcdef.jpg"
+        },
+        {
+          "id": "b2",
+          "kind": "image",
+          "label": "",
+          "text": "",
+          "tagIds": [],
+          "x": 20,
+          "y": 330,
+          "w": 220,
+          "h": 295,
+          "image": "assets/a00000100123456789abcdef.jpg"
+        },
+        {
+          "id": "b3",
+          "kind": "image",
+          "label": "",
+          "text": "",
+          "tagIds": [],
+          "x": 960,
+          "y": 560,
+          "w": 170,
+          "h": 210,
+          "image": "assets/a00000110123456789abcdef.jpg"
+        }
+      ]
+    },
+    {
+      "id": "board_m",
+      "name": "The look of Oz",
+      "kind": "mood",
+      "links": [],
+      "nodes": [
+        {
+          "id": "p1",
+          "kind": "image",
+          "label": "The house comes down",
+          "text": "",
+          "tagIds": [],
+          "x": 0,
+          "y": 0,
+          "w": 300,
+          "h": 406,
+          "image": "assets/a000000a0123456789abcdef.jpg"
+        },
+        {
+          "id": "p2",
+          "kind": "image",
+          "label": "A scarecrow winks",
+          "text": "",
+          "tagIds": [],
+          "x": 330,
+          "y": 0,
+          "w": 300,
+          "h": 402,
+          "image": "assets/a00000120123456789abcdef.jpg"
+        },
+        {
+          "id": "p3",
+          "kind": "image",
+          "label": "The stork carries the Scarecrow",
+          "text": "",
+          "tagIds": [],
+          "x": 660,
+          "y": 0,
+          "w": 300,
+          "h": 404,
+          "image": "assets/a00000130123456789abcdef.jpg"
+        },
+        {
+          "id": "p4",
+          "kind": "image",
+          "label": "The great Head",
+          "text": "",
+          "tagIds": [],
+          "x": 990,
+          "y": 0,
+          "w": 300,
+          "h": 402,
+          "image": "assets/a00000090123456789abcdef.jpg"
+        },
+        {
+          "id": "p5",
+          "kind": "image",
+          "label": "Winged Monkeys",
+          "text": "",
+          "tagIds": [],
+          "x": 0,
+          "y": 440,
+          "w": 300,
+          "h": 406,
+          "image": "assets/a00000140123456789abcdef.jpg"
+        },
+        {
+          "id": "p6",
+          "kind": "image",
+          "label": "A tree with opinions",
+          "text": "",
+          "tagIds": [],
+          "x": 330,
+          "y": 440,
+          "w": 300,
+          "h": 401,
+          "image": "assets/a00000150123456789abcdef.jpg"
+        },
+        {
+          "id": "p7",
+          "kind": "image",
+          "label": "The China Country",
+          "text": "",
+          "tagIds": [],
+          "x": 660,
+          "y": 440,
+          "w": 300,
+          "h": 379,
+          "image": "assets/a00000160123456789abcdef.jpg"
+        },
+        {
+          "id": "p8",
+          "kind": "image",
+          "label": "Glinda’s throne",
+          "text": "",
+          "tagIds": [],
+          "x": 990,
+          "y": 440,
+          "w": 300,
+          "h": 424,
+          "image": "assets/a00000170123456789abcdef.jpg"
+        }
+      ]
+    }
+  ],
+  "theme": {
+    "chrome": "dark",
+    "accent": "amber",
+    "paper": "sepia",
+    "paperHex": "#f4ecd8",
+    "page": {
+      "font": "book",
+      "size": 18,
+      "leading": 1.62,
+      "width": "medium",
+      "paragraphs": "indent",
+      "indent": 1.5,
+      "flushOpening": true,
+      "align": "left",
+      "hyphenate": false,
+      "dropCap": "drop",
+      "dropLines": 3,
+      "dropFont": "body",
+      "dropColor": "ink",
+      "dropHex": "#8b2e2e",
+      "dropBold": false,
+      "dropGap": 0.4,
+      "dropOptical": true,
+      "leadIn": false,
+      "headpiece": "commons-sails-poplars",
+      "headSize": "small",
+      "headAlign": "center",
+      "headPlace": "below",
+      "headBack": "blur",
+      "tailpiece": "none",
+      "tailSize": "medium",
+      "sceneBreak": "commons-little-swash",
+      "sceneSize": "small",
+      "ornColor": "ink",
+      "ornHex": "#8b2e2e"
+    }
+  },
+  "plotting": {
+    "lines": [
+      {
+        "id": "l1",
+        "name": "Home",
+        "hex": "#c9a227",
+        "note": "Dorothy wants Kansas, and wears the way there on her feet."
+      },
+      {
+        "id": "l2",
+        "name": "Gifts",
+        "hex": "#2a9d8f",
+        "note": "Three friends look for what they already have."
+      },
+      {
+        "id": "l3",
+        "name": "Witch",
+        "hex": "#d0487a",
+        "note": "She wants the shoes."
+      },
+      {
+        "id": "l4",
+        "name": "Humbug",
+        "hex": "#9b59b6",
+        "note": "Nobody has seen the Wizard’s face, and there’s a reason."
+      }
+    ],
+    "cells": {
+      "oz_ch1|l1": "The house goes up",
+      "oz_ch2|l1": "“Where is Kansas?”",
+      "oz_ch4|l1": "“There is no place like home”",
+      "oz_ch11|l1": "Oz names his price",
+      "oz_ch17|l1": "The balloon leaves without her",
+      "oz_ch18|l1": "Ask Glinda",
+      "oz_ch22|l1": "Over the hill by Winged Monkey",
+      "oz_ch23|l1": "Three knocks of the heels",
+      "oz_ch24|l1": "Home",
+      "oz_ch3|l2": "The Scarecrow wants brains",
+      "oz_ch5|l2": "The Tin Woodman wants a heart",
+      "oz_ch6|l2": "The Lion wants courage",
+      "oz_ch7|l2": "The Scarecrow does all the thinking",
+      "oz_ch9|l2": "The Tin Woodman spares a mouse",
+      "oz_ch16|l2": "Bran, silk, and a green bottle",
+      "oz_ch21|l2": "The Lion is king",
+      "oz_ch23|l2": "Three kingdoms for three friends",
+      "oz_ch2|l3": "Her sister’s silver shoes",
+      "oz_ch11|l3": "“Kill the Wicked Witch”",
+      "oz_ch12|l3": "A bucket of water",
+      "oz_ch13|l3": "The Winkies are free",
+      "oz_ch2|l4": "“Is he a good man?”",
+      "oz_ch10|l4": "Green spectacles for everyone",
+      "oz_ch11|l4": "A Head, a Lady, a Beast, and a Ball of Fire",
+      "oz_ch15|l4": "The man behind the screen",
+      "oz_ch17|l4": "He floats away"
+    },
+    "moments": [
+      "oz_ch23|l1",
+      "oz_ch12|l3",
+      "oz_ch15|l4",
+      "oz_ch16|l2"
+    ],
+    "when": {
+      "oz_ch1": "June 1, 1899, afternoon",
+      "oz_ch2": "June 2, 1899, morning",
+      "oz_ch3": "June 3, 1899, noon",
+      "oz_ch4": "June 3, 1899, evening",
+      "oz_ch5": "June 4, 1899, morning",
+      "oz_ch6": "June 4, 1899, noon",
+      "oz_ch7": "June 5, 1899, morning",
+      "oz_ch8": "June 6, 1899, morning",
+      "oz_ch9": "June 6, 1899, afternoon",
+      "oz_ch10": "June 7, 1899, noon",
+      "oz_ch11": "June 8, 1899, morning",
+      "oz_ch12": "June 13, 1899, morning",
+      "oz_ch13": "June 17, 1899, morning",
+      "oz_ch14": "June 20, 1899, noon",
+      "oz_ch15": "June 22, 1899, morning",
+      "oz_ch16": "June 23, 1899, morning",
+      "oz_ch17": "June 26, 1899, noon",
+      "oz_ch18": "June 27, 1899, morning",
+      "oz_ch19": "June 29, 1899, noon",
+      "oz_ch20": "June 29, 1899, evening",
+      "oz_ch21": "June 30, 1899, noon",
+      "oz_ch22": "July 1, 1899, noon",
+      "oz_ch23": "July 1, 1899, evening",
+      "oz_ch24": "July 2, 1899, morning"
+    },
+    "events": [
+      {
+        "id": "ev_balloon",
+        "title": "A balloon from Omaha comes down in Oz",
+        "when": "May 1860",
+        "note": "The people take him for a wizard",
+        "lineId": "l4"
+      },
+      {
+        "id": "ev_rust",
+        "title": "The Tin Woodman rusts in the rain",
+        "when": "May 1898",
+        "note": "He left his oil-can at home",
+        "lineId": "l2"
+      }
+    ],
+    "order": [
+      "ev_balloon",
+      "ev_rust",
+      "oz_ch1",
+      "oz_ch2",
+      "oz_ch3",
+      "oz_ch4",
+      "oz_ch5",
+      "oz_ch6",
+      "oz_ch7",
+      "oz_ch8",
+      "oz_ch9",
+      "oz_ch10",
+      "oz_ch11",
+      "oz_ch12",
+      "oz_ch13",
+      "oz_ch14",
+      "oz_ch15",
+      "oz_ch16",
+      "oz_ch17",
+      "oz_ch18",
+      "oz_ch19",
+      "oz_ch20",
+      "oz_ch21",
+      "oz_ch22",
+      "oz_ch23",
+      "oz_ch24"
+    ]
+  },
+  "storyGraph": {
+    "marks": {
+      "oz_ch1": {
+        "rating": 2,
+        "turn": "down"
+      },
+      "oz_ch2": {
+        "rating": 3,
+        "turn": "up"
+      },
+      "oz_ch3": {
+        "rating": 3,
+        "turn": "up"
+      },
+      "oz_ch4": {
+        "rating": 3,
+        "turn": "up"
+      },
+      "oz_ch5": {
+        "rating": 4,
+        "turn": "up"
+      },
+      "oz_ch6": {
+        "rating": 4,
+        "turn": "up"
+      },
+      "oz_ch7": {
+        "rating": 2,
+        "turn": "down"
+      },
+      "oz_ch8": {
+        "rating": 1,
+        "turn": "down"
+      },
+      "oz_ch9": {
+        "rating": 4,
+        "turn": "up"
+      },
+      "oz_ch10": {
+        "rating": 4,
+        "turn": "up"
+      },
+      "oz_ch11": {
+        "rating": 2,
+        "turn": "down"
+      },
+      "oz_ch12": {
+        "rating": 5,
+        "turn": "up"
+      },
+      "oz_ch13": {
+        "rating": 4,
+        "turn": "up"
+      },
+      "oz_ch14": {
+        "rating": 3,
+        "turn": "up"
+      },
+      "oz_ch15": {
+        "rating": 1,
+        "turn": "down"
+      },
+      "oz_ch16": {
+        "rating": 4,
+        "turn": "up"
+      },
+      "oz_ch17": {
+        "rating": 1,
+        "turn": "down"
+      },
+      "oz_ch18": {
+        "rating": 3,
+        "turn": "up"
+      },
+      "oz_ch19": {
+        "rating": 2,
+        "turn": "down"
+      },
+      "oz_ch20": {
+        "rating": 3,
+        "turn": "up"
+      },
+      "oz_ch21": {
+        "rating": 4,
+        "turn": "up"
+      },
+      "oz_ch22": {
+        "rating": 4,
+        "turn": "up"
+      },
+      "oz_ch23": {
+        "rating": 5,
+        "turn": "up"
+      },
+      "oz_ch24": {
+        "rating": 5,
+        "turn": "up"
+      }
+    }
+  },
+  "bible": {
+    "overview": {
+      "logline": "A girl blown out of Kansas walks to the Emerald City to ask a wizard for the way home, and finds she’s been wearing it since the first day.",
+      "premise": "What if everyone you met on the road already had the thing they were looking for?",
+      "pitch": "Dorothy wants Kansas. A scarecrow wants brains, a tin man wants a heart, and a lion wants courage. One wizard could give them all of it, if he were a wizard.",
+      "conflict": "Oz will only help if Dorothy kills the Wicked Witch of the West. The Witch wants Dorothy’s shoes.",
+      "stakes": "If Dorothy fails, she never sees Aunt Em again.",
+      "ending": "The Wizard is a humbug, the three friends had it all along, and the shoes take Dorothy home in three steps.",
+      "tone": "Plain, funny, and a little gray around the edges.",
+      "pov": "Third person, mostly with Dorothy.",
+      "comps": ""
+    },
+    "themes": [
+      {
+        "id": "th1",
+        "statement": "You already have what you’re looking for.",
+        "shows": "The Scarecrow does the thinking, the Tin Woodman does the crying, and the Lion does the jumping.",
+        "chapterIds": [
+          "oz_ch7",
+          "oz_ch9",
+          "oz_ch16"
+        ]
+      },
+      {
+        "id": "th2",
+        "statement": "Home is where you want to be, and that’s all the reason you need.",
+        "shows": "Dorothy tells the Scarecrow about Kansas.",
+        "chapterIds": [
+          "oz_ch4",
+          "oz_ch24"
+        ]
+      }
+    ],
+    "entries": [
+      {
+        "id": "oz_dorothy",
+        "kind": "character",
+        "name": "Dorothy",
+        "aliases": [
+          "Dorothy Gale"
+        ],
+        "summary": "A girl from Kansas who would like to go home.",
+        "page": "An orphan. She laughs easily, which startles her aunt. She has one good dress, blue and white gingham, and she will slap a lion if he goes for her dog.",
+        "values": {
+          "want": "To get back to Aunt Em and Uncle Henry.",
+          "need": "To find out she could have gone at any time.",
+          "flaw": "She asks everyone for the way except her own two feet.",
+          "arc": "From carried off by the wind to choosing where she lands."
+        },
+        "extra": [],
+        "inGlossary": false,
+        "tier": "main",
+        "role": "Protagonist",
+        "picture": "assets/a00000010123456789abcdef.jpg"
+      },
+      {
+        "id": "oz_scarecrow",
+        "kind": "character",
+        "name": "The Scarecrow",
+        "aliases": [
+          "Scarecrow"
+        ],
+        "summary": "Two days old, stuffed with straw, and the cleverest of the four.",
+        "page": "",
+        "values": {
+          "want": "Brains.",
+          "need": "To notice who has been doing the thinking.",
+          "flaw": "He believes the crows.",
+          "arc": "From a pole in a cornfield to the throne of the Emerald City."
+        },
+        "extra": [],
+        "inGlossary": false,
+        "tier": "main",
+        "role": "Companion",
+        "picture": "assets/a00000020123456789abcdef.jpg"
+      },
+      {
+        "id": "oz_tin",
+        "kind": "character",
+        "name": "The Tin Woodman",
+        "aliases": [
+          "Tin Woodman",
+          "Woodman"
+        ],
+        "summary": "Once a man. An enchanted axe took the rest, a piece at a time.",
+        "page": "",
+        "values": {
+          "want": "A heart.",
+          "need": "To see that he cries over beetles.",
+          "flaw": "He rusts when he weeps.",
+          "arc": "From rusted solid to ruling the Winkies."
+        },
+        "extra": [],
+        "inGlossary": false,
+        "tier": "main",
+        "role": "Companion",
+        "picture": "assets/a00000030123456789abcdef.jpg"
+      },
+      {
+        "id": "oz_lion",
+        "kind": "character",
+        "name": "The Cowardly Lion",
+        "aliases": [
+          "Cowardly Lion",
+          "Lion"
+        ],
+        "summary": "He roars so nobody will find out.",
+        "page": "",
+        "values": {
+          "want": "Courage.",
+          "need": "To learn that courage is being afraid and going anyway.",
+          "flaw": "He takes his own word for it.",
+          "arc": "From ashamed of himself to King of Beasts."
+        },
+        "extra": [],
+        "inGlossary": false,
+        "tier": "main",
+        "role": "Companion",
+        "picture": "assets/a00000040123456789abcdef.jpg"
+      },
+      {
+        "id": "oz_toto",
+        "kind": "character",
+        "name": "Toto",
+        "aliases": [],
+        "summary": "A little black dog, and the reason for most of the plot.",
+        "page": "",
+        "values": {},
+        "extra": [],
+        "inGlossary": false,
+        "tier": "side",
+        "role": "Dog",
+        "picture": "assets/a00000050123456789abcdef.jpg"
+      },
+      {
+        "id": "oz_wizard",
+        "kind": "character",
+        "name": "The Wizard of Oz",
+        "aliases": [
+          "Wizard",
+          "Oz, the Great and Terrible"
+        ],
+        "summary": "Great and Terrible, and a balloonist from Omaha.",
+        "page": "",
+        "values": {
+          "want": "Not to be found out.",
+          "need": "To be found out.",
+          "flaw": "He makes promises he can’t keep.",
+          "arc": "From a great Head to a small man with a balloon."
+        },
+        "extra": [],
+        "inGlossary": false,
+        "tier": "side",
+        "role": "Trickster",
+        "picture": "assets/a00000060123456789abcdef.jpg"
+      },
+      {
+        "id": "oz_west",
+        "kind": "character",
+        "name": "The Wicked Witch of the West",
+        "aliases": [
+          "Wicked Witch",
+          "Wicked Witch of the West"
+        ],
+        "summary": "One eye, as powerful as a telescope. Afraid of the dark, and of water.",
+        "page": "",
+        "values": {
+          "want": "The silver shoes."
+        },
+        "extra": [],
+        "inGlossary": false,
+        "tier": "side",
+        "role": "Antagonist",
+        "picture": "assets/a00000070123456789abcdef.jpg"
+      },
+      {
+        "id": "oz_glinda",
+        "kind": "character",
+        "name": "Glinda",
+        "aliases": [
+          "Good Witch of the South"
+        ],
+        "summary": "The Good Witch of the South. She knows what the shoes are for.",
+        "page": "",
+        "values": {},
+        "extra": [],
+        "inGlossary": false,
+        "tier": "side",
+        "role": "Mentor",
+        "picture": "assets/a00000080123456789abcdef.jpg"
+      },
+      {
+        "id": "oz_north",
+        "kind": "character",
+        "name": "The Good Witch of the North",
+        "aliases": [],
+        "summary": "Kind, old, and not as strong as the witches she opposes.",
+        "page": "",
+        "values": {},
+        "extra": [],
+        "inGlossary": false,
+        "tier": "minor",
+        "role": "Helper"
+      },
+      {
+        "id": "oz_em",
+        "kind": "character",
+        "name": "Aunt Em",
+        "aliases": [],
+        "summary": "The sun and wind took the red from her cheeks.",
+        "page": "",
+        "values": {},
+        "extra": [],
+        "inGlossary": false,
+        "tier": "minor",
+        "role": "Family"
+      },
+      {
+        "id": "oz_henry",
+        "kind": "character",
+        "name": "Uncle Henry",
+        "aliases": [],
+        "summary": "He works from morning till night, and never laughs.",
+        "page": "",
+        "values": {},
+        "extra": [],
+        "inGlossary": false,
+        "tier": "minor",
+        "role": "Family"
+      },
+      {
+        "id": "oz_boq",
+        "kind": "character",
+        "name": "Boq",
+        "aliases": [],
+        "summary": "A rich Munchkin who gives Dorothy supper.",
+        "page": "",
+        "values": {},
+        "extra": [],
+        "inGlossary": false,
+        "tier": "minor"
+      },
+      {
+        "id": "oz_guardian",
+        "kind": "character",
+        "name": "The Guardian of the Gates",
+        "aliases": [],
+        "summary": "He keeps the box of green spectacles, and the key.",
+        "page": "",
+        "values": {},
+        "extra": [],
+        "inGlossary": false,
+        "tier": "minor"
+      },
+      {
+        "id": "oz_kansas",
+        "kind": "place",
+        "name": "Kansas",
+        "aliases": [],
+        "summary": "Gray prairie in every direction, and home.",
+        "page": "",
+        "values": {
+          "region": "Across the desert, which nobody has ever crossed on foot.",
+          "feel": "Sun, wind, and cracked ground. Not a tree or a house as far as the sky.",
+          "history": "Aunt Em came here as a young, pretty wife."
+        },
+        "extra": [],
+        "inGlossary": true
+      },
+      {
+        "id": "oz_munchkins",
+        "kind": "place",
+        "name": "Munchkin Country",
+        "aliases": [],
+        "summary": "The East, where the houses, the fences, and the hats are blue.",
+        "page": "",
+        "values": {
+          "region": "East of the Emerald City.",
+          "feel": "Brooks, fruit trees, round blue houses with big domes.",
+          "history": "The Wicked Witch of the East kept its people as slaves for many years."
+        },
+        "extra": [],
+        "inGlossary": true
+      },
+      {
+        "id": "oz_forest",
+        "kind": "place",
+        "name": "The Great Forest",
+        "aliases": [],
+        "summary": "Where the yellow bricks are broken, and the Kalidahs live.",
+        "page": "",
+        "values": {},
+        "extra": [],
+        "inGlossary": true
+      },
+      {
+        "id": "oz_poppies",
+        "kind": "place",
+        "name": "The Poppy Field",
+        "aliases": [],
+        "summary": "So many flowers that their scent is deadly.",
+        "page": "",
+        "values": {},
+        "extra": [],
+        "inGlossary": true
+      },
+      {
+        "id": "oz_city",
+        "kind": "place",
+        "name": "The Emerald City",
+        "aliases": [
+          "Emerald City"
+        ],
+        "summary": "Green glass, green marble, and green spectacles that lock at the back.",
+        "page": "",
+        "values": {
+          "region": "The exact center of Oz, where the yellow brick road ends.",
+          "feel": "Everything is green, as long as you keep your spectacles on.",
+          "history": "The Wizard had it built so the people would have something to do."
+        },
+        "extra": [],
+        "inGlossary": true,
+        "picture": "assets/a00000090123456789abcdef.jpg"
+      },
+      {
+        "id": "oz_castle",
+        "kind": "place",
+        "name": "The Castle of the West",
+        "aliases": [],
+        "summary": "The Wicked Witch’s castle, in yellow Winkie Country.",
+        "page": "",
+        "values": {},
+        "extra": [],
+        "inGlossary": true
+      },
+      {
+        "id": "oz_trees",
+        "kind": "place",
+        "name": "The Fighting Trees",
+        "aliases": [],
+        "summary": "The front row of the southern forest. They throw people.",
+        "page": "",
+        "values": {},
+        "extra": [],
+        "inGlossary": true
+      },
+      {
+        "id": "oz_china",
+        "kind": "place",
+        "name": "The China Country",
+        "aliases": [
+          "Dainty China Country"
+        ],
+        "summary": "A white wall, and a town nobody should sneeze in.",
+        "page": "",
+        "values": {},
+        "extra": [],
+        "inGlossary": true
+      },
+      {
+        "id": "oz_south",
+        "kind": "place",
+        "name": "Quadling Country",
+        "aliases": [],
+        "summary": "The South, where everything is red and Glinda keeps her castle.",
+        "page": "",
+        "values": {},
+        "extra": [],
+        "inGlossary": true
+      },
+      {
+        "id": "oz_shoes",
+        "kind": "thing",
+        "name": "The silver shoes",
+        "aliases": [
+          "silver shoes",
+          "Silver Shoes"
+        ],
+        "summary": "They belonged to the Wicked Witch of the East. Three steps will take you anywhere.",
+        "page": "",
+        "values": {
+          "what": "Carries the wearer anywhere in the world in three steps.",
+          "owner": "The Wicked Witch of the East, then Dorothy.",
+          "origin": "Nobody in the book says. Glinda only knows how they work."
+        },
+        "extra": [],
+        "inGlossary": true,
+        "picture": "assets/a000000a0123456789abcdef.jpg"
+      },
+      {
+        "id": "oz_cap",
+        "kind": "thing",
+        "name": "The Golden Cap",
+        "aliases": [
+          "Golden Cap"
+        ],
+        "summary": "Diamonds and rubies all around it. Three wishes for each owner, and no more.",
+        "page": "",
+        "values": {},
+        "extra": [],
+        "inGlossary": true,
+        "picture": "assets/a000000b0123456789abcdef.jpg"
+      },
+      {
+        "id": "oz_road",
+        "kind": "thing",
+        "name": "The road of yellow brick",
+        "aliases": [
+          "road of yellow brick"
+        ],
+        "summary": "It goes to the Emerald City, and it needs repair.",
+        "page": "",
+        "values": {},
+        "extra": [],
+        "inGlossary": true
+      },
+      {
+        "id": "oz_monkeys",
+        "kind": "group",
+        "name": "The Winged Monkeys",
+        "aliases": [
+          "Winged Monkeys"
+        ],
+        "summary": "They were free, until they played a joke on a bridegroom.",
+        "page": "",
+        "values": {},
+        "extra": [],
+        "inGlossary": true,
+        "picture": "assets/a000000c0123456789abcdef.jpg"
+      },
+      {
+        "id": "oz_mice",
+        "kind": "group",
+        "name": "The field mice",
+        "aliases": [
+          "field mice"
+        ],
+        "summary": "Thousands of them, and a queen with a whistle.",
+        "page": "",
+        "values": {},
+        "extra": [],
+        "inGlossary": true
+      },
+      {
+        "id": "oz_kalidahs",
+        "kind": "species",
+        "name": "Kalidahs",
+        "aliases": [],
+        "summary": "Bodies like bears, and heads like tigers.",
+        "page": "",
+        "values": {},
+        "extra": [],
+        "inGlossary": true,
+        "picture": "assets/a000000d0123456789abcdef.jpg"
+      },
+      {
+        "id": "oz_hammer",
+        "kind": "species",
+        "name": "Hammer-Heads",
+        "aliases": [],
+        "summary": "No arms, and necks that shoot out like a fist.",
+        "page": "",
+        "values": {},
+        "extra": [],
+        "inGlossary": true,
+        "picture": "assets/a000000e0123456789abcdef.jpg"
+      },
+      {
+        "id": "oz_humbug",
+        "kind": "term",
+        "name": "Humbug",
+        "aliases": [],
+        "summary": "A fraud, or the person committing it. The Wizard says he’s a very good one.",
+        "page": "",
+        "values": {},
+        "extra": [],
+        "inGlossary": true
+      },
+      {
+        "id": "oz_cyclone",
+        "kind": "term",
+        "name": "Cyclone",
+        "aliases": [],
+        "summary": "What people in Kansas called a tornado.",
+        "page": "",
+        "values": {},
+        "extra": [],
+        "inGlossary": true
+      }
+    ],
+    "ignoredNames": [],
+    "languages": [
+      {
+        "id": "lg1",
+        "name": "The Charm of the Golden Cap",
+        "notes": "Written inside the cap, in three lines. Stand on the left foot for the first, the right foot for the second, and both feet for the third.",
+        "words": [
+          {
+            "id": "lw0",
+            "word": "Ep-pe, pep-pe, kak-ke",
+            "part": "phrase",
+            "meaning": "The first line, said on the left foot."
+          },
+          {
+            "id": "lw1",
+            "word": "Hil-lo, hol-lo, hel-lo",
+            "part": "phrase",
+            "meaning": "The second line, said on the right foot."
+          },
+          {
+            "id": "lw2",
+            "word": "Ziz-zy, zuz-zy, zik",
+            "part": "phrase",
+            "meaning": "The last line, said on both feet. The Winged Monkeys come."
+          }
+        ]
+      }
+    ],
+    "relations": [
+      {
+        "id": "rel_b89d329b852a067c",
+        "from": "oz_dorothy",
+        "to": "oz_em",
+        "kind": "family",
+        "note": "She wants to get home to her"
+      },
+      {
+        "id": "rel_2bb88ac4580b2ade",
+        "from": "oz_dorothy",
+        "to": "oz_henry",
+        "kind": "family"
+      },
+      {
+        "id": "rel_c0aece6c325219b0",
+        "from": "oz_em",
+        "to": "oz_henry",
+        "kind": "romance",
+        "note": "Married"
+      },
+      {
+        "id": "rel_84b008959d502e41",
+        "from": "oz_dorothy",
+        "to": "oz_toto",
+        "kind": "ally",
+        "note": "She goes back for him twice"
+      },
+      {
+        "id": "rel_1d0b78df2808008c",
+        "from": "oz_dorothy",
+        "to": "oz_scarecrow",
+        "kind": "ally",
+        "note": "She’ll miss him most"
+      },
+      {
+        "id": "rel_1c53a5a2e15d5b2f",
+        "from": "oz_dorothy",
+        "to": "oz_tin",
+        "kind": "ally",
+        "note": "Oils his joints"
+      },
+      {
+        "id": "rel_a4b58fc2c5384a0c",
+        "from": "oz_dorothy",
+        "to": "oz_lion",
+        "kind": "ally",
+        "note": "Slapped him when they met"
+      },
+      {
+        "id": "rel_40d7e4e1212e1144",
+        "from": "oz_dorothy",
+        "to": "oz_west",
+        "kind": "enemy",
+        "note": "Has her sister’s shoes"
+      },
+      {
+        "id": "rel_e957455b5bfc8b3e",
+        "from": "oz_wizard",
+        "to": "oz_west",
+        "kind": "enemy",
+        "note": "Afraid of her"
+      },
+      {
+        "id": "rel_366f7121bd3c5a21",
+        "from": "oz_glinda",
+        "to": "oz_dorothy",
+        "kind": "ally",
+        "note": "Tells her about the shoes"
+      },
+      {
+        "id": "rel_ae100f0e8b40cc83",
+        "from": "oz_wizard",
+        "to": "oz_dorothy",
+        "kind": "knows",
+        "note": "Owes her a trip to Kansas"
+      }
+    ],
+    "spots": {
+      "oz_dorothy": {
+        "x": 0,
+        "y": 0
+      },
+      "oz_toto": {
+        "x": -360,
+        "y": 10
+      },
+      "oz_em": {
+        "x": -280,
+        "y": -240
+      },
+      "oz_henry": {
+        "x": 30,
+        "y": -260
+      },
+      "oz_scarecrow": {
+        "x": -330,
+        "y": 250
+      },
+      "oz_tin": {
+        "x": -40,
+        "y": 300
+      },
+      "oz_lion": {
+        "x": 250,
+        "y": 260
+      },
+      "oz_west": {
+        "x": 400,
+        "y": -40
+      },
+      "oz_wizard": {
+        "x": 400,
+        "y": -280
+      },
+      "oz_glinda": {
+        "x": 530,
+        "y": 190
+      },
+      "oz_north": {
+        "x": -640,
+        "y": -240
+      },
+      "oz_boq": {
+        "x": -640,
+        "y": -60
+      },
+      "oz_guardian": {
+        "x": -640,
+        "y": 120
+      }
+    },
+    "maps": [
+      {
+        "id": "map_baec587fa9372fce",
+        "name": "Baum’s Map, 1914",
+        "image": "assets/c0ffee0123456789c0ffee00.jpg",
+        "w": 717,
+        "h": 500,
+        "pins": [
+          {
+            "id": "pin_7c70bf72bf0324b3",
+            "x": 0.1,
+            "y": 0.52,
+            "entryId": "oz_munchkins"
+          },
+          {
+            "id": "pin_a76477a56d37f596",
+            "x": 0.27,
+            "y": 0.55,
+            "entryId": "oz_forest"
+          },
+          {
+            "id": "pin_c67673c8419acc22",
+            "x": 0.365,
+            "y": 0.585,
+            "entryId": "oz_poppies"
+          },
+          {
+            "id": "pin_a13ce885ee8970c5",
+            "x": 0.497,
+            "y": 0.48,
+            "entryId": "oz_city"
+          },
+          {
+            "id": "pin_6001784ceff48aba",
+            "x": 0.635,
+            "y": 0.362,
+            "entryId": "oz_castle"
+          },
+          {
+            "id": "pin_305f47029d228015",
+            "x": 0.545,
+            "y": 0.74,
+            "entryId": "oz_trees"
+          },
+          {
+            "id": "pin_574e25b757301cad",
+            "x": 0.575,
+            "y": 0.785,
+            "entryId": "oz_china"
+          },
+          {
+            "id": "pin_5277b419fed1cfe5",
+            "x": 0.372,
+            "y": 0.865,
+            "entryId": "oz_south"
+          }
+        ]
+      },
+      {
+        "id": "map_dc7ee103468c6bee",
+        "name": "The Land of Oz",
+        "image": "assets/c0ffee0123456789c0ffee01.jpg",
+        "w": 2700,
+        "h": 1900,
+        "drawing": {
+          "w": 2700,
+          "h": 1900,
+          "paper": {
+            "sheet": "aged",
+            "tone": 0,
+            "stains": 0,
+            "folds": 0,
+            "crease": 0.5,
+            "edge": "torn",
+            "tear": 88,
+            "rips": 0,
+            "ripped": 5
+          },
+          "ink": "#221c14",
+          "sea": "plain",
+          "waterFill": {
+            "color": "#d9b878",
+            "much": 0.55
+          },
+          "strokes": [
+            {
+              "wide": 8,
+              "at": [
+                560,
+                420,
+                606,
+                424,
+                621,
+                403,
+                657,
+                399,
+                672,
+                377,
+                684,
+                354,
+                732,
+                359,
+                759,
+                347,
+                798,
+                345,
+                841,
+                347,
+                858,
+                330,
+                896,
+                330,
+                933,
+                329,
+                961,
+                322,
+                1027,
+                344,
+                1071,
+                349,
+                1106,
+                346,
+                1154,
+                355,
+                1169,
+                336,
+                1200,
+                328,
+                1249,
+                334,
+                1279,
+                324,
+                1336,
+                336,
+                1375,
+                333,
+                1390,
+                312,
+                1430,
+                311,
+                1451,
+                294,
+                1484,
+                287,
+                1549,
+                312,
+                1583,
+                312,
+                1628,
+                321,
+                1668,
+                325,
+                1679,
+                307,
+                1725,
+                317,
+                1766,
+                322,
+                1804,
+                325,
+                1869,
+                350,
+                1891,
+                350,
+                1912,
+                349,
+                1946,
+                358,
+                1955,
+                348,
+                1997,
+                364,
+                2044,
+                384,
+                2070,
+                387,
+                2117,
+                407,
+                2136,
+                405,
+                2127,
+                415,
+                2148,
+                450,
+                2150,
+                470,
+                2172,
+                505,
+                2205,
+                549,
+                2201,
+                563,
+                2214,
+                592,
+                2217,
+                612,
+                2208,
+                622,
+                2223,
+                670,
+                2223,
+                706,
+                2221,
+                740,
+                2233,
+                786,
+                2207,
+                800,
+                2194,
+                826,
+                2194,
+                862,
+                2177,
+                884,
+                2195,
+                934,
+                2213,
+                976,
+                2209,
+                999,
+                2225,
+                1039,
+                2212,
+                1056,
+                2210,
+                1082,
+                2237,
+                1130,
+                2240,
+                1160,
+                2263,
+                1205,
+                2279,
+                1245,
+                2242,
+                1256,
+                2233,
+                1288,
+                2213,
+                1312,
+                2194,
+                1337,
+                2210,
+                1389,
+                2195,
+                1417,
+                2182,
+                1446,
+                2174,
+                1480,
+                2135,
+                1488,
+                2102,
+                1499,
+                2077,
+                1516,
+                2037,
+                1522,
+                2025,
+                1550,
+                1985,
+                1555,
+                1932,
+                1550,
+                1902,
+                1563,
+                1848,
+                1557,
+                1819,
+                1571,
+                1802,
+                1585,
+                1756,
+                1575,
+                1727,
+                1580,
+                1682,
+                1571,
+                1619,
+                1547,
+                1591,
+                1552,
+                1549,
+                1546,
+                1515,
+                1546,
+                1501,
+                1562,
+                1446,
+                1556,
+                1401,
+                1558,
+                1359,
+                1563,
+                1298,
+                1552,
+                1276,
+                1572,
+                1247,
+                1587,
+                1203,
+                1590,
+                1179,
+                1609,
+                1121,
+                1600,
+                1071,
+                1582,
+                1045,
+                1583,
+                999,
+                1569,
+                981,
+                1576,
+                961,
+                1582,
+                909,
+                1562,
+                878,
+                1559,
+                829,
+                1541,
+                779,
+                1523,
+                774,
+                1533,
+                747,
+                1525,
+                728,
+                1523,
+                713,
+                1525,
+                661,
+                1497,
+                633,
+                1487,
+                606,
+                1480,
+                570,
+                1465,
+                570,
+                1478,
+                563,
+                1450,
+                544,
+                1413,
+                541,
+                1389,
+                506,
+                1339,
+                494,
+                1308,
+                501,
+                1291,
+                486,
+                1257,
+                495,
+                1242,
+                486,
+                1212,
+                468,
+                1164,
+                479,
+                1139,
+                473,
+                1099,
+                479,
+                1070,
+                511,
+                1061,
+                510,
+                1025,
+                519,
+                998,
+                523,
+                967,
+                502,
+                916,
+                504,
+                893,
+                502,
+                867,
+                494,
+                837,
+                512,
+                826,
+                492,
+                787,
+                473,
+                747,
+                469,
+                720,
+                442,
+                674,
+                449,
+                655,
+                478,
+                642,
+                482,
+                609,
+                506,
+                593,
+                504,
+                555,
+                496,
+                513,
+                521,
+                497,
+                527,
+                465,
+                550,
+                448
+              ],
+              "shape": "in"
+            }
+          ],
+          "items": [
+            {
+              "kind": "line",
+              "line": "border",
+              "wide": 7,
+              "at": [
+                1180,
+                345,
+                1120,
+                560,
+                1190,
+                760
+              ]
+            },
+            {
+              "kind": "line",
+              "line": "border",
+              "wide": 7,
+              "at": [
+                1850,
+                335,
+                1640,
+                560,
+                1500,
+                740
+              ]
+            },
+            {
+              "kind": "line",
+              "line": "border",
+              "wide": 7,
+              "at": [
+                1180,
+                1130,
+                1010,
+                1290,
+                800,
+                1540
+              ]
+            },
+            {
+              "kind": "line",
+              "line": "border",
+              "wide": 7,
+              "at": [
+                1510,
+                1130,
+                1750,
+                1300,
+                1830,
+                1580
+              ]
+            },
+            {
+              "kind": "line",
+              "line": "river",
+              "wide": 11,
+              "at": [
+                1010,
+                360,
+                960,
+                560,
+                1060,
+                740,
+                1010,
+                940,
+                1080,
+                1130,
+                1010,
+                1290
+              ]
+            },
+            {
+              "kind": "line",
+              "line": "road",
+              "wide": 13,
+              "at": [
+                640,
+                930,
+                760,
+                985,
+                880,
+                950,
+                1010,
+                975,
+                1130,
+                945,
+                1260,
+                950
+              ]
+            },
+            {
+              "kind": "line",
+              "line": "trail",
+              "wide": 8,
+              "at": [
+                1440,
+                930,
+                1600,
+                860,
+                1760,
+                830,
+                1890,
+                800
+              ]
+            },
+            {
+              "kind": "line",
+              "line": "trail",
+              "wide": 8,
+              "at": [
+                1345,
+                1120,
+                1330,
+                1180,
+                1290,
+                1300,
+                1170,
+                1380
+              ]
+            },
+            {
+              "kind": "stamp",
+              "stamp": "mountains-bold-0",
+              "x": 700,
+              "y": 480,
+              "size": 1
+            },
+            {
+              "kind": "stamp",
+              "stamp": "mountains-bold-1",
+              "x": 820,
+              "y": 440,
+              "size": 0.8
+            },
+            {
+              "kind": "stamp",
+              "stamp": "mountains-bold-2",
+              "x": 940,
+              "y": 470,
+              "size": 0.82
+            },
+            {
+              "kind": "stamp",
+              "stamp": "mountains-bold-3",
+              "x": 2020,
+              "y": 520,
+              "size": 0.63
+            },
+            {
+              "kind": "stamp",
+              "stamp": "mountains-bold-4",
+              "x": 2100,
+              "y": 620,
+              "size": 0.76
+            },
+            {
+              "kind": "stamp",
+              "stamp": "mountains-bold-5",
+              "x": 1950,
+              "y": 620,
+              "size": 1.22
+            },
+            {
+              "kind": "stamp",
+              "stamp": "mountains-bold-6",
+              "x": 2080,
+              "y": 740,
+              "size": 0.9
+            },
+            {
+              "kind": "stamp",
+              "stamp": "mountains-rounded-0",
+              "x": 1380,
+              "y": 440,
+              "size": 1.12
+            },
+            {
+              "kind": "stamp",
+              "stamp": "mountains-rounded-1",
+              "x": 1500,
+              "y": 420,
+              "size": 0.96
+            },
+            {
+              "kind": "stamp",
+              "stamp": "mountains-rounded-2",
+              "x": 1620,
+              "y": 450,
+              "size": 1.03
+            },
+            {
+              "kind": "stamp",
+              "stamp": "forests-leafy-0",
+              "x": 830,
+              "y": 820,
+              "size": 1.45
+            },
+            {
+              "kind": "stamp",
+              "stamp": "forests-leafy-1",
+              "x": 920,
+              "y": 1070,
+              "size": 0.86
+            },
+            {
+              "kind": "stamp",
+              "stamp": "forests-leafy-2",
+              "x": 790,
+              "y": 1095,
+              "size": 1.06
+            },
+            {
+              "kind": "stamp",
+              "stamp": "forests-leafy-3",
+              "x": 960,
+              "y": 850,
+              "size": 1.08
+            },
+            {
+              "kind": "stamp",
+              "stamp": "forests-leafy-4",
+              "x": 700,
+              "y": 760,
+              "size": 1.1
+            },
+            {
+              "kind": "stamp",
+              "stamp": "forests-tall-0",
+              "x": 1220,
+              "y": 1290,
+              "size": 0.72
+            },
+            {
+              "kind": "stamp",
+              "stamp": "forests-tall-1",
+              "x": 1400,
+              "y": 1265,
+              "size": 0.89
+            },
+            {
+              "kind": "stamp",
+              "stamp": "forests-tall-2",
+              "x": 1560,
+              "y": 1330,
+              "size": 0.68
+            },
+            {
+              "kind": "stamp",
+              "stamp": "trees-broadleaf-0",
+              "x": 640,
+              "y": 1240,
+              "size": 0.79
+            },
+            {
+              "kind": "stamp",
+              "stamp": "trees-broadleaf-1",
+              "x": 700,
+              "y": 1290,
+              "size": 0.79
+            },
+            {
+              "kind": "stamp",
+              "stamp": "trees-broadleaf-2",
+              "x": 770,
+              "y": 1240,
+              "size": 0.95
+            },
+            {
+              "kind": "stamp",
+              "stamp": "trees-broadleaf-3",
+              "x": 840,
+              "y": 1310,
+              "size": 0.75
+            },
+            {
+              "kind": "stamp",
+              "stamp": "trees-broadleaf-4",
+              "x": 610,
+              "y": 1330,
+              "size": 0.91
+            },
+            {
+              "kind": "stamp",
+              "stamp": "hills-rounded-0",
+              "x": 1640,
+              "y": 1460,
+              "size": 0.94
+            },
+            {
+              "kind": "stamp",
+              "stamp": "hills-rounded-1",
+              "x": 1480,
+              "y": 1460,
+              "size": 0.97
+            },
+            {
+              "kind": "stamp",
+              "stamp": "hills-rounded-2",
+              "x": 1900,
+              "y": 1290,
+              "size": 0.93
+            },
+            {
+              "kind": "stamp",
+              "stamp": "hills-rounded-3",
+              "x": 2010,
+              "y": 1340,
+              "size": 0.75
+            },
+            {
+              "kind": "stamp",
+              "stamp": "hills-rounded-4",
+              "x": 620,
+              "y": 720,
+              "size": 0.82
+            },
+            {
+              "kind": "stamp",
+              "stamp": "towns-walled-cities-1",
+              "x": 1345,
+              "y": 925,
+              "size": 1.24
+            },
+            {
+              "kind": "stamp",
+              "stamp": "towns-castles-0",
+              "x": 1900,
+              "y": 740,
+              "size": 1.29
+            },
+            {
+              "kind": "stamp",
+              "stamp": "towns-castles-2",
+              "x": 1110,
+              "y": 1420,
+              "size": 1.21
+            },
+            {
+              "kind": "stamp",
+              "stamp": "towns-villages-1",
+              "x": 610,
+              "y": 900,
+              "size": 1.08
+            },
+            {
+              "kind": "stamp",
+              "stamp": "marks-compass-roses-2",
+              "x": 2460,
+              "y": 1660,
+              "size": 0.73
+            },
+            {
+              "kind": "words",
+              "text": "Munchkin Country",
+              "x": 755,
+              "y": 600,
+              "size": 58,
+              "font": "im-fell-english-sc"
+            },
+            {
+              "kind": "words",
+              "text": "Winkie Country",
+              "x": 1900,
+              "y": 1040,
+              "size": 72,
+              "font": "im-fell-english-sc",
+              "bend": 16
+            },
+            {
+              "kind": "words",
+              "text": "Gillikin Country",
+              "x": 1390,
+              "y": 570,
+              "size": 56,
+              "font": "im-fell-english-sc"
+            },
+            {
+              "kind": "words",
+              "text": "Quadling Country",
+              "x": 1420,
+              "y": 1415,
+              "size": 60,
+              "font": "im-fell-english-sc"
+            },
+            {
+              "kind": "words",
+              "text": "The Emerald City",
+              "x": 1345,
+              "y": 1090,
+              "size": 62,
+              "font": "im-fell-english-sc"
+            },
+            {
+              "kind": "words",
+              "text": "Castle of the West",
+              "x": 1900,
+              "y": 860,
+              "size": 46,
+              "font": "im-fell-great-primer-italic"
+            },
+            {
+              "kind": "words",
+              "text": "Glinda’s Castle",
+              "x": 1120,
+              "y": 1525,
+              "size": 44,
+              "font": "im-fell-great-primer-italic"
+            },
+            {
+              "kind": "words",
+              "text": "Where the House Fell",
+              "x": 715,
+              "y": 1015,
+              "size": 38,
+              "font": "im-fell-great-primer-italic"
+            },
+            {
+              "kind": "words",
+              "text": "The Fighting Trees",
+              "x": 1400,
+              "y": 1205,
+              "size": 40,
+              "font": "im-fell-great-primer-italic"
+            },
+            {
+              "kind": "words",
+              "text": "The Great Forest",
+              "x": 850,
+              "y": 1150,
+              "size": 46,
+              "font": "im-fell-great-primer-italic"
+            },
+            {
+              "kind": "words",
+              "text": "The Impassable Desert",
+              "x": 1350,
+              "y": 205,
+              "size": 92,
+              "font": "im-fell-great-primer-italic",
+              "bend": 12
+            },
+            {
+              "kind": "words",
+              "text": "The Deadly Desert",
+              "x": 2430,
+              "y": 930,
+              "size": 84,
+              "font": "im-fell-great-primer-italic",
+              "turn": 90
+            },
+            {
+              "kind": "words",
+              "text": "The Great Sandy Waste",
+              "x": 1350,
+              "y": 1725,
+              "size": 92,
+              "font": "im-fell-great-primer-italic",
+              "bend": -8
+            },
+            {
+              "kind": "words",
+              "text": "The Shifting Sands",
+              "x": 270,
+              "y": 930,
+              "size": 84,
+              "font": "im-fell-great-primer-italic",
+              "turn": -90
+            }
+          ]
+        },
+        "pins": []
+      },
+      {
+        "id": "map_515ed9b6764ca22c",
+        "name": "The Sky over Kansas",
+        "image": "assets/c0ffee0123456789c0ffee02.jpg",
+        "w": 2700,
+        "h": 1900,
+        "chart": {
+          "kind": "stars",
+          "w": 2700,
+          "h": 1900,
+          "paper": {
+            "sheet": "cream",
+            "tone": 0,
+            "stains": 0,
+            "folds": 0,
+            "crease": 0.5,
+            "edge": "straight",
+            "tear": 41459,
+            "rips": 0,
+            "ripped": 21264
+          },
+          "sky": "night",
+          "color": "#14203f",
+          "ink": "#f3e9d0",
+          "dust": 0.35,
+          "glow": 0.45,
+          "glowColor": "#8fa7d9",
+          "seed": 4242,
+          "frame": "full",
+          "grid": false,
+          "tilt": 0,
+          "font": "im-fell-english-sc",
+          "nameSize": 44,
+          "join": {
+            "wide": 4,
+            "dash": "solid"
+          },
+          "spheres": [
+            {
+              "id": "sky_0ee7b182c6fc2fc4",
+              "look": "glow-long",
+              "x": 329,
+              "y": 806,
+              "size": 47
+            },
+            {
+              "id": "sky_6b87784b585f6b2e",
+              "look": "glow-long",
+              "x": 482,
+              "y": 731,
+              "size": 57
+            },
+            {
+              "id": "sky_8f495048ca5107a7",
+              "look": "glow-long",
+              "x": 612,
+              "y": 583,
+              "size": 57
+            },
+            {
+              "id": "sky_467e1ef684ee5744",
+              "look": "glow-long",
+              "x": 780,
+              "y": 459,
+              "size": 57
+            },
+            {
+              "id": "sky_383e03a5720d9328",
+              "look": "glow-long",
+              "x": 827,
+              "y": 289,
+              "size": 47
+            },
+            {
+              "id": "sky_0d9fe96c784f7bbb",
+              "look": "glow-long",
+              "x": 868,
+              "y": 241,
+              "size": 47
+            },
+            {
+              "id": "sky_5367fb427d320b03",
+              "look": "glow-long",
+              "x": 532,
+              "y": 453,
+              "size": 69
+            },
+            {
+              "id": "sky_916e165c625175fb",
+              "look": "glow-long",
+              "x": 739,
+              "y": 712,
+              "size": 47
+            },
+            {
+              "id": "sky_4c75305713d37d99",
+              "look": "glow-long",
+              "x": 887,
+              "y": 881,
+              "size": 47
+            },
+            {
+              "id": "sky_5440651c63a8f539",
+              "look": "glow-long",
+              "x": 1553,
+              "y": 732,
+              "size": 35
+            },
+            {
+              "id": "sky_9332d9237f859b8a",
+              "look": "glow-long",
+              "x": 1522,
+              "y": 718,
+              "size": 57
+            },
+            {
+              "id": "sky_df937d868aeb1c47",
+              "look": "glow-long",
+              "x": 1437,
+              "y": 708,
+              "size": 81
+            },
+            {
+              "id": "sky_0526f48482e4dab6",
+              "look": "glow-long",
+              "x": 1375,
+              "y": 522,
+              "size": 47
+            },
+            {
+              "id": "sky_a22e1a3ba5c9b468",
+              "look": "glow-long",
+              "x": 1375,
+              "y": 389,
+              "size": 47
+            },
+            {
+              "id": "sky_38bf3eca1103ddd7",
+              "look": "glow-long",
+              "x": 1280,
+              "y": 350,
+              "size": 47
+            },
+            {
+              "id": "sky_1908c6831737b134",
+              "look": "glow-long",
+              "x": 1223,
+              "y": 463,
+              "size": 47
+            },
+            {
+              "id": "sky_feeb98fbabdfb438",
+              "look": "glow-long",
+              "x": 1325,
+              "y": 576,
+              "size": 57
+            },
+            {
+              "id": "sky_a26b08cf52a599e8",
+              "look": "glow-long",
+              "x": 1334,
+              "y": 801,
+              "size": 47
+            },
+            {
+              "id": "sky_789f104b98d9591b",
+              "look": "glow-long",
+              "x": 1423,
+              "y": 258,
+              "size": 47
+            },
+            {
+              "id": "sky_ba7d01571890dfd8",
+              "look": "glow-long",
+              "x": 1427,
+              "y": 161,
+              "size": 35
+            },
+            {
+              "id": "sky_9373100d189aca13",
+              "look": "glow-long",
+              "x": 1396,
+              "y": 161,
+              "size": 47
+            },
+            {
+              "id": "sky_2fbaf3cf6bb25ee4",
+              "look": "glow-long",
+              "x": 2000,
+              "y": 264,
+              "size": 54
+            },
+            {
+              "id": "sky_429552e414546429",
+              "look": "glow-long",
+              "x": 2157,
+              "y": 213,
+              "size": 80
+            },
+            {
+              "id": "sky_956649490ee2d604",
+              "look": "glow-long",
+              "x": 2159,
+              "y": 300,
+              "size": 66
+            },
+            {
+              "id": "sky_963d00e531f36324",
+              "look": "glow-long",
+              "x": 2035,
+              "y": 329,
+              "size": 66
+            },
+            {
+              "id": "sky_bb9fef9f9d6e9333",
+              "look": "glow-long",
+              "x": 1912,
+              "y": 250,
+              "size": 80
+            },
+            {
+              "id": "sky_b671dcd6beedcd2c",
+              "look": "glow-long",
+              "x": 1842,
+              "y": 233,
+              "size": 66
+            },
+            {
+              "id": "sky_6cfcabacdcf91a5e",
+              "look": "glow-long",
+              "x": 1740,
+              "y": 280,
+              "size": 80
+            },
+            {
+              "id": "sky_a366115697cc6368",
+              "look": "glow-long",
+              "x": 2036,
+              "y": 427,
+              "size": 54
+            },
+            {
+              "id": "sky_05073df15b6e45bb",
+              "look": "glow-long",
+              "x": 2092,
+              "y": 674,
+              "size": 54
+            },
+            {
+              "id": "sky_6364bdaacf707bce",
+              "look": "glow-long",
+              "x": 2092,
+              "y": 700,
+              "size": 54
+            },
+            {
+              "id": "sky_1155e3a2bfd70dad",
+              "look": "glow-long",
+              "x": 2131,
+              "y": 490,
+              "size": 54
+            },
+            {
+              "id": "sky_a9c0fb244c59c242",
+              "look": "glow-long",
+              "x": 2273,
+              "y": 535,
+              "size": 54
+            },
+            {
+              "id": "sky_587f33b5dca3e29a",
+              "look": "glow-long",
+              "x": 2285,
+              "y": 510,
+              "size": 54
+            },
+            {
+              "id": "sky_c0e00c7788a270d0",
+              "look": "glow-long",
+              "x": 2325,
+              "y": 169,
+              "size": 54
+            },
+            {
+              "id": "sky_063e52f0d6819f06",
+              "look": "glow-long",
+              "x": 2450,
+              "y": 156,
+              "size": 54
+            },
+            {
+              "id": "sky_17e19deb9a9880cb",
+              "look": "glow-long",
+              "x": 2306,
+              "y": 242,
+              "size": 54
+            },
+            {
+              "id": "sky_60574368c1943d82",
+              "look": "glow-long",
+              "x": 2322,
+              "y": 321,
+              "size": 41
+            },
+            {
+              "id": "sky_f64c01bf3cec9244",
+              "look": "glow-long",
+              "x": 2376,
+              "y": 347,
+              "size": 54
+            },
+            {
+              "id": "sky_d4f36f3fcf868f8c",
+              "look": "glow-long",
+              "x": 2480,
+              "y": 374,
+              "size": 54
+            },
+            {
+              "id": "sky_bb6a7e4b58ec303b",
+              "look": "glow-long",
+              "x": 2474,
+              "y": 392,
+              "size": 54
+            },
+            {
+              "id": "sky_d5b37b97ca8b988d",
+              "look": "glow-long",
+              "x": 338,
+              "y": 1135,
+              "size": 32
+            },
+            {
+              "id": "sky_9a9aa5a33cf16e55",
+              "look": "glow-long",
+              "x": 437,
+              "y": 1273,
+              "size": 39
+            },
+            {
+              "id": "sky_1d0946b0a6a31a45",
+              "look": "glow-long",
+              "x": 564,
+              "y": 1262,
+              "size": 39
+            },
+            {
+              "id": "sky_f54a9c6108ffa67a",
+              "look": "glow-long",
+              "x": 644,
+              "y": 1407,
+              "size": 39
+            },
+            {
+              "id": "sky_26941e3ddea6aa04",
+              "look": "glow-long",
+              "x": 778,
+              "y": 1296,
+              "size": 39
+            },
+            {
+              "id": "sky_0bcf70bdb7397df7",
+              "look": "glow-long",
+              "x": 1503,
+              "y": 1474,
+              "size": 39
+            },
+            {
+              "id": "sky_36fbacbd1398d9c7",
+              "look": "glow-long",
+              "x": 1468,
+              "y": 1437,
+              "size": 48
+            },
+            {
+              "id": "sky_1605a27517d1be4c",
+              "look": "glow-long",
+              "x": 1417,
+              "y": 1271,
+              "size": 48
+            },
+            {
+              "id": "sky_a690a34444259405",
+              "look": "glow-long",
+              "x": 1406,
+              "y": 1149,
+              "size": 39
+            },
+            {
+              "id": "sky_10889b8d7eb9b370",
+              "look": "glow-long",
+              "x": 1430,
+              "y": 1089,
+              "size": 29
+            },
+            {
+              "id": "sky_ea8e83aeb44f2433",
+              "look": "glow-long",
+              "x": 1467,
+              "y": 1020,
+              "size": 39
+            },
+            {
+              "id": "sky_881f7c959aeb4765",
+              "look": "glow-long",
+              "x": 1502,
+              "y": 1039,
+              "size": 29
+            },
+            {
+              "id": "sky_8b1d1a7143824ac2",
+              "look": "glow-long",
+              "x": 1557,
+              "y": 1072,
+              "size": 29
+            },
+            {
+              "id": "sky_5d59b5e325df8411",
+              "look": "glow-long",
+              "x": 1350,
+              "y": 1284,
+              "size": 39
+            },
+            {
+              "id": "sky_74aec6e33472ebe1",
+              "look": "glow-long",
+              "x": 1300,
+              "y": 1185,
+              "size": 39
+            },
+            {
+              "id": "sky_e893863e1e4caf27",
+              "look": "glow-long",
+              "x": 1164,
+              "y": 1166,
+              "size": 39
+            },
+            {
+              "id": "sky_4aed0437187ee6c3",
+              "look": "glow-long",
+              "x": 1272,
+              "y": 1178,
+              "size": 39
+            },
+            {
+              "id": "sky_55321ff184c04e6a",
+              "look": "glow-long",
+              "x": 1294,
+              "y": 1384,
+              "size": 39
+            },
+            {
+              "id": "sky_22e094d0d0298242",
+              "look": "glow-long",
+              "x": 1180,
+              "y": 1329,
+              "size": 39
+            },
+            {
+              "id": "sky_3417d1098351f51a",
+              "look": "glow-long",
+              "x": 1141,
+              "y": 1299,
+              "size": 39
+            },
+            {
+              "id": "sky_0f7b6ebf8569a154",
+              "look": "glow-long",
+              "x": 1105,
+              "y": 1302,
+              "size": 39
+            },
+            {
+              "id": "sky_13b873254bf46afc",
+              "look": "glow-long",
+              "x": 1292,
+              "y": 1560,
+              "size": 48
+            },
+            {
+              "id": "sky_83eaa1724272793a",
+              "look": "glow-long",
+              "x": 1993,
+              "y": 1114,
+              "size": 18
+            },
+            {
+              "id": "sky_9313a857284b461b",
+              "look": "glow-long",
+              "x": 1996,
+              "y": 1018,
+              "size": 18
+            },
+            {
+              "id": "sky_a774ccab7b672dd6",
+              "look": "glow-long",
+              "x": 2065,
+              "y": 1056,
+              "size": 42
+            },
+            {
+              "id": "sky_e85c0af35ef7aef3",
+              "look": "glow-long",
+              "x": 1900,
+              "y": 1148,
+              "size": 18
+            },
+            {
+              "id": "sky_04986b20ebe9107f",
+              "look": "glow-long",
+              "x": 1853,
+              "y": 1348,
+              "size": 24
+            },
+            {
+              "id": "sky_c24faf1a9336440b",
+              "look": "glow-long",
+              "x": 1942,
+              "y": 1317,
+              "size": 24
+            },
+            {
+              "id": "sky_10192e6e4c75ee9c",
+              "look": "glow-long",
+              "x": 2445,
+              "y": 1644,
+              "size": 24
+            },
+            {
+              "id": "sky_7df4cf41f202a846",
+              "look": "glow-long",
+              "x": 2371,
+              "y": 1419,
+              "size": 24
+            },
+            {
+              "id": "sky_49fbfd69099c83cc",
+              "look": "glow-long",
+              "x": 2336,
+              "y": 1329,
+              "size": 24
+            },
+            {
+              "id": "sky_075d23ee1ea95755",
+              "look": "glow-long",
+              "x": 2221,
+              "y": 1314,
+              "size": 18
+            },
+            {
+              "id": "sky_642394f75f4aadfe",
+              "look": "glow-long",
+              "x": 2273,
+              "y": 1386,
+              "size": 18
+            }
+          ],
+          "links": [
+            {
+              "id": "link_a4f1365b3a096742",
+              "a": "sky_0ee7b182c6fc2fc4",
+              "b": "sky_6b87784b585f6b2e"
+            },
+            {
+              "id": "link_8767f89a019e0310",
+              "a": "sky_6b87784b585f6b2e",
+              "b": "sky_8f495048ca5107a7"
+            },
+            {
+              "id": "link_d8b5a9276b33c2e9",
+              "a": "sky_8f495048ca5107a7",
+              "b": "sky_467e1ef684ee5744"
+            },
+            {
+              "id": "link_b741bf6e677e6848",
+              "a": "sky_467e1ef684ee5744",
+              "b": "sky_383e03a5720d9328"
+            },
+            {
+              "id": "link_722d596251db5ef0",
+              "a": "sky_383e03a5720d9328",
+              "b": "sky_0d9fe96c784f7bbb"
+            },
+            {
+              "id": "link_0c0b1f81c601fa6a",
+              "a": "sky_8f495048ca5107a7",
+              "b": "sky_5367fb427d320b03"
+            },
+            {
+              "id": "link_108a238883a1d3a8",
+              "a": "sky_8f495048ca5107a7",
+              "b": "sky_916e165c625175fb"
+            },
+            {
+              "id": "link_e1d61344f5ef83b0",
+              "a": "sky_916e165c625175fb",
+              "b": "sky_4c75305713d37d99"
+            },
+            {
+              "id": "link_d4b418b8a3ed1ae8",
+              "a": "sky_5440651c63a8f539",
+              "b": "sky_9332d9237f859b8a"
+            },
+            {
+              "id": "link_9d9d7f411ab64392",
+              "a": "sky_9332d9237f859b8a",
+              "b": "sky_df937d868aeb1c47"
+            },
+            {
+              "id": "link_43593029a77f3aef",
+              "a": "sky_df937d868aeb1c47",
+              "b": "sky_0526f48482e4dab6"
+            },
+            {
+              "id": "link_fe4e2785b8e99af9",
+              "a": "sky_0526f48482e4dab6",
+              "b": "sky_a22e1a3ba5c9b468"
+            },
+            {
+              "id": "link_430b2660804c7a54",
+              "a": "sky_a22e1a3ba5c9b468",
+              "b": "sky_38bf3eca1103ddd7"
+            },
+            {
+              "id": "link_4d2ac782e590cdb4",
+              "a": "sky_38bf3eca1103ddd7",
+              "b": "sky_1908c6831737b134"
+            },
+            {
+              "id": "link_6fe023a239c7ad62",
+              "a": "sky_1908c6831737b134",
+              "b": "sky_feeb98fbabdfb438"
+            },
+            {
+              "id": "link_1e68acf97b64785a",
+              "a": "sky_df937d868aeb1c47",
+              "b": "sky_feeb98fbabdfb438"
+            },
+            {
+              "id": "link_6915e2a59835fb8f",
+              "a": "sky_df937d868aeb1c47",
+              "b": "sky_a26b08cf52a599e8"
+            },
+            {
+              "id": "link_5d4f873b692e3622",
+              "a": "sky_a22e1a3ba5c9b468",
+              "b": "sky_789f104b98d9591b"
+            },
+            {
+              "id": "link_4ca4b5a5a3f9c4d4",
+              "a": "sky_789f104b98d9591b",
+              "b": "sky_ba7d01571890dfd8"
+            },
+            {
+              "id": "link_49954f7cd707b5f2",
+              "a": "sky_ba7d01571890dfd8",
+              "b": "sky_9373100d189aca13"
+            },
+            {
+              "id": "link_3502d8f3aeffcade",
+              "a": "sky_789f104b98d9591b",
+              "b": "sky_9373100d189aca13"
+            },
+            {
+              "id": "link_e9e2d6e9bce44784",
+              "a": "sky_2fbaf3cf6bb25ee4",
+              "b": "sky_429552e414546429"
+            },
+            {
+              "id": "link_9204613f6e513f97",
+              "a": "sky_429552e414546429",
+              "b": "sky_956649490ee2d604"
+            },
+            {
+              "id": "link_5d2be09146f3464d",
+              "a": "sky_956649490ee2d604",
+              "b": "sky_963d00e531f36324"
+            },
+            {
+              "id": "link_7ce7c78a4cc7f169",
+              "a": "sky_2fbaf3cf6bb25ee4",
+              "b": "sky_963d00e531f36324"
+            },
+            {
+              "id": "link_a5f152ed1858253c",
+              "a": "sky_2fbaf3cf6bb25ee4",
+              "b": "sky_bb9fef9f9d6e9333"
+            },
+            {
+              "id": "link_9228548e2a80aa70",
+              "a": "sky_bb9fef9f9d6e9333",
+              "b": "sky_b671dcd6beedcd2c"
+            },
+            {
+              "id": "link_dd700c4673f0d025",
+              "a": "sky_b671dcd6beedcd2c",
+              "b": "sky_6cfcabacdcf91a5e"
+            },
+            {
+              "id": "link_042c1187b177e9cd",
+              "a": "sky_963d00e531f36324",
+              "b": "sky_a366115697cc6368"
+            },
+            {
+              "id": "link_772a550f5b9b9d9b",
+              "a": "sky_a366115697cc6368",
+              "b": "sky_05073df15b6e45bb"
+            },
+            {
+              "id": "link_f0dc39e23921f142",
+              "a": "sky_05073df15b6e45bb",
+              "b": "sky_6364bdaacf707bce"
+            },
+            {
+              "id": "link_a342aed8a2413306",
+              "a": "sky_a366115697cc6368",
+              "b": "sky_1155e3a2bfd70dad"
+            },
+            {
+              "id": "link_e01095bef7f24b33",
+              "a": "sky_1155e3a2bfd70dad",
+              "b": "sky_a9c0fb244c59c242"
+            },
+            {
+              "id": "link_3f01c34c00186a03",
+              "a": "sky_1155e3a2bfd70dad",
+              "b": "sky_587f33b5dca3e29a"
+            },
+            {
+              "id": "link_994aa9fe8095c8a2",
+              "a": "sky_429552e414546429",
+              "b": "sky_c0e00c7788a270d0"
+            },
+            {
+              "id": "link_e4a16296c02caaf2",
+              "a": "sky_c0e00c7788a270d0",
+              "b": "sky_063e52f0d6819f06"
+            },
+            {
+              "id": "link_3aff8aa6c78e8a6e",
+              "a": "sky_063e52f0d6819f06",
+              "b": "sky_17e19deb9a9880cb"
+            },
+            {
+              "id": "link_da86da9759d932bd",
+              "a": "sky_956649490ee2d604",
+              "b": "sky_17e19deb9a9880cb"
+            },
+            {
+              "id": "link_9a8e0c5d8ed81735",
+              "a": "sky_956649490ee2d604",
+              "b": "sky_60574368c1943d82"
+            },
+            {
+              "id": "link_8ef5e04fa07d4a8d",
+              "a": "sky_60574368c1943d82",
+              "b": "sky_f64c01bf3cec9244"
+            },
+            {
+              "id": "link_06cb11acd782f102",
+              "a": "sky_f64c01bf3cec9244",
+              "b": "sky_d4f36f3fcf868f8c"
+            },
+            {
+              "id": "link_363d6dd539344dd5",
+              "a": "sky_f64c01bf3cec9244",
+              "b": "sky_bb6a7e4b58ec303b"
+            },
+            {
+              "id": "link_4e36ff38fb02da8b",
+              "a": "sky_d5b37b97ca8b988d",
+              "b": "sky_9a9aa5a33cf16e55"
+            },
+            {
+              "id": "link_18600d73a71431e2",
+              "a": "sky_9a9aa5a33cf16e55",
+              "b": "sky_1d0946b0a6a31a45"
+            },
+            {
+              "id": "link_af500b2c619e871d",
+              "a": "sky_1d0946b0a6a31a45",
+              "b": "sky_f54a9c6108ffa67a"
+            },
+            {
+              "id": "link_3f9a87272478a377",
+              "a": "sky_f54a9c6108ffa67a",
+              "b": "sky_26941e3ddea6aa04"
+            },
+            {
+              "id": "link_2995e064027a83a8",
+              "a": "sky_0bcf70bdb7397df7",
+              "b": "sky_36fbacbd1398d9c7"
+            },
+            {
+              "id": "link_2ee442773f5a55c4",
+              "a": "sky_36fbacbd1398d9c7",
+              "b": "sky_1605a27517d1be4c"
+            },
+            {
+              "id": "link_aca012d37ad43e84",
+              "a": "sky_1605a27517d1be4c",
+              "b": "sky_a690a34444259405"
+            },
+            {
+              "id": "link_2a8c794ae05bc777",
+              "a": "sky_a690a34444259405",
+              "b": "sky_10889b8d7eb9b370"
+            },
+            {
+              "id": "link_d05ffc85eb24d842",
+              "a": "sky_10889b8d7eb9b370",
+              "b": "sky_ea8e83aeb44f2433"
+            },
+            {
+              "id": "link_a2461784f263b10b",
+              "a": "sky_ea8e83aeb44f2433",
+              "b": "sky_881f7c959aeb4765"
+            },
+            {
+              "id": "link_d7182cd89c5c2930",
+              "a": "sky_881f7c959aeb4765",
+              "b": "sky_8b1d1a7143824ac2"
+            },
+            {
+              "id": "link_d99c173fa0cb1042",
+              "a": "sky_1605a27517d1be4c",
+              "b": "sky_5d59b5e325df8411"
+            },
+            {
+              "id": "link_1ea41c065a51278d",
+              "a": "sky_a690a34444259405",
+              "b": "sky_74aec6e33472ebe1"
+            },
+            {
+              "id": "link_02e9091c875815a2",
+              "a": "sky_e893863e1e4caf27",
+              "b": "sky_4aed0437187ee6c3"
+            },
+            {
+              "id": "link_19336310a984c5bd",
+              "a": "sky_74aec6e33472ebe1",
+              "b": "sky_4aed0437187ee6c3"
+            },
+            {
+              "id": "link_190dda0e7ffad8e0",
+              "a": "sky_5d59b5e325df8411",
+              "b": "sky_74aec6e33472ebe1"
+            },
+            {
+              "id": "link_b1bb108259c54a42",
+              "a": "sky_5d59b5e325df8411",
+              "b": "sky_55321ff184c04e6a"
+            },
+            {
+              "id": "link_ee74351b97b935c0",
+              "a": "sky_55321ff184c04e6a",
+              "b": "sky_22e094d0d0298242"
+            },
+            {
+              "id": "link_e8357ffe1cee9a6b",
+              "a": "sky_22e094d0d0298242",
+              "b": "sky_3417d1098351f51a"
+            },
+            {
+              "id": "link_855430c2aaf4fb88",
+              "a": "sky_3417d1098351f51a",
+              "b": "sky_0f7b6ebf8569a154"
+            },
+            {
+              "id": "link_66f1d38cbdcff955",
+              "a": "sky_36fbacbd1398d9c7",
+              "b": "sky_13b873254bf46afc"
+            },
+            {
+              "id": "link_e7124502c4316a7f",
+              "a": "sky_83eaa1724272793a",
+              "b": "sky_9313a857284b461b"
+            },
+            {
+              "id": "link_aa3bc436d6940d9c",
+              "a": "sky_9313a857284b461b",
+              "b": "sky_a774ccab7b672dd6"
+            },
+            {
+              "id": "link_0d55579a2deb8a61",
+              "a": "sky_83eaa1724272793a",
+              "b": "sky_a774ccab7b672dd6"
+            },
+            {
+              "id": "link_8d33106ab3018cdb",
+              "a": "sky_83eaa1724272793a",
+              "b": "sky_e85c0af35ef7aef3"
+            },
+            {
+              "id": "link_3fc02386d196f426",
+              "a": "sky_e85c0af35ef7aef3",
+              "b": "sky_04986b20ebe9107f"
+            },
+            {
+              "id": "link_8fc7f1b9a37fa011",
+              "a": "sky_04986b20ebe9107f",
+              "b": "sky_c24faf1a9336440b"
+            },
+            {
+              "id": "link_749ad47d8f8dc8aa",
+              "a": "sky_83eaa1724272793a",
+              "b": "sky_c24faf1a9336440b"
+            },
+            {
+              "id": "link_388c1fe14ce89d96",
+              "a": "sky_10192e6e4c75ee9c",
+              "b": "sky_7df4cf41f202a846"
+            },
+            {
+              "id": "link_81aa3dafdabba4c0",
+              "a": "sky_7df4cf41f202a846",
+              "b": "sky_49fbfd69099c83cc"
+            },
+            {
+              "id": "link_eaccf69582522648",
+              "a": "sky_49fbfd69099c83cc",
+              "b": "sky_075d23ee1ea95755"
+            },
+            {
+              "id": "link_d4e72797dbc347df",
+              "a": "sky_075d23ee1ea95755",
+              "b": "sky_642394f75f4aadfe"
+            },
+            {
+              "id": "link_bff698e3a57160b5",
+              "a": "sky_7df4cf41f202a846",
+              "b": "sky_642394f75f4aadfe"
+            }
+          ],
+          "trails": [],
+          "belts": [],
+          "figures": [
+            {
+              "id": "fig-swan",
+              "art": "swan",
+              "x": 608,
+              "y": 561,
+              "size": 0.74,
+              "much": 0.5
+            },
+            {
+              "id": "fig-herdsman",
+              "art": "herdsman",
+              "x": 1388,
+              "y": 481,
+              "size": 0.76,
+              "much": 0.5
+            },
+            {
+              "id": "fig-lyre",
+              "art": "lyre",
+              "x": 1959,
+              "y": 1183,
+              "size": 0.72,
+              "much": 0.5
+            },
+            {
+              "id": "fig-dolphin",
+              "art": "dolphin",
+              "x": 2333,
+              "y": 1479,
+              "size": 0.68,
+              "much": 0.5
+            }
+          ],
+          "words": [
+            {
+              "id": "w1",
+              "kind": "words",
+              "text": "The Sky over Kansas",
+              "x": 1349,
+              "y": 1805,
+              "size": 92,
+              "font": "im-fell-english-sc"
+            }
+          ],
+          "titles": [
+            {
+              "id": "title_b1276143a3d79f12",
+              "star": "sky_0ee7b182c6fc2fc4",
+              "text": "Cygnus",
+              "dx": 0,
+              "dy": 110,
+              "size": 66
+            },
+            {
+              "id": "title_e1fe26e8ac734c62",
+              "star": "sky_5440651c63a8f539",
+              "text": "Boötes",
+              "dx": 0,
+              "dy": 110,
+              "size": 66
+            },
+            {
+              "id": "title_d981f6b3b9a42bd4",
+              "star": "sky_2fbaf3cf6bb25ee4",
+              "text": "Ursa Major",
+              "dx": 0,
+              "dy": 110,
+              "size": 66
+            },
+            {
+              "id": "title_9fdfd92c19e74ad3",
+              "star": "sky_d5b37b97ca8b988d",
+              "text": "Cassiopeia",
+              "dx": 0,
+              "dy": 110,
+              "size": 66
+            },
+            {
+              "id": "title_8eaa3081b1c8f95e",
+              "star": "sky_0bcf70bdb7397df7",
+              "text": "Hercules",
+              "dx": 0,
+              "dy": 110,
+              "size": 66
+            },
+            {
+              "id": "title_ad3e59a186a63d0b",
+              "star": "sky_83eaa1724272793a",
+              "text": "Lyra",
+              "dx": 0,
+              "dy": 110,
+              "size": 66
+            },
+            {
+              "id": "title_401a1e1837345555",
+              "star": "sky_10192e6e4c75ee9c",
+              "text": "Delphinus",
+              "dx": 0,
+              "dy": 110,
+              "size": 66
+            }
+          ]
+        },
+        "pins": []
+      },
+      {
+        "id": "map_9a9737ca263a5633",
+        "name": "The Solar System",
+        "image": "assets/c0ffee0123456789c0ffee03.jpg",
+        "w": 2700,
+        "h": 1900,
+        "chart": {
+          "kind": "solar",
+          "w": 2700,
+          "h": 1900,
+          "paper": {
+            "sheet": "cream",
+            "tone": 0,
+            "stains": 0,
+            "folds": 0,
+            "crease": 0.5,
+            "edge": "straight",
+            "tear": 22246,
+            "rips": 0,
+            "ripped": 37545
+          },
+          "sky": "night",
+          "color": "#0b0d16",
+          "ink": "#f3e9d0",
+          "dust": 0.35,
+          "glow": 0,
+          "glowColor": "#8fa7d9",
+          "seed": 77,
+          "frame": "full",
+          "grid": false,
+          "tilt": 0.42,
+          "font": "im-fell-english-sc",
+          "nameSize": 44,
+          "join": {
+            "wide": 4,
+            "dash": "solid"
+          },
+          "spheres": [
+            {
+              "id": "sky_4a4baab197f6a154",
+              "look": "sun",
+              "x": 1349,
+              "y": 950,
+              "size": 230,
+              "color": "#ffd27a",
+              "name": "The Sun"
+            },
+            {
+              "id": "p1",
+              "look": "craters",
+              "x": 0,
+              "y": 0,
+              "size": 42,
+              "name": "Mercury",
+              "round": {
+                "id": "sky_4a4baab197f6a154",
+                "far": 210,
+                "angle": 215
+              }
+            },
+            {
+              "id": "p2",
+              "look": "painted-5",
+              "x": 0,
+              "y": 0,
+              "size": 62,
+              "name": "Venus",
+              "round": {
+                "id": "sky_4a4baab197f6a154",
+                "far": 314,
+                "angle": -35
+              }
+            },
+            {
+              "id": "p3",
+              "look": "painted-3",
+              "x": 0,
+              "y": 0,
+              "size": 72,
+              "name": "Earth",
+              "round": {
+                "id": "sky_4a4baab197f6a154",
+                "far": 433,
+                "angle": 145
+              }
+            },
+            {
+              "id": "pm",
+              "look": "craters",
+              "x": 0,
+              "y": 0,
+              "size": 20,
+              "round": {
+                "id": "p3",
+                "far": 59,
+                "angle": -58
+              }
+            },
+            {
+              "id": "p4",
+              "look": "land",
+              "x": 0,
+              "y": 0,
+              "size": 54,
+              "name": "Mars",
+              "round": {
+                "id": "sky_4a4baab197f6a154",
+                "far": 538,
+                "angle": 20
+              }
+            },
+            {
+              "id": "p5",
+              "look": "storm",
+              "x": 0,
+              "y": 0,
+              "size": 150,
+              "name": "Jupiter",
+              "round": {
+                "id": "sky_4a4baab197f6a154",
+                "far": 802,
+                "angle": 205
+              }
+            },
+            {
+              "id": "p6",
+              "look": "saturn",
+              "x": 0,
+              "y": 0,
+              "size": 190,
+              "name": "Saturn",
+              "round": {
+                "id": "sky_4a4baab197f6a154",
+                "far": 957,
+                "angle": 38
+              }
+            },
+            {
+              "id": "p7",
+              "look": "painted-9",
+              "x": 0,
+              "y": 0,
+              "size": 92,
+              "wash": "#8fd0d8",
+              "name": "Uranus",
+              "round": {
+                "id": "sky_4a4baab197f6a154",
+                "far": 1098,
+                "angle": 168
+              }
+            },
+            {
+              "id": "p8",
+              "look": "painted-9",
+              "x": 0,
+              "y": 0,
+              "size": 88,
+              "wash": "#5f86e0",
+              "name": "Neptune",
+              "round": {
+                "id": "sky_4a4baab197f6a154",
+                "far": 1230,
+                "angle": -18
+              }
+            }
+          ],
+          "links": [],
+          "trails": [],
+          "belts": [
+            {
+              "id": "b1",
+              "round": "sky_4a4baab197f6a154",
+              "far": 652,
+              "wide": 70,
+              "how": "rocks"
+            }
+          ],
+          "figures": [],
+          "words": [
+            {
+              "id": "w2",
+              "kind": "words",
+              "text": "The Solar System",
+              "x": 1349,
+              "y": 118,
+              "size": 104,
+              "font": "im-fell-english-sc"
+            }
+          ],
+          "titles": []
+        },
+        "pins": []
+      },
+      {
+        "id": "map_7bf37f9505d1a5d7",
+        "name": "Our Nearest Stars",
+        "image": "assets/c0ffee0123456789c0ffee04.jpg",
+        "w": 2700,
+        "h": 1900,
+        "chart": {
+          "kind": "systems",
+          "w": 2700,
+          "h": 1900,
+          "paper": {
+            "sheet": "cream",
+            "tone": 0,
+            "stains": 0,
+            "folds": 0,
+            "crease": 0.5,
+            "edge": "straight",
+            "tear": 61295,
+            "rips": 0,
+            "ripped": 3016
+          },
+          "sky": "night",
+          "color": "#0b0d16",
+          "ink": "#f3e9d0",
+          "dust": 0.4,
+          "glow": 0.35,
+          "glowColor": "#c58bd0",
+          "seed": 311,
+          "frame": "full",
+          "grid": false,
+          "tilt": 0,
+          "font": "im-fell-english-sc",
+          "nameSize": 46,
+          "join": {
+            "wide": 5,
+            "dash": "dashed"
+          },
+          "spheres": [
+            {
+              "id": "s1",
+              "look": "sun",
+              "x": 1296,
+              "y": 879,
+              "size": 220,
+              "color": "#ffd479",
+              "name": "The Sun"
+            },
+            {
+              "id": "s2",
+              "look": "sun-plain",
+              "x": 658,
+              "y": 515,
+              "size": 130,
+              "color": "#e0614f",
+              "name": "Barnard’s Star"
+            },
+            {
+              "id": "s3",
+              "look": "glow-crossed",
+              "x": 1934,
+              "y": 447,
+              "size": 190,
+              "color": "#cfe2ff",
+              "name": "Sirius"
+            },
+            {
+              "id": "s4",
+              "look": "rays",
+              "x": 2299,
+              "y": 1039,
+              "size": 140,
+              "color": "#ffe9b8",
+              "name": "Procyon"
+            },
+            {
+              "id": "s5",
+              "look": "sun-open",
+              "x": 408,
+              "y": 1176,
+              "size": 140,
+              "color": "#ff9a5c",
+              "name": "Epsilon Eridani"
+            },
+            {
+              "id": "s6",
+              "look": "sun-wheel",
+              "x": 977,
+              "y": 1517,
+              "size": 150,
+              "color": "#ffd479",
+              "name": "Alpha Centauri"
+            },
+            {
+              "id": "s7",
+              "look": "glow-halo",
+              "x": 1843,
+              "y": 1495,
+              "size": 150,
+              "name": "Tau Ceti"
+            },
+            {
+              "id": "s8",
+              "look": "glow-bright",
+              "x": 1296,
+              "y": 424,
+              "size": 110,
+              "color": "#e0614f",
+              "name": "Wolf 359"
+            }
+          ],
+          "links": [
+            {
+              "id": "j0",
+              "a": "s1",
+              "b": "s2"
+            },
+            {
+              "id": "j1",
+              "a": "s1",
+              "b": "s3"
+            },
+            {
+              "id": "j2",
+              "a": "s1",
+              "b": "s6"
+            },
+            {
+              "id": "j3",
+              "a": "s1",
+              "b": "s8"
+            },
+            {
+              "id": "j4",
+              "a": "s3",
+              "b": "s4"
+            },
+            {
+              "id": "j5",
+              "a": "s2",
+              "b": "s5"
+            },
+            {
+              "id": "j6",
+              "a": "s6",
+              "b": "s7"
+            },
+            {
+              "id": "j7",
+              "a": "s5",
+              "b": "s6"
+            },
+            {
+              "id": "j8",
+              "a": "s4",
+              "b": "s7"
+            }
+          ],
+          "trails": [],
+          "belts": [],
+          "figures": [],
+          "words": [
+            {
+              "id": "w3",
+              "kind": "words",
+              "text": "Our Nearest Stars",
+              "x": 1349,
+              "y": 118,
+              "size": 104,
+              "font": "im-fell-english-sc"
+            }
+          ],
+          "titles": []
+        },
+        "pins": []
+      }
+    ]
+  },
+  "setups": [
+    {
+      "id": "su1",
+      "text": "The silver shoes have a charm nobody knows",
+      "from": "oz_b2_1",
+      "to": "oz_b23_1"
+    },
+    {
+      "id": "su2",
+      "text": "Nobody has seen the Wizard’s face",
+      "from": "oz_b10_1",
+      "to": "oz_b15_0"
+    },
+    {
+      "id": "su3",
+      "text": "What becomes of the shoes in the desert?",
+      "from": "oz_b23_1"
+    }
+  ],
+  "scratch": [
+    {
+      "id": "n1",
+      "text": "Keep Kansas gray. Nothing in this chapter gets a color until the door opens in Oz.",
+      "createdAt": 1798897700549,
+      "color": "#9b59b6",
+      "pin": {
+        "chapterId": "oz_ch1",
+        "block": 1,
+        "at": 79,
+        "length": 36,
+        "quote": "the great gray prairie on every side"
+      }
+    },
+    {
+      "id": "n2",
+      "text": "Toto is the reason she misses the cellar. He’s also the reason she misses the balloon.",
+      "createdAt": 1798894100549,
+      "color": "#c9a227",
+      "pin": {
+        "chapterId": "oz_ch1",
+        "block": 12,
+        "at": 38,
+        "length": 17,
+        "quote": "hid under the bed"
+      }
+    },
+    {
+      "id": "n3",
+      "text": "Is a balloon the right comparison here? It sets up the Wizard’s.",
+      "createdAt": 1798890500549,
+      "color": "#2a9d8f",
+      "pin": {
+        "chapterId": "oz_ch1",
+        "block": 14,
+        "at": 105,
+        "length": 21,
+        "quote": "going up in a balloon"
+      }
+    }
+  ],
+  "pad": "What everyone asks for, and what they already do:\n\nThe Scarecrow wants brains. He has every good idea in the book.\n\nThe Tin Woodman wants a heart. He cries over a beetle.\n\nThe Lion wants courage. He jumps the ditch with a friend on his back.\n\nDorothy wants to go home. Look at her feet.",
+  "passages": [
+    {
+      "id": "ps1",
+      "text": "It aspires to being a modernized fairy tale, in which the wonderment and joy are retained and the heartaches and nightmares are left out.",
+      "pad": [
+        "",
+        ""
+      ],
+      "open": [
+        false,
+        false
+      ],
+      "joined": false,
+      "createdAt": 1798728500549,
+      "from": "Chapter 1: The Cyclone",
+      "pin": {
+        "chapterId": "oz_ch1",
+        "block": 0,
+        "at": 0,
+        "length": 55,
+        "quote": "Dorothy lived in the midst of the great Kansas prairies"
+      }
+    }
+  ],
+  "goals": {
+    "wordGoal": 50000,
+    "days": {
+      "2027-01-02": {
+        "start": 38469,
+        "end": 39109
+      },
+      "2027-01-01": {
+        "start": 37449,
+        "end": 38469
+      },
+      "2026-12-31": {
+        "start": 36789,
+        "end": 37449
+      },
+      "2026-12-30": {
+        "start": 36284,
+        "end": 36789
+      },
+      "2026-12-29": {
+        "start": 35344,
+        "end": 36284
+      },
+      "2026-12-28": {
+        "start": 34949,
+        "end": 35344
+      },
+      "2026-12-27": {
+        "start": 34949,
+        "end": 34949
+      },
+      "2026-12-26": {
+        "start": 34339,
+        "end": 34949
+      },
+      "2026-12-25": {
+        "start": 33459,
+        "end": 34339
+      },
+      "2026-12-24": {
+        "start": 33044,
+        "end": 33459
+      },
+      "2026-12-23": {
+        "start": 32324,
+        "end": 33044
+      },
+      "2026-12-22": {
+        "start": 32324,
+        "end": 32324
+      },
+      "2026-12-21": {
+        "start": 31784,
+        "end": 32324
+      },
+      "2026-12-20": {
+        "start": 31474,
+        "end": 31784
+      }
+    }
+  },
+  "sprints": [
+    {
+      "id": "sp0",
+      "at": 1798379300549,
+      "minutes": 15,
+      "seconds": 900,
+      "words": 412,
+      "target": 400,
+      "ended": "time"
+    },
+    {
+      "id": "sp1",
+      "at": 1798465700549,
+      "minutes": 30,
+      "seconds": 1800,
+      "words": 905,
+      "target": 800,
+      "ended": "time"
+    },
+    {
+      "id": "sp2",
+      "at": 1798552100549,
+      "minutes": 15,
+      "seconds": 900,
+      "words": 388,
+      "ended": "time"
+    },
+    {
+      "id": "sp3",
+      "at": 1798638500549,
+      "minutes": 30,
+      "seconds": 1800,
+      "words": 1020,
+      "target": 1000,
+      "ended": "time"
+    },
+    {
+      "id": "sp4",
+      "at": 1798724900549,
+      "minutes": 45,
+      "seconds": 2700,
+      "words": 1310,
+      "target": 1200,
+      "ended": "time"
+    },
+    {
+      "id": "sp5",
+      "at": 1798811300549,
+      "minutes": 15,
+      "seconds": 900,
+      "words": 441,
+      "target": 400,
+      "ended": "time"
+    }
+  ],
+  "front": {
+    "copyright": {
+      "author": "L. Frank Baum",
+      "year": "1900",
+      "publisher": "Geo. M. Hill Co.",
+      "edition": "First edition",
+      "isbn": "",
+      "credits": "",
+      "fiction": true,
+      "noAI": false,
+      "text": "First published in 1900 by the Geo. M. Hill Co.,\nChicago and New York.\n\nWritten by L. Frank Baum.\nPictures by W. W. Denslow.\n\nThis book is in the public domain."
+    },
+    "dedication": {
+      "text": "This book is dedicated to my good friend and comrade,\nMy Wife.\n\nL. F. B."
+    },
+    "contents": {}
+  },
+  "back": {
+    "glossary": {
+      "text": ""
+    },
+    "about": {
+      "text": "L. Frank Baum (1856–1919) wrote fourteen novels about the Land of Oz. This was the first."
+    },
+    "works": {
+      "text": "The Marvelous Land of Oz\nOzma of Oz\nDorothy and the Wizard in Oz\nThe Road to Oz\nThe Emerald City of Oz"
+    }
+  },
+  "paperback": {
+    "kind": "made",
+    "fit": "fill",
+    "color": "#1f5c3f",
+    "spine": {
+      "turn": "rotated",
+      "title": {
+        "show": true,
+        "font": "book",
+        "color": "#ffffff",
+        "size": 0.7
+      },
+      "author": {
+        "show": true,
+        "font": "book",
+        "color": "#ffffff",
+        "size": 0.5
+      },
+      "number": {
+        "show": false,
+        "font": "book",
+        "color": "#ffffff",
+        "size": 0.8,
+        "place": "foot",
+        "roman": false
+      },
+      "logo": false
+    },
+    "back": {
+      "text": "Dorothy only wanted to get the dog.\n\nNow her house has landed on a witch, everyone is thanking her, and Kansas is on the far side of a desert nobody can cross. They say the Wizard could send her home. They also say nobody has ever seen his face.\n\nIt’s a long walk to the Emerald City. At least the road is easy to find.",
+      "font": "book",
+      "size": 13,
+      "color": "#ffffff",
+      "align": "left",
+      "place": "top",
+      "shade": true,
+      "shadeColor": "#000000",
+      "shadeStrength": 0.35
+    },
+    "logo": {
+      "back": true,
+      "spot": "bottom-left",
+      "size": "medium",
+      "color": null
+    }
+  },
+  "cut": [
+    "ch_9ec25bf2df71ceb4",
+    "ch_bd41cee6ad0522e7",
+    "ch_63fb062940effb64"
+  ],
+  "loose": [
+    "ch_9ec25bf2df71ceb4",
+    "ch_bd41cee6ad0522e7",
+    "ch_63fb062940effb64"
+  ],
+  "defaultBoardIds": {
+    "brainstorm": "board_b",
+    "mood": "board_m"
+  },
+  "research": [
+    {
+      "title": "The text at Project Gutenberg",
+      "kind": "link",
+      "url": "https://www.gutenberg.org/ebooks/55",
+      "id": "res_9d306c4fb2c326d4",
+      "at": 1798901301027
+    },
+    {
+      "title": "Denslow’s poppy field, 1900",
+      "kind": "picture",
+      "file": "research/000000000000000000000001.jpg",
+      "id": "res_3a541fc302dcfafd",
+      "at": 1798901301027
+    },
+    {
+      "title": "Denslow’s cyclone, 1900",
+      "kind": "picture",
+      "file": "research/000000000000000000000002.jpg",
+      "id": "res_3a762b46d491f45d",
+      "at": 1798901301027
+    },
+    {
+      "title": "The four countries of Oz",
+      "kind": "text",
+      "file": "research/000000000000000000000003.txt",
+      "id": "res_9c712cac7787c8ed",
+      "at": 1798901301027
+    }
+  ],
+  "revision": {
+    "passes": [
+      {
+        "id": "pass_626e8212936a0c13",
+        "name": "Character",
+        "color": "#2f7fc4",
+        "at": 1798001300549
+      },
+      {
+        "id": "pass_ef6b22c55435843c",
+        "name": "Line Edit",
+        "color": "#c2513c",
+        "at": 1798701300549
+      }
+    ],
+    "active": "pass_ef6b22c55435843c",
+    "bases": {
+      "oz_ch1": [
+        {
+          "pass": "pass_626e8212936a0c13",
+          "text": "Dorothy lived in the midst of the prairies, with Uncle Henry, who was a farmer, and Aunt Em, who was the farmer’s wife. Their house was small, for the lumber to build it had to be carried by wagon many miles. There were four walls, a floor and a roof, and in it there were a stove, a cupboard for the dishes, a table, three or four chairs, and the beds. Uncle Henry and Aunt Em had a big bed in one corner, and Dorothy a little bed in another corner. There was no garret at all, and no cellar—except a small hole dug in the ground, called a cyclone cellar, where the family could go in case one of those great whirlwinds arose, mighty enough to crush any building in its path. It was reached by a trap door in the middle of the floor, from which a ladder led down into the small, dark hole.\n\nWhen Dorothy stood in the doorway and looked around, she could see nothing but the great gray prairie on every side. Not a tree nor a house broke the broad sweep of flat country that reached to the edge of the sky in all directions. The sun had baked the plowed land into a gray mass, with little cracks running through it. Even the grass was not green, for the sun had burned the tops of the long blades until they were the same gray color to be seen everywhere. Once the house had been painted, but the sun blistered the paint and the rains washed it away, and now the house was as dull and gray as everything else.\n\nWhen Aunt Em came there to live she was a young, pretty wife. The sun and wind had changed her, too. They had taken the sparkle from her eyes and left them a sober gray; they had taken the red from her cheeks and lips, and they were gray also. She was thin and gaunt, and never smiled now. When Dorothy, who was an orphan, first came to her, Aunt Em had been so startled by the child’s laughter that she would scream and press her hand upon her heart whenever Dorothy’s merry voice reached her ears; and she still looked at the little girl with wonder that she could find anything to laugh at.\n\nUncle Henry never laughed. He worked hard from morning till night and did not know what joy was. He was gray also, from his long beard to his rough boots, and he looked stern and solemn, and rarely spoke.\n\nIt was Toto that made Dorothy laugh, and saved her from growing as gray as her other surroundings. Toto was not gray; he was a little black dog, with long silky hair and small black eyes that twinkled merrily on either side of his funny, wee nose. Toto played all day long, and Dorothy played with him, and loved him dearly.\n\n---\n\nToday, however, they were not playing. Uncle Henry sat upon the doorstep and looked anxiously at the sky, which was even grayer than usual. Dorothy stood in the door with Toto in her arms, and looked at the sky too. Aunt Em was washing the dishes.\n\nFrom the far north they heard a low wail of the wind, and Uncle Henry and Dorothy could see where the long grass bowed in waves before the coming storm. There now came a sharp whistling in the air from the south, and as they turned their eyes that way they saw ripples in the grass coming from that direction also.\n\nSuddenly Uncle Henry stood up.\n\n“There’s a cyclone coming, Em,” he called to his wife. “I’ll go look after the stock.” Then he ran toward the sheds where the cows and horses were kept.\n\nAunt Em dropped her work and came to the door. One glance told her of the danger close at hand.\n\n“Quick, Dorothy!” she screamed. “Run for the cellar!”\n\nToto jumped out of Dorothy’s arms and hid under the bed, and the girl started to get him. Aunt Em, badly frightened, threw open the trap door in the floor and climbed down the ladder into the small, dark hole. Dorothy caught Toto at last and started to follow her aunt. When she was halfway across the room there came a great shriek from the wind, and the house shook so hard that she lost her footing and sat down suddenly upon the floor.\n\nThen a strange thing happened.\n\nThe house whirled around two or three times and rose slowly through the air. Dorothy felt as if she were going up in a balloon.\n\nThe north and south winds met where the house stood, and made it the exact center of the cyclone. In the middle of a cyclone the air is generally still, but the great pressure of the wind on every side of the house raised it up higher and higher, until it was at the very top of the cyclone; and there it remained and was carried miles and miles away as easily as you could carry a feather.\n\nIt was very dark, and the wind howled horribly around her, but Dorothy found she was riding quite easily. After the first few whirls around, and one other time when the house tipped badly, she felt as if she were being rocked gently, like a baby in a cradle.\n\nToto did not like it. He ran about the room, now here, now there, barking loudly; but Dorothy sat quite still on the floor and waited to see what would happen.\n\nOnce Toto got too near the open trap door, and fell in; and at first the little girl thought she had lost him. But soon she saw one of his ears sticking up through the hole, for the strong pressure of the air was keeping him up so that he could not fall. She crept to the hole, caught Toto by the ear, and dragged him into the room again, afterward closing the trap door so that no more accidents could happen.\n\nHour after hour passed away, and slowly Dorothy got over her fright; but she felt quite lonely, and the wind shrieked so loudly all about her that she nearly became deaf. At first she had wondered if she would be dashed to pieces when the house fell again; but as the hours passed and nothing terrible happened, she stopped worrying and resolved to wait calmly and see what the future would bring. At last she crawled over the swaying floor to her bed, and lay down upon it; and Toto followed and lay down beside her.\n\nIn spite of the swaying of the house and the wailing of the wind, Dorothy soon closed her eyes and fell fast asleep."
+        },
+        {
+          "pass": "pass_ef6b22c55435843c",
+          "text": "Dorothy lived in the midst of the great Kansas prairies, with Uncle Henry, who was a farmer, and Aunt Em, who was the farmer’s wife. Their house was small, for the lumber to build it had to be carried by wagon many miles. There were four walls, a floor and a roof, and in it there were a rusty looking cookstove, a cupboard for the dishes, a table, three or four chairs, and the beds. Uncle Henry and Aunt Em had a big bed in one corner, and Dorothy a little bed in another corner. There was no garret at all, and no cellar—except a small hole dug in the ground, called a cyclone cellar, where the family could go in case one of those great whirlwinds arose, mighty enough to crush any building in its path. It was reached by a trap door in the middle of the floor, from which a ladder led down into the small, dark hole.\n\nWhen Dorothy stood in the doorway and looked around, she could see nothing but the great gray prairie on every side. Not a tree nor a house broke the broad sweep of flat country that reached to the edge of the sky in all directions. The sun had baked the plowed land into a gray mass, with little cracks running through it. Even the grass was not green, for the sun had burned the tops of the long blades until they were the same gray color to be seen everywhere. Once the house had been painted, but the sun blistered the paint and the rains washed it away, and now the house was as dull and gray as everything else.\n\nWhen Aunt Em came there to live she was a young, pretty wife. The sun and wind had changed her, too. They had taken the sparkle from her eyes and left them a sober gray; they had taken the red from her cheeks and lips, and they were gray also. She was thin and gaunt, and never smiled now. When Dorothy, who was an orphan, first came to her, Aunt Em had been so startled by the child’s laughter that she would scream and press her hand upon her heart whenever Dorothy’s merry voice reached her ears; and she still looked at the little girl with wonder that she could find anything to laugh at.\n\nUncle Henry never laughed. He worked hard from morning till night and did not know what joy was. He was gray also, from his long beard to his rough boots, and he looked stern and solemn, and rarely spoke.\n\nIt was Toto that made Dorothy laugh, and saved her from growing as gray as her other surroundings. Toto was not gray; he was a little black dog, with long silky hair and small black eyes that twinkled merrily on either side of his funny, wee nose. Toto played all day long, and Dorothy played with him, and loved him dearly.\n\n---\n\nToday, however, they were not playing. Uncle Henry sat upon the doorstep and looked anxiously at the sky, which was even grayer than usual. Dorothy stood in the door with Toto in her arms, and looked at the sky too. Aunt Em was washing the dishes.\n\nFrom the far north they heard a low wail of the wind, and Uncle Henry and Dorothy could see where the long grass bowed in waves before the coming storm. There now came a sharp whistling in the air from the south, and as they turned their eyes that way they saw ripples in the grass coming from that direction also.\n\nSuddenly Uncle Henry stood up.\n\n“There’s a cyclone coming, Em,” he called to his wife. “I’ll go look after the stock.” Then he ran toward the sheds where the cows and horses were kept.\n\nAunt Em dropped her work and came to the door. One glance told her of the danger close at hand.\n\n“Quick, Dorothy!” she screamed. “Run for the cellar!”\n\nToto jumped out of Dorothy’s arms and hid under the bed, and the girl started to get him. Aunt Em, badly frightened, threw open the trap door in the floor and climbed down the ladder into the small, dark hole. Dorothy caught Toto at last and started to follow her aunt. When she was halfway across the room there came a great shriek from the wind, and the house shook so hard that she lost her footing and sat down suddenly upon the floor.\n\nThen a strange thing happened.\n\nThe house whirled around two or three times and rose slowly through the air. Dorothy felt as if she were going up in a balloon.\n\nThe north and south winds met where the house stood, and made it the exact center of the cyclone. In the middle of a cyclone the air is generally still, but the great pressure of the wind on every side of the house raised it up higher and higher, until it was at the very top of the cyclone; and there it remained and was carried miles and miles away as easily as you could carry a feather.\n\nIt was very dark, and the wind howled horribly around her, but Dorothy found she was riding quite easily. After the first few whirls around, and one other time when the house tipped badly, she felt as if she were being rocked gently, like a baby in a cradle.\n\nToto did not like it. He ran about the room, now here, now there, barking loudly; but Dorothy sat quite still on the floor and waited to see what would happen.\n\nOnce Toto got too near the open trap door, and fell in; and at first the little girl thought she had lost him. But soon she saw one of his ears sticking up through the hole, for the strong pressure of the air was keeping him up so that he could not fall. She crept to the hole, caught Toto by the ear, and dragged him into the room again, afterward closing the trap door so that no more accidents could happen.\n\nHour after hour passed away, and slowly Dorothy got over her fright; but she felt quite lonely, and the wind shrieked so loudly all about her that she nearly became deaf. At first she had wondered if she would be dashed to pieces when the house fell again; but as the hours passed and nothing terrible happened, she stopped worrying and resolved to wait calmly and see what the future would bring. At last she crawled over the swaying floor to her bed, and lay down upon it; and Toto followed and lay down beside her.\n\nIn spite of the swaying of the house and the wailing of the wind, Dorothy soon closed her eyes and fell fast asleep."
+        }
+      ]
+    }
+  },
+  "versions": [
+    {
+      "id": "ver_a84f1df9235be7ff",
+      "chapterId": "oz_ch5",
+      "beatId": "oz_b5_0",
+      "name": "As it was",
+      "at": 1798601300549,
+      "prose": "",
+      "onPage": true
+    },
+    {
+      "id": "ver_ab28bf118735aaa3",
+      "chapterId": "oz_ch5",
+      "beatId": "oz_b5_0",
+      "name": "Without the talk",
+      "at": 1798601300549,
+      "prose": "When Dorothy awoke the sun was shining through the trees and Toto had long been out chasing birds around him and squirrels. She sat up and looked around her. There was the Scarecrow, still standing patiently in his corner, waiting for her.\n\n“We must go and search for water,” she said to him.\n\nThey left the cottage and walked through the trees until they found a little spring of clear water, where Dorothy drank and bathed and ate her breakfast. She saw there was not much bread left in the basket, and the girl was thankful the Scarecrow did not have to eat anything, for there was scarcely enough for herself and Toto for the day.",
+      "base": "When Dorothy awoke the sun was shining through the trees and Toto had long been out chasing birds around him and squirrels. She sat up and looked around her. There was the Scarecrow, still standing patiently in his corner, waiting for her.\n\n“We must go and search for water,” she said to him.\n\nThey left the cottage and walked through the trees until they found a little spring of clear water, where Dorothy drank and bathed and ate her breakfast. She saw there was not much bread left in the basket, and the girl was thankful the Scarecrow did not have to eat anything, for there was scarcely enough for herself and Toto for the day."
+    }
+  ],
+  "serial": {
+    "days": [
+      1,
+      4
+    ],
+    "format": "rich",
+    "posts": {
+      "oz_ch1": {
+        "date": "2026-12-14",
+        "posted": "2026-12-14"
+      },
+      "oz_ch2": {
+        "date": "2026-12-17",
+        "posted": "2026-12-17"
+      },
+      "oz_ch3": {
+        "date": "2026-12-21",
+        "posted": "2026-12-21"
+      },
+      "oz_ch4": {
+        "date": "2026-12-24",
+        "posted": "2026-12-24"
+      },
+      "oz_ch5": {
+        "date": "2026-12-28",
+        "posted": "2026-12-28"
+      },
+      "oz_ch6": {
+        "date": "2026-12-31",
+        "posted": "2026-12-31"
+      },
+      "oz_ch7": {
+        "date": "2027-01-04"
+      },
+      "oz_ch8": {
+        "date": "2027-01-07"
+      },
+      "oz_ch9": {
+        "date": "2027-01-11"
+      },
+      "oz_ch10": {
+        "date": "2027-01-14"
+      },
+      "oz_ch11": {
+        "date": "2027-01-18"
+      },
+      "oz_ch12": {
+        "date": "2027-01-21"
+      },
+      "oz_ch13": {
+        "date": "2027-01-25"
+      },
+      "oz_ch14": {
+        "date": "2027-01-28"
+      },
+      "oz_ch15": {
+        "date": "2027-02-01"
+      },
+      "oz_ch16": {
+        "date": "2027-02-04"
+      },
+      "oz_ch17": {
+        "date": "2027-02-08"
+      },
+      "oz_ch18": {
+        "date": "2027-02-11"
+      },
+      "oz_ch19": {
+        "date": "2027-02-15"
+      },
+      "oz_ch20": {
+        "date": "2027-02-18"
+      },
+      "oz_ch21": {
+        "date": "2027-02-22"
+      },
+      "oz_ch22": {
+        "date": "2027-02-25"
+      },
+      "oz_ch23": {
+        "date": "2027-03-01"
+      },
+      "oz_ch24": {
+        "date": "2027-03-04"
+      }
+    },
+    "reserve": 3,
+    "sites": [
+      {
+        "id": "site_926d9e26f841aa73",
+        "name": "Royal Road",
+        "format": "rich"
+      }
+    ],
+    "site": "site_926d9e26f841aa73"
+  }
+}

@@ -1,0 +1,222 @@
+{
+  "version": 1,
+  "title": "The Demo",
+  "autoNumber": true,
+  "createdAt": 1798901301049,
+  "chapters": [
+    {
+      "id": "dm_ch1",
+      "title": "Chapter 1",
+      "filename": "001-chapter-1.md",
+      "colorTagId": null,
+      "synopsis": "",
+      "beats": []
+    },
+    {
+      "id": "dm_ch2",
+      "title": "Chapter 2",
+      "filename": "002-chapter-2.md",
+      "colorTagId": null,
+      "synopsis": "",
+      "beats": []
+    },
+    {
+      "id": "dm_ch3",
+      "title": "Chapter 3",
+      "filename": "003-chapter-3.md",
+      "colorTagId": null,
+      "synopsis": "",
+      "beats": []
+    },
+    {
+      "id": "dm_ch4",
+      "title": "Chapter 4",
+      "filename": "004-chapter-4.md",
+      "colorTagId": null,
+      "synopsis": "",
+      "beats": []
+    },
+    {
+      "id": "dm_ch5",
+      "title": "Chapter 5",
+      "filename": "005-chapter-5.md",
+      "colorTagId": null,
+      "synopsis": "",
+      "beats": []
+    },
+    {
+      "id": "dm_ch6",
+      "title": "Chapter 6",
+      "filename": "006-chapter-6.md",
+      "colorTagId": null,
+      "synopsis": "",
+      "beats": []
+    },
+    {
+      "id": "dm_ch7",
+      "title": "Chapter 7",
+      "filename": "007-chapter-7.md",
+      "colorTagId": null,
+      "synopsis": "",
+      "beats": []
+    },
+    {
+      "id": "dm_ch8",
+      "title": "Chapter 8",
+      "filename": "008-chapter-8.md",
+      "colorTagId": null,
+      "synopsis": "",
+      "beats": []
+    },
+    {
+      "id": "dm_ch9",
+      "title": "Chapter 9",
+      "filename": "009-chapter-9.md",
+      "colorTagId": null,
+      "synopsis": "",
+      "beats": []
+    },
+    {
+      "id": "dm_ch10",
+      "title": "Chapter 10",
+      "filename": "010-chapter-10.md",
+      "colorTagId": null,
+      "synopsis": "",
+      "beats": []
+    },
+    {
+      "id": "dm_ch11",
+      "title": "Chapter 11",
+      "filename": "011-chapter-11.md",
+      "colorTagId": null,
+      "synopsis": "",
+      "beats": []
+    },
+    {
+      "id": "dm_ch12",
+      "title": "Chapter 12",
+      "filename": "012-chapter-12.md",
+      "colorTagId": null,
+      "synopsis": "",
+      "beats": []
+    },
+    {
+      "id": "dm_ch13",
+      "title": "Chapter 13",
+      "filename": "013-chapter-13.md",
+      "colorTagId": null,
+      "synopsis": "",
+      "beats": []
+    }
+  ],
+  "acts": [
+    {
+      "id": "act_2bb70d9c66d94384",
+      "title": "Draft",
+      "chapterIds": [
+        "dm_ch1",
+        "dm_ch2",
+        "dm_ch3",
+        "dm_ch4",
+        "dm_ch5",
+        "dm_ch6",
+        "dm_ch7",
+        "dm_ch8",
+        "dm_ch9",
+        "dm_ch10",
+        "dm_ch11",
+        "dm_ch12",
+        "dm_ch13"
+      ]
+    }
+  ],
+  "colorTags": [
+    {
+      "name": "Rose",
+      "hex": "#e11d48",
+      "id": "tag_e66cb7c8d1d8f02e"
+    },
+    {
+      "name": "Red",
+      "hex": "#dc2626",
+      "id": "tag_cfa70c768ea08778"
+    },
+    {
+      "name": "Orange",
+      "hex": "#ea580c",
+      "id": "tag_4f1aa1f4f1cbc187"
+    },
+    {
+      "name": "Amber",
+      "hex": "#d97706",
+      "id": "tag_33be6a4311c2177e"
+    },
+    {
+      "name": "Gold",
+      "hex": "#ca8a04",
+      "id": "tag_3c0d9aac041ffb07"
+    },
+    {
+      "name": "Lime",
+      "hex": "#65a30d",
+      "id": "tag_d8d931d564a8c949"
+    },
+    {
+      "name": "Green",
+      "hex": "#16a34a",
+      "id": "tag_c9da5fdabad8ac81"
+    },
+    {
+      "name": "Teal",
+      "hex": "#0f766e",
+      "id": "tag_0d77012428512f69"
+    },
+    {
+      "name": "Cyan",
+      "hex": "#0891b2",
+      "id": "tag_be2e93179657cd3f"
+    },
+    {
+      "name": "Blue",
+      "hex": "#2563eb",
+      "id": "tag_250fa642b38b99bc"
+    },
+    {
+      "name": "Indigo",
+      "hex": "#4f46e5",
+      "id": "tag_aedf266f6807081a"
+    },
+    {
+      "name": "Violet",
+      "hex": "#7c3aed",
+      "id": "tag_2dd38419019d9a93"
+    },
+    {
+      "name": "Magenta",
+      "hex": "#c026d3",
+      "id": "tag_77e04dbfaecd7d76"
+    },
+    {
+      "name": "Pink",
+      "hex": "#db2777",
+      "id": "tag_e6b4a0954c1bcbcc"
+    },
+    {
+      "name": "Slate",
+      "hex": "#475569",
+      "id": "tag_3af58c2778127ae0"
+    },
+    {
+      "name": "Brown",
+      "hex": "#92400e",
+      "id": "tag_3a3453e05542b4d5"
+    }
+  ],
+  "boards": [],
+  "theme": {
+    "chrome": "dark",
+    "accent": "amber",
+    "paper": "sepia",
+    "paperHex": "#f4ecd8"
+  }
+}
