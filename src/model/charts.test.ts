@@ -1,4 +1,6 @@
 import { describe, expect, it } from "vitest";
+import { addMap, mapAlt, printedMaps } from "./maps";
+import { createEmptyProject } from "./project";
 import { blankChart, carried, CONSTELLATIONS, constellation, joined, newSphere, orbitThrough, parseChart, satellites, settled, spots, spun, titled, titleOf, titleSpot, withKnown, without, type Chart } from "./charts";
 
 const three = (): Chart => {
@@ -101,5 +103,16 @@ describe("charts", () => {
     expect([back.links, back.belts, back.titles, back.trails, back.figures].flat()).toEqual([]);
     expect(parseChart({ kind: "cake" })).toBeUndefined();
     expect(parseChart(null)).toBeUndefined();
+  });
+});
+
+describe("a chart in the printed book", () => {
+  it("writes its pins in light ink only on a night sky", () => {
+    const { project } = createEmptyProject("Skies");
+    const chart = blankChart("solar");
+    const on = (sky: "night" | "paper") => printedMaps(addMap(project, { image: "a.jpg", w: 9, h: 9, name: "", chart: { ...chart, sky } }).project)[0];
+    expect(on("night")).toMatchObject({ chart: true, night: { ink: chart.ink, edge: chart.color } });
+    expect(on("paper").night).toBeUndefined();
+    expect(mapAlt(on("paper"))).toBe("Chart");
   });
 });

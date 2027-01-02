@@ -26,22 +26,23 @@ export async function drawMap(map: PrintedMap, bytes: Uint8Array): Promise<Uint8
   pen.font = `600 ${size}px Georgia, "Times New Roman", serif`;
   pen.textBaseline = "middle";
   pen.lineJoin = "round";
+  const { ink, edge } = map.night ?? { ink: INK, edge: "#ffffff" };
   const labels = placeLabels(map.pins, width, height, size, (text) => pen.measureText(text).width);
   for (const { dot } of labels) {
     pen.beginPath();
     pen.arc(dot.x, dot.y, size * 0.27, 0, Math.PI * 2);
-    pen.fillStyle = INK;
-    pen.strokeStyle = "#fff";
+    pen.fillStyle = ink;
+    pen.strokeStyle = edge;
     pen.lineWidth = size * 0.16;
     pen.stroke();
     pen.fill();
   }
   for (const { x, y, h, name } of labels) {
-    // A white edge around each letter keeps it readable on any part of the picture.
-    pen.strokeStyle = "rgba(255, 255, 255, 0.92)";
+    // An edge around each letter keeps it readable on any part of the picture.
+    pen.strokeStyle = `${edge}eb`;
     pen.lineWidth = size * 0.24;
     pen.strokeText(name, x + size * 0.25, y + h / 2);
-    pen.fillStyle = INK;
+    pen.fillStyle = ink;
     pen.fillText(name, x + size * 0.25, y + h / 2);
   }
   const blob = await new Promise<Blob | null>((done) => canvas.toBlob(done, "image/jpeg", 0.9));

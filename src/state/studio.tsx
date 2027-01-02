@@ -987,7 +987,7 @@ export function StudioProvider({ children }: { children: ReactNode }) {
               const bytes = await store?.readBytes(map.file).catch(() => null);
               const picture = bytes && (await drawMap(map, bytes).catch(() => null));
               if (picture) return [{ ...map, bytes: picture }];
-              notify(`The picture of the map “${map.name || "Untitled"}” is missing, so it was left out. Add it again in the Story Bible.`);
+              notify(`The picture of the ${map.chart ? "chart" : "map"} “${map.name || "Untitled"}” is missing, so it was left out. Add it again in the Story Bible.`);
               return [];
             }),
           );

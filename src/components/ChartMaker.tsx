@@ -277,6 +277,8 @@ export function ChartMaker({ chartId, kind: wanted, onClose }: { chartId: string
     };
   };
   const made = (stamping: Stamping, { x, y }: Spot, more: Partial<Sphere> = {}) => newSphere(stamping.look, x, y, { size: Math.max(2, Math.round(usualSize(stamping.look) * stamping.size)), ...(stamping.color ? { color: stamping.color } : {}), ...more });
+  /** The star to make constellations of. A sun or a galaxy that was stamped last isn't one. */
+  const joinable: Stamping = STAR_LOOKS.some(([id]) => id === star.look) ? star : { ...star, look: "eight" };
   const press = (event: PointerEvent<HTMLDivElement>) => {
     if (gesture.current) return;
     const point = spot(event);
@@ -360,20 +362,20 @@ export function ChartMaker({ chartId, kind: wanted, onClose }: { chartId: string
       const on = sphereAt(point, near);
       if (on && !from) return setFrom(on.id);
       if (on && on.id === from) return setFrom(null);
-      const one = on ?? made(kind === "systems" ? planet : star, point);
+      const one = on ?? made(kind === "systems" ? planet : joinable, point);
       const next = on ? c : { ...c, spheres: [...c.spheres, one] };
       edit({ spheres: next.spheres, ...(from && thingBy(c, from) ? joined(next, from, one.id) : {}), ...showing("lines") });
       setFrom(one.id);
     } else if (tool === "library") {
-      const put = withKnown(c, known, point, knownSize, knownAs === "star" ? star.look : planet.look, named);
+      const on = together ? sphereAt(point, near) : undefined;
+      if (on && linked.includes(on.id)) return dragging(on.id, point, near, true, stamp);
+      const put = withKnown(c, known, point, knownSize, knownAs === "star" ? joinable.look : planet.look, named);
       edit({ ...put.change, ...showing("spheres") });
       setPicked(put.star);
       setWhole(true);
-      setTool("move");
     } else if (tool === "figures") {
       const on = thingAt(c, point, 0);
       if (on && thingBy(c, on)?.what === "figure" && picked === on) return dragging(on, point, near, false, stamp);
-      if (picked) return setPicked(null);
       const one: Figure = { id: createId("figure"), art: figure, x: Math.round(point.x), y: Math.round(point.y), size: FIGURE_SIZE, much: figured.much, ...(figured.painted ? { painted: true as const } : {}) };
       edit({ figures: [...c.figures, one], ...showing("figures") });
       setPicked(one.id);
@@ -618,7 +620,8 @@ export function ChartMaker({ chartId, kind: wanted, onClose }: { chartId: string
         ))}
       </div>
       <div className="mm-panel">
-        {picking ?? panel[tool]()}
+        {/* A tool keeps its own choices while it is used. What was picked is changed with Move. */}
+        {((tool === "move" || tool === "words") && picking) || panel[tool]()}
         {broken && <p className="danger-text small">Some of the chart couldn’t be loaded.</p>}
       </div>
       <div ref={stage} className="mm-stage">

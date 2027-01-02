@@ -100,7 +100,7 @@ export async function buildDocx(title: string, chapters: BookChapter[], { front 
         new Paragraph({
           pageBreakBefore: newPage && !map.name,
           alignment: AlignmentType.CENTER,
-          children: [new ImageRun({ type: "jpg", data: map.bytes!, transformation: { width: Math.round(width), height: Math.round(height) }, altText: { name: map.name || "Map", description: mapAlt(map), title: map.name || "Map" } })],
+          children: [new ImageRun({ type: "jpg", data: map.bytes!, transformation: { width: Math.round(width), height: Math.round(height) }, altText: { name: map.name || (map.chart ? "Chart" : "Map"), description: mapAlt(map), title: map.name || (map.chart ? "Chart" : "Map") } })],
         }),
       );
     }

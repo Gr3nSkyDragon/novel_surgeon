@@ -125,7 +125,7 @@ export function unpinned(project: Project, map: WorldMap) {
 /* ---------- In the printed book ---------- */
 
 /** A map as it prints: its name over it, and its pins with their words. */
-export type PrintedMap = { id: string; name: string; file: string; w: number; h: number; pins: { x: number; y: number; name: string }[]; chart?: true };
+export type PrintedMap = { id: string; name: string; file: string; w: number; h: number; pins: { x: number; y: number; name: string }[]; chart?: true; /** What its pins are written in, and edged with, when it is dark. */ night?: { ink: string; edge: string } };
 
 export const printedMaps = (project: Project): PrintedMap[] =>
   maps(project)
@@ -136,7 +136,7 @@ export const printedMaps = (project: Project): PrintedMap[] =>
       file: map.image,
       w: map.w,
       h: map.h,
-      ...(map.chart ? { chart: true as const } : {}),
+      ...(map.chart ? { chart: true as const, ...(map.chart.sky === "night" ? { night: { ink: map.chart.ink, edge: map.chart.color } } : {}) } : {}),
       // A pin with nothing to say yet stays off the page.
       pins: map.bare ? [] : map.pins.map((pin) => ({ x: pin.x, y: pin.y, name: pinName(project, pin) })).filter((pin) => pin.name),
     }));
