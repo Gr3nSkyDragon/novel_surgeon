@@ -202,6 +202,30 @@ function stopVite() {
 /** What the desk may ask for: the microphone (dictation), full screen, the clipboard and folders the writer picks. */
 const ALLOWED = new Set(["fullscreen", "fileSystem", "clipboard-read", "clipboard-sanitized-write"]);
 
+/**
+ * The open book's own words count as spelled right, and only while it is open.
+ * The dictionary can be the whole computer's, so what the app put there is
+ * written down and taken out again, and a word the writer had there stays.
+ */
+let spelling = Promise.resolve();
+function teachSpelling(words) {
+  const wanted = new Set((Array.isArray(words) ? words : []).filter((word) => typeof word === "string" && word.length < 100).slice(0, 20000));
+  spelling = spelling.then(async () => {
+    const list = path.join(app.getPath("userData"), "spelling.json");
+    const ours = new Set(await fs.readFile(list, "utf8").then(JSON.parse, () => []));
+    const held = new Set(await session.defaultSession.listWordsInSpellCheckerDictionary());
+    const fresh = [...wanted].filter((word) => !held.has(word));
+    const keep = [...wanted].filter((word) => ours.has(word) || !held.has(word));
+    const gone = [...ours].filter((word) => !wanted.has(word));
+    if (!fresh.length && !gone.length) return;
+    // Written down first, so that a crash halfway leaves nothing behind for good.
+    await fs.writeFile(list, JSON.stringify([...new Set([...keep, ...gone])]));
+    for (const word of fresh) session.defaultSession.addWordToSpellCheckerDictionary(word);
+    for (const word of gone) session.defaultSession.removeWordFromSpellCheckerDictionary(word);
+    await fs.writeFile(list, JSON.stringify(keep));
+  }).catch(() => {});
+}
+
 function guardPermissions() {
   session.defaultSession.setPermissionRequestHandler((contents, permission, answer, details) => {
     if (!contents.getURL().startsWith(url)) return answer(false);
@@ -282,6 +306,7 @@ function answerPdfs(window) {
 /* ---------- Folders the writer picks ---------- */
 
 function answerFolders(window) {
+  ipcMain.handle("spelling:words", (event, words) => void (ours(event) && teachSpelling(words)));
   ipcMain.handle("folder:choose", async (event, title) => {
     if (event.sender !== window.webContents || !event.senderFrame?.url.startsWith(url)) return null;
     const { canceled, filePaths } = await dialog.showOpenDialog(window, { title: String(title), properties: ["openDirectory", "createDirectory"] });

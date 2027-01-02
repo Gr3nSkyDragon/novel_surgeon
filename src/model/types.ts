@@ -190,7 +190,7 @@ export type ContentsPage = { hidden?: boolean; heading?: string };
 export type MapsPage = { hidden?: boolean; /** The family tree is with them (see model/familyTree). */ tree?: true };
 
 /** Pages after the last chapter (see model/backPages). */
-export type BackPageKind = "family" | "almanac" | "glossary" | "about" | "website" | "works";
+export type BackPageKind = "family" | "almanac" | "glossary" | "lexicon" | "about" | "website" | "works";
 
 export type BackPage = {
   /** Taken out of the book, wording kept in case it comes back. */
@@ -200,8 +200,10 @@ export type BackPage = {
   text: string;
   /** The web address, on the website page. */
   url?: string;
-  /** How to say each name, after it: on the glossary and the almanac. */
+  /** How to say each name, after it: on the glossary, the almanac and the dictionary. */
   say?: boolean;
+  /** The dictionary only: leaves out other forms and where words come from. */
+  brief?: boolean;
   /** What goes in the Almanac (see model/almanac). */
   almanac?: AlmanacChoices;
 };

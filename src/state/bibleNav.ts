@@ -19,12 +19,20 @@ export function takeEntry(): string | null {
 }
 
 /** Opens the Story Bible at a tab (the page reads the remembered tab when it opens). */
-export function bibleAtTab(tab: "overview" | "characters" | "world" | "relationships" | "family" | "maps" | "charts" | "appearances" | "glossary"): void {
+export function bibleAtTab(tab: "overview" | "characters" | "world" | "relationships" | "family" | "maps" | "charts" | "appearances" | "glossary" | "languages"): void {
   try {
     localStorage.setItem("novel-surgeon.bibleTab", tab);
   } catch {
     // Storage refused: the page opens at its last tab.
   }
+  window.dispatchEvent(new Event(TAB_EVENT));
+}
+
+const TAB_EVENT = "novel-surgeon:bible-tab";
+/** Heard by the Story Bible when it is open already. */
+export function onTabRequest(listener: () => void): () => void {
+  window.addEventListener(TAB_EVENT, listener);
+  return () => window.removeEventListener(TAB_EVENT, listener);
 }
 
 export function onEntryRequest(listener: () => void): () => void {

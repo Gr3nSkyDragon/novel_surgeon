@@ -259,8 +259,8 @@ function lines(text: string): string {
 
 /** A part of the almanac: its name, then its entries, each with any details on lines of their own. */
 function sectionHtml({ title, entries }: NonNullable<BookPage["sections"]>[number]): string {
-  const entry = ({ term, say, definition, details }: (typeof entries)[number]) =>
-    `<p class="term">${[[term && `<b>${escapeHtml(term)}</b>${say ? ` (${escapeHtml(say)})` : ""}`, definition && lines(definition)].filter(Boolean).join("\u2002"), ...(details ?? []).map(({ label, value }) => `<i>${escapeHtml(label)}:</i> ${lines(value)}`)].join("<br/>")}</p>`;
+  const entry = ({ term, say, part, definition, details }: (typeof entries)[number]) =>
+    `<p class="term">${[[term && `<b>${escapeHtml(term)}</b>${say ? ` (${escapeHtml(say)})` : ""}`, part && `<i>${escapeHtml(part)}</i>`, definition && lines(definition)].filter(Boolean).join("\u2002"), ...(details ?? []).map(({ label, value }) => `<i>${escapeHtml(label)}:</i> ${lines(value)}`)].join("<br/>")}</p>`;
   return `<h3>${escapeHtml(title)}</h3>\n${entries.map(entry).join("\n")}`;
 }
 
@@ -358,7 +358,7 @@ ${options.pages?.romanPrologue ? `.book-print article.chapter.prologue { page: p
 .book-print .back-page.works p { font-style: italic; }
 .book-print .back-page p.term { margin: 0 0 0.55em 1.2em; text-indent: -1.2em; text-align: left; break-inside: avoid; }
 .book-print .back-page h3 { font-weight: 600; font-size: 12pt; line-height: 1.3; margin: 1.3em 0 0.6em; break-after: avoid; color: ${INK}; }
-.book-print .back-page.almanac p.term { break-inside: auto; }
+.book-print .back-page.almanac p.term, .book-print .back-page.lexicon p.term { break-inside: auto; }
 .book-print .back-page p.book-link { text-align: center; }
 .book-print .back-page a { color: ${INK}; text-decoration: none; }
 .book-print p.scene { text-align: center; text-indent: 0; margin: 0.9em 0; font-family: "${SCENE_FONT.family}", ${body}; }

@@ -11,6 +11,8 @@ contextBridge.exposeInMainWorld("novelSurgeonDesk", {
   savePdfFromHtml: (name, html) => ipcRenderer.invoke("pdf:save-html", String(name), String(html)),
   /** Asks for a folder. Its path, or null when the writer closed the window. */
   chooseFolder: (title) => ipcRenderer.invoke("folder:choose", String(title)),
+  /** The open book's own words, for the spelling check. */
+  spelling: (words) => ipcRenderer.invoke("spelling:words", Array.from(words, String)),
   /** Reading handwritten pages on this computer (see scribe.cjs). */
   scribe: {
     status: () => ipcRenderer.invoke("scribe:status"),

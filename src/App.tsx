@@ -3,6 +3,7 @@ import { EpubExport } from "./components/EpubExport";
 import { WordExport } from "./components/WordExport";
 import { Suspense, lazy, memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type DragEvent, type KeyboardEvent as ReactKeyboardEvent, type MouseEvent as ReactMouseEvent, type ReactNode } from "react";
 import { createPortal } from "react-dom";
+import { lexiconSpellings } from "./model/lexicon";
 import { lengthFlag, lengthNorm, type LengthFlag } from "./analysis/chapterLength";
 import { useFitBeside, useSafeHover } from "./components/flyout";
 import { ChapterTools } from "./components/ChapterTools";
@@ -100,7 +101,7 @@ import { pageDictating, stopPageDictation, togglePageDictation, usePageDictation
 import { askMood } from "./state/mood";
 import { BookTurner } from "./components/BookTurner";
 import { COVER_OPENING, clampOpening, facingPages, lastOpening, openingOf } from "./model/spreads";
-import { canSavePdf, saveHtmlPdf, savePagesPdf } from "./state/pdfSave";
+import { canSavePdf, saveHtmlPdf, savePagesPdf, teachSpelling } from "./state/pdfSave";
 import { notesPanel, setLayout, setNotesPanel, setSidebar, useNotesPanel, useSidebar, type Layout } from "./state/notesPanel";
 import { requestPlaceholder } from "./state/placeholder";
 import { readFrom, stopReading, useReading } from "./state/readAloud";
@@ -178,6 +179,8 @@ function Shell() {
   useShortcuts(openHelp, !script);
   useWheelZoom();
   const bookOpen = !!studio.project;
+  const ownWords = useMemo(() => lexiconSpellings(studio.project).join("\n"), [studio.project]);
+  useEffect(() => teachSpelling(ownWords ? ownWords.split("\n") : []), [ownWords]);
   useEffect(() => {
     // The next book has other notes.
     if (bookOpen) return;

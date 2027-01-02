@@ -1,6 +1,7 @@
 import { sayingParts } from "../voice/ipa";
 import { bible, type Entry } from "./bible";
 import { plain } from "./find";
+import { lexiconSayings } from "./lexicon";
 import { paperOf } from "./paper";
 import { manuscriptOrder } from "./project";
 import type { Project } from "./types";
@@ -128,13 +129,13 @@ export function namesWithoutEntry(project: Project, names: string[]): string[] {
 }
 
 /**
- * How the Story Bible says its names, for Read Aloud, which goes word by
+ * How the Story Bible says its names and the words of its languages, for Read Aloud, which goes word by
  * word: a one-word name takes the whole saying, a longer one pairs its words
  * with the saying's ("Ciaran Holt" with "KEER-an HOLT"). Sayings set in Read
  * Aloud itself come after, so they win.
  */
 export function bibleSayings(project: Project): { word: string; as: string }[] {
-  return bible(project).entries.flatMap((entry) => {
+  const names = bible(project).entries.flatMap((entry) => {
     const said = entry.say?.trim();
     const name = entry.name.trim();
     if (!said || !name) return [];
@@ -143,6 +144,7 @@ export function bibleSayings(project: Project): { word: string; as: string }[] {
     const parts = sayingParts(said);
     return parts.length === words.length ? words.map((word, index) => ({ word, as: parts[index] })) : [];
   });
+  return [...lexiconSayings(project), ...names];
 }
 
 /** Every saying Read Aloud should use: the Story Bible's, then the writer's own on top. */

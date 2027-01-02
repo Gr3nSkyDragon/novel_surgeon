@@ -428,7 +428,7 @@ function backPage(page: BookPage, centerHeading: boolean): Paragraph[] {
   }
   for (const { title, entries } of page.sections ?? []) {
     out.push(new Paragraph({ pageBreakBefore: out.length === 0 && !page.heading, heading: HeadingLevel.HEADING_2, keepNext: true, spacing: { before: 280, after: 140 }, children: [new TextRun(title)] }));
-    for (const { term, say, definition, details } of entries) {
+    for (const { term, say, part, definition, details } of entries) {
       out.push(
         new Paragraph({
           alignment: AlignmentType.LEFT,
@@ -437,6 +437,7 @@ function backPage(page: BookPage, centerHeading: boolean): Paragraph[] {
           children: [
             ...(term ? [new TextRun({ text: term, bold: true })] : []),
             ...(say ? [new TextRun({ text: ` (${say})` })] : []),
+            ...(part ? [new TextRun({ text: `  ${part}`, italics: true })] : []),
             ...(definition ? lines(term ? `  ${definition}` : definition, {}) : []),
             ...(details ?? []).flatMap(({ label, value }) => [new TextRun({ text: `${label}: `, italics: true, break: 1 }), ...lines(value, {})]),
           ],

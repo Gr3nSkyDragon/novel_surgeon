@@ -58,6 +58,9 @@ export function goTo(studio: Pick<StudioValue, "project" | "libraryId" | "select
   } else if (place.kind === "overview") {
     bibleAtTab("overview");
     studio.setView("bible");
+  } else if (place.kind === "language") {
+    bibleAtTab("languages");
+    studio.setView("bible");
   } else if (place.kind === "board") {
     requestBoard(place.id);
     studio.setView("brainstorm");

@@ -2,19 +2,21 @@ import { almanac, parseAlmanac } from "./almanac";
 import { glossary } from "./bible";
 import { printedTree } from "./familyTree";
 import { FRONT_PAGES, addFrontPage, bookAuthor, hasFrontPage, paragraphs, removeFrontPage, type BookPage } from "./frontPages";
+import { printedLexicon } from "./lexicon";
 import type { BackPage, BackPageKind, BookPageKind, Project } from "./types";
 
 /**
  * Pages after the last chapter. Each one is a heading and some text, kept in
  * project.json like the front pages. To add another kind, give it a name in
  * BackPageKind and a row here; the sidebar, the editor and every export follow
- * this list. The glossary's entries come from the Story Bible, and the almanac's
+ * this list. The glossary's and the dictionary's entries come from the Story Bible, and the almanac's
  * from there and the Timeline.
  */
 export const BACK_PAGES: { id: BackPageKind; label: string; placeholder: string }[] = [
   { id: "family", label: "Family tree", placeholder: "" },
   { id: "almanac", label: "Almanac", placeholder: "An optional line before the entries." },
   { id: "glossary", label: "Glossary", placeholder: "An optional line before the list." },
+  { id: "lexicon", label: "Dictionary", placeholder: "An optional line before the words." },
   { id: "about", label: "About the author", placeholder: "Your name lives in…" },
   { id: "website", label: "Author website", placeholder: "Sign up for news and a free short story at:" },
   { id: "works", label: "Other works", placeholder: "One title to a line…" },
@@ -25,6 +27,7 @@ export function stockHeading(project: Project, kind: BackPageKind): string {
   if (kind === "family") return "Family Tree";
   if (kind === "almanac") return "Almanac";
   if (kind === "glossary") return "Glossary";
+  if (kind === "lexicon") return "Dictionary";
   if (kind === "about") return "About the Author";
   if (kind === "website") return "Visit the Author Online";
   const author = bookAuthor(project);
@@ -51,7 +54,7 @@ export function hasBookPage(project: Project, kind: BookPageKind): boolean {
 /** Put a page in the book, bringing back its old wording if it was there before. */
 export function addBookPage(project: Project, kind: BookPageKind): Project {
   if (!isBackPage(kind)) return addFrontPage(project, kind);
-  const page = project.back?.[kind] ?? { text: "" };
+  const page = project.back?.[kind] ?? { text: "", ...(kind === "lexicon" ? { say: true } : {}) };
   return { ...project, back: { ...project.back, [kind]: { ...page, hidden: undefined } } };
 }
 
@@ -84,7 +87,7 @@ export function backPages(project: Project): BookPage[] {
     const link = id === "website" ? webLink(page.url ?? "") : undefined;
     const text = paragraphs(page.text);
     const terms = id === "glossary" ? glossaryTerms(project) : undefined;
-    const sections = id === "almanac" ? almanac(project) : undefined;
+    const sections = id === "almanac" ? almanac(project) : id === "lexicon" ? printedLexicon(project) : undefined;
     if (sections ? sections.length === 0 : terms ? terms.length === 0 : text.length === 0 && !link) return [];
     const heading = (page.heading ?? stockHeading(project, id)).trim();
     return [{ id, title: heading || label, heading: heading || undefined, paragraphs: text, link, ...(terms ? { terms } : {}), ...(sections ? { sections } : {}) }];
@@ -118,6 +121,7 @@ export function parseBack(value: unknown): Project["back"] {
       ...(typeof page.heading === "string" ? { heading: page.heading } : {}),
       ...(typeof page.url === "string" ? { url: page.url } : {}),
       ...(page.say === true ? { say: true } : {}),
+      ...(page.brief === true ? { brief: true } : {}),
     };
     const chosen = id === "almanac" ? parseAlmanac(page.almanac) : undefined;
     if (chosen) back[id]!.almanac = chosen;

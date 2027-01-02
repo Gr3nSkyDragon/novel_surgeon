@@ -63,7 +63,7 @@ function pageMarkdown(page: BookPage): string {
   for (const map of page.maps ?? []) body.push(`**${map.name || (map.svg ? "Family Tree" : map.chart ? "Chart" : "Map")}**${map.pins.length ? `: ${map.pins.map((pin) => pin.name).join(", ")}` : ""}`);
   for (const section of page.sections ?? []) {
     body.push(`### ${section.title}`);
-    for (const { term, say, definition, details } of section.entries) body.push([[term && `**${term}**${say ? ` (${say})` : ""}`, definition].filter(Boolean).join(": "), ...(details ?? []).map(({ label, value }) => `*${label}:* ${value.replace(/\s*\n\s*/g, " ")}`)].join("  \n"));
+    for (const { term, say, part, definition, details } of section.entries) body.push([[term && `**${term}**${say ? ` (${say})` : ""}${part ? ` *${part}*` : ""}`, definition].filter(Boolean).join(": "), ...(details ?? []).map(({ label, value }) => `*${label}:* ${value.replace(/\s*\n\s*/g, " ")}`)].join("  \n"));
   }
   if (page.link) body.push(`[${page.link.label}](${page.link.href})`);
   return body.length ? `## ${heading}\n\n${body.join("\n\n")}` : `## ${heading}`;

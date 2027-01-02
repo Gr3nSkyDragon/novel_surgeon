@@ -5,6 +5,7 @@ import { parseMaps, type WorldMap } from "./maps";
 import { parseRelations, parseSpots, type Relation } from "./relations";
 import { parseTree, type TreeLook } from "./familyTree";
 import { forgetInScenes } from "./scenes";
+import { parseLanguages, type Language } from "./lexicon";
 import { parseEntryTypes, typeOf, type EntryType } from "./entryTypes";
 import type { Project } from "./types";
 
@@ -141,6 +142,8 @@ export type StoryBible = {
   tree?: TreeLook;
   /** The writer's own types of entry. */
   types?: EntryType[];
+  /** Invented languages and their words (see model/lexicon). */
+  languages?: Language[];
 };
 
 /** Pictures are named by their contents. */
@@ -674,6 +677,7 @@ export function parseBible(value: unknown, chapterIds: string[]): StoryBible | u
   const maps = parseMaps(raw.maps, known);
   const types = parseEntryTypes(raw.types);
   const tree = parseTree(raw.tree);
-  if (!Object.keys(overview).length && !themes.length && !entries.length && !sheet && !ignoredNames.length && !images.length && !maps && !types.length) return undefined;
-  return { overview, themes, entries, ...(sheet ? { sheet } : {}), ...(ignoredNames.length ? { ignoredNames } : {}), ...(images.length ? { images } : {}), ...(relations.length ? { relations } : {}), ...(spots ? { spots } : {}), ...(maps ? { maps } : {}), ...(types.length ? { types } : {}), ...(tree ? { tree } : {}) };
+  const languages = parseLanguages(raw.languages);
+  if (!Object.keys(overview).length && !themes.length && !entries.length && !sheet && !ignoredNames.length && !images.length && !maps && !types.length && !languages.length) return undefined;
+  return { overview, themes, entries, ...(sheet ? { sheet } : {}), ...(ignoredNames.length ? { ignoredNames } : {}), ...(images.length ? { images } : {}), ...(relations.length ? { relations } : {}), ...(spots ? { spots } : {}), ...(maps ? { maps } : {}), ...(types.length ? { types } : {}), ...(tree ? { tree } : {}), ...(languages.length ? { languages } : {}) };
 }

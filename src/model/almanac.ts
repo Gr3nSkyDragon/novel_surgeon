@@ -32,7 +32,7 @@ export type AlmanacChoices = {
   brief?: boolean;
 };
 
-export type AlmanacEntry = { id: string; term: string; /** How to say it. */ say?: string; definition: string; details?: { label: string; value: string }[] };
+export type AlmanacEntry = { id: string; term: string; /** How to say it. */ say?: string; /** Part of speech, in a dictionary. */ part?: string; definition: string; details?: { label: string; value: string }[] };
 export type AlmanacSection = { title: string; entries: AlmanacEntry[] };
 
 const choices = (project: Project): AlmanacChoices => project.back?.almanac?.almanac ?? {};

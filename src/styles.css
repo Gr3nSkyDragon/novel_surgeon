@@ -2666,6 +2666,17 @@ body.resizing, body.resizing * { cursor: col-resize !important; user-select: non
 .bible-gloss-print { display: inline-flex; align-items: center; gap: 0.3rem; font-size: 0.82rem; color: var(--muted); white-space: nowrap; cursor: pointer; }
 .bible-gloss-print input { width: auto; accent-color: var(--accent); }
 .bible-gloss.printed .bible-gloss-print { color: var(--accent); }
+.lexicon-head { display: flex; align-items: center; gap: 0.8rem; margin: 1rem 0 0.6rem; }
+.lexicon-head .bible-card-title { flex: 1; min-width: 0; font-size: 1.2rem; }
+.lexicon > .entry-type-tabs + .bible-hint { margin-top: 0.8rem; }
+.lexicon-tools .spacer { flex: 1; }
+.lexicon-word { border-bottom: 1px solid color-mix(in srgb, var(--line) 60%, transparent); }
+.lexicon-word.open { background: var(--panel); border-radius: 8px; border-color: transparent; }
+.lexicon-row { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.2rem 0.6rem; width: 100%; padding: 0.5rem 0.6rem; border: 0; background: none; text-align: start; }
+.lexicon-row > b { font-family: var(--serif); font-size: 1.05rem; }
+.lexicon-row > :is(span, i) { overflow-wrap: anywhere; min-width: 0; }
+.lexicon-fields { padding: 0.4rem 0.9rem 0.9rem; }
+.lexicon-fields > .bible-entry-row > .bible-field { flex: 1; min-width: 10rem; margin-bottom: 0; }
 .glossary-terms { margin-top: 1rem; font-family: var(--serif); }
 .glossary-terms .term { margin: 0 0 0.55em 1.2em; text-indent: -1.2em; }
 .glossary-terms .term span::before { content: " "; }

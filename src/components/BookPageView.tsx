@@ -2,6 +2,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { BACK_PAGES, backPages, bookPageLabel, glossaryTerms, isBackPage, stockHeading, updateBackPage, webLink } from "../model/backPages";
 import { bibleAtTab } from "../state/bibleNav";
 import { ALMANAC_PARTS, almanac, leaveOut, setAlmanac, setAlmanacPart } from "../model/almanac";
+import { printedLexicon } from "../model/lexicon";
 import { printedTree } from "../model/familyTree";
 import { maps, pinName, printMap } from "../model/maps";
 import { bookFromProject } from "../model/book";
@@ -196,6 +197,7 @@ function BackSheet({ kind }: { kind: BackPageKind }) {
         {kind === "website" && link && <p className="back-link-line">{link.label}</p>}
         {kind === "glossary" && <GlossaryTerms />}
         {kind === "almanac" && <AlmanacEntries />}
+        {kind === "lexicon" && <LexiconEntries />}
       </article>
     </>
   );
@@ -330,6 +332,62 @@ function AlmanacEntries() {
       ))}
       <p className="glossary-terms-note muted small">
         {sections.length ? "Character sheets and notes are never printed." : "Nothing to print yet, so it’s left out."}
+      </p>
+    </div>
+  );
+}
+
+/** The dictionary as it will print: the words come from the Story Bible's languages. */
+function LexiconEntries() {
+  const studio = useStudio();
+  const project = studio.project;
+  if (!project) return null;
+  const { say, brief } = project.back?.lexicon ?? {};
+  const change = (patch: { say?: boolean; brief?: boolean }) => studio.changeProject((draft) => updateBackPage(draft, "lexicon", patch), { label: "the dictionary" });
+  const sections = printedLexicon(project);
+  return (
+    <div className="glossary-terms almanac-entries">
+      {sections.length > 0 && (
+        <fieldset className="almanac-parts" aria-label="What goes in">
+          <label>
+            <input type="checkbox" checked={!!say} onChange={(event) => change({ say: event.target.checked || undefined })} />
+            Pronunciations
+          </label>
+          <label>
+            <input type="checkbox" checked={!brief} onChange={(event) => change({ brief: !event.target.checked || undefined })} />
+            Forms and origins
+          </label>
+        </fieldset>
+      )}
+      {sections.map((section, index) => (
+        <section key={index}>
+          <h3>{section.title}</h3>
+          {section.entries.map(({ id, term, say: said, part, definition, details }) => (
+            <p key={id} className="term">
+              <b>{term}</b> {said && `(${said}) `}
+              {part && <i>{part} </i>}
+              {definition}
+              {details?.map(({ label, value }) => (
+                <span key={label} className="almanac-detail">
+                  <i>{label}:</i> {value}
+                </span>
+              ))}
+            </p>
+          ))}
+        </section>
+      ))}
+      <p className="glossary-terms-note muted small">
+        {!sections.length && "No words are marked for print, so this page is left out. "}
+        <button
+          type="button"
+          className="link-button"
+          onClick={() => {
+            bibleAtTab("languages");
+            studio.setView("bible");
+          }}
+        >
+          Choose them in the Story Bible
+        </button>
       </p>
     </div>
   );

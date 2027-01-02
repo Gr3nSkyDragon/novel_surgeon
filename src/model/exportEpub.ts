@@ -94,8 +94,8 @@ div.map { text-align: center; page-break-inside: avoid; break-inside: avoid; }
 div.map + div.map { page-break-before: always; break-before: page; }
 div.map h1 { margin: 0.4em 0 0.8em; }
 div.map img { max-width: 100%; max-height: 88vh; height: auto; width: auto; }
-div.almanac h2 { font-size: 1.15em; margin: 1.6em 0 0.7em; text-align: left; page-break-after: avoid; break-after: avoid; }
-div.glossary p.term, div.almanac p.term { margin: 0 0 0.6em 1.2em; text-indent: -1.2em; text-align: left; }
+div.almanac h2, div.lexicon h2 { font-size: 1.15em; margin: 1.6em 0 0.7em; text-align: left; page-break-after: avoid; break-after: avoid; }
+div.glossary p.term, div.almanac p.term, div.lexicon p.term { margin: 0 0 0.6em 1.2em; text-indent: -1.2em; text-align: left; }
 `;
 
 export type EpubOptions = {
@@ -374,8 +374,8 @@ function chapterDocument(chapter: BookChapter, { pictures, scene, dropCap, title
 }
 
 /** A glossary or almanac entry: the name in bold, then its definition, then any details on lines of their own. */
-function termHtml({ term, say, definition, details = [] }: { term: string; say?: string; definition: string; details?: { label: string; value: string }[] }): string {
-  const head = [term && `<b>${escapeHtml(term)}</b>${say ? ` (${escapeHtml(say)})` : ""}`, definition && lines(definition)].filter(Boolean).join("\u2002");
+function termHtml({ term, say, part, definition, details = [] }: { term: string; say?: string; part?: string; definition: string; details?: { label: string; value: string }[] }): string {
+  const head = [term && `<b>${escapeHtml(term)}</b>${say ? ` (${escapeHtml(say)})` : ""}`, part && `<i>${escapeHtml(part)}</i>`, definition && lines(definition)].filter(Boolean).join("\u2002");
   return `<p class="term">${[head, ...details.map(({ label, value }) => `<i>${escapeHtml(label)}:</i> ${lines(value)}`)].join("<br/>")}</p>`;
 }
 

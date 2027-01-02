@@ -2,6 +2,7 @@ import type { View } from "../state/studio";
 import { kindName } from "./entryTypes";
 import { bible, ENTRY_KINDS, OVERVIEW_FIELDS, visibleFields } from "./bible";
 import { plain } from "./find";
+import { languages } from "./lexicon";
 import { paperOf } from "./paper";
 import { hostOf, KIND_NAMES, researchOf } from "./research";
 import type { Project } from "./types";
@@ -12,7 +13,8 @@ export type Place =
   | { kind: "outline"; id: string }
   | { kind: "entry" | "note" | "board" | "item"; id: string }
   | { kind: "view"; view: View }
-  | { kind: "overview" };
+  | { kind: "overview" }
+  | { kind: "language" };
 export type Hit = { place: Place; title: string; /** What it is, in a word or two. */ what: string; context?: { before: string; found: string; after: string } };
 
 const ROOM = 60;
@@ -36,12 +38,15 @@ export function nameScore(name: string, query: string): number {
 /** Everything in the book that has a name, best answers first. */
 export function findNames(project: Project, query: string): (Hit & { score: number })[] {
   const hits: (Hit & { score: number })[] = [];
-  const add = (score: number, hit: Hit) => score && hits.push({ ...hit, score });
+  const add = (score: number, hit: Hit) => score > 0 && hits.push({ ...hit, score });
   const cut = new Set(project.cut ?? []);
   for (const chapter of project.chapters) add(nameScore(chapter.title, query), { place: { kind: "chapter", id: chapter.id }, title: chapter.title, what: cut.has(chapter.id) ? "Cut" : "Chapter" });
   for (const entry of bible(project).entries) {
     const alias = Math.max(0, ...entry.aliases.map((name) => nameScore(name, query)));
     add(Math.max(nameScore(entry.name, query), alias - 5), { place: { kind: "entry", id: entry.id }, title: entry.name, what: kindName(project, entry, ENTRY_KINDS) });
+  }
+  for (const { name, words } of languages(project)) {
+    for (const word of words) add(Math.max(0, ...[word.word, ...(word.forms ?? [])].map((form) => nameScore(form, query))) - 1, { place: { kind: "language" }, title: word.word, what: name.trim() || "Language" });
   }
   for (const board of project.boards) add(nameScore(board.name, query), { place: { kind: "board", id: board.id }, title: board.name || "Untitled board", what: "Board" });
   for (const item of researchOf(project)) add(nameScore(item.title || hostOf(item.url), query), { place: { kind: "item", id: item.id }, title: item.title || hostOf(item.url), what: KIND_NAMES[item.kind] });
@@ -104,6 +109,10 @@ export function findWords(project: Project, texts: Record<string, string>, query
     look({ kind: "entry", id: entry.id }, entry.name, kindName(project, entry, ENTRY_KINDS), [entry.summary, ...visibleFields(project, entry).map((field) => field.value), entry.page, ...(entry.changes ?? []).map((change) => change.value)].filter(Boolean).join("\n"));
   }
   look({ kind: "overview" }, "Overview", "Story Bible", [...OVERVIEW_FIELDS.map(({ key }) => bible(project).overview[key]), ...bible(project).themes.flatMap((theme) => [theme.statement, theme.shows])].filter(Boolean).join("\n"));
+  for (const language of languages(project)) {
+    look({ kind: "language" }, language.name, "Language", language.notes);
+    for (const word of language.words) look({ kind: "language" }, word.word, language.name.trim() || "Language", [word.meaning, word.etymology, word.morphology].filter(Boolean).join("\n"));
+  }
   for (const note of project.scratch ?? []) look({ kind: "note", id: note.id }, chapters.get(note.pin?.chapterId ?? "")?.title ?? "Note", "Note", note.text);
   for (const board of project.boards) look({ kind: "board", id: board.id }, board.name || "Untitled board", "Board", board.nodes.map((node) => [node.label, node.text].filter(Boolean).join(": ")).join("\n"));
   for (const item of researchOf(project)) look({ kind: "item", id: item.id }, item.title || hostOf(item.url), KIND_NAMES[item.kind], item.note);

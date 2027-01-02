@@ -3,10 +3,16 @@ type Desk = {
   savePdf: (name: string) => Promise<string | null>;
   savePdfFromHtml: (name: string, html: string) => Promise<string | null>;
   chooseFolder?: (title: string) => Promise<string | null>;
+  spelling?: (words: string[]) => Promise<void>;
 };
 
 function desk(): Desk | undefined {
   return (window as unknown as { novelSurgeonDesk?: Desk }).novelSurgeonDesk;
+}
+
+/** Words the spelling check should take as right while this book is open. A browser keeps its own dictionary, which no page can add to. */
+export function teachSpelling(words: string[]): void {
+  void desk()?.spelling?.(words);
 }
 
 /** Asks for a folder in the system's own window and answers with its path. Missing in a plain browser, which never tells a page where a folder is. */

@@ -3,7 +3,7 @@ import { addTheme, bible, CONFLICT_LAYERS, OVERVIEW_FIELDS, removeTheme, setOver
 import { addLine, plotting, updateLine } from "../model/plotting";
 import { manuscriptOrder } from "../model/project";
 import type { Project } from "../model/types";
-import { mapWaiting, onEntryRequest, onMapRequest, takeEntry } from "../state/bibleNav";
+import { mapWaiting, onEntryRequest, onMapRequest, onTabRequest, takeEntry } from "../state/bibleNav";
 import { keepSettings } from "../state/keptSettings";
 import { useStudio } from "../state/studio";
 import { AutofillButton } from "./AutofillDialog";
@@ -21,7 +21,9 @@ const BibleMaps = lazy(() => import("./BibleMaps").then((module) => ({ default: 
 const BibleAppearances = lazy(() => import("./BibleAppearances").then((module) => ({ default: module.BibleAppearances })));
 const BibleGlossary = lazy(() => import("./BibleGlossary").then((module) => ({ default: module.BibleGlossary })));
 
-export type BibleTab = "overview" | "characters" | "world" | "relationships" | "family" | "maps" | "charts" | "appearances" | "glossary";
+const Lexicon = lazy(() => import("./Lexicon").then((module) => ({ default: module.Lexicon })));
+
+export type BibleTab = "overview" | "characters" | "world" | "relationships" | "family" | "maps" | "charts" | "appearances" | "glossary" | "languages";
 
 const TAB_GROUPS: TabGroup<BibleTab>[] = [
   { label: "Overview", tabs: [{ id: "overview", label: "Overview" }] },
@@ -39,6 +41,7 @@ const TAB_GROUPS: TabGroup<BibleTab>[] = [
       { id: "world", label: "Places and things" },
       { id: "maps", label: "Maps" },
       { id: "charts", label: "Charts" },
+      { id: "languages", label: "Languages" },
       { id: "glossary", label: "Glossary" },
     ],
   },
@@ -95,6 +98,7 @@ export function StoryBibleView() {
       if (next) open(next);
     });
   });
+  useEffect(() => onTabRequest(() => setTabState(rememberedTab())), []);
   // A map asked for from a place's page.
   useEffect(() => onMapRequest(() => mapWaiting() && setTab(mapWaiting()!)), []);
   return (
@@ -118,6 +122,7 @@ export function StoryBibleView() {
           {tab === "maps" && <BibleMaps key="maps" onOpen={open} />}
           {tab === "charts" && <BibleMaps key="charts" charts onOpen={open} />}
           {tab === "appearances" && <BibleAppearances onOpen={open} />}
+          {tab === "languages" && <Lexicon />}
           {tab === "glossary" && <BibleGlossary />}
         </Suspense>
       </div>
