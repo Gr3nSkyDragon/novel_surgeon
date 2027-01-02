@@ -1,3 +1,4 @@
+import { ProseTable } from "./ProseTable";
 import { BookPageView } from "./BookPageView";
 import { Extension } from "@tiptap/core";
 import { Plugin, PluginKey, TextSelection } from "@tiptap/pm/state";
@@ -51,6 +52,7 @@ import { PageMenu, menuAt } from "./BoxMenu";
 import { PictureCard } from "./PictureCard";
 import { PictureFigure } from "./PictureFigure";
 import { EditorToolbar } from "./EditorToolbar";
+import { table, tableKeys } from "./table";
 import { verse, verseKeys } from "./verse";
 import { copyForPosting } from "./SerialDialog";
 import { MarkCard, marksOf, RevisionBar, useShownMarks } from "./RevisionBar";
@@ -148,11 +150,11 @@ const liveWordsShown = Extension.create({
 const PLAIN = { heading: false, bulletList: false, orderedList: false, code: false, codeBlock: false } as const;
 
 /** Made once: a new list on every render would have each editor set itself up again. */
-const EXTENSIONS = [StarterKit.configure(PLAIN), vimCursor, highlights, liveWordsShown, beatGuides, revisionMarks, smartPunctuation, typedMarkdown, verse, box, footnote, picture, inset, focusDimming, nameSuggestions];
+const EXTENSIONS = [StarterKit.configure(PLAIN), vimCursor, highlights, liveWordsShown, beatGuides, revisionMarks, smartPunctuation, typedMarkdown, verse, table, box, footnote, picture, inset, focusDimming, nameSuggestions];
 /** The editor's own typing rules always convert; `typedMarkdown` can be turned off. */
 const TYPING_RULES = [smartPunctuation, typedMarkdown];
 /** Show Markdown: only paragraphs, with the marks typed in them. */
-const SOURCE_EXTENSIONS = [StarterKit.configure({ ...PLAIN, bold: false, italic: false, underline: false, strike: false, blockquote: false, horizontalRule: false }), vimCursor, highlights, liveWordsShown, beatGuides, revisionMarks, smartPunctuation, markdownKeys, verseKeys, focusDimming, nameSuggestions];
+const SOURCE_EXTENSIONS = [StarterKit.configure({ ...PLAIN, bold: false, italic: false, underline: false, strike: false, blockquote: false, horizontalRule: false }), vimCursor, highlights, liveWordsShown, beatGuides, revisionMarks, smartPunctuation, markdownKeys, tableKeys, verseKeys, focusDimming, nameSuggestions];
 
 /** What an open page needs from the book around it: a place for its pictures, and the Story Bible's names. */
 export function useWritingDesk(): void {
@@ -1501,6 +1503,7 @@ const ProsePreview = memo(function ProsePreview({ prose, source, beats, marks = 
         const shown = (element: React.ReactNode) => (went.length ? <Fragment key={index}>{went}{element}</Fragment> : element);
         if (block.type === "scene") return shown(<p key={index} className={here.some((mark) => mark.whole === "new") ? `${sceneClass(blocks, index)} scene-mark rev-mark rev-new` : `${sceneClass(blocks, index)} scene-mark`} style={{ "--pass": here.at(-1)?.color } as React.CSSProperties} />);
         if (block.type === "picture") return shown(<PictureFigure key={index} picture={block} className={here.some((mark) => mark.whole === "new") ? "rev-mark rev-new" : ""} />);
+        if (block.type === "cell") return shown(<ProseTable key={index} blocks={blocks} index={index}>{(cell, at) => revised(cell.inlines, marks.filter((mark) => mark.block === at))}</ProseTable>);
         if (block.type === "quote") return shown(<blockquote key={index}>{revised(block.inlines, here)}</blockquote>);
         if (isBox(block.type)) return shown(<p key={index} className={boxClassAt(blocks, index)}>{revised(block.inlines, here)}</p>);
         if (block.type === "verse") {
@@ -1767,11 +1770,14 @@ function spotsFor(prose: string, findings: Finding[]): NoteSpot[] {
   for (const finding of findings) {
     const place = lines[finding.line - 1];
     if (!place) continue;
+    const column = finding.column - 1;
+    // In a table, the cell it is in, or the last one before it.
+    const cell = Math.max(0, (place.cells?.filter(({ from }) => column >= from).length ?? 0) - 1);
     spots.push({
       id: finding.id,
       color: GROUP_COLORS[finding.group],
-      block: place.block,
-      at: Math.max(0, place.offset + finding.column - 1),
+      block: place.block + cell,
+      at: Math.max(0, place.cells ? column - place.cells[cell].from : place.offset + column),
       needle: highlightNeedle(finding),
       excerpt: finding.excerpt.trim(),
     });

@@ -192,7 +192,9 @@ export function openColumn(book: Element, css: string, size: string): { measure:
         const rect = child.getBoundingClientRect();
         const style = getComputedStyle(child.matches("blockquote") ? (child.querySelector("p") ?? child) : child);
         const breakable = child.matches("p:not(.scene, .box-text, .chapter-subtitle), blockquote");
-        const line = breakable ? Number.parseFloat(style.lineHeight) || Number.parseFloat(style.fontSize) * 1.2 : 0;
+        // A table breaks between its rows, and the line between them stays with the one above.
+        const rows = child.matches(".table") ? [...child.querySelectorAll("tr")].map((row) => row.getBoundingClientRect()) : [];
+        const line = rows.length > 1 ? rect.height / rows.length : breakable ? Number.parseFloat(style.lineHeight) || Number.parseFloat(style.fontSize) * 1.2 : 0;
         // The words beside a picture start level with its margin, so a page that ends above it has to end there.
         const above = child.matches(BESIDE) || child.matches(INSET) ? Number.parseFloat(style.marginTop) || 0 : 0;
         return {
@@ -201,7 +203,7 @@ export function openColumn(book: Element, css: string, size: string): { measure:
           line,
           keepWithNext: child.matches("h1, h2, h3, .headpiece, .titled-headpiece, .chapter-subtitle, .epigraph"),
           keepWithPrevious: child.matches(".tailpiece"),
-          edges: breakable ? lineEdges(child, rect.top, rect.height, line) : undefined,
+          edges: rows.length > 1 ? () => [0, ...rows.slice(1).map((row) => row.top - rect.top + 1), rect.height] : breakable ? lineEdges(child, rect.top, rect.height, line) : undefined,
         };
       });
       sections.push({ chapter: isChapter ? ((part as HTMLElement).dataset.chapter ?? null) : null, startsRight, blocks });

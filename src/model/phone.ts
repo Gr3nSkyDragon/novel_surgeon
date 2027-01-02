@@ -1,4 +1,4 @@
-import { parseProse, serializeProse } from "./markdown";
+import { blockMarkdown, isCell, parseProse, serializeProse } from "./markdown";
 import { PICTURE_PATH, emptyBible, parseBible, removeEntry, type StoryBible } from "./bible";
 import { moveNotePins } from "./notePins";
 import { mergeProse } from "./mergeText";
@@ -192,7 +192,7 @@ export function bringHome(desk: Copy, phone: Copy, at?: string, onPhone = false)
           const { blocks, clashes } = mergeProse(parseProse(start), parseProse(texts[id] ?? ""), parseProse(text));
           const merged = serializeProse(blocks);
           if (printOf(merged) !== mine) update(find(id)!, merged);
-          const words = (block: ReturnType<typeof parseProse>[number] | null) => (block ? serializeProse([block]) : "");
+          const words = (block: ReturnType<typeof parseProse>[number] | null) => (block ? (isCell(block) ? blockMarkdown(block) : serializeProse([block])) : "");
           for (const clash of clashes) {
             const [ours, other] = [words(clash.mine), words(clash.theirs)];
             const key = hash(`${id}\n${ours}\n${other}`);

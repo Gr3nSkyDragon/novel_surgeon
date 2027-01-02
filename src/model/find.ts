@@ -1,4 +1,4 @@
-import { boxLine, isBox, parseProse, serializeProse, type ProseBlock } from "./markdown";
+import { blockMarkdown, parseProse, type ProseBlock } from "./markdown";
 import { joinInlines, sliceInlines } from "./passages";
 import { editBlocks, type Edit } from "./words";
 
@@ -50,7 +50,7 @@ export function replaceEdits(prose: string, matches: BookMatch[], replace: (foun
       inlines = joinInlines(sliceInlines(inlines, 0, at), [{ ...style, text: replace(text.slice(at, at + length)) }], sliceInlines(inlines, at + length));
     }
     const left = { ...block, inlines: inlines.filter((inline) => inline.text) };
-    changed.set(index, plain(left).trim() ? (isBox(left.type) ? boxLine(left) : serializeProse([left]).replace(/^>\s+/, "> ")) : "");
+    changed.set(index, plain(left).trim() ? blockMarkdown(left) : "");
   }
   return editBlocks(prose, changed);
 }

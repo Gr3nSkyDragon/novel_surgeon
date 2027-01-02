@@ -1,7 +1,7 @@
 import { MARGINS } from "./fastPages";
 import { pictureClass, type Picture } from "./pictures";
 import { boxArtCss, heldBox, ownBoxCss } from "./boxArt";
-import { boxClass, boxWords, isBoxLine, noteCounter, sceneClass, verseClass, type BookChapter } from "./book";
+import { boxClass, boxWords, tableHtml, isBoxLine, noteCounter, sceneClass, verseClass, type BookChapter } from "./book";
 import { logoInches, type BookPage } from "./frontPages";
 import { fitMap, mapAlt } from "./maps";
 import { openingOf } from "./openings";
@@ -171,6 +171,7 @@ export function buildPrintHtml(title: string, chapters: BookChapter[], trim: Tri
         .map((block, at) => {
           if (block.type === "scene") return scene(sceneClass(chapter.blocks, at));
           if (block.type === "picture") return pictureHtml(block, size, options.pictures?.[block.src]);
+          if (block.type === "table") return `<div class="table${block.box ? ` ${boxClass({ type: block.box, start: block.start, end: block.end })}` : ""}">${tableHtml(block, (inlines) => inlinesToHtml(inlines, false, mark))}</div>`;
           const html = inlinesToHtml(block.inlines, false, mark);
           if (block.type === "quote") return `<blockquote><p>${html}</p></blockquote>`;
           if (isBoxLine(block)) return `<p class="${boxClass(block)}">${boxWords(html, block.sender)}</p>`;
@@ -400,12 +401,20 @@ ${options.pages?.romanPrologue ? `.book-print article.chapter.prologue { page: p
 .book-print p.box-text { position: relative; width: fit-content; max-width: 78%; box-sizing: border-box; margin: 0 auto 0.75em 1.2em; padding: 0.45em 0.9em 0.5em; border: 0.75pt solid ${INK}; break-inside: avoid; }
 .book-print p.box-text.right { margin-left: auto; margin-right: 1.2em; }
 ${boxArtCss(BOX_PRINT)}
-.book-print p.box-letter { margin: 0 2em 0.5em; }
-.book-print p.box-system { margin: 0 1.2em; padding: 0 0.9em 0.15em; border: solid ${INK}; border-width: 0 0.75pt; }
-.book-print p.box-system.start { padding-top: 0.55em; border-top-width: 0.75pt; }
-.book-print p.box-system.end { padding-bottom: 0.6em; border-bottom-width: 0.75pt; }
-.book-print p.box.start { margin-top: 0.9em; }
-.book-print p.box.end { margin-bottom: 0.9em; }`;
+.book-print div.table { clear: both; margin: 0.9em 0; font-size: 0.92em; line-height: 1.35; }
+.book-print table { width: 100%; border-collapse: collapse; }
+.book-print :is(th, td) { padding: 0.25em 0.5em; border: 0.5pt solid ${INK}; text-align: left; text-indent: 0; vertical-align: top; hyphens: manual; overflow-wrap: anywhere; }
+.book-print th { font-weight: 600; }
+.book-print :is(th, td).center { text-align: center; }
+.book-print :is(th, td).right { text-align: right; }
+.book-print tr { break-inside: avoid; }
+.book-print :is(p, .table).box-letter { margin: 0 2em 0.5em; }
+.book-print :is(p, .table).box-system { margin: 0 1.2em; padding: 0 0.9em 0.15em; border: solid ${INK}; border-width: 0 0.75pt; }
+.book-print .table.box-system { padding-top: 0.3em; padding-bottom: 0.45em; }
+.book-print :is(p, .table).box-system.start { padding-top: 0.55em; border-top-width: 0.75pt; }
+.book-print :is(p, .table).box-system.end { padding-bottom: 0.6em; border-bottom-width: 0.75pt; }
+.book-print :is(p, .table).box.start { margin-top: 0.9em; }
+.book-print :is(p, .table).box.end { margin-bottom: 0.9em; }`;
 }
 
 /** The logo under the copyright text, at its printed size. */

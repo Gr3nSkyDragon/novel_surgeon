@@ -1,5 +1,5 @@
 import JSZip from "jszip";
-import { boxWords, sceneClass, isBoxLine, noteCounter, verseClass, type BookBlock, type BookChapter } from "./book";
+import { boxWords, tableHtml, sceneClass, isBoxLine, noteCounter, verseClass, type BookBlock, type BookChapter } from "./book";
 import { pictureClass, readPicture, type Picture as TextPicture } from "./pictures";
 import { INK } from "./exportPrint";
 import type { FaceStyle, TextFile } from "./types";
@@ -44,6 +44,20 @@ blockquote.letter { margin: 1em 2em; }
 blockquote.letter p { margin: 0 0 0.6em; text-align: left; }
 blockquote.system { padding: 0.6em 0.9em; border: 1px solid; }
 blockquote.system p { margin: 0 0 0.2em; text-align: left; }
+table { width: 100%; margin: 1em 0; border-collapse: collapse; font-size: 0.95em; line-height: 1.35; clear: both; }
+blockquote table { margin: 0.5em 0; }
+th, td { padding: 0.3em 0.5em; border: 1px solid; text-align: left; vertical-align: top; text-indent: 0; }
+th { font-weight: bold; }
+tr { page-break-inside: avoid; break-inside: avoid; }
+th.center, td.center { text-align: center; }
+th.right, td.right { text-align: right; }
+@media (max-width: 26em) {
+  table.wide, table.wide tbody, table.wide tr, table.wide td { display: block; }
+  table.wide thead { display: none; }
+  table.wide tr { margin: 0 0 0.8em; border: 1px solid; }
+  table.wide td, table.wide td.center, table.wide td.right { border: 0; text-align: left; }
+  table.wide td[data-label]::before { content: attr(data-label) ": "; font-weight: bold; }
+}
 sup { font-size: 0.7em; line-height: 0; }
 a.note-ref { text-decoration: none; }
 section.footnotes { margin-top: 2em; padding-top: 0.8em; border-top: 1px solid; font-size: 0.85em; }
@@ -323,6 +337,10 @@ function chapterDocument(chapter: BookChapter, { pictures, scene, dropCap, title
   const drawn = (block: BookBlock, at: number): string => {
     if (block.type === "scene") return `<p class="${sceneClass(chapter.blocks, at)}">${scene}</p>`;
     if (block.type === "picture") return pictureHtml(block, "div");
+    if (block.type === "table") {
+      const table = tableHtml(block, (inlines) => inlinesToHtml(inlines, false, mark));
+      return `${block.box && block.start ? `<blockquote class="${block.box}">` : ""}${table}${block.box && block.end ? "</blockquote>" : ""}`;
+    }
     // A quotation where the styles are dropped, so it is still set in, with its senders in bold.
     if (isBoxLine(block)) return `${block.start ? `<blockquote class="${boxName(block.look && (isOwn(block.look) || (isAiArt(block.look) && !artOf(block.look))) ? { type: block.type } : block)}">` : ""}<p${block.right ? ` class="right"` : ""}>${block.look === "caret" ? `<b>${block.right ? "&lt;" : "&gt;"}</b> ` : ""}${boxWords(inlinesToHtml(block.inlines, false, mark), block.sender)}</p>${block.end ? "</blockquote>" : ""}`;
     const html = inlinesToHtml(block.inlines, block.opening && letter ? `dropcaps ${letterClass(letter)}` : false, mark);
@@ -336,7 +354,7 @@ function chapterDocument(chapter: BookChapter, { pictures, scene, dropCap, title
     const tail = `<div class="tailpiece">${pictures.tail.html}</div>`;
     // Many readers only honor "keep this together", so a short last paragraph is boxed with the tailpiece. A long one would leave a hole in the page before it.
     const last = chapter.blocks.at(-1);
-    const short = last && last.type !== "scene" && last.type !== "picture" && !isBoxLine(last) && inlinesText(last.inlines).length <= 400;
+    const short = last && last.type !== "scene" && last.type !== "picture" && last.type !== "table" && !isBoxLine(last) && inlinesText(last.inlines).length <= 400;
     parts.push(short ? `<div class="ending">${parts.pop()}\n${tail}</div>` : tail);
   }
   if (notes.length) {

@@ -1,6 +1,6 @@
 import { lineUp } from "./compare";
 import { createId } from "./ids";
-import { standsAlone, inlinesText, sameStyle, type Inline, type ProseBlock } from "./markdown";
+import { isCell, standsAlone, inlinesText, sameStyle, type Inline, type ProseBlock } from "./markdown";
 import { paperOf, PROSE, type Paper } from "./paper";
 import type { Project } from "./types";
 
@@ -251,7 +251,7 @@ function settleBase(base: string, now: ProseBlock[], kept: Mark[], others: Mark[
       }
       at += inline.text.length;
     }
-    if (from || inlinesText(inlines).trim()) out.push({ ...to, inlines: joined(inlines) });
+    if (from || isCell(to) || inlinesText(inlines).trim()) out.push({ ...to, inlines: joined(inlines) });
   }
   return write(out);
 }
@@ -301,7 +301,7 @@ export function putBack(text: string, marks: Mark[], { read, write }: Paper = PR
     if (standsAlone(block)) continue;
     spot[index] = { ...block, inlines: joined([...cut(block.inlines, 0, mark.at), ...mark.gone, ...cut(block.inlines, mark.at + mark.length)]) };
   }
-  return write(blocks.flat().filter((block): block is ProseBlock => !!block && (standsAlone(block) || !!textOf(block).trim())));
+  return write(blocks.flat().filter((block): block is ProseBlock => !!block && (standsAlone(block) || isCell(block) || !!textOf(block).trim())));
 }
 
 function cut(inlines: Inline[], from: number, to = Infinity): Inline[] {

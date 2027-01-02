@@ -1,4 +1,4 @@
-import { alike, escapeHtml, inlinesText, isBox, noteInlines, parseProse, standsAlone, type Side, type BoxLook, type BoxType, type Inline, type ProseBlock } from "./markdown";
+import { alike, escapeHtml, inlinesText, isBox, isCell, tableAt, type Cell, type CellAlign, noteInlines, parseProse, standsAlone, type Side, type BoxLook, type BoxType, type Inline, type ProseBlock } from "./markdown";
 import type { Opening } from "./openings";
 import { sliceInlines } from "./passages";
 import { readPicture, type Picture } from "./pictures";
@@ -12,7 +12,10 @@ export type BookBlock =
   | { type: "verse"; inlines: Inline[]; opening: boolean; start: boolean; end: boolean; side?: "center" | "right" }
   /** One line of a box. In text messages, `sender` is who wrote it, already taken off its words, and `right` which side it is on. */
   | { type: BoxType; inlines: Inline[]; opening: boolean; start: boolean; end: boolean; sender?: string; right?: true; /** The writer's own choice of side. */ side?: "left" | "right"; look?: BoxLook }
+  | BookTable
   | Extract<ProseBlock, { type: "scene" | "picture" }>;
+/** A whole table. `inlines` are all its words, for what counts or looks through them. `start` and `end` are for the box it is in. */
+export type BookTable = { type: "table"; rows: { head?: true; cells: { inlines: Inline[]; align?: CellAlign }[] }[]; inlines: Inline[]; box?: BoxType; start: boolean; end: boolean };
 export type BoxLine = Extract<BookBlock, { type: BoxType }>;
 export const isBoxLine = (block: BookBlock): block is BoxLine => isBox(block.type);
 
@@ -54,8 +57,12 @@ export function noteCounter(write: (number: number) => string, /** What to put w
 
 function markOpening(blocks: ProseBlock[]): BookBlock[] {
   let openingUsed = false;
-  return blocks.map((block, index) => {
+  return blocks.flatMap((block, index): BookBlock | BookBlock[] => {
     if (standsAlone(block)) return block;
+    if (isCell(block)) {
+      openingUsed = true;
+      return tableOf(blocks, index) ?? [];
+    }
     const opening = !openingUsed;
     if (opening) openingUsed = true;
     if (isBox(block.type)) {
@@ -66,6 +73,36 @@ function markOpening(blocks: ProseBlock[]): BookBlock[] {
     if (block.type === "verse") return { type: "verse", inlines: verseInlines(block.inlines), opening, ...stanzaEnds(blocks, index), ...(block.side ? { side: block.side } : {}) };
     return { type: block.type, inlines: block.inlines, opening } as BookBlock;
   });
+}
+
+/** The table that starts here. Null anywhere else. */
+export function tableOf(blocks: ProseBlock[], index: number): BookTable | null {
+  const rows = tableAt(blocks, index);
+  if (!rows) return null;
+  const cells = rows.map((row) => row.map((at) => blocks[at] as Cell));
+  const { box } = cells[0][0];
+  return {
+    type: "table",
+    rows: cells.map((row) => ({ ...(row[0].head ? { head: true as const } : {}), cells: row.map(({ inlines, align }) => ({ inlines, ...(align ? { align } : {}) })) })),
+    inlines: cells.flat().flatMap(({ inlines }) => [...inlines, { text: " " }]),
+    ...(box ? { box } : {}),
+    start: stanzaEnds(blocks, index).start,
+    end: stanzaEnds(blocks, rows.at(-1)!.at(-1)!).end,
+  };
+}
+
+/**
+ * A table as HTML. Where a screen may be too narrow for its columns, each cell
+ * of one with more than two also says what column it is in, so that its rows
+ * can be stacked.
+ */
+export function tableHtml({ rows }: BookTable, words: (inlines: Inline[]) => string): string {
+  const head = rows[0].head ? rows[0].cells.map(({ inlines }) => inlinesText(inlines).trim()) : [];
+  const stacks = rows[0].cells.length > 2;
+  const row = ({ head: top, cells }: BookTable["rows"][number]) =>
+    `<tr>${cells.map(({ inlines, align }, at) => (top ? `<th scope="col"${align ? ` class="${align}"` : ""}>${words(inlines)}</th>` : `<td${align ? ` class="${align}"` : ""}${stacks && head[at] ? ` data-label="${escapeHtml(head[at])}"` : ""}>${words(inlines)}</td>`)).join("")}</tr>`;
+  const [top, body] = [rows.filter(({ head: first }) => first), rows.filter(({ head: first }) => !first)];
+  return `<table${stacks ? ` class="wide"` : ""}>${top.length ? `<thead>${top.map(row).join("")}</thead>` : ""}${body.length ? `<tbody>${body.map(row).join("")}</tbody>` : ""}</table>`;
 }
 
 /** Who a text message is from, when it starts with their name: "Mara: Where are you?" */

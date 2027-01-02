@@ -2,10 +2,11 @@ import { Extension, InputRule, PasteRule, nodeInputRule, wrappingInputRule, type
 import { Fragment, Slice, type Node as PmNode, type Schema } from "@tiptap/pm/model";
 import { Plugin, TextSelection, type EditorState } from "@tiptap/pm/state";
 import type { EditorView } from "@tiptap/pm/view";
-import { NOTE_MARK, docToProse, docToSource, fencedLines, isSceneMarker, plainText, proseToDoc, readSource, sourceToDoc, type EditorDoc } from "../model/markdown";
+import { NOTE_MARK, docToProse, docToSource, fencedLines, isSceneMarker, plainCell, plainText, tableLines, proseToDoc, readSource, sourceToDoc, type EditorDoc } from "../model/markdown";
 import type { Spot } from "../model/passages";
 import { smarten, typedPunctuation } from "../model/punctuation";
 import { currentAppearance } from "../state/appearance";
+import { inCell, unsavedRow } from "./table";
 
 /** Between a chapter's Markdown and the page it is written on, in both of the editor's modes. */
 
@@ -29,15 +30,29 @@ export function docFor(source: boolean, prose: string): EditorDoc {
   return source ? sourceToDoc(prose) : proseToDoc(prose);
 }
 
-export type DocBlock = { node: PmNode; pos: number };
+export type DocBlock = { node: PmNode; pos: number; /** In Show Markdown, the part of a line that is one cell of a table. */ cell?: { from: number; to: number } };
 
 /** The editor's blocks as they are saved and counted: empty paragraphs are left out, and each paragraph of a quote is its own. */
 export function docBlocks(doc: PmNode): DocBlock[] {
   const blocks: DocBlock[] = [];
   const source = isSource(doc.type.schema);
   const edges = new Set<PmNode>();
-  if (source) fencedLines(doc.children.map((node) => node.textContent)).forEach((line, index) => line?.edge && edges.add(doc.child(index)));
-  doc.descendants((node, pos) => {
+  const rows = new Map<PmNode, { from: number; to: number }[]>();
+  if (source) {
+    const texts = doc.children.map((node) => node.textContent);
+    const fenced = fencedLines(texts);
+    fenced.forEach((line, index) => line?.edge && edges.add(doc.child(index)));
+    tableLines(texts, fenced).forEach((row, index) => row && rows.set(doc.child(index), row.bare ? [] : row.cells));
+  }
+  doc.descendants((node, pos, parent) => {
+    const cells = rows.get(node);
+    if (cells) blocks.push(...cells.map((cell) => ({ node, pos, cell })));
+    if (cells) return false;
+    if (unsavedRow(node, parent)) return false;
+    if (inCell(parent)) {
+      blocks.push({ node, pos });
+      return false;
+    }
     // The gap between two stanzas, and the lines around a box.
     if (source && (node.textContent.trim() === "|" || edges.has(node))) return false;
     if (node.type.name === "horizontalRule" || node.type.name === "picture" || (node.isTextblock && node.textContent.trim())) blocks.push({ node, pos });
@@ -59,7 +74,9 @@ export function blockText(doc: PmNode, index: number, blocks = docBlocks(doc)): 
     else if (child.type.name === "footnote" || child.type.name === "inset") pieces.push({ from: start + 1 + pos, text: NOTE_MARK });
     else if (child.type.name === "hardBreak") pieces.push({ from: start + 1 + pos, text: "\n" });
   });
-  const text = pieces.map((piece) => piece.text).join("");
+  const all = pieces.map((piece) => piece.text).join("");
+  const cell = block.cell;
+  const text = cell ? all.slice(cell.from, cell.to) : all;
   const posAt = (offset: number) => {
     let cursor = 0;
     for (const piece of pieces) {
@@ -70,8 +87,8 @@ export function blockText(doc: PmNode, index: number, blocks = docBlocks(doc)): 
     return last ? last.from + last.text.length : start + 1;
   };
   if (!isSource(doc.type.schema)) return { text, start, posAt };
-  const plain = plainText(text);
-  return { text: plain.text, start, posAt: (offset) => posAt(plain.sourceAt(offset)) };
+  const plain = cell ? plainCell(text) : plainText(text);
+  return { text: plain.text, start: start + (cell?.from ?? 0), posAt: (offset) => posAt((cell?.from ?? 0) + plain.sourceAt(offset)) };
 }
 
 /** How far into a block's plain text a document position is. */

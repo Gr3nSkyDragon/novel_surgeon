@@ -8,8 +8,10 @@ import { setAppearance, useAppearance } from "../state/appearance";
 import { requestPlaceholder } from "../state/placeholder";
 import { boxAt } from "./box";
 import { BoxMenu, VerseMenu } from "./BoxMenu";
+import { TableMenu } from "./TableMenu";
+import { inTable, insertTable } from "./table";
 import { insertSceneBreak, isSource, toggleAsterisks, toggleMarks } from "./editorText";
-import { BoxIcon, ChevronDownIcon, ChevronUpIcon, FlagIcon, FootnoteIcon, ImageIcon, PoetryIcon, ScissorsIcon, SigmaIcon, ThesaurusIcon } from "./Icons";
+import { BoxIcon, ChevronDownIcon, ChevronUpIcon, FlagIcon, FootnoteIcon, ImageIcon, PoetryIcon, ScissorsIcon, SigmaIcon, TableIcon, ThesaurusIcon } from "./Icons";
 import { useDismiss } from "./useDismiss";
 import { toggleVerse } from "./verse";
 
@@ -23,6 +25,7 @@ export const TOOL_FACES: Record<ToolId, ReactNode> = {
   symbols: <SigmaIcon size={16} />,
   image: <ImageIcon size={16} />,
   boxes: <BoxIcon size={16} />,
+  table: <TableIcon size={16} />,
   verse: <PoetryIcon size={16} />,
   footnote: <FootnoteIcon size={16} />,
   thesaurus: <ThesaurusIcon size={16} />,
@@ -89,7 +92,7 @@ export function EditorToolbar({ editor, onCut, onFootnote, onThesaurus, onImage 
   const source = isSource(editor.schema);
   const state = useEditorState({
     editor,
-    selector: ({ editor: page }) => ({ bold: page.isActive("bold"), italic: page.isActive("italic"), underline: page.isActive("underline"), strike: page.isActive("strike"), verse: page.isActive("verse"), box: boxAt(page), selected: !page.state.selection.empty }),
+    selector: ({ editor: page }) => ({ bold: page.isActive("bold"), italic: page.isActive("italic"), underline: page.isActive("underline"), strike: page.isActive("strike"), verse: page.isActive("verse"), box: boxAt(page), table: inTable(page), selected: !page.state.selection.empty }),
   });
   const insert = (symbol: string) => {
     editor.view.dispatch(editor.state.tr.insertText(source ? serializeInlines([{ text: symbol }]) : symbol).scrollIntoView());
@@ -103,6 +106,7 @@ export function EditorToolbar({ editor, onCut, onFootnote, onThesaurus, onImage 
     strike: () => (source ? toggleMarks(editor, "~~", "~~") : editor.chain().focus().toggleStrike().run()),
     scene: () => insertSceneBreak(editor),
     image: onImage,
+    table: () => insertTable(editor),
     verse: () => toggleVerse(editor),
     footnote: onFootnote,
     thesaurus: onThesaurus,
@@ -119,6 +123,13 @@ export function EditorToolbar({ editor, onCut, onFootnote, onThesaurus, onImage 
       return (
         <MenuTool key={id} id={id} on={!!state.box}>
           {(close) => <BoxMenu editor={editor} onClose={close} />}
+        </MenuTool>
+      );
+    }
+    if (id === "table" && state.table) {
+      return (
+        <MenuTool key={id} id={id} on>
+          {() => <TableMenu editor={editor} />}
         </MenuTool>
       );
     }

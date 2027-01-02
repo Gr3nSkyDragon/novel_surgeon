@@ -108,7 +108,8 @@ export function editBlocks(prose: string, blocks: Map<number, string>): Edit[] {
   return [...blocks].flatMap(([block, text]) => {
     const span = spans[block];
     if (!span) return [];
-    if (text) return [{ ...span, text }];
+    if (text) return [{ from: span.from, to: span.to, text }];
+    if (span.cell) return [{ from: span.from, to: span.to, text }];
     // A paragraph with nothing left in it goes, and so does the gap after it.
     const next = spans[block + 1];
     const to = next ? next.from : prose.length;

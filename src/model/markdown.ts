@@ -32,9 +32,29 @@ export type ProseBlock =
   | { type: "verse"; inlines: Inline[]; stanza?: true; side?: "center" | "right" }
   /** One line of a box: a text message, a letter, or a game's system window. `stanza` means it starts another box of the kind above it. */
   | { type: BoxType; inlines: Inline[]; stanza?: true; look?: BoxLook; /** Where the writer put a message: a response is on the right. */ side?: "left" | "right" }
+  /** One cell of a table. Cells come one after another, a row at a time, even the empty ones. */
+  | Cell
   /** A picture on a line of its own. It has no words. */
   | ({ type: "picture"; inlines: Inline[] } & Picture)
   | { type: "scene" };
+
+export type CellAlign = "center" | "right";
+export type Cell = {
+  type: "cell";
+  inlines: Inline[];
+  /** It starts a table. */
+  table?: true;
+  /** It starts a row. */
+  row?: true;
+  /** It is in the row of headings at the top. */
+  head?: true;
+  align?: CellAlign;
+  /** The box its table is in. */
+  box?: BoxType;
+  /** That box starts with it, right after another of its kind. */
+  stanza?: true;
+};
+export const isCell = (block: object | null | undefined): block is Cell => (block as { type?: string } | undefined)?.type === "cell";
 
 /** What stands between paragraphs and has no words: a scene break or a picture. */
 export const standsAlone = (block: ProseBlock | null | undefined): block is Extract<ProseBlock, { type: "scene" | "picture" }> => block?.type === "scene" || block?.type === "picture";
@@ -83,8 +103,8 @@ export const isBox = (type: string): type is BoxType => type === "text" || type 
 
 /** Whether two lines side by side could be in one box, or one poem. */
 export const alike = (left: object | undefined, right: object) => {
-  const [a, b] = [left, right] as { type: string; look?: string }[];
-  return a?.type === b.type && a.look === b.look;
+  const [a, b] = [left, right] as { type: string; look?: string; box?: string }[];
+  return !!a && (a.box ?? a.type) === (b.box ?? b.type) && a.look === b.look;
 };
 
 /** A box in Markdown opens with `:::text`, or `:::text bracketed` for a drawn one, and closes with `:::`. */
@@ -111,6 +131,107 @@ export function fencedLines(lines: string[]): (Fenced | undefined)[] {
     } else if (isSceneMarker(lines[at])) box = undefined;
   }
   return out;
+}
+
+type Span = { from: number; to: number };
+/** A line of a table: where each of its cells is in it. `bare` is the line under the headings, or a row of headings with no words. */
+type TableLine = { cells: Span[]; aligns: (CellAlign | undefined)[]; start: boolean; head?: true; bare?: true };
+
+/** The cells of a line that starts and ends with a bar. */
+function cellsIn(line: string): Span[] | null {
+  const end = line.trimEnd().length;
+  const start = line.length - line.trimStart().length;
+  if (line[start] !== "|" || end - start < 2 || line[end - 1] !== "|") return null;
+  const cells: Span[] = [];
+  let from = start + 1;
+  for (let at = from; at < end; at += 1) {
+    const note = noteSpan(line, at);
+    if (note) at = note - 1;
+    else if (isEscape(line, at)) at += 1;
+    else if (line[at] === "|") {
+      const text = line.slice(from, at);
+      const lead = text.trim() ? text.length - text.trimStart().length : Math.min(1, text.length);
+      cells.push({ from: from + lead, to: from + lead + text.trim().length });
+      from = at + 1;
+    }
+  }
+  return from === end ? cells : null;
+}
+
+const RULE = /^\|(?:\s*:?-{3,}:?\s*\|)+$/;
+
+/** Which lines are a table: a row of headings, a line of dashes under it, and the rows after that. */
+export function tableLines(lines: string[], fenced = fencedLines(lines)): (TableLine | undefined)[] {
+  const out: (TableLine | undefined)[] = [];
+  const ruleAt = (at: number, size: number) => {
+    const line = lines[at]?.trim() ?? "";
+    return RULE.test(line) && line.split("|").length - 2 === size ? line.split("|").slice(1, -1).map((cell) => cell.trim()) : null;
+  };
+  for (let at = 0; at < lines.length; at += 1) {
+    if (!lines[at].includes("|") || fenced[at]?.edge || fenced[at]?.type === "text") continue;
+    const cells = cellsIn(lines[at]);
+    const rule = cells && ruleAt(at + 1, cells.length);
+    if (!rule) continue;
+    const aligns = rule.map((mark): CellAlign | undefined => (/^:.*:$/.test(mark) ? "center" : mark.endsWith(":") ? "right" : undefined));
+    const named = cells.some(({ from, to }) => to > from);
+    out[at] = { cells, aligns, start: true, head: true, ...(named ? {} : { bare: true }) };
+    out[at + 1] = { cells: [], aligns, start: false, bare: true };
+    let next = at + 2;
+    for (; next < lines.length && !fenced[next]?.edge; next += 1) {
+      const row = cellsIn(lines[next]);
+      if (!row || ruleAt(next + 1, row.length)) break;
+      // Every row is as long as the first.
+      const last = row.at(-1)!.to;
+      out[next] = { cells: cells.map((_, index) => row[index] ?? { from: last, to: last }), aligns, start: false };
+    }
+    at = next - 1;
+  }
+  return out;
+}
+
+/** Whether a line has a table's first cells: its headings, or the row under empty ones. */
+const startsTable = (tables: (TableLine | undefined)[], at: number) => !!tables[at]?.start || (!!tables[at - 1]?.bare && !!tables[at - 2]?.bare && !tables[at]?.bare);
+
+/** The words of a cell as they stand between its bars. */
+export function cellLine(inlines: Inline[]): string {
+  const text = serializeInlines(inlines).replace(/\s+/g, " ").trim();
+  let out = "";
+  for (let at = 0; at < text.length; at += 1) {
+    const note = noteSpan(text, at);
+    if (note) {
+      out += text.slice(at, note);
+      at = note - 1;
+    } else if (isEscape(text, at)) out += text[at] + text[(at += 1)];
+    else out += text[at] === "|" ? "\\|" : text[at];
+  }
+  return out;
+}
+
+/** The cells of the table that starts here, row by row, as their places among the blocks. Null anywhere else. */
+export function tableAt(blocks: object[], index: number): number[][] | null {
+  const goesOn = (at: number) => at > 0 && isCell(blocks[at]) && isCell(blocks[at - 1]) && !(blocks[at] as Cell).table && alike(blocks[at - 1], blocks[at]) && !(blocks[at] as Cell).stanza;
+  if (!isCell(blocks[index]) || goesOn(index)) return null;
+  const rows: number[][] = [[index]];
+  for (let at = index + 1; goesOn(at); at += 1) {
+    if ((blocks[at] as Cell).row) rows.push([at]);
+    else rows[rows.length - 1].push(at);
+  }
+  return rows;
+}
+
+/** A table from the words of its cells, which are Markdown themselves. */
+export function writeTable(rows: string[][], aligns: (CellAlign | undefined)[] = [], head = true): string {
+  const width = Math.max(...rows.map((row) => row.length));
+  const line = (texts: string[]) => `| ${Array.from({ length: width }, (_, at) => texts[at] ?? "").join(" | ")} |`;
+  const rule = line(Array.from({ length: width }, (_, at) => (aligns[at] === "center" ? ":---:" : aligns[at] ? "---:" : "---")));
+  return [line(head ? rows[0] : []), rule, ...rows.slice(head ? 1 : 0).map(line)].join("\n");
+}
+
+/** A whole table as Markdown. Rows that are short, as a cut can leave them, are filled up. */
+function tableText(blocks: ProseBlock[], rows: number[][]): string {
+  const cells = rows.map((row) => row.map((at) => blocks[at] as Cell));
+  const longest = cells.reduce((best, row) => (row.length > best.length ? row : best));
+  return writeTable(cells.map((row) => row.map((cell) => cellLine(cell.inlines))), longest.map(({ align }) => align), cells[0].some((cell) => cell.head));
 }
 
 /** In a conversation, `>` starts a message and `<` a response, on the side it points in from. */
@@ -337,7 +458,12 @@ export function inlinesText(inlines: Inline[]): string {
  */
 export function plainText(source: string): { text: string; sourceAt: (offset: number) => number } {
   if (isSceneMarker(source) || readPicture(source)) return { text: "", sourceAt: () => 0 };
-  const lead = source.length - source.trimStart().replace(LEAD, "").length;
+  return plainFrom(source, source.length - source.trimStart().replace(LEAD, "").length);
+}
+/** The same for the words of one cell, where nothing at the start means anything. */
+export const plainCell = (source: string) => plainFrom(source, 0);
+
+function plainFrom(source: string, lead: number): { text: string; sourceAt: (offset: number) => number } {
   const parts = scanInlines(source.slice(lead));
   return {
     text: parts.map((part) => part.inline.text).join(""),
@@ -435,6 +561,7 @@ export function parseProse(markdown: string): ProseBlock[] {
   let paragraph: string[] = [];
   let gap = false;
   const fenced = fencedLines(lines);
+  const tables = tableLines(lines, fenced);
   let opened = false;
   const flush = () => {
     const text = paragraph.join(" ").trim();
@@ -449,6 +576,27 @@ export function parseProse(markdown: string): ProseBlock[] {
     if (!trimmed || box?.edge) {
       flush();
       if (box) opened ||= !!box.edge;
+      continue;
+    }
+    const row = tables[at];
+    if (row) {
+      flush();
+      gap = false;
+      const first = startsTable(tables, at);
+      row.cells.forEach(({ from, to }, index) => {
+        if (row.bare) return;
+        blocks.push({
+          type: "cell",
+          inlines: parseInlines(line.slice(from, to)),
+          ...(first && !index ? { table: true as const } : {}),
+          ...(index ? {} : { row: true as const }),
+          ...(row.head ? { head: true as const } : {}),
+          ...(row.aligns[index] ? { align: row.aligns[index] } : {}),
+          ...(box ? { box: box.type } : {}),
+          ...(box && first && !index && opened && alike(blocks.at(-1), box) ? { stanza: true as const } : {}),
+        });
+      });
+      if (!row.bare) opened = false;
       continue;
     }
     if (box) {
@@ -490,15 +638,25 @@ export function parseProse(markdown: string): ProseBlock[] {
  * starts. Mirrors parseProse exactly. Lines that make no text (blank lines,
  * scene breaks) map to null.
  */
-export function lineBlocks(markdown: string): ({ block: number; offset: number } | null)[] {
+export function lineBlocks(markdown: string): ({ block: number; offset: number; /** In a table, where each cell is in the line. */ cells?: Span[] } | null)[] {
   const lines = markdown.replace(/\r\n/g, "\n").split("\n");
-  const out: ({ block: number; offset: number } | null)[] = [];
+  const out: ReturnType<typeof lineBlocks> = [];
   let block = 0;
   let inParagraph = false;
   let offset = 0;
   const fenced = fencedLines(lines);
+  const tables = tableLines(lines, fenced);
   for (const [at, line] of lines.entries()) {
     const trimmed = line.trim();
+    const row = tables[at];
+    if (row) {
+      if (inParagraph) block += 1;
+      inParagraph = false;
+      offset = 0;
+      out.push(row.bare ? null : { block, offset: 0, cells: row.cells });
+      if (!row.bare) block += row.cells.length;
+      continue;
+    }
     if (!trimmed || fenced[at]?.edge) {
       if (inParagraph) block += 1;
       inParagraph = false;
@@ -535,19 +693,26 @@ export function lineBlocks(markdown: string): ({ block: number; offset: number }
 }
 
 /** Where each block of parseProse is in the Markdown it came from. The gaps between stanzas and the edges of boxes are not blocks, but can be asked for. */
-export function blockSpans(markdown: string, gaps = false): { from: number; to: number }[] {
-  const spans: { from: number; to: number }[] = [];
+export function blockSpans(markdown: string, gaps = false): (Span & { cell?: true })[] {
+  const spans: (Span & { cell?: true })[] = [];
   let open = false;
   let at = 0;
   const lines = markdown.split("\n");
   const fenced = fencedLines(lines);
+  const tables = tableLines(lines, fenced);
   for (const [index, line] of lines.entries()) {
     const trimmed = line.trim();
+    const start = at;
     const from = at + (line.length - line.trimStart().length);
     const to = from + trimmed.length;
     at += line.length + 1;
+    const row = tables[index];
     if (!trimmed) open = false;
-    else if (fenced[index]) {
+    else if (row) {
+      open = false;
+      if (gaps) spans.push({ from, to });
+      else if (!row.bare) spans.push(...row.cells.map((cell) => ({ from: start + cell.from, to: start + cell.to, cell: true as const })));
+    } else if (fenced[index]) {
       open = false;
       if (gaps || !fenced[index].edge) spans.push({ from, to });
     }
@@ -568,11 +733,23 @@ const SIDE_MARKS: Record<string, string> = { left: "> ", right: "< " };
 /** One line of a box, without the marks around it. */
 export const boxLine = ({ inlines, side = "" }: { inlines: Inline[]; side?: string }): string => `${SIDE_MARKS[side] ?? ""}${asTyped(serializeInlines(inlines))}`;
 
+/** One block that isn't a table's, or the words of a cell, in place of what its block had before. */
+export const blockMarkdown = (block: ProseBlock): string => (isCell(block) ? cellLine(block.inlines) : isBox(block.type) ? boxLine(block as { inlines: Inline[] }) : serializeProse([block]).replace(/^>\s+/, "> "));
+
 export function serializeProse(blocks: ProseBlock[]): string {
   return blocks
-    .map((block, index) => {
+    .flatMap((block, index) => {
       if (block.type === "scene") return "---";
       if (block.type === "picture") return writePicture(block);
+      if (isCell(block)) {
+        const rows = tableAt(blocks, index);
+        if (!rows) return [];
+        if (!block.box) return tableText(blocks, rows);
+        const [above, below] = [blocks[index - 1], blocks[rows.at(-1)!.at(-1)! + 1]];
+        const starts = !alike(above, block) || !!block.stanza;
+        const ends = !alike(below, block) || !!(below as { stanza?: true }).stanza;
+        return `${starts ? `:::${block.box}\n\n` : ""}${tableText(blocks, rows)}${ends ? "\n\n:::" : ""}`;
+      }
       if (isBox(block.type)) {
         const [above, below] = [blocks[index - 1], blocks[index + 1]];
         const starts = !alike(above, block) || !!(block as { stanza?: true }).stanza;
@@ -654,7 +831,7 @@ export type EditorNode = {
   text?: string;
   marks?: { type: string }[];
   /** On a stanza read from Show Markdown: it goes on from the line above. */
-  attrs?: { joined?: boolean; /** On a footnote: its words. */ text?: string; /** On a box. */ kind?: BoxType; look?: BoxLook | null; /** On a line of poetry or a message. */ side?: Side | null } & { /** On a picture. */ [key in keyof Picture]?: Picture[key] | null };
+  attrs?: { /** On a cell of a table. */ align?: CellAlign | null; joined?: boolean; /** On a footnote: its words. */ text?: string; /** On a box. */ kind?: BoxType; look?: BoxLook | null; /** On a line of poetry or a message. */ side?: Side | null } & { /** On a picture. */ [key in keyof Picture]?: Picture[key] | null };
 };
 
 const pictureOf = ({ src, alt, place, width, ratio, own, apart, scenes }: NonNullable<EditorNode["attrs"]>): Picture | null =>
@@ -669,6 +846,14 @@ export function proseToDoc(markdown: string): EditorDoc {
     if (block.type === "picture") {
       const { type, inlines: _none, ...attrs } = block;
       return content.push({ type, attrs });
+    }
+    if (isCell(block)) {
+      const rows = tableAt(blocks, index);
+      if (!rows) return 0;
+      const table = tableNode(blocks, rows);
+      if (!block.box) return content.push(table);
+      if (!block.stanza && alike(blocks[index - 1], block)) return content[content.length - 1].content!.push(table);
+      return content.push({ type: "box", attrs: { kind: block.box }, content: [table] });
     }
     const side = "side" in block ? block.side : undefined;
     const paragraph: EditorNode = { type: "paragraph", ...(side ? { attrs: { side } } : {}), content: inlinesToNodes(block.inlines) };
@@ -685,11 +870,56 @@ export function proseToDoc(markdown: string): EditorDoc {
   return { type: "doc", content };
 }
 
+const tableNode = (blocks: ProseBlock[], rows: number[][]): EditorNode => ({
+  type: "table",
+  content: rows.map((row) => ({
+    type: "tableRow",
+    content: row.map((at) => {
+      const { head, align, inlines } = blocks[at] as Cell;
+      return { type: head ? "tableHeader" : "tableCell", ...(align ? { attrs: { align } } : {}), content: [{ type: "paragraph", content: inlinesToNodes(inlines) }] };
+    }),
+  })),
+});
+
+/** The cells of a table on the page. A row of headings that are all empty is left out, as it is when it is read back. */
+function cellsOf(table: EditorNode, box?: BoxType): Cell[] {
+  const rows = (table.content ?? []).map((row) => (row.content ?? []).map((cell) => ({ cell, inlines: trimmedInlines((cell.content ?? []).flatMap((line) => nodesToInlines(line.content ?? []))) })));
+  const headed = !!rows[0]?.length && rows[0].every(({ cell }) => cell.type === "tableHeader");
+  const named = headed && rows[0].some(({ inlines }) => inlines.length > 0);
+  return rows.slice(headed && !named ? 1 : 0).flatMap((row, at) =>
+    row.map(({ cell, inlines }, index): Cell => ({
+      type: "cell",
+      inlines,
+      ...(at || index || table.attrs?.joined ? {} : { table: true as const }),
+      ...(index ? {} : { row: true as const }),
+      ...(named && !at ? { head: true as const } : {}),
+      ...(cell.attrs?.align === "center" || cell.attrs?.align === "right" ? { align: cell.attrs.align } : {}),
+      ...(box ? { box } : {}),
+    })),
+  );
+}
+
+/** Without the spaces at its ends, which a cell can't keep. */
+function trimmedInlines(inlines: Inline[]): Inline[] {
+  const out = inlines.filter((inline) => inline.text).map((inline) => ({ ...inline }));
+  while (out.length && !(out[0].text = out[0].text.trimStart())) out.shift();
+  while (out.length && !(out[out.length - 1].text = out[out.length - 1].text.trimEnd())) out.pop();
+  return out;
+}
+
 export function docToProse(doc: EditorDoc): string {
   const blocks: ProseBlock[] = [];
   const stanza = (node: EditorNode, type: "verse" | BoxType = "verse", look?: BoxLook | null) => {
     let first = !node.attrs?.joined;
     for (const line of node.content ?? []) {
+      if (line.type === "table") {
+        // A conversation has only messages in it, so a table there stands on its own.
+        const cells = cellsOf(line, type === "verse" || type === "text" ? undefined : type);
+        if (cells[0]?.box && first && alike(blocks.at(-1), cells[0])) cells[0].stanza = true;
+        blocks.push(...cells);
+        first = type === "text";
+        continue;
+      }
       const inlines = nodesToInlines(line.content ?? []);
       if (!inlines.some((inline) => inline.text.trim())) continue;
       const side = line.attrs?.side;
@@ -705,6 +935,10 @@ export function docToProse(doc: EditorDoc): string {
     }
     if (node.type === "box") {
       stanza(node, node.attrs?.kind ?? "letter", node.attrs?.look);
+      continue;
+    }
+    if (node.type === "table") {
+      blocks.push(...cellsOf(node));
       continue;
     }
     if (node.type === "picture") {
@@ -746,10 +980,9 @@ export function sourceToDoc(markdown: string): EditorDoc {
 }
 
 export function docToSource(doc: EditorDoc): string {
-  return (doc.content ?? [])
-    .map((node) => (node.content ?? []).map((part) => (part.type === "hardBreak" ? " " : (part.text ?? ""))).join("").trim())
-    .filter(Boolean)
-    .join("\n\n");
+  const lines = (doc.content ?? []).map((node) => (node.content ?? []).map((part) => (part.type === "hardBreak" ? " " : (part.text ?? ""))).join("").trim()).filter(Boolean);
+  const tables = tableLines(lines);
+  return lines.map((line, at) => `${at ? (tables[at] && !tables[at].start ? "\n" : "\n\n") : ""}${line}`).join("");
 }
 
 /** A Show Markdown page with its marks and scene breaks read, paragraph for paragraph. */
@@ -758,8 +991,20 @@ export function readSource(doc: EditorDoc): EditorDoc {
   let joins = false;
   const texts = (doc.content ?? []).map((node) => docToSource({ type: "doc", content: [node] }));
   const fenced = fencedLines(texts);
+  const tables = tableLines(texts, fenced);
   const content = texts.map((text, index): EditorNode => {
     const box = fenced[index];
+    const row = tables[index];
+    if (row) {
+      poem = false;
+      if (row.bare) return { type: "paragraph" };
+      const cells = row.cells.map(({ from, to }, at): EditorNode => ({ type: row.head ? "tableHeader" : "tableCell", ...(row.aligns[at] ? { attrs: { align: row.aligns[at] } } : {}), content: [{ type: "paragraph", content: inlinesToNodes(parseInlines(text.slice(from, to))) }] }));
+      const table: EditorNode = { type: "table", ...(startsTable(tables, index) ? {} : { attrs: { joined: true } }), content: [{ type: "tableRow", content: cells }] };
+      if (!box) return table;
+      const inside = { kind: box.type, ...(joins ? { joined: true } : {}) };
+      joins = true;
+      return { type: "box", attrs: inside, content: [table] };
+    }
     if (box) {
       poem = false;
       const inside = !box.edge && !!text;

@@ -1,5 +1,5 @@
 import { createId } from "./ids";
-import { parseProse, serializeProse } from "./markdown";
+import { blockMarkdown, isCell, parseProse, serializeProse } from "./markdown";
 import type { Project } from "./types";
 
 /**
@@ -23,11 +23,16 @@ export function withoutClash(project: Project, id: string): Project {
 export function settled(text: string, { block, mine, theirs }: Clash, side: Side): string {
   if (side === "mine") return text;
   const blocks = parseProse(text);
-  const print = (index: number) => serializeProse([blocks[index]]);
+  const print = (index: number) => (isCell(blocks[index]) ? blockMarkdown(blocks[index]) : serializeProse([blocks[index]]));
   const near = blocks.map((_, index) => index).sort((a, b) => Math.abs(a - block) - Math.abs(b - block));
   const at = mine ? (near.find((index) => print(index) === mine) ?? -1) : -1;
   const put = parseProse(theirs);
-  if (at >= 0) blocks.splice(side === "both" ? at + 1 : at, side === "both" ? 0 : 1, ...put);
+  const cell = blocks[at];
+  if (isCell(cell)) {
+    // A cell keeps its place in the table, whatever it says.
+    const words = put.flatMap((block) => (block.type === "scene" ? [] : block.inlines));
+    blocks[at] = { ...cell, inlines: side === "both" ? [...cell.inlines, { text: " " }, ...words] : words };
+  } else if (at >= 0) blocks.splice(side === "both" ? at + 1 : at, side === "both" ? 0 : 1, ...put);
   else if (put.length && !blocks.some((_, index) => print(index) === theirs)) blocks.splice(Math.min(block, blocks.length), 0, ...put);
   return serializeProse(blocks);
 }

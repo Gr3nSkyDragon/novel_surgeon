@@ -1,3 +1,4 @@
+import { ProseTable } from "./ProseTable";
 import { PictureFigure, shownHtml } from "./PictureFigure";
 import { useEffect, useMemo, useState } from "react";
 import { boxClassAt, verseClassAt, verseInlines } from "../model/book";
@@ -193,6 +194,8 @@ function SplitDialog({ id }: { id: string }) {
                     <p className={on ? "scene used" : "scene"}>* * *</p>
                   ) : block.type === "picture" ? (
                     <PictureFigure picture={block} />
+                  ) : block.type === "cell" ? (
+                    <ProseTable blocks={blocks} index={index}>{(cell) => <span dangerouslySetInnerHTML={{ __html: shownHtml(cell.inlines) }} />}</ProseTable>
                   ) : block.type === "quote" ? (
                     <blockquote dangerouslySetInnerHTML={{ __html: shownHtml(block.inlines) }} />
                   ) : isBox(block.type) ? (
@@ -251,6 +254,8 @@ function PassageDialog({ passage }: { passage: Passage }) {
             </p>
           ) : block.type === "picture" ? (
             <PictureFigure key={index} picture={block} />
+          ) : block.type === "cell" ? (
+            <ProseTable key={index} blocks={blocks} index={index}>{(cell) => <span dangerouslySetInnerHTML={{ __html: shownHtml(cell.inlines) }} />}</ProseTable>
           ) : block.type === "quote" ? (
             <blockquote key={index} dangerouslySetInnerHTML={{ __html: shownHtml(block.inlines) }} />
           ) : isBox(block.type) ? (

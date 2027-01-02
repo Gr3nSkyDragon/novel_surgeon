@@ -1,4 +1,4 @@
-import { bareText, inlinesText, noteInlines, notesIn, parseProse, serializeProse, standsAlone, type ProseBlock } from "./markdown";
+import { bareText, inlinesText, isCell, noteInlines, notesIn, parseProse, serializeProse, standsAlone, type ProseBlock } from "./markdown";
 import { readPicture } from "./pictures";
 import { blockTexts, makePin } from "./notePins";
 import { addScratchNote } from "./scratch";
@@ -24,7 +24,7 @@ export function pinNotes(chapterId: string, markdown: string): { prose: string; 
       if (text) here.push({ text, block: blocks.length, at });
       return false;
     });
-    const empty = !bareText(inlinesText(inlines)).trim() && !inlines.some((inline) => inline.note);
+    const empty = !isCell(block) && !bareText(inlinesText(inlines)).trim() && !inlines.some((inline) => inline.note);
     // A paragraph with nothing in it but a note goes, and the note stays with the words above it.
     found.push(...(empty ? here.map((note) => ({ ...note, block: Math.max(0, blocks.length - 1), at: blocks.length ? Infinity : 0 })) : here));
     if (!empty) blocks.push({ ...block, inlines });

@@ -1,3 +1,4 @@
+import { ProseTable } from "../../src/components/ProseTable";
 import { Capacitor, SystemBars } from "@capacitor/core";
 import { Fragment, memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { openingOf, type Opening } from "../../src/model/openings";
@@ -365,6 +366,7 @@ const Pages = memo(function Pages({ chapter, noted, hidden, lit }: { chapter: Sh
         if (block.type === "picture") return <PictureFigure key={at} data-block={at} picture={block} />;
         const mark = noted.has(at) ? "noted" : undefined;
         if (block.type === "verse") return <p key={at} data-block={at} className={[verseClassAt(blocks, at), mark].filter(Boolean).join(" ")}><Words inlines={verseInlines(block.inlines)} lit={lit?.block === at ? lit : null} /></p>;
+        if (block.type === "cell") return <ProseTable key={at} blocks={blocks} index={at} cellProps={(index) => ({ "data-block": index, className: noted.has(index) ? "noted" : undefined })}>{(cell, index) => <Words inlines={cell.inlines} lit={lit?.block === index ? lit : null} />}</ProseTable>;
         const name = block.type === "text" ? senderLength(inlinesText(block.inlines)) : 0;
         const text = <Words inlines={name ? [...sliceInlines(block.inlines, 0, name).map((inline) => ({ ...inline, bold: true })), ...sliceInlines(block.inlines, name)] : block.inlines} lit={lit?.block === at ? lit : null} />;
         if (isBox(block.type)) return <p key={at} data-block={at} className={[boxClassAt(blocks, at), mark].filter(Boolean).join(" ")}>{text}</p>;

@@ -275,6 +275,17 @@ a.setting { color: inherit; text-underline-offset: 3px; }
 .strip p.box.end { margin-bottom: 0.9em; }
 .prose .box { margin: 0.9em 0; }
 .prose .box-system { padding: 0.55em 0.9em; border: 1px solid color-mix(in srgb, currentColor 55%, transparent); }
+.table { clear: both; margin: 0.9em 0; overflow-x: auto; }
+.table table { width: 100%; border-collapse: collapse; font-size: 0.9em; line-height: 1.4; }
+.table :is(th, td) { min-width: 3em; padding: 0.35em 0.5em; border: 1px solid color-mix(in srgb, currentColor 40%, transparent); text-align: left; vertical-align: top; }
+.table th { font-weight: 600; }
+.table [data-align="center"] { text-align: center; }
+.table [data-align="right"] { text-align: right; }
+.table :is(th, td) > p { margin: 0; text-indent: 0; text-align: inherit; }
+.box > .table { margin: 0.5em 0; }
+.strip .table.box-system { margin: 0; padding: 0.3em 0.9em 0.45em; border: solid color-mix(in srgb, currentColor 55%, transparent); border-width: 0 1px; }
+.strip .table.box-system.start { padding-top: 0.55em; border-top-width: 1px; }
+.strip .table.box-system.end { padding-bottom: 0.6em; border-bottom-width: 1px; }
 .box .sender { font-weight: 600; }
 .sender.unnamed { border: 0; font-family: inherit; }
 /* Reached by a thumb without being drawn any larger. */

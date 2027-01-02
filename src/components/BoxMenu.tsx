@@ -11,6 +11,8 @@ import { addDesign, changeDesign } from "../state/designer";
 import { PlusIcon } from "./Icons";
 import { useDismiss } from "./useDismiss";
 import { pickFile } from "./pickFile";
+import { inTable } from "./table";
+import { TableMenu } from "./TableMenu";
 import { toggleVerse } from "./verse";
 
 const samples = new Map<BoxArt, string>();
@@ -124,18 +126,18 @@ export function PageMenu({ editor, at, onClose }: { editor: Editor; at: { x: num
   }, [at]);
   return (
     <div ref={wrap} className="page-menu" style={place}>
-      {sideHome(editor) === "verse" ? <VerseMenu editor={editor} onClose={onClose} /> : <BoxMenu editor={editor} onClose={onClose} />}
+      {inTable(editor) ? <TableMenu editor={editor} /> : sideHome(editor) === "verse" ? <VerseMenu editor={editor} onClose={onClose} /> : <BoxMenu editor={editor} onClose={onClose} />}
     </div>
   );
 }
 
 /** Puts the cursor where a box or a poem was right-clicked, unless that is in what is selected. False anywhere else. */
 export function menuAt(editor: Editor, event: { target: EventTarget; clientX: number; clientY: number }): boolean {
-  if (!(event.target as HTMLElement).closest(".writing-surface :is(.box, .verse)")) return false;
+  if (!(event.target as HTMLElement).closest(".writing-surface :is(.box, .verse, .table)")) return false;
   const pos = editor.view.posAtCoords({ left: event.clientX, top: event.clientY })?.pos;
   const { from, to } = editor.state.selection;
   if (pos === undefined) return false;
   if (pos < from || pos > to) editor.commands.setTextSelection(pos);
   editor.view.focus();
-  return !!sideHome(editor) || boxAt(editor) !== null;
+  return inTable(editor) || !!sideHome(editor) || boxAt(editor) !== null;
 }

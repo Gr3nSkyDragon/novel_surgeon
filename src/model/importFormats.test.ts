@@ -25,7 +25,7 @@ describe("Markdown", () => {
   });
 
   it("splits lists, tables, quotations, poems and line breaks into paragraphs", () => {
-    expect(md("- milk\n- bread\n  and jam\n* [x] tea\n1. one\n2. two\n\n| Name | Age |\n|---|--:|\n| Mara | 30 |\n| Jo \\| Joe | |\n\nAfter.")).toEqual(["- milk", "- bread and jam", "☑ tea", "1. one", "2. two", "Name — Age", "Mara — 30", "Jo | Joe", "After."]);
+    expect(md("- milk\n- bread\n  and jam\n* [x] tea\n1. one\n2. two\n\n| Name | Age |\n|---|--:|\n| Mara | 30 |\n| Jo \\| Joe | |\n\nAfter.")).toEqual(["- milk", "- bread and jam", "☑ tea", "1. one", "2. two", "| Name | Age |\n| --- | ---: |\n| Mara | 30 |\n| Jo \\| Joe |  |", "After."]);
     expect(md("> One long\n> quote here\n>\n> second\nlazy\n>> nested\n\nOut.")).toEqual(["> One long quote here", "> second lazy", "> nested", "Out."]);
     expect(md("| *Low tide*\n|   bell\n|\n| again")).toEqual(["| *Low tide*", "|   bell", "|", "| again"]);
     expect(md("12 Mill Road  \nLeeds\\\nEngland<br>Earth")).toEqual(["12 Mill Road", "Leeds", "England", "Earth"]);

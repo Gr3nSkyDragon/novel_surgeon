@@ -1,6 +1,6 @@
 import { NOTE_REF, decodeEntities, isBreak, noteRef, paragraphMarkdown, readInlines, tidyInlines } from "./importInlines";
 import { readRtf } from "./importRtf";
-import { BOX_DESIGNS, NOTE_MARK, boxName, boxOfWord, boxWord, fencedLines, inlinesText, inlinesToMarkdown, type BoxDesign, type Inline } from "./markdown";
+import { BOX_DESIGNS, NOTE_MARK, boxName, boxOfWord, boxWord, cellLine, fencedLines, inlinesText, inlinesToMarkdown, tableLines, writeTable, type BoxDesign, type Inline } from "./markdown";
 
 export type Block =
   | { type: "heading"; level: number; text: string }
@@ -168,6 +168,19 @@ function markdownBlocks(lines: string[], links: Set<string>, quoted: boolean): B
   const eachLine = !quoted && lineByLine(lines);
   const fenced = quoted ? [] : fencedLines(lines);
   const read = (text: string) => readInlines(text, { links });
+  /** A table that starts on this line. Says how many lines it took. */
+  const pushTable = (at: number): number => {
+    const end = lines.findIndex((line, index) => index > at && (!line.includes("|") || !!fenced[index]?.edge));
+    // Other apps leave the outer bars off, and need only one dash.
+    const own = lines.slice(at, end < 0 ? undefined : end).map((line, index) => `|${line.trim().replace(/^\||(?<!\\)\|$/g, "")}|`.replace(/-+/g, (dashes) => (index === 1 ? "---" : dashes)));
+    const rows = tableLines(own);
+    const stop = rows.findIndex((row, index) => !row || (index > 0 && row.start));
+    const mine = rows.slice(0, stop < 0 ? undefined : stop);
+    if ((mine[0]?.cells.length ?? 0) < 2) return 0;
+    const text = (row: number) => mine[row]!.cells.map(({ from, to }) => cellLine(tidyInlines(read(own[row].slice(from, to)))));
+    blocks.push({ type: "paragraph", markdown: writeTable(mine.flatMap((_, row) => (row === 1 ? [] : [text(row)])), mine[0]!.aligns) });
+    return mine.length;
+  };
   const push = (inlines: Inline[]) => {
     if (!quoted) return pushProse(blocks, inlines, true);
     const tidy = tidyInlines(inlines);
@@ -196,7 +209,11 @@ function markdownBlocks(lines: string[], links: Set<string>, quoted: boolean): B
     if (box) {
       flush();
       if (box.edge) blocks.push({ type: "paragraph", markdown: trimmed === ":::" ? trimmed : `:::${boxName(box)}` });
-      else if (trimmed) {
+      else if (box.type !== "text" && trimmed.includes("|") && RULED.test(lines[at + 1] ?? "") && lines[at + 1].includes("|")) {
+        const taken = pushTable(at);
+        if (taken) at += taken - 1;
+        else blocks.push({ type: "paragraph", markdown: paragraphMarkdown(tidyInlines(read(trimmed)), true) });
+      } else if (trimmed) {
         const side = box.type === "text" ? (/^[<>]\s+(?=\S)/.exec(trimmed)?.[0] ?? "") : "";
         blocks.push({ type: "paragraph", markdown: `${side && `${side[0]} `}${paragraphMarkdown(tidyInlines(read(trimmed.slice(side.length))), true)}` });
       }
@@ -241,6 +258,11 @@ function markdownBlocks(lines: string[], links: Set<string>, quoted: boolean): B
     }
     if (trimmed.includes("|") && lines[at + 1]?.includes("|") && RULED.test(lines[at + 1])) {
       flush();
+      const taken = quoted ? 0 : pushTable(at);
+      if (taken) {
+        at += taken - 1;
+        continue;
+      }
       for (let row = at; row < lines.length && lines[row].includes("|"); row += 1) {
         at = row;
         if (RULED.test(lines[row])) continue;
@@ -358,6 +380,8 @@ export function blocksFromHtml(html: string): Block[] {
   let underline = 0;
   let strike = 0;
   let row: Inline[][] | null = null;
+  /** The rows of a table so far, whether the first is headings, and the box it is in. */
+  let table: { rows: Inline[][][]; head: boolean; box: string } | null = null;
   let link = false;
   /** The kind of box the last paragraph was in. */
   let boxed = "";
@@ -375,6 +399,8 @@ export function blocksFromHtml(html: string): Block[] {
     if (row) {
       const cell = row[row.length - 1];
       if (cell) cell.push(...(cell.length ? [{ text: " " }] : []), ...tidy);
+      const inside = /^box-(letter|system)/.exec(kind);
+      if (table && inside) table.box = inside[1];
       return;
     }
     if (mark) {
@@ -445,12 +471,30 @@ export function blocksFromHtml(html: string): Block[] {
       else mark = list.ordered ? `${list.count}.` : "•";
     } else if (name === "tr") {
       flush();
-      const cells: Inline[][] = row?.filter((cell) => cell.length) ?? [];
+      if (closes && row && table) table.rows.push(row);
       row = closes ? null : [];
-      if (closes && cells.length) pushProse(blocks, cells.flatMap((cell, at) => (at ? [{ text: " — " }, ...cell] : cell)));
+    } else if (name === "table") {
+      flush();
+      const { rows = [], head = false, box = "" }: { rows?: Inline[][][]; head?: boolean; box?: string } = (closes && table) || {};
+      table = closes ? null : { rows: [], head: false, box: "" };
+      const width = Math.max(0, ...rows.map((cells) => cells.filter((cell) => cell.length).length));
+      // One row, or one column, only held words in place.
+      if (rows.length < 2 || width < 2) {
+        for (const cells of rows.map((list) => list.filter((cell) => cell.length))) if (cells.length) pushProse(blocks, cells.flatMap((cell, at) => (at ? [{ text: " — " }, ...cell] : cell)));
+        continue;
+      }
+      // What a heading cell has in bold is only its look.
+      const plain = (cell: Inline[], at: number) => cellLine(head && !at ? cell.map(({ bold: _, ...inline }) => inline) : cell);
+      const markdown = writeTable(rows.map((cells, at) => cells.map((cell) => plain(cell, at))), [], head);
+      if (box && boxed === box && closed(blocks.at(-1))) blocks.pop();
+      else if (box) blocks.push({ type: "paragraph", markdown: `:::${box}` });
+      blocks.push({ type: "paragraph", markdown }, ...(box ? [{ type: "paragraph" as const, markdown: ":::" }] : []));
+      boxed = box;
+      kind = "p";
     } else if (name === "td" || name === "th") {
       flush();
       if (!closes) row?.push([]);
+      if (!closes && name === "th" && table && !table.rows.length) table.head = true;
     }
   }
   flush();

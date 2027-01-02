@@ -1,5 +1,5 @@
 import { createId } from "./ids";
-import { standsAlone, parseProse, sameStyle, serializeProse, type Inline, type ProseBlock } from "./markdown";
+import { isCell, standsAlone, tableAt, parseProse, sameStyle, serializeProse, type Inline, type ProseBlock } from "./markdown";
 import { parsePin } from "./scratch";
 import type { Passage } from "./types";
 
@@ -46,12 +46,27 @@ const trimmed = (inlines: Inline[]): Inline[] => {
   return sliceInlines(inlines, before.length, length - after.length);
 };
 
+/** The first and last cells of the table a block is in. */
+function tableRange(blocks: ProseBlock[], block: number): { from: number; to: number } | null {
+  if (!isCell(blocks[block])) return null;
+  let from = block;
+  while (!tableAt(blocks, from)) from -= 1;
+  return { from, to: tableAt(blocks, from)!.at(-1)!.at(-1)! };
+}
+
 /** Takes everything between two places out of a chapter. Null when there are no words there. */
 export function cutPassage(prose: string, chapterId: string, title: string, from: Spot, to: Spot, now = Date.now()): { prose: string; passage: Passage } | null {
   const blocks = parseProse(prose);
   // A selection that only touches the edge of a paragraph leaves that paragraph alone.
   while (from.block < to.block && from.at >= Math.max(1, plain(blocks[from.block]).length)) from = { block: from.block + 1, at: 0 };
   while (to.block > from.block && to.at <= 0 && plain(blocks[to.block])) to = { block: to.block - 1, at: Infinity };
+  // A table is cut whole. Inside one cell, only its words are.
+  const within = from.block === to.block && isCell(blocks[from.block]);
+  if (!within) {
+    const [top, bottom] = [tableRange(blocks, from.block), tableRange(blocks, to.block)];
+    if (top) from = { block: top.from, at: 0 };
+    if (bottom) to = { block: bottom.to, at: Infinity };
+  }
   const [first, last] = [blocks[from.block], blocks[to.block]];
   if (!first || !last || from.block > to.block) return null;
   const firstText = plain(first);
@@ -66,7 +81,8 @@ export function cutPassage(prose: string, chapterId: string, title: string, from
   const open: [boolean, boolean] = [start > 0, end < lastText.length];
   const taken = blocks.slice(from.block, to.block + 1).map((block, index, all): ProseBlock => {
     if (standsAlone(block)) return block;
-    return words(block, sliceInlines(block.inlines, index === 0 ? start : 0, index === all.length - 1 ? end : Infinity));
+    const cut = sliceInlines(block.inlines, index === 0 ? start : 0, index === all.length - 1 ? end : Infinity);
+    return within ? { type: "paragraph", inlines: cut } : words(block, cut);
   });
   const text = taken.map(plain);
   if (!text.some((part) => part.trim())) return null;
@@ -77,7 +93,7 @@ export function cutPassage(prose: string, chapterId: string, title: string, from
   const headText = head.map((inline) => inline.text).join("");
   const tailText = tail.map((inline) => inline.text).join("");
   const joined = open[0] && open[1] && !/\s$/.test(headText) && !/^\s/.test(tailText) && from.block !== to.block;
-  const middle: ProseBlock[] = open[0] || open[1] ? [words((open[0] ? first : last) as Words, joinInlines(head, joined ? [{ text: " " }] : [], tail))] : [];
+  const middle: ProseBlock[] = within || open[0] || open[1] ? [words((open[0] ? first : last) as Words, joinInlines(head, joined ? [{ text: " " }] : [], tail))] : [];
   const left = [...blocks.slice(0, from.block), ...middle, ...blocks.slice(to.block + 1)];
   // The place it left: inside the paragraph, before the one that followed, or after the last.
   const after = !middle.length && from.block >= left.length && left.length > 0;
@@ -87,7 +103,7 @@ export function cutPassage(prose: string, chapterId: string, title: string, from
     prose: serializeProse(left),
     passage: {
       id: createId("cut"),
-      text: serializeProse(taken.map((block) => (standsAlone(block) ? block : words(block, trimmed(block.inlines)))).filter((block) => standsAlone(block) || block.inlines.length)),
+      text: serializeProse(taken.map((block) => (standsAlone(block) ? block : words(block, trimmed(block.inlines)))).filter((block) => standsAlone(block) || isCell(block) || block.inlines.length)),
       pad,
       open,
       joined,
@@ -108,6 +124,13 @@ export function returnPassage(prose: string, passage: Passage): { prose: string;
   const size = plain(here).length;
   const at = Math.min(passage.pin.at, size);
   const put = (index: number, remove: number, put: ProseBlock[]) => serializeProse([...blocks.slice(0, index), ...put, ...blocks.slice(index + remove)]);
+  const table = tableRange(blocks, block);
+  if (isCell(here) && !size && pieces.length === 1 && pieces[0].type === "paragraph") return { prose: put(block, 1, [words(here, pieces[0].inlines)]), spot: { block, at: 0 } };
+  if (table && (pieces.length !== 1 || pieces[0].type !== "paragraph" || (!passage.open[0] && !passage.open[1]))) {
+    // Whole paragraphs go beside the table, not through it.
+    const index = !passage.after && block === table.from && !at ? table.from : table.to + 1;
+    return { prose: put(index, 0, pieces), spot: { block: index, at: 0 } };
+  }
   if (!here || standsAlone(here) || (!passage.open[0] && !passage.open[1])) {
     // Whole paragraphs never break into one: they go to whichever side of it is closer.
     const index = !here ? 0 : !passage.after && (size === 0 || at * 2 < size) ? block : block + 1;

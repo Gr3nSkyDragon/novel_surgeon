@@ -1,7 +1,7 @@
 import { readPicture, writePicture } from "./pictures";
 import { chapterMark, senderOf } from "./book";
 import { isBreak } from "./importInlines";
-import { boxOfWord, inlinesText, inlinesToMarkdown, NOTE_MARK, parseProse, serializeProse, type Inline, type ProseBlock } from "./markdown";
+import { boxOfWord, inlinesText, isCell, type Cell, inlinesToMarkdown, NOTE_MARK, parseProse, serializeProse, type Inline, type ProseBlock } from "./markdown";
 import { joined, mergeProse } from "./mergeText";
 import { sliceInlines } from "./passages";
 import { REVIEW_SNAPSHOT } from "../storage/snapshots";
@@ -57,10 +57,17 @@ function reviewOf(body: XmlNode, commentsXml?: XmlNode, notesXml?: XmlNode, styl
   const placed = new Set<string>();
   /** The paragraphs being put together: one a tracked change split is one in what was sent, and one it joined is one now. */
   let [was, now]: Run[][] = [[], []];
+  /** The cell of a table that is being read. Its paragraphs are one here, and it is a block even when it is empty. */
+  let cell: (Omit<Cell, "inlines"> & { last: XmlNode | undefined; row: true | undefined }) | null = null;
 
   const paragraph = (runs: Run[], style: string): ProseBlock | null => {
     const inlines = trimmed(joined(runs.map(({ op: _, ...run }) => run)));
     const text = inlinesText(inlines);
+    if (cell) {
+      const { last: _, row, ...flags } = cell;
+      const plain = flags.head ? inlines.map(({ bold: _bold, ...inline }) => inline) : inlines;
+      return { ...flags, ...(row ? { row } : {}), inlines: plain };
+    }
     if (!text.replaceAll(NOTE_MARK, "").trim() && !inlines.some((inline) => inline.note)) return null;
     if (isBreak(text.trim())) return { type: "scene" };
     if (/^(?:intense )?quote$/.test(style)) {
@@ -85,7 +92,13 @@ function reviewOf(body: XmlNode, commentsXml?: XmlNode, notesXml?: XmlNode, styl
     if (/^(?:chapter subtitle|epigraph(?: source)?)$/.test(style)) return;
     const mark = kidOf(look, "w:rPr");
     const runs: Run[] = [];
-    const heading = /^(?:heading 1|title)$/.test(style);
+    const heading = !cell && /^(?:heading 1|title)$/.test(style);
+    if (cell) {
+      const align = kidOf(look, "w:jc")?.at["w:val"];
+      const box = boxOfWord(style)?.type;
+      if (align === "center" || align === "right" || align === "end") cell.align = align === "center" ? "center" : "right";
+      if (box && box !== "text") cell.box = box;
+    }
     let anchor: string | undefined;
     // Comments on a chapter's title belong to its first words.
     const spot = () => (heading ? { block: 0, at: 0 } : { block: part.after.length, at: inlinesText([...now, ...runs.filter((run) => run.op !== "del")]).length });
@@ -148,21 +161,41 @@ function reviewOf(body: XmlNode, commentsXml?: XmlNode, notesXml?: XmlNode, styl
     now.push(...runs.filter((run) => run.op !== "del"));
     for (const [id, where] of ended) settle(id, where);
     for (const id of waiting) if (!open.has(id)) settle(id, { block: here, at: 0, quote: "" });
-    if (!kidOf(mark, "w:ins")) {
+    if (cell && cell.last !== node) {
+      for (const runsSoFar of [was, now]) if (runsSoFar.length) runsSoFar.push({ text: " ", op: "same" });
+      return;
+    }
+    if (cell || !kidOf(mark, "w:ins")) {
       const block = paragraph(was, style);
       if (block) part.before.push(block);
       was = [];
     }
-    if (!kidOf(mark, "w:del")) {
+    if (cell || !kidOf(mark, "w:del")) {
       const block = paragraph(now, style);
       if (block) part.after.push(block);
       now = [];
     }
   };
+  const readTable = (node: XmlNode) => {
+    kidsOf(node, "w:tr").forEach((line, at) => {
+      const props = kidOf(line, "w:trPr");
+      const [came, went] = [kidOf(props, "w:ins"), kidOf(props, "w:del")];
+      const [before, after] = [part.before.length, part.after.length];
+      kidsOf(line, "w:tc").forEach((box, index) => {
+        cell = { type: "cell", ...(at || index ? {} : { table: true }), row: index ? undefined : true, ...(!at && kidOf(props, "w:tblHeader") ? { head: true } : {}), last: kidsOf(box, "w:p").at(-1) };
+        for (const line of kidsOf(box, "w:p")) readParagraph(line);
+        cell = null;
+      });
+      // A whole row that came or went.
+      if (came) part.before.length = before;
+      if (went) part.after.length = after;
+    });
+  };
   const each = (node: XmlNode) => {
     for (const kid of node.kids) {
       if (typeof kid === "string") continue;
       if (kid.name === "w:p") readParagraph(kid);
+      else if (kid.name === "w:tbl") readTable(kid);
       else if (kid.name !== "w:sectPr") each(kid);
     }
   };
@@ -314,7 +347,8 @@ function asSent(sent: ProseBlock[], after: ProseBlock[]): ProseBlock[] {
   const bare = (note: string) => note.replace(/\s+/g, " ").trim();
   return after.map((block) => {
     const same = waiting.get(plainOf(block))?.shift();
-    if (same) return same;
+    // A cell's place in its table is the reviewer's.
+    if (same) return isCell(block) && isCell(same) ? { ...block, inlines: same.inlines } : same;
     if (block.type === "scene") return block;
     return { ...block, inlines: block.inlines.map((inline) => (inline.note === undefined ? inline : { ...inline, note: notes.find((note) => bare(note) === bare(inline.note!)) ?? inline.note })) };
   });

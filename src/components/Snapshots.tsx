@@ -284,6 +284,7 @@ export function Row({ row }: { row: CompareRow }) {
   });
   if (row.line) return <p className={`compare-line ${row.line}`}>{words}</p>;
   if (isBox(row.type)) return <p className={`box-line ${row.type}${row.stanza ? " stanza" : ""}`}>{words}</p>;
+  if (row.type === "cell") return <p className="box-line cell">{words}</p>;
   if (row.type === "verse") return <p className={row.stanza ? "verse-line stanza" : "verse-line"}>{words}</p>;
   return row.type === "quote" ? <blockquote>{words}</blockquote> : <p>{words}</p>;
 }

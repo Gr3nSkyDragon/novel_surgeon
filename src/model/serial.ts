@@ -1,4 +1,4 @@
-import { escapeHtml, inlinesText, inlinesToHtml, isBox, parseProse, type Inline } from "./markdown";
+import { escapeHtml, inlinesText, inlinesToHtml, isBox, isCell, parseProse, tableAt, type Cell, type Inline } from "./markdown";
 import { createId } from "./ids";
 import { noteCounter, senderLength, senderOf, stanzaEnds, verseInlines } from "./book";
 import { sliceInlines } from "./passages";
@@ -162,6 +162,17 @@ export function chapterForPosting(chapter: { title: string } & Opening, prose: s
       // Sites keep a quotation set in, and nothing else that would mark a box off.
       html.push(`${start ? "<blockquote>" : ""}${line}${end ? "</blockquote>" : ""}`);
       text.push(plain(block.inlines));
+      return;
+    }
+    if (isCell(block)) {
+      const rows = tableAt(blocks, index);
+      if (!rows) return;
+      const cells = (row: number[]) => row.map((at) => blocks[at] as Cell);
+      const drawn = rows.map((row) => `<tr>${cells(row).map(({ head, align, inlines }) => `<${head ? "th" : "td"}${align ? ` style="text-align: ${align}"` : ""}>${inlinesToHtml(inlines, false, mark)}</${head ? "th" : "td"}>`).join("")}</tr>`);
+      const { start } = stanzaEnds(blocks, index);
+      const { end } = stanzaEnds(blocks, rows.at(-1)!.at(-1)!);
+      html.push(`${block.box && start ? "<blockquote>" : ""}<table>${drawn.join("")}</table>${block.box && end ? "</blockquote>" : ""}`);
+      text.push(rows.map((row) => cells(row).map(({ inlines }) => plain(inlines)).join(" | ")).join("\n"));
       return;
     }
     const inner = inlinesToHtml(block.inlines, false, mark);

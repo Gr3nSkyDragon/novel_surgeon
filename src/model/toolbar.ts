@@ -8,6 +8,7 @@ export const TOOLS = [
   { id: "symbols", label: "Symbols" },
   { id: "image", label: "Picture" },
   { id: "boxes", label: "Bubbles and boxes" },
+  { id: "table", label: "Table" },
   { id: "verse", label: "Poetry", keys: "Ctrl+Shift+Enter starts a line" },
   { id: "footnote", label: "Footnote", keys: "Ctrl+Alt+F" },
   { id: "thesaurus", label: "Thesaurus", keys: "Shift+F7" },
@@ -27,7 +28,7 @@ export const TOOL_GROUPS: { id: ToolGroup; label: string }[] = [
 
 export const DEFAULT_TOOLBAR: Toolbar = {
   main: ["bold", "italic", "underline", "scene"],
-  more: ["strike", "symbols", "image", "boxes", "verse", "footnote", "thesaurus", "placeholder", "cut"],
+  more: ["strike", "symbols", "image", "boxes", "table", "verse", "footnote", "thesaurus", "placeholder", "cut"],
   off: [],
 };
 

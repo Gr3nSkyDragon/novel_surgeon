@@ -108,7 +108,7 @@ function placeLines(view: EditorView, from: number, to: number, side: string | n
 export const box = Node.create({
   name: "box",
   group: "block",
-  content: "paragraph+",
+  content: "(paragraph | table)+",
   defining: true,
   // Ahead of the editor's own Tab and Enter.
   priority: 200,

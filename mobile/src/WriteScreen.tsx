@@ -1,3 +1,4 @@
+import { inCell, table, unsavedRow } from "../../src/components/table";
 import { Extension } from "@tiptap/core";
 import type { Node as PmNode } from "@tiptap/pm/model";
 import { Plugin, PluginKey } from "@tiptap/pm/state";
@@ -79,6 +80,7 @@ const EXTENSIONS = [
   readingLight,
   sayingShown,
   verse,
+  table,
   box,
   footnote,
   picture,
@@ -530,7 +532,9 @@ function Tools({ editor, onNote, words, onRead, chapterButton }: { editor: Edito
 /** The paragraphs and scene breaks as the reader counts them: empty paragraphs are left out. */
 function blocks(doc: PmNode): { node: PmNode; pos: number }[] {
   const found: { node: PmNode; pos: number }[] = [];
-  doc.descendants((node, pos) => {
+  doc.descendants((node, pos, parent) => {
+    if (unsavedRow(node, parent)) return false;
+    if (inCell(parent)) return void found.push({ node, pos }), false;
     if (node.type.name === "horizontalRule" || node.type.name === "picture" || (node.isTextblock && node.textContent.trim())) found.push({ node, pos });
     return !node.isTextblock;
   });

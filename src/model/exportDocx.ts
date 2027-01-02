@@ -17,16 +17,20 @@ import {
   PageNumber,
   Packer,
   Paragraph,
+  Table,
+  TableCell,
+  TableRow,
   TabStopType,
   TextRun,
   TextWrappingSide,
   TextWrappingType,
   VerticalPositionRelativeFrom,
+  WidthType,
   XmlAttributeComponent,
   XmlComponent,
   type ParagraphChild,
 } from "docx";
-import { chapterMark, isBoxLine, sceneClass, type BookBlock, type BookChapter, type BoxLine } from "./book";
+import { chapterMark, isBoxLine, sceneClass, type BookBlock, type BookTable, type BookChapter, type BoxLine } from "./book";
 import { COVER_RATIO } from "./cover";
 import { INK, printLeading } from "./exportPrint";
 import { logoInches, type BookPage } from "./frontPages";
@@ -77,7 +81,7 @@ const CAPITAL = 0.68 * POINTS;
 
 export async function buildDocx(title: string, chapters: BookChapter[], { front = [], back = [], design, cover, submission, review, pictures = {} }: DocxOptions = {}): Promise<Uint8Array> {
   if (submission) return standardManuscript(title, chapters, submission);
-  const children: Paragraph[] = [];
+  const children: (Paragraph | Table)[] = [];
   const notes: Notes = Object.assign([], { pictures });
   front.forEach((page, pageIndex) => {
     const dedication = page.id === "dedication";
@@ -129,12 +133,44 @@ const namedStyles = (chapters: BookChapter[]) => [
   { id: "Poetry", name: "Poetry", basedOn: "Normal", quickFormat: true },
   { id: "PoetryStanza", name: "Poetry Stanza", basedOn: "Poetry", quickFormat: true },
   ...["Chapter Subtitle", "Epigraph", "Epigraph Source"].map((name) => ({ id: name.replace(" ", ""), name, basedOn: "Normal", quickFormat: true })),
-  ...[...new Set(chapters.flatMap(({ blocks }) => blocks.filter(isBoxLine).map(boxWord)))].flatMap((name) => [
+  ...[...new Set(chapters.flatMap(({ blocks }) => blocks.flatMap((block) => (isBoxLine(block) ? boxWord(block) : block.type === "table" && block.box ? boxWord({ type: block.box }) : []))))].flatMap((name) => [
     { id: name.replaceAll(" ", ""), name, basedOn: "Normal", quickFormat: true },
     // The first line of one that comes straight after another.
     { id: `${name.replaceAll(" ", "")}Start`, name: `${name} Start`, basedOn: name.replaceAll(" ", ""), quickFormat: true },
   ]),
 ];
+/** A table, and the empty line that Word needs after one. Its cells say what box they are in by their style. */
+function tableParagraphs({ rows, box, end }: BookTable, notes: Notes, width: number, spacing: object = {}): (Paragraph | Table)[] {
+  const side = box ? 480 : 0;
+  const columns = rows[0].cells.length;
+  const across = width - side * 2;
+  const share = Math.floor(across / columns);
+  const gap = () => new Paragraph({ spacing: box && !end ? { before: 0, after: 0, line: 60, lineRule: LineRuleType.EXACT } : { before: 0, after: 120 }, children: [] });
+  return [
+    new Table({
+      width: { size: share * columns, type: WidthType.DXA },
+      columnWidths: Array.from({ length: columns }, () => share),
+      ...(side ? { indent: { size: side, type: WidthType.DXA } } : {}),
+      margins: { top: 40, bottom: 40, left: 100, right: 100 },
+      rows: rows.map(
+        ({ head, cells }) =>
+          new TableRow({
+            cantSplit: true,
+            ...(head ? { tableHeader: true } : {}),
+            children: cells.map(
+              ({ inlines, align }) =>
+                new TableCell({
+                  width: { size: share, type: WidthType.DXA },
+                  children: [new Paragraph({ ...(box ? { style: boxStyle({ type: box }) } : {}), alignment: align === "center" ? AlignmentType.CENTER : align ? AlignmentType.RIGHT : AlignmentType.LEFT, spacing: { ...spacing, before: 0, after: 0 }, children: runsFrom(head ? inlines.map((inline) => ({ ...inline, bold: true })) : inlines, false, notes) })],
+                }),
+            ),
+          }),
+      ),
+    }),
+    gap(),
+  ];
+}
+
 /** The subtitle under a chapter's title, and the quotation before its first words. An import and a reviewed copy leave them out of the prose by these names. */
 function openingParagraphs(chapter: BookChapter, { align, after, spacing = {}, between }: { align: (typeof AlignmentType)["LEFT" | "CENTER" | "RIGHT"]; after: number; spacing?: object; /** What goes under the subtitle. */ between?: Paragraph }): Paragraph[] {
   const { subtitle, quote, source } = openingOf(chapter);
@@ -194,7 +230,7 @@ function belowPicture(blocks: BookBlock[], at: number): TextRun[] {
       continue;
     }
     // A box is always below.
-    if (isBoxLine(block)) return [];
+    if (isBoxLine(block) || block.type === "table") return [];
     const inset = block.type === "picture" ? null : block.inlines.flatMap(({ note }) => (note && readPicture(note)) || []).at(-1);
     const picture = block.type === "picture" ? block : inset;
     // In pixels, for lines of the usual size.
@@ -288,7 +324,9 @@ async function standardManuscript(title: string, chapters: BookChapter[], { auth
     new Paragraph({ heading: HeadingLevel.HEADING_1, alignment: AlignmentType.CENTER, keepNext: true, spacing: { ...double, after: openingOf(chapter).subtitle ? 0 : 480 }, children: [new TextRun(chapter.title)] }),
     ...openingParagraphs(chapter, { align: AlignmentType.CENTER, after: 480, spacing: { line: 480 } }),
     ...chapter.blocks.flatMap((block, at) =>
-      isBoxLine(block)
+      block.type === "table"
+        ? tableParagraphs(block, notes, 6.5 * INCH)
+        : isBoxLine(block)
         ? boxParagraph(block, chapter.blocks[at - 1], double, notes)
         : block.type === "scene"
         ? new Paragraph({ alignment: AlignmentType.CENTER, spacing: double, children: [new TextRun("#")] })
@@ -322,7 +360,7 @@ async function standardManuscript(title: string, chapters: BookChapter[], { auth
 
 const wordsIn = (inlines: Inline[]) => bareText(inlinesText(inlines)).split(/\s+/).filter(Boolean).length;
 
-function manuscriptChapter(chapter: BookChapter, newPage: boolean, notes: Notes, pictures: Record<string, Uint8Array>, marked = false): Paragraph[] {
+function manuscriptChapter(chapter: BookChapter, newPage: boolean, notes: Notes, pictures: Record<string, Uint8Array>, marked = false): (Paragraph | Table)[] {
   return [
     new Paragraph({
       pageBreakBefore: newPage,
@@ -332,7 +370,9 @@ function manuscriptChapter(chapter: BookChapter, newPage: boolean, notes: Notes,
     }),
     ...openingParagraphs(chapter, { align: AlignmentType.LEFT, after: 240 }),
     ...chapter.blocks.flatMap((block, at) =>
-      isBoxLine(block)
+      block.type === "table"
+        ? [...underPicture(chapter.blocks, at), ...tableParagraphs(block, notes, 6.26 * INCH)]
+        : isBoxLine(block)
         ? [...underPicture(chapter.blocks, at), ...boxParagraph(block, chapter.blocks[at - 1], { after: 120 }, notes, true)]
         : block.type === "scene"
         ? new Paragraph({ alignment: AlignmentType.CENTER, spacing: { before: 200, after: 200 }, children: [...belowPicture(chapter.blocks, at), new TextRun("* * *")] })
@@ -518,10 +558,10 @@ async function designed({ page, accent, art, dropFont, sceneFont, textFont: carr
       children: [bigLetter(letter, shown, `${-Math.round((0.2 * (page.dropLines - 1) * line) / 10) / 2}pt`)],
     });
 
-  const chapter = async (item: BookChapter, newPage: boolean): Promise<Paragraph[]> => {
+  const chapter = async (item: BookChapter, newPage: boolean): Promise<(Paragraph | Table)[]> => {
     const head = picture("head");
     const tail = picture("tail");
-    const out: Paragraph[] = [];
+    const out: (Paragraph | Table)[] = [];
     const above = page.headPlace === "above";
     const art = (first: boolean) => new Paragraph({ pageBreakBefore: newPage && first, alignment: AlignmentType.CENTER, keepNext: first, spacing: { before: first ? 480 : 0, after: first ? 0 : 480 }, children: [head!] });
     const close = openingOf(item).subtitle ? 100 : undefined;
@@ -547,6 +587,10 @@ async function designed({ page, accent, art, dropFont, sceneFont, textFont: carr
       }
       if (block.type === "picture") {
         out.push(...pictureParagraph(block, pictures[block.src], belowPicture(item.blocks, at)));
+        return;
+      }
+      if (block.type === "table") {
+        out.push(...underPicture(item.blocks, at), ...tableParagraphs(block, notes, COLUMN * 20));
         return;
       }
       if (isBoxLine(block)) {
