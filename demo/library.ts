@@ -4,10 +4,12 @@
  */
 import { cachedWordCount } from "../src/model/wordcache";
 import { splitChapterFile } from "../src/model/markdown";
+import { createPracticeDraft } from "../src/model/practiceDraft";
 import { parseProject } from "../src/model/project";
 import { findNames, findWords, type Hit } from "../src/model/searchAll";
 import type { Arrangement } from "../src/model/spareCovers";
 import { memoryStore } from "../src/storage/memory";
+import { saveStudio } from "../src/storage/projectIO";
 import { base64ToBytes, type ProjectStore } from "../src/storage/store";
 import type { Backup, BackupPlace, BinEntry, BooksFolder, BooksPlan, LibraryListing, LibraryProject, LibraryShelf, LibraryShelfState, SpareCover } from "../src/storage/library";
 
@@ -78,6 +80,9 @@ const opened = fetch(`${import.meta.env.BASE_URL}books.json`)
         else await book.store.writeBytes(path, base64ToBytes(held.base64));
       }
     }
+    // The tutorial's practice draft is the one that opens.
+    const { project, texts } = createPracticeDraft();
+    await saveStudio(add(project.title, project.title).store, project, texts);
     shelves = kept.shelves;
   });
 

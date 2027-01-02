@@ -17,7 +17,7 @@ try {
 }
 
 const watch = new MutationObserver(() => {
-  const book = document.querySelector<HTMLButtonElement>('[aria-label="Open The River Road"]');
+  const book = document.querySelector<HTMLButtonElement>('[aria-label="Open Tourmalin’s Time Cheques"]');
   if (!book) return;
   watch.disconnect();
   book.click();

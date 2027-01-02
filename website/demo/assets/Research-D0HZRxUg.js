@@ -1,0 +1,1 @@
+export{gt as ResearchPage}from"./App-HwNUqcxD.js";
