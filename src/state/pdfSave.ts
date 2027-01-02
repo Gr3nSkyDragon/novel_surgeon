@@ -10,6 +10,9 @@ function desk(): Desk | undefined {
   return (window as unknown as { novelSurgeonDesk?: Desk }).novelSurgeonDesk;
 }
 
+/** Whether the spelling check can be told a book’s own words: in the desktop app. */
+export const canTeachSpelling = (): boolean => !!desk()?.spelling;
+
 /** Words the spelling check should take as right while this book is open. A browser keeps its own dictionary, which no page can add to. */
 export function teachSpelling(words: string[]): void {
   void desk()?.spelling?.(words);

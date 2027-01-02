@@ -78,7 +78,7 @@ type NoteSpot = {
   at: number;
   needle: string;
   excerpt: string;
-  /** Known to the letter, as LanguageTool tells it. */
+  /** Known to the letter, as Harper tells it. */
   exact?: true;
 };
 type HighlightMeta = {
@@ -1352,7 +1352,6 @@ function NoteCard({
 }) {
   const actions = useStudioActions();
   const { rule, fixes = [] } = finding;
-  const word = finding.spot?.text ?? "";
   const below = rect.bottom + 180 < window.innerHeight;
   const left = Math.min(Math.max(12, rect.left), window.innerWidth - 332);
   return (
@@ -1380,12 +1379,7 @@ function NoteCard({
         </span>
       )}
       <span className="row">
-        {finding.spelling && (
-          <button type="button" className="ghost small" onClick={() => actions.changeProject((draft) => ({ ...draft, dictionary: [...(draft.dictionary ?? []).filter((item) => item !== word), word] }), { label: t("the dictionary") })}>
-            {t("Add to dictionary")}
-          </button>
-        )}
-        {rule?.id && !finding.spelling && (
+        {rule?.id && (
           <button
             type="button"
             className="ghost small"

@@ -1240,7 +1240,7 @@ function LineNotes({ scope }: { scope: string }) {
 
   return (
     <div className="insights-body">
-      <Card title={countFor("grammar") ? t("Line notes from Blue Pencil and LanguageTool") : t("Line notes from Blue Pencil")} wide>
+      <Card title={countFor("grammar") ? t("Line notes from Blue Pencil and Harper") : t("Line notes from Blue Pencil")} wide>
         <div className="chip-row" role="group" aria-label={t("Note kinds")}>
           {GROUPS.filter((group) => group !== "grammar" || countFor(group) > 0).map((group) => (
             <button

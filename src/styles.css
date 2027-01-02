@@ -2696,8 +2696,10 @@ body.resizing, body.resizing * { cursor: col-resize !important; user-select: non
   .stat-step { grid-template-columns: 1fr 1fr auto; }
 }
 .grammar-settings { display: grid; gap: 0.7rem; }
+.grammar-settings:empty { display: none; }
 .grammar-settings p { margin: 0; }
-.grammar-port { width: 5.5rem; }
+.grammar-add { margin-top: 0.5rem; }
+.grammar-add input { flex: 1; min-width: 0; }
 .grammar-ignored { list-style: none; margin: 0.4rem 0 0; padding: 0; display: grid; gap: 0.2rem; }
 .grammar-ignored li { display: flex; align-items: center; justify-content: space-between; gap: 0.6rem; font-size: 0.86rem; }
 .note-fixes { flex-wrap: wrap; }

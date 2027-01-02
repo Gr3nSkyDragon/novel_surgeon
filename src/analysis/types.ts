@@ -16,7 +16,6 @@ export type Finding = {
   /** A grammar note's rule, and what could stand there instead. */
   rule?: { id: string; label: string };
   fixes?: string[];
-  spelling?: true;
 };
 
 export const GROUP_LABELS: Record<FindingGroup, string> = {

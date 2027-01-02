@@ -591,8 +591,8 @@ export const LESSONS: Lesson[] = [
     id: "grammar",
     group: "Edit",
     title: t("Grammar"),
-    find: "languagetool grammar check mistakes homophones english second language",
-    asks: [{ goal: t("Find Grammar, under Desk"), say: t("It uses LanguageTool, a free download that runs on this computer. Nothing you write is sent anywhere."), lights: settings("desk"), sees: { at: ".settings-group h3", says: t("Grammar") } }],
+    find: "harper grammar check mistakes homophones english second language",
+    asks: [{ goal: t("Find Grammar, under Desk"), say: t("It runs on this computer. Nothing you write is sent anywhere."), lights: settings("desk"), sees: { at: ".settings-group h3", says: t("Grammar") } }],
   },
   {
     id: "versions",

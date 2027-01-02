@@ -4,7 +4,10 @@ export type Credit = { name: string; by: string; href: string; what: string; ter
 export const CREDITS: { title: string; hint?: string; items: Credit[] }[] = [
   {
     title: "Line notes",
-    items: [{ name: "Blue Pencil", by: "David Condrey, WritersLogic", href: "https://github.com/writerslogic/bluepencil", what: "Finds the repetition, filter words and rhythm that Insights and the line notes show.", terms: "Apache 2.0" }],
+    items: [
+      { name: "Blue Pencil", by: "David Condrey, WritersLogic", href: "https://github.com/writerslogic/bluepencil", what: "Finds the repetition, filter words and rhythm that Insights and the line notes show.", terms: "Apache 2.0" },
+      { name: "Harper", by: "Elijah Potter and Automattic", href: "https://github.com/Automattic/harper", what: "Checks the grammar.", terms: "Apache 2.0" },
+    ],
   },
   {
     title: "Voices",

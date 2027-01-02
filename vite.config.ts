@@ -46,7 +46,7 @@ export default defineConfig({
     format: "es",
   },
   optimizeDeps: {
-    exclude: ["bluepencil-node", "@huggingface/transformers"],
+    exclude: ["bluepencil-node", "harper.js", "@huggingface/transformers"],
     // What the background workers use. Vite doesn't look inside workers when it
     // starts, so it would find these on first use and reload the page, which
     // closes the open book: the first Dictate did just that.

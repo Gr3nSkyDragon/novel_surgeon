@@ -6,9 +6,9 @@ import { analyzeBook } from "../analysis/client";
 import type { OutlinePlan } from "../model/outlinePlan";
 import type { BookStats, StatsChapterInput } from "../analysis/stats";
 import { analyzeStats } from "../analysis/statsClient";
-import { grammarFindings, ownWords, paragraphsOf, readParagraphs } from "../analysis/grammar";
+import { grammarFindings, paragraphsOf, readParagraphs } from "../analysis/grammar";
 import { noteKey, type Finding, type FindingGroup } from "../analysis/types";
-import { askGrammar, grammarNow, openGrammar, useGrammar } from "./grammar";
+import { askGrammar, closeGrammar, useGrammar } from "./grammar";
 import { folderChooser } from "./pdfSave";
 import { savedContact } from "./scriptContact";
 import { submissionOf } from "../model/submission";
@@ -2595,11 +2595,12 @@ export function StudioProvider({ children }: { children: ReactNode }) {
   const [grammarNotes, setGrammarNotes] = useState<Finding[]>(NO_FINDINGS);
   const hasBook = !!project;
   const script = project?.kind === "screenplay";
-  const known = useMemo(() => (project && grammar.on ? [...ownWords(project)].sort().join("\n") : ""), [project?.bible, project?.dictionary, grammar.on]); // eslint-disable-line react-hooks/exhaustive-deps
-  const grammarOpen = grammar.on && grammar.status === "up" && !script;
+  const written = bookLanguage(project);
+  const british = /^en-(GB|AU|IE|NZ|ZA)$/i.test(written);
+  // Harper knows only English.
+  const grammarOpen = grammar.on && !grammar.trouble && !script && /^en\b/i.test(written);
   useEffect(() => {
-    // Started with the first book, not with the app.
-    if (hasBook && grammarNow().on && grammarNow().status === "off") void openGrammar();
+    if (!hasBook) closeGrammar();
   }, [hasBook]);
   useEffect(() => {
     if (!grammarOpen || !wantsFindings || analysisInput.length === 0) {
@@ -2607,8 +2608,7 @@ export function StudioProvider({ children }: { children: ReactNode }) {
       return;
     }
     let canceled = false;
-    const own = new Set(known.split("\n"));
-    const show = () => !canceled && setGrammarNotes(analysisInput.flatMap((chapter) => grammarFindings(chapter, grammar, own)));
+    const show = () => !canceled && setGrammarNotes(analysisInput.flatMap((chapter) => grammarFindings(chapter, british, grammar.ignored)));
     show();
     const timer = window.setTimeout(async () => {
       // The chapter being written first.
@@ -2616,7 +2616,7 @@ export function StudioProvider({ children }: { children: ReactNode }) {
       const order = [...analysisInput].sort((a, b) => Number(b.id === active) - Number(a.id === active));
       try {
         for (const chapter of order) {
-          await readParagraphs(paragraphsOf(chapter.prose), grammar, askGrammar, () => !canceled);
+          await readParagraphs(paragraphsOf(chapter.prose), british, askGrammar, () => !canceled);
           if (canceled) return;
           show();
         }
@@ -2628,7 +2628,7 @@ export function StudioProvider({ children }: { children: ReactNode }) {
       canceled = true;
       window.clearTimeout(timer);
     };
-  }, [analysisInput, wantsFindings, grammarOpen, known, grammar.port, grammar.language, grammar.motherTongue, grammar.picky, grammar.ignored]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [analysisInput, wantsFindings, grammarOpen, british, grammar.ignored]);
 
   const top = undoStack[undoStack.length - 1];
   const dismissedNotes = project?.dismissedNotes;

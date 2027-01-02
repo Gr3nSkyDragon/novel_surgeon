@@ -88,6 +88,7 @@ Everything under Credits keeps its own license.
 The app lists these too, under *Settings > Credits*.
 
 - [Blue Pencil](https://github.com/writerslogic/bluepencil) by David Condrey, WritersLogic (Apache 2.0): the analysis behind Insights and line notes.
+- [Harper](https://github.com/Automattic/harper) by Elijah Potter and Automattic (Apache 2.0): the grammar check.
 - [Kokoro-82M](https://huggingface.co/hexgrad/Kokoro-82M) by hexgrad (Apache 2.0), [converted by onnx-community](https://huggingface.co/onnx-community/Kokoro-82M-v1.0-ONNX): the natural voices. Pronunciation lists and the MP3 encoder are credited in [public/voice](public/voice/README.md).
 - [Whisper](https://github.com/openai/whisper) by OpenAI (MIT): dictation.
 - [llama.cpp](https://github.com/ggml-org/llama.cpp) by Georgi Gerganov and the ggml authors (MIT): the engine that runs Scribe.
