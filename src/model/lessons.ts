@@ -1,5 +1,6 @@
 import { kept, t } from "../i18n";
 import { bible } from "./bible";
+import { bookLanguage } from "./bookLanguage";
 import { lineStops, plotting } from "./plotting";
 import { notesIn } from "./markdown";
 import { picturesIn } from "./pictures";
@@ -233,11 +234,29 @@ export const LESSONS: Lesson[] = [
     ],
   },
   {
+    id: "familytree",
+    group: "Plan",
+    title: t("Family tree"),
+    find: "genealogy dynasty parents children marriage house generations",
+    needs: { has: (project) => people(project) >= 2, say: t("This needs two characters in the Story Bible."), first: "characters" },
+    asks: [
+      { goal: t("Say how two people are related"), say: t("Parents, marriages, and groups draw the tree."), view: "bible", tab: [t("Characters"), "family"], lights: [theirs(`[aria-label="${t("Who")}"]`)], changes: (project) => bible(project).relations },
+      { goal: t("Arrange it by house"), say: t("A house is a group someone belongs to."), view: "bible", tab: [t("Characters"), "family"], lights: [{ at: `[aria-label="${t("Arranged by")}"] button:not(.on)` }], changes: (project) => bible(project).tree?.by },
+    ],
+  },
+  {
     id: "world",
     group: "Plan",
     title: t("Places and things"),
     find: "worldbuilding location setting race group term magic",
     asks: [{ goal: t("Add a place, and name it"), view: "bible", tab: [t("World"), "world"], typed: true, lights: [theirs(".bible-entry-name:placeholder-shown"), { at: ".bible-add-menu button" }, { at: '[data-tour="add-world"]' }], changes: (project) => bible(project).entries.filter((entry) => entry.kind !== "character" && entry.name.trim()).length }],
+  },
+  {
+    id: "owntypes",
+    group: "Plan",
+    title: t("Your own types"),
+    find: "custom fields template culture ship spell god entry subgroup folder",
+    asks: [{ goal: t("Add a type, such as Ship"), say: t("Each entry of that type starts with its fields. A type can be shared as a file."), view: "bible", tab: [t("World"), "world"], lights: [{ at: ".entry-type-add button" }, { at: ".bible-add-menu button", says: t("Your own types") }, { at: ".bible-add-menu button", says: t("Edit types") }, { at: '[data-tour="add-world"]' }], changes: (project) => bible(project).types?.length ?? 0 }],
   },
   {
     id: "maps",
@@ -259,6 +278,27 @@ export const LESSONS: Lesson[] = [
       { goal: t("Start a star chart"), say: t("Solar systems and star systems start here too."), view: "bible", tab: [t("World"), "charts"], lights: [{ at: "button", says: t("Star chart") }], sees: { at: ".chart-maker" } },
       { goal: t("Put down some stars"), say: t("Click for one, or drag to scatter them. Lines joins them, and Library has the real constellations."), lights: [theirs(".mm-stage canvas")], sees: { at: `.mm-top [aria-label="${t("Undo")}"]:not(:disabled)` } },
       { goal: t("Press Done to keep it"), say: t("Places in your Story Bible can be pinned to it."), lights: [{ at: ".mm-top .primary" }], changes: (project) => bible(project).maps },
+    ],
+  },
+  {
+    id: "languages",
+    group: "Plan",
+    title: t("Invented languages"),
+    find: "conlang dictionary lexicon words pronunciation ipa glossary",
+    asks: [
+      { goal: t("Add a language"), view: "bible", tab: [t("World"), "languages"], lights: [{ at: ".lexicon button", says: t("Add language") }], changes: (project) => bible(project).languages?.length ?? 0 },
+      { goal: t("Add a word to it"), say: t("Spelling and Read Aloud learn it, and it can print in a dictionary at the back."), view: "bible", tab: [t("World"), "languages"], lights: [{ at: ".lexicon button", says: t("Add word") }], changes: (project) => bible(project).languages?.map((language) => language.words.length) },
+    ],
+  },
+  {
+    id: "stats",
+    group: "Plan",
+    title: t("Stats"),
+    find: "litrpg progression level skills inventory rpg game sheet formula",
+    needs: PEOPLE,
+    asks: [
+      { goal: t("Start with the usual stats"), say: t("A stat can have a formula, such as CON * 10."), view: "bible", tab: [t("Characters"), "stats"], lights: [{ at: ".stats-page .primary" }], changes: (project) => bible(project).stats?.stats.length ?? 0 },
+      { goal: t("Add a character to them"), say: t("Then add what changes, and the chapter it changes in."), view: "bible", tab: [t("Characters"), "stats"], lights: [theirs(`.stats-page [aria-label="${t("Add a character")}"]`)], changes: (project) => bible(project).stats?.tracks.length ?? 0 },
     ],
   },
   {
@@ -318,7 +358,7 @@ export const LESSONS: Lesson[] = [
     group: "Write",
     title: t("Dictation"),
     find: "speak voice microphone talk speech to text",
-    asks: [{ goal: t("Turn on Dictate, in Tools"), say: t("What you say is typed at the cursor. It’s English only, and the first use downloads 80 MB."), view: "manuscript", lights: tool("Dictate"), sees: { at: ".page-dictation" } }],
+    asks: [{ goal: t("Turn on Dictate, in Tools"), say: t("What you say is typed at the cursor. It’s English only, and the first use downloads 80 MB."), view: "manuscript", lights: tool(t("Dictate")), sees: { at: ".page-dictation" } }],
   },
   {
     id: "notes",
@@ -409,14 +449,28 @@ export const LESSONS: Lesson[] = [
     asks: [{ goal: t("Put a message or box in"), say: t("For text messages, letters, and system boxes."), view: "manuscript", lights: [{ at: ".box-menu .box-arts button" }, ...toolbar(t("Bubbles and boxes")), ...page], changes: (_, texts) => Object.values(texts).join("") }],
   },
   {
+    id: "tables",
+    group: "Write",
+    title: t("Tables"),
+    find: "table rows columns grid stat sheet litrpg",
+    asks: [{ goal: t("Put a table on the page"), say: t("Tab goes to the next cell. It works in a system box, too."), view: "manuscript", lights: [...toolbar(t("Table")), ...page], changes: (_, texts) => Object.values(texts).join("\n").split("\n").filter((line) => line.startsWith("|")).length }],
+  },
+  {
+    id: "booklanguage",
+    group: "Write",
+    title: t("Language and quotation marks"),
+    find: "guillemets german french japanese arabic hebrew right to left rtl quotes translate",
+    asks: [{ goal: t("Change the quotation marks"), say: t("Typing and exports follow the language here, and so does which way the page reads."), lights: [theirs(".settings-dialog .settings-group select"), ...settings("book")], changes: (project) => [bookLanguage(project), project.quotes] }],
+  },
+  {
     id: "goals",
     group: "Write",
     title: t("Goals and milestones"),
     find: "daily word count target streak deadline",
     asks: [
-      { goal: t("Open Goals, in Tools"), lights: tool("Goals"), sees: { at: ".goals-dialog" } },
-      { goal: t("Set a daily goal"), say: t("You set it once, and each book counts its own words toward it."), typed: true, lights: [theirs(".goals-dialog .front-field input"), ...tool("Goals")], sees: { at: ".goals-dialog .front-field:first-of-type input:not(:placeholder-shown)" } },
-      { goal: t("Add a milestone"), say: t("A point to reach by a date, such as the end of act one."), typed: true, lights: [{ at: ".goals-dialog button", says: t("Add a milestone") }, ...tool("Goals")], changes: (project) => project.goals?.milestones },
+      { goal: t("Open Goals, in Tools"), lights: tool(t("Goals")), sees: { at: ".goals-dialog" } },
+      { goal: t("Set a daily goal"), say: t("You set it once, and each book counts its own words toward it."), typed: true, lights: [theirs(".goals-dialog .front-field input"), ...tool(t("Goals"))], sees: { at: ".goals-dialog .front-field:first-of-type input:not(:placeholder-shown)" } },
+      { goal: t("Add a milestone"), say: t("A point to reach by a date, such as the end of act one."), typed: true, lights: [{ at: ".goals-dialog button", says: t("Add a milestone") }, ...tool(t("Goals"))], changes: (project) => project.goals?.milestones },
     ],
   },
   {
@@ -424,7 +478,7 @@ export const LESSONS: Lesson[] = [
     group: "Write",
     title: t("Sprints"),
     find: "timer pomodoro race focus minutes",
-    asks: [{ goal: t("Start a sprint"), say: t("Pick a length, and write until the time is up. You can stop it early."), lights: [{ at: ".sprint-dialog .primary" }, ...tool("Sprints")], sees: { at: ".sprint-pill-clock" } }],
+    asks: [{ goal: t("Start a sprint"), say: t("Pick a length, and write until the time is up. You can stop it early."), lights: [{ at: ".sprint-dialog .primary" }, ...tool(t("Sprints"))], sees: { at: ".sprint-pill-clock" } }],
   },
   {
     id: "mood",
@@ -497,14 +551,14 @@ export const LESSONS: Lesson[] = [
       { goal: t("Dismiss one you don’t agree with"), say: t("It won’t be marked again. Press a note to go to it."), view: "analysis", lights: [{ at: ".finding-row .dismiss" }, { at: `[data-tab-group="${t("Line notes")}"]` }], changes: (project) => project.dismissedNotes?.length ?? 0 },
     ],
   },
-  insight("wordchoice", t("Word choice"), "overused repeated words unique vocabulary", ["Prose", "words"], t("Open Word choice, in Prose"), t("The words you lean on, beside how often published novels use them."), show(["Prose", "words"])),
-  insight("filters", t("Filter words"), "saw felt heard noticed distance deep pov", ["Prose", "filters"], t("Open Filter words, in Prose"), t("“She saw” and “he felt” put someone between the reader and the scene."), show(["Prose", "filters"])),
-  insight("style", "Style", "adverbs passive voice weak verbs", ["Prose", "style"], t("Open Style, in Prose"), t("Adverbs, passive voice, and other habits. Not all of them need fixing."), show(["Prose", "style"])),
-  insight("rhythm", t("Rhythm and dialogue"), "sentence length variety said tags", ["Prose", "rhythm"], t("Open Rhythm & dialogue, in Prose"), t("How long your sentences run, and how much of the book is talk.")),
-  insight("shape", t("Structure and tags"), "chapter length longest shortest pacing", ["Story", "structure"], t("Open Structure & tags, in Story"), t("Chapter lengths side by side. Press a bar to read about that chapter.")),
-  insight("cast", "POV and cast", "point of view balance who scenes together", ["Story", "balance"], t("Open POV & cast, in Story"), t("Who carries the book, and who shares scenes. It reads your scene details.")),
-  insight("voices", "Voices", "dialogue compare characters talk speech", ["Story", "dialogue"], t("Open Voices, in Story"), t("Whether your characters sound different from each other.")),
-  insight("checklist", t("Structural checklist"), "revision developmental edit filler theme", ["Story", "continuity"], t("Open Continuity, in Story"), t("The checklist is at the bottom."), {
+  insight("wordchoice", t("Word choice"), "overused repeated words unique vocabulary", [t("Prose"), "words"], t("Open Word choice, in Prose"), t("The words you lean on, beside how often published novels use them."), show([t("Prose"), "words"])),
+  insight("filters", t("Filter words"), "saw felt heard noticed distance deep pov", [t("Prose"), "filters"], t("Open Filter words, in Prose"), t("“She saw” and “he felt” put someone between the reader and the scene."), show([t("Prose"), "filters"])),
+  insight("style", t("Style"), "adverbs passive voice weak verbs", [t("Prose"), "style"], t("Open Style, in Prose"), t("Adverbs, passive voice, and other habits. Not all of them need fixing."), show([t("Prose"), "style"])),
+  insight("rhythm", t("Rhythm and dialogue"), "sentence length variety said tags", [t("Prose"), "rhythm"], t("Open Rhythm & dialogue, in Prose"), t("How long your sentences run, and how much of the book is talk.")),
+  insight("shape", t("Structure and tags"), "chapter length longest shortest pacing", [t("Story"), "structure"], t("Open Structure & tags, in Story"), t("Chapter lengths side by side. Press a bar to read about that chapter.")),
+  insight("cast", t("POV and cast"), "point of view balance who scenes together", [t("Story"), "balance"], t("Open POV & cast, in Story"), t("Who carries the book, and who shares scenes. It reads your scene details.")),
+  insight("voices", t("Voices"), "dialogue compare characters talk speech", [t("Story"), "dialogue"], t("Open Voices, in Story"), t("Whether your characters sound different from each other.")),
+  insight("checklist", t("Structural checklist"), "revision developmental edit filler theme", [t("Story"), "continuity"], t("Open Continuity, in Story"), t("The checklist is at the bottom."), {
     goal: t("Note one thing to fix"),
     view: "analysis",
     tab: [t("Story"), "continuity"],
@@ -512,7 +566,7 @@ export const LESSONS: Lesson[] = [
     lights: [theirs(`textarea[aria-label$="${t("what to fix")}"]`)],
     changes: (project) => project.structure,
   }),
-  insight("continuity", "Continuity", "contradiction two places at once plot hole dates check", ["Story", "continuity"], t("Open Continuity, in Story"), t("Contradictions in your plan, and setups with no payoff. It goes by your scene details.")),
+  insight("continuity", t("Continuity"), "contradiction two places at once plot hole dates check", [t("Story"), "continuity"], t("Open Continuity, in Story"), t("Contradictions in your plan, and setups with no payoff. It goes by your scene details.")),
   {
     id: "rename",
     group: "Edit",
@@ -533,6 +587,13 @@ export const LESSONS: Lesson[] = [
       { goal: t("Change a line on the page"), say: t("Anything you like. The snapshot has the old words."), view: "manuscript", typed: true, lights: page, changes: (_, texts) => texts },
       { goal: t("Restore the snapshot"), say: t("The words there now are saved as a snapshot first."), view: "manuscript", lights: [{ at: '.snapshots-dialog [data-tour="restore"]:not(:disabled)' }, { at: `.snapshots-dialog ul[aria-label="${t("Snapshots")}"] .snapshot-pick` }, { at: '[data-tour="revisions-snapshots"]:not(:disabled)' }, { at: '[data-tour="menu-revisions"]' }, tools], sees: { at: ".toast", says: t("Restored") } },
     ],
+  },
+  {
+    id: "grammar",
+    group: "Edit",
+    title: t("Grammar"),
+    find: "languagetool grammar check mistakes homophones english second language",
+    asks: [{ goal: t("Find Grammar, under Desk"), say: t("It uses LanguageTool, a free download that runs on this computer. Nothing you write is sent anywhere."), lights: settings("desk"), sees: { at: ".settings-group h3", says: t("Grammar") } }],
   },
   {
     id: "versions",
@@ -591,16 +652,23 @@ export const LESSONS: Lesson[] = [
     find: "voices characters cast act out audio play",
     needs: WRITTEN,
     asks: [
-      { goal: t("Choose voices, in MP3 Audiobook"), say: t("Read Aloud’s settings have it, too. The voices are a 340 MB download, once."), view: "manuscript", lights: [{ at: ".audio-modal button", says: t("Choose voices") }, ...exporting("MP3 Audiobook")], sees: { at: ".modal.table-read" } },
+      { goal: t("Choose voices, in MP3 Audiobook"), say: t("Read Aloud’s settings have it, too. The voices are a 340 MB download, once."), view: "manuscript", lights: [{ at: ".audio-modal button", says: t("Choose voices") }, ...exporting(t("MP3 Audiobook"))], sees: { at: ".modal.table-read" } },
       { goal: t("Give a character a voice"), say: t("Who says what, below, is where to correct a line."), lights: [{ at: ".table-read-head button", says: t("Cast everyone") }, theirs(".table-read-voices")], changes: (project) => project.tableRead },
     ],
+  },
+  {
+    id: "git",
+    group: "Edit",
+    title: t("Git"),
+    find: "commit repository version control history github",
+    asks: [{ goal: t("Find Git, under Books and backups"), say: t("It commits the book’s folder for you, on this computer. It needs Git installed."), lights: settings("backups"), sees: { at: ".settings-group h3", says: t("Git") } }],
   },
   {
     id: "backups",
     group: "Edit",
     title: t("Backups"),
     find: "restore lost recover yesterday old copy save",
-    asks: [{ goal: t("Open Backups, in Revisions"), say: t("Books are backed up by themselves. A backup opens as a copy, or replaces the book."), lights: revisions("Backups"), sees: { at: ".modal-back h2", says: t("Backups") } }],
+    asks: [{ goal: t("Open Backups, in Revisions"), say: t("Books are backed up by themselves. A backup opens as a copy, or replaces the book."), lights: revisions(t("Backups")), sees: { at: ".modal-back h2", says: t("Backups") } }],
   },
   {
     id: "history",
@@ -644,14 +712,14 @@ export const LESSONS: Lesson[] = [
     group: "Publish",
     title: t("Ebook"),
     find: "export epub kindle kdp kobo",
-    asks: [{ goal: t("Open EPUB E-Book, in Export"), say: t("What you fill in here is what stores and readers show."), view: "manuscript", lights: exporting("EPUB E-Book"), sees: { at: ".modal h2", says: t("EPUB E-Book") } }],
+    asks: [{ goal: t("Open EPUB E-Book, in Export"), say: t("What you fill in here is what stores and readers show."), view: "manuscript", lights: exporting(t("EPUB E-Book")), sees: { at: ".modal h2", says: t("EPUB E-Book") } }],
   },
   {
     id: "chapters",
     group: "Publish",
     title: t("Export chapters"),
     find: "one chapter sample markdown pdf some",
-    asks: [{ goal: t("Open Chapters, in Export"), say: t("For a sample, a critique partner, or one act."), view: "manuscript", lights: exporting("Chapters"), sees: { at: ".modal h2", says: t("Export chapters") } }],
+    asks: [{ goal: t("Open Chapters, in Export"), say: t("For a sample, a critique partner, or one act."), view: "manuscript", lights: exporting(t("Chapters")), sees: { at: ".modal h2", says: t("Export chapters") } }],
   },
   {
     id: "paperback",
@@ -668,7 +736,7 @@ export const LESSONS: Lesson[] = [
     group: "Publish",
     title: t("Audiobook"),
     find: "mp3 listen export voice narrate",
-    asks: [{ goal: t("Open MP3 Audiobook, in Export"), say: t("Good for listening to a draft away from the desk."), view: "manuscript", lights: exporting("MP3 Audiobook"), sees: { at: ".modal h2", says: "MP3 audiobook" } }],
+    asks: [{ goal: t("Open MP3 Audiobook, in Export"), say: t("Good for listening to a draft away from the desk."), view: "manuscript", lights: exporting(t("MP3 Audiobook")), sees: { at: ".modal h2", says: t("MP3 audiobook") } }],
   },
   {
     id: "serial",

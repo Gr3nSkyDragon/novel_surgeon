@@ -1,5 +1,6 @@
 import { t } from "../i18n";
 import { INTERFACE_LANGUAGES, chooseInterfaceLanguage, interfaceLanguage } from "../language";
+import { keepSettings } from "../state/keptSettings";
 import { useStudio } from "../state/studio";
 import { Group } from "./controls";
 
@@ -10,6 +11,8 @@ export function InterfaceLanguage() {
   const change = async (id: string) => {
     if (studio.project) await studio.closeProject();
     chooseInterfaceLanguage(id);
+    // Without this, the copy kept with the books would put the old language back.
+    keepSettings();
     window.location.reload();
   };
   return (

@@ -316,6 +316,8 @@ function pageCss(size: string, options: PrintOptions): string {
 }
 ${page.dropOptical ? `${openLetters} { margin-right: calc(${gap} * ${OPEN_INITIAL_SHARE}); }` : ""}
 /* A chapter-opening paragraph that breaks across pages: only the first part gets the letter. */
+/* The letter hangs below a short opening, and a table or box would be set over it. */
+.book-print p.chapter-open:not([data-split-from]):has(+ :is(.table, .box)) { min-height: ${page.dropCap === "raised" ? 1 : page.dropLines}lh; }
 .book-print p.chapter-open[data-split-from]::first-letter { initial-letter: normal; font: inherit; color: inherit; margin: 0; }`;
   // Room above the copyright text, so it sits low on the page at any trim size.
   const pageHeight = Number.parseFloat(size.split(" ")[1]) || 9;
