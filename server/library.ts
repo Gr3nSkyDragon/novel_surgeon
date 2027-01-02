@@ -3,6 +3,7 @@ import path from "node:path";
 import { backUp, backupsFolder, forgetSession, isReserved, listBackups, moveBackups, purgeBackups, restoreBackup, touched, type BackupReason } from "./backups.ts";
 import { answerCovers, backUpCovers, binCover, coverFile, unbinCover } from "./covers.ts";
 import { booksFolder, libraryRoot, moveBooks, openRoot, planBooks, useBooks } from "./booksFolder.ts";
+import { answerGrammar } from "./grammar.ts";
 import { answerPages } from "./pages.ts";
 import { backupPlace, bookFolder, choosePlace, isOutside, openOutside } from "./places.ts";
 
@@ -59,6 +60,8 @@ export type LibraryReply = { status: number; headers: Record<string, string>; bo
 
 /** Answer one request. Never throws: problems come back as an error reply. */
 export async function answerLibrary(request: LibraryRequest): Promise<LibraryReply> {
+  // It touches no books, so it neither waits for them nor holds them up.
+  if (request.url.startsWith("/api/library/grammar/")) return answerGrammar(request);
   // While the books move to another folder everything else waits, or a save could land in the old one.
   while (moving) await moving;
   answering += 1;

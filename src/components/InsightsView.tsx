@@ -52,7 +52,7 @@ const tabGroups = (noteCount: number): TabGroup<Tab>[] => [
   { label: "History", tabs: [{ id: "history", label: "History" }] },
 ];
 
-const GROUPS: FindingGroup[] = ["repetition", "style", "rhythm", "dialogue", "narrative"];
+const GROUPS: FindingGroup[] = ["repetition", "style", "rhythm", "dialogue", "narrative", "grammar"];
 
 export function InsightsView() {
   const studio = useStudio();
@@ -1211,10 +1211,15 @@ function PacingTable({ stats, columns, title }: { stats: BookStats; columns: Sum
 /* Blue Pencil line notes                                              */
 /* ------------------------------------------------------------------ */
 
+const MOST_SHOWN = 400;
+
 function LineNotes({ scope }: { scope: string }) {
   const studio = useStudio();
   const findings = studio.findings.filter((finding) => scope === "book" || finding.chapterId === scope);
   const visible = findings.filter((finding) => studio.groups[finding.group]);
+  /** As many as the page can take, from a little before the note the writer came from when it is further on. */
+  const from = Math.max(0, visible.findIndex((finding) => finding.id === studio.noteFocus?.id) - MOST_SHOWN + 20);
+  const shown = visible.slice(from, from + MOST_SHOWN);
   const countFor = (group: FindingGroup) => findings.filter((finding) => finding.group === group).length;
   const focus = studio.noteFocus;
   const [flashId, setFlashId] = useState<string | null>(null);
@@ -1235,9 +1240,9 @@ function LineNotes({ scope }: { scope: string }) {
 
   return (
     <div className="insights-body">
-      <Card title="Line notes from Blue Pencil" wide>
+      <Card title={countFor("grammar") ? "Line notes from Blue Pencil and LanguageTool" : "Line notes from Blue Pencil"} wide>
         <div className="chip-row" role="group" aria-label="Note kinds">
-          {GROUPS.map((group) => (
+          {GROUPS.filter((group) => group !== "grammar" || countFor(group) > 0).map((group) => (
             <button
               key={group}
               type="button"
@@ -1264,7 +1269,7 @@ function LineNotes({ scope }: { scope: string }) {
           <p className="muted">{findings.length === 0 ? "No notes left." : "No notes of the kinds shown."}</p>
         ) : (
           <ul className="finding-list">
-            {visible.slice(0, 400).map((finding) => (
+            {shown.map((finding) => (
               <li
                 key={finding.id}
                 id={`note-${finding.id}`}
@@ -1284,7 +1289,8 @@ function LineNotes({ scope }: { scope: string }) {
                   {finding.excerpt && <q>{finding.excerpt}</q>}
                   {explainNote(finding) && <span className="note-why">{explainNote(finding)}</span>}
                   <span className="muted small">
-                    {finding.chapterTitle} · line {finding.line}
+                    {finding.chapterTitle}
+                    {finding.line > 0 && ` · line ${finding.line}`}
                   </span>
                 </button>
                 <button
@@ -1300,7 +1306,7 @@ function LineNotes({ scope }: { scope: string }) {
             ))}
           </ul>
         )}
-        {visible.length > 400 && <p className="muted small">Showing the first 400 of {visible.length.toLocaleString()} notes.</p>}
+        {visible.length > MOST_SHOWN && <p className="muted small">Showing {MOST_SHOWN} of {visible.length.toLocaleString()} notes.</p>}
       </Card>
     </div>
   );

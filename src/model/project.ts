@@ -643,6 +643,7 @@ export function parseProject(raw: string): Project {
     versions: parseVersions(data.versions),
     pad: typeof data.pad === "string" ? data.pad : undefined,
     autoNumber: typeof data.autoNumber === "boolean" ? data.autoNumber : undefined,
+    dictionary: Array.isArray(data.dictionary) && data.dictionary.length ? data.dictionary.filter((word) => typeof word === "string" && !!word.trim()) : undefined,
     sayings: Array.isArray(data.sayings) ? data.sayings.filter((item) => typeof item?.word === "string" && typeof item?.as === "string") : undefined,
     phone: parsePhone(data.phone),
     clashes: parseClashes(data.clashes, new Set(data.chapters.map((chapter) => chapter.id))),

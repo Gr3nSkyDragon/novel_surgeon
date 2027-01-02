@@ -5,7 +5,9 @@ import { analyzeBook } from "../analysis/client";
 import type { OutlinePlan } from "../model/outlinePlan";
 import type { BookStats, StatsChapterInput } from "../analysis/stats";
 import { analyzeStats } from "../analysis/statsClient";
+import { grammarFindings, ownWords, paragraphsOf, readParagraphs } from "../analysis/grammar";
 import { noteKey, type Finding, type FindingGroup } from "../analysis/types";
+import { askGrammar, grammarNow, openGrammar, useGrammar } from "./grammar";
 import { folderChooser } from "./pdfSave";
 import { savedContact } from "./scriptContact";
 import { submissionOf } from "../model/submission";
@@ -458,8 +460,10 @@ const DEFAULT_GROUPS: Record<FindingGroup, boolean> = {
   rhythm: true,
   dialogue: true,
   narrative: true,
+  grammar: true,
 };
 
+const NO_FINDINGS: Finding[] = [];
 const UNDO_LIMIT = 60;
 const RESEARCH_LIMIT = 200 * 1024 * 1024;
 const COALESCE_MS = 1200;
@@ -2580,13 +2584,59 @@ export function StudioProvider({ children }: { children: ReactNode }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [analysisInput, view]);
 
+  const grammar = useGrammar();
+  const [grammarNotes, setGrammarNotes] = useState<Finding[]>(NO_FINDINGS);
+  const hasBook = !!project;
+  const script = project?.kind === "screenplay";
+  const known = useMemo(() => (project && grammar.on ? [...ownWords(project)].sort().join("\n") : ""), [project?.bible, project?.dictionary, grammar.on]); // eslint-disable-line react-hooks/exhaustive-deps
+  const grammarOpen = grammar.on && grammar.status === "up" && !script;
+  useEffect(() => {
+    // Started with the first book, not with the app.
+    if (hasBook && grammarNow().on && grammarNow().status === "off") void openGrammar();
+  }, [hasBook]);
+  useEffect(() => {
+    if (!grammarOpen || !wantsFindings || analysisInput.length === 0) {
+      if (!grammarOpen) setGrammarNotes(NO_FINDINGS);
+      return;
+    }
+    let canceled = false;
+    const own = new Set(known.split("\n"));
+    const show = () => !canceled && setGrammarNotes(analysisInput.flatMap((chapter) => grammarFindings(chapter, grammar, own)));
+    show();
+    const timer = window.setTimeout(async () => {
+      // The chapter being written first.
+      const active = live.current.activeChapterId;
+      const order = [...analysisInput].sort((a, b) => Number(b.id === active) - Number(a.id === active));
+      try {
+        for (const chapter of order) {
+          await readParagraphs(paragraphsOf(chapter.prose), grammar, askGrammar, () => !canceled);
+          if (canceled) return;
+          show();
+        }
+      } catch {
+        // Settings says what went wrong.
+      }
+    }, 1100);
+    return () => {
+      canceled = true;
+      window.clearTimeout(timer);
+    };
+  }, [analysisInput, wantsFindings, grammarOpen, known, grammar.port, grammar.language, grammar.motherTongue, grammar.picky, grammar.ignored]); // eslint-disable-line react-hooks/exhaustive-deps
+
   const top = undoStack[undoStack.length - 1];
   const dismissedNotes = project?.dismissedNotes;
+  const allFindings = useMemo(() => {
+    if (!grammarNotes.length) return findings;
+    // With the rest of each chapter's notes, and first among them.
+    const order = new Map(analysisInput.map((chapter, index) => [chapter.id, index]));
+    const place = (finding: Finding) => order.get(finding.chapterId ?? "") ?? order.size;
+    return [...grammarNotes, ...findings].sort((a, b) => place(a) - place(b));
+  }, [findings, grammarNotes, analysisInput]);
   const visibleFindings = useMemo(() => {
-    if (!dismissedNotes?.length) return findings;
+    if (!dismissedNotes?.length) return allFindings;
     const dismissed = new Set(dismissedNotes);
-    return findings.filter((finding) => !dismissed.has(noteKey(finding)));
-  }, [findings, dismissedNotes]);
+    return allFindings.filter((finding) => !dismissed.has(noteKey(finding)));
+  }, [allFindings, dismissedNotes]);
   const state = useMemo<StudioValue>(
     () => ({
       ...actions,
@@ -2608,7 +2658,7 @@ export function StudioProvider({ children }: { children: ReactNode }) {
       titlePrompt,
       print,
       findings: visibleFindings,
-      dismissedCount: findings.length - visibleFindings.length,
+      dismissedCount: allFindings.length - visibleFindings.length,
       noteFocus,
       analysisError,
       analysisNote,

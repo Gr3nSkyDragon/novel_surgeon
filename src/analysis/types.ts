@@ -1,4 +1,4 @@
-export type FindingGroup = "repetition" | "style" | "rhythm" | "dialogue" | "narrative";
+export type FindingGroup = "repetition" | "style" | "rhythm" | "dialogue" | "narrative" | "grammar";
 
 export type Finding = {
   id: string;
@@ -10,6 +10,12 @@ export type Finding = {
   column: number;
   chapterId?: string;
   chapterTitle?: string;
+  /** Just where it is, when that is known: the block, and the words in it. Line and column are then 0. */
+  spot?: { block: number; at: number; text: string };
+  /** A grammar note's rule, and what could stand there instead. */
+  rule?: { id: string; label: string };
+  fixes?: string[];
+  spelling?: true;
 };
 
 export const GROUP_LABELS: Record<FindingGroup, string> = {
@@ -18,6 +24,7 @@ export const GROUP_LABELS: Record<FindingGroup, string> = {
   rhythm: "Rhythm",
   dialogue: "Dialogue",
   narrative: "Narrative",
+  grammar: "Grammar",
 };
 
 /** One highlight color per kind of note, used in the text and in the list. */
@@ -27,6 +34,7 @@ export const GROUP_COLORS: Record<FindingGroup, string> = {
   rhythm: "#9b7fd4",
   dialogue: "#3fae86",
   narrative: "#e07562",
+  grammar: "#d05f9f",
 };
 
 /**
@@ -55,6 +63,7 @@ const EXPLANATIONS: [RegExp, string][] = [
 
 /** A plain-English line for notes whose message is only the flagged word. */
 export function explainNote(finding: Finding): string | null {
+  if (finding.group === "grammar") return null;
   const label = `${finding.label} ${finding.message}`.toLowerCase();
   for (const [pattern, text] of EXPLANATIONS) if (pattern.test(label)) return text;
   return null;

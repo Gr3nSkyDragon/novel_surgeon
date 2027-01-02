@@ -179,7 +179,7 @@ function Shell() {
   useShortcuts(openHelp, !script);
   useWheelZoom();
   const bookOpen = !!studio.project;
-  const ownWords = useMemo(() => lexiconSpellings(studio.project).join("\n"), [studio.project]);
+  const ownWords = useMemo(() => [...new Set([...lexiconSpellings(studio.project), ...(studio.project?.dictionary ?? [])])].join("\n"), [studio.project]);
   useEffect(() => teachSpelling(ownWords ? ownWords.split("\n") : []), [ownWords]);
   useEffect(() => {
     // The next book has other notes.

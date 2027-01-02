@@ -359,6 +359,8 @@ export type Project = {
   scratch?: ScratchNote[];
   /** How names are said when the book is read aloud: the word, and a spelling that sounds right. */
   sayings?: { word: string; as: string }[];
+  /** Words the spelling and grammar checks should take as right in this book. */
+  dictionary?: string[];
   /** Set when this is a screenplay: its one chapter holds the script, as Fountain (see model/screenplay). */
   kind?: "screenplay";
   script?: ScriptInfo;

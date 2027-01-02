@@ -1,3 +1,4 @@
+import { GrammarGroup } from "./GrammarSettings";
 import { CUSTOM_DESK, contrastOf, customTheme, deskTheme, type CustomDesk } from "../model/deskThemes";
 import { autoNumbers } from "../model/chapterNumbers";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
@@ -257,6 +258,7 @@ function DeskSection() {
             onChange={(focusOn) => setAppearance({ focusOn })}
           />
         </Group>
+        <GrammarGroup />
         <Group title="Projects">
           <Toggle
             checked={appearance.bookInfo}

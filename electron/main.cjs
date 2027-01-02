@@ -121,7 +121,7 @@ function serveDesk() {
   protocol.handle("app", async (request) => {
     const { pathname, search } = new URL(request.url);
     if (pathname.startsWith("/api/library")) {
-      const saving = request.method !== "GET";
+      const saving = request.method !== "GET" && !pathname.startsWith("/api/library/grammar/");
       if (saving) writing += 1;
       try {
         const reply = await answerLibrary({ method: request.method, url: pathname + search, body: () => request.text() });

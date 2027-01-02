@@ -11,9 +11,10 @@ import StarterKit from "@tiptap/starter-kit";
 import { Fragment, memo, useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { highlightNeedle } from "../analysis/normalize";
+import { grammarNow, ignoreRule, setGrammar } from "../state/grammar";
 import { GROUP_COLORS, GROUP_LABELS, explainNote, type Finding } from "../analysis/types";
 import { bookMatches, type BookMatch } from "../model/find";
-import { NOTE_MARK, docToProse, docToSource, inlinesText, isBox, isSceneMarker, notesIn, lineBlocks, parseProse, sourceToDoc, type EditorDoc, type EditorNode, type Inline } from "../model/markdown";
+import { NOTE_MARK, docToProse, docToSource, inlinesText, isBox, isSceneMarker, notesIn, lineBlocks, parseProse, serializeInlines, sourceToDoc, type EditorDoc, type EditorNode, type Inline } from "../model/markdown";
 import { guideBeats } from "../model/beats";
 import { locateQuote } from "../model/notePins";
 import { initialOf } from "../model/pageStyle";
@@ -69,7 +70,16 @@ import { vimCursor, vimKey } from "./vimKeys";
 import { findAgain, lendFinder, vimMode } from "../state/vim";
 
 /** A line note pinned to a spot in the chapter: its block, and roughly how far into it. */
-type NoteSpot = { id: string; color: string; block: number; at: number; needle: string; excerpt: string };
+type NoteSpot = {
+  id: string;
+  color: string;
+  block: number;
+  at: number;
+  needle: string;
+  excerpt: string;
+  /** Known to the letter, as LanguageTool tells it. */
+  exact?: true;
+};
 type HighlightMeta = {
   notes: NoteSpot[];
   pattern: { source: string; flags: string } | null;
@@ -1289,7 +1299,20 @@ function ChapterEditor({
               setTip(null);
               actions.dismissNote(tip.finding);
             }}
+            onFix={(fix) => {
+              const { mark } = tip;
+              setTip(null);
+              if (!mark.isConnected) return;
+              const from = editor.view.posAtDOM(mark, 0);
+              const spot = spots.find((item) => item.id === tip.finding.id);
+              const range = spot && rangeFor(editor.state.doc, spot);
+              // Only the words the note is about, if they are still there.
+              if (!range || from < range.from || from > range.to) return;
+              editor.view.dispatch(editor.state.tr.insertText(source ? serializeInlines([{ text: fix }]) : fix, range.from, range.to));
+              editor.view.focus();
+            }}
             onSynonyms={
+              !tip.finding.fixes?.length &&
               /^\p{L}[\p{L}'’-]*$/u.test(tip.word)
                 ? () => {
                     const mark = tip.mark;
@@ -1315,6 +1338,7 @@ function NoteCard({
   onShow,
   onDismiss,
   onSynonyms,
+  onFix,
 }: {
   finding: Finding;
   rect: DOMRect;
@@ -1323,7 +1347,11 @@ function NoteCard({
   onShow: () => void;
   onDismiss: () => void;
   onSynonyms?: () => void;
+  onFix: (fix: string) => void;
 }) {
+  const actions = useStudioActions();
+  const { rule, fixes = [] } = finding;
+  const word = finding.spot?.text ?? "";
   const below = rect.bottom + 180 < window.innerHeight;
   const left = Math.min(Math.max(12, rect.left), window.innerWidth - 332);
   return (
@@ -1341,7 +1369,35 @@ function NoteCard({
       </span>
       <strong>{finding.message}</strong>
       {explainNote(finding) && <span className="note-why">{explainNote(finding)}</span>}
+      {fixes.length > 0 && (
+        <span className="row note-fixes">
+          {fixes.map((fix) => (
+            <button key={fix} type="button" className="small" onClick={() => onFix(fix)}>
+              {fix || "Take it out"}
+            </button>
+          ))}
+        </span>
+      )}
       <span className="row">
+        {finding.spelling && (
+          <button type="button" className="ghost small" onClick={() => actions.changeProject((draft) => ({ ...draft, dictionary: [...(draft.dictionary ?? []).filter((item) => item !== word), word] }), { label: "the dictionary" })}>
+            Add to dictionary
+          </button>
+        )}
+        {rule?.id && !finding.spelling && (
+          <button
+            type="button"
+            className="ghost small"
+            title={rule.label}
+            onClick={() => {
+              const before = grammarNow().ignored;
+              ignoreRule(rule);
+              actions.notify("That rule is ignored from now on.", { action: { label: "Undo", run: () => setGrammar({ ignored: before }) } });
+            }}
+          >
+            Ignore this rule
+          </button>
+        )}
         {onSynonyms && (
           <button type="button" className="ghost small" onClick={onSynonyms}>
             Synonyms
@@ -1768,6 +1824,11 @@ function spotsFor(prose: string, findings: Finding[]): NoteSpot[] {
   const lines = lineBlocks(prose);
   const spots: NoteSpot[] = [];
   for (const finding of findings) {
+    if (finding.spot) {
+      const { block, at, text } = finding.spot;
+      spots.push({ id: finding.id, color: GROUP_COLORS[finding.group], block, at, needle: text, excerpt: "", exact: true });
+      continue;
+    }
     const place = lines[finding.line - 1];
     if (!place) continue;
     const column = finding.column - 1;
@@ -1809,7 +1870,7 @@ function rangeFor(doc: PmNode, spot: NoteSpot, blocks?: DocBlock[]): TextRange |
   if (!block || !block.text) return null;
   const lower = block.text.toLowerCase();
   const nearest = (needle: string) => {
-    if (needle.length < 2) return -1;
+    if (!needle) return -1;
     const target = needle.toLowerCase();
     let best = -1;
     for (let at = lower.indexOf(target); at >= 0; at = lower.indexOf(target, at + 1)) {
@@ -2061,17 +2122,26 @@ function applyCaret(editor: Editor, request: Exclude<CaretRequest, { kind: "inse
 function decorationsFor(doc: PmNode, meta: HighlightMeta): DecorationSet {
   const decorations: Decoration[] = [];
   const blocks = docBlocks(doc);
-  for (const spot of meta.notes) {
+  // One note inside another has its own words to itself, and the longer one the rest: the page can only tell one note for each word.
+  const notes = meta.notes.flatMap((spot) => {
     const range = rangeFor(doc, spot, blocks);
-    if (!range || range.from >= range.to) continue;
-    const focused = spot.id === meta.focusId;
-    decorations.push(
-      Decoration.inline(range.from, range.to, {
-        class: focused ? "finding-mark finding-focus" : "finding-mark",
-        style: `--note: ${spot.color}`,
-        "data-note": spot.id,
-      }),
-    );
+    return range && range.from < range.to ? [{ spot, ...range }] : [];
+  });
+  const size = (note: TextRange) => note.to - note.from;
+  const taken: TextRange[] = [];
+  for (const { spot, from, to } of notes.sort((a, b) => size(a) - size(b) || Number(!a.spot.exact) - Number(!b.spot.exact))) {
+    const inside = taken.filter((range) => range.from < to && range.to > from).sort((a, b) => a.from - b.from);
+    const attributes = {
+      class: spot.id === meta.focusId ? "finding-mark finding-focus" : "finding-mark",
+      style: `--note: ${spot.color}`,
+      "data-note": spot.id,
+    };
+    let at = from;
+    for (const range of [...inside, { from: to, to }]) {
+      if (range.from > at) decorations.push(Decoration.inline(at, range.from, attributes));
+      at = Math.max(at, range.to);
+    }
+    taken.push({ from, to });
   }
   if (meta.pattern) {
     const pattern = new RegExp(meta.pattern.source, meta.pattern.flags.includes("g") ? meta.pattern.flags : `${meta.pattern.flags}g`);
