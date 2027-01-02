@@ -4,7 +4,7 @@ import { entryAt, relationAt } from "../model/changes";
 import { parseProse } from "../model/markdown";
 import { storyOrder } from "../model/plotting";
 import { manuscriptOrder } from "../model/project";
-import { otherEnd, relationKind, relationsOf } from "../model/relations";
+import { choiceLabel, choiceOf, otherEnd, relationsOf } from "../model/relations";
 import { researchOf } from "../model/research";
 import type { Project } from "../model/types";
 import { requestEntry } from "../state/bibleNav";
@@ -215,7 +215,7 @@ function EntryCard({ entry: own, project, chapterId, assetUrls, onShow }: { entr
                   <button type="button" className="link-button" onClick={() => other && onShow(other.id)}>
                     {other?.name.trim() || "Unnamed"}
                   </button>{" "}
-                  <span className="muted">{[relationKind(relation.kind).label.toLowerCase(), relation.note].filter(Boolean).join(", ")}</span>
+                  <span className="muted">{[choiceLabel(choiceOf(relation, entry.id)).toLowerCase(), relation.note].filter(Boolean).join(", ")}</span>
                 </dd>
               );
             })}

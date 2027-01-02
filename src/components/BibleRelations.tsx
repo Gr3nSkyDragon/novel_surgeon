@@ -19,7 +19,7 @@ import {
 import "@xyflow/react/dist/style.css";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { bible, byName, entryById, type Entry } from "../model/bible";
-import { addRelation, clearMapPlaces, mapEntries, mapLayout, otherEnd, placeOnMap, RELATION_KINDS, relationKind, relationsOf, removeRelation, updateRelation, type Relation, type RelationKind } from "../model/relations";
+import { addRelation, choiceOf, chooseRelation, clearMapPlaces, mapEntries, mapLayout, otherEnd, placeOnMap, RELATION_CHOICES, RELATION_KINDS, relationKind, relationsOf, removeRelation, updateRelation, type Relation, type RelationChoice, type RelationKind } from "../model/relations";
 import { addRelationChange, entryAt, inOrder, relationAt, relationTurns, removeRelationChange, updateRelationChange, type RelationChange } from "../model/changes";
 import { storyOrder } from "../model/plotting";
 import type { Project } from "../model/types";
@@ -30,22 +30,24 @@ import { CloseIcon } from "./Icons";
 const nameOf = (entry: Entry | undefined) => entry?.name.trim() || "Unnamed";
 
 /** One link's kind and note, changed in place. */
-export function RelationFields({ project, relation, label }: { project: Project; relation: Relation; label: string }) {
+/** `of` is whose page it is on. On the map it is nobody's, so a parent is named. */
+export function RelationFields({ project, relation, label, of }: { project: Project; relation: Relation; label: string; of?: string }) {
   const actions = useStudioActions();
+  const viewer = of ?? relation.to;
   return (
     <div className="relation-row">
       <span className="relation-who" title={label}>
         {label}
       </span>
       <select
-        value={relation.kind}
+        value={choiceOf(relation, viewer)}
         aria-label={`Relationship with ${label}`}
         style={{ borderColor: relationKind(relation.kind).hex }}
-        onChange={(event) => actions.changeProject((current) => updateRelation(current, relation.id, { kind: event.target.value as RelationKind }), { label: "the relationship" })}
+        onChange={(event) => actions.changeProject((current) => chooseRelation(current, relation, viewer, event.target.value as RelationChoice), { label: "the relationship" })}
       >
-        {RELATION_KINDS.map((kind) => (
+        {RELATION_CHOICES.map((kind) => (
           <option key={kind.id} value={kind.id}>
-            {kind.label}
+            {!of && (kind.id === "parent" || kind.id === "child") ? `${nameOf(entryById(project, kind.id === "parent" ? otherEnd(relation, viewer) : viewer))} is the parent` : kind.label}
           </option>
         ))}
       </select>
@@ -81,7 +83,7 @@ function RelationTurn({ project, relation, change, label }: { project: Project; 
         <ChapterOptions project={project} />
       </select>
       <select value={change.kind} aria-label={`Relationship with ${label} from then on`} style={{ borderColor: relationKind(change.kind).hex }} onChange={(event) => set({ kind: event.target.value as RelationKind })}>
-        {RELATION_KINDS.map((kind) => (
+        {RELATION_KINDS.filter((kind) => kind.id !== "parent" || change.kind === "parent").map((kind) => (
           <option key={kind.id} value={kind.id}>
             {kind.label}
           </option>
@@ -107,7 +109,7 @@ export function EntryRelations({ entry, project }: { entry: Entry; project: Proj
     <section className="bible-entry-section">
       <h3>Who they know</h3>
       {links.map((relation) => (
-        <RelationFields key={relation.id} project={project} relation={relation} label={nameOf(entryById(project, otherEnd(relation, entry.id)))} />
+        <RelationFields key={relation.id} of={entry.id} project={project} relation={relation} label={nameOf(entryById(project, otherEnd(relation, entry.id)))} />
       ))}
       <select className="bible-chip-add" value="" aria-label="Add someone they know" onChange={(event) => event.target.value && actions.changeProject((current) => addRelation(current, entry.id, event.target.value).project, { label: "a relationship" })}>
         <option value="">Add someone</option>
@@ -267,7 +269,7 @@ function MapCanvas({ project, onOpen }: { project: Project; onOpen: (id: string)
         )}
         <Panel position="bottom-center" className="relation-legend">
           {relationsOf(project).length ? (
-            RELATION_KINDS.map((kind) => (
+            RELATION_KINDS.filter((kind) => relationsOf(project).some((relation) => relation.kind === kind.id || relation.changes?.some((change) => change.kind === kind.id))).map((kind) => (
               <span key={kind.id}>
                 <svg width="26" height="6" aria-hidden="true">
                   <line x1="0" y1="3" x2="26" y2="3" stroke={kind.hex} strokeWidth="2.5" strokeDasharray={kind.dash} />

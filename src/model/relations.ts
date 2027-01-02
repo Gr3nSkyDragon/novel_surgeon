@@ -8,7 +8,7 @@ import type { Project } from "./types";
  * Relationships map. A link has no direction; its note says the rest ("owes
  * him money"). Two people can have more than one, such as family and enemy.
  */
-export type RelationKind = "ally" | "enemy" | "family" | "romance" | "knows";
+export type RelationKind = "ally" | "enemy" | "family" | "romance" | "knows" | "parent" | "spouse" | "rival" | "member";
 
 export type Relation = { id: string; from: string; to: string; kind: RelationKind; note?: string; /** How it turns from some chapter on (see model/changes). */ changes?: RelationChange[] };
 
@@ -19,7 +19,26 @@ export const RELATION_KINDS: { id: RelationKind; label: string; hex: string; das
   { id: "family", label: "Family", hex: "#5b8fd0", dash: "16 4" },
   { id: "romance", label: "Romance", hex: "#cf6a9c", dash: "2 5" },
   { id: "knows", label: "Knows", hex: "#94897a", dash: "5 5" },
+  // From the parent, to the child.
+  { id: "parent", label: "Parent", hex: "#3a78b8" },
+  { id: "spouse", label: "Spouse", hex: "#b8498a" },
+  { id: "rival", label: "Rival", hex: "#d98a2b", dash: "12 4 2 4" },
+  { id: "member", label: "Member", hex: "#8a6fc0", dash: "2 4 8 4" },
 ];
+
+/** What a link can be made into: a parent link has a direction, so it is two choices. */
+export type RelationChoice = RelationKind | "child";
+export const RELATION_CHOICES: { id: RelationChoice; label: string }[] = RELATION_KINDS.flatMap(({ id, label }): { id: RelationChoice; label: string }[] => (id === "parent" ? [{ id, label }, { id: "child", label: "Child" }] : [{ id, label }]));
+
+/** What the other end of a link is to this one: their parent, or their child. */
+export const choiceOf = (relation: Relation, entryId: string): RelationChoice => (relation.kind === "parent" && relation.from === entryId ? "child" : relation.kind);
+export const choiceLabel = (choice: RelationChoice): string => RELATION_CHOICES.find((item) => item.id === choice)!.label;
+
+export function chooseRelation(project: Project, relation: Relation, entryId: string, choice: RelationChoice): Project {
+  const other = otherEnd(relation, entryId);
+  if (choice === "child") return updateRelation(project, relation.id, { kind: "parent", from: entryId, to: other });
+  return updateRelation(project, relation.id, choice === "parent" ? { kind: "parent", from: other, to: entryId } : { kind: choice });
+}
 
 export const relationKind = (id: RelationKind) => RELATION_KINDS.find((kind) => kind.id === id)!;
 
@@ -50,7 +69,7 @@ export function addRelation(project: Project, from: string, to: string, kind: Re
   return { project: withBible(project, (current) => withRelations(current, [...(current.relations ?? []), { id, from, to, kind }])), id };
 }
 
-export function updateRelation(project: Project, id: string, patch: { kind?: RelationKind; note?: string }): Project {
+export function updateRelation(project: Project, id: string, patch: { kind?: RelationKind; note?: string; from?: string; to?: string }): Project {
   return withBible(project, (current) => {
     const old = current.relations?.find((item) => item.id === id);
     if (!old) return current;

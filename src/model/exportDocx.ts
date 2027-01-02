@@ -91,19 +91,7 @@ export async function buildDocx(title: string, chapters: BookChapter[], { front 
         }),
       );
     });
-    for (const [index, map] of (page.maps ?? []).filter((item) => item.bytes).entries()) {
-      const newPage = pageIndex > 0 || index > 0;
-      // In pixels, 96 to the inch: the text of an A4 page, with room for the name above.
-      const { width, height } = fitMap(map, 600, map.name ? 800 : 850);
-      if (map.name) children.push(new Paragraph({ pageBreakBefore: newPage, keepNext: true, alignment: AlignmentType.CENTER, spacing: { after: 200 }, children: [new TextRun({ text: map.name, bold: true, size: 28 })] }));
-      children.push(
-        new Paragraph({
-          pageBreakBefore: newPage && !map.name,
-          alignment: AlignmentType.CENTER,
-          children: [new ImageRun({ type: "jpg", data: map.bytes!, transformation: { width: Math.round(width), height: Math.round(height) }, altText: { name: map.name || (map.chart ? "Chart" : "Map"), description: mapAlt(map), title: map.name || (map.chart ? "Chart" : "Map") } })],
-        }),
-      );
-    }
+    children.push(...mapPages(page, pageIndex > 0));
     if (page.logo?.bytes) {
       // Word's pictures are measured in pixels, 96 to the inch.
       const { width, height } = logoInches(page.logo);
@@ -361,7 +349,27 @@ function manuscriptChapter(chapter: BookChapter, newPage: boolean, notes: Notes,
   ];
 }
 
+/** Each map on a page of its own. */
+function mapPages(page: BookPage, after: boolean): Paragraph[] {
+  const out: Paragraph[] = [];
+  for (const [index, map] of (page.maps ?? []).filter((item) => item.bytes).entries()) {
+    const newPage = after || index > 0;
+    // In pixels, 96 to the inch: the text of an A4 page, with room for the name above.
+    const { width, height } = fitMap(map, 600, map.name ? 800 : 850);
+    if (map.name) out.push(new Paragraph({ pageBreakBefore: newPage, keepNext: true, alignment: AlignmentType.CENTER, spacing: { after: 200 }, children: [new TextRun({ text: map.name, bold: true, size: 28 })] }));
+    out.push(
+      new Paragraph({
+        pageBreakBefore: newPage && !map.name,
+        alignment: AlignmentType.CENTER,
+        children: [new ImageRun({ type: "jpg", data: map.bytes!, transformation: { width: Math.round(width), height: Math.round(height) }, altText: { name: map.name || (map.chart ? "Chart" : "Map"), description: mapAlt(map), title: map.name || (map.chart ? "Chart" : "Map") } })],
+      }),
+    );
+  }
+  return out;
+}
+
 function backPage(page: BookPage, centerHeading: boolean): Paragraph[] {
+  if (page.maps) return mapPages(page, true);
   const alignment = page.id === "about" ? AlignmentType.LEFT : AlignmentType.CENTER;
   const body: ParagraphChild[][] = page.paragraphs.map((text) => lines(text, { italics: page.id === "works" }));
   if (page.link) body.push([new ExternalHyperlink({ link: page.link.href, children: [new TextRun({ text: page.link.label, style: "Hyperlink" })] })]);

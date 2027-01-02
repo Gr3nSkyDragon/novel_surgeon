@@ -7,7 +7,7 @@ import { entriesOf, ENTRY_KINDS, FULL_SHEET, KIND_FIELDS, TIERS, type EntryKind 
 import { bookText, entryMentions, entryNames } from "../model/bibleMentions";
 import { addEvent, LINE_COLORS, plotting, removeEvent, setLabel, setWhen, updateEvent } from "../model/plotting";
 import { lineAppearance } from "../model/appearances";
-import { relationKind, relationsOf } from "../model/relations";
+import { choiceLabel, choiceOf, relationsOf } from "../model/relations";
 import {
   bindSeries,
   bringEntry,
@@ -320,7 +320,7 @@ function SeriesEntry({ desk, group: whole, shared, only }: { desk: Desk; group: 
   const others = only ? [] : shared.filter((other) => other.kind === group.kind && other !== whole && joinEntries(group, other));
   const ties = group.places.flatMap(({ bookId, entry }) => {
     const { project } = books.find((book) => book.id === bookId)!;
-    return relationsOf(project, entry.id).map((relation) => ({ bookId, kind: relation.kind, name: project.bible!.entries.find((item) => item.id === (relation.from === entry.id ? relation.to : relation.from))?.name.trim() || "Unnamed" }));
+    return relationsOf(project, entry.id).map((relation) => ({ bookId, kind: choiceOf(relation, entry.id), name: project.bible!.entries.find((item) => item.id === (relation.from === entry.id ? relation.to : relation.from))?.name.trim() || "Unnamed" }));
   });
   const lines = [...new Set(ties.map((tie) => `${tie.kind}|${tie.name}`))].map((key) => ({ ...ties.find((tie) => `${tie.kind}|${tie.name}` === key)!, where: ties.filter((tie) => `${tie.kind}|${tie.name}` === key).map((tie) => title(tie.bookId)) }));
   const several = group.places.length > 1;
@@ -390,7 +390,7 @@ function SeriesEntry({ desk, group: whole, shared, only }: { desk: Desk; group: 
           <ul className="series-ties">
             {lines.map((tie) => (
               <li key={`${tie.kind}|${tie.name}`}>
-                {relationKind(tie.kind).label}: {tie.name}
+                {choiceLabel(tie.kind)}: {tie.name}
                 {tie.where.length < group.places.length && <span className="muted small"> in {tie.where.join(", ")}</span>}
               </li>
             ))}

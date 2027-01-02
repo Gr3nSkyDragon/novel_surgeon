@@ -1,5 +1,6 @@
 import { almanac, parseAlmanac } from "./almanac";
 import { glossary } from "./bible";
+import { printedTree } from "./familyTree";
 import { FRONT_PAGES, addFrontPage, bookAuthor, hasFrontPage, paragraphs, removeFrontPage, type BookPage } from "./frontPages";
 import type { BackPage, BackPageKind, BookPageKind, Project } from "./types";
 
@@ -11,6 +12,7 @@ import type { BackPage, BackPageKind, BookPageKind, Project } from "./types";
  * from there and the Timeline.
  */
 export const BACK_PAGES: { id: BackPageKind; label: string; placeholder: string }[] = [
+  { id: "family", label: "Family tree", placeholder: "" },
   { id: "almanac", label: "Almanac", placeholder: "An optional line before the entries." },
   { id: "glossary", label: "Glossary", placeholder: "An optional line before the list." },
   { id: "about", label: "About the author", placeholder: "Your name lives in…" },
@@ -20,6 +22,7 @@ export const BACK_PAGES: { id: BackPageKind; label: string; placeholder: string 
 
 /** The heading a page has until the writer changes it. */
 export function stockHeading(project: Project, kind: BackPageKind): string {
+  if (kind === "family") return "Family Tree";
   if (kind === "almanac") return "Almanac";
   if (kind === "glossary") return "Glossary";
   if (kind === "about") return "About the Author";
@@ -70,9 +73,14 @@ export function glossaryTerms(project: Project): NonNullable<BookPage["terms"]> 
 
 /** The pages to put after the last chapter, in printed order. Ones with only a heading are left out, and a glossary or an almanac with no entries. */
 export function backPages(project: Project): BookPage[] {
-  return BACK_PAGES.flatMap(({ id, label }) => {
+  return BACK_PAGES.flatMap(({ id, label }): BookPage[] => {
     const page = project.back?.[id];
     if (!page || page.hidden) return [];
+    if (id === "family") {
+      const heading = (page.heading ?? stockHeading(project, id)).trim();
+      const maps = printedTree(project, heading);
+      return maps.length ? [{ id, title: heading || label, paragraphs: [], maps }] : [];
+    }
     const link = id === "website" ? webLink(page.url ?? "") : undefined;
     const text = paragraphs(page.text);
     const terms = id === "glossary" ? glossaryTerms(project) : undefined;

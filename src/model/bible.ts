@@ -3,6 +3,7 @@ import { parseChanges, type EntryChange } from "./changes";
 import { createId } from "./ids";
 import { parseMaps, type WorldMap } from "./maps";
 import { parseRelations, parseSpots, type Relation } from "./relations";
+import { parseTree, type TreeLook } from "./familyTree";
 import { forgetInScenes } from "./scenes";
 import { parseEntryTypes, typeOf, type EntryType } from "./entryTypes";
 import type { Project } from "./types";
@@ -136,6 +137,8 @@ export type StoryBible = {
   images?: string[];
   /** Maps of the world, with pins on them (see model/maps). */
   maps?: WorldMap[];
+  /** How the family tree is shown (see model/familyTree). */
+  tree?: TreeLook;
   /** The writer's own types of entry. */
   types?: EntryType[];
 };
@@ -670,6 +673,7 @@ export function parseBible(value: unknown, chapterIds: string[]): StoryBible | u
   const spots = parseSpots(raw.spots, known);
   const maps = parseMaps(raw.maps, known);
   const types = parseEntryTypes(raw.types);
+  const tree = parseTree(raw.tree);
   if (!Object.keys(overview).length && !themes.length && !entries.length && !sheet && !ignoredNames.length && !images.length && !maps && !types.length) return undefined;
-  return { overview, themes, entries, ...(sheet ? { sheet } : {}), ...(ignoredNames.length ? { ignoredNames } : {}), ...(images.length ? { images } : {}), ...(relations.length ? { relations } : {}), ...(spots ? { spots } : {}), ...(maps ? { maps } : {}), ...(types.length ? { types } : {}) };
+  return { overview, themes, entries, ...(sheet ? { sheet } : {}), ...(ignoredNames.length ? { ignoredNames } : {}), ...(images.length ? { images } : {}), ...(relations.length ? { relations } : {}), ...(spots ? { spots } : {}), ...(maps ? { maps } : {}), ...(types.length ? { types } : {}), ...(tree ? { tree } : {}) };
 }

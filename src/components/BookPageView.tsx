@@ -2,6 +2,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { BACK_PAGES, backPages, bookPageLabel, glossaryTerms, isBackPage, stockHeading, updateBackPage, webLink } from "../model/backPages";
 import { bibleAtTab } from "../state/bibleNav";
 import { ALMANAC_PARTS, almanac, leaveOut, setAlmanac, setAlmanacPart } from "../model/almanac";
+import { printedTree } from "../model/familyTree";
 import { maps, pinName, printMap } from "../model/maps";
 import { bookFromProject } from "../model/book";
 import { buildPrintHtml, trimSize } from "../model/exportPrint";
@@ -67,7 +68,12 @@ function FrontSheet({ kind }: { kind: FrontPageKind }) {
           <PageText label="Dedication" value={dedication.text} placeholder="For…" autoFocus onChange={(text) => update({ text }, "text")} />
         )}
         {kind === "contents" && contents && <ContentsSheet projectTitle={contentsHeading(project)} onHeading={(heading) => update({ heading }, "heading")} />}
-        {kind === "maps" && <MapsSheet />}
+        {kind === "maps" && (
+          <>
+            {project.front?.maps?.tree && <TreeSheet heading="Family Tree" />}
+            {(!project.front?.maps?.tree || maps(project).length > 0) && <MapsSheet />}
+          </>
+        )}
       </article>
     </>
   );
@@ -186,12 +192,41 @@ function BackSheet({ kind }: { kind: BackPageKind }) {
       )}
       <article className={`paper front-paper back ${kind}`}>
         <input className="back-heading" aria-label="Page heading" value={page.heading ?? stockHeading(project, kind)} placeholder="No heading" onChange={(event) => update({ heading: event.target.value }, "heading")} />
-        <PageText label={`${bookPageLabel(kind)} text`} value={page.text} placeholder={BACK_PAGES.find((item) => item.id === kind)!.placeholder} autoFocus={!page.text} onChange={(text) => update({ text }, "text")} />
+        {kind === "family" ? <TreeSheet /> : <PageText label={`${bookPageLabel(kind)} text`} value={page.text} placeholder={BACK_PAGES.find((item) => item.id === kind)!.placeholder} autoFocus={!page.text} onChange={(text) => update({ text }, "text")} />}
         {kind === "website" && link && <p className="back-link-line">{link.label}</p>}
         {kind === "glossary" && <GlossaryTerms />}
         {kind === "almanac" && <AlmanacEntries />}
       </article>
     </>
+  );
+}
+
+/** The family tree as it will print. */
+function TreeSheet({ heading }: { heading?: string }) {
+  const studio = useStudio();
+  const [tree] = printedTree(studio.project!, heading ?? "");
+  return (
+    <div className="maps-sheet">
+      {tree && (
+        <figure>
+          {heading && <figcaption>{heading}</figcaption>}
+          <div className="family-print" dangerouslySetInnerHTML={{ __html: tree.svg! }} />
+        </figure>
+      )}
+      <p className="glossary-terms-note muted small">
+        {!tree && "Nobody is on the family tree yet, so it is left out. "}
+        <button
+          type="button"
+          className="link-button"
+          onClick={() => {
+            bibleAtTab("family");
+            studio.setView("bible");
+          }}
+        >
+          Change it in the Story Bible
+        </button>
+      </p>
+    </div>
   );
 }
 

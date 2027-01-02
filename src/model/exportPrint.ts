@@ -193,6 +193,7 @@ export function buildPrintHtml(title: string, chapters: BookChapter[], trim: Tri
     .join("\n");
   const backHtml = back
     .map((page, index) => {
+      if (page.maps) return mapSections(page.maps, size);
       const heading = page.heading ? `<h2>${escapeHtml(page.heading)}</h2>\n` : "";
       const link = page.link ? `<p class="book-link"><a href="${escapeHtml(page.link.href)}">${escapeHtml(page.link.label)}</a></p>` : "";
       const terms = (page.terms ?? []).map(({ term, say, definition }) => `<p class="term"><b>${escapeHtml(term)}</b>${say ? ` (${escapeHtml(say)})` : ""}${definition ? `\u2002${escapeHtml(definition)}` : ""}</p>`).join("\n");

@@ -945,7 +945,7 @@ export function StudioProvider({ children }: { children: ReactNode }) {
       const face = fontById(page.font);
       if (face.faces) await Promise.all(["", "italic ", "bold "].map((style) => document.fonts.load(`${style}16px ${face.stack}`).catch(() => undefined)));
       const art = await loadBookArt(page, { ink: INK, accent });
-      return { page, accent, art, front: await withMaps(await withLogo(frontPages(current), store), store), back: backPages(current), pages: pagePlan(current) };
+      return { page, accent, art, front: await withMaps(await withLogo(frontPages(current), store), store), back: await withMaps(backPages(current), store), pages: pagePlan(current) };
     };
 
     /** The pictures in these chapters, read from the book's folder. The writer is told of any whose file is gone. */
@@ -984,7 +984,7 @@ export function StudioProvider({ children }: { children: ReactNode }) {
           if (!item.maps) return item;
           const drawn = await Promise.all(
             item.maps.map(async (map) => {
-              const bytes = await store?.readBytes(map.file).catch(() => null);
+              const bytes = map.svg ? new Uint8Array() : await store?.readBytes(map.file).catch(() => null);
               const picture = bytes && (await drawMap(map, bytes).catch(() => null));
               if (picture) return [{ ...map, bytes: picture }];
               notify(`The picture of the ${map.chart ? "chart" : "map"} “${map.name || "Untitled"}” is missing, so it was left out. Add it again in the Story Bible.`);

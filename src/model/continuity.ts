@@ -286,7 +286,7 @@ function neverMeet(project: Project, beats: Scene[], person: (id: string) => str
   const cast = beats.map(({ beat }) => new Set(sceneIds(beat.scene)));
   const scenes = (id: string) => cast.filter((ids) => ids.has(id)).length;
   return relationsOf(project).flatMap((relation) => {
-    if (relation.kind === "family" || relation.kind === "knows") return [];
+    if (["family", "knows", "parent", "member"].includes(relation.kind)) return [];
     const [a, b] = [relation.from, otherEnd(relation, relation.from)];
     if (scenes(a) < 3 || scenes(b) < 3 || cast.some((ids) => ids.has(a) && ids.has(b))) return [];
     return [

@@ -37,6 +37,7 @@ export const BooksIcon = make(<><path d="M4 19.5V5a2 2 0 0 1 2-2h4v18H6a2 2 0 0 
 /** [1], the way a note is marked in print and online. */
 export const FootnoteIcon = make(<path d="M8.500 5H5v14h3.500M15.500 5H19v14h-3.500M10.300 9.700 12.300 8.200v7.600" />, "FootnoteIcon");
 export const MortarIcon = make(<><path d="M3.5 11h17M5 11c0 4 2 7 5.5 7.5h3C17 18 19 15 19 11" /><path d="M12 18.5V21M8 21h8" /><path d="m12.2 11 4.2-7.3a1.35 1.35 0 0 1 2.35 1.35L15.3 11" /></>, "MortarIcon");
+export const MinusIcon = make(<path d="M5 12h14" />, "MinusIcon");
 export const PlusIcon = make(<path d="M12 5v14M5 12h14" />, "PlusIcon");
 export const UndoIcon = make(<><path d="M9 14 4 9l5-5" /><path d="M4 9h11a5 5 0 0 1 0 10h-3" /></>, "UndoIcon");
 export const RedoIcon = make(<><path d="m15 14 5-5-5-5" /><path d="M20 9H9a5 5 0 0 0 0 10h3" /></>, "RedoIcon");

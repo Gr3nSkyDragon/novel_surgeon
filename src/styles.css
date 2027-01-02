@@ -2878,6 +2878,20 @@ polygon.subway-node { stroke-width: 2; }
 .relation-legend { display: flex; flex-wrap: wrap; align-items: center; gap: 0.3rem 1rem; padding: 0.35rem 0.8rem; border-radius: 999px; background: var(--raised); border: 1px solid var(--line); font-size: 0.8rem; color: var(--muted); }
 .relation-legend > span { display: inline-flex; align-items: center; gap: 0.35rem; }
 .relation-legend .link-button { padding: 0; }
+.family-page { display: flex; flex-direction: column; height: 100%; min-height: 320px; --tree-line: color-mix(in srgb, var(--muted) 70%, var(--bg)); }
+.bible-scroll:has(> .family-page) { overflow: hidden; }
+.family-tools, .family-add { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem 1rem; padding: 0.7rem 1.2rem 0; }
+.family-add { gap: 0.5rem; }
+.family-add select { max-width: 15rem; }
+.family-tools-end { display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem; margin-inline-start: auto; }
+.family-stage { position: relative; flex: 1; min-height: 0; margin-top: 0.7rem; border-top: 1px solid var(--line); background: var(--panel); }
+.family-scroll { position: absolute; inset: 0; overflow: auto; }
+.family-tree { margin-inline: auto; padding: 0.6rem 0 3.5rem; }
+.family-tree svg, .family-print svg { display: block; width: 100%; height: auto; }
+.family-tree [data-entry] { cursor: pointer; outline: none; }
+.family-tree [data-entry]:hover rect:first-of-type, .family-tree [data-entry]:focus-visible rect:first-of-type { stroke: var(--accent); stroke-width: 2; }
+.family-zoom { position: absolute; bottom: 0.8rem; inset-inline-start: 0.8rem; width: max-content; display: flex; border: 1px solid var(--line); border-radius: 10px; background: var(--raised); }
+.maps-sheet figcaption { text-align: center; font-weight: 600; margin-bottom: 0.6rem; }
 .appearances { height: 100%; display: flex; flex-direction: column; }
 .appearances-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem 1.4rem; padding: 0.8rem 1.2rem; }
 .appearances-key { display: inline-flex; align-items: center; gap: 0.4rem; }

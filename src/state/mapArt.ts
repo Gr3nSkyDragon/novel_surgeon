@@ -6,8 +6,33 @@ const INK = "#221c14";
 /** The text of a usual paperback's page, in inches: what the names are sized for, so they print at about 8.5 points. */
 const PAGE = { width: 4.55, height: 6.8 };
 
+/** A picture made of shapes, such as the family tree, as a canvas this many dots on its longest side. */
+export async function drawSvg(svg: string, longest = LONGEST): Promise<HTMLCanvasElement> {
+  const url = URL.createObjectURL(new Blob([svg], { type: "image/svg+xml" }));
+  try {
+    const picture = new Image();
+    picture.src = url;
+    await picture.decode();
+    const scale = longest / Math.max(picture.naturalWidth, picture.naturalHeight);
+    const canvas = document.createElement("canvas");
+    canvas.width = Math.max(1, Math.round(picture.naturalWidth * scale));
+    canvas.height = Math.max(1, Math.round(picture.naturalHeight * scale));
+    canvas.getContext("2d")!.drawImage(picture, 0, 0, canvas.width, canvas.height);
+    return canvas;
+  } finally {
+    URL.revokeObjectURL(url);
+  }
+}
+
+export async function toBlob(canvas: HTMLCanvasElement, type: "image/png" | "image/jpeg"): Promise<Blob> {
+  const blob = await new Promise<Blob | null>((done) => canvas.toBlob(done, type, 0.9));
+  if (!blob) throw new Error("The picture could not be drawn.");
+  return blob;
+}
+
 /** A map with its pins and their names drawn on, as a JPEG: every kind of export can hold one of those. */
 export async function drawMap(map: PrintedMap, bytes: Uint8Array): Promise<Uint8Array> {
+  if (map.svg) return new Uint8Array(await (await toBlob(await drawSvg(map.svg), "image/jpeg")).arrayBuffer());
   const picture = await createImageBitmap(new Blob([bytes.slice()]));
   // A small picture is drawn larger, so that the names on it stay sharp.
   const scale = LONGEST / Math.max(picture.width, picture.height);

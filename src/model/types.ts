@@ -187,10 +187,10 @@ export type DedicationPage = { hidden?: boolean; text: string };
 export type ContentsPage = { hidden?: boolean; heading?: string };
 
 /** The Story Bible's maps, each on a page of its own (see model/maps). */
-export type MapsPage = { hidden?: boolean };
+export type MapsPage = { hidden?: boolean; /** The family tree is with them (see model/familyTree). */ tree?: true };
 
 /** Pages after the last chapter (see model/backPages). */
-export type BackPageKind = "almanac" | "glossary" | "about" | "website" | "works";
+export type BackPageKind = "family" | "almanac" | "glossary" | "about" | "website" | "works";
 
 export type BackPage = {
   /** Taken out of the book, wording kept in case it comes back. */

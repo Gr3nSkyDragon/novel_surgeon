@@ -16,11 +16,12 @@ import { useSiblings } from "../state/series";
 
 const BibleEntries = lazy(() => import("./BibleEntries").then((module) => ({ default: module.BibleEntries })));
 const RelationshipMap = lazy(() => import("./BibleRelations").then((module) => ({ default: module.RelationshipMap })));
+const FamilyTreeView = lazy(() => import("./FamilyTree").then((module) => ({ default: module.FamilyTreeView })));
 const BibleMaps = lazy(() => import("./BibleMaps").then((module) => ({ default: module.BibleMaps })));
 const BibleAppearances = lazy(() => import("./BibleAppearances").then((module) => ({ default: module.BibleAppearances })));
 const BibleGlossary = lazy(() => import("./BibleGlossary").then((module) => ({ default: module.BibleGlossary })));
 
-export type BibleTab = "overview" | "characters" | "world" | "relationships" | "maps" | "charts" | "appearances" | "glossary";
+export type BibleTab = "overview" | "characters" | "world" | "relationships" | "family" | "maps" | "charts" | "appearances" | "glossary";
 
 const TAB_GROUPS: TabGroup<BibleTab>[] = [
   { label: "Overview", tabs: [{ id: "overview", label: "Overview" }] },
@@ -29,6 +30,7 @@ const TAB_GROUPS: TabGroup<BibleTab>[] = [
     tabs: [
       { id: "characters", label: "Profiles" },
       { id: "relationships", label: "Relationships" },
+      { id: "family", label: "Family tree" },
     ],
   },
   {
@@ -112,6 +114,7 @@ export function StoryBibleView() {
           {tab === "characters" && <BibleEntries key={`characters:${opened?.at ?? 0}`} group="characters" initial={opened?.id} />}
           {tab === "world" && <BibleEntries key={`world:${opened?.at ?? 0}`} group="world" initial={opened?.id} />}
           {tab === "relationships" && <RelationshipMap onOpen={open} />}
+          {tab === "family" && <FamilyTreeView onOpen={open} />}
           {tab === "maps" && <BibleMaps key="maps" onOpen={open} />}
           {tab === "charts" && <BibleMaps key="charts" charts onOpen={open} />}
           {tab === "appearances" && <BibleAppearances onOpen={open} />}

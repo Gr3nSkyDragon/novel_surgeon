@@ -125,7 +125,7 @@ export function unpinned(project: Project, map: WorldMap) {
 /* ---------- In the printed book ---------- */
 
 /** A map as it prints: its name over it, and its pins with their words. */
-export type PrintedMap = { id: string; name: string; file: string; w: number; h: number; pins: { x: number; y: number; name: string }[]; chart?: true; /** What its pins are written in, and edged with, when it is dark. */ night?: { ink: string; edge: string } };
+export type PrintedMap = { id: string; name: string; file: string; w: number; h: number; pins: { x: number; y: number; name: string }[]; chart?: true; /** Drawn from this rather than from a file: the family tree. */ svg?: string; /** What its pins are written in, and edged with, when it is dark. */ night?: { ink: string; edge: string } };
 
 export const printedMaps = (project: Project): PrintedMap[] =>
   maps(project)
@@ -142,7 +142,7 @@ export const printedMaps = (project: Project): PrintedMap[] =>
     }));
 
 /** What a map shows, for a reader who can't see it. */
-export const mapAlt = (map: PrintedMap): string => `${map.chart ? "Chart" : "Map"}${map.name ? `: ${map.name}` : ""}${map.pins.length ? `. Shows ${map.pins.map((pin) => pin.name).join(", ")}` : ""}`;
+export const mapAlt = (map: PrintedMap): string => map.svg ? `${map.name || "Family tree"}: ${map.pins.map((pin) => pin.name).join(", ")}` : `${map.chart ? "Chart" : "Map"}${map.name ? `: ${map.name}` : ""}${map.pins.length ? `. Shows ${map.pins.map((pin) => pin.name).join(", ")}` : ""}`;
 
 export const mapsInBook = (project: Project): boolean => !!project.front?.maps && !project.front.maps.hidden;
 export const isPrinted = (project: Project, map: WorldMap): boolean => mapsInBook(project) && !map.leftOut;

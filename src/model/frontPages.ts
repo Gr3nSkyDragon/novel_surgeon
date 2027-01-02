@@ -1,4 +1,5 @@
 import type { AlmanacSection } from "./almanac";
+import { printedTree } from "./familyTree";
 import { printedMaps, type PrintedMap } from "./maps";
 import type { BookPageKind, ContentsPage, CopyrightPage, DedicationPage, FrontPageKind, LogoSize, Project, PublisherLogo } from "./types";
 
@@ -158,7 +159,7 @@ export function frontPages(project: Project): BookPage[] {
     if (lines.length) pages.push({ id: "contents", title: heading, heading, paragraphs: lines, contents: { heading, acts } });
   }
   if (maps && !maps.hidden) {
-    const printed = printedMaps(project);
+    const printed = [...printedMaps(project), ...(maps.tree ? printedTree(project, "Family Tree") : [])];
     if (printed.length) pages.push({ id: "maps", title: printed.length > 1 ? (printed.every((map) => map.chart) ? "Charts" : "Maps") : printed[0].name || (printed[0].chart ? "Chart" : "Map"), paragraphs: [], maps: printed });
   }
   // A copyright page with nothing but a logo still goes in.
@@ -204,7 +205,7 @@ export function parseFront(value: unknown): Project["front"] {
   if (contents && typeof contents === "object") {
     front.contents = { hidden: contents.hidden === true || undefined, heading: typeof contents.heading === "string" ? contents.heading : undefined };
   }
-  if (maps && typeof maps === "object") front.maps = { hidden: maps.hidden === true || undefined };
+  if (maps && typeof maps === "object") front.maps = { hidden: maps.hidden === true || undefined, ...(maps.tree === true ? { tree: true as const } : {}) };
   return front;
 }
 

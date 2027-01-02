@@ -201,19 +201,22 @@ export async function buildEpub(title: string, chapters: BookChapter[], options:
             .join("\n")}`)
           .join("\n")}`
       : [...item.paragraphs.map((text) => `<p>${lines(text)}</p>`), logoHtml(item)].filter(Boolean).join("\n");
-    if (item.maps) {
-      const drawn = item.maps.flatMap((map, index) => {
-        if (!map.bytes) return [];
-        const file = `images/map-${index + 1}.jpg`;
-        images.push(file);
-        oebps.file(file, map.bytes);
-        return [`<div class="map">${map.name ? `<h1>${escapeHtml(map.name)}</h1>` : ""}<img src="${file}" alt="${escapeHtml(mapAlt(map))}"/></div>`];
-      });
-      oebps.file(`${item.id}.xhtml`, xhtml(item.title, drawn.join("\n")));
-      continue;
-    }
+    if (mapPage(item)) continue;
     const kind = item.id === "copyright" ? "copyright-page" : item.id === "contents" ? "toc" : "dedication";
     oebps.file(`${item.id}.xhtml`, xhtml(item.title, `<div class="${item.id}" epub:type="${kind}">\n${body}\n</div>`));
+  }
+  /** Each map on a screen of its own. False for a page that has none. */
+  function mapPage(item: BookPage): boolean {
+    if (!item.maps) return false;
+    const drawn = item.maps.flatMap((map, index) => {
+      if (!map.bytes) return [];
+      const file = `images/${item.id === "maps" ? "map" : item.id}-${index + 1}.jpg`;
+      images.push(file);
+      oebps!.file(file, map.bytes);
+      return [`<div class="map">${map.name ? `<h1>${escapeHtml(map.name)}</h1>` : ""}<img src="${file}" alt="${escapeHtml(mapAlt(map))}"/></div>`];
+    });
+    oebps!.file(`${item.id}.xhtml`, xhtml(item.title, drawn.join("\n")));
+    return true;
   }
   function logoHtml(item: BookPage): string {
     if (!item.logo?.bytes) return "";
@@ -230,6 +233,7 @@ export async function buildEpub(title: string, chapters: BookChapter[], options:
     oebps.file(`${chapterFile(index)}.xhtml`, chapterDocument(chapter, parts, xhtml));
   });
   for (const item of back) {
+    if (mapPage(item)) continue;
     const body = [
       item.heading && `<h1>${escapeHtml(item.heading)}</h1>`,
       ...item.paragraphs.map((text) => `<p>${lines(text)}</p>`),

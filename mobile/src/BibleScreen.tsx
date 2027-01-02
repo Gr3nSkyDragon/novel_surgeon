@@ -24,7 +24,7 @@ import {
   type EntryKind,
 } from "../../src/model/bible";
 import { entryTypes, typeOf } from "../../src/model/entryTypes";
-import { RELATION_KINDS, addRelation, otherEnd, relationsOf, removeRelation, updateRelation, type RelationKind } from "../../src/model/relations";
+import { RELATION_CHOICES, addRelation, choiceOf, chooseRelation, otherEnd, relationsOf, removeRelation, updateRelation, type RelationChoice } from "../../src/model/relations";
 import { joinSpoken } from "../../src/model/scratch";
 import type { Project } from "../../src/model/types";
 import { useLiveText } from "../../src/dictation/liveText";
@@ -303,8 +303,8 @@ function Relationships({ entry, book, edit, ear }: { entry: Entry; book: Project
             <div className="theme">
               <label className="fill">
                 <span>{other}</span>
-                <select aria-label={`How ${entry.name || "this one"} and ${other} are linked`} value={link.kind} onChange={(event) => edit((draft) => updateRelation(draft, link.id, { kind: event.target.value as RelationKind }))}>
-                  {RELATION_KINDS.map((kind) => <option key={kind.id} value={kind.id}>{kind.label}</option>)}
+                <select aria-label={`How ${entry.name || "this one"} and ${other} are linked`} value={choiceOf(link, entry.id)} onChange={(event) => edit((draft) => chooseRelation(draft, link, entry.id, event.target.value as RelationChoice))}>
+                  {RELATION_CHOICES.map((kind) => <option key={kind.id} value={kind.id}>{kind.label}</option>)}
                 </select>
               </label>
               <button type="button" className="icon" aria-label={`Remove the link with ${other}`} onClick={() => edit((draft) => removeRelation(draft, link.id))}><Icon name="trash" /></button>
